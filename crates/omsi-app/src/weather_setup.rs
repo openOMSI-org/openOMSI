@@ -32,13 +32,12 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
         let cache_path  = Path::new(&args.map).parent().map(|x| x.join("openomsi_climate_cache.cfg"));
         if let Some(cp) = cache_path {
             let file = std::fs::File::create(cp);
-            if let Ok(f) = file {
-                let mut writer = std::io::BufWriter::new(f);
-                writer.write(b"[daily_precip]\n");
+            if let Ok(mut f) = file {
+                let _ = writeln!(f, "[daily_precip]").map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}"));
                 for c in cache {
-                    writer.write(format!("{}", c).as_bytes());
+                    let _ = writeln!(f, "{}", c).map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot write the value {c}: {e}"));;
                 }
-                writer.flush();
+                let _ = f.flush().map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot flush: {e}"));
             }
         }
         (stats, Some(cache))

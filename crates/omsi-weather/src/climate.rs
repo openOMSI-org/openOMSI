@@ -24,14 +24,14 @@ impl ClimateStats {
         })?
     }
 
-    fn read_monthly_values(r: &mut CfgReader) -> Option<Vec<f32>> {
+    fn read_monthly_values(r: &mut CfgReader, what: &str) -> Option<Vec<f32>> {
         r.rest_of_block()
             .iter()
             .map(|x| x.trim())
             .filter(|x| !x.is_empty())
             .map(|x| x.parse::<f32>())
             .collect::<Result<Vec<f32>, _>>()
-            .map_err(|e| log::warn!("openomsi_climate.cfg: float parsing error: {e}"))
+            .map_err(|e| log::warn!("{what} float parsing error: {e}"))
             .ok()
     }
 
@@ -42,10 +42,10 @@ impl ClimateStats {
         while let Some(k) = r.next_keyword() {
             match k.as_str() {
                 "temperature" => {
-                    temp = Self::read_monthly_values(&mut r);
+                    temp = Self::read_monthly_values(&mut r, "openomsi_climate.cfg: temperature");
                 }
                 "precipitation" => {
-                    precip = Self::read_monthly_values(&mut r);
+                    precip = Self::read_monthly_values(&mut r, "openomsi_climate.cfg: precipitation");
                 }
                 _ => {
                     log::warn!("openomsi_climate.cfg: unknown section [{k}] occurred");
@@ -79,17 +79,22 @@ impl ClimateStats {
         Path::new(map).parent().map(|dir| {
             let rel = dir.strip_prefix(root).unwrap_or(&dir);
             const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
-            let climate_path =
+            let cache_path =
                 omsi_cfg::find_in_roots(&rel.join(CLIMATE_CACHE_CFG).to_string_lossy())
                     .map(|x| x.1)
                     .unwrap_or_else(|| dir.join(CLIMATE_CACHE_CFG));
-            let f = CfgFile::read(climate_path).ok()?;
+            let exists = std::fs::exists(&cache_path).map_err(|e| log::warn!("openomsi_climate_cache.cfg: cannot verify existence of {:?}: {e}", cache_path)).ok()?;
+            if !exists {
+                log::warn!("openomsi_climate_cache.cfg: file {cache_path:?} does not exist, cache will be computed and written");
+                return None
+            }
+            let f = CfgFile::read(cache_path).ok()?;
             let mut r = f.reader();
             let mut precip_cache = None;
             while let Some(k) = r.next_keyword() {
                 match k.as_str() {
                     "daily_precip" => {
-                        precip_cache = Self::read_monthly_values(&mut r);
+                        precip_cache = Self::read_monthly_values(&mut r, "openomsi_climate_cache.cfg: precipitation cache");
                     }
                     _ => {
                         log::warn!("openomsi_climate_cache.cfg: unknown section [{k}] occurred");
