@@ -208,11 +208,13 @@ pub(crate) struct Player {
     /// The triggers a controller button's door action (`door_<n>`, `doors_all`) fired, by
     /// action: let go, their `_off` is fired (see [`Player::door_key`]).
     pub(crate) door_buttons: hashbrown::HashMap<String, Vec<String>>,
-    /// Vehicle triggers with a matching `_off` pressed since the last frame: a tap that
-    /// releases before the next `{frame}` needs that frame run before the flag is cleared
-    /// (#3905). A real frame clears this set, so a held key gains no extra zero-timegap frame
-    /// (#3800).
+    /// Vehicle triggers with a matching `_off` pressed since the last frame: their `{frame}`
+    /// script must see the press before its release (#3905). A real frame clears this set, so
+    /// a held key gains no extra frame (#3800).
     pub(crate) pending_trigger_frames: hashbrown::HashSet<String>,
+    /// Releases held until the next real frame, so the frame script runs with a positive
+    /// `Timegap` before the `_off` clears the flag (#3800, #3905).
+    pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
     /// Parts at the end of the train coupled by hand (they can be uncoupled; an articulated
     /// bus's own rear section cannot).
     pub(crate) hand_coupled: usize,
@@ -390,6 +392,14 @@ pub(crate) const ACTION_ALIASES: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// A key release held back until the next real vehicle frame (#4417).
+pub(crate) enum QueuedTriggerRelease {
+    /// A keyboard action: replay the release after the frame (including its script side effects).
+    Action(String),
+    /// A door key that fired several triggers: their `_off` triggers wait for the frame.
+    Door(Vec<String>),
+}
+
 impl Player {
     /// Door key `n` (1 = the front door; 0 = all of them): the triggers fired. All the doors
     /// close the ones open when any is (leaving the others as they are) and else open them
@@ -480,32 +490,61 @@ impl Player {
     /// frame can let that script see the flag first (#3905).
     fn mark_momentary_trigger(&mut self, name: &str) {
         if self.vehicle.has_trigger(&format!("{name}_off")) {
-            self.pending_trigger_frames
-                .insert(name.to_ascii_lowercase());
+            let key = name.to_ascii_lowercase();
+            // A press again before the frame supersedes only that name's waiting release;
+            // other doors let go at the same time must still be released after the frame.
+            self.queued_trigger_releases = std::mem::take(&mut self.queued_trigger_releases)
+                .into_iter()
+                .filter_map(|r| match r {
+                    QueuedTriggerRelease::Action(n) => {
+                        (n != key).then_some(QueuedTriggerRelease::Action(n))
+                    }
+                    QueuedTriggerRelease::Door(names) => {
+                        let names: Vec<String> = names
+                            .into_iter()
+                            .filter(|n| !n.eq_ignore_ascii_case(&key))
+                            .collect();
+                        (!names.is_empty()).then_some(QueuedTriggerRelease::Door(names))
+                    }
+                })
+                .collect();
+            self.pending_trigger_frames.insert(key);
         }
     }
 
-    /// Run the `{frame}` the flag of a keyed momentary button needs before its `_off` fires.
-    /// Only a tap with no real frame since the press is pending; a held key has already been
-    /// updated by `tick` and must not get a second, zero-timegap frame (#3800).
-    fn release_momentary_triggers(&mut self, names: &[String]) {
-        if names.iter().any(|name| {
-            self.pending_trigger_frames
-                .remove(&name.to_ascii_lowercase())
-        }) {
-            self.vehicle.update_scripts_only(0.0);
+    /// Whether the named trigger was pressed since the last real frame: its release must wait
+    /// for that frame instead of running an extra one with `Timegap = 0` (#3800, #3905).
+    fn take_momentary_frame_marker(&mut self, name: &str) -> bool {
+        self.pending_trigger_frames
+            .remove(&name.to_ascii_lowercase())
+    }
+
+    /// Fire a queued `_off` after the real frame has seen the press.
+    fn fire_queued_trigger_off(&mut self, name: &str) {
+        let off = format!("{name}_off");
+        if self.vehicle.ty.program.trigger(&off).is_some() {
+            self.vehicle.trigger(&off);
         }
     }
 
     /// A door key let go: the `_off` of the triggers it fired (the push buttons of the
     /// automatic doors are held between the two).
     pub(crate) fn door_key_off(&mut self, fired: &[String]) {
-        self.release_momentary_triggers(fired);
+        // Consume every released name, not just the first: several doors can be let go at once.
+        let mut tapped: Vec<String> = Vec::new();
         for name in fired {
-            let off = format!("{name}_off");
-            if self.vehicle.ty.program.trigger(&off).is_some() {
-                self.vehicle.trigger(&off);
+            if self.take_momentary_frame_marker(name) {
+                tapped.push(name.clone());
+            } else {
+                let off = format!("{name}_off");
+                if self.vehicle.ty.program.trigger(&off).is_some() {
+                    self.vehicle.trigger(&off);
+                }
             }
+        }
+        if !tapped.is_empty() {
+            self.queued_trigger_releases
+                .push(QueuedTriggerRelease::Door(tapped));
         }
     }
 
@@ -609,14 +648,16 @@ impl Player {
         } else {
             0
         };
-        if !pressed
-            && self
-                .pending_trigger_frames
-                .remove(&name.to_ascii_lowercase())
-        {
-            self.vehicle.update_scripts_only(0.0);
+        let tapped = !pressed && self.take_momentary_frame_marker(name);
+        if tapped {
+            self.queued_trigger_releases
+                .push(QueuedTriggerRelease::Action(name.to_ascii_lowercase()));
         }
-        let fired = self.vehicle.trigger(&format!("{name}{suffix}"));
+        let fired = if tapped {
+            false
+        } else {
+            self.vehicle.trigger(&format!("{name}{suffix}"))
+        };
         if pressed && fired {
             self.mark_momentary_trigger(name);
         }
@@ -1308,8 +1349,20 @@ impl Player {
             self.vehicle.host.trigger_mark(),
         );
         self.vehicle.update(dt);
-        // The frame has now seen any flag a key pressed this frame set.
+        // The frame has now seen any flag a key pressed this frame set, with a real Timegap.
         self.pending_trigger_frames.clear();
+        for release in std::mem::take(&mut self.queued_trigger_releases) {
+            match release {
+                QueuedTriggerRelease::Action(name) => {
+                    self.action(&name, false);
+                }
+                QueuedTriggerRelease::Door(names) => {
+                    for name in names {
+                        self.fire_queued_trigger_off(&name);
+                    }
+                }
+            };
+        }
         if let Some(keep) = kept_indicator(
             self.blinker_cancel,
             lever,
@@ -1789,49 +1842,4 @@ mod held_repeat_tests {
 mod steering_view_tests;
 
 #[cfg(test)]
-mod momentary_trigger_tests {
-    use super::Player;
-
-    fn door_button_player() -> Player {
-        let mut vehicle = crate::schedule::tests::script_test_vehicle(
-            "{trigger:bus_doorfront0}\n1 (S.L.button)\n{end}\n\
-             {trigger:bus_doorfront0_off}\n0 (S.L.button)\n{end}\n\
-             {frame}\n(L.L.button) (S.L.door_target)\n(L.S.Timegap) (S.L.gap_seen)\n{end}\n",
-            "button\ndoor_target\ngap_seen\n",
-            "",
-        );
-        vehicle.host.clock.timegap = 1.0 / 60.0;
-        vehicle.set_var("gap_seen", 1.0 / 60.0);
-        crate::spawn::test_player(vehicle, vec![])
-    }
-
-    #[test]
-    fn a_door_trigger_tapped_within_one_frame_reaches_the_frame_script() {
-        let mut p = door_button_player();
-        p.action("bus_doorfront0", true);
-        assert_eq!(p.vehicle.var("button"), Some(1.0));
-        p.action("bus_doorfront0", false);
-        assert_eq!(
-            p.vehicle.var("door_target"),
-            Some(1.0),
-            "the flag must be seen before `_off` clears it (#3905)"
-        );
-        assert_eq!(p.vehicle.var("gap_seen"), Some(0.0));
-        assert_eq!(p.vehicle.var("button"), Some(0.0));
-    }
-
-    #[test]
-    fn a_door_trigger_held_over_a_frame_gets_no_extra_zero_timegap_frame() {
-        let mut p = door_button_player();
-        p.action("bus_doorfront0", true);
-        p.tick(1.0 / 60.0, None, true, false, 0.0);
-        assert_eq!(p.vehicle.var("door_target"), Some(1.0));
-        assert_eq!(p.vehicle.var("gap_seen"), Some(1.0 / 60.0));
-        p.action("bus_doorfront0", false);
-        assert_eq!(
-            p.vehicle.var("gap_seen"),
-            Some(1.0 / 60.0),
-            "a held key already had its frame (#3800)"
-        );
-    }
-}
+mod momentary_trigger_tests;
