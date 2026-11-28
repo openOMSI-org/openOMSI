@@ -126,4 +126,3 @@ pub(crate) fn record(app: &crate::App) {
         }
     }
 }
-
