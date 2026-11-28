@@ -1159,3 +1159,51 @@ fn dlss_sharpness_round_trips_into_renderer() {
     assert_eq!(Settings::from_text(&game.to_text()), game);
     assert!((Settings::from_text("dlss_sharpness=7\n").dlss_sharpness - 1.0).abs() < 1e-6);
 }
+
+#[test]
+fn audio_surround_is_written_on_its_own_line_by_both_writers() {
+    let mut s = Settings::desktop();
+    assert!(!s.audio_surround);
+    s.audio_surround = true;
+    let native = s.to_text();
+    assert!(
+        native.contains("doppler=1\naudio_surround=1\ndriver=1\n"),
+        "{native:?}"
+    );
+    assert!(Settings::from_text(&native).audio_surround);
+
+    let mut ui = omsi_launcher_lib::settings_from_text(None);
+    ui["audio_surround"] = serde_json::json!(true);
+    let saved = omsi_launcher_lib::settings_to_text(&ui, None);
+    assert!(
+        saved.contains("doppler=1\naudio_surround=1\ndriver=1\n"),
+        "{saved:?}"
+    );
+    assert!(Settings::from_text(&saved).audio_surround);
+
+    let legacy = omsi_launcher_lib::settings_to_text(&serde_json::json!({}), None);
+    assert!(legacy.contains("audio_surround=0\n"), "{legacy:?}");
+}
+
+#[test]
+fn display_units_and_clock_format_survive_launcher_and_game_saves() {
+    for units in ["metric", "uk", "us"] {
+        for time_format in ["12h", "24h"] {
+            let mut settings = omsi_launcher_lib::settings_from_text(None);
+            settings["units"] = serde_json::json!(units);
+            settings["time_format"] = serde_json::json!(time_format);
+            let saved = omsi_launcher_lib::settings_to_text(&settings, None);
+            let game = Settings::from_text(&saved);
+            assert_eq!(game.units, units);
+            assert_eq!(game.time_format, time_format);
+            let loaded = omsi_launcher_lib::settings_from_text(Some(&game.to_text()));
+            assert_eq!(loaded["units"], units);
+            assert_eq!(loaded["time_format"], time_format);
+        }
+    }
+    assert_eq!(
+        Settings::from_text("time_format=invalid\n").time_format,
+        "24h"
+    );
+    assert_eq!(Settings::from_text("").time_format, "24h");
+}
