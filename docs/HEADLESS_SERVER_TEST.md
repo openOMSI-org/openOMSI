@@ -30,6 +30,24 @@ Keep earlier build measurements separate from the new run. Main has no equivalen
 native simulation binary, so mark unavailable comparisons explicitly; do not
 substitute graphical FPS for native tick timing.
 
+## Retest native AI docking and tight turns
+
+Compare a graphical host and the native host on the same installed map, route,
+vehicle and traffic settings. At a bus stop whose pole stands behind the pavement,
+the bus should keep its docking flank within the lane, including after taking on
+another trip. Check a narrow lane and a stop near a lane boundary. The native
+adapter now applies the shared vehicle/berth placement before trimming its route.
+
+Follow cars and buses around the previously affected tight turns. The native AI
+now receives the current streamed scenery collision world, as graphical traffic
+does, so its existing avoidance/braking logic is active. This does not turn every
+low kerb into a wall or introduce a new steering model: some kerbs are intentionally
+ignored by the shared collision guard. Confirm the reported curve visually and
+record its map/tile and vehicle if it still cuts the pavement.
+
+Isaac reported that the earlier below-road symptom no longer occurred in his
+retest; that observation does not establish road-height parity on every map.
+
 ## First test on Windows (including a Windows VPS)
 
 1. Extract this ZIP to a separate directory. Keep your existing server

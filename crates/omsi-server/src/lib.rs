@@ -41,3 +41,6 @@ pub mod transport;
 pub mod updates;
 pub mod weather;
 pub mod world;
+
+#[cfg(test)]
+mod ai_parity_tests;

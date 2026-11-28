@@ -13,6 +13,30 @@ use omsi_sim::{SimClock, VehicleHost, VehicleInstance};
 use std::path::Path;
 use std::sync::Arc;
 
+/// Match graphical spawning: convert stop-box positions to vehicle docking positions
+/// before discarding the route prefix. The longitudinal shift can move a stop to the
+/// previous lane, and the lateral limit keeps poles behind a pavement from drawing a bus
+/// onto it. `Placing::stops` still contains raw offsets at this point.
+pub(crate) fn road_stops(
+    net: &omsi_sim::traffic::Network,
+    section: &[usize],
+    start_index: usize,
+    raw: &[(usize, f32, f32, f64, i64, f32)],
+    ty: &omsi_sim::VehicleType,
+) -> Vec<Stop> {
+    let mut stops = raw.to_vec();
+    omsi_sim::timetable_run::place_stops(net, section, 0, &mut stops, ty, false);
+    let mut stops: Vec<_> = stops
+        .into_iter()
+        .filter(|stop| stop.0 >= start_index)
+        .map(|(ri, d, bay, time, id, side)| {
+            Stop::from_tuple((ri - start_index, d, bay, time, id, side))
+        })
+        .collect();
+    stops.sort_by(|a, b| a.ri.cmp(&b.ri).then(a.s.total_cmp(&b.s)));
+    stops
+}
+
 /// Conservative default for servers without an explicit AI timetable budget.
 pub const MAX_EXPERIMENTAL_SCHEDULED: usize = 12;
 /// Bound explicitly configured native timetable fleets without silently
@@ -193,15 +217,13 @@ impl CpuTimetable {
         }
         let scheme = choice.scheme;
         let timetable = self.sim.ai_timetable(i);
-        let mut stops: Vec<Stop> = p
-            .stops
-            .iter()
-            .filter(|stop| stop.0 >= p.start_index)
-            .map(|&(ri, d, bay, time, id, side)| {
-                Stop::from_tuple((ri - p.start_index, d, bay, time, id, side))
-            })
-            .collect();
-        stops.sort_by(|a, b| a.ri.cmp(&b.ri).then(a.s.total_cmp(&b.s)));
+        let stops = road_stops(
+            &traffic.net,
+            &p.section,
+            p.start_index,
+            &p.stops,
+            &choice.ty,
+        );
         let mut host = VehicleHost::new(clock.clone());
         host.hof = choice.hof.clone();
         host.paint_scheme = Some(scheme);

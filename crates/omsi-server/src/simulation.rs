@@ -71,6 +71,10 @@ impl CpuSimulation {
         }
         let started = Instant::now();
         let snapshot = self.world.snapshot();
+        // The graphical host supplies its streamed collision world to the AI planner.
+        // Keep the CPU host on the same snapshot, including after tile/Chrono replacement.
+        // Merely installing collision data for passengers does not enable scenery avoidance.
+        self.traffic.occluders = Some(Arc::clone(&snapshot.lists.collision));
         // Mirror the graphical host's ordering: AI road traffic must see
         // the previous committed pedestrian positions before planning its
         // own movement. Never reuse stale pedestrian collision buffers.
