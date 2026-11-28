@@ -74,6 +74,44 @@ impl ClimateStats {
             None
         }
     }
+
+    pub fn cache_for_map(map: &str, root: &Path) -> Option<[f32; 366]> {
+        Path::new(map).parent().map(|dir| {
+            let rel = dir.strip_prefix(root).unwrap_or(&dir);
+            const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
+            let climate_path =
+                omsi_cfg::find_in_roots(&rel.join(CLIMATE_CACHE_CFG).to_string_lossy())
+                    .map(|x| x.1)
+                    .unwrap_or_else(|| dir.join(CLIMATE_CACHE_CFG));
+            let f = CfgFile::read(climate_path).ok()?;
+            let mut r = f.reader();
+            let mut precip_cache = None;
+            while let Some(k) = r.next_keyword() {
+                match k.as_str() {
+                    "daily_precip" => {
+                        precip_cache = Self::read_monthly_values(&mut r);
+                    }
+                    _ => {
+                        log::warn!("openomsi_climate_cache.cfg: unknown section [{k}] occurred");
+                    }
+                }
+            }
+            if let Some(c) = precip_cache {
+                if c.iter().all(|x| (0.0..=500.0).contains(x)) {
+                    let c: Option<&[f32; 366]> = c.as_array().or_else(|| {log::warn!("openomsi_climate_cache.cfg: {} elements provided, 366 expected", c.len()); None});
+                    c.map(|a| *a)
+                } else {
+                     log::warn!(
+                    "openomsi_climate.cfg: some values non-finite or outside the range (-100 to 100 °C, 0 to 5000 mm)"
+                );
+                None
+                }
+            } else {
+                log::warn!("openomsi_climate_cache.cfg: no cache found");
+                None
+            }
+        })?
+    }
 }
 
 #[cfg(test)]

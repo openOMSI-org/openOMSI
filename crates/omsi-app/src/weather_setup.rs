@@ -1,5 +1,7 @@
 //! The weather of a session: its `.owt` file, the sky and clouds it makes, and how wet the streets are.
 
+use std::io::Write;
+
 use super::*;
 
 // (the cloud kinds, a hand-set weather's text and the METAR airports: omsi_content::weather_choice)
@@ -17,8 +19,32 @@ pub(crate) fn load_weather(args: &Args) -> omsi_content::weather::Weather {
     load_weather_run(args).0
 }
 
-fn load_map_climate(args: &Args) -> Option<ClimateStats> {
-    ClimateStats::for_map(&args.map, &args.root)
+fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
+    let (stats, cache) = (ClimateStats::for_map(&args.map, &args.root), ClimateStats::cache_for_map(&args.map, &args.root));
+    if let Some(ref s) = stats && cache.is_none() {
+        let clock = omsi_sim::SimClock {
+            year: 2001,
+            day_of_year: 1,
+            timegap: 1.0 / 60.0,
+            ..Default::default()
+        };
+        let cache = omsi_weather::weather_model::WeatherModel::mean_daily_precipitation(&clock, s);
+        let cache_path  = Path::new(&args.map).parent().map(|x| x.join("openomsi_climate_cache.cfg"));
+        if let Some(cp) = cache_path {
+            let file = std::fs::File::create(cp);
+            if let Ok(f) = file {
+                let mut writer = std::io::BufWriter::new(f);
+                writer.write(b"[daily_precip]\n");
+                for c in cache {
+                    writer.write(format!("{}", c).as_bytes());
+                }
+                writer.flush();
+            }
+        }
+        (stats, Some(cache))
+    } else {
+        (stats, cache)
+    }
 }
 
 /// [`load_weather`], and the physical model's run when the weather is the model's, for the
@@ -37,9 +63,12 @@ pub(crate) fn load_weather_run(
     }
     // no weather chosen, or `natural`: the physical model (weather_model.rs)
     if crate::weather_model::is_natural(args.weather.as_deref()) {
+
+        let (climate_stats, climate_cache) = load_map_climate(args);
         let (run, w) = crate::weather_model::ModelRun::start(
             &crate::situation::start_clock(args),
-            &load_map_climate(args),
+            &climate_stats,
+            &climate_cache
         );
         omsi_sim::host::set_ambient_weather(w.temp.0, w.temp.1);
         crate::weather_setup::publish_page_weather(&w);
