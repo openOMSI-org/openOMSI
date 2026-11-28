@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
+  no longer left out of the near and close shadow maps when mirror shadows are enabled, because
+  mirror pictures read those maps instead of tracing their own rays
+  ([#3157](https://github.com/openOMSI-org/openOMSI/issues/3157)).
 - **DLSS and AMD FSR 3 no longer shimmer on what stands still**: the motion of the last frame
   is taken without the depth plane each part carries since 0.3.57, so a still picture has no
   motion again ([#4221](https://github.com/openOMSI-org/openOMSI/issues/4221)).
@@ -21,6 +25,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   rear section samples the road under both axles, instead of only the axle farthest from the
   joint, so a bump under the third axle moves the body instead of leaving that spring rigid
   ([#2945](https://github.com/openOMSI-org/openOMSI/issues/2945)).
+- **Passengers turn up on a duty with no trip due**: when the map's timetable has no trip due
+  anywhere at the chosen time or on that day, the stops fill by their own numbers again,
+  instead of leaving the whole map empty
+  ([#3841](https://github.com/openOMSI-org/openOMSI/issues/3841)).
 - **Mouse steering works the pedals again after it is switched off and on**: a cursor report
   queued before the steering point was centred stays stale until the echo of that move arrives,
   while the first deliberate move after it is counted - and a refused cursor move no longer

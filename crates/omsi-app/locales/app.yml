@@ -9103,3 +9103,9 @@ _version: 2
   en: "Conversations between seated passengers"
 "Rare optional conversations using installed voice packs":
   en: "Rare optional conversations using installed voice packs"
+"Time format":
+  en: "Time format"
+"24-hour":
+  en: "24-hour"
+"12-hour (AM/PM)":
+  en: "12-hour (AM/PM)"

@@ -3,9 +3,32 @@
 **EXPERIMENTAL CPU-ONLY host. Not a replacement for `openomsi --server`.**
 The default test launcher uses the restricted free-roam mode. A separate
 simulation launcher enables bounded AI, passengers and schedules for private
-tests, as documented below. This binary is built from PR #405 and does not initialize the graphical
+tests, as documented below. This binary is built from upstream PR #4128 and does not initialize the graphical
 renderer, DirectX, Vulkan, or audio. It uses the normal openOMSI UDP session
 transport with a fixed CPU-side tick and a local server console.
+
+## Use one build for the whole test
+
+Download the artifacts linked by the test-build comment on
+[upstream PR #4128](https://github.com/openOMSI-org/openOMSI/pull/4128).
+Wait for Release to finish successfully and check the commit shown in that
+comment: the server and both graphical clients must come from that same run.
+The Windows/Linux platform artifact contains the separate `headless-test` ZIP;
+extract it for the native server and use the graphical package for the clients.
+Do not mix an earlier test server with the latest clients.
+
+Start with `server-simulation.cfg` unchanged (8 cars, up to 64 humans), then
+change its map to your installed test map. Confirm two connected clients with
+`list` and `status`, compare AI/passengers on both, and test boarding and rejoin
+before increasing population. AI traffic below the road at some locations is
+still a known issue; record the location and whether both clients see it.
+
+For performance evidence, record the exact tested commit, map/config, hardware,
+client count and actual populations. Follow `TIMINGS.md` in this package (or
+[`DEDICATED_SERVER_TIMINGS.md`](DEDICATED_SERVER_TIMINGS.md) in the checkout).
+Keep earlier build measurements separate from the new run. Main has no equivalent
+native simulation binary, so mark unavailable comparisons explicitly; do not
+substitute graphical FPS for native tick timing.
 
 ## First test on Windows (including a Windows VPS)
 

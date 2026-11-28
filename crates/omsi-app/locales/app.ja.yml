@@ -3447,3 +3447,6 @@
 "Off: passengers complain but stay aboard": "オフ：乗客は苦情を言いますが、降車しません"
 "Conversations between seated passengers": "着席した乗客同士の会話"
 "Rare optional conversations using installed voice packs": "インストール済みの音声パックを使用する任意の短い会話"
+"Time format": "時刻の表示形式"
+"24-hour": "24時間制"
+"12-hour (AM/PM)": "12時間制 (AM/PM)"
