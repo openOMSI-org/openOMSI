@@ -15,6 +15,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Vertical kerbs no longer push the ground up through the road**: where a spline profile has a
+  kerb face straight up and down (two profile points at the same x), the fitted ground along it
+  could take the pavement's height and show as grass spikes on the carriageway, mostly in bends;
+  the ground now keeps the road's height on the kerb line and rises under the kerb top
+  ([#4451](https://github.com/openOMSI-org/openOMSI/issues/4451)).
 - **mX Graphics keeps to the video memory setting again**: it now goes by the driver's own count
   of the graphics memory the game holds, as the classic renderer has done since 0.3.41. That count
   includes the free room inside the memory blocks, which builds up as textures are made smaller
