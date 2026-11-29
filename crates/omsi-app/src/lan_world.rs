@@ -1099,13 +1099,22 @@ impl Mirror {
     ) {
         let m = self;
         // the host's answers to our claims
-        for (ids, granted) in lan.take_grants() {
+        for (ids, granted, escrow) in lan.take_grants_with_escrow() {
             for id in ids {
                 m.claim_queue.mark_answered(id);
                 if granted {
+                    // Retransmitted GRANTs must not return someone already owned locally.
+                    if escrow && (m.granted_waiting.contains_key(&id)
+                        || m.boarded_pending.contains_key(&id)
+                        || m.return_pending.contains_key(&id)
+                        || h.people.iter().any(|p| p.id == id && !p.remote))
+                    {
+                        continue;
+                    }
                     if h.grant(id) {
                         m.granted += 1;
-                        if let Some(stop) =
+                        if escrow {
+                            if let Some(stop) =
                             h.people
                                 .iter()
                                 .find(|p| p.id == id)
@@ -1114,12 +1123,15 @@ impl Mirror {
                                     _ => None,
                                 })
                         {
-                            m.granted_waiting.insert(id, (stop, Instant::now()));
+                                m.granted_waiting.insert(id, (stop, Instant::now()));
+                            }
                         }
                         log::info!("LAN: the host hands waiting passenger {id} over to our bus");
                     } else {
                         h.mirror_remove(id);
-                        m.return_pending.insert(id, None);
+                        if escrow {
+                            m.return_pending.insert(id, None);
+                        }
                     }
                     m.people.remove(&id);
                     m.drawn_people.remove(&id);
