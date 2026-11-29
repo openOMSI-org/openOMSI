@@ -183,6 +183,9 @@ impl LanSession {
             }
             ("PAXACK", Role::Client) => self.on_pax_ack(&parts, from),
             ("GRANT", Role::Client) | ("DENY", Role::Client) => {
+                if Some(from) != self.host || self.grants.len() >= 1024 {
+                    return;
+                }
                 let list: Vec<u32> = field(&parts, 1)
                     .split(',')
                     .filter_map(|x| x.trim().parse().ok())
