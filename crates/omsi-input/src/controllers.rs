@@ -21,6 +21,9 @@ use std::path::Path;
 
 mod held;
 use held::HeldButtons;
+mod identity;
+pub use identity::{find_connected, find_connected_for};
+pub(crate) use identity::{find_device_cfg, find_device_cfg_for};
 mod ffb;
 #[cfg(windows)]
 use ffb::VIB_SHARE;
@@ -2468,33 +2471,6 @@ pub fn names_match(a: &str, b: &str) -> bool {
     !a.is_empty() && !b.is_empty() && (a == b || a.contains(&b) || b.contains(&a))
 }
 
-/// The connected device this name is set up as - its exact name first: an Xbox-type pad's
-/// gilrs lists too, as a plain "Controller" with no axis or button at all (see
-/// `mac_game_controller`), and that name is a substring of (so fuzzy-matches) this device's.
-pub fn find_connected<'a>(connected: &'a [Connected], name: &str) -> Option<&'a Connected> {
-    find_connected_for(connected, None, name)
-}
-
-pub fn find_connected_for<'a>(
-    connected: &'a [Connected],
-    guid: Option<&str>,
-    name: &str,
-) -> Option<&'a Connected> {
-    if let Some(g) = guid.map(str::trim).filter(|g| !g.is_empty())
-        && let Some(found) = connected.iter().find(|c| {
-            c.guid
-                .as_deref()
-                .is_some_and(|cg| cg.eq_ignore_ascii_case(g))
-        })
-    {
-        return Some(found);
-    }
-    connected
-        .iter()
-        .find(|c| c.name == name)
-        .or_else(|| connected.iter().find(|c| names_match(&c.name, name)))
-}
-
 /// Whether a gamepad button still drives its default (`gamepad_profile`). A pad nobody set
 /// buttons up for keeps all its defaults; once the player binds a button, only that button
 /// stops driving its default and the others go on - binding one button used to take every
@@ -2507,41 +2483,6 @@ fn preset_applies(cfg: Option<&DeviceCfg>, number: Option<usize>) -> bool {
         Some(n) => cfg.actions_of(n).is_empty(),
         None => !cfg.buttons.iter().any(|b| !b.0.is_empty()),
     }
-}
-
-/// An exact device name wins over a shorter alias elsewhere in the same OMSI file.
-fn find_device_cfg<'a>(cfg: &'a [DeviceCfg], name: &str) -> Option<&'a DeviceCfg> {
-    find_device_cfg_for(cfg, None, name)
-}
-
-fn find_device_cfg_for<'a>(
-    cfg: &'a [DeviceCfg],
-    guid: Option<&str>,
-    name: &str,
-) -> Option<&'a DeviceCfg> {
-    if let Some(g) = guid.map(str::trim).filter(|g| !g.is_empty())
-        && let Some(found) = cfg.iter().find(|d| {
-            d.guid
-                .as_deref()
-                .is_some_and(|dg| dg.eq_ignore_ascii_case(g))
-        })
-    {
-        return Some(found);
-    }
-    let compatible = |d: &&DeviceCfg| match (&d.guid, guid) {
-        (Some(dg), Some(g)) => dg.eq_ignore_ascii_case(g.trim()),
-        (Some(_), None) => false,
-        (None, _) => true,
-    };
-    let exact = normalized_device_name(name);
-    cfg.iter()
-        .filter(compatible)
-        .find(|d| !exact.is_empty() && normalized_device_name(&d.name) == exact)
-        .or_else(|| {
-            cfg.iter()
-                .filter(compatible)
-                .find(|d| names_match(&d.name, name))
-        })
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]

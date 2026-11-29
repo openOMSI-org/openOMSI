@@ -75,7 +75,8 @@ fn hot_reload_keeps_device_owner_and_ffb_runtime_state() {
     c.steer = Some(("Test wheel".into(), 0.2, 0.1, true));
     c.settled = vec![0.3, 0.4];
     let devices = std::ptr::addr_of!(c.devices);
-    c.held.event(&c.cfg, "Test wheel", 1, true, &mut c.actions);
+    c.held
+        .event(&c.cfg, None, "Test wheel", 1, true, &mut c.actions);
     let mut cfg = c.configuration();
     cfg[0].ff_invert = Some(false);
     c.install_cfg(cfg);
@@ -201,7 +202,8 @@ fn a_free_axis_steers_from_where_it_rests() {
 #[test]
 fn hot_reload_editing_suppresses_input_and_releases_once() {
     let mut c = Controllers::with_devices(no_hardware(), vec![wheel()]);
-    c.held.event(&c.cfg, "Test wheel", 0, true, &mut c.actions);
+    c.held
+        .event(&c.cfg, None, "Test wheel", 0, true, &mut c.actions);
     c.set_editing(true);
     c.set_editing(true);
     c.poll();
@@ -228,14 +230,14 @@ fn a_latching_switch_stays_in_through_the_menu_and_the_focus() {
     }];
     let mut held = HeldButtons::default();
     let mut actions = Vec::new();
-    held.event(&cfg, "Test wheel", 1, true, &mut actions);
-    held.event(&cfg, "Test wheel", 2, true, &mut actions);
+    held.event(&cfg, None, "Test wheel", 1, true, &mut actions);
+    held.event(&cfg, None, "Test wheel", 2, true, &mut actions);
     actions.clear();
     held.release_momentary(&mut actions);
     assert_eq!(actions, vec![("bus_horn".to_string(), false)]);
     actions.clear();
     // switched out later: its release and the latch's way back still come
-    held.event(&cfg, "Test wheel", 1, false, &mut actions);
+    held.event(&cfg, None, "Test wheel", 1, false, &mut actions);
     assert_eq!(actions.first(), Some(&("bus_stopbrake".to_string(), false)));
 }
 
@@ -249,7 +251,8 @@ fn a_latching_continuous_switch_stops_repeating_when_the_focus_goes() {
     };
     cfg.more = vec![(0, "gear_up".into())];
     let mut c = Controllers::with_devices(no_hardware(), vec![cfg]);
-    c.held.event(&c.cfg, "Test wheel", 0, true, &mut c.actions);
+    c.held
+        .event(&c.cfg, None, "Test wheel", 0, true, &mut c.actions);
     c.poll();
     c.poll();
     assert_eq!(c.repeating, ["retarder_up", "gear_up"]);
@@ -266,15 +269,15 @@ fn hot_reload_releases_original_held_gear_and_does_not_press_new_binding() {
     let mut held = HeldButtons::default();
     let mut cfg = vec![wheel()];
     let mut actions = Vec::new();
-    held.event(&cfg, "Test wheel", 1, true, &mut actions);
+    held.event(&cfg, None, "Test wheel", 1, true, &mut actions);
     cfg[0].buttons[1].0 = "horn".into();
     held.release(&mut actions);
-    held.event(&cfg, "Test wheel", 1, false, &mut actions);
+    held.event(&cfg, None, "Test wheel", 1, false, &mut actions);
     assert_eq!(
         actions,
         vec![("kw_s_1_fest".into(), true), ("kw_s_1_fest".into(), false)]
     );
-    held.event(&cfg, "Test wheel", 1, true, &mut actions);
+    held.event(&cfg, None, "Test wheel", 1, true, &mut actions);
     assert_eq!(actions.last(), Some(&("horn".into(), true)));
 }
 
@@ -283,10 +286,10 @@ fn hot_reload_does_not_toggle_latching_switch_on_menu_entry() {
     let mut held = HeldButtons::default();
     let cfg = vec![wheel()];
     let mut actions = Vec::new();
-    held.event(&cfg, "Test wheel", 2, true, &mut actions);
-    held.event(&cfg, "Test wheel", 2, true, &mut actions); // duplicate down
+    held.event(&cfg, None, "Test wheel", 2, true, &mut actions);
+    held.event(&cfg, None, "Test wheel", 2, true, &mut actions); // duplicate down
     held.release(&mut actions);
-    held.event(&cfg, "Test wheel", 2, false, &mut actions);
+    held.event(&cfg, None, "Test wheel", 2, false, &mut actions);
     assert_eq!(
         actions,
         vec![
@@ -295,8 +298,8 @@ fn hot_reload_does_not_toggle_latching_switch_on_menu_entry() {
         ]
     );
     // A physical release during driving still performs the existing latching behaviour.
-    held.event(&cfg, "Test wheel", 2, true, &mut actions);
-    held.event(&cfg, "Test wheel", 2, false, &mut actions);
+    held.event(&cfg, None, "Test wheel", 2, true, &mut actions);
+    held.event(&cfg, None, "Test wheel", 2, false, &mut actions);
     assert_eq!(actions.len(), 6);
 }
 
@@ -305,9 +308,9 @@ fn hot_reload_release_uses_mapping_at_press_even_after_external_change() {
     let mut held = HeldButtons::default();
     let mut cfg = vec![wheel()];
     let mut actions = Vec::new();
-    held.event(&cfg, "Test wheel", 0, true, &mut actions);
+    held.event(&cfg, None, "Test wheel", 0, true, &mut actions);
     cfg[0].buttons[0].0 = "door".into();
-    held.event(&cfg, "Test wheel", 0, false, &mut actions);
+    held.event(&cfg, None, "Test wheel", 0, false, &mut actions);
     assert_eq!(actions, vec![("horn".into(), true), ("horn".into(), false)]);
 }
 
