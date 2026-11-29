@@ -249,6 +249,11 @@ impl VehicleInstance {
     pub fn update(&mut self, dt: f32) {
         self.host.clock.advance(dt);
         self.step_physics(dt);
+        let rot = self.body_rotation();
+        let (yaw, pitch, roll) = glam::Quat::from_mat4(&rot).to_euler(glam::EulerRot::ZXY);
+        self.host.vehicle_angles = [roll, pitch, yaw];
+        let fwd = rot.transform_vector3(glam::Vec3::Y);
+        self.host.road_gradient = fwd.z.atan2(fwd.truncate().length().max(1e-6));
         self.update_ground_probe();
         self.run_collision_trigger();
         self.update_dirt(dt);

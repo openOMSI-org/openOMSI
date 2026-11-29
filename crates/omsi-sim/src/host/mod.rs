@@ -66,6 +66,10 @@ pub struct VehicleHost {
     pub temperature: f32,
     pub abs_humidity: f32,
     pub sun_alt: f32,
+    /// Vehicle orientation `[roll, pitch, yaw]` (rad) and longitudinal road gradient angle
+    /// (rad), updated each frame by `VehicleInstance::update`.
+    pub vehicle_angles: [f32; 3],
+    pub road_gradient: f32,
     /// Last collision: position (vehicle frame, m) and energy (kJ), for the coll_* sysvars.
     /// The energy is this frame's crash: the vehicle clears it once its `collision` block
     /// has run.
@@ -252,6 +256,11 @@ callbacks! {
     GetArrBusTimeDiff = "getarrbustimediff",
     GetRadioName = "getradioname",
     GetRadioSong = "getradiosong",
+    GetRoll = "getroll",
+    GetPitch = "getpitch",
+    GetYaw = "getyaw",
+    GetRoadGradientPercent = "getroadgradientpercent",
+    GetRoadGradientAngle = "getroadgradientangle",
 }
 
 /// The weather's air temperature and humidity (bits of two f32), known before any vehicle
@@ -409,6 +418,8 @@ impl VehicleHost {
             temperature: self.temperature,
             abs_humidity: self.abs_humidity,
             sun_alt: self.sun_alt,
+            vehicle_angles: self.vehicle_angles,
+            road_gradient: self.road_gradient,
             wear_lifespan: self.wear_lifespan,
             humans_on_path_link: self.humans_on_path_link.clone(),
             humans_on_seat: self.humans_on_seat.clone(),
@@ -499,6 +510,16 @@ impl VehicleHost {
             SysVar::WearLifespan => self.wear_lifespan,
             SysVar::AutoClutch => self.auto_clutch,
             SysVar::SunAlt => self.sun_alt,
+            SysVar::WindSpd => self.wind.truncate().length() * 3.6,
+            SysVar::WindDir => {
+                let w = self.wind.truncate();
+                if w.length_squared() < 1e-8 {
+                    0.0
+                } else {
+                    w.x.atan2(w.y).to_degrees().rem_euclid(360.0)
+                }
+            }
+            SysVar::DirectionalLight => self.sun_alt.to_radians().sin().clamp(0.0, 1.0),
         }
     }
 
@@ -896,6 +917,33 @@ mod tests {
         assert_eq!(h.falling_precip(), 0.0);
         h.precip_type = 2.0;
         assert_eq!(h.falling_precip(), 0.125);
+    }
+
+    #[test]
+    fn wind_directional_light_and_orientation_macros_report_expected_values() {
+        let mut h = VehicleHost::default();
+        h.wind = glam::Vec3::new(10.0, 0.0, 0.0);
+        h.sun_alt = 30.0;
+        h.vehicle_angles = [0.1, -0.05, 1.5];
+        h.road_gradient = 0.05;
+        assert!((h.read_sys_var(SysVar::WindSpd) - 36.0).abs() < 1e-4);
+        assert!((h.read_sys_var(SysVar::WindDir) - 90.0).abs() < 1e-4);
+        assert!((h.read_sys_var(SysVar::DirectionalLight) - 0.5).abs() < 1e-4);
+
+        let mut stacks = omsi_script::Stacks::new();
+        for (cb, expected) in [
+            ("getroll", 0.1f32),
+            ("getpitch", -0.05),
+            ("getyaw", 1.5),
+            ("getroadgradientangle", 0.05),
+            ("getroadgradientpercent", 0.05f32.tan() * 100.0),
+        ] {
+            stacks.push(0.0);
+            let id = omsi_script::NameId::default();
+            omsi_script::Host::call(&mut h, cb, id, &mut stacks);
+            let got = stacks.pop();
+            assert!((got - expected).abs() < 1e-4, "{cb}: {got} != {expected}");
+        }
     }
 
     /// `"" (T.F.x)` fires the entry again with the file it has and `" " (T.F.x)` stops and
