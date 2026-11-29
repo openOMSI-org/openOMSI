@@ -714,6 +714,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "detailed_trees" => s.detailed_trees,
         "road_snow" => s.road_snow,
         "procedural_dirt" => s.procedural_dirt,
+        "tyre_dust" => s.tyre_dust,
         "mirror_hud_every_frame" => s.mirror_hud_every_frame,
         "mirror_shadows" => s.mirror_shadows,
         "mirror_particles" => s.mirror_particles,
@@ -1188,6 +1189,10 @@ fn toggle_set_graphics_and_controls(
         "procedural_dirt" => {
             app.settings.procedural_dirt = on;
             Some(("procedural_dirt", bit))
+        }
+        "tyre_dust" => {
+            app.settings.tyre_dust = on;
+            Some(("tyre_dust", bit))
         }
         "road_snow" => {
             app.settings.road_snow = on;

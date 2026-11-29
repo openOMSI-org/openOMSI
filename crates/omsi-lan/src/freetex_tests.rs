@@ -261,9 +261,8 @@ fn matching_file_and_pixels_sha_skip_pixels_but_same_name_different_file_does_no
             has_alpha: true,
         }))
     };
-    // Loss and retransmission have their own test; here the file/pixel SHA decision is
-    // what matters, so keep the transfer deterministic on a busy runner.
     let mut pair = Pair::new();
+    pair.lossy = true;
     pair.sa.local.images = vec![Some(data())];
     pair.sb.local.images = vec![Some(data())];
     pair.sa.local.paths = vec![Some(a.clone())];

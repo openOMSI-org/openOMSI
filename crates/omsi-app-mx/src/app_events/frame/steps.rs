@@ -611,7 +611,10 @@ pub(crate) fn throw_spray(
             };
         }
         let mut w = puddles::water_at(x, y, world.wet_road_at(x, y, wetness));
-        w.dust = puddles::dry_dust_of(world.surface_under(DVec3::new(x, y, z)), wetness);
+        // (only a dry surface can throw dust, so a wet frame needs no lookup)
+        if wetness < 0.15 {
+            w.dust = puddles::dry_dust_of(world.surface_under(DVec3::new(x, y, z)), wetness);
+        }
         w
     });
 }

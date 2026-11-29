@@ -55,29 +55,58 @@ impl App {
     }
 }
 
+fn dusty_surface(surface: u8) -> bool {
+    matches!(surface, 3 | 4 | 5)
+}
+
+/// The player's wheel surfaces come from its scripts (`Axle_SurfaceID_`).
 fn has_dusty_tyre(v: &omsi_sim::VehicleInstance) -> bool {
     v.rigid
         .as_ref()
-        .is_some_and(|r| r.wheels.iter().any(|w| matches!(w.surface, 3 | 4 | 5 | 12)))
+        .is_some_and(|r| r.wheels.iter().any(|w| dusty_surface(w.surface)))
+}
+
+/// Other vehicles' surfaces are read from the world under their wheels: only the
+/// player's bus is told its `Axle_SurfaceID_` variables.
+fn has_dusty_tyre_under(world: &omsi_scene::World, v: &omsi_sim::VehicleInstance) -> bool {
+    let Some(rb) = v.rigid.as_ref() else {
+        return false;
+    };
+    let rot = v.body_rotation();
+    rb.wheels.iter().any(|wh| {
+        let hub = v.position + rot.transform_vector3(wh.attach).as_dvec3();
+        let contact = DVec3::new(
+            hub.x,
+            hub.y,
+            if wh.ground_seen {
+                wh.ground_z
+            } else {
+                hub.z - wh.radius as f64
+            },
+        );
+        world.surface_under(contact).is_some_and(dusty_surface)
+    })
 }
 
 /// The gate over vehicles already gathered: the player's bus needs some spray quality, the
 /// AI cars and other players' buses need the full one. Kept apart from the frame's types so
-/// the wheel surfaces and both thresholds can be tested directly.
+/// the surface sources and both thresholds can be tested directly.
 fn any_dusty_tyre_in<'a>(
     player: Option<&'a omsi_sim::VehicleInstance>,
     traffic: impl IntoIterator<Item = &'a omsi_sim::VehicleInstance>,
     remotes: impl IntoIterator<Item = &'a omsi_sim::VehicleInstance>,
     rain_quality: u8,
+    under: impl Fn(&omsi_sim::VehicleInstance) -> bool,
 ) -> bool {
     player
         .filter(|_| rain_quality > 0)
         .is_some_and(has_dusty_tyre)
         || (rain_quality >= 2
-            && (traffic.into_iter().any(has_dusty_tyre) || remotes.into_iter().any(has_dusty_tyre)))
+            && (traffic.into_iter().any(|v| under(v)) || remotes.into_iter().any(|v| under(v))))
 }
 
 fn any_dusty_tyre(
+    world: &omsi_scene::World,
     player: Option<&Player>,
     traffic: Option<&traffic::Traffic>,
     remotes: &lan::LanGame,
@@ -90,6 +119,7 @@ fn any_dusty_tyre(
             .flat_map(|t| t.cars.iter().map(|c| &c.vehicle)),
         remotes.remotes.values().map(|r| r.vehicle()),
         rain_quality,
+        |v| has_dusty_tyre_under(world, v),
     )
 }
 
@@ -239,9 +269,11 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             if !(wt.snow || wt.snow_on_road || kind == 2) {
                 omsi_sim::particles::set_road_water(Some(puddles::road_water_hook(w, wetness)));
             }
-            let dry_dirt = !(wt.snow || wt.snow_on_road || kind == 2)
+            let dry_dirt = cx.common.settings.tyre_dust
+                && !(wt.snow || wt.snow_on_road || kind == 2)
                 && wetness < 0.15
                 && any_dusty_tyre(
+                    w,
                     cx.player.player.as_ref(),
                     cx.traffic.traffic.as_ref(),
                     &cx.net.remotes,

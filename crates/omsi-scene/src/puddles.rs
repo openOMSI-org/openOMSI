@@ -76,15 +76,14 @@ pub fn water_at(x: f64, y: f64, wet_road: f32) -> Water {
     }
 }
 
-/// How much dry dust a tyre throws up on an OMSI `[surface]` id (3 dirt, 4 grass, 5 gravel,
-/// 12 loose dirt/sand) when the road is dry (`wetness < 0.15`).
+/// How much dry dust a tyre throws up on an OMSI `[surface]` id (3 dirt, 4 grass,
+/// 5 gravel) when the road is dry (`wetness < 0.15`).
 pub fn dry_dust_of(surface: Option<u8>, wetness: f32) -> f32 {
     if wetness >= 0.15 {
         return 0.0;
     }
     let base = match surface {
         Some(3) => 1.0,
-        Some(12) => 0.85,
         Some(5) => 0.7,
         Some(4) => 0.45,
         _ => 0.0,
@@ -1267,7 +1266,7 @@ mod tests {
 
     #[test]
     fn dry_dust_only_classifies_loose_surfaces() {
-        for (surface, strength) in [(3, 1.0), (4, 0.45), (5, 0.7), (12, 0.85)] {
+        for (surface, strength) in [(3, 1.0), (4, 0.45), (5, 0.7)] {
             assert_eq!(
                 dry_dust_of(Some(surface), 0.0),
                 strength,
@@ -1279,7 +1278,7 @@ mod tests {
 
     #[test]
     fn dry_dust_ignores_asphalt_and_snow() {
-        for surface in [0, 1, 2, 6, 7] {
+        for surface in [0, 1, 2, 6, 7, 12] {
             assert_eq!(
                 dry_dust_of(Some(surface), 0.0),
                 0.0,
@@ -1292,7 +1291,7 @@ mod tests {
 
     #[test]
     fn dry_dirt_surfaces_kick_up_a_dust_cloud() {
-        for id in [3, 4, 5, 12] {
+        for id in [3, 4, 5] {
             assert!(
                 dry_dust_of(Some(id), 0.0) > 0.0,
                 "surface {id} should be dusty"
