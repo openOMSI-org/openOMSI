@@ -53,6 +53,8 @@ pub(crate) enum ListKind {
     Tours(String, Option<(String, usize, usize)>),
     Drivers,
     Numbers,
+    /// The map's `registrations.txt`, including its blank plates (#1751).
+    Plates,
     Liveries,
     Streets,
     /// The vehicles placed in the world, to take the wheel of one of them (#2026).
@@ -1177,6 +1179,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 out.push((tr("This bus has no list of fleet numbers"), "back".into()));
             }
         }
+        ListKind::Plates => out = plate_rows(app),
         ListKind::Liveries => out.extend(app.player.iter().flat_map(|p| {
             liveries::items(
                 p.vehicle.host.paint_scheme.flatten(),
@@ -1211,6 +1214,28 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         out.insert(0, (label, "search".into()));
     }
     out.push((tr("Back"), "back".into()));
+    out
+}
+
+/// The map's registrations as chooser lines, with a blank one labelled so it can be picked.
+fn plate_rows(app: &App) -> Vec<(String, String)> {
+    let tr = |t: &str| omsi_ui::tr(t).into_owned();
+    let mut out = Vec::new();
+    if let Some(w) = app.world.as_deref() {
+        for reg in w.registrations() {
+            out.push((
+                if reg.is_empty() {
+                    tr("Blank plate")
+                } else {
+                    reg.clone()
+                },
+                format!("plate\u{1}{reg}"),
+            ));
+        }
+    }
+    if out.is_empty() {
+        out.push((tr("This map has no number plates"), "back".into()));
+    }
     out
 }
 
@@ -1447,6 +1472,7 @@ pub(crate) fn menu_extras(
         }
         ListKind::Drivers => (MenuKind::List, head("Driver..."), None),
         ListKind::Numbers => (MenuKind::List, head("Fleet number..."), None),
+        ListKind::Plates => (MenuKind::List, head("Number plate..."), None),
         ListKind::Liveries => (MenuKind::List, head("Livery..."), None),
         ListKind::Streets => (MenuKind::List, head("Find a street..."), None),
         ListKind::SwitchTo => (MenuKind::List, head("Drive another vehicle..."), None),
@@ -1905,7 +1931,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         ListKind::Streets => show_street(app, arg),
         ListKind::Numbers => {
             if let (Some((n, reg)), Some(p)) = (arg.split_once('\u{1}'), app.player.as_mut()) {
-                set_identity_to_player_vehicle(p, n, Some(reg));
+                set_identity_to_player_vehicle(p, n, (!reg.is_empty()).then_some(reg));
                 app.service_msg = Some((
                     omsi_ui::i18n::tr_fill("Fleet number {n}", &[("{n}", &n)]),
                     3.0,
@@ -1913,12 +1939,18 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
             None
         }
+        ListKind::Plates => {
+            if let (Some(reg), Some(p)) = (action.strip_prefix("plate\u{1}"), app.player.as_mut()) {
+                set_identity_to_player_vehicle(p, "", Some(reg));
+            }
+            None
+        }
     }
 }
 
-/// Updates the fleet number and license plate of the player vehicle
-/// If `number` or `ident` is empty, leaves it unchanged; if `ident` is None, automatically
-/// generates a plate based on the number.
+/// Updates the fleet number and license plate of the player vehicle.
+/// An empty `number` leaves it unchanged; `ident` None generates one from the number, while
+/// Some("") writes an empty plate (#1751).
 pub(crate) fn set_identity_to_player_vehicle(
     p: &mut crate::player::Player,
     number: &str,
@@ -1930,14 +1962,12 @@ pub(crate) fn set_identity_to_player_vehicle(
             v.state.str_vars[i as usize] = number.to_string();
         }
     }
-    let ident = match ident {
-        Some(id) => id,
-        None => &v.ty.def.chosen_plate_of_number(&v.number()),
+    let plate = match ident {
+        Some(id) => id.to_string(),
+        None => v.ty.def.chosen_plate_of_number(&v.number()),
     };
-    if !ident.is_empty() {
-        if let Some(i) = v.ty.program.str_var("ident") {
-            v.state.str_vars[i as usize] = ident.to_string();
-        }
+    if let Some(i) = v.ty.program.str_var("ident") {
+        v.state.str_vars[i as usize] = plate;
     }
 }
 

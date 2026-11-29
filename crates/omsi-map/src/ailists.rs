@@ -426,6 +426,14 @@ pub fn load_list(path: &Path) -> Vec<String> {
     }
 }
 
+/// The registrations of `registrations.txt`: blank lines are kept as empty plates (#1751).
+pub fn load_registrations(path: &Path) -> Vec<String> {
+    match CfgFile::read(path) {
+        Ok(f) => f.lines.iter().map(|l| l.trim().to_string()).collect(),
+        Err(_) => Vec::new(),
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct UnschedGroup {
     pub name: String,
@@ -779,6 +787,16 @@ mod tests {
                 chrono(&overlay, "Shared")
             ]
         );
+    }
+
+    #[test]
+    fn registrations_keep_blank_lines_as_empty_plates() {
+        let dir = std::env::temp_dir().join(format!("omsi-registrations-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("registrations.txt");
+        std::fs::write(&path, "AB 123\r\n   \r\nCD 456\r\n").unwrap();
+        assert_eq!(load_registrations(&path), ["AB 123", "", "CD 456"]);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

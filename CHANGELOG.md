@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
+  is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
+  plate empty, as in OMSI
+  ([#1751](https://github.com/openOMSI-org/openOMSI/issues/1751)).
 - **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
   through one uniform bind group at a dynamic offset, not through a buffer view for every row,
   so a large map with many AI vehicles keeps rendering
