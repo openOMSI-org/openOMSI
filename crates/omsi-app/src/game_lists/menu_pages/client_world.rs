@@ -17,10 +17,10 @@ pub(super) fn add_server_world_rows(
     );
     time.push((
         row(
-            "Server clock",
+            "Current time",
             'i',
             &timestamp,
-            "Synchronized from the host",
+            "In a LAN session the host sets the clock",
             None,
         ),
         "noop".into(),
@@ -28,10 +28,10 @@ pub(super) fn add_server_world_rows(
     if let Some(w) = app.session.weather.as_ref() {
         weather.push((
             row(
-                "Server weather",
+                "Current weather",
                 'i',
                 &w.name,
-                "Read-only shared weather",
+                "In a LAN session the host sets the weather",
                 None,
             ),
             "noop".into(),
@@ -48,7 +48,7 @@ pub(super) fn add_server_world_rows(
                         (w.precip[1] / 255.0).clamp(0.0, 1.0) * 100.0
                     }
                 ),
-                "Host rain or snow",
+                "In a LAN session the host sets the weather",
                 None,
             ),
             "noop".into(),
@@ -58,17 +58,27 @@ pub(super) fn add_server_world_rows(
                 "Temperature",
                 'i',
                 &format!("{:.1} °C", w.temp.0),
-                "Host temperature",
+                "In a LAN session the host sets the weather",
                 None,
             ),
             "noop".into(),
         ));
         climate.push((
             row(
-                "Wind",
+                "Wind speed",
                 'i',
-                &format!("{:.1} m/s, {:.0}°", w.wind.1, w.wind.0.rem_euclid(360.0)),
-                "Host wind",
+                &format!("{:.1} m/s", w.wind.1),
+                "In a LAN session the host sets the weather",
+                None,
+            ),
+            "noop".into(),
+        ));
+        climate.push((
+            row(
+                "Wind direction",
+                'i',
+                &format!("{:.0}°", w.wind.0.rem_euclid(360.0)),
+                "In a LAN session the host sets the weather",
                 None,
             ),
             "noop".into(),
