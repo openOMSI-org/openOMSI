@@ -59,6 +59,8 @@ _version: 2
   en: "Smooth mouse steering (off: the wheel follows the cursor at once, as in OMSI)"
 "Road texture vibration":
   en: "Road texture vibration"
+"Impact vibration":
+  en: "Impact vibration"
 "Engine vibration":
   en: "Engine vibration"
 "Vibration fade-out":
@@ -5141,12 +5143,18 @@ _version: 2
   en: "The vehicle did not load cleanly: {n} errors, {w} warnings"
 "log lines":
   en: "log lines"
+"heaviest mesh":
+  en: "heaviest mesh"
+"heaviest texture":
+  en: "heaviest texture"
 "materials":
   en: "materials"
 "meshes":
   en: "meshes"
 "missing":
   en: "missing"
+"most materials":
+  en: "most materials"
 "paint schemes":
   en: "paint schemes"
 "parts":
@@ -5155,6 +5163,8 @@ _version: 2
   en: "script variables"
 "textures":
   en: "textures"
+"triangles":
+  en: "triangles"
 "warnings":
   en: "warnings"
 "Launcher layout":
