@@ -293,7 +293,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (162801, 3523401875155055001));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (147200, 11551089295268822042)
+            (148887, 13969208724975408301)
         );
     }
 }
