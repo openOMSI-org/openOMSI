@@ -361,7 +361,12 @@ impl PeopleSim {
                     Some(d) if self.stop_targets.is_some() && !free => d.share_of(id),
                     _ => 1.0,
                 };
-                let w = (self.focused_density() * mean * s.factor * served * share)
+                let density = if self.players_only {
+                    self.focused_density()
+                } else {
+                    self.density.max(0.0)
+                };
+                let w = (density * mean * s.factor * served * share)
                     .round()
                     .max(0.0) as usize;
                 forced.unwrap_or(w).min(s.spots.len())
