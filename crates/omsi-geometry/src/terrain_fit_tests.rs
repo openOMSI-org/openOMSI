@@ -666,6 +666,68 @@ fn road_constraint_keeps_ground_under_a_bridge_and_blends_outside_its_rim() {
     );
 }
 
+/// A road strip along `c` with these (offset, height) points across it, 40 stations long.
+fn road_strip(c: &SplineCurve, xs: &[(f64, f64)]) -> MeshData {
+    let mut m = MeshData::default();
+    let k = xs.len() as u32;
+    for i in 0..=40 {
+        for &(x, z) in xs {
+            m.positions
+                .push(c.offset_point(i as f64 * c.length / 40.0, x, z).as_vec3());
+        }
+        if i > 0 {
+            for j in 0..k - 1 {
+                let a = (i - 1) * k + j;
+                m.indices.extend([a, a + k, a + 1, a + 1, a + k, a + k + 1]);
+            }
+        }
+    }
+    m
+}
+
+#[test]
+fn ground_past_a_segment_joint_stays_under_the_road_in_a_curved_trough() {
+    // A road of four aligned segments in a bend, laid 0.3-0.7 m under the saved ground.
+    // Past the joint of two segments a point beside the road's edge was weighed by its
+    // distance to the end of the segment before it (moved back onto that end), almost
+    // nothing: that end's fade, near zero there, won over the next segment's rim and the
+    // ground stood at the saved height - a spike over the road at every joint.
+    let across: &[(f64, f64)] = &[(-3.5, 0.0), (0.0, 0.05), (3.45, 0.0)];
+    let mut text = "[texture]\na.bmp\n[profile]\n0\n".to_string();
+    for (x, z) in across {
+        text.push_str(&format!("[profilepnt]\n{x}\n{z}\n0\n0\n"));
+    }
+    let def = Spline::parse(&omsi_cfg::CfgFile::from_str("road.sli", &text));
+    let mut start = DVec3::new(60.0, 100.0, -0.3);
+    let mut heading = 37.0;
+    let (mut profiles, mut roads) = (Vec::new(), Vec::new());
+    for _ in 0..4 {
+        let mut c = curve(start.to_array(), heading, 45.0);
+        c.grad_start = -0.5;
+        c.grad_end = -0.5;
+        profiles.push(test_profile(&def, &c, false, 1, DVec3::ZERO));
+        roads.push(road_strip(&c, across));
+        start = c.point_at(c.length);
+        heading = c.heading_at(c.length);
+    }
+    let profiles: Vec<_> = profiles.iter().map(|p| (p, DVec3::ZERO)).collect();
+    let ceilings: Vec<_> = roads.iter().map(|m| (m, DVec3::ZERO)).collect();
+    let fitted = build_fitted_terrain_mesh_with_roads(&ground(), &profiles, &[], &ceilings);
+    closed_tile(&fitted);
+    for road in &roads {
+        for t in road.indices.chunks_exact(3) {
+            let [a, b, c] = [0, 1, 2].map(|i| road.positions[t[i] as usize].as_dvec3());
+            for i in 0..=8 {
+                for j in 0..=(8 - i) {
+                    let p = a + (b - a) * (i as f64 / 8.0) + (c - a) * (j as f64 / 8.0);
+                    let over = sample(&fitted, p.x, p.y) - p.z;
+                    assert!(over < 0.01, "ground {over:.3} m over the road at {p:?}");
+                }
+            }
+        }
+    }
+}
+
 /// Synthetic load/mesh-size comparison; no original map content is required.
 #[test]
 #[ignore = "opt-in release performance measurement"]
