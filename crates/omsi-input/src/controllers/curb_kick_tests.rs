@@ -120,7 +120,7 @@ fn curb_kick_ignores_wheels_that_do_not_steer() {
 
     // In a mixed frame only the steered wheel's hit reaches the wheel.
     body.wheel_impacts.push(curb_impact(1, 0.2, -glam::Vec3::X));
-    let expected: f32 = ((0.2 - 0.04) / 0.8).sqrt();
+    let expected = ((0.2f32 - 0.04) / 0.8).sqrt();
     let kick = ctl.curb_kick(Some(&body));
     assert!((kick - expected).abs() < 1e-6, "{kick} against {expected}");
 }
@@ -129,7 +129,7 @@ fn curb_kick_ignores_wheels_that_do_not_steer() {
 fn curb_kick_adds_the_steered_impacts_and_clamps_the_sum() {
     let ctl = curb_test_controller();
     let mut body = curb_test_body();
-    let one: f32 = ((0.2 - 0.04) / 0.8).sqrt();
+    let one = ((0.2f32 - 0.04) / 0.8).sqrt();
 
     body.wheel_impacts = vec![curb_impact(0, 0.2, -glam::Vec3::X)];
     let first = ctl.curb_kick(Some(&body));
