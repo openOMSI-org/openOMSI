@@ -285,24 +285,25 @@ impl Controllers {
     /// curb (-1..1: positive pushes the wheel right, negative left), scaled by impact speed
     /// and contact angle even at low crawling speeds (3-4 km/h).
     pub fn curb_kick(&self, body: Option<&omsi_sim::rigid::RigidBody>) -> f32 {
-        let Some(body) = body else {
+        let Some(body) = body.filter(|b| !b.wheel_impacts.is_empty()) else {
             return 0.0;
         };
-        let steered: Vec<bool> = body.wheels.iter().map(|w| w.steered).collect();
-        curb_kick_for(body.orientation, &steered, &body.wheel_impacts)
+        curb_kick_for(body.orientation, &body.wheel_impacts, |i| {
+            body.wheels.get(i).is_some_and(|w| w.steered)
+        })
     }
 }
 
 pub(super) fn curb_kick_for(
     orientation: glam::Quat,
-    steered_wheels: &[bool],
     impacts: &[omsi_sim::rigid::Impact],
+    is_steered: impl Fn(usize) -> bool,
 ) -> f32 {
     let body_right = orientation * glam::Vec3::X;
     impacts
         .iter()
         .filter_map(|hit| {
-            if !steered_wheels.get(hit.obstacle).copied().unwrap_or(false) {
+            if !is_steered(hit.obstacle) {
                 return None;
             }
             // `hit.push` points into the obstacle; `-hit.push` pushes the tyre back out.
@@ -584,10 +585,14 @@ pub(super) fn tuned_wheel_force(
     };
     *smoothed = steering;
     let curb = f.curb_kick.clamp(-1.0, 1.0) * 0.65;
+    let steer = if curb == 0.0 {
+        steering
+    } else {
+        steering + curb
+    };
     let micro = f.micro.clamp(-1.0, 1.0);
-    ((steering + curb) * k_springs.clamp(0.0, 2.0)
-        + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
-    .clamp(-1.0, 1.0)
+    (steer * k_springs.clamp(0.0, 2.0) + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
+        .clamp(-1.0, 1.0)
 }
 
 #[cfg(test)]

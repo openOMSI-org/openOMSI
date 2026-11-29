@@ -1360,7 +1360,7 @@ fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
         push: glam::Vec3::X,
     }];
     assert_eq!(
-        super::curb_kick_for(glam::Quat::IDENTITY, &steered, &rear_only),
+        super::curb_kick_for(glam::Quat::IDENTITY, &rear_only, |i| steered[i]),
         0.0
     );
 
@@ -1373,7 +1373,7 @@ fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
         broke: false,
         push: glam::Vec3::X,
     }];
-    let right_kick = super::curb_kick_for(glam::Quat::IDENTITY, &steered, &front_hit);
+    let right_kick = super::curb_kick_for(glam::Quat::IDENTITY, &front_hit, |i| steered[i]);
     assert!(
         right_kick < -0.8,
         "expected strong left kick, got {right_kick}"
@@ -1381,7 +1381,7 @@ fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
 
     // Left-side curb pushes the front wheel right (positive).
     front_hit[0].push = -glam::Vec3::X;
-    let left_kick = super::curb_kick_for(glam::Quat::IDENTITY, &steered, &front_hit);
+    let left_kick = super::curb_kick_for(glam::Quat::IDENTITY, &front_hit, |i| steered[i]);
     assert!(
         left_kick > 0.8,
         "expected strong right kick, got {left_kick}"
