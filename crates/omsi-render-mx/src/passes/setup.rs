@@ -776,6 +776,7 @@ impl Renderer {
                 lighting.road_glare.clamp(0.0, 2.0),
                 lighting.air_temp.clamp(-40.0, 45.0),
             ],
+            glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
         };
         self.queue
@@ -867,6 +868,17 @@ impl Renderer {
             && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
         (vp_mat, cu, probe_redraw)
     }
+}
+
+/// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
+/// panes, and how far its defroster has cleared the windscreen.
+fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
+    [
+        lighting.glass_frost.clamp(0.0, 1.0),
+        lighting.glass_defrost.clamp(0.0, 1.0),
+        0.0,
+        0.0,
+    ]
 }
 
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot

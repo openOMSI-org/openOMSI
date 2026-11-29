@@ -111,7 +111,7 @@ impl Offscreen<'_> {
             Some(world),
             driven,
             driven,
-            cabin_air.appearance(),
+            cabin_air,
             settings,
             args.drive.unwrap_or(0.0) + service_seconds as f32,
             sky,

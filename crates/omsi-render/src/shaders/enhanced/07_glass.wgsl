@@ -28,7 +28,8 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
     let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab);
-    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001) {
+    let frost = glass_frost_at(in);
+    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
     }
     let pre = enh.exposure.x;
@@ -111,6 +112,12 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     // soft shadows, not sharp lenses.
     if (in_cab) {
         a = a * (1.0 - 0.5 * glass_condensation(in.world, g.out));
+    }
+    if (frost > 0.001) {
+        // Ice over the drops and the condensation: the same pale sheet, already metered for
+        // the enhanced picture, closing over the pane the thicker it grows.
+        let f = clamp(frost, 0.0, 1.0);
+        return vec4<f32>(mix(col, glass_frost_color(f) * pre, f), a + f * (1.0 - a));
     }
     return vec4<f32>(col, a);
 }

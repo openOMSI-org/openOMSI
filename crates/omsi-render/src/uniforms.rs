@@ -79,6 +79,9 @@ pub(crate) struct CameraUniform {
     /// z: Enhanced road sunlight glare strength, default 1.
     /// w: the air's temperature (degC, `Lighting::air_temp`): the wet panes' film.
     pub(crate) lod: [f32; 4],
+    /// x frost on the player's bus's panes (0..1), y how far its defroster has cleared the
+    /// windscreen (0..1); drawn on the same metric pane frame as the rain drops.
+    pub(crate) glass: [f32; 4],
     /// The classic picture's headlight, Omsi.exe's one Direct3D spot light (the player's
     /// `[spotlight]`, see the scene shader's `classic_spot`): [0] xyz where its light leaves
     /// from (render-origin relative), w its declared range (0: none); [1] xyz its direction,

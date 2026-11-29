@@ -38,7 +38,7 @@ pub(super) fn lighting(
         cx.world.world.as_deref(),
         inside,
         cx.player.player.as_ref().map(|p| &p.vehicle),
-        cx.weather.cabin_air.appearance(),
+        &cx.weather.cabin_air,
         cx.common.settings,
         cx.clock.clock.run_time as f32,
         &*cx.weather.sky,
