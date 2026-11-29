@@ -97,6 +97,38 @@ fn vehicle_and_world_entries_open_the_same_combined_settings_list() {
 }
 
 #[test]
+fn combined_settings_keep_vehicle_display_and_time_format_preferences() {
+    let args = Args::parse_from(["openomsi"]);
+    let app = crate::assemble_app(args, crate::settings::Settings::default());
+
+    let (world_pages, _) =
+        crate::game_lists::page_titles(&app, &crate::game_lists::ListKind::World(0))
+            .expect("combined vehicle and world settings have pages");
+    let display_page = world_pages
+        .iter()
+        .position(|title| title == "Display and driver")
+        .expect("main's vehicle display page remains in the combined settings");
+    let display_rows =
+        crate::game_lists::items(&app, &crate::game_lists::ListKind::World(display_page));
+    assert!(!display_rows.is_empty());
+
+    let (option_pages, _) =
+        crate::game_lists::page_titles(&app, &crate::game_lists::ListKind::Options(0))
+            .expect("game settings have pages");
+    let interface_page = option_pages
+        .iter()
+        .position(|title| title == "Interface")
+        .expect("the interface settings page exists");
+    let interface_rows =
+        crate::game_lists::items(&app, &crate::game_lists::ListKind::Options(interface_page));
+    assert!(
+        interface_rows
+            .iter()
+            .any(|(_, action)| action == "sel time_format")
+    );
+}
+
+#[test]
 fn vehicle_selection_back_returns_to_combined_vehicle_and_world_settings() {
     let args = Args::parse_from(["openomsi"]);
     let mut app = crate::assemble_app(args, crate::settings::Settings::default());

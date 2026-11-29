@@ -27,6 +27,7 @@ pub mod map_uses;
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
+pub mod plugin_settings;
 pub mod plugins;
 pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
@@ -862,19 +863,27 @@ fn watch_inbox(content: &Path) -> Vec<String> {
     let seen = guard.get_or_insert_with(Default::default);
     let waiting_dir = content.join("Mods").join(install::WAITING);
     let items = inbox_entries(content);
-    seen.retain(|p, _| items.contains(p) || (p.starts_with(&waiting_dir) && p.exists()));
+    // On installs with many packages, linear contains() made this a quadratic
+    // scan on every launcher poll. Keep the membership test O(1).
+    let present: std::collections::HashSet<&PathBuf> = items.iter().collect();
+    seen.retain(|p, _| present.contains(p) || (p.starts_with(&waiting_dir) && p.exists()));
     for p in items {
         if install::is_busy(&p) {
             continue;
         }
         let now = std::time::Instant::now();
-        if seen
-            .get(&p)
-            .map(|s| {
-                s.started && now.duration_since(s.checked) < std::time::Duration::from_secs(30)
-            })
-            .unwrap_or(false)
-        {
+        // Reading every file in a large mod tree for *every* UI poll consumed CPU
+        // and storage bandwidth while the package was still being copied. Check a
+        // growing package at most once per second; completed installs retain their
+        // existing 30-second recheck. The two-second stable-size requirement stays.
+        if seen.get(&p).is_some_and(|s| {
+            now.duration_since(s.checked)
+                < if s.started {
+                    std::time::Duration::from_secs(30)
+                } else {
+                    std::time::Duration::from_secs(1)
+                }
+        }) {
             continue;
         }
         let sig = tree_signature(&p);
@@ -3609,6 +3618,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // the people as drawn: the content's own, or the Rocketbox avatars (this computer only)
     v["character_models"] = json!("original");
     v["units"] = json!("metric");
+    v["time_format"] = json!("24h");
     // the trees' foliage bends and sways in the weather's wind
     v["windy_trees"] = json!(true);
     v["detailed_trees"] = json!(true);
@@ -3798,8 +3808,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "pause_quick_actions" | "ui_theme_pack" => v[&k] = json!(val),
             "anisotropy" => v[&k] = json!(val.parse::<i64>().unwrap_or(8).clamp(1, 16)),
             "msaa" | "shadow_size" => v[&k] = json!(val.parse::<i64>().unwrap_or(0)),
-            "ui_opacity" | "volume" | "vol_ai" | "vol_scenery" | "vol_ambient" | "min_obj_size"
-            | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
+            "ui_opacity" | "volume" | "vol_ai" | "vol_scenery" | "vol_traction" | "vol_ambient"
+            | "min_obj_size" | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
                 v[&k] = json!(val.parse::<f64>().unwrap_or(0.0))
             }
             "pax_density" => {
@@ -4079,6 +4089,13 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                 })
             }
             "units" => v[&k] = json!(units_setting(val)),
+            "time_format" => {
+                v[&k] = json!(if val.trim().eq_ignore_ascii_case("12h") {
+                    "12h"
+                } else {
+                    "24h"
+                })
+            }
             "ctrl_off" => v[&k] = json!(val),
             // the axes with a dead zone of their own (#1344): read by the game with the same parser
             "ctrl_deadzone_axes" => v[&k] = json!(val.replace(['\n', '\r'], " ").trim()),
@@ -4737,8 +4754,22 @@ pub fn save_settings(v: &Value) -> Result<()> {
     Ok(())
 }
 
-/// The `settings.cfg` text for the page's values `v`; the lines of the `old` file that the
-/// page does not manage (keys of newer games, hand-written switches) are kept.
+/// Persist the unit and clock preferences alongside the other interface settings.
+fn write_display_settings(text: &mut String, v: &Value) {
+    text.push_str(&format!(
+        "time_format={}\n",
+        if v.get("time_format").and_then(|x| x.as_str()) == Some("12h") {
+            "12h"
+        } else {
+            "24h"
+        }
+    ));
+    text.push_str(&format!(
+        "units={}\n",
+        units_setting(v.get("units").and_then(|x| x.as_str()).unwrap_or("metric"))
+    ));
+}
+
 /// The `units` setting's value: `metric`, `uk` or `us` (the game's `units` module).
 fn units_setting(v: &str) -> &'static str {
     match v.trim().to_ascii_lowercase().as_str() {
@@ -4765,6 +4796,8 @@ fn weather_effects_text(v: &Value) -> String {
     )
 }
 
+/// The `settings.cfg` text for the page's values `v`; the lines of the `old` file that the
+/// page does not manage (keys of newer games, hand-written switches) are kept.
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     // a number, also as the string a select gives
@@ -4789,7 +4822,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("vanilla_plus"),
     );
     let text = format!(
-        "# openOMSI settings (written by the launcher)\nversion=4\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
+        "# openOMSI settings (written by the launcher)\nversion=4\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 4),
         n("anisotropy", 8),
         b("ssao", true),
@@ -4838,6 +4871,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("pax_density", 1.0),
         f("vol_ai", 1.0),
         f("vol_scenery", 1.0),
+        f("vol_traction", 1.0),
         match n("mirror_size", 256) {
             0 => 0,
             x => x.clamp(64, 2048),
@@ -5416,10 +5450,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             "original"
         }
     ));
-    text.push_str(&format!(
-        "units={}\n",
-        units_setting(v.get("units").and_then(|x| x.as_str()).unwrap_or("metric"))
-    ));
+    write_display_settings(&mut text, v);
     text.push_str(&format!(
         "head_tracking_source={}\ntobii_edges={}\nhead_tracking_smoothing={}\nhead_tracking_dead_zone={}\n",
         head_tracking_source(v.get("head_tracking_source").and_then(|x| x.as_str()).unwrap_or("auto")),

@@ -8,6 +8,7 @@ fn pause_navigation_groups_every_existing_action() {
         ("duty", Category::Driving),
         ("skipstop", Category::Driving),
         ("endduty", Category::Driving),
+        ("police", Category::Driving),
         ("vehicle", Category::World),
         ("world", Category::World),
         ("save", Category::Saves),

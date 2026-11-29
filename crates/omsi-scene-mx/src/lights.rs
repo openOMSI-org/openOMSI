@@ -28,6 +28,51 @@ const FULL_BEAM_RANGE: f32 = 300.0;
 /// would take a place in every light-grid cell of the street.
 const VANILLA_SPOT_REACH: f32 = 150.0;
 
+/// How near the eye must be to a lamp before its glare is kept outside the authored
+/// visibility cone (m). A signal faces along the road; driving up beneath it puts the eye
+/// well below that cone although the lit lens is plainly in sight (#3795). Past this
+/// distance the cone is left exactly as the model declares it.
+const NEAR_GLOW_DIST: f32 = 15.0;
+/// The share of a nearby lamp's brightness kept at the edge of its authored cone, falling
+/// linearly to none at [`NEAR_GLOW_DIST`]. Enough to see the lens glow, not enough to turn a
+/// signal into a point light lighting the road behind it.
+const NEAR_GLOW_FLOOR: f32 = 0.35;
+/// Never keep a lamp's glow from more than this far round the side of its face (degrees).
+/// The glare of a lens can be seen from an awkward angle close to; the back of a housing
+/// cannot.
+const NEAR_GLOW_MAX_ANGLE: f32 = 100.0;
+
+/// Widen a directed lamp's visibility cone just enough that its own glare stays visible
+/// when the eye is near but outside the angle its model declares. The shader takes the
+/// cone's brightness as `(outer - angle) / (outer - inner)`; solving that for the wanted
+/// floor gives the outer angle written back here. Fog cones and halos keep their own
+/// angles, as do omnidirectional lamps and every lamp beyond the near range.
+pub(crate) fn keep_near_glow_visible(c: &mut Corona, eye: DVec3) {
+    if c.beam || c.halo || c.direction.length_squared() < 0.5 || !(c.cone_cos > -1.0) {
+        return;
+    }
+    let to_eye = eye - c.position;
+    let dist = to_eye.length();
+    if !(dist > 0.0 && dist < NEAR_GLOW_DIST as f64) {
+        return;
+    }
+    let dir = c.direction.normalize_or_zero();
+    let cos = (dir.as_dvec3().dot(to_eye) / dist).clamp(-1.0, 1.0) as f32;
+    let angle = cos.acos();
+    let max = NEAR_GLOW_MAX_ANGLE.to_radians();
+    if !(angle > c.cone_cos.clamp(-1.0, 1.0).acos() && angle < max) {
+        return;
+    }
+    let inner = if c.inner_cos >= -1.0 {
+        c.inner_cos.clamp(-1.0, 1.0).acos()
+    } else {
+        0.0
+    };
+    let floor = NEAR_GLOW_FLOOR * (1.0 - dist as f32 / NEAR_GLOW_DIST);
+    let outer = ((angle - floor * inner) / (1.0 - floor)).min(max);
+    c.cone_cos = outer.cos();
+}
+
 /// Lighting parameters for the renderer from the daylight model.
 pub fn lighting_from(d: &Daylight, fog_range: f32) -> Lighting {
     // fog density from the weather's visibility range (an object at `range` is ~90% fogged)
@@ -307,10 +352,21 @@ pub fn vehicle_lights(
                 continue;
             }
             let turn = |name: &Option<String>| name.as_deref().map_or(0.0, |n| value_of(n));
-            let local = cookie_direction(Vec3::from(c.dir), turn(&c.yaw), turn(&c.pitch));
-            let at = origin + rot.transform_point3(Vec3::from(c.pos)).as_dvec3();
-            let d = rot.transform_vector3(local).normalize_or_zero();
-            push_cookie(lights, at, d, c, on, cookie_picture_id(dir, &c.picture));
+            for (pos, local, share) in cookie_lamps(c, turn(&c.yaw), turn(&c.pitch))
+                .iter()
+                .copied()
+            {
+                let at = origin + rot.transform_point3(pos).as_dvec3();
+                let d = rot.transform_vector3(local).normalize_or_zero();
+                push_cookie(
+                    lights,
+                    at,
+                    d,
+                    c,
+                    on * share,
+                    cookie_picture_id(dir, &c.picture),
+                );
+            }
         }
     }
     // [interiorlight]s light only the meshes listing them and the passengers (per-instance
@@ -413,6 +469,42 @@ fn cookie_direction(dir: Vec3, yaw_deg: f32, pitch_deg: f32) -> Vec3 {
         return d;
     }
     glam::Quat::from_axis_angle(right.normalize(), pitch_deg.to_radians()) * d
+}
+
+/// At most one cookie pair, without a `Vec` in this per-vehicle, per-frame path.
+struct CookieLamps {
+    lamps: [(Vec3, Vec3, f32); 2],
+    count: usize,
+}
+
+impl std::ops::Deref for CookieLamps {
+    type Target = [(Vec3, Vec3, f32)];
+
+    fn deref(&self) -> &Self::Target {
+        &self.lamps[..self.count]
+    }
+}
+
+/// A cookie lamp's places and directions in its vehicle's frame (x right, y ahead, z up),
+/// with the offsets already applied and each lamp's share of the light. A Sobol flag of 0 asks
+/// for a twin across the axis; its place and direction are mirrored, but its offsets are not,
+/// so both beams steer the same way.
+fn cookie_lamps(c: &omsi_model::SpotlightCookie, yaw_deg: f32, pitch_deg: f32) -> CookieLamps {
+    let sides: &[f32] = if c.mirrored { &[1.0, -1.0] } else { &[1.0] };
+    let mut lamps = [(Vec3::ZERO, Vec3::Y, 1.0); 2];
+    for (lamp, side) in lamps.iter_mut().zip(sides) {
+        let pos = Vec3::new(c.pos[0] * side, c.pos[1], c.pos[2]);
+        let dir = Vec3::new(c.dir[0] * side, c.dir[1], c.dir[2]);
+        *lamp = (
+            pos,
+            cookie_direction(dir, yaw_deg, pitch_deg),
+            1.0 / sides.len() as f32,
+        );
+    }
+    CookieLamps {
+        lamps,
+        count: sides.len(),
+    }
 }
 
 /// The lights of a `[spotlight_cookie]` at `at` shining along `d`, switched to `on` (0..1),
@@ -907,6 +999,33 @@ mod cookie_tests {
         let up = cookie_direction(ahead, 0.0, 10.0);
         assert!(up.z > 0.17 && up.z < 0.18 && up.x.abs() < 1e-5, "{up:?}");
         assert_eq!(cookie_direction(ahead, 0.0, 0.0), ahead);
+    }
+
+    /// Sobol's flag of 0 asks for two lamps: their places and directions are mirrored across
+    /// the axis, but a cornering offset steers both the same way.
+    #[test]
+    fn a_sobol_cookie_lights_a_twin_that_steers_the_same_way() {
+        let c = omsi_model::SpotlightCookie {
+            pos: [0.72, 5.82, 0.68],
+            dir: [-0.1, 1.0, 0.0],
+            mirrored: true,
+            ..Default::default()
+        };
+        let lamps = cookie_lamps(&c, 10.0, 0.0);
+        assert_eq!(lamps.len(), 2);
+        assert_eq!(lamps[0].2, 0.5);
+        assert_eq!(lamps[0].0.x, -lamps[1].0.x);
+        assert_eq!(lamps[0].0.y, lamps[1].0.y);
+        assert!(lamps[0].1.x > 0.0 && lamps[1].1.x > 0.0, "both steer right");
+        let one = omsi_model::SpotlightCookie {
+            mirrored: false,
+            ..c
+        };
+        let one = cookie_lamps(&one, 10.0, 0.0);
+        assert_eq!(one.len(), 1, "the ordinary single-lamp case");
+        assert_eq!(one[0].2, 1.0, "one lamp keeps the whole brightness");
+        assert_eq!(one[0].0.x, c.pos[0]);
+        assert!(one[0].1.x > 0.0, "its offsets still steer it");
     }
 
     /// A cookie lamp is a classic spot and an enhanced one with its picture; without a
@@ -1541,6 +1660,12 @@ pub fn collect(
         }
     }
     crate::puddles::keep_out_of_cab(vehicles, camera_pos, &mut scene.smoke, vehicle_smoke);
+    // A signal approached from below is outside its authored cone; keep enough of its
+    // glare to see the lit lens while it is close (#3795). Fog cones and halos are left
+    // to the weather below.
+    for c in &mut scene.coronas {
+        keep_near_glow_visible(c, camera_pos);
+    }
     // the lamps' cones in fog: drawn only while the visibility is
     // under 2 km, the fan's radius 2 m times 3 sqrt(100 / visibility) times the glow's
     // strength ((1 - ambient)^2 + 0.8) 0.6 brightness and the light's size; its colour the
@@ -2024,5 +2149,79 @@ mod traffic_headlight_brightness_tests {
         assert_eq!(beam[0].intensity, 10.0);
         scale_traffic_headlights(&mut [], &mut beam, 0.0);
         assert_eq!(beam[0].intensity, 0.0);
+    }
+}
+
+#[cfg(test)]
+mod near_glow_tests {
+    use super::*;
+
+    /// A signal's narrow, road-facing cone, as the stock ones declare it.
+    fn signal() -> Corona {
+        Corona {
+            direction: Vec3::Y,
+            cone_cos: 25f32.to_radians().cos(),
+            inner_cos: 10f32.to_radians().cos(),
+            ..Default::default()
+        }
+    }
+
+    /// The shader fades the glow as `(outer - angle) / (outer - inner)`.
+    fn cone_brightness(c: &Corona, angle: f32) -> f32 {
+        let outer = c.cone_cos.acos();
+        let inner = c.inner_cos.acos();
+        ((outer - angle) / (outer - inner)).clamp(0.0, 1.0)
+    }
+
+    /// Driving up beneath a signal puts the eye 45 degrees off its face, outside the
+    /// declared 25-degree cone. Its lens is still plainly visible, so its glare must be
+    /// too (#3795).
+    #[test]
+    fn a_near_signal_keeps_a_share_of_its_glow_outside_the_authored_cone() {
+        let mut c = signal();
+        keep_near_glow_visible(&mut c, DVec3::new(0.0, 3.0, -3.0));
+        let k = cone_brightness(&c, 45f32.to_radians());
+        assert!(k > 0.23 && k < 0.36, "near glare kept: {k}");
+        assert!(c.cone_cos < signal().cone_cos, "the cone was widened");
+    }
+
+    /// Away from the lamp the model's cone is drawn exactly as authored.
+    #[test]
+    fn a_far_signal_keeps_its_authored_cone() {
+        let mut c = signal();
+        let before = c.cone_cos;
+        keep_near_glow_visible(&mut c, DVec3::new(0.0, 40.0, -40.0));
+        assert_eq!(c.cone_cos, before);
+    }
+
+    /// A lamp is not made to shine out of the back of its housing.
+    #[test]
+    fn a_lamp_is_not_lit_from_behind() {
+        let mut c = signal();
+        let before = c.cone_cos;
+        keep_near_glow_visible(&mut c, DVec3::new(0.0, -3.0, -1.0));
+        assert_eq!(c.cone_cos, before);
+    }
+
+    /// The fog cone and the halo are lit fog, not the lens's glare: their angles are the
+    /// weather's, and an omni light has no cone to widen.
+    #[test]
+    fn fog_and_omnidirectional_lamps_keep_their_angles() {
+        for (beam, halo, omni) in [
+            (true, false, false),
+            (false, true, false),
+            (false, false, true),
+        ] {
+            let mut c = signal();
+            c.beam = beam;
+            c.halo = halo;
+            if omni {
+                c.direction = Vec3::ZERO;
+                c.cone_cos = -1.0;
+            }
+            let before = c.cone_cos;
+            keep_near_glow_visible(&mut c, DVec3::new(0.0, 3.0, -3.0));
+            assert_eq!(c.cone_cos, before);
+        }
     }
 }
