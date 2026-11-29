@@ -931,7 +931,8 @@ mod tests {
         assert!((h.read_sys_var(SysVar::WindDir) - 90.0).abs() < 1e-4);
         assert!((h.read_sys_var(SysVar::DirectionalLight) - 0.5).abs() < 1e-4);
 
-        let mut stacks = omsi_script::Stacks::new();
+        let mut stacks = Stacks::default();
+        let mut state = omsi_script::State::default();
         for (cb, expected) in [
             ("getroll", 0.1f32),
             ("getpitch", -0.05),
@@ -941,7 +942,7 @@ mod tests {
         ] {
             stacks.push(0.0);
             let id = omsi_script::NameId::default();
-            omsi_script::Host::call(&mut h, cb, id, &mut stacks);
+            omsi_script::Host::callback(&mut h, cb, id, &mut stacks, &mut state);
             let got = stacks.pop();
             assert!((got - expected).abs() < 1e-4, "{cb}: {got} != {expected}");
         }
