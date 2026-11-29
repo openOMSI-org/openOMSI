@@ -134,9 +134,11 @@ fn enhanced_surface(in: FsIn) -> EnhancedOut {
     // a misted pane's coverage is at least half its share, see `shade_enhanced`)
     let mist = select(0.0, glass_fog * MIST_MASK / max(coverage, 1e-3), glass_fog > 0.001);
     let screen_code = select(0.25, 1.0, led > 0.5);
-    // (a night map's glow rides in a negative r: a surface lit by one is not a screen, a
-    // misted pane or a puddle, so none of the other mask readings mistake it for them)
-    out.mask = vec4<f32>(select(min(mist, 0.49), 1.0, screen) - night_glow, select(max(led, puddle_weight.y * 0.49), screen_code, screen), puddle_weight.x, coverage);
+    // A night map's glow rides in the mask's g: 0.50..0.89 survives an Rgba8Unorm target and
+    // is free (other screens carry g 0.25 or 1, LEDs 1, puddles at most 0.49). The offset keeps
+    // the brightness for post.wgsl to read back; zero leaves the other mask codes untouched.
+    let night_mark = select(0.0, 0.5 + night_glow * 0.39, night_glow > 0.001);
+    out.mask = vec4<f32>(select(min(mist, 0.49), 1.0, screen), select(max(max(led, puddle_weight.y * 0.49), night_mark), screen_code, screen), puddle_weight.x, coverage);
     //RT out.gbuf = rt_gbuf;
     //RT out.aux = rt_aux;
     return out;

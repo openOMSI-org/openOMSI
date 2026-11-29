@@ -1015,9 +1015,9 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             let lit = select(min(enh.exposure.z * 3.6, 1.2), mix(max(enh.exposure.z * 2.0, 0.8), 0.8, near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz) * (1.0 - outside)), switched);
             emit = emit + nm * lit;
             // A night map lights a surface (a window, a sign), not an ordinary light map: mark
-            // it for `post.wgsl`'s separate glow, as a negative r in the mask. The marker keeps
-            // its brightness so a dark map does not bloom, and leaves the screens' and puddles'
-            // codes alone. The post pass reads it only for the window's own view.
+            // it for `post.wgsl`'s separate glow in the mask's g (0.50..0.89, the band the
+            // screens', LEDs' and puddles' codes leave free), with the brightness kept for the
+            // post pass to read back. It reads the marker only for the window's own view.
             if (material.flags.x < 0.5 && !glass) {
                 *night_glow = clamp(dot(nm, vec3<f32>(0.299, 0.587, 0.114)) * lit * 1.5, 0.0, 1.0);
             }
