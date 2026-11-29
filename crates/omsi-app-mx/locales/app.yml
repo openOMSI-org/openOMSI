@@ -1221,6 +1221,10 @@ _version: 2
   en: "Full lock at"
 "Cab wheel rotation":
   en: "Cab wheel rotation"
+"Cab camera left":
+  en: "Cab camera left"
+"Cab camera right":
+  en: "Cab camera right"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.":
   en: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.":

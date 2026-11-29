@@ -6,6 +6,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### New and improved
+
+- **Cab camera shortcuts on touch screens**: the cab panel now has left and right arrows that
+  jump to the side cameras and back to the front, so a junction can be checked without
+  dragging the view and looking for the reset button
+  ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+
 ### Fixes
 
 - **mX no longer runs out of buffer slots while loading vehicles**: the material table is read

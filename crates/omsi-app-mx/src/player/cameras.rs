@@ -266,6 +266,12 @@ impl Player {
         )
     }
 
+    /// The choice the cab panel's left or right arrow takes, and None when the bus has only
+    /// the standard view (#571).
+    pub(crate) fn next_cab_camera(&self, right: bool) -> Option<usize> {
+        cab_camera_choice(self.cam_choice.0, self.driver_camera_count(), right)
+    }
+
     /// The driver camera chosen past the front's own: the coupled part it is on and the
     /// camera (None while one of the front's is chosen).
     pub(crate) fn trailer_driver_camera(
@@ -565,9 +571,19 @@ fn driver_camera_slot(std: usize, front: usize, choice: usize, total: usize) -> 
     (std % front.max(1) + choice) % total.max(1)
 }
 
+/// The choice the cab panel's left and right arrows take (#571): camera 2 to the left, the
+/// last one to the right of the standard view, and back to the standard view when the same
+/// arrow is pressed again. A bus with one driver camera has nowhere to go.
+fn cab_camera_choice(current: usize, count: usize, right: bool) -> Option<usize> {
+    (count > 1).then(|| {
+        let target = if right { count - 1 } else { 1 };
+        if current == target { 0 } else { target }
+    })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::driver_camera_slot;
+    use super::{cab_camera_choice, driver_camera_slot};
 
     /// An articulated bus with eleven cameras in front, the standard one the second, and one
     /// in the rear section (as the Urbino IV's). The key to the left of the standard camera takes the front's
@@ -582,5 +598,18 @@ mod tests {
         // a bus on its own as before: counted round its own cameras
         assert_eq!(driver_camera_slot(3, 5, 4, 5), 2);
         assert_eq!(driver_camera_slot(0, 0, 0, 0), 0);
+    }
+
+    /// The cab panel's arrows jump to the side cameras and back, without walking through
+    /// every camera in between (#571).
+    #[test]
+    fn the_cab_panel_arrows_toggle_the_front_and_the_side_cameras() {
+        let choice = |current, count, right| cab_camera_choice(current, count, right);
+        assert_eq!(choice(0, 10, false), Some(1), "left: camera 2");
+        assert_eq!(choice(1, 10, false), Some(0), "left again: front");
+        assert_eq!(choice(0, 10, true), Some(9), "right: camera 10");
+        assert_eq!(choice(9, 10, true), Some(0), "right again: front");
+        assert_eq!(choice(4, 10, false), Some(1), "from another camera");
+        assert_eq!(choice(0, 1, true), None, "a single camera has no side view");
     }
 }
