@@ -1401,6 +1401,9 @@ pub struct Controllers {
     /// How strongly the tarmac's grain is felt under the wheels (Settings: `ff_road_vib`,
     /// 0 = none).
     pub ff_road: f32,
+    /// How strongly wheel impacts and potholes jolt the wheel (Settings: `ff_impact_vib`,
+    /// 0 = none).
+    pub ff_impact: f32,
     /// How strongly the engine's buzz is felt through the frame (Settings: `ff_engine_vib`,
     /// 0 = none).
     pub ff_engine: f32,
@@ -1571,6 +1574,7 @@ impl Controllers {
             ff_invert: false,
             ff_enabled: true,
             ff_road: 1.0,
+            ff_impact: 1.0,
             ff_engine: 1.0,
             ff_fade: FF_FADE,
             steer_gain: 1.0,
@@ -2113,7 +2117,7 @@ impl Controllers {
         }
         f.lateral_accel = self.ff_lateral;
         let incoming_bump = if on {
-            f.wheel_bump.clamp(0.0, 1.0)
+            (f.wheel_bump * self.ff_impact.clamp(0.0, 4.0)).clamp(0.0, 1.0)
         } else {
             0.0
         };

@@ -6,8 +6,23 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### New and improved
+
+- **Map makers can set how late a bus may be before passengers complain about punctuality**:
+  a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
+  keep the player's setting and its 5-minute default
+  ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+
 ### Fixes
 
+- **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
+  dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
+  overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
+  ([#4425](https://github.com/openOMSI-org/openOMSI/issues/4425)).
+- **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
+  through one uniform bind group at a dynamic offset, not through a buffer view for every row,
+  so a large map with many AI vehicles keeps rendering
+  ([#4379](https://github.com/openOMSI-org/openOMSI/issues/4379)).
 - **Enhanced clouds no longer get more expensive with every pixel of a large window**: with
   DLSS or FSR 3 they are traced from the window's size up to the pixels of a 2560x1440 one,
   so a 4K or 5K window no longer pays for its full size in overcast and rainy weather
@@ -29,6 +44,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   rear section samples the road under both axles, instead of only the axle farthest from the
   joint, so a bump under the third axle moves the body instead of leaving that spring rigid
   ([#2945](https://github.com/openOMSI-org/openOMSI/issues/2945)).
+- **Instrument panels no longer wash out by day**: a static vehicle night map fades in with
+  the night again, so the O560 III's dashboard is not greyish-white in Enhanced+
+  ([#3195](https://github.com/openOMSI-org/openOMSI/issues/3195)). Lamps switched by
+  `[visible]` and slots drawing a script's text or texture still glow by day ([#497](https://github.com/openOMSI-org/openOMSI/issues/497)).
 - **Enhanced+ reflections on polished curved metal**
   ([#3144](https://github.com/openOMSI-org/openOMSI/issues/3144)): a ray meeting another traced
   surface now restores the probe reflection the picture had there, so a headlamp's concave
@@ -50,6 +69,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
+
+### New and improved
+
+- **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
+  with its total triangles, the `.o3d` with the most triangles, the one with the most materials
+  and the largest texture file, so a modder can see which asset to work on first
+  ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
 
 ## 0.3.59 - 2026-11-26
 

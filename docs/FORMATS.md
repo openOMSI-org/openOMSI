@@ -148,6 +148,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[mapcam]` | Start camera of the editor |
 | `[standarddepot]`, `[moneysystem]`, `[ticketpack]` | Default depot, currency and ticket files |
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
+| `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
 | `[addseason] kind start end` | Season by day of year (see [Seasons](#seasons)) |
@@ -867,8 +868,10 @@ variable:
 
 - In a `[matl_item]` it glows at full strength while the variable is on, by day as well
   (warning lamps, dashboard screens).
-- On a vehicle's plain `[matl]` it glows whenever the mesh is drawn, by day as well (dashboard
-  lamps switched by `[visible]`).
+- On a vehicle's plain `[matl]` it fades in with the night, as a scenery object's does. A
+  dashboard lamp whose mesh is switched by `[visible]`, or a slot fed by the script's text or
+  texture, glows whenever it is drawn, by day as well (#497); a static instrument panel stays
+  dark by day (#3195).
 - On a scenery object it fades in with the night. Street lights use `NightlightA`, bus panels
   `elec_busbar_main`.
 
