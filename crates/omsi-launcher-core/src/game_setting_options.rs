@@ -158,7 +158,9 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("1920x1080", "1920 x 1080"),
             ("1920x1200", "1920 x 1200"),
             ("2560x1440", "2560 x 1440"),
+            ("3440x1440", "3440 x 1440 (21:9)"),
             ("3840x2160", "3840 x 2160"),
+            ("5120x1440", "5120 x 1440 (32:9)"),
         ],
         "navigator_corner" => vec![
             ("top-left", "Top left"),

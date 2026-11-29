@@ -673,17 +673,25 @@ fn bounded_float(value: &str, min: f32, max: f32, fallback: f32) -> f32 {
         .unwrap_or(fallback)
 }
 
+/// The interface is laid out for a 16:9 picture. A wider window gives the 3D view more to show
+/// (its projection keeps the window's own aspect), but the HUD keeps this one and is centred.
+const HUD_ASPECT: f32 = 16.0 / 9.0;
+
 #[rustfmt::skip]
 impl Settings {
-    /// HUD coordinates occupy the centre panel by default; world picking always
-    /// keeps the full window's physical coordinates.
+    /// HUD coordinates occupy a centred 16:9 area, or the centre panel with a triple screen;
+    /// world picking always keeps the full window's physical coordinates.
     pub fn hud_viewport(&self, size: (u32, u32)) -> [f32; 4] {
         if self.triple.enabled && self.triple_hud_center && !self.vr_requested() && size.0 >= 3 {
             // (the centre panel, as the renderer draws it)
             let w = omsi_render::panel_width(size.0);
             [w as f32, 0.0, w as f32, size.1 as f32]
-        } else {
+        } else if self.triple.enabled || self.vr_requested() {
+            // (three panels and a headset place their own interface; never shrink theirs)
             [0.0, 0.0, size.0 as f32, size.1 as f32]
+        } else {
+            let w = (size.1 as f32 * HUD_ASPECT).floor().min(size.0 as f32);
+            [((size.0 as f32 - w) * 0.5).floor(), 0.0, w, size.1 as f32]
         }
     }
     pub fn is_light_theme(&self) -> bool {

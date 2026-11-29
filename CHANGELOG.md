@@ -13,6 +13,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **Ultrawide window sizes are offered**: 3440 x 1440 (21:9) and 5120 x 1440 (32:9) join the
+  Display settings. The 3D view keeps the window's own aspect, while the HUD stays centred in
+  the 16:9 area it was laid out for
+  ([#3322](https://github.com/openOMSI-org/openOMSI/issues/3322)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default

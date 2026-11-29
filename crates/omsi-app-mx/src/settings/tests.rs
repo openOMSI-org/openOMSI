@@ -339,6 +339,15 @@ fn triple_hud_defaults_to_the_centre_panel_and_can_span() {
 }
 
 #[test]
+fn ultrawide_hud_keeps_the_16_by_9_layout_centred() {
+    let s = Settings::from_text("");
+    assert_eq!(s.hud_viewport((3440, 1440)), [440.0, 0.0, 2560.0, 1440.0]);
+    assert_eq!(s.hud_viewport((5120, 1440)), [1280.0, 0.0, 2560.0, 1440.0]);
+    // (a window no wider than 16:9 keeps all of it)
+    assert_eq!(s.hud_viewport((1280, 800)), [0.0, 0.0, 1280.0, 800.0]);
+}
+
+#[test]
 fn triple_fov_and_hud_preferences_round_trip() {
     let s = super::Settings::from_text(
         "triple_screen=1\ntriple_hud_center=0\ntriple_fov_deg=75\nfov=50\n",
