@@ -885,14 +885,7 @@ impl World {
         scene: &mut Scene,
         deadline: Option<std::time::Instant>,
     ) -> usize {
-        let (wanted, restores) = {
-            let mut gpu = self.gpu.lock();
-            let mut w = std::mem::take(&mut gpu.wants_upgrade);
-            w.append(&mut self.freetex_upgrades.lock());
-            let r = std::mem::take(&mut gpu.wants_restore);
-            w.extend(r.iter().cloned());
-            (w, r)
-        };
+        let (wanted, restores) = self.take_texture_upgrade_batch();
         if !wanted.is_empty() {
             let mut pending = self.upgrades_pending.lock();
             for path in wanted {
@@ -1025,7 +1018,14 @@ impl World {
             let upload = if self.player_textures.lock().contains(&path) {
                 data.clone()
             } else {
-                let Some(upload) = fit_upgrade(&data, allowed) else {
+                let Some(upload) = fit_upgrade(&data, allowed).filter(|upload| {
+                    vid.is_some()
+                        || before == 0
+                        || scene
+                            .texture_size_of(id)
+                            .is_none_or(|size| texture_upgrade_worthwhile(size, before, upload))
+                }) else {
+                    self.defer_texture_restore(&path);
                     continue;
                 };
                 upload
