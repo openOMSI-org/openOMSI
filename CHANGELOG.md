@@ -72,8 +72,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
-- **Continue is the main button while a duty is in progress**: when the selected map has a *Last
-  situation* (the game left `laststn.osn` there), the yellow action is *Continue* instead of
+- **Continue is the main button when the map has a last situation**: when the selected map has a
+  *Last situation* (the game left `laststn.osn` there), the yellow action is *Continue* instead of
   *Start*, so an unsaved timetable is not lost by starting fresh
   ([#3180](https://github.com/openOMSI-org/openOMSI/issues/3180)).
 - **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
