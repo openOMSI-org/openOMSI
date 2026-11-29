@@ -61,21 +61,42 @@ fn has_dusty_tyre(v: &omsi_sim::VehicleInstance) -> bool {
         .is_some_and(|r| r.wheels.iter().any(|w| matches!(w.surface, 3 | 4 | 5 | 12)))
 }
 
+/// The gate over vehicles already gathered: the player's bus needs some spray quality, the
+/// AI cars and other players' buses need the full one. Kept apart from the frame's types so
+/// the wheel surfaces and both thresholds can be tested directly.
+fn any_dusty_tyre_in<'a>(
+    player: Option<&'a omsi_sim::VehicleInstance>,
+    traffic: impl IntoIterator<Item = &'a omsi_sim::VehicleInstance>,
+    remotes: impl IntoIterator<Item = &'a omsi_sim::VehicleInstance>,
+    rain_quality: u8,
+) -> bool {
+    player
+        .filter(|_| rain_quality > 0)
+        .is_some_and(has_dusty_tyre)
+        || (rain_quality >= 2
+            && (traffic.into_iter().any(has_dusty_tyre) || remotes.into_iter().any(has_dusty_tyre)))
+}
+
 fn any_dusty_tyre(
     player: Option<&Player>,
     traffic: Option<&traffic::Traffic>,
     remotes: &lan::LanGame,
     rain_quality: u8,
 ) -> bool {
-    player
-        .filter(|_| rain_quality > 0)
-        .is_some_and(|p| has_dusty_tyre(&p.vehicle))
-        || (rain_quality >= 2
-            && (traffic.is_some_and(|t| t.cars.iter().any(|c| has_dusty_tyre(&c.vehicle)))
-                || remotes
-                    .remotes
-                    .values()
-                    .any(|r| has_dusty_tyre(r.vehicle()))))
+    any_dusty_tyre_in(
+        player.map(|p| &p.vehicle),
+        traffic
+            .into_iter()
+            .flat_map(|t| t.cars.iter().map(|c| &c.vehicle)),
+        remotes.remotes.values().map(|r| r.vehicle()),
+        rain_quality,
+    )
+}
+
+/// Whether the spray pass has work: rain water, dry dust off a dusty tyre, or sprites left
+/// over from the last frame that still have to fade out.
+fn spray_due(wetness: f32, dry_dirt: bool, active: bool) -> bool {
+    wetness > 0.0 || dry_dirt || active
 }
 
 crate::app::stage_ctx!(
@@ -286,7 +307,7 @@ pub(super) fn lights(cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, behind
                     &cx.net.remotes,
                     rain_quality,
                 );
-            if (wetness > 0.0 || dry_dirt || !cx.weather.spray.is_empty())
+            if spray_due(wetness, dry_dirt, !cx.weather.spray.is_empty())
                 && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()
             {
                 let __ts = Instant::now();
@@ -550,3 +571,7 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "surroundings_tests.rs"]
+mod tests;

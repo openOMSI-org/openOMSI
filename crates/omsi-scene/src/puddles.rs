@@ -1266,6 +1266,31 @@ mod tests {
     }
 
     #[test]
+    fn dry_dust_only_classifies_loose_surfaces() {
+        for (surface, strength) in [(3, 1.0), (4, 0.45), (5, 0.7), (12, 0.85)] {
+            assert_eq!(
+                dry_dust_of(Some(surface), 0.0),
+                strength,
+                "surface {surface} has its own dust strength"
+            );
+        }
+        assert_eq!(dry_dust_of(None, 0.0), 0.0, "no surface is not dusty");
+    }
+
+    #[test]
+    fn dry_dust_ignores_asphalt_and_snow() {
+        for surface in [0, 1, 2, 6, 7] {
+            assert_eq!(
+                dry_dust_of(Some(surface), 0.0),
+                0.0,
+                "surface {surface} is not dusty"
+            );
+        }
+        assert_eq!(dry_dust_of(Some(3), 0.15), 0.0, "the wet edge");
+        assert!(dry_dust_of(Some(3), 0.14) > 0.0, "just before it");
+    }
+
+    #[test]
     fn dry_dirt_surfaces_kick_up_a_dust_cloud() {
         for id in [3, 4, 5, 12] {
             assert!(

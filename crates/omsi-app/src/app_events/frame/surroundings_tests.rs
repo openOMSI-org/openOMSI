@@ -1,0 +1,106 @@
+use super::*;
+
+/// A bus whose wheels stand on `surfaces` (cycled if there are more wheels than ids). The
+/// gate reads the rigid body's `RigidWheel::surface`, so the fixture gives it real ones.
+fn vehicle(surfaces: &[u8]) -> omsi_sim::VehicleInstance {
+    let ty = std::sync::Arc::new(omsi_sim::VehicleType {
+        def: omsi_vehicle::Vehicle {
+            axles: vec![omsi_vehicle::Axle::default()],
+            ..Default::default()
+        },
+        model: Default::default(),
+        model_dir: Default::default(),
+        program: Default::default(),
+        meshes: Vec::new(),
+        lod_meshes: Vec::new(),
+        paint_schemes: Vec::new(),
+        texchanges: Vec::new(),
+        wheel_meshes: Vec::new(),
+        suspension_axles: Vec::new(),
+        missing_packs: Vec::new(),
+        mesh_bounds: Vec::new(),
+        mesh_boxes: Vec::new(),
+    });
+    let mut v =
+        omsi_sim::VehicleInstance::new(ty.clone(), omsi_sim::VehicleHost::new(Default::default()));
+    let mut body = omsi_sim::rigid::RigidBody::from_definition(&ty.def, &[]);
+    for (w, surface) in body.wheels.iter_mut().zip(surfaces.iter().copied().cycle()) {
+        w.surface = surface;
+    }
+    v.rigid = Some(body);
+    v
+}
+
+#[test]
+fn dusty_tyre_ids_are_dirt_grass_gravel_and_loose_dirt() {
+    for surface in [3, 4, 5, 12] {
+        assert!(
+            has_dusty_tyre(&vehicle(&[surface, 0])),
+            "surface {surface} should be dusty"
+        );
+    }
+    for surface in [0, 1, 2, 6, 7] {
+        assert!(
+            !has_dusty_tyre(&vehicle(&[surface, 0])),
+            "surface {surface} should not be dusty"
+        );
+    }
+    let mut no_body = vehicle(&[3, 0]);
+    no_body.rigid = None;
+    assert!(
+        !has_dusty_tyre(&no_body),
+        "a bus without wheels is not dusty"
+    );
+}
+
+#[test]
+fn player_wheels_open_the_gate_at_any_rain_quality() {
+    let dusty = vehicle(&[3, 0]);
+    let paved = vehicle(&[0, 0]);
+    let none: [&omsi_sim::VehicleInstance; 0] = [];
+
+    assert!(!any_dusty_tyre_in(None, none, none, 2), "no vehicles");
+    assert!(!any_dusty_tyre_in(Some(&paved), none, none, 2));
+    assert!(any_dusty_tyre_in(Some(&dusty), none, none, 2));
+    assert!(any_dusty_tyre_in(Some(&dusty), none, none, 1));
+    assert!(
+        !any_dusty_tyre_in(Some(&dusty), none, none, 0),
+        "quality 0: no wheel spray at all"
+    );
+}
+
+#[test]
+fn traffic_and_remote_wheels_open_the_gate_only_at_full_quality() {
+    let dusty = vehicle(&[0, 5]);
+    let paved = vehicle(&[0, 0]);
+    let none: [&omsi_sim::VehicleInstance; 0] = [];
+
+    for quality in [0, 1] {
+        assert!(
+            !any_dusty_tyre_in(None, [&dusty], [&dusty], quality),
+            "AI and remote wheels need full quality, not {quality}"
+        );
+    }
+    assert!(any_dusty_tyre_in(None, [&dusty], none, 2));
+    assert!(!any_dusty_tyre_in(None, [&paved], none, 2));
+    assert!(any_dusty_tyre_in(None, none, [&dusty], 2));
+    assert!(!any_dusty_tyre_in(None, none, [&paved], 2));
+}
+
+#[test]
+fn dry_paved_roads_early_out_of_the_spray_pass() {
+    let paved = vehicle(&[0, 0]);
+    let dusty = vehicle(&[3, 0]);
+    let none: [&omsi_sim::VehicleInstance; 0] = [];
+    let paved_dust = any_dusty_tyre_in(Some(&paved), none, none, 2);
+    let dirt_dust = any_dusty_tyre_in(Some(&dusty), none, none, 2);
+
+    assert!(!paved_dust);
+    assert!(!spray_due(0.0, paved_dust, false), "nothing to throw");
+    assert!(
+        spray_due(0.0, dirt_dust, false),
+        "dry dirt still needs the spray pass"
+    );
+    assert!(spray_due(0.01, false, false), "wet roads still need it");
+    assert!(spray_due(0.0, false, true), "old sprites still fade out");
+}
