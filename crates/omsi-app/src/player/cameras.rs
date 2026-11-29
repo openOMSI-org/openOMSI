@@ -1,4 +1,4 @@
-//! The bus's cameras and its meshes put where its state says.
+﻿//! The bus's cameras and its meshes put where its state says.
 
 use super::*;
 
@@ -61,8 +61,8 @@ impl Player {
     }
 
     /// As [`Player::sync_driver`], with the driver's hands shown in the cab view or not
-    /// (Settings → "Driver's hands in the cab view").
-    /// `like_omsi` sits him as OMSI 2 does, back on the seat with his hands off the wheel (Settings →
+    /// (Settings â†’ "Driver's hands in the cab view").
+    /// `like_omsi` sits him as OMSI 2 does, back on the seat with his hands off the wheel (Settings â†’
     /// "Driver sits as in OMSI 2").
     pub(crate) fn sync_driver_hands(
         &mut self,
@@ -631,7 +631,7 @@ mod tests {
     fn cab_camera_choice_accounts_for_nonzero_camera_std() {
         // Bus with camera_std = 1, 5 front cameras, 5 total cameras:
         // right -> absolute slot 4 (choice 3), left -> absolute slot 1 (choice 0).
-        let right_choice = cab_camera_choice(0, 5, 0, 5, true).unwrap();
+        let right_choice = cab_camera_choice(1, 5, 0, 5, true).unwrap();
         assert_eq!(driver_camera_slot(1, 5, right_choice, 5), 4);
         assert_eq!(cab_camera_choice(1, 5, right_choice, 5, true), Some(0));
 
