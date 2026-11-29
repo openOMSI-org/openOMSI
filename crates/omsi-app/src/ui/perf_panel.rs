@@ -281,7 +281,10 @@ impl Ui {
             self.text.backdrop,
             s,
         );
-        self.perf_bottom = Some(y0 + h);
+        // (a dragged panel stands on the left; only the corner one pushes the right notes down)
+        if f.perf_touch.is_none() {
+            self.perf_bottom = Some(y0 + h);
+        }
         let put = |scene: &mut Scene, l: &Placed, x: f32, y: f32| {
             let (x, y) = (x.round(), (y + (lh - l.h) * 0.5).round());
             scene.overlays.push((l.tex, [x, y, x + l.cap, y + l.h]));
