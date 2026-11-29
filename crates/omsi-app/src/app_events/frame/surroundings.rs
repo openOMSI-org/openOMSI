@@ -195,7 +195,32 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             if !(wt.snow || wt.snow_on_road || kind == 2) {
                 omsi_sim::particles::set_road_water(Some(puddles::road_water_hook(w, wetness)));
             }
-            let dry_dirt = !(wt.snow || wt.snow_on_road || kind == 2) && wetness < 0.15;
+            let any_dusty_tyre = || {
+                let has_dusty = |v: &omsi_sim::VehicleInstance| {
+                    v.rigid.as_ref().is_some_and(|r| {
+                        r.wheels.iter().any(|w| matches!(w.surface, 3 | 4 | 5 | 12))
+                    })
+                };
+                cx.player
+                    .player
+                    .as_ref()
+                    .filter(|_| rain_quality > 0)
+                    .is_some_and(|p| has_dusty(&p.vehicle))
+                    || (rain_quality >= 2
+                        && (cx
+                            .traffic
+                            .traffic
+                            .as_ref()
+                            .is_some_and(|t| t.cars.iter().any(|c| has_dusty(&c.vehicle)))
+                            || cx
+                                .net
+                                .remotes
+                                .remotes
+                                .values()
+                                .any(|r| has_dusty(r.vehicle()))))
+            };
+            let dry_dirt =
+                !(wt.snow || wt.snow_on_road || kind == 2) && wetness < 0.15 && any_dusty_tyre();
             if (wetness > 0.0 || dry_dirt || !cx.weather.spray.is_empty())
                 && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()
             {
