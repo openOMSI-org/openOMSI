@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
+  dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
+  overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
+  ([#4425](https://github.com/openOMSI-org/openOMSI/issues/4425)).
 - **Enhanced clouds no longer get more expensive with every pixel of a large window**: with
   DLSS or FSR 3 they are traced from the window's size up to the pixels of a 2560x1440 one,
   so a 4K or 5K window no longer pays for its full size in overcast and rainy weather

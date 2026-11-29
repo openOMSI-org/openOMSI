@@ -191,8 +191,17 @@ impl VehicleInstance {
         // opaque full-body decal. Resolve these values explicitly for every vehicle.
         // (the overlays and their slots are found once, in the plan: every material of every
         // mesh was compared by name each frame of every AI vehicle)
+        // (the road dirt of the enhanced picture takes the place of both: one or the other - a
+        // windscreen's wiper field kept its own overlay beside the road dirt round it, #4425)
+        let procedural = super::road_dirt::procedural_for(
+            &self.ty.def,
+            self.road_dirt_drawn
+                .load(std::sync::atomic::Ordering::Relaxed),
+        );
         for &(i, slot, wiped) in &self.props_plan.dirt {
-            let value = if wiped {
+            let value = if procedural {
+                0.0
+            } else if wiped {
                 PropSource::value(
                     self.props_plan
                         .dirt_wiped
@@ -201,13 +210,6 @@ impl VehicleInstance {
                     &self.state.vars,
                     0.0,
                 )
-            } else if super::road_dirt::procedural_for(
-                &self.ty.def,
-                self.road_dirt_drawn
-                    .load(std::sync::atomic::Ordering::Relaxed),
-            ) {
-                // (the road dirt of the enhanced picture takes its place: one or the other)
-                0.0
             } else {
                 self.dirt
             };
