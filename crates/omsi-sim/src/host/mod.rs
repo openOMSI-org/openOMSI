@@ -948,6 +948,23 @@ mod tests {
         }
     }
 
+    #[test]
+    fn wind_direction_and_directional_light_are_published_in_system_values_order() {
+        let mut h = VehicleHost::default();
+        let values = h.system_values();
+        assert_eq!(values.len(), SysVar::ALL.len());
+        assert_eq!(values[SysVar::WindSpd as usize], 0.0);
+        assert_eq!(values[SysVar::WindDir as usize], 0.0);
+        assert_eq!(values[SysVar::DirectionalLight as usize], 0.0);
+
+        h.wind = glam::Vec3::new(0.0, -10.0, 4.0);
+        h.sun_alt = 90.0;
+        let values = h.system_values();
+        assert!((values[SysVar::WindSpd as usize] - 36.0).abs() < 1e-4);
+        assert!((values[SysVar::WindDir as usize] - 180.0).abs() < 1e-4);
+        assert!((values[SysVar::DirectionalLight as usize] - 1.0).abs() < 1e-4);
+    }
+
     /// `"" (T.F.x)` fires the entry again with the file it has and `" " (T.F.x)` stops and
     /// frees it (0x74f2e8, 0x74fb3c): both reach the sound set, and another player's copy.
     #[test]

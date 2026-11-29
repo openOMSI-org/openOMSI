@@ -784,6 +784,16 @@ fn clients_receive_ai_script_context_only_from_the_host() {
         }
     }
     assert_eq!(received, Some(context.clone()));
+    // The 124-byte generation and short datagrams are dropped at the session's gate, not
+    // handed to the decoder (the same gate a dedicated server's host loop uses).
+    let mut legacy = context.packet(PROTOCOL as u8, 8, 2, 0).unwrap();
+    legacy[0] = ai_context::LEGACY_MAGIC;
+    host.send_ai_context(a.my_id, &legacy);
+    let mut truncated = context.packet(PROTOCOL as u8, 8, 3, 0).unwrap();
+    truncated.truncate(ai_context::HEADER - 1);
+    host.send_ai_context(a.my_id, &truncated);
+    a.tick(0.1, &poses[1]);
+    assert!(a.take_ai_contexts().is_empty());
     let packet = context.packet(PROTOCOL as u8, 8, 1, 0).unwrap();
     // A peer cannot publish shared AI state to another peer, or to the host.
     b.send(&packet, to_client(&a));

@@ -2776,7 +2776,12 @@ impl LanSession {
                 self.on_string_ack(&data, from);
                 continue;
             }
-            if data[0] == ai_context::MAGIC {
+            // One gate for the game and the dedicated server alike: legacy 124-byte packets
+            // (the old magic) and truncated ones never reach the AI-context decoder.
+            if data.first() == Some(&ai_context::LEGACY_MAGIC) {
+                continue;
+            }
+            if ai_context::is_ours(&data) {
                 if self.role == Role::Client && self.connected && self.ai_context_in.len() < 1024 {
                     self.ai_context_in.push(data);
                 }
