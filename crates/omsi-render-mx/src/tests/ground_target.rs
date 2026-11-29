@@ -19,6 +19,7 @@ fn renderer() -> Renderer {
 }
 
 #[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn a_ground_picture_the_device_cannot_make_leaves_the_terrain_without_it() {
     let mut r = renderer();
     let too_wide = r.device.limits().max_texture_dimension_2d + 1;
