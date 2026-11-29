@@ -123,6 +123,8 @@ pub struct WindowWipers {
     snow_panes: Vec<SnowPane>,
     time: f64,
     runoff: Vec<f32>,
+    /// Cover on un-masked snow panes (0 = manually cleared .. 1 = snow-covered).
+    snow_pane_cover: f32,
 }
 
 impl WindowWipers {
@@ -370,6 +372,19 @@ impl WindowWipers {
             snow_panes,
             time: vehicle.host.clock.run_time,
             runoff: vec![0.0; SIZE * SIZE],
+            snow_pane_cover: 1.0,
+        }
+    }
+
+    /// Manually clear settled snow from all windows and side panes (#2283).
+    pub fn clear_snow(&mut self) {
+        self.snow_pane_cover = 0.0;
+        for film in &mut self.films {
+            film.unwiped = 0.0;
+            film.wet.fill(0.0);
+            film.drops.drops.clear();
+            film.drops.canvas.reset();
+            film.local = false;
         }
     }
 
@@ -394,10 +409,25 @@ impl WindowWipers {
         instances: &[usize],
         rain_quality: u8,
     ) {
+        let now = vehicle.host.clock.run_time;
+        let dt = (now - self.time).max(0.0) as f32;
+        self.time = now;
         let liquid = vehicle.host.precip_type != 2.0 || vehicle.host.temperature > 0.0;
+        if liquid {
+            self.snow_pane_cover = 1.0;
+        } else if dt > 0.0 {
+            let falling = vehicle.host.falling_precip();
+            if falling > 0.0 {
+                self.snow_pane_cover = (self.snow_pane_cover + falling * 0.04 * dt).clamp(0.0, 1.0);
+            }
+        }
         for pane in &self.snow_panes {
             let inst = instances[pane.mesh];
-            let material = if liquid { pane.rain } else { pane.snow };
+            let material = if liquid || self.snow_pane_cover < 0.5 {
+                pane.rain
+            } else {
+                pane.snow
+            };
             if scene.instances[inst].materials.get(pane.slot) != Some(&material) {
                 renderer.set_material(scene, inst, pane.slot, material);
             }
@@ -420,9 +450,6 @@ impl WindowWipers {
         if self.films.is_empty() {
             return;
         }
-        let now = vehicle.host.clock.run_time;
-        let dt = (now - self.time).max(0.0) as f32;
-        self.time = now;
         let washer = vehicle.var("wiper_wash").unwrap_or(0.0).clamp(0.0, 1.0);
         // Do not read Front/Wiped wetness: the script resets those for the whole pane.
         // Keep rainfall local and let a dry pane evaporate gradually after the shower.

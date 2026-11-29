@@ -518,7 +518,11 @@ fn new_humans(
         // a dedicated server plays nowhere itself: its people are the LAN players' alone (at
         // the map's camera they filled the whole pool, and the players met nobody)
         h.players_only = args.server.is_some() && player.is_none();
-        h.apply_settings(settings, args.passenger_connections_allowed(false));
+        h.apply_settings(
+            settings,
+            args.passenger_connections_allowed(false),
+            Some(&world.global),
+        );
         if let Some(p) = player.as_mut() {
             h.set_cabin(&mut p.vehicle);
             h.ticket_key = ticket_key_name(&args.root, &p.bindings);
