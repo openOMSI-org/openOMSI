@@ -1,3 +1,4 @@
+﻿#![rustfmt::skip]
 //! The developer tools: a panel over the game for those who build vehicles (Ctrl+Shift+D).
 //!
 //! * **Variables**: the bus's script variables and string variables - looked up by name,
