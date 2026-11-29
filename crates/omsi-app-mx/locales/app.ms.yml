@@ -2985,3 +2985,8 @@
 "Draw other players' buses in less detail when far away": "Lukis bas pemain lain dengan kurang terperinci apabila jauh"
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Pemain berganda: melangkaui 120 m dan di bawah 20 FPS, bas pemain lain mengekalkan badan tetapi menyembunyikan pemandu dan paparan destinasi; kembali penuh melebihi 26 FPS"
 "Impact vibration": "Getaran hentaman"
+"Plugin full access": "Akses penuh pemalam"
+"Plugin {plugin} asks for full access to this computer and to the game.": "Pemalam {plugin} meminta akses penuh ke komputer ini dan ke permainan."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Dengan akses penuh, pemalam keluar dari kotak pasir: ia boleh membaca dan menukar setiap fail akaun anda, menggunakan rangkaian, menjalankan program dan menukar apa sahaja dalam permainan. Benarkan hanya pemalam yang anda percayai seperti program yang anda pasang."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Benarkan sekali memberi akses penuh sehingga permainan tamat. Sentiasa benarkan mengingatinya sehingga kod pemalam berubah. Tolak mengekalkan pemalam dalam kotak pasir untuk sesi ini."
+"Code fingerprint:": "Cap jari kod:"

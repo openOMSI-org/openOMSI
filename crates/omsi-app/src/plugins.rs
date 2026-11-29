@@ -564,6 +564,28 @@ impl PluginIo for Io<'_> {
             .is_some_and(|a| crate::plugin_io::object::set_visible(a, id, mesh, v))
     }
 
+    fn scene_objects(&self, x: f64, y: f64, r: f64) -> Vec<omsi_plugin::SceneObject> {
+        self.app()
+            .map(|a| crate::plugin_io::insides::scene_objects(a, x, y, r))
+            .unwrap_or_default()
+    }
+    fn bus_meshes(&self) -> Vec<omsi_plugin::BusMesh> {
+        self.app()
+            .map(crate::plugin_io::insides::bus_meshes)
+            .unwrap_or_default()
+    }
+    fn bus_mesh_get(&self, index: usize) -> Option<omsi_plugin::MeshGeometry> {
+        crate::plugin_io::insides::bus_mesh_get(self.app()?, index)
+    }
+    fn bus_mesh_set(&mut self, index: usize, g: omsi_plugin::MeshGeometry) -> Result<(), String> {
+        let a = self.app_mut().ok_or("no game")?;
+        crate::plugin_io::insides::bus_mesh_set(a, index, g)
+    }
+    fn bus_mesh_reset(&mut self, index: usize) -> bool {
+        self.app_mut()
+            .is_some_and(|a| crate::plugin_io::insides::bus_mesh_reset(a, index))
+    }
+
     fn system(&mut self, name: &str) -> Option<f32> {
         let v = SysVar::from_name(name)?;
         self.veh_mut().map(|veh| veh.host.sys_var(v))

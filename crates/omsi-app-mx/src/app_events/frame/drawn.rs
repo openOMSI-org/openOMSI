@@ -74,6 +74,20 @@ impl App {
                     r,
                     scene,
                 );
+                let meshes = |all| {
+                    hub.meshes
+                        .borrow_mut()
+                        .changes(all)
+                        .into_iter()
+                        .map(|(k, m)| (k, m.map(scene_mesh)))
+                        .collect()
+                };
+                self.gfx.plugin_meshes.sync(
+                    meshes,
+                    self.player.as_ref().map(|p| &p.vehicle),
+                    r,
+                    scene,
+                );
             }
         }
         self.player_back_to_sim_pose(sim);
@@ -81,6 +95,21 @@ impl App {
 }
 
 /// A plugin's cable as the scene draws it.
+/// A plugin's mesh as the scene draws it.
+fn scene_mesh(m: omsi_plugin::api::meshes::PluginMesh) -> omsi_scene::plugin_meshes::Mesh {
+    omsi_scene::plugin_meshes::Mesh {
+        on_bus: m.frame == omsi_plugin::api::meshes::MeshFrame::Bus,
+        positions: m.positions,
+        normals: m.normals,
+        uvs: m.uvs,
+        indices: m.indices,
+        color: m.color,
+        origin: m.origin,
+        rotation: m.rotation,
+        two_sided: m.two_sided,
+    }
+}
+
 fn scene_cable(c: omsi_plugin::api::cables::Cable) -> omsi_scene::plugin_cables::Cable {
     omsi_scene::plugin_cables::Cable {
         on_bus: c.frame == omsi_plugin::api::cables::CableFrame::Bus,

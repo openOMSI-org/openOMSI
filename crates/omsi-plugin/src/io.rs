@@ -555,6 +555,38 @@ pub trait PluginIo {
         false
     }
 
+    // ---- the game's insides: every object, the bus's geometry (`scene.*`, `bus.mesh_*`)
+    /// The scenery objects within `r` m of x, y, with their files where the game knows them.
+    fn scene_objects(&self, x: f64, y: f64, r: f64) -> Vec<SceneObject> {
+        self.map_objects_near(x, y, r)
+            .into_iter()
+            .map(|(id, p)| SceneObject {
+                id,
+                file: None,
+                pos: [p[0], p[1], p[2]],
+                heading: p[3],
+                scripted: false,
+            })
+            .collect()
+    }
+    /// The player's bus's meshes, in the order of its model.
+    fn bus_meshes(&self) -> Vec<BusMesh> {
+        Vec::new()
+    }
+    /// The geometry of mesh `index` of the player's bus as drawn (its own frame, metres).
+    fn bus_mesh_get(&self, _index: usize) -> Option<MeshGeometry> {
+        None
+    }
+    /// Draw mesh `index` of the player's bus with this geometry instead (a copy of the bus's
+    /// own: other buses of the type keep theirs). Collision dents go on from it.
+    fn bus_mesh_set(&mut self, _index: usize, _g: MeshGeometry) -> Result<(), String> {
+        Err("this game cannot change a bus's meshes".into())
+    }
+    /// Mesh `index` as the model has it again.
+    fn bus_mesh_reset(&mut self, _index: usize) -> bool {
+        false
+    }
+
     // --- time and weather ---------------------------------------------------------------
     fn clock(&self) -> Option<Clock> {
         None
@@ -1064,6 +1096,40 @@ pub struct ObjectInfo {
 
 /// What a script puts on one mesh of an object: a move, a turn and a scale in the mesh's own
 /// frame (x right, y forward, z up, metres and degrees), about `pivot`.
+/// A scenery object placed on the map (`scene.objects`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SceneObject {
+    pub id: i64,
+    /// Its `.sco` file under the game folder, where known.
+    pub file: Option<String>,
+    pub pos: [f64; 3],
+    pub heading: f64,
+    /// It has a script or animation the game runs (its `object.var` and friends work).
+    pub scripted: bool,
+}
+
+/// One mesh of the player's bus (`bus.meshes`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BusMesh {
+    pub index: usize,
+    /// Its `.o3d` file.
+    pub file: String,
+    pub vertices: usize,
+    pub triangles: usize,
+    /// A plugin changed its geometry.
+    pub changed: bool,
+}
+
+/// A mesh's geometry: positions, normals and texture coordinates per vertex, three indices
+/// per triangle.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MeshGeometry {
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub indices: Vec<u32>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MeshTransform {
     pub pos: [f32; 3],
