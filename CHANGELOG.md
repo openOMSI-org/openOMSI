@@ -6,6 +6,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### New and improved
+
+- **Map makers can set how late a bus may be before passengers complain about punctuality**:
+  a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
+  keep the player's setting and its 5-minute default
+  ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+
 ### Fixes
 
 - **mX Graphics keeps to the video memory setting again**: it now goes by the driver's own count
@@ -15,6 +22,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   card could fill well past the setting and start paging. On Vulkan it also had no driver budget
   at all ([#3206](https://github.com/openOMSI-org/openOMSI/issues/3206),
   [#2903](https://github.com/openOMSI-org/openOMSI/issues/2903)).
+- **mX Graphics on Vulkan and DirectX 12 keeps fewer idle command and descriptor pools**: mX now
+  keeps at most 16 of each for reuse and frees the rest once the GPU is done with them, instead
+  of keeping every pool a burst of work ever needed for the rest of the session. That memory is
+  the driver's, in the computer's RAM, and a long drive on a complex map could run it out
+  ("out of memory for a command buffer: ERROR_OUT_OF_HOST_MEMORY",
+  [#4263](https://github.com/openOMSI-org/openOMSI/issues/4263)).
 - **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
   dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
   overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
@@ -69,6 +82,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
+
+### New and improved
+
+- **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
+  with its total triangles, the `.o3d` with the most triangles, the one with the most materials
+  and the largest texture file, so a modder can see which asset to work on first
+  ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
 
 ## 0.3.59 - 2026-11-26
 
