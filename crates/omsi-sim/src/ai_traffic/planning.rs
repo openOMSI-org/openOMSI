@@ -364,7 +364,7 @@ impl TrafficSim {
     /// May car `i` move over into `lane` at `s` as far as the vehicles the AI does not
     /// drive are concerned? They do not brake for it: nothing of theirs beside it, room
     /// ahead, and one coming up from behind far enough back to stay there without braking
-    /// hard (its speed over a second and a fifth, and the closing speed at a gentle 1.5 m/s²).
+    /// hard (its speed over a second and a fifth, and the closing speed at a gentle 1.5 m/sÂ˛).
     pub fn players_let_in(&self, i: usize, lane: usize, s: f32) -> bool {
         if self.player.is_none() && self.others_now.is_empty() {
             return true;
@@ -607,7 +607,11 @@ impl TrafficSim {
             return;
         }
         let Some(d) = gap else { return };
-        if d > (if yield_out { YIELD_OUT_LOOK } else { 25.0 }) {
+        if d > (if yield_out {
+            Self::YIELD_OUT_LOOK
+        } else {
+            25.0
+        }) {
             return;
         }
         let lane = &self.net.lanes[st.lane];
@@ -886,7 +890,7 @@ impl TrafficSim {
         let until_d = real + obstacle_len + st.front + st.rear + 2.0;
         // Room to get back in, and to stop there if need be: nothing standing (or stopping)
         // just past the obstacle, no red light close after it. (A car that had passed at speed
-        // came back in behind one braking for a red light and braked at 4.5 m/s².)
+        // came back in behind one braking for a red light and braked at 4.5 m/sÂ˛.)
         let merge_at = st.front + real + obstacle_len;
         let v_cap =
             ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, 14.0);
@@ -1175,7 +1179,7 @@ impl TrafficSim {
                     let h = car.vehicle.heading.to_radians();
                     let d = o.center - car.vehicle.position.truncate();
                     let turned = (o.heading.to_degrees() - car.vehicle.heading + 540.0).rem_euclid(360.0) - 180.0;
-                    format!("box {:+.2} m right, {:.2} m ahead, turned {turned:+.1}°, half {:.2} x {:.2}", d.x * h.cos() - d.y * h.sin(), d.x * h.sin() + d.y * h.cos(), o.half.x, o.half.y)
+                    format!("box {:+.2} m right, {:.2} m ahead, turned {turned:+.1}Â°, half {:.2} x {:.2}", d.x * h.cos() - d.y * h.sin(), d.x * h.sin() + d.y * h.cos(), o.half.x, o.half.y)
                 });
                 log::info!(
                     "t={:.1}: car {} cannot steer out round the obstacle {real:.2} m ahead (best clearance {best_seen:.2} m, room {:.2} m, oncoming lane {side:.2} m over, lateral {:.2}): {}; S-curves {}",
