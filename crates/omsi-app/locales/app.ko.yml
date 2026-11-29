@@ -183,6 +183,8 @@
 "Ambient occlusion": "앰비언트 오클루전"
 "Sun shadows": "태양 그림자"
 "Detail texturing up close": "근거리 디테일 텍스처"
+"Ground bump from texture": "텍스처에서 지면 범프"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "향상된 모드: 노멀 맵이 없는 지형은 자체 텍스처에서 미세한 요철을 얻어, 낮은 태양이 흙 속 입자와 풀잎을 비춥니다"
 "Clouds": "구름"
 "Fullscreen": "전체 화면"
 "V-sync": "수직 동기화"

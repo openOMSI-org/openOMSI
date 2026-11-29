@@ -3256,7 +3256,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             "shadow_size": shadow[i], "clouds": true, "rain_quality": rain[i], "windy_trees": !low, "detailed_trees": !low,
             "view_distance": view[i], "min_obj_size": obj_size[i], "max_obj_dist": obj_dist[i],
             "mirror_size": mirror[i], "mirror_refresh": refresh[i], "mirror_quality": mirror_quality[i], "render_scale": scale[i],
-            "detail_textures": !low, "ground_bump": !low, "ssao": !low, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
+            "detail_textures": !low, "ground_bump": false, "ssao": !low, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
             "light_shadows": light_shadows[i], "cloud_shadows": i >= 3, "light_glow": i >= 3, "volumetric_fog": true,
             "street_light": street_light[i], "puddles": puddles[i],
         });
@@ -3505,7 +3505,7 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["cloud_shadows"] = json!(false);
     v["light_glow"] = json!(false);
     v["volumetric_fog"] = json!(true);
-    v["ground_bump"] = json!(true);
+    v["ground_bump"] = json!(false);
     v["pause_quick_actions"] = json!("default");
     // (the interface theme's id: "openomsi" is openOMSI's own look)
     v["ui_theme_pack"] = json!("openomsi");
@@ -4854,7 +4854,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("bottom-left"),
         v.get("boarding").and_then(|x| x.as_str()).unwrap_or("auto"),
         b("detail_textures", true),
-        b("ground_bump", true),
+        b("ground_bump", false),
         b("exact_fare", true),
         matches!(graphics, "enhanced" | "enhanced_plus") as u8,
         match graphics {

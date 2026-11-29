@@ -220,6 +220,8 @@
 "Ambient occlusion": "環境光遮蔽"
 "Sun shadows": "日光陰影"
 "Detail texturing up close": "近距離細節紋理"
+"Ground bump from texture": "從紋理產生地面凹凸"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "增強模式：沒有法線貼圖的地形會從自身紋理獲得細微起伏，低角度陽光會照出土壤中的顆粒和草葉"
 "Clouds": "雲層"
 "Fullscreen": "全螢幕"
 "V-sync": "垂直同步"

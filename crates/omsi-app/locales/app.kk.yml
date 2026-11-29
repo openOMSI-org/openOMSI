@@ -184,6 +184,8 @@
 "Ambient occlusion": "Ambient occlusion"
 "Sun shadows": "Күн көлеңкелері"
 "Detail texturing up close": "Жақын жердегі бөлшектелген текстуралау"
+"Ground bump from texture": "Текстурадан жер бетінің бөлшектері"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: нормаль картасы жоқ жер беті өз текстурасынан ұсақ рельеф алады, сонда төмен күн топырақтағы түйіршіктер мен шөп талшықтарын көрсетеді"
 "Clouds": "Бұлттар"
 "Fullscreen": "Толық экран"
 "V-sync": "V-sync"

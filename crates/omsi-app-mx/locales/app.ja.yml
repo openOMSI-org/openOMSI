@@ -184,6 +184,8 @@
 "Ambient occlusion": "アンビエントオクルージョン"
 "Sun shadows": "太陽の影"
 "Detail texturing up close": "近距離のディテールテクスチャ"
+"Ground bump from texture": "テクスチャによる地面のバンプ"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "拡張: 法線マップのない地形は、自身のテクスチャから細かな凹凸を得ます。低い太陽光が土の粒や草の葉を照らし出します"
 "Clouds": "雲"
 "Fullscreen": "フルスクリーン"
 "V-sync": "V-Sync"

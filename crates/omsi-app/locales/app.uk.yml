@@ -184,6 +184,8 @@
 "Ambient occlusion": "Затінення навколишнього середовища"
 "Sun shadows": "Тіні від сонця"
 "Detail texturing up close": "Деталізація текстур зблизька"
+"Ground bump from texture": "Рельєф ґрунту з текстури"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: місцевість без карти нормалей отримує дрібний рельєф із власної текстури, щоб низьке сонце виявляло зерна ґрунту та травинки"
 "Clouds": "Хмари"
 "Fullscreen": "На весь екран"
 "V-sync": "V-sync"

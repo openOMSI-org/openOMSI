@@ -220,6 +220,8 @@
 "Ambient occlusion": "გარემოს დაჩრდილვა"
 "Sun shadows": "მზის ჩრდილები"
 "Detail texturing up close": "ტექსტურების დეტალები ახლოდან"
+"Ground bump from texture": "გრუნტის რელიეფი ტექსტურიდან"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: ნორმალური რუკის გარეშე რელიეფი საკუთარი ტექსტურიდან წვრილ რელიეფს იღებს, რათა დაბალმა მზემ ნიადაგის მარცვლები და ბალახის ღეროები გამოკვეთოს"
 "Clouds": "ღრუბლები"
 "Fullscreen": "სრული ეკრანი"
 "V-sync": "ვერტიკალური სინქრონიზაცია"

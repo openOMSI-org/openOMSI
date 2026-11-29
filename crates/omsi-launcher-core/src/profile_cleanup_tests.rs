@@ -134,7 +134,7 @@ fn low_then_back_to_vanilla_plus_keeps_the_shadows() {
             &json!(true),
             &json!(true),
             &json!(true),
-            &json!(true),
+            &json!(false),
             &json!(3000)
         )
     );

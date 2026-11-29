@@ -183,6 +183,8 @@
 "Ambient occlusion": "Ambient occlusion"
 "Sun shadows": "Sun shadows"
 "Detail texturing up close": "Detalyadong texture sa malapitan"
+"Ground bump from texture": "Bump ng lupa mula sa texture"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: ang lupang walang normal map ay kumukuha ng pinong relief mula sa sarili nitong texture, kaya't nakikita ng mababang araw ang mga butil sa lupa at mga blades ng damo"
 "Clouds": "Mga ulap"
 "Fullscreen": "Full screen"
 "V-sync": "V-sync"

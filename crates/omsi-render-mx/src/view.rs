@@ -330,7 +330,7 @@ impl Default for Lighting {
             puddle_normal: Vec3::Z,
             puddle_parts: Vec::new(),
             detail: true,
-            ground_bump: true,
+            ground_bump: false,
             overcast: 0.0,
             rain: 0.0,
             fog_base: None,

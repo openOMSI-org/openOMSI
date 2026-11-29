@@ -220,6 +220,8 @@
 "Ambient occlusion": "Фоновое затенение"
 "Sun shadows": "Тени от солнца"
 "Detail texturing up close": "Детальные текстуры вблизи"
+"Ground bump from texture": "Рельеф грунта из текстуры"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: местность без карты нормалей получает мелкий рельеф из собственной текстуры, чтобы низкое солнце выделяло зёрна почвы и травинки"
 "Clouds": "Облака"
 "Fullscreen": "Полный экран"
 "V-sync": "Верт. синхронизация"
