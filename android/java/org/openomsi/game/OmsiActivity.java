@@ -251,6 +251,7 @@ public class OmsiActivity extends NativeActivity {
             return;
         }
         PackageInstaller.Session session = null;
+        boolean committed = false;
         try {
             PackageInstaller pi = getPackageManager().getPackageInstaller();
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -277,9 +278,14 @@ public class OmsiActivity extends NativeActivity {
             PendingIntent pending = PendingIntent.getActivity(this, 7, answer, flags);
             getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_UPDATING, true).commit();
             session.commit(pending.getIntentSender());
+            committed = true;
             session.close();
             installStatus = 1;
         } catch (Exception e) {
+            if (!committed) {
+                // no update started: a later install of another kind gets no "Updated" card
+                getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().remove(KEY_UPDATING).remove("token").commit();
+            }
             if (session != null) {
                 session.abandon();
             }
