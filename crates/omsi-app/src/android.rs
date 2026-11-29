@@ -771,7 +771,14 @@ fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> 
 #[rustfmt::skip]
 pub(crate) fn install_apk(path: &std::path::Path) -> anyhow::Result<()> {
     let p = path.to_string_lossy().to_string();
+    // the card the updated app puts up to be opened again (`OmsiActivity.Updated`), in the
+    // launcher's language: the new app writes it before any of its code has run
+    const NOTICE: &str = "Updated to openOMSI {version}";
+    let code = omsi_launcher_lib::get_settings().ok().and_then(|v| v["language"].as_str().map(str::to_string)).unwrap_or_default();
+    let notice = crate::_rust_i18n_try_translate(omsi_launcher_lib::language_iso(&code), NOTICE).map(|t| t.into_owned()).unwrap_or_else(|| NOTICE.to_string());
     with_activity(|env, activity| {
+        let n = env.new_string(&notice)?;
+        env.call_method(activity, "updateNotice", "(Ljava/lang/String;)V", &[(&n).into()])?;
         let s = env.new_string(&p)?;
         env.call_method(activity, "installApk", "(Ljava/lang/String;)V", &[(&s).into()])?;
         Ok(())
