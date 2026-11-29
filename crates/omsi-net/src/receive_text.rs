@@ -148,7 +148,7 @@ impl LanSession {
                         .take(64)
                         .collect();
                     if !list.is_empty() && self.claims.len() < 64 {
-                        self.claims.push((id, list));
+                        self.claims.push((id, list, field(&parts, 3) == PAX_ESCROW_V1));
                     }
                 }
             }
@@ -189,7 +189,9 @@ impl LanSession {
                     .take(64)
                     .collect();
                 if !list.is_empty() {
-                    self.grants.push((list, parts[0] == "GRANT"));
+                    let granted = parts[0] == "GRANT";
+                    let escrow = granted && field(&parts, 2) == PAX_ESCROW_V1;
+                    self.grants.push((list, granted, escrow));
                 }
             }
             ("SAY", Role::Client) => {
