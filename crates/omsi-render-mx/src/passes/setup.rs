@@ -2,8 +2,16 @@
 //! the camera's uniforms.
 
 use super::*;
+use crate::cloud_pass::trace_size;
 
 const AO_PREPASS_REACH: f32 = 250.0;
+
+/// Whether the frame needs the copy of the clean picture the rain films look through. A
+/// film washed on by the wipers is shown even when the weather is dry: without the copy it
+/// has only the sky's irradiance to draw and paints the pane as a pale rectangle (#4222).
+pub(crate) fn glass_picture_needed(rain: f32, wetness: f32, active_film: bool) -> bool {
+    rain > 0.001 || wetness > 0.02 || active_film
+}
 
 impl Renderer {
     /// The test hooks and the fallbacks after a GPU error. False: the device is gone and
@@ -95,14 +103,6 @@ impl Renderer {
         true
     }
 
-    /// The size the window's clouds are traced at (the camera group reads them): the
-    /// picture's, or with an upscaler the window's, not the smaller picture it is given, as
-    /// in the wgpu renderer (#4306): traced at the render size they came out blurred on top
-    /// of the upscaler's own blur.
-    fn cloud_size(temporal: bool, window: (u32, u32), picture: (u32, u32)) -> (u32, u32) {
-        if temporal { window } else { picture }
-    }
-
     /// The frame's modes (render scale, Enhanced, the reflections, the prepass, ray
     /// tracing) and the targets they need, the lights, coronas and smoke prepared.
     pub(crate) fn begin_frame<'a>(
@@ -177,7 +177,7 @@ impl Renderer {
         let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
-            && (lighting.rain > 0.001 || lighting.wetness > 0.02)
+            && glass_picture_needed(lighting.rain, lighting.wetness, scene.has_film())
             && !env.no_glass_picture;
         let scaled = (width, height) != (full_w, full_h)
             || vanilla_fxaa
@@ -322,7 +322,7 @@ impl Renderer {
             scene.camera_heaps = None;
             self.targets.hdr_targets.clear();
         }
-        let clouds = Self::cloud_size(temporal_frame, (full_w, full_h), (width, height));
+        let clouds = trace_size(temporal_frame, (full_w, full_h), (width, height));
         if enhanced && lead_view && self.ensure_cloud_targets(clouds.0, clouds.1) {
             scene.camera_heaps = None;
         }
@@ -783,6 +783,9 @@ impl Renderer {
             .expect("mX: a queue write");
         if let Some(m) = sh.precip {
             self.write_precip_camera(&cu, m);
+        }
+        if let Some((m, mid)) = sh.dry {
+            self.write_dry_camera(&cu, m, mid);
         }
         if rt_frame {
             let proj = Mat4::perspective_rh(

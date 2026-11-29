@@ -567,6 +567,9 @@ impl TrafficSim {
     fn run_light_programs(&mut self, dt: f32) {
         let day_time = self.day_time;
         for c in self.lights.iter_mut() {
+            // A crossing with `[traffic_light_time]` programs changes over here, at the time
+            // of day; one without them never does.
+            c.select_time_program(day_time);
             c.start(day_time);
             c.advance(dt);
         }
@@ -639,6 +642,9 @@ impl TrafficSim {
         ts: &TickScene,
         reservations: &mut ClaimBook,
     ) -> Option<AiFrame> {
+        if self.cars[i].body.is_loose() {
+            return Some(self.stand_loose(i));
+        }
         let (lead, player, player_standing) = self.car_lead(i, ts);
         let (lead, parked_ahead, parked_box, kerb_swerve) =
             self.kerb_and_squeeze(i, lead, &ts.by_lane);

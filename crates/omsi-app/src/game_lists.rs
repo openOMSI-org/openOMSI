@@ -1248,7 +1248,7 @@ pub(crate) fn menu_extras(
             .to_string()
     };
     let head = |t: &str| Some((title(t), String::new()));
-    let hm = |m: f32| format!("{:02}:{:02}", (m / 60.0) as i32 % 24, (m % 60.0) as i32);
+    let hm = |m: f32| crate::units::ClockFormat::now().time(m as f64 * 60.0, false);
     // a trip's line and terminus
     let trip_of = |name: &str| -> (String, String) {
         schedule
@@ -1665,6 +1665,9 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             Some(kind.clone())
         }
         ListKind::Vehicle(_) => {
+            if verb.starts_with("tag_") && option_do(app, verb, arg, mv) {
+                return Some(kind.clone());
+            }
             if matches!(mv, Move::Next) {
                 match verb {
                     "custom_number_edit" => {

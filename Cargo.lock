@@ -4360,6 +4360,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "libc",
+ "mlua",
  "omsi-cfg",
  "omsi-content",
  "omsi-map",
@@ -4630,6 +4631,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tungstenite",
  "wasmi",
  "windows-sys 0.61.2",
 ]
