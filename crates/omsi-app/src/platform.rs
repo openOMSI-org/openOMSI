@@ -154,6 +154,43 @@ pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
     }
 }
 
+/// The four edges `OmsiActivity.safeInsets` packs into one `long`, 16 bits each: left in the
+/// lowest bits, then top, right and bottom. Kept apart from the Java call so the order can be
+/// checked off the phone.
+#[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+pub(crate) fn unpack_insets(packed: u64) -> (f32, f32, f32, f32) {
+    let edge = |k: u32| ((packed >> (16 * k)) & 0xffff) as f32;
+    (edge(0), edge(1), edge(2), edge(3))
+}
+
+#[cfg(test)]
+mod inset_tests {
+    use super::unpack_insets;
+
+    /// Packed as `OmsiActivity.safeInsets` packs them.
+    fn pack(left: u64, top: u64, right: u64, bottom: u64) -> u64 {
+        left | top << 16 | right << 32 | bottom << 48
+    }
+
+    #[test]
+    fn each_edge_comes_back_as_its_own() {
+        assert_eq!(unpack_insets(pack(1, 2, 3, 4)), (1.0, 2.0, 3.0, 4.0));
+        assert_eq!(unpack_insets(pack(132, 0, 0, 0)), (132.0, 0.0, 0.0, 0.0));
+        assert_eq!(unpack_insets(pack(0, 90, 0, 0)), (0.0, 90.0, 0.0, 0.0));
+        assert_eq!(unpack_insets(pack(0, 0, 132, 0)), (0.0, 0.0, 132.0, 0.0));
+        assert_eq!(unpack_insets(pack(0, 0, 0, 90)), (0.0, 0.0, 0.0, 90.0));
+    }
+
+    #[test]
+    fn full_edges_do_not_spill_into_their_neighbours() {
+        assert_eq!(
+            unpack_insets(pack(0xffff, 0, 0xffff, 0)),
+            (65535.0, 0.0, 65535.0, 0.0)
+        );
+        assert_eq!(unpack_insets(0), (0.0, 0.0, 0.0, 0.0));
+    }
+}
+
 pub(crate) fn surface_size(window: &winit::window::Window) -> winit::dpi::PhysicalSize<u32> {
     #[cfg(target_os = "ios")]
     {

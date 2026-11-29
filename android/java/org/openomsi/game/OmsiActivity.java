@@ -122,15 +122,16 @@ public class OmsiActivity extends NativeActivity {
         cutout = c == null ? new int[4] : new int[] {c.getSafeInsetLeft(), c.getSafeInsetTop(), c.getSafeInsetRight(), c.getSafeInsetBottom()};
     }
 
-    /** The cut-out's insets (see `cutout`), 16 bits each from the left one up: one call for
-     *  the four (from the native side, any thread). */
+    /** The cut-out's insets (see `cutout`), 16 bits each: left in the lowest bits, then top,
+     *  right and bottom, as `platform::unpack_insets` reads them. One call for the four (from
+     *  the native side, any thread). */
     public long safeInsets() {
         int[] c = cutout;
-        long out = 0;
-        for (int k = 3; k >= 0; k--) {
-            out = (out << 16) | (Math.max(0, Math.min(c[k], 0xffff)) & 0xffffL);
-        }
-        return out;
+        return edge(c[0]) | edge(c[1]) << 16 | edge(c[2]) << 32 | edge(c[3]) << 48;
+    }
+
+    private static long edge(int px) {
+        return Math.max(0, Math.min(px, 0xffff)) & 0xffffL;
     }
 
     @SuppressWarnings("deprecation")

@@ -727,8 +727,7 @@ pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
             v
         }
     };
-    let edge = |k: u32| ((packed >> (16 * k)) & 0xffff) as f32;
-    (edge(0), edge(1), edge(2), edge(3))
+    crate::platform::unpack_insets(packed)
 }
 
 /// Ask for the microphone (voice chat) if it is not allowed yet.
