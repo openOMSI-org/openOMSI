@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Brightness lives in the Graphics settings**: it is one player preference for every map and
+  weather instead of a value in World options and custom weather, which had to be set again and
+  again. The old `br=` in custom weather is still read and written, but no longer changes the
+  light
+  ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
@@ -21,6 +26,34 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   does, behind the same **Road dirt on the vehicles** setting, which the in-game and launcher
   settings now show in every mode, and a mod's `[procedural_dirt_off]`, `[procedural_dirt_rate]`,
   `[procedural_dirt_box]` and `[matl_nodirt]` work the same in each.
+- **AI cars no longer stand in the middle of a junction at a map's short stop-line stub**: a
+  second stop line of a crossing object only holds a car when there is room to drive up to it,
+  so a stub of a fraction of a metre tagged with another movement's light no longer stops
+  every car that came in on green for the other light's red (the Tai Po junction of New
+  Territories East v2).
+- **A mod's own lights show in Vanilla and Vanilla+ too**: a material with `[matl_glow]` or
+  `[matl_emissive]` (a lamp, an LED, a display a mod lights itself) stayed dark outside Enhanced,
+  and a `[matl_basecolor]` was left out, so such parts were the wrong colour. Vanilla and Vanilla+
+  now lay the material's own light on as a light map (at its full colour, without Enhanced's
+  glow) and take the base colour. Stock content has none of these keywords and looks as before.
+- **Vertical kerbs no longer push the ground up through the road**: where a spline profile has a
+  kerb face straight up and down (two profile points at the same x), the fitted ground along it
+  could take the pavement's height and show as grass spikes on the carriageway, mostly in bends;
+  the ground now keeps the road's height on the kerb line and rises under the kerb top
+  ([#4451](https://github.com/openOMSI-org/openOMSI/issues/4451)).
+- **mX Graphics keeps to the video memory setting again**: it now goes by the driver's own count
+  of the graphics memory the game holds, as the classic renderer has done since 0.3.41. That count
+  includes the free room inside the memory blocks, which builds up as textures are made smaller
+  and loaded again over a long drive. mX counted only the game's own textures and meshes, so the
+  card could fill well past the setting and start paging. On Vulkan it also had no driver budget
+  at all ([#3206](https://github.com/openOMSI-org/openOMSI/issues/3206),
+  [#2903](https://github.com/openOMSI-org/openOMSI/issues/2903)).
+- **mX Graphics on Vulkan and DirectX 12 keeps fewer idle command and descriptor pools**: mX now
+  keeps at most 16 of each for reuse and frees the rest once the GPU is done with them, instead
+  of keeping every pool a burst of work ever needed for the rest of the session. That memory is
+  the driver's, in the computer's RAM, and a long drive on a complex map could run it out
+  ("out of memory for a command buffer: ERROR_OUT_OF_HOST_MEMORY",
+  [#4263](https://github.com/openOMSI-org/openOMSI/issues/4263)).
 - **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
   dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
   overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
@@ -75,6 +108,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
+
+### New and improved
+
+- **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
+  with its total triangles, the `.o3d` with the most triangles, the one with the most materials
+  and the largest texture file, so a modder can see which asset to work on first
+  ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
 
 ## 0.3.59 - 2026-11-26
 

@@ -64,7 +64,7 @@ impl VehicleDirt {
 
     /// Whether there is anything to draw.
     pub fn any(&self) -> bool {
-        self.spray + self.film + self.dust > 1e-3
+        self.spray + self.film + self.dust + self.wet > 1e-3
     }
 }
 
@@ -169,5 +169,15 @@ mod tests {
             pack_nearest(&list[..3], DVec3::ZERO, PLAIN_DIRT_VEHICLES).0[0],
             3.0
         );
+    }
+
+    #[test]
+    fn clean_vehicle_in_rain_is_marked_for_wet_exterior() {
+        let wet_clean = VehicleDirt {
+            wet: 0.6,
+            ..Default::default()
+        };
+        assert!(wet_clean.any());
+        assert_eq!(pack_all(&[wet_clean], DVec3::ZERO).0[0], 1.0);
     }
 }
