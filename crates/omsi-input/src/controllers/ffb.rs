@@ -18,6 +18,9 @@ pub struct FfInput {
     pub wheel_bump: f32,
     /// Time since the latest wheel jolt, for a repeatable initial kick.
     pub wheel_bump_age: f32,
+    /// Sideways kick on a steered wheel from grazing or hitting a curb, -1..1 (positive
+    /// pushes the steering wheel right, negative left).
+    pub curb_kick: f32,
     /// `FF_Vib_Amp` 0..1 and `FF_Vib_Period` (hundredths of a second) of the scripts.
     pub vib_amp: f32,
     pub vib_period: f32,
@@ -276,6 +279,31 @@ impl Controllers {
         // vehicle's `Axle_Suspension_*` variables, not to a `RigidBody` wheel (#3745).
         vehicle.trailer_bump_travel(&mut travel);
         bump_from_travel(&mut self.settled, vehicle.rigid.as_ref(), travel, kmh, dt)
+    }
+
+    /// Signed sideways kick on the steering linkage when a steered wheel hits or grazes a
+    /// curb (-1..1: positive pushes the wheel right, negative left), scaled by impact speed
+    /// and contact angle even at low crawling speeds (3-4 km/h).
+    pub fn curb_kick(&self, body: Option<&omsi_sim::rigid::RigidBody>) -> f32 {
+        let Some(body) = body else {
+            return 0.0;
+        };
+        let body_right = body.orientation * glam::Vec3::X;
+        body.wheel_impacts
+            .iter()
+            .filter_map(|hit| {
+                let wheel = body.wheels.get(hit.obstacle)?;
+                if !wheel.steered {
+                    return None;
+                }
+                // `hit.push` points into the obstacle; `-hit.push` pushes the tyre back out.
+                let n = -hit.push;
+                let side = n.dot(body_right).clamp(-1.0, 1.0);
+                let speed = ((hit.speed - 0.04) / 0.8).clamp(0.0, 1.0).sqrt();
+                Some(side * speed)
+            })
+            .sum::<f32>()
+            .clamp(-1.0, 1.0)
     }
 }
 
@@ -547,9 +575,11 @@ pub(super) fn tuned_wheel_force(
         steering
     };
     *smoothed = steering;
+    let curb = f.curb_kick.clamp(-1.0, 1.0) * 0.65;
     let micro = f.micro.clamp(-1.0, 1.0);
-    (steering * k_springs.clamp(0.0, 2.0) + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
-        .clamp(-1.0, 1.0)
+    ((steering + curb) * k_springs.clamp(0.0, 2.0)
+        + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
+    .clamp(-1.0, 1.0)
 }
 
 #[cfg(test)]

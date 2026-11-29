@@ -128,6 +128,7 @@ impl App {
                 .unwrap_or(0.0),
             wheel_bump,
             wheel_bump_age: 0.0,
+            curb_kick: ctl.curb_kick(driving.and_then(|p| p.vehicle.rigid.as_ref())),
             vib_amp: driving
                 .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
                 .unwrap_or(0.0),
