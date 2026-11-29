@@ -532,9 +532,11 @@ pub struct Settings {
     /// The mouse steering's wheel and pedals ease after the cursor (~60 ms); off, they follow
     /// it at once, as in Omsi.exe (#1092).
     pub mouse_smooth: bool,
-    /// Kept from old configurations: this no longer hides the cursor or changes the steering.
-    /// Mouse steering always uses the visible system cursor, with the window's edges as the
-    /// lock where the window can confine it (#1948, #2863).
+    /// The cursor is caught while the mouse steers, so the wheel reaches its full lock at any
+    /// speed (0.2.17). The system cursor stays visible in the hold (#2863); the drawn cross
+    /// marks the steering point when the cursor cannot follow it. Off: the system's crosshair
+    /// cursor stays free and shows where the mouse steers without the frame's delay, and the
+    /// window's edges are the lock, as in OMSI (#1948).
     pub mouse_hold: bool,
     /// The mouse steering works the pedals too (up the throttle, down the brake), as in
     /// Omsi.exe; off, it only steers and the pedals stay on the keys or a controller (#1704).

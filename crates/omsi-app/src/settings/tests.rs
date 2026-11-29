@@ -1219,10 +1219,10 @@ fn display_units_and_clock_format_survive_launcher_and_game_saves() {
     assert_eq!(Settings::from_text("").time_format, "24h");
 }
 
-/// The old `mouse_hold` key is no longer offered in any settings page, but old files must load
-/// and be written back unchanged (#2863).
+/// The `mouse_hold` key is offered in the settings pages and old files must load and be written
+/// back unchanged (#2863).
 #[test]
-fn legacy_mouse_hold_is_read_and_written_back() {
+fn mouse_hold_is_read_and_written_back() {
     for (text, on) in [("mouse_hold=1\n", true), ("mouse_hold=0\n", false)] {
         assert_eq!(Settings::from_text(text).mouse_hold, on);
         let ui = omsi_launcher_lib::settings_from_text(Some(text));

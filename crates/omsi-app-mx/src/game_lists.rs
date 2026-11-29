@@ -1949,6 +1949,8 @@ mod graphics;
 mod liveries;
 mod menu_pages;
 mod options;
+#[cfg(test)]
+mod options_tests;
 mod rows;
 mod saves;
 mod streets;

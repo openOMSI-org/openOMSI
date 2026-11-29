@@ -72,10 +72,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixed
 
-- **The system cursor is used for mouse steering**: with *Hold the cursor while the mouse steers*
-  on, the drawn cross used to lag a frame behind at a low frame rate. The system's own pointer now
-  shows the steering point at once, kept inside the window where possible, so the switch is no
-  longer shown in any settings page; `mouse_hold` is still read from old configurations
+- **The system cursor is shown while the mouse steers**: with *Hold the cursor while the mouse
+  steers* on, the drawn cross used to lag a frame behind at a low frame rate. The system's own
+  pointer now stays visible in the hold too, while the hold still lets the wheel reach its full
+  lock past the window's edges. The switch remains in the settings; where the window cannot
+  confine the cursor (macOS), a locked cursor keeps the pointer in the game
   ([#2863](https://github.com/openOMSI-org/openOMSI/issues/2863)).
 
 ### New and improved

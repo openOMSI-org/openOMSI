@@ -51,19 +51,20 @@ async function launcher(settings) {
   };
 }
 
-test('mouse_hold is not an editable launcher option but survives a save and restart', async () => {
+test('mouse_hold is an editable launcher option and survives a save and restart', async () => {
   for (const legacy of [false, true]) {
     const app = await launcher({ mouse_hold: legacy, mouse_smooth: true });
     await app.data.boot();
     const rows = app.tabs.flatMap((tab) => (tab.cols || []).flatMap((col) => col.rows || []));
-    assert.equal(rows.some((row) => row.key === 'mouse_hold'), false);
+    assert.equal(rows.some((row) => row.key === 'mouse_hold'), true);
     assert.equal(rows.some((row) => row.key === 'mouse_smooth'), true);
-    assert.equal(await app.data.saveSettings({ mouse_smooth: false }), true);
-    assert.equal(app.persisted().mouse_hold, legacy);
-    assert.equal(app.state.settings.mouse_hold, legacy);
+    const flipped = !legacy;
+    assert.equal(await app.data.saveSettings({ mouse_hold: flipped }), true);
+    assert.equal(app.persisted().mouse_hold, flipped);
+    assert.equal(app.state.settings.mouse_hold, flipped);
 
     const restarted = await launcher(app.persisted());
     await restarted.data.boot();
-    assert.equal(restarted.state.settings.mouse_hold, legacy);
+    assert.equal(restarted.state.settings.mouse_hold, flipped);
   }
 });

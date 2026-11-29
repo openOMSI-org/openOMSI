@@ -577,6 +577,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
         "mouse_smooth" => s.mouse_smooth,
+        "mouse_hold" => s.mouse_hold,
         "mouse_pedals" => s.mouse_pedals,
         "blinker_cancel" => s.blinker_cancel,
         "fps" => s.show_fps,
@@ -832,6 +833,11 @@ pub(super) fn toggle_set(app: &mut App, id: &str, on: bool) -> Option<(&'static 
         "mouse_smooth" => {
             app.settings.mouse_smooth = on;
             Some(("mouse_smooth", bit))
+        }
+        "mouse_hold" => {
+            app.settings.mouse_hold = on;
+            app.sync_mouse_grab();
+            Some(("mouse_hold", bit))
         }
         "mouse_pedals" => {
             app.settings.mouse_pedals = on;

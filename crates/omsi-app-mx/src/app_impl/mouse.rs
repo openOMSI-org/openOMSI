@@ -100,8 +100,11 @@ impl App {
             return;
         }
         // The wheel and the pedals keep their own point, `mouse_grab.at`, while the view turns.
-        // The system cursor shows that point whatever an old configuration says (#2863), so
-        // put it back where the look began: the cursor and the steering point then agree again.
+        // Where the cursor is held while the mouse steers (it stays visible in the hold, the
+        // steering cross shows the point) it is not put back where the look began - that was
+        // the cursor's jump as the button came up - its movement only counts afresh from where
+        // it is. Where the free cursor itself shows the point (`mouse_hold` off) it goes back
+        // there, so the two agree.
         if self.input.mouse_drive
             && self.menus.game_menu.is_none()
             && self.input.look_lock.is_none()
@@ -109,10 +112,15 @@ impl App {
             if pressed {
                 self.input.steer_cursor = Some(self.input.cursor);
             } else if let Some((x, y)) = self.input.steer_cursor.take() {
-                self.input.cursor = (x, y);
-                if let Some(win) = self.window.as_ref() {
-                    let _ = win
-                        .set_cursor_position(winit::dpi::PhysicalPosition::new(x as f64, y as f64));
+                if self.settings.mouse_hold {
+                    self.input.mouse_grab.pause();
+                } else {
+                    self.input.cursor = (x, y);
+                    if let Some(win) = self.window.as_ref() {
+                        let _ = win.set_cursor_position(winit::dpi::PhysicalPosition::new(
+                            x as f64, y as f64,
+                        ));
+                    }
                 }
             }
         }

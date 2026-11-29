@@ -1959,6 +1959,8 @@ mod graphics;
 mod liveries;
 mod menu_pages;
 mod options;
+#[cfg(test)]
+mod options_tests;
 pub(crate) mod place_names;
 mod rows;
 mod saves;
