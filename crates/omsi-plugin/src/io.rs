@@ -684,8 +684,8 @@ pub trait PluginIo {
     fn lan(&self) -> Option<(bool, u32, String)> {
         None
     }
-    /// The host's name and world as it announced them on joining, or None outside a
-    /// connected LAN session.
+    /// The host's name and world as announced on joining, with the live session clock in
+    /// [`LanSessionInfo::time`], or None outside a connected LAN session.
     fn lan_session(&self) -> Option<LanSessionInfo> {
         None
     }
@@ -1214,9 +1214,9 @@ pub struct LanSessionInfo {
     pub host: String,
     /// Map file relative to the game root.
     pub map: String,
-    /// `YYYY-MM-DD`.
+    /// `YYYY-MM-DD` from the host's announcement.
     pub date: String,
-    /// Seconds since midnight when the host announced it.
+    /// Seconds since midnight on the live session clock, the same on host and clients.
     pub time: f64,
     /// Weather file, empty for the map's default.
     pub weather: String,

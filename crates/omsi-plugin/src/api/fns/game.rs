@@ -252,7 +252,7 @@ pub static FNS: &[ApiFn] = &[
         "lan",
         [],
         "table or nil",
-        "The host's name and world as it told this player on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD`, `time` seconds since midnight at that moment). Nothing outside a LAN session; the host alone supplies it, and plugins can only read it.",
+        "The host's name and world as it announced them on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD` from that announcement; `time` is the live session clock in seconds since midnight, the same on the host and every client). Nothing outside a LAN session; the host alone supplies the session details, and plugins can only read them.",
         NEW,
         Lan,
         false,
