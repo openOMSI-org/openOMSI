@@ -1178,6 +1178,7 @@ mod tests {
             d.axes[5] = Some((Func::Brake, false));
             let live = crate::controllers::Connected {
                 name: "Wheel".into(),
+                guid: None,
                 hardware_id: None,
                 axes: vec![(0, 0.25)],
                 gamepad: false,
