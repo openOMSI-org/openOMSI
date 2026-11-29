@@ -2,6 +2,7 @@ import { html, render } from '../ui/vendor/preact-htm.js';
 import { hostLaunchStaysOnDrive } from './drive-mode-check.js';
 import { Tours } from '../ui/js/pages/drive-duty.js';
 import { BusPicker } from '../ui/js/pages/bus-picker.js';
+import { continueIsPrimary } from '../ui/js/pages/drive-classic.js';
 import { S, set, remember } from '../ui/js/store.js';
 import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
 
@@ -500,6 +501,15 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
   report['duplicate tour numbers'] = await duplicateTourNumbers();
   report['duty date'] = await dateOutsideTheMapsYears();
   report['transport modes'] = transportModes();
+  const primaryCases = [
+    [[], false],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }], false],
+    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+  ];
+  report['continue is primary for an active duty'] = primaryCases
+    .filter(([list, want]) => continueIsPrimary(list) !== want)
+    .map(([list]) => `unexpected primary state for ${list.map((x) => x.name).join(', ') || 'no saves'}`);
   report['server-only bus picker'] = await serverOnlyBusPicker();
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }

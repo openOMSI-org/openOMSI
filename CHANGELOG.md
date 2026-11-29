@@ -59,6 +59,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
 
+### New and improved
+
+- **Continue is the main button while a duty is in progress**: when the selected map has a *Last
+  situation* (the game left `laststn.osn` there), the yellow action is *Continue* instead of
+  *Start*, so an unsaved timetable is not lost by starting fresh
+  ([#3180](https://github.com/openOMSI-org/openOMSI/issues/3180)).
+
 ## 0.3.59 - 2026-11-26
 
 ### New and improved
