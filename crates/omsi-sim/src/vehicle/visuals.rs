@@ -191,8 +191,13 @@ impl VehicleInstance {
         // opaque full-body decal. Resolve these values explicitly for every vehicle.
         // (the overlays and their slots are found once, in the plan: every material of every
         // mesh was compared by name each frame of every AI vehicle)
+        let procedural = super::road_dirt::procedural_for(
+            &self.ty.def,
+            self.road_dirt_drawn
+                .load(std::sync::atomic::Ordering::Relaxed),
+        );
         for &(i, slot, wiped) in &self.props_plan.dirt {
-            let value = if wiped {
+            let own = if wiped {
                 PropSource::value(
                     self.props_plan
                         .dirt_wiped
@@ -201,18 +206,11 @@ impl VehicleInstance {
                     &self.state.vars,
                     0.0,
                 )
-            } else if super::road_dirt::procedural_for(
-                &self.ty.def,
-                self.road_dirt_drawn
-                    .load(std::sync::atomic::Ordering::Relaxed),
-            ) {
-                // (the road dirt of the enhanced picture takes its place: one or the other)
-                0.0
             } else {
                 self.dirt
             };
             if let Some(alpha) = self.mesh_props[i].slot_alpha.get_mut(slot) {
-                *alpha = value.clamp(0.0, 1.0);
+                *alpha = super::road_dirt::own_overlay(procedural, own);
             }
         }
         // the lamps come on and go out with their `timeconst`
