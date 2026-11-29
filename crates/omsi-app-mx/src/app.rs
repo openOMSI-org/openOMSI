@@ -304,11 +304,9 @@ impl App {
             &mut self.gfx.instance,
             &window,
             omsi_render::RenderOptions {
-                max_scene: crate::settings::fullscreen_scene_cap(
-                    self.settings.fullscreen,
-                    self.gfx.spanned,
-                    resolution,
-                ),
+                max_scene: self
+                    .settings
+                    .fullscreen_scene_cap(self.gfx.spanned, resolution),
                 ..self.args.session_settings.render_options(&self.settings)
             },
         ) {

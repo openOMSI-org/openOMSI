@@ -106,6 +106,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             "Fullscreen",
             "Switches the window between windowed and fullscreen",
         ),
+        pick("fullscreen_resolution", "Fullscreen resolution", later)
+            .filter(|_| cfg!(target_os = "macos")),
         pick("resolution", "Window size", later),
         switch_row(
             app,

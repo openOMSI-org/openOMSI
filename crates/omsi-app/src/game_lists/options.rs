@@ -1222,8 +1222,7 @@ fn toggle_set_graphics_and_controls(
             } else if let Some(w) = app.window.as_ref() {
                 w.set_fullscreen(on.then_some(winit::window::Fullscreen::Borderless(None)));
             }
-            let cap = crate::settings::fullscreen_scene_cap(
-                on,
+            let cap = app.settings.fullscreen_scene_cap(
                 app.gfx.spanned,
                 crate::settings::Settings::resolution()
                     .filter(|_| app.args.size == crate::cli::DEFAULT_SIZE),

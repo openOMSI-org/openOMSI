@@ -154,6 +154,7 @@ const graphics = {
       title: 'Display',
       rows: [
         { type: 'toggle', key: 'fullscreen', label: 'Fullscreen' },
+        { type: 'select', key: 'fullscreen_resolution', label: 'Fullscreen resolution', options: RESOLUTIONS, help: 'Draws the 3D view at this size and scales it to the screen without changing the display resolution; takes effect when the game starts the next time', when: (s, p) => p === 'macos' },
         { type: 'select', key: 'resolution', label: 'Window size', options: RESOLUTIONS },
         { type: 'toggle', key: 'vsync', label: 'V-sync' },
         { type: 'toggle', key: 'sim_thread', label: 'Simulation on its own thread' },

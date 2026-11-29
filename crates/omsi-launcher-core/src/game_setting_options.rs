@@ -149,6 +149,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("wasd", "W A S D only"),
             ("arrows", "Arrow keys only"),
         ],
+        "fullscreen_resolution" => game_setting_options("resolution"),
         "resolution" => vec![
             ("auto", "Automatic"),
             ("1280x720", "1280 x 720"),
