@@ -21,6 +21,9 @@ const MAX_ESCROW_PER_PLAYER: usize = 96;
 // Cap outstanding recovery *before* granting people. Never discard a
 // previously granted rider while its stop is temporarily streamed out.
 const MAX_ORPHANED_RETURNS: usize = 512;
+// Waiting people are simulation entities, not persistent player inventory.
+// Expire abandoned returns if their original stop never streams back.
+const ORPHAN_RETURN_TTL: std::time::Duration = std::time::Duration::from_secs(300);
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct Service {
@@ -156,7 +159,7 @@ pub(crate) struct PassengerDispatch {
     /// boarding confirmation or cancellation. A GRANT alone is not boarding.
     escrow: HashMap<u32, HashMap<u32, EscrowEntry>>,
     /// Disconnected players' unboarded people awaiting their original stop.
-    orphaned_returns: Vec<HandedPerson>,
+    orphaned_returns: Vec<(HandedPerson, std::time::Instant)>,
     recovery_tick: u32,
 }
 
@@ -188,7 +191,8 @@ impl PassengerDispatch {
                     } else {
                         // This person is not confirmed aboard. A reconnect with
                         // the same numeric player id may not inherit its grant.
-                        self.orphaned_returns.push(entry.person);
+                        self.orphaned_returns
+                            .push((entry.person, std::time::Instant::now()));
                     }
                 }
             }
@@ -203,14 +207,20 @@ impl PassengerDispatch {
         }
         let mut waiting = Vec::new();
         let mut restored = 0usize;
+        let mut expired = 0usize;
+        let now = std::time::Instant::now();
         let mut present: HashSet<_> = people.people.iter().map(|person| person.id).collect();
-        for saved in std::mem::take(&mut self.orphaned_returns) {
+        for (saved, since) in std::mem::take(&mut self.orphaned_returns) {
             // A pre-existing person with this ID has already been restored.
             if present.contains(&saved.person.id) {
                 continue;
             }
             if !saved.stop.is_some_and(|id| people.stops.contains_key(&id)) {
-                waiting.push(saved);
+                if now.saturating_duration_since(since) >= ORPHAN_RETURN_TTL {
+                    expired += 1;
+                } else {
+                    waiting.push((saved, since));
+                }
                 continue;
             }
             let id = saved.person.id;
@@ -228,7 +238,10 @@ impl PassengerDispatch {
         if restored > 0 {
             log::info!("native coop: restored {restored} unboarded people after disconnect");
         }
-        if waiting.len() > MAX_ORPHANED_RETURNS {
+        if expired > 0 {
+            log::warn!("native coop: expired {expired} abandoned returns for unavailable stops");
+        }
+        if waiting.len() >= MAX_ORPHANED_RETURNS {
             log::warn!(
                 "native coop: {} retained returns exceed recovery budget; refusing new GRANTs until stops reload",
                 waiting.len()
