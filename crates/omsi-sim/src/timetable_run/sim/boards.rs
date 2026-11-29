@@ -2,20 +2,28 @@
 
 use super::*;
 
-/// One timetable bus on the road, for outside tools (`telemetry` in `omsi-app`).
+/// One timetable bus on the road, for outside tools (`telemetry` and the web port's
+/// `GET /buses`).
 pub struct AiBusRow {
     pub id: u64,
+    /// Vehicle file (`Vehicles/…/….bus`), for a web map to know the bus.
+    pub bus: String,
     pub line: String,
     pub tour: String,
     pub trip: String,
     pub terminus: String,
     pub depart: f64,
     pub next_stop_id: Option<i64>,
+    /// Its index in the trip, -1 when the script has none yet.
+    pub next_stop_index: i32,
     pub at_stop: bool,
     pub trip_done: bool,
     pub delay_s: f64,
     pub x: f64,
     pub y: f64,
+    /// Degrees clockwise from north, and km/h.
+    pub heading: f64,
+    pub speed_kmh: f32,
     pub number: String,
 }
 
@@ -390,17 +398,27 @@ impl ScheduleSim {
             let pos = car.vehicle.position;
             out.push(AiBusRow {
                 id: car.id,
+                bus: car
+                    .vehicle
+                    .ty
+                    .def
+                    .path
+                    .to_string_lossy()
+                    .replace('\\', "/"),
                 line: self.display_line(i),
                 tour: d.tour.to_string(),
                 trip: trip.name.to_string(),
                 terminus: b.terminus.trim().to_string(),
                 depart: d.time,
                 next_stop_id: b.stops.front().map(|s| s.id),
+                next_stop_index: car.vehicle.host.tt_busstop_index,
                 at_stop: car.at_stop(),
                 trip_done: car.trip_done(),
                 delay_s: b.delay,
                 x: pos.x,
                 y: pos.y,
+                heading: car.vehicle.heading,
+                speed_kmh: car.vehicle.physics.velocity_kmh(),
                 number: car.vehicle.str_var("number").trim().to_string(),
             });
         }

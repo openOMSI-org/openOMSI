@@ -26,6 +26,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
   ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+- **Dedicated servers can share the AI timetable buses' positions** with a live map: `share_ai = 1`
+  in `server.cfg` turns on `GET /buses` on the web port, with line, tour, trip, next stop, delay
+  and position, refreshed every second and with the same CORS header as `GET /players`. It is
+  off by default and tells nothing about players
+  ([#1336](https://github.com/openOMSI-org/openOMSI/issues/1336)).
 
 ### Fixes
 
