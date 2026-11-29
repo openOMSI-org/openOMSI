@@ -70,6 +70,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
 
+### New and improved
+
+- **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
+  with its total triangles, the `.o3d` with the most triangles, the one with the most materials
+  and the largest texture file, so a modder can see which asset to work on first
+  ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
+
 ## 0.3.59 - 2026-11-26
 
 ### New and improved
