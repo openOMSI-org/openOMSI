@@ -9117,3 +9117,15 @@ _version: 2
   en: "24-hour"
 "12-hour (AM/PM)":
   en: "12-hour (AM/PM)"
+"WebSocket host 1":
+  en: "WebSocket host 1"
+"WebSocket host 2":
+  en: "WebSocket host 2"
+"WebSocket host 3":
+  en: "WebSocket host 3"
+"A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.":
+  en: "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder."
+"WebSocket host allow-list updated":
+  en: "WebSocket host allow-list updated"
+"Not set":
+  en: "Not set"

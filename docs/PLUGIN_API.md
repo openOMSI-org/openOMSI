@@ -2938,7 +2938,7 @@ end)
 
 ## Read-only WebSocket feeds
 
-`omsi.ws.*` listens to `wss://` feeds from hosts the player allowed in `websocket-hosts.txt` in the plugins folder. The connection runs on its own thread and nothing is sent to the server.
+`omsi.ws.*` listens to `wss://` feeds from hosts the player allowed in the in-game options or in `websocket-hosts.txt` in the plugins folder (merged, up to 3 hosts). The connection runs on its own thread and nothing is sent to the server.
 
 ### omsi.ws.close
 
@@ -2954,7 +2954,7 @@ Parameters: `slot` integer.
 
 `omsi.ws.open(url)` → the feed's slot (0-2), or an error
 
-Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in `websocket-hosts.txt` in the plugins folder; the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.
+Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in the in-game options or in `websocket-hosts.txt` in the plugins folder (merged, up to 3 hosts); the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.
 
 Parameters: `url` string.
 
