@@ -501,6 +501,8 @@ jobs:
           git push origin "v$VERSION"
           sh scripts/release-notes.sh "$VERSION" > notes.md
           cd out
+          # Experimental headless archives remain CI artifacts, not release assets.
+          rm -f -- *-headless-test-*.zip
           files=$(ls *.zip *.apk *.dmg *.exe 2>/dev/null || true)
           sha256sum $files > SHA256SUMS
           gh release create "v$VERSION" $files SHA256SUMS \
