@@ -270,8 +270,8 @@ impl Player {
     /// the standard view (#571).
     pub(crate) fn next_cab_camera(&self, right: bool) -> Option<usize> {
         cab_camera_choice(
-            self.vehicle.camera_std,
-            self.vehicle.driver_cameras.len(),
+            self.vehicle.ty.def.camera_std,
+            self.vehicle.ty.def.cameras_driver.len(),
             self.cam_choice.0,
             self.driver_camera_count(),
             right,
