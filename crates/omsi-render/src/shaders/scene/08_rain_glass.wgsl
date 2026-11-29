@@ -660,10 +660,13 @@ fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
 // frame like the drops and the settled snow, it stays put as the body rolls or a door opens.
 fn glass_frost_at(in: FsIn) -> f32 {
     let amount = camera.glass.x;
-    // Derivatives are taken before the pane test: a derivative inside that varying branch
-    // would be undefined on the pixels round the box's edge (see `pane_base_d`).
+    // The uniform amount may gate the derivatives; the pane test must come after them,
+    // or derivatives inside that varying branch would be undefined round the box's edge.
+    if (amount <= 0.001) {
+        return 0.0;
+    }
     let b = pane_base_d(in.world, in.local, in.normal, true, dpdx(in.world), dpdy(in.world), dpdx(in.local), dpdy(in.local));
-    if (amount <= 0.001 || !b.ok || inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) < 0.5) {
+    if (!b.ok || inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) < 0.5) {
         return 0.0;
     }
     let an = abs(b.nl);

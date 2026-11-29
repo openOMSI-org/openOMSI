@@ -100,7 +100,8 @@ pub fn defrost(cabin: &CabinAir) -> f32 {
 /// The frost on a cold bus's glass (0..1). The pane sits between the cabin and the street;
 /// below freezing its inner face takes the cabin's vapour down to ice saturation, so a cold
 /// and dark bus grows a white film while a warm one, or a dry winter's air, stays clear. The
-/// defroster melts it as it does the water film, reaching up the windscreen as it warms.
+/// defroster is not applied here: the glass shader clears a windscreen patch, leaving the
+/// side and rear panes frosted.
 pub fn frost(cabin: &CabinAir, outside: f32) -> f32 {
     let glass = cabin.temp * 0.35 + outside * 0.65;
     if glass >= -0.5 {
@@ -109,7 +110,7 @@ pub fn frost(cabin: &CabinAir, outside: f32) -> f32 {
     let cold = ((-glass - 0.5) / 7.0).clamp(0.0, 1.0);
     let humid = ((cabin.vapour / saturation_ice(glass).max(0.1) - 1.0) / 0.6).clamp(0.0, 1.0);
     let warm = ((cabin.temp - 9.0) / 9.0).clamp(0.0, 1.0);
-    (cold * humid * (1.0 - warm) * (1.0 - defrost(cabin))).clamp(0.0, 1.0)
+    (cold * humid * (1.0 - warm)).clamp(0.0, 1.0)
 }
 
 /// The dew point (°C) of air holding `vapour` g/m³: the temperature whose saturation it is.
@@ -609,10 +610,10 @@ mod tests {
         assert!(saturation_ice(-10.0) < saturation(-10.0) * 0.95);
     }
 
-    /// The frost drawn on the glass: a cold, damp cabin grows it, a warm one and a cleared
-    /// windscreen do not (the same air the condensation model steps).
+    /// The frost drawn on the glass: a cold, damp cabin grows it and a warm one stays clear;
+    /// the defroster only feeds the shader's windscreen patch, not this amount.
     #[test]
-    fn frost_needs_cold_air_and_vapour_and_leaves_for_the_defroster() {
+    fn frost_needs_cold_air_and_vapour_but_ignores_the_defroster() {
         let mut c = CabinAir::new();
         c.temp = -4.0;
         c.vapour = saturation_ice(-14.0) * 1.8;
@@ -621,7 +622,7 @@ mod tests {
         assert_eq!(frost(&c, -14.0), 0.0);
         c.temp = -4.0;
         c.defrost = DEFROST_REACH;
-        assert_eq!(frost(&c, -14.0), 0.0);
+        assert!(frost(&c, -14.0) > 0.3, "the shader clears the windscreen");
         assert_eq!(defrost(&c), 1.0);
     }
 
