@@ -161,6 +161,8 @@ pub use wire::{
 /// 18: the AI script context pages only the static trip; `schedule_active` rides in the
 /// header, so a timetable bus's context no longer restarts while it runs (#3957).
 pub const PROTOCOL: u32 = 18;
+/// Optional claim/grant extension; protocol-18 peers may ignore the trailing field.
+const PAX_ESCROW_V1: &str = "pax-escrow-v1";
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -1459,8 +1461,8 @@ pub struct LanSession {
     own_place: Option<[f64; 3]>,
     descs: Vec<world::Desc>,
     wants: Vec<(u32, Vec<world::EntityRef>)>,
-    claims: Vec<(u32, Vec<u32>)>,
-    grants: Vec<(Vec<u32>, bool)>,
+    claims: Vec<(u32, Vec<u32>, bool)>,
+    grants: Vec<(Vec<u32>, bool, bool)>,
     /// Client explicitly returns unboarded grants; host validates peer and escrow.
     pax_returns: Vec<(u32, Vec<u32>)>,
     /// Client has physically boarded granted people (release host escrow).
@@ -2229,11 +2231,27 @@ impl LanSession {
 
     /// Players claiming waiting passengers (host).
     pub fn take_claims(&mut self) -> Vec<(u32, Vec<u32>)> {
+        self.take_claims_with_escrow()
+            .into_iter()
+            .map(|(player, people, _)| (player, people))
+            .collect()
+    }
+
+    /// The last field indicates explicit support for reliable boarding/return.
+    pub fn take_claims_with_escrow(&mut self) -> Vec<(u32, Vec<u32>, bool)> {
         std::mem::take(&mut self.claims)
     }
 
     /// The host's answers to our claims: (people, granted) (client).
     pub fn take_grants(&mut self) -> Vec<(Vec<u32>, bool)> {
+        self.take_grants_with_escrow()
+            .into_iter()
+            .map(|(people, granted, _)| (people, granted))
+            .collect()
+    }
+
+    /// The last field confirms that this particular grant has server escrow.
+    pub fn take_grants_with_escrow(&mut self) -> Vec<(Vec<u32>, bool, bool)> {
         std::mem::take(&mut self.grants)
     }
 
