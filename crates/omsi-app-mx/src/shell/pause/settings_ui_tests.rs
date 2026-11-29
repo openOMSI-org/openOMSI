@@ -414,10 +414,14 @@ fn pause_settings_headings_draw_accent_markers_without_actions() {
                 !marker.is_empty(),
                 "heading {n} must have an accent marker at scale {scale}"
             );
-            assert!(marker.iter().any(|v| v.pos[0] == 318.0));
-            assert!(marker.iter().any(|v| v.pos[0] == 321.0));
-            assert!(marker.iter().any(|v| v.pos[1] == top));
-            assert!(marker.iter().any(|v| v.pos[1] == top + 20.0));
+            // (the solid part ends half a pixel inside each edge: the edge fades over a
+            // pixel centred on it, see `Painter::feather`)
+            let h = 0.5 / scale;
+            let at = |a: f32, b: f32| (a - b).abs() < 1e-3;
+            assert!(marker.iter().any(|v| at(v.pos[0], 318.0 + h)));
+            assert!(marker.iter().any(|v| at(v.pos[0], 321.0 - h)));
+            assert!(marker.iter().any(|v| at(v.pos[1], top + h)));
+            assert!(marker.iter().any(|v| at(v.pos[1], top + 20.0 - h)));
         }
     }
 }
