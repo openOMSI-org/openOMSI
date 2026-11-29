@@ -400,9 +400,6 @@ impl WeatherModel {
         let mut m = WeatherModel::new(clock, &place, &Some(stats.clone()), &None);
         let mut sums = [0.0f32; 366];
         let mut counts = [0u32; 366];
-        // the clock's start as hours within its year (the model already stands there, spun
-        // up), and the twenty years' length in hours: whole years from the start day to the
-        // same day twenty years on, so the sum of the years' lengths is exact
         let mut t = (clock.day_of_year - 1) as f64 * 24.0 + place.solar_hours(clock);
         let total_hours: u64 = (clock.year..clock.year + 20)
             .map(|y| 24 * omsi_sim::clock::days_in_year(y) as u64)
@@ -416,8 +413,6 @@ impl WeatherModel {
                 year += 1;
                 t -= len;
             }
-            // the hour just stepped belongs to the day of its middle (the clock's solar
-            // time is rarely midnight, so hours straddle day boundaries)
             let doy = (t - 0.5).div_euclid(24.0) as usize;
             sums[doy] += m.precip_mm_h();
             counts[doy] += 1;
