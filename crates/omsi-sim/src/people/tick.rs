@@ -200,11 +200,14 @@ impl PeopleSim {
                     .def
                     .bounding_box
                     .unwrap_or([2.0, 4.5, 1.6, 0.0, 0.0, 0.8]);
-                cars.push((
-                    c.vehicle.position.truncate(),
-                    fwd * c.state.speed as f64,
-                    bb[1] as f64 * 0.5,
-                ));
+                let body =
+                    crate::collision::Obb::from_box(bb, c.vehicle.position, c.vehicle.heading);
+                cars.push(Block {
+                    center: body.center,
+                    half: body.half,
+                    heading: body.heading,
+                    vel: fwd * c.state.speed as f64,
+                });
                 if !matches!(c.vehicle.ty.def.kind, omsi_vehicle::VehicleKind::Other(3)) {
                     let o =
                         crate::collision::Obb::from_box(bb, c.vehicle.position, c.vehicle.heading);
@@ -245,16 +248,9 @@ impl PeopleSim {
             }
         }
         if let Some(pb) = bus_ix.get(&BusId::Player).map(|&i| &buses[i]) {
-            cars.push((pb.pos.truncate(), pb.fwd() * pb.speed, pb.half.y));
-            for t in &pb.trailers {
-                let h = t.heading.to_radians();
-                cars.push((
-                    t.pos.truncate(),
-                    DVec2::new(h.sin(), h.cos()) * pb.speed,
-                    t.half.y,
-                ));
-            }
-            blocks.extend(pb.blocks());
+            let bodies = pb.blocks();
+            cars.extend_from_slice(&bodies);
+            blocks.extend(bodies);
         }
         // (the vehicles by where they are: a look for a vehicle at a point goes through the
         // ones of its cell, not all of them)

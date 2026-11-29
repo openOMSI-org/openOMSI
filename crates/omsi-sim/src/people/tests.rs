@@ -327,8 +327,18 @@ fn a_crossing_with_an_island_is_crossed_one_carriageway_at_a_time() {
     net.link(1.5);
     let mut ped = PedNet::build(&net);
     let h = PeopleSim::new(Path::new("/nonexistent"), 0);
-    let near = [(DVec2::new(-15.0, 4.0), DVec2::new(10.0, 0.0), 2.0)];
-    let far = [(DVec2::new(15.0, 12.0), DVec2::new(-10.0, 0.0), 2.0)];
+    let near = [Block {
+        center: DVec2::new(-15.0, 4.0),
+        vel: DVec2::new(10.0, 0.0),
+        half: DVec2::new(1.0, 2.0),
+        heading: std::f64::consts::FRAC_PI_2,
+    }];
+    let far = [Block {
+        center: DVec2::new(15.0, 12.0),
+        vel: DVec2::new(-10.0, 0.0),
+        half: DVec2::new(1.0, 2.0),
+        heading: -std::f64::consts::FRAC_PI_2,
+    }];
     let kerb = ped.ends[&0].0;
     let over = ped
         .next_leg(

@@ -294,3 +294,181 @@ fn onboard_passenger_stuck_counter_uses_bus_local_coordinates() {
         s.sim.people[0].stuck
     );
 }
+
+#[test]
+fn stationary_bus_beside_crossing_does_not_lock_pedestrians_in_traffic() {
+    let mut net = Network::default();
+    net.lanes.push(crate::traffic::LaneBuilder::polyline(
+        vec![DVec3::new(1.2, 60.0, 0.0), DVec3::new(-10.0, 60.0, 0.0)],
+        LaneKind::Sidewalk,
+        1.0,
+    ));
+    net.lanes.push(crate::traffic::LaneBuilder::polyline(
+        vec![DVec3::ZERO, DVec3::new(0.0, 200.0, 0.0)],
+        LaneKind::Street,
+        3.0,
+    ));
+    net.link(1.5);
+    let mut ped = PedNet::build(&net);
+    let people = PeopleSim::new(Path::new("/nonexistent"), 0);
+    let crossing = Leg {
+        lane: 0,
+        a: 0.0,
+        b: 11.2,
+    };
+    // A 12 m bus in the adjacent lane: its side is 2.75 m from the
+    // crossing point. A circle with radius half its length falsely blocks it.
+    let cars = [Block {
+        center: DVec2::new(4.0, 60.0),
+        vel: DVec2::ZERO,
+        half: DVec2::new(1.25, 6.0),
+        heading: 0.0,
+    }];
+    assert!(
+        people
+            .may_cross(Some(&mut ped), &net, &crossing, None, &cars, 1.2, 30.0)
+            .is_ok(),
+        "an adjacent stationary bus must not keep a pedestrian in the other lane"
+    );
+    for (center, heading) in [
+        (DVec2::new(0.0, 60.0), 0.0),
+        (DVec2::new(4.0, 60.0), std::f64::consts::FRAC_PI_2),
+    ] {
+        let obstructing = [Block {
+            center,
+            heading,
+            ..cars[0]
+        }];
+        assert!(
+            people
+                .may_cross(
+                    Some(&mut ped),
+                    &net,
+                    &crossing,
+                    None,
+                    &obstructing,
+                    1.2,
+                    30.0
+                )
+                .is_err(),
+            "a body actually over the crossing must still block it, including a rotated bus"
+        );
+    }
+}
+
+/// Run the production traffic/people loop with a long bus held in an adjacent
+/// lane and a pedestrian crossing in front of an approaching vehicle.
+#[test]
+fn simulated_adjacent_bus_does_not_deadlock_crossing_and_traffic() {
+    for fps in [15, 30, 60] {
+        let mut s = Stuck::new();
+        s.world = Bare::default();
+        s.sim.people.clear();
+        s.sim.ped = None;
+        let lane = |a, b, kind| crate::traffic::LaneBuilder::polyline(vec![a, b], kind, 3.0);
+        let mut net = Network::default();
+        net.lanes = vec![
+            lane(DVec3::ZERO, DVec3::new(0.0, 300.0, 0.0), LaneKind::Street),
+            lane(
+                DVec3::new(4.0, 0.0, 0.0),
+                DVec3::new(4.0, 300.0, 0.0),
+                LaneKind::Street,
+            ),
+            lane(
+                DVec3::new(0.2, 55.0, 0.0),
+                DVec3::new(0.2, 60.0, 0.0),
+                LaneKind::Sidewalk,
+            ),
+            lane(
+                DVec3::new(0.2, 60.0, 0.0),
+                DVec3::new(-10.0, 60.0, 0.0),
+                LaneKind::Sidewalk,
+            ),
+        ];
+        net.link(1.5);
+        net.build_grid();
+        s.traffic.net = net;
+        s.sim
+            .spawn(
+                &s.world,
+                DVec3::new(0.2, 59.8, 0.0),
+                270.0,
+                State::Strolling(PedWalk::new(
+                    vec![
+                        Leg {
+                            lane: 2,
+                            a: 4.8,
+                            b: 5.0,
+                        },
+                        Leg {
+                            lane: 3,
+                            a: 0.0,
+                            b: 10.2,
+                        },
+                    ],
+                    false,
+                    0.0,
+                )),
+            )
+            .unwrap();
+        let dir =
+            std::env::temp_dir().join(format!("omsi-crossing-bus-{}-{fps}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(
+            dir.join("bus.bus"),
+            "[model]\nmodel.cfg\n[mass]\n7\n[boundingbox]\n2.5\n12\n3\n0\n0\n1.5\n",
+        )
+        .unwrap();
+        std::fs::write(dir.join("model.cfg"), "").unwrap();
+        let ty = Arc::new(crate::VehicleType::load_ai(&dir, &dir.join("bus.bus")).unwrap());
+        let mut ids = Vec::new();
+        for (lane, dist, speed) in [(0, 30.0, 8.0), (1, 60.0, 0.0)] {
+            let v = crate::VehicleInstance::new(
+                ty.clone(),
+                crate::VehicleHost::new(crate::SimClock::default()),
+            );
+            ids.push(s.traffic.place_car(
+                v,
+                LaneKind::Street,
+                lane,
+                dist,
+                ty.clone(),
+                42 + lane as u64,
+                None,
+                None,
+                Some(speed),
+                None,
+            ));
+        }
+        for c in &mut s.traffic.cars {
+            c.fresh = 0.0;
+        }
+        let dt = 1.0 / fps as f32;
+        let mut longest_wait = 0.0_f32;
+        let mut furthest_y = 30.0_f64;
+        for _ in 0..45 * fps {
+            let bus = s.traffic.cars.iter_mut().find(|c| c.id == ids[1]).unwrap();
+            bus.state.speed = 0.0;
+            bus.state.max_speed_kmh = 0.0;
+            s.sim.strollers_into(&mut s.traffic.walkers);
+            s.sim.on_foot_into(&mut s.traffic.people);
+            s.traffic.advance(dt, None);
+            s.sim.tick_inner(dt, &s.world, None, Some(&s.traffic));
+            if let Some(car) = s.traffic.cars.iter().find(|c| c.id == ids[0]) {
+                longest_wait = longest_wait.max(car.stopped);
+                furthest_y = furthest_y.max(car.vehicle.position.y);
+            }
+        }
+        let person = &s.sim.people[0];
+        eprintln!(
+            "crossing fps={fps}: pedestrian x={:.2}; vehicle furthest y={furthest_y:.2}; longest stop={longest_wait:.2}s",
+            person.position.x
+        );
+        assert!(
+            person.position.x < -3.0,
+            "pedestrian never cleared the road at {fps} Hz"
+        );
+        assert!(furthest_y > 100.0, "traffic remained locked at {fps} Hz");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+}
