@@ -4026,7 +4026,6 @@ dependencies = [
  "omsi-scene",
  "omsi-scenery",
  "omsi-script",
- "omsi-server",
  "omsi-settings-ui",
  "omsi-sim",
  "omsi-soundscape",
