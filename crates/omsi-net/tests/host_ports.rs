@@ -2,6 +2,19 @@ use omsi_net::{LanSession, WorldInfo};
 use std::collections::hash_map::RandomState;
 use std::hash::BuildHasher;
 use std::net::{TcpListener, UdpSocket};
+use std::sync::{Mutex, MutexGuard};
+
+// Every test here picks ports from the same dynamic range, and several assert
+// that a port is free again right after a session released it. Run them one at
+// a time: a parallel test can otherwise take that port in between and turn the
+// assertion into a random failure.
+static PORT_TEST_LOCK: Mutex<()> = Mutex::new(());
+
+fn port_test_guard() -> MutexGuard<'static, ()> {
+    PORT_TEST_LOCK
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+}
 
 fn host(port: u16, try_next: bool) -> std::io::Result<LanSession> {
     LanSession::host(port, "port-test", WorldInfo::default(), try_next)
@@ -31,6 +44,7 @@ fn udp_conflict(address: &str) -> UdpSocket {
 
 #[test]
 fn host_rejects_a_tcp_only_conflict() {
+    let _guard = port_test_guard();
     let occupied = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = occupied.local_addr().unwrap().port();
     assert!(
@@ -41,6 +55,7 @@ fn host_rejects_a_tcp_only_conflict() {
 
 #[test]
 fn host_skips_a_tcp_only_conflict() {
+    let _guard = port_test_guard();
     let occupied = tcp_conflict();
     let port = occupied.local_addr().unwrap().port();
     let session = host(port, true).unwrap();
@@ -49,6 +64,7 @@ fn host_skips_a_tcp_only_conflict() {
 
 #[test]
 fn host_reserves_tcp_until_the_session_ends() {
+    let _guard = port_test_guard();
     let session = host(0, false).unwrap();
     let port = session.local_addr().unwrap().port();
     assert!(
@@ -64,6 +80,7 @@ fn host_reserves_tcp_until_the_session_ends() {
 
 #[test]
 fn host_releases_udp_when_tcp_cannot_be_reserved() {
+    let _guard = port_test_guard();
     let occupied = tcp_conflict();
     let port = occupied.local_addr().unwrap().port();
     let session = host(port, false);
@@ -73,6 +90,7 @@ fn host_releases_udp_when_tcp_cannot_be_reserved() {
 
 #[test]
 fn host_skips_a_udp_only_conflict() {
+    let _guard = port_test_guard();
     let occupied = udp_conflict("0.0.0.0");
     let port = occupied.local_addr().unwrap().port();
     let session = host(port, true).unwrap();
@@ -85,6 +103,7 @@ fn host_skips_a_udp_only_conflict() {
 
 #[test]
 fn reserved_listener_is_transferred_without_rebinding() {
+    let _guard = port_test_guard();
     let mut session = host(0, false).unwrap();
     let port = session.local_addr().unwrap().port();
     let listener = session.take_mods_listener().unwrap();
@@ -98,6 +117,7 @@ fn reserved_listener_is_transferred_without_rebinding() {
 
 #[test]
 fn host_fails_when_the_candidate_range_is_occupied() {
+    let _guard = port_test_guard();
     for _ in 0..32 {
         let first = tcp_conflict();
         let port = first.local_addr().unwrap().port();
@@ -130,12 +150,14 @@ fn host_fails_when_the_candidate_range_is_occupied() {
 
 #[test]
 fn highest_port_is_checked_without_wrapping() {
+    let _guard = port_test_guard();
     let _occupied = TcpListener::bind(("127.0.0.1", u16::MAX)).ok();
     assert!(host(u16::MAX, true).is_err());
 }
 
 #[test]
 fn simultaneous_hosts_keep_distinct_reserved_ports() {
+    let _guard = port_test_guard();
     let first = host(0, false).unwrap();
     let first_port = first.local_addr().unwrap().port();
     let second = host(first_port, true).unwrap();
@@ -147,6 +169,7 @@ fn simultaneous_hosts_keep_distinct_reserved_ports() {
 
 #[test]
 fn explicitly_disabled_transfers_keep_udp_only_hosting() {
+    let _guard = port_test_guard();
     const CHILD: &str = "PORT_RESERVATION_TEST_CHILD";
     if std::env::var_os(CHILD).is_some() {
         let occupied = tcp_conflict();
@@ -171,6 +194,7 @@ fn explicitly_disabled_transfers_keep_udp_only_hosting() {
 
 #[test]
 fn host_rejects_a_udp_loopback_conflict() {
+    let _guard = port_test_guard();
     let occupied = udp_conflict("127.0.0.1");
     let port = occupied.local_addr().unwrap().port();
     assert!(
@@ -181,6 +205,7 @@ fn host_rejects_a_udp_loopback_conflict() {
 
 #[test]
 fn host_releases_tcp_when_udp_cannot_be_reserved() {
+    let _guard = port_test_guard();
     let occupied = udp_conflict("0.0.0.0");
     let port = occupied.local_addr().unwrap().port();
     assert!(host(port, false).is_err());
