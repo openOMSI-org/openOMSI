@@ -383,10 +383,8 @@ pub struct Frame<'a> {
     pub notes: &'a [String],
     /// The ticket and change note, on the right for a head-tracked driver (`notes_tickets_right`).
     pub ticket_notes: &'a [String],
-    /// The frame rate, top right (the `show_fps` setting).
-    pub fps: Option<f32>,
-    /// The frames frame generation added to them in that second: the corner then reads `90 fps (45 + FG)`.
-    pub fps_generated: f32,
+    /// The frame rate, top right (the `show_fps` setting): its text (`fps_label`).
+    pub fps: Option<String>,
     pub perf: Option<&'a crate::perf_overlay::PerfOverlay>,
     pub perf_detailed: bool,
     pub perf_touch: Option<Option<f32>>,
@@ -622,15 +620,29 @@ impl Ui {
         // --- name tags above the other players' buses
         for ((x, y), name, sub, alpha) in &f.tags {
             let a = (alpha.clamp(0.0, 1.0) * 255.0) as u8;
-            let l = self.text.label(r, scene, name, (19.0 * s) as u32, [255, 255, 255, 220]);
+            let l = self
+                .text
+                .label(r, scene, name, (19.0 * s) as u32, [255, 255, 255, 220]);
             let x0 = x - l.w as f32 * 0.5;
             let y0 = y - l.h as f32;
             if a > 0 {
-                scene.overlays.push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
+                scene
+                    .overlays
+                    .push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
                 if !sub.is_empty() {
-                    let m = self.text.label(r, scene, sub, (12.0 * s) as u32, [210, 225, 255, 200]);
+                    let m = self
+                        .text
+                        .label(r, scene, sub, (12.0 * s) as u32, [210, 225, 255, 200]);
                     let mx = x - m.w as f32 * 0.5;
-                    scene.overlays.push((m.tex, [mx, y0 + l.h as f32 - 3.0 * s, mx + m.w as f32, y0 + l.h as f32 - 3.0 * s + m.h as f32]));
+                    scene.overlays.push((
+                        m.tex,
+                        [
+                            mx,
+                            y0 + l.h as f32 - 3.0 * s,
+                            mx + m.w as f32,
+                            y0 + l.h as f32 - 3.0 * s + m.h as f32,
+                        ],
+                    ));
                 }
             }
         }
@@ -646,21 +658,47 @@ impl Ui {
             let x0 = 16.0 * s;
             // (below the on-screen buttons of a phone, which keep their size when the
             // interface is made smaller)
-            let y0 = if crate::platform::touch_controls() { (80.0 * f.scale.max(0.5) * f.ui_scale.max(1.0)).max(corner_top) } else { corner_top };
-            let lines: Vec<String> = f.notes.iter().filter(|n| !n.trim().is_empty()).take(8).map(|n| clip_to(&self.text, &omsi_ui::tr(n), px as f32, f.width * 0.6)).collect();
+            let y0 = if crate::platform::touch_controls() {
+                (80.0 * f.scale.max(0.5) * f.ui_scale.max(1.0)).max(corner_top)
+            } else {
+                corner_top
+            };
+            let lines: Vec<String> = f
+                .notes
+                .iter()
+                .filter(|n| !n.trim().is_empty())
+                .take(8)
+                .map(|n| clip_to(&self.text, &omsi_ui::tr(n), px as f32, f.width * 0.6))
+                .collect();
             if lines.is_empty() {
                 y0
             } else {
                 let lh = (px as f32 * 1.5).round();
                 let (pad_x, pad_y) = (12.0 * s, 8.0 * s);
-                let w = lines.iter().map(|t| self.text.width_raw(t, px as f32)).fold(0.0f32, f32::max) + pad_x * 2.0;
+                let w = lines
+                    .iter()
+                    .map(|t| self.text.width_raw(t, px as f32))
+                    .fold(0.0f32, f32::max)
+                    + pad_x * 2.0;
                 let y0 = self.below_info(x0, x0 + w, y0, s);
                 let h = pad_y * 2.0 + lh * lines.len() as f32;
-                self.hud_card(r, scene, [x0, y0, x0 + w, y0 + h], hud::RADIUS * s, self.text.backdrop, s);
+                self.hud_card(
+                    r,
+                    scene,
+                    [x0, y0, x0 + w, y0 + h],
+                    hud::RADIUS * s,
+                    self.text.backdrop,
+                    s,
+                );
                 for (i, t) in lines.iter().enumerate() {
-                    let l = self.text.label_op(r, scene, t, px, hud::text(self.hud.dim), 1.0);
+                    let l = self
+                        .text
+                        .label_op(r, scene, t, px, hud::text(self.hud.dim), 1.0);
                     let ly = (y0 + pad_y + lh * (i as f32 + 0.5) - l.h as f32 * 0.5).round();
-                    scene.overlays.push((l.tex, [x0 + pad_x, ly, x0 + pad_x + l.w as f32, ly + l.h as f32]));
+                    scene.overlays.push((
+                        l.tex,
+                        [x0 + pad_x, ly, x0 + pad_x + l.w as f32, ly + l.h as f32],
+                    ));
                 }
                 y0 + h
             }
@@ -677,7 +715,11 @@ impl Ui {
             let width = (460.0 * s).min(f.width * 0.6);
             let open = c.typing.is_some();
             let n = c.lines.len();
-            let end = n.saturating_sub(if open || self.chat.hovered { self.chat.scroll } else { 0 });
+            let end = n.saturating_sub(if open || self.chat.hovered {
+                self.chat.scroll
+            } else {
+                0
+            });
             let box_h = lh * CHAT_SHOWN as f32 + lh * 1.6;
             self.chat.rect = [x0 - 6.0 * s, y0 - 6.0 * s, x0 + width, y0 + box_h];
             self.chat.hovered = self.chat.contains(f.cursor.0, f.cursor.1);
@@ -694,11 +736,20 @@ impl Ui {
                 while i > 0 && rows.len() < CHAT_SHOWN {
                     i -= 1;
                     let line = &c.lines[i];
-                    let color = if line.starts_with("* ") { [255, 226, 140, 230] } else { [255, 255, 255, 230] };
+                    let color = if line.starts_with("* ") {
+                        [255, 226, 140, 230]
+                    } else {
+                        [255, 255, 255, 230]
+                    };
                     let line = self.chat.translations.line(line, &language, |key| {
-                        crate::_rust_i18n_try_translate(&language, key).map(|text| text.into_owned())
+                        crate::_rust_i18n_try_translate(&language, key)
+                            .map(|text| text.into_owned())
                     });
-                    for (k, t) in wrap_rows(line.as_ref(), width, indent, &measure).into_iter().enumerate().rev() {
+                    for (k, t) in wrap_rows(line.as_ref(), width, indent, &measure)
+                        .into_iter()
+                        .enumerate()
+                        .rev()
+                    {
                         if rows.len() == CHAT_SHOWN {
                             break;
                         }
@@ -710,20 +761,36 @@ impl Ui {
             let mut y = y0 + lh * (CHAT_SHOWN - rows.len()) as f32;
             for (dx, text, color) in rows {
                 let l = self.text.label_raw(r, scene, &text, px, color);
-                scene.overlays.push((l.tex, [x0 + dx, y, x0 + dx + l.w as f32, y + l.h as f32]));
+                scene
+                    .overlays
+                    .push((l.tex, [x0 + dx, y, x0 + dx + l.w as f32, y + l.h as f32]));
                 y += lh;
             }
             if show_box {
                 // the input box: shown when the cursor is over the chat or it is typed into
                 let by = y0 + lh * CHAT_SHOWN as f32 + lh * 0.2;
                 let bh = lh * 1.25;
-                self.hud_card(r, scene, [x0 - 4.0 * s, by, x0 + width, by + bh], bh * 0.5, self.text.backdrop, s);
+                self.hud_card(
+                    r,
+                    scene,
+                    [x0 - 4.0 * s, by, x0 + width, by + bh],
+                    bh * 0.5,
+                    self.text.backdrop,
+                    s,
+                );
                 self.chat.caret_t += dt;
-                let caret = if open && (self.chat.caret_t % 1.0) < 0.55 { "|" } else { "" };
+                let caret = if open && (self.chat.caret_t % 1.0) < 0.55 {
+                    "|"
+                } else {
+                    ""
+                };
                 let (text, color) = match c.typing {
                     Some(t) => (format!("{t}{caret}"), hud::text(self.hud.ink)),
                     None => match &c.open_key {
-                        Some(k) => (format!("Click here or press {} to chat", k), hud::text(self.hud.dim)),
+                        Some(k) => (
+                            format!("Click here or press {} to chat", k),
+                            hud::text(self.hud.dim),
+                        ),
                         // chat_open unbound: no "(unbound)" in the hint
                         None => ("Click here to chat".to_string(), hud::text(self.hud.dim)),
                     },
@@ -731,16 +798,37 @@ impl Ui {
                 let text = clip_left(&self.text, &text, px as f32, width - 10.0 * s);
                 let l = self.text.label(r, scene, &text, px, color);
                 let ty = by + (bh - l.h as f32) * 0.5;
-                scene.overlays.push((l.tex, [x0 + 2.0 * s, ty, x0 + 2.0 * s + l.w as f32, ty + l.h as f32]));
+                scene.overlays.push((
+                    l.tex,
+                    [x0 + 2.0 * s, ty, x0 + 2.0 * s + l.w as f32, ty + l.h as f32],
+                ));
                 if self.chat.scroll > 0 && (open || self.chat.hovered) {
-                    let m = self.text.label(r, scene, &omsi_ui::tr("{n} newer below").replace("{n}", &self.chat.scroll.to_string()), (11.0 * s) as u32, [200, 200, 200, 200]);
-                    scene.overlays.push((m.tex, [x0 + width - m.w as f32, by - m.h as f32, x0 + width, by]));
+                    let m = self.text.label(
+                        r,
+                        scene,
+                        &omsi_ui::tr("{n} newer below")
+                            .replace("{n}", &self.chat.scroll.to_string()),
+                        (11.0 * s) as u32,
+                        [200, 200, 200, 200],
+                    );
+                    scene.overlays.push((
+                        m.tex,
+                        [x0 + width - m.w as f32, by - m.h as f32, x0 + width, by],
+                    ));
                 }
             }
             if let Some(e) = c.error {
-                let l = self.text.label(r, scene, &format!("{}: {}", omsi_ui::tr("Not sent"), omsi_ui::tr(e)), (12.0 * s) as u32, [255, 150, 150, 220]);
+                let l = self.text.label(
+                    r,
+                    scene,
+                    &format!("{}: {}", omsi_ui::tr("Not sent"), omsi_ui::tr(e)),
+                    (12.0 * s) as u32,
+                    [255, 150, 150, 220],
+                );
                 let ey = y0 + box_h;
-                scene.overlays.push((l.tex, [x0, ey, x0 + l.w as f32, ey + l.h as f32]));
+                scene
+                    .overlays
+                    .push((l.tex, [x0, ey, x0 + l.w as f32, ey + l.h as f32]));
             }
         } else {
             self.chat.hovered = false;
@@ -749,13 +837,29 @@ impl Ui {
         // --- the notifications: cards over the navigator (under it when it is in a top
         // corner; at the top middle without it)
         self.draw_notices(r, scene, f, s);
-        if let Some(fps) = f.fps {
+        if let Some(fps) = f.fps.as_deref() {
             // (on a small flat card, as the other plates: over a bright sky bare text was hard to read)
-            let l = self.text.label_op(r, scene, &if f.fps_generated >= 1.0 { format!("{:.0} fps ({fps:.0} + FG)", fps + f.fps_generated) } else { format!("{fps:.0} fps") }, (12.0 * s).round() as u32, hud::text(self.hud.dim), 1.0);
+            let l = self.text.label_op(
+                r,
+                scene,
+                fps,
+                (12.0 * s).round() as u32,
+                hud::text(self.hud.dim),
+                1.0,
+            );
             let x = (f.width - l.w as f32 - 14.0 * s).round();
             let y = (10.0 * s).round();
-            self.hud_card(r, scene, [x - 8.0 * s, y, x + l.w as f32 + 8.0 * s, y + l.h as f32], hud::RADIUS * s, self.text.backdrop, s);
-            scene.overlays.push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
+            self.hud_card(
+                r,
+                scene,
+                [x - 8.0 * s, y, x + l.w as f32 + 8.0 * s, y + l.h as f32],
+                hud::RADIUS * s,
+                self.text.backdrop,
+                s,
+            );
+            scene
+                .overlays
+                .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
         }
         self.draw_perf(r, scene, f, s, dt);
         // (the ticket note for head tracking, then the timetable and the tutorial under it)
@@ -764,7 +868,11 @@ impl Ui {
         // --- the timetable window, on the right (left of a tutorial page, which has the
         // same corner)
         if let Some(t) = f.timetable.as_ref() {
-            let beside = if f.tutorial.is_some() { tutorial_w + 12.0 * s } else { 0.0 };
+            let beside = if f.tutorial.is_some() {
+                tutorial_w + 12.0 * s
+            } else {
+                0.0
+            };
             self.draw_timetable(r, scene, f, t, right_top, beside, s);
         }
         // --- a tutorial page, on the right
@@ -793,7 +901,14 @@ impl Ui {
             let tp = (18.0 * s) as u32;
             if !title.is_empty() {
                 for line in wrap(&self.text, title, tp as f32, w - pad * 2.0) {
-                    let l = self.text.label_op(r, scene, &omsi_ui::tr(&line), tp, hud::text(self.hud.ink), 1.0);
+                    let l = self.text.label_op(
+                        r,
+                        scene,
+                        &omsi_ui::tr(&line),
+                        tp,
+                        hud::text(self.hud.ink),
+                        1.0,
+                    );
                     items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
                     y += l.h as f32;
                 }
@@ -806,19 +921,48 @@ impl Ui {
                     if y > max_y {
                         break 'text;
                     }
-                    let l = self.text.label_op(r, scene, &omsi_ui::tr(&line), bp, hud::text(self.hud.dim), 1.0);
+                    let l = self.text.label_op(
+                        r,
+                        scene,
+                        &omsi_ui::tr(&line),
+                        bp,
+                        hud::text(self.hud.dim),
+                        1.0,
+                    );
                     items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
                     y += l.h as f32 * 0.95;
                 }
                 y += 5.0 * s;
             }
             let tr = |t: &str| omsi_ui::tr(t).into_owned();
-            let foot = format!("{} {}/{}   |   {}   |   {}   |   {}", tr("Page"), at + 1, count, tr("Enter next"), tr("Page Up back"), tr("Ctrl+T hide"));
-            let l = self.text.label_op(r, scene, &foot, (12.0 * s) as u32, hud::text(self.hud.muted), 1.0);
+            let foot = format!(
+                "{} {}/{}   |   {}   |   {}   |   {}",
+                tr("Page"),
+                at + 1,
+                count,
+                tr("Enter next"),
+                tr("Page Up back"),
+                tr("Ctrl+T hide")
+            );
+            let l = self.text.label_op(
+                r,
+                scene,
+                &foot,
+                (12.0 * s) as u32,
+                hud::text(self.hud.muted),
+                1.0,
+            );
             y += 4.0 * s;
             items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
             y += l.h as f32 + pad;
-            self.hud_card(r, scene, [x, top, x + w, y], hud::RADIUS * s, self.text.backdrop, s);
+            self.hud_card(
+                r,
+                scene,
+                [x, top, x + w, y],
+                hud::RADIUS * s,
+                self.text.backdrop,
+                s,
+            );
             scene.overlays.extend(items);
         }
         // --- the game menu and its lists, in the middle over a dimmed picture
@@ -829,12 +973,24 @@ impl Ui {
         // --- the mouse-over name, right of the cursor
         self.vr_tooltip_overlay = None;
         if let Some(t) = f.tooltip.as_ref().filter(|t| !t.is_empty()) {
-            let ink = if f.vr { [237, 237, 237, 0] } else { hud::text(self.hud.ink) };
-            let l = self.text.label_op(r, scene, &tooltip_label(t), (13.0 * s).round() as u32, ink, 1.0);
+            let ink = if f.vr {
+                [237, 237, 237, 0]
+            } else {
+                hud::text(self.hud.ink)
+            };
+            let l = self.text.label_op(
+                r,
+                scene,
+                &tooltip_label(t),
+                (13.0 * s).round() as u32,
+                ink,
+                1.0,
+            );
             let mut x = f.cursor.0.clamp(0.0, f.width) + 16.0 * s;
             let mut y = f.cursor.1 + 2.0 * s;
             if f.tooltip_above {
-                x = (f.cursor.0 - l.w as f32 * 0.5).clamp(5.0 * s, (f.width - l.w as f32 - 5.0 * s).max(5.0 * s));
+                x = (f.cursor.0 - l.w as f32 * 0.5)
+                    .clamp(5.0 * s, (f.width - l.w as f32 - 5.0 * s).max(5.0 * s));
                 y = (f.cursor.1 - 56.0 * s - l.h as f32).max(0.0);
             } else if x + l.w as f32 > f.width {
                 x = (f.cursor.0.clamp(0.0, f.width) - 8.0 * s - l.w as f32).max(5.0 * s);
@@ -846,15 +1002,26 @@ impl Ui {
                 self.vr_tooltip_overlay = Some(scene.overlays.len());
             } else {
                 // (in a headset the text alone is placed in front of the eye)
-                self.hud_card(r, scene, [x - 9.0 * s, y, x + l.w as f32 + 9.0 * s, y + l.h as f32], hud::RADIUS * s, 1.0, s);
+                self.hud_card(
+                    r,
+                    scene,
+                    [x - 9.0 * s, y, x + l.w as f32 + 9.0 * s, y + l.h as f32],
+                    hud::RADIUS * s,
+                    1.0,
+                    s,
+                );
             }
-            scene.overlays.push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
+            scene
+                .overlays
+                .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
         }
         if let (Some((x, y)), false) = (f.steer_cross, f.vr) {
             // (the size of the system's crosshair cursor: 17 logical pixels)
             let tex = self.text.steer_cross(r, scene);
             let half = 8.5 * f.scale;
-            scene.overlays.push((tex, [x - half, y - half, x + half, y + half]));
+            scene
+                .overlays
+                .push((tex, [x - half, y - half, x + half, y + half]));
         }
         if f.vr {
             let pointer = self.text.vr_pointer(r, scene);
@@ -911,20 +1078,43 @@ impl Ui {
         let icon_px = (18.0 * s).round() as u32;
         let text_x = pad_l + icon_px as f32 + 10.0 * s;
         let pad_r = 16.0 * s;
-        let max_text = (340.0 * s).min(f.width - 32.0 * s - text_x - pad_r).max(80.0 * s);
+        let max_text = (340.0 * s)
+            .min(f.width - 32.0 * s - text_x - pad_r)
+            .max(80.0 * s);
         // where the stack stands: over a navigator in the lower half (growing up), under one
         // in the upper half, or at the top middle; on the navigator's side of the window
         let (up, mut y, place) = match f.notice_anchor {
             Some(a) => {
                 let left = (a[0] + a[2]) * 0.5 < f.width * 0.5;
-                let place = if left { (a[0].max(8.0 * s), 0) } else { (a[2].min(f.width - 8.0 * s), 2) };
-                if a[1] > f.height * 0.5 { (true, a[1] - gap, place) } else { (false, a[3] + gap, place) }
+                let place = if left {
+                    (a[0].max(8.0 * s), 0)
+                } else {
+                    (a[2].min(f.width - 8.0 * s), 2)
+                };
+                if a[1] > f.height * 0.5 {
+                    (true, a[1] - gap, place)
+                } else {
+                    (false, a[3] + gap, place)
+                }
             }
-            None => (false, self.below_info(f.width * 0.5 - 200.0 * s, f.width * 0.5 + 200.0 * s, 70.0 * s, s), (f.width * 0.5, 1)),
+            None => (
+                false,
+                self.below_info(
+                    f.width * 0.5 - 200.0 * s,
+                    f.width * 0.5 + 200.0 * s,
+                    70.0 * s,
+                    s,
+                ),
+                (f.width * 0.5, 1),
+            ),
         };
         // (growing up, the oldest stands by the navigator and the newest on top; growing
         // down, the newest first)
-        let order: Vec<Notice> = if up { f.notices.to_vec() } else { f.notices.iter().rev().cloned().collect() };
+        let order: Vec<Notice> = if up {
+            f.notices.to_vec()
+        } else {
+            f.notices.iter().rev().cloned().collect()
+        };
         for n in &order {
             let p = n.alpha();
             if p <= 0.0 {
@@ -940,8 +1130,14 @@ impl Ui {
                 rows.truncate(6);
                 rows[5].push('…');
             }
-            let tw = rows.iter().map(|t| self.text.width_raw(t, px as f32)).fold(0.0f32, f32::max);
-            let w = (text_x + tw + pad_r).max(220.0 * s).min(f.width - 16.0 * s).round();
+            let tw = rows
+                .iter()
+                .map(|t| self.text.width_raw(t, px as f32))
+                .fold(0.0f32, f32::max);
+            let w = (text_x + tw + pad_r)
+                .max(220.0 * s)
+                .min(f.width - 16.0 * s)
+                .round();
             let h = (pad_y * 2.0 + lh * rows.len() as f32).round();
             let top = if up { y - h } else { y };
             if top < 0.0 || top + h > f.height {
@@ -959,17 +1155,29 @@ impl Ui {
             let k = (p * 16.0).round() / 16.0;
             let (rgb, icon) = n.kind.look();
             self.hud_card(r, scene, [x0, ty, x0 + w, ty + h], hud::RADIUS * s, k, s);
-            if let Some(t) = self.text.icon(r, scene, icon, icon_px, [rgb[0], rgb[1], rgb[2], (255.0 * k) as u8]) {
+            if let Some(t) = self.text.icon(
+                r,
+                scene,
+                icon,
+                icon_px,
+                [rgb[0], rgb[1], rgb[2], (255.0 * k) as u8],
+            ) {
                 let iy = (ty + pad_y + lh * 0.5 - icon_px as f32 * 0.5).round();
                 let ix = (x0 + pad_l).round();
-                scene.overlays.push((t, [ix, iy, ix + icon_px as f32, iy + icon_px as f32]));
+                scene
+                    .overlays
+                    .push((t, [ix, iy, ix + icon_px as f32, iy + icon_px as f32]));
             }
             for (i, row) in rows.iter().enumerate() {
-                let l = self.text.label_op(r, scene, row, px, hud::text(self.hud.ink), k);
+                let l = self
+                    .text
+                    .label_op(r, scene, row, px, hud::text(self.hud.ink), k);
                 let cy = ty + pad_y + lh * (i as f32 + 0.5);
                 let ly = (cy - l.h as f32 * 0.5).round();
                 let lx = (x0 + text_x).round();
-                scene.overlays.push((l.tex, [lx, ly, lx + l.w as f32, ly + l.h as f32]));
+                scene
+                    .overlays
+                    .push((l.tex, [lx, ly, lx + l.w as f32, ly + l.h as f32]));
             }
             let slot = (h + gap) * p;
             y = if up { y - slot } else { y + slot };
