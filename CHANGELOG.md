@@ -13,6 +13,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **An optional Inno Setup build for Windows**: maintainers can now make the per-user installer
+  with Inno Setup as well as NSIS, from the same release folder and without extra binary assets;
+  it creates the Start menu and desktop shortcuts, updates an older install in place, and leaves
+  player content alone on uninstall. The Release workflow has an `innosetup` input for it
+  ([#2013](https://github.com/openOMSI-org/openOMSI/issues/2013)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default

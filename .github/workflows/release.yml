@@ -22,6 +22,10 @@ on:
         type: choice
         default: all
         options: [all, windows, macos, linux, android]
+      innosetup:
+        description: Also build the optional Inno Setup Windows installer
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
@@ -212,6 +216,19 @@ jobs:
             choco install nsis -y --no-progress || sleep 30
           done
           sh scripts/windows/make-installer.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
+      # Opt-in alternative to NSIS, built from the same release folder with no binary assets
+      # of its own (the icon already in assets/ is used). It is a separate file so the
+      # default -setup.exe and the website's download links stay unchanged.
+      - name: Inno Setup installer
+        if: ${{ inputs.innosetup }}
+        shell: bash
+        run: |
+          export PATH="/c/Program Files (x86)/Inno Setup 6:/c/Program Files/Inno Setup 6:$PATH"
+          if ! command -v ISCC >/dev/null && ! command -v iscc >/dev/null; then
+            choco install innosetup -y --no-progress
+            export PATH="/c/Program Files (x86)/Inno Setup 6:/c/Program Files/Inno Setup 6:$PATH"
+          fi
+          sh scripts/windows/make-innosetup.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-innosetup.exe"
       - name: Installer install and uninstall
         if: matrix.arch == 'x64'
         shell: pwsh
