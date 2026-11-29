@@ -20,6 +20,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "passenger_weight_kg" => s.passenger_weight_kg,
         "volume" => s.volume,
         "led_glow" => s.led_glow as f32,
+        "nightmap_glow" => s.nightmap_glow,
         "night_brightness" => s.night_brightness,
         "fsr_sharpness" => s.fsr_sharpness,
         "dlss_sharpness" => s.dlss_sharpness,
@@ -145,6 +146,10 @@ pub(super) fn option_set(
         "led_glow" => {
             app.settings.led_glow = v.round() as _;
             Some(("led_glow", app.settings.led_glow.to_string()))
+        }
+        "nightmap_glow" => {
+            app.settings.nightmap_glow = v.clamp(0.0, 4.0);
+            Some(("nightmap_glow", app.settings.nightmap_glow.to_string()))
         }
         "night_brightness" => {
             app.settings.night_brightness = v.clamp(0.0, 3.0);

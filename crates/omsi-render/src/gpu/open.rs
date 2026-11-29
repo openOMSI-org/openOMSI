@@ -1120,6 +1120,7 @@ impl Renderer {
             temporal: None,
             temporal_failed: false,
             temporal_window: false,
+            nightmap_glow: 0.0,
             temporal_kept: None,
             upscaler_retry: None,
             upscaler_retried: false,

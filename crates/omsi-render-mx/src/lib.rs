@@ -167,6 +167,9 @@ pub struct Renderer {
     temporal: Option<TemporalState>,
     temporal_failed: bool,
     temporal_window: bool,
+    /// Strength of the soft glow around nightmap-lit surfaces, from `Settings::nightmap_glow`.
+    /// Kept out of the lighting so a view that is not the player's own can leave it out.
+    nightmap_glow: f32,
     temporal_kept: Option<temporal::Runtime>,
     /// The upscaler failed while the card was out of memory: the options it was drawn with,
     /// tried once more when the texture budget has had its time (`retry_upscaler`), its

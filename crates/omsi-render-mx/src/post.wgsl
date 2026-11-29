@@ -24,6 +24,8 @@ struct PostParams {
     // x how much of a metered shortfall (the picture darker than the light model expects: a
     // tunnel, a dark cab) the eye makes up. Nothing anchors it as white anchors a surplus (a
     // snow field stays white), so it follows far more of it than of a surplus.
+    // y strength of the glow around surfaces lit by a night map (the main view only);
+    // z, w unused.
     e: vec4<f32>,
     // The colour grade of the moment (lighting/grade.rs `ColorGrade`, from the sun's height and
     // the weather): f xyz the white balance's gains on the scene light, w the saturation;
@@ -41,7 +43,8 @@ struct PostParams {
 @group(0) @binding(3) var t_base: texture_2d<f32>;
 @group(0) @binding(4) var t_adapt: texture_2d<f32>;
 // (the tone mapping's: the screen mask, whose r under 0.5 is MIST_MASK x the share of the
-// light the player's bus's misted glass scatters there - enhanced.wgsl `pane_condensation`)
+// light the player's bus's misted glass scatters there - enhanced.wgsl `pane_condensation`.
+// A negative r instead marks a surface lit by a night map, for the separate glow)
 @group(0) @binding(5) var t_mask: texture_2d<f32>;
 
 struct VsOut {
@@ -90,6 +93,13 @@ fn src(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec3<f32> {
 // images", 1995). The alpha carries the picture's whole luminance down the chain for the
 // metering.
 const GLARE_WHITE: f32 = 1.0;
+// A night map's marker: its brightness subtracted from the mask's r (which is either a
+// screen's 1 or a mist share below 0.5). PostUniform.e.y gates the glow, so a mirror or an
+// off-screen picture leaves these surfaces' own colour alone.
+const NIGHTMAP_GLOW_MASK: f32 = -0.05;
+fn is_nightmap_mask(m: vec4<f32>) -> bool {
+    return m.r < NIGHTMAP_GLOW_MASK;
+}
 fn is_screen_mask(m: vec4<f32>) -> bool {
     // Clear panes attenuate both screen channels together. Condensation adds only to
     // r; water also has b. Recover the screen code before interpreting a low r as mist.
@@ -104,8 +114,10 @@ fn src_unmasked(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec4<f32> {
     let c = clean(textureSampleLevel(t_src, s_lin, at, 0.0).rgb);
     let screen = select(0.0, 1.0, is_screen_mask(m));
     let led = step(0.5, m.g);
+    let nightmap = select(0.0, 1.0, is_nightmap_mask(m));
     let picture = c * (1.0 - screen);
-    let over = min(max(picture - vec3<f32>(GLARE_WHITE), vec3<f32>(0.0)), vec3<f32>(64.0)) + c * (led * p.c.w) * screen;
+    let nightmap_source = c * (nightmap * p.e.y);
+    let over = min(max(picture - vec3<f32>(GLARE_WHITE), vec3<f32>(0.0)), vec3<f32>(64.0)) + c * (led * p.c.w) * screen + nightmap_source;
     return vec4<f32>(over, luma(picture + c * (led * p.c.w) * screen));
 }
 

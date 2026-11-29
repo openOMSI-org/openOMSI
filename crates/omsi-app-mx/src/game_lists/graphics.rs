@@ -135,6 +135,7 @@ fn restore_runtime_graphics(
     target.shadow_casters = source.shadow_casters.clone();
     target.detail_textures = source.detail_textures.clone();
     target.night_brightness = source.night_brightness.clone();
+    target.nightmap_glow = source.nightmap_glow;
     target.brightness = source.brightness;
     target.led_glow = source.led_glow.clone();
     target.led_mips = source.led_mips.clone();

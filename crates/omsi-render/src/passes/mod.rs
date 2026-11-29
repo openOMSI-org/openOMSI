@@ -134,6 +134,9 @@ pub(crate) struct FrameArgs<'a> {
     pub exclude_texture: Option<TextureId>,
     pub projection: Option<Mat4>,
     pub second_eye: bool,
+    /// The window's own view (including a triple screen's panels), not a mirror, an off-screen
+    /// picture or a headset eye: only such a frame may use the nightmap glow setting.
+    pub main_view: bool,
 }
 
 /// What every phase of a frame shares: the view drawn, the frame's mode switches and its
@@ -147,6 +150,7 @@ pub(crate) struct FrameCtx<'a> {
     pub exclude_texture: Option<TextureId>,
     pub projection: Option<Mat4>,
     pub second_eye: bool,
+    pub main_view: bool,
     /// the render origin
     pub ro: DVec3,
     /// the window's width (the HUD is drawn at the window's size)

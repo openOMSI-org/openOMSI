@@ -497,12 +497,17 @@ impl Renderer {
         built: Renderer,
         upscaler: Option<temporal::Runtime>,
     ) {
-        let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
+        let (mesh_pages, frame_generation, nightmap_glow) = (
+            self.mesh_pages,
+            self.frame_generation.take(),
+            self.nightmap_glow,
+        );
         let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
         *self = Renderer {
             mesh_pages,
             temporal_kept: upscaler,
             frame_generation,
+            nightmap_glow,
             upscaler_retry,
             upscaler_retried,
             ..built
@@ -512,6 +517,16 @@ impl Renderer {
         scene.params_buf = None;
         scene.camera_heaps = None;
         self.remake_sky_bind_group(scene);
+    }
+
+    /// Strength of the soft glow around nightmap-lit surfaces (0 = off). Set by the game each
+    /// frame; the renderer's default keeps views that never set it unchanged.
+    pub fn set_nightmap_glow(&mut self, strength: f32) {
+        self.nightmap_glow = if strength.is_finite() {
+            strength.clamp(0.0, 4.0)
+        } else {
+            0.0
+        };
     }
 
     /// Render the scene into `target` (which must have the renderer's format).
@@ -524,12 +539,25 @@ impl Renderer {
         camera: &Camera,
         lighting: &Lighting,
     ) {
+        self.render_view(scene, target, width, height, camera, lighting, false);
+    }
+
+    fn render_view(
+        &mut self,
+        scene: &mut Scene,
+        target: &mx::TextureView,
+        width: u32,
+        height: u32,
+        camera: &Camera,
+        lighting: &Lighting,
+        main_view: bool,
+    ) {
         // (the triple screen's panels are not kept once it is turned off)
         if self.targets.triple_targets.take().is_some() {
             self.history.triple_culling = Default::default();
         }
         self.render_inner(
-            scene, target, width, height, camera, lighting, true, None, None, false,
+            scene, target, width, height, camera, lighting, true, None, None, false, main_view,
         );
     }
 
@@ -545,7 +573,7 @@ impl Renderer {
         lighting: &Lighting,
     ) {
         self.temporal_window = true;
-        self.render(scene, target, width, height, camera, lighting);
+        self.render_view(scene, target, width, height, camera, lighting, true);
         self.temporal_window = false;
     }
 
@@ -560,6 +588,20 @@ impl Renderer {
         camera: &Camera,
         lighting: &Lighting,
         rig: &TripleScreen,
+    ) {
+        self.render_triple_view(scene, target, width, height, camera, lighting, rig, true);
+    }
+
+    fn render_triple_view(
+        &mut self,
+        scene: &mut Scene,
+        target: &mx::TextureView,
+        width: u32,
+        height: u32,
+        camera: &Camera,
+        lighting: &Lighting,
+        rig: &TripleScreen,
+        main_view: bool,
     ) {
         if width < 3 || height == 0 || self.device_lost().is_some() {
             return;
@@ -650,6 +692,7 @@ impl Renderer {
                 None,
                 Some(views[i].projection),
                 turn != 0,
+                main_view,
             );
             self.swap_triple_culling(i);
         }
@@ -734,6 +777,7 @@ impl Renderer {
             None,
             Some(projection),
             second_eye,
+            false,
         );
         self.swap_xr_culling(second_eye as usize);
     }
@@ -989,6 +1033,7 @@ impl Renderer {
         exclude_texture: Option<TextureId>,
         projection: Option<Mat4>,
         second_eye: bool,
+        main_view: bool,
     ) {
         let drawn = gpu_attempt(|| {
             self.render_frame(
@@ -1002,6 +1047,7 @@ impl Renderer {
                 exclude_texture,
                 projection,
                 second_eye,
+                main_view,
             )
         });
         if let Err(text) = drawn {
@@ -1022,6 +1068,7 @@ impl Renderer {
         exclude_texture: Option<TextureId>,
         projection: Option<Mat4>,
         second_eye: bool,
+        main_view: bool,
     ) {
         // the frame's switches from the environment, each read once
         let env = FrameEnv::read();
@@ -1054,6 +1101,7 @@ impl Renderer {
             exclude_texture,
             projection,
             second_eye,
+            main_view,
         };
         let f = self.begin_frame(scene, env, args, &mut clock);
         let sh = self.plan_shadow_cache(scene, &f);
@@ -1296,9 +1344,9 @@ impl Renderer {
         self.instant_exposure = true;
         let max_scene = self.options.max_scene.take();
         if let Some(rig) = rig {
-            self.render_triple(scene, &view, width, height, camera, lighting, rig);
+            self.render_triple_view(scene, &view, width, height, camera, lighting, rig, false);
         } else {
-            self.render(scene, &view, width, height, camera, lighting);
+            self.render_view(scene, &view, width, height, camera, lighting, false);
         }
         self.options.max_scene = max_scene;
         self.instant_exposure = false;
