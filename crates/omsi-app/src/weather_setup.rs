@@ -491,6 +491,7 @@ pub(crate) fn weather_lighting(
     wetness: f32,
     snow_cover: f32,
     shadows: bool,
+    brightness: f32,
     sky: &SkyState,
 ) -> omsi_render::Lighting {
     let mut lighting = lights::lighting_from(daylight, w.fog.0);
@@ -530,19 +531,20 @@ pub(crate) fn weather_lighting(
             0.0
         };
     }
-    if let Some(custom) = CustomWeather::parse(&w.path.to_string_lossy()) {
-        let k = custom.brightness;
-        lighting.sun_intensity *= k;
-        // (Enhanced: the automatic exposure takes the picture back up to the eye's level
-        // whatever the weather's brightness, so there it only takes the sun away. The
-        // mirrors, drawn with the plain shading and graded by no exposure, went dark with
-        // the light instead - black at 0 % beside a window still in daylight, #1018.)
-        if !lighting.enhanced {
-            lighting.secondary *= k;
-            lighting.ambient *= k;
-            lighting.sky_color *= k;
-            lighting.fog_color *= k;
-        }
+    // Brightness is a graphics preference now, the same on every map and in every weather
+    // (#2052). An old `br=` in a custom-weather string is still read and written for file
+    // compatibility, but it no longer decides how the world is lit.
+    let k = brightness.clamp(0.0, 1.5);
+    lighting.sun_intensity *= k;
+    // (Enhanced: the automatic exposure takes the picture back up to the eye's level
+    // whatever the brightness, so there it only takes the sun away. The mirrors, drawn
+    // with the plain shading and graded by no exposure, went dark with the light instead -
+    // black at 0 % beside a window still in daylight, #1018.)
+    if !lighting.enhanced {
+        lighting.secondary *= k;
+        lighting.ambient *= k;
+        lighting.sky_color *= k;
+        lighting.fog_color *= k;
     }
     lighting.wetness = wetness;
     lighting.air_temp = w.temp.0;
