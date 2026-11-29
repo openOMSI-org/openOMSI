@@ -25,6 +25,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   so a stub of a fraction of a metre tagged with another movement's light no longer stops
   every car that came in on green for the other light's red (the Tai Po junction of New
   Territories East v2).
+- **A mod's own lights show in Vanilla and Vanilla+ too**: a material with `[matl_glow]` or
+  `[matl_emissive]` (a lamp, an LED, a display a mod lights itself) stayed dark outside Enhanced,
+  and a `[matl_basecolor]` was left out, so such parts were the wrong colour. Vanilla and Vanilla+
+  now lay the material's own light on as a light map (at its full colour, without Enhanced's
+  glow) and take the base colour. Stock content has none of these keywords and looks as before.
 - **Vertical kerbs no longer push the ground up through the road**: where a spline profile has a
   kerb face straight up and down (two profile points at the same x), the fitted ground along it
   could take the pavement's height and show as grass spikes on the carriageway, mostly in bends;
