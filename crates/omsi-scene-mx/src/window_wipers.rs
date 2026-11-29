@@ -382,7 +382,7 @@ impl WindowWipers {
         for film in &mut self.films {
             film.unwiped = 0.0;
             film.wet.fill(0.0);
-            film.drops.clear();
+            film.drops.reset();
             film.local = false;
         }
     }
