@@ -732,17 +732,19 @@ fn the_wheels_tremble_settings_round_trip() {
     assert_eq!(
         (
             settings["ff_road_vib"].clone(),
+            settings["ff_impact_vib"].clone(),
             settings["ff_engine_vib"].clone(),
             settings["ff_fade"].clone()
         ),
-        (json!(1.0), json!(1.0), json!(0.28))
+        (json!(1.0), json!(1.0), json!(1.0), json!(0.28))
     );
     settings["ff_road_vib"] = json!(1.5);
+    settings["ff_impact_vib"] = json!(2.0);
     settings["ff_engine_vib"] = json!(0.0);
     settings["ff_fade"] = json!(0.5);
     let saved = settings_to_text(&settings, None);
     let loaded = settings_from_text(Some(&saved));
-    for key in ["ff_road_vib", "ff_engine_vib", "ff_fade"] {
+    for key in ["ff_road_vib", "ff_impact_vib", "ff_engine_vib", "ff_fade"] {
         assert_eq!(loaded[key], settings[key], "{key} was not saved");
     }
     // the launcher's own line, and a value past what a wheel can be set to
