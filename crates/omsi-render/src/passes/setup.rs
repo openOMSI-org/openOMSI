@@ -5,6 +5,13 @@ use super::*;
 
 const AO_PREPASS_REACH: f32 = 250.0;
 
+/// Whether the frame needs the copy of the clean picture the rain films look through. A
+/// film washed on by the wipers is shown even when the weather is dry: without the copy it
+/// has only the sky's irradiance to draw and paints the pane as a pale rectangle (#4222).
+pub(crate) fn glass_picture_needed(rain: f32, wetness: f32, active_film: bool) -> bool {
+    rain > 0.001 || wetness > 0.02 || active_film
+}
+
 impl Renderer {
     /// The test hooks and the fallbacks after a GPU error. False: the device is gone and
     /// nothing is drawn.
@@ -199,7 +206,7 @@ impl Renderer {
         let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
-            && (lighting.rain > 0.001 || lighting.wetness > 0.02)
+            && glass_picture_needed(lighting.rain, lighting.wetness, scene.has_film())
             && !env.no_glass_picture;
         let scaled = (width, height) != (full_w, full_h)
             || vanilla_fxaa
@@ -346,15 +353,13 @@ impl Renderer {
             scene.camera_bind_group = None;
             self.targets.hdr_targets.clear();
         }
-        // (the window's clouds at its size: the camera group reads them. With an upscaler
-        // they are traced from the window's size, not from the smaller picture it is given:
-        // DLSS Balanced drew a 1680x1050 window at 974x609, and the clouds marched at a
-        // quarter of that, 244x153, came out blurred on top of the upscaler's own blur)
-        let cloud_size = if temporal_frame {
-            (full_w, full_h)
-        } else {
-            (width, height)
-        };
+        // (the window's clouds: the camera group reads them. With an upscaler they are
+        // traced from the window's size up to a cap, not from the smaller picture it is
+        // given: DLSS Balanced drew a 1680x1050 window at 974x609, and the clouds marched at
+        // a quarter of that, 244x153, came out blurred on top of the upscaler's own blur;
+        // `trace_size`)
+        let cloud_size =
+            crate::cloud_pass::trace_size(temporal_frame, (full_w, full_h), (width, height));
         if enhanced && lead_view && self.ensure_cloud_targets(cloud_size.0, cloud_size.1) {
             scene.camera_bind_group = None;
         }

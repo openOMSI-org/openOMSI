@@ -230,6 +230,8 @@ pub struct Scene {
     pub textures: Vec<GpuTexture>,
     /// Texture slot read by procedural rain films.
     pub(crate) glass_slot: Option<TextureId>,
+    /// Visible instances with at least one rain-film slot whose alpha is > 0 (`set_params`).
+    pub(crate) active_film_instances: std::collections::HashSet<usize>,
     pub materials: Vec<Material>,
     pub instances: Vec<Instance>,
     /// The trolleybus wire networks whose wires this scene already draws (by address: see
@@ -277,6 +279,8 @@ pub struct Scene {
     pub(crate) frame_heap: FrameHeap,
     pub(crate) frame_views: Vec<mx::BufferView>,
     pub(crate) precip_heap: FrameHeap,
+    /// The same with the dry map's camera (`passes::precip_map::DRY_RANGE`).
+    pub(crate) dry_heap: FrameHeap,
     /// The camera group's places in the heap for the modules beside the scene shader that read
     /// it; none until they are made (again: `rebuild_camera_bind_group`).
     pub(crate) camera_heaps: Option<CameraHeaps>,

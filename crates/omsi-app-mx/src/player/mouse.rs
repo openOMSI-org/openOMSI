@@ -459,23 +459,10 @@ impl Player {
 
     /// Aachen ibox / ticket-printer style: press sets a flag, `_drag` / `_off` clear it.
     fn clear_momentary_mouse_flag(&mut self, ev: &str) {
+        if !is_momentary_flag_key(&self.vehicle, ev) {
+            return;
+        }
         let drag = format!("{ev}_drag");
-        if self.vehicle.ty.program.trigger(&drag).is_none()
-            && self
-                .vehicle
-                .trailers
-                .iter()
-                .all(|t| t.ty.program.trigger(&drag).is_none())
-        {
-            return;
-        }
-        let low = ev.to_ascii_lowercase();
-        // Only flag-style momentary keys (ibox `*_taste_*`, ticket printer). Rotary knobs
-        // also have `_drag` but use mouse deltas; a zero `_drag` right after press would
-        // disturb them.
-        if !(low.contains("taste") || low.contains("ibox") || low.contains("ticket")) {
-            return;
-        }
         self.vehicle.host.mouse = (0.0, 0.0);
         self.vehicle.trigger(&drag);
         self.vehicle.host.mouse = (0.0, 0.0);
@@ -726,6 +713,31 @@ impl ClickTarget {
     }
 }
 
+/// Whether `ev` is a flag-style momentary key whose flag a zero `_drag` clears after the
+/// frame that read it.
+///
+/// Aachen ibox / ticket-printer buttons (#744) set a flag in the press trigger and clear it
+/// in `_drag` / `_off`; the frame script is what acts on the flag. The click waits for the
+/// next regular frame (see [`UnframedClick`]), so no frame with `Timegap == 0` runs at the
+/// click (#3800). Rotary knobs also have `_drag` but use mouse deltas: a zero `_drag` after
+/// their frame would disturb them.
+fn is_momentary_flag_key(vehicle: &omsi_sim::VehicleInstance, ev: &str) -> bool {
+    let drag = format!("{ev}_drag");
+    if vehicle.ty.program.trigger(&drag).is_none()
+        && vehicle
+            .trailers
+            .iter()
+            .all(|t| t.ty.program.trigger(&drag).is_none())
+    {
+        return false;
+    }
+    let low = ev.to_ascii_lowercase();
+    // Only flag-style momentary keys (ibox `*_taste_*`, ticket printer). Rotary knobs
+    // also have `_drag` but use mouse deltas; a zero `_drag` right after press would
+    // disturb them.
+    low.contains("taste") || low.contains("ibox") || low.contains("ticket")
+}
+
 /// A sun blind can be left at any position, including after a very short drag. Treating
 /// its drag-only click spot as a toggle turned a small adjustment into full travel.
 fn auto_drag_click(event: &str, plain: bool, movement: f32) -> bool {
@@ -940,5 +952,24 @@ impl Player {
         if exists {
             self.auto_drag = Some(a);
         }
+    }
+}
+
+#[cfg(test)]
+mod momentary_frame_tests {
+    use super::is_momentary_flag_key;
+
+    /// Only flag-style keys get the zero `_drag` after their frame; a plain switch does not.
+    #[test]
+    fn only_momentary_flags_are_cleared_after_their_frame() {
+        let vehicle = crate::schedule::tests::script_test_vehicle(
+            "{trigger:cp_gear_N}\n{end}\n\
+             {trigger:ibox_taste_A1}\n{end}\n\
+             {trigger:ibox_taste_A1_drag}\n{end}\n",
+            "",
+            "",
+        );
+        assert!(!is_momentary_flag_key(&vehicle, "cp_gear_N"));
+        assert!(is_momentary_flag_key(&vehicle, "ibox_taste_A1"));
     }
 }
