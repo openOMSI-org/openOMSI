@@ -61,26 +61,47 @@ impl LanSession {
     /// (client): it answers with `GRANT` for those it hands over (they leave its world and
     /// become ours) and `DENY` for the others (they boarded another bus meanwhile).
     pub fn claim(&self, people: &[u32]) {
+        self.claim_impl(people, false);
+    }
+
+    /// Request reliable escrow only from a host that explicitly echoes support.
+    pub fn claim_with_escrow(&self, people: &[u32]) {
+        self.claim_impl(people, true);
+    }
+
+    fn claim_impl(&self, people: &[u32], escrow: bool) {
         if let (Role::Client, Some(h), true) = (self.role, self.host, self.connected) {
             for chunk in people.chunks(64) {
                 let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(
-                    format!("CLAIM|{}|{}", self.my_id, ids.join(",")).as_bytes(),
-                    h,
-                );
+                let mut message = format!("CLAIM|{}|{}", self.my_id, ids.join(","));
+                if escrow {
+                    message.push('|');
+                    message.push_str(PAX_ESCROW_V1);
+                }
+                self.send(message.as_bytes(), h);
             }
         }
     }
 
     /// Answer a player's claim (host).
     pub fn answer_claim(&self, id: u32, granted: &[u32], denied: &[u32]) {
+        self.answer_claim_with_escrow(id, granted, denied, false);
+    }
+
+    /// Echo the capability only when the server actually retained the granted person.
+    pub fn answer_claim_with_escrow(&self, id: u32, granted: &[u32], denied: &[u32], escrow: bool) {
         let Some(to) = self.peer_addr(id) else {
             return;
         };
         for (word, list) in [("GRANT", granted), ("DENY", denied)] {
             for chunk in list.chunks(64).filter(|c| !c.is_empty()) {
                 let ids: Vec<String> = chunk.iter().map(|i| i.to_string()).collect();
-                self.send(format!("{word}|{}", ids.join(",")).as_bytes(), to);
+                let mut message = format!("{word}|{}", ids.join(","));
+                if escrow && word == "GRANT" {
+                    message.push('|');
+                    message.push_str(PAX_ESCROW_V1);
+                }
+                self.send(message.as_bytes(), to);
             }
         }
     }
