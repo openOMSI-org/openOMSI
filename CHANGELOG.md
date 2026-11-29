@@ -15,6 +15,18 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   card could fill well past the setting and start paging. On Vulkan it also had no driver budget
   at all ([#3206](https://github.com/openOMSI-org/openOMSI/issues/3206),
   [#2903](https://github.com/openOMSI-org/openOMSI/issues/2903)).
+- **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
+  dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
+  overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
+  ([#4425](https://github.com/openOMSI-org/openOMSI/issues/4425)).
+- **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
+  through one uniform bind group at a dynamic offset, not through a buffer view for every row,
+  so a large map with many AI vehicles keeps rendering
+  ([#4379](https://github.com/openOMSI-org/openOMSI/issues/4379)).
+- **Enhanced clouds no longer get more expensive with every pixel of a large window**: with
+  DLSS or FSR 3 they are traced from the window's size up to the pixels of a 2560x1440 one,
+  so a 4K or 5K window no longer pays for its full size in overcast and rainy weather
+  ([#4400](https://github.com/openOMSI-org/openOMSI/issues/4400)).
 - **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
   no longer left out of the near and close shadow maps when mirror shadows are enabled, because
   mirror pictures read those maps instead of tracing their own rays
@@ -32,6 +44,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   rear section samples the road under both axles, instead of only the axle farthest from the
   joint, so a bump under the third axle moves the body instead of leaving that spring rigid
   ([#2945](https://github.com/openOMSI-org/openOMSI/issues/2945)).
+- **Instrument panels no longer wash out by day**: a static vehicle night map fades in with
+  the night again, so the O560 III's dashboard is not greyish-white in Enhanced+
+  ([#3195](https://github.com/openOMSI-org/openOMSI/issues/3195)). Lamps switched by
+  `[visible]` and slots drawing a script's text or texture still glow by day ([#497](https://github.com/openOMSI-org/openOMSI/issues/497)).
+- **Enhanced+ reflections on polished curved metal**
+  ([#3144](https://github.com/openOMSI-org/openOMSI/issues/3144)): a ray meeting another traced
+  surface now restores the probe reflection the picture had there, so a headlamp's concave
+  reflector no longer wears black or grey patches that move with the camera.
 - **Passengers turn up on a duty with no trip due**: when the map's timetable has no trip due
   anywhere at the chosen time or on that day, the stops fill by their own numbers again,
   instead of leaving the whole map empty
