@@ -17,7 +17,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      BASE: ${{ github.event.pull_request.base.sha }}
+      # GitHub freezes base.sha when a PR opens; a long-lived PR is tested against the merge
+      # of its head with a much newer main. Compare with the base branch's current tip so
+      # growth checks measure this PR's change, not main's movement since it was opened.
+      BASE_REF: ${{ github.event.pull_request.base.ref }}
+      BASE: origin/${{ github.event.pull_request.base.ref }}
       LOCALES: crates/omsi-app/locales
       MAX_BYTES: 1000000
     steps:
@@ -28,8 +32,8 @@ jobs:
         with:
           components: rustfmt
 
-      - name: Fetch the base commit
-        run: git fetch --no-tags --depth=1 origin "$BASE"
+      - name: Fetch the base branch
+        run: git fetch --no-tags --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
 
       - name: No large files
         run: |
