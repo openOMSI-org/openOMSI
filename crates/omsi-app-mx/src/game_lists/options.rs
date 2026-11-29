@@ -612,6 +612,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
         "detail_textures" => s.detail_textures,
+        "ground_bump" => s.ground_bump,
         "clouds" => s.clouds,
         "ray_tracing" => s.ray_tracing_on,
         "rt_gi" => s.rt_gi,
@@ -1017,6 +1018,10 @@ fn toggle_set_graphics_and_controls(
         "detail_textures" => {
             app.settings.detail_textures = on;
             Some(("detail_textures", bit))
+        }
+        "ground_bump" => {
+            app.settings.ground_bump = on;
+            Some(("ground_bump", bit))
         }
         "clouds" => {
             app.settings.clouds = on;

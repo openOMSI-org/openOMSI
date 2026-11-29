@@ -395,7 +395,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
     // `foo_orm`: see omsi_texture::pbr): the normal map bends the normal, the packed map
     // gives the occlusion, roughness and metalness in place of the guesses above
     var pbr_ao = 1.0;
-    if (!LEAN && pbr_normal_flag() > 0.5 && !terrain) {
+    if (!LEAN && pbr_normal_flag() > 0.5) {
         var tn = textureSampleBias(t_pbr_normal, s_diffuse, duv, camera.lod.x).xyz * 2.0 - vec3<f32>(1.0);
         // (an OpenGL-style map, green up: `_gl` in its name)
         if (pbr_normal_flag() > 1.5) {
@@ -406,6 +406,15 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
             tn = vec3<f32>(tn.xy * material.pbr_factor.z, tn.z);
         }
         n = perturb_normal(n, in.world, duv, tn);
+    } else if (!LEAN && terrain && camera.ground.x > 0.5 && !TERRAIN_PAINT && material.bump.y < 0.5) {
+        // No normal map beside the ground's texture: read its fine relief out of the texture
+        // itself. One texel along each axis of the tiled picture is enough - the asset's own
+        // detail, not the larger shape of the road. A supplied map always takes precedence.
+        let texel = 1.0 / vec2<f32>(textureDimensions(t_diffuse));
+        let h = relief_luma(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x).rgb);
+        let hx = relief_luma(textureSampleBias(t_diffuse, s_diffuse, duv + vec2<f32>(texel.x, 0.0), camera.lod.x).rgb);
+        let hy = relief_luma(textureSampleBias(t_diffuse, s_diffuse, duv + vec2<f32>(0.0, texel.y), camera.lod.x).rgb);
+        n = image_normal(n, in.world, duv, h, hx, hy, 2.5);
     }
     if (!LEAN && material.pbr.y + material.pbr.z + material.pbr.w > 0.5 && !terrain) {
         let orm = textureSampleBias(t_pbr_orm, s_diffuse, duv, camera.lod.x).rgb;

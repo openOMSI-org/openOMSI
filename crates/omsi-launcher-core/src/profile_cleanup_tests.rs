@@ -112,7 +112,7 @@ fn the_presets_rise_in_steps() {
 #[test]
 fn low_then_back_to_vanilla_plus_keeps_the_shadows() {
     let low = &graphics_presets()[0].1;
-    for k in ["ssao", "shadows", "detail_textures"] {
+    for k in ["ssao", "shadows", "detail_textures", "ground_bump"] {
         assert!(low.get(k).is_none(), "{k}");
     }
     let mut v = settings_from_text(Some("graphics=vanilla_plus\nvideo_memory=3000\n"));
@@ -127,9 +127,16 @@ fn low_then_back_to_vanilla_plus_keeps_the_shadows() {
             &saved["shadows"],
             &saved["ssao"],
             &saved["detail_textures"],
+            &saved["ground_bump"],
             &saved["video_memory"]
         ),
-        (&json!(true), &json!(true), &json!(true), &json!(3000))
+        (
+            &json!(true),
+            &json!(true),
+            &json!(true),
+            &json!(true),
+            &json!(3000)
+        )
     );
     let mut back = saved.clone();
     apply_graphics_profile(&graphics_presets()[1].1, &mut back);

@@ -74,6 +74,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "ssao", "Ambient occlusion", later).filter(|_| shown("ssao")),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| shown("shadow_casters")),
         switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")),
+        switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: ground with no normal map gets fine relief from its own texture, so a low sun catches the grit in asphalt and the blades in grass").filter(|_| shown("ground_bump")),
         slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),
         slider_row(app, "night_brightness", "Night brightness", "Enhanced graphics: how much brighter the night is shown", &|v| if v < 0.01 { "Off".to_string() } else { format!("+{v:.2}") }).filter(|_| shown("night_brightness")),
         slider_row(app, "led_glow", "LED glow", "How strongly the dots of LED destination displays glow", &|v| format!("{}/15", v as i64)).filter(|_| shown("led_glow")),
@@ -1042,7 +1043,7 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         "shadow_size" | "shadow_casters" | "detail_textures" | "road_snow" => mode != "vanilla",
         "reflections" => mode != "enhanced_plus",
         "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"
-        | "procedural_dirt" => {
+        | "procedural_dirt" | "ground_bump" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }
         // (the ray-traced picture has its own occlusion)
@@ -1117,6 +1118,7 @@ mod tests {
             "ssao",
             "shadow_casters",
             "detail_textures",
+            "ground_bump",
             "night_brightness",
             "led_glow",
             "led_mips",
@@ -1165,6 +1167,7 @@ mod tests {
                 "shadow_size",
                 "shadow_casters",
                 "detail_textures",
+                "ground_bump",
                 "night_brightness",
                 "led_glow",
                 "led_mips",
@@ -1185,11 +1188,12 @@ mod tests {
     }
     #[test]
     fn the_running_sessions_mode_decides_what_it_forces() {
-        let file = "graphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\n";
+        let file = "graphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\nground_bump=1\n";
         assert!(!crate::settings::Settings::from_text(file).shadows);
+        assert!(!crate::settings::Settings::from_text(file).ground_bump);
         let s = text_in_mode(file, "vanilla_plus");
         assert_eq!(s.graphics, "vanilla_plus");
-        assert!(s.shadows && s.ssao && s.detail_textures && !s.classic());
+        assert!(s.shadows && s.ssao && s.detail_textures && s.ground_bump && !s.classic());
         let s = text_in_mode(
             "graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n",
             "vanilla",
