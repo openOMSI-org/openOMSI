@@ -497,3 +497,40 @@ mod zoom_tests {
         assert_eq!(zoom.get("driver"), Some(&0.5));
     }
 }
+
+#[cfg(test)]
+mod reboard_tests {
+    use super::{swap_cam_zoom, swap_view_look};
+    use std::collections::HashMap;
+
+    /// Getting out and back in puts the head and the zoom of the cab back where the player
+    /// left them. The callers on foot and at the wheel must not clear the restored look
+    /// afterwards (#3922).
+    #[test]
+    fn the_cab_look_and_zoom_come_back_after_walking() {
+        let mut look = (25.0, -8.0);
+        let mut looks = HashMap::new();
+        let mut look_view = "driver#0".to_string();
+        let mut zoom = HashMap::from([("driver".to_string(), 0.7)]);
+        let mut kept = HashMap::new();
+
+        assert!(swap_view_look(
+            &mut look,
+            &mut looks,
+            &mut look_view,
+            "foot"
+        ));
+        swap_cam_zoom(&mut zoom, &mut kept, "driver#0", "foot", "foot");
+        assert_eq!(look, (0.0, 0.0));
+
+        assert!(swap_view_look(
+            &mut look,
+            &mut looks,
+            &mut look_view,
+            "driver#0"
+        ));
+        swap_cam_zoom(&mut zoom, &mut kept, "foot", "driver#0", "driver");
+        assert_eq!(look, (25.0, -8.0));
+        assert_eq!(zoom.get("driver"), Some(&0.7));
+    }
+}

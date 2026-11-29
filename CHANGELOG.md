@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The camera keeps its angle and zoom when the driver gets back into the bus**: sitting down
+  no longer resets the head to straight ahead after getting up, so a cab adjusted with the
+  mouse stays as the player left it
+  ([#3922](https://github.com/openOMSI-org/openOMSI/issues/3922)).
+
 - **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
   through one uniform bind group at a dynamic offset, not through a buffer view for every row,
   so a large map with many AI vehicles keeps rendering

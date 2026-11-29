@@ -47,7 +47,6 @@ pub(crate) fn take_placed(
     }
     *view.view = "driver".into();
     crate::app_impl::sync_view_look(view.cam, view.view, player.player.as_ref());
-    view.cam.look = (0.0, 0.0);
     if let (Some(cam), Some(p)) = (view.camera.as_ref(), player.player.as_ref()) {
         *view.camera = Some(p.camera("driver", cam));
     }
@@ -122,7 +121,6 @@ pub(crate) fn sit_at_the_wheel(
         view.cam.cam_blend.entering = true;
     }
     crate::app_impl::sync_view_look(view.cam, view.view, player.player.as_ref());
-    view.cam.look = (0.0, 0.0);
     // (the walking keys' help goes with the walking: it stood over the cab view)
     if ui
         .service_msg
