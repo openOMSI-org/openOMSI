@@ -349,6 +349,14 @@ impl PeopleSim {
         self.scratch.moved = moved;
         self.scratch.wants = wants;
         self.animate(dt, world, buses, &bus_ix);
+        self.retire_removed_people(remove);
+        self.give_ticket = false;
+        stage!("pedestrians");
+        taken_ticket
+    }
+
+    /// Retire removed people in descending order so swap_remove preserves pending indices.
+    fn retire_removed_people(&mut self, mut remove: Vec<usize>) {
         remove.sort_unstable();
         remove.dedup();
         for i in remove.into_iter().rev() {
@@ -369,9 +377,6 @@ impl PeopleSim {
             }
             self.retire(&p);
         }
-        self.give_ticket = false;
-        stage!("pedestrians");
-        taken_ticket
     }
 
     /// Extend the pavement graph as tiles arrive, then attach orphaned stops.

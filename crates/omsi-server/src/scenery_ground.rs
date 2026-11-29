@@ -342,9 +342,8 @@ impl HostWorld {
         }
         let pose = if let Some(parent) = obj.parent_id {
             if let Some(parent_obj) = objects.get(&parent) {
-                let pose = self.scenery_pose(
-                    root, key, tile, objects, poses, parent_obj, depth + 1,
-                )?;
+                let pose =
+                    self.scenery_pose(root, key, tile, objects, poses, parent_obj, depth + 1)?;
                 let def = self.scenery(root, &parent_obj.file)?;
                 attached_pose(pose, &def, obj)
             } else {
@@ -357,15 +356,10 @@ impl HostWorld {
                 {
                     return None;
                 }
-                let origin = DVec2::new(
-                    key.0 as f64 * tile_size(),
-                    key.1 as f64 * tile_size(),
-                );
-                let (_, first) = tile_row_objects(
-                    row, &tile.splines, origin, Some(&self.index),
-                )
-                .into_iter()
-                .find(|(_, placed)| placed.index == 0)?;
+                let origin = DVec2::new(key.0 as f64 * tile_size(), key.1 as f64 * tile_size());
+                let (_, first) = tile_row_objects(row, &tile.splines, origin, Some(&self.index))
+                    .into_iter()
+                    .find(|(_, placed)| placed.index == 0)?;
                 let def = self.scenery(root, &row.file)?;
                 attached_pose(first.pose, &def, obj)
             }
@@ -416,9 +410,8 @@ impl HostWorld {
                 }
                 continue;
             };
-            let Some(pose) = self.scenery_pose(
-                &root, key, tile, &objects, &mut poses, obj, 0,
-            ) else {
+            let Some(pose) = self.scenery_pose(&root, key, tile, &objects, &mut poses, obj, 0)
+            else {
                 counts.pending_scenery_surfaces += 1;
                 continue;
             };

@@ -903,6 +903,54 @@ fn load_initial_cpu_world(root: &Path, cfg: &ServerCfg, simulated: bool) -> Resu
     })
 }
 
+/// Publish readiness and diagnostics once the authenticated transport is live.
+fn announce_native_host(
+    net: &mut HostTransport,
+    cfg: &ServerCfg,
+    collisions: &crate::collision::CollisionCounts,
+    simulated: bool,
+) {
+    // Do not advertise or hash an untransferable bus fleet in relay-only mode.
+    log::warn!(
+        "EXPERIMENTAL headless ONLY: {} static boxes, {} exact collision meshes; {} unresolved mesh files, {} tilted objects, {} attachments; traffic {}, passengers {}, timetable {}",
+        collisions.static_boxes,
+        collisions.static_meshes,
+        collisions.pending_meshes,
+        collisions.pending_tilted,
+        collisions.pending_attachments,
+        if simulated { cfg.traffic } else { 0 },
+        simulated && cfg.passengers,
+        simulated && cfg.timetable
+    );
+    eprintln!(
+        "Experimental headless {}: AI timetable experimental, no authoritative player-bus parity",
+        if simulated {
+            "CPU SIMULATION"
+        } else {
+            "FREE-ROAM relay"
+        }
+    );
+    net.ready();
+    admin::start_public_list(cfg, env!("CARGO_PKG_VERSION"));
+    if cfg.public_server {
+        log::warn!(
+            "EXPERIMENTAL public server listed: enable a firewall, configure moderation, and only share redistributable mods"
+        );
+    }
+    let port = net
+        .session()
+        .local_addr()
+        .map_or(cfg.port, |addr| addr.port());
+    log::info!("native headless test host ready; UDP port {port}");
+    if let Some(code) = net.session().code() {
+        log::info!("join code for approved testers: {}", code.encode());
+    }
+    log::info!(
+        "web gateway on TCP port {} (visibility follows public_server, tunnel, and firewall settings)",
+        cfg.web_port
+    );
+}
+
 fn run(
     root: &Path,
     plan: &crate::startup::LaunchPlan,
@@ -969,45 +1017,7 @@ fn run(
     // Do not open the gateway or allow players during CPU map initialization.
     let info = admin::info_of(cfg, env!("CARGO_PKG_VERSION"));
     omsi_lan::gateway::open_public_gateway(net.session(), info, cfg.web_port, cfg.tunnel);
-    // Do not advertise or hash an untransferable bus fleet in relay-only mode.
-    log::warn!(
-        "EXPERIMENTAL headless ONLY: {} static boxes, {} exact collision meshes; {} unresolved mesh files, {} tilted objects, {} attachments; traffic {}, passengers {}, timetable {}",
-        collisions.static_boxes,
-        collisions.static_meshes,
-        collisions.pending_meshes,
-        collisions.pending_tilted,
-        collisions.pending_attachments,
-        if simulated { cfg.traffic } else { 0 },
-        simulated && cfg.passengers,
-        simulated && cfg.timetable
-    );
-    eprintln!(
-        "Experimental headless {}: AI timetable experimental, no authoritative player-bus parity",
-        if simulated {
-            "CPU SIMULATION"
-        } else {
-            "FREE-ROAM relay"
-        }
-    );
-    net.ready();
-    admin::start_public_list(cfg, env!("CARGO_PKG_VERSION"));
-    if cfg.public_server {
-        log::warn!(
-            "EXPERIMENTAL public server listed: enable a firewall, configure moderation, and only share redistributable mods"
-        );
-    }
-    let port = net
-        .session()
-        .local_addr()
-        .map_or(cfg.port, |addr| addr.port());
-    log::info!("native headless test host ready; UDP port {port}");
-    if let Some(code) = net.session().code() {
-        log::info!("join code for approved testers: {}", code.encode());
-    }
-    log::info!(
-        "web gateway on TCP port {} (visibility follows public_server, tunnel, and firewall settings)",
-        cfg.web_port
-    );
+    announce_native_host(&mut net, cfg, &collisions, simulated);
     let mut meter = TickMeter::new(60.0);
     let mut profiler = Profiler::new();
     let mut admin_state = ServerAdmin::default();

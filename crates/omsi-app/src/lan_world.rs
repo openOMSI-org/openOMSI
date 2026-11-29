@@ -1125,7 +1125,7 @@ impl Mirror {
                                     })
                             {
                                 m.granted_waiting.insert(id, (stop, Instant::now()));
-                                }
+                            }
                         }
                         log::info!("LAN: the host hands waiting passenger {id} over to our bus");
                     } else {

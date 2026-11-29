@@ -19,7 +19,6 @@ pub(crate) use stages::OFFSCREEN_STEP;
 #[cfg(test)]
 pub(crate) use stages::OffscreenStage;
 
-
 /// What an offscreen run keeps from its start to its picture (the names are the run's
 /// locals when it was one function).
 struct Offscreen<'a> {

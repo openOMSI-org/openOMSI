@@ -217,7 +217,12 @@ pub(crate) fn update_host_interest_with_dispatch(
             Vec::new()
         };
         let coordinated = dispatch.choose_with_escrow(
-            player, &eligible, &waiting, &stop_counts, &stop_positions, escrow,
+            player,
+            &eligible,
+            &waiting,
+            &stop_counts,
+            &stop_positions,
+            escrow,
         );
         let newly_granted = if escrow {
             let saved = people.hand_over_saved(player, &coordinated);

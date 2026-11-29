@@ -148,7 +148,8 @@ impl LanSession {
                         .take(64)
                         .collect();
                     if !list.is_empty() && self.claims.len() < 64 {
-                        self.claims.push((id, list, field(&parts, 3) == PAX_ESCROW_V1));
+                        self.claims
+                            .push((id, list, field(&parts, 3) == PAX_ESCROW_V1));
                     }
                 }
             }
