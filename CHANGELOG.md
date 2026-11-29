@@ -13,9 +13,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **Map makers can set how late a bus may be before passengers complain about punctuality**:
+  a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
+  keep the player's setting and its 5-minute default
+  ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
 
 ### Fixes
 
+- **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
+  dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
+  overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
+  ([#4425](https://github.com/openOMSI-org/openOMSI/issues/4425)).
 - **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
   through one uniform bind group at a dynamic offset, not through a buffer view for every row,
   so a large map with many AI vehicles keeps rendering
@@ -66,6 +74,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
+
+### New and improved
+
+- **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
+  with its total triangles, the `.o3d` with the most triangles, the one with the most materials
+  and the largest texture file, so a modder can see which asset to work on first
+  ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
 
 ## 0.3.59 - 2026-11-26
 
