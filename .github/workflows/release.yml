@@ -209,7 +209,7 @@ jobs:
           # Completely separate from the legacy server ZIP; not a production release.
           if ("${{ matrix.arch }}" -eq "x64") {
             New-Item -ItemType Directory -Force dist/server-headless-test | Out-Null
-            Copy-Item "target/$env:TARGET/release/omsi-server.exe", scripts/server-headless/server-simulation.cfg, scripts/server-headless/start.cmd, LICENSE dist/server-headless-test/
+            Copy-Item "target/$env:TARGET/release/omsi-server.exe", scripts/server-headless/server-simulation.cfg, scripts/server-headless/start.cmd, scripts/server-headless/start.ps1, LICENSE dist/server-headless-test/
             Copy-Item docs/HEADLESS_SERVER_TEST.md dist/server-headless-test/README.md
             Copy-Item docs/DEDICATED_SERVER_TIMINGS.md dist/server-headless-test/TIMINGS.md
             Copy-Item scripts/server-headless/sample-process.ps1, scripts/server-headless/timings-report.py dist/server-headless-test/
