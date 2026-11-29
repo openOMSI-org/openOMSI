@@ -6,6 +6,8 @@
 
 /// Temporarily unavailable after failed multiplayer cabin-control acceptance tests.
 /// Re-enable only with matching-client gameplay coverage; ordinary LAN is unaffected.
+/// The existing ticket-desk conductor (#2859) is a separate legacy feature;
+/// its owner-authorized fare controls deliberately remain available.
 pub const CABIN_CONTROLS_ENABLED: bool = false;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
