@@ -13,7 +13,9 @@ import android.os.Environment;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.view.DisplayCutout;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 
 import java.io.File;
@@ -45,6 +47,10 @@ public class OmsiActivity extends NativeActivity {
     /** An APK waiting for the "Install unknown apps" permission. */
     private String pendingApk = null;
     private boolean askedInstallPermission = false;
+    /** What the camera cut-out takes of the window's edges, in pixels (left, top, right,
+     *  bottom): the window reaches under it (LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES), so
+     *  the controls and the menus keep out of it themselves (read by `safeInsets`). */
+    private static volatile int[] cutout = new int[4];
 
     @Override
     protected void onCreate(Bundle state) {
@@ -55,6 +61,14 @@ public class OmsiActivity extends NativeActivity {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
+            // (told again when the phone is turned over: the cut-out moves to the other side)
+            getWindow().getDecorView().setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    readCutout(insets);
+                    return v.onApplyWindowInsets(insets);
+                }
+            });
         }
         immersive();
         askForStorage();
@@ -98,6 +112,25 @@ public class OmsiActivity extends NativeActivity {
         if (hasFocus) {
             immersive();
         }
+    }
+
+    private static void readCutout(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT < 28 || insets == null) {
+            return;
+        }
+        DisplayCutout c = insets.getDisplayCutout();
+        cutout = c == null ? new int[4] : new int[] {c.getSafeInsetLeft(), c.getSafeInsetTop(), c.getSafeInsetRight(), c.getSafeInsetBottom()};
+    }
+
+    /** The cut-out's insets (see `cutout`), 16 bits each from the left one up: one call for
+     *  the four (from the native side, any thread). */
+    public long safeInsets() {
+        int[] c = cutout;
+        long out = 0;
+        for (int k = 3; k >= 0; k--) {
+            out = (out << 16) | (Math.max(0, Math.min(c[k], 0xffff)) & 0xffffL);
+        }
+        return out;
     }
 
     @SuppressWarnings("deprecation")
