@@ -232,12 +232,31 @@ A server can suggest plugins of the openOMSI plugin catalog. When you select it 
 
 A server with `accept_uploads = 1` (the default) takes the bus of a player who joins with one it lacks, and passes it on to everybody.
 A session a player hosts does the same.
+To keep your bus to yourself, turn off **Share my bus with other players** (launcher: Settings, Online; in the game: the options list). The others then see a stand-in, or their own copy if they have the same bus.
 
 - Only what your game actually loaded for that bus is sent: the variant and paint you drive, the shared folders it points into, the fonts of its displays.
 - Stock OMSI 2 content is never sent. Programs, libraries and plugins are refused.
 - You send it under the loading screen (*Getting your bus to the server*). After three minutes the rest goes on in the background.
 - Other players fetch it when your bus first comes into view (*Downloading another player's bus: 40%*). Meanwhile they see a grey box of its size.
 - Nothing is written into anybody's `Vehicles` folder.
+
+## Sharing and paid content
+
+For players and for the authors and publishers of add-ons.
+
+**What is shared.** When you play together, the other players need your bus and the host's map to see them. openOMSI passes those files on for the session: encrypted on the way, sealed on the disk, never written into anybody's `Vehicles` or `maps` folder. Freeware works as it always has, with nothing to set up.
+
+**What is never shared.** A vehicle or map is kept back as a whole when:
+
+- one of its models is a protected OMSI 2 mesh (`.o3d` version 7 with the protection flags), the form payware ships in;
+- its author put a marker file named `openomsi-noshare.txt` (or `noshare`, `noshare.txt`) in its folder;
+- it comes from an openOMSI publisher pack that is protected, or that says it may not be passed on.
+
+Then the other players see a stand-in, or their own copy if they bought the same add-on, and the map's players are told which map to install. A server removes such buses it kept before.
+
+**For authors and publishers.** To keep an add-on out of multiplayer sharing, ship its models protected, or put an empty `openomsi-noshare.txt` in the vehicle's or map's folder.
+
+**What this does not stop.** Payware that is not protected and has no marker looks like freeware to openOMSI and is shared; add the marker to keep it out. The server's operator can read the files players send, because the key is on the server machine. A modified open-source client can always save what it is given to render, and no open-source game can fully prevent that.
 
 ## Connections and firewall
 

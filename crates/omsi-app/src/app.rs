@@ -1087,6 +1087,8 @@ impl App {
                 );
                 self.service_msg = Some(("The graphics driver reset the card: the game started again with lighter graphics for this drive. Settings → Graphics keeps yours for the next start.".into(), 12.0));
             }
+            // whether our bus goes to the server, as the player set it (`share_my_bus`)
+            omsi_lan::mods::upload::set_sharing(self.settings.share_my_bus);
             omsi_lan::game::drive_started(
                 &self.args.lan_config(),
                 &self.args.root,

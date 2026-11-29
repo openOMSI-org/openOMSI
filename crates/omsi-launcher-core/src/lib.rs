@@ -3475,6 +3475,8 @@ fn voice_defaults(v: &mut Value) {
     v["voice_range"] = json!(75);
     v["voice_talker_list"] = json!(true);
     v["voice_all_off"] = json!(false);
+    // our bus to the servers we join, unless the player turns it off
+    v["share_my_bus"] = json!(true);
 }
 
 // Keep independent opt-in defaults shared by desktop and phone settings.
@@ -4004,6 +4006,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "chat"
             | "tooltips"
             | "name_tags"
+            | "share_my_bus"
             | "show_fps"
             | "clouds"
             | "doppler"
@@ -5189,6 +5192,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             b("voice_all_off", false),
         ));
     }
+    text.push_str(&format!("share_my_bus={}\n", b("share_my_bus", true)));
     text.push_str(&format!(
         "pause_quick_actions={}\n",
         v.get("pause_quick_actions")

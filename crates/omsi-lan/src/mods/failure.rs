@@ -24,6 +24,8 @@ pub(crate) mod says {
     pub(crate) const WHAT: &str = "what";
     /// A host that takes no buses from its players.
     pub(crate) const TAKES_NO_UPLOADS: &str = "this server takes no uploads";
+    /// A bus that is protected payware or that its author keeps to themselves (`guard`).
+    pub(crate) const KEPT_BACK: &str = "a protected bus is not passed on";
 }
 
 /// What a request to the host came to, when it did not get its answer.
@@ -44,6 +46,8 @@ pub(crate) enum Failure {
     /// A dedicated server that takes no uploads is the host itself: nobody to fetch a player's
     /// version from, now or later - its own bus of that path stands in at once (`settled`).
     OwnBusesOnly,
+    /// Our bus is protected payware or its author keeps it back (`guard`): nothing was sent.
+    KeptBack(String),
     /// Anything else: a bad answer, a check that failed here.
     Other(String),
 }
@@ -123,6 +127,7 @@ impl fmt::Display for Failure {
             Failure::NotDriven => f.write_str(NOT_DRIVEN),
             Failure::NotHereYet => f.write_str(NOT_HERE_YET),
             Failure::OwnBusesOnly => f.write_str(OWN_BUSES_ONLY),
+            Failure::KeptBack(why) => f.write_str(why),
             Failure::Other(s) => f.write_str(s),
         }
     }
