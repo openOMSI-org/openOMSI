@@ -19,6 +19,24 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Vertical kerbs no longer push the ground up through the road**: where a spline profile has a
+  kerb face straight up and down (two profile points at the same x), the fitted ground along it
+  could take the pavement's height and show as grass spikes on the carriageway, mostly in bends;
+  the ground now keeps the road's height on the kerb line and rises under the kerb top
+  ([#4451](https://github.com/openOMSI-org/openOMSI/issues/4451)).
+- **mX Graphics keeps to the video memory setting again**: it now goes by the driver's own count
+  of the graphics memory the game holds, as the classic renderer has done since 0.3.41. That count
+  includes the free room inside the memory blocks, which builds up as textures are made smaller
+  and loaded again over a long drive. mX counted only the game's own textures and meshes, so the
+  card could fill well past the setting and start paging. On Vulkan it also had no driver budget
+  at all ([#3206](https://github.com/openOMSI-org/openOMSI/issues/3206),
+  [#2903](https://github.com/openOMSI-org/openOMSI/issues/2903)).
+- **mX Graphics on Vulkan and DirectX 12 keeps fewer idle command and descriptor pools**: mX now
+  keeps at most 16 of each for reuse and frees the rest once the GPU is done with them, instead
+  of keeping every pool a burst of work ever needed for the rest of the session. That memory is
+  the driver's, in the computer's RAM, and a long drive on a complex map could run it out
+  ("out of memory for a command buffer: ERROR_OUT_OF_HOST_MEMORY",
+  [#4263](https://github.com/openOMSI-org/openOMSI/issues/4263)).
 - **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
   dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
   overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
