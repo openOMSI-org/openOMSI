@@ -195,6 +195,7 @@ impl App {
             }
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
+            "headlight_flash" => self.game_action_pressed(name, true),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),
             "get_up" => {
@@ -501,6 +502,30 @@ impl App {
             _ => return false,
         }
         true
+    }
+
+    /// A global action with a held state: the momentary full-beam flash (#2184). The bus's
+    /// own momentary handling defers a tapped release until the frame has seen the press.
+    /// Every other action, including one a plugin sends through `game_action`, is a press.
+    pub(crate) fn game_action_pressed(&mut self, name: &str, pressed: bool) -> bool {
+        if name.eq_ignore_ascii_case("headlight_flash") {
+            if pressed {
+                if self.input.headlight_flash_active {
+                    return true;
+                }
+                if let Some(p) = self.player.as_mut() {
+                    self.input.headlight_flash_active = true;
+                    p.high_beam_flash(true);
+                }
+            } else if self.input.headlight_flash_active {
+                self.input.headlight_flash_active = false;
+                if let Some(p) = self.player.as_mut() {
+                    p.high_beam_flash(false);
+                }
+            }
+            return true;
+        }
+        pressed && self.game_action(name)
     }
 
     pub(crate) fn shift_gear(&mut self, up: bool) -> bool {

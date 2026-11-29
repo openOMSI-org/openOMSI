@@ -31,6 +31,13 @@ impl App {
         })
     }
 
+    /// The key or button held for the momentary high-beam flash was let go (#2184), whether
+    /// that came through the key path, a mouse side button or a general release of inputs.
+    fn release_headlight_flash(&mut self) {
+        self.input.headlight_flash_scan = None;
+        self.game_action_pressed("headlight_flash", false);
+    }
+
     /// A key of the window, or of an `OMSI_INPUT` script.
     pub(crate) fn on_key(
         &mut self,
@@ -176,6 +183,14 @@ impl App {
                         p.door_key_off(fired);
                     }
                 }
+            }
+            if !pressed
+                && self.input.headlight_flash_scan.is_some_and(|scan| {
+                    keys::dik_code(code) == Some(scan)
+                        || keys::both_code(code).is_some_and(|both| both == scan)
+                })
+            {
+                self.release_headlight_flash();
             }
             if self.overlay_key(event_loop, code, pressed, repeat) {
                 return;
@@ -624,7 +639,10 @@ impl App {
                     return true;
                 }
                 if let Some(a) = action {
-                    if self.game_action(&a) && !vehicle_too {
+                    if a.eq_ignore_ascii_case("headlight_flash") {
+                        self.input.headlight_flash_scan = Some(scan);
+                    }
+                    if self.game_action_pressed(&a, true) && !vehicle_too {
                         return true;
                     }
                 }
@@ -1120,8 +1138,13 @@ impl App {
                 .find(|b| b.scan_code == scan && b.matches(m))
                 .map(|b| b.action.clone());
             if let Some(a) = action {
-                self.game_action(&a);
+                if a.eq_ignore_ascii_case("headlight_flash") {
+                    self.input.headlight_flash_scan = Some(scan);
+                }
+                self.game_action_pressed(&a, true);
             }
+        } else if self.input.headlight_flash_scan == Some(scan) {
+            self.release_headlight_flash();
         }
         if let Some(p) = self.player.as_mut() {
             p.key(scan, m, pressed);
@@ -1615,6 +1638,7 @@ impl App {
     /// vehicle keys of `Inputs/keyboard.cfg` (their `<trigger>_off` fires) and the
     /// Shift+number door buttons.
     pub(crate) fn release_vehicle_keys(&mut self) {
+        self.release_headlight_flash();
         if let Some(p) = self.player.as_mut() {
             let held: Vec<_> = p.held_keys.keys().copied().collect();
             for scan in held {

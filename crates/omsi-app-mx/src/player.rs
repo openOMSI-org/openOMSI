@@ -398,6 +398,8 @@ pub(crate) enum QueuedTriggerRelease {
     Action(String),
     /// A door key that fired several triggers: their `_off` triggers wait for the frame.
     Door(Vec<String>),
+    /// The momentary high-beam flash: a tap is undone only after the frame saw it (#2184).
+    HighBeamFlash,
 }
 
 impl Player {
@@ -524,6 +526,21 @@ impl Player {
         let off = format!("{name}_off");
         if self.vehicle.ty.program.trigger(&off).is_some() {
             self.vehicle.trigger(&off);
+        }
+    }
+
+    /// The momentary full-beam flash (#2184): a tap waits for its frame; `_off` or a second press ends it.
+    pub(crate) fn high_beam_flash(&mut self, pressed: bool) {
+        const NAME: &str = "kw_fernlicht_toggle";
+        if pressed {
+            self.action(NAME, true);
+            self.pending_trigger_frames.insert(NAME.into());
+        } else if self.take_momentary_frame_marker(NAME) {
+            self.queued_trigger_releases
+                .push(QueuedTriggerRelease::HighBeamFlash);
+        } else {
+            // a bus with `_off` uses its lever logic; a plain toggle is pressed again
+            self.action(NAME, !self.vehicle.has_trigger(&format!("{NAME}_off")));
         }
     }
 
@@ -1361,6 +1378,7 @@ impl Player {
                         self.fire_queued_trigger_off(&name);
                     }
                 }
+                QueuedTriggerRelease::HighBeamFlash => self.high_beam_flash(false),
             };
         }
         if let Some(keep) = kept_indicator(

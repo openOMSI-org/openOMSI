@@ -6,6 +6,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### New and improved
+
+- **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
+  high beams on while its key or button is down and restores the previous state on release,
+  without taking `F` or the player's `Alt+F` flashlight
+  ([#2184](https://github.com/openOMSI-org/openOMSI/issues/2184)).
+
 ### Fixes
 
 - **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
