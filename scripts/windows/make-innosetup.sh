@@ -20,8 +20,13 @@ if [ -z "$compiler" ]; then
 fi
 [ -n "$compiler" ] || { echo "Inno Setup compiler not found: install Inno Setup 6 or set ISCC." >&2; exit 1; }
 
-# Inno Setup is a Windows program; give it native paths when called from Git Bash.
+# Inno Setup is a Windows program: it resolves the defines against its own script folder,
+# so every path must be absolute before it is converted to a native Windows path.
 native() {
+  case $1 in
+    /* | [A-Za-z]:[\\/]*) ;;
+    *) set -- "$PWD/$1" ;;
+  esac
   if command -v cygpath >/dev/null 2>&1; then cygpath -w "$1"; else printf '%s\n' "$1"; fi
 }
 mkdir -p "$(dirname "$out")"
