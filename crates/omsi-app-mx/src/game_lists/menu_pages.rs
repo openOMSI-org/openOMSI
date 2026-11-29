@@ -92,7 +92,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "windy_trees", "Windy trees", "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"),
         switch_row(app, "detailed_trees", "Detailed trees", "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"),
         switch_row(app, "road_snow", "Built-up snow on roads and roofs", "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2").filter(|_| shown("road_snow")),
-        switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
+        switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
     ]
         .into_iter()
         .flatten()
@@ -1047,8 +1047,8 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         "shadows" | "ssao" => !matches!(mode, "vanilla" | "enhanced_plus"),
         "shadow_size" | "shadow_casters" | "detail_textures" | "road_snow" => mode != "vanilla",
         "reflections" => mode != "enhanced_plus",
-        "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"
-        | "procedural_dirt" => {
+        // (the road dirt is drawn in every mode: not listed here)
+        "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }
         // (the ray-traced picture has its own occlusion)
@@ -1114,6 +1114,15 @@ mod tests {
     use super::shown_in_mode;
     use crate::game_lists::{mode_of_session, text_in_mode};
     use crate::startup::SessionSettings;
+
+    /// The road dirt is drawn in every mode, so its switch is offered in each (it was
+    /// Enhanced's alone, and Vanilla and Vanilla+ had no way to turn it off).
+    #[test]
+    fn the_road_dirt_switch_is_in_every_mode() {
+        for mode in ["vanilla", "vanilla_plus", "enhanced", "enhanced_plus"] {
+            assert!(shown_in_mode(mode, "procedural_dirt"), "{mode}");
+        }
+    }
 
     #[test]
     fn graphics_rows_follow_the_sessions_mode() {

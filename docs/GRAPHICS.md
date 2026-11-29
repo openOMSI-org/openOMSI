@@ -220,11 +220,12 @@ weather's own road snow of OMSI 2 is used.
 
 ### Road dirt
 
-**Road dirt on the vehicles** (`procedural_dirt`, on by default, Enhanced and Enhanced+ only):
+**Road dirt on the vehicles** (`procedural_dirt`, on by default, in every mode):
 every bus, including stock, DLC and old mod buses, gathers road dirt where it would land, with
 no dirt texture of its own needed. It takes the place of the bus's own dirt overlay (OMSI's
 `Dirt_Norm` layer): with the setting on the overlay is hidden, off the overlay shows as in OMSI 2,
-never both. Vanilla and Vanilla+ always show the bus's own dirt.
+never both. Vanilla and Vanilla+ lay it on where Enhanced does, so a bus is as dirty in each;
+their dirt is matt and takes the paint's shine and reflection off, without Enhanced's wet gloss.
 
 - **Wet roads:** spray behind and above each wheel, on the lower sides and on the back, where
   the air behind the bus lays a film that reaches higher up.
@@ -240,7 +241,7 @@ How fast it builds up: an hour on wet roads leaves the wheel arches and lower si
 an hour on dry roads barely shows. Only the outside of the body is dirtied: surfaces near the
 `.bus` file's `[boundingbox]` that face out of it. Interior panels, seats and the dashboard stay
 clean. The `Dirt_Norm` and `DirtRate` variables are kept for the scripts, and the windscreen's
-dirt that the wipers clear stays. Dirt is drawn on the six vehicle bodies nearest the camera that
+dirt that the wipers clear stays. Dirt is drawn on the 64 vehicle bodies nearest the camera that
 have any. Modders can switch it off for a bus, change how fast it gathers, lay it out on a box of
 their own and keep materials clean (see [Road dirt](MODDING.md#road-dirt)).
 `OMSI_ROAD_DIRT` sets the dirt on every vehicle for pictures (see

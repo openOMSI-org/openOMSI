@@ -203,9 +203,9 @@ pub struct VehicleInstance {
     /// it scales the alpha of the dirt overlay; the bus wash clears it.
     pub dirt: f32,
     /// The road dirt on the body by where it lands (openOMSI, #1386; see `RoadDirt`): the
-    /// enhanced picture's `procedural_dirt`. The bus wash clears it with `dirt`.
+    /// picture's `procedural_dirt`. The bus wash clears it with `dirt`.
     pub road_dirt: RoadDirt,
-    /// Whether the enhanced picture lays the road dirt on this vehicle now (set each frame by
+    /// Whether the picture lays the road dirt on this vehicle now (set each frame by
     /// `omsi_scene::road_dirt`): then its own dirt overlays are hidden, one of the two showing.
     /// A vehicle past the picture's limit keeps its overlays.
     pub road_dirt_drawn: std::sync::atomic::AtomicBool,

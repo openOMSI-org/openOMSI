@@ -229,7 +229,7 @@ pub struct Vehicle {
     pub mass: f32,
     pub moment_of_inertia: [f32; 3],
     pub bounding_box: Option<[f32; 6]>,
-    /// The road dirt of the enhanced picture (openOMSI, #1386; OMSI 2 skips the keywords):
+    /// The road dirt the picture lays on (openOMSI, #1386; OMSI 2 skips the keywords):
     /// `[procedural_dirt_off]` - this vehicle gathers none and keeps its own dirt textures
     /// whatever the setting; `[procedural_dirt_rate] <factor>` - how fast it gathers it
     /// (1 as any vehicle, 0 never); `[procedural_dirt_box]` - the box the dirt is laid out on,

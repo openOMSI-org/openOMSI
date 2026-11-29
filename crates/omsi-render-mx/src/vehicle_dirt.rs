@@ -1,9 +1,9 @@
 //! The road dirt on the vehicles near the camera (openOMSI, #1386, the `procedural_dirt`
 //! setting): what each has gathered where (`omsi_sim::vehicle::RoadDirt`) and the shape it
-//! is laid out on - its box and its wheels - which the enhanced picture's scene shader
-//! (enhanced/03_surface.wgsl `road_dirt`) lays over the vehicle's outside. It goes in the
-//! frame's enhanced uniform: the vehicles' meshes need nothing of their own, and every bus
-//! takes it, however it was made.
+//! is laid out on - its box and its wheels - which the scene shader (enhanced/03_surface.wgsl
+//! `road_dirt`) lays over the vehicle's outside, in Enhanced and in the plain pictures
+//! (Vanilla, Vanilla+, scene/09_vanilla.wgsl). It goes in the frame's enhanced uniform: the
+//! vehicles' meshes need nothing of their own, and every bus takes it, however it was made.
 
 use crate::Renderer;
 use glam::{DVec3, Vec3};
@@ -85,13 +85,34 @@ pub(crate) fn pack_all(
 
 impl Renderer {
     /// The vehicles' road dirt for the next frames (nearest the camera first); empty: none
-    /// drawn (the setting off, or the classic picture).
+    /// drawn (the setting off).
     pub fn set_vehicle_dirt(&self, list: &[VehicleDirt]) {
         let mut d = self.vehicle_dirt.borrow_mut();
         d.clear();
         d.extend_from_slice(list);
     }
+
+    /// The road dirt into the enhanced uniform for a frame drawn in the plain pictures
+    /// (Vanilla, Vanilla+), which do not fill the rest of it (`prepare_enhanced` does in
+    /// Enhanced): their shader reads only its dirt rows. Only the rows in use go up, and the
+    /// count alone once no vehicle near the camera is dirty.
+    pub(crate) fn write_plain_dirt(&self, ro: DVec3) {
+        let (n, rows) = pack_all(&self.vehicle_dirt.borrow(), ro);
+        let mut data = vec![n];
+        data.extend_from_slice(&rows[..n[0] as usize * DIRT_ROWS]);
+        self.queue
+            .write_buffer(&self.tone.enh_buf, DIRT_OFFSET, bytemuck::cast_slice(&data))
+            .expect("mX: a queue write");
+    }
 }
+
+/// Where the dirt's count and rows lie in the enhanced uniform (`EnhancedUniform::dirt_n`,
+/// `dirt` right after it).
+const DIRT_OFFSET: u64 = std::mem::offset_of!(crate::uniforms::EnhancedUniform, dirt_n) as u64;
+const _: () = assert!(
+    std::mem::offset_of!(crate::uniforms::EnhancedUniform, dirt)
+        == std::mem::offset_of!(crate::uniforms::EnhancedUniform, dirt_n) + 16
+);
 
 #[cfg(test)]
 mod tests {
