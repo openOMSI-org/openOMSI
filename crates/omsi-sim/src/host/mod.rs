@@ -67,8 +67,10 @@ pub struct VehicleHost {
     pub abs_humidity: f32,
     pub sun_alt: f32,
     /// Vehicle orientation `[roll, pitch, yaw]` (rad) and longitudinal road gradient angle
-    /// (rad), updated each frame by `VehicleInstance::update`.
+    /// (rad), updated each frame by `VehicleInstance::update`. The orientation callbacks
+    /// accept OMSI's consist index, but only the vehicle running the script is supported.
     pub vehicle_angles: [f32; 3],
+    /// Gradient of the plane through the tyre contacts (rad), not the body's pitch.
     pub road_gradient: f32,
     /// Last collision: position (vehicle frame, m) and energy (kJ), for the coll_* sysvars.
     /// The energy is this frame's crash: the vehicle clears it once its `collision` block
@@ -447,7 +449,7 @@ impl VehicleHost {
     /// An authoritative AI frame context, available before scripts run.
     pub fn apply_ai_system_values(&mut self, values: &[f32; SysVar::ALL.len()]) {
         for (var, value) in SysVar::ALL.into_iter().zip(values) {
-            self.set_sys_var(var, *value);
+            self.assign_sys_var(var, *value);
         }
         self.time_written = None;
         self.external_ai_clock = true;
@@ -466,7 +468,7 @@ impl VehicleHost {
                     | SysVar::MouseY
                     | SysVar::WearLifespan
             ) {
-                self.set_sys_var(var, *value);
+                self.assign_sys_var(var, *value);
             }
         }
         self.time_written = None;
@@ -651,7 +653,21 @@ impl Host for VehicleHost {
     /// time, the mouse, the weather, the sun) takes the write for the rest of this frame
     /// only; the clock keeps it - `time_written` hands a new time of day to the game - and so
     /// do the collision values and the switches.
+    ///
+    /// The wind is the weather's, refreshed from the map each frame, and the rigid body
+    /// uses it for drag: a script storing to `wind_spd` or `wind_dir` must not change the
+    /// wind its own bus feels. AI/LAN snapshots use `assign_sys_var`, which still applies
+    /// the host's wind to its copies.
     fn set_sys_var(&mut self, v: SysVar, value: f32) {
+        if matches!(v, SysVar::WindSpd | SysVar::WindDir) {
+            return;
+        }
+        self.assign_sys_var(v, value);
+    }
+
+    /// Apply one system variable, including the weather's wind: only the AI snapshot paths
+    /// call this, never a script's `(S.S.x)` store.
+    fn assign_sys_var(&mut self, v: SysVar, value: f32) {
         if !value.is_finite() {
             return;
         }
@@ -988,6 +1004,13 @@ mod tests {
 
         Host::set_sys_var(&mut ai, SysVar::DirectionalLight, 0.5);
         assert_eq!(ai.sun_alt, -10.0);
+
+        // A script's store cannot alter the wind its own rigid body uses for drag, while the
+        // authoritative snapshot above still applied it to this copy.
+        Host::set_sys_var(&mut ai, SysVar::WindSpd, 3.6);
+        Host::set_sys_var(&mut ai, SysVar::WindDir, 270.0);
+        assert!((ai.read_sys_var(SysVar::WindSpd) - 36.0).abs() < 1e-4);
+        assert!((ai.read_sys_var(SysVar::WindDir) - 90.0).abs() < 1e-4);
     }
 
     #[test]

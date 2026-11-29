@@ -252,8 +252,10 @@ impl VehicleInstance {
         let rot = self.body_rotation();
         let (yaw, pitch, roll) = glam::Quat::from_mat4(&rot).to_euler(glam::EulerRot::ZXY);
         self.host.vehicle_angles = [roll, pitch, yaw];
-        let fwd = rot.transform_vector3(glam::Vec3::Y);
-        self.host.road_gradient = fwd.z.atan2(fwd.truncate().length().max(1e-6));
+        // The road under the tyres, not the body's pitch: braking dives the nose without
+        // changing the gradient. `contact_plane` fits the wheel contacts in body coordinates,
+        // so the body's own tilt cancels out and only the slope along the body remains.
+        self.host.road_gradient = self.contact_plane()[2].atan();
         self.update_ground_probe();
         self.run_collision_trigger();
         self.update_dirt(dt);
