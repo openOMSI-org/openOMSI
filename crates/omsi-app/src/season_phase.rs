@@ -41,12 +41,13 @@ pub fn mix_on(
     args: &Args,
     global: &omsi_map::GlobalCfg,
     day_of_year: i32,
+    year: i32,
 ) -> Option<omsi_texture::SeasonMix> {
     if let Some(choice) = args.season.as_deref().and_then(SeasonChoice::parse) {
         return choice.mix();
     }
     if omsi_cfg::flags::OMSI_VARIABLE_SEASONS.is_set() {
-        return omsi_weather::variable_seasons::mix_on(&global.seasons, day_of_year);
+        return omsi_weather::variable_seasons::mix_on(&global.seasons, day_of_year, year);
     }
     None
 }

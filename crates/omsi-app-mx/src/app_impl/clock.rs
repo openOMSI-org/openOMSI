@@ -90,7 +90,12 @@ impl App {
         .1;
         // a variable season changes the plants' mix as the days pass, even while the map's
         // texture folder stays the same
-        let mix = crate::season_phase::mix_on(&self.args, &w.global, self.clock.day_of_year);
+        let mix = crate::season_phase::mix_on(
+            &self.args,
+            &w.global,
+            self.clock.day_of_year,
+            self.clock.year,
+        );
         let mix_changed = mix != omsi_texture::season_mix();
         let Some((was_date, was_season)) = self.session.world_day.clone() else {
             self.session.world_day = Some((date, omsi_texture::season_folder()));

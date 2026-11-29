@@ -74,7 +74,8 @@ pub(crate) fn open_world(args: &Args) -> Result<(World, Camera, DVec3)> {
         );
         omsi_texture::set_season_folder(folder);
         // the plants' look: a phase's mix, or (by date) the map's variable season dates
-        let mix = crate::season_phase::mix_on(args, &world.global, start_clock(args).day_of_year);
+        let start = start_clock(args);
+        let mix = crate::season_phase::mix_on(args, &world.global, start.day_of_year, start.year);
         if let Some(m) = &mix {
             log::info!(
                 "season: plants mixed between {:?} and {:?}, {:.0} % in the second",
