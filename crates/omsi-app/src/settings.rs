@@ -1140,15 +1140,13 @@ impl Settings {
             self.ray_tracing_on = true;
         }
         self.enhanced = self.graphics == "enhanced";
-        // Ray tracing traces the sun's shadows, the ambient occlusion and the reflections: they
-        // belong to it and cannot be switched off apart
+        // Ray tracing traces the ambient occlusion and the reflections: they belong to it and
+        // cannot be switched off apart. Sun shadows stay a separate choice in every mode (#2743).
         if self.ray_tracing() {
-            self.shadows = true;
             self.ssao = true;
             self.reflections = 1.0;
         }
         if self.classic() {
-            self.shadows = false;
             self.ssao = false;
             self.detail_textures = false;
         }

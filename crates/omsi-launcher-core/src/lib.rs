@@ -3255,10 +3255,10 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             "street_light": street_light[i], "puddles": puddles[i],
         });
         let mut preset = preset;
-        // (Low is Vanilla, which draws none of these: it leaves them as they are, so that going back
-        // to Vanilla+ does not find them off)
+        // (Low is Vanilla, which draws no ambient occlusion or detail grain: it leaves them as
+        // they are. Sun shadows are a separate choice: Low starts them off, the other presets on)
         if low {
-            for k in ["ssao", "shadows", "detail_textures"] {
+            for k in ["ssao", "detail_textures"] {
                 preset.as_object_mut().map(|o| o.remove(k));
             }
         }

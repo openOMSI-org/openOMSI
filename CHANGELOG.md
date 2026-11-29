@@ -58,6 +58,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
+- **Sun shadows are independent of the graphics preset**: the switch is now offered in every mode,
+  including Vanilla and Real-Time Ray Tracing, and an explicit Off turns the drawn or traced sun
+  shadows off; Low starts them off and the other presets on
+  ([#2743](https://github.com/openOMSI-org/openOMSI/issues/2743)).
 
 ## 0.3.59 - 2026-11-26
 
