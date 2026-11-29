@@ -4,12 +4,15 @@
 # beside it that starts that map again without a question. The server's output goes to this
 # window (the native server keeps its own logging).
 #
-#   start.cmd              ask for the map (and the rest the first time)
+#   start.cmd "C:\\Games\\OMSI 2"  use this OMSI 2 folder, then choose a map
+#   start.cmd              ask for the OMSI 2 folder and map
 #   start.cmd -Setup       ask for the folder and the settings again
 #   start.cmd -Map maps/Grundorf/global.cfg   no question: this map
 #
 # Windows PowerShell 5.1 and PowerShell 7 alike. (start.cmd stays as it was.)
 param(
+    [Parameter(Position = 0)]
+    [string]$OmsiFolder = '',
     [switch]$Setup,
     [string]$Map = '',
     # (a start-<map>.cmd: the map saved under this name in start.conf)
@@ -105,14 +108,22 @@ function Clean-Folder([string]$a) {
     return $a
 }
 
-if (-not (Test-Path -LiteralPath $cfg)) {
+$hadCfg = Test-Path -LiteralPath $cfg
+if (-not $hadCfg) {
     Copy-Item -LiteralPath (Join-Path $here 'server-simulation.cfg') -Destination $cfg
 }
-$root = Conf-Get 'root'
+$providedRoot = -not [string]::IsNullOrWhiteSpace($OmsiFolder)
+$root = if ($providedRoot) { Clean-Folder $OmsiFolder } else { Conf-Get 'root' }
 if ($root) { $root = Clean-Folder $root }
-$first = [bool]($root -and -not (Test-Path -LiteralPath $cfg))
+$first = -not $hadCfg
 $maps = $null
-if (-not $root -or $Setup) {
+if ($providedRoot -and -not $Setup) {
+    $maps = List-Maps $root
+    if ($null -eq $maps) {
+        Quit 1 "The supplied OMSI 2 folder is not complete: $root" "A pasta informada do OMSI 2 está incompleta: $root"
+    }
+    Conf-Set 'root' $root
+} elseif (-not $root -or $Setup) {
     $first = $true
     while ($true) {
         $a = Ask 'Folder of the original OMSI 2 (the one with Omsi.exe, maps and Vehicles)' 'Pasta do OMSI 2 original (a que tem Omsi.exe, maps e Vehicles)'

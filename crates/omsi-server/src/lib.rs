@@ -1,9 +1,9 @@
 //! Dedicated openOMSI host services.
 //!
-//! This crate is deliberately **below** the graphical application: no wgpu,
-//! renderer, scene graph, UI or audio dependency is permitted here.
-//! The transport, administration and console can be reused by a true headless
-//! runtime while the application-specific world adapters are being extracted.
+//! This crate is deliberately renderer-independent: it has no wgpu, scene graph,
+//! UI or audio dependency. The legacy graphical `omsi --server` adapter reuses
+//! its host services for compatibility; the standalone headless executable is a
+//! separate target and does not pull the graphical application into this crate.
 
 pub mod admin;
 pub mod ai_sync;

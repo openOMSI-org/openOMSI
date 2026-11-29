@@ -63,9 +63,9 @@ retest; that observation does not establish road-height parity on every map.
    `Maps/Grundorf/global.cfg` exists. With default settings every client already needs the map
    and matching buses. For private tests you may explicitly enable the
    existing authenticated map and bus-mod transfer service (below).
-3. Double-click `start.cmd` (or supply the OMSI 2 directory as its first
-   argument). Enter the complete OMSI 2 folder, for example
-   `C:\Program Files (x86)\Steam\steamapps\common\OMSI 2`.
+3. Double-click `start.cmd` to choose the OMSI 2 folder, or pass the complete
+   folder as its first argument (quote paths containing spaces):
+   `start.cmd "C:\Program Files (x86)\Steam\steamapps\common\OMSI 2"`.
 4. Look for the console's UDP port, server status and connection code. Use the
    matching openOMSI PR/release protocol on two normal clients. Connect by the
    code or a reachable direct address; if on another network, the VPS/router

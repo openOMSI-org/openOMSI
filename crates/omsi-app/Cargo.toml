@@ -70,6 +70,8 @@ omsi-career = { path = "../omsi-career" }
 omsi-soundscape = { path = "../omsi-soundscape" }
 omsi-world = { path = "../omsi-world" }
 omsi-scene = { path = "../omsi-scene" }
+# The legacy graphical `omsi --server` adapter reuses renderer-independent host services.
+# The standalone server binary remains a separate target; this dependency keeps compatibility.
 omsi-server = { path = "../omsi-server" }
 omsi-ui = { path = "../omsi-ui" }
 omsi-settings-ui = { path = "../omsi-settings-ui" }
