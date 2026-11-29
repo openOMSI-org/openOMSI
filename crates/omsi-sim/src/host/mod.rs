@@ -440,12 +440,12 @@ impl VehicleHost {
     }
 
     /// The complete system-variable context in `SysVar::ALL` order.
-    pub fn system_values(&self) -> [f32; 22] {
+    pub fn system_values(&self) -> [f32; SysVar::ALL.len()] {
         SysVar::ALL.map(|v| self.read_sys_var(v))
     }
 
     /// An authoritative AI frame context, available before scripts run.
-    pub fn apply_ai_system_values(&mut self, values: &[f32; 22]) {
+    pub fn apply_ai_system_values(&mut self, values: &[f32; SysVar::ALL.len()]) {
         for (var, value) in SysVar::ALL.into_iter().zip(values) {
             self.set_sys_var(var, *value);
         }
@@ -454,7 +454,7 @@ impl VehicleHost {
     }
 
     /// Shared environment fields; collisions, mouse picking and wear belong to this car.
-    pub fn apply_ai_globals(&mut self, values: &[f32; 22]) {
+    pub fn apply_ai_globals(&mut self, values: &[f32; SysVar::ALL.len()]) {
         for (var, value) in SysVar::ALL.into_iter().zip(values) {
             if !matches!(
                 var,
@@ -690,6 +690,7 @@ impl Host for VehicleHost {
             SysVar::WearLifespan => self.wear_lifespan = value,
             SysVar::AutoClutch => self.auto_clutch = value,
             SysVar::SunAlt => self.sun_alt = value,
+            SysVar::WindSpd | SysVar::WindDir | SysVar::DirectionalLight => {}
         }
     }
 
