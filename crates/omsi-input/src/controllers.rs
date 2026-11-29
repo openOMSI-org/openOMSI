@@ -555,7 +555,7 @@ impl Devices {
                             if track_xinput {
                                 gilrs_edges.push((name.clone(), n, down));
                             }
-                            out.push((name, None, n, down));
+                            out.push((name, Some(format_uuid(pad.uuid())), n, down));
                         }
                     }
                     // (the hat switches: a wheel rim's, a gamepad's D-pad - on macOS and Linux
@@ -594,11 +594,17 @@ impl Devices {
                             _ => None,
                         };
                         if was != now {
+                            let guid = Some(format_uuid(pad.uuid()));
                             if let Some(d) = dir(was) {
-                                out.push((name.clone(), None, HAT_BUTTONS + hat * 4 + d, false));
+                                out.push((
+                                    name.clone(),
+                                    guid.clone(),
+                                    HAT_BUTTONS + hat * 4 + d,
+                                    false,
+                                ));
                             }
                             if let Some(d) = dir(now) {
-                                out.push((name, None, HAT_BUTTONS + hat * 4 + d, true));
+                                out.push((name, guid, HAT_BUTTONS + hat * 4 + d, true));
                             }
                         }
                     }
@@ -706,9 +712,11 @@ impl Devices {
                 if self.direct_input() && (is_di || !gilrs_is_system_gamepad(&pad)) {
                     continue;
                 }
-                if v.iter()
-                    .any(|c: &Connected| names_match(&c.name, pad.name()))
-                {
+                let guid = Some(format_uuid(pad.uuid()));
+                if v.iter().any(|c: &Connected| {
+                    names_match(&c.name, pad.name())
+                        && (guid.is_none() || c.guid.is_none() || c.guid == guid)
+                }) {
                     continue;
                 }
                 #[allow(unused_mut)]
