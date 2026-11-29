@@ -27,6 +27,14 @@ pub fn procedural_for(def: &omsi_vehicle::Vehicle, drawn: bool) -> bool {
     procedural_dirt() && !def.procedural_dirt_off && drawn
 }
 
+/// How opaque one of the body's own dirt overlays is: `own` is what its variable asks for
+/// (`Dirt_Norm`, or `Dirt_Wiped` on a windscreen's wiper field). Where the road dirt is
+/// drawn every overlay goes, the wiper field's too: it showed as a sharp hazy patch beside
+/// the road dirt round it (#4425).
+pub(super) fn own_overlay(procedural: bool, own: f32) -> f32 {
+    if procedural { 0.0 } else { own.clamp(0.0, 1.0) }
+}
+
 /// How dirty the parts of a body are (0..1 each), and of what.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct RoadDirt {
@@ -156,6 +164,16 @@ impl RoadDirt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_road_dirt_hides_every_own_overlay() {
+        // (Dirt_Norm and a wiper field's Dirt_Wiped alike)
+        for own in [0.0, 0.8, 1.0] {
+            assert_eq!(own_overlay(true, own), 0.0);
+            assert_eq!(own_overlay(false, own), own);
+        }
+        assert_eq!(own_overlay(false, 1.7), 1.0);
+    }
 
     fn drive(minutes: f32, w: DirtWeather) -> RoadDirt {
         let mut d = RoadDirt::default();
