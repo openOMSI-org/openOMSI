@@ -164,7 +164,7 @@ pub(crate) fn update_host_interest_with_dispatch(
     dispatch.observe(lan, people);
     // Keep the authoritative claim decision on the same physics tick as
     // PeopleSim::hand_over. Never trust a caller-supplied passenger ID alone.
-    let claims = lan.take_claims();
+    let claims = lan.take_claims_with_escrow();
     if claims.is_empty() {
         return summary;
     }
@@ -195,7 +195,7 @@ pub(crate) fn update_host_interest_with_dispatch(
         .iter()
         .map(|(&id, stop)| (id, stop.pos))
         .collect();
-    for (player, requested) in claims {
+    for (player, requested, escrow) in claims {
         summary.boarding_claims += requested.len();
         let eligible: Vec<u32> = if let Some(&bus) = buses.get(&player) {
             requested
@@ -211,12 +211,22 @@ pub(crate) fn update_host_interest_with_dispatch(
         } else {
             Vec::new()
         };
-        let mut granted = dispatch.repeat_grants(player, &requested, &stop_positions);
-        let coordinated =
-            dispatch.choose(player, &eligible, &waiting, &stop_counts, &stop_positions);
-        let saved = people.hand_over_saved(player, &coordinated);
-        let newly_granted: Vec<u32> = saved.iter().map(|held| held.person.id).collect();
-        dispatch.escrow_granted(player, saved);
+        let mut granted = if escrow {
+            dispatch.repeat_grants(player, &requested, &stop_positions)
+        } else {
+            Vec::new()
+        };
+        let coordinated = dispatch.choose_with_escrow(
+            player, &eligible, &waiting, &stop_counts, &stop_positions, escrow,
+        );
+        let newly_granted = if escrow {
+            let saved = people.hand_over_saved(player, &coordinated);
+            let ids: Vec<u32> = saved.iter().map(|held| held.person.id).collect();
+            dispatch.escrow_granted(player, saved);
+            ids
+        } else {
+            people.hand_over(player, &coordinated)
+        };
         dispatch.granted(player, &newly_granted, &waiting);
         granted.extend(newly_granted.iter().copied());
         for id in &newly_granted {
@@ -237,7 +247,7 @@ pub(crate) fn update_host_interest_with_dispatch(
             .collect();
         summary.granted += granted.len();
         summary.denied += denied.len();
-        lan.answer_claim(player, &granted, &denied);
+        lan.answer_claim_with_escrow(player, &granted, &denied, escrow);
     }
     summary
 }
