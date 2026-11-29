@@ -263,7 +263,7 @@ fn device_from(v: &Value) -> Result<DeviceCfg, String> {
             .get("guid")
             .and_then(Value::as_str)
             .map(str::trim)
-            .filter(|g| !g.is_empty() && !g.contains(['\r', '\n', '[']))
+            .filter(|g| !g.is_empty() && !g.contains(['\r', '\n', '[', ']']))
             .map(str::to_string),
         second: v
             .get("second")
@@ -510,8 +510,26 @@ mod tests {
         assert_eq!(v["guid"], "11111111-2222-3333-4444-555555555555");
         let parsed = device_from(&v).unwrap();
         assert_eq!(parsed.guid, d.guid);
+        let spaced =
+            json!({ "name": "Side Panel", "guid": "  11111111-2222-3333-4444-555555555555  " });
+        assert_eq!(device_from(&spaced).unwrap().guid, d.guid);
 
         let bad = json!({ "name": "Side Panel", "guid": "bad\n[section]" });
         assert_eq!(device_from(&bad).unwrap().guid, None);
+    }
+
+    #[test]
+    fn launcher_guid_rejects_empty_control_and_bracket_values() {
+        for raw in [
+            "",
+            "   ",
+            "panel\rdetail",
+            "panel\ndetail",
+            "[ctrl]",
+            "panel]",
+        ] {
+            let v = json!({ "name": "Side Panel", "guid": raw });
+            assert_eq!(device_from(&v).unwrap().guid, None, "{raw:?}");
+        }
     }
 }

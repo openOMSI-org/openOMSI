@@ -1378,4 +1378,41 @@ mod tests {
             [2.0, 3.0, 2.0, 0.2, 0.05]
         );
     }
+
+    #[test]
+    fn controller_menu_index_resolves_guid_entries() {
+        let (a, b, c) = (
+            "aaaaaaaa-0000-0000-0000-000000000001",
+            "bbbbbbbb-0000-0000-0000-000000000002",
+            "cccccccc-0000-0000-0000-000000000003",
+        );
+        let devices = [
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: Some(a.into()),
+                ..Default::default()
+            },
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: Some(b.into()),
+                ..Default::default()
+            },
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: None,
+                ..Default::default()
+            },
+        ];
+        let id = format!("Panel@guid:{b}");
+        assert_eq!(index(&devices, &id), Some(1));
+        assert_eq!(
+            index(&devices, &format!("Panel@guid:{}", b.to_uppercase())),
+            Some(1)
+        );
+        // An unknown instance still opens the legacy name-only entry, never another GUID's.
+        assert_eq!(index(&devices, &format!("Panel@guid:{c}")), Some(2));
+        assert_eq!(index(&devices, "Panel"), Some(0));
+        assert_eq!(controller_id(Some(b), "Panel"), id);
+        assert_eq!(parse_controller_id(&id), (Some(b), "Panel"));
+    }
 }

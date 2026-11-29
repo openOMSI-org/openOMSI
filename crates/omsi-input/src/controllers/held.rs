@@ -380,4 +380,45 @@ mod tests {
             ]
         );
     }
+
+    #[test]
+    fn held_buttons_keep_each_same_named_devices_repeat_and_release_by_guid() {
+        let mut a = DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("aaaaaaaa-0000-0000-0000-000000000001".into()),
+            ..Default::default()
+        };
+        a.buttons.push(("retarder_up".into(), "1".into()));
+        let mut b = DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("bbbbbbbb-0000-0000-0000-000000000002".into()),
+            ..Default::default()
+        };
+        b.buttons.push(("gear_up".into(), "1".into()));
+        let cfg = [a, b];
+
+        let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
+        let (ga, gb) = (
+            Some("aaaaaaaa-0000-0000-0000-000000000001"),
+            Some("bbbbbbbb-0000-0000-0000-000000000002"),
+        );
+        held.event(&cfg, ga, "Side Panel", 0, true, &mut actions);
+        held.event(&cfg, gb, "Side Panel", 0, true, &mut actions);
+        assert_eq!(
+            actions,
+            [
+                ("retarder_up".to_string(), true),
+                ("gear_up".to_string(), true)
+            ]
+        );
+        assert!(held.repeating().is_empty());
+        assert_eq!(held.repeating(), ["retarder_up", "gear_up"]);
+
+        held.event(&cfg, ga, "Side Panel", 0, false, &mut actions);
+        assert_eq!(actions.last(), Some(&("retarder_up".to_string(), false)));
+        assert_eq!(held.repeating(), ["gear_up"]);
+        held.event(&cfg, gb, "Side Panel", 0, false, &mut actions);
+        assert_eq!(actions.last(), Some(&("gear_up".to_string(), false)));
+        assert!(held.repeating().is_empty());
+    }
 }
