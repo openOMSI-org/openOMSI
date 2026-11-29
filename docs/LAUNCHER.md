@@ -364,13 +364,15 @@ default 100 %) and **Pedal rest zone** (0–40 %, default 15 %).
 | Mouse pedal strength (`mouse_pedal_strength`) | cursor travel for full pedal, 50–200 % | 100 % |
 | Smooth mouse steering (`mouse_smooth`) | off: the wheel follows the cursor at once | on |
 | The mouse works the pedals (`mouse_pedals`) | off: the mouse only steers | on |
-| Hold the cursor while the mouse steers (`mouse_hold`) | kept for old settings; the system cursor is always shown | on |
 | A right click ends the mouse steering (`mouse_right_off`) | as in OMSI | off |
 | Indicators cancel themselves (`blinker_cancel`) | as the bus's script does | on |
 | The keyboard brake stays on until the throttle (`brake_hold`) | as in OMSI | on |
 | Pedal keys speed (`key_pedal_speed`) | 25–200 %, 100 % = OMSI | 100 % |
 | Automatic clutch (`auto_clutch`) | manual gearboxes | on |
 | Automated manual gearbox (`auto_shift`) | shifts a manual gearbox by the engine speed | off |
+
+The old `mouse_hold` key is still read from existing settings files and written back unchanged,
+but it is no longer shown as an option: mouse steering always uses the visible system cursor.
 
 **Change the keys** opens the Controls page.
 

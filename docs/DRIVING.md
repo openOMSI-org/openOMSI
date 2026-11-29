@@ -278,10 +278,10 @@ OMSI and only the wheel button turns the view. Each view keeps its own direction
 
 The settings for it are in **Settings → Driving** (see
 [Launcher and settings](LAUNCHER.md#driving-settings)): sensitivity, pedal strength, smoothing and
-whether the mouse works the pedals. *Hold the cursor* is kept for old configurations but no longer
-hides the cursor: the system's own crosshair is always shown and kept inside the window (Windows
-and Linux; macOS does not let a game keep the cursor in its window). A graphics tablet's pen works
-this way.
+whether the mouse works the pedals. The old *Hold the cursor* switch is no longer shown: it is
+still read from existing configuration files, but the system's own crosshair is always shown and
+kept inside the window where the system allows it (Windows and Linux; macOS does not let a game
+keep the cursor in its window). A graphics tablet's pen works this way.
 
 ### The steering keys
 

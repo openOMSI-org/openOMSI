@@ -100,8 +100,8 @@ impl App {
             return;
         }
         // The wheel and the pedals keep their own point, `mouse_grab.at`, while the view turns.
-        // The system cursor shows that point in both settings (#2863), so put it back where the
-        // look began: the cursor and the steering point then agree again.
+        // The system cursor shows that point whatever an old configuration says (#2863), so
+        // put it back where the look began: the cursor and the steering point then agree again.
         if self.input.mouse_drive
             && self.menus.game_menu.is_none()
             && self.input.look_lock.is_none()

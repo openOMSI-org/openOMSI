@@ -1,9 +1,9 @@
-//! Mouse steering with the cursor caught: the wheel and the pedals go by where the cursor is,
-//! kept inside the window so the system's own pointer shows the steering point without a
-//! frame's delay (#2863). The full lock is at the window's edges. It is let go, where the mouse
-//! steers, whenever the cursor is wanted: looking round, a menu, the plugins' panels, another
-//! window. `mouse_hold` is kept in the settings for old configurations but no longer hides the
-//! cursor.
+//! Mouse steering with the visible system cursor: the wheel and the pedals go by where the
+//! cursor is, confined to the window where the system allows it, so the pointer shows the
+//! steering point without a frame's delay (#2863). The full lock is at the window's edges.
+//! Nothing here hides or warps the cursor: looking round, a menu, the plugins' panels and
+//! another window let it go. `mouse_hold` is kept in the settings for old configurations but
+//! no longer changes any of this.
 
 use super::*;
 
@@ -17,9 +17,44 @@ pub(crate) enum GrabMode {
     /// The old warped hold (Windows, X11), likewise kept for its tests.
     #[allow(dead_code)]
     Warp,
-    /// The cursor stays visible and free, by choice or when the system cannot hold it;
-    /// its position steers.
+    /// The visible system cursor steers; the window confines it where it can.
     Plain,
+}
+
+/// What the cursor's hold needs while mouse steering is wanted. The legacy `mouse_hold` value
+/// is taken only to make it explicit that no configuration can bring back a hidden cursor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum SteeringHold {
+    /// Keep the visible system cursor, confining it to the window where the system allows.
+    Visible,
+    /// Let go of a hold left by the old path (only when steering is not wanted).
+    Release(GrabMode),
+    /// Nothing to change.
+    Unchanged,
+}
+
+/// Whether the cursor needs confining, releasing, or is already as it should be. There is no
+/// platform branch here: Windows, X11, Wayland and macOS all use the visible system cursor
+/// (#2863), whatever an old configuration says.
+pub(crate) fn steering_hold(
+    want: bool,
+    mode: Option<GrabMode>,
+    _legacy_mouse_hold: bool,
+) -> SteeringHold {
+    if !want {
+        return mode.map_or(SteeringHold::Unchanged, SteeringHold::Release);
+    }
+    if mode == Some(GrabMode::Plain) {
+        SteeringHold::Unchanged
+    } else {
+        SteeringHold::Visible
+    }
+}
+
+/// The mode used whenever the window confines the cursor for steering. The legacy setting is
+/// deliberately ignored; the system cursor stays shown on every platform (#2863).
+pub(crate) fn steering_cursor_mode(_legacy_mouse_hold: bool) -> GrabMode {
+    GrabMode::Plain
 }
 
 /// The mouse steering's own point and the cursor's hold.
@@ -314,27 +349,23 @@ impl App {
             && !self.input.touch.enabled
             && !omsi_cfg::flags::OMSI_BACKGROUND.is_set()
             && !omsi_cfg::flags::OMSI_HIDDEN_WINDOW.is_set();
-        // The system's own cursor always shows the steering point, whatever `mouse_hold` says:
-        // a drawn cross lagged a frame behind it at a low frame rate (#2863, #1948). Its
-        // position steers, and the window keeps it inside.
-        if want {
-            match self.input.mouse_grab.mode {
-                Some(GrabMode::Plain) => {}
-                Some(mode) => {
+        // The system's own cursor always shows the steering point, whatever an old
+        // configuration says: a drawn cross lagged a frame behind it at a low frame rate
+        // (#2863, #1948). Its position steers, and the window confines it where it can.
+        match steering_hold(want, self.input.mouse_grab.mode, self.settings.mouse_hold) {
+            SteeringHold::Visible => {
+                if let Some(mode) = self.input.mouse_grab.mode {
                     self.free_cursor(mode);
-                    self.confine_cursor();
                 }
-                None => self.confine_cursor(),
+                self.confine_cursor();
             }
-            return;
-        }
-        if let Some(mode) = self.input.mouse_grab.mode {
-            self.free_cursor(mode);
+            SteeringHold::Release(mode) => self.free_cursor(mode),
+            SteeringHold::Unchanged => {}
         }
     }
 
     fn confine_cursor(&mut self) {
-        self.input.mouse_grab.mode = Some(GrabMode::Plain);
+        self.input.mouse_grab.mode = Some(steering_cursor_mode(self.settings.mouse_hold));
         if let Some(win) = self.window.as_ref() {
             let _ = win.set_cursor_grab(winit::window::CursorGrabMode::Confined);
         }
@@ -515,6 +546,37 @@ mod tests {
         );
         assert_eq!(g.at, Some((20.0, 880.0)));
         assert!(!g.warp_pending);
+    }
+
+    /// Neither the platform nor an old `mouse_hold` value brings back a hidden or warped
+    /// cursor: Windows, X11, Wayland and macOS all take the same branch (#2863).
+    #[test]
+    fn steering_keeps_the_visible_cursor_on_every_platform_and_legacy_setting() {
+        use super::{SteeringHold, steering_cursor_mode, steering_hold};
+
+        for legacy in [false, true] {
+            assert_eq!(steering_cursor_mode(legacy), GrabMode::Plain);
+            for mode in [
+                None,
+                Some(GrabMode::Plain),
+                Some(GrabMode::Locked),
+                Some(GrabMode::Warp),
+            ] {
+                let expected = if mode == Some(GrabMode::Plain) {
+                    SteeringHold::Unchanged
+                } else {
+                    SteeringHold::Visible
+                };
+                assert_eq!(steering_hold(true, mode, legacy), expected);
+            }
+            assert_eq!(steering_hold(false, None, legacy), SteeringHold::Unchanged);
+            for mode in [GrabMode::Plain, GrabMode::Locked, GrabMode::Warp] {
+                assert_eq!(
+                    steering_hold(false, Some(mode), legacy),
+                    SteeringHold::Release(mode)
+                );
+            }
+        }
     }
 
     /// A tablet's pen reports where it stands, wherever the window puts the cursor: after a
