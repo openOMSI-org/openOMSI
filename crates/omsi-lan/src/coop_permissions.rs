@@ -4,6 +4,10 @@
 //! and apply a successful decision on the host before any vehicle or fare state changes.
 //! Neither role is enabled by default.
 
+/// Temporarily unavailable after failed multiplayer cabin-control acceptance tests.
+/// Re-enable only with matching-client gameplay coverage; ordinary LAN is unaffected.
+pub const CABIN_CONTROLS_ENABLED: bool = false;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct CoopRoles {
     pub driver_handover: bool,
@@ -62,6 +66,10 @@ pub struct CabinRequest {
 /// Door, boarding aid and cash-desk shortcuts require a stationary bus.
 /// The remaining controls are validated against the owner's model before execution.
 pub fn may_operate_cabin(roles: CoopRoles, req: CabinRequest, action: &CabinAction) -> bool {
+    CABIN_CONTROLS_ENABLED && cabin_policy(roles, req, action)
+}
+
+fn cabin_policy(roles: CoopRoles, req: CabinRequest, action: &CabinAction) -> bool {
     roles.conductor
         && req.same_session
         && req.owner_consented
@@ -672,13 +680,13 @@ mod tests {
             passenger_inside_bus: true,
             speed_kmh: 0.0,
         };
-        assert!(!may_operate_cabin(
+        assert!(!cabin_policy(
             CoopRoles::default(),
             valid,
             &CabinAction::Door(0)
         ));
-        assert!(may_operate_cabin(roles, valid, &CabinAction::Door(0)));
-        assert!(!may_operate_cabin(
+        assert!(cabin_policy(roles, valid, &CabinAction::Door(0)));
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 owner_consented: false,
@@ -686,7 +694,7 @@ mod tests {
             },
             &CabinAction::Door(0)
         ));
-        assert!(!may_operate_cabin(
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 passenger_inside_bus: false,
@@ -694,7 +702,7 @@ mod tests {
             },
             &CabinAction::Window(0)
         ));
-        assert!(!may_operate_cabin(
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 speed_kmh: 30.0,
@@ -702,7 +710,7 @@ mod tests {
             },
             &CabinAction::Door(0)
         ));
-        assert!(may_operate_cabin(
+        assert!(cabin_policy(
             roles,
             CabinRequest {
                 speed_kmh: 30.0,
@@ -711,8 +719,8 @@ mod tests {
             &CabinAction::Window(0)
         ));
         let fare = CabinAction::Fare(FareAction::IssueTicket);
-        assert!(may_operate_cabin(roles, valid, &fare));
-        assert!(!may_operate_cabin(
+        assert!(cabin_policy(roles, valid, &fare));
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 owner_consented: false,
@@ -720,7 +728,7 @@ mod tests {
             },
             &fare
         ));
-        assert!(!may_operate_cabin(
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 speed_kmh: 12.0,
@@ -728,7 +736,7 @@ mod tests {
             },
             &fare
         ));
-        assert!(!may_operate_cabin(roles, valid, &CabinAction::Window(9)));
+        assert!(!cabin_policy(roles, valid, &CabinAction::Window(9)));
     }
 
     #[test]
@@ -825,8 +833,8 @@ mod tests {
             parse_cabin_action("coop-key 17 2"),
             Some(CabinAction::Key(17, 2))
         );
-        assert!(may_operate_cabin(roles, valid, &CabinAction::Key(17, 2)));
-        assert!(!may_operate_cabin(
+        assert!(cabin_policy(roles, valid, &CabinAction::Key(17, 2)));
+        assert!(!cabin_policy(
             CoopRoles::default(),
             valid,
             &CabinAction::Key(17, 2)
@@ -861,12 +869,12 @@ mod tests {
             parse_cabin_action("coop-door-switch cp_tuertaster1"),
             Some(CabinAction::DoorSwitch("cp_tuertaster1".into()))
         );
-        assert!(may_operate_cabin(
+        assert!(cabin_policy(
             roles,
             valid,
             &CabinAction::DoorSwitch("cp_tuertaster1".into())
         ));
-        assert!(!may_operate_cabin(
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 speed_kmh: 15.0,
@@ -893,8 +901,8 @@ mod tests {
             passenger_inside_bus: true,
             speed_kmh: 0.0,
         };
-        assert!(may_operate_cabin(roles, approved, &signal));
-        assert!(!may_operate_cabin(
+        assert!(cabin_policy(roles, approved, &signal));
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 speed_kmh: 8.0,
@@ -902,7 +910,7 @@ mod tests {
             },
             &signal
         ));
-        assert!(!may_operate_cabin(
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 owner_consented: false,
@@ -910,7 +918,7 @@ mod tests {
             },
             &signal
         ));
-        assert!(!may_operate_cabin(
+        assert!(!cabin_policy(
             roles,
             CabinRequest {
                 passenger_inside_bus: false,
@@ -918,7 +926,7 @@ mod tests {
             },
             &signal
         ));
-        assert!(!may_operate_cabin(CoopRoles::default(), approved, &signal));
+        assert!(!cabin_policy(CoopRoles::default(), approved, &signal));
     }
 
     #[test]
@@ -988,5 +996,29 @@ mod tests {
             ConductorRequest { seq: 2, ..fare() },
             FareAction::GiveChange
         ));
+    }
+
+    #[test]
+    fn disabled_cabin_controls_reject_even_an_authorized_assistant() {
+        let roles = CoopRoles {
+            conductor: true,
+            ..Default::default()
+        };
+        let request = CabinRequest {
+            same_session: true,
+            owner_consented: true,
+            passenger_inside_bus: true,
+            speed_kmh: 0.0,
+        };
+        for action in [
+            CabinAction::Door(0),
+            CabinAction::Window(0),
+            CabinAction::Fare(FareAction::IssueTicket),
+            CabinAction::DepartureSignal,
+            CabinAction::Key(17, 2),
+        ] {
+            assert!(cabin_policy(roles, request, &action));
+            assert!(!may_operate_cabin(roles, request, &action));
+        }
     }
 }

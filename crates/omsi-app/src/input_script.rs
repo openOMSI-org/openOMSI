@@ -193,12 +193,12 @@ impl App {
                 self.request_passenger_door();
                 return;
             }
-            if code == KeyCode::KeyT && pressed && !repeat && !alt && self.coop_fare_key(ctrl, shift_now) {
+            if omsi_lan::coop_permissions::CABIN_CONTROLS_ENABLED && code == KeyCode::KeyT && pressed && !repeat && !alt && self.coop_fare_key(ctrl, shift_now) {
                 return;
             }
             // A dedicated conductor signal works even outside cabin keyboard mode.
             // It asks the owner to sound a two-tone bell; it never closes the doors.
-            if code == KeyCode::KeyB && ctrl && alt && !shift_now
+            if omsi_lan::coop_permissions::CABIN_CONTROLS_ENABLED && code == KeyCode::KeyB && ctrl && alt && !shift_now
                 && self.view == "foot" && self.net.inside_remote.is_some()
             {
                 if pressed && !repeat {
@@ -208,7 +208,7 @@ impl App {
             }
             // The guest explicitly switches between walking and using the owner's
             // keyboard.cfg bus keys. Chat, panels and ticket shortcuts stay available.
-            if pressed && !repeat && code == KeyCode::KeyJ && ctrl && alt && !shift_now
+            if omsi_lan::coop_permissions::CABIN_CONTROLS_ENABLED && pressed && !repeat && code == KeyCode::KeyJ && ctrl && alt && !shift_now
                 && self.view == "foot" && self.net.inside_remote.is_some()
             {
                 self.net.coop_keyboard_mode = !self.net.coop_keyboard_mode;
@@ -689,7 +689,7 @@ impl App {
         if pressed && !repeat {
             match code {
                 // The bus owner opts in before another player may act as conductor.
-                KeyCode::KeyK if ctrl && alt && !shift_now && self.net.lan.is_some() && self.player.is_some() && !self.chord_bound(code, shift_now, ctrl, alt) => {
+                KeyCode::KeyK if omsi_lan::coop_permissions::CABIN_CONTROLS_ENABLED && ctrl && alt && !shift_now && self.net.lan.is_some() && self.player.is_some() && !self.chord_bound(code, shift_now, ctrl, alt) => {
                     self.net.coop_cab_assistant = if self.net.coop_cab_assistant.is_some() { None } else { self.net.lan.as_ref().zip(self.player.as_ref()).and_then(|(lan, p)| omsi_lan::passenger::sole_aboard(lan, &p.vehicle)) };
                     self.service_msg = Some((format!("Co-op assistant: {}", self.net.coop_cab_assistant.map_or_else(|| "none (requires a sole player aboard)".into(), |id| format!("player #{id}"))), 4.0));
                     return true;

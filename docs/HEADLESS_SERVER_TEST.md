@@ -1,5 +1,12 @@
 # openOMSI — native dedicated server test package
 
+> **COOP cabin controls are temporarily disabled.** Multiplayer testing found that
+> granting access did not reliably operate the driver's bus. Assistant grants,
+> remote cabin clicks/drags, keyboard mode and fare shortcuts stay unavailable
+> until repaired and validated. Normal dedicated-server/LAN, boarding and
+> passenger synchronization remain available. COOP steps below are deferred
+> acceptance criteria, not features to expect from the current test build.
+
 **EXPERIMENTAL CPU-ONLY host. Not a replacement for `openomsi --server`.**
 The default test launcher uses the restricted free-roam mode. A separate
 simulation launcher enables bounded AI, passengers and schedules for private

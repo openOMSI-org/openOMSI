@@ -1,5 +1,12 @@
 # Unified client + native server acceptance — #405
 
+> **COOP cabin controls are temporarily disabled.** Multiplayer testing found that
+> granting access did not reliably operate the driver's bus. Assistant grants,
+> remote cabin clicks/drags, keyboard mode and fare shortcuts stay unavailable
+> until repaired and validated. Normal dedicated-server/LAN, boarding and
+> passenger synchronization remain available. COOP steps below are deferred
+> acceptance criteria, not features to expect from the current test build.
+
 This is an **experimental test branch**, not a production release. It combines the native dedicated server (#405), the client fixes (#408), and official upstream including #4111. PR #412 was used to resolve shared-code changes. Do not treat automated tests as equivalent to two real graphical clients.
 
 ## Automated gates

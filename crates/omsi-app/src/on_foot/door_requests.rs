@@ -76,6 +76,9 @@ impl App {
     }
 
     pub(super) fn request_coop_cabin(&mut self, action: omsi_lan::coop_permissions::CabinAction) {
+        if !omsi_lan::coop_permissions::CABIN_CONTROLS_ENABLED {
+            return;
+        }
         let Some(owner) = self.remote_cabin_owner() else {
             return;
         };
@@ -99,7 +102,11 @@ impl App {
         shift: bool,
         alt: bool,
     ) -> bool {
-        if !self.net.coop_keyboard_mode || self.view != "foot" || self.net.inside_remote.is_none() {
+        if !omsi_lan::coop_permissions::CABIN_CONTROLS_ENABLED
+            || !self.net.coop_keyboard_mode
+            || self.view != "foot"
+            || self.net.inside_remote.is_none()
+        {
             return false;
         }
         if pressed && !repeat {
@@ -116,7 +123,11 @@ impl App {
 
     pub(crate) fn coop_fare_key(&mut self, ctrl: bool, shift: bool) -> bool {
         use omsi_lan::coop_permissions::{CabinAction, FareAction};
-        if self.view != "foot" || self.net.inside_remote.is_none() || (ctrl && shift) {
+        if !omsi_lan::coop_permissions::CABIN_CONTROLS_ENABLED
+            || self.view != "foot"
+            || self.net.inside_remote.is_none()
+            || (ctrl && shift)
+        {
             return false;
         }
         let fare = match (ctrl, shift) {
@@ -159,6 +170,10 @@ impl App {
     /// controls one bounded adjustment once the mouse is released.
     pub(crate) fn click_remote_cabin(&mut self, pressed: bool) {
         use omsi_lan::coop_permissions::{cabin_action_for_model, cabin_adjustment_for_model};
+        if !omsi_lan::coop_permissions::CABIN_CONTROLS_ENABLED {
+            self.net.coop_cab_press = None;
+            return;
+        }
         if pressed {
             self.net.coop_cab_press = self
                 .remote_cabin_switch()
