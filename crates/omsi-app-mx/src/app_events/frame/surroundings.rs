@@ -255,7 +255,8 @@ pub(super) fn lights(cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, behind
             if !(wt.snow || wt.snow_on_road || kind == 2) {
                 omsi_sim::particles::set_road_water(Some(puddles::road_water_hook(w, wetness)));
             }
-            if (wetness > 0.0 || !cx.weather.spray.is_empty())
+            let dry_dirt = !(wt.snow || wt.snow_on_road || kind == 2) && wetness < 0.15;
+            if (wetness > 0.0 || dry_dirt || !cx.weather.spray.is_empty())
                 && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()
             {
                 let __ts = Instant::now();

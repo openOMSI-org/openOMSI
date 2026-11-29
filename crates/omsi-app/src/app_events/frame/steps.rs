@@ -616,11 +616,15 @@ pub(crate) fn throw_spray(
         );
     }
     spray.frame(dt, &vehicles, eye, wind, &|x, y, z| {
-        // (none under a bridge or a canopy: Enhanced draws the road dry there)
         if world.roofed_at(x, y, z) {
-            return puddles::Water::default();
+            return puddles::Water {
+                dust: puddles::dry_dust_of(world.surface_under(DVec3::new(x, y, z)), 0.0),
+                ..Default::default()
+            };
         }
-        puddles::water_at(x, y, world.wet_road_at(x, y, wetness))
+        let mut w = puddles::water_at(x, y, world.wet_road_at(x, y, wetness));
+        w.dust = puddles::dry_dust_of(world.surface_under(DVec3::new(x, y, z)), wetness);
+        w
     });
 }
 
