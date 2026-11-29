@@ -429,6 +429,13 @@ pub fn scan_name(scan: i32) -> Option<String> {
     })
 }
 
+/// The scan code behind a name [`scan_name`] writes ("Ctrl+Shift+P" is parsed a part at a
+/// time by [`crate::shortcuts`]). None for a name no key has.
+pub fn scan_code(name: &str) -> Option<i32> {
+    let name = name.trim().to_ascii_lowercase();
+    (1..=221).find(|&scan| scan_name(scan).is_some_and(|n| n.eq_ignore_ascii_case(&name)))
+}
+
 #[cfg(test)]
 mod scan_name_tests {
     #[test]
