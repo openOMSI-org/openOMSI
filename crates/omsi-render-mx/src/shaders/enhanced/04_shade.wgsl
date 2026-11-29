@@ -554,6 +554,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
     // matt where dry, glossy while wet; a pane dirtied loses its view through it
     // (not on a slot marked `[matl_nodirt]`: material.params2.w's bit 32)
     if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+        dirt_wet = 0.0;
         let dirt = road_dirt(in.world, n, glass);
         if (dirt.a > 0.0) {
             albedo = mix(albedo, dirt.rgb, dirt.a);
@@ -564,6 +565,18 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
             if (glass) {
                 alpha = mix(alpha, 1.0, dirt.a * 0.85);
             }
+        }
+        // Wet rain film and droplet beading over all exterior non-glass vehicle surfaces
+        // (paint, metal, mirrors, wheel rims; #3780).
+        if (dirt_wet > 0.0 && !glass) {
+            let drop_uv = vec2<f32>(in.world.x + in.world.y * 0.7, in.world.z + in.world.y * 0.3);
+            let beads = vnoise_f(drop_uv, 28.0, vec2<f32>(4.1, 7.3)) * 0.6
+                + vnoise_f(drop_uv, 64.0, vec2<f32>(1.9, 5.7)) * 0.4;
+            let wet_sheen = dirt_wet * smoothstep(-0.35, 0.25, n.z);
+            let wet_rough = mix(0.18, 0.06, smoothstep(0.55, 0.8, beads));
+            albedo = albedo * mix(1.0, 0.88, wet_sheen * (1.0 - metal) * 0.5);
+            ambient_albedo = ambient_albedo * mix(1.0, 0.88, wet_sheen * (1.0 - metal) * 0.5);
+            rough = mix(rough, min(rough, wet_rough), wet_sheen * 0.85);
         }
     }
     // specular antialiasing: where the normal turns quickly across a pixel (a low-poly
