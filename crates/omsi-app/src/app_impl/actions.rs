@@ -195,7 +195,9 @@ impl App {
             }
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
-            "headlight_flash" => self.tap_headlight_flash(),
+            "headlight_flash" => {
+                self.tap_headlight_flash();
+            }
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),
             "get_up" => {
