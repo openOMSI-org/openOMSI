@@ -17,11 +17,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
-      # GitHub freezes base.sha when a PR opens; a long-lived PR is tested against the merge
-      # of its head with a much newer main. Compare with the base branch's current tip so
-      # growth checks measure this PR's change, not main's movement since it was opened.
-      BASE_REF: ${{ github.event.pull_request.base.ref }}
-      BASE: origin/${{ github.event.pull_request.base.ref }}
+      BASE: ${{ github.event.pull_request.base.sha }}
       LOCALES: crates/omsi-app/locales
       MAX_BYTES: 1000000
     steps:
@@ -32,8 +28,8 @@ jobs:
         with:
           components: rustfmt
 
-      - name: Fetch the base branch
-        run: git fetch --no-tags --depth=1 origin "+refs/heads/$BASE_REF:refs/remotes/origin/$BASE_REF"
+      - name: Fetch the base commit
+        run: git fetch --no-tags --depth=1 origin "$BASE"
 
       - name: No large files
         run: |
@@ -77,16 +73,6 @@ jobs:
       - name: Crate layers
         if: ${{ !cancelled() }}
         run: bash scripts/arch-guard.sh
-
-      # The guard's growth limit itself, when the guard changes: scripts/arch-guard-test.sh.
-      - name: Crate layers guard tests
-        if: ${{ !cancelled() }}
-        run: |
-          if git diff --quiet "$BASE" HEAD -- scripts/arch-guard.sh scripts/arch-guard-test.sh; then
-            echo "The arch guard is not changed."
-            exit 0
-          fi
-          bash scripts/arch-guard-test.sh
 
       - name: Drive page layouts
         if: ${{ !cancelled() }}

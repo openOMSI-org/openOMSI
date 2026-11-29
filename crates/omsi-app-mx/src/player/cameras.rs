@@ -577,9 +577,10 @@ fn driver_camera_slot(std: usize, front: usize, choice: usize, total: usize) -> 
     (std % front.max(1) + choice) % total.max(1)
 }
 
-/// The choice the cab panel's left and right arrows take (#571): camera 2 to the left, the
-/// last one to the right of the standard view, and back to the standard view when the same
-/// arrow is pressed again. A bus with one driver camera has nowhere to go.
+/// The choice the cab panel's left and right arrows take (#571): camera 2 to the left (or the
+/// next one when that is the standard view), the front part's last camera to the right, and
+/// back to the standard view when the same arrow is pressed again. A bus with one driver
+/// camera has nowhere to go.
 fn cab_camera_choice(
     std: usize,
     front: usize,
@@ -588,8 +589,12 @@ fn cab_camera_choice(
     right: bool,
 ) -> Option<usize> {
     (count > 1).then(|| {
-        let abs_target = if right { count - 1 } else { 1 };
-        let std_slot = std % front.max(1);
+        let front_count = front.max(1);
+        let std_slot = std % front_count;
+        let mut abs_target = if right { front_count - 1 } else { 1 };
+        if !right && abs_target == std_slot {
+            abs_target += 1;
+        }
         let target = (abs_target + count - (std_slot % count)) % count;
         if current == target { 0 } else { target }
     })
@@ -629,13 +634,27 @@ mod tests {
 
     #[test]
     fn cab_camera_choice_accounts_for_nonzero_camera_std() {
-        // Bus with camera_std = 1, 5 front cameras, 5 total cameras:
-        // right -> absolute slot 4 (choice 3), left -> absolute slot 1 (choice 0).
+        // Bus with camera_std = 1 and five front cameras: the standard view is slot 1,
+        // the front's last is slot 4 (choice 3), and the next camera to the left is slot 2.
         let right_choice = cab_camera_choice(1, 5, 0, 5, true).unwrap();
         assert_eq!(driver_camera_slot(1, 5, right_choice, 5), 4);
         assert_eq!(cab_camera_choice(1, 5, right_choice, 5, true), Some(0));
 
         let left_choice = cab_camera_choice(1, 5, 2, 5, false).unwrap();
-        assert_eq!(driver_camera_slot(1, 5, left_choice, 5), 1);
+        assert_eq!(
+            driver_camera_slot(1, 5, left_choice, 5),
+            2,
+            "past the standard camera, not the standard camera itself"
+        );
+        assert_eq!(cab_camera_choice(1, 5, left_choice, 5, false), Some(0));
+
+        // An articulated bus: the rear section's camera is not the right arrow's target.
+        let articulated_right = cab_camera_choice(1, 11, 0, 12, true).unwrap();
+        assert_eq!(driver_camera_slot(1, 11, articulated_right, 12), 10);
+        assert_eq!(
+            cab_camera_choice(1, 11, 0, 12, false),
+            Some(1),
+            "left steps past the standard camera"
+        );
     }
 }
