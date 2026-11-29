@@ -381,7 +381,7 @@ mod tests {
             vars,
         });
         let text = serde_json::to_string(&p).unwrap();
-        let back: Presets = serde_json::from_str(&text).unwrap().cleaned();
+        let back: Presets = serde_json::from_str::<Presets>(&text).unwrap().cleaned();
         assert_eq!(back, p);
         assert_eq!(back.version, 1);
         assert_eq!(back.presets[0].bus, "bus/a");
