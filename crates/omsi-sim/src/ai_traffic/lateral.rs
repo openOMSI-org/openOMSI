@@ -237,8 +237,13 @@ impl TrafficSim {
                 why = "choice";
             } else {
                 // going round what stands in the way: the lane beside, else the other
-                // half of the road
-                self.plan_bypass(i, sc.lead, sc.standing, ts);
+                // half of the road. A bus indicating out of its stop is moved for at once,
+                // before the car has had to brake for it (`letting_out`); only this game's
+                // player is known to be signalling, and `can_merge` still keeps every
+                // player's bus out of the lane moved into.
+                let yield_out = sc.player == self.player
+                    && sc.player.and_then(|p| self.letting_out(i, &p)).is_some();
+                self.plan_bypass(i, sc.lead, sc.standing, yield_out, ts);
                 if self.cars[i].state.change.is_some() {
                     why = "bypass";
                 } else {

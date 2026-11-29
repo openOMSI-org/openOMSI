@@ -337,6 +337,29 @@ fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
 }
 
 #[test]
+fn a_car_moves_over_at_once_to_let_the_players_bus_out_of_its_bay() {
+    // two lanes north, the car on the right one coming up behind a bus standing in a bay
+    // on its right. The bus indicates left; the car takes the free lane beside it rather
+    // than waiting for the bus to pull out in front of it.
+    let f = Fixture::new();
+    let lanes = vec![street(-3.5, 0.0, 0.0, 600.0), street(0.0, 0.0, 0.0, 600.0)];
+    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    let id = add_car(&mut t, &f, 1, 60.0, 0x606, Some(5.0));
+    let bus: PlayerBox = (DVec3::new(1.75, 80.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+    t.player_blinker = 1; // left, out of the bay on the right
+    t.tick(DT, Some(bus));
+
+    let c = car(&t, id).expect("still on the road");
+    let change = c.state.change.expect("the car changes lane for the bus");
+    assert_eq!(change.to, 0, "it moves into the free lane on its left");
+    assert!(
+        change.bypass,
+        "it is a short move, like going round an obstacle"
+    );
+    assert_eq!(c.sideways.why, "bypass");
+}
+
+#[test]
 fn a_car_overtakes_on_a_road_built_of_short_pieces() {
     // two lanes north made of 40 m spline pieces: the move carries on across the joints,
     // so a car stuck behind a slow one closes up and goes past it (held to the end of each

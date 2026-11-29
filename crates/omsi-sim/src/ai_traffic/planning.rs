@@ -542,11 +542,25 @@ impl TrafficSim {
         (len, long)
     }
 
+    /// How far ahead a car moves into a free lane to let the player's bus out of its stop
+    /// (m). Farther out than the standing-obstacle wait below: the bus has only just put
+    /// its indicator on, and the car can finish the change before it reaches the bay.
+    pub const YIELD_OUT_LOOK: f32 = 60.0;
+
     /// Pull out round something that has stopped in front (a bus at its stop, a car that
     /// gave up, the player standing in the lane): a car held for a few seconds behind a
     /// standing obstacle within 25 m moves to a free neighbouring lane - left first, then
-    /// right. With nowhere to go it waits, like everybody else in a jam.
-    pub fn plan_bypass(&mut self, i: usize, lead: LeadOf, standing: bool, ts: &TickScene) {
+    /// right. `yield_out` says the player's bus is indicating out of its stop just ahead:
+    /// the move is made at once, without waiting to get stuck. With nowhere to go it waits,
+    /// like everybody else in a jam.
+    pub fn plan_bypass(
+        &mut self,
+        i: usize,
+        lead: LeadOf,
+        standing: bool,
+        yield_out: bool,
+        ts: &TickScene,
+    ) {
         let by_lane = &ts.by_lane;
         let gap = lead.map(|l| l.0.gap);
         let st = &self.cars[i].state;
@@ -580,18 +594,20 @@ impl TrafficSim {
             );
         }
         let st = &self.cars[i].state;
+        // a signalling bus is a reason to move over at once; otherwise the driver first
+        // waits for the obstacle to turn out to be a lasting one
+        let ready = yield_out || (stuck >= 4.0 && standing);
         if st.change.is_some()
             || self.cars[i].is_rail()
             || st.change_cooldown > 0.0
-            || stuck < 4.0
-            || !standing
+            || !ready
             || self.cars[i].light_hold
             || self.cars[i].yielding
         {
             return;
         }
         let Some(d) = gap else { return };
-        if d > 25.0 {
+        if d > (if yield_out { YIELD_OUT_LOOK } else { 25.0 }) {
             return;
         }
         let lane = &self.net.lanes[st.lane];
