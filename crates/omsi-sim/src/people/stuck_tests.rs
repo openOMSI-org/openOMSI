@@ -472,3 +472,75 @@ fn simulated_adjacent_bus_does_not_deadlock_crossing_and_traffic() {
         std::fs::remove_dir_all(dir).unwrap();
     }
 }
+
+#[test]
+#[ignore = "manual hot-path measurement, not a timing assertion"]
+fn crossing_query_cost_with_160_vehicles() {
+    use std::hint::black_box;
+    use std::time::Instant;
+    let mut net = Network::default();
+    net.lanes = vec![
+        crate::traffic::LaneBuilder::polyline(
+            vec![DVec3::new(1.2, 60.0, 0.0), DVec3::new(-10.0, 60.0, 0.0)],
+            LaneKind::Sidewalk,
+            1.0,
+        ),
+        crate::traffic::LaneBuilder::polyline(
+            vec![DVec3::ZERO, DVec3::new(0.0, 200.0, 0.0)],
+            LaneKind::Street,
+            3.0,
+        ),
+    ];
+    net.link(1.5);
+    let mut ped = PedNet::build(&net);
+    assert!(!ped.crossings(&net, 0).is_empty());
+    let people = PeopleSim::new(Path::new("/nonexistent"), 0);
+    let crossing = Leg {
+        lane: 0,
+        a: 0.0,
+        b: 11.2,
+    };
+    // Fixed, non-blocking inputs: all implementations make the same decisions.
+    // This intentionally scans all 160 vehicles instead of exiting on the first.
+    let cars: Vec<Block> = (0..160)
+        .map(|i| Block {
+            center: DVec2::new(20.0 + (i % 16) as f64 * 3.0, 50.0 + (i / 16) as f64 * 2.0),
+            half: if i % 8 == 0 {
+                DVec2::new(1.25, 6.0)
+            } else {
+                DVec2::new(1.0, 2.25)
+            },
+            heading: i as f64 * 0.07,
+            vel: DVec2::ZERO,
+        })
+        .collect();
+    let mut times = Vec::new();
+    for trial in 0..8 {
+        let start = Instant::now();
+        let mut accepted = 0;
+        for _ in 0..10_000 {
+            accepted += black_box(
+                people
+                    .may_cross(
+                        Some(&mut ped),
+                        black_box(&net),
+                        black_box(&crossing),
+                        None,
+                        black_box(&cars),
+                        1.2,
+                        0.0,
+                    )
+                    .is_ok(),
+            ) as usize;
+        }
+        assert_eq!(accepted, 10_000);
+        if trial > 0 {
+            times.push(start.elapsed().as_nanos() as f64 / 10_000.0);
+        }
+    }
+    times.sort_by(f64::total_cmp);
+    eprintln!(
+        "crossing-query 160 vehicles, ns/query: min={:.1} median={:.1} max={:.1}",
+        times[0], times[3], times[6]
+    );
+}

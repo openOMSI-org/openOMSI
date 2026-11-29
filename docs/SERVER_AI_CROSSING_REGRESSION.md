@@ -57,3 +57,39 @@ not all measured ticks. These are consecutive runs of the same process, not
 independent restarts. The operator supplied the commit identifier. These are
 measurements of `1121ef81`, not performance measurements of this follow-up or a
 matched comparison against another build.
+
+## Cost and scope of the crossing correction
+
+The correction does not increase traffic density, human limits or the 60 Hz host
+target. It adds no worker thread, network message, disk I/O or graphical work.
+It reuses the existing crossing query and body buffers. A conservative cheap
+bound rejects distant bodies before their oriented-footprint calculation;
+that bound contains the expanded rectangle even when rotated.
+
+A manual production-query microbenchmark scans the same 160 non-blocking vehicle
+bodies on this Linux machine. After one warm-up batch, seven batches each execute
+10,000 `PeopleSim::may_cross` calls. Inputs, build profile and query decisions are
+identical. Restoring the former circular occupancy condition gives 565.9–582.6 ns
+per query (median 576.5 ns); the corrected condition with the cheap bound gives
+553.9–563.5 ns (median 556.5 ns). No slowdown was observed in this specific query
+workload. The difference is small and is not claimed as a server-wide speedup.
+
+Run the ignored measurement with:
+
+```sh
+cargo test --locked -p omsi-sim --lib crossing_query_cost -- --ignored --nocapture
+```
+
+This measures the crossing query, not complete Windows server TPS, CPU or RSS.
+The earlier Windows field capture and this synthetic query measurement must not
+be presented as a before/after whole-server benchmark. Actual obstructions and
+nearby rotated bodies remain covered by the functional regressions.
+
+## Other prolonged pauses
+
+The supplied logs identify waits for people; they do not identify a second root
+cause. The shared simulation also has waits for lights, occupied junction exits,
+priority, queued vehicles, scenery and timetable dwell. Existing scenarios cover
+resumption after an exit clears, light changes and right-of-way deadlock recovery.
+The crossing fix does not disable those safety rules or establish that every
+reported pause is resolved. Other unexplained prolonged stops remain a follow-up.

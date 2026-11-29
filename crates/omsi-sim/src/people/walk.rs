@@ -661,7 +661,11 @@ impl PeopleSim {
                 // A long bus beside the crossing is not a circle with its length as
                 // diameter. Keep orientation and width even while it is stationary.
                 // Otherwise pedestrians wait for that bus while traffic waits for them.
-                if car.near(x, BODY_OUTSIDE + 0.15) {
+                let clearance = BODY_OUTSIDE + 0.15;
+                // Cheap conservative bound before the oriented check: far bodies need
+                // no trigonometry. The sum includes both expanded half extents, so it
+                // contains every corner even when the bus is rotated.
+                if dist < car.half.x + car.half.y + 2.0 * clearance && car.near(x, clearance) {
                     return Err("a vehicle stands on the crossing");
                 }
                 let speed = car.vel.length();
