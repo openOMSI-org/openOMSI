@@ -568,3 +568,53 @@ fn over_budget_is_what_the_last_look_found() {
     world.update_texture_budget(&renderer, &mut scene, &centers, true);
     assert!(world.textures_over_budget());
 }
+
+/// Road and building textures squeezed to 256 px while a map's first tiles took the budget
+/// came back only into room under 85 % of it - which a budget kept full by the far tiles
+/// never has: the far textures are made smaller only while the budget is over, so they kept
+/// their detail and the ones in front of the bus stayed blurred for the rest of the drive
+/// (#4002). The far ones give way for them now.
+#[test]
+fn far_scenery_gives_way_for_near_scenery_squeezed_while_the_budget_stays_full() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let ts = tile_size();
+    let centers = [DVec3::new(ts - 10.0, ts / 2.0, 0.0)];
+    // the bus's own tile and the one beside it, both near; one far away
+    let (_, spike) = scenery(&world, &renderer, &mut scene, "spike.png", (0, 0));
+    let (road, road_id) = scenery(&world, &renderer, &mut scene, "road.png", (1, 0));
+    let (_, far) = scenery(&world, &renderer, &mut scene, "far.png", (8, 0));
+    world.set_texture_budget(7_000_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert_eq!(scene.texture_size_of(road_id), Some((256, 256)));
+    assert!(world.gpu.lock().textures[&road].squeezed);
+    // the first tile's texture goes, and two far tiles come in, whole
+    {
+        let mut gpu = world.gpu.lock();
+        gpu.textures.retain(|_, e| e.id != spike && e.id != far);
+    }
+    renderer.free_texture(&mut scene, spike);
+    renderer.free_texture(&mut scene, far);
+    world.tile_state.lock().remove(&(8, 0));
+    let (_, far1) = scenery(&world, &renderer, &mut scene, "far1.png", (8, 0));
+    let (_, far2) = scenery(&world, &renderer, &mut scene, "far2.png", (9, 0));
+    for _ in 0..3 {
+        world.update_texture_budget(&renderer, &mut scene, &centers, true);
+        let restores = std::mem::take(&mut world.gpu.lock().wants_restore);
+        for p in restores {
+            world
+                .upgrades_done
+                .lock()
+                .push((p, Arc::new(data(1024)), None));
+        }
+        world.apply_texture_upgrades(&renderer, &mut scene, None);
+    }
+    assert_eq!(scene.texture_size_of(road_id), Some((1024, 1024)));
+    let far_bytes = scene.texture_bytes_of(far1) + scene.texture_bytes_of(far2);
+    assert!(
+        far_bytes < scene.texture_bytes_of(road_id),
+        "the far ones gave way"
+    );
+    assert!(renderer.texture_bytes(&scene) <= 7_000_000);
+}

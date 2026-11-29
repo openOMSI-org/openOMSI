@@ -125,6 +125,43 @@ pub(super) fn queue_near_restores(
     queued
 }
 
+/// What the far scenery could still give by losing levels down to `min_side` (the budget's
+/// far shrinking, which skips the roads' textures): the room a near texture squeezed while the
+/// budget was over may come back into. Counted only while there is such a texture, as it
+/// asks the renderer for every far one.
+pub(super) fn far_reclaimable(
+    renderer: &Renderer,
+    scene: &Scene,
+    gpu: &GpuCache,
+    entries: &[(f64, PathBuf)],
+    splines: &hashbrown::HashSet<PathBuf>,
+    (near, min_side): (f64, u32),
+) -> u64 {
+    let wanted = entries.iter().any(|(d, p)| {
+        *d < near
+            && gpu
+                .textures
+                .get(p)
+                .is_some_and(|e| e.squeezed && e.dropped > 0)
+    });
+    if !wanted {
+        return 0;
+    }
+    entries
+        .iter()
+        .filter(|(d, p)| *d >= near && !splines.contains(p))
+        .filter_map(|(_, p)| {
+            let e = gpu.textures.get(p)?;
+            let (w, h, levels) = renderer.texture_levels(scene, e.id)?;
+            if w.min(h) / 2 < min_side || levels < 2 {
+                return None;
+            }
+            let n = budget_level_drop(w.min(h), levels, min_side, e.bytes, u64::MAX);
+            Some(e.bytes - (e.bytes >> (2 * n).min(63)))
+        })
+        .sum()
+}
+
 pub(super) fn ground_is_near(gpu: &GpuCache, near: &mut hashbrown::HashMap<TextureId, f64>) {
     if let Some(g) = &gpu.ground {
         for id in g.ground_id.into_iter().chain(g.ground_detail.map(|d| d.0)) {

@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Roads and buildings near the bus no longer stay blurred for the rest of a drive**: a texture
+  that had to drop to 256 px because the texture budget was full (often while the map was still
+  loading) only came back when the textures took less than 85 % of the budget. A budget kept
+  full by the far tiles never got there, so the road and houses in front of the bus stayed
+  blurred while far scenery kept its full detail. Now far textures shrink to make room for
+  them ([#4002](https://github.com/openOMSI-org/openOMSI/issues/4002)).
 - **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
   no longer left out of the near and close shadow maps when mirror shadows are enabled, because
   mirror pictures read those maps instead of tracing their own rays
