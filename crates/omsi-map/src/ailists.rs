@@ -426,10 +426,16 @@ pub fn load_list(path: &Path) -> Vec<String> {
     }
 }
 
-/// The registrations of `registrations.txt`: blank lines are kept as empty plates (#1751).
+/// The registrations of `registrations.txt`: a whitespace-only line is an empty plate, while
+/// a truly empty separator line is skipped (#1751).
 pub fn load_registrations(path: &Path) -> Vec<String> {
     match CfgFile::read(path) {
-        Ok(f) => f.lines.iter().map(|l| l.trim().to_string()).collect(),
+        Ok(f) => f
+            .lines
+            .iter()
+            .filter(|l| !l.is_empty())
+            .map(|l| l.trim().to_string())
+            .collect(),
         Err(_) => Vec::new(),
     }
 }
@@ -794,7 +800,7 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("omsi-registrations-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("registrations.txt");
-        std::fs::write(&path, "AB 123\r\n   \r\nCD 456\r\n").unwrap();
+        std::fs::write(&path, "AB 123\r\n\r\n   \r\nCD 456\r\n").unwrap();
         assert_eq!(load_registrations(&path), ["AB 123", "", "CD 456"]);
         std::fs::remove_dir_all(&dir).ok();
     }
