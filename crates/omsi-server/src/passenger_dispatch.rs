@@ -198,25 +198,24 @@ impl PassengerDispatch {
         }
         // Only retry suspended people once a second; CPU traffic stays at
         // 60 TPS regardless of how many stops are temporarily unloaded.
-        if self.recovery_tick % 60 != 0 && self.orphaned_returns.len() <= MAX_ESCROW_PER_PLAYER {
+        if self.recovery_tick % 60 != 0 {
             return;
         }
         let mut waiting = Vec::new();
         let mut restored = 0usize;
+        let mut present: HashSet<_> = people.people.iter().map(|person| person.id).collect();
         for saved in std::mem::take(&mut self.orphaned_returns) {
             // A pre-existing person with this ID has already been restored.
-            if people
-                .people
-                .iter()
-                .any(|person| person.id == saved.person.id)
-            {
+            if present.contains(&saved.person.id) {
                 continue;
             }
             if !saved.stop.is_some_and(|id| people.stops.contains_key(&id)) {
                 waiting.push(saved);
                 continue;
             }
+            let id = saved.person.id;
             if people.restore_unboarded(saved) {
+                present.insert(id);
                 restored += 1;
             } else {
                 // A restore can only fail for a duplicate ID or absent stop.
