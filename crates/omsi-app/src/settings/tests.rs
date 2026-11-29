@@ -820,11 +820,12 @@ fn post_aa_is_read_and_written() {
 fn the_wheels_tremble_and_its_fade_out_survive_a_save() {
     let d = Settings::default();
     assert_eq!(
-        (d.ff_road_vib, d.ff_engine_vib, d.ff_fade),
-        (1.0, 1.0, 0.28)
+        (d.ff_road_vib, d.ff_impact_vib, d.ff_engine_vib, d.ff_fade),
+        (1.0, 1.0, 1.0, 0.28)
     );
     let s = Settings {
         ff_road_vib: 1.5,
+        ff_impact_vib: 2.0,
         ff_engine_vib: 0.0,
         ff_fade: 0.5,
         ..Default::default()

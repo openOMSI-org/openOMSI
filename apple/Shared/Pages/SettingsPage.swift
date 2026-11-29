@@ -265,10 +265,11 @@ struct SettingsPage: View {
             SettingToggle(label: "Invert force feedback by default", key: "ff_invert")
             if !phone { note("Wheels with a saved direction use their own setting under Controls → Game controllers.") }
             SettingSlider(label: "Road texture vibration", key: "ff_road_vib", range: 0 ... 4, step: 0.05, fallback: 1) { vibration($0) }
+            SettingSlider(label: "Impact vibration", key: "ff_impact_vib", range: 0 ... 4, step: 0.05, fallback: 1) { vibration($0) }
             SettingSlider(label: "Engine vibration", key: "ff_engine_vib", range: 0 ... 4, step: 0.05, fallback: 1) { vibration($0) }
             SettingSlider(label: "Vibration fade-out", key: "ff_fade", range: 0 ... 1.5, step: 0.05, fallback: 0.28, round: 0.01) { $0 < 0.01 ? off : "\(Int(($0 * 1000).rounded())) ms" }
             button("Reset wheel settings", "arrow.counterclockwise") {
-                patch(["wheel_range": 900, "wheel_lock": 0, "cab_wheel_rotation": 0, "ff_invert": false, "ff_enabled": true, "ff_road_vib": 1, "ff_engine_vib": 1, "ff_fade": 0.28])
+                patch(["wheel_range": 900, "wheel_lock": 0, "cab_wheel_rotation": 0, "ff_invert": false, "ff_enabled": true, "ff_road_vib": 1, "ff_impact_vib": 1, "ff_engine_vib": 1, "ff_fade": 0.28])
             }
         }
     }
