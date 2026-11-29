@@ -368,6 +368,7 @@ impl Offscreen<'_> {
                         0.0,
                         0.0,
                         settings.shadows,
+                        settings.brightness,
                         sky,
                     );
                     let pixels = renderer.render_to_image(scene, w, h, &view_cam, &lighting)?;

@@ -12,6 +12,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   jump to the side cameras and back to the front, so a junction can be checked without
   dragging the view and looking for the reset button
   ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+- **Brightness lives in the Graphics settings**: it is one player preference for every map and
+  weather instead of a value in World options and custom weather, which had to be set again and
+  again. The old `br=` in custom weather is still read and written, but no longer changes the
+  light
+  ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
