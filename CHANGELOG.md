@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Brightness lives in the Graphics settings**: it is one player preference for every map and
+  weather instead of a value in World options and custom weather, which had to be set again and
+  again. The old `br=` in custom weather is still read and written, but no longer changes the
+  light
+  ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
@@ -15,6 +20,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Vertical kerbs no longer push the ground up through the road**: where a spline profile has a
+  kerb face straight up and down (two profile points at the same x), the fitted ground along it
+  could take the pavement's height and show as grass spikes on the carriageway, mostly in bends;
+  the ground now keeps the road's height on the kerb line and rises under the kerb top
+  ([#4451](https://github.com/openOMSI-org/openOMSI/issues/4451)).
 - **mX Graphics keeps to the video memory setting again**: it now goes by the driver's own count
   of the graphics memory the game holds, as the classic renderer has done since 0.3.41. That count
   includes the free room inside the memory blocks, which builds up as textures are made smaller

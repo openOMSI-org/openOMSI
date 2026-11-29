@@ -116,7 +116,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         }
         "wet" => app.session.wetness,
         "cloud_cover" => crate::weather_setup::cover_of(app.session.weather.as_ref()?),
-        "brightness" => custom_state(app).brightness,
+        "brightness" => s.brightness,
         "humidity" => custom_state(app).humidity,
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
@@ -189,6 +189,9 @@ pub(super) fn option_set(
             }
         }
         return None; // Vehicle-local live setting, not a global preference.
+    }
+    if let Some(value) = set_graphics_brightness(app, verb, v) {
+        return Some(value);
     }
     match verb {
         "speed" => {
@@ -550,6 +553,10 @@ fn toggle_head_tracking_invert(
 #[rustfmt::skip]
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
     match verb {
+        "brightness" => {
+            app.settings.brightness = v.clamp(0.0, 1.5);
+            Some(("brightness", app.settings.brightness.to_string()))
+        }
         "road_glare" => {
             app.settings.road_glare = v.clamp(0.0, 2.0);
             Some(("road_glare", app.settings.road_glare.to_string()))
@@ -1399,7 +1406,6 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
             "visibility"
                 | "rain_amt"
                 | "wet"
-                | "brightness"
                 | "humidity"
                 | "temp"
                 | "wind_speed"
