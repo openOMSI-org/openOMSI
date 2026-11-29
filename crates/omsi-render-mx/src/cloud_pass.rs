@@ -25,6 +25,23 @@ pub(crate) struct CloudView {
 pub(crate) const TRACE_DIV: u32 = 4;
 /// Rounds of a picture drawn on its own (no history): traced and averaged in one frame.
 pub(crate) const STILL_ROUNDS: u32 = 8;
+/// With an upscaler the clouds are traced from the window's size (#4306), but no more pixels
+/// than a 2560x1440 window's: their cost grew with every pixel of a 4K or 5K window.
+pub(crate) const TRACE_MAX_PIXELS: u64 = 2560 * 1440;
+
+/// The size the window's clouds are traced from (never below the upscaler's input).
+pub(crate) fn trace_size(temporal: bool, window: (u32, u32), picture: (u32, u32)) -> (u32, u32) {
+    if !temporal {
+        return picture;
+    }
+    let pixels = u64::from(window.0) * u64::from(window.1);
+    if pixels <= TRACE_MAX_PIXELS {
+        return window;
+    }
+    let k = (TRACE_MAX_PIXELS as f64 / pixels as f64).sqrt();
+    let side = |w: u32, p: u32| ((f64::from(w) * k).round() as u32).max(p).min(w);
+    (side(window.0, picture.0), side(window.1, picture.1))
+}
 const TRACE_FORMAT: mx::TextureFormat = mx::TextureFormat::Rgba16Float;
 const TRACE_DEPTH_FORMAT: mx::TextureFormat = mx::TextureFormat::R32Float;
 
@@ -567,5 +584,36 @@ impl Renderer {
             &fr,
             timers,
         );
+    }
+}
+
+#[cfg(test)]
+mod trace_size_tests {
+    use super::*;
+
+    #[test]
+    fn without_an_upscaler_the_clouds_come_from_the_picture() {
+        assert_eq!(trace_size(false, (5120, 2160), (3413, 1440)), (3413, 1440));
+    }
+
+    #[test]
+    fn up_to_a_1440p_window_they_come_from_the_window() {
+        assert_eq!(trace_size(true, (2560, 1440), (1707, 960)), (2560, 1440));
+        assert_eq!(trace_size(true, (1680, 1050), (974, 609)), (1680, 1050));
+    }
+
+    #[test]
+    fn a_larger_window_is_scaled_down_whole_to_the_cap() {
+        let (w, h) = trace_size(true, (5120, 2160), (2560, 1080));
+        assert!(u64::from(w) * u64::from(h) <= TRACE_MAX_PIXELS + 4000);
+        assert!((f64::from(w) / f64::from(h) - 5120.0 / 2160.0).abs() < 0.01);
+        assert_eq!((w, h), (2956, 1247));
+    }
+
+    #[test]
+    fn never_below_the_picture_the_upscaler_is_given() {
+        // (DLAA: the picture is the window, it stays as it is)
+        assert_eq!(trace_size(true, (3840, 2160), (3840, 2160)), (3840, 2160));
+        assert_eq!(trace_size(true, (3840, 2160), (2560, 1440)), (2560, 1440));
     }
 }
