@@ -1087,6 +1087,10 @@ fn shaders_validate_and_match_the_uniforms() {
         ("mip", include_str!("../mip.wgsl").to_string()),
         ("xr_ui", include_str!("../xr_ui.wgsl").to_string()),
         ("lamp sight", include_str!("../lamp_sight.wgsl").to_string()),
+        (
+            "glare sight",
+            include_str!("../glare_sight.wgsl").to_string(),
+        ),
         // Enhanced+: the scene's pass with its reflection targets, the ray tracing
         (
             "scene (Enhanced+)",
@@ -1121,6 +1125,8 @@ fn shaders_validate_and_match_the_uniforms() {
         ("RainParams", std::mem::size_of::<RainUniform>()),
         ("PuddleParams", std::mem::size_of::<puddles::Uniform>()),
         ("Sight", std::mem::size_of::<SightUniform>()),
+        ("GlareSightU", crate::lighting::GLARE_SIGHT_UNIFORM_SIZE),
+        ("SightCorona", std::mem::size_of::<GpuCorona>()),
         (
             "VehicleReflection",
             std::mem::size_of::<puddles::VehicleUniform>(),
@@ -1421,6 +1427,39 @@ fn the_enhanced_lamp_core_follows_the_sprite() {
             "{name} corona shader lost the sprite's shape"
         );
     }
+}
+
+/// A lamp's glare is drawn by how much of the lamp is in sight (glare_sight.wgsl), not
+/// depth-tested as a quad moved towards the eye by its whole radius: in 0.3.59 that cut the
+/// quad along every facade beside a street lamp, a bright slab with a hard diagonal edge.
+/// Both renderers, and the sight's rows the same in the shaders and the Rust side.
+#[test]
+fn the_glare_goes_by_the_lamps_sight() {
+    for (name, src) in [
+        ("wgpu", include_str!("../corona.wgsl")),
+        (
+            "mX",
+            include_str!("../../../omsi-render-mx/src/corona.wgsl"),
+        ),
+    ] {
+        assert!(
+            src.contains("textureLoad(t_glare_sight, at, 0).r")
+                && !src.contains("let push = min(size, dist * 0.9);"),
+            "{name} corona shader depth-tests the glare quad again"
+        );
+        let row = format!(
+            "const GLARE_SIGHT_ROW: u32 = {}u;",
+            crate::lighting::GLARE_SIGHT_ROW
+        );
+        assert!(src.contains(&row), "{name} corona shader: the sight's rows");
+    }
+    let row = format!("const ROW: u32 = {}u;", crate::lighting::GLARE_SIGHT_ROW);
+    assert!(include_str!("../glare_sight.wgsl").contains(&row));
+    assert_eq!(
+        include_str!("../glare_sight.wgsl"),
+        include_str!("../../../omsi-render-mx/src/glare_sight.wgsl"),
+        "the glare sight shaders of the two renderers"
+    );
 }
 
 /// Where the device cannot read storage buffers in a vertex shader, or none at all, the
