@@ -5,8 +5,9 @@ roughness, metalness and ambient occlusion maps for how a surface reflects light
 for modders who want to add these maps to buses, objects and splines.
 
 The maps are an addition. Content without them looks as it always did, and content with them
-still works in OMSI 2, which ignores the extra files. PBR maps are drawn by the **Enhanced** and
-**Enhanced+** renderers on every platform (see [Graphics](GRAPHICS.md)).
+still works in OMSI 2, which ignores the extra files. PBR maps are drawn by every renderer -
+Vanilla, Vanilla+, Enhanced and Enhanced+ - on every platform (see [Graphics](GRAPHICS.md) and
+[PBR in Vanilla and Vanilla+](#pbr-in-vanilla-and-vanilla) below).
 
 ## Adding maps to a texture
 
@@ -16,7 +17,8 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 1. Take the texture the model uses, for example `Texture/bus.dds`.
 2. Export the maps with the same base name and a suffix from the table below, for example
    `Texture/bus_nn.png` and `Texture/bus_orm.png`.
-3. Start the game with the Enhanced or Enhanced+ renderer.
+3. Start the game. Every renderer draws the maps; Enhanced and Enhanced+ add their HDR sky
+   probe, soft shadows and traced reflections.
 
 | Map | Suffixes | Values |
 |---|---|---|
@@ -53,9 +55,8 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 A material can also be given its PBR values as numbers, for surfaces that are the same all
 over (a polished reflector, a rubber seal, a painted rail), without making texture files. Put
 the keywords after the `[matl]` they belong to in the model `.cfg`, one value per line, as the
-other `[matl_*]` commands. OMSI 2 does not know these keywords and skips them; the
-**Enhanced** and **Enhanced+** renderers draw them all. Vanilla and Vanilla+ take the base
-colour (the slot shows the same colour in every mode); the others need Enhanced's lighting.
+other `[matl_*]` commands. OMSI 2 does not know these keywords and skips them; every openOMSI
+renderer draws them all.
 
 ```
 [matl]
@@ -223,3 +224,30 @@ With **Enhanced+** (ray tracing on), reflections are traced. Each noticeably ref
 sends a ray along its GGX lobe, and the rays are gathered over frames and neighbouring pixels.
 A rough surface gets a blurred reflection of the real street; glass, chrome or a wet road gets a
 sharp one, each as strong as its Fresnel term says.
+
+## PBR in Vanilla and Vanilla+
+
+Vanilla and Vanilla+ draw PBR content with the same metal/roughness model, inside OMSI 2's
+lighting. A material without PBR maps or factors is drawn exactly as before, so stock content
+keeps the OMSI 2 look.
+
+- **Normal map:** bends the normal for the sun, the light from above, the map's lamps and the
+  vehicles' lights. The sun's shadow keeps the mesh's own normal. A normal map alone keeps
+  OMSI's own highlight and `[matl_envmap]`.
+- **Height map:** parallax occlusion mapping, as in Enhanced.
+- **Occlusion:** the map darkens the sky and ambient light, together with SSAO where it is on.
+- **Roughness or metalness** (a map or a factor): the surface is lit as a PBR surface. The sun,
+  the map's lamps and the vehicles' lights give GGX highlights (the sun's in its shadow), and the
+  sky gives a split-sum reflection. A material with `[matl_envmap]` reflects its sphere map,
+  blurred by the roughness and scaled by the envmap strength, in place of the sky. The sphere
+  map is a daylight photo, so it is lit by the scene's sun, sky and ambient light: by night a
+  polished surface is dark. These replace the `.o3d` specular highlight and
+  OMSI's environment stage. A metal has no diffuse colour and reflects in its texture's colour;
+  a dielectric's diffuse light is reduced by what its reflection takes.
+- **Light levels:** OMSI's light colours (the `envir.cfg` sun, sky and ambient, the lamps) are
+  numbers Direct3D multiplies into the gamma-encoded texture. The diffuse part stays on that
+  scale, as for every other material. The reflections are added in linear light, with each
+  light's colour decoded, so a highlight is as bright against the diffuse picture beside it as
+  in Enhanced. The low-range picture holds them at white; there is no bloom.
+- Without the Enhanced sky probe, the reflected sky is OMSI's sky colour, fog colour and ambient
+  light from zenith to horizon, the same sky the rain on the panes reflects.
