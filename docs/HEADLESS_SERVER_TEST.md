@@ -63,7 +63,7 @@ retest; that observation does not establish road-height parity on every map.
    `Maps/Grundorf/global.cfg` exists. With default settings every client already needs the map
    and matching buses. For private tests you may explicitly enable the
    existing authenticated map and bus-mod transfer service (below).
-3. Double-click `run-test.cmd` (or supply the OMSI 2 directory as its first
+3. Double-click `start.cmd` (or supply the OMSI 2 directory as its first
    argument). Enter the complete OMSI 2 folder, for example
    `C:\Program Files (x86)\Steam\steamapps\common\OMSI 2`.
 4. Look for the console's UDP port, server status and connection code. Use the
@@ -122,9 +122,10 @@ cargo run --locked --release -p omsi-server --bin omsi-server -- /path/to/OMSI2 
 ```
 
 The headless-test ZIP now includes `server-simulation.cfg` and
-`run-simulation.cmd` (Windows) or `run-simulation.sh` (Linux), alongside
-the unchanged free-roam launchers. Run the simulation launcher with your
-OMSI 2 installation folder, just as with `run-test`. Alternatively invoke
+`start.cmd` (Windows) or `run-simulation.sh` (Linux), alongside
+the Linux free-roam launcher. Windows has one entry point: `start.cmd`,
+which starts AI, passengers and timetables and accepts the OMSI 2 folder
+and an optional configuration path. Alternatively invoke
 `omsi-server` directly with the flag and configuration above.
 
 Change the example `map` only to a map actually installed on the test
