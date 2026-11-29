@@ -196,6 +196,61 @@ impl Ui {
             tint(card, (card[3] as f32 * k).round() as u8),
         );
     }
+
+    /// The ticket note against the right edge, under the frame rate and the performance
+    /// panel: one bounded card, for a driver looking at the ticket machine on their right.
+    /// Returns where the next panel on that side can start.
+    pub(super) fn draw_right_notes(
+        &mut self,
+        r: &Renderer,
+        scene: &mut Scene,
+        f: &super::Frame,
+        s: f32,
+        top: f32,
+    ) -> f32 {
+        let px = (13.0 * s).round() as u32;
+        let pad_x = 12.0 * s;
+        let room = (360.0 * s).min(f.width * 0.4) - pad_x * 2.0;
+        let lines: Vec<String> = f
+            .ticket_notes
+            .iter()
+            .filter(|n| !n.trim().is_empty())
+            .take(3)
+            .map(|n| super::clip_to(&self.text, &omsi_ui::tr(n), px as f32, room))
+            .collect();
+        if lines.is_empty() {
+            return top;
+        }
+        let lh = (px as f32 * 1.5).round();
+        let pad_y = 8.0 * s;
+        let w = lines
+            .iter()
+            .map(|t| self.text.width_raw(t, px as f32))
+            .fold(0.0f32, f32::max)
+            + pad_x * 2.0;
+        let x0 = (f.width - w - 16.0 * s).max(16.0 * s);
+        let h = pad_y * 2.0 + lh * lines.len() as f32;
+        let y0 = self
+            .below_info(x0, x0 + w, top, s)
+            .min((f.height - h - 8.0 * s).max(top));
+        self.hud_card(
+            r,
+            scene,
+            [x0, y0, x0 + w, y0 + h],
+            RADIUS * s,
+            self.text.backdrop,
+            s,
+        );
+        for (i, t) in lines.iter().enumerate() {
+            let l = self.text.label_op(r, scene, t, px, text(self.hud.dim), 1.0);
+            let ly = (y0 + pad_y + lh * (i as f32 + 0.5) - l.h as f32 * 0.5).round();
+            scene.overlays.push((
+                l.tex,
+                [x0 + pad_x, ly, x0 + pad_x + l.w as f32, ly + l.h as f32],
+            ));
+        }
+        y0 + h + 10.0 * s
+    }
 }
 
 #[cfg(test)]

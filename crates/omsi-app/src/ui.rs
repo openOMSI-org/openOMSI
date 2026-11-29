@@ -381,6 +381,8 @@ pub struct Frame<'a> {
     /// What the driver has to act on (why the bus does not move, a passenger's wish, the
     /// change due, a service done), top left.
     pub notes: &'a [String],
+    /// The ticket and change note, on the right for a head-tracked driver (`notes_tickets_right`).
+    pub ticket_notes: &'a [String],
     /// The frame rate, top right (the `show_fps` setting).
     pub fps: Option<f32>,
     /// The frames frame generation added to them in that second: the corner then reads `90 fps (45 + FG)`.
@@ -497,6 +499,8 @@ pub struct Ui {
     /// navigator to keep out of its way.
     pub info_rect: Option<[f32; 4]>,
     perf: perf_panel::PerfPanel,
+    /// Where the performance panel ended this frame, for the notes on the right to stack below.
+    pub(super) perf_bottom: Option<f32>,
     /// The MileZero card (see `mz.rs`).
     pub mz: MzState,
     hud: hud::Hud,
@@ -599,6 +603,7 @@ impl Ui {
             images: Default::default(),
             info_rect: None,
             perf: Default::default(),
+            perf_bottom: None,
             mz: Default::default(),
             hud: hud::Hud::new(false),
             grips: [None; 3],
@@ -753,18 +758,20 @@ impl Ui {
             scene.overlays.push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
         }
         self.draw_perf(r, scene, f, s, dt);
+        // (the ticket note for head tracking, then the timetable and the tutorial under it)
+        let right_top = self.draw_right_notes(r, scene, f, s, self.perf_bottom.unwrap_or(corner_top));
         let tutorial_w = (420.0 * s).min(f.width * 0.42);
         // --- the timetable window, on the right (left of a tutorial page, which has the
         // same corner)
         if let Some(t) = f.timetable.as_ref() {
             let beside = if f.tutorial.is_some() { tutorial_w + 12.0 * s } else { 0.0 };
-            self.draw_timetable(r, scene, f, t, corner_top, beside, s);
+            self.draw_timetable(r, scene, f, t, right_top, beside, s);
         }
         // --- a tutorial page, on the right
         if let Some((title, text, image, at, count)) = f.tutorial {
             let w = tutorial_w;
             let x = f.width - w - 16.0 * s;
-            let mut y = self.below_info(x, x + w, corner_top, s);
+            let mut y = self.below_info(x, x + w, right_top, s);
             let top = y;
             let pad = 14.0 * s;
             let mut items: Vec<(TextureId, [f32; 4])> = Vec::new();
