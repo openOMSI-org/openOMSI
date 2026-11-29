@@ -508,6 +508,9 @@ impl Player {
                             .collect();
                         (!names.is_empty()).then_some(QueuedTriggerRelease::Door(names))
                     }
+                    QueuedTriggerRelease::HighBeamFlash => {
+                        Some(QueuedTriggerRelease::HighBeamFlash)
+                    }
                 })
                 .collect();
             self.pending_trigger_frames.insert(key);
