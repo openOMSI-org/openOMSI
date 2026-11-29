@@ -59,6 +59,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
 
+### New and improved
+
+- **Cruise control's key can be chosen in the launcher**: the Controls page now lists
+  `cruise_control` under *The game*, so a player who needs Num0 for something else can give it
+  another key (or bind a controller button) without editing `keyboard.cfg` by hand. Until then
+  Num0 still works, and buses that use Num0 themselves keep it
+  ([#4344](https://github.com/openOMSI-org/openOMSI/issues/4344)).
+
 ## 0.3.59 - 2026-11-26
 
 ### New and improved

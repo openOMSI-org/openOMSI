@@ -107,7 +107,7 @@ What the bus drives with now: the pedals (0 to 1) and the steering (-1 left to 1
 
 `omsi.bus.cruise()` → number or nil
 
-The speed the cruise control holds, km/h (`nil` while it is off). The player switches it with Num0.
+The speed the cruise control holds, km/h (`nil` while it is off). The player switches it with Num0 or a key of their own in the launcher's Controls page.
 
 *Since 0.3.55.*
 
