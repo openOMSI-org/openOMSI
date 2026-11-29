@@ -277,6 +277,7 @@ impl frame_stages::Stage for WindowStage {
                         G::Integrations,
                         G::View,
                         G::Gfx,
+                        G::Perf,
                     ],
                     &[G::Input, G::Ui, G::Sound],
                     Profile::Key(K::Player),
