@@ -524,51 +524,6 @@ fn near_scenery_squeezed_over_the_texture_budget_comes_back_once_it_fits() {
     assert_eq!(scene.texture_size_of(id), Some((1024, 1024)));
     assert!(world.gpu.lock().wants_restore.is_empty());
 }
-
-#[test]
-fn a_squeezed_restore_cut_short_by_a_fuller_budget_stays_squeezed() {
-    let (_fixture, world) = Fixture::world();
-    let renderer = renderer();
-    let mut scene = renderer.new_scene();
-    let (path, id) = scenery(&world, &renderer, &mut scene, "near.png", (0, 0));
-    let centers = [DVec3::new(150.0, 150.0, 0.0)];
-    world.set_texture_budget(500_000);
-    world.update_texture_budget(&renderer, &mut scene, &centers, true);
-    world.set_texture_budget(100_000_000);
-    world.update_texture_budget(&renderer, &mut scene, &centers, true);
-    assert_eq!(
-        std::mem::take(&mut world.gpu.lock().wants_restore),
-        vec![path.clone()]
-    );
-    world.set_texture_budget(2_000_000);
-    world
-        .upgrades_done
-        .lock()
-        .push((path.clone(), Arc::new(data(1024)), None));
-    world.apply_texture_upgrades(&renderer, &mut scene, None);
-    assert_eq!(scene.texture_size_of(id), Some((512, 512)));
-    assert!(world.gpu.lock().textures[&path].squeezed);
-}
-
-/// The fleet lets go of the vehicle sets nobody draws sooner while the textures are over
-/// their budget (`textures_over_budget`, as the budget's last look found it).
-#[test]
-fn over_budget_is_what_the_last_look_found() {
-    let (_fixture, world) = Fixture::world();
-    let renderer = renderer();
-    let mut scene = renderer.new_scene();
-    let centers = [DVec3::new(150.0, 150.0, 0.0)];
-    scenery(&world, &renderer, &mut scene, "near.png", (0, 0));
-    assert!(!world.textures_over_budget(), "no look yet");
-    world.set_texture_budget(100_000_000);
-    world.update_texture_budget(&renderer, &mut scene, &centers, true);
-    assert!(!world.textures_over_budget());
-    // (one near 1024 picture, which the budget does not take from: still over)
-    world.set_texture_budget(100_000);
-    world.update_texture_budget(&renderer, &mut scene, &centers, true);
-    assert!(world.textures_over_budget());
-}
-
 /// Road and building textures squeezed to 256 px while a map's first tiles took the budget
 /// came back only into room under 85 % of it - which a budget kept full by the far tiles
 /// never has: the far textures are made smaller only while the budget is over, so they kept
@@ -617,4 +572,48 @@ fn far_scenery_gives_way_for_near_scenery_squeezed_while_the_budget_stays_full()
         "the far ones gave way"
     );
     assert!(renderer.texture_bytes(&scene) <= 7_000_000);
+}
+
+#[test]
+fn a_squeezed_restore_cut_short_by_a_fuller_budget_stays_squeezed() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (path, id) = scenery(&world, &renderer, &mut scene, "near.png", (0, 0));
+    let centers = [DVec3::new(150.0, 150.0, 0.0)];
+    world.set_texture_budget(500_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    world.set_texture_budget(100_000_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert_eq!(
+        std::mem::take(&mut world.gpu.lock().wants_restore),
+        vec![path.clone()]
+    );
+    world.set_texture_budget(2_000_000);
+    world
+        .upgrades_done
+        .lock()
+        .push((path.clone(), Arc::new(data(1024)), None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    assert_eq!(scene.texture_size_of(id), Some((512, 512)));
+    assert!(world.gpu.lock().textures[&path].squeezed);
+}
+
+/// The fleet lets go of the vehicle sets nobody draws sooner while the textures are over
+/// their budget (`textures_over_budget`, as the budget's last look found it).
+#[test]
+fn over_budget_is_what_the_last_look_found() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let centers = [DVec3::new(150.0, 150.0, 0.0)];
+    scenery(&world, &renderer, &mut scene, "near.png", (0, 0));
+    assert!(!world.textures_over_budget(), "no look yet");
+    world.set_texture_budget(100_000_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert!(!world.textures_over_budget());
+    // (one near 1024 picture, which the budget does not take from: still over)
+    world.set_texture_budget(100_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert!(world.textures_over_budget());
 }
