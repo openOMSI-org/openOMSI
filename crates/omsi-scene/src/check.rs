@@ -95,6 +95,19 @@ fn note_max<T: Ord>(best: &mut Option<(String, T)>, file: String, value: T) {
     }
 }
 
+/// The `.o3d` with the most triangles; its material count is reported but does not decide a tie.
+fn note_mesh(
+    best: &mut Option<(String, usize, usize)>,
+    file: String,
+    triangles: usize,
+    materials: usize,
+) {
+    match best {
+        Some((_, seen_triangles, _)) if triangles <= *seen_triangles => {}
+        _ => *best = Some((file, triangles, materials)),
+    }
+}
+
 /// A texture `find_texture` found: its file size, counted once for the whole vehicle.
 fn note_texture(counts: &mut Counts, found: Option<PathBuf>) {
     let Some(path) = found else { return };
@@ -172,10 +185,11 @@ fn check_textures(
         let file = name_of(&vm.file);
         let triangles = vm.data.indices.len() / 3;
         counts.triangles += triangles;
-        note_max(
+        note_mesh(
             &mut counts.heaviest_mesh,
             file.clone(),
-            (triangles, vm.materials.len()),
+            triangles,
+            vm.materials.len(),
         );
         note_max(
             &mut counts.most_materials_mesh,
@@ -362,10 +376,11 @@ fn check_model(
                 let file = md.file.trim().to_string();
                 let triangles = m.triangles.len();
                 counts.triangles += triangles;
-                note_max(
+                note_mesh(
                     &mut counts.heaviest_mesh,
                     file.clone(),
-                    (triangles, m.materials.len()),
+                    triangles,
+                    m.materials.len(),
                 );
                 note_max(&mut counts.most_materials_mesh, file, m.materials.len());
                 for mat in &m.materials {
@@ -622,10 +637,11 @@ fn check_mesh(path: &Path, report: &Report) -> (bool, Value) {
             let mut counts = Counts::default();
             let file = name_of(path);
             counts.triangles = m.triangles.len();
-            note_max(
+            note_mesh(
                 &mut counts.heaviest_mesh,
                 file.clone(),
-                (counts.triangles, m.materials.len()),
+                counts.triangles,
+                m.materials.len(),
             );
             note_max(&mut counts.most_materials_mesh, file, m.materials.len());
             let mut summary = json!({"kind": "mesh", "materials": m.materials.len(), "vertices": m.vertices.len()});
@@ -1132,7 +1148,7 @@ mod tests {
             ("b.o3d", 40, 1, 10),
             ("c.o3d", 30, 9, 200),
         ] {
-            note_max(&mut heaviest, file.into(), (triangles, materials));
+            note_mesh(&mut heaviest, file.into(), triangles, materials);
             note_max(&mut most_materials, file.into(), materials);
             note_max(&mut heaviest_texture, file.into(), bytes);
         }
@@ -1140,7 +1156,7 @@ mod tests {
         assert_eq!(most_materials, Some(("c.o3d".into(), 9)));
         assert_eq!(heaviest_texture, Some(("c.o3d".into(), 200)));
         // on a tie the first one seen stays
-        note_max(&mut heaviest, "d.o3d".into(), (40, 2));
+        note_mesh(&mut heaviest, "d.o3d".into(), 40, 2);
         assert_eq!(heaviest, Some(("b.o3d".into(), 40, 1)));
     }
 }
