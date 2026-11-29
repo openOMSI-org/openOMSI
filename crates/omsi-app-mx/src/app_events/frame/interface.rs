@@ -146,7 +146,11 @@ impl App {
         &mut self,
         dt: f32,
         mirror_help: Vec<String>,
-    ) -> (Vec<String>, Vec<String>, Option<String>) {
+    ) -> (
+        Vec<String>,
+        Vec<(String, crate::ui::NoticeKind)>,
+        Option<String>,
+    ) {
         use crate::ui::{NoticeKind, note_key};
         // (key, text, kind): the key names the condition, whose text may carry a value
         let mut said: Vec<(String, String, NoticeKind)> = Vec::new();
@@ -270,7 +274,7 @@ impl App {
         }
         // (on the right the ticket note stays put for a head-tracked driver, instead of
         // becoming a notice that comes and goes on the left)
-        let mut ticket_notes: Vec<String> = Vec::new();
+        let mut ticket_notes: Vec<(String, crate::ui::NoticeKind)> = Vec::new();
         if let Some(h) = self
             .session
             .humans
@@ -286,7 +290,7 @@ impl App {
                 h.change_due,
             );
             if self.settings.notes_tickets_right {
-                ticket_notes.extend(lines.into_iter().map(|(text, _)| text));
+                ticket_notes.extend(lines);
             } else {
                 for (text, kind) in lines {
                     say(text.clone(), text, kind);
@@ -626,7 +630,7 @@ impl App {
         vr_active: bool,
         plugin_focus: bool,
         notes: &[String],
-        ticket_notes: &[String],
+        ticket_notes: &[(String, crate::ui::NoticeKind)],
         tooltip: Option<String>,
         menu_lines: Vec<crate::app_impl::MenuLine>,
         menu_tabs: Option<(Vec<String>, usize)>,

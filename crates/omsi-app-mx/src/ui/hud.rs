@@ -199,6 +199,7 @@ impl Ui {
 
     /// The ticket note against the right edge, under the frame rate and the performance
     /// panel: one bounded card, for a driver looking at the ticket machine on their right.
+    /// `top` is the ordinary corner; `perf_bottom` is used only when a note is drawn.
     /// Returns where the next panel on that side can start.
     pub(super) fn draw_right_notes(
         &mut self,
@@ -207,32 +208,36 @@ impl Ui {
         f: &super::Frame,
         s: f32,
         top: f32,
+        perf_bottom: Option<f32>,
     ) -> f32 {
         let px = (13.0 * s).round() as u32;
         let pad_x = 12.0 * s;
         let room = (360.0 * s).min(f.width * 0.4) - pad_x * 2.0;
-        let lines: Vec<String> = f
+        // The lines already carry their translation and their kind; translating again would
+        // undo the values filled in by the game and lose the accent colour.
+        let lines: Vec<(String, super::NoticeKind)> = f
             .ticket_notes
             .iter()
-            .filter(|n| !n.trim().is_empty())
+            .filter(|(text, _)| !text.trim().is_empty())
             .take(3)
-            .map(|n| super::clip_to(&self.text, &omsi_ui::tr(n), px as f32, room))
+            .map(|(text, kind)| (super::clip_to(&self.text, text, px as f32, room), *kind))
             .collect();
         if lines.is_empty() {
             return top;
         }
+        let note_top = perf_bottom.unwrap_or(top);
         let lh = (px as f32 * 1.5).round();
         let pad_y = 8.0 * s;
         let w = lines
             .iter()
-            .map(|t| self.text.width_raw(t, px as f32))
+            .map(|(t, _)| self.text.width_raw(t, px as f32))
             .fold(0.0f32, f32::max)
             + pad_x * 2.0;
         let x0 = (f.width - w - 16.0 * s).max(16.0 * s);
         let h = pad_y * 2.0 + lh * lines.len() as f32;
         let y0 = self
-            .below_info(x0, x0 + w, top, s)
-            .min((f.height - h - 8.0 * s).max(top));
+            .below_info(x0, x0 + w, note_top, s)
+            .min((f.height - h - 8.0 * s).max(note_top));
         self.hud_card(
             r,
             scene,
@@ -241,8 +246,11 @@ impl Ui {
             self.text.backdrop,
             s,
         );
-        for (i, t) in lines.iter().enumerate() {
-            let l = self.text.label_op(r, scene, t, px, text(self.hud.dim), 1.0);
+        for (i, (t, kind)) in lines.iter().enumerate() {
+            let (rgb, _) = kind.look();
+            let l = self
+                .text
+                .label_op(r, scene, t, px, text([rgb[0], rgb[1], rgb[2], 255]), 1.0);
             let ly = (y0 + pad_y + lh * (i as f32 + 0.5) - l.h as f32 * 0.5).round();
             scene.overlays.push((
                 l.tex,
