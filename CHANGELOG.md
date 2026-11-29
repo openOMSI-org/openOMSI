@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Enhanced clouds no longer get more expensive with every pixel of a large window**: with
+  DLSS or FSR 3 they are traced from the window's size up to the pixels of a 2560x1440 one,
+  so a 4K or 5K window no longer pays for its full size in overcast and rainy weather
+  ([#4400](https://github.com/openOMSI-org/openOMSI/issues/4400)).
 - **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
   no longer left out of the near and close shadow maps when mirror shadows are enabled, because
   mirror pictures read those maps instead of tracing their own rays
