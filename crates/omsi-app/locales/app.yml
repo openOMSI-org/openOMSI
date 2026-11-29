@@ -4831,6 +4831,8 @@ _version: 2
   en: "Ambience"
 "Draws the clouds":
   en: "Draws the clouds"
+"All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look":
+  en: "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Enhanced graphics: how much brighter the night is shown":
   en: "Enhanced graphics: how much brighter the night is shown"
 "How loud the ambience is":
