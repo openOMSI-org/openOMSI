@@ -3,9 +3,11 @@
 //! is laid out on - its box and its wheels - which the enhanced picture's scene shader
 //! (enhanced/03_surface.wgsl `road_dirt`) lays over the vehicle's outside. It goes in the
 //! frame's enhanced uniform: the vehicles' meshes need nothing of their own, and every bus
-//! takes it, however it was made.
+//! takes it, however it was made. The classic pictures (Vanilla, Vanilla+) lay it too
+//! (scene/09_vanilla.wgsl), from the same rows of the same uniform, which their frames write
+//! alone (`Renderer::write_vehicle_dirt`).
 
-use crate::Renderer;
+use crate::{EnhancedUniform, Lighting, Renderer};
 use glam::{DVec3, Vec3};
 
 /// How many bodies carry their road dirt in a frame (the nearest the camera, whole vehicles
@@ -68,11 +70,12 @@ impl VehicleDirt {
     }
 }
 
-/// The uniform's fields for `list` (the first `DIRT_VEHICLES` with dirt on them): how many,
-/// and their vectors.
+/// The uniform's fields for `list` (the first `DIRT_VEHICLES` with dirt on them): how many
+/// and the weather they are in now (`dirt_weather`), and their vectors.
 pub(crate) fn pack_all(
     list: &[VehicleDirt],
     ro: DVec3,
+    weather: [f32; 3],
 ) -> ([f32; 4], [[f32; 4]; DIRT_VEHICLES * DIRT_ROWS]) {
     let mut rows = [[0.0; 4]; DIRT_VEHICLES * DIRT_ROWS];
     let mut n = 0;
@@ -80,7 +83,28 @@ pub(crate) fn pack_all(
         rows[n * DIRT_ROWS..(n + 1) * DIRT_ROWS].copy_from_slice(&v.pack(ro));
         n += 1;
     }
-    ([n as f32, 0.0, 0.0, 0.0], rows)
+    let [rain, snow, frost] = weather.map(|x| {
+        if x.is_finite() {
+            x.clamp(0.0, 1.0)
+        } else {
+            0.0
+        }
+    });
+    ([n as f32, rain, snow, frost], rows)
+}
+
+/// The weather the road dirt is shown in (`road_dirt`'s `enh.dirt_n` yzw): how hard it rains
+/// (not while it snows), how hard it snows, and the frost (0 from 2 degC up, 1 from -4 down;
+/// full while it snows) - it freezes the slush in the arches and the flakes stick to the spray.
+pub(crate) fn dirt_weather(l: &Lighting) -> [f32; 3] {
+    let snow = l.snowfall.clamp(0.0, 1.0);
+    let rain = if snow > 0.01 {
+        0.0
+    } else {
+        l.rain.clamp(0.0, 1.0)
+    };
+    let cold = ((2.0 - l.air_temp) / 6.0).clamp(0.0, 1.0);
+    [rain, snow, if snow > 0.01 { 1.0 } else { cold }]
 }
 
 impl Renderer {
@@ -90,6 +114,17 @@ impl Renderer {
         let mut d = self.vehicle_dirt.borrow_mut();
         d.clear();
         d.extend_from_slice(list);
+    }
+
+    /// A classic frame's road dirt (Vanilla, Vanilla+): the enhanced uniform's dirt rows,
+    /// which the vanilla shader reads; the rest of the uniform is the enhanced picture's.
+    pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
+        let (n, rows) = pack_all(&self.vehicle_dirt.borrow(), ro, dirt_weather(lighting));
+        let mut bytes = Vec::with_capacity(16 * (1 + rows.len()));
+        bytes.extend_from_slice(bytemuck::bytes_of(&n));
+        bytes.extend_from_slice(bytemuck::cast_slice(&rows));
+        let at = std::mem::offset_of!(EnhancedUniform, dirt_n) as u64;
+        self.queue.write_buffer(&self.tone.enh_buf, at, &bytes);
     }
 }
 
@@ -111,11 +146,27 @@ mod tests {
         let list: Vec<VehicleDirt> = std::iter::once(clean)
             .chain(std::iter::repeat_n(dirty, DIRT_VEHICLES + 2))
             .collect();
-        let (n, rows) = pack_all(&list, DVec3::new(100.0, 0.0, 0.0));
+        let (n, rows) = pack_all(&list, DVec3::new(100.0, 0.0, 0.0), [0.0; 3]);
         assert_eq!(n[0], DIRT_VEHICLES as f32);
         assert_eq!(rows[0][..3], [0.0, 50.0, 2.0]);
         assert_eq!(rows[6][0], 0.5);
-        assert_eq!(pack_all(&[clean], DVec3::ZERO).0[0], 0.0);
+        assert_eq!(pack_all(&[clean], DVec3::ZERO, [0.0; 3]).0[0], 0.0);
+    }
+
+    #[test]
+    fn the_weather_it_is_shown_in() {
+        let mut l = Lighting {
+            rain: 0.7,
+            air_temp: 15.0,
+            ..Default::default()
+        };
+        assert_eq!(dirt_weather(&l), [0.7, 0.0, 0.0]);
+        // (snow: no rain, and the frost full)
+        l.snowfall = 0.5;
+        assert_eq!(dirt_weather(&l), [0.0, 0.5, 1.0]);
+        l.snowfall = 0.0;
+        l.air_temp = -1.0;
+        assert_eq!(dirt_weather(&l)[2], 0.5);
     }
 
     #[test]
@@ -125,6 +176,7 @@ mod tests {
             ..Default::default()
         };
         assert!(wet_clean.any());
-        assert_eq!(pack_all(&[wet_clean], DVec3::ZERO).0[0], 1.0);
+        let (n, _) = pack_all(&[wet_clean], DVec3::ZERO, [0.3, 0.0, f32::NAN]);
+        assert_eq!(n, [1.0, 0.3, 0.0, 0.0]);
     }
 }

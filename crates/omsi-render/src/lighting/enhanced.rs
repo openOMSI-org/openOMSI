@@ -928,7 +928,11 @@ impl Renderer {
             dt,
             self.options.cloud_shadows,
         );
-        let dirt = crate::vehicle_dirt::pack_all(&self.vehicle_dirt.borrow(), ro);
+        let dirt = crate::vehicle_dirt::pack_all(
+            &self.vehicle_dirt.borrow(),
+            ro,
+            crate::vehicle_dirt::dirt_weather(lighting),
+        );
         let u = EnhancedUniform {
             // (self-lit surfaces at their own brightness after the metering, see ExposureLog)
             exposure: [

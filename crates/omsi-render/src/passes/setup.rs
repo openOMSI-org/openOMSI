@@ -887,6 +887,11 @@ impl Renderer {
         let probe_redraw = enhanced
             && (lead_view || self.sky.sky_state.is_none())
             && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        // the classic pictures lay the vehicles' road dirt too (`road_dirt`): their frame writes
+        // the enhanced uniform's dirt rows alone
+        if !enhanced && lead_view {
+            self.write_vehicle_dirt(lighting, ro);
+        }
         (vp_mat, cu, probe_redraw)
     }
 }
