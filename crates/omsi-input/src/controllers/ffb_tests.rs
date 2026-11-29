@@ -1343,3 +1343,28 @@ fn smooth_asphalt_rumbles_less_than_cobblestone() {
     assert!(mean(Some(0)) * 3.0 < mean(Some(2)));
     assert_eq!(super::surface_rumble(None), 1.0);
 }
+
+#[test]
+fn impact_strength_scales_bumps_independently_of_road_rumble() {
+    let mut ctl = super::Controllers::new(std::path::Path::new("."), None);
+    ctl.ff_road = 0.0;
+    ctl.ff_impact = 2.0;
+    ctl.feedback(super::FfInput {
+        on: true,
+        kmh: 30.0,
+        wheel_bump: 0.3,
+        dt: 0.016,
+        ..Default::default()
+    });
+    assert!((ctl.ff_bump - 0.6).abs() < 1e-4, "got {}", ctl.ff_bump);
+    ctl.ff_impact = 0.0;
+    ctl.ff_fade = 0.0;
+    ctl.feedback(super::FfInput {
+        on: true,
+        kmh: 30.0,
+        wheel_bump: 0.8,
+        dt: 0.016,
+        ..Default::default()
+    });
+    assert_eq!(ctl.ff_bump, 0.0);
+}
