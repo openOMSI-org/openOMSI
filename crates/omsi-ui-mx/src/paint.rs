@@ -534,13 +534,16 @@ impl Painter {
 
     /// A line `w` pixels wide with round ends (one shape, its edge faded over a pixel).
     pub fn line(&mut self, a: Vec2, b: Vec2, w: f32, c: Color) {
+        // (no width covers nothing: the fade alone would leave a pixel-wide fringe)
+        if w <= 0.0 {
+            return;
+        }
         let h = self.feather();
         let d = (b - a).try_normalize().unwrap_or(Vec2::X);
         let nrm = Vec2::new(-d.y, d.x);
         let r = w * 0.5;
         let m = quarter_segments((r + h) * self.scale) * 2;
-        let outline = |off: f32| -> Vec<Vec2> {
-            let rr = (r + off).max(0.0);
+        let outline = |rr: f32| -> Vec<Vec2> {
             let mut pts = Vec::with_capacity(2 * (m + 1));
             for (end, sign) in [(b, 1.0f32), (a, -1.0)] {
                 for k in 0..=m {
@@ -550,8 +553,17 @@ impl Painter {
             }
             pts
         };
-        let (inner, outer) = (outline(-h), outline(h));
-        self.fill_feathered((a + b) * 0.5, &inner, &outer, |_| c);
+        let mid = (a + b) * 0.5;
+        if w >= 2.0 * h {
+            let (inner, outer) = (outline(r - h), outline(r + h));
+            self.fill_feathered(mid, &inner, &outer, |_| c);
+        } else {
+            // (thinner than a pixel: a pixel-wide line as strong as the part it covers, as
+            // `rounded_border` draws its hairline, not a full-strength one that adds weight)
+            let k = w / (2.0 * h);
+            let (inner, outer) = (outline(0.0), outline(h));
+            self.fill_feathered(mid, &inner, &outer, |_| c.alpha(k));
+        }
     }
 
     /// A sprite of the atlas with its top left at `at`, tinted `c`.
@@ -1108,6 +1120,45 @@ mod tests {
         let reach = l.verts.iter().map(|v| v.pos[0]).fold(f32::MIN, f32::max);
         assert!((reach - 12.5).abs() < 1e-3);
         assert_eq!(l.verts.len() % 3, 0);
+    }
+
+    #[test]
+    fn a_line_without_width_draws_nothing() {
+        for scale in [1.0, 2.0, 3.0] {
+            let mut p = Painter::with_scale(scale);
+            p.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 0.0, Color::WHITE);
+            p.line(Vec2::ZERO, Vec2::new(10.0, 5.0), -1.0, Color::WHITE);
+            assert!(p.verts.is_empty(), "{scale}x");
+        }
+    }
+
+    #[test]
+    fn a_subpixel_line_scales_its_coverage() {
+        let strongest = |p: &Painter| p.verts.iter().map(|v| v.color[3]).fold(0.0, f32::max);
+        let reach = |p: &Painter| p.verts.iter().map(|v| v.pos[1].abs()).fold(0.0, f32::max);
+        // half a pixel wide: a pixel's line at half strength, no wider than that pixel
+        let mut half = Painter::with_scale(1.0);
+        half.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 0.5, Color::WHITE);
+        assert!((strongest(&half) - 0.5).abs() < 1e-4);
+        assert!((reach(&half) - 0.5).abs() < 1e-4);
+        // a quarter pixel on a 2x screen (0.125 points): a quarter strength
+        let mut quarter = Painter::with_scale(2.0);
+        quarter.line(
+            Vec2::ZERO,
+            Vec2::new(10.0, 0.0),
+            0.125,
+            Color::WHITE.alpha(0.8),
+        );
+        assert!((strongest(&quarter) - 0.2).abs() < 1e-4);
+        assert!((reach(&quarter) - 0.25).abs() < 1e-4);
+        assert_eq!(quarter.verts.len() % 3, 0);
+        // thinner lines are weaker, and a full pixel is solid again
+        let mut tenth = Painter::with_scale(1.0);
+        tenth.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 0.1, Color::WHITE);
+        assert!(strongest(&tenth) < strongest(&half));
+        let mut pixel = Painter::with_scale(1.0);
+        pixel.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 1.0, Color::WHITE);
+        assert_eq!(strongest(&pixel), 1.0);
     }
 
     #[test]
