@@ -221,7 +221,7 @@ pub(super) fn cloud_index(kind: &str) -> Option<usize> {
 pub(super) fn custom_state(app: &App) -> crate::weather_setup::CustomWeather {
     if let Some(mut c) = crate::weather_setup::custom_weather(app.args.weather.as_deref()) {
         // Wetness keeps evolving while driving; never restore an old serialized value just
-        // because another custom field (brightness, humidity, etc.) was edited.
+        // because another custom field (humidity, etc.) was edited.
         c.road_wetness = app.session.wetness;
         return c;
     }
