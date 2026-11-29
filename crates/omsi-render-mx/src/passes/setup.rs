@@ -861,13 +861,8 @@ impl Renderer {
                 );
             }
         }
-        // the lightning goes on for every pipeline (the sound follows it); only the Enhanced one draws it
         if lead_view {
-            self.tone.lightning.seed_once(lighting.day_seed);
-            let storm = crate::lighting::forced_storm()
-                .map_or(lighting.storm, |f| f.0)
-                .clamp(0.0, 1.0);
-            self.tone.flash = self.tone.lightning.step(storm, f.dt);
+            self.step_lightning(lighting, f.dt);
         }
         let probe_redraw = enhanced
             && (lead_view || self.sky.sky_state.is_none())
@@ -878,6 +873,16 @@ impl Renderer {
             self.write_plain_dirt(ro);
         }
         (vp_mat, cu, probe_redraw)
+    }
+
+    /// The lightning goes on for every pipeline (the sound follows it); only the Enhanced one
+    /// draws it.
+    fn step_lightning(&mut self, lighting: &crate::view::Lighting, dt: f32) {
+        self.tone.lightning.seed_once(lighting.day_seed);
+        let storm = crate::lighting::forced_storm()
+            .map_or(lighting.storm, |f| f.0)
+            .clamp(0.0, 1.0);
+        self.tone.flash = self.tone.lightning.step(storm, dt);
     }
 }
 
