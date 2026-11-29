@@ -592,7 +592,7 @@ impl Devices {
                         };
                         if was != now {
                             if let Some(d) = dir(was) {
-                                out.push((name.clone(), HAT_BUTTONS + hat * 4 + d, false));
+                                out.push((name.clone(), None, HAT_BUTTONS + hat * 4 + d, false));
                             }
                             if let Some(d) = dir(now) {
                                 out.push((name, None, HAT_BUTTONS + hat * 4 + d, true));
@@ -631,11 +631,19 @@ impl Devices {
             self.hid_axes = h.read();
         }
         #[cfg(target_os = "macos")]
-        out.extend(self.gc.poll());
+        out.extend(self.gc.poll().into_iter().map(|(n, b, d)| (n, None, b, d)));
         #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
-        self.button_devices.poll(&mut out);
+        {
+            let mut extra = Vec::new();
+            self.button_devices.poll(&mut extra);
+            out.extend(extra.into_iter().map(|(n, b, d)| (n, None, b, d)));
+        }
         #[cfg(windows)]
-        self.poll_xinput(&di_included, &gilrs_edges, &mut out);
+        {
+            let mut extra = Vec::new();
+            self.poll_xinput(&di_included, &gilrs_edges, &mut extra);
+            out.extend(extra.into_iter().map(|(n, b, d)| (n, None, b, d)));
+        }
         out
     }
 
@@ -1608,7 +1616,11 @@ impl Controllers {
     /// DualSense, which DirectInput numbers.
     fn preset_buttons(&mut self) {
         #[allow(unused_mut)]
-        let mut events = std::mem::take(&mut self.devices.pad_buttons);
+        let mut events: Vec<(String, Option<String>, gilrs::Button, Option<usize>, bool)> =
+            std::mem::take(&mut self.devices.pad_buttons)
+                .into_iter()
+                .map(|(name, button, number, down)| (name, None, button, number, down))
+                .collect();
         if !self.pad_presets || self.editing || !self.enabled {
             return;
         }
