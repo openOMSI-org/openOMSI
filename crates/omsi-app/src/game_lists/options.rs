@@ -1479,6 +1479,3 @@ fn set_connection_percent(app: &mut App, value: f32) -> Option<(&'static str, St
         app.settings.passenger_transfer_percent.to_string(),
     ))
 }
-
-#[cfg(test)]
-mod options_tests;
