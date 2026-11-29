@@ -288,23 +288,31 @@ impl Controllers {
         let Some(body) = body else {
             return 0.0;
         };
-        let body_right = body.orientation * glam::Vec3::X;
-        body.wheel_impacts
-            .iter()
-            .filter_map(|hit| {
-                let wheel = body.wheels.get(hit.obstacle)?;
-                if !wheel.steered {
-                    return None;
-                }
-                // `hit.push` points into the obstacle; `-hit.push` pushes the tyre back out.
-                let n = -hit.push;
-                let side = n.dot(body_right).clamp(-1.0, 1.0);
-                let speed = ((hit.speed - 0.04) / 0.8).clamp(0.0, 1.0).sqrt();
-                Some(side * speed)
-            })
-            .sum::<f32>()
-            .clamp(-1.0, 1.0)
+        let steered: Vec<bool> = body.wheels.iter().map(|w| w.steered).collect();
+        curb_kick_for(body.orientation, &steered, &body.wheel_impacts)
     }
+}
+
+pub(super) fn curb_kick_for(
+    orientation: glam::Quat,
+    steered_wheels: &[bool],
+    impacts: &[omsi_sim::rigid::Impact],
+) -> f32 {
+    let body_right = orientation * glam::Vec3::X;
+    impacts
+        .iter()
+        .filter_map(|hit| {
+            if !steered_wheels.get(hit.obstacle).copied().unwrap_or(false) {
+                return None;
+            }
+            // `hit.push` points into the obstacle; `-hit.push` pushes the tyre back out.
+            let n = -hit.push;
+            let side = n.dot(body_right).clamp(-1.0, 1.0);
+            let speed = ((hit.speed - 0.04) / 0.8).clamp(0.0, 1.0).sqrt();
+            Some(side * speed)
+        })
+        .sum::<f32>()
+        .clamp(-1.0, 1.0)
 }
 
 /// One frame's jolt from the compression samples, lead wheels first and coupled axles after

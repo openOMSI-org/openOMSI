@@ -1346,23 +1346,12 @@ fn smooth_asphalt_rumbles_less_than_cobblestone() {
 
 #[test]
 fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
-    use omsi_sim::rigid::{Impact, RigidBody, RigidWheel};
+    use omsi_sim::rigid::Impact;
 
-    let mut body = RigidBody::default();
-    body.wheels = vec![
-        RigidWheel {
-            steered: true,
-            ..Default::default()
-        },
-        RigidWheel {
-            steered: false,
-            ..Default::default()
-        },
-    ];
-    let ctl = super::Controllers::new();
+    let steered = [true, false];
 
     // Rear-wheel-only curb contact does not kick the steering wheel.
-    body.wheel_impacts = vec![Impact {
+    let rear_only = [Impact {
         point: glam::Vec3::ZERO,
         speed: 1.0,
         energy: 0.0,
@@ -1370,10 +1359,13 @@ fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
         broke: false,
         push: glam::Vec3::X,
     }];
-    assert_eq!(ctl.curb_kick(Some(&body)), 0.0);
+    assert_eq!(
+        super::curb_kick_for(glam::Quat::IDENTITY, &steered, &rear_only),
+        0.0
+    );
 
     // Right-side curb at ~3 km/h (0.85 m/s) pushes the front wheel left (negative).
-    body.wheel_impacts = vec![Impact {
+    let mut front_hit = [Impact {
         point: glam::Vec3::ZERO,
         speed: 0.85,
         energy: 0.0,
@@ -1381,15 +1373,15 @@ fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
         broke: false,
         push: glam::Vec3::X,
     }];
-    let right_kick = ctl.curb_kick(Some(&body));
+    let right_kick = super::curb_kick_for(glam::Quat::IDENTITY, &steered, &front_hit);
     assert!(
         right_kick < -0.8,
         "expected strong left kick, got {right_kick}"
     );
 
     // Left-side curb pushes the front wheel right (positive).
-    body.wheel_impacts[0].push = -glam::Vec3::X;
-    let left_kick = ctl.curb_kick(Some(&body));
+    front_hit[0].push = -glam::Vec3::X;
+    let left_kick = super::curb_kick_for(glam::Quat::IDENTITY, &steered, &front_hit);
     assert!(
         left_kick > 0.8,
         "expected strong right kick, got {left_kick}"
