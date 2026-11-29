@@ -45,7 +45,8 @@ impl ClimateStats {
                     temp = Self::read_monthly_values(&mut r, "openomsi_climate.cfg: temperature");
                 }
                 "precipitation" => {
-                    precip = Self::read_monthly_values(&mut r, "openomsi_climate.cfg: precipitation");
+                    precip =
+                        Self::read_monthly_values(&mut r, "openomsi_climate.cfg: precipitation");
                 }
                 _ => {
                     log::warn!("openomsi_climate.cfg: unknown section [{k}] occurred");
