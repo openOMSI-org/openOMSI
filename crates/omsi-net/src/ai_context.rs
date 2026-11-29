@@ -9,7 +9,7 @@ use std::collections::HashMap;
 
 pub const MAGIC: u8 = 0xB7;
 const CHUNK: usize = 1000;
-const HEADER: usize = 124;
+const HEADER: usize = 136;
 const MAX_BYTES: usize = 256 * 1024;
 
 #[derive(Clone, Debug, PartialEq, Default)]
