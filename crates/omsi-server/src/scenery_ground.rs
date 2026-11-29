@@ -3,7 +3,7 @@
 //! The first mesh of a [surface] object is part of OMSI's wheel ground.
 //! Render-only ground layers do not become wheel collision. Static crossings
 //! use their authored deformation field and explicit terrain-hole cutter mesh;
-//! animated and attached objects remain outside this CPU-only path.
+//! first meshes use their authored rest pose; attached objects still require pose resolution.
 
 use crate::surfaces::{SurfaceCounts, raster_overlaps_tile};
 use crate::world::HostWorld;
@@ -56,12 +56,21 @@ impl ScenerySurfaces {
     }
 
     fn parse(def: &SceneryObject) -> SurfaceDef {
-        if def.only_editor || def.tree.is_some() {
+        if def.tree.is_some() || def.is_help_arrow {
             return SurfaceDef::None;
         }
         let Some((sco, model, directory)) = resolved_model(def) else {
             return SurfaceDef::Unsupported;
         };
+        let first = if model.lods.is_empty() {
+            model.meshes.first()
+        } else {
+            model.lod_meshes(0).first()
+        };
+        let invisible_drive = sco.surface && first.is_none() && sco.collision_mesh.is_some();
+        if sco.only_editor && !invisible_drive {
+            return SurfaceDef::None;
+        }
         // The visual host honors terrainhole cutters even on objects that
         // have no renderable ground surface (tunnel mouths, crossing helpers).
         let mut holes = Vec::new();
@@ -76,18 +85,19 @@ impl ScenerySurfaces {
             return SurfaceDef::None;
         }
         let mesh = if surface {
-            let first = if model.lods.is_empty() {
-                model.meshes.first()
+            // Rendered surface objects use their authored first mesh, as in the
+            // graphical ground raster. An invisible surface uses its collision mesh.
+            let original = if let Some(first) = first {
+                load_checked_mesh(&directory, &first.file, true)
+            } else if invisible_drive {
+                let name = sco.collision_mesh.as_deref().unwrap_or_default();
+                load_checked_mesh(&directory, name, true).or_else(|| {
+                    load_checked_mesh(sco.path.parent().unwrap_or(Path::new("")), name, true)
+                })
             } else {
-                model.lod_meshes(0).first()
+                None
             };
-            let Some(first) = first else {
-                return SurfaceDef::Unsupported;
-            };
-            if !first.animations.is_empty() {
-                return SurfaceDef::Unsupported;
-            }
-            let Some(original) = load_checked_mesh(&directory, &first.file, true) else {
+            let Some(original) = original else {
                 return SurfaceDef::Unsupported;
             };
             let mut mesh = (*original).clone();
@@ -317,7 +327,7 @@ impl HostWorld {
             for (&target, surface) in rasters.iter_mut() {
                 if let Some(mesh) = &mesh {
                     if raster_overlaps_tile(mesh, &rotation, pos, target) {
-                        surface.rasterize_kind(mesh, &rotation, pos, target.0, target.1, drivable);
+                        surface.rasterize_kind(mesh, &rotation, pos, target.0, target.1, true);
                         if drivable {
                             surface.add_drive_mesh(mesh, &rotation, pos, target.0, target.1);
                         }
