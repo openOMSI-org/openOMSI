@@ -21,7 +21,7 @@ pub struct Context {
     pub index: i32,
     pub delay: f32,
     /// `omsi_script::SysVar::ALL` order.
-    pub system: [f32; 22],
+    pub system: [f32; 25],
 }
 
 fn string(out: &mut Vec<u8>, s: &str) -> Option<()> {
@@ -164,7 +164,7 @@ impl Receiver {
         let active = r.f32()?;
         let index = i32::from_le_bytes(r.take()?);
         let delay = r.f32()?;
-        let mut system = [0.0; 22];
+        let mut system = [0.0; 25];
         for v in &mut system {
             *v = r.f32()?;
         }
@@ -299,7 +299,7 @@ mod tests {
                 .collect(),
             index: 5,
             delay: -12.5,
-            system: [42.0; 22],
+            system: [42.0; 25],
         }
     }
     #[test]
