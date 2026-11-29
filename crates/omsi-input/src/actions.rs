@@ -290,15 +290,21 @@ mod tests {
             scan_code: 0,
             modifier: 0,
         }];
-        assert!(is_cruise_fallback(&[], KeyCode::Numpad0));
-        assert!(is_cruise_fallback(&unbound, KeyCode::Numpad0));
-        assert!(!is_cruise_fallback(&[], KeyCode::KeyC));
+        assert!(is_cruise_fallback(&[], winit::keyboard::KeyCode::Numpad0));
+        assert!(is_cruise_fallback(
+            &unbound,
+            winit::keyboard::KeyCode::Numpad0
+        ));
+        assert!(!is_cruise_fallback(&[], winit::keyboard::KeyCode::KeyC));
         let bound = vec![omsi_content::KeyBinding {
             action: "CRUISE_CONTROL".into(),
             scan_code: 44,
             modifier: 0,
         }];
-        assert!(!is_cruise_fallback(&bound, KeyCode::Numpad0));
-        assert!(!is_cruise_fallback(&bound, KeyCode::KeyC));
+        assert!(!is_cruise_fallback(
+            &bound,
+            winit::keyboard::KeyCode::Numpad0
+        ));
+        assert!(!is_cruise_fallback(&bound, winit::keyboard::KeyCode::KeyC));
     }
 }
