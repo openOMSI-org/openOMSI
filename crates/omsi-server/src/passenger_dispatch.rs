@@ -354,6 +354,7 @@ impl PassengerDispatch {
     /// Filter a batch of eligible host passenger IDs before PeopleSim hands
     /// them over. `waiting` contains only people waiting at an identified
     /// stop. A person who has no stop still uses the legacy individual claim.
+    #[cfg(test)]
     pub(crate) fn choose(
         &mut self,
         player: u32,
@@ -361,6 +362,18 @@ impl PassengerDispatch {
         waiting: &HashMap<u32, i64>,
         counts: &HashMap<i64, usize>,
         stop_positions: &HashMap<i64, DVec3>,
+    ) -> Vec<u32> {
+        self.choose_with_escrow(player, requests, waiting, counts, stop_positions, true)
+    }
+
+    pub(crate) fn choose_with_escrow(
+        &mut self,
+        player: u32,
+        requests: &[u32],
+        waiting: &HashMap<u32, i64>,
+        counts: &HashMap<i64, usize>,
+        stop_positions: &HashMap<i64, DVec3>,
+        escrow: bool,
     ) -> Vec<u32> {
         let Some(owner) = self.drivers.get(&player) else {
             return Vec::new();
@@ -374,9 +387,13 @@ impl PassengerDispatch {
         // Back-pressure rather than permanent loss: a reconnect storm can
         // leave people waiting for unloaded stops. Do not allocate additional
         // server-owned people while that recovery debt is at its hard limit.
-        let allowance = MAX_ESCROW_PER_PLAYER
-            .saturating_sub(self.escrow.get(&player).map_or(0, HashMap::len))
-            .min(MAX_ORPHANED_RETURNS.saturating_sub(self.orphaned_returns.len()));
+        let allowance = if escrow {
+            MAX_ESCROW_PER_PLAYER
+                .saturating_sub(self.escrow.get(&player).map_or(0, HashMap::len))
+                .min(MAX_ORPHANED_RETURNS.saturating_sub(self.orphaned_returns.len()))
+        } else {
+            MAX_WAITING_PER_TICK
+        };
         if allowance == 0 {
             return Vec::new();
         }
