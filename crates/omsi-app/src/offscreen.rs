@@ -180,7 +180,6 @@ pub(crate) fn run_offscreen(
             }
             // The tick's own latency excludes deliberate pacing.
             run.srv_profiler.tick(t.elapsed());
-            std::thread::sleep(run.real_time.wait(std::time::Instant::now(), run.dt));
             run.srv_metrics.completed(std::time::Instant::now());
         }
         let ms = t.elapsed().as_secs_f64() * 1000.0;
