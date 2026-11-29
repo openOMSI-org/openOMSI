@@ -409,11 +409,15 @@ impl App {
             .as_ref()
             .is_some_and(|p| p.vehicle.ty.program.manual_gearbox())
             && !self.settings.auto_clutch;
+        let combined = self.settings.touch_on_foot_hud_enabled()
+            && self.player.is_some()
+            && self.session.on_foot.is_some()
+            && self.view == "foot";
         let side = if clutch { 300.0 } else { 238.0 };
         // (only where that row is: the free camera and walking have a stick and a few buttons)
         if self.player.is_some()
             && self.photo.is_none()
-            && matches!(self.view.as_str(), "driver" | "outside" | "pax")
+            && (matches!(self.view.as_str(), "driver" | "outside" | "pax") || combined)
         {
             u = u.min(w / (2.0 * (side + 67.0) + 28.0)).max(dpi * 0.7);
         }
@@ -572,6 +576,12 @@ impl App {
         t.top_gap = Some([left_end + 6.0 * u, x - r - 6.0 * u, pad + r * 2.0]);
         if !driving {
             // on foot or the free camera: a stick to walk or fly
+            // (a driving layout leaves its wheel and pedals behind: they must not take a
+            // finger once the stick is back; the combined layout puts them back below)
+            t.wheel_r = 0.0;
+            t.throttle_r = Rect::new(0.0, 0.0, 0.0, 0.0);
+            t.brake_r = Rect::new(0.0, 0.0, 0.0, 0.0);
+            t.clutch_r = Rect::new(0.0, 0.0, 0.0, 0.0);
             t.stick_r = 62.0 * u;
             t.stick_c = Vec2::new(pad + t.stick_r + 10.0 * u, h - pad - t.stick_r - 10.0 * u);
             // on foot, out of the eyes: kneel for a picture from low down (#1148)
@@ -663,7 +673,12 @@ impl App {
         } else {
             t.stick_r = 0.0;
         }
-        if driving {
+        if driving || combined {
+            // (the vehicle's controls sit above the walking row, and smaller, so both
+            // sets fit a phone held across as well as upright)
+            let shift = if combined { 150.0 * u } else { 0.0 };
+            let u = if combined { u * 0.7 } else { u };
+            let h = h - shift;
             let p = self.player.as_ref().unwrap();
             let has = |name: &str| {
                 p.vehicle.ty.program.trigger(name).is_some()
@@ -1055,6 +1070,9 @@ impl App {
             || self.menus.chooser.is_some()
             || self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
         let t = &self.input.touch;
+        // (with the combined On-Foot layout the stick is out as well; a vehicle control
+        // is one that has a layout, not one that happens to be the only layout shown)
+        let vehicle = !t.hidden && t.throttle_r.w > 0.0;
         let role = if let Some(k) = t.button_at(p) {
             Role::Button(k, t.buttons[k].btn)
         } else if let Some(ph) = self.photo.as_ref() {
@@ -1077,27 +1095,24 @@ impl App {
         } else if t.stick_r > 0.0 && p.distance(t.stick_c) <= t.stick_r * 1.3 {
             Role::Stick
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.throttle_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Throttle
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.brake_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Brake
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.clutch_r.w > 0.0
             && t.clutch_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Clutch
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
+            && t.wheel_r > 0.0
             && !t.tilt
             && p.distance(t.wheel_c) <= t.wheel_r * 1.15
         {

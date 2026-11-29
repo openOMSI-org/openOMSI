@@ -133,6 +133,27 @@ fn mobile_door_mode_defaults_and_round_trips() {
     );
 }
 
+#[test]
+fn on_foot_touch_hud_defaults_off_and_round_trips() {
+    assert!(!Settings::default().touch_on_foot_hud);
+    assert!(Settings::from_text("touch_on_foot_hud=1\n").touch_on_foot_hud);
+    assert!(!Settings::from_text("touch_on_foot_hud=nonsense\n").touch_on_foot_hud);
+    let on = Settings {
+        touch_on_foot_hud: true,
+        ..Default::default()
+    };
+    assert!(Settings::from_text(&on.to_text()).touch_on_foot_hud);
+    let mut launcher = omsi_launcher_lib::settings_from_text(None);
+    assert_eq!(launcher["touch_on_foot_hud"], false);
+    launcher["touch_on_foot_hud"] = serde_json::json!(true);
+    let saved = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert!(Settings::from_text(&saved).touch_on_foot_hud);
+    assert_eq!(
+        omsi_launcher_lib::settings_from_text(Some(&saved))["touch_on_foot_hud"],
+        true
+    );
+}
+
 /// DXT/BC on the GPU: on unless the file says off; the launcher and the game start
 /// from the same defaults for the graphics settings.
 #[test]

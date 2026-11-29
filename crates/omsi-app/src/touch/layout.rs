@@ -98,11 +98,15 @@ impl App {
             .as_ref()
             .is_some_and(|p| p.vehicle.ty.program.manual_gearbox())
             && !self.settings.auto_clutch;
+        let on_foot_hud = self.settings.touch_on_foot_hud_enabled()
+            && self.player.is_some()
+            && self.session.on_foot.is_some()
+            && self.view == "foot";
         let side = if clutch { 300.0 } else { 238.0 };
         // (only where that row is: the free camera and walking have a stick and a few buttons)
         if self.player.is_some()
             && self.photo.is_none()
-            && matches!(self.view.as_str(), "driver" | "outside" | "pax")
+            && (matches!(self.view.as_str(), "driver" | "outside" | "pax") || on_foot_hud)
         {
             u = u.min(w / (2.0 * (side + 67.0) + 28.0)).max(dpi * 0.7);
         }
@@ -136,6 +140,11 @@ impl App {
             self.touch_layout_driving(&mut b, w, h, pad, r, u);
         } else {
             self.touch_layout_walking(&mut b, w, h, pad, u, free);
+            if on_foot_hud {
+                // (the walking controls keep the bottom row; the vehicle's sit above them,
+                // smaller so that the two rows fit a phone held across as well)
+                self.touch_layout_driving(&mut b, w, h - 150.0 * u, pad, r, u * 0.7);
+            }
         }
         if free && self.input.touch.panel && !driving {
             self.touch_layout_free_panel(&mut b, w, h, pad, r, u);
@@ -281,6 +290,12 @@ impl App {
         u: f32,
         free: bool,
     ) {
+        // (a driving layout leaves its wheel and pedals behind: they must not take a
+        // finger once the stick is back, unless the combined layout puts them back)
+        self.input.touch.wheel_r = 0.0;
+        self.input.touch.throttle_r = Rect::new(0.0, 0.0, 0.0, 0.0);
+        self.input.touch.brake_r = Rect::new(0.0, 0.0, 0.0, 0.0);
+        self.input.touch.clutch_r = Rect::new(0.0, 0.0, 0.0, 0.0);
         self.input.touch.stick_r = 62.0 * u;
         self.input.touch.stick_c = Vec2::new(
             pad + self.input.touch.stick_r + 10.0 * u,
