@@ -59,6 +59,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
 
+### Fixed
+
+- **The system cursor is used for mouse steering in both settings**: with *Hold the cursor while
+  the mouse steers* on, the drawn cross used to lag a frame behind at a low frame rate. The
+  system's own pointer now shows the steering point at once, kept inside the window, so the
+  setting is only kept for old configurations
+  ([#2863](https://github.com/openOMSI-org/openOMSI/issues/2863)).
+
 ## 0.3.59 - 2026-11-26
 
 ### New and improved

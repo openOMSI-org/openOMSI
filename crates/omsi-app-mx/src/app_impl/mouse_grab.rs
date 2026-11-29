@@ -1,20 +1,21 @@
-//! Mouse steering with the cursor caught: the wheel and the pedals go by the mouse's own
-//! movement, which goes on where the cursor would stop at the edge of the window or of the
-//! screen - the wheel reaches its full lock at any speed. While the mouse steers the cursor
-//! is hidden and held: locked where it stands (macOS, Wayland: the raw movement steers), or
-//! kept in the window and put back in its middle before it reaches an edge (Windows, X11:
-//! the cursor's own movement steers, with the system's pointer speed). It is let go, where
-//! the mouse steers, whenever the cursor is wanted: looking round, a menu, the plugins'
-//! panels, another window.
+//! Mouse steering with the cursor caught: the wheel and the pedals go by where the cursor is,
+//! kept inside the window so the system's own pointer shows the steering point without a
+//! frame's delay (#2863). The full lock is at the window's edges. It is let go, where the mouse
+//! steers, whenever the cursor is wanted: looking round, a menu, the plugins' panels, another
+//! window. `mouse_hold` is kept in the settings for old configurations but no longer hides the
+//! cursor.
 
 use super::*;
 
 /// How the window holds the cursor while the mouse steers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum GrabMode {
-    /// The cursor stands still and hidden; the mouse's raw movement steers.
+    /// The old locked hold (macOS, Wayland), kept for its tests: steering now always shows the
+    /// system cursor (#2863).
+    #[allow(dead_code)]
     Locked,
-    /// The cursor is hidden, kept in the window and put back in its middle before an edge.
+    /// The old warped hold (Windows, X11), likewise kept for its tests.
+    #[allow(dead_code)]
     Warp,
     /// The cursor stays visible and free, by choice or when the system cannot hold it;
     /// its position steers.
@@ -116,7 +117,9 @@ impl MouseGrab {
         self.warp_pending = false;
     }
 
-    /// Held (`mode`) with the cursor put at `centre` (None: it could not be moved).
+    /// Held (`mode`) with the cursor put at `centre` (None: it could not be moved). Only the
+    /// old hold path's tests use it now (#2863).
+    #[allow(dead_code)]
     pub(crate) fn caught(&mut self, mode: GrabMode, centre: Option<(f32, f32)>) {
         self.mode = Some(mode);
         self.held_at = centre;
@@ -132,6 +135,8 @@ impl MouseGrab {
     /// stale until the echo arrives, and only the first real pedal move after it is counted
     /// (#4346). When the move failed the cursor is still where it was, so no echo is awaited
     /// and the next report counts from the last place the system reported, not from `centre`.
+    /// Only the old hold path's tests use this now (#2863).
+    #[allow(dead_code)]
     pub(crate) fn recentred(&mut self, centre: (f32, f32), moved: bool) {
         self.at = Some(centre);
         self.stray = 0;
@@ -239,8 +244,7 @@ impl App {
                 if let Some(win) = self.window.as_ref() {
                     let _ = win.set_cursor_grab(winit::window::CursorGrabMode::None);
                 }
-                if self.input.mouse_grab.mode == Some(GrabMode::Plain) && !self.settings.mouse_hold
-                {
+                if self.input.mouse_grab.mode == Some(GrabMode::Plain) {
                     self.confine_cursor();
                 }
             }
@@ -310,9 +314,10 @@ impl App {
             && !self.input.touch.enabled
             && !omsi_cfg::flags::OMSI_BACKGROUND.is_set()
             && !omsi_cfg::flags::OMSI_HIDDEN_WINDOW.is_set();
-        // (the setting off: the cursor stays the system's crosshair, free and shown - it
-        // shows the point without the frame's delay, #1948 - and its place steers)
-        if want && !self.settings.mouse_hold {
+        // The system's own cursor always shows the steering point, whatever `mouse_hold` says:
+        // a drawn cross lagged a frame behind it at a low frame rate (#2863, #1948). Its
+        // position steers, and the window keeps it inside.
+        if want {
             match self.input.mouse_grab.mode {
                 Some(GrabMode::Plain) => {}
                 Some(mode) => {
@@ -323,10 +328,8 @@ impl App {
             }
             return;
         }
-        match (self.input.mouse_grab.mode, want) {
-            (None, true) => self.catch_cursor(),
-            (Some(mode), false) => self.free_cursor(mode),
-            _ => {}
+        if let Some(mode) = self.input.mouse_grab.mode {
+            self.free_cursor(mode);
         }
     }
 
@@ -335,42 +338,6 @@ impl App {
         if let Some(win) = self.window.as_ref() {
             let _ = win.set_cursor_grab(winit::window::CursorGrabMode::Confined);
         }
-    }
-
-    fn catch_cursor(&mut self) {
-        let (Some(win), Some((w, h))) = (self.window.as_ref(), self.window_size()) else {
-            return;
-        };
-        let g = &mut self.input.mouse_grab;
-        if g.at.is_none() {
-            g.at = Some(self.input.cursor);
-        }
-        // (the cursor into the middle first: a locked cursor stands where it is, and a click
-        // must not land outside the window; on macOS moving it unlocks it, so it is moved
-        // before it is locked)
-        let centre = (w * 0.5, h * 0.5);
-        let warped = win
-            .set_cursor_position(winit::dpi::PhysicalPosition::new(
-                centre.0 as f64,
-                centre.1 as f64,
-            ))
-            .is_ok();
-        let mode = if win
-            .set_cursor_grab(winit::window::CursorGrabMode::Locked)
-            .is_ok()
-        {
-            GrabMode::Locked
-        } else if warped {
-            let _ = win.set_cursor_grab(winit::window::CursorGrabMode::Confined);
-            GrabMode::Warp
-        } else {
-            GrabMode::Plain
-        };
-        if mode != GrabMode::Plain {
-            win.set_cursor_visible(false);
-        }
-        g.caught(mode, warped.then_some(centre));
-        log::info!("mouse steering: cursor held ({mode:?})");
     }
 
     fn free_cursor(&mut self, mode: GrabMode) {
@@ -524,6 +491,30 @@ mod tests {
         g.add((0.0, 0.0), -9000.0, 0.0);
         g.clamp(SIZE, steer_reach(0.0, 1.0));
         assert_eq!(g.at.unwrap().0, 0.0);
+    }
+
+    /// The visible system cursor is the steering point, whether or not `mouse_hold` is on:
+    /// each report is taken at once, with no warp to wait for (#2863).
+    #[test]
+    fn the_plain_cursor_steers_from_its_own_position_without_a_warp() {
+        let mut g = MouseGrab {
+            mode: Some(GrabMode::Plain),
+            ..Default::default()
+        };
+        assert_eq!(
+            g.cursor_at(1200.0, 300.0, (800.0, 450.0), SIZE),
+            CursorStep::Moved { warp: false }
+        );
+        assert_eq!(g.at, Some((1200.0, 300.0)));
+        assert_eq!(g.last, Some((1200.0, 300.0)));
+        assert!(!g.warp_pending);
+        // even when the cursor stands outside the central quarter: no recentring
+        assert_eq!(
+            g.cursor_at(20.0, 880.0, (1200.0, 300.0), SIZE),
+            CursorStep::Moved { warp: false }
+        );
+        assert_eq!(g.at, Some((20.0, 880.0)));
+        assert!(!g.warp_pending);
     }
 
     /// A tablet's pen reports where it stands, wherever the window puts the cursor: after a

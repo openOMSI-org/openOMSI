@@ -273,14 +273,15 @@ OMSI and only the wheel button turns the view. Each view keeps its own direction
 - Above 10 km/h the same hand movement turns the wheels less (a fifth as far at 50 km/h), so the
   wheel feels heavier at speed.
 - For the first second the wheel and pedals ease towards the cursor.
-- While the mouse steers, the cursor is held and a cross shows where it steers. The full lock is
-  reached past the window's edges.
+- While the mouse steers, the system cursor stays visible and shows where it steers at once,
+  without the frame's delay a drawn cross had. The window's edges are the full lock.
 
 The settings for it are in **Settings → Driving** (see
-[Launcher and settings](LAUNCHER.md#driving-settings)): sensitivity, pedal strength, smoothing, whether
-the mouse works the pedals, and whether the cursor is held. With *Hold the cursor* off, the
-system's crosshair is shown and the window's edges are the lock, as in OMSI (Windows and Linux;
-macOS does not let a game keep the cursor in its window). A graphics tablet's pen works this way.
+[Launcher and settings](LAUNCHER.md#driving-settings)): sensitivity, pedal strength, smoothing and
+whether the mouse works the pedals. *Hold the cursor* is kept for old configurations but no longer
+hides the cursor: the system's own crosshair is always shown and kept inside the window (Windows
+and Linux; macOS does not let a game keep the cursor in its window). A graphics tablet's pen works
+this way.
 
 ### The steering keys
 
