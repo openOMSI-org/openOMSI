@@ -557,8 +557,10 @@ impl Renderer {
             seen.at = Some(std::time::Instant::now());
             let info = self.adapter.as_ref().and_then(|a| a.memory_info());
             seen.budget = info.and_then(|m| m.budget_bytes).filter(|b| *b > 0);
-            // (mX reports no usage: the bytes it made are counted below)
-            let used: Option<u64> = None;
+            // (the driver's count where mX has one - DXGI, VK_EXT_memory_budget, Metal - with
+            // the free room in the allocator's blocks; without it only the bytes counted here,
+            // and on a long drive the card filled past the video memory setting)
+            let used = info.and_then(|m| m.usage_bytes).filter(|u| *u > 0);
             seen.take(used, textures + meshes, || self.target_bytes());
         }
         seen.memory(textures, meshes)
