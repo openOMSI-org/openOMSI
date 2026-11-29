@@ -236,7 +236,8 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 if cfg!(target_os = "macos") && key == "fullscreen_resolution" {
                     let cap = app.settings.fullscreen_scene_cap(
                         app.gfx.spanned,
-                        crate::settings::Settings::resolution(),
+                        crate::settings::Settings::resolution()
+                            .filter(|_| app.args.size == crate::cli::DEFAULT_SIZE),
                     );
                     if let Some(r) = app.renderer.as_mut() {
                         r.options.max_scene = cap;
