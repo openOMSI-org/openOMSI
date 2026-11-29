@@ -214,8 +214,9 @@ pub fn apply(
     // All validation has completed, and the following operations cannot
     // fail. No listener, auth hub, asset mount or world network is replaced.
     simulation.traffic.target = if simulated { config.traffic } else { 0 };
-    simulation.traffic.time_scale = config.time_speed;
-    transport.session_mut().clock_speed = config.time_speed;
+    let speed = if config.real_time { 1.0 } else { config.time_speed };
+    simulation.traffic.time_scale = speed;
+    transport.session_mut().clock_speed = speed;
     simulation.people.density = if simulated && config.passengers {
         config.passenger_density.unwrap_or(1.0).clamp(0.0, 3.0)
     } else {
