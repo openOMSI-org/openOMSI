@@ -235,6 +235,24 @@ fn axis_value(raw: i32, (min, max): (i32, i32)) -> f32 {
 }
 
 impl Device {
+    pub fn guid_string(&self) -> String {
+        let g = &self.guid;
+        format!(
+            "{:08x}-{:04x}-{:04x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+            g.data1,
+            g.data2,
+            g.data3,
+            g.data4[0],
+            g.data4[1],
+            g.data4[2],
+            g.data4[3],
+            g.data4[4],
+            g.data4[5],
+            g.data4[6],
+            g.data4[7],
+        )
+    }
+
     fn invalidate(&mut self, events: &mut Vec<(String, usize, bool)>) {
         invalidate_state(&self.name, &mut self.state, &mut self.valid, events);
         self.vib_last = (0, 0);

@@ -411,6 +411,7 @@ fn the_forces_go_to_the_wheel_whichever_steering_device_is_listed_first() {
 fn only_a_connected_force_feedback_wheel_set_up_to_steer_counts_as_the_wheel() {
     let connected = |name: &str, gamepad: bool, ff: bool| Connected {
         name: name.into(),
+        guid: None,
         hardware_id: None,
         axes: vec![(0, 0.0)],
         gamepad,

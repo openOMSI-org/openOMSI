@@ -235,6 +235,7 @@ fn wheel_steering(axis: f32, reversed: bool, flags: i32, deadzone: f32, gain: f3
 #[derive(Debug, Clone)]
 pub struct Connected {
     pub name: String,
+    pub guid: Option<String>,
     pub hardware_id: Option<(u16, u16)>,
     pub axes: Vec<(usize, f32)>,
     pub gamepad: bool,
@@ -642,6 +643,7 @@ impl Devices {
                     .filter(|_| d.is_focused())
                     .map(|d| Connected {
                         name: d.name.clone(),
+                        guid: Some(d.guid_string()),
                         hardware_id: d.hardware_id,
                         axes: d.axes(),
                         // (a DualShock or DualSense: a gamepad, not a joystick nobody set up -
@@ -710,8 +712,17 @@ impl Devices {
                 let buttons = declared_button_count(pad.name());
                 #[cfg(not(any(windows, target_os = "linux")))]
                 let buttons = 0;
+                let uuid = pad.uuid();
+                let guid = (uuid != [0u8; 16]).then(|| {
+                    format!(
+                        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+                        uuid[0], uuid[1], uuid[2], uuid[3], uuid[4], uuid[5], uuid[6], uuid[7],
+                        uuid[8], uuid[9], uuid[10], uuid[11], uuid[12], uuid[13], uuid[14], uuid[15]
+                    )
+                });
                 v.push(Connected {
                     name: pad.name().to_string(),
+                    guid,
                     hardware_id: id,
                     axes: {
                         let mut slots = di_slots(&axes);
@@ -773,6 +784,7 @@ impl Devices {
             if !listed && !v.iter().any(|c| names_match(&c.name, &h.name)) {
                 v.push(Connected {
                     name: h.name.clone(),
+                    guid: None,
                     hardware_id: h.id,
                     axes: di_slots(&h.axes),
                     gamepad: false,
@@ -792,6 +804,7 @@ impl Devices {
             if !v.iter().any(|c| c.name == name) {
                 v.push(Connected {
                     name,
+                    guid: None,
                     hardware_id: None,
                     axes,
                     gamepad: true,
@@ -806,6 +819,7 @@ impl Devices {
             if !v.iter().any(|c| names_match(&c.name, name)) {
                 v.push(Connected {
                     name: name.to_string(),
+                    guid: None,
                     hardware_id: None,
                     axes: Vec::new(),
                     gamepad: false,
@@ -1295,7 +1309,9 @@ fn rumble_scale(cfg: &[DeviceCfg], name: &str) -> f32 {
 
 pub fn wheel_set_up(cfg: &[DeviceCfg], connected: &[Connected]) -> bool {
     connected.iter().any(|c| {
-        !c.gamepad && c.ff_capable && find_device_cfg(cfg, &c.name).is_some_and(DeviceCfg::steers)
+        !c.gamepad
+            && c.ff_capable
+            && find_device_cfg_for(cfg, c.guid.as_deref(), &c.name).is_some_and(DeviceCfg::steers)
     })
 }
 
@@ -1670,7 +1686,12 @@ impl Controllers {
             .connected()
             .into_iter()
             .filter(|c| !off.iter().any(|d| names_match(d, &c.name)))
-            .map(|c| (find_device_cfg(&self.cfg, &c.name), c))
+            .map(|c| {
+                (
+                    find_device_cfg_for(&self.cfg, c.guid.as_deref(), &c.name),
+                    c,
+                )
+            })
             .collect();
         pads.sort_by_key(|(cfg, c)| (cfg.is_none(), cfg.is_none() && !c.ff_capable));
         // (the PlayStation pads nobody set up: read below, with the gamepads)
@@ -2427,10 +2448,37 @@ fn preset_applies(cfg: Option<&DeviceCfg>, number: Option<usize>) -> bool {
 
 /// An exact device name wins over a shorter alias elsewhere in the same OMSI file.
 fn find_device_cfg<'a>(cfg: &'a [DeviceCfg], name: &str) -> Option<&'a DeviceCfg> {
+    find_device_cfg_for(cfg, None, name)
+}
+
+fn find_device_cfg_for<'a>(
+    cfg: &'a [DeviceCfg],
+    guid: Option<&str>,
+    name: &str,
+) -> Option<&'a DeviceCfg> {
+    if let Some(g) = guid.map(str::trim).filter(|g| !g.is_empty())
+        && let Some(found) = cfg.iter().find(|d| {
+            d.guid
+                .as_deref()
+                .is_some_and(|dg| dg.eq_ignore_ascii_case(g))
+        })
+    {
+        return Some(found);
+    }
+    let compatible = |d: &&DeviceCfg| match (&d.guid, guid) {
+        (Some(dg), Some(g)) => dg.eq_ignore_ascii_case(g.trim()),
+        (Some(_), None) => false,
+        (None, _) => true,
+    };
     let exact = normalized_device_name(name);
     cfg.iter()
+        .filter(compatible)
         .find(|d| !exact.is_empty() && normalized_device_name(&d.name) == exact)
-        .or_else(|| cfg.iter().find(|d| names_match(&d.name, name)))
+        .or_else(|| {
+            cfg.iter()
+                .filter(compatible)
+                .find(|d| names_match(&d.name, name))
+        })
 }
 
 #[cfg_attr(not(windows), allow(dead_code))]
