@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A mod's own lights show in Vanilla and Vanilla+ too**: a material with `[matl_glow]` or
+  `[matl_emissive]` (a lamp, an LED, a display a mod lights itself) stayed dark outside Enhanced,
+  and a `[matl_basecolor]` was left out, so such parts were the wrong colour. Vanilla and Vanilla+
+  now lay the material's own light on as a light map (at its full colour, without Enhanced's
+  glow) and take the base colour. Stock content has none of these keywords and looks as before.
 - **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
   no longer left out of the near and close shadow maps when mirror shadows are enabled, because
   mirror pictures read those maps instead of tracing their own rays
