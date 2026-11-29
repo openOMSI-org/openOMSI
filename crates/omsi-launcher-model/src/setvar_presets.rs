@@ -1,4 +1,4 @@
-//! Named sets of bus variables (`setvar`s) saved in the game and switched to later. Both
+﻿//! Named sets of bus variables (`setvar`s) saved in the game and switched to later. Both
 //! graphics front ends use the same file, next to the launcher's own choices. Presets belong
 //! to a bus type; whatever is read back is checked before it can be handed to a bus.
 
@@ -156,7 +156,7 @@ impl Presets {
 
 /// Where the game and the launchers keep the presets (`~/.openomsi`).
 pub fn path() -> std::path::PathBuf {
-    omsi_launcher_core::data_dir().join("setvar_presets.json")
+    omsi_launcher_lib::data_dir().join("setvar_presets.json")
 }
 
 /// What the editor keeps while it is open: the bus's current values, the presets of its type,
