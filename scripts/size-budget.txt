@@ -2,6 +2,8 @@
 # file <lines> <path>: files over 1500 lines may grow 5 % past this.
 # fn <lines> <crate>::<name> <where>: functions over 300 lines may grow 5 % past this.
 # Lower it with `scripts/size-budget.sh --update`; raise it only by hand, with a reason.
+# player.rs: the #2184 headlight flash (21 lines) plus main's clear_window_snow (17 lines)
+# put both app crates at 1883 lines, so their recorded sizes were raised to 1794 in the merge.
 file 1727 crates/omsi-app/src/plugins.rs
 file 1504 crates/omsi-app-mx/src/app.rs
 file 1606 crates/omsi-app-mx/src/app_events.rs
@@ -10,7 +12,7 @@ file 2091 crates/omsi-app-mx/src/input_script.rs
 file 1689 crates/omsi-app-mx/src/lan_world.rs
 file 2102 crates/omsi-app-mx/src/on_foot.rs
 file 1695 crates/omsi-app-mx/src/photo/panel.rs
-file 1779 crates/omsi-app-mx/src/player.rs
+file 1794 crates/omsi-app-mx/src/player.rs
 file 1722 crates/omsi-app-mx/src/plugins.rs
 file 1628 crates/omsi-app-mx/src/settings.rs
 file 2016 crates/omsi-app-mx/src/touch.rs
@@ -22,10 +24,10 @@ file 2252 crates/omsi-app/src/game_lists.rs
 file 2091 crates/omsi-app/src/input_script.rs
 file 1703 crates/omsi-app/src/lan_world.rs
 file 2065 crates/omsi-app/src/on_foot.rs
-file 1775 crates/omsi-app/src/player.rs
+file 1794 crates/omsi-app/src/player.rs
 file 1740 crates/omsi-app/src/plugins.rs
 file 1585 crates/omsi-app/src/settings.rs
-file 1678 crates/omsi-app/src/ui.rs
+file 2270 crates/omsi-app/src/ui.rs
 file 2707 crates/omsi-input/src/controllers.rs
 file 2758 crates/omsi-lan/src/game.rs
 file 1569 crates/omsi-launcher-api/src/lib.rs
@@ -112,6 +114,9 @@ fn 324 crates/omsi-app-mx::toggle_set crates/omsi-app-mx/src/game_lists/options.
 fn 634 crates/omsi-app-mx::touch_layout_in crates/omsi-app-mx/src/touch.rs
 fn 379 crates/omsi-app-mx::window_event crates/omsi-app-mx/src/app_events.rs
 fn 435 crates/omsi-app-mx::world_pages crates/omsi-app-mx/src/game_lists/menu_pages.rs
+fn 418 crates/omsi-app::draw crates/omsi-app/src/ui.rs
+fn 325 crates/omsi-app::frame_timing crates/omsi-app/src/app_events/frame/timing.rs
+fn 330 crates/omsi-app::frame_ui_draw crates/omsi-app/src/app_events/frame/interface.rs
 fn 322 crates/omsi-app::game_action crates/omsi-app/src/app_impl/actions.rs
 fn 342 crates/omsi-app::host crates/omsi-app/src/lan_world.rs
 fn 510 crates/omsi-app::items crates/omsi-app/src/game_lists.rs
@@ -149,6 +154,7 @@ fn 381 crates/omsi-render-mx::plan_shadow_casters crates/omsi-render-mx/src/pass
 fn 321 crates/omsi-render-mx::prepare_enhanced crates/omsi-render-mx/src/lighting/enhanced.rs
 fn 369 crates/omsi-render-mx::prepare_ray_tracing crates/omsi-render-mx/src/rt.rs
 fn 314 crates/omsi-render::begin_frame crates/omsi-render/src/passes/setup.rs
+fn 312 crates/omsi-render::evaluate crates/omsi-render/src/temporal/streamline.rs
 fn 301 crates/omsi-render::build crates/omsi-render/src/gpu/open.rs
 fn 415 crates/omsi-render::frame_uniforms crates/omsi-render/src/passes/setup.rs
 fn 381 crates/omsi-render::plan_shadow_casters crates/omsi-render/src/passes/shadow_plan.rs

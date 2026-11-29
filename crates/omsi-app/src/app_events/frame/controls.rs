@@ -39,6 +39,7 @@ impl App {
         ctl.ff_invert = self.settings.ff_invert;
         ctl.ff_enabled = self.settings.ff_enabled;
         ctl.ff_road = self.settings.ff_road_vib;
+        ctl.ff_impact = self.settings.ff_impact_vib;
         ctl.ff_engine = self.settings.ff_engine_vib;
         ctl.ff_fade = self.settings.ff_fade;
         ctl.steer_gain = if self.settings.wheel_lock >= 45.0 {

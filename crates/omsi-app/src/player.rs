@@ -591,9 +591,26 @@ impl Player {
 
     /// Fire a keyboard action as a script trigger, falling back to the names the stock
     /// scripts use for it. Returns whether any script block ran.
+    pub(crate) fn clear_window_snow(&mut self) {
+        if let Some(wipers) = self.render.window_wipers.as_mut() {
+            wipers.clear_snow();
+        }
+        for trailer in &mut self.trailer_renders {
+            if let Some(wipers) = trailer.window_wipers.as_mut() {
+                wipers.clear_snow();
+            }
+        }
+    }
+
     pub(crate) fn action(&mut self, name: &str, pressed: bool) -> bool {
         if pressed {
             log::info!("action: {name}");
+        }
+        if name.eq_ignore_ascii_case("clear_window_snow") {
+            if pressed {
+                self.clear_window_snow();
+            }
+            return true;
         }
         if name.eq_ignore_ascii_case("blinker_left_toggle")
             || name.eq_ignore_ascii_case("blinker_right_toggle")
