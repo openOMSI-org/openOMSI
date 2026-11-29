@@ -1137,15 +1137,13 @@ impl TrailerPart {
             main.road_dirt_drawn
                 .load(std::sync::atomic::Ordering::Relaxed),
         ) {
-            for &(i, slot, wiped) in &self.props_plan.dirt {
+            for &(i, slot, _) in &self.props_plan.dirt {
                 if let Some(a) = self
                     .mesh_props
                     .get_mut(i)
                     .and_then(|p| p.slot_alpha.get_mut(slot))
                 {
-                    if !wiped {
-                        *a = 0.0;
-                    }
+                    *a = 0.0;
                 }
             }
         }
