@@ -224,6 +224,12 @@ impl PeopleSim {
                                 .unwrap_or([2.5, 7.0, 3.0, 0.0, 0.0, 1.5]);
                         let o = crate::collision::Obb::from_box(tb, t.position, t.heading);
                         let th = t.heading.to_radians();
+                        cars.push(Block {
+                            center: o.center,
+                            half: o.half,
+                            heading: o.heading,
+                            vel: DVec2::new(th.sin(), th.cos()) * c.state.speed as f64,
+                        });
                         blocks.push(Block {
                             center: o.center,
                             half: o.half,
