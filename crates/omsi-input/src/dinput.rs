@@ -171,11 +171,15 @@ fn pov_dirs(pov: u32) -> [bool; 4] {
 /// Releases for everything DirectInput last reported as held. A disappearing device does
 /// not send button-up events, otherwise a shifter, door button or parking brake can stay
 /// pressed in the vehicle script after the hardware is gone.
-fn state_release_events(name: &str, state: &RawState) -> Vec<(String, usize, bool)> {
+fn state_release_events(
+    name: &str,
+    guid: &str,
+    state: &RawState,
+) -> Vec<(String, String, usize, bool)> {
     let mut out = Vec::new();
     for (b, value) in state.buttons.iter().enumerate() {
         if value & 0x80 != 0 {
-            out.push((name.to_string(), b, false));
+            out.push((name.to_string(), guid.to_string(), b, false));
         }
     }
     for (hat, pov) in state.pov.iter().copied().enumerate() {
@@ -183,6 +187,7 @@ fn state_release_events(name: &str, state: &RawState) -> Vec<(String, usize, boo
             if down {
                 out.push((
                     name.to_string(),
+                    guid.to_string(),
                     crate::controllers::HAT_BUTTONS + hat * 4 + dir,
                     false,
                 ));
@@ -194,17 +199,18 @@ fn state_release_events(name: &str, state: &RawState) -> Vec<(String, usize, boo
 
 /// State snapshots have no chronological ordering between buttons. Release old gears
 /// before selecting new ones, even when the new gear has the lower button number.
-fn order_button_events(events: &mut [(String, usize, bool)]) {
-    events.sort_by_key(|(_, _, down)| *down);
+fn order_button_events(events: &mut [(String, String, usize, bool)]) {
+    events.sort_by_key(|(_, _, _, down)| *down);
 }
 
 fn invalidate_state(
     name: &str,
+    guid: &str,
     state: &mut RawState,
     valid: &mut bool,
-    events: &mut Vec<(String, usize, bool)>,
+    events: &mut Vec<(String, String, usize, bool)>,
 ) {
-    events.extend(state_release_events(name, state));
+    events.extend(state_release_events(name, guid, state));
     *state = RawState::default();
     *valid = false;
 }
@@ -253,8 +259,9 @@ impl Device {
         )
     }
 
-    fn invalidate(&mut self, events: &mut Vec<(String, usize, bool)>) {
-        invalidate_state(&self.name, &mut self.state, &mut self.valid, events);
+    fn invalidate(&mut self, events: &mut Vec<(String, String, usize, bool)>) {
+        let guid = self.guid_string();
+        invalidate_state(&self.name, &guid, &mut self.state, &mut self.valid, events);
         self.vib_last = (0, 0);
         self.vib_at = None;
         unsafe {
@@ -305,7 +312,7 @@ pub struct DirectInput {
     /// Retry only failed opens; do not enumerate every healthy wheel on a timer.
     pending_open: Vec<(GUID, String, Instant, u32)>,
     /// Button changes since the last `poll`: (device, button, down).
-    pub events: Vec<(String, usize, bool)>,
+    pub events: Vec<(String, String, usize, bool)>,
     last_force: Instant,
 }
 
@@ -860,7 +867,9 @@ impl DirectInput {
                         let _ = e.Start(1, 0);
                     }
                 } else {
-                    self.events.extend(state_release_events(&d.name, &d.state));
+                    let guid = d.guid_string();
+                    self.events
+                        .extend(state_release_events(&d.name, &guid, &d.state));
                     d.state = RawState::default();
                     d.valid = false;
                     d.read_failures = 0;
@@ -1352,10 +1361,11 @@ impl DirectInput {
             d.retry_at = None;
             d.read_failures = 0;
             d.valid = true;
+            let guid = d.guid_string();
             for b in 0..128 {
                 let (was, now) = (d.state.buttons[b] & 0x80 != 0, s.buttons[b] & 0x80 != 0);
                 if was != now {
-                    self.events.push((d.name.clone(), b, now));
+                    self.events.push((d.name.clone(), guid.clone(), b, now));
                 }
             }
             // the hat switches as buttons after the 128 (up, right, down, left of each): the
@@ -1366,6 +1376,7 @@ impl DirectInput {
                     if was[dir] != now[dir] {
                         self.events.push((
                             d.name.clone(),
+                            guid.clone(),
                             crate::controllers::HAT_BUTTONS + k * 4 + dir,
                             now[dir],
                         ));

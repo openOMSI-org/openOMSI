@@ -465,7 +465,14 @@ impl Devices {
     /// Read the devices; the buttons pressed (true) and let go since the last call:
     /// (device, button number from 0, as DirectInput and `gamectrler.cfg` count them).
     pub fn poll(&mut self) -> Vec<(String, usize, bool)> {
-        let mut out = Vec::new();
+        self.poll_events()
+            .into_iter()
+            .map(|(n, _, b, d)| (n, b, d))
+            .collect()
+    }
+
+    pub fn poll_events(&mut self) -> Vec<(String, Option<String>, usize, bool)> {
+        let mut out: Vec<(String, Option<String>, usize, bool)> = Vec::new();
         self.pad_buttons.clear();
         let di = self.direct_input();
         #[cfg(windows)]
@@ -545,7 +552,7 @@ impl Devices {
                             if track_xinput {
                                 gilrs_edges.push((name.clone(), n, down));
                             }
-                            out.push((name, n, down));
+                            out.push((name, None, n, down));
                         }
                     }
                     // (the hat switches: a wheel rim's, a gamepad's D-pad - on macOS and Linux
@@ -588,7 +595,7 @@ impl Devices {
                                 out.push((name.clone(), HAT_BUTTONS + hat * 4 + d, false));
                             }
                             if let Some(d) = dir(now) {
-                                out.push((name, HAT_BUTTONS + hat * 4 + d, true));
+                                out.push((name, None, HAT_BUTTONS + hat * 4 + d, true));
                             }
                         }
                     }
@@ -600,19 +607,24 @@ impl Devices {
         if let Some(d) = self.di.as_mut() {
             let gilrs = self.gilrs.as_ref();
             d.poll();
-            out.extend(d.events.drain(..).filter(|(name, ..)| {
-                d.devices
-                    .iter()
-                    .find(|dev| &dev.name == name)
-                    .map_or(true, |dev| {
-                        include_di_device(
-                            &dev.name,
-                            dev.ff_capable(),
-                            dev.is_xinput_path(),
-                            matched_system_pad(gilrs, &dev.name, dev.hardware_id),
-                        )
+            out.extend(
+                d.events
+                    .drain(..)
+                    .filter(|(name, guid, ..)| {
+                        d.devices
+                            .iter()
+                            .find(|dev| dev.guid_string() == *guid || &dev.name == name)
+                            .map_or(true, |dev| {
+                                include_di_device(
+                                    &dev.name,
+                                    dev.ff_capable(),
+                                    dev.is_xinput_path(),
+                                    matched_system_pad(gilrs, &dev.name, dev.hardware_id),
+                                )
+                            })
                     })
-            }));
+                    .map(|(name, guid, b, down)| (name, Some(guid), b, down)),
+            );
         }
         #[cfg(target_os = "macos")]
         if let Some(h) = self.hid.as_mut() {
@@ -1354,6 +1366,7 @@ pub struct Controllers {
     held: HeldButtons,
     editing: bool,
     pub raw_buttons: Vec<(String, usize, bool)>,
+    raw_button_guids: Vec<Option<String>>,
     pub enabled: bool,
     /// The settings' dead zone round the centre of a set-up device's axes (0..0.3).
     pub deadzone: f32,
@@ -1473,6 +1486,7 @@ impl Controllers {
             self.steer = None;
             self.held.release_momentary(&mut self.actions);
             self.raw_buttons.clear();
+            self.raw_button_guids.clear();
             self.ff_source_logged = None;
         }
     }
@@ -1535,6 +1549,7 @@ impl Controllers {
             held: HeldButtons::default(),
             editing: false,
             raw_buttons: Vec::new(),
+            raw_button_guids: Vec::new(),
             repeating: Vec::new(),
             deadzone: 0.0,
             zones: Zones::default(),
@@ -1607,8 +1622,8 @@ impl Controllers {
         }
         let connected = self.devices.connected();
         #[cfg(windows)]
-        for (name, n, down) in &self.raw_buttons {
-            let conn = find_connected(&connected, name);
+        for ((name, n, down), guid) in self.raw_buttons.iter().zip(&self.raw_button_guids) {
+            let conn = find_connected_for(&connected, guid.as_deref(), name);
             let sony = conn.is_some_and(|c| c.gamepad && sony_pad(&c.name, c.hardware_id));
             let xbox = conn
                 .is_some_and(|c| c.gamepad && xbox_direct_input_pad(c.hardware_id, c.ff_capable));
@@ -1620,17 +1635,23 @@ impl Controllers {
                 None
             };
             if let Some(b) = btn {
-                events.push((name.clone(), b, Some(*n), *down));
+                events.push((name.clone(), guid.clone(), b, Some(*n), *down));
             }
         }
-        for (name, button, number, down) in events {
+        for (name, guid, button, number, down) in events {
             let Some(action) = gamepad_profile::default_action(button) else {
                 continue;
             };
-            if self.off(&name) || !find_connected(&connected, &name).is_some_and(|c| c.gamepad) {
+            if self.off(&name)
+                || !find_connected_for(&connected, guid.as_deref(), &name)
+                    .is_some_and(|c| c.gamepad)
+            {
                 continue;
             }
-            if !preset_applies(find_device_cfg(&self.cfg, &name), number) {
+            if !preset_applies(
+                find_device_cfg_for(&self.cfg, guid.as_deref(), &name),
+                number,
+            ) {
                 continue;
             }
             self.actions.push((action.to_string(), down));
@@ -1640,7 +1661,13 @@ impl Controllers {
     /// Read the devices: the analog controls, and the button actions into `actions`.
     pub fn poll(&mut self) -> Analog {
         let mut out = Analog::default();
-        self.raw_buttons = self.devices.poll();
+        let polled = self.devices.poll_events();
+        self.raw_buttons.clear();
+        self.raw_button_guids.clear();
+        for (name, guid, b, down) in polled {
+            self.raw_buttons.push((name, b, down));
+            self.raw_button_guids.push(guid);
+        }
         if omsi_cfg::flags::OMSI_DEBUG_PAD.is_set() {
             for (name, n, down) in &self.raw_buttons {
                 log::info!(
@@ -1655,18 +1682,25 @@ impl Controllers {
                 );
             }
         }
-        for (name, n, down) in &self.raw_buttons {
+        for ((name, n, down), guid) in self.raw_buttons.iter().zip(&self.raw_button_guids) {
             if self.editing {
                 // (a switch put in on a device that is off, or with the controllers off,
                 // works nothing once the menu closes either)
                 let live = self.enabled && !self.off(name);
-                self.held.while_editing(&self.cfg, name, *n, *down, live);
+                self.held
+                    .while_editing(&self.cfg, guid.as_deref(), name, *n, *down, live);
             }
             if self.editing || !self.enabled || self.off(name) {
                 continue;
             }
-            self.held
-                .event(&self.cfg, name, *n, *down, &mut self.actions);
+            self.held.event(
+                &self.cfg,
+                guid.as_deref(),
+                name,
+                *n,
+                *down,
+                &mut self.actions,
+            );
         }
         self.repeating = if self.editing || !self.enabled || !self.focused {
             Vec::new()
@@ -2426,6 +2460,23 @@ pub fn names_match(a: &str, b: &str) -> bool {
 /// gilrs lists too, as a plain "Controller" with no axis or button at all (see
 /// `mac_game_controller`), and that name is a substring of (so fuzzy-matches) this device's.
 pub fn find_connected<'a>(connected: &'a [Connected], name: &str) -> Option<&'a Connected> {
+    find_connected_for(connected, None, name)
+}
+
+pub fn find_connected_for<'a>(
+    connected: &'a [Connected],
+    guid: Option<&str>,
+    name: &str,
+) -> Option<&'a Connected> {
+    if let Some(g) = guid.map(str::trim).filter(|g| !g.is_empty())
+        && let Some(found) = connected.iter().find(|c| {
+            c.guid
+                .as_deref()
+                .is_some_and(|cg| cg.eq_ignore_ascii_case(g))
+        })
+    {
+        return Some(found);
+    }
     connected
         .iter()
         .find(|c| c.name == name)
