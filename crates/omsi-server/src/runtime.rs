@@ -1039,6 +1039,7 @@ fn run(
     let mut keys = keys;
     let mut active_keys = keys.clone();
     let mut clock = initial_time;
+    let mut last_authoritative = initial_time;
     let mut weather_state = crate::weather::NativeWeather::new(
         cfg.metar_sync.then(|| cfg.metar_station.clone()),
         weather.unwrap_or_default(),
@@ -1090,6 +1091,9 @@ fn run(
             crate::clock::correct_real_time(&mut calendar, clock, &mut admin_state);
         }
         let authoritative = clock + admin_state.shift;
+        let expected = last_authoritative + f64::from(FIXED_DT) * net.session().clock_speed;
+        let (_, clock_jump) = crate::clock::follow_server_clock(expected, authoritative);
+        last_authoritative = authoritative;
         // Date and time-of-day on the wire must roll over with the world clock;
         // ScheduleSim still sees the continuous elapsed-day timeline.
         sim_clock = calendar.at(authoritative).clone();
@@ -1148,18 +1152,27 @@ fn run(
                 advance_native_ai_population(&mut sim, &mut population, &sim_clock)
             });
         }
+        if clock_jump.is_some() {
+            if let Some(timetable) = schedule.as_mut() {
+                timetable.restart(&mut sim.traffic, authoritative);
+                if live_cfg.passengers {
+                    sim.people.due_dests = Some(timetable.sim.due_destinations(authoritative));
+                    sim.people.due_at = authoritative;
+                }
+            }
+        }
         // Match LAN clock shifts; TrafficSim advances day_time inside step.
         sim.traffic.day_time = authoritative - f64::from(FIXED_DT) * sim.traffic.time_scale;
         profile(&mut profiler, "simulation", || sim.step(FIXED_DT));
         if let Some(ref mut timetable) = schedule {
-            if n % 60 == 0 {
+            if n % 60 == 0 || clock_jump.is_some() {
                 profile(&mut profiler, "timetable", || {
                     timetable.tick(root, &sim.world, &mut sim.traffic, &sim_clock, 1.0)
                 });
             }
             // Keep passenger stop demand in sync with Chrono when the
             // simulation clock is accelerated by time_speed.
-            if live_cfg.passengers && n % 60 == 0 {
+            if live_cfg.passengers && (n % 60 == 0 || clock_jump.is_some()) {
                 sim.people.due_dests = Some(timetable.sim.due_destinations(authoritative));
                 sim.people.due_at = authoritative;
             }
