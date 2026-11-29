@@ -418,6 +418,9 @@ impl LanSession {
         self.connected = false;
         self.peers.clear();
         self.reset_peer_sync(1);
+        self.vars_in.clear();
+        self.schemas_in.clear();
+        self.cars_in.clear();
         self.sounds = sounds::Sync::default();
         self.var_receiver = vars::VarReceiver::default();
         self.schema_receiver = vars::VarReceiver::default();
