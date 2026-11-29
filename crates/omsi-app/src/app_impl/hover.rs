@@ -302,6 +302,14 @@ pub(crate) fn sight_extent(
     Some((tx as f64, ty as f64))
 }
 
+fn hud_size_in_viewport(v: [f32; 4]) -> (f32, f32) {
+    (v[2], v[3])
+}
+
+fn hud_cursor_in_viewport(cursor: (f32, f32), v: [f32; 4]) -> (f32, f32) {
+    (cursor.0 - v[0], cursor.1 - v[1])
+}
+
 /// The HUD's width and height in the window (`App::hud_size`).
 pub(crate) fn hud_size(settings: &settings::Settings, gfx: &GfxState) -> (f32, f32) {
     let v = gfx
@@ -309,7 +317,7 @@ pub(crate) fn hud_size(settings: &settings::Settings, gfx: &GfxState) -> (f32, f
         .as_ref()
         .map(|s| settings.hud_viewport((s.config.width, s.config.height)))
         .unwrap_or([0.0, 0.0, 1.0, 1.0]);
-    (v[2], v[3])
+    hud_size_in_viewport(v)
 }
 
 /// The cursor in the HUD's frame (`App::hud_cursor`).
@@ -318,10 +326,36 @@ pub(crate) fn hud_cursor(
     gfx: &GfxState,
     input: &InputState,
 ) -> (f32, f32) {
-    let x = gfx
+    let v = gfx
         .surface
         .as_ref()
-        .map(|s| settings.hud_viewport((s.config.width, s.config.height))[0])
-        .unwrap_or(0.0);
-    (input.cursor.0 - x, input.cursor.1)
+        .map(|s| settings.hud_viewport((s.config.width, s.config.height)))
+        .unwrap_or([0.0, 0.0, 0.0, 0.0]);
+    hud_cursor_in_viewport(input.cursor, v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hud_cursor_matches_the_drawn_ultrawide_viewport() {
+        let s = settings::Settings::from_text("hud_safe_area=1\n");
+        let v = s.hud_viewport((3440, 1440));
+        if crate::platform::MOBILE {
+            assert_eq!(v, [0.0, 0.0, 3440.0, 1440.0]);
+        } else {
+            assert_eq!(v, [440.0, 0.0, 2560.0, 1440.0]);
+            assert_eq!(hud_size_in_viewport(v), (2560.0, 1440.0));
+        }
+        // a point 123 px into the drawn HUD is 123 px into it for hit-testing too
+        assert_eq!(
+            hud_cursor_in_viewport((v[0] + 123.0, v[1] + 77.0), v),
+            (123.0, 77.0)
+        );
+        // by default the interface is edge to edge, so the cursor is not shifted
+        let full = settings::Settings::from_text("").hud_viewport((3440, 1440));
+        assert_eq!(full, [0.0, 0.0, 3440.0, 1440.0]);
+        assert_eq!(hud_cursor_in_viewport((123.0, 77.0), full), (123.0, 77.0));
+    }
 }

@@ -734,6 +734,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "software_cursor" => s.software_cursor,
         "triple_screen" => s.triple.enabled,
         "triple_hud_center" => s.triple_hud_center,
+        "hud_safe_area" => s.hud_safe_area,
         "triple_span" => s.triple_span,
         "vr" => s.vr,
         "vr_desktop_mirror" => s.vr_desktop_mirror,
@@ -1276,6 +1277,10 @@ fn toggle_set_graphics_and_controls(
         "triple_hud_center" => {
             app.settings.triple_hud_center = on;
             Some(("triple_hud_center", bit))
+        }
+        "hud_safe_area" => {
+            app.settings.hud_safe_area = on;
+            Some(("hud_safe_area", bit))
         }
         "triple_span" => {
             app.settings.triple_span = on;
