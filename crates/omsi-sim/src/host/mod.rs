@@ -700,14 +700,17 @@ impl Host for VehicleHost {
                 };
                 self.wind = (unit * spd).extend(self.wind.z);
             }
+            // The reader uses `x.atan2(y)`, so the axes are positive here. Negating them
+            // made every applied AI wind direction the opposite of the one sent.
             SysVar::WindDir => {
                 let spd = self.wind.truncate().length();
                 let rad = value.to_radians();
-                self.wind = glam::Vec3::new(-rad.sin() * spd, -rad.cos() * spd, self.wind.z);
+                self.wind = glam::Vec3::new(rad.sin() * spd, rad.cos() * spd, self.wind.z);
             }
-            SysVar::DirectionalLight => {
-                self.sun_alt = value.clamp(0.0, 1.0).asin().to_degrees();
-            }
+            // Derived from `sun_alt`, which is authoritative: the app refreshes it every
+            // frame and sends it in the same snapshot. Writing a clamped, lossy sine back
+            // would corrupt night altitudes and round-trip even daytime values.
+            SysVar::DirectionalLight => {}
         }
     }
 
@@ -963,6 +966,27 @@ mod tests {
             let got = stacks.pop();
             assert!((got - expected).abs() < 1e-4, "{cb}: {got} != {expected}");
         }
+    }
+
+    #[test]
+    fn applying_system_values_keeps_sun_altitude_and_wind_direction() {
+        let mut host = VehicleHost::default();
+        host.wind = glam::Vec3::new(10.0, 0.0, 3.0);
+        host.sun_alt = -10.0;
+        let values = host.system_values();
+        host.apply_ai_system_values(&values);
+        assert_eq!(host.sun_alt, -10.0);
+        assert_eq!(host.system_values(), values);
+
+        let mut ai = VehicleHost::default();
+        ai.apply_ai_system_values(&values);
+        assert_eq!(ai.sun_alt, -10.0);
+        assert_eq!(ai.wind.z, 3.0);
+        assert!((ai.read_sys_var(SysVar::WindSpd) - 36.0).abs() < 1e-4);
+        assert!((ai.read_sys_var(SysVar::WindDir) - 90.0).abs() < 1e-4);
+
+        Host::set_sys_var(&mut ai, SysVar::DirectionalLight, 0.5);
+        assert_eq!(ai.sun_alt, -10.0);
     }
 
     #[test]
