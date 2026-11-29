@@ -230,7 +230,7 @@ impl ClaimQueue {
     ) -> usize {
         let due = self.take_due(requested, now);
         if !due.is_empty() {
-            lan.claim(&due);
+            lan.claim_with_escrow(&due);
         }
         due.len()
     }
