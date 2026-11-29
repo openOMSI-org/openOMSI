@@ -35,7 +35,7 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
             if let Ok(mut f) = file {
                 let _ = writeln!(f, "[daily_precip]").map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}"));
                 for c in cache {
-                    let _ = writeln!(f, "{}", c).map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot write the value {c}: {e}"));;
+                    let _ = writeln!(f, "{}", c).map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot write the value {c}: {e}"));
                 }
                 let _ = f.flush().map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot flush: {e}"));
             }

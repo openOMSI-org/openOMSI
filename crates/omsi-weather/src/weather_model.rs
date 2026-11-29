@@ -104,7 +104,7 @@ pub struct WeatherModel {
     /// given day
     pub climate_stats: Option<ClimateStats>,
     /// Optional: cached daily precipitation values
-    pub climate_cache: Option<[f32; 366]>
+    pub climate_cache: Option<[f32; 366]>,
 }
 
 /// What the renderer takes from the model besides the `.owt` values.
@@ -392,6 +392,7 @@ impl WeatherModel {
     /// for DOY 1-366; the leap day is averaged over the leap years it falls in alone). The
     /// climate file gives what the weather service measures; this gives what the model's
     /// own synoptics, fronts and snow actually produce, which is what the eye will see.
+    /// The data are smoothed out to avoid "jagged" results.
     pub fn mean_daily_precipitation(
         clock: &omsi_sim::SimClock,
         stats: &ClimateStats,
@@ -423,7 +424,15 @@ impl WeatherModel {
                 sums[i] *= 24.0;
             }
         }
-        sums
+        let mut result = sums;
+        for i in 0..366 {
+            result[i] = 0.1 * sums[(i + 364) % 366]
+                + 0.2 * sums[(i + 365) % 366]
+                + 0.4 * sums[i]
+                + 0.2 * sums[(i + 1) % 366]
+                + 0.1 * sums[(i + 2) % 366];
+        }
+        result
     }
 
     /// A model for the clock at `place`, spun up over the three weeks before it so that what
@@ -433,16 +442,18 @@ impl WeatherModel {
         clock: &omsi_sim::SimClock,
         place: &omsi_sim::daylight::SunPlace,
         climate_stats: &Option<ClimateStats>,
-        climate_cache: &Option<[f32; 366]>
+        climate_cache: &Option<[f32; 366]>,
     ) -> WeatherModel {
         let solar = place.solar_hours(clock);
         let hours = (clock.day_of_year - 1) as f64 * 24.0 + solar;
         let year_seed = (clock.year.rem_euclid(100_000) as u32).wrapping_mul(2_654_435_761);
         let is_leap = omsi_sim::clock::days_in_year(clock.year) == 366;
-        let climate_cache = climate_cache.map(|c| if let Some(s) = climate_stats {
-            WeatherModel::mean_daily_precipitation(clock, s)
-        } else {
-            c
+        let climate_cache = climate_cache.map(|c| {
+            if let Some(s) = climate_stats {
+                WeatherModel::mean_daily_precipitation(clock, s)
+            } else {
+                c
+            }
         });
         let mut m = WeatherModel {
             hours: hours - SPIN_UP_HOURS,
@@ -643,7 +654,8 @@ impl WeatherModel {
         self.precip_unscaled = self.precip_unscaled.clamp(0.0, 1.0);
         self.precip = self.precip_unscaled;
         if let Some(c) = self.climate_cache {
-            let scaling_factor = (self.climate_precip(doy) / c[doy.clamp(1.0, 366.0) as usize - 1]).clamp(0.0, 100.0);
+            let scaling_factor = (self.climate_precip(doy) / c[doy.clamp(1.0, 366.0) as usize - 1])
+                .clamp(0.0, 100.0);
             self.scale_precip(scaling_factor);
         }
         // (it falls as snow up to about 1.5 °C at the ground: the flakes melt on the way
@@ -1206,7 +1218,9 @@ mod report {
                 time: 0.0,
                 ..Default::default()
             };
-            let climate_cache = climate_stats.clone().map(|s| WeatherModel::mean_daily_precipitation(&clock, &s));
+            let climate_cache = climate_stats
+                .clone()
+                .map(|s| WeatherModel::mean_daily_precipitation(&clock, &s));
             let mut m = WeatherModel::new(&clock, place, climate_stats, &climate_cache);
             let mut stats = [0.0f32; 7];
             let mut snow_days = 0;
