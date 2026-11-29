@@ -1050,6 +1050,7 @@ impl Renderer {
         if !self.frame_hooks(scene, &env, with_overlays) {
             return;
         }
+        self.evict_idle_targets();
         // OMSI_GPU_TIMERS: GPU time per pass, one frame at a time
         self.collect_gpu_timers();
         let timer_view = view_index(with_overlays, projection.is_some(), second_eye);
