@@ -364,7 +364,7 @@ impl TrafficSim {
     /// May car `i` move over into `lane` at `s` as far as the vehicles the AI does not
     /// drive are concerned? They do not brake for it: nothing of theirs beside it, room
     /// ahead, and one coming up from behind far enough back to stay there without braking
-    /// hard (its speed over a second and a fifth, and the closing speed at a gentle 1.5 m/sÂ˛).
+    /// hard (its speed over a second and a fifth, and the closing speed at a gentle 1.5 m/s²).
     pub fn players_let_in(&self, i: usize, lane: usize, s: f32) -> bool {
         if self.player.is_none() && self.others_now.is_empty() {
             return true;
@@ -550,15 +550,16 @@ impl TrafficSim {
     /// Pull out round something that has stopped in front (a bus at its stop, a car that
     /// gave up, the player standing in the lane): a car held for a few seconds behind a
     /// standing obstacle within 25 m moves to a free neighbouring lane - left first, then
-    /// right. `yield_out` says the player's bus is indicating out of its stop just ahead:
-    /// the move is made at once, without waiting to get stuck. With nowhere to go it waits,
-    /// like everybody else in a jam.
+    /// right. `yield_out_gap` is the gap to the player's bus indicating out of its stop (and
+    /// that bus is the lead): the move is made at once, without waiting to get stuck, and
+    /// the distance is measured to the bus, not to some other car in between. With nowhere
+    /// to go it waits, like everybody else in a jam.
     pub fn plan_bypass(
         &mut self,
         i: usize,
         lead: LeadOf,
         standing: bool,
-        yield_out: bool,
+        yield_out_gap: Option<f32>,
         ts: &TickScene,
     ) {
         let by_lane = &ts.by_lane;
@@ -596,7 +597,7 @@ impl TrafficSim {
         let st = &self.cars[i].state;
         // a signalling bus is a reason to move over at once; otherwise the driver first
         // waits for the obstacle to turn out to be a lasting one
-        let ready = yield_out || (stuck >= 4.0 && standing);
+        let ready = yield_out_gap.is_some() || (stuck >= 4.0 && standing);
         if st.change.is_some()
             || self.cars[i].is_rail()
             || st.change_cooldown > 0.0
@@ -606,8 +607,10 @@ impl TrafficSim {
         {
             return;
         }
-        let Some(d) = gap else { return };
-        if d > (if yield_out {
+        let Some(d) = yield_out_gap.or(gap) else {
+            return;
+        };
+        if d > (if yield_out_gap.is_some() {
             Self::YIELD_OUT_LOOK
         } else {
             25.0
@@ -890,7 +893,7 @@ impl TrafficSim {
         let until_d = real + obstacle_len + st.front + st.rear + 2.0;
         // Room to get back in, and to stop there if need be: nothing standing (or stopping)
         // just past the obstacle, no red light close after it. (A car that had passed at speed
-        // came back in behind one braking for a red light and braked at 4.5 m/sÂ˛.)
+        // came back in behind one braking for a red light and braked at 4.5 m/s².)
         let merge_at = st.front + real + obstacle_len;
         let v_cap =
             ((lane.speed_limit_kmh * st.desire).min(st.max_speed_kmh) / 3.6).clamp(4.0, 14.0);
@@ -1179,7 +1182,7 @@ impl TrafficSim {
                     let h = car.vehicle.heading.to_radians();
                     let d = o.center - car.vehicle.position.truncate();
                     let turned = (o.heading.to_degrees() - car.vehicle.heading + 540.0).rem_euclid(360.0) - 180.0;
-                    format!("box {:+.2} m right, {:.2} m ahead, turned {turned:+.1}Â°, half {:.2} x {:.2}", d.x * h.cos() - d.y * h.sin(), d.x * h.sin() + d.y * h.cos(), o.half.x, o.half.y)
+                    format!("box {:+.2} m right, {:.2} m ahead, turned {turned:+.1}°, half {:.2} x {:.2}", d.x * h.cos() - d.y * h.sin(), d.x * h.sin() + d.y * h.cos(), o.half.x, o.half.y)
                 });
                 log::info!(
                     "t={:.1}: car {} cannot steer out round the obstacle {real:.2} m ahead (best clearance {best_seen:.2} m, room {:.2} m, oncoming lane {side:.2} m over, lateral {:.2}): {}; S-curves {}",
