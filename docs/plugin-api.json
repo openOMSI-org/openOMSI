@@ -165,6 +165,27 @@
       "permission": "vehicle_write"
     },
     {
+      "name": "bus.change",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The player drives another bus: `file` a vehicle file under the game folder (`Vehicles/MAN_SD200/MAN_SD77.bus`, as `game.vehicles` lists them), in paint `paint` if given. It is loaded in the background and takes the current bus's place.",
+      "params": [
+        {
+          "name": "file",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "paint",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "vehicle_write"
+    },
+    {
       "name": "bus.controls",
       "group": "vehicle",
       "since": "0.2.22",
@@ -383,6 +404,27 @@
       "permission": null
     },
     {
+      "name": "bus.hold_controls",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "Holds the player's bus's pedals and steering for `seconds` (default 0.5; call it again each frame to keep driving): `{throttle, brake, clutch, steering}`, pedals 0 to 1, steering -1 (left) to 1 (right); a key left out stays the driver's. An autopilot, a driving school, a remote control. `bus.release_controls()` lets go.",
+      "params": [
+        {
+          "name": "controls",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
       "name": "bus.horn",
       "group": "vehicle",
       "since": "0.2.22",
@@ -562,6 +604,32 @@
       "permission": "vehicle_write"
     },
     {
+      "name": "bus.push",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "Adds `{x, y, z}` m/s to the player's bus's speed in the map's frame at once: a shove, a gust, a ramp.",
+      "params": [
+        {
+          "name": "dv",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.release_controls",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The driver has the pedals and the steering again.",
+      "params": [],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
       "name": "bus.retarder",
       "group": "vehicle",
       "since": "0.2.22",
@@ -592,6 +660,22 @@
       "permission": null
     },
     {
+      "name": "bus.service",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "A workshop service for the player's bus at once: `\"refuel\"` (fills the tank, or charges the battery, as its scripts do; gives the tank's content), `\"wash\"` (gives the dirt left) or `\"repair\"` (every damage; gives 1). `nil` when the bus has no such service.",
+      "params": [
+        {
+          "name": "what",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "number or nil",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
       "name": "bus.set_cruise",
       "group": "vehicle",
       "since": "0.3.55",
@@ -616,6 +700,22 @@
         {
           "name": "index",
           "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.set_dirt",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "How dirty the player's bus is, 0 (clean) to 1.",
+      "params": [
+        {
+          "name": "dirt",
+          "type": "number",
           "optional": false
         }
       ],
@@ -684,6 +784,27 @@
         }
       ],
       "returns": "integer",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.set_velocity",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "Sets how the player's bus moves from this step on: `velocity` `{x, y, z}` in m/s in the map's frame (x east, y north, z up), and with `spin` `{pitch, roll, yaw}` its turning in rad/s about its own axes. Launch it, stop it dead, make it jump. `false` when the bus has no such physics.",
+      "params": [
+        {
+          "name": "velocity",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "spin",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
       "multi": false,
       "permission": "vehicle_write"
     },
@@ -2125,6 +2246,16 @@
       "permission": null
     },
     {
+      "name": "game.vehicles",
+      "group": "game",
+      "since": "unreleased",
+      "doc": "The vehicles installed, as the game's vehicle menu lists them (`file` for `bus.change`).",
+      "params": [],
+      "returns": "list of `{file, name}`",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "game.version",
       "group": "game",
       "since": "0.2.22",
@@ -2451,6 +2582,43 @@
       "returns": "true, or false and the reason",
       "multi": true,
       "permission": "lan"
+    },
+    {
+      "name": "light.remove",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Takes light `id` of the plugin away.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "ui"
+    },
+    {
+      "name": "light.set",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Puts light `id` of the plugin into the world, or changes it: `{x, y, z, radius, color, intensity, direction, cone, inner, frame}` - a point light, or a spot light along `direction` with a cone of `cone` degrees (full strength within `inner`). `frame` `\"bus\"` measures the position (and direction) in the player's bus's frame, so the light moves with it. Up to 256 lights a plugin; they light the scene as the game's own lamps do.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "light",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
     },
     {
       "name": "log",
@@ -2803,7 +2971,7 @@
       "name": "mesh.set",
       "group": "scene",
       "since": "unreleased",
-      "doc": "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees. At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
+      "doc": "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`). At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
       "params": [
         {
           "name": "id",
@@ -3082,6 +3250,27 @@
       "permission": "native"
     },
     {
+      "name": "object.hide",
+      "group": "object",
+      "since": "unreleased",
+      "doc": "Hides scenery object `id` (`hidden` false: shows it again): a tree that blocks a view, a wall to drive through. On this game only, for this run.",
+      "params": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "hidden",
+          "type": "bool",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "world_write"
+    },
+    {
       "name": "object.info",
       "group": "object",
       "since": "0.2.22",
@@ -3122,6 +3311,43 @@
       "returns": "list of strings",
       "multi": false,
       "permission": null
+    },
+    {
+      "name": "object.place",
+      "group": "object",
+      "since": "unreleased",
+      "doc": "Moves scenery object `id` - any object a tile of the map places, as `scene.objects` lists them - to `{x, y, z, heading}` (each optional: a missing one stays), live: build a road block, open a gate, rearrange a square. On this game only, for this run (the object editor's Ctrl+S saves its own edits, not a plugin's).",
+      "params": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "at",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "world_write"
+    },
+    {
+      "name": "object.reset",
+      "group": "object",
+      "since": "unreleased",
+      "doc": "Scenery object `id` where and as the map has it again.",
+      "params": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "world_write"
     },
     {
       "name": "object.set_mesh",
@@ -3539,6 +3765,27 @@
       ],
       "returns": "true, or false and the reason",
       "multi": true,
+      "permission": "traffic_write"
+    },
+    {
+      "name": "people.spawn",
+      "group": "people",
+      "since": "unreleased",
+      "doc": "A person of the map's kinds appears at `{x, y, z, heading}` (on the walkway there) and, with `to` `{x, y, z}`, walks there and stands: a crowd at an event, a passenger at a stop, a pedestrian crossing. `nil` when the people are off or full.",
+      "params": [
+        {
+          "name": "at",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "to",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "the person's id, or nil",
+      "multi": false,
       "permission": "traffic_write"
     },
     {
@@ -3971,6 +4218,32 @@
       "permission": null
     },
     {
+      "name": "scene.raycast",
+      "group": "map",
+      "since": "unreleased",
+      "doc": "Where a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets the ground of the loaded tiles, within `max` metres (default 400, at most 2000): what the camera looks at, where a thrown object lands, the ground under a point.",
+      "params": [
+        {
+          "name": "from",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "dir",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "optional": true
+        }
+      ],
+      "returns": "x, y, z or nothing",
+      "multi": true,
+      "permission": null
+    },
+    {
       "name": "send",
       "group": "network",
       "since": "0.2.21",
@@ -4341,6 +4614,74 @@
       "permission": "native"
     },
     {
+      "name": "texture.create",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Makes texture `id` of the plugin from pixels: `width` x `height` RGBA, a string of bytes (4 a pixel, row by row from the top) or a list of numbers 0-255; none: white. Draw text, dials or a live map into it and show it on a mesh. Up to 4096 pixels a side and 16 million pixels a plugin.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "pixels",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
+      "name": "texture.load",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Makes texture `id` of the plugin from a picture file of its own folder (or its data folder: `data/...`): png, jpg, bmp, tga or dds. Its meshes draw with it by `texture = id`.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "file",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
+      "name": "texture.remove",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Takes texture `id` of the plugin away (its meshes are drawn untextured).",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "ui"
+    },
+    {
       "name": "time",
       "group": "events",
       "since": "0.1.5",
@@ -4571,6 +4912,27 @@
         }
       ],
       "returns": "boolean",
+      "multi": false,
+      "permission": "traffic_write"
+    },
+    {
+      "name": "traffic.spawn",
+      "group": "traffic",
+      "since": "unreleased",
+      "doc": "An AI car appears on the street lane nearest `at` `{x, y, z}` and drives on as the traffic does: `options.model` picks one of the map's traffic types whose file names it (`\"Golf\"`, `Vehicles/Cars/Polizei`), any without; `options.speed` its speed at first, km/h. A traffic jam, a police escort, a car that cuts in. `nil` without a lane or traffic there.",
+      "params": [
+        {
+          "name": "at",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "options",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "the car's id, or nil",
       "multi": false,
       "permission": "traffic_write"
     },

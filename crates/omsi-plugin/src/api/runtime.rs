@@ -88,6 +88,8 @@ pub struct Hub {
     pub cables: RefCell<super::cables::Cables>,
     /// The meshes the plugins make in the world (`omsi.mesh`), for the game to draw.
     pub meshes: RefCell<super::meshes::Meshes>,
+    /// The plugins' lights and textures (`omsi.light`, `omsi.texture`).
+    pub visuals: RefCell<super::visuals::Visuals>,
     pub mail: RefCell<Vec<Mail>>,
     /// The loaded plugins' names, in load order.
     pub names: RefCell<Vec<String>>,
@@ -380,6 +382,7 @@ impl PluginState {
             self.give_back(io);
             self.hub.cables.borrow_mut().remove_owner(self.owner);
             self.hub.meshes.borrow_mut().remove_owner(self.owner);
+            self.hub.visuals.borrow_mut().remove_owner(self.owner);
         }
     }
 }
@@ -867,6 +870,7 @@ pub fn finish(ctx: &mut Ctx<'_>) {
     s.give_back(io);
     ctx.state().hub.cables.borrow_mut().remove_owner(owner);
     ctx.state().hub.meshes.borrow_mut().remove_owner(owner);
+    ctx.state().hub.visuals.borrow_mut().remove_owner(owner);
     let name = ctx_name(ctx);
     ctx.state().hub.names.borrow_mut().retain(|n| *n != name);
 }

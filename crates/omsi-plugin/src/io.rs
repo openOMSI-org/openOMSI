@@ -587,6 +587,76 @@ pub trait PluginIo {
         false
     }
 
+    // ---- the bus's motion, service and controls (`bus.set_velocity`, `bus.service`, ...)
+    /// The bus's body moves at `velocity` (map frame, m/s; `add`: on top of how it moves)
+    /// and turns at `spin` (its own frame: pitch, roll, yaw rates, rad/s), from this step on.
+    fn bus_set_motion(
+        &mut self,
+        _velocity: Option<[f64; 3]>,
+        _add: bool,
+        _spin: Option<[f64; 3]>,
+    ) -> bool {
+        false
+    }
+    /// A workshop service at once: `refuel`, `wash` or `repair`; what the script reports
+    /// afterwards (the tank's content, the dirt left), or None when the bus has no such.
+    fn bus_service(&mut self, _what: &str) -> Option<f64> {
+        None
+    }
+    fn bus_set_dirt(&mut self, _dirt: f32) -> bool {
+        false
+    }
+    /// Pedals and steering held at these values (None: the driver's) for `seconds`.
+    fn bus_hold_controls(&mut self, _c: HeldControls) -> bool {
+        false
+    }
+    /// The player drives another bus (a vehicle file under the game folder), with that paint.
+    fn bus_change(&mut self, _file: &str, _paint: Option<&str>) -> Result<(), String> {
+        Err("this game cannot change the bus".into())
+    }
+    /// Puts scenery object `id` (any object a tile places) at `pos` turned to `heading`
+    /// (degrees), hides or shows it, or (`reset`) back as the map has it; on this game only,
+    /// until the tile is unloaded and loaded again with the edit kept for this run.
+    fn object_edit(
+        &mut self,
+        _id: i64,
+        _pos: Option<[f64; 3]>,
+        _heading: Option<f64>,
+        _hidden: Option<bool>,
+        _reset: bool,
+    ) -> bool {
+        false
+    }
+    /// Where a ray from `from` along `dir` first meets the ground (loaded tiles), within
+    /// `max` metres.
+    fn scene_raycast(&self, _from: [f64; 3], _dir: [f64; 3], _max: f64) -> Option<[f64; 3]> {
+        None
+    }
+    /// A person appears at `pos` facing `heading`, and walks to `to` if given (then stands);
+    /// its id (as `people.list` gives them).
+    fn people_spawn(
+        &mut self,
+        _pos: [f64; 3],
+        _heading: f64,
+        _to: Option<[f64; 3]>,
+    ) -> Option<i64> {
+        None
+    }
+    /// An AI car on the street lane nearest `pos`, of a traffic type whose file names `model`
+    /// (any without), at about `speed` km/h; its id (as `traffic.list` gives them).
+    fn traffic_spawn(
+        &mut self,
+        _pos: [f64; 3],
+        _model: Option<&str>,
+        _speed: Option<f32>,
+    ) -> Option<u64> {
+        None
+    }
+    /// The vehicles installed: (file under the game folder, name).
+    fn vehicle_files(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
     // --- time and weather ---------------------------------------------------------------
     fn clock(&self) -> Option<Clock> {
         None
@@ -1096,6 +1166,17 @@ pub struct ObjectInfo {
 
 /// What a script puts on one mesh of an object: a move, a turn and a scale in the mesh's own
 /// frame (x right, y forward, z up, metres and degrees), about `pivot`.
+/// Pedals and steering a plugin holds (`bus.hold_controls`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct HeldControls {
+    pub throttle: Option<f32>,
+    pub brake: Option<f32>,
+    pub clutch: Option<f32>,
+    pub steering: Option<f32>,
+    /// How long, game seconds (0: let go now).
+    pub seconds: f32,
+}
+
 /// A scenery object placed on the map (`scene.objects`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct SceneObject {

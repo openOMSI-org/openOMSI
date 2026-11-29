@@ -74,12 +74,24 @@ impl App {
                     r,
                     scene,
                 );
+                let textures = |all| {
+                    hub.visuals
+                        .borrow_mut()
+                        .texture_changes(all)
+                        .into_iter()
+                        .map(|(k, t)| (k, t.map(|(t, _)| scene_picture(t))))
+                        .collect()
+                };
+                self.gfx.plugin_meshes.sync_textures(textures, r, scene);
                 let meshes = |all| {
                     hub.meshes
                         .borrow_mut()
                         .changes(all)
                         .into_iter()
-                        .map(|(k, m)| (k, m.map(scene_mesh)))
+                        .map(|(k, m)| {
+                            let owner = k.0;
+                            (k, m.map(|m| scene_mesh(owner, m)))
+                        })
                         .collect()
                 };
                 self.gfx.plugin_meshes.sync(
@@ -95,7 +107,10 @@ impl App {
 }
 
 /// A plugin's mesh as the scene draws it.
-fn scene_mesh(m: omsi_plugin::api::meshes::PluginMesh) -> omsi_scene::plugin_meshes::Mesh {
+fn scene_mesh(
+    owner: u64,
+    m: omsi_plugin::api::meshes::PluginMesh,
+) -> omsi_scene::plugin_meshes::Mesh {
     omsi_scene::plugin_meshes::Mesh {
         on_bus: m.frame == omsi_plugin::api::meshes::MeshFrame::Bus,
         positions: m.positions,
@@ -106,6 +121,27 @@ fn scene_mesh(m: omsi_plugin::api::meshes::PluginMesh) -> omsi_scene::plugin_mes
         origin: m.origin,
         rotation: m.rotation,
         two_sided: m.two_sided,
+        texture: m.texture.map(|t| (owner, t)),
+    }
+}
+
+/// A plugin's texture's picture as the scene uploads it.
+fn scene_picture(
+    t: omsi_plugin::api::visuals::TextureSource,
+) -> omsi_scene::plugin_meshes::Picture {
+    use omsi_plugin::api::visuals::TextureSource;
+    match t {
+        TextureSource::File(p) => omsi_scene::plugin_meshes::Picture::File(p),
+        TextureSource::Pixels {
+            width,
+            height,
+            rgba,
+        } => omsi_scene::plugin_meshes::Picture::Pixels(omsi_texture::Image {
+            width,
+            height,
+            rgba,
+            has_alpha: true,
+        }),
     }
 }
 

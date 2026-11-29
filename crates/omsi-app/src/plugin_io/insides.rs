@@ -11,7 +11,12 @@ pub(crate) fn scene_objects(app: &App, x: f64, y: f64, r: f64) -> Vec<SceneObjec
         .into_iter()
         .map(|(id, p)| SceneObject {
             id,
-            file: None,
+            file: app.world.as_ref().and_then(|w| {
+                w.edit_objects
+                    .lock()
+                    .get(&id)
+                    .map(|o| o.sco.to_string_lossy().into_owned())
+            }),
             pos: [p[0], p[1], p[2]],
             heading: p[3],
             scripted: app.session.scenery.find(id).is_some(),
@@ -154,4 +159,168 @@ pub(crate) fn bus_mesh_reset(app: &mut App, i: usize) -> bool {
     *old = new;
     *data = fresh;
     true
+}
+
+pub(crate) fn bus_set_motion(
+    app: &mut App,
+    v: Option<[f64; 3]>,
+    add: bool,
+    spin: Option<[f64; 3]>,
+) -> bool {
+    let Some(rb) = app.player.as_mut().and_then(|p| p.vehicle.rigid.as_mut()) else {
+        return false;
+    };
+    if let Some(v) = v {
+        let v = glam::DVec3::from_array(v).as_vec3();
+        rb.velocity = if add { rb.velocity + v } else { v };
+    }
+    if let Some(s) = spin {
+        rb.omega = glam::DVec3::from_array(s).as_vec3();
+    }
+    true
+}
+
+pub(crate) fn bus_service(app: &mut App, what: &str) -> Option<f64> {
+    let v = &mut app.player.as_mut()?.vehicle;
+    match what {
+        "refuel" => v.refuel().map(f64::from),
+        "wash" => v.wash().map(f64::from),
+        "repair" => v.repair().then_some(1.0),
+        _ => None,
+    }
+}
+
+pub(crate) fn bus_set_dirt(app: &mut App, dirt: f32) -> bool {
+    match app.player.as_mut() {
+        Some(p) => {
+            p.vehicle.dirt = dirt.clamp(0.0, 1.0);
+            true
+        }
+        None => false,
+    }
+}
+
+pub(crate) fn bus_hold_controls(app: &mut App, c: omsi_plugin::HeldControls) -> bool {
+    let Some(p) = app.player.as_mut() else {
+        return false;
+    };
+    p.plugin_hold = (c.seconds > 0.0).then_some((c, c.seconds));
+    true
+}
+
+pub(crate) fn bus_change(app: &mut App, file: &str, paint: Option<&str>) -> Result<(), String> {
+    let file = file.replace('\\', "/");
+    if file.contains("..") || std::path::Path::new(&file).is_absolute() {
+        return Err("a vehicle file under the game folder".into());
+    }
+    app.place_vehicle(&file, paint.map(str::to_string), None);
+    Ok(())
+}
+
+pub(crate) fn vehicle_files(app: &App) -> Vec<(String, String)> {
+    app.menus
+        .vehicle_list
+        .iter()
+        .map(|(name, file)| (file.clone(), name.clone()))
+        .collect()
+}
+
+pub(crate) fn object_edit(
+    app: &mut App,
+    id: i64,
+    pos: Option<[f64; 3]>,
+    heading: Option<f64>,
+    hidden: Option<bool>,
+    reset: bool,
+) -> bool {
+    let (Some(w), Some(r), Some(scene)) =
+        (app.world.clone(), app.renderer.as_ref(), app.scene.as_mut())
+    else {
+        return false;
+    };
+    let Some((base, xf)) = w.edit_objects.lock().get(&id).map(|o| (o.pos, o.xf)) else {
+        return false;
+    };
+    let mut e = if reset {
+        omsi_scene::ObjectEdit::default()
+    } else {
+        w.object_edits.lock().get(&id).copied().unwrap_or_default()
+    };
+    if let Some(p) = pos {
+        let now = base + e.moved;
+        let to = glam::DVec3::new(
+            if p[0].is_finite() { p[0] } else { now.x },
+            if p[1].is_finite() { p[1] } else { now.y },
+            if p[2].is_finite() { p[2] } else { now.z },
+        );
+        e.moved = to - base;
+    }
+    if let Some(h) = heading {
+        let f = xf.transform_vector3(glam::Vec3::Y);
+        let own = (f.x as f64).atan2(f.y as f64).to_degrees();
+        e.turned = h - own;
+    }
+    if let Some(hide) = hidden {
+        e.deleted = hide;
+    }
+    w.apply_object_edit(r, scene, id, e);
+    true
+}
+
+pub(crate) fn scene_raycast(
+    app: &App,
+    from: [f64; 3],
+    dir: [f64; 3],
+    max: f64,
+) -> Option<[f64; 3]> {
+    let w = app.world.as_ref()?;
+    let f = glam::DVec3::from_array(dir).normalize_or_zero();
+    if f == glam::DVec3::ZERO {
+        return None;
+    }
+    let o = glam::DVec3::from_array(from);
+    let mut t = 0.0;
+    while t <= max {
+        let p = o + f * t;
+        if w.ground_height(p.x, p.y)
+            .or_else(|| w.ground_terrain(p.x, p.y))
+            .is_some_and(|g| p.z <= g)
+        {
+            return Some(p.to_array());
+        }
+        t += if t < 50.0 { 0.25 } else { 1.0 };
+    }
+    None
+}
+
+pub(crate) fn people_spawn(
+    app: &mut App,
+    pos: [f64; 3],
+    heading: f64,
+    to: Option<[f64; 3]>,
+) -> Option<i64> {
+    let w = app.world.clone()?;
+    let h = app.session.humans.as_mut()?;
+    let data = w.data.peek();
+    let state = match to {
+        Some(t) => omsi_sim::people::State::Leaving {
+            to: glam::DVec3::from_array(t),
+        },
+        None => omsi_sim::people::State::Standing,
+    };
+    let i = h
+        .sim
+        .spawn(&**data, glam::DVec3::from_array(pos), heading, state)?;
+    h.sim.people.get(i).map(|p| i64::from(p.id))
+}
+
+pub(crate) fn traffic_spawn(
+    app: &mut App,
+    pos: [f64; 3],
+    model: Option<&str>,
+    speed: Option<f32>,
+) -> Option<u64> {
+    let w = app.world.clone()?;
+    let t = app.session.traffic.as_mut()?;
+    t.plugin_spawn(&w, glam::DVec3::from_array(pos), model, speed)
 }

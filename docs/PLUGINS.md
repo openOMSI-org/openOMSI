@@ -13,7 +13,7 @@ openOMSI runs three kinds of plugins.
 | OMSI 2 plugin | `.opl` + DLL | as for OMSI 2 | Windows; macOS and Linux through Wine |
 | Native plugin | `.native.dll`, `.so`, `.dylib` | Rust or any language with a C interface | the system it was built for |
 
-**Lua plugins** are plain text. There is nothing to compile, and the game loads a plugin again within a second after you save its file. They reach the whole game through the plugin API: the player's bus, the duty and timetable, the map, AI traffic and people, weather and time, camera, input, sound, panels on the screen, storage, settings and the LAN session, and with full access the whole computer: files, network and programs. That is about 350 functions and 66 events.
+**Lua plugins** are plain text. There is nothing to compile, and the game loads a plugin again within a second after you save its file. They reach the whole game through the plugin API: the player's bus, the duty and timetable, the map, AI traffic and people, weather and time, camera, input, sound, panels on the screen, storage, settings and the LAN session, and with full access the whole computer: files, network and programs. That is about 380 functions and 66 events.
 
 **Compiled plugins** (`.oop`, "openOMSI plugin") are build output, not sources. One file works on every system. The code is either Lua compiled into an obfuscated chunk, or WebAssembly (usually from Rust). They run in a sandbox with only the permissions they declare. See [Compiled plugins](#compiled-plugins).
 
@@ -864,6 +864,14 @@ A plugin of the plugins folder can reach into the game as far as its scenery and
 | the bus's meshes | `omsi.bus.meshes()`, `omsi.bus.mesh_get(i)` | none |
 | changing the bus's geometry | `omsi.bus.mesh_set(i, mesh)`, `omsi.bus.mesh_reset(i)` | `vehicle_write` |
 | meshes of your own in the world | `omsi.mesh.set(id, mesh)`, `omsi.mesh.remove(id)`, `omsi.mesh.clear()` | `ui` |
+| pictures for them: files or pixels the plugin draws | `omsi.texture.load(id, file)`, `omsi.texture.create(id, w, h, rgba)`, `omsi.texture.remove(id)` | `ui` |
+| lights in the world or on the bus | `omsi.light.set(id, light)`, `omsi.light.remove(id)` | `ui` |
+| move, turn, hide any scenery object, live | `omsi.object.place(id, {x, y, z, heading})`, `omsi.object.hide(id)`, `omsi.object.reset(id)` | `world_write` |
+| where a ray meets the ground | `omsi.scene.raycast(from, dir)` | none |
+| AI cars and people where you want them | `omsi.traffic.spawn(at, {model, speed})`, `omsi.people.spawn(at, to)` | `traffic_write` |
+| the bus's motion | `omsi.bus.set_velocity(v, spin)`, `omsi.bus.push(dv)` | `vehicle_write` |
+| driving the bus | `omsi.bus.hold_controls({throttle, brake, clutch, steering}, seconds)`, `omsi.bus.release_controls()` | `vehicle_write` |
+| workshop, dirt, another bus | `omsi.bus.service("refuel" / "wash" / "repair")`, `omsi.bus.set_dirt(x)`, `omsi.bus.change(file, paint)`, `omsi.game.vehicles()` | `vehicle_write` |
 
 A vehicle's or an object's script reaches only its own objects.
 
@@ -891,6 +899,22 @@ if s and s.x then
     color = { 1, 0.8, 0 },
   })
 end
+```
+
+```lua
+-- an autopilot that keeps 30 km/h and a lamp over the bus
+omsi.light.set("roof", { frame = "bus", x = 0, y = 2, z = 3.5, radius = 15, color = { 1, 0.9, 0.7 } })
+function on_frame()
+  local kmh = omsi.speed() or 0
+  omsi.bus.hold_controls({ throttle = kmh < 30 and 0.5 or 0, brake = kmh > 33 and 0.3 or 0 })
+end
+
+-- a display you draw yourself: 64 x 32 pixels, shown on a quad over the stop
+local px = {}
+for i = 1, 64 * 32 do px[#px + 1] = string.char(255, 200, 0, 255) end
+omsi.texture.create("display", 64, 32, table.concat(px))
+omsi.mesh.set("display", { origin = { 100, 200, 3 }, texture = "display",
+  positions = { 0,0,0, 2,0,0, 2,0,1, 0,0,1 }, uvs = { 0,1, 1,1, 1,0, 0,0 }, indices = { 0,1,2, 0,2,3 } })
 ```
 
 A changed bus mesh is a copy for this bus alone; collision dents go on from it, and it lasts until `bus.mesh_reset` or the player leaves the bus.

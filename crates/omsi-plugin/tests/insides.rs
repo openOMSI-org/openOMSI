@@ -1,7 +1,8 @@
 //! The game's insides: every event at once, every scenery object for a plugin that may change
 //! the world, the bus's geometry and meshes of a plugin's own.
 use omsi_plugin::{
-    BusMesh, GameEvent, HostConfig, InfoValue, MeshGeometry, PluginIo, Plugins, SceneObject,
+    BusMesh, GameEvent, HeldControls, HostConfig, InfoValue, MeshGeometry, PluginIo, Plugins,
+    SceneObject,
 };
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -12,6 +13,10 @@ struct Game {
     objects: HashMap<i64, (String, HashMap<String, f32>)>,
     meshes: Vec<MeshGeometry>,
     events: Vec<GameEvent>,
+    held: Option<HeldControls>,
+    motion: Option<([f64; 3], bool)>,
+    placed: Vec<(i64, Option<[f64; 3]>, Option<f64>, Option<bool>, bool)>,
+    spawned: Vec<String>,
 }
 
 impl PluginIo for Game {
@@ -84,6 +89,29 @@ impl PluginIo for Game {
     }
     fn bus_mesh_get(&self, i: usize) -> Option<MeshGeometry> {
         self.meshes.get(i).cloned()
+    }
+    fn bus_hold_controls(&mut self, c: HeldControls) -> bool {
+        self.held = Some(c);
+        true
+    }
+    fn bus_set_motion(&mut self, v: Option<[f64; 3]>, add: bool, _: Option<[f64; 3]>) -> bool {
+        self.motion = v.map(|v| (v, add));
+        true
+    }
+    fn object_edit(
+        &mut self,
+        id: i64,
+        pos: Option<[f64; 3]>,
+        heading: Option<f64>,
+        hidden: Option<bool>,
+        reset: bool,
+    ) -> bool {
+        self.placed.push((id, pos, heading, hidden, reset));
+        true
+    }
+    fn traffic_spawn(&mut self, _: [f64; 3], model: Option<&str>, _: Option<f32>) -> Option<u64> {
+        self.spawned.push(model.unwrap_or("any").to_string());
+        Some(77)
     }
     fn bus_mesh_set(&mut self, i: usize, g: MeshGeometry) -> Result<(), String> {
         let m = self.meshes.get_mut(i).ok_or("no such mesh")?;
@@ -237,3 +265,79 @@ fn meshes_of_its_own_are_checked_and_go_with_the_plugin() {
 
 #[allow(dead_code)]
 fn _unused(_: PathBuf) {}
+
+#[test]
+fn lights_and_textures_of_its_own() {
+    let mut g = Game::default();
+    g.vars.insert("bad".into(), 0.0);
+    g.vars.insert("escape".into(), 0.0);
+    let mut p = run(
+        "lights",
+        r#"
+        function on_frame()
+          assert(omsi.light.set("lamp", { x = 1, y = 2, z = 3, radius = 20, color = { 1, 0.5, 0 }, direction = { 0, 0, -1 }, cone = 40 }))
+          assert(omsi.texture.create("sign", 2, 1, string.char(255, 0, 0, 255, 0, 0, 255, 255)))
+          local fine = pcall(omsi.texture.create, "bad", 2, 2, "abc")
+          omsi.set_var("bad", fine and 0 or 1)
+          local ok = omsi.texture.load("x", "../../etc/passwd")
+          omsi.set_var("escape", ok and 0 or 1)
+          assert(omsi.mesh.set("board", { positions = { 0,0,0, 1,0,0, 0,1,0 }, uvs = { 0,0, 1,0, 0,1 }, indices = { 0, 1, 2 }, texture = "sign" }))
+        end
+        "#,
+        &mut g,
+        1,
+    );
+    assert_eq!(g.vars["bad"], 1.0, "the pixels must fit the size");
+    assert_eq!(g.vars["escape"], 1.0, "never a file outside the plugin");
+    {
+        let v = p.hub.visuals.borrow();
+        let l = v.lights.values().next().unwrap();
+        assert_eq!(l.pos, [1.0, 2.0, 3.0]);
+        assert_eq!(l.cone[1], 40.0);
+    }
+    let tex = p.hub.visuals.borrow_mut().texture_changes(false);
+    assert_eq!(tex.len(), 1);
+    let m = p.hub.meshes.borrow_mut().changes(false);
+    assert_eq!(m[0].1.as_ref().unwrap().texture.as_deref(), Some("sign"));
+    p.finalize();
+    assert!(
+        p.hub.visuals.borrow().lights.is_empty(),
+        "gone with the plugin"
+    );
+}
+
+#[test]
+fn it_drives_moves_and_spawns() {
+    let mut g = Game::default();
+    g.vars.insert("car".into(), 0.0);
+    let _p = run(
+        "drive",
+        r#"
+        function on_frame()
+          omsi.bus.hold_controls({ throttle = 0.4, steering = -0.2 }, 2)
+          omsi.bus.push({ 0, 5, 0 })
+          omsi.object.place(8, { x = 10, heading = 90 })
+          omsi.object.hide(9)
+          omsi.set_var("car", omsi.traffic.spawn({ 0, 0, 0 }, { model = "Golf" }))
+        end
+        "#,
+        &mut g,
+        1,
+    );
+    let h = g.held.unwrap();
+    assert_eq!(
+        (h.throttle, h.brake, h.steering, h.seconds),
+        (Some(0.4), None, Some(-0.2), 2.0)
+    );
+    assert_eq!(g.motion, Some(([0.0, 5.0, 0.0], true)));
+    let (id, pos, heading, hidden, reset) = g.placed[0];
+    assert_eq!((id, heading, hidden, reset), (8, Some(90.0), None, false));
+    let pos = pos.unwrap();
+    assert!(
+        pos[0] == 10.0 && pos[1].is_nan() && pos[2].is_nan(),
+        "a missing coordinate stays"
+    );
+    assert_eq!(g.placed[1], (9, None, None, Some(true), false));
+    assert_eq!(g.spawned, ["Golf"]);
+    assert_eq!(g.vars["car"], 77.0);
+}

@@ -6,7 +6,7 @@
 use std::collections::HashMap;
 
 use glam::{DVec3, Mat4, Quat, Vec2, Vec3};
-use omsi_render::{AlphaMode, MaterialId, MeshId, Renderer, Scene};
+use omsi_render::{AlphaMode, MaterialId, MeshId, PointLight, Renderer, Scene, TextureId};
 use omsi_sim::VehicleInstance;
 
 /// A plugin's mesh as the scene draws it (see `omsi_plugin::api::meshes::PluginMesh`).
@@ -22,6 +22,72 @@ pub struct Mesh {
     /// Pitch, roll, heading (degrees; heading clockwise from north).
     pub rotation: [f32; 3],
     pub two_sided: bool,
+    /// The key of one of its plugin's textures (`omsi.texture`).
+    pub texture: Option<MeshKey>,
+}
+
+/// A plugin's light (`omsi.light`) as the scene lights it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Light {
+    pub pos: [f64; 3],
+    pub radius: f32,
+    pub color: [f32; 3],
+    pub intensity: f32,
+    /// Zero: a point light.
+    pub direction: [f32; 3],
+    /// Inner and outer half angle, degrees.
+    pub cone: [f32; 2],
+    pub on_bus: bool,
+}
+
+/// A plugin's texture's picture, as the scene uploads it.
+pub enum Picture {
+    File(std::path::PathBuf),
+    Pixels(omsi_texture::Image),
+}
+
+/// The plugins' lights into this frame's lights (after the game's own were collected).
+pub fn push_lights<'a>(
+    scene: &mut Scene,
+    lights: impl Iterator<Item = &'a Light>,
+    bus: Option<&VehicleInstance>,
+) {
+    let pose = bus.map(|v| (v.position, v.body_rotation()));
+    for l in lights {
+        let (position, direction) = if l.on_bus {
+            let Some((pos, rot)) = pose else { continue };
+            (
+                pos + rot
+                    .transform_vector3(Vec3::from_array([
+                        l.pos[0] as f32,
+                        l.pos[1] as f32,
+                        l.pos[2] as f32,
+                    ]))
+                    .as_dvec3(),
+                rot.transform_vector3(Vec3::from_array(l.direction)),
+            )
+        } else {
+            (DVec3::from_array(l.pos), Vec3::from_array(l.direction))
+        };
+        let spot = direction.length_squared() > 1e-6;
+        scene.lights.push(PointLight {
+            position,
+            radius: l.radius,
+            color: l.color,
+            intensity: l.intensity,
+            direction: if spot {
+                direction.normalize()
+            } else {
+                Vec3::ZERO
+            },
+            cone: if spot {
+                [l.cone[0].to_radians().cos(), l.cone[1].to_radians().cos()]
+            } else {
+                [0.0, 0.0]
+            },
+            ..Default::default()
+        });
+    }
 }
 
 /// A mesh's key: its plugin's and the plugin's own id for it.
@@ -41,6 +107,7 @@ pub struct PluginMeshes {
     drawn: HashMap<MeshKey, Drawn>,
     /// Hidden instances of meshes taken away, for the next ones made.
     idle: Vec<usize>,
+    textures: HashMap<MeshKey, TextureId>,
 }
 
 fn rotation(r: [f32; 3]) -> Mat4 {
@@ -90,6 +157,7 @@ impl PluginMeshes {
         if all {
             self.drawn.clear();
             self.idle.clear();
+            self.textures.clear();
             self.scene = scene.serial;
         }
         for (key, mesh) in changes(all) {
@@ -120,6 +188,98 @@ impl PluginMeshes {
         }
     }
 
+    /// Brings the plugins' textures up to date: `changes(all)` as for the meshes. A mesh whose
+    /// texture changed is made again with it.
+    pub fn sync_textures(
+        &mut self,
+        changes: impl FnOnce(bool) -> Vec<(MeshKey, Option<Picture>)>,
+        r: &Renderer,
+        scene: &mut Scene,
+    ) {
+        let all = self.scene != scene.serial;
+        if all {
+            self.drawn.clear();
+            self.idle.clear();
+            self.textures.clear();
+            self.scene = scene.serial;
+        }
+        let mut touched = Vec::new();
+        for (key, pic) in changes(all) {
+            let img = match pic {
+                None => None,
+                Some(Picture::Pixels(i)) => Some(i),
+                Some(Picture::File(p)) => match omsi_texture::decode_file(&p) {
+                    Ok(i) => Some(i),
+                    Err(e) => {
+                        log::warn!("plugin texture {}: {e:?}", p.display());
+                        None
+                    }
+                },
+            };
+            match (self.textures.get(&key).copied(), img) {
+                (Some(t), Some(i)) => {
+                    r.free_texture(scene, t);
+                    let t = r.add_texture(scene, &i, true);
+                    self.textures.insert(key.clone(), t);
+                }
+                (None, Some(i)) => {
+                    let t = r.add_texture(scene, &i, true);
+                    self.textures.insert(key.clone(), t);
+                }
+                (Some(t), None) => {
+                    r.free_texture(scene, t);
+                    self.textures.remove(&key);
+                }
+                (None, None) => {}
+            }
+            touched.push(key);
+        }
+        // (their meshes take the new picture: made again)
+        let again: Vec<MeshKey> = self
+            .drawn
+            .iter()
+            .filter(|(_, d)| {
+                d.drawn
+                    .texture
+                    .as_ref()
+                    .is_some_and(|t| touched.contains(t))
+            })
+            .map(|(k, _)| k.clone())
+            .collect();
+        for k in again {
+            if let Some(d) = self.drawn.get_mut(&k) {
+                let tex = d
+                    .drawn
+                    .texture
+                    .as_ref()
+                    .and_then(|t| self.textures.get(t))
+                    .copied();
+                let alpha = if d.drawn.color[3] < 1.0 || tex.is_some() {
+                    AlphaMode::Blend
+                } else {
+                    AlphaMode::Opaque
+                };
+                r.free_material(scene, d.material);
+                d.material = r.add_material(scene, tex, alpha, d.drawn.color, false);
+                r.set_material(scene, d.instance, 0, d.material);
+            }
+        }
+    }
+
+    fn material(&self, m: &Mesh, r: &Renderer, scene: &mut Scene) -> MaterialId {
+        let tex = m
+            .texture
+            .as_ref()
+            .and_then(|t| self.textures.get(t))
+            .copied();
+        let alpha = if m.color[3] < 1.0 || tex.is_some() {
+            AlphaMode::Blend
+        } else {
+            AlphaMode::Opaque
+        };
+        r.add_material(scene, tex, alpha, m.color, false)
+    }
+
     fn make(&mut self, key: MeshKey, m: Mesh, r: &Renderer, scene: &mut Scene) {
         if m.positions.is_empty() || m.indices.len() < 3 {
             return;
@@ -128,11 +288,6 @@ impl PluginMeshes {
             return;
         }
         let geometry = data(&m);
-        let alpha = if m.color[3] < 1.0 {
-            AlphaMode::Blend
-        } else {
-            AlphaMode::Opaque
-        };
         let (origin, local) = if m.on_bus {
             (DVec3::ZERO, Mat4::IDENTITY)
         } else {
@@ -156,9 +311,9 @@ impl PluginMeshes {
                     d.mesh = r.add_mesh(scene, &geometry);
                     r.set_instance_mesh(scene, d.instance, d.mesh);
                 }
-                if d.drawn.color != m.color {
+                if d.drawn.color != m.color || d.drawn.texture != m.texture {
                     r.free_material(scene, d.material);
-                    d.material = r.add_material(scene, None, alpha, m.color, false);
+                    d.material = self.material(&m, r, scene);
                     r.set_material(scene, d.instance, 0, d.material);
                 }
                 r.set_transform(scene, d.instance, origin, local);
@@ -168,7 +323,7 @@ impl PluginMeshes {
             }
             None => {
                 let mesh = r.add_mesh(scene, &geometry);
-                let material = r.add_material(scene, None, alpha, m.color, false);
+                let material = self.material(&m, r, scene);
                 let instance = match self.idle.pop() {
                     Some(i) => {
                         r.set_instance_mesh(scene, i, mesh);
@@ -209,6 +364,7 @@ mod tests {
             origin: [0.0; 3],
             rotation: [0.0; 3],
             two_sided: true,
+            texture: None,
         };
         let d = data(&m);
         assert_eq!(d.normals.len(), 3);

@@ -169,6 +169,7 @@ fn plugin_mesh(v: &Value) -> Result<PluginMesh, ApiError> {
         origin,
         rotation: rot.map(|x| x as f32),
         two_sided: v.get("two_sided").is_none_or(Value::truthy),
+        texture: v.get("texture").and_then(Value::to_text),
     })
 }
 
@@ -182,7 +183,7 @@ pub(crate) static FNS: &[ApiFn] = &[
         "scene",
         [p("id", "string"), p("mesh", "table")],
         "true, or false and the reason",
-        "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees. At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
+        "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`). At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
         NEW,
         Ui,
         true,

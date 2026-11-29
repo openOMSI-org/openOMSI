@@ -34,6 +34,9 @@ pub struct PluginMesh {
     pub rotation: [f32; 3],
     /// Seen from both sides (else only from the side its triangles face, counter-clockwise).
     pub two_sided: bool,
+    /// One of the plugin's own textures (`omsi.texture`), drawn with the mesh's uvs and
+    /// tinted by `color`.
+    pub texture: Option<String>,
 }
 
 /// At most this many vertices a mesh, and in all of a plugin's meshes (about 48 MB).

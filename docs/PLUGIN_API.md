@@ -96,6 +96,16 @@ Parameters: `name` string; `down` bool, optional.
 omsi.bus.action("parking_brake_toggle")
 ```
 
+### omsi.bus.change
+
+`omsi.bus.change(file, [paint])` → true, or false and the reason
+
+The player drives another bus: `file` a vehicle file under the game folder (`Vehicles/MAN_SD200/MAN_SD77.bus`, as `game.vehicles` lists them), in paint `paint` if given. It is loaded in the background and takes the current bus's place.
+
+Parameters: `file` string; `paint` string, optional.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
 ### omsi.bus.controls
 
 `omsi.bus.controls()` → throttle, brake, clutch, steering
@@ -273,6 +283,16 @@ The headlights: 0 off, 1 side lights, 2 dipped, 3 high beam.
 
 *Since 0.2.22.*
 
+### omsi.bus.hold_controls
+
+`omsi.bus.hold_controls(controls, [seconds])` → boolean
+
+Holds the player's bus's pedals and steering for `seconds` (default 0.5; call it again each frame to keep driving): `{throttle, brake, clutch, steering}`, pedals 0 to 1, steering -1 (left) to 1 (right); a key left out stays the driver's. An autopilot, a driving school, a remote control. `bus.release_controls()` lets go.
+
+Parameters: `controls` table; `seconds` number, optional.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
 ### omsi.bus.horn
 
 `omsi.bus.horn()` → boolean or nil
@@ -406,6 +426,24 @@ Parameters: `event` string.
 
 *Since 0.2.22. Permission: `vehicle_write`.*
 
+### omsi.bus.push
+
+`omsi.bus.push(dv)` → boolean
+
+Adds `{x, y, z}` m/s to the player's bus's speed in the map's frame at once: a shove, a gust, a ramp.
+
+Parameters: `dv` table.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
+### omsi.bus.release_controls
+
+`omsi.bus.release_controls()` → boolean
+
+The driver has the pedals and the steering again.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
 ### omsi.bus.retarder
 
 `omsi.bus.retarder()` → number or nil
@@ -430,6 +468,16 @@ Tickets sold this session and the money taken (the game knows no currency).
 
 *Since 0.2.22.*
 
+### omsi.bus.service
+
+`omsi.bus.service(what)` → number or nil
+
+A workshop service for the player's bus at once: `"refuel"` (fills the tank, or charges the battery, as its scripts do; gives the tank's content), `"wash"` (gives the dirt left) or `"repair"` (every damage; gives 1). `nil` when the bus has no such service.
+
+Parameters: `what` string.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
 ### omsi.bus.set_cruise
 
 `omsi.bus.set_cruise([kmh])` → boolean
@@ -447,6 +495,16 @@ Shows destination `index` (from 1, as `destinations` lists them).
 Parameters: `index` integer.
 
 *Since 0.2.22. Permission: `vehicle_write`.*
+
+### omsi.bus.set_dirt
+
+`omsi.bus.set_dirt(dirt)` → boolean
+
+How dirty the player's bus is, 0 (clean) to 1.
+
+Parameters: `dirt` number.
+
+*Since unreleased. Permission: `vehicle_write`.*
 
 ### omsi.bus.set_indicator
 
@@ -491,6 +549,16 @@ Sets many script variables at once (a table name -> number); how many the bus ha
 Parameters: `values` table.
 
 *Since 0.2.22. Permission: `vehicle_write`.*
+
+### omsi.bus.set_velocity
+
+`omsi.bus.set_velocity(velocity, [spin])` → boolean
+
+Sets how the player's bus moves from this step on: `velocity` `{x, y, z}` in m/s in the map's frame (x east, y north, z up), and with `spin` `{pitch, roll, yaw}` its turning in rad/s about its own axes. Launch it, stop it dead, make it jump. `false` when the bus has no such physics.
+
+Parameters: `velocity` table; `spin` table, optional.
+
+*Since unreleased. Permission: `vehicle_write`.*
 
 ### omsi.bus.shift
 
@@ -1376,9 +1444,29 @@ Parameters: `tile_x` integer; `tile_y` integer; `local_x` number; `local_y` numb
 
 *Since 0.2.22.*
 
+### omsi.scene.raycast
+
+`omsi.scene.raycast(from, dir, [max])` → x, y, z or nothing
+
+Where a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets the ground of the loaded tiles, within `max` metres (default 400, at most 2000): what the camera looks at, where a thrown object lands, the ground under a point.
+
+Parameters: `from` table; `dir` table; `max` number, optional.
+
+*Since unreleased.*
+
 ## Scenery objects
 
 `omsi.object.*` is for scripts that a scenery object's `.sco` names with `[lua_script]` (see [Scripts of map objects](OBJECT_SCRIPTS.md)). They only work on objects that script drives; ids come from the `object_*` events or `object.list()`.
+
+### omsi.object.hide
+
+`omsi.object.hide(id, [hidden])` → boolean
+
+Hides scenery object `id` (`hidden` false: shows it again): a tree that blocks a view, a wall to drive through. On this game only, for this run.
+
+Parameters: `id` integer; `hidden` bool, optional.
+
+*Since unreleased. Permission: `world_write`.*
 
 ### omsi.object.info
 
@@ -1407,6 +1495,26 @@ The mesh files of an object, in the order the scripts number them from 1.
 Parameters: `id` integer.
 
 *Since 0.2.22.*
+
+### omsi.object.place
+
+`omsi.object.place(id, at)` → boolean
+
+Moves scenery object `id` - any object a tile of the map places, as `scene.objects` lists them - to `{x, y, z, heading}` (each optional: a missing one stays), live: build a road block, open a gate, rearrange a square. On this game only, for this run (the object editor's Ctrl+S saves its own edits, not a plugin's).
+
+Parameters: `id` integer; `at` table.
+
+*Since unreleased. Permission: `world_write`.*
+
+### omsi.object.reset
+
+`omsi.object.reset(id)` → boolean
+
+Scenery object `id` where and as the map has it again.
+
+Parameters: `id` integer.
+
+*Since unreleased. Permission: `world_write`.*
 
 ### omsi.object.set_mesh
 
@@ -1674,6 +1782,16 @@ Parameters: `cars` integer; `share` number, optional.
 omsi.traffic.set_density(50)
 ```
 
+### omsi.traffic.spawn
+
+`omsi.traffic.spawn(at, [options])` → the car's id, or nil
+
+An AI car appears on the street lane nearest `at` `{x, y, z}` and drives on as the traffic does: `options.model` picks one of the map's traffic types whose file names it (`"Golf"`, `Vehicles/Cars/Polizei`), any without; `options.speed` its speed at first, km/h. A traffic jam, a police escort, a car that cuts in. `nil` without a lane or traffic there.
+
+Parameters: `at` table; `options` table, optional.
+
+*Since unreleased. Permission: `traffic_write`.*
+
 ## People
 
 `omsi.people.*` reads the pedestrians and passengers, and lets a plugin set a boarding passenger's ticket. See [Passengers' tickets](PLUGINS.md#passengers-tickets) for the full flow.
@@ -1741,6 +1859,16 @@ omsi.on("passenger_ticket", function(p)
   end
 end)
 ```
+
+### omsi.people.spawn
+
+`omsi.people.spawn(at, [to])` → the person's id, or nil
+
+A person of the map's kinds appears at `{x, y, z, heading}` (on the walkway there) and, with `to` `{x, y, z}`, walks there and stands: a crowd at an event, a passenger at a stop, a pedestrian crossing. `nil` when the people are off or full.
+
+Parameters: `at` table; `to` table, optional.
+
+*Since unreleased. Permission: `traffic_write`.*
 
 ### omsi.people.stops
 
@@ -2453,7 +2581,7 @@ Parameters: `panel` string; `element` string.
 
 ## Cables and meshes
 
-`omsi.cable.*` draws thin tubes (cables, ropes, wires) in the 3D world, in map coordinates or attached to the bus. `omsi.mesh.*` draws any triangles the plugin makes: markers, signs, whole models built in code. They need the `ui` permission.
+`omsi.cable.*` draws thin tubes (cables, ropes, wires) in the 3D world, in map coordinates or attached to the bus. `omsi.mesh.*` draws any triangles the plugin makes: markers, signs, whole models built in code, textured with the plugin's own pictures (`omsi.texture.*`). `omsi.light.*` puts point and spot lights into the world. They need the `ui` permission.
 
 ### omsi.cable.clear
 
@@ -2487,6 +2615,26 @@ Parameters: `id` string; `points` table; `options` table, optional.
 omsi.cable.set("tow", { 0, 6, 0.5,  0, 10, 0.4 }, { frame = "bus", radius = 0.01 })
 ```
 
+### omsi.light.remove
+
+`omsi.light.remove(id)` → boolean
+
+Takes light `id` of the plugin away.
+
+Parameters: `id` string.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.light.set
+
+`omsi.light.set(id, light)` → true, or false and the reason
+
+Puts light `id` of the plugin into the world, or changes it: `{x, y, z, radius, color, intensity, direction, cone, inner, frame}` - a point light, or a spot light along `direction` with a cone of `cone` degrees (full strength within `inner`). `frame` `"bus"` measures the position (and direction) in the player's bus's frame, so the light moves with it. Up to 256 lights a plugin; they light the scene as the game's own lamps do.
+
+Parameters: `id` string; `light` table.
+
+*Since unreleased. Permission: `ui`.*
+
 ### omsi.mesh.clear
 
 `omsi.mesh.clear()` → integer
@@ -2517,9 +2665,39 @@ Parameters: `id` string.
 
 `omsi.mesh.set(id, mesh)` → true, or false and the reason
 
-Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `"world"` (map coordinates, the default) or `"bus"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees. At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.
+Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `"world"` (map coordinates, the default) or `"bus"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`). At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.
 
 Parameters: `id` string; `mesh` table.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.texture.create
+
+`omsi.texture.create(id, width, height, [pixels])` → true, or false and the reason
+
+Makes texture `id` of the plugin from pixels: `width` x `height` RGBA, a string of bytes (4 a pixel, row by row from the top) or a list of numbers 0-255; none: white. Draw text, dials or a live map into it and show it on a mesh. Up to 4096 pixels a side and 16 million pixels a plugin.
+
+Parameters: `id` string; `width` integer; `height` integer; `pixels` string, optional.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.texture.load
+
+`omsi.texture.load(id, file)` → true, or false and the reason
+
+Makes texture `id` of the plugin from a picture file of its own folder (or its data folder: `data/...`): png, jpg, bmp, tga or dds. Its meshes draw with it by `texture = id`.
+
+Parameters: `id` string; `file` string.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.texture.remove
+
+`omsi.texture.remove(id)` → boolean
+
+Takes texture `id` of the plugin away (its meshes are drawn untextured).
+
+Parameters: `id` string.
 
 *Since unreleased. Permission: `ui`.*
 
@@ -3600,6 +3778,14 @@ The settings a plugin may read: `graphics` (`"vanilla"`, `"vanilla_plus"`, `"enh
 This session's counts, as the personnel file has them: `km`, `stops_served`, `stops_skipped`, `crashes`, `heavy_crashes`, `pedestrians`, `tickets`, `cash`, `passengers`, ...
 
 *Since 0.2.22.*
+
+### omsi.game.vehicles
+
+`omsi.game.vehicles()` → list of `{file, name}`
+
+The vehicles installed, as the game's vehicle menu lists them (`file` for `bus.change`).
+
+*Since unreleased.*
 
 ### omsi.game.version
 

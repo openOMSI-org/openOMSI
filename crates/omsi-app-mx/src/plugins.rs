@@ -585,6 +585,56 @@ impl PluginIo for Io<'_> {
         self.app_mut()
             .is_some_and(|a| crate::plugin_io::insides::bus_mesh_reset(a, index))
     }
+    fn bus_set_motion(&mut self, v: Option<[f64; 3]>, add: bool, spin: Option<[f64; 3]>) -> bool {
+        self.app_mut()
+            .is_some_and(|a| crate::plugin_io::insides::bus_set_motion(a, v, add, spin))
+    }
+    fn bus_service(&mut self, what: &str) -> Option<f64> {
+        crate::plugin_io::insides::bus_service(self.app_mut()?, what)
+    }
+    fn bus_set_dirt(&mut self, dirt: f32) -> bool {
+        self.app_mut()
+            .is_some_and(|a| crate::plugin_io::insides::bus_set_dirt(a, dirt))
+    }
+    fn bus_hold_controls(&mut self, c: omsi_plugin::HeldControls) -> bool {
+        self.app_mut()
+            .is_some_and(|a| crate::plugin_io::insides::bus_hold_controls(a, c))
+    }
+    fn bus_change(&mut self, file: &str, paint: Option<&str>) -> Result<(), String> {
+        let a = self.app_mut().ok_or("no game")?;
+        crate::plugin_io::insides::bus_change(a, file, paint)
+    }
+    fn object_edit(
+        &mut self,
+        id: i64,
+        pos: Option<[f64; 3]>,
+        heading: Option<f64>,
+        hidden: Option<bool>,
+        reset: bool,
+    ) -> bool {
+        self.app_mut().is_some_and(|a| {
+            crate::plugin_io::insides::object_edit(a, id, pos, heading, hidden, reset)
+        })
+    }
+    fn scene_raycast(&self, from: [f64; 3], dir: [f64; 3], max: f64) -> Option<[f64; 3]> {
+        crate::plugin_io::insides::scene_raycast(self.app()?, from, dir, max)
+    }
+    fn people_spawn(&mut self, pos: [f64; 3], heading: f64, to: Option<[f64; 3]>) -> Option<i64> {
+        crate::plugin_io::insides::people_spawn(self.app_mut()?, pos, heading, to)
+    }
+    fn traffic_spawn(
+        &mut self,
+        pos: [f64; 3],
+        model: Option<&str>,
+        speed: Option<f32>,
+    ) -> Option<u64> {
+        crate::plugin_io::insides::traffic_spawn(self.app_mut()?, pos, model, speed)
+    }
+    fn vehicle_files(&self) -> Vec<(String, String)> {
+        self.app()
+            .map(crate::plugin_io::insides::vehicle_files)
+            .unwrap_or_default()
+    }
 
     fn system(&mut self, name: &str) -> Option<f32> {
         let v = SysVar::from_name(name)?;

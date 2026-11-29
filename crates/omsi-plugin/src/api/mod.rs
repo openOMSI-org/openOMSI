@@ -21,6 +21,7 @@ pub mod paths;
 pub mod process;
 pub mod runtime;
 pub mod value;
+pub mod visuals;
 
 pub use runtime::{Binding, CallError, PluginState};
 pub use value::Value;
