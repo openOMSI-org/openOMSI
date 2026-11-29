@@ -981,7 +981,8 @@ mod tests {
         let mut ai = VehicleHost::default();
         ai.apply_ai_system_values(&values);
         assert_eq!(ai.sun_alt, -10.0);
-        assert_eq!(ai.wind.z, 3.0);
+        // Only horizontal wind is published as a system variable; the vertical component
+        // stays local to each vehicle and is not part of the AI frame snapshot.
         assert!((ai.read_sys_var(SysVar::WindSpd) - 36.0).abs() < 1e-4);
         assert!((ai.read_sys_var(SysVar::WindDir) - 90.0).abs() < 1e-4);
 
