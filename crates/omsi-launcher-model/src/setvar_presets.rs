@@ -1,11 +1,12 @@
-﻿//! Named sets of bus variables (`setvar`s) saved in the game and switched to later. Both
+//! Named sets of bus variables (`setvar`s) saved in the game and switched to later. Both
 //! graphics front ends use the same file, next to the launcher's own choices. Presets belong
 //! to a bus type; whatever is read back is checked before it can be handed to a bus.
 
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 
-/// How many presets and variables one preset may hold, and how many variables a page shows.
+/// How many presets one bus may hold, how many variables one preset may hold, and how many
+/// variables a page shows. The preset limit is per bus, not for the whole file.
 pub const PRESET_LIMIT: usize = 64;
 pub const VARIABLE_LIMIT: usize = 64;
 pub const NAME_LIMIT: usize = 64;
@@ -84,9 +85,38 @@ impl Presets {
             .unwrap_or_default()
     }
 
-    /// Only well-formed, distinct presets and variables survive a read or a write.
-    pub fn cleaned(mut self) -> Self {
+    /// How many distinct, well-formed presets each bus has.
+    fn valid_counts(&self) -> BTreeMap<String, usize> {
         let mut seen = HashSet::new();
+        let mut out = BTreeMap::new();
+        for p in &self.presets {
+            let bus = bus_key(&p.bus);
+            let name = name(&p.name);
+            if bus.is_empty()
+                || name.is_empty()
+                || !p
+                    .vars
+                    .iter()
+                    .any(|(k, v)| variable(k).is_some() && value(v).is_some())
+                || !seen.insert((bus.clone(), name.to_ascii_lowercase()))
+            {
+                continue;
+            }
+            *out.entry(bus).or_default() += 1;
+        }
+        out
+    }
+
+    /// Only well-formed, distinct presets and variables survive a read or a write. The list is
+    /// sorted before the limit is applied, so which presets are kept never depends on the order
+    /// they were saved in. Each bus gets its own `PRESET_LIMIT`.
+    pub fn cleaned(mut self) -> Self {
+        self.presets.sort_by(|a, b| {
+            (a.bus.as_str(), a.name.to_ascii_lowercase())
+                .cmp(&(b.bus.as_str(), b.name.to_ascii_lowercase()))
+        });
+        let mut seen = HashSet::new();
+        let mut kept: BTreeMap<String, usize> = BTreeMap::new();
         let mut out = Vec::new();
         for p in self.presets.drain(..) {
             let bus = bus_key(&p.bus);
@@ -107,28 +137,45 @@ impl Presets {
                 }
             }
             if !vars.is_empty() {
+                let count = kept.entry(bus.clone()).or_default();
+                if *count >= PRESET_LIMIT {
+                    continue;
+                }
+                *count += 1;
                 out.push(Preset { bus, name, vars });
             }
-            if out.len() == PRESET_LIMIT {
-                break;
-            }
         }
-        out.sort_by(|a, b| {
-            (a.bus.as_str(), a.name.to_ascii_lowercase())
-                .cmp(&(b.bus.as_str(), b.name.to_ascii_lowercase()))
-        });
         Self {
             version: FILE_VERSION,
             presets: out,
         }
     }
 
-    /// Add a preset, or replace the one with the same name for that bus.
-    pub fn put(&mut self, preset: Preset) {
+    /// Add a preset, or replace the one with the same name for that bus. A bus that already has
+    /// `PRESET_LIMIT` presets is refused instead of losing the new one without a word.
+    pub fn put(&mut self, preset: Preset) -> Result<(), String> {
+        let bus = bus_key(&preset.bus);
+        let preset_name = name(&preset.name);
+        if bus.is_empty() || preset_name.is_empty() {
+            return Err("Enter a name for the preset".to_string());
+        }
+        let replacing = self
+            .presets
+            .iter()
+            .any(|p| bus_key(&p.bus) == bus && name(&p.name).eq_ignore_ascii_case(&preset_name));
+        if !replacing
+            && self
+                .valid_counts()
+                .get(&bus)
+                .is_some_and(|n| *n >= PRESET_LIMIT)
+        {
+            return Err(format!("This bus already has {PRESET_LIMIT} presets"));
+        }
         self.presets
             .retain(|p| !(p.bus == preset.bus && p.name.eq_ignore_ascii_case(&preset.name)));
         self.presets.push(preset);
         *self = self.clone().cleaned();
+        Ok(())
     }
 
     /// Forget the preset of that name for that bus, if any.
@@ -145,8 +192,15 @@ impl Presets {
         }
     }
 
-    /// Write the presets back. Only checked values go out.
+    /// Write the presets back. Only checked values go out, and an overfull bus is an error
+    /// rather than a file that silently loses a preset.
     pub fn save(&self) -> std::io::Result<()> {
+        if self.valid_counts().values().any(|n| *n > PRESET_LIMIT) {
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                format!("too many presets for a bus (limit {PRESET_LIMIT})"),
+            ));
+        }
         let clean = self.clone().cleaned();
         let text = serde_json::to_string_pretty(&clean)
             .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
@@ -290,20 +344,23 @@ impl Editor {
         self.choose(at)
     }
 
-    /// Save the whole current configuration under the typed name.
+    /// Save the whole current configuration under the typed name. Only the editor's setvars
+    /// are saved; a configuration too large for one preset is refused, not cut short.
     pub fn save(&mut self) -> Option<String> {
         let preset_name = name(&self.preset_name);
         if preset_name.is_empty() {
             return Some("Enter a name for the preset".to_string());
         }
         let mut vars = BTreeMap::new();
-        for (n, v) in &self.values {
-            if let (Some(n), Some(v)) = (variable(n), value(v)) {
-                vars.insert(n, v);
+        for n in &self.vars {
+            if let Some(v) = self.values.get(n) {
+                if let (Some(n), Some(v)) = (variable(n), value(v)) {
+                    vars.insert(n, v);
+                }
             }
-            if vars.len() == VARIABLE_LIMIT {
-                break;
-            }
+        }
+        if vars.len() > VARIABLE_LIMIT {
+            return Some(format!("Too many setvars to save (limit {VARIABLE_LIMIT})"));
         }
         if vars.is_empty() {
             return Some("No setvars to save".to_string());
@@ -313,18 +370,22 @@ impl Editor {
             name: preset_name.clone(),
             vars,
         };
-        self.presets.put(saved);
-        self.chosen = Some(preset_name);
-        match self.presets.save() {
-            Ok(()) => None,
-            Err(e) => Some(format!("Not saved: {e}")),
+        if let Err(e) = self.presets.put(saved) {
+            return Some(e);
         }
+        let previous = self.chosen.clone();
+        self.chosen = Some(preset_name);
+        if let Err(e) = self.presets.save() {
+            self.chosen = previous;
+            return Some(format!("Not saved: {e}"));
+        }
+        None
     }
 
     /// Forget the chosen preset. It stays on the bus until another one is applied.
     pub fn delete(&mut self) -> Option<String> {
         let Some(name) = self.chosen.clone() else {
-            return None;
+            return Some("Choose a preset first".to_string());
         };
         self.presets.remove(&self.bus, &name);
         self.chosen = None;
@@ -338,6 +399,16 @@ impl Editor {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn preset(bus: &str, preset_name: &str) -> Preset {
+        Preset {
+            bus: bus.to_string(),
+            name: preset_name.to_string(),
+            vars: [("v_drzwi".to_string(), "1".to_string())]
+                .into_iter()
+                .collect(),
+        }
+    }
 
     #[test]
     fn a_bad_file_gives_empty_presets() {
@@ -372,18 +443,45 @@ mod tests {
     #[test]
     fn a_saved_preset_round_trips() {
         let mut p = Presets::default();
-        let vars = [("v_drzwi".to_string(), "1".to_string())]
-            .into_iter()
-            .collect();
-        p.put(Preset {
-            bus: "bus/a".into(),
-            name: "summer".into(),
-            vars,
-        });
+        p.put(preset("bus/a", "summer")).unwrap();
         let text = serde_json::to_string(&p).unwrap();
         let back: Presets = serde_json::from_str::<Presets>(&text).unwrap().cleaned();
         assert_eq!(back, p);
         assert_eq!(back.version, 1);
         assert_eq!(back.presets[0].bus, "bus/a");
+    }
+
+    #[test]
+    fn the_preset_limit_is_per_bus_and_a_new_one_is_not_dropped_quietly() {
+        let mut p = Presets::default();
+        for i in 0..PRESET_LIMIT {
+            p.put(preset("bus/a", &format!("p{i:02}"))).unwrap();
+        }
+        assert!(p.put(preset("bus/a", "new")).is_err());
+        assert!(!p.presets.iter().any(|x| x.name == "new"));
+        p.put(preset("bus/b", "new")).unwrap();
+        assert_eq!(
+            p.presets.iter().filter(|x| x.bus == "bus/a").count(),
+            PRESET_LIMIT
+        );
+        assert_eq!(p.presets.iter().filter(|x| x.bus == "bus/b").count(), 1);
+
+        let mut raw = Presets::default();
+        raw.presets = (0..PRESET_LIMIT + 2)
+            .map(|i| preset("bus/a", &format!("q{i:02}")))
+            .chain(std::iter::once(preset("bus/b", "one")))
+            .collect();
+        let clean = raw.cleaned();
+        assert_eq!(
+            clean.presets.iter().filter(|x| x.bus == "bus/a").count(),
+            PRESET_LIMIT
+        );
+        assert_eq!(clean.presets.iter().filter(|x| x.bus == "bus/b").count(), 1);
+    }
+
+    #[test]
+    fn deleting_without_a_chosen_preset_says_so() {
+        let mut editor = Editor::default();
+        assert_eq!(editor.delete().as_deref(), Some("Choose a preset first"));
     }
 }

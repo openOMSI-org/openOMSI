@@ -1,6 +1,7 @@
-//! The setvar editor (Esc → Vehicle → "Setvars..."): a panel of the bus's own variables, from
-//! its repaints and script varlists, with named presets for that bus type. Values set here stay
-//! over the repaint's `[setvar]`, as one given with `--setvar` does. The state and the file are
+//! The setvar editor (Esc → Vehicle → "Setvars..."): a panel of the bus's own options, from
+//! its repaints' `[setvar]`s and the ones given on the command line, with named presets for that
+//! bus type. Values set here stay over the repaint's `[setvar]`, as one given with `--setvar` does.
+//! The state and the file are
 //! shared with the mX front end (`omsi_launcher_model::setvar_presets`).
 
 use super::{button, card, divider, el, grow_row, input, note, row, text, title};
@@ -25,10 +26,14 @@ impl SetvarEditor {
             .iter()
             .flat_map(|s| s.set_vars.iter().map(|(n, _)| n.to_ascii_lowercase()))
             .chain(
-                ty.program
-                    .var_names()
+                app.args
+                    .setvar
+                    .as_deref()
                     .into_iter()
-                    .filter(|n| ty.program.has_script_var(n)),
+                    .flat_map(|sv| sv.split(','))
+                    .filter_map(|kv| kv.split_once('='))
+                    .map(|(n, _)| n.trim().to_ascii_lowercase())
+                    .filter(|n| !n.is_empty()),
             )
             .collect();
         let values = vars
@@ -150,6 +155,10 @@ impl SetvarEditor {
 
 /// Open the editor for the bus you drive; the game menu closes so the bus stays in view.
 pub(crate) fn open(app: &mut crate::App) {
+    if crate::app_impl::on_server(&app.args) {
+        app.service_msg = Some(("Setvars cannot be edited on a server".into(), 3.0));
+        return;
+    }
     if app.player.is_none() {
         app.service_msg = Some(("No vehicle to edit the setvars of".into(), 3.0));
         return;
