@@ -826,7 +826,7 @@ impl App {
                     let transfers = self
                         .args
                         .passenger_connections_allowed(self.net.lan.is_some());
-                    h.apply_settings(&self.settings, transfers);
+                    h.apply_settings(&self.settings, transfers, Some(&w.global));
                     if let Some(p) = self.player.as_mut() {
                         h.set_cabin(&mut p.vehicle);
                         h.ticket_key = ticket_key_name(&self.args.root, &p.bindings);

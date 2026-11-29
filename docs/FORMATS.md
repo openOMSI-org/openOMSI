@@ -148,6 +148,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[mapcam]` | Start camera of the editor |
 | `[standarddepot]`, `[moneysystem]`, `[ticketpack]` | Default depot, currency and ticket files |
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
+| `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
 | `[addseason] kind start end` | Season by day of year (see [Seasons](#seasons)) |

@@ -127,7 +127,8 @@ impl App {
         if self.session.humans.is_none() {
             let mut humans = humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
             // connections stay off in a room, as before
-            humans.apply_settings(&self.settings, false);
+            let map = self.world.as_deref().map(|w| &w.global);
+            humans.apply_settings(&self.settings, false, map);
             if let Some(p) = self.player.as_mut() {
                 humans.set_cabin(&mut p.vehicle);
                 humans.ticket_key = ticket_key_name(&self.args.root, &p.bindings);
