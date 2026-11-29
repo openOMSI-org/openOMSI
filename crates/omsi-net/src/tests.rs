@@ -764,7 +764,7 @@ fn clients_receive_ai_script_context_only_from_the_host() {
             .collect(),
         index: 5,
         delay: -12.5,
-        system: [42.0; 22],
+        system: [42.0; 25],
     };
     let mut receiver = ai_context::Receiver::default();
     let mut received = None;
