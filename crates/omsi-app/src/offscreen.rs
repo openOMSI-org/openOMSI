@@ -14,7 +14,7 @@ mod setup;
 mod stages;
 mod step;
 
-pub(crate) use omsi_server::tick::RealTime;
+pub(crate) use omsi_sim::tick::RealTime;
 pub(crate) use stages::OFFSCREEN_STEP;
 #[cfg(test)]
 pub(crate) use stages::OffscreenStage;
