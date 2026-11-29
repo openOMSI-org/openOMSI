@@ -6,6 +6,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### New and improved
+
+- **AI traffic can be told how patient its drivers are before they honk**: the new
+  `ai_honk_factor` setting scales the 20–45 s a driver waits behind a vehicle that just stands,
+  and the 15–30 s between later honks; 100 % keeps today's timing
+  ([#3439](https://github.com/openOMSI-org/openOMSI/issues/3439)).
+
 ### Fixes
 
 - **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
