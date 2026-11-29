@@ -61,6 +61,7 @@ pub fn bus_uses_action(
         n.as_str(),
         "blinker_left_toggle"
             | "blinker_right_toggle"
+            | "clear_window_snow"
             | "ticket_give"
             | "change_give"
             | "change_take"
