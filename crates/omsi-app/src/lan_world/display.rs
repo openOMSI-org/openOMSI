@@ -67,6 +67,8 @@ pub(super) fn show_car_destination(
             return;
         }
     }
-    // A line is still meaningful when the host has no matching destination row.
-    crate::schedule::set_ai_destination(v, hof, line, "", &[]);
+    // Fall back only for a real timetable row, not every mirrored car.
+    if !line.is_empty() && destination.starts_with('#') && destination != "#-1" {
+        crate::schedule::set_ai_destination(v, hof, line, "", &[]);
+    }
 }
