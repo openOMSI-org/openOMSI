@@ -104,7 +104,9 @@ impl PassKit<'_> {
         let fs = fs.to_string();
         // (two threads: a variant the compiler hangs on keeps one, not the rest)
         for k in 0..2 {
-            let (lean, todo, fs) = (lean.clone(), todo.clone(), fs.clone());
+            // (a weak handle: once the renderer lets its pipelines go, the other thread
+            // starts no new variant even while this one waits on the driver)
+            let (lean, todo, fs) = (Arc::downgrade(&lean), todo.clone(), fs.clone());
             let (device, scene, msaa) = (self.device.clone(), self.scene.clone(), self.msaa);
             let context = crate::auxiliary_context();
             let _ = std::thread::Builder::new()
@@ -121,7 +123,7 @@ impl PassKit<'_> {
                             // nor on a lost device - every one failed there, and the threads
                             // held the removed Direct3D 12 device, which the adapter then
                             // gave back instead of a new one, past the switch to Vulkan)
-                            if Arc::strong_count(&lean) == 1 || device.is_lost() {
+                            if lean.strong_count() == 0 || device.is_lost() {
                                 break;
                             }
                             let made = optional_pipeline(&device, "a lean scene pipeline", || {
@@ -129,9 +131,13 @@ impl PassKit<'_> {
                                     &device, f, &fs, msaa, i, surfaces, kind, weather,
                                 )
                             });
+                            let Some(pipes) = lean.upgrade() else {
+                                break;
+                            };
                             if let Some(p) = made {
-                                let _ = lean.slot(kind, weather, i).set(p);
-                                lean.ready
+                                let _ = pipes.slot(kind, weather, i).set(p);
+                                pipes
+                                    .ready
                                     .fetch_add(1, std::sync::atomic::Ordering::Release);
                             }
                         }

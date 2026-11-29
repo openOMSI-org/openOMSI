@@ -451,6 +451,7 @@ impl Renderer {
         self.targets.msaa_targets.clear();
         self.targets.ao = None;
         self.targets.ground = None;
+        self.targets.ground_failed = None;
         self.targets.hdr_targets.clear();
         self.targets.scale_targets.clear();
         self.targets.triple_targets = None;

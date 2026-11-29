@@ -788,6 +788,7 @@ impl Renderer {
                 hdr_targets: HashMap::new(),
                 ao: None,
                 ground: None,
+                ground_failed: None,
                 depth: None,
                 msaa_targets: HashMap::new(),
             },
