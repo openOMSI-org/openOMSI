@@ -15,6 +15,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **A force feedback wheel is no longer stiff after another window was in front, with "Keep
+  driving in the background" on**: while the game's window was away, Windows gave the wheel its
+  own centring spring back, and the game, which keeps the wheel through the absence in that mode,
+  never switched it off again - a Logitech G29 stayed stiff until the game was restarted. When the
+  window comes back to the front the game now takes the wheel again as it does without the
+  setting: centring off, its steering force and shaking started again.
 - **mX Graphics on Vulkan and DirectX 12 keeps fewer idle command and descriptor pools**: mX now
   keeps at most 16 of each for reuse and frees the rest once the GPU is done with them, instead
   of keeping every pool a burst of work ever needed for the rest of the session. That memory is
