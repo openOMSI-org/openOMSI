@@ -282,6 +282,8 @@ mod tests {
     /// ignores, so the classic shader can stop at the first of them.
     /// And #3472: a light-mapped surface keeps ADDSMOOTH's night factor, only a display
     /// takes the display's lift.
+    /// And a road's surface samples its texture up to two mip levels sharper with a low
+    /// anisotropic setting, so its thin lane paint stays seen far down the road.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -290,10 +292,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (162801, 3523401875155055001));
+        assert_eq!((scene.len(), fnv1a(&scene)), (163814, 13353126539023700026));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (147200, 11551089295268822042)
+            (147230, 14602332550965045535)
         );
     }
 }

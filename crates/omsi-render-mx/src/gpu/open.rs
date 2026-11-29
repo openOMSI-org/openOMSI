@@ -698,7 +698,7 @@ impl Renderer {
                 "renderer: the enhanced graphics take more textures than OpenGL has units for on {adapter_name}; drawing vanilla+"
             );
         }
-        let scene = scene::SceneBase::new(&device, leave_out_enhanced, options.detailed_trees);
+        let scene = scene::SceneBase::new(&device, leave_out_enhanced, &options);
         let hdr_format = mx::TextureFormat::Rgba16Float;
         let shadows = shadows::build(
             &device,

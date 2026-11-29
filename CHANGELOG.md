@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Road markings stay seen far down the road with a low anisotropic setting**: a road surface
+  samples its texture up to two mip levels sharper than the picture asks for, standing in for
+  the anisotropic taps a 4x (or lower) setting misses, so a map's painted lane lines keep their
+  contrast where they mipped into the asphalt; 16x filtering is unchanged.
 - **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
   no longer left out of the near and close shadow maps when mirror shadows are enabled, because
   mirror pictures read those maps instead of tracing their own rays
