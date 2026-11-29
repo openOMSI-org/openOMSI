@@ -632,6 +632,20 @@ mod tests {
         );
     }
 
+    /// The new key action flips the same switch as the arrows tile, without opening the menu and
+    /// without touching the map arrows (#3118).
+    #[test]
+    fn the_route_arrows_key_toggles_the_dynamic_arrows_setting() {
+        let mut app = app();
+        let before = app.settings.nav_dynamic_arrows;
+        assert!(app.game_action("view_toggle_route_arrows"));
+        assert_eq!(app.settings.nav_dynamic_arrows, !before);
+        assert!(app.game_action("view_toggle_route_arrows"));
+        assert_eq!(app.settings.nav_dynamic_arrows, before);
+        assert!(app.menus.game_panels.quick.is_none());
+        assert!(!app.settings.nav_map_arrows);
+    }
+
     #[test]
     fn a_tile_leaves_the_pause_as_it_was() {
         let mut app = app();

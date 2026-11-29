@@ -118,6 +118,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   with its total triangles, the `.o3d` with the most triangles, the one with the most materials
   and the largest texture file, so a modder can see which asset to work on first
   ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
+- **A key can show and hide the route arrows**: bind *Show / hide the route arrows* in the
+  launcher and press it to flip the dynamic arrows without opening the Alt quick menu; the map
+  arrows stay as they are and the setting is saved as before
+  ([#3118](https://github.com/openOMSI-org/openOMSI/issues/3118)).
 
 ## 0.3.59 - 2026-11-26
 
