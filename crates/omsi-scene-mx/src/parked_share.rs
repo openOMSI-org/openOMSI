@@ -106,6 +106,11 @@ impl ParkedHold {
         }
     }
 
+    /// A released car the cap had no room for after all: held again.
+    pub fn put_back(&mut self, key: i64, h: Held) {
+        self.held.insert(key, h);
+    }
+
     pub fn drop_tile(&mut self, tile: (i32, i32)) {
         self.held.retain(|_, h| h.tile != tile);
     }
@@ -132,6 +137,16 @@ impl ParkedHold {
     }
 }
 
+/// Takes one slot under the cap (`max` 0 or less: no cap), or refuses when it is full. The
+/// check and the count are one step: tiles are placed in parallel (`prepare_tiles_impl`),
+/// and a load followed by an add let two of them take the last slot.
+pub fn reserve_slot(live: &std::sync::atomic::AtomicUsize, max: i64) -> bool {
+    live.try_update(Relaxed, Relaxed, |n| {
+        (max <= 0 || (n as i64) < max).then_some(n + 1)
+    })
+    .is_ok()
+}
+
 /// How many more parked cars the cap allows with `live` standing (`max` 0 or less: no cap).
 pub fn parked_room(max: i64, live: usize) -> usize {
     if max <= 0 {
@@ -142,6 +157,11 @@ pub fn parked_room(max: i64, live: usize) -> usize {
 }
 
 impl crate::World {
+    /// Takes a parked car's slot under the cap; `false`: the cap is full, the car is held.
+    pub(crate) fn reserve_parked(&self) -> bool {
+        reserve_slot(&self.parked_live, self.parked_max)
+    }
+
     /// Unloading gave room under the cap: the cars held back come out (shown, obstacles, a
     /// parked car the traffic keeps clear of).
     pub fn release_held_parked(
@@ -166,19 +186,33 @@ impl crate::World {
             return Vec::new();
         }
         let mut out = Vec::new();
+        let mut back = Vec::new();
         {
             let mut states = self.tile_state.lock();
             let mut parked = self.parked_objects.lock();
             for (key, h) in released {
+                if !states.contains_key(&h.tile) || h.object.is_none() {
+                    continue;
+                }
+                // (a tile placed meanwhile may have taken the room)
+                if !self.reserve_parked() {
+                    back.push((key, h));
+                    continue;
+                }
                 let (Some(st), Some(p)) = (states.get_mut(&h.tile), h.object) else {
                     continue;
                 };
                 st.obstacles.extend(h.boxes.iter().copied());
                 st.parked_boxes.extend(h.boxes);
                 st.parked_count += 1;
-                self.parked_live.fetch_add(1, Relaxed);
                 out.push(p.instances.clone());
                 parked.insert(key, p);
+            }
+        }
+        if !back.is_empty() {
+            let mut held = self.parked_held.lock();
+            for (key, h) in back {
+                held.put_back(key, h);
             }
         }
         self.refresh_tile_lists();
@@ -236,6 +270,34 @@ mod tests {
         assert_eq!(hold.len(), 0);
         // without a cap nothing is held back
         assert_eq!(parked_room(0, 1000), usize::MAX);
+    }
+
+    /// Many tiles placed at once never take more slots than the cap (#4250 review).
+    #[test]
+    fn parallel_reservations_hold_the_cap() {
+        use std::sync::atomic::AtomicUsize;
+        for _ in 0..50 {
+            let live = AtomicUsize::new(0);
+            let max: i64 = 37;
+            let taken = AtomicUsize::new(0);
+            std::thread::scope(|s| {
+                for _ in 0..16 {
+                    s.spawn(|| {
+                        for _ in 0..100 {
+                            if reserve_slot(&live, max) {
+                                taken.fetch_add(1, Relaxed);
+                            }
+                        }
+                    });
+                }
+            });
+            assert_eq!(live.load(Relaxed), max as usize);
+            assert_eq!(taken.load(Relaxed), max as usize);
+        }
+        // no cap: every car gets its slot
+        let live = AtomicUsize::new(0);
+        assert!((0..1000).all(|_| reserve_slot(&live, 0)));
+        assert_eq!(live.load(Relaxed), 1000);
     }
 
     #[test]

@@ -295,11 +295,9 @@ impl World {
             if o.parked && !crate::parked_share::space_taken(o.key, parked_chance) {
                 continue;
             }
-            // (chosen while the cap is full: placed hidden, it comes out as tiles go)
-            let held = o.parked
-                && self.parked_max > 0
-                && self.parked_live.load(std::sync::atomic::Ordering::Relaxed) as i64
-                    >= self.parked_max;
+            // (chosen while the cap is full: placed hidden, it comes out as tiles go; the
+            // slot is taken in one step, since tiles are placed in parallel)
+            let held = o.parked && !self.reserve_parked();
             if held {
                 self.parked_held.lock().hold(o.key, key);
             }
@@ -337,8 +335,6 @@ impl World {
             }
             if o.parked && !held {
                 state.parked_count += 1;
-                self.parked_live
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             }
             if o.parked && !held && first_load {
                 // on the ground: the lane match of the traffic is by distance in 3D
