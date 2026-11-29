@@ -1346,7 +1346,7 @@ fn smooth_asphalt_rumbles_less_than_cobblestone() {
 
 #[test]
 fn impact_strength_scales_bumps_independently_of_road_rumble() {
-    let mut ctl = super::Controllers::new();
+    let mut ctl = super::Controllers::new(std::path::Path::new("."), None);
     ctl.ff_road = 0.0;
     ctl.ff_impact = 2.0;
     ctl.feedback(super::FfInput {
