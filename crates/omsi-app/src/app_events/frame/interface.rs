@@ -48,19 +48,15 @@ impl App {
 
     /// Where the notifications stand: over the navigator, or under it in a top corner;
     /// the MileZero card comes between them and it.
-    fn frame_notice_anchor(&self, h: f32, mz_gap: f32) -> Option<[f32; 4]> {
-        self.menus
-            .navigator
-            .as_ref()
-            .and_then(|n| n.screen_rect())
-            .map(|mut a| {
-                if a[1] > h * 0.5 {
-                    a[1] -= mz_gap
-                } else {
-                    a[3] += mz_gap
-                }
-                a
-            })
+    fn frame_notice_anchor(rect: Option<[f32; 4]>, h: f32, mz_gap: f32) -> Option<[f32; 4]> {
+        rect.map(|mut a| {
+            if a[1] > h * 0.5 {
+                a[1] -= mz_gap
+            } else {
+                a[3] += mz_gap
+            }
+            a
+        })
     }
 
     /// The interface over the picture. The VR navigator's display (for the headset's
@@ -691,8 +687,9 @@ impl App {
             .iter()
             .map(|(id, label, _)| (*id, label.as_ref()))
             .collect();
-        // (the steering cross: before the renderer and the scene are borrowed)
+        // (the steering cross and the notice anchor: before the renderer and the scene are borrowed)
         let steer_cross = self.steer_cross_point();
+        let notice_rect = self.menus.navigator.as_ref().and_then(|n| n.screen_rect());
         self.refresh_perf_overlay();
         // (the pause menu is the launcher toolkit's, `frame_shell`, unless a headset shows it)
         let shell_menu = self.shell_takes_mouse();
@@ -965,9 +962,9 @@ impl App {
                 chat_size: self.settings.chat_size,
                 tags,
                 notices: &self.menus.notices,
-                notice_anchor: self.frame_notice_anchor(h, mz_gap),
+                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap),
                 milezero: mz_view.as_ref(),
-                nav_rect: self.menus.navigator.as_ref().and_then(|n| n.screen_rect()),
+                nav_rect: notice_rect,
             };
             ui.draw_at(r, scene, &frame, dt, hud[0]);
         }
