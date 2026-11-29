@@ -80,3 +80,37 @@ fn physical_boarding_uses_a_distinct_confirmation_from_grant() {
     }
     panic!("boarding confirmation not delivered");
 }
+
+#[test]
+fn passenger_escrow_requires_explicit_support_on_both_sides() {
+    let (mut host, mut client) = connected_pair();
+    for capable in [false, true] {
+        if capable {
+            client.claim_with_escrow(&[42]);
+        } else {
+            client.claim(&[42]);
+        }
+        let mut received = Vec::new();
+        for _ in 0..10 {
+            host.tick(0.01, &Pose::default());
+            received = host.take_claims_with_escrow();
+            if !received.is_empty() {
+                break;
+            }
+        }
+        assert_eq!(received, vec![(client.my_id, vec![42], capable)]);
+        for supported in [false, true] {
+            let escrow = capable && supported;
+            host.answer_claim_with_escrow(client.my_id, &[42], &[], escrow);
+            let mut grants = Vec::new();
+            for _ in 0..10 {
+                client.tick(0.01, &Pose::default());
+                grants = client.take_grants_with_escrow();
+                if !grants.is_empty() {
+                    break;
+                }
+            }
+            assert_eq!(grants, vec![(vec![42], true, escrow)]);
+        }
+    }
+}
