@@ -6,13 +6,23 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### New and improved
+
+- **Map makers can set how late a bus may be before passengers complain about punctuality**:
+  a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
+  keep the player's setting and its 5-minute default
+  ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+
 ### Fixes
 
 - **The camera keeps its angle and zoom when the driver gets back into the bus**: sitting down
   no longer resets the head to straight ahead after getting up, so a cab adjusted with the
   mouse stays as the player left it
   ([#3922](https://github.com/openOMSI-org/openOMSI/issues/3922)).
-
+- **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
+  dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
+  overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
+  ([#4425](https://github.com/openOMSI-org/openOMSI/issues/4425)).
 - **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
   through one uniform bind group at a dynamic offset, not through a buffer view for every row,
   so a large map with many AI vehicles keeps rendering
@@ -63,6 +73,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
+
+### New and improved
+
+- **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
+  with its total triangles, the `.o3d` with the most triangles, the one with the most materials
+  and the largest texture file, so a modder can see which asset to work on first
+  ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
 
 ## 0.3.59 - 2026-11-26
 

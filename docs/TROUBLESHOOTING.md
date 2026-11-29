@@ -136,7 +136,9 @@ games → Show the log file** opens a running or recently ended game's log.
 - **Model test** loads anything the way the game loads it: a bus with its coupled parts, a map
   with every tile, object and spline, an installed mod, or any file or folder (`.bus`, `.ovh`,
   `.sco`, `.sli`, `.hum`, `.owt`, `.o3d`, a `.zip`). Every warning and error is listed with what
-  it names that is not there.
+  it names that is not there. The summary also shows the total triangles of a vehicle, object,
+  human or mesh, which `.o3d` has the most triangles, which has the most materials, and which
+  texture file is largest.
   1. Choose what to check (*Bus*, *Map*, *Installed mod*, *File or folder*).
   2. Press **Check**. Tick *Load every object and spline of a map whole* for a deeper, slower check.
   3. Fix the content and press **Check** again.
