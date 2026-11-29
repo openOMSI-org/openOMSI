@@ -11,7 +11,7 @@ import { Dialog, Search, Select, Segmented, Empty, Spinner, Button, Tag, Notice,
 import { choose, busFile, serverBuses, selectableVehicles, MODES, modeLabel, shownModes, transportRefusal, curMap, askJoined, canPreviewBus } from '../data.js';
 import { Notes } from './drive.js';
 
-const favKey = (file) => file.replace(/\\/g, '/').toLowerCase();
+export const favKey = (file) => file.replace(/\\/g, '/').toLowerCase();
 
 const words = (x) => (x || '').replace(/_/g, ' ').split(/\s+/).filter(Boolean);
 

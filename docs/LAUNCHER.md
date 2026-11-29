@@ -42,7 +42,8 @@ the page is laid out:
 
 ### Map and duty
 
-- **Map**: search the installed maps, filtered by *All*, *OMSI 2* or *Mods*. The route map shows
+- **Map**: search the installed maps, filtered by *All*, *Starred*, *OMSI 2* or *Mods*. Star a map
+  with the button on its tile to keep it in the *Starred* list, as with a bus. The route map shows
   roads, stops and entry points.
 - **Timetable** or **Free drive**. With *Timetable*, choose a **Line** (filter by name) and a
   **Tour** of it. Only lines and tours that run on the chosen date are listed; *Show ended tours*

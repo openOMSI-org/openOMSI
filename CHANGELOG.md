@@ -59,6 +59,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
 
+### New and improved
+
+- **Maps can be starred in the launcher**: the map picker has a star on each tile and a *Starred*
+  filter, using the same favourites list as buses, so the maps you drive most are one click away
+  ([#4116](https://github.com/openOMSI-org/openOMSI/issues/4116)).
+
 ## 0.3.59 - 2026-11-26
 
 ### New and improved
