@@ -2,6 +2,7 @@
 //! the camera's uniforms.
 
 use super::*;
+use crate::cloud_pass::trace_size;
 
 const AO_PREPASS_REACH: f32 = 250.0;
 
@@ -100,14 +101,6 @@ impl Renderer {
             self.retry_upscaler(scene);
         }
         true
-    }
-
-    /// The size the window's clouds are traced at (the camera group reads them): the
-    /// picture's, or with an upscaler the window's, not the smaller picture it is given, as
-    /// in the wgpu renderer (#4306): traced at the render size they came out blurred on top
-    /// of the upscaler's own blur.
-    fn cloud_size(temporal: bool, window: (u32, u32), picture: (u32, u32)) -> (u32, u32) {
-        if temporal { window } else { picture }
     }
 
     /// The frame's modes (render scale, Enhanced, the reflections, the prepass, ray
@@ -329,14 +322,11 @@ impl Renderer {
             scene.camera_heaps = None;
             self.targets.hdr_targets.clear();
         }
-        let clouds = Self::cloud_size(temporal_frame, (full_w, full_h), (width, height));
+        let clouds = trace_size(temporal_frame, (full_w, full_h), (width, height));
         if enhanced && lead_view && self.ensure_cloud_targets(clouds.0, clouds.1) {
             scene.camera_heaps = None;
         }
-        // (the ground albedo picture only while that pass can run; read through the heap)
-        if prepass_on {
-            self.ensure_ground(width, height, self.ground_eligible());
-        }
+        self.keep_ground(width, height, ground_ok, enhanced);
         scene.frame_heap.ground = self
             .targets
             .ground

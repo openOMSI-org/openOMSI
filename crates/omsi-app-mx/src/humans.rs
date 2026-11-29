@@ -60,8 +60,14 @@ impl std::ops::DerefMut for Humans {
 impl Humans {
     /// The passenger settings, handed over the same way wherever the people are made (single
     /// player, LAN, online room, offscreen) and when the options change in the game.
-    /// `transfers` says whether connections are allowed in this session at all.
-    pub(crate) fn apply_settings(&mut self, s: &crate::settings::Settings, transfers: bool) {
+    /// `transfers` says whether connections are allowed in this session at all. `map` lets a
+    /// map override the passenger settings it owns (`global.cfg`, #2718).
+    pub(crate) fn apply_settings(
+        &mut self,
+        s: &crate::settings::Settings,
+        transfers: bool,
+        map: Option<&omsi_map::GlobalCfg>,
+    ) {
         use omsi_sim::people::{entry_doors::EntryDoors, free_drive::FreeDriveFill};
         let enhanced = s.passenger_animation == "enhanced";
         self.exact_fare = s.exact_fare;
@@ -75,7 +81,10 @@ impl Humans {
         self.bad_driving = s.pax_bad_driving;
         self.entry_doors = EntryDoors::from_setting(&s.pax_entry_doors);
         self.no_ticket = s.pax_no_ticket;
-        self.late_tolerance = (s.pax_late_tolerance_min as f64 * 60.0).max(0.0);
+        let late_min = map.map_or(s.pax_late_tolerance_min, |g| {
+            g.late_tolerance_min(s.pax_late_tolerance_min)
+        });
+        self.late_tolerance = (late_min.max(0.0) as f64 * 60.0).max(0.0);
         self.free_drive_fill = FreeDriveFill::from_setting(&s.pax_free_drive);
         self.board_when_stopped = s.pax_board_when_stopped;
         self.boarding = s.boarding.clone();

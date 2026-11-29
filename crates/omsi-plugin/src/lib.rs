@@ -51,6 +51,7 @@ pub mod api;
 pub mod data;
 pub mod io;
 pub mod lua;
+pub mod native;
 pub mod oop;
 mod remote;
 mod script_names;
@@ -994,6 +995,9 @@ pub struct HostConfig {
     pub off: Vec<String>,
     /// Where the session's [`status::Report`] goes (None: nowhere).
     pub status_file: Option<PathBuf>,
+    /// The player's consent to full access (`~/.openomsi/native-plugins.txt`, see [`native`];
+    /// None: none is kept, and only this session's answers count).
+    pub full_access_file: Option<PathBuf>,
 }
 
 impl HostConfig {
@@ -1046,7 +1050,8 @@ impl HostConfig {
             host32,
             runner,
             off: data.as_deref().map(status::read_off).unwrap_or_default(),
-            status_file: data.map(|d| d.join(status::STATUS_FILE)),
+            status_file: data.as_ref().map(|d| d.join(status::STATUS_FILE)),
+            full_access_file: data.map(|d| d.join(native::TRUST_FILE)),
         }
     }
 }
@@ -1342,6 +1347,10 @@ pub struct Plugins {
     pub lua: Vec<lua::LuaPlugin>,
     /// The WebAssembly plugins (`.oop` files of kind `wasm`).
     pub wasm: Vec<wasm_plugin::WasmHost>,
+    /// The native plugins (`<name>.native.dll|so|dylib`), with full access.
+    pub native: Vec<native::NativeHost>,
+    /// Native libraries waiting for the player's consent (loaded when it comes).
+    pub native_waiting: Vec<native::WaitingNative>,
     /// What the Lua plugins show on the screen (`omsi.ui`), for the game to draw.
     pub ui: ui::SharedUi,
     /// What the plugins share: the panels, their messages, who is loaded.
@@ -1349,6 +1358,15 @@ pub struct Plugins {
     /// The mouse on the script textures the `.opl` plugins listen to, for their next frame
     /// (the game puts `TexturePointer::pending` here).
     pub pointer: Vec<(usize, u8, f32, f32)>,
+}
+
+/// A native library's name in the launcher's list and the trust file: `foo.native.dylib`, or
+/// a folder plugin's `foo/`.
+fn native_key(lib: &Path, dir: &Path, folder: Option<&Path>) -> String {
+    match folder.filter(|f| lib.parent() == Some(*f)) {
+        Some(f) => format!("{}/", status::opl_key(f, dir)),
+        None => status::plugin_key(lib, dir),
+    }
 }
 
 impl Plugins {
@@ -1444,6 +1462,9 @@ impl Plugins {
         let hub = std::rc::Rc::new(api::runtime::Hub {
             process_grants: std::sync::Arc::new(process_grants),
             process_permissions,
+            full_access: std::sync::Arc::new(native::FullAccess::new(
+                hosts.full_access_file.clone(),
+            )),
             ..Default::default()
         });
         let ui = hub.ui.clone();
@@ -1458,8 +1479,9 @@ impl Plugins {
                 if !seen.insert(key) {
                     continue;
                 }
-                let spec = lua::LuaSpec::disk(&path);
+                let mut spec = lua::LuaSpec::disk(&path);
                 let name = status::plugin_key(&path, dir);
+                spec.consent = Some((name.clone(), spec.folder.clone()));
                 if off(&name, &spec.name) {
                     log::info!("Lua plugin {name} left off (switched off in the launcher)");
                     status.add(&name, &path, "lua", "off", "");
@@ -1512,7 +1534,17 @@ impl Plugins {
                     log::warn!("Could not load plugin {}: {e}", path.display());
                     status.add(&name, &path, "oop", "failed", &e.to_string());
                 };
-                match oop::load(&path) {
+                let loaded = oop::load(&path).map(|l| match l {
+                    oop::Loaded::Lua(mut s) => {
+                        s.consent = Some((name.clone(), None));
+                        oop::Loaded::Lua(s)
+                    }
+                    oop::Loaded::Wasm(mut s) => {
+                        s.consent = Some((name.clone(), None));
+                        oop::Loaded::Wasm(s)
+                    }
+                });
+                match loaded {
                     Ok(oop::Loaded::Lua(spec)) => match lua::LuaPlugin::start_spec(
                         spec,
                         &path,
@@ -1543,12 +1575,83 @@ impl Plugins {
                 }
             }
         }
+        // native plugins: shared libraries, loaded once the player allowed them
+        let mut native = Vec::new();
+        let mut native_waiting = Vec::new();
+        for dir in dirs {
+            for (pname, lib, folder, data_dir) in native::find_native(dir) {
+                let taken = lua
+                    .iter()
+                    .any(|p: &lua::LuaPlugin| p.name.eq_ignore_ascii_case(&pname))
+                    || wasm
+                        .iter()
+                        .any(|p: &wasm_plugin::WasmHost| p.name.eq_ignore_ascii_case(&pname))
+                    || native
+                        .iter()
+                        .any(|p: &native::NativeHost| p.name.eq_ignore_ascii_case(&pname));
+                if taken {
+                    log::warn!(
+                        "plugin {} left out: a plugin of that name is loaded already",
+                        lib.display()
+                    );
+                    continue;
+                }
+                let name = native_key(&lib, dir, folder.as_deref());
+                if off(&name, &pname) {
+                    log::info!(
+                        "native plugin {} left off (switched off in the launcher)",
+                        lib.display()
+                    );
+                    status.add(&name, &lib, "native", "off", "");
+                    continue;
+                }
+                let key = native_key(&lib, dir, folder.as_deref());
+                let w =
+                    native::WaitingNative::new(&pname, &key, &lib, folder, data_dir, hub.clone());
+                if !w.state.native {
+                    log::info!(
+                        "native plugin {} waits for the player's consent ({})",
+                        lib.display(),
+                        w.status()
+                    );
+                    status.add(&key, &lib, "native", "waiting", "");
+                    native_waiting.push(w);
+                    continue;
+                }
+                match native::NativeHost::start(w, &mut lua::NoVehicle) {
+                    Ok(p) => {
+                        log::info!("native plugin {} loaded ({})", p.name, lib.display());
+                        status.add(&key, &lib, "native", "loaded", "");
+                        native.push(p);
+                    }
+                    Err(e) => {
+                        log::warn!("Could not load native plugin {}: {e}", lib.display());
+                        status.add(&key, &lib, "native", "failed", &e);
+                    }
+                }
+            }
+        }
+        {
+            let states = lua
+                .iter()
+                .map(|p| p.state())
+                .chain(wasm.iter().map(|p| p.state()))
+                .chain(native.iter().map(|p| p.state()))
+                .chain(native_waiting.iter().map(|w| &*w.state));
+            for s in states {
+                if let Some(c) = s.consent.as_ref().filter(|c| c.asked) {
+                    status.set_access(&c.key, c.status, c.fingerprint.as_deref().unwrap_or(""));
+                }
+            }
+        }
         status.write();
         *hub.status.borrow_mut() = status;
         Plugins {
             loaded,
             lua,
             wasm,
+            native,
+            native_waiting,
             ui,
             hub,
             pointer: Vec::new(),
@@ -1556,7 +1659,10 @@ impl Plugins {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.loaded.is_empty() && self.lua.is_empty() && self.wasm.is_empty()
+        self.loaded.is_empty()
+            && self.lua.is_empty()
+            && self.wasm.is_empty()
+            && self.native.is_empty()
     }
 
     /// What the scripts of a vehicle may do: they act on the bus and its cab, show their panels,
@@ -1725,6 +1831,24 @@ impl Plugins {
         for p in &mut self.wasm {
             p.frame(io);
         }
+        for p in &mut self.native {
+            p.frame(io);
+        }
+        let mut i = 0;
+        while i < self.native_waiting.len() {
+            if self.native_waiting[i].poll(io) {
+                let w = self.native_waiting.remove(i);
+                match native::NativeHost::start(w, io) {
+                    Ok(p) => {
+                        log::info!("native plugin {} loaded", p.name);
+                        self.native.push(p);
+                    }
+                    Err(e) => log::warn!("Could not load native plugin: {e}"),
+                }
+            } else {
+                i += 1;
+            }
+        }
     }
 
     /// Send an event to every Lua plugin now, outside its frame (the game pausing: `pause`,
@@ -1734,6 +1858,9 @@ impl Plugins {
             p.emit(io, event, args.clone());
         }
         for p in &mut self.wasm {
+            p.emit(io, event, args.clone());
+        }
+        for p in &mut self.native {
             p.emit(io, event, args.clone());
         }
     }
@@ -1749,7 +1876,9 @@ impl Plugins {
     /// Whether a plugin listens to `event` (its comparison or bookkeeping can be left out
     /// when none does).
     pub fn hears(&self, event: &str) -> bool {
-        self.lua.iter().any(|p| p.hears(event)) || self.wasm.iter().any(|p| p.hears(event))
+        self.lua.iter().any(|p| p.hears(event))
+            || self.wasm.iter().any(|p| p.hears(event))
+            || self.native.iter().any(|p| p.hears(event))
     }
 
     /// Whether a plugin hears of the passengers' tickets (`passenger_ticket`, or an `.opl`'s
@@ -1785,6 +1914,10 @@ impl Plugins {
                 .wasm
                 .iter()
                 .any(|p| p.name.eq_ignore_ascii_case(plugin))
+            || self
+                .native
+                .iter()
+                .any(|p| p.name.eq_ignore_ascii_case(plugin))
     }
 
     pub fn finalize(&mut self) {
@@ -1800,6 +1933,10 @@ impl Plugins {
             p.stop(&mut lua::NoVehicle);
         }
         self.wasm.clear();
+        for p in &mut self.native {
+            p.stop(&mut lua::NoVehicle);
+        }
+        self.native.clear();
     }
 }
 
