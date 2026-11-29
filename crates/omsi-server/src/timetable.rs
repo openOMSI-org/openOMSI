@@ -86,6 +86,22 @@ impl CpuTimetable {
         self.max = max.min(MAX_CONFIGURED_SCHEDULED);
     }
 
+    /// Mirror the graphical host: remove only timetable-owned buses and
+    /// restart departures at the new authoritative simulation time.
+    pub(crate) fn restart(&mut self, traffic: &mut TrafficSim, day_time: f64) {
+        let mut removed = 0;
+        for id in self.sim.car_ids() {
+            if let Some(index) = traffic.cars.iter().position(|car| car.id == id) {
+                traffic.release(index);
+                removed += 1;
+            }
+            self.sim.forget_car(id);
+        }
+        self.sim.restart_clock(day_time, removed);
+        self.starting = true;
+        self.elapsed = 0.0;
+    }
+
     pub fn tick(
         &mut self,
         root: &Path,
