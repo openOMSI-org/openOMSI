@@ -19,17 +19,6 @@ pub(crate) use stages::OFFSCREEN_STEP;
 #[cfg(test)]
 pub(crate) use stages::OffscreenStage;
 
-/// Host-only simulation stages. Capture, local driver and recorder never run
-/// in the dedicated process. Keep the order consistent with OFFSCREEN_STEP.
-pub(crate) const SERVER_STEP: &[stages::OffscreenStage] = &[
-    stages::OffscreenStage::Server,
-    stages::OffscreenStage::Clock,
-    stages::OffscreenStage::Traffic,
-    stages::OffscreenStage::GroundGap,
-    stages::OffscreenStage::Humans,
-    stages::OffscreenStage::Lan,
-    stages::OffscreenStage::Surroundings,
-];
 
 /// What an offscreen run keeps from its start to its picture (the names are the run's
 /// locals when it was one function).
@@ -98,12 +87,6 @@ struct Offscreen<'a> {
     srv_metar_rx: Option<std::sync::mpsc::Receiver<Option<omsi_content::weather::Weather>>>,
     /// the weather's name on the status page
     srv_weather_name: String,
-    /// Real completed dedicated host ticks per wall-clock second.
-    srv_metrics: omsi_admin::metrics::TickMeter,
-    /// Optional bounded per-stage profiler; default off.
-    srv_profiler: omsi_admin::profiler::Profiler,
-    /// Last wall-clock publication of the dedicated host status and web panel.
-    srv_report_at: std::time::Instant,
     ground_gap: Option<crate::ground_gap::GroundGap>,
     spray: puddles::Spray,
     real_time: RealTime,
@@ -125,12 +108,6 @@ pub(crate) fn run_offscreen(
     remotes_off: lan::LanGame,
 ) -> Result<()> {
     crate::frame_stages::log_order();
-    if args.server.is_some() && omsi_cfg::flags::OMSI_FRAME_ORDER.is_set() {
-        log::info!(
-            "{}",
-            crate::frame_stages::describe("dedicated server tick", SERVER_STEP)
-        );
-    }
     // (a dedicated server lets nobody new in before its world is there: see `set_starting`)
     let server = args.server.is_some();
     if let Some(l) = lan_off.as_mut().filter(|_| server) {
@@ -144,44 +121,10 @@ pub(crate) fn run_offscreen(
     // OMSI_PROFILE: the steps that took long (a stutter the window would show), by name
     let profile = omsi_cfg::flags::OMSI_PROFILE.is_set();
     let mut slow = 0usize;
-    // Only retain the previous aggregate while profiling. No per-tick
-    // allocations or snapshots when timings are disabled.
-    let mut last_stages: Option<crate::profile_keys::ProfileTimes> = None;
     for i in 0..run.total_frames {
         steps += 1;
         let t = std::time::Instant::now();
         let go_on = run.step(i)?;
-        if server && go_on {
-            // OMSI_PROFILE already accumulates every stage's wall time. While
-            // timings is on, subtract the prior snapshot to get this tick's
-            // stage costs without allocating or copying when timings is off.
-            if run.srv_profiler.enabled() {
-                if let Some(previous) = last_stages.as_ref() {
-                    use crate::profile_keys::ProfKey as K;
-                    for key in [
-                        K::Server,
-                        K::Clock,
-                        K::Traffic,
-                        K::GroundGap,
-                        K::Humans,
-                        K::Lan,
-                        K::Surroundings,
-                    ] {
-                        let delta = (run.profile.get(key) - previous.get(key)).max(0.0);
-                        if delta > 0.0 {
-                            run.srv_profiler
-                                .stage(key.name(), std::time::Duration::from_secs_f64(delta));
-                        }
-                    }
-                }
-                last_stages = Some(run.profile.clone());
-            } else {
-                last_stages = None;
-            }
-            // The tick's own latency excludes deliberate pacing.
-            run.srv_profiler.tick(t.elapsed());
-            run.srv_metrics.completed(std::time::Instant::now());
-        }
         let ms = t.elapsed().as_secs_f64() * 1000.0;
         if profile && i > 0 && ms > 50.0 {
             slow += 1;
