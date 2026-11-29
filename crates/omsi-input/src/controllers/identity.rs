@@ -130,7 +130,7 @@ mod tests {
             "b"
         );
         assert_eq!(
-            find_device_cfg_for(&cfg, Some("  A  "), "Panel")
+            find_device_cfg_for(&cfg, Some(&format!("  {A}  ")), "Panel")
                 .expect("guid A")
                 .buttons[0]
                 .0,
