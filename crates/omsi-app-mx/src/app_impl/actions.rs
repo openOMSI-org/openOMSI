@@ -628,12 +628,7 @@ impl App {
 
     /// The same switch the Alt quick menu's arrows tile flips, without opening the menu (#3118).
     pub(crate) fn toggle_route_arrows(&mut self) {
-        crate::game_lists::option_do(
-            self,
-            "nav_dynamic_arrows",
-            "",
-            crate::game_lists::Move::Next,
-        );
+        crate::game_lists::option_do(self, "nav_arrows", "", crate::game_lists::Move::Next);
     }
 
     pub(crate) fn toggle_cruise(&mut self) {
