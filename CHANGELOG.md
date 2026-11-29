@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **mX Graphics keeps to the video memory setting again**: it now goes by the driver's own count
+  of the graphics memory the game holds, as the classic renderer has done since 0.3.41. That count
+  includes the free room inside the memory blocks, which builds up as textures are made smaller
+  and loaded again over a long drive. mX counted only the game's own textures and meshes, so the
+  card could fill well past the setting and start paging. On Vulkan it also had no driver budget
+  at all ([#3206](https://github.com/openOMSI-org/openOMSI/issues/3206),
+  [#2903](https://github.com/openOMSI-org/openOMSI/issues/2903)).
 - **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
   no longer left out of the near and close shadow maps when mirror shadows are enabled, because
   mirror pictures read those maps instead of tracing their own rays
