@@ -690,7 +690,24 @@ impl Host for VehicleHost {
             SysVar::WearLifespan => self.wear_lifespan = value,
             SysVar::AutoClutch => self.auto_clutch = value,
             SysVar::SunAlt => self.sun_alt = value,
-            SysVar::WindSpd | SysVar::WindDir | SysVar::DirectionalLight => {}
+            SysVar::WindSpd => {
+                let spd = (value / 3.6).max(0.0);
+                let dir = self.wind.truncate();
+                let unit = if dir.length_squared() > 1e-8 {
+                    dir.normalize()
+                } else {
+                    glam::Vec2::new(0.0, -1.0)
+                };
+                self.wind = (unit * spd).extend(self.wind.z);
+            }
+            SysVar::WindDir => {
+                let spd = self.wind.truncate().length();
+                let rad = value.to_radians();
+                self.wind = glam::Vec3::new(-rad.sin() * spd, -rad.cos() * spd, self.wind.z);
+            }
+            SysVar::DirectionalLight => {
+                self.sun_alt = value.clamp(0.0, 1.0).asin().to_degrees();
+            }
         }
     }
 
