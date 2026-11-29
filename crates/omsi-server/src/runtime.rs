@@ -401,7 +401,7 @@ pub(crate) fn make_cpu_sim(
         0.0
     };
     sim.traffic.day_time = initial_time;
-    sim.traffic.time_scale = cfg.time_speed;
+    sim.traffic.time_scale = if cfg.real_time { 1.0 } else { cfg.time_speed };
 
     sim
 }
@@ -799,7 +799,9 @@ fn process_console_changes(
             // Keep LAN publisher history: clients must receive GONE/retire
             // deltas for old CPU entities after the swap, not orphaned rows.
             admin_state.passenger_density = next.passenger_density;
-            net.session_mut().clock_speed = next.time_speed;
+            let speed = if next.real_time { 1.0 } else { next.time_speed };
+            net.session_mut().clock_speed = speed;
+            sim.traffic.time_scale = speed;
             omsi_lan::server_cfg::set_server_speed_limit_kmh(next.speed_limit_kmh);
             *live_cfg = next;
             log::info!(
