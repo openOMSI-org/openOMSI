@@ -8,6 +8,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **mX no longer runs out of buffer slots while loading vehicles**: the material table is read
+  through one uniform bind group at a dynamic offset, not through a buffer view for every row,
+  so a large map with many AI vehicles keeps rendering
+  ([#4379](https://github.com/openOMSI-org/openOMSI/issues/4379)).
 - **Enhanced clouds no longer get more expensive with every pixel of a large window**: with
   DLSS or FSR 3 they are traced from the window's size up to the pixels of a 2560x1440 one,
   so a 4K or 5K window no longer pays for its full size in overcast and rainy weather
