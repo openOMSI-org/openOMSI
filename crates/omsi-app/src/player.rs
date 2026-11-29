@@ -7,6 +7,7 @@ mod cameras;
 pub(crate) mod cruise;
 mod doors;
 mod gears;
+mod high_beam;
 mod ibis;
 mod mouse;
 mod part_sounds;
@@ -215,6 +216,9 @@ pub(crate) struct Player {
     /// Releases held until the next real frame, so the frame script runs with a positive
     /// `Timegap` before the `_off` clears the flag (#3800, #3905).
     pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
+    /// A flash press ignored because the high beam was already on: its release must not
+    /// undo the bus's own high beam (#2184).
+    pub(crate) high_beam_flash_skipped: bool,
     /// Parts at the end of the train coupled by hand (they can be uncoupled; an articulated
     /// bus's own rear section cannot).
     pub(crate) hand_coupled: usize,
@@ -529,21 +533,6 @@ impl Player {
         let off = format!("{name}_off");
         if self.vehicle.ty.program.trigger(&off).is_some() {
             self.vehicle.trigger(&off);
-        }
-    }
-
-    /// The momentary full-beam flash (#2184): a tap waits for its frame; `_off` or a second press ends it.
-    pub(crate) fn high_beam_flash(&mut self, pressed: bool) {
-        const NAME: &str = "kw_fernlicht_toggle";
-        if pressed {
-            self.action(NAME, true);
-            self.pending_trigger_frames.insert(NAME.into());
-        } else if self.take_momentary_frame_marker(NAME) {
-            self.queued_trigger_releases
-                .push(QueuedTriggerRelease::HighBeamFlash);
-        } else {
-            // a bus with `_off` uses its lever logic; a plain toggle is pressed again
-            self.action(NAME, !self.vehicle.has_trigger(&format!("{NAME}_off")));
         }
     }
 

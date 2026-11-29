@@ -45,7 +45,7 @@ fn high_beam_toggle_player() -> Player {
     let mut vehicle = crate::schedule::tests::script_test_vehicle(
         "{trigger:kw_fernlicht_toggle}\n(L.L.beam) ! (S.L.beam)\n{end}\n\
          {frame}\n(L.S.Timegap) 0 > {if} (L.L.beam) (S.L.beam_target) {endif}\n(L.S.Timegap) (S.L.gap_seen)\n{end}\n",
-        "beam\nbeam_target\ngap_seen\n",
+        "beam\nbeam_target\ngap_seen\nlights_fern\n",
         "",
     );
     vehicle.host.clock.timegap = 1.0 / 60.0;
@@ -119,6 +119,27 @@ fn a_high_beam_flash_on_a_plain_toggle_bus_restores_the_old_state() {
         p.vehicle.var("beam"),
         Some(0.0),
         "held flash restored at once"
+    );
+}
+
+#[test]
+fn a_high_beam_flash_does_not_undo_an_already_on_plain_toggle_high_beam() {
+    let mut p = high_beam_toggle_player();
+    p.vehicle.set_var("beam", 1.0);
+    p.vehicle.set_var("lights_fern", 1.0);
+    p.high_beam_flash(true);
+    assert_eq!(p.vehicle.var("beam"), Some(1.0));
+    p.high_beam_flash(false);
+    assert_eq!(
+        p.vehicle.var("beam"),
+        Some(1.0),
+        "the ignored press must have no ignored release"
+    );
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    assert_eq!(
+        p.vehicle.var("beam"),
+        Some(1.0),
+        "the bus keeps its own high beam"
     );
 }
 
