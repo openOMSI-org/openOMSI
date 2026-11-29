@@ -72,6 +72,9 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   up to 300 %, and the server and admin traffic limit is 300 instead of 120.
 - **Stuck AI cars are deleted** after 200 seconds standing, watched or not, as in OMSI 2
   (not at a red light, and no timetable bus).
+- **AI cars coming back into range no longer appear at a red light's stop line** and
+  drive into the junction on red: one that has got that far waits out of range until the
+  light lets it go.
 - **AI driving**: turn indicators come on later, and not while an earlier turning to the
   same side lies ahead; small swerves are not indicated; cars move over for a bus at its
   stop while still rolling; a car behind makes room when you indicate and move into its
