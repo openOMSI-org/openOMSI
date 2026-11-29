@@ -186,21 +186,20 @@ impl App {
             // `cockpit_tuertaster1`); never let go, the button stayed pressed and, once
             // the door release was on, the front door opened and closed for ever.
             if !pressed {
-                let released: Vec<Vec<String>> = if digit_of(code).is_some() {
-                    self.input
-                        .door_key_triggers
-                        .remove(&code)
-                        .into_iter()
-                        .collect()
-                } else if matches!(code, KeyCode::ShiftLeft | KeyCode::ShiftRight) {
-                    self.input
-                        .door_key_triggers
-                        .drain()
-                        .map(|(_, g)| g)
-                        .collect()
-                } else {
-                    Vec::new()
-                };
+                let released: Vec<Vec<String>> =
+                    if matches!(code, KeyCode::ShiftLeft | KeyCode::ShiftRight) {
+                        self.input
+                            .door_key_triggers
+                            .drain()
+                            .map(|(_, g)| g)
+                            .collect()
+                    } else {
+                        self.input
+                            .door_key_triggers
+                            .remove(&code)
+                            .into_iter()
+                            .collect()
+                    };
                 if let Some(p) = self.player.as_mut() {
                     for fired in &released {
                         p.door_key_off(fired);
@@ -224,11 +223,7 @@ impl App {
             }
             // A remapped get-up key also steps out on foot, before the walker takes
             // G, Space, F1 or a movement key (and before driving-layout fallbacks).
-            if pressed
-                && !repeat
-                && (self.shortcut_hit("get_up", code, shift_now, ctrl, alt)
-                    || get_up_key(&self.input.game_keys, code, shift_now, ctrl, alt))
-            {
+            if pressed && !repeat && get_up_key(&self.input.game_keys, code, shift_now, ctrl, alt) {
                 self.game_action("get_up");
                 return;
             }
@@ -614,8 +609,16 @@ impl App {
                 && !(self.input.camera_keys_off && self.player.is_some())
                 && (self.view == "free"
                     || (self.player.is_none() && self.session.on_foot.is_none()));
-            // (the configured mirror-aim chord keeps those arrows from being a game key)
-            let mirror_aim = self.shortcut_hit("mirror_aim", code, shift_now, ctrl, alt);
+            // (Ctrl+Alt+arrows turn the mirror looked at: not Ctrl+arrow's gear or camera)
+            let mirror_aim = ctrl
+                && alt
+                && matches!(
+                    code,
+                    KeyCode::ArrowLeft
+                        | KeyCode::ArrowRight
+                        | KeyCode::ArrowUp
+                        | KeyCode::ArrowDown
+                );
             if let Some(scan) = keys::dik_code(code).filter(|_| !ours && !flying && !mirror_aim) {
                 // (a Shift, Ctrl or Alt key is also OMSI's "both sides" code: the stock file has
                 // the quick menu on "Alt (both)"; a tap of one opens it, see `alt_tap`, #2392)
@@ -703,8 +706,6 @@ impl App {
                 }
                 // (a manual gearbox's Ctrl+Up / Ctrl+Down are the [game] keys `gear_up` and
                 // `gear_down` now, which can be moved: see `with_game_defaults`, #907)
-                // (the mirror aiming chord keeps the arrows from doing anything else)
-                _ if bound!("mirror_aim") => return true,
                 // the interior cameras: Ctrl+Left/Right by default (the arrows drive) - unless
                 // the player gave that combination to something else (#907)
                 _ if (bound!("camera_prev") || bound!("camera_next"))

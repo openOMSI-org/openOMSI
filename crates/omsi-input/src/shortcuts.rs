@@ -25,7 +25,6 @@ pub struct Shortcut {
 pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "mouse_steering", label: "Steering with the mouse", default: "O" },
     Shortcut { id: "change_switch", label: "Change switch", default: "J" },
-    Shortcut { id: "mirror_aim", label: "Aim the selected mirror", default: "Ctrl+Alt+Left" },
     Shortcut { id: "camera_prev", label: "Previous interior camera", default: "Ctrl+Left" },
     Shortcut { id: "camera_next", label: "Next interior camera", default: "Ctrl+Right" },
     Shortcut { id: "screenshot", label: "Screenshot", default: "Ctrl+Shift+P" },
@@ -43,7 +42,6 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "devtools", label: "Developer tools", default: "Ctrl+Shift+D" },
     Shortcut { id: "mirror_toggle", label: "Mirror panels", default: "Ctrl+M" },
     Shortcut { id: "mirror_edit", label: "Mirror panel editor", default: "Ctrl+Shift+M" },
-    Shortcut { id: "get_up", label: "Get up from the seat", default: "Ctrl+Shift+G" },
     Shortcut { id: "fullscreen", label: "Toggle fullscreen", default: "Alt+Enter" },
     Shortcut { id: "tutorial_hide", label: "Hide the tutorial", default: "Ctrl+T" },
     Shortcut { id: "indicator_left", label: "Left indicator", default: "Z" },
@@ -59,7 +57,7 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "radio_next", label: "Next radio station", default: "Shift+R" },
     Shortcut { id: "map", label: "City map", default: "Shift+M" },
     Shortcut { id: "navigator_cycle", label: "Cycle the navigator", default: "Shift+N" },
-    Shortcut { id: "where_am_i", label: "Where am I?", default: "F11" },
+    Shortcut { id: "where_am_i", label: "Where am I?", default: "Ctrl+F11" },
     Shortcut { id: "career_summary", label: "Save the personnel file", default: "F9" },
     Shortcut { id: "door_1", label: "Door 1", default: "Shift+1" },
     Shortcut { id: "door_2", label: "Door 2", default: "Shift+2" },
@@ -97,6 +95,10 @@ impl Chord {
 
     /// `Ctrl+Shift+P`, `Num0`, `Insert`; `off` is handled by [`Bindings::set`].
     pub fn parse(text: &str) -> Option<Self> {
+        // `;` separates the settings entries, so no key name can contain it.
+        if text.contains(';') {
+            return None;
+        }
         let mut modifier = 0;
         let mut scan = None;
         for part in text.split('+') {
@@ -112,10 +114,7 @@ impl Chord {
                     }
                     let s = keys::scan_code(key)?;
                     // A modifier is a chord's bit, not the key it is bound to.
-                    if matches!(
-                        keys::scan_name(s).as_deref(),
-                        Some("Shift" | "Ctrl" | "Alt")
-                    ) {
+                    if keys::is_modifier_scan(s) {
                         return None;
                     }
                     scan = Some(s);
@@ -296,6 +295,19 @@ mod tests {
         assert!(b.matches("pause", scan("P"), 0));
         assert!(!b.matches("pause", scan("P"), chord(true, true, false)));
         assert!(b.matches("door_3", scan("3"), chord(true, false, false)));
+        assert!(b.matches("where_am_i", scan("F11"), chord(false, true, false)));
+        assert!(!b.matches("where_am_i", scan("F11"), 0));
+        assert!(b.chord("mirror_aim").is_none());
+        assert!(b.chord("get_up").is_none());
+    }
+
+    #[test]
+    fn modifiers_and_the_separator_cannot_be_bound() {
+        for name in ["ShiftLeft", "ControlRight", "Alt", "SuperLeft", ";"] {
+            assert!(Chord::parse(name).is_none(), "{name} must not be bound");
+        }
+        let b = Bindings::parse("pause=;");
+        assert!(b.matches("pause", keys::scan_code("P").unwrap(), 0));
     }
 
     #[test]

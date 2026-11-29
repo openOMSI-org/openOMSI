@@ -17,6 +17,23 @@ pub fn is_modifier(code: KeyCode) -> bool {
     )
 }
 
+/// Whether a DIK scan code is a modifier key (either side, or OMSI's "both" code).
+pub fn is_modifier_scan(scan: i32) -> bool {
+    matches!(scan, SHIFT_BOTH | CTRL_BOTH | ALT_BOTH)
+        || [
+            KeyCode::ShiftLeft,
+            KeyCode::ShiftRight,
+            KeyCode::ControlLeft,
+            KeyCode::ControlRight,
+            KeyCode::AltLeft,
+            KeyCode::AltRight,
+            KeyCode::SuperLeft,
+            KeyCode::SuperRight,
+        ]
+        .iter()
+        .any(|&key| is_modifier(key) && dik_code(key) == Some(scan))
+}
+
 /// DIK_* scan code for a winit key, if known.
 pub fn dik_code(key: KeyCode) -> Option<i32> {
     use KeyCode::*;
