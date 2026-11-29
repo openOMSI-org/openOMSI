@@ -13,6 +13,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **Plugins can read the host's session details in a LAN game**: `omsi.lan.session()` gives the host's name, map, date, clock, weather and season as announced on joining, so an RP launcher can show the server it is connected to. It is read only and needs the `lan` permission
+  ([#2536](https://github.com/openOMSI-org/openOMSI/issues/2536)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default

@@ -426,6 +426,26 @@ pub(crate) fn lan(app: &App) -> Option<(bool, u32, String)> {
     Some((l.role == omsi_net::Role::Host, l.my_id, l.my_name.clone()))
 }
 
+/// What the host said when this player joined (on the host, its own world).
+pub(crate) fn lan_session(app: &App) -> Option<op::LanSessionInfo> {
+    let l = app.net.lan.as_ref()?;
+    if !l.connected {
+        return None;
+    }
+    let (host, world) = match l.welcome.as_ref() {
+        Some(w) => (w.host_name.as_str(), &w.world),
+        None => (l.my_name.as_str(), &l.world),
+    };
+    Some(op::LanSessionInfo::new(
+        host,
+        &world.map,
+        &world.date,
+        world.time,
+        &world.weather,
+        &world.season,
+    ))
+}
+
 pub(crate) fn lan_players(app: &App) -> Vec<op::LanPlayer> {
     let Some(l) = app.net.lan.as_ref() else {
         return Vec::new();

@@ -2158,6 +2158,16 @@
       "permission": "lan"
     },
     {
+      "name": "lan.session",
+      "group": "lan",
+      "since": "0.2.22",
+      "doc": "The host's name and world as it told this player on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD`, `time` seconds since midnight at that moment). Nothing outside a LAN session; the host alone supplies it, and plugins can only read it.",
+      "params": [],
+      "returns": "table or nil",
+      "multi": false,
+      "permission": "lan"
+    },
+    {
       "name": "log",
       "group": "game",
       "since": "0.1.5",

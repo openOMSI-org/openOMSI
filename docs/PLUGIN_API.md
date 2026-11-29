@@ -38,7 +38,7 @@ A plain `.lua` plugin has every permission. Starting a native helper (`process`)
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
 | `network_remote` | `omsi.ws` (read-only feeds to hosts the player allows) |
-| `lan` | sending in a LAN session |
+| `lan` | sending in a LAN session, reading the host's session details |
 | `process` | starting native helper programs |
 
 ### Lua-only parts
@@ -3035,6 +3035,14 @@ Parameters: `to` integer; `text` string.
 ```lua
 omsi.lan.send(0, "hello")  -- this plugin on every other player's game
 ```
+
+### omsi.lan.session
+
+`omsi.lan.session()` → table or nil
+
+The host's name and world as it told this player on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD`, `time` seconds since midnight at that moment). Nothing outside a LAN session; the host alone supplies it, and plugins can only read it.
+
+*Since 0.2.22. Permission: `lan`.*
 
 ## The game
 

@@ -1340,6 +1340,9 @@ impl PluginIo for Io<'_> {
     fn lan(&self) -> Option<(bool, u32, String)> {
         pworld::lan(self.app()?)
     }
+    fn lan_session(&self) -> Option<op::LanSessionInfo> {
+        self.app().and_then(pworld::lan_session)
+    }
     fn lan_players(&self) -> Vec<op::LanPlayer> {
         self.app().map(pworld::lan_players).unwrap_or_default()
     }
