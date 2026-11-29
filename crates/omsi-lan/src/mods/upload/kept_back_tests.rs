@@ -3,7 +3,7 @@
 
 use super::super::Manifest;
 use super::*;
-use crate::mods::failure::says;
+use crate::mods::failure::{Failure, says};
 use crate::mods::guard::tests::{FREE_MESH, PROTECTED};
 use std::net::TcpListener;
 use std::sync::Arc;
@@ -192,7 +192,8 @@ fn a_protected_bus_kept_before_goes_at_the_start() {
     );
     // as an older server kept them: straight into the store, no check
     for (files, m) in [(&pay, &mp), (&free, &mf)] {
-        for (e, (_, p)) in m.entries.iter().zip(files.iter()) {
+        for e in &m.entries {
+            let (_, p) = files.iter().find(|(rel, _)| *rel == e.path).unwrap();
             super::super::vehicles::put(e, &std::fs::read(p).unwrap()).unwrap();
         }
         let file = store_dir
