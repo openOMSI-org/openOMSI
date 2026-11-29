@@ -241,10 +241,12 @@ fn the_page_arrow_turns_the_page_and_keeps_the_menu() {
 fn the_route_arrows_key_toggles_the_dynamic_arrows_setting() {
     let mut app = app();
     let before = app.settings.nav_dynamic_arrows;
+    let map_arrows = app.settings.nav_map_arrows;
     assert!(app.game_action("view_toggle_route_arrows"));
     assert_eq!(app.settings.nav_dynamic_arrows, !before);
     assert!(app.game_action("view_toggle_route_arrows"));
     assert_eq!(app.settings.nav_dynamic_arrows, before);
+    assert_eq!(app.settings.nav_map_arrows, map_arrows);
     assert!(app.menus.game_panels.quick.is_none());
 }
 
