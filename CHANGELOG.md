@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **AI cars no longer stand in the middle of a junction at a map's short stop-line stub**: a
+  second stop line of a crossing object only holds a car when there is room to drive up to it,
+  so a stub of a fraction of a metre tagged with another movement's light no longer stops
+  every car that came in on green for the other light's red (the Tai Po junction of New
+  Territories East v2).
 - **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
   no longer left out of the near and close shadow maps when mirror shadows are enabled, because
   mirror pictures read those maps instead of tracing their own rays
