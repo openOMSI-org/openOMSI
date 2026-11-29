@@ -9115,3 +9115,5 @@ _version: 2
   en: "24-hour"
 "12-hour (AM/PM)":
   en: "12-hour (AM/PM)"
+"Green in {secs}s": 
+  en: "Green in {secs}s"

@@ -564,7 +564,7 @@ fn draw_signal_countdown(
     else {
         return;
     };
-    let label = format!("Green in {secs}s");
+    let label = omsi_ui::tr("Green in {secs}s").replace("{secs}", &secs.to_string());
     let px = 13.0 * s;
     let w = nav.fonts.width(&label, px, Weight::Bold) + 24.0 * s;
     let badge = Rect::new(
