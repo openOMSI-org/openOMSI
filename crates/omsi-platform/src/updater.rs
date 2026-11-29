@@ -18,7 +18,9 @@
 //!   next start deletes the `*.old-update` files.
 //! * **Android**: the APK is downloaded and handed to the system's package installer
 //!   (`OmsiActivity.installApk`, a PackageInstaller session). The system asks the player;
-//!   Cancel comes back as an error here, Update replaces the app and starts it again.
+//!   Cancel comes back as an error here, Update replaces the app (ending this process). The
+//!   new app starts itself again where Android lets it (before Android 10), else it puts up
+//!   a card "Updated to openOMSI x.y.z" that opens it (`OmsiActivity.Updated`).
 //!
 //! The network is not taken for granted: every request is tried again after a pause when it
 //! fails (a timeout, a dropped connection, a 5xx), a download that breaks off goes on where it
@@ -272,7 +274,7 @@ impl Updater {
                 Some((3, _)) => self.set(Status::Failed(format!("openOMSI was not updated to {}: the installation was cancelled.", r.version))),
                 Some((4, msg)) => self.set(Status::Failed(format!("openOMSI was not updated to {}: {}", r.version, if msg.is_empty() { "the system's installer refused the package." } else { msg.as_str() }))),
                 Some((6, _)) => self.set(Status::Failed(format!("openOMSI was not updated to {}: installing apps was not allowed for openOMSI (Settings → Apps → openOMSI → Install unknown apps).", r.version))),
-                // (2, success: the system ends this process and starts the new app)
+                // (2, success: the system ends this process; the new app asks to be opened again)
                 _ => {}
             }
         }
