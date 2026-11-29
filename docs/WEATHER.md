@@ -12,7 +12,7 @@ button beside the date). The weather tiles:
 | Weather | What it is |
 | --- | --- |
 | **Natural weather** (default) | a physical weather model that develops through the day and the season |
-| **Custom weather** | visibility, brightness, wind, temperature, humidity, clouds, rain or snow and road state, set by hand |
+| **Custom weather** | visibility, wind, temperature, humidity, clouds, rain or snow and road state, set by hand; brightness is a Graphics setting |
 | **Current weather** | the METAR report of the airport nearest the map, fetched when the game starts |
 | **Weather cycle** | a new installed weather every 25–60 game minutes, as the month allows |
 | **Tomorrow.io** | live weather for the map's configured areas (see [Tomorrow.io](#tomorrowio-live-weather)) |
@@ -28,7 +28,7 @@ On a server the weather, time and date are the server's.
 Press **Custom weather**, or **Edit selected weather as custom** to start from the weather chosen.
 The editor sets:
 
-- visibility and brightness;
+- visibility (brightness is set under **Graphics** instead);
 - wind direction and speed;
 - temperature and humidity (it shows the dew point);
 - cloud cover;

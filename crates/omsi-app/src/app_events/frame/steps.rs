@@ -672,6 +672,7 @@ pub(crate) fn picture_lighting(
             wetness,
             snow_cover,
             settings.shadows,
+            settings.brightness,
             sky,
         ),
         None => lights::lighting_from(daylight, 50000.0),

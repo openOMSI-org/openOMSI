@@ -36,6 +36,7 @@ pub mod lights;
 pub mod mapgen;
 pub mod money;
 pub mod plugin_cables;
+pub mod plugin_meshes;
 pub mod puddles;
 pub mod rain;
 pub mod road_dirt;
