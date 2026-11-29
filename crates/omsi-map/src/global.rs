@@ -137,6 +137,9 @@ pub struct GlobalCfg {
     pub money_system: String,
     pub ticket_pack: String,
     pub repair_time_min: f32,
+    /// A map's override of the minutes a bus may be late before its boarders complain. None
+    /// when the map does not set it, so the player's `pax_late_tolerance_min` applies.
+    pub pax_late_tolerance_min: Option<f32>,
     pub years: (i32, i32),
     pub real_year_offset: i32,
     pub standard_depot: String,
@@ -175,6 +178,11 @@ impl GlobalCfg {
         curve_at(&self.traffic_density_passenger, hour)
     }
 
+    /// Minutes late tolerated on this map, or the player's setting when the map leaves it out.
+    pub fn late_tolerance_min(&self, fallback: f32) -> f32 {
+        self.pax_late_tolerance_min.unwrap_or(fallback)
+    }
+
     pub fn load(path: &Path) -> Result<GlobalCfg, omsi_cfg::CfgError> {
         let f = CfgFile::read(path)?;
         Ok(Self::parse(&f))
@@ -188,6 +196,7 @@ impl GlobalCfg {
         let mut g = GlobalCfg {
             path: file.path.clone(),
             repair_time_min: 10.0,
+            pax_late_tolerance_min: None,
             ..Default::default()
         };
         let mut r = file.reader();
@@ -212,6 +221,11 @@ impl GlobalCfg {
                 "moneysystem" => g.money_system = r.str().to_string(),
                 "ticketpack" => g.ticket_pack = r.str().to_string(),
                 "repair_time_min" => g.repair_time_min = r.f32(),
+                "pax_late_tolerance_min" => {
+                    let minutes = r.f32();
+                    g.pax_late_tolerance_min =
+                        minutes.is_finite().then(|| minutes.clamp(0.0, 120.0));
+                }
                 "years" => {
                     let a = r.i32();
                     let b = r.i32();
@@ -431,6 +445,32 @@ mod tests {
         assert_eq!(Season::folder(4), Some("Winter"));
         assert_eq!(Season::folder(5), Some("SummerDry"));
         assert_eq!(Season::folder(0), None);
+    }
+
+    /// A map can be more forgiving than the player's setting; without the keyword the setting
+    /// still decides (#2718).
+    #[test]
+    fn a_map_can_set_the_passenger_delay_tolerance() {
+        let with = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str(
+            "global.cfg",
+            "[name]\nT\n[pax_late_tolerance_min]\n10\n",
+        ));
+        assert_eq!(with.pax_late_tolerance_min, Some(10.0));
+        assert_eq!(with.late_tolerance_min(5.0), 10.0);
+        assert!(
+            with.unknown_keywords.is_empty(),
+            "{:?}",
+            with.unknown_keywords
+        );
+
+        let without = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str("global.cfg", "[name]\nT\n"));
+        assert_eq!(without.late_tolerance_min(5.0), 5.0);
+
+        let clamped = GlobalCfg::parse(&omsi_cfg::CfgFile::from_str(
+            "global.cfg",
+            "[pax_late_tolerance_min]\n200\n",
+        ));
+        assert_eq!(clamped.late_tolerance_min(5.0), 120.0);
     }
 
     /// A tile listed twice counts in the numbering the map's files use (an entry point on
