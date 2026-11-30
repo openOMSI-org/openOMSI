@@ -84,6 +84,9 @@ struct Enhanced {
     // the vehicles' road dirt (vehicle_dirt.rs `pack_all`): x how many, then eight rows each
     dirt_n: vec4<f32>,
     dirt: array<vec4<f32>, 512>,
+    // the glass the vehicles' wipers have swept (vehicle_dirt.rs `WiperField::pack`):
+    // twenty-two rows each, a vehicle's dirt's kind row zw says which
+    wipe: array<vec4<f32>, 176>,
 };
 @group(0) @binding(11) var<uniform> enh: Enhanced;
 @group(0) @binding(13) var s_lin: sampler;

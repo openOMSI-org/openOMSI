@@ -79,7 +79,54 @@ const WASH_SPRAY_SECS: f32 = 5400.0;
 /// A wet body dries in ten minutes or so.
 const DRY_SECS: f32 = 600.0;
 
+/// What the vehicle drives through, and what the wheels and the air lay on in it (per second,
+/// on the scale of `SPRAY_SECS`, `FILM_SECS` and `DUST_SECS`).
+struct Sources {
+    speed: f32,
+    wet_road: f32,
+    snowy: f32,
+    off: f32,
+    dry: f32,
+    spray: f32,
+    film: f32,
+    dust: f32,
+}
+
+impl Sources {
+    /// For a vehicle that gathers dirt `rate` times as fast as any.
+    fn of(w: &DirtWeather, rate: f32) -> Sources {
+        let rate = if rate.is_finite() { rate.max(0.0) } else { 1.0 };
+        let speed = (w.kmh.abs() / 50.0).clamp(0.0, 2.0);
+        let wet_road = w.street.clamp(0.0, 1.0).max(w.precip.clamp(0.0, 1.0) * 0.8);
+        let snowy = (w.street - 1.0).clamp(0.0, 1.0);
+        let off = w.offroad.clamp(0.0, 1.0);
+        let dry = (1.0 - wet_road) * (1.0 - snowy);
+        // what the wheels throw up: water and grime off a wet road, slush off a snowy one
+        // (the most of all), mud off wet ground
+        let spray = speed * (wet_road + 1.5 * snowy + 3.0 * off * wet_road.max(0.3));
+        let film = speed * (wet_road + snowy);
+        let dust = speed * (dry + 4.0 * off * dry);
+        Sources {
+            speed,
+            wet_road,
+            snowy,
+            off,
+            dry,
+            spray: spray * rate,
+            film: film * rate,
+            dust: dust * rate,
+        }
+    }
+}
+
 impl RoadDirt {
+    /// How fast the dirt settles on clean glass in `w` (per second; `rate` as in `step_at`):
+    /// a wiper's field soils over again at it (`WiperSweep::clear`).
+    pub fn settle_rate(w: DirtWeather, rate: f32) -> f32 {
+        let s = Sources::of(&w, rate);
+        s.spray / SPRAY_SECS + s.film / FILM_SECS + s.dust / DUST_SECS
+    }
+
     /// The road dirt of a body that comes back with OMSI's `Dirt_Norm` of `dirt` (a saved
     /// situation, a depot bus): spread as driving leaves it, so a bus parked dirty comes back
     /// dirty. A new vehicle starts clean.
@@ -113,21 +160,19 @@ impl RoadDirt {
         if !(dt > 0.0) {
             return;
         }
-        let rate = if rate.is_finite() { rate.max(0.0) } else { 1.0 };
-        let speed = (w.kmh.abs() / 50.0).clamp(0.0, 2.0);
-        let wet_road = w.street.clamp(0.0, 1.0).max(w.precip.clamp(0.0, 1.0) * 0.8);
-        let snowy = (w.street - 1.0).clamp(0.0, 1.0);
-        let off = w.offroad.clamp(0.0, 1.0);
-        let dry = (1.0 - wet_road) * (1.0 - snowy);
-        // what the wheels throw up: water and grime off a wet road, slush off a snowy one
-        // (the most of all), mud off wet ground
-        let spray = speed * (wet_road + 1.5 * snowy + 3.0 * off * wet_road.max(0.3));
-        let film = speed * (wet_road + snowy);
-        let dust = speed * (dry + 4.0 * off * dry);
+        let Sources {
+            speed,
+            wet_road,
+            snowy,
+            off,
+            dry,
+            spray,
+            film,
+            dust,
+        } = Sources::of(&w, rate);
         let gain = |x: &mut f32, rate: f32, secs: f32| {
             *x += (1.0 - *x) * (1.0 - (-dt * rate / secs).exp());
         };
-        let (spray, film, dust) = (spray * rate, film * rate, dust * rate);
         let laid = spray / SPRAY_SECS + film / FILM_SECS + dust / DUST_SECS;
         gain(&mut self.spray, spray, SPRAY_SECS);
         gain(&mut self.film, film, FILM_SECS);

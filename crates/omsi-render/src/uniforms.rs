@@ -183,6 +183,9 @@ pub(crate) struct EnhancedUniform {
     pub(crate) dirt_n: [f32; 4],
     pub(crate) dirt:
         [[f32; 4]; crate::vehicle_dirt::DIRT_VEHICLES * crate::vehicle_dirt::DIRT_ROWS],
+    /// The glass the vehicles' wipers have swept (`vehicle_dirt::pack_all`), right after the
+    /// dirt (a classic frame writes the two at once).
+    pub(crate) wipe: [[f32; 4]; crate::vehicle_dirt::WIPE_FIELDS * crate::vehicle_dirt::WIPE_ROWS],
 }
 
 #[repr(C)]

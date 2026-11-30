@@ -16,6 +16,49 @@ use glam::{DVec3, Vec3};
 pub const DIRT_VEHICLES: usize = 64;
 /// The uniform's vectors per vehicle (see `VehicleDirt::pack`).
 pub(crate) const DIRT_ROWS: usize = 8;
+/// How many wiper fields the frame's vehicles have between them (the nearest first), how
+/// many a body brings at most, and at how many places along its blade's travel each is
+/// known (`omsi_sim::vehicle::WiperSweep`).
+pub const WIPE_FIELDS: usize = 8;
+pub const WIPERS_PER_BODY: usize = 3;
+pub const WIPER_PLACES: usize = 10;
+/// The uniform's vectors per wiper field (see `WiperField::pack`).
+pub(crate) const WIPE_ROWS: usize = 2 + 2 * WIPER_PLACES;
+
+/// The glass one of a vehicle's wiper blades has swept, which its road dirt is wiped off:
+/// the blade's two ends at places along its travel (model frame, in order from one end of
+/// it to the other, the first `count`), the glass between two of them swept, and how much
+/// of the dirt is off it (0..1).
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct WiperField {
+    pub places: [[Vec3; 2]; WIPER_PLACES],
+    pub count: u32,
+    pub clear: f32,
+}
+
+impl WiperField {
+    /// Whether it wipes anything off.
+    pub fn any(&self) -> bool {
+        self.count >= 2 && self.clear > 1e-3
+    }
+
+    /// The uniform's vectors: a sphere round the field (model frame, the radius in w), then
+    /// how many places and how clear, then each place's two ends.
+    fn pack(&self) -> [[f32; 4]; WIPE_ROWS] {
+        let n = (self.count as usize).min(WIPER_PLACES);
+        let pts = self.places[..n].iter().flatten();
+        let centre = pts.clone().copied().sum::<Vec3>() / (2 * n.max(1)) as f32;
+        let radius = pts.map(|p| p.distance(centre)).fold(0.0f32, f32::max) + 0.1;
+        let mut rows = [[0.0; 4]; WIPE_ROWS];
+        rows[0] = centre.extend(radius).to_array();
+        rows[1] = [n as f32, self.clear.clamp(0.0, 1.0), 0.0, 0.0];
+        for (k, [a, b]) in self.places[..n].iter().enumerate() {
+            rows[2 + 2 * k] = a.extend(0.0).to_array();
+            rows[3 + 2 * k] = b.extend(0.0).to_array();
+        }
+        rows
+    }
+}
 
 /// One vehicle's road dirt as the picture lays it out.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -41,13 +84,16 @@ pub struct VehicleDirt {
     pub wet: f32,
     pub slush: f32,
     pub mud: f32,
+    /// What its wiper blades have swept (the first `wiper_count`).
+    pub wipers: [WiperField; WIPERS_PER_BODY],
+    pub wiper_count: u32,
 }
 
 impl VehicleDirt {
     /// The uniform's vectors for this vehicle, relative to the render origin `ro`: origin
     /// (w the axles), right (w the wheel radius), forward (w the half track), the box's
     /// min and max, the axles, the amounts (spray, film, dust, wet) and the kind (slush,
-    /// mud).
+    /// mud; zw its wiper fields, see `pack_all`).
     pub(crate) fn pack(&self, ro: DVec3) -> [[f32; 4]; DIRT_ROWS] {
         let o = (self.origin - ro).as_vec3();
         let r = self.right.normalize_or_zero();
@@ -70,17 +116,39 @@ impl VehicleDirt {
     }
 }
 
+/// The uniform's road dirt (`pack_all`).
+pub(crate) struct Packed {
+    /// How many vehicles, and the weather they are in now (`dirt_weather`).
+    pub(crate) n: [f32; 4],
+    pub(crate) rows: [[f32; 4]; DIRT_VEHICLES * DIRT_ROWS],
+    pub(crate) wipe: [[f32; 4]; WIPE_FIELDS * WIPE_ROWS],
+}
+
 /// The uniform's fields for `list` (the first `DIRT_VEHICLES` with dirt on them): how many
-/// and the weather they are in now (`dirt_weather`), and their vectors.
-pub(crate) fn pack_all(
-    list: &[VehicleDirt],
-    ro: DVec3,
-    weather: [f32; 3],
-) -> ([f32; 4], [[f32; 4]; DIRT_VEHICLES * DIRT_ROWS]) {
+/// and the weather they are in now, their vectors, and the wiper fields of the first of
+/// them that have any (up to `WIPE_FIELDS`): a vehicle's kind row says in z the first of
+/// its fields and in w how many.
+pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Packed {
     let mut rows = [[0.0; 4]; DIRT_VEHICLES * DIRT_ROWS];
+    let mut wipe = [[0.0; 4]; WIPE_FIELDS * WIPE_ROWS];
     let mut n = 0;
+    let mut fields = 0;
     for v in list.iter().filter(|v| v.any()).take(DIRT_VEHICLES) {
-        rows[n * DIRT_ROWS..(n + 1) * DIRT_ROWS].copy_from_slice(&v.pack(ro));
+        let mut packed = v.pack(ro);
+        let first = fields;
+        for w in v.wipers[..(v.wiper_count as usize).min(WIPERS_PER_BODY)]
+            .iter()
+            .filter(|w| w.any())
+        {
+            if fields == WIPE_FIELDS {
+                break;
+            }
+            wipe[fields * WIPE_ROWS..(fields + 1) * WIPE_ROWS].copy_from_slice(&w.pack());
+            fields += 1;
+        }
+        packed[7][2] = first as f32;
+        packed[7][3] = (fields - first) as f32;
+        rows[n * DIRT_ROWS..(n + 1) * DIRT_ROWS].copy_from_slice(&packed);
         n += 1;
     }
     let [rain, snow, frost] = weather.map(|x| {
@@ -90,7 +158,11 @@ pub(crate) fn pack_all(
             0.0
         }
     });
-    ([n as f32, rain, snow, frost], rows)
+    Packed {
+        n: [n as f32, rain, snow, frost],
+        rows,
+        wipe,
+    }
 }
 
 /// The weather the road dirt is shown in (`road_dirt`'s `enh.dirt_n` yzw): how hard it rains
@@ -119,10 +191,11 @@ impl Renderer {
     /// A classic frame's road dirt (Vanilla, Vanilla+): the enhanced uniform's dirt rows,
     /// which the vanilla shader reads; the rest of the uniform is the enhanced picture's.
     pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
-        let (n, rows) = pack_all(&self.vehicle_dirt.borrow(), ro, dirt_weather(lighting));
-        let mut bytes = Vec::with_capacity(16 * (1 + rows.len()));
-        bytes.extend_from_slice(bytemuck::bytes_of(&n));
-        bytes.extend_from_slice(bytemuck::cast_slice(&rows));
+        let p = pack_all(&self.vehicle_dirt.borrow(), ro, dirt_weather(lighting));
+        let mut bytes = Vec::with_capacity(16 * (1 + p.rows.len() + p.wipe.len()));
+        bytes.extend_from_slice(bytemuck::bytes_of(&p.n));
+        bytes.extend_from_slice(bytemuck::cast_slice(&p.rows));
+        bytes.extend_from_slice(bytemuck::cast_slice(&p.wipe));
         let at = std::mem::offset_of!(EnhancedUniform, dirt_n) as u64;
         self.queue.write_buffer(&self.tone.enh_buf, at, &bytes);
     }
@@ -146,11 +219,45 @@ mod tests {
         let list: Vec<VehicleDirt> = std::iter::once(clean)
             .chain(std::iter::repeat_n(dirty, DIRT_VEHICLES + 2))
             .collect();
-        let (n, rows) = pack_all(&list, DVec3::new(100.0, 0.0, 0.0), [0.0; 3]);
-        assert_eq!(n[0], DIRT_VEHICLES as f32);
-        assert_eq!(rows[0][..3], [0.0, 50.0, 2.0]);
-        assert_eq!(rows[6][0], 0.5);
-        assert_eq!(pack_all(&[clean], DVec3::ZERO, [0.0; 3]).0[0], 0.0);
+        let p = pack_all(&list, DVec3::new(100.0, 0.0, 0.0), [0.0; 3]);
+        assert_eq!(p.n[0], DIRT_VEHICLES as f32);
+        assert_eq!(p.rows[0][..3], [0.0, 50.0, 2.0]);
+        assert_eq!(p.rows[6][0], 0.5);
+        assert_eq!(pack_all(&[clean], DVec3::ZERO, [0.0; 3]).n[0], 0.0);
+    }
+
+    #[test]
+    fn wiper_fields_go_with_their_vehicle_up_to_the_limit() {
+        let mut field = WiperField {
+            count: 3,
+            clear: 0.9,
+            ..Default::default()
+        };
+        for k in 0..3 {
+            let x = k as f32 * 0.4;
+            field.places[k] = [Vec3::new(x, 5.0, 1.2), Vec3::new(x, 5.0, 2.0)];
+        }
+        let unswept = WiperField {
+            count: 1,
+            clear: 1.0,
+            ..Default::default()
+        };
+        let bus = VehicleDirt {
+            spray: 0.5,
+            wipers: [field, unswept, field],
+            wiper_count: 3,
+            ..Default::default()
+        };
+        let p = pack_all(&[bus; 5], DVec3::ZERO, [0.0; 3]);
+        // (the unswept blade brings none; four buses fill the eight fields, the fifth gets none)
+        assert_eq!(p.rows[7][2..], [0.0, 2.0]);
+        assert_eq!(p.rows[DIRT_ROWS + 7][2..], [2.0, 2.0]);
+        assert_eq!(p.rows[4 * DIRT_ROWS + 7][2..], [8.0, 0.0]);
+        assert_eq!(p.wipe[1][..2], [3.0, 0.9]);
+        assert_eq!(p.wipe[2][..3], [0.0, 5.0, 1.2]);
+        assert_eq!(p.wipe[7][..3], [0.8, 5.0, 2.0]);
+        let r = p.wipe[0];
+        assert!((r[0] - 0.4).abs() < 1e-5 && (r[2] - 1.6).abs() < 1e-5 && r[3] > 0.5);
     }
 
     #[test]
@@ -176,7 +283,7 @@ mod tests {
             ..Default::default()
         };
         assert!(wet_clean.any());
-        let (n, _) = pack_all(&[wet_clean], DVec3::ZERO, [0.3, 0.0, f32::NAN]);
-        assert_eq!(n, [1.0, 0.3, 0.0, 0.0]);
+        let p = pack_all(&[wet_clean], DVec3::ZERO, [0.3, 0.0, f32::NAN]);
+        assert_eq!(p.n, [1.0, 0.3, 0.0, 0.0]);
     }
 }

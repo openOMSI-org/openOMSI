@@ -264,6 +264,54 @@ fn emission_light(buv: vec2<f32>, base: vec3<f32>, slot: f32, pre: f32) -> vec3<
 // (and how wet the dirt that `road_dirt` found is, 0..1, and how rough: `dirt_rough`)
 var<private> dirt_wet: f32;
 var<private> dirt_rough: f32;
+
+// Whether the point `p` (a vehicle's model frame) lies on the triangle a b c: within a few
+// centimetres of its plane (the glass under a blade's straight rubber curves a little) and
+// inside its edges.
+fn on_swept(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> bool {
+    let n = cross(b - a, c - a);
+    let nn = dot(n, n);
+    if (nn < 1e-8) {
+        return false;
+    }
+    if (abs(dot(p - a, n)) > 0.06 * sqrt(nn)) {
+        return false;
+    }
+    let u = dot(cross(c - b, p - b), n) / nn;
+    let v = dot(cross(a - c, p - c), n) / nn;
+    return min(u, min(v, 1.0 - u - v)) > -0.003;
+}
+
+// How much of the road dirt at `p` (a vehicle's model frame) its wipers have wiped off
+// (0..1): `n` fields from the `first` (`enh.wipe`, vehicle_dirt.rs `WiperField`), each the
+// blade at places along its travel, the glass between two of them swept.
+fn wiped_off(first: i32, n: i32, p: vec3<f32>) -> f32 {
+    var off = 0.0;
+    for (var k = 0; k < min(n, 8); k = k + 1) {
+        let b = (first + k) * 22;
+        if (b < 0 || b + 22 > 176) {
+            break;
+        }
+        let s = enh.wipe[b];
+        if (distance(p, s.xyz) > s.w) {
+            continue;
+        }
+        let h = enh.wipe[b + 1];
+        let places = min(i32(h.x + 0.5), 10);
+        for (var j = 0; j + 1 < places; j = j + 1) {
+            let a0 = enh.wipe[b + 2 + 2 * j].xyz;
+            let b0 = enh.wipe[b + 3 + 2 * j].xyz;
+            let a1 = enh.wipe[b + 4 + 2 * j].xyz;
+            let b1 = enh.wipe[b + 5 + 2 * j].xyz;
+            if (on_swept(p, a0, b0, b1) || on_swept(p, a0, b1, a1)) {
+                off = max(off, clamp(h.y, 0.0, 1.0));
+                break;
+            }
+        }
+    }
+    return off;
+}
+
 fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
     let count = min(i32(enh.dirt_n.x + 0.5), 64);
     let rain_now = clamp(enh.dirt_n.y, 0.0, 1.0);
@@ -401,6 +449,10 @@ fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
         if (pane) {
             cover = min(c * 0.55 + clump * 0.4, 0.7) * (1.0 - 0.6 * channel);
             col = mix(col, vec3<f32>(0.30, 0.28, 0.25), 0.3 * (1.0 - wet));
+        }
+        // the glass the wipers have swept: wiped off there, as much as they cleared
+        if (kind.w > 0.5) {
+            cover = cover * (1.0 - wiped_off(i32(kind.z + 0.5), i32(kind.w + 0.5), p));
         }
         // wet dirt glossy, dry dust and salt chalk-matt, frozen slush a little icy
         dirt_rough = mix(mix(0.85, 0.97, max(dusty, salt)), 0.32, wet) - 0.2 * frozen;
