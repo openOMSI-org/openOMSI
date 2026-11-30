@@ -1073,14 +1073,7 @@ impl Renderer {
             },
             shadows: shadow_resources(shadows, precip, scene.shadow_layout),
             history: new_view_history(),
-            errors: GpuErrors {
-                gpu_error: errors.gpu_error,
-                rt_error: errors.rt_error,
-                out_of_memory: errors.out_of_memory,
-                device_lost: errors.device_lost,
-                refused_submits: errors.refused_submits,
-                rejected: Default::default(),
-            },
+            errors: new_gpu_errors(&errors),
             _device_poller: DevicePoller::start(&device),
             mip_pipeline: mip.pipeline,
             mip_text_pipeline: mip.text_pipeline,
@@ -1100,17 +1093,7 @@ impl Renderer {
             depth_readback: false,
             overlay_pipeline_1x,
             xr_ui_pipeline,
-            // (OMSI_RENDER_CLOCK=<s>: the animations' clock starts that far on - offscreen
-            // stills of moving things, the windy trees, at different moments)
-            started: std::time::Instant::now()
-                .checked_sub(std::time::Duration::from_secs_f64(
-                    omsi_cfg::flags::OMSI_RENDER_CLOCK
-                        .var()
-                        .and_then(|v| v.trim().parse::<f64>().ok())
-                        .filter(|s| s.is_finite() && *s >= 0.0)
-                        .unwrap_or(0.0),
-                ))
-                .unwrap_or_else(std::time::Instant::now),
+            started: animation_start(),
             tree_gust_drift: std::cell::Cell::new((glam::DVec2::ZERO, 0.0)),
             ao_sampler: ssao.sampler,
             ao_layout: ssao.layout,
@@ -1250,5 +1233,30 @@ fn new_view_history() -> ViewHistory {
         cull_drawn: std::cell::RefCell::new(Vec::new()),
         object_sizes: Default::default(),
         object_sizes_scratch: Default::default(),
+    }
+}
+
+/// (OMSI_RENDER_CLOCK=<s>: the animations' clock starts that far on - offscreen stills of
+/// moving things, the windy trees, at different moments)
+fn animation_start() -> std::time::Instant {
+    std::time::Instant::now()
+        .checked_sub(std::time::Duration::from_secs_f64(
+            omsi_cfg::flags::OMSI_RENDER_CLOCK
+                .var()
+                .and_then(|v| v.trim().parse::<f64>().ok())
+                .filter(|s| s.is_finite() && *s >= 0.0)
+                .unwrap_or(0.0),
+        ))
+        .unwrap_or_else(std::time::Instant::now)
+}
+
+fn new_gpu_errors(errors: &pipelines::errors::ErrorFlags) -> GpuErrors {
+    GpuErrors {
+        gpu_error: errors.gpu_error,
+        rt_error: errors.rt_error,
+        out_of_memory: errors.out_of_memory,
+        device_lost: errors.device_lost,
+        refused_submits: errors.refused_submits,
+        rejected: Default::default(),
     }
 }

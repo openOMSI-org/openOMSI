@@ -122,6 +122,7 @@ impl Renderer {
             exclude_texture,
             projection,
             second_eye,
+            main_view,
         } = a;
         // render origin: the camera position rounded to 100 m, kept while the camera stays near it
         if (camera.position - scene.render_origin).abs().max_element() > 200.0 {
@@ -171,8 +172,7 @@ impl Renderer {
             && self.options.msaa <= 1
             && !(lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced)
             && !env.no_fxaa;
-        // Rain films are drawn after copying the clean current-frame scene. Classic
-        // graphics need a sampleable scene target too, even without puddles or scaling.
+        // Rain films need a sampleable scene target, even without puddles or scaling.
         let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
