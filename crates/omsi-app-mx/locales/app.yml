@@ -8885,3 +8885,13 @@ _version: 2
   en: "Frosted windows"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again":
   en: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"
+"Plugin full access":
+  en: "Plugin full access"
+"Plugin {plugin} asks for full access to this computer and to the game.":
+  en: "Plugin {plugin} asks for full access to this computer and to the game."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.":
+  en: "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.":
+  en: "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session."
+"Code fingerprint:":
+  en: "Code fingerprint:"

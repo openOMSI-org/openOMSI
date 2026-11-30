@@ -8,7 +8,16 @@ import { Icon } from '../icons.js';
 import { Button, Card, Dialog, Empty, Notice, PageHead, Search, Select, Slider, Spinner, Tabs, Tag, Toggle, Input, useConfirm } from '../ui.js';
 import { cached } from '../data.js';
 
-const KIND = { lua: 'Lua', oop: '.oop', opl: 'OMSI' };
+const KIND = { lua: 'Lua', oop: '.oop', opl: 'OMSI', native: 'Native' };
+
+/** What full access is for a plugin, as a tag: [kind, text], or null when it does not ask. */
+export function accessTag(access) {
+  if (!access) return null;
+  if (access.granted) return ['warn', 'Full access'];
+  if (access.stale) return ['danger', 'Code changed since full access was allowed'];
+  if (access.status === 'denied') return ['', 'Full access denied in the last game'];
+  return ['', 'Asks for full access'];
+}
 const STATE = {
   loaded: ['ok', 'Ran in the last game'],
   failed: ['danger', 'Did not load in the last game'],
@@ -137,6 +146,7 @@ export function PluginsPage() {
   const status = s.cache.plugins ?? null;
   const [busy, setBusy] = useState({});
   const [editing, setEditing] = useState(null);
+  const [ask, confirm] = useConfirm();
   const read = () => cached('plugins', 'plugins_status');
   useEffect(() => {
     read();
@@ -153,6 +163,32 @@ export function PluginsPage() {
     }
     setBusy((b) => ({ ...b, [p.name]: false }));
   };
+  const setAccess = async (p, on) => {
+    if (on) {
+      const ok = await ask({
+        title: t('Give {name} full access?', { name: p.title }),
+        text: [
+          'With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.',
+          'The access is for the code the game checked last. If the plugin changes, the game asks again.',
+          p.access?.fingerprint || '',
+        ].filter(Boolean),
+        yes: 'Allow full access',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    setBusy((b) => ({ ...b, [p.name]: true }));
+    try {
+      await call('plugin_full_access', { name: p.name, on });
+      toast(t(on ? '{name} has full access' : '{name} no longer has full access', { name: p.title }), 'ok');
+      read();
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    setBusy((b) => ({ ...b, [p.name]: false }));
+  };
+  const known = new Set(list.map((p) => p.name.toLowerCase()));
+  const orphans = (status?.trusted || []).filter((e) => !known.has(e.name));
   const dir = status?.dirs?.[0];
   return html`
     ${editing && html`<${SettingsDialog} plugin=${editing} onClose=${() => setEditing(null)} onSaved=${read} />`}
@@ -172,12 +208,24 @@ export function PluginsPage() {
                   <div class="title ellipsis" style=${p.enabled ? '' : 'opacity:.55'}>${p.title}</div>
                   <div class="sub ellipsis" title=${p.path}>${[KIND[p.kind] || p.kind, p.catalog && `v${p.catalog}`, p.path].filter(Boolean).join(' - ')}</div>
                   ${state && html`<div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><${Tag} kind=${state[0]}>${t(state[1])}</${Tag}>${p.error && html`<span class="small selectable" style="color:var(--danger);overflow-wrap:anywhere">${p.error}</span>`}</div>`}
+                  ${accessTag(p.access) && html`<div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap"><${Tag} kind=${accessTag(p.access)[0]}>${t(accessTag(p.access)[1])}</${Tag}>${p.access.fingerprint && html`<span class="small dim selectable ellipsis" title=${p.access.fingerprint}>${p.access.fingerprint.slice(0, 23)}…</span>`}</div>`}
                 </div>
                 ${busy[p.name] && html`<${Spinner} />`}
+                ${p.access && (p.access.granted
+                  ? html`<${Button} small kind="ghost" icon="x" title="Take full access away" disabled=${!!busy[p.name]} onClick=${() => setAccess(p, false)} />`
+                  : html`<${Button} small kind="ghost" icon="alert" title=${p.access.fingerprint ? 'Allow full access' : 'Start the game once with this plugin: it checks the plugin\'s code first'} disabled=${!!busy[p.name] || !p.access.fingerprint} onClick=${() => setAccess(p, true)} />`)}
                 ${p.settings && html`<${Button} small kind="ghost" icon="sliders" title="Settings" onClick=${() => setEditing(p)} />`}
                 <${Toggle} checked=${p.enabled} disabled=${!!busy[p.name]} onChange=${(on) => toggle(p, on)} />
               </div>`;
             })}</div>`}
-    </${Card}>`}
+    </${Card}>
+    ${orphans.length > 0 && html`<${Card} title="Full access of plugins no longer here" hint="Plugins you gave full access to that are not in the plugins folders now. Remove what you no longer need." actions=${html`<${Button} small icon="folder" label="Open the file" onClick=${() => call('open_path', { path: status.trust_file }).catch((e) => toast(t(e.message), 'error'))} />`}>
+      <div class="list" style="margin:0 -8px">${orphans.map((e) => html`<div class="list-item" key=${e.name}>
+        <${Icon} name="badge" />
+        <div class="grow" style="min-width:0"><div class="title ellipsis">${e.name}</div><div class="sub ellipsis selectable">${e.fingerprint}</div></div>
+        <${Button} small kind="ghost" icon="x" title="Take full access away" onClick=${() => setAccess({ name: e.name, title: e.name }, false)} />
+      </div>`)}</div>
+    </${Card}>`}`}
+    ${confirm}
   `;
 }

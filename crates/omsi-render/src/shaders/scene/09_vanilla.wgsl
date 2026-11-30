@@ -119,6 +119,12 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     var diffuse = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow + (camera.sky_color.rgb * from_above * (0.6 + 0.4 * shadow) + camera.ambient.xyz) * ao;
     var albedo = tex.rgb;
+    if (pbr_set(1u)) {
+        // [matl_basecolor] or a glTF material's base colour factor: the colour the texture
+        // is multiplied with (the colour itself where there is none), as Enhanced has it -
+        // without it a model whose colour is the factor alone stood white in these pictures
+        albedo = albedo * material.base_color.rgb;
+    }
     if (camera.flags.x > 0.5 && (material.extra.x > 0.5 || in.params2.w > 0.5)) {
         // detail texturing (setting): procedural grain on the ground and the roads, fading out with distance
         let dist0 = distance(in.world, camera.cam_pos.xyz);
@@ -236,6 +242,16 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // it glows whenever that is on, by day as well; the others fade in with the night
         let night = select(rain_lit_windows(in.local), 1.0, material.extra.w > 1.5);
         lit = lit + night_sample.rgb * night * select(clamp(in.params2.y, 0.0, 1.0), 1.0, material.extra.w > 1.5);
+    }
+    // [matl_glow] and [matl_emissive] (openOMSI keywords OMSI 2 skips, so the stock look is
+    // untouched): the material's own light, laid on as a light map is - added smoothly to
+    // the encoded colour, so it shows by day and lights up a dark surface fully by night.
+    // Enhanced draws them in HDR, where they bloom; this low-range picture holds them at
+    // white. Without them, a mod's lamp or display that has only these stayed dark here.
+    let own = own_light(buv, tex.rgb, in.params2.x);
+    if (any(own > vec3<f32>(0.0))) {
+        let le = srgb_encode(lit);
+        lit = srgb_decode(le + srgb_encode(min(own, vec3<f32>(1.0))) * (vec3<f32>(1.0) - le));
     }
     if (material.params2.y > 0.0) {
         // [matl_envmap]: sphere map reflection, masked by the diffuse alpha like the original
@@ -406,6 +422,40 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         }
     }
     return vec4<f32>(rgb, a);
+}
+
+// The material's own light in the plain pictures (`[matl_glow]`, `matl_glow_light`, and
+// `[matl_emissive]`, `emission_light`), on the scale where 1 is the full colour: the two as
+// Enhanced reads them, without its exposure (`slot`: the instance's slot value).
+// `[matl_glow]`'s value 6 (x0.25: 1.5, the LED glow's default) and an emission of strength 1
+// (a lit display) are full; a luminance in cd/m² is full from a bright screen's 200 cd/m²
+// (1 = 10 000 cd/m², `EmissionLight::scale`).
+fn own_light(buv: vec2<f32>, base: vec3<f32>, slot: f32) -> vec3<f32> {
+    var c = vec3<f32>(0.0);
+    if (material.glow.x > 0.0) {
+        let gm = textureSampleBias(t_light, s_diffuse, buv, camera.lod.x);
+        c = base * dot(gm.rgb, vec3<f32>(0.299, 0.587, 0.114)) * material.glow.x / 1.5;
+    }
+    if (material.emission.w > 0.5) {
+        let bits = u32(material.emission.w + 0.5);
+        var col = material.emission.rgb;
+        var level = 1.0;
+        if ((bits & 8u) != 0u) {
+            if ((bits & 16u) != 0u && slot < 0.0) {
+                col = blackbody(floor(-slot));
+                level = min(fract(-slot) / 0.999, 1.0);
+            } else {
+                level = clamp(slot, 0.0, 1.0);
+            }
+        }
+        var map = base;
+        if ((bits & 2u) != 0u) {
+            map = textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb;
+        }
+        let scale = material.glow.z * select(1.0, 50.0, (bits & 4u) != 0u);
+        c = c + col * map * level * scale;
+    }
+    return c;
 }
 
 // What lies under a self-lit layer, for `encoded_blend_alpha`: a surface of this encoded
