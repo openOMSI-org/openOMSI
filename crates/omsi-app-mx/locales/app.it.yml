@@ -3297,3 +3297,13 @@
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibrazione degli urti"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+
+"Plugin full access": "Accesso completo del plugin"
+
+"Plugin {plugin} asks for full access to this computer and to the game.": "Il plugin {plugin} chiede l’accesso completo a questo computer e al gioco."
+
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Con l’accesso completo un plugin esce dalla sandbox: può leggere e modificare ogni file del tuo account, usare la rete, avviare programmi e cambiare qualsiasi cosa nel gioco. Consentilo solo ai plugin di cui ti fidi quanto di un programma che installi."
+
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Consenti una volta dà l’accesso completo fino alla fine del gioco. Consenti sempre lo ricorda finché il codice del plugin non cambia. Nega lascia il plugin nella sandbox per questa sessione."
+
+"Code fingerprint:": "Impronta del codice:"
