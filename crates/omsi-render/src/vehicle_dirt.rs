@@ -21,6 +21,15 @@ pub const DIRT_VEHICLES_CLASSIC: usize = 8;
 /// The uniform's vectors per vehicle (see `VehicleDirt::pack`).
 pub(crate) const DIRT_ROWS: usize = 8;
 
+/// The renderer's road dirt: the bodies the scene handed over for the next frames, nearest
+/// first (`Renderer::set_vehicle_dirt`), and whether the window's picture is a classic one
+/// (Vanilla, Vanilla+: fewer bodies take it, `Renderer::vehicle_dirt_room`).
+#[derive(Default)]
+pub(crate) struct DirtState {
+    pub(crate) list: std::cell::RefCell<Vec<VehicleDirt>>,
+    classic: std::cell::Cell<bool>,
+}
+
 /// One vehicle's road dirt as the picture lays it out.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct VehicleDirt {
@@ -115,7 +124,7 @@ impl Renderer {
     /// The vehicles' road dirt for the next frames (nearest the camera first); empty: none
     /// drawn (the setting off, or the classic picture).
     pub fn set_vehicle_dirt(&self, list: &[VehicleDirt]) {
-        let mut d = self.vehicle_dirt.borrow_mut();
+        let mut d = self.vehicle_dirt.list.borrow_mut();
         d.clear();
         d.extend_from_slice(list);
     }
@@ -124,10 +133,30 @@ impl Renderer {
     /// `DIRT_VEHICLES_CLASSIC` while the window's picture is a classic one): the scene hands
     /// over the nearest that many (`omsi_scene::road_dirt::frame`).
     pub fn vehicle_dirt_room(&self) -> usize {
-        if self.dirt_classic.get() {
+        if self.vehicle_dirt.classic.get() {
             DIRT_VEHICLES_CLASSIC
         } else {
             DIRT_VEHICLES
+        }
+    }
+
+    /// One view's road dirt (`frame_uniforms`): the classic pictures lay it too
+    /// (`road_dirt_of`), so each plain view writes the enhanced uniform's dirt rows alone - a
+    /// mirror as well, which has no lead view and otherwise read the rows (and their origin)
+    /// the last frame left. The window's own view (`lead`) says whether the picture is a
+    /// classic one, and so how many bodies the scene hands over (`vehicle_dirt_room`).
+    pub(crate) fn vehicle_dirt_for_view(
+        &self,
+        lighting: &Lighting,
+        ro: DVec3,
+        enhanced: bool,
+        lead: bool,
+    ) {
+        if !enhanced {
+            self.write_vehicle_dirt(lighting, ro);
+        }
+        if lead {
+            self.vehicle_dirt.classic.set(!enhanced);
         }
     }
 
@@ -135,7 +164,7 @@ impl Renderer {
     /// enhanced uniform's dirt rows, which the vanilla shader reads (the first
     /// `DIRT_VEHICLES_CLASSIC` of them); the rest of the uniform is the enhanced picture's.
     pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
-        let (n, rows) = pack_all(&self.vehicle_dirt.borrow(), ro, dirt_weather(lighting));
+        let (n, rows) = pack_all(&self.vehicle_dirt.list.borrow(), ro, dirt_weather(lighting));
         let mut bytes = Vec::with_capacity(16 * (1 + rows.len()));
         bytes.extend_from_slice(bytemuck::bytes_of(&n));
         bytes.extend_from_slice(bytemuck::cast_slice(&rows));

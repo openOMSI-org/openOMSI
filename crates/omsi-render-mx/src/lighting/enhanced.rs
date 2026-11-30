@@ -931,7 +931,7 @@ impl Renderer {
             self.options.cloud_shadows,
         );
         let dirt = crate::vehicle_dirt::pack_all(
-            &self.vehicle_dirt.borrow(),
+            &self.vehicle_dirt.list.borrow(),
             ro,
             crate::vehicle_dirt::dirt_weather(lighting),
         );
