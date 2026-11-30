@@ -3131,3 +3131,5 @@
 "{name} suggests plugins": "{name} mencadangkan pemalam"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Pelayan mencadangkan pemalam ini daripada katalog pemalam openOMSI. Ia pilihan: anda boleh bermain tanpanya. Ia datang daripada katalog, bukan daripada pelayan, dan berjalan dalam kotak pasir."
 "Not in the catalog, so not offered: {list}": "Tiada dalam katalog, jadi tidak ditawarkan: {list}"
+"Sun glow": "Silauan matahari"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla dan Vanilla+: silauan dan bintang di sekeliling matahari selagi ia kelihatan, seperti dalam OMSI 2"

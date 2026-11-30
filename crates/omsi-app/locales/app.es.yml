@@ -4582,3 +4582,5 @@
 "{name} suggests plugins": "{name} sugiere plugins"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "El servidor sugiere estos plugins del catálogo de plugins de openOMSI. Son opcionales: puedes jugar sin ellos. Vienen del catálogo, nunca del servidor, y se ejecutan en el entorno aislado."
 "Not in the catalog, so not offered: {list}": "No están en el catálogo, así que no se ofrecen: {list}"
+"Sun glow": "Resplandor del sol"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla y Vanilla+: el resplandor y la estrella alrededor del sol mientras se ve, como en OMSI 2"

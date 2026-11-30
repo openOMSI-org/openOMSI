@@ -3795,3 +3795,5 @@
 "{name} suggests plugins": "{name} raadt plug-ins aan"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "De server raadt deze plug-ins uit de openOMSI-plug-incatalogus aan. Ze zijn optioneel: je kunt zonder spelen. Ze komen uit de catalogus, nooit van de server, en draaien in de sandbox."
 "Not in the catalog, so not offered: {list}": "Niet in de catalogus, dus niet aangeboden: {list}"
+"Sun glow": "Zonnegloed"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla en Vanilla+: de gloed en de ster rond de zon zolang die te zien is, zoals in OMSI 2"

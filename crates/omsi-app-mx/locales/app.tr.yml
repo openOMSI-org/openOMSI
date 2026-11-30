@@ -3296,3 +3296,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Tam erişimle bir eklenti korumalı alandan çıkar: hesabınızdaki her dosyayı okuyup değiştirebilir, ağı kullanabilir, program çalıştırabilir ve oyundaki her şeyi değiştirebilir. Yalnızca kurduğunuz bir program kadar güvendiğiniz eklentilere izin verin."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Bir kez izin ver oyun bitene kadar tam erişim verir. Her zaman izin ver, eklentinin kodu değişene kadar bunu hatırlar. Reddet, eklentiyi bu oturum boyunca korumalı alanda tutar."
 "Code fingerprint:": "Kod parmak izi:"
+"Sun glow": "Güneş parlaması"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla ve Vanilla+: güneş görünürken etrafındaki parıltı ve yıldız, OMSI 2'deki gibi"

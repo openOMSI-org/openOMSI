@@ -289,6 +289,14 @@ impl Renderer {
                 && projection.is_none()
                 && self.shadows.shadow_pipelines.len() > 6,
         );
+        // the sun's glow: in the classic pictures' window only, as Omsi.exe draws it in its
+        // main view alone (lighting/sun_glow.rs)
+        let sun_glow = !enhanced
+            && with_overlays
+            && !xr_view
+            && exclude_texture.is_none()
+            && self.options.sun_glow
+            && self.sun_sight.is_some();
         self.prepare_coronas(
             scene,
             lighting.night,
@@ -296,6 +304,7 @@ impl Renderer {
                 .inside
                 .as_ref()
                 .filter(|v| point_in_vehicle_box(camera.position, v)),
+            sun_glow,
         );
         // (the mirrors draw no smoke, see `encode_main_late`)
         if exclude_texture.is_none() {
@@ -458,6 +467,7 @@ impl Renderer {
             prepass_reach,
             dt,
             overlays,
+            sun_glow,
         }
     }
 

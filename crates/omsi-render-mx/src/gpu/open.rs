@@ -772,6 +772,7 @@ impl Renderer {
             ..options
         };
         let gpu_timers = std::array::from_fn(|_| GpuTimers::new(&device));
+        let sun_sight = crate::lighting::SunSight::new(&device);
         // GLES cannot reliably read the depth buffer (the same limitation as SSAO).
         let puddles = (!gl && !passes.leave_out_enhanced)
             .then(|| puddles::Pipelines::new(&device, &scene.shader));
@@ -995,6 +996,7 @@ impl Renderer {
             env_heading: Default::default(),
             blend_by_origin: false,
             gpu_timers,
+            sun_sight,
             pictures: Default::default(),
             stats: Default::default(),
             counts: Default::default(),

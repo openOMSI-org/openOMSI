@@ -3438,3 +3438,5 @@
 "{name} suggests plugins": "{name} doporučuje pluginy"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Server doporučuje tyto pluginy z katalogu pluginů openOMSI. Jsou volitelné: můžete hrát i bez nich. Pocházejí z katalogu, nikdy ze serveru, a běží v sandboxu."
 "Not in the catalog, so not offered: {list}": "Nejsou v katalogu, proto nejsou nabízeny: {list}"
+"Sun glow": "Záře slunce"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla a Vanilla+: záře a hvězda kolem slunce, dokud je vidět, jako v OMSI 2"

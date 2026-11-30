@@ -4029,3 +4029,5 @@
 "{name} suggests plugins": "{name} föreslår tillägg"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Servern föreslår de här tilläggen ur openOMSI:s tilläggskatalog. De är valfria: du kan spela utan dem. De kommer från katalogen, aldrig från servern, och körs i sandlådan."
 "Not in the catalog, so not offered: {list}": "Finns inte i katalogen, erbjuds därför inte: {list}"
+"Sun glow": "Solsken i ögonen"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla och Vanilla+: skenet och stjärnan runt solen så länge den syns, som i OMSI 2"

@@ -3131,3 +3131,5 @@
 "{name} suggests plugins": "{name} gợi ý plugin"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Máy chủ gợi ý các plugin này từ danh mục plugin của openOMSI. Chúng không bắt buộc: bạn có thể chơi mà không cần chúng. Chúng đến từ danh mục, không bao giờ từ máy chủ, và chạy trong hộp cát."
 "Not in the catalog, so not offered: {list}": "Không có trong danh mục nên không được đề xuất: {list}"
+"Sun glow": "Ánh chói mặt trời"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla và Vanilla+: quầng sáng và hình ngôi sao quanh mặt trời khi còn nhìn thấy, như trong OMSI 2"

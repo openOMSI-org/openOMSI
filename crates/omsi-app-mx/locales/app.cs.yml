@@ -3298,3 +3298,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "S plným přístupem plugin opouští sandbox: může číst a měnit každý soubor vašeho účtu, používat síť, spouštět programy a měnit cokoli ve hře. Povolte to jen pluginům, kterým věříte jako programu, který instalujete."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Povolit jednou dává plný přístup do konce hry. Vždy povolit si to pamatuje, dokud se kód pluginu nezmění. Zamítnout nechá plugin v sandboxu po tuto relaci."
 "Code fingerprint:": "Otisk kódu:"
+"Sun glow": "Záře slunce"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla a Vanilla+: záře a hvězda kolem slunce, dokud je vidět, jako v OMSI 2"

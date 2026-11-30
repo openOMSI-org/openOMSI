@@ -3423,3 +3423,5 @@
 "{name} suggests plugins": "{name} प्लगइन सुझाता है"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "सर्वर openOMSI प्लगइन कैटलॉग के ये प्लगइन सुझाता है। ये वैकल्पिक हैं: आप इनके बिना भी खेल सकते हैं। ये कैटलॉग से आते हैं, कभी सर्वर से नहीं, और सैंडबॉक्स में चलते हैं।"
 "Not in the catalog, so not offered: {list}": "कैटलॉग में नहीं हैं, इसलिए नहीं दिए गए: {list}"
+"Sun glow": "सूर्य की चमक"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla और Vanilla+: सूर्य दिखने तक उसके चारों ओर चमक और तारा, जैसे OMSI 2 में"

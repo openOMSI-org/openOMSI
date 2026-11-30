@@ -2991,3 +2991,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Với quyền truy cập đầy đủ, plugin rời khỏi hộp cát: nó có thể đọc và thay đổi mọi tệp trong tài khoản của bạn, dùng mạng, chạy chương trình và thay đổi bất cứ điều gì trong trò chơi. Chỉ cho phép những plugin bạn tin tưởng như một chương trình bạn cài đặt."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Cho phép một lần cấp quyền truy cập đầy đủ cho đến khi trò chơi kết thúc. Luôn cho phép ghi nhớ điều đó cho đến khi mã của plugin thay đổi. Từ chối giữ plugin trong hộp cát cho phiên này."
 "Code fingerprint:": "Dấu vân tay mã:"
+"Sun glow": "Ánh chói mặt trời"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla và Vanilla+: quầng sáng và hình ngôi sao quanh mặt trời khi còn nhìn thấy, như trong OMSI 2"

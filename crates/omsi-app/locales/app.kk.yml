@@ -3421,3 +3421,5 @@
 "{name} suggests plugins": "{name} плагиндерді ұсынады"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Сервер openOMSI плагиндер каталогындағы осы плагиндерді ұсынады. Олар міндетті емес: оларсыз да ойнауға болады. Олар серверден емес, каталогтан алынады және құмсалғышта жұмыс істейді."
 "Not in the catalog, so not offered: {list}": "Каталогта жоқ, сондықтан ұсынылмайды: {list}"
+"Sun glow": "Күн жарқылы"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla және Vanilla+: күн көрініп тұрғанда оның айналасындағы жарқыл мен жұлдыз, OMSI 2-дегідей"

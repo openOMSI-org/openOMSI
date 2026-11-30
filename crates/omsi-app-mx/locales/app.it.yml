@@ -3301,3 +3301,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Con l’accesso completo un plugin esce dalla sandbox: può leggere e modificare ogni file del tuo account, usare la rete, avviare programmi e cambiare qualsiasi cosa nel gioco. Consentilo solo ai plugin di cui ti fidi quanto di un programma che installi."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Consenti una volta dà l’accesso completo fino alla fine del gioco. Consenti sempre lo ricorda finché il codice del plugin non cambia. Nega lascia il plugin nella sandbox per questa sessione."
 "Code fingerprint:": "Impronta del codice:"
+"Sun glow": "Bagliore del sole"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla e Vanilla+: il bagliore e la stella attorno al sole finché è visibile, come in OMSI 2"

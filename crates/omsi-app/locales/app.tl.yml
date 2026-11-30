@@ -3130,3 +3130,5 @@
 "{name} suggests plugins": "Nagmumungkahi ng mga plugin ang {name}"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Iminumungkahi ng server ang mga plugin na ito mula sa plugin catalog ng openOMSI. Opsyonal ang mga ito: maaari kang maglaro nang wala ang mga ito. Galing ang mga ito sa catalog, hindi kailanman sa server, at tumatakbo sa sandbox."
 "Not in the catalog, so not offered: {list}": "Wala sa catalog, kaya hindi inaalok: {list}"
+"Sun glow": "Silaw ng araw"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla at Vanilla+: ang silaw at bituin sa paligid ng araw habang ito ay nakikita, gaya ng sa OMSI 2"

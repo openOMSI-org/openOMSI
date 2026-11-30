@@ -18,6 +18,11 @@ Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settin
 `--enhanced` and `--enhanced-plus` choose a mode for one game from the command line. A settings
 file with `graphics=enhanced_plus` reads as Enhanced with ray tracing on.
 
+Vanilla and Vanilla+ draw the sun's glow as OMSI 2 does with *Sun glow* on: a glow and a star
+round the sun, over the whole picture, while the sun is in sight. A building, a tree, a vehicle
+or an overcast sky hides it, and a cloud in front of the sun weakens it. It is on by default;
+**Settings → Graphics → Sun glow** (`sun_glow`) turns it off.
+
 ### Enhanced
 
 Enhanced uses high-range lighting with energy-conserving diffuse light and GGX reflections

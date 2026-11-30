@@ -3283,3 +3283,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "पूरी पहुँच से प्लगइन सैंडबॉक्स से बाहर निकल जाता है: वह आपके खाते की हर फ़ाइल पढ़ और बदल सकता है, नेटवर्क का उपयोग कर सकता है, प्रोग्राम चला सकता है और गेम में कुछ भी बदल सकता है। केवल उन्हीं प्लगइनों को अनुमति दें जिन पर आप किसी इंस्टॉल किए जाने वाले प्रोग्राम जितना भरोसा करते हैं।"
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "एक बार अनुमति दें गेम समाप्त होने तक पूरी पहुँच देता है। हमेशा अनुमति दें इसे तब तक याद रखता है जब तक प्लगइन का कोड न बदले। अस्वीकार करें इस सत्र के लिए प्लगइन को सैंडबॉक्स में रखता है।"
 "Code fingerprint:": "कोड फ़िंगरप्रिंट:"
+"Sun glow": "सूर्य की चमक"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla और Vanilla+: सूर्य दिखने तक उसके चारों ओर चमक और तारा, जैसे OMSI 2 में"

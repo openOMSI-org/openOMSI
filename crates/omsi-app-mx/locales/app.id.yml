@@ -2991,3 +2991,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Dengan akses penuh, plugin keluar dari sandbox: plugin dapat membaca dan mengubah setiap file akun Anda, memakai jaringan, menjalankan program, dan mengubah apa pun di game. Izinkan hanya plugin yang Anda percayai seperti program yang Anda pasang."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Izinkan sekali memberi akses penuh sampai game berakhir. Selalu izinkan mengingatnya sampai kode plugin berubah. Tolak membiarkan plugin tetap di sandbox selama sesi ini."
 "Code fingerprint:": "Sidik jari kode:"
+"Sun glow": "Cahaya matahari"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla dan Vanilla+: cahaya dan bintang di sekitar matahari selama terlihat, seperti di OMSI 2"

@@ -1031,6 +1031,9 @@ impl Renderer {
         }
         // OMSI_GPU_TIMERS: GPU time per pass, one frame at a time
         self.collect_gpu_timers();
+        if let Some(s) = self.sun_sight.as_mut() {
+            s.collect(&self.device, &self.queue);
+        }
         let timer_view = view_index(with_overlays, projection.is_some(), second_eye);
         let mut pictures = self.pictures.get();
         pictures[timer_view] += 1;

@@ -3628,6 +3628,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // the trees' foliage bends and sways in the weather's wind
     v["windy_trees"] = json!(true);
     v["detailed_trees"] = json!(true);
+    // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
+    v["sun_glow"] = json!(true);
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
@@ -4528,6 +4530,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "windy_trees"
             | "rain_lights"
             | "detailed_trees"
+            | "sun_glow"
             | "road_snow"
             | "procedural_dirt"
             | "mirror_hud_every_frame"
@@ -5339,6 +5342,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("windy_trees={}\n", b("windy_trees", true)));
     text.push_str(&format!("rain_lights={}\n", b("rain_lights", true)));
     text.push_str(&format!("detailed_trees={}\n", b("detailed_trees", true)));
+    text.push_str(&format!("sun_glow={}\n", b("sun_glow", true)));
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!("sim_thread={}\n", b("sim_thread", false)));

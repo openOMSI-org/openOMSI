@@ -141,6 +141,62 @@ impl SkyPipelineBase {
             },
         )
     }
+
+    /// The sun's sight for its glow (sky.wgsl `vs_sun_probe`, lighting/sun_glow.rs): the
+    /// dome round the sun writing nothing, where no scenery covers it (`all`: everywhere).
+    pub(crate) fn sun_probe_for(
+        &self,
+        device: &mx::Device,
+        f: mx::TextureFormat,
+        msaa: u32,
+        surfaces: bool,
+        all: bool,
+    ) -> mx::RenderPipeline {
+        let make = |fs: &str, compare: mx::CompareFunction| {
+            compile_pipeline(
+                device,
+                &mx::RenderPipelineDescriptor {
+                    label: Some("sun probe"),
+                    vertex: mx::VertexState {
+                        constants: &[],
+                        module: &self.shader,
+                        entry_point: Some("vs_sun_probe"),
+                        buffers: &[],
+                    },
+                    primitive: mx::PrimitiveState {
+                        topology: mx::PrimitiveTopology::TriangleList,
+                        cull_mode: None,
+                        front_face: mx::FrontFace::Ccw,
+                        ..Default::default()
+                    },
+                    depth_stencil: Some(depth_test(compare)),
+                    multisample: mx::MultisampleState {
+                        count: msaa,
+                        mask: !0,
+                        alpha_to_coverage_enabled: false,
+                    },
+                    fragment: Some(mx::FragmentState {
+                        constants: &[],
+                        module: &self.shader,
+                        entry_point: Some(fs),
+                        targets: &color_targets_for(
+                            f,
+                            None,
+                            mx::ColorWrites::empty(),
+                            false,
+                            false,
+                            surfaces,
+                        ),
+                    }),
+                },
+            )
+        };
+        if all {
+            make("fs_sun_probe_all", mx::CompareFunction::Always)
+        } else {
+            make("fs_sun_probe", mx::CompareFunction::GreaterEqual)
+        }
+    }
 }
 
 pub(crate) fn shader_source(enhanced: bool) -> String {
@@ -178,7 +234,16 @@ mod tests {
             .iter()
             .map(|e| e.name.as_str())
             .collect();
-        assert_eq!(names, ["vs_main", "fs_main"]);
+        assert_eq!(
+            names,
+            [
+                "vs_main",
+                "fs_main",
+                "vs_sun_probe",
+                "fs_sun_probe",
+                "fs_sun_probe_all"
+            ]
+        );
         assert!(shader_source(true).contains("fn fs_sky_cube"));
         for version in [300, 310] {
             let options = naga::back::glsl::Options {

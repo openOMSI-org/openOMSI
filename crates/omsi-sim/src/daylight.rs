@@ -30,6 +30,12 @@ pub struct Daylight {
     /// Omsi.exe's daylight sum with the sun's own share (0..1, weather +0xac): the day's
     /// part of the `Envir_Brightness` vehicle variable, see [`Daylight::envir_brightness`].
     pub sky_light: f32,
+    /// The sun's share of the daylight by its altitude alone (0..1, weather +0xcc before the
+    /// clouds take their part, see [`omsi_sun_share`]).
+    pub sun_share: f32,
+    /// envir.cfg's light A (the sun's) at this sun altitude (0..1 a channel): what Omsi.exe
+    /// colours the sun's glow with (0x5d9968).
+    pub light_a: Vec3,
     /// Sun azimuth in radians, clockwise from north.
     pub azimuth_rad: f32,
     /// Blend of the envir sky textures: day, twilight (peaks at sunrise), night.
@@ -329,6 +335,8 @@ impl Daylight {
             brightness,
             daylight_sum,
             sky_light,
+            sun_share: sun,
+            light_a: a,
             azimuth_rad: az.to_radians() as f32,
             sky_weights,
             envir_tint,

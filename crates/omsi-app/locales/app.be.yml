@@ -3422,3 +3422,5 @@
 "{name} suggests plugins": "{name} раіць плагіны"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Сервер раіць гэтыя плагіны з каталога плагінаў openOMSI. Яны неабавязковыя: можна гуляць і без іх. Яны бяруцца з каталога, а не з сервера, і працуюць у пясочніцы."
 "Not in the catalog, so not offered: {list}": "Няма ў каталогу, таму не прапануюцца: {list}"
+"Sun glow": "Ззянне сонца"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla і Vanilla+: ззянне і зорка вакол сонца, пакуль яго відаць, як у OMSI 2"
