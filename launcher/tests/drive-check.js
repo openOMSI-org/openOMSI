@@ -511,7 +511,8 @@ async function mobileContinuePrimary() {
       if (c.joined) {
         if (cont) issues.push('mobile joined server: Continue must not be offered');
       } else {
-        if (!cont) issues.push(`mobile ${c.name}: no Continue action is rendered`);
+        // Continue only exists when there is a saved situation to resume.
+        if (c.situations.length > 0 && !cont) issues.push(`mobile ${c.name}: no Continue action is rendered`);
         if (c.primary === 'Continue' && !start) issues.push('mobile Last situation: Start must stay available with Continue');
       }
       const primary = buttons.find((b) => !b.classList.contains('secondary'));

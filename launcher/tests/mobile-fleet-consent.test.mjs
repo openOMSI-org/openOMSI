@@ -6,10 +6,10 @@ import vm from 'node:vm';
 
 const source = await readFile(new URL('../ui/js/mobile/mobile.js', import.meta.url), 'utf8');
 
-async function mobile(approved, startError = false) {
+async function mobile(approved, startError = false, situations = []) {
   const calls = [];
   const busy = [];
-  const state = { choice: { lan_mode: 'join', lan_addr: 'server', free: true, entry: -1, time: 8, date: '1989-05-30' }, poll: {}, boot: {} };
+  const state = { choice: { lan_mode: 'join', lan_addr: 'server', free: true, entry: -1, time: 8, date: '1989-05-30' }, situations, poll: {}, boot: {} };
   let hook = 0;
   const html = (strings, ...values) => ({ strings, values });
   const services = {
@@ -28,6 +28,7 @@ async function mobile(approved, startError = false) {
     transportRefusal: () => false,
     askJoined: async options => { assert.equal(options.refresh, true); calls.push('refresh'); },
     serverFleetSelection: () => true,
+    continueIsPrimary: (list) => (list?.length || 0) > 0,
     start: async extra => { calls.push(['start', extra]); if (startError) throw new Error('start failed'); },
     mapName: name => name,
   };
@@ -45,21 +46,25 @@ async function mobile(approved, startError = false) {
   });
   await module.evaluate();
   const rendered = module.namespace.MobileDrive();
-  const handlers = [];
+  const buttons = [];
   function visit(node) {
     if (Array.isArray(node)) { node.forEach(visit); return; }
     if (!node?.strings) return;
     node.values.forEach((value, index) => {
-      if (node.strings[index].includes('class="m-start"') && node.strings[index].endsWith('disabled=')) {
-        // The following interpolated value after disabled is its onClick callback.
-        handlers.push(node.values[index + 1]);
+      // Both actions render the class through an expression, e.g. class=${'m-start' + ...},
+      // and the interpolated value after it is the button's onClick callback.
+      if (node.strings[index].includes('class=') && typeof value === 'string' &&
+          value.startsWith('m-start') && typeof node.values[index + 1] === 'function') {
+        buttons.push({ className: value, go: node.values[index + 1], node });
       }
       visit(value);
     });
   }
   visit(rendered);
-  assert.equal(handlers.length, 1, 'find the actual mobile Start button');
-  return { go: handlers[0], calls, busy };
+  const start = buttons.find((b) => !b.node.values.includes('Continue'));
+  assert.ok(start, 'find the actual mobile Start button');
+  const cont = buttons.find((b) => b.node.values.includes('Continue'));
+  return { go: start.go, continueGo: cont?.go, calls, busy };
 }
 
 test('mobile fleet join refreshes metadata, asks consent and passes per-session approval', async () => {
@@ -82,4 +87,16 @@ test('mobile Start clears its busy state after a failed launch', async () => {
   const { go, busy } = await mobile(true, true);
   await assert.rejects(go(), /start failed/);
   assert.deepEqual(busy, [true, false]);
+});
+
+test('mobile Continue resumes the saved situation next to Start', async () => {
+  const { go, continueGo, calls, busy } = await mobile(true, false, [{ name: 'Last situation', file: 'last.sit' }]);
+  assert.equal(typeof continueGo, 'function', 'find the mobile Continue button');
+  await continueGo();
+  assert.deepEqual(calls.slice(0, 2), ['refresh', 'consent']);
+  assert.equal(calls[2][0], 'start');
+  assert.equal(calls[2][1].situation, 'last.sit');
+  assert.deepEqual(busy, [true, false]);
+  await go();
+  assert.equal(calls[4][1].situation, undefined, 'Start does not resume the saved situation');
 });
