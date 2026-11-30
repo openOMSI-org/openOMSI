@@ -4617,6 +4617,7 @@ dependencies = [
  "log",
  "omsi-cfg",
  "omsi-launcher-core",
+ "ring",
  "serde",
  "serde_json",
  "sha2",
