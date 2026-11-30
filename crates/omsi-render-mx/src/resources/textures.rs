@@ -1155,7 +1155,14 @@ impl Renderer {
                 sample_count: 1,
                 dimension: mx::TextureDimension::D2,
                 format: self.format,
-                usage: mx::TextureUsages::RENDER_ATTACHMENT | mx::TextureUsages::TEXTURE_BINDING,
+                // (tests read a mirror's picture back; the game never copies out of it)
+                usage: mx::TextureUsages::RENDER_ATTACHMENT
+                    | mx::TextureUsages::TEXTURE_BINDING
+                    | if cfg!(test) {
+                        mx::TextureUsages::COPY_SRC
+                    } else {
+                        mx::TextureUsages::empty()
+                    },
                 view_formats: &[],
             })
             .expect("mX: a texture");

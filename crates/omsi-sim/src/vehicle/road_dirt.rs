@@ -1,16 +1,15 @@
 //! The road dirt a vehicle gathers as it drives (openOMSI, #1386): what its wheels throw up
 //! from a wet road, the film the air behind it lays on its back, the dust of dry roads and
 //! the slush and salt of a winter road, each by how far and how fast it drove in what weather,
-//! and what the rain washes off again. The enhanced picture lays it over the vehicle where
+//! and what the rain washes off again. The picture (every mode) lays it over the vehicle where
 //! each lands (`omsi_render::VehicleDirt`, the `procedural_dirt` setting); OMSI's own
 //! `Dirt_Norm` is kept as it was.
 
 static PROCEDURAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether the enhanced picture draws the road dirt (the `procedural_dirt` setting, and an
-/// enhanced picture to draw it): then it takes the place of the vehicles' own dirt overlays
-/// (`[alphascale] Dirt_Norm`, and `Dirt_Wiped` on a windscreen's wiper field), which are
-/// hidden - one of the two shows, never both.
+/// Whether the picture draws the road dirt (the `procedural_dirt` setting): then it takes the
+/// place of the vehicles' own dirt overlays (`[alphascale] Dirt_Norm`, and `Dirt_Wiped` on a
+/// windscreen's wiper field), which are hidden - one of the two shows, never both.
 pub fn set_procedural_dirt(on: bool) {
     PROCEDURAL.store(on, std::sync::atomic::Ordering::Relaxed);
 }

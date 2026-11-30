@@ -1,9 +1,9 @@
 //! The road dirt on the vehicles near the camera (openOMSI, #1386, the `procedural_dirt`
 //! setting): what each has gathered where (`omsi_sim::vehicle::RoadDirt`) and the shape it
-//! is laid out on - its box and its wheels - which the enhanced picture's scene shader
-//! (enhanced/03_surface.wgsl `road_dirt`) lays over the vehicle's outside. It goes in the
-//! frame's enhanced uniform: the vehicles' meshes need nothing of their own, and every bus
-//! takes it, however it was made.
+//! is laid out on - its box and its wheels - which the scene shader (enhanced/03_surface.wgsl
+//! `road_dirt`) lays over the vehicle's outside, in Enhanced and in the plain pictures
+//! (Vanilla, Vanilla+, scene/09_vanilla.wgsl). It goes in the frame's enhanced uniform: the
+//! vehicles' meshes need nothing of their own, and every bus takes it, however it was made.
 
 use crate::Renderer;
 use glam::{DVec3, Vec3};
@@ -74,9 +74,22 @@ pub(crate) fn pack_all(
     list: &[VehicleDirt],
     ro: DVec3,
 ) -> ([f32; 4], [[f32; 4]; DIRT_VEHICLES * DIRT_ROWS]) {
+    pack_nearest(list, ro, DIRT_VEHICLES)
+}
+
+/// The first `most` dirty vehicles of `list` (nearest the camera first).
+fn pack_nearest(
+    list: &[VehicleDirt],
+    ro: DVec3,
+    most: usize,
+) -> ([f32; 4], [[f32; 4]; DIRT_VEHICLES * DIRT_ROWS]) {
     let mut rows = [[0.0; 4]; DIRT_VEHICLES * DIRT_ROWS];
     let mut n = 0;
-    for v in list.iter().filter(|v| v.any()).take(DIRT_VEHICLES) {
+    for v in list
+        .iter()
+        .filter(|v| v.any())
+        .take(most.min(DIRT_VEHICLES))
+    {
         rows[n * DIRT_ROWS..(n + 1) * DIRT_ROWS].copy_from_slice(&v.pack(ro));
         n += 1;
     }
@@ -85,13 +98,39 @@ pub(crate) fn pack_all(
 
 impl Renderer {
     /// The vehicles' road dirt for the next frames (nearest the camera first); empty: none
-    /// drawn (the setting off, or the classic picture).
+    /// drawn (the setting off).
     pub fn set_vehicle_dirt(&self, list: &[VehicleDirt]) {
         let mut d = self.vehicle_dirt.borrow_mut();
         d.clear();
         d.extend_from_slice(list);
     }
+
+    /// The road dirt into the enhanced uniform for a frame drawn in the plain pictures
+    /// (Vanilla, Vanilla+), which do not fill the rest of it (`prepare_enhanced` does in
+    /// Enhanced): their shader reads only its dirt rows. Only the rows in use go up, and the
+    /// count alone once no vehicle near the camera is dirty.
+    pub(crate) fn write_plain_dirt(&self, ro: DVec3) {
+        let (n, rows) = pack_nearest(&self.vehicle_dirt.borrow(), ro, PLAIN_DIRT_VEHICLES);
+        let mut data = vec![n];
+        data.extend_from_slice(&rows[..n[0] as usize * DIRT_ROWS]);
+        self.queue
+            .write_buffer(&self.tone.enh_buf, DIRT_OFFSET, bytemuck::cast_slice(&data))
+            .expect("mX: a queue write");
+    }
 }
+
+/// How many vehicles the plain pictures lay the road dirt on, the nearest: every fragment of a
+/// vehicle tests each one's box, and on an Apple M4 at 1080p with vehicles filling the screen
+/// 64 dirty ones cost 2.3 ms a frame against 0.4 ms for one; 8 keep it near 0.6 ms (#4436).
+const PLAIN_DIRT_VEHICLES: usize = 8;
+
+/// Where the dirt's count and rows lie in the enhanced uniform (`EnhancedUniform::dirt_n`,
+/// `dirt` right after it).
+const DIRT_OFFSET: u64 = std::mem::offset_of!(crate::uniforms::EnhancedUniform, dirt_n) as u64;
+const _: () = assert!(
+    std::mem::offset_of!(crate::uniforms::EnhancedUniform, dirt)
+        == std::mem::offset_of!(crate::uniforms::EnhancedUniform, dirt_n) + 16
+);
 
 #[cfg(test)]
 mod tests {
@@ -116,6 +155,21 @@ mod tests {
         assert_eq!(rows[0][..3], [0.0, 50.0, 2.0]);
         assert_eq!(rows[6][0], 0.5);
         assert_eq!(pack_all(&[clean], DVec3::ZERO).0[0], 0.0);
+    }
+
+    #[test]
+    fn the_plain_pictures_take_the_nearest_dirty_vehicles() {
+        let dirty = VehicleDirt {
+            spray: 0.5,
+            ..Default::default()
+        };
+        let list = vec![dirty; DIRT_VEHICLES];
+        let (n, _) = pack_nearest(&list, DVec3::ZERO, PLAIN_DIRT_VEHICLES);
+        assert_eq!(n[0], PLAIN_DIRT_VEHICLES as f32);
+        assert_eq!(
+            pack_nearest(&list[..3], DVec3::ZERO, PLAIN_DIRT_VEHICLES).0[0],
+            3.0
+        );
     }
 
     #[test]

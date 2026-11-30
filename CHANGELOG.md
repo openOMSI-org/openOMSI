@@ -20,6 +20,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Road dirt on the vehicles in Vanilla and Vanilla+ too**: the road dirt that buses gather
+  (spray behind the wheels, the film on the back, dust, slush) was drawn by Enhanced alone, and
+  Vanilla and Vanilla+ showed only the bus's own dirt texture. They now lay it on as Enhanced
+  does, behind the same **Road dirt on the vehicles** setting, which the in-game and launcher
+  settings now show in every mode, and a mod's `[procedural_dirt_off]`, `[procedural_dirt_rate]`,
+  `[procedural_dirt_box]` and `[matl_nodirt]` work the same in each.
 - **AI cars no longer stand in the middle of a junction at a map's short stop-line stub**: a
   second stop line of a crossing object only holds a car when there is room to drive up to it,
   so a stub of a fraction of a metre tagged with another movement's light no longer stops

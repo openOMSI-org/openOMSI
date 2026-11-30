@@ -1,4 +1,4 @@
-//! The vehicles' road dirt for the enhanced picture (openOMSI, #1386, the `procedural_dirt`
+//! The vehicles' road dirt for the picture, in every mode (openOMSI, #1386, the `procedural_dirt`
 //! setting): each frame the vehicles nearest the camera hand the renderer what dirt they
 //! carry (`omsi_sim::vehicle::RoadDirt`) and the shape to lay it out on, their box and their
 //! wheels (`omsi_render::VehicleDirt`). An articulated bus's rear sections carry the dirt
@@ -98,13 +98,14 @@ fn bodies(v: &VehicleInstance) -> impl Iterator<Item = VehicleDirt> + '_ {
 }
 
 /// One frame: the dirt of the `vehicles` nearest `eye` with any on them, or none (`on`: the
-/// setting). The road dirt is drawn by the enhanced picture alone: without one the vehicles
-/// keep their own dirt overlays (`omsi_sim::vehicle::road_dirt::set_procedural_dirt`).
+/// setting). Vanilla and Vanilla+ draw it as Enhanced does (09_vanilla.wgsl): a bus is as
+/// dirty in every mode, and a mod's `[procedural_dirt_*]` and `[matl_nodirt]` work in each.
+/// Off, the vehicles keep their own dirt overlays
+/// (`omsi_sim::vehicle::road_dirt::set_procedural_dirt`).
 /// The picture holds `DIRT_VEHICLES` bodies; the vehicles are given them whole, nearest
 /// first, and each is told whether it got them (`VehicleInstance::road_dirt_drawn`): one
 /// that did not keeps its own dirt overlays, a clean one has nothing to lay on.
 pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInstance)]) {
-    let on = on && !r.options.no_enhanced;
     omsi_sim::vehicle::road_dirt::set_procedural_dirt(on);
     if !on {
         for (_, v) in vehicles {

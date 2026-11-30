@@ -264,12 +264,12 @@ Both keywords are described in full in [File formats](FORMATS.md).
 
 ## Road dirt
 
-With **Road dirt on the vehicles** on (the default, Enhanced and Enhanced+), every vehicle
+With **Road dirt on the vehicles** on (the default, in every graphics mode), every vehicle
 gathers road dirt where it lands, laid out by its `.bus` file's `[boundingbox]` and axles (see
 [Graphics](GRAPHICS.md#road-dirt)). It takes the place of the vehicle's own dirt overlay: a
 material with `[alphascale] Dirt_Norm` is hidden while the road dirt is drawn, so the two
-never show together. Off, or in Vanilla and Vanilla+, the vehicle's own dirt shows as in
-OMSI 2. The windscreen's `Dirt_Wiped` layer, which the wipers clear, stays as it is.
+never show together. Off, the vehicle's own dirt shows as in OMSI 2. The keywords below work
+the same in Vanilla, Vanilla+ and Enhanced. The windscreen's `Dirt_Wiped` layer, which the wipers clear, stays as it is.
 
 A vehicle works without any of the following. They let a modder tune or refuse it; OMSI 2 skips
 them.
