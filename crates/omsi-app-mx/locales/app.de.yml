@@ -4438,3 +4438,5 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Mehrspieler: Ab 120 m und bei unter 20 FPS behalten andere Busse ihre Karosserie, verlieren jedoch Fahrerfiguren und Zielanzeigen, die aus der Ferne ohnehin nicht lesbar sind; ab 26 FPS kehren sie vollständig zurück"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Aufprallvibration"
+"Frosted windows": "Vereiste Fenster"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Bei Frost bildet sich auf den Scheiben des Busses ein weißer Film dort, wo sonst Regentropfen wären; eine warme Kabine und die Enteisungsanlage entfernen ihn wieder"
