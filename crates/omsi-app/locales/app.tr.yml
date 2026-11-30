@@ -3413,3 +3413,8 @@
 "24-hour": "24 saat"
 "12-hour (AM/PM)": "12 saat (AM/PM)"
 "Impact vibration": "Darbe titreşimi"
+
+"No starred map":
+  tr: "Yıldızlı harita yok"
+"Star a map to find it here.":
+  tr: "Burada bulmak için bir haritayı yıldızlayın."

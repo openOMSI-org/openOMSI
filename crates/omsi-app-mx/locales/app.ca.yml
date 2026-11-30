@@ -4131,3 +4131,8 @@
 "Draw other players' buses in less detail when far away": "Dibuixa els autobusos dels altres jugadors amb menys detall de lluny"
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Multijugador: més enllà de 120 m i sota 20 FPS, els autobusos d'altres jugadors mantenen la carrosseria però oculten conductors i rètols; es recuperen completament per sobre de 26 FPS"
 "Impact vibration": "Vibració dels impactes"
+
+"No starred map":
+  ca: "Cap mapa destacat"
+"Star a map to find it here.":
+  ca: "Marca un mapa amb una estrella per trobar-lo aquí."

@@ -3791,3 +3791,8 @@
 "24-hour": "24小时制"
 "12-hour (AM/PM)": "12小时制 (AM/PM)"
 "Impact vibration": "撞击震动"
+
+"No starred map":
+  zh: "没有已加星标的地图"
+"Star a map to find it here.":
+  zh: "为地图加上星标即可在此处找到。"

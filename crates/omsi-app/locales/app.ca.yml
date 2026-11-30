@@ -4254,3 +4254,8 @@
 "24-hour": "24 hores"
 "12-hour (AM/PM)": "12 hores (AM/PM)"
 "Impact vibration": "Vibració dels impactes"
+
+"No starred map":
+  ca: "Cap mapa destacat"
+"Star a map to find it here.":
+  ca: "Marca un mapa amb una estrella per trobar-lo aquí."

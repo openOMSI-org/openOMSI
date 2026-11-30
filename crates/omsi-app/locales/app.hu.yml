@@ -3401,3 +3401,8 @@
 "24-hour": "24 órás"
 "12-hour (AM/PM)": "12 órás (AM/PM)"
 "Impact vibration": "Ütközések rezgése"
+
+"No starred map":
+  hu: "Nincs csillagozott pálya"
+"Star a map to find it here.":
+  hu: "Csillagozz meg egy pályát, hogy itt megtaláld."

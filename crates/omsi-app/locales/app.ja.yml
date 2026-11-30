@@ -3453,3 +3453,8 @@
 "24-hour": "24時間制"
 "12-hour (AM/PM)": "12時間制 (AM/PM)"
 "Impact vibration": "衝撃の振動"
+
+"No starred map":
+  ja: "スター付きのマップはありません"
+"Star a map to find it here.":
+  ja: "マップにスターを付けるとここに表示されます。"
