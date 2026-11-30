@@ -9217,3 +9217,17 @@ _version: 2
   en: "On this phone: open the code's link in the Steam app instead."
 "Open in the Steam app":
   en: "Open in the Steam app"
+"The openOMSI launcher ({launcher}) could not open its window ({why}).":
+  en: "The openOMSI launcher ({launcher}) could not open its window ({why})."
+"The launcher's log, to attach to a report: {log}":
+  en: "The launcher's log, to attach to a report: {log}"
+"Play now with the game's own menu instead of the launcher?":
+  en: "Play now with the game's own menu instead of the launcher?"
+"its web view could not show the window":
+  en: "its web view could not show the window"
+"Microsoft Edge WebView2 is missing or damaged":
+  en: "Microsoft Edge WebView2 is missing or damaged"
+"it crashed; its log says where":
+  en: "it crashed; its log says where"
+"No":
+  en: "No"
