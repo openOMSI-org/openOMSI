@@ -173,19 +173,34 @@ fn a_bus_that_came_is_judged_by_its_meshes() {
         .map(|d| (crate::mods::sha256_of(d), d.to_vec()))
         .collect();
     let read = |e: &Entry| data.get(&e.sha256).cloned();
-    assert!(came_kept(&m(&[("Vehicles/X/a.o3d", FREE_MESH)]), read).is_none());
+    assert!(
+        came_kept(
+            &m(&[("Vehicles/X/a.o3d", FREE_MESH)]),
+            &Packs::default(),
+            read
+        )
+        .is_none()
+    );
     assert_eq!(
         came_kept(
             &m(&[
                 ("Vehicles/X/a.o3d", FREE_MESH),
                 ("Vehicles/X/b.o3d", PROTECTED)
             ]),
+            &Packs::default(),
             read
         ),
         Some(Kept::Protected("Vehicles/X/b.o3d".into()))
     );
     assert!(matches!(
-        came_kept(&m(&[("Vehicles/X/noshare", b"")]), read),
+        came_kept(&m(&[("Vehicles/X/noshare", b"")]), &Packs::default(), read),
         Some(Kept::NoShare(_))
     ));
+    // a plain file of a restricted pack: kept back by its SHA-256, whatever it is
+    let mut packs = Packs::default();
+    packs.restrict(&crate::mods::sha256_of(FREE_MESH));
+    assert_eq!(
+        came_kept(&m(&[("Vehicles/X/a.o3d", FREE_MESH)]), &packs, read),
+        Some(Kept::Pack("Vehicles/X/a.o3d".into()))
+    );
 }

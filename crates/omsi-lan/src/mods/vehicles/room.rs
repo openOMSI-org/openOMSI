@@ -83,10 +83,11 @@ impl Buses {
             Some(v) => (v.store.clone(), v.manifests.clone()),
             None => return Collected::default(),
         };
+        let packs = crate::mods::guard::Packs::installed();
         let refused: Vec<(String, String)> = lists
             .iter()
             .filter_map(|(fp, m)| {
-                crate::mods::guard::came_kept(m, |e| store.read(e).ok())
+                crate::mods::guard::came_kept(m, &packs, |e| store.read(e).ok())
                     .map(|why| (fp.clone(), format!("{}: {why}", m.bus)))
             })
             .collect();

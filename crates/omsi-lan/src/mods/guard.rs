@@ -11,7 +11,8 @@
 //!
 //! Where it applies: a player's bus on its way to the server (`upload`), what a server keeps
 //! (`vehicles::commit`, and the buses it kept before, purged at its start), the host's map and
-//! what that uses (`collect`) and a server's own buses (`server_fleet`).
+//! what that uses (`collect`) and a server's own buses (`server_fleet`). A server judges a
+//! bus by the packs installed on it: a pack only the player has is checked by the player's game.
 //!
 //! What it does not do: unprotected payware that is in no pack and has no marker looks like
 //! freeware here and is shared. Its publisher can ship it protected, or ask its authors to add
@@ -118,6 +119,14 @@ impl Packs {
     /// From every content root that trusts a publisher (`Publishers.json`).
     pub(crate) fn installed() -> Packs {
         let mut p = Packs::default();
+        #[cfg(test)]
+        for sha in TEST_RESTRICTED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
+            p.restrict(sha);
+        }
         for root in omsi_cfg::content_roots()
             .into_iter()
             .filter(|r| r.join("Publishers.json").is_file())
@@ -149,6 +158,19 @@ impl Packs {
             .copied()
             .unwrap_or(false)
     }
+}
+
+/// Files the tests make restricted as if an installed pack said so (`restrict_for_test`).
+#[cfg(test)]
+static TEST_RESTRICTED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// From now on, in this test process, `Packs::installed` restricts this file (by SHA-256).
+#[cfg(test)]
+pub(crate) fn restrict_for_test(sha: &str) {
+    TEST_RESTRICTED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(sha.to_ascii_lowercase());
 }
 
 /// One file to judge: its path relative to a content root, where it is read from, its SHA-256.
@@ -215,12 +237,18 @@ pub(crate) fn bus_kept(
         .find_map(|g| kept.get(&g).cloned())
 }
 
-/// Is a bus that came in (its files' bytes, as `read` gives them by entry) kept back: a
-/// protected mesh, or a marker among its paths? (A server judges what it is sent so.)
+/// Is a bus that came in kept back: a file of a restricted publisher pack (by the SHA-256 its
+/// list names, which every stored file was checked against), a marker among its paths, or a
+/// protected mesh (its bytes, as `read` gives them by entry)? A server judges what it is sent
+/// so, the same as a player's game judges its own bus.
 pub(crate) fn came_kept(
     m: &crate::mods::identity::VehicleManifest,
+    packs: &Packs,
     read: impl Fn(&crate::mods::Entry) -> Option<Vec<u8>>,
 ) -> Option<Kept> {
+    if let Some(e) = m.entries.iter().find(|e| packs.restricts(&e.sha256)) {
+        return Some(Kept::Pack(e.path.clone()));
+    }
     for e in &m.entries {
         let name = e
             .path

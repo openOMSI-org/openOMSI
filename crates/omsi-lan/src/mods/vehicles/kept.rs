@@ -494,7 +494,11 @@ impl Buses {
                 .as_ref()
                 .map(|v| v.store.clone())
                 .ok_or("no store")?;
-            if let Some(why) = crate::mods::guard::came_kept(&m, |e| store.read(e).ok()) {
+            if let Some(why) =
+                crate::mods::guard::came_kept(&m, &crate::mods::guard::Packs::installed(), |e| {
+                    store.read(e).ok()
+                })
+            {
                 log::info!("vehicles: {} is not kept: {why}", m.bus);
                 return Err(crate::mods::failure::says::KEPT_BACK.into());
             }

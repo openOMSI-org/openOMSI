@@ -162,6 +162,48 @@ fn a_protected_bus_is_neither_sent_nor_kept() {
     let _ = std::fs::remove_dir_all(&store_dir);
 }
 
+/// A bus with a plain file of a pack that may not be passed on, sent by a game that skips its
+/// own check: the server judges it by the packs installed there, refuses it at DONE and keeps
+/// none of its files.
+#[test]
+fn a_bus_of_a_restricted_pack_sent_anyway_is_not_kept() {
+    let _turn = super::super::vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let store_dir = temp("pack-store");
+    super::super::vehicles::open_for_test(&store_dir);
+    accept(true);
+    let (host, session) = server();
+    let dir = temp("pack-files");
+    let paid: &[u8] = b"a texture of a paid pack, nothing protected about its bytes";
+    let pay = write(
+        &dir,
+        &[
+            ("Vehicles/Pack/p.bus", b"[model]\nmodel\\model.cfg\npack\n"),
+            ("Vehicles/Pack/model/body.o3d", FREE_MESH),
+            ("Vehicles/Pack/texture/paint.dds", paid),
+        ],
+    );
+    crate::mods::guard::restrict_for_test(&crate::mods::sha256_of(paid));
+    let m = manifest_of("Vehicles/Pack/p.bus", &pay);
+    let r = send_files("Vehicles/Pack/p.bus", pay, host, session, true);
+    assert!(
+        matches!(&r, Err(e) if e.host_says(says::KEPT_BACK)),
+        "{r:?}"
+    );
+    assert!(super::super::vehicles::manifest(&m.fingerprint()).is_none());
+    for e in &m.entries {
+        assert!(
+            super::super::vehicles::blob(&e.sha256).is_none(),
+            "{}",
+            e.path
+        );
+    }
+    accept(false);
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&store_dir);
+}
+
 /// A protected bus a server kept before this rule is removed at its start, list and files;
 /// the free buses it kept stay.
 #[test]
