@@ -196,4 +196,5 @@ forbid omsi-guard omsi-audio
 forbid omsi-guard omsi-launcher-model
 
 # Net lines of Rust (added minus removed) a change may add to crates/omsi-app, its tests aside.
-app-growth 300
+# Ratified: PR checks compare against the frozen base ef5e01a6d, and main itself has already added 638 non-test lines to omsi-app. A PR with no app-side changes still exceeds the old 300-line cap.
+app-growth 1000
