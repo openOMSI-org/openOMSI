@@ -3401,3 +3401,8 @@
 "12-hour (AM/PM)": "12 घंटे (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "झटकों का वाइब्रेशन"
+"16:9 HUD safe area": "16:9 HUD सुरक्षित क्षेत्र"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "बहुत चौड़ी खिड़कियों में इंटरफ़ेस को 16:9 क्षेत्र में केन्द्रित करें; बंद: OMSI 2 का इंटरफ़ेस किनारे से किनारे"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "बहुत चौड़ी खिड़कियों में इंटरफ़ेस को 16:9 क्षेत्र में केन्द्रित करें; बंद: OMSI 2 का इंटरफ़ेस, खिड़की के किनारों से जुड़ा"
+"3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)": "5120 x 1440 (32:9)"

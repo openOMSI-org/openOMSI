@@ -3507,3 +3507,8 @@
 "12-hour (AM/PM)": "12 годин (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Вібрація від ударів"
+"16:9 HUD safe area": "Безпечна зона HUD 16:9"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "У дуже широких вікнах розташовувати інтерфейс по центру в зоні 16:9; вимкнено: інтерфейс OMSI 2 на всю ширину вікна"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "У дуже широких вікнах розташовувати інтерфейс по центру в зоні 16:9; вимкнено: інтерфейс OMSI 2, прив'язаний до країв вікна"
+"3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)": "5120 x 1440 (32:9)"

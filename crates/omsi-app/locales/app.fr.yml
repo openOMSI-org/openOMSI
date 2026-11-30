@@ -4560,3 +4560,8 @@
 "12-hour (AM/PM)": "12 heures (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibrations des chocs"
+"16:9 HUD safe area": "Zone sûre du HUD 16:9"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centrer l'interface dans une zone 16:9 dans les fenêtres très larges ; désactivé : interface OMSI 2 sur toute la largeur"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centrer l'interface dans une zone 16:9 dans les fenêtres très larges ; désactivé : interface OMSI 2, ancrée aux bords de la fenêtre"
+"3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)": "5120 x 1440 (32:9)"

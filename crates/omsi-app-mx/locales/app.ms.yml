@@ -2986,3 +2986,8 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Pemain berganda: melangkaui 120 m dan di bawah 20 FPS, bas pemain lain mengekalkan badan tetapi menyembunyikan pemandu dan paparan destinasi; kembali penuh melebihi 26 FPS"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Getaran hentaman"
+"16:9 HUD safe area": "Kawasan selamat HUD 16:9"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Pusatkan antara muka dalam kawasan 16:9 pada tingkap yang sangat lebar; dimatikan: antara muka OMSI 2 dari tepi ke tepi"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Pusatkan antara muka dalam kawasan 16:9 pada tingkap yang sangat lebar; dimatikan: antara muka OMSI 2, dilekatkan pada tepi tingkap"
+"3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)": "5120 x 1440 (32:9)"

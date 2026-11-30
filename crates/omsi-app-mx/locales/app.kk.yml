@@ -3277,3 +3277,8 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Көп ойыншы режимі: 120 метрден ары және 20 FPS-тен төмен болғанда, басқа автобустар шанағын сақтайды, бірақ жүргізуші мен бағыт таблосын жасырады; 26 FPS-тен асқанда толық оралады"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Соққы дірілі"
+"16:9 HUD safe area": "16:9 HUD қауіпсіз аймағы"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Өте кең терезелерде интерфейсті 16:9 аймағында ортасына салу; өшірулі: OMSI 2 интерфейсі шетінен шетіне дейін"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Өте кең терезелерде интерфейсті 16:9 аймағында ортасына салу; өшірулі: OMSI 2 интерфейсі терезе жиектеріне бекітілген"
+"3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)": "5120 x 1440 (32:9)"

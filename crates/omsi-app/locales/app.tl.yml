@@ -3108,3 +3108,8 @@
 "12-hour (AM/PM)": "12 oras (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Pag-vibrate sa mga bangga"
+"16:9 HUD safe area": "Ligtas na lugar ng HUD 16:9"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Ipakita ang interface sa gitna ng 16:9 na lugar sa napakalapad na window; patay: ang interface ng OMSI 2 mula gilid hanggang gilid"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Ipakita ang interface sa gitna ng 16:9 na lugar sa napakalapad na window; patay: ang interface ng OMSI 2, na nakadikit sa mga gilid ng window"
+"3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)": "5120 x 1440 (32:9)"

@@ -3332,3 +3332,8 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "マルチプレイヤー: 120 m以上離れているか20 FPS未満の場合、他のプレイヤーのバスは車体を維持しつつ運転手と行先表示を非表示にします。26 FPSを超えると完全に復帰します"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "衝撃の振動"
+"16:9 HUD safe area": "16:9 HUD 安全領域"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "非常に広いウィンドウでは画面を 16:9 の領域内に中央配置します。オフ: OMSI 2 の画面を端から端まで表示"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "非常に広いウィンドウでは画面を 16:9 の領域内に中央配置します。オフ: OMSI 2 の画面をウィンドウの端に合わせて表示"
+"3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)": "5120 x 1440 (32:9)"

@@ -4439,3 +4439,8 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Multijogador: além de 120 m e abaixo de 20 FPS, os ônibus de outros jogadores mantêm a carroceria, mas perdem os motoristas e letreiros; voltam ao normal acima de 26 FPS"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibração de impactos"
+"16:9 HUD safe area": "Área segura do HUD 16:9"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centralize a interface em uma área 16:9 em janelas muito largas; desativado: a interface do OMSI 2 de borda a borda"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centralize a interface em uma área 16:9 em janelas muito largas; desativado: a interface do OMSI 2, fixada nas bordas da janela"
+"3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)": "5120 x 1440 (32:9)"
