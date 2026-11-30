@@ -40,6 +40,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // terrain: uv is tile space; the ground texture repeats extra.z times per tile
         duv = in.uv * material.extra.z;
     }
+    // a PBR set's height map (in its ORM map's alpha, `foo_height`): parallax occlusion
+    // mapping, as Enhanced has it (`parallax_uv`)
+    if (material.pbr.x > 3.5 && material.extra.x < 0.5) {
+        duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
+    }
     var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
     if (is_snow_pane()) {
         // (as the enhanced picture lays it, `glass_snow_with`: no cabin air here, so no
@@ -104,11 +109,17 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // (a blended slot that keeps Omsi.exe's alpha test, `MaterialExtra::alpha_cut`: a
     // livery's clear glass is cut away, its tinted glass blended)
     tex.a = select(tex.a, 0.0, mode > 2.5 && tex.a < ALPHA_REF);
-    let n = safe_normal(in.normal);
+    let geo_n = safe_normal(in.normal);
+    // a PBR set beside the diffuse texture and the material's PBR factors (docs/PBR.md): the
+    // normal map bends the normal every light below sees, the rest says how it reflects
+    let pbr = plain_pbr(in, duv, geo_n);
+    let n = pbr.n;
     let ndl = max(dot(n, camera.sun_dir.xyz), 0.0);
     // three lights like the original: direct sun (A), light from above (B), ambient (C)
     let from_above = 0.5 + 0.5 * n.z;
-    let shadow = sun_shadow(in.world, n, mode > 0.5 && mode < 1.5);
+    // (the shadow map's offset by the mesh's own normal: bent by a normal map, the bumps
+    // shadowed themselves in a speckle)
+    let shadow = sun_shadow(in.world, geo_n, mode > 0.5 && mode < 1.5);
     // screen-space ambient occlusion darkens the indirect light (sky and ambient) in
     // corners, under the bus, between the seats - not the sun, which the shadow map handles
     var ao = 1.0;
@@ -117,6 +128,8 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (camera.clouds.w > 0.5 && mode < 1.5) {
         ao = ao_at(in.clip.xy, in.world);
     }
+    // (and the PBR set's own occlusion map, on the same indirect light)
+    ao = ao * pbr.ao;
     var diffuse = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow + (camera.sky_color.rgb * from_above * (0.6 + 0.4 * shadow) + camera.ambient.xyz) * ao;
     var albedo = tex.rgb;
     if (pbr_set(1u)) {
@@ -146,6 +159,19 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     // (how much of the surface's own highlight and reflection is left)
     let dirt_shine = 1.0 - dirt.a * (1.0 - 0.6 * dirt_wet);
+    // The PBR surface (a roughness or metalness map or factor): metal has no diffuse colour,
+    // its reflection takes the texture's; what the specular lobe reflects is not left for the
+    // diffuse part (`spec_ms`), so nothing sends out more light than falls on it.
+    let pbr_lit = pbr.lit > 0.5;
+    let f0 = mix(vec3<f32>(0.04), albedo * material.color.rgb, pbr.metal);
+    let v_eye = safe_normal(eye - in.world);
+    let pbr_nv = clamp(dot(n, v_eye), 1e-4, 1.0);
+    // (the derivatives taken here, in the material's uniform branch: `rough_aa`)
+    var pbr_rough = pbr.rough;
+    if (pbr_lit) {
+        pbr_rough = rough_aa(pbr.rough, n);
+        albedo = albedo * (1.0 - pbr.metal) * (vec3<f32>(1.0) - spec_ms(f0, pbr_rough, pbr_nv).rgb);
+    }
     // ([nomaplighting]: params.y 0.25 - not lit by the map's lamps)
     // (a light-mapped road or plate takes the map's lamps only in Vanilla+: as OMSI 2 shows
     // it, the vanilla picture lights it from the tile light map alone)
@@ -229,7 +255,8 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // the D3D material's own highlight (specular colour and power of the o3d file or a
     // [matl_allcolor]), lit at the vertices (see `vertex_specular`) and added after the
     // texture as D3D's specular is; the sun's not in its shadow
-    let specular = (in.spec_sun * shadow + in.spec_sky) * dirt_shine;
+    // (a PBR surface has its own highlights, below, in place of the vertex specular)
+    let specular = select(in.spec_sun * shadow + in.spec_sky, vec3<f32>(0.0), pbr_lit) * dirt_shine;
     if (classic) {
         // D3D adds its vertex specular after the encoded texture stages. Adding
         // it in linear light encoded it again at the target and washed out dusk.
@@ -267,7 +294,15 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let le = srgb_encode(lit);
         lit = srgb_decode(le + srgb_encode(min(own, vec3<f32>(1.0))) * (vec3<f32>(1.0) - le));
     }
-    if (material.params2.y > 0.0) {
+    if (pbr_lit) {
+        // The PBR surface's reflection of the sun, the map's lamps and the sky (or its
+        // [matl_envmap] sphere map), added in linear light: GGX, as Enhanced reflects them
+        // (`plain_pbr_specular`). It takes the place of the D3D highlight and the environment
+        // stage below.
+        // (the road dirt takes the shine off it as off the D3D highlight: `dirt_shine`)
+        lit = lit + plain_pbr_specular(in, n, geo_n, v_eye, f0, pbr_rough, pbr_nv, shadow, ao, map_lamps) * dirt_shine;
+    }
+    if (material.params2.y > 0.0 && !pbr_lit) {
         // [matl_envmap]: sphere map reflection, masked by the diffuse alpha like the original
         let vdir = normalize(in.world - eye);
         var env_uv = in.env_uv;
@@ -597,4 +632,192 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     }
     let col = (drop_col * a_drop + under * a_under * (1.0 - a_drop)) / a;
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
+}
+
+// --- PBR in the plain pictures (Vanilla and Vanilla+): a PBR set beside the diffuse texture
+// (`foo_nn.png`, `foo_orm.png` and the rest, see omsi_texture::pbr) and the material's PBR
+// factors (`[matl_metallic]`, `[matl_roughness]`, ..., `PbrFactors`), read as Enhanced reads
+// them (enhanced/04_shade.wgsl). A material with none of them is drawn exactly as before:
+// every branch below is the material's own, uniform over the draw.
+
+// The PBR surface at a pixel: `n` the normal bent by the normal map, `rough` the perceptual
+// roughness, `metal` the metalness, `ao` the occlusion map's, and `lit` 1 where the material
+// says how it reflects (a roughness or metalness map or factor, `pbr_reflective`): only then
+// is it lit as a PBR surface; a normal map alone bends the D3D lighting.
+struct PlainPbr {
+    n: vec3<f32>,
+    rough: f32,
+    metal: f32,
+    ao: f32,
+    lit: f32,
+};
+
+fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
+    // (the o3d material's Blinn-Phong power as GGX roughness where the PBR data gives none,
+    // as Enhanced guesses it)
+    var rough = 0.8;
+    if (material.specular.w > 0.0 && dot(material.specular.rgb, vec3<f32>(1.0)) > 0.05) {
+        rough = clamp(sqrt(sqrt(2.0 / (material.specular.w + 2.0))), 0.4, 0.9);
+    }
+    var o = PlainPbr(geo_n, rough, 0.0, 1.0, 0.0);
+    // (not the terrain, whose uv is tile space, nor a self-lit [matl_noz]-style surface that
+    // takes no light at all)
+    if (material.extra.x > 0.5 || material.params.y > 0.5) {
+        return o;
+    }
+    if (pbr_normal_flag() > 0.5) {
+        var tn = textureSampleBias(t_pbr_normal, s_diffuse, duv, camera.lod.x).xyz * 2.0 - vec3<f32>(1.0);
+        // (an OpenGL-style map, green up: `_gl` in its name)
+        if (pbr_normal_flag() > 1.5) {
+            tn.y = -tn.y;
+        }
+        // ([matl_normal_strength]: the map's slopes scaled, 0 flat)
+        if (pbr_set(8u)) {
+            tn = vec3<f32>(tn.xy * material.pbr_factor.z, tn.z);
+        }
+        o.n = perturb_normal(geo_n, in.world, duv, tn);
+    }
+    if (material.pbr.y + material.pbr.z + material.pbr.w > 0.5) {
+        let orm = textureSampleBias(t_pbr_orm, s_diffuse, duv, camera.lod.x).rgb;
+        if (material.pbr.y > 0.5) {
+            o.ao = orm.r;
+        }
+        if (material.pbr.z > 0.5) {
+            o.rough = orm.g;
+        }
+        if (material.pbr.w > 0.5) {
+            o.metal = orm.b;
+        }
+    }
+    // the factors as glTF takes them: with a map the map times the factor, without one the
+    // factor itself
+    if (material.base_color.w > 1.5) {
+        if (pbr_set(16u)) {
+            o.ao = mix(1.0, o.ao, material.pbr_factor.w);
+        }
+        if (pbr_set(4u)) {
+            o.rough = select(material.pbr_factor.y, o.rough * material.pbr_factor.y, material.pbr.z > 0.5);
+        }
+        if (pbr_set(2u)) {
+            o.metal = select(material.pbr_factor.x, o.metal * material.pbr_factor.x, material.pbr.w > 0.5);
+        }
+    }
+    o.rough = clamp(o.rough, 0.03, 1.0);
+    o.metal = clamp(o.metal, 0.0, 1.0);
+    o.lit = select(0.0, 1.0, pbr_reflective());
+    return o;
+}
+
+// The light the plain pictures' lights reflect specularly off a PBR surface, in linear light.
+// Their colours are OMSI's numbers, which Direct3D multiplies into the gamma-encoded texture
+// (see `shade_vanilla`): a white surface under a light L shows L encoded, so the light's
+// radiance is L decoded. The specular lobe is scaled by pi against the diffuse part's
+// `albedo x light` (no 1/pi in OMSI's), so a light reflects as much against the diffuse
+// picture beside it as in Enhanced.
+fn plain_pbr_specular(in: FsIn, n: vec3<f32>, geo_n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, rough: f32, nv: f32, shadow: f32, ao: f32, map_k: f32) -> vec3<f32> {
+    let classic = camera.sky_color.w > 0.5;
+    let a = max(rough * rough, 0.002);
+    let ms = spec_ms(f0, rough, nv);
+    var s = vec3<f32>(0.0);
+    // the sky (or the sphere map) through the split sum, occluded by the AO and by the horizon
+    // of a normal map; rougher, the lobe sees more of the sky round the normal
+    let r = reflect(-v, n);
+    let e_sky = mix(rain_env_vanilla(r), rain_env_vanilla(n), rough * rough);
+    var env = select(srgb_decode(e_sky), e_sky, classic);
+    if (material.params2.y > 0.0) {
+        // The sphere map is a daylight photograph of the surroundings, lit here by the light
+        // the surroundings stand in: OMSI's three lights as they fall on faces turned every
+        // way (the sun by its strength times 1/pi, the light from above at three quarters,
+        // the ambient light). (By OMSI's light A alone, as the environment stage's `g` has
+        // it, a polished body mirrored the photograph by night as by day: light A stays well
+        // up after dusk. With the light map's lamps as well, the body's own tail and saloon
+        // lights lit it up, a glowing bus in the dark; and with the sun as an upward face
+        // takes it, the low sun of a summer dusk turned the whole body orange.)
+        // (Through `s_ao`, as the environment stage reads this texture: OpenGL takes one
+        // sampler for a texture in a shader; and scaled by the [matl_envmap] strength, as
+        // Enhanced scales a PBR set's reflection by it.)
+        // (decoded, as every light here: OMSI's numbers multiply the encoded texture)
+        let day = clamp(camera.sun_color.rgb * camera.sun_dir.w / PI + camera.sky_color.rgb * 0.75 + camera.ambient.rgb, vec3<f32>(0.0), vec3<f32>(1.0));
+        let sphere = textureSampleBias(t_env, s_ao, in.env_uv, rough * 6.0).rgb * srgb_decode(day);
+        env = mix(env, sphere, clamp(camera.cam_pos.w, 0.0, 1.0)) * min(material.params2.y, 1.0);
+    }
+    s = s + env * ms.rgb * ao * horizon_occlusion(r, geo_n);
+    // the sun, in its shadow
+    let l = camera.sun_dir.xyz;
+    let nl = dot(n, l);
+    if (nl > 0.0 && camera.sun_dir.w > 0.0) {
+        let h = safe_normal(l + v);
+        let lobe = PI * d_ggx(max(dot(n, h), 0.0), a) * v_smith(nv, nl, a) * nl * ms.w;
+        s = s + srgb_decode(camera.sun_color.rgb * camera.sun_dir.w) * shadow * f_schlick(f0, max(dot(l, h), 0.0)) * lobe;
+    }
+    // the map's lamps and the vehicles' lights
+    s = s + plain_lamp_specular(in.world, n, v, f0, a, nv, map_k) * ms.w;
+    return finite_or(s, vec3<f32>(0.0));
+}
+
+// The highlights of the lights `point_lights` sums at `p` on a PBR surface: the same lights,
+// the same fall-off and cones, each reflected by its GGX lobe.
+fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, a: f32, nv: f32, map_k: f32) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    let cell = camera.light_grid.z;
+    let side = u32(camera.light_grid.w);
+    if (cell <= 0.0 || side == 0u) {
+        return sum;
+    }
+    let f = (p.xy - camera.light_grid.xy) / cell;
+    let x = i32(floor(f.x));
+    let y = i32(floor(f.y));
+    if (x < 0 || y < 0 || x >= i32(side) || y >= i32(side)) {
+        return sum;
+    }
+    let base = (u32(y) * side + u32(x)) * CELL_CAP;
+    for (var j = 0u; j < CELL_CAP; j = j + 1u) {
+        let li = grid[base + j];
+        if (li == 0xffffffffu) {
+            break;
+        }
+        let l = lights[li];
+        if (map_k <= 0.0 && !(l.dir.w >= -1.5 || (l.dir.x > 0.5 && l.dir.w < -1.5))) {
+            break;
+        }
+        let d = l.pos.xyz - p;
+        let dist = length(d);
+        if (dist >= l.pos.w) {
+            continue;
+        }
+        let ld = d / max(dist, 0.01);
+        let nl = dot(n, ld);
+        if (nl <= 0.0) {
+            continue;
+        }
+        if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
+            continue;
+        }
+        var c = vec3<f32>(0.0);
+        if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
+            // a Direct3D spot of the classic picture (`d3d_spot`): the player's own is lit at
+            // the vertices, and has no highlight here
+            if (l.extra.z < 0.0) {
+                continue;
+            }
+            let range = l.extra.z;
+            let att = 1.0 / (0.2 + dist / range + 40.0 * dist * dist / (range * range));
+            let rho = dot(-ld, l.dir.xyz);
+            let cone = pow(clamp((rho - l.dir.w) / (max(l.extra.x, l.dir.w + 1e-4) - l.dir.w), 0.0, 1.0), 2.0);
+            c = l.color.rgb * l.color.w * att * cone * 0.3;
+        } else {
+            let r0 = l.pos.w * 0.125;
+            let att = min(1.0, (r0 * r0) / max(dist * dist, 0.01)) * clamp(1.0 - dist / l.pos.w, 0.0, 1.0) * 3.75;
+            var k = select(map_k, 1.0, l.dir.x > 0.5 && l.dir.w < -1.5);
+            if (l.dir.w >= -1.5) {
+                let cs = dot(-ld, l.dir.xyz);
+                k = smoothstep(l.dir.w, max(l.extra.x, l.dir.w + 1e-3), cs);
+            }
+            c = l.color.rgb * l.color.w * att * k;
+        }
+        let h = safe_normal(ld + v);
+        let lobe = PI * d_ggx(max(dot(n, h), 0.0), a) * v_smith(nv, nl, a) * nl;
+        sum = sum + srgb_decode(c) * f_schlick(f0, max(dot(ld, h), 0.0)) * lobe;
+    }
+    return sum;
 }
