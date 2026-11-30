@@ -289,14 +289,7 @@ impl Renderer {
                 && projection.is_none()
                 && self.shadows.shadow_pipelines.len() > 6,
         );
-        // the sun's glow: in the classic pictures' window only, as Omsi.exe draws it in its
-        // main view alone (lighting/sun_glow.rs)
-        let sun_glow = !enhanced
-            && with_overlays
-            && !xr_view
-            && exclude_texture.is_none()
-            && self.options.sun_glow
-            && self.sun_sight.is_some();
+        let sun_glow = self.sun_glow_frame(enhanced, with_overlays && !xr_view, exclude_texture);
         self.prepare_coronas(
             scene,
             lighting.night,

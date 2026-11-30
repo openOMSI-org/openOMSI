@@ -156,6 +156,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_TOMORROW_KEY_FILE` | file; default `settings/tomorrow-api-key.txt` | Private text file holding your Tomorrow.io API key. |
 | `OMSI_TOMORROW_CACHE_DIR` | folder; default `settings/weather-cache` | Private cache of Tomorrow.io answers and the shared request budget. |
 | `OMSI_NO_PLUGINS` | flag | No plugins loaded. |
+| `OMSI_PLUGIN_FULL_ACCESS_DEV` | plugin names, separated by commas | Developers only: these plugins (named as the launcher lists them) get full access without the question; the game logs a warning for each. Never set it for plugins you did not write. |
 | `OMSI_PLUGIN_HOST32` | path; default: beside the game | Path of `omsi-plugin-host32.exe`, which runs 32-bit OMSI plugins. |
 | `OMSI_PLUGIN_PROCESS_ALLOW` | path of a JSON manifest | Pre-approve plugin helper programs: the manifest binds plugin content and helpers in its folder to SHA-256 hashes. Otherwise the game asks the player. Any change revokes the approval; packages must declare `process`. Approved programs run with the game's account permissions. |
 | `OMSI_WINE` | path; default: found on the PATH | The Wine program used to run Windows plugins. |
@@ -494,6 +495,7 @@ Read only by `cargo test` and the examples, never by the game.
 | `OMSI_PICK_BUSES` | text | cargo test -p omsi-app installed_switches_stay_reachable_from_inside: more .bus files to check, by commas (under the root, or absolute). |
 | `OMSI_API_BLESS` | flag | cargo test -p omsi-plugin api_manifest: write docs/plugin-api.json and the reference tables of docs/PLUGINS.md again from the plugin API registry. |
 | `OMSI_TEST_AVATAR` | text | Test only: an avatar FBX for the avatar loading test (`cargo test -p omsi-sim a_rocketbox_avatar_loads -- --ignored`). |
+| `OMSI_SUN_GLOW_SHOT` | text | Test only: a folder the sun glow tests write their pictures to (`cargo test -p omsi-render-mx sun_glow -- --ignored`, with `OMSI_ROOT` for the stock pictures). |
 | `OMSI_TEST_CLIPS` | text | Test only: a folder of Rocketbox motion clips (`f_walk_neutral_01.fbx`, ...) for the clip test (`cargo test -p omsi-sim rocketbox_clips -- --ignored`, with `OMSI_TEST_AVATAR`). |
 | `OMSI_TEST_PACKAGE_MAP` | text | Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`). |
 | `OMSI_TEST_WINE_DIR` | text | Plugin demo test: folder holding omsi-plugin-host.exe for Wine. |

@@ -308,6 +308,10 @@ fn per_frame(per_picture_ms: f64, mirrors: u64, windows: u64) -> Option<f64> {
 impl Renderer {
     /// Take in the pass times of the last timed frame once its readback has arrived.
     pub(crate) fn collect_gpu_timers(&mut self) {
+        // (and the sun's sight for its glow, read back as the timers are)
+        if let Some(s) = self.sun_sight.as_mut() {
+            s.collect(&self.device, &self.queue);
+        }
         let period = self.queue.get_timestamp_period() as f64;
         for t in self.gpu_timers.iter_mut().flatten() {
             t.collect(period);

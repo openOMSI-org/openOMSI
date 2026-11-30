@@ -117,6 +117,23 @@ impl SunSight {
     }
 }
 
+impl Renderer {
+    /// Whether this picture draws the sun's glow and counts its sight: the classic pictures'
+    /// window only, as Omsi.exe draws it in its main view alone.
+    pub(crate) fn sun_glow_frame(
+        &self,
+        enhanced: bool,
+        window: bool,
+        exclude_texture: Option<TextureId>,
+    ) -> bool {
+        !enhanced
+            && window
+            && exclude_texture.is_none()
+            && self.options.sun_glow
+            && self.sun_sight.is_some()
+    }
+}
+
 /// The sprites of the sun's glow (`Corona::flags` bit 32, the scene's `lights::SUN_GLOW`).
 pub const SUN_GLOW_FLAG: u8 = 32;
 
