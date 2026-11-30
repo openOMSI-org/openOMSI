@@ -5643,10 +5643,32 @@ pub fn check_join(text: &str) -> Value {
 // ---------------------------------------------------------------------------------------
 // small services for the window
 
-/// A line into ~/.openomsi/launcher.log.
+/// How the desktop launcher (`openomsi-launcher-app`) ends when it cannot show its window,
+/// read by the game's start guard (omsi-guard's `launcher_link`), which then tells the player
+/// what to do and offers the game's own menu instead. A panic still ends it with Rust's 101.
+pub mod launcher_exit {
+    /// The web view did not start (WebView2 or WebKitGTK refused the window).
+    pub const WEBVIEW_FAILED: i32 = 3;
+    /// Windows has no usable WebView2 runtime (none registered, or its files are gone).
+    pub const WEBVIEW_MISSING: i32 = 4;
+    /// Set by a launcher started on its own when it hands the failure to the game program:
+    /// what went wrong, in English, for the guard's message.
+    pub const FAILED_ENV: &str = "OPENOMSI_LAUNCHER_FAILED";
+}
+
+/// The launcher's log: ~/.openomsi/launcher.log (on Windows in the openOMSI data folder).
+pub fn launcher_log_path() -> std::path::PathBuf {
+    data_dir().join("launcher.log")
+}
+
+/// A line into ~/.openomsi/launcher.log. The log is kept below 1 MB: past that the old part
+/// becomes launcher.log.old, so the lines of the last starts are always there to attach.
 pub fn log_to_file(line: &str) {
     use std::io::Write;
-    let p = data_dir().join("launcher.log");
+    let p = launcher_log_path();
+    if std::fs::metadata(&p).is_ok_and(|m| m.len() > 1 << 20) {
+        let _ = std::fs::rename(&p, p.with_extension("log.old"));
+    }
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)
