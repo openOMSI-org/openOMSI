@@ -4,6 +4,7 @@
 
 use anyhow::{Result, anyhow};
 use omsi_launcher_lib::i18n::{fill, tr, trf};
+use omsi_launcher_lib::launcher_exit;
 use std::path::{Path, PathBuf};
 
 /// The desktop launcher's program name.
@@ -23,10 +24,12 @@ pub fn find_app_launcher() -> Option<PathBuf> {
 
 /// A plain start: the desktop launcher. Where it is missing, or ends at once with an error
 /// (a system without its web view: no WebKitGTK library on Linux, no WebView2 runtime on an
-/// old Windows - which is offered to be installed), the player is told why and where it
-/// should be, and the program ends with an error. The start guard counts the launcher as
-/// started (`healthy`) once it runs, and a start that failed as one to heal. `fatal_message`
-/// shows the player what went wrong (the game's own dialog).
+/// old Windows - which is offered to be installed - or a WebView2 that refuses the window,
+/// #3148), the player is told why, where the launcher's log is, and is offered to play with
+/// the game's own menu instead (`--menu`); declined, the program ends with an error. The
+/// start guard counts the launcher as started (`healthy`) once it runs, and a start that
+/// failed as one to heal. `fatal_message` shows the player what went wrong (the game's own
+/// dialog) where nothing else can be offered.
 pub fn open_app_launcher(fatal_message: fn(&str)) -> Result<()> {
     let exe = std::env::current_exe().unwrap_or_default();
     let dir = exe.parent().map(Path::to_path_buf).unwrap_or_default();
@@ -37,7 +40,25 @@ pub fn open_app_launcher(fatal_message: fn(&str)) -> Result<()> {
         fatal_message(&trf(text, vars));
         anyhow::bail!("{}", fill(text.to_string(), vars));
     };
-    let failed = start_app_launcher(&bin, &exe, false);
+    // (a launcher started on its own whose window could not open hands it over: the
+    // reason comes with it, and the launcher is not started again for the same failure)
+    let handed_over = std::env::var(launcher_exit::FAILED_ENV)
+        .ok()
+        .filter(|w| !w.is_empty());
+    #[cfg(windows)]
+    if handed_over.is_none() {
+        offer_webview2_before_start();
+    }
+    let failed = match handed_over {
+        Some(why) => {
+            log::warn!("the desktop launcher could not open its window: {why}");
+            Some((
+                "The openOMSI launcher ({launcher}) could not open its window ({why}).",
+                why,
+            ))
+        }
+        None => start_app_launcher(&bin, &exe, false),
+    };
     let english = failed.as_ref().map(|(text, why)| {
         fill(
             text.to_string(),
@@ -49,11 +70,47 @@ pub fn open_app_launcher(fatal_message: fn(&str)) -> Result<()> {
     #[cfg(not(windows))]
     let failed = failed.map(|why| said(&bin, why));
     if let Some(why) = failed {
-        fatal_message(&format!("{why}\n\n{}", webview_hint()));
+        let log_path = omsi_launcher_lib::launcher_log_path();
+        let text = format!(
+            "{why}\n\n{}\n\n{}",
+            webview_hint(),
+            trf(
+                "The launcher's log, to attach to a report: {log}",
+                &[("log", &log_path.display())]
+            )
+        );
+        let question = tr("Play now with the game's own menu instead of the launcher?");
+        if crate::dialog::ask(&format!("{text}\n\n{question}")) {
+            log::info!("the launcher could not open: starting the game with its own menu");
+            match std::process::Command::new(&exe).arg("--menu").spawn() {
+                Ok(_) => return Ok(()),
+                Err(e) => fatal_message(&format!("{text}\n\n{e}")),
+            }
+        }
         anyhow::bail!("{}", english.unwrap_or(why));
     }
     crate::healthy(crate::journal::Kind::Launcher);
     Ok(())
+}
+
+/// Windows without a WebView2 runtime at all: Microsoft's installer is offered before the
+/// launcher is started, not after its window failed.
+#[cfg(windows)]
+fn offer_webview2_before_start() {
+    if omsi_platform::webview2::runtime().is_none() {
+        log::warn!("no WebView2 runtime is registered: offering Microsoft's installer");
+        let _ = offer_webview2();
+    }
+}
+
+/// What the launcher's end says, in the player's words (its codes: `launcher_exit`).
+fn exit_reason(status: &std::process::ExitStatus) -> String {
+    match status.code() {
+        Some(launcher_exit::WEBVIEW_FAILED) => tr("its web view could not show the window"),
+        Some(launcher_exit::WEBVIEW_MISSING) => tr("Microsoft Edge WebView2 is missing or damaged"),
+        Some(101) => tr("it crashed; its log says where"),
+        _ => status.to_string(),
+    }
 }
 
 type Failure = (&'static str, String);
@@ -90,14 +147,16 @@ fn start_app_launcher(bin: &Path, exe: &Path, fresh: bool) -> Option<Failure> {
         }
     };
     // (a program that cannot even load - Linux without WebKitGTK's library - or whose window
-    // cannot open ends at once with an error)
+    // cannot open ends soon with an error; the launcher tries its window twice, the second
+    // time without GPU acceleration, which takes WebView2 a few seconds)
     let t0 = std::time::Instant::now();
-    while t0.elapsed() < std::time::Duration::from_secs(2) {
+    while t0.elapsed() < std::time::Duration::from_secs(10) {
         match child.try_wait() {
             Ok(Some(status)) if !status.success() => {
+                log::warn!("the desktop launcher ended at once: {status}");
                 return Some((
                     "The openOMSI launcher ({launcher}) stopped right after it started ({why}).",
-                    status.to_string(),
+                    exit_reason(&status),
                 ));
             }
             Ok(Some(_)) | Err(_) => break,
@@ -275,4 +334,21 @@ pub fn open_launcher() -> Result<bool> {
         .spawn()
         .map_err(|e| anyhow!("starting {}: {e}", bin.display()))?;
     Ok(true)
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::*;
+    use std::os::unix::process::ExitStatusExt;
+
+    /// The launcher's own codes are told apart from a crash and from any other end.
+    #[test]
+    fn the_launchers_end_is_said_in_words() {
+        omsi_launcher_lib::i18n::pin_language("ENG");
+        let end = |code: i32| exit_reason(&std::process::ExitStatus::from_raw(code << 8));
+        assert!(end(launcher_exit::WEBVIEW_FAILED).contains("web view"));
+        assert!(end(launcher_exit::WEBVIEW_MISSING).contains("WebView2"));
+        assert!(end(101).contains("crashed"));
+        assert!(end(7).contains('7'));
+    }
 }
