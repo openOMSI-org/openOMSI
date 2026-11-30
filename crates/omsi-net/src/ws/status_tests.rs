@@ -49,3 +49,33 @@ fn the_status_tells_the_direct_address() {
         ""
     );
 }
+
+/// A server suggests catalog plugins by id only: anything that is no catalog id is left out,
+/// and a server that suggests none says nothing of it.
+#[test]
+fn the_status_names_suggested_plugins_by_catalog_id_only() {
+    let i = ServerInfo {
+        name: "S".into(),
+        plugins: vec!["speed-warning".into(), "org.example.tools".into()],
+        ..Default::default()
+    };
+    let json = i.to_json();
+    let back = ServerInfo::from_json(&json).unwrap();
+    assert_eq!(back.plugins, ["speed-warning", "org.example.tools"]);
+    let bad = json.replace("org.example.tools", "../evil<script>");
+    assert_eq!(
+        ServerInfo::from_json(&bad).unwrap().plugins,
+        ["speed-warning"]
+    );
+    let none = ServerInfo {
+        name: "S".into(),
+        ..Default::default()
+    };
+    assert!(!none.to_json().contains("plugins"));
+    assert!(
+        ServerInfo::from_json(&none.to_json())
+            .unwrap()
+            .plugins
+            .is_empty()
+    );
+}
