@@ -52,6 +52,7 @@ fn panel_pixel(classic: bool, night: f32, extra: MaterialExtra) -> [u8; 3] {
     let mesh = renderer.add_mesh(
         &mut scene,
         &MeshData {
+            wire_wind: Vec::new(),
             positions: vec![
                 Vec3::new(-half, 4.0, -half),
                 Vec3::new(half, 4.0, -half),

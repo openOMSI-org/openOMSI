@@ -98,6 +98,7 @@ fn mesh(r: &Renderer, scene: &mut Scene) -> MeshId {
     r.add_mesh(
         scene,
         &MeshData {
+            wire_wind: Vec::new(),
             positions: vec![
                 Vec3::new(-h, 0.0, -h),
                 Vec3::new(h, 0.0, -h),

@@ -127,6 +127,7 @@ fn data(m: &Mesh) -> omsi_geometry::MeshData {
     };
     let count = m.indices.len() as u32;
     let mut d = omsi_geometry::MeshData {
+        wire_wind: Vec::new(),
         positions,
         normals: Vec::new(),
         uvs,
