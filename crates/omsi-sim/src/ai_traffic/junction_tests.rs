@@ -455,8 +455,15 @@ fn a_queue_can_follow_into_a_junction_when_crossing_paths_are_unclaimed() {
         t.tick(super::fixed_step::SIM_DT, None);
     }
     let c = get(&t, me);
-    assert_eq!(c.state.lane, 4, "it left the junction empty (lane {} s {:.1})", c.state.lane, c.state.s);
-    assert!(c.state.speed < 0.1, "it should queue behind the stopped car");
+    assert_eq!(
+        c.state.lane, 4,
+        "it left the junction empty (lane {} s {:.1})",
+        c.state.lane, c.state.s
+    );
+    assert!(
+        c.state.speed < 0.1,
+        "it should queue behind the stopped car"
+    );
 }
 
 #[test]
@@ -474,7 +481,11 @@ fn a_queue_stops_before_a_crossing_path_claimed_by_another_vehicle() {
         t.tick(super::fixed_step::SIM_DT, None);
     }
     let c = get(&t, me);
-    assert_eq!(c.state.lane, 0, "it entered a claimed crossing path (lane {} s {:.1})", c.state.lane, c.state.s);
+    assert_eq!(
+        c.state.lane, 0,
+        "it entered a claimed crossing path (lane {} s {:.1})",
+        c.state.lane, c.state.s
+    );
     assert!(c.state.speed < 0.1);
 }
 

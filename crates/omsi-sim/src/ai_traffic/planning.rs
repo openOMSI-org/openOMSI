@@ -1519,7 +1519,6 @@ pub struct PullOut {
     pub back: f32,
 }
 
-
 /// A long-stopped vehicle is only an obstacle to pass when it is not part of a traffic
 /// queue. Otherwise every car behind a queue member reserves passing room, spreading the
 /// queue out even when the road ahead is simply waiting at a junction.
@@ -1530,12 +1529,7 @@ fn long_stopped_car_can_be_passed(
     yielding: bool,
     why: &str,
 ) -> bool {
-    stopped > 25.0
-        && !held
-        && !light_hold
-        && !yielding
-        && why != "lead"
-        && why != "keep_back"
+    stopped > 25.0 && !held && !light_hold && !yielding && why != "lead" && why != "keep_back"
 }
 
 #[cfg(test)]
@@ -1544,20 +1538,38 @@ mod standing_obstacle_tests {
 
     #[test]
     fn a_long_stopped_queue_member_is_not_a_passing_obstacle() {
-        assert!(!long_stopped_car_can_be_passed(30.0, false, false, false, "lead"));
-        assert!(!long_stopped_car_can_be_passed(30.0, false, false, false, "keep_back"));
+        assert!(!long_stopped_car_can_be_passed(
+            30.0, false, false, false, "lead"
+        ));
+        assert!(!long_stopped_car_can_be_passed(
+            30.0,
+            false,
+            false,
+            false,
+            "keep_back"
+        ));
     }
 
     #[test]
     fn a_long_stopped_junction_waiter_is_not_a_passing_obstacle() {
-        assert!(!long_stopped_car_can_be_passed(30.0, false, false, true, ""));
-        assert!(!long_stopped_car_can_be_passed(30.0, false, true, false, ""));
-        assert!(!long_stopped_car_can_be_passed(30.0, true, false, false, ""));
+        assert!(!long_stopped_car_can_be_passed(
+            30.0, false, false, true, ""
+        ));
+        assert!(!long_stopped_car_can_be_passed(
+            30.0, false, true, false, ""
+        ));
+        assert!(!long_stopped_car_can_be_passed(
+            30.0, true, false, false, ""
+        ));
     }
 
     #[test]
     fn an_unheld_stopped_vehicle_can_still_be_passed() {
-        assert!(long_stopped_car_can_be_passed(30.0, false, false, false, "parked"));
-        assert!(!long_stopped_car_can_be_passed(20.0, false, false, false, "parked"));
+        assert!(long_stopped_car_can_be_passed(
+            30.0, false, false, false, "parked"
+        ));
+        assert!(!long_stopped_car_can_be_passed(
+            20.0, false, false, false, "parked"
+        ));
     }
 }
