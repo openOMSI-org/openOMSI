@@ -182,6 +182,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
 | `OMSI_PRESENCE_URL` | URL; default: built-in | Base URL of the presence ("playing now") service. |
 | `OMSI_NO_UPDATE` | flag | No update check. |
+| `OMSI_UPDATE_KEY` | text | With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh). |
 | `OMSI_UPDATE_URL` | URL or `file:///...json`; default: built-in | Another release description for the update check. |
 | `OMSI_HEALTH_URL` | URL or `file:///...json`; default: built-in | Another list of broken releases for the start guard, instead of `release/health.json` on GitHub. |
 
