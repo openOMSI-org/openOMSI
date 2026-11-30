@@ -396,15 +396,20 @@ impl ScheduleSim {
             let d = &self.departures[i];
             let trip = &self.data.trips[d.trip];
             let pos = car.vehicle.position;
+            // A server's install path must not go out on the web port: name the bus the way
+            // the game does, relative to the content root that holds it. A path outside the
+            // roots has no such name, so keep only its file name.
+            let bus_path = &car.vehicle.ty.def.path;
+            let bus = omsi_cfg::content_relative(bus_path).unwrap_or_else(|| {
+                bus_path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            });
             out.push(AiBusRow {
                 id: car.id,
-                bus: car
-                    .vehicle
-                    .ty
-                    .def
-                    .path
-                    .to_string_lossy()
-                    .replace('\\', "/"),
+                bus,
                 line: self.display_line(i),
                 tour: d.tour.to_string(),
                 trip: trip.name.to_string(),
