@@ -346,7 +346,7 @@ fn a_car_moves_over_at_once_to_let_the_players_bus_out_of_its_bay() {
     let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
     t.yield_out_lane_change = true;
     let id = add_car(&mut t, &f, 1, 60.0, 0x606, Some(5.0));
-    let bus: PlayerBox = (DVec3::new(1.75, 80.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+    let bus: PlayerBox = (DVec3::new(1.2, 95.0, 0.0), 0.0, 6.0, 1.25, 0.0);
     t.player_blinker = 1; // left, out of the bay on the right
     t.tick(DT, Some(bus));
 
@@ -369,7 +369,7 @@ fn a_car_stops_to_let_the_players_bus_out_by_default() {
     let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
     t.yield_out_lane_change = false;
     let id = add_car(&mut t, &f, 1, 60.0, 0x606, Some(5.0));
-    let bus: PlayerBox = (DVec3::new(1.75, 80.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+    let bus: PlayerBox = (DVec3::new(1.2, 95.0, 0.0), 0.0, 6.0, 1.25, 0.0);
     t.player_blinker = 1;
     t.tick(DT, Some(bus));
 
