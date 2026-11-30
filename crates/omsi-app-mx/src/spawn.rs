@@ -805,6 +805,7 @@ fn new_player(
         blinker_cancel: crate::settings::Settings::load().blinker_cancel,
         trolley_view: None,
         panto_fx: Default::default(),
+        plugin_hold: None,
         trolley_sound: Default::default(),
         announce: crate::auto_announce::AutoAnnounce::new(),
     }
