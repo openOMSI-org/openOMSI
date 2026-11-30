@@ -332,6 +332,7 @@ flags! {
     OMSI_GROUND_LANES: Bool, Debug, Use, "off", "Along every street lane, every metre, how far the ground lies over or under the lane.";
     OMSI_GROUND_SAMPLE: Text, Test, Use, "-", "Offscreen CSV: what the wheels stand on every metre along the lanes near the start.";
     OMSI_GUARD_DEADLINE: Num, Switch, Use, "120", "The start guard: seconds the launcher may take to its first frames before its start counts as hung (it is then ended and the guard heals the installation).";
+    OMSI_GUARD_DIALOG_ANSWER: Text, Test, Use, "-", "With OMSI_GUARD_DIALOG_FILE: yes answers the start guard's questions with Yes (scripts/guard-e2e.sh).";
     OMSI_GUARD_DIALOG_FILE: Text, Test, Use, "-", "The start guard writes the messages it would show the player into this file instead (scripts/guard-e2e.sh).";
     OMSI_GUARD_FORCE: Bool, Test, Use, "off", "The start guard also watches a development build (one run from a cargo target folder).";
     OMSI_GUARD_STATE: Text, Setup, Use, "-", "Set by the start guard for the process it notes: <pid>:<its state file> (what the watcher reads).";
@@ -555,6 +556,7 @@ flags! {
     OMSI_TROLLEY_UP: Bool, Test, Use, "off", "Start with the trolleybus's poles put on the wire by themselves (tests and demos).";
     OMSI_TYRE_SUSPENSION: Bool, Switch, Once, "off", "The old suspension with wheel mass, tyre and bump stops (A/B).";
     OMSI_UI_PREVIEW: Text, Test, Use, "target/ui-preview.png", "Plugin UI preview test: the picture's path.";
+    OMSI_UPDATE_KEY: Text, Test, Use, "-", "With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh).";
     OMSI_UPDATE_URL: Text, Setup, Use, "built-in", "Another release description (URL or file:///...json) for the update check.";
     OMSI_VIDEO_MEMORY: Num, Tuning, Use, "settings", "What the game may hold on the graphics card all together (textures, meshes, render targets), in MB.";
     OMSI_VOICE_TEST_TONE: Text, Test, Use, "-", "Voice chat: the microphone is a synthetic tone (1 = 440 Hz, or a pitch in Hz) and the device is never opened - tests of the whole chain without a person.";
