@@ -448,13 +448,16 @@ impl WeatherModel {
         let hours = (clock.day_of_year - 1) as f64 * 24.0 + solar;
         let year_seed = (clock.year.rem_euclid(100_000) as u32).wrapping_mul(2_654_435_761);
         let is_leap = omsi_sim::clock::days_in_year(clock.year) == 366;
-        let climate_cache = climate_cache.map(|c| {
-            if let Some(s) = climate_stats {
-                WeatherModel::mean_daily_precipitation(clock, s)
-            } else {
-                c
-            }
-        });
+        let climate_cache = climate_stats
+            .iter()
+            .map(|s| {
+                if let Some(c) = climate_cache {
+                    *c
+                } else {
+                    WeatherModel::mean_daily_precipitation(clock, s)
+                }
+            })
+            .next();
         let mut m = WeatherModel {
             hours: hours - SPIN_UP_HOURS,
             year_seed,
@@ -654,9 +657,11 @@ impl WeatherModel {
         self.precip_unscaled = self.precip_unscaled.clamp(0.0, 1.0);
         self.precip = self.precip_unscaled;
         if let Some(c) = self.climate_cache {
-            let scaling_factor = (self.climate_precip(doy) / c[doy.clamp(1.0, 366.0) as usize - 1])
-                .clamp(0.0, 100.0);
-            self.scale_precip(scaling_factor);
+            let cache_precip = c[doy.clamp(1.0, 366.0) as usize - 1].max(0.0);
+            let scaling_factor = (self.climate_precip(doy) / cache_precip).clamp(0.0, 100.0);
+            if !scaling_factor.is_nan() {
+                self.scale_precip(scaling_factor);
+            }
         }
         // (it falls as snow up to about 1.5 °C at the ground: the flakes melt on the way
         // down only in warmer air)
