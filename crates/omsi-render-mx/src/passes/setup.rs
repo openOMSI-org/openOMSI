@@ -325,10 +325,7 @@ impl Renderer {
         if enhanced && lead_view && self.ensure_cloud_targets(clouds.0, clouds.1) {
             scene.camera_heaps = None;
         }
-        // (the ground albedo picture only while that pass can run; read through the heap)
-        if prepass_on {
-            self.ensure_ground(width, height, self.ground_eligible());
-        }
+        self.keep_ground(width, height, ground_ok, enhanced);
         scene.frame_heap.ground = self
             .targets
             .ground

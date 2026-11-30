@@ -788,6 +788,7 @@ impl Renderer {
                 hdr_targets: HashMap::new(),
                 ao: None,
                 ground: None,
+                ground_failed: None,
                 depth: None,
                 msaa_targets: HashMap::new(),
             },
@@ -854,6 +855,7 @@ impl Renderer {
                 pictures_taken: (0, 0),
                 cookies: cookie_atlas,
                 corona_sampler: coronas.sampler,
+                glare_sight_none: coronas.sight_none,
             },
             tone: ToneMapping {
                 post: post.pipelines,
@@ -865,6 +867,7 @@ impl Renderer {
                 adapt_front: 0,
                 exposure_log: ExposureLog::new(&device),
                 lamp_sight: LampSight::new(&device, leave_out_enhanced),
+                glare_sight: GlareSight::new(&device, leave_out_enhanced),
                 enh_buf: enhanced.enh_buf,
                 lin_sampler: enhanced.lin_sampler,
                 probe: enhanced.probe,
