@@ -738,6 +738,7 @@ function FeedbackCard({ d, live, axis, change, onTest }) {
       <div class="ff-grid">
         <${FeedbackSlider} label="Vibration" help="Overall strength of shakes, kerb jolts and the road and engine tremble on this wheel." value=${vib} max=${2} onChange=${scale(1)} />
         <${SettingRow} row=${settingRow('ff_road_vib')} />
+        <${SettingRow} row=${settingRow('ff_impact_vib')} />
         <${SettingRow} row=${settingRow('ff_engine_vib')} />
         <${SettingRow} row=${settingRow('ff_fade')} />
       </div>

@@ -65,8 +65,8 @@ pub struct TrailerPart {
     pub heading: f64,
     /// World position of the rear pivot (the trailer axle) from the last frame.
     pub(super) pivot: Option<DVec3>,
-    /// Coupling → rear axle distance.
-    pub(super) length: f32,
+    /// Coupling → rear axle distance (also used to bound a coupled part for visibility).
+    pub(crate) length: f32,
     pub(super) ground_arm: f32,
     pub(super) coupling_front: Vec3,
     pub(super) coupling_back: Vec3,
@@ -1137,15 +1137,13 @@ impl TrailerPart {
             main.road_dirt_drawn
                 .load(std::sync::atomic::Ordering::Relaxed),
         ) {
-            for &(i, slot, wiped) in &self.props_plan.dirt {
+            for &(i, slot, _) in &self.props_plan.dirt {
                 if let Some(a) = self
                     .mesh_props
                     .get_mut(i)
                     .and_then(|p| p.slot_alpha.get_mut(slot))
                 {
-                    if !wiped {
-                        *a = 0.0;
-                    }
+                    *a = 0.0;
                 }
             }
         }

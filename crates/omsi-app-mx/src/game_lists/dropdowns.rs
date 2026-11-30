@@ -579,6 +579,7 @@ pub(super) fn select_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("50", "50%"),
             ("100", "Always"),
         ],
+        "time_format" => vec![("24h", "24-hour"), ("12h", "12-hour (AM/PM)")],
         "units" => vec![
             ("metric", "Metric (km/h, km, °C)"),
             ("uk", "British (mph, miles, yards, °C)"),
@@ -885,6 +886,7 @@ pub(super) fn reload_settings(app: &mut App) {
     app.session.seat_bus.clear();
     crate::ui_language(&app.settings.language);
     crate::units::Units::from_setting(&app.settings.units).set();
+    crate::units::ClockFormat::from_setting(&app.settings.time_format).set();
     sync_live(app);
 }
 
@@ -997,11 +999,13 @@ pub(super) fn sync_live(app: &mut App) {
         n.arrows = s.nav_dynamic_arrows;
         n.light = s.is_light_theme();
     }
+    let map = app.world.as_deref().map(|w| &w.global);
     if let Some(h) = app.session.humans.as_mut() {
         h.apply_settings(
             s,
             app.args
                 .passenger_connections_allowed(app.net.lan.is_some()),
+            map,
         );
     }
 }

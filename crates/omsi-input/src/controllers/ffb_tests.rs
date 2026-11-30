@@ -326,6 +326,29 @@ fn wheel_bumps_need_motion_and_a_suspension_or_impact_event() {
 }
 
 #[test]
+fn a_coupled_axle_bump_reaches_the_wheel_without_a_rigid_wheel() {
+    let dt = 1.0 / 60.0;
+    let mut settled = Vec::new();
+    // The first frame takes the coupled axle's travel as settled, as on attaching a section.
+    assert_eq!(
+        super::bump_from_travel(&mut settled, None, vec![0.02], 30.0, dt),
+        0.0
+    );
+    let jolt = super::bump_from_travel(&mut settled, None, vec![0.12], 30.0, dt);
+    assert!(jolt > 0.4, "a 10 cm rise under the third axle: {jolt}");
+    let after = super::bump_from_travel(&mut settled, None, vec![0.12], 30.0, dt);
+    assert!(
+        after < jolt,
+        "the change, not the travel itself, is the jolt"
+    );
+    // A second axle changes the sample count, so its own travel is settled anew.
+    let attached = super::bump_from_travel(&mut settled, None, vec![0.12, 0.12], 30.0, dt);
+    assert_eq!(attached, 0.0, "{attached}");
+    let both = super::bump_from_travel(&mut settled, None, vec![0.12, 0.02], 30.0, dt);
+    assert!(both > 0.4, "a rise under either coupled axle: {both}");
+}
+
+#[test]
 fn settling_ignores_seams_and_keeps_slow_motion_as_it_was() {
     let dt = 1.0 / 60.0;
     let mut settled = Vec::new();
@@ -1319,4 +1342,63 @@ fn smooth_asphalt_rumbles_less_than_cobblestone() {
     };
     assert!(mean(Some(0)) * 3.0 < mean(Some(2)));
     assert_eq!(super::surface_rumble(None), 1.0);
+}
+
+#[test]
+fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
+    use omsi_sim::rigid::Impact;
+
+    let steered = [true, false];
+
+    // Rear-wheel-only curb contact does not kick the steering wheel.
+    let rear_only = [Impact {
+        point: glam::Vec3::ZERO,
+        speed: 1.0,
+        energy: 0.0,
+        obstacle: 1,
+        broke: false,
+        push: glam::Vec3::X,
+    }];
+    assert_eq!(
+        super::curb_kick_for(glam::Quat::IDENTITY, &rear_only, |i| steered[i]),
+        0.0
+    );
+
+    // Right-side curb at ~3 km/h (0.85 m/s) pushes the front wheel left (negative).
+    let mut front_hit = [Impact {
+        point: glam::Vec3::ZERO,
+        speed: 0.85,
+        energy: 0.0,
+        obstacle: 0,
+        broke: false,
+        push: glam::Vec3::X,
+    }];
+    let right_kick = super::curb_kick_for(glam::Quat::IDENTITY, &front_hit, |i| steered[i]);
+    assert!(
+        right_kick < -0.8,
+        "expected strong left kick, got {right_kick}"
+    );
+
+    // Left-side curb pushes the front wheel right (positive).
+    front_hit[0].push = -glam::Vec3::X;
+    let left_kick = super::curb_kick_for(glam::Quat::IDENTITY, &front_hit, |i| steered[i]);
+    assert!(
+        left_kick > 0.8,
+        "expected strong right kick, got {left_kick}"
+    );
+
+    // `wheel_force` applies the kick directionally.
+    let mut t = 0.0;
+    let f_right = super::FfInput {
+        on: true,
+        kmh: 3.0,
+        curb_kick: right_kick,
+        dt: 0.016,
+        ..Default::default()
+    };
+    let force = super::wheel_force(&f_right, 0.0, 0.0, &mut t, 1.0, 0.0);
+    assert!(
+        force < -0.4,
+        "expected negative steering force, got {force}"
+    );
 }

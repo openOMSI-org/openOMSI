@@ -25,6 +25,21 @@ impl LampSigs {
         self.sums[k] = self.sums[k].wrapping_add(h);
     }
 
+    pub(crate) fn track_wind(
+        &mut self,
+        k: usize,
+        wire_moves: bool,
+        foliage_moves: impl FnOnce() -> bool,
+    ) {
+        if wire_moves {
+            // Changing the signature refreshes the cached tile when the wire comes to rest.
+            self.add(k, 1);
+        }
+        if wire_moves || foliage_moves() {
+            self.volatile |= 1u64 << k;
+        }
+    }
+
     pub(crate) fn merge(&mut self, o: &LampSigs) {
         for k in 0..LAMP_SHADOWS {
             self.add(k, o.sums[k]);
@@ -401,6 +416,24 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_cached_wire_shadow_refreshes_when_the_wind_stops() {
+        let mut calm = LampSigs::default();
+        calm.add(1, 77);
+        calm.track_wind(1, false, || false);
+
+        let mut windy = LampSigs::default();
+        windy.add(1, 77);
+        windy.track_wind(1, true, || false);
+
+        assert_eq!(calm.volatile, 0);
+        assert_eq!(windy.volatile, 1 << 1);
+        assert_ne!(
+            lamp_tile_key(&calm, 1, Mat4::IDENTITY),
+            lamp_tile_key(&windy, 1, Mat4::IDENTITY)
+        );
+    }
 
     /// The tiles' sums do not depend on the order the workers find the items in, and a
     /// lamp's tile key changes with its matrix and its place among the tiles.

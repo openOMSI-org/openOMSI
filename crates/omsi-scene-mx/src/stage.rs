@@ -973,9 +973,8 @@ impl World {
                 let cuts_terrain =
                     !overhead_only(&st.def) || !st.def.height_profiles.is_empty() || drivable;
                 // Keep collision, ground fitting and acoustic geometry on the legacy mesh.
-                let draw_mesh = omsi_geometry::build_wire_wind_mesh(
-                    &st.def, &curve, s.mirror, origin, &s.file,
-                );
+                let draw_mesh =
+                    omsi_geometry::build_wire_wind_mesh(&st.def, &curve, s.mirror, origin, &s.file);
                 out.splines.push(StagedSpline {
                     shape,
                     terrain_profile: (aligned && cuts_terrain && !overlay).then(|| {

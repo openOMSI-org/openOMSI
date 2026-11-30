@@ -675,7 +675,11 @@ fn jp_elecwire_01_sways_between_fixed_ends() {
     let curve = plain_curve(4.0, 0.0);
     let legacy = build_spline_mesh(&def, &curve, false, DVec3::ZERO);
     assert!(legacy.wire_wind.is_empty());
-    for file in ["JP_ElecWire.sli", "JP_ElecWire_02.sli", "my_JP_ElecWire_01.sli"] {
+    for file in [
+        "JP_ElecWire.sli",
+        "JP_ElecWire_02.sli",
+        "my_JP_ElecWire_01.sli",
+    ] {
         assert!(build_wire_wind_mesh(&def, &curve, false, DVec3::ZERO, file).is_none());
     }
     for file in [r"Numazu\JP_ElecWire_01.sli", "Numazu/jp_elecwire_01.SLI"] {
@@ -683,7 +687,10 @@ fn jp_elecwire_01_sways_between_fixed_ends() {
         assert_eq!(wire.wire_wind.len(), wire.positions.len());
         assert!(wire.positions.len() > legacy.positions.len());
         assert_eq!(wire.positions[..2], legacy.positions[..2]);
-        assert_eq!(wire.positions[wire.positions.len() - 2..], legacy.positions[2..]);
+        assert_eq!(
+            wire.positions[wire.positions.len() - 2..],
+            legacy.positions[2..]
+        );
         let weights: Vec<_> = wire.wire_wind.iter().map(|v| v[2]).collect();
         assert_eq!(weights, [0, 0, 95, 95, 127, 127, 95, 95, 0, 0]);
         assert!(wire.wire_wind.iter().all(|v| v[..2] == [127, 0]));

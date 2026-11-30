@@ -13,6 +13,56 @@ export function MultiplayerPage() {
   return html`<${Servers} />`;
 }
 
+/** The catalog plugins a server suggests (`plugins =` of its server.cfg) that are not
+ * installed: only ids the openOMSI catalog has are shown, with its own name and description,
+ * never the server's words. Nothing is installed unless the player presses Install. */
+export function suggestedPlugins(ids, catalog) {
+  const want = new Set((ids || []).map((id) => String(id).toLowerCase()));
+  const found = (catalog || []).filter((p) => want.has(String(p.id).toLowerCase()) && !p.removed);
+  return {
+    missing: found.filter((p) => !p.installed),
+    unknown: [...want].filter((id) => !found.some((p) => String(p.id).toLowerCase() === id)),
+  };
+}
+
+function ServerPlugins({ server, missing, unknown, onJoin, onClose }) {
+  const [busy, setBusy] = useState({});
+  const [done, setDone] = useState({});
+  const install = async (p) => {
+    setBusy((b) => ({ ...b, [p.id]: true }));
+    try {
+      await call('plugin_install', { id: p.id });
+      setDone((d) => ({ ...d, [p.id]: true }));
+      toast(t('{name} installed', { name: p.name }), 'ok');
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    setBusy((b) => ({ ...b, [p.id]: false }));
+  };
+  const source = (p) => call('open_url', { url: p.source }).catch((e) => toast(t(e.message), 'error'));
+  return html`<${Dialog} modal title=${t('{name} suggests plugins', { name: server })} onClose=${onClose} footer=${html`
+      <${Button} label="Cancel" onClick=${onClose} />
+      <${Button} kind="primary" label="Continue" onClick=${onJoin} />`}>
+    <div class="stack">
+      <p class="muted small">${t('The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.')}</p>
+      <div class="list" style="margin:0 -8px">${missing.map((p) => html`<div class="list-item" key=${p.id}>
+        <${Icon} name="puzzle" />
+        <div class="grow" style="min-width:0">
+          <div class="title">${p.name} <span class="muted small">${p.version}</span></div>
+          <div class="sub">${[p.author, p.license].filter(Boolean).join(' - ')}</div>
+          <div class="small dim" style="margin-top:2px">${p.description}</div>
+        </div>
+        ${busy[p.id] && html`<${Spinner} />`}
+        ${p.source && html`<${Button} small kind="ghost" icon="external" title="Read the code" onClick=${() => source(p)} />`}
+        ${done[p.id]
+          ? html`<${Tag} kind="ok">${t('Installed')}</${Tag}>`
+          : html`<${Button} small icon="download" label="Install" disabled=${!!busy[p.id]} onClick=${() => install(p)} />`}
+      </div>`)}</div>
+      ${unknown.length > 0 && html`<p class="muted small">${t('Not in the catalog, so not offered: {list}', { list: unknown.join(', ') })}</p>`}
+    </div>
+  </${Dialog}>`;
+}
+
 function Servers() {
   const [list, setList] = useState(null);
   const [info, setInfo] = useState({});
@@ -22,6 +72,7 @@ function Servers() {
   const [tab, setTab] = useState('saved');
   const [protocol, setProtocol] = useState('auto');
   const [error, setError] = useState('');
+  const [suggest, setSuggest] = useState(null);
   const [busy, setBusy] = useState(false);
   const request = useRef(0);
   useEffect(() => () => { request.current++; }, []);
@@ -65,8 +116,13 @@ function Servers() {
     setName('');
     ask(a);
   };
-  const join = (x, fresh) => {
+  const join = async (x, fresh, asked) => {
     const i = fresh || info[x.address]?.ok;
+    if (!asked && i?.plugins?.length) {
+      const catalog = await call('plugin_catalog').then((c) => c.plugins || []).catch(() => []);
+      const { missing, unknown } = suggestedPlugins(i.plugins, catalog);
+      if (missing.length) return setSuggest({ x, i, missing, unknown });
+    }
     if (i?.max_players > 0 && i.players >= i.max_players) return toast(t('the session is full ({} players)', [i.players]), 'error');
     let connection;
     try {
@@ -106,6 +162,7 @@ function Servers() {
     <p class="muted small" style="margin:0">${t("Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.")}</p>
     <${Tabs} value=${tab} options=${[['saved', 'Saved servers'], ['public', 'Public servers']]} onChange=${setTab} />
     <div hidden=${tab !== 'public'}><${PublicServers} onJoin=${joinPublic} onAdd=${(e) => { if (list && !list.some((y) => y.address === e.address)) { save([...list, { name: e.covered ? '' : e.name, address: e.address }]); ask(e.address); } }} /></div>
+    ${suggest && html`<${ServerPlugins} server=${suggest.i?.name || suggest.x.name || suggest.x.address} missing=${suggest.missing} unknown=${suggest.unknown} onClose=${() => setSuggest(null)} onJoin=${() => { const s = suggest; setSuggest(null); join(s.x, s.i, true); }} />`}
     ${adding && html`<${Dialog} modal title="Use a server address" onClose=${close} class="connection-dialog" footer=${html`
       <${Button} label="Cancel" onClick=${close} />
       <${Button} label="Save to list" disabled=${busy || list == null} onClick=${add} />

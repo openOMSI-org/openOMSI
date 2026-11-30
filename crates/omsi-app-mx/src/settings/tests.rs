@@ -808,11 +808,12 @@ fn post_aa_is_read_and_written() {
 fn the_wheels_tremble_and_its_fade_out_survive_a_save() {
     let d = Settings::default();
     assert_eq!(
-        (d.ff_road_vib, d.ff_engine_vib, d.ff_fade),
-        (1.0, 1.0, 0.28)
+        (d.ff_road_vib, d.ff_impact_vib, d.ff_engine_vib, d.ff_fade),
+        (1.0, 1.0, 1.0, 0.28)
     );
     let s = Settings {
         ff_road_vib: 1.5,
+        ff_impact_vib: 2.0,
         ff_engine_vib: 0.0,
         ff_fade: 0.5,
         ..Default::default()
@@ -1091,22 +1092,32 @@ fn full_bus_reaction_round_trips_through_both_settings_writers() {
 fn graphics_brightness_defaults_clamp_and_roundtrip() {
     let defaults = Settings::from_text("");
     assert_eq!(
-        (defaults.road_glare, defaults.traffic_headlights),
-        (1.0, 1.0)
+        (
+            defaults.road_glare,
+            defaults.traffic_headlights,
+            defaults.brightness
+        ),
+        (1.0, 1.0, 1.0)
     );
-    let value =
-        Settings::from_text("graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\n");
+    let value = Settings::from_text(
+        "graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\nbrightness=0.6\n",
+    );
     assert_eq!((value.road_glare, value.traffic_headlights), (0.25, 1.75));
-    let clamped = Settings::from_text("road_glare=-5\ntraffic_headlights=999\n");
+    assert!((value.brightness - 0.6).abs() < 0.0001);
+    let clamped = Settings::from_text("road_glare=-5\ntraffic_headlights=999\nbrightness=99\n");
     assert_eq!((clamped.road_glare, clamped.traffic_headlights), (0.0, 2.0));
-    let invalid = Settings::from_text("road_glare=NaN\ntraffic_headlights=inf\n");
+    assert_eq!(clamped.brightness, 1.5);
+    let invalid = Settings::from_text("road_glare=NaN\ntraffic_headlights=inf\nbrightness=NaN\n");
     assert_eq!((invalid.road_glare, invalid.traffic_headlights), (1.0, 1.0));
+    assert_eq!(invalid.brightness, 1.0);
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     ui["road_glare"] = serde_json::json!(0.3);
     ui["traffic_headlights"] = serde_json::json!(1.6);
+    ui["brightness"] = serde_json::json!(0.75);
     let game = Settings::from_text(&omsi_launcher_lib::settings_to_text(&ui, None));
     assert!((game.road_glare - 0.3).abs() < 0.0001);
     assert!((game.traffic_headlights - 1.6).abs() < 0.0001);
+    assert!((game.brightness - 0.75).abs() < 0.0001);
 }
 
 #[test]
@@ -1160,4 +1171,27 @@ fn vol_traction_round_trips_through_launcher_and_settings() {
     let back = omsi_launcher_lib::settings_from_text(Some(&game.to_text()));
     assert!((back["vol_traction"].as_f64().unwrap() - 0.35).abs() < 1e-6);
     assert!((Settings::from_text("vol_traction=2.5\n").vol_traction - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn display_units_and_clock_format_survive_launcher_and_game_saves() {
+    for units in ["metric", "uk", "us"] {
+        for time_format in ["12h", "24h"] {
+            let mut settings = omsi_launcher_lib::settings_from_text(None);
+            settings["units"] = serde_json::json!(units);
+            settings["time_format"] = serde_json::json!(time_format);
+            let saved = omsi_launcher_lib::settings_to_text(&settings, None);
+            let game = Settings::from_text(&saved);
+            assert_eq!(game.units, units);
+            assert_eq!(game.time_format, time_format);
+            let loaded = omsi_launcher_lib::settings_from_text(Some(&game.to_text()));
+            assert_eq!(loaded["units"], units);
+            assert_eq!(loaded["time_format"], time_format);
+        }
+    }
+    assert_eq!(
+        Settings::from_text("time_format=invalid\n").time_format,
+        "24h"
+    );
+    assert_eq!(Settings::from_text("").time_format, "24h");
 }

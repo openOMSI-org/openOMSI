@@ -94,7 +94,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         }
         "wet" => app.session.wetness,
         "cloud_cover" => crate::weather_setup::cover_of(app.session.weather.as_ref()?),
-        "brightness" => custom_state(app).brightness,
+        "brightness" => s.brightness,
         "humidity" => custom_state(app).humidity,
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
@@ -152,6 +152,10 @@ pub(super) fn option_set(
                 "night_brightness",
                 app.settings.night_brightness.to_string(),
             ))
+        }
+        "brightness" => {
+            app.settings.brightness = v.clamp(0.0, 1.5);
+            Some(("brightness", app.settings.brightness.to_string()))
         }
         "fsr_sharpness" => {
             app.settings.fsr_sharpness = v.clamp(0.0, 1.0);
@@ -458,12 +462,6 @@ pub(super) fn option_set(
                     w.clouds.1 = 0.0;
                 }
             });
-            None
-        }
-        "brightness" => {
-            let mut c = custom_state(app);
-            c.brightness = v;
-            app.set_custom_weather(c);
             None
         }
         "humidity" => {
@@ -1282,7 +1280,6 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
             "visibility"
                 | "rain_amt"
                 | "wet"
-                | "brightness"
                 | "humidity"
                 | "temp"
                 | "wind_speed"

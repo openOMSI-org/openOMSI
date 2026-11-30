@@ -208,14 +208,16 @@ fn a_script_cannot_touch_objects_it_does_not_drive() {
     assert_eq!(game.objects[&7].1["open"], 1.0);
 }
 
+/// A plugin of the plugins folder may change the world (`world_write`), so it reaches every
+/// object; a scenery object's script reaches only its own (see the test above).
 #[test]
-fn a_plain_plugin_drives_no_objects() {
+fn a_plugin_of_the_folder_reaches_any_object() {
     let d = dir("plain");
     std::fs::write(d.join("nosy.lua"), "function on_frame() local ok = pcall(function() omsi.object.set_var(7, 'open', 9) end); omsi.set_var('nosy', ok and 1 or 0) end").unwrap();
     let mut plugins = Plugins::load(&[d.clone()], &omsi_plugin::HostConfig::default());
     let mut game = game_with("object:gate");
     plugins.frame(&mut game);
-    assert_eq!(game.objects[&7].1["open"], 0.0);
+    assert_eq!(game.objects[&7].1["open"], 9.0);
 }
 
 #[test]
