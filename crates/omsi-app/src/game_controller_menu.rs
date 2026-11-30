@@ -996,13 +996,13 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
     }
     let mut devices = configurations(app);
     let (guid, dev_name) = parse_controller_id(name);
-    let duplicate_name = app
-        .controllers
-        .connected()
-        .iter()
-        .filter(|c| crate::controllers::names_match(&c.name, dev_name))
-        .count()
-        > 1;
+    let duplicate_name = app.input.controllers.as_ref().is_some_and(|cs| {
+        cs.connected()
+            .iter()
+            .filter(|c| crate::controllers::names_match(&c.name, dev_name))
+            .count()
+            > 1
+    });
     let i = index(&devices, name).unwrap_or_else(|| {
         devices.push(DeviceCfg {
             name: dev_name.to_string(),
