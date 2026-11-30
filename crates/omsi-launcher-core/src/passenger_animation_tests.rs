@@ -13,7 +13,7 @@
         assert_eq!(settings_from_text(Some("version=4\npassenger_animation=unknown\n"))["passenger_animation"], "original");
         let old = "version=3\npassenger_animation=enhanced\n";
         let saved = settings_to_text(&settings_from_text(Some(old)), Some(old));
-        assert_eq!(saved.lines().filter(|l| l.starts_with("version=")).collect::<Vec<_>>(), ["version=4"]);
+        assert_eq!(saved.lines().filter(|l| l.starts_with("version=")).collect::<Vec<_>>(), ["version=5"]);
         assert_eq!(settings_from_text(Some(&saved))["passenger_animation"], "original");
     }
 
