@@ -434,10 +434,11 @@ pub(crate) fn lan_session(app: &App) -> Option<op::LanSessionInfo> {
     }
     let (host, world) = match l.welcome.as_ref() {
         Some(w) => (w.host_name.as_str(), &w.world),
-        None => (l.my_name.as_str(), &l.world),
+        None => (l.my_name.as_str(), l.join_world()),
     };
-    // The welcome is a snapshot from join time; the game clock is kept in step with the
-    // host's on both sides, so use it for `time` and give plugins the same live value.
+    // A welcome and the host's session-start world are snapshots from join time; the game
+    // clock is kept in step on both sides, so use it for `time` and give plugins the same
+    // live value.
     let now = clock(app);
     Some(op::LanSessionInfo::new(
         host,
