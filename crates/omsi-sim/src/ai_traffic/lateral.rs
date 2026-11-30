@@ -242,10 +242,14 @@ impl TrafficSim {
                 // only this game's player is known to be signalling, and `can_merge` still
                 // keeps every player's bus out of the lane moved into. Without the switch
                 // it stops and lets the bus out, as it always did.
-                let yield_out = self.yield_out_lane_change
+                let yield_out = if self.yield_out_lane_change
                     && sc.player == self.player
                     && sc.lead.is_some_and(|(_, who)| who == Some(usize::MAX))
-                    && sc.player.and_then(|p| self.letting_out(i, &p));
+                {
+                    sc.player.and_then(|p| self.letting_out(i, &p))
+                } else {
+                    None
+                };
                 self.plan_bypass(i, sc.lead, sc.standing, yield_out, ts);
                 if self.cars[i].state.change.is_some() {
                     why = "bypass";
