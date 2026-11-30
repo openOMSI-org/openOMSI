@@ -4438,3 +4438,20 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Multijoueur : au-delà de 120 m et sous 20 FPS, les bus des autres joueurs conservent leur carrosserie mais masquent le conducteur et les girouettes ; ils reviennent en détail au-delà de 26 FPS"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibrations des chocs"
+"Plugin full access": "Accès complet du plugin"
+"Plugin {plugin} asks for full access to this computer and to the game.": "Le plugin {plugin} demande un accès complet à cet ordinateur et au jeu."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Avec un accès complet, un plugin quitte le bac à sable : il peut lire et modifier tous les fichiers de votre compte, utiliser le réseau, lancer des programmes et changer n’importe quoi dans le jeu. N’autorisez que les plugins en qui vous avez autant confiance qu’en un programme que vous installez."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Autoriser une fois donne l’accès complet jusqu’à la fin du jeu. Toujours autoriser le mémorise tant que le code du plugin ne change pas. Refuser laisse le plugin dans le bac à sable pour cette session."
+"Code fingerprint:": "Empreinte du code :"
+
+"WebSocket host 1": "Hôte WebSocket 1"
+
+"WebSocket host 2": "Hôte WebSocket 2"
+
+"WebSocket host 3": "Hôte WebSocket 3"
+
+"A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Un nom d'hôte ou une adresse wss:// à laquelle un plugin peut se connecter (vide : non défini). Fusionné avec websocket-hosts.txt dans le dossier des plugins."
+
+"WebSocket host allow-list updated": "Liste des hôtes WebSocket autorisés mise à jour"
+
+"Not set": "Non défini"

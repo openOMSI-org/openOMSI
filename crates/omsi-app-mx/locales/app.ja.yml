@@ -3332,3 +3332,20 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "マルチプレイヤー: 120 m以上離れているか20 FPS未満の場合、他のプレイヤーのバスは車体を維持しつつ運転手と行先表示を非表示にします。26 FPSを超えると完全に復帰します"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "衝撃の振動"
+"Plugin full access": "プラグインのフルアクセス"
+"Plugin {plugin} asks for full access to this computer and to the game.": "プラグイン {plugin} がこのコンピューターとゲームへのフルアクセスを求めています。"
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "フルアクセスを持つプラグインはサンドボックスの外で動きます。アカウントのあらゆるファイルの読み書き、ネットワークの利用、プログラムの実行、ゲーム内のあらゆる変更ができます。インストールするプログラムと同じくらい信頼できるプラグインだけに許可してください。"
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "一度だけ許可はゲーム終了までフルアクセスを与えます。常に許可はプラグインのコードが変わるまで記憶します。拒否はこのセッションの間プラグインをサンドボックスに留めます。"
+"Code fingerprint:": "コードのフィンガープリント:"
+
+"WebSocket host 1": "WebSocket ホスト 1"
+
+"WebSocket host 2": "WebSocket ホスト 2"
+
+"WebSocket host 3": "WebSocket ホスト 3"
+
+"A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "プラグインが接続できるホスト名または wss:// アドレス（空欄：未設定）。プラグインフォルダーの websocket-hosts.txt と統合されます。"
+
+"WebSocket host allow-list updated": "WebSocket ホストの許可リストを更新しました"
+
+"Not set": "未設定"
