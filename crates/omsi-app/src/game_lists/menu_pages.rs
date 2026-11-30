@@ -963,7 +963,14 @@ mod tests {
         };
         assert_eq!(
             shown("vanilla"),
-            ["shadows", "reflections", "traffic_headlights", "msaa"]
+            [
+                "shadows",
+                "shadow_size",
+                "shadow_casters",
+                "reflections",
+                "traffic_headlights",
+                "msaa"
+            ]
         );
         assert_eq!(
             shown("vanilla_plus"),
