@@ -3454,4 +3454,6 @@
 "12-hour (AM/PM)": "12時間制 (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "衝撃の振動"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "フルスクリーン解像度"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3Dビューをこのサイズで描画し、ディスプレイの解像度を変更せずに画面へ拡大します。すぐに適用されます"
+"At once": "すぐに適用"

@@ -3160,4 +3160,6 @@
 "12-hour (AM/PM)": "12시간제 (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "충격 진동"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "전체 화면 해상도"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3D 화면을 이 크기로 그리고 디스플레이 해상도를 변경하지 않고 화면에 맞춰 확대합니다. 즉시 적용됩니다"
+"At once": "즉시 적용"

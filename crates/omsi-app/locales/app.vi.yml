@@ -3109,4 +3109,6 @@
 "12-hour (AM/PM)": "12 giờ (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Rung va chạm"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "Độ phân giải toàn màn hình"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Vẽ khung nhìn 3D ở kích thước này và thu phóng lên màn hình mà không đổi độ phân giải màn hình; áp dụng ngay"
+"At once": "Ngay lập tức"

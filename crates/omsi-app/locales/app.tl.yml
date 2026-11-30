@@ -3108,4 +3108,6 @@
 "12-hour (AM/PM)": "12 oras (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Pag-vibrate sa mga bangga"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "Resolusyon ng buong screen"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Iguguhit ang 3D view sa laki na ito at iniangkop sa screen nang hindi binabago ang resolusyon ng display; agad na nailalapat"
+"At once": "Agad"

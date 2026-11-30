@@ -4560,4 +4560,6 @@
 "12-hour (AM/PM)": "12 časova (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibracija udaraca"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "Резолуција преко целог екрана"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Црта 3Д приказ у овој величини и развлачи га на екран без промене резолуције екрана; примењује се одмах"
+"At once": "Одмах"

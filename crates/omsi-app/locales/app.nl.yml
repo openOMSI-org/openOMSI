@@ -3773,4 +3773,6 @@
 "12-hour (AM/PM)": "12 uur (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Trillingen bij schokken"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "Vollschermresolutie"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Tekent het 3D-beeld op deze grootte en schaalt het naar het scherm zonder de schermresolutie te wijzigen; wordt direct toegepast"
+"At once": "Direct"

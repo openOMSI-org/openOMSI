@@ -3792,4 +3792,6 @@
 "12-hour (AM/PM)": "12小时制 (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "撞击震动"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "全屏分辨率"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "以该尺寸绘制 3D 视图并缩放到屏幕上，而不更改显示器分辨率；立即生效"
+"At once": "立即生效"

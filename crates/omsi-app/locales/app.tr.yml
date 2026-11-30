@@ -3414,4 +3414,6 @@
 "12-hour (AM/PM)": "12 saat (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Darbe titreşimi"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "Tam ekran çözünürlüğü"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3D görünümü bu boyutta çizer ve ekran çözünürlüğünü değiştirmeden ekrana sığdırır; hemen uygulanır"
+"At once": "Hemen"

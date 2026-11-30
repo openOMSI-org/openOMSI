@@ -3399,4 +3399,6 @@
 "12-hour (AM/PM)": "12 сағаттық (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Соққы дірілі"
-"Fullscreen resolution": "Fullscreen resolution"
+"Fullscreen resolution": "Толық экран ажыратымдылығы"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3D көріністі осы өлшемде салып, дисплей ажыратымдылығын өзгертпей экранға масштабтайды; дереу қолданылады"
+"At once": "Дереу"
