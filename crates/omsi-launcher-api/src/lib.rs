@@ -596,6 +596,7 @@ fn server_query(address: String) -> Answer {
         "name": i.name, "motd": i.motd, "map": i.map, "players": i.players, "max_players": i.max_players,
         "version": i.version, "icon": icon, "date": i.date, "time": i.time, "weather": i.weather, "password": i.password,
         "vehicles": i.vehicles, "fleet_version": i.fleet_version, "fleet": i.fleet, "reached_at": i.reached_at,
+        "plugins": i.plugins,
     }))
 }
 
@@ -1199,6 +1200,11 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "radio_stations_save" => radio_stations_save(arg::<Vec<Value>>(args, "list")?),
         "mods_status" => mods_status(),
         "plugins_status" => Ok(core::plugins::status()),
+        "plugin_full_access" => {
+            core::plugins::set_full_access(&arg::<String>(args, "name")?, arg::<bool>(args, "on")?)
+                .map(|_| json!(true))
+                .map_err(err)
+        }
         "plugin_set_enabled" => {
             core::plugins::set_enabled(&arg::<String>(args, "name")?, arg::<bool>(args, "on")?)
                 .map(|_| json!(true))

@@ -343,6 +343,7 @@ The address is shown to whoever asks the server's status.
 | `share_maps` | `0` (missing: `1`) | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
 | `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. |
+| `plugins` | empty | Plugins of the openOMSI plugin catalog the server suggests, by their catalog ids, separated by `;` ([below](#suggested-plugins)). |
 
 #### Allowed buses
 
@@ -353,6 +354,17 @@ Slashes or backslashes and any case are fine.
 - A player who drives another bus is sent away and told the list.
 - The server announces these buses with their paint schemes (the first 256). Players who lack one can download it after they confirm ([Playing together](MULTIPLAYER.md#buses-from-the-server)).
   A first start checks every file and can take minutes for a large list. The web port is open meanwhile.
+
+#### Suggested plugins
+
+`plugins = speed-warning; org.example.dispatcher` names plugins of the [openOMSI plugin catalog](PLUGINS.md#distributing-a-plugin) that suit the server: a dispatcher, a fare system, a radio. The server's status page tells their ids, and nothing else of them.
+
+- When a player selects the server in the launcher, the launcher looks the ids up in the catalog and shows the plugins the player does not have, with the catalog's own name, author, licence, description and a link to the code. The player may install each one, or go on without them.
+- They are installed from the catalog, never from the server: a server sends no plugin code at all, and an id the catalog does not have is only named, never offered.
+- Nothing is required. A player without the plugins plays as usual.
+- A suggested plugin runs in the sandbox like any other. A server cannot give a plugin full access ([Full access](PLUGINS.md#full-access)); only each player can, on their own computer.
+
+Ids are lower-case letters, digits, `.`, `_` and `-`, at most 64 characters; up to 16 are told.
 
 #### Sharing the map
 
@@ -707,7 +719,7 @@ The web port (`web_port`, also behind the tunnel) answers:
 | Request | Answer |
 |---|---|
 | `GET /` | A small page with the name, message, map and players. |
-| `GET /status` | JSON: `name`, `motd`, `map`, `players`, `max_players`, `version`, `date`, `time`, `weather`, `protocol`, `vehicles`, the announced fleet, and `world` (AI cars, buses, parked cars, people walking, waiting and aboard, traffic and passenger density). |
+| `GET /status` | JSON: `name`, `motd`, `map`, `players`, `max_players`, `version`, `date`, `time`, `weather`, `protocol`, `vehicles`, the announced fleet, `plugins` (the suggested catalog ids, when there are any), and `world` (AI cars, buses, parked cars, people walking, waiting and aboard, traffic and passenger density). |
 | `GET /icon.png` | The server icon. |
 | `GET /players` | Only with `share_positions = 1`, else `404`. |
 | WebSocket | Players joining over the web ([below](#websocket-players)). |

@@ -4322,7 +4322,12 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             }
             "brightness" => {
                 v[&k] = json!(
-                    val.trim().parse::<f64>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 1.5)).unwrap_or(1.0)
+                    val.trim()
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .map(|x| x.clamp(0.0, 1.5))
+                        .unwrap_or(1.0)
                 )
             }
             "night_brightness" => {

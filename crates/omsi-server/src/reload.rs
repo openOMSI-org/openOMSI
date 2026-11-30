@@ -119,6 +119,7 @@ pub fn restart_required(old: &ServerCfg, next: &ServerCfg) -> Vec<&'static str> 
         metar_sync,
         metar_station,
         vehicles,
+        plugins,
         share_positions,
         accept_uploads,
         uploads_keep_days,

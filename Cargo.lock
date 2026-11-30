@@ -4495,6 +4495,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "omsi-native-demo-plugin"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "omsi-navigator"
 version = "0.1.0"
 dependencies = [
@@ -4633,6 +4640,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tungstenite",
+ "ureq",
  "wasmi",
  "windows-sys 0.61.2",
 ]

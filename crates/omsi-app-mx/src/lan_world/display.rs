@@ -70,7 +70,7 @@ pub(super) fn show_car_destination(
     // A timetable bus can have a line even without a matching depot row.
     // Update its script display without inventing a destination; ordinary cars
     // with no line must not receive the scheduled-target trigger.
-    if !line.is_empty() && destination.starts_with('#') && destination != "#-1" {
+    if !line.is_empty() && destination.starts_with('#') {
         crate::schedule::set_ai_destination(v, hof, line, "", &[]);
     }
 }
