@@ -24,6 +24,11 @@ pub const WIPERS_PER_BODY: usize = 3;
 pub const WIPER_PLACES: usize = 10;
 /// The uniform's vectors per wiper field (see `WiperField::pack`).
 pub(crate) const WIPE_ROWS: usize = 2 + 2 * WIPER_PLACES;
+/// The cells a side of the grid over the frame's dirty bodies (`DirtGrid`).
+pub(crate) const GRID_CELLS: usize = 32;
+/// How far round its box a body's dirt reaches (m): `road_dirt` takes a point that far
+/// outside the box as still on it.
+const BOX_MARGIN: f32 = 0.15;
 
 /// The glass one of a vehicle's wiper blades has swept, which its road dirt is wiped off:
 /// the blade's two ends at places along its travel (model frame, in order from one end of
@@ -110,6 +115,29 @@ impl VehicleDirt {
         ]
     }
 
+    /// Its box in the plan (least and greatest corner, relative to `ro`), as far as
+    /// `road_dirt` takes a point to be on it.
+    fn plan_box(&self, ro: DVec3) -> ([f32; 2], [f32; 2]) {
+        let o = (self.origin - ro).as_vec3();
+        let r = self.right.normalize_or_zero();
+        let f = self.forward.normalize_or_zero();
+        let u = r.cross(f).normalize_or_zero();
+        let (lo, hi) = (self.min - BOX_MARGIN, self.max + BOX_MARGIN);
+        let (mut a, mut b) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+        for k in 0..8 {
+            let c = Vec3::new(
+                if k & 1 == 0 { lo.x } else { hi.x },
+                if k & 2 == 0 { lo.y } else { hi.y },
+                if k & 4 == 0 { lo.z } else { hi.z },
+            );
+            let w = o + r * c.x + f * c.y + u * c.z;
+            a = [a[0].min(w.x), a[1].min(w.y)];
+            b = [b[0].max(w.x), b[1].max(w.y)];
+        }
+        // (a tiny margin for the rounding between this sum and the shader's)
+        ([a[0] - 0.01, a[1] - 0.01], [b[0] + 0.01, b[1] + 0.01])
+    }
+
     /// Whether there is anything to draw.
     pub fn any(&self) -> bool {
         self.spray + self.film + self.dust + self.wet > 1e-3
@@ -122,6 +150,54 @@ pub(crate) struct Packed {
     pub(crate) n: [f32; 4],
     pub(crate) rows: [[f32; 4]; DIRT_VEHICLES * DIRT_ROWS],
     pub(crate) wipe: [[f32; 4]; WIPE_FIELDS * WIPE_ROWS],
+    pub(crate) grid: DirtGrid,
+}
+
+/// Which bodies' boxes reach each cell of a grid laid over all of them (in the plan, relative
+/// to the render origin): a fragment of a vehicle looks only at the bodies of its own cell,
+/// in the order of the list, not at every one of the 64 in turn.
+#[derive(Clone, Copy)]
+pub(crate) struct DirtGrid {
+    /// xy the grid's corner, z the side of a cell, w the cells a side (0: no grid, no dirt).
+    pub(crate) at: [f32; 4],
+    /// Per cell two 32-bit masks of the bodies (bit i of the first: body i, of the second:
+    /// body 32 + i), two cells to a row.
+    pub(crate) cells: [[u32; 4]; GRID_CELLS * GRID_CELLS / 2],
+}
+
+impl DirtGrid {
+    /// The grid over the boxes (least and greatest corner in the plan) of the bodies.
+    fn over(boxes: &[([f32; 2], [f32; 2])]) -> DirtGrid {
+        let mut g = DirtGrid {
+            at: [0.0; 4],
+            cells: [[0; 4]; GRID_CELLS * GRID_CELLS / 2],
+        };
+        let (mut lo, mut hi) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
+        for (a, b) in boxes {
+            for k in 0..2 {
+                lo[k] = lo[k].min(a[k]);
+                hi[k] = hi[k].max(b[k]);
+            }
+        }
+        if boxes.is_empty() || !(lo[0].is_finite() && lo[1].is_finite()) {
+            return g;
+        }
+        // (a little over the boxes' extent, so the farthest edge falls inside the last cell)
+        let side = ((hi[0] - lo[0]).max(hi[1] - lo[1]) / GRID_CELLS as f32 * 1.001).max(0.5);
+        g.at = [lo[0], lo[1], side, GRID_CELLS as f32];
+        let cell = |x: f32, k: usize| {
+            (((x - lo[k]) / side).floor() as i64).clamp(0, GRID_CELLS as i64 - 1) as usize
+        };
+        for (i, (a, b)) in boxes.iter().enumerate().take(64) {
+            for y in cell(a[1], 1)..=cell(b[1], 1) {
+                for x in cell(a[0], 0)..=cell(b[0], 0) {
+                    let at = y * GRID_CELLS + x;
+                    g.cells[at / 2][2 * (at % 2) + i / 32] |= 1 << (i % 32);
+                }
+            }
+        }
+        g
+    }
 }
 
 /// The uniform's fields for `list` (the first `DIRT_VEHICLES` with dirt on them): how many
@@ -133,7 +209,9 @@ pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Pa
     let mut wipe = [[0.0; 4]; WIPE_FIELDS * WIPE_ROWS];
     let mut n = 0;
     let mut fields = 0;
+    let mut boxes = Vec::with_capacity(DIRT_VEHICLES);
     for v in list.iter().filter(|v| v.any()).take(DIRT_VEHICLES) {
+        boxes.push(v.plan_box(ro));
         let mut packed = v.pack(ro);
         let first = fields;
         for w in v.wipers[..(v.wiper_count as usize).min(WIPERS_PER_BODY)]
@@ -162,6 +240,7 @@ pub(crate) fn pack_all(list: &[VehicleDirt], ro: DVec3, weather: [f32; 3]) -> Pa
         n: [n as f32, rain, snow, frost],
         rows,
         wipe,
+        grid: DirtGrid::over(&boxes),
     }
 }
 
@@ -192,10 +271,13 @@ impl Renderer {
     /// which the vanilla shader reads; the rest of the uniform is the enhanced picture's.
     pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
         let p = pack_all(&self.vehicle_dirt.borrow(), ro, dirt_weather(lighting));
-        let mut bytes = Vec::with_capacity(16 * (1 + p.rows.len() + p.wipe.len()));
+        let mut bytes =
+            Vec::with_capacity(16 * (2 + p.rows.len() + p.wipe.len() + p.grid.cells.len()));
         bytes.extend_from_slice(bytemuck::bytes_of(&p.n));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.rows));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.wipe));
+        bytes.extend_from_slice(bytemuck::bytes_of(&p.grid.at));
+        bytes.extend_from_slice(bytemuck::cast_slice(&p.grid.cells));
         let at = std::mem::offset_of!(EnhancedUniform, dirt_n) as u64;
         self.queue
             .write_buffer(&self.tone.enh_buf, at, &bytes)
@@ -260,6 +342,55 @@ mod tests {
         assert_eq!(p.wipe[7][..3], [0.8, 5.0, 2.0]);
         let r = p.wipe[0];
         assert!((r[0] - 0.4).abs() < 1e-5 && (r[2] - 1.6).abs() < 1e-5 && r[3] > 0.5);
+    }
+
+    /// Bit `i` of a cell's masks: whether body `i` is listed there.
+    fn listed(g: &DirtGrid, x: usize, y: usize, i: usize) -> bool {
+        let at = y * GRID_CELLS + x;
+        g.cells[at / 2][2 * (at % 2) + i / 32] & (1 << (i % 32)) != 0
+    }
+
+    #[test]
+    fn a_body_is_listed_in_the_cells_its_box_reaches() {
+        // a bus 12 m long and 2.5 m wide heading north-east, one far away to the east, and
+        // more bodies than a 32-bit mask holds
+        let bus = |x: f64, heading: f32| VehicleDirt {
+            spray: 0.5,
+            origin: DVec3::new(x, 0.0, 0.0),
+            right: Vec3::new(heading.cos(), -heading.sin(), 0.0),
+            forward: Vec3::new(heading.sin(), heading.cos(), 0.0),
+            min: Vec3::new(-1.25, -6.0, 0.0),
+            max: Vec3::new(1.25, 6.0, 3.2),
+            ..Default::default()
+        };
+        let mut list = vec![bus(0.0, 0.785), bus(200.0, 0.0)];
+        list.extend(std::iter::repeat_n(bus(100.0, 0.0), 40));
+        let p = pack_all(&list, DVec3::ZERO, [0.0; 3]);
+        let g = p.grid;
+        assert_eq!(g.at[3], GRID_CELLS as f32);
+        let cell = |x: f32, y: f32| {
+            (
+                ((x - g.at[0]) / g.at[2]).floor() as usize,
+                ((y - g.at[1]) / g.at[2]).floor() as usize,
+            )
+        };
+        // every point of the first bus's outside lies in a cell that lists it, and none of
+        // the cells round the far one does
+        for k in 0..=20 {
+            let t = k as f32 / 20.0;
+            let local = Vec3::new(-1.39 + 2.78 * t, -6.14 + 12.28 * t, 1.0);
+            let w = list[0].right * local.x + list[0].forward * local.y;
+            let (x, y) = cell(w.x, w.y);
+            assert!(listed(&g, x, y, 0), "{w}");
+            assert!(!listed(&g, x, y, 1));
+        }
+        let (x, y) = cell(200.0, 0.0);
+        assert!(listed(&g, x, y, 1) && !listed(&g, x, y, 0));
+        // (body 33 in the second mask)
+        let (x, y) = cell(100.0, 0.0);
+        assert!(listed(&g, x, y, 33) && listed(&g, x, y, 2));
+        // nothing dirty: no grid
+        assert_eq!(pack_all(&[], DVec3::ZERO, [0.0; 3]).grid.at[3], 0.0);
     }
 
     #[test]

@@ -287,7 +287,7 @@ fn on_swept(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> bool {
 // blade at places along its travel, the glass between two of them swept.
 fn wiped_off(first: i32, n: i32, p: vec3<f32>) -> f32 {
     var off = 0.0;
-    for (var k = 0; k < min(n, 8); k = k + 1) {
+    for (var k = 0; k < min(n, 3); k = k + 1) {
         let b = (first + k) * 22;
         if (b < 0 || b + 22 > 176) {
             break;
@@ -317,7 +317,31 @@ fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
     let rain_now = clamp(enh.dirt_n.y, 0.0, 1.0);
     let snow_now = clamp(enh.dirt_n.z, 0.0, 1.0);
     let frost = clamp(enh.dirt_n.w, 0.0, 1.0);
-    for (var i = 0; i < count; i = i + 1) {
+    // (only the bodies whose box reaches the point's cell of the frame's grid, in the order
+    // of the list: vehicle_dirt.rs `DirtGrid`)
+    let g = enh.dirt_grid;
+    let cells = i32(g.w + 0.5);
+    let cell = vec2<i32>(floor((world.xy - g.xy) / max(g.z, 1e-3)));
+    if (cells < 1 || any(cell < vec2<i32>(0)) || any(cell >= vec2<i32>(cells))) {
+        return vec4<f32>(0.0);
+    }
+    let at = cell.y * cells + cell.x;
+    let words = enh.dirt_cells[at / 2];
+    var mask = select(words.xy, words.zw, (at & 1) == 1);
+    loop {
+        var i = 0;
+        if (mask.x != 0u) {
+            i = i32(countTrailingZeros(mask.x));
+            mask.x = mask.x & (mask.x - 1u);
+        } else if (mask.y != 0u) {
+            i = 32 + i32(countTrailingZeros(mask.y));
+            mask.y = mask.y & (mask.y - 1u);
+        } else {
+            break;
+        }
+        if (i >= count) {
+            continue;
+        }
         let b = i * 8;
         let o = enh.dirt[b];
         let r = enh.dirt[b + 1];
