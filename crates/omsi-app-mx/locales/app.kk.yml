@@ -3282,3 +3282,8 @@
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Өте кең терезелерде интерфейсті 16:9 аймағында ортасына салу; өшірулі: OMSI 2 интерфейсі терезе жиектеріне бекітілген"
 "3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
 "5120 x 1440 (32:9)": "5120 x 1440 (32:9)"
+"Plugin full access": "Плагиннің толық қолжетімділігі"
+"Plugin {plugin} asks for full access to this computer and to the game.": "{plugin} плагині осы компьютерге және ойынға толық қолжетімділік сұрайды."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Толық қолжетімділікпен плагин құмсалғыштан шығады: ол есептік жазбаңыздың кез келген файлын оқып, өзгерте алады, желіні пайдаланады, бағдарламаларды іске қосады және ойында кез келген нәрсені өзгертеді. Тек орнатқан бағдарламаңыздай сенетін плагиндерге рұқсат етіңіз."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Бір рет рұқсат ету ойын аяқталғанша толық қолжетімділік береді. Әрқашан рұқсат ету оны плагин коды өзгергенше есте сақтайды. Тыйым салу плагинді осы сеансқа құмсалғышта қалдырады."
+"Code fingerprint:": "Код саусақ ізі:"

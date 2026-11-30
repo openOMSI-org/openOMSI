@@ -4443,3 +4443,8 @@
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "在超寬視窗中將介面置中顯示於 16:9 區域內；關閉：OMSI 2 的介面貼齊視窗邊緣"
 "3440 x 1440 (21:9)": "3440 x 1440 (21:9)"
 "5120 x 1440 (32:9)": "5120 x 1440 (32:9)"
+"Plugin full access": "外掛完整存取"
+"Plugin {plugin} asks for full access to this computer and to the game.": "外掛 {plugin} 要求完整存取這台電腦和遊戲。"
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "擁有完整存取權的外掛會離開沙盒：它可以讀取和修改你帳戶中的任何檔案、使用網路、執行程式，並變更遊戲中的任何內容。只允許你像信任所安裝程式一樣信任的外掛。"
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "允許一次會在遊戲結束前給予完整存取。永遠允許會記住，直到外掛的程式碼改變。拒絕會讓外掛在本次工作階段中留在沙盒裡。"
+"Code fingerprint:": "程式碼指紋："

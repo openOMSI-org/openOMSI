@@ -82,8 +82,14 @@ pub struct Hub {
     pub ui: SharedUi,
     pub process_grants: std::sync::Arc<super::process::ProcessGrants>,
     pub process_permissions: Option<std::sync::Arc<super::process::ProcessPermissions>>,
+    /// Who may have full access (`crate::native`).
+    pub full_access: std::sync::Arc<crate::native::FullAccess>,
     /// The cables the plugins lay in the world (`omsi.cable`), for the game to draw.
     pub cables: RefCell<super::cables::Cables>,
+    /// The meshes the plugins make in the world (`omsi.mesh`), for the game to draw.
+    pub meshes: RefCell<super::meshes::Meshes>,
+    /// The plugins' lights and textures (`omsi.light`, `omsi.texture`).
+    pub visuals: RefCell<super::visuals::Visuals>,
     pub mail: RefCell<Vec<Mail>>,
     /// The loaded plugins' names, in load order.
     pub names: RefCell<Vec<String>>,
@@ -212,6 +218,14 @@ pub struct PluginState {
     /// The permissions it declared; native processes also need a host grant.
     pub perms: Option<HashSet<Perm>>,
     pub(crate) process_allowed: bool,
+    /// It asked for full access and the player gave it (see `crate::native`): no sandbox, no
+    /// time or memory limits, the `Native` functions.
+    pub native: bool,
+    /// Its full access: what it asked and what the player said (None: it can never have it,
+    /// as a vehicle's or a scenery object's script).
+    pub consent: Option<crate::native::Consent>,
+    /// Its sockets, HTTP requests and commands (`net.*`, `http.*`, `system.*`).
+    pub native_io: super::fns::native::NativeIo,
     pub(crate) process_entry: Option<PathBuf>,
     /// The read-only WebSocket feeds it listens to (`omsi.ws`, #3098).
     pub feeds: crate::ws::Feeds,
@@ -266,6 +280,9 @@ impl PluginState {
             owner,
             perms: None,
             process_allowed: false,
+            native: false,
+            consent: None,
+            native_io: Default::default(),
             process_entry: None,
             feeds: Default::default(),
             folder,
@@ -294,6 +311,7 @@ impl PluginState {
 
     pub fn allows(&self, p: Perm) -> bool {
         (p != Perm::Process || self.process_allowed)
+            && (p != Perm::Native || self.native)
             && self.perms.as_ref().is_none_or(|s| s.contains(&p))
     }
 
@@ -309,7 +327,8 @@ impl PluginState {
 
     /// Whether the plugin has a handler for `event` through `on`.
     pub fn listens(&self, event: &str) -> bool {
-        self.handlers.get(event).is_some_and(|l| !l.is_empty())
+        let has = |e: &str| self.handlers.get(e).is_some_and(|l| !l.is_empty());
+        has(event) || has("*")
     }
 
     /// What the plugin changed in the game that lasts beyond its own calls, given back as it
@@ -362,6 +381,8 @@ impl PluginState {
             self.hub.ui.borrow_mut().remove_owner(self.owner);
             self.give_back(io);
             self.hub.cables.borrow_mut().remove_owner(self.owner);
+            self.hub.meshes.borrow_mut().remove_owner(self.owner);
+            self.hub.visuals.borrow_mut().remove_owner(self.owner);
         }
     }
 }
@@ -462,6 +483,22 @@ pub fn dispatch(ctx: &mut Ctx<'_>, event: &str, args: Vec<Value>) -> Result<(), 
             ctx.invoke(cb, args.clone())?;
         }
     }
+    // (`on("*", fn)`: every event, its name first)
+    if event != "*"
+        && let Some(list) = ctx
+            .state()
+            .handlers
+            .get("*")
+            .filter(|l| !l.is_empty())
+            .cloned()
+    {
+        let mut all = Vec::with_capacity(args.len() + 1);
+        all.push(Value::Str(event.to_string()));
+        all.extend(args.iter().cloned());
+        for cb in list {
+            ctx.invoke(cb, all.clone())?;
+        }
+    }
     ctx.global(event, &args)?;
     Ok(())
 }
@@ -511,6 +548,9 @@ fn unit(ctx: &mut Ctx<'_>, f: impl FnOnce(&mut Ctx<'_>) -> Result<(), CallError>
 pub fn frame(ctx: &mut Ctx<'_>) {
     ctx.state().processes.poll();
     if ctx.state().disabled {
+        return;
+    }
+    if !super::fns::native::deliver(ctx) {
         return;
     }
     let now = {
@@ -818,6 +858,7 @@ pub fn stop(ctx: &mut Ctx<'_>) {
 /// written, its sounds stop, its panels go and it leaves the list of plugins.
 pub fn finish(ctx: &mut Ctx<'_>) {
     ctx.state().processes.stop_all();
+    ctx.state().native_io.close_all();
     super::fns::storage::flush(ctx.state());
     let voices = std::mem::take(&mut ctx.state().voices);
     for v in voices {
@@ -828,6 +869,8 @@ pub fn finish(ctx: &mut Ctx<'_>) {
     let (io, s) = ctx.both();
     s.give_back(io);
     ctx.state().hub.cables.borrow_mut().remove_owner(owner);
+    ctx.state().hub.meshes.borrow_mut().remove_owner(owner);
+    ctx.state().hub.visuals.borrow_mut().remove_owner(owner);
     let name = ctx_name(ctx);
     ctx.state().hub.names.borrow_mut().retain(|n| *n != name);
 }
