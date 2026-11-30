@@ -1223,7 +1223,14 @@ impl Renderer {
                     .create_buffer(&mx::BufferDescriptor {
                         label: Some("coronas"),
                         size: (bytes.len() * 2) as u64,
-                        usage: mx::BufferUsages::VERTEX | mx::BufferUsages::COPY_DST,
+                        // (read as a storage buffer too, by the glare's sight test)
+                        usage: mx::BufferUsages::VERTEX
+                            | mx::BufferUsages::COPY_DST
+                            | if glare_sight_supported() {
+                                mx::BufferUsages::STORAGE
+                            } else {
+                                mx::BufferUsages::empty()
+                            },
                     })
                     .expect("mX: a buffer");
                 self.queue
@@ -1262,6 +1269,8 @@ pub(crate) struct LightRes {
     /// The light cookies' pictures and the frame's layers of them.
     pub(crate) cookies: cookies::CookieAtlas,
     pub(crate) corona_sampler: mx::Sampler,
+    /// The corona pipelines' group 2 stand-in (`GlareSight`).
+    pub(crate) glare_sight_none: HeapGroup,
     /// Enhanced: the lamps' light the fog scatters, added over the drawn picture (none on
     /// OpenGL and without storage buffers), its bind group layout and parameters.
     pub(crate) fog_lamps_pipeline: Option<[mx::RenderPipeline; 2]>,

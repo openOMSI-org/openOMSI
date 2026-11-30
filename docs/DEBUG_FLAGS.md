@@ -156,6 +156,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_TOMORROW_KEY_FILE` | file; default `settings/tomorrow-api-key.txt` | Private text file holding your Tomorrow.io API key. |
 | `OMSI_TOMORROW_CACHE_DIR` | folder; default `settings/weather-cache` | Private cache of Tomorrow.io answers and the shared request budget. |
 | `OMSI_NO_PLUGINS` | flag | No plugins loaded. |
+| `OMSI_PLUGIN_FULL_ACCESS_DEV` | plugin names, separated by commas | Give these plugins full access without asking, for a developer's own plugins while they work on them (see [PLUGINS.md](PLUGINS.md)). The game logs a warning for each. Never for plugins you did not write. |
 | `OMSI_PLUGIN_HOST32` | path; default: beside the game | Path of `omsi-plugin-host32.exe`, which runs 32-bit OMSI plugins. |
 | `OMSI_PLUGIN_PROCESS_ALLOW` | path of a JSON manifest | Pre-approve plugin helper programs: the manifest binds plugin content and helpers in its folder to SHA-256 hashes. Otherwise the game asks the player. Any change revokes the approval; packages must declare `process`. Approved programs run with the game's account permissions. |
 | `OMSI_WINE` | path; default: found on the PATH | The Wine program used to run Windows plugins. |

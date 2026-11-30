@@ -1,4 +1,4 @@
-//! The WGSL sources that are too long for one file, kept as parts in `shaders/<module>/` and
+﻿//! The WGSL sources that are too long for one file, kept as parts in `shaders/<module>/` and
 //! put back together at compile time, byte for byte: `SCENE` is what was `shader.wgsl`, and
 //! `ENHANCED` what was `enhanced.wgsl` (comments elsewhere still call them so).
 //!
@@ -408,7 +408,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (162962, 17102306287427814563));
+        assert_eq!((scene.len(), fnv1a(&scene)), (165524, 502855818121081486));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (150922, 3343620283164951369)
