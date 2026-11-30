@@ -34,6 +34,7 @@ members = [
     "crates/omsi-launcher-core",
     "crates/omsi-launcher-api",
     "crates/omsi-launcher-model",
+    "crates/omsi-steam",
     "crates/omsi-admin",
     "crates/omsi-lan",
     "crates/omsi-serverlist",

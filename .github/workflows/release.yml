@@ -225,7 +225,12 @@ jobs:
             command -v makensis >/dev/null && break
             choco install nsis -y --no-progress || sleep 30
           done
-          sh scripts/windows/make-installer.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
+          # Microsoft's WebView2 Evergreen Bootstrapper (redistributable), checked to be
+          # signed by Microsoft, for Windows without the runtime
+          curl -fsSL --retry 3 -o out/MicrosoftEdgeWebview2Setup.exe "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+          pwsh -NoProfile -Command '$s = Get-AuthenticodeSignature out/MicrosoftEdgeWebview2Setup.exe; if ($s.Status -ne "Valid" -or $s.SignerCertificate.Subject -notmatch "(^|, )O=Microsoft Corporation(,|$)") { throw "WebView2 bootstrapper signature: $($s.Status) $($s.SignerCertificate.Subject)" }'
+          WEBVIEW2_SETUP=out/MicrosoftEdgeWebview2Setup.exe sh scripts/windows/make-installer.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
+          rm -f out/MicrosoftEdgeWebview2Setup.exe
       - name: Installer install and uninstall
         if: matrix.arch == 'x64'
         shell: pwsh
@@ -233,17 +238,23 @@ jobs:
           $dir = "$env:RUNNER_TEMP\openOMSI"
           $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\openOMSI.lnk"
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI"
-          Start-Process -Wait "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-setup.exe" -ArgumentList "/S", "/D=$dir"
-          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\uninstall.exe", $lnk, $key) {
+          $desk = [Environment]::GetFolderPath("Desktop") + "\openOMSI.lnk"
+          $omsi2 = "$env:RUNNER_TEMP\OMSI2"
+          New-Item -ItemType Directory -Force $omsi2 | Out-Null
+          Set-Content "$omsi2\Omsi.exe" "not the real one"
+          Start-Process -Wait "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-setup.exe" -ArgumentList "/S", "/OMSI2=$omsi2", "/D=$dir"
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\uninstall.exe", $lnk, $desk, $key) {
             if (-not (Test-Path $p)) { throw "the installer did not make $p" }
           }
+          if ((Get-Content -Raw "$env:USERPROFILE\.openomsi-root").Trim() -ne $omsi2) { throw "the installer did not note the OMSI 2 folder" }
+          Remove-Item "$env:USERPROFILE\.openomsi-root"
           New-Item -ItemType Directory -Force "$dir\Mods\mine" | Out-Null
           Set-Content "$dir\Mods\mine\keep.txt" "a player's mod"
           Set-Content "$dir\later.dll" "a file an update brought"
           Set-Content "$dir\openomsi.exe.old-update" "the version before"
           Set-Content "$dir\.openomsi-files" "later.dll`nopenomsi.exe`n..`nMods`n"
           Start-Process -Wait "$dir\uninstall.exe" -ArgumentList "/S", "_?=$dir"
-          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $key) {
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $desk, $key) {
             if (Test-Path $p) { throw "the uninstaller left $p" }
           }
           if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the uninstaller deleted the player's mods" }
@@ -480,6 +491,28 @@ jobs:
         with:
           path: out
           merge-multiple: true
+      # The signed manifest (crates/omsi-platform/src/updater/signed.rs): every file's size
+      # and SHA-256 and every archive's files, signed with the project's Ed25519 key. The
+      # updater installs no newer release without it, so a release is not made without it.
+      - name: Signed manifest
+        env:
+          SIGNING_KEY: ${{ secrets.OPENOMSI_UPDATE_SIGNING_KEY }}
+        run: |
+          if [ -z "$SIGNING_KEY" ]; then
+            echo "::error::the secret OPENOMSI_UPDATE_SIGNING_KEY is missing: without the signed manifest the updater installs nothing of this release (docs/VERSIONING.md)"
+            exit 1
+          fi
+          m="out/openOMSI-$VERSION-manifest.json"
+          python3 -I scripts/release/make-manifest.py "$VERSION" out > "$m"
+          (umask 077 && printf '%s\n' "$SIGNING_KEY" > "$RUNNER_TEMP/key.pem")
+          openssl pkeyutl -sign -rawin -inkey "$RUNNER_TEMP/key.pem" -in "$m" | xxd -p -c 256 > "$m.sig"
+          rm -f "$RUNNER_TEMP/key.pem"
+          # (the signature must hold against the key the programs carry: a secret that is
+          # not the key's private half stops the release here, not in the players' updaters)
+          key=$(grep -o 'UPDATE_KEY: &str = "[0-9a-f]*"' crates/omsi-platform/src/updater/signed.rs | cut -d'"' -f2)
+          printf '302a300506032b6570032100%s' "$key" | xxd -r -p > "$RUNNER_TEMP/update-key.der"
+          xxd -r -p "$m.sig" > "$RUNNER_TEMP/manifest.sig"
+          openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$RUNNER_TEMP/update-key.der" -in "$m" -sigfile "$RUNNER_TEMP/manifest.sig"
       - name: Publish v${{ needs.version.outputs.version }} (beta)
         run: |
           ls -l out
@@ -504,7 +537,7 @@ jobs:
           cd out
           # Experimental headless archives remain CI artifacts, not release assets.
           rm -f -- *-headless-test-*.zip
-          files=$(ls *.zip *.apk *.dmg *.exe 2>/dev/null || true)
+          files=$(ls *.zip *.apk *.dmg *.exe *-manifest.json *-manifest.json.sig 2>/dev/null || true)
           sha256sum $files > SHA256SUMS
           gh release create "v$VERSION" $files SHA256SUMS \
             --verify-tag \
