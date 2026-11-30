@@ -338,6 +338,11 @@ fn wiped_off(first: i32, n: i32, p: vec3<f32>) -> f32 {
     return off;
 }
 
+// The index of the lowest bit set in `m` (not 0): its power of two is exact in an f32.
+fn lowest_bit(m: u32) -> i32 {
+    return i32(floor(log2(f32(m & (~m + 1u))) + 0.5));
+}
+
 fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
     let count = min(i32(enh.dirt_n.x + 0.5), 64);
     let rain_now = clamp(enh.dirt_n.y, 0.0, 1.0);
@@ -355,12 +360,14 @@ fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
     let words = enh.dirt_cells[at / 2];
     var mask = select(words.xy, words.zw, (at & 1) == 1);
     loop {
+        // (the lowest bit set, by the exponent of its power of two: countTrailingZeros is
+        // GLSL's findLSB, which ANGLE's GLSL ES 3.0 lacks - the pipelines failed there)
         var i = 0;
         if (mask.x != 0u) {
-            i = i32(countTrailingZeros(mask.x));
+            i = lowest_bit(mask.x);
             mask.x = mask.x & (mask.x - 1u);
         } else if (mask.y != 0u) {
-            i = 32 + i32(countTrailingZeros(mask.y));
+            i = 32 + lowest_bit(mask.y);
             mask.y = mask.y & (mask.y - 1u);
         } else {
             break;

@@ -859,17 +859,21 @@ impl Renderer {
                 .clamp(0.0, 1.0);
             self.tone.flash = self.tone.lightning.step(storm, f.dt);
         }
-        // (the enhanced uniform is written whole for the lead view, and the first frame)
-        let enhanced_written = enhanced && (lead_view || self.sky.sky_state.is_none());
-        let probe_redraw = enhanced_written && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
-        // every other view lays the vehicles' road dirt too (`road_dirt`): the classic
-        // pictures and the mirrors write the uniform's dirt rows alone, for this frame's
-        // vehicles - a mirror drawn before the window, or without it, showed the dirt and
-        // the wiper fields of the frame before, where the vehicles stood then
-        if !enhanced_written {
-            self.write_vehicle_dirt(lighting, ro);
+        let whole = enhanced && (lead_view || self.sky.sky_state.is_none());
+        (vp_mat, cu, self.view_enhanced_uniform(f, whole))
+    }
+
+    /// This view's enhanced uniform: written `whole` for the lead view (and the first frame),
+    /// whether the probe redraws. Every other view lays the vehicles' road dirt too
+    /// (`road_dirt`): the classic pictures and the mirrors write the uniform's dirt rows
+    /// alone, for this frame's vehicles - a mirror drawn before the window, or without it,
+    /// showed the dirt and the wiper fields of the frame before, where the vehicles stood.
+    fn view_enhanced_uniform(&mut self, f: &FrameCtx, whole: bool) -> bool {
+        if whole {
+            return self.prepare_enhanced(f.lighting, f.cam_rel, f.ro, f.dt);
         }
-        (vp_mat, cu, probe_redraw)
+        self.write_vehicle_dirt(f.lighting, f.ro);
+        false
     }
 }
 
