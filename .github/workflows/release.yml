@@ -250,6 +250,30 @@ jobs:
             if (Test-Path $p) { throw "the uninstaller left $p" }
           }
           if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the uninstaller deleted the player's mods" }
+      # The optional Inno artifact goes through the same install/uninstall assertions when it
+      # is built: a compiled installer that is only uploaded is never really exercised.
+      - name: Inno Setup installer install and uninstall
+        if: ${{ matrix.arch == 'x64' && inputs.innosetup }}
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\openOMSI-inno"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\openOMSI\openOMSI.lnk"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI_is1"
+          $setup = "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-innosetup.exe"
+          Start-Process -Wait $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-", "/DIR=$dir"
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\unins000.exe", $lnk, $key) {
+            if (-not (Test-Path $p)) { throw "the Inno installer did not make $p" }
+          }
+          New-Item -ItemType Directory -Force "$dir\Mods\mine" | Out-Null
+          Set-Content "$dir\Mods\mine\keep.txt" "a player's mod"
+          Set-Content "$dir\later.dll" "a file an update brought"
+          Set-Content "$dir\openomsi.exe.old-update" "the version before"
+          Set-Content "$dir\.openomsi-files" "later.dll`nopenomsi.exe`n..`nMods`n"
+          Start-Process -Wait "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-"
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $key) {
+            if (Test-Path $p) { throw "the Inno uninstaller left $p" }
+          }
+          if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the Inno uninstaller deleted the player's mods" }
       - uses: actions/upload-artifact@v7
         with:
           # (a release keeps its files; a pull request's test builds are fetched within days)
