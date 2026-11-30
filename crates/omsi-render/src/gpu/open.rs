@@ -459,7 +459,7 @@ fn device_features(
                 adapter
                     .limits()
                     .max_sampled_textures_per_shader_stage
-                    .min(crate::pipelines::scene::PANE_MASK_TEXTURES),
+                    .min(crate::pipelines::scene::pane_mask_textures(true)),
             );
     }
     // an older or smaller graphics chip (an OpenGL one, a GT 530) does not reach the
@@ -1048,6 +1048,8 @@ impl Renderer {
                 cookies: cookie_atlas,
                 corona_layout: scene.corona_layout,
                 corona_sampler: coronas.sampler,
+                glare_sight_layout: coronas.sight_layout,
+                glare_sight_none: coronas.sight_none,
             },
             tone: ToneMapping {
                 post: post.pipelines,
@@ -1060,6 +1062,7 @@ impl Renderer {
                 adapt_front: 0,
                 exposure_log: ExposureLog::new(&device),
                 lamp_sight: LampSight::new(&device, leave_out_enhanced),
+                glare_sight: GlareSight::new(&device, leave_out_enhanced),
                 enh_buf: enhanced.enh_buf,
                 lin_sampler: enhanced.lin_sampler,
                 probe: enhanced.probe,

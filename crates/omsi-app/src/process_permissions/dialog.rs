@@ -1,5 +1,5 @@
 use glam::Vec2;
-use omsi_plugin::api::process::{ProcessDecision, ProcessPrompt};
+use omsi_plugin::api::process::{ProcessDecision, ProcessPrompt, PromptKind};
 use omsi_ui::{Color, Rect, Weight, kit::ButtonKind, paint::Align, theme::*};
 
 #[derive(Default)]
@@ -9,6 +9,18 @@ pub(crate) struct DialogState {
 }
 
 pub(super) const SUMMARY: &str = "Plugin {plugin} wants to run {app} with {count} argument(s).";
+pub(super) const FULL_SUMMARY: &str =
+    "Plugin {plugin} asks for full access to this computer and to the game.";
+pub(super) const FULL_TITLE: &str = "Plugin full access";
+pub(super) const FULL_WARNING: &str = "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.";
+pub(super) const FULL_CHOICES: &str = "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.";
+
+fn title(prompt: &ProcessPrompt) -> &'static str {
+    match prompt.kind {
+        PromptKind::FullAccess => FULL_TITLE,
+        PromptKind::Process => "Plugin process permission",
+    }
+}
 
 pub(super) fn summary(prompt: &ProcessPrompt, tr: impl Fn(&str) -> String) -> String {
     let app = prompt
@@ -22,7 +34,10 @@ pub(super) fn summary(prompt: &ProcessPrompt, tr: impl Fn(&str) -> String) -> St
         ("count", prompt.args.len().to_string()),
     ];
     // Substitute only the template: braces inside a plugin name stay literal.
-    let template = tr(SUMMARY);
+    let template = tr(match prompt.kind {
+        PromptKind::FullAccess => FULL_SUMMARY,
+        PromptKind::Process => SUMMARY,
+    });
     let mut result = String::new();
     for (i, part) in template.split('{').enumerate() {
         if i == 0 {
@@ -77,6 +92,15 @@ fn wrapped(ui: &omsi_ui::kit::Ui, text: &str, width: f32) -> String {
 
 // Translate only interface text, never plugin names, paths or arguments.
 pub(super) fn details(prompt: &ProcessPrompt, tr: impl Fn(&str) -> String) -> String {
+    if prompt.kind == PromptKind::FullAccess {
+        return format!(
+            "{} {}\n\n{} {}",
+            tr("Plugin entry:"),
+            clean(&prompt.entry.to_string_lossy()),
+            tr("Code fingerprint:"),
+            clean(prompt.args.first().map(String::as_str).unwrap_or(""))
+        );
+    }
     format!(
         "{}\n{}\n\n{} {}\n\n{} {}\n{} {}",
         tr("Application path:"),
@@ -103,6 +127,10 @@ pub(super) fn content(
         text.push_str("\n\n");
         text.push_str(&details(prompt, &tr));
     }
+    if prompt.kind == PromptKind::FullAccess {
+        text.push_str(&format!("\n\n{}\n\n{}", tr(FULL_WARNING), tr(FULL_CHOICES)));
+        return text;
+    }
     text.push_str(&format!("\n\n{}\n\n{}",
         tr("This program runs with your account's permissions. Only allow programs you trust."),
         tr("Allow once permits this launch. Always allow remembers this plugin and file until their content changes. Deny blocks all native helpers for this plugin for this session.")));
@@ -127,11 +155,13 @@ pub(super) fn draw(
     let narrow = w < 480.0;
     ui.panel(r);
     let mut title_size = if narrow { 14.0 } else { 21.0 };
-    while title_size > 10.0 && ui.width("Plugin process permission", title_size, Weight::Bold) > r.w - 40.0 {
+    while title_size > 10.0
+        && ui.width(&omsi_ui::tr(title(prompt)), title_size, Weight::Bold) > r.w - 40.0
+    {
         title_size -= 0.5;
     }
     ui.text(
-        "Plugin process permission",
+        title(prompt),
         Vec2::new(r.x + 20.0, r.y + 32.0),
         title_size,
         Weight::Bold,

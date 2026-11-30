@@ -290,9 +290,14 @@ const ALPHA_REF: f32 = 128.5 / 255.0;
 // level, which keeps a marking's contrast while it is a pixel wide.
 override ROAD_MIP_BIAS: f32 = 0.0;
 /// The bias of a surface draw: roads, their painted lines and the decals on them
-/// (`surface_instance_code` 0.9 to 1.5), not the terrain's painted ground layers below them.
-fn road_mip_bias(surface_code: f32) -> f32 {
-    return select(0.0, ROAD_MIP_BIAS, surface_code > 0.9 && surface_code < 1.5);
+/// (`surface_instance_code` 0.9 to 1.5). Terrain materials are drawn as surface instances too
+/// (`[terrainmapping]`), but sample the ground's texture, so they keep the setting's filtering.
+fn road_mip_bias(surface_code: f32, terrain: bool) -> f32 {
+    return select(
+        0.0,
+        ROAD_MIP_BIAS,
+        surface_code > 0.9 && surface_code < 1.5 && !terrain,
+    );
 }
 
 @group(1) @binding(0) var t_diffuse: texture_2d<f32>;
