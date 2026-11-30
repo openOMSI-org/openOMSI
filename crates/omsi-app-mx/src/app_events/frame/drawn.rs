@@ -74,6 +74,32 @@ impl App {
                     r,
                     scene,
                 );
+                let textures = |all| {
+                    hub.visuals
+                        .borrow_mut()
+                        .texture_changes(all)
+                        .into_iter()
+                        .map(|(k, t)| (k, t.map(|(t, _)| scene_picture(t))))
+                        .collect()
+                };
+                self.gfx.plugin_meshes.sync_textures(textures, r, scene);
+                let meshes = |all| {
+                    hub.meshes
+                        .borrow_mut()
+                        .changes(all)
+                        .into_iter()
+                        .map(|(k, m)| {
+                            let owner = k.0;
+                            (k, m.map(|m| scene_mesh(owner, m)))
+                        })
+                        .collect()
+                };
+                self.gfx.plugin_meshes.sync(
+                    meshes,
+                    self.player.as_ref().map(|p| &p.vehicle),
+                    r,
+                    scene,
+                );
             }
         }
         self.player_back_to_sim_pose(sim);
@@ -81,6 +107,45 @@ impl App {
 }
 
 /// A plugin's cable as the scene draws it.
+/// A plugin's mesh as the scene draws it.
+fn scene_mesh(
+    owner: u64,
+    m: omsi_plugin::api::meshes::PluginMesh,
+) -> omsi_scene::plugin_meshes::Mesh {
+    omsi_scene::plugin_meshes::Mesh {
+        on_bus: m.frame == omsi_plugin::api::meshes::MeshFrame::Bus,
+        positions: m.positions,
+        normals: m.normals,
+        uvs: m.uvs,
+        indices: m.indices,
+        color: m.color,
+        origin: m.origin,
+        rotation: m.rotation,
+        two_sided: m.two_sided,
+        texture: m.texture.map(|t| (owner, t)),
+    }
+}
+
+/// A plugin's texture's picture as the scene uploads it.
+fn scene_picture(
+    t: omsi_plugin::api::visuals::TextureSource,
+) -> omsi_scene::plugin_meshes::Picture {
+    use omsi_plugin::api::visuals::TextureSource;
+    match t {
+        TextureSource::File(p) => omsi_scene::plugin_meshes::Picture::File(p),
+        TextureSource::Pixels {
+            width,
+            height,
+            rgba,
+        } => omsi_scene::plugin_meshes::Picture::Pixels(omsi_texture::Image {
+            width,
+            height,
+            rgba,
+            has_alpha: true,
+        }),
+    }
+}
+
 fn scene_cable(c: omsi_plugin::api::cables::Cable) -> omsi_scene::plugin_cables::Cable {
     omsi_scene::plugin_cables::Cable {
         on_bus: c.frame == omsi_plugin::api::cables::CableFrame::Bus,

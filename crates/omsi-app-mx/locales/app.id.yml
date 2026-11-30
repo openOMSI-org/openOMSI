@@ -2984,4 +2984,15 @@
 "Automatic announcements are off.": "Pengumuman otomatis nonaktif."
 "Draw other players' buses in less detail when far away": "Gambar bus pemain lain dengan detail lebih rendah saat jauh"
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Multiplayer: di atas 120 m dan di bawah 20 FPS, bus pemain lain tetap mempertahankan bodinya tetapi tanpa pengemudi dan layar tujuan; kembali utuh di atas 26 FPS"
+"All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Getaran benturan"
+"Plugin full access": "Akses penuh plugin"
+"Plugin {plugin} asks for full access to this computer and to the game.": "Plugin {plugin} meminta akses penuh ke komputer ini dan ke game."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Dengan akses penuh, plugin keluar dari sandbox: plugin dapat membaca dan mengubah setiap file akun Anda, memakai jaringan, menjalankan program, dan mengubah apa pun di game. Izinkan hanya plugin yang Anda percayai seperti program yang Anda pasang."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Izinkan sekali memberi akses penuh sampai game berakhir. Selalu izinkan mengingatnya sampai kode plugin berubah. Tolak membiarkan plugin tetap di sandbox selama sesi ini."
+"Code fingerprint:": "Sidik jari kode:"
+
+"AI horn patience":
+  id: "Kesabaran klakson AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
+  id: "Berapa lama pengemudi AI menunggu sebelum membunyikan klakson ke kendaraan yang berhenti di depannya, dan jeda antar klakson berikutnya; 100% adalah waktu asli"

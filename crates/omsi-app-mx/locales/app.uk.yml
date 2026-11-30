@@ -3383,4 +3383,15 @@
 "Automatic announcements are off.": "Автоматичні оголошення вимкнено."
 "Draw other players' buses in less detail when far away": "Менше деталей в автобусах інших гравців здалеку"
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Мережева гра: далі 120 м та при FPS нижче 20 автобуси інших гравців зберігають кузов, але приховують водіїв і покажчики маршруту; при понад 26 кадр/с деталі повертаються"
+"All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Вібрація від ударів"
+"Plugin full access": "Повний доступ плагіна"
+"Plugin {plugin} asks for full access to this computer and to the game.": "Плагін {plugin} запитує повний доступ до цього комп'ютера і до гри."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "З повним доступом плагін виходить із пісочниці: він може читати й змінювати будь-які файли вашого облікового запису, користуватися мережею, запускати програми й змінювати в грі що завгодно. Дозволяйте лише плагінам, яким довіряєте так само, як програмі, що встановлюєте."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Дозволити один раз дає повний доступ до виходу з гри. Дозволяти завжди запам'ятовує його, доки код плагіна не зміниться. Заборонити залишає плагін у пісочниці на цей сеанс."
+"Code fingerprint:": "Відбиток коду:"
+
+"AI horn patience":
+  uk: "Терпіння клаксона ШІ"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
+  uk: "Скільки водії ШІ чекають перед тим, як посигналити машині, що стоїть попереду, та між повторними сигналами; 100% — початковий час"
