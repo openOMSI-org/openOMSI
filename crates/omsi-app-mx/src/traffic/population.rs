@@ -1168,3 +1168,52 @@ mod ai_plate_tests {
         assert_eq!(v.str_var("plate_shown"), "");
     }
 }
+
+impl Traffic {
+    /// A car a plugin asks for (`traffic.spawn`): on the street lane nearest `at`, of a type
+    /// the random traffic draws from whose file names `model` (any of them without), at
+    /// about `speed` km/h. Its id, or None without a lane or a type.
+    pub(crate) fn plugin_spawn(
+        &mut self,
+        world: &World,
+        at: glam::DVec3,
+        model: Option<&str>,
+        speed: Option<f32>,
+    ) -> Option<u64> {
+        let (lane, s, _) = self
+            .net
+            .nearest_lane(at, omsi_sim::traffic::LaneKind::Street)?;
+        let sets = self.random_sets();
+        let pick = match model {
+            Some(m) => {
+                let m = m.to_ascii_lowercase().replace('\\', "/");
+                sets.into_iter().find(|(t, _)| {
+                    t.def
+                        .path
+                        .to_string_lossy()
+                        .to_ascii_lowercase()
+                        .replace('\\', "/")
+                        .contains(&m)
+                })?
+            }
+            None => {
+                let i = (self.rand() as usize) % sets.len().max(1);
+                sets.into_iter().nth(i)?
+            }
+        };
+        let seed = self.rand();
+        Some(self.create_car(
+            world,
+            at,
+            omsi_sim::traffic::LaneKind::Street,
+            lane,
+            s,
+            pick.0,
+            seed,
+            Some(pick.1),
+            None,
+            speed.map(|k| k / 3.6),
+            None,
+        ))
+    }
+}

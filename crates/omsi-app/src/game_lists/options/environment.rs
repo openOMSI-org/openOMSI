@@ -66,12 +66,6 @@ pub(super) fn option_set_environment(
             });
             None
         }
-        "brightness" => {
-            let mut c = custom_state(app);
-            c.brightness = v;
-            app.set_custom_weather(c);
-            None
-        }
         "humidity" => {
             let mut c = custom_state(app);
             c.humidity = v;

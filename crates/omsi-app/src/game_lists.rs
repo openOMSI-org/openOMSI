@@ -1229,7 +1229,14 @@ fn plate_rows(app: &App) -> Vec<(String, String)> {
     let tr = |t: &str| omsi_ui::tr(t).into_owned();
     let mut out = Vec::new();
     if let Some(w) = app.world.as_deref() {
+        let mut seen_blank = false;
         for reg in w.registrations() {
+            if reg.is_empty() {
+                if seen_blank {
+                    continue;
+                }
+                seen_blank = true;
+            }
             out.push((
                 if reg.is_empty() {
                     tr("Blank plate")
@@ -1941,7 +1948,15 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         ListKind::Streets => show_street(app, arg),
         ListKind::Numbers => {
             if let (Some((n, reg)), Some(p)) = (arg.split_once('\u{1}'), app.player.as_mut()) {
-                set_identity_to_player_vehicle(p, n, (!reg.is_empty()).then_some(reg));
+                if reg.is_empty() {
+                    if !n.is_empty() {
+                        if let Some(i) = p.vehicle.ty.program.str_var("number") {
+                            p.vehicle.state.str_vars[i as usize] = n.to_string();
+                        }
+                    }
+                } else {
+                    set_identity_to_player_vehicle(p, n, Some(reg));
+                }
                 app.service_msg = Some((
                     omsi_ui::i18n::tr_fill("Fleet number {n}", &[("{n}", &n)]),
                     3.0,

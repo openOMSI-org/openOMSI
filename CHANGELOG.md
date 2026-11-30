@@ -8,6 +8,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Brightness lives in the Graphics settings**: it is one player preference for every map and
+  weather instead of a value in World options and custom weather, which had to be set again and
+  again. The old `br=` in custom weather is still read and written, but no longer changes the
+  light
+  ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
@@ -19,6 +24,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI
   ([#1751](https://github.com/openOMSI-org/openOMSI/issues/1751)).
+- **AI cars no longer stand in the middle of a junction at a map's short stop-line stub**: a
+  second stop line of a crossing object only holds a car when there is room to drive up to it,
+  so a stub of a fraction of a metre tagged with another movement's light no longer stops
+  every car that came in on green for the other light's red (the Tai Po junction of New
+  Territories East v2).
+- **A mod's own lights show in Vanilla and Vanilla+ too**: a material with `[matl_glow]` or
+  `[matl_emissive]` (a lamp, an LED, a display a mod lights itself) stayed dark outside Enhanced,
+  and a `[matl_basecolor]` was left out, so such parts were the wrong colour. Vanilla and Vanilla+
+  now lay the material's own light on as a light map (at its full colour, without Enhanced's
+  glow) and take the base colour. Stock content has none of these keywords and looks as before.
 - **Vertical kerbs no longer push the ground up through the road**: where a spline profile has a
   kerb face straight up and down (two profile points at the same x), the fitted ground along it
   could take the pavement's height and show as grass spikes on the carriageway, mostly in bends;
@@ -37,7 +52,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the driver's, in the computer's RAM, and a long drive on a complex map could run it out
   ("out of memory for a command buffer: ERROR_OUT_OF_HOST_MEMORY",
   [#4263](https://github.com/openOMSI-org/openOMSI/issues/4263)).
->>>>>>> origin/main
 - **A windscreen's wiper field no longer shows its own dirt beside the road dirt**: with road
   dirt on the vehicles, a bus whose wiper field carries a `Dirt_Wiped` overlay showed that
   overlay as a sharp hazy patch on dry glass; it is hidden like the `Dirt_Norm` ones
