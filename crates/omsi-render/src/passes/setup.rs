@@ -887,7 +887,7 @@ impl Renderer {
         let probe_redraw = enhanced
             && (lead_view || self.sky.sky_state.is_none())
             && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
-        self.vehicle_dirt_for_view(lighting, ro, enhanced, lead_view);
+        self.vehicle_dirt_for_view(lighting, ro, enhanced);
         (vp_mat, cu, probe_redraw)
     }
 }

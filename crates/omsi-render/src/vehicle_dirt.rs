@@ -22,12 +22,20 @@ pub const DIRT_VEHICLES_CLASSIC: usize = 8;
 pub(crate) const DIRT_ROWS: usize = 8;
 
 /// The renderer's road dirt: the bodies the scene handed over for the next frames, nearest
-/// first (`Renderer::set_vehicle_dirt`), and whether the window's picture is a classic one
-/// (Vanilla, Vanilla+: fewer bodies take it, `Renderer::vehicle_dirt_room`).
+/// first (`Renderer::set_vehicle_dirt`).
 #[derive(Default)]
 pub(crate) struct DirtState {
     pub(crate) list: std::cell::RefCell<Vec<VehicleDirt>>,
-    classic: std::cell::Cell<bool>,
+}
+
+/// How many bodies a picture lays road dirt on: `DIRT_VEHICLES` in the enhanced one,
+/// `DIRT_VEHICLES_CLASSIC` in Vanilla and Vanilla+.
+pub(crate) fn dirt_room(enhanced: bool) -> usize {
+    if enhanced {
+        DIRT_VEHICLES
+    } else {
+        DIRT_VEHICLES_CLASSIC
+    }
 }
 
 /// One vehicle's road dirt as the picture lays it out.
@@ -131,32 +139,25 @@ impl Renderer {
 
     /// How many bodies the picture lays road dirt on (`DIRT_VEHICLES`, or
     /// `DIRT_VEHICLES_CLASSIC` while the window's picture is a classic one): the scene hands
-    /// over the nearest that many (`omsi_scene::road_dirt::frame`).
+    /// over the nearest that many (`omsi_scene::road_dirt::frame`). It goes by the picture
+    /// the window is set to now, as the frame about to be drawn does (`frame_uniforms`),
+    /// not by what the last frame drew: on the first Vanilla frame, or the one after a
+    /// switch, the scene got the other picture's room.
     pub fn vehicle_dirt_room(&self) -> usize {
-        if self.vehicle_dirt.classic.get() {
-            DIRT_VEHICLES_CLASSIC
-        } else {
-            DIRT_VEHICLES
-        }
+        dirt_room(
+            !self.options.no_enhanced
+                && self.hdr_pass.is_some()
+                && !omsi_cfg::flags::OMSI_NO_ENHANCED.is_set(),
+        )
     }
 
     /// One view's road dirt (`frame_uniforms`): the classic pictures lay it too
     /// (`road_dirt_of`), so each plain view writes the enhanced uniform's dirt rows alone - a
     /// mirror as well, which has no lead view and otherwise read the rows (and their origin)
-    /// the last frame left. The window's own view (`lead`) says whether the picture is a
-    /// classic one, and so how many bodies the scene hands over (`vehicle_dirt_room`).
-    pub(crate) fn vehicle_dirt_for_view(
-        &self,
-        lighting: &Lighting,
-        ro: DVec3,
-        enhanced: bool,
-        lead: bool,
-    ) {
+    /// the last frame left.
+    pub(crate) fn vehicle_dirt_for_view(&self, lighting: &Lighting, ro: DVec3, enhanced: bool) {
         if !enhanced {
             self.write_vehicle_dirt(lighting, ro);
-        }
-        if lead {
-            self.vehicle_dirt.classic.set(!enhanced);
         }
     }
 
@@ -222,6 +223,15 @@ mod tests {
             crate::shaders::SCENE.contains("road_dirt_of(in.world, n, dirt_pane, DIRT_CLASSIC)")
         );
         assert!(DIRT_VEHICLES_CLASSIC < DIRT_VEHICLES);
+    }
+
+    /// The room goes by the picture asked for, the same for every frame of it: the scene
+    /// hands over its list before the view that draws it (it was read from what the last
+    /// frame drew, the other picture's room on the first frame after a switch).
+    #[test]
+    fn the_room_follows_the_picture_asked_for() {
+        assert_eq!(dirt_room(true), DIRT_VEHICLES);
+        assert_eq!(dirt_room(false), DIRT_VEHICLES_CLASSIC);
     }
 
     #[test]
