@@ -73,6 +73,10 @@ pub struct ServerCfg {
     /// Only these buses may be driven on the server (vehicle files, empty: every bus the
     /// server has installed).
     pub vehicles: Vec<String>,
+    /// Plugins of the openOMSI plugin catalog the server suggests to its players (catalog
+    /// ids). Only named: the players' launchers install them from the catalog if the player
+    /// chooses to, and the server never sends any code.
+    pub plugins: Vec<String>,
     /// `GET /players` on the web port tells who drives what and where (for a web map).
     pub share_positions: bool,
     /// A player whose bus the server lacks sends it, and the server passes it on to the
@@ -223,6 +227,11 @@ metar_station =
 # Vehicles/MAN_SD200/MAN_SD77.bus; empty: every bus installed on the server). The players'
 # vehicle menu offers only these, and a player who drives another bus is sent away
 vehicles =
+
+# plugins of the openOMSI plugin catalog this server suggests, by their catalog ids,
+# separated by ; (e.g. speed-warning). Players see them before they join and may install
+# them from the catalog; nobody has to, and the server never sends any plugin code itself
+plugins =
 
 # tell anyone who asks the web port (GET /players) the players' names, buses, lines and
 # positions - for a live map of the server on a website; tell your players when it is on
@@ -390,6 +399,7 @@ impl ServerCfg {
             metar_sync: flag("metar_sync", false),
             metar_station: kv.get("metar_station").map(|v| v.chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()).unwrap_or_default(),
             vehicles: parse_vehicles(kv.get("vehicles").map(String::as_str).unwrap_or_default()),
+            plugins: parse_plugins(kv.get("plugins").map(String::as_str).unwrap_or_default()),
             share_positions: flag("share_positions", false),
             accept_uploads: flag("accept_uploads", true),
             uploads_keep_days: num("uploads_keep_days", 30).clamp(1, 3650) as u64,
@@ -627,6 +637,12 @@ impl AiLimits {
 /// duty file (a new line a bus, #1464): bus files such as `Vehicles/MAN_SD200/MAN_SD77.bus`,
 /// written with backslashes or slashes, each one once and in the order given. A bus is named
 /// either as its file or as its folder (`Vehicles/MAN_SD200`, `MAN_SD200`): `allows` takes both.
+/// The catalog ids of `plugins =`: lower-case letters, digits, `.`, `_` and `-`, at most 64
+/// characters each and 16 in all (anything else is left out).
+pub fn parse_plugins(text: &str) -> Vec<String> {
+    omsi_net::ws::clean_plugin_ids(text.split([';', ',', '\n']))
+}
+
 pub fn parse_vehicles(text: &str) -> Vec<String> {
     let mut list: Vec<String> = Vec::new();
     for part in text.split([';', ',', '\n']) {
