@@ -475,6 +475,72 @@ impl VehicleHost {
         self.external_ai_clock = true;
     }
 
+    /// Apply one system variable, including the weather's wind: only the AI snapshot paths
+    /// call this, never a script's `(S.S.x)` store. This is an inherent method, not a `Host`
+    /// method: scripts reach the writes through `Host::set_sys_var`, which filters the wind.
+    pub fn assign_sys_var(&mut self, v: SysVar, value: f32) {
+        if !value.is_finite() {
+            return;
+        }
+        match v {
+            SysVar::Timegap => self.clock.timegap = value,
+            SysVar::GetTime => self.clock.run_time = value as f64,
+            SysVar::NoSound => self.no_sound = value,
+            SysVar::Pause => self.clock.paused = value > 0.5,
+            SysVar::Time => {
+                self.clock.time = (value as f64).rem_euclid(86400.0);
+                self.time_written = Some(self.clock.time);
+            }
+            SysVar::Day | SysVar::Month | SysVar::Year => {
+                let (d, m) = self.clock.day_month();
+                let (y, m, d) = match v {
+                    SysVar::Day => (self.clock.year, m, value as i32),
+                    SysVar::Month => (self.clock.year, value as i32, d),
+                    _ => (value as i32, m, d),
+                };
+                self.clock.set_date(y, m, d);
+            }
+            SysVar::DayOfYear => {
+                self.clock.day_of_year =
+                    (value as i32).clamp(1, crate::clock::days_in_year(self.clock.year))
+            }
+            SysVar::MouseX => self.mouse.0 = value,
+            SysVar::MouseY => self.mouse.1 = value,
+            SysVar::PrecipType => self.precip_type = value,
+            SysVar::PrecipRate => self.precip_rate = value,
+            SysVar::CollPosX => self.coll_pos[0] = value,
+            SysVar::CollPosY => self.coll_pos[1] = value,
+            SysVar::CollPosZ => self.coll_pos[2] = value,
+            SysVar::CollEnergy => self.coll_energy = value,
+            SysVar::WeatherTemperature => self.temperature = value,
+            SysVar::WeatherAbsHum => self.abs_humidity = value,
+            SysVar::WearLifespan => self.wear_lifespan = value,
+            SysVar::AutoClutch => self.auto_clutch = value,
+            SysVar::SunAlt => self.sun_alt = value,
+            SysVar::WindSpd => {
+                let spd = (value / 3.6).max(0.0);
+                let dir = self.wind.truncate();
+                let unit = if dir.length_squared() > 1e-8 {
+                    dir.normalize()
+                } else {
+                    glam::Vec2::new(0.0, -1.0)
+                };
+                self.wind = (unit * spd).extend(self.wind.z);
+            }
+            // The reader uses `x.atan2(y)`, so the axes are positive here. Negating them
+            // made every applied AI wind direction the opposite of the one sent.
+            SysVar::WindDir => {
+                let spd = self.wind.truncate().length();
+                let rad = value.to_radians();
+                self.wind = glam::Vec3::new(rad.sin() * spd, rad.cos() * spd, self.wind.z);
+            }
+            // Derived from `sun_alt`, which is authoritative: the app refreshes it every
+            // frame and sends it in the same snapshot. Writing a clamped, lossy sine back
+            // would corrupt night altitudes and round-trip even daytime values.
+            SysVar::DirectionalLight => {}
+        }
+    }
+
     fn read_sys_var(&self, v: SysVar) -> f32 {
         match v {
             SysVar::Timegap => self.clock.timegap,
@@ -663,71 +729,6 @@ impl Host for VehicleHost {
             return;
         }
         self.assign_sys_var(v, value);
-    }
-
-    /// Apply one system variable, including the weather's wind: only the AI snapshot paths
-    /// call this, never a script's `(S.S.x)` store.
-    fn assign_sys_var(&mut self, v: SysVar, value: f32) {
-        if !value.is_finite() {
-            return;
-        }
-        match v {
-            SysVar::Timegap => self.clock.timegap = value,
-            SysVar::GetTime => self.clock.run_time = value as f64,
-            SysVar::NoSound => self.no_sound = value,
-            SysVar::Pause => self.clock.paused = value > 0.5,
-            SysVar::Time => {
-                self.clock.time = (value as f64).rem_euclid(86400.0);
-                self.time_written = Some(self.clock.time);
-            }
-            SysVar::Day | SysVar::Month | SysVar::Year => {
-                let (d, m) = self.clock.day_month();
-                let (y, m, d) = match v {
-                    SysVar::Day => (self.clock.year, m, value as i32),
-                    SysVar::Month => (self.clock.year, value as i32, d),
-                    _ => (value as i32, m, d),
-                };
-                self.clock.set_date(y, m, d);
-            }
-            SysVar::DayOfYear => {
-                self.clock.day_of_year =
-                    (value as i32).clamp(1, crate::clock::days_in_year(self.clock.year))
-            }
-            SysVar::MouseX => self.mouse.0 = value,
-            SysVar::MouseY => self.mouse.1 = value,
-            SysVar::PrecipType => self.precip_type = value,
-            SysVar::PrecipRate => self.precip_rate = value,
-            SysVar::CollPosX => self.coll_pos[0] = value,
-            SysVar::CollPosY => self.coll_pos[1] = value,
-            SysVar::CollPosZ => self.coll_pos[2] = value,
-            SysVar::CollEnergy => self.coll_energy = value,
-            SysVar::WeatherTemperature => self.temperature = value,
-            SysVar::WeatherAbsHum => self.abs_humidity = value,
-            SysVar::WearLifespan => self.wear_lifespan = value,
-            SysVar::AutoClutch => self.auto_clutch = value,
-            SysVar::SunAlt => self.sun_alt = value,
-            SysVar::WindSpd => {
-                let spd = (value / 3.6).max(0.0);
-                let dir = self.wind.truncate();
-                let unit = if dir.length_squared() > 1e-8 {
-                    dir.normalize()
-                } else {
-                    glam::Vec2::new(0.0, -1.0)
-                };
-                self.wind = (unit * spd).extend(self.wind.z);
-            }
-            // The reader uses `x.atan2(y)`, so the axes are positive here. Negating them
-            // made every applied AI wind direction the opposite of the one sent.
-            SysVar::WindDir => {
-                let spd = self.wind.truncate().length();
-                let rad = value.to_radians();
-                self.wind = glam::Vec3::new(rad.sin() * spd, rad.cos() * spd, self.wind.z);
-            }
-            // Derived from `sun_alt`, which is authoritative: the app refreshes it every
-            // frame and sends it in the same snapshot. Writing a clamped, lossy sine back
-            // would corrupt night altitudes and round-trip even daytime values.
-            SysVar::DirectionalLight => {}
-        }
     }
 
     fn callback(&mut self, name: &str, id: NameId, stacks: &mut Stacks, state: &mut State) {
