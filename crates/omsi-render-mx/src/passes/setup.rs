@@ -862,10 +862,15 @@ impl Renderer {
         let probe_redraw = enhanced
             && (lead_view || self.sky.sky_state.is_none())
             && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
-        // the classic pictures lay the vehicles' road dirt too (`road_dirt`): their frame writes
-        // the enhanced uniform's dirt rows alone
-        if !enhanced && lead_view {
+        // the classic pictures lay the vehicles' road dirt too (`road_dirt`): each plain view
+        // writes the enhanced uniform's dirt rows alone - a mirror as well, which has no lead
+        // view and otherwise read the rows (and their origin) the last frame left. The window's
+        // picture says how many bodies the scene hands over (`vehicle_dirt_room`).
+        if !enhanced {
             self.write_vehicle_dirt(lighting, ro);
+        }
+        if lead_view {
+            self.dirt_classic.set(!enhanced);
         }
         (vp_mat, cu, probe_redraw)
     }

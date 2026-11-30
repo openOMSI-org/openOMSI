@@ -133,14 +133,15 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         albedo = albedo * (1.0 + (nz - 0.5) * 0.42 * k);
     }
     // the road dirt on a vehicle's outside (#1386, the `procedural_dirt` setting,
-    // enhanced/03_surface.wgsl `road_dirt`): laid over the texture before the light, as in
-    // the enhanced picture; it takes the shine off what it covers unless it is wet, and a
-    // pane dirtied loses its view through it (not on a `[matl_nodirt]` slot: bit 32)
+    // enhanced/03_surface.wgsl `road_dirt_of`, the nearest `DIRT_CLASSIC` bodies): laid over
+    // the texture before the light, as in the enhanced picture; it takes the shine off what
+    // it covers unless it is wet, and a pane dirtied loses its view through it (not on a
+    // `[matl_nodirt]` slot: bit 32)
     var dirt = vec4<f32>(0.0);
     let dirt_pane = mode > 1.5 && material.emissive.w > 0.5 && material.flags.x < 0.5;
     dirt_wet = 0.0;
     if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && material.extra.x < 0.5 && (u32(material.params2.w + 0.5) & 32u) == 0u) {
-        dirt = road_dirt(in.world, n, dirt_pane);
+        dirt = road_dirt_of(in.world, n, dirt_pane, DIRT_CLASSIC);
         albedo = mix(albedo, dirt.rgb, dirt.a);
     }
     // (how much of the surface's own highlight and reflection is left)

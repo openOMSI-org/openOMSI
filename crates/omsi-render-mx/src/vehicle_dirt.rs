@@ -14,6 +14,10 @@ use glam::{DVec3, Vec3};
 /// only, as `omsi_scene::road_dirt` lists them); the vehicles past them keep their own dirt
 /// overlays.
 pub const DIRT_VEHICLES: usize = 64;
+/// How many bodies carry it in a classic picture (Vanilla, Vanilla+; the shader's
+/// `DIRT_CLASSIC`): its shader looks for the body round every vehicle fragment, so the list
+/// is kept short there; the vehicles past them keep their own dirt overlays.
+pub const DIRT_VEHICLES_CLASSIC: usize = 8;
 /// The uniform's vectors per vehicle (see `VehicleDirt::pack`).
 pub(crate) const DIRT_ROWS: usize = 8;
 
@@ -116,8 +120,20 @@ impl Renderer {
         d.extend_from_slice(list);
     }
 
-    /// A classic frame's road dirt (Vanilla, Vanilla+): the enhanced uniform's dirt rows,
-    /// which the vanilla shader reads; the rest of the uniform is the enhanced picture's.
+    /// How many bodies the picture lays road dirt on (`DIRT_VEHICLES`, or
+    /// `DIRT_VEHICLES_CLASSIC` while the window's picture is a classic one): the scene hands
+    /// over the nearest that many (`omsi_scene::road_dirt::frame`).
+    pub fn vehicle_dirt_room(&self) -> usize {
+        if self.dirt_classic.get() {
+            DIRT_VEHICLES_CLASSIC
+        } else {
+            DIRT_VEHICLES
+        }
+    }
+
+    /// A plain view's road dirt (Vanilla, Vanilla+, and a mirror's plain picture): the
+    /// enhanced uniform's dirt rows, which the vanilla shader reads (the first
+    /// `DIRT_VEHICLES_CLASSIC` of them); the rest of the uniform is the enhanced picture's.
     pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
         let (n, rows) = pack_all(&self.vehicle_dirt.borrow(), ro, dirt_weather(lighting));
         let mut bytes = Vec::with_capacity(16 * (1 + rows.len()));
@@ -169,6 +185,16 @@ mod tests {
         l.snowfall = 0.0;
         l.air_temp = -1.0;
         assert_eq!(dirt_weather(&l)[2], 0.5);
+    }
+
+    #[test]
+    fn the_classic_shader_looks_through_the_nearest_bodies_alone() {
+        let cap = format!("const DIRT_CLASSIC: i32 = {DIRT_VEHICLES_CLASSIC};");
+        assert!(crate::shaders::ENHANCED.contains(&cap), "{cap}");
+        assert!(
+            crate::shaders::SCENE.contains("road_dirt_of(in.world, n, dirt_pane, DIRT_CLASSIC)")
+        );
+        assert!(DIRT_VEHICLES_CLASSIC < DIRT_VEHICLES);
     }
 
     #[test]
