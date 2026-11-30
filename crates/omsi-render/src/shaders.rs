@@ -397,6 +397,7 @@ mod tests {
     /// ignores, so the classic shader can stop at the first of them.
     /// And #3472: a light-mapped surface keeps ADDSMOOTH's night factor, only a display
     /// takes the display's lift.
+    /// And wind deformation for overhead wires in the scene and shadow passes.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -405,7 +406,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (165380, 8187338106408062125));
+        assert_eq!((scene.len(), fnv1a(&scene)), (166305, 17142492251256644099));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (146221, 270789966413086859)
