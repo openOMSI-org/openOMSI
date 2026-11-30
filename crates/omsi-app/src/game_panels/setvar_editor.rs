@@ -167,15 +167,6 @@ pub(crate) fn open(app: &mut crate::App) {
     app.menus.game_panels.setvars = Some(SetvarEditor::new(app));
 }
 
-/// The tabs count from one; the editor's list counts from zero.
-fn tab_index(value: &Value) -> Option<usize> {
-    match value {
-        Value::Int(n) if *n > 0 => Some((*n - 1) as usize),
-        Value::Num(n) if *n >= 1.0 => Some((*n - 1.0) as usize),
-        _ => None,
-    }
-}
-
 /// A field was edited: keep its text and, when it is a number, set it on the bus now.
 pub(crate) fn change(app: &mut crate::App, id: &str, value: &Value) {
     match id {
@@ -195,7 +186,7 @@ pub(crate) fn change(app: &mut crate::App, id: &str, value: &Value) {
                 .game_panels
                 .setvars
                 .as_mut()
-                .and_then(|e| e.state.choose(tab_index(value)));
+                .and_then(|e| e.state.choose(omsi_plugin::ui::tab_index(value)));
             if let Some(preset) = preset {
                 for (name, value) in &preset.vars {
                     set_on_bus(app, name, value);
