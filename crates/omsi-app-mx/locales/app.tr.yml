@@ -3317,3 +3317,13 @@
 "Door 7": "Kapı 7"
 "Door 8": "Kapı 8"
 "Door 9": "Kapı 9"
+
+"Plugin full access": "Eklentinin tam erişimi"
+
+"Plugin {plugin} asks for full access to this computer and to the game.": "{plugin} eklentisi bu bilgisayara ve oyuna tam erişim istiyor."
+
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Tam erişimle bir eklenti korumalı alandan çıkar: hesabınızdaki her dosyayı okuyup değiştirebilir, ağı kullanabilir, program çalıştırabilir ve oyundaki her şeyi değiştirebilir. Yalnızca kurduğunuz bir program kadar güvendiğiniz eklentilere izin verin."
+
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Bir kez izin ver oyun bitene kadar tam erişim verir. Her zaman izin ver, eklentinin kodu değişene kadar bunu hatırlar. Reddet, eklentiyi bu oturum boyunca korumalı alanda tutar."
+
+"Code fingerprint:": "Kod parmak izi:"

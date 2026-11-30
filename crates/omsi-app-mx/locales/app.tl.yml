@@ -3011,3 +3011,13 @@
 "Door 7": "Pinto 7"
 "Door 8": "Pinto 8"
 "Door 9": "Pinto 9"
+
+"Plugin full access": "Buong access ng plugin"
+
+"Plugin {plugin} asks for full access to this computer and to the game.": "Humihingi ang plugin na {plugin} ng buong access sa computer na ito at sa laro."
+
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Sa buong access, lumalabas ang plugin sa sandbox: mababasa at mababago nito ang bawat file ng iyong account, magagamit ang network, makapagpapatakbo ng mga programa at mababago ang kahit ano sa laro. Payagan lang ang mga plugin na pinagkakatiwalaan mo gaya ng programang ini-install mo."
+
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Ang Payagan nang isang beses ay nagbibigay ng buong access hanggang matapos ang laro. Tinatandaan ito ng Palaging payagan hanggang magbago ang code ng plugin. Pinananatili ng Tanggihan ang plugin sa sandbox para sa session na ito."
+
+"Code fingerprint:": "Fingerprint ng code:"

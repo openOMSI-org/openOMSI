@@ -3569,3 +3569,13 @@
 "Door 7": "Drzwi 7"
 "Door 8": "Drzwi 8"
 "Door 9": "Drzwi 9"
+
+"Plugin full access": "Pełny dostęp wtyczki"
+
+"Plugin {plugin} asks for full access to this computer and to the game.": "Wtyczka {plugin} prosi o pełny dostęp do tego komputera i do gry."
+
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Z pełnym dostępem wtyczka opuszcza piaskownicę: może czytać i zmieniać każdy plik Twojego konta, korzystać z sieci, uruchamiać programy i zmieniać wszystko w grze. Zezwalaj tylko wtyczkom, którym ufasz tak jak instalowanemu programowi."
+
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Zezwól raz daje pełny dostęp do końca gry. Zawsze zezwalaj zapamiętuje to, dopóki kod wtyczki się nie zmieni. Odmów zostawia wtyczkę w piaskownicy na tę sesję."
+
+"Code fingerprint:": "Odcisk kodu:"

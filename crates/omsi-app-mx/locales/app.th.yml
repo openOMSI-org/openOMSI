@@ -3012,3 +3012,13 @@
 "Door 7": "ประตู 7"
 "Door 8": "ประตู 8"
 "Door 9": "ประตู 9"
+
+"Plugin full access": "สิทธิ์เข้าถึงเต็มรูปแบบของปลั๊กอิน"
+
+"Plugin {plugin} asks for full access to this computer and to the game.": "ปลั๊กอิน {plugin} ขอสิทธิ์เข้าถึงเต็มรูปแบบต่อคอมพิวเตอร์เครื่องนี้และเกม"
+
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "เมื่อมีสิทธิ์เข้าถึงเต็มรูปแบบ ปลั๊กอินจะออกจากแซนด์บ็อกซ์: สามารถอ่านและแก้ไขทุกไฟล์ในบัญชีของคุณ ใช้เครือข่าย เรียกใช้โปรแกรม และเปลี่ยนแปลงทุกอย่างในเกม อนุญาตเฉพาะปลั๊กอินที่คุณไว้ใจเท่ากับโปรแกรมที่คุณติดตั้ง"
+
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "อนุญาตครั้งเดียวให้สิทธิ์เข้าถึงเต็มรูปแบบจนกว่าเกมจะจบ อนุญาตเสมอจะจำไว้จนกว่าโค้ดของปลั๊กอินจะเปลี่ยน ปฏิเสธจะเก็บปลั๊กอินไว้ในแซนด์บ็อกซ์สำหรับเซสชันนี้"
+
+"Code fingerprint:": "ลายนิ้วมือโค้ด:"
