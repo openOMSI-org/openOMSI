@@ -166,6 +166,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.md) and
 [Weather and seasons](WEATHER.md) for the features themselves.
 
+| `OMSI_STEAM_TRACE` | flag | Print Steam networking packets to stderr. |
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_LAN_IP` | `a.b.c.d[,e.f.g.h]` | LAN addresses to offer first, when the detection gets them wrong. |
