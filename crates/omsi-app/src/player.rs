@@ -316,6 +316,8 @@ pub(crate) struct Player {
     pub(crate) trolley_view: Option<Box<omsi_scene::trolley_view::TrolleyView>>,
     /// The sparks of a rail vehicle's pantograph (see `omsi_scene::arc_fx`).
     pub(crate) panto_fx: omsi_scene::arc_fx::ArcFx,
+    /// Pedals and steering a plugin holds (`bus.hold_controls`), and the seconds left.
+    pub(crate) plugin_hold: Option<(omsi_plugin::HeldControls, f32)>,
     pub(crate) trolley_sound: omsi_audio::trolley::TrolleySound,
     /// The stop announcements the game presses the IBIS on for (see `auto_announce`).
     pub(crate) announce: crate::auto_announce::AutoAnnounce,
@@ -1351,7 +1353,7 @@ impl Player {
         if a.steering.is_some_and(|s| s.abs() > 0.02) {
             self.axes.steering = 0.0;
         }
-        self.vehicle.set_controls(omsi_sim::Controls {
+        let mut controls = omsi_sim::Controls {
             throttle,
             brake,
             clutch: a.clutch.unwrap_or(self.axes.clutch).max(self.axes.clutch),
@@ -1360,7 +1362,19 @@ impl Player {
                 Some(s) if s.abs() > 0.02 || self.axes.steering == 0.0 => s,
                 _ => self.axes.steering,
             },
-        });
+        };
+        // (a plugin that holds them: an autopilot, a driving school)
+        if let Some((h, left)) = self.plugin_hold.as_mut() {
+            controls.throttle = h.throttle.unwrap_or(controls.throttle);
+            controls.brake = h.brake.unwrap_or(controls.brake);
+            controls.clutch = h.clutch.unwrap_or(controls.clutch);
+            controls.steering = h.steering.unwrap_or(controls.steering);
+            *left -= dt;
+            if *left <= 0.0 {
+                self.plugin_hold = None;
+            }
+        }
+        self.vehicle.set_controls(controls);
         let (lever, mark) = (
             self.vehicle.var("lights_sw_blinker"),
             self.vehicle.host.trigger_mark(),

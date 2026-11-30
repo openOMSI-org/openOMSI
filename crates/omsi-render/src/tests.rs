@@ -2142,6 +2142,7 @@ mod light_maps;
 mod long_road;
 mod more;
 mod night_coverage;
+mod own_light;
 mod pbr_maps;
 mod prepass_reach;
 mod rebuild;
