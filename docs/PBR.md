@@ -53,8 +53,9 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 A material can also be given its PBR values as numbers, for surfaces that are the same all
 over (a polished reflector, a rubber seal, a painted rail), without making texture files. Put
 the keywords after the `[matl]` they belong to in the model `.cfg`, one value per line, as the
-other `[matl_*]` commands. OMSI 2 does not know these keywords and skips them; only the
-**Enhanced** and **Enhanced+** renderers draw them.
+other `[matl_*]` commands. OMSI 2 does not know these keywords and skips them; the
+**Enhanced** and **Enhanced+** renderers draw them all. Vanilla and Vanilla+ take the base
+colour (the slot shows the same colour in every mode); the others need Enhanced's lighting.
 
 ```
 [matl]
@@ -106,10 +107,11 @@ the `.cfg` take precedence. The base colour factor is the `.o3d` material colour
 
 A material can give off light of its own, with a colour and a brightness that need not be
 those of its texture: a halogen filament, an LED, a dashboard lamp, a display. The scripts can
-switch it, dim it and change its colour, and it can fade up and down as a bulb does. Only the
-**Enhanced** and **Enhanced+** renderers draw it; OMSI 2 and the classic picture skip the
-keywords. The light is drawn in HDR: it is brighter than white where it is strong, blooms by
-its brightness and keeps its colour.
+switch it, dim it and change its colour, and it can fade up and down as a bulb does. OMSI 2
+skips the keywords. The **Enhanced** and **Enhanced+** renderers draw the light in HDR: it is
+brighter than white where it is strong, blooms by its brightness and keeps its colour. Vanilla
+and Vanilla+ draw it too, laid on as a light map is and held at white: a strength of 1, or
+200 cd/m² and more, shows the full colour, by day as by night, without the bloom.
 
 ```
 [matl]

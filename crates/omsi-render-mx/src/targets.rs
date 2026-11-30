@@ -228,50 +228,69 @@ impl Renderer {
                 self.targets.ground = None;
                 true
             }
+            (None, true) if self.targets.ground_failed == Some((w, h)) => false,
             (_, true) => {
-                let view = self
-                    .device
-                    .create_texture(&mx::TextureDescriptor {
-                        label: Some("ground albedo"),
-                        size: mx::Extent3d {
-                            width: w,
-                            height: h,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: mx::TextureDimension::D2,
-                        format: pipelines::scene::GROUND_FORMAT,
-                        usage: mx::TextureUsages::RENDER_ATTACHMENT
-                            | mx::TextureUsages::TEXTURE_BINDING,
-                        view_formats: &[],
-                    })
-                    .expect("mX: a texture")
-                    .create_view(&Default::default())
-                    .expect("mX: a texture view");
-                let depth = self
-                    .device
-                    .create_texture(&mx::TextureDescriptor {
-                        label: Some("ground depth"),
-                        size: mx::Extent3d {
-                            width: w,
-                            height: h,
-                            depth_or_array_layers: 1,
-                        },
-                        mip_level_count: 1,
-                        sample_count: 1,
-                        dimension: mx::TextureDimension::D2,
-                        format: DEPTH_FORMAT,
-                        usage: mx::TextureUsages::RENDER_ATTACHMENT,
-                        view_formats: &[],
-                    })
-                    .expect("mX: a texture")
-                    .create_view(&Default::default())
-                    .expect("mX: a texture view");
-                self.targets.ground = Some(((w, h), view, depth));
+                self.targets.ground = None;
+                match self.ground_pair(w, h) {
+                    Ok((view, depth)) => {
+                        self.targets.ground = Some(((w, h), view, depth));
+                        self.targets.ground_failed = None;
+                    }
+                    Err(e) => {
+                        log::warn!(
+                            "mX: no ground picture at {w}x{h} ({e}): the terrain is drawn without it"
+                        );
+                        self.targets.ground_failed = Some((w, h));
+                    }
+                }
                 true
             }
         }
+    }
+
+    /// The ground albedo picture for a frame of this size: made for the frames that draw it
+    /// (`ground_ok`), let go of once no frame can. A mirror's or the other eye's frame leaves
+    /// it at the window's size rather than making it again at its own.
+    pub(crate) fn keep_ground(&mut self, w: u32, h: u32, ground_ok: bool, enhanced: bool) {
+        if ground_ok {
+            self.ensure_ground(w, h, true);
+        } else if !enhanced || !self.ground_eligible() {
+            self.ensure_ground(w, h, false);
+        }
+    }
+
+    /// The ground albedo picture and the terrain depth it is drawn with.
+    fn ground_pair(&self, w: u32, h: u32) -> mx::Result<(mx::TextureView, mx::TextureView)> {
+        let target = |label, format, usage| {
+            self.device
+                .create_texture(&mx::TextureDescriptor {
+                    label: Some(label),
+                    size: mx::Extent3d {
+                        width: w,
+                        height: h,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: mx::TextureDimension::D2,
+                    format,
+                    usage,
+                    view_formats: &[],
+                })?
+                .create_view(&Default::default())
+        };
+        Ok((
+            target(
+                "ground albedo",
+                pipelines::scene::GROUND_FORMAT,
+                mx::TextureUsages::RENDER_ATTACHMENT | mx::TextureUsages::TEXTURE_BINDING,
+            )?,
+            target(
+                "ground depth",
+                DEPTH_FORMAT,
+                mx::TextureUsages::RENDER_ATTACHMENT,
+            )?,
+        ))
     }
 
     pub(crate) fn ensure_ao(&mut self, w: u32, h: u32, bounce: bool) -> bool {
@@ -773,6 +792,9 @@ pub(crate) struct Targets {
     /// depth it is drawn with, made only while the ground pass can run
     /// (`Renderer::ground_eligible`): the main pass reads it through the heap (`FrameHeap`).
     pub(crate) ground: Option<((u32, u32), mx::TextureView, mx::TextureView)>,
+    /// The size the ground pair could not be made at: not tried again every frame, the
+    /// terrain is drawn without the pass until the size changes.
+    pub(crate) ground_failed: Option<(u32, u32)>,
     /// Enhanced path: the HDR targets per size, the post pipelines and their resources.
     pub(crate) hdr_targets: HashMap<(u32, u32), HdrTargets>,
     pub(crate) scale_targets: HashMap<(u32, u32), (mx::TextureView, HeapGroup)>,
