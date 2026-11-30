@@ -1073,7 +1073,7 @@ impl Renderer {
             },
             shadows: shadow_resources(shadows, precip, scene.shadow_layout),
             history: new_view_history(),
-            errors: new_gpu_errors(&errors),
+            errors: new_gpu_errors(errors),
             _device_poller: DevicePoller::start(&device),
             mip_pipeline: mip.pipeline,
             mip_text_pipeline: mip.text_pipeline,
@@ -1250,7 +1250,7 @@ fn animation_start() -> std::time::Instant {
         .unwrap_or_else(std::time::Instant::now)
 }
 
-fn new_gpu_errors(errors: &pipelines::errors::ErrorFlags) -> GpuErrors {
+fn new_gpu_errors(errors: pipelines::errors::ErrorFlags) -> GpuErrors {
     GpuErrors {
         gpu_error: errors.gpu_error,
         rt_error: errors.rt_error,
