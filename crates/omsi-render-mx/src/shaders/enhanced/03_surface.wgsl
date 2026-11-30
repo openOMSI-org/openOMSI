@@ -344,7 +344,17 @@ fn lowest_bit(m: u32) -> i32 {
 }
 
 fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
-    let count = min(i32(enh.dirt_n.x + 0.5), 64);
+    return road_dirt_of(world, n, pane, 64);
+}
+
+// The classic pictures look through the nearest `DIRT_CLASSIC` bodies alone (vehicle_dirt.rs
+// `DIRT_VEHICLES_CLASSIC`, the first rows of the list, which is nearest first): their shader
+// runs on every vehicle fragment, and 64 bodies tested for each was a cost seen in the frame.
+const DIRT_CLASSIC: i32 = 8;
+
+// `road_dirt` with the first `most` bodies of the frame's list looked through.
+fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f32> {
+    let count = min(i32(enh.dirt_n.x + 0.5), most);
     let rain_now = clamp(enh.dirt_n.y, 0.0, 1.0);
     let snow_now = clamp(enh.dirt_n.z, 0.0, 1.0);
     let frost = clamp(enh.dirt_n.w, 0.0, 1.0);

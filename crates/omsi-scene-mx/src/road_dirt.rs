@@ -5,9 +5,7 @@
 //! of their front section.
 
 use glam::{DVec3, Vec3};
-use omsi_render::{
-    DIRT_VEHICLES, Renderer, VehicleDirt, WIPER_PLACES, WIPERS_PER_BODY, WiperField,
-};
+use omsi_render::{Renderer, VehicleDirt, WIPER_PLACES, WIPERS_PER_BODY, WiperField};
 use omsi_sim::VehicleInstance;
 use omsi_sim::vehicle::RoadDirt;
 use std::sync::atomic::Ordering;
@@ -127,7 +125,8 @@ fn bodies(v: &VehicleInstance) -> impl Iterator<Item = VehicleDirt> + '_ {
 /// setting). Every picture draws it, Vanilla and Vanilla+ as well as Enhanced; with the
 /// setting off the vehicles keep their own dirt overlays
 /// (`omsi_sim::vehicle::road_dirt::set_procedural_dirt`).
-/// The picture holds `DIRT_VEHICLES` bodies; the vehicles are given them whole, nearest
+/// The picture holds `DIRT_VEHICLES` bodies (`DIRT_VEHICLES_CLASSIC` in Vanilla and
+/// Vanilla+, `Renderer::vehicle_dirt_room`); the vehicles are given them whole, nearest
 /// first, and each is told whether it got them (`VehicleInstance::road_dirt_drawn`): one
 /// that did not keeps its own dirt overlays, a clean one has nothing to lay on.
 pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInstance)]) {
@@ -149,9 +148,11 @@ pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInsta
         }
     }
     dirty.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let list = allot(dirty.into_iter().map(|(_, v)| v), DIRT_VEHICLES, |v| {
-        bodies(v).filter(VehicleDirt::any).collect()
-    });
+    let list = allot(
+        dirty.into_iter().map(|(_, v)| v),
+        r.vehicle_dirt_room(),
+        |v| bodies(v).filter(VehicleDirt::any).collect(),
+    );
     r.set_vehicle_dirt(&list);
 }
 
