@@ -211,7 +211,12 @@ jobs:
             command -v makensis >/dev/null && break
             choco install nsis -y --no-progress || sleep 30
           done
-          sh scripts/windows/make-installer.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
+          # Microsoft's WebView2 Evergreen Bootstrapper (redistributable), checked to be
+          # signed by Microsoft, for Windows without the runtime
+          curl -fsSL --retry 3 -o out/MicrosoftEdgeWebview2Setup.exe "https://go.microsoft.com/fwlink/p/?LinkId=2124703"
+          pwsh -NoProfile -Command '$s = Get-AuthenticodeSignature out/MicrosoftEdgeWebview2Setup.exe; if ($s.Status -ne "Valid" -or $s.SignerCertificate.Subject -notmatch "(^|, )O=Microsoft Corporation(,|$)") { throw "WebView2 bootstrapper signature: $($s.Status) $($s.SignerCertificate.Subject)" }'
+          WEBVIEW2_SETUP=out/MicrosoftEdgeWebview2Setup.exe sh scripts/windows/make-installer.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
+          rm -f out/MicrosoftEdgeWebview2Setup.exe
       - name: Installer install and uninstall
         if: matrix.arch == 'x64'
         shell: pwsh
@@ -219,17 +224,23 @@ jobs:
           $dir = "$env:RUNNER_TEMP\openOMSI"
           $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\openOMSI.lnk"
           $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI"
-          Start-Process -Wait "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-setup.exe" -ArgumentList "/S", "/D=$dir"
-          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\uninstall.exe", $lnk, $key) {
+          $desk = [Environment]::GetFolderPath("Desktop") + "\openOMSI.lnk"
+          $omsi2 = "$env:RUNNER_TEMP\OMSI2"
+          New-Item -ItemType Directory -Force $omsi2 | Out-Null
+          Set-Content "$omsi2\Omsi.exe" "not the real one"
+          Start-Process -Wait "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-setup.exe" -ArgumentList "/S", "/OMSI2=$omsi2", "/D=$dir"
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\uninstall.exe", $lnk, $desk, $key) {
             if (-not (Test-Path $p)) { throw "the installer did not make $p" }
           }
+          if ((Get-Content -Raw "$env:USERPROFILE\.openomsi-root").Trim() -ne $omsi2) { throw "the installer did not note the OMSI 2 folder" }
+          Remove-Item "$env:USERPROFILE\.openomsi-root"
           New-Item -ItemType Directory -Force "$dir\Mods\mine" | Out-Null
           Set-Content "$dir\Mods\mine\keep.txt" "a player's mod"
           Set-Content "$dir\later.dll" "a file an update brought"
           Set-Content "$dir\openomsi.exe.old-update" "the version before"
           Set-Content "$dir\.openomsi-files" "later.dll`nopenomsi.exe`n..`nMods`n"
           Start-Process -Wait "$dir\uninstall.exe" -ArgumentList "/S", "_?=$dir"
-          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $key) {
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $desk, $key) {
             if (Test-Path $p) { throw "the uninstaller left $p" }
           }
           if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the uninstaller deleted the player's mods" }
