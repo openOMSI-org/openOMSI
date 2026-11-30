@@ -216,6 +216,7 @@ fn connected_json(d: &Devices, c: &Connected, auto: Option<&DeviceCfg>) -> Value
     json!({
         "auto": auto.map(|a| json!({ "device": device_json(a), "what": crate::auto_setup::describe(a) })),
         "name": c.name,
+        "guid": c.guid,
         "axes": c.axes,
         "buttons": c.buttons,
         "gamepad": c.gamepad,

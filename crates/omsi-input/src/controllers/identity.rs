@@ -36,7 +36,8 @@ pub(crate) fn find_device_cfg<'a>(cfg: &'a [DeviceCfg], name: &str) -> Option<&'
 }
 
 /// The configuration of this instance: its GUID wins over a same-named entry without one,
-/// and an unknown GUID falls back to a legacy name-only entry.
+/// an unknown GUID falls back to a legacy name-only entry (or a unique same-named entry),
+/// and a name-only lookup matches a name-only entry or a unique entry with that name.
 pub(crate) fn find_device_cfg_for<'a>(
     cfg: &'a [DeviceCfg],
     guid: Option<&str>,
@@ -51,20 +52,21 @@ pub(crate) fn find_device_cfg_for<'a>(
     {
         return Some(found);
     }
-    let compatible = |d: &&DeviceCfg| match (&d.guid, guid) {
-        (Some(dg), Some(g)) => dg.eq_ignore_ascii_case(g.trim()),
-        (Some(_), None) => false,
-        (None, _) => true,
-    };
     let exact = normalized_device_name(name);
+    let exact_match =
+        |d: &&DeviceCfg| !exact.is_empty() && normalized_device_name(&d.name) == exact;
+    let fuzzy_match = |d: &&DeviceCfg| names_match(&d.name, name);
+    let unique_by = |pred: &dyn Fn(&&DeviceCfg) -> bool| -> Option<&'a DeviceCfg> {
+        let mut matches = cfg.iter().filter(pred);
+        let first = matches.next()?;
+        matches.next().is_none().then_some(first)
+    };
     cfg.iter()
-        .filter(compatible)
-        .find(|d| !exact.is_empty() && normalized_device_name(&d.name) == exact)
-        .or_else(|| {
-            cfg.iter()
-                .filter(compatible)
-                .find(|d| names_match(&d.name, name))
-        })
+        .filter(|d| d.guid.is_none())
+        .find(exact_match)
+        .or_else(|| cfg.iter().filter(|d| d.guid.is_none()).find(fuzzy_match))
+        .or_else(|| unique_by(&exact_match))
+        .or_else(|| unique_by(&fuzzy_match))
 }
 
 #[cfg(test)]

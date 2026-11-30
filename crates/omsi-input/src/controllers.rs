@@ -292,7 +292,7 @@ pub struct Devices {
     /// and not by number: what `gamepad_profile` binds, whatever the system numbers them.
     /// The number the button has in `gamectrler.cfg` comes along where it is known, to tell
     /// a button the player bound from one that still drives its default.
-    pad_buttons: Vec<(String, gilrs::Button, Option<usize>, bool)>,
+    pad_buttons: Vec<(String, Option<String>, gilrs::Button, Option<usize>, bool)>,
 }
 
 impl Devices {
@@ -523,6 +523,7 @@ impl Devices {
                         };
                         self.pad_buttons.push((
                             pad.name().to_string(),
+                            format_uuid(pad.uuid()),
                             b,
                             number,
                             matches!(ev.event, EventType::ButtonPressed(..)),
@@ -555,7 +556,7 @@ impl Devices {
                             if track_xinput {
                                 gilrs_edges.push((name.clone(), n, down));
                             }
-                            out.push((name, Some(format_uuid(pad.uuid())), n, down));
+                            out.push((name, format_uuid(pad.uuid()), n, down));
                         }
                     }
                     // (the hat switches: a wheel rim's, a gamepad's D-pad - on macOS and Linux
@@ -594,7 +595,7 @@ impl Devices {
                             _ => None,
                         };
                         if was != now {
-                            let guid = Some(format_uuid(pad.uuid()));
+                            let guid = format_uuid(pad.uuid());
                             if let Some(d) = dir(was) {
                                 out.push((
                                     name.clone(),
@@ -712,13 +713,7 @@ impl Devices {
                 if self.direct_input() && (is_di || !gilrs_is_system_gamepad(&pad)) {
                     continue;
                 }
-                let guid = Some(format_uuid(pad.uuid()));
-                if v.iter().any(|c: &Connected| {
-                    names_match(&c.name, pad.name())
-                        && (guid.is_none() || c.guid.is_none() || c.guid == guid)
-                }) {
-                    continue;
-                }
+                let guid = format_uuid(pad.uuid());
                 #[allow(unused_mut)]
                 let mut axes: Vec<(u32, f32)> = pad
                     .state()
@@ -743,14 +738,6 @@ impl Devices {
                 let buttons = declared_button_count(pad.name());
                 #[cfg(not(any(windows, target_os = "linux")))]
                 let buttons = 0;
-                let uuid = pad.uuid();
-                let guid = (uuid != [0u8; 16]).then(|| {
-                    format!(
-                        "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-                        uuid[0], uuid[1], uuid[2], uuid[3], uuid[4], uuid[5], uuid[6], uuid[7],
-                        uuid[8], uuid[9], uuid[10], uuid[11], uuid[12], uuid[13], uuid[14], uuid[15]
-                    )
-                });
                 v.push(Connected {
                     name: pad.name().to_string(),
                     guid,
@@ -1119,7 +1106,7 @@ fn push_xinput_edges(
     name: &str,
     edges: impl IntoIterator<Item = (gilrs::Button, usize, bool)>,
     out: &mut Vec<(String, usize, bool)>,
-    pad_buttons: &mut Vec<(String, gilrs::Button, Option<usize>, bool)>,
+    pad_buttons: &mut Vec<(String, Option<String>, gilrs::Button, Option<usize>, bool)>,
 ) {
     for (btn, n, down) in edges {
         if gilrs_edges
@@ -1129,8 +1116,18 @@ fn push_xinput_edges(
             continue;
         }
         out.push((name.to_string(), n, down));
-        pad_buttons.push((name.to_string(), btn, Some(n), down));
+        pad_buttons.push((name.to_string(), None, btn, Some(n), down));
     }
+}
+
+fn format_uuid(uuid: [u8; 16]) -> Option<String> {
+    (uuid != [0u8; 16]).then(|| {
+        format!(
+            "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
+            uuid[0], uuid[1], uuid[2], uuid[3], uuid[4], uuid[5], uuid[6], uuid[7],
+            uuid[8], uuid[9], uuid[10], uuid[11], uuid[12], uuid[13], uuid[14], uuid[15]
+        )
+    })
 }
 
 #[cfg(windows)]
@@ -1631,11 +1628,7 @@ impl Controllers {
     /// DualSense, which DirectInput numbers.
     fn preset_buttons(&mut self) {
         #[allow(unused_mut)]
-        let mut events: Vec<(String, Option<String>, gilrs::Button, Option<usize>, bool)> =
-            std::mem::take(&mut self.devices.pad_buttons)
-                .into_iter()
-                .map(|(name, button, number, down)| (name, None, button, number, down))
-                .collect();
+        let mut events = std::mem::take(&mut self.devices.pad_buttons);
         if !self.pad_presets || self.editing || !self.enabled {
             return;
         }
@@ -1702,7 +1695,7 @@ impl Controllers {
                     if *down { "down" } else { "up" }
                 );
             }
-            for (name, b, _, down) in &self.devices.pad_buttons {
+            for (name, _, b, _, down) in &self.devices.pad_buttons {
                 log::info!(
                     "pad: {name}: gamepad button {b:?} {}",
                     if *down { "down" } else { "up" }

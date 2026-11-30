@@ -38,8 +38,9 @@ export function namesMatch(a, b) {
   const [x, y] = [norm(a), norm(b)];
   return !!x && (x === y || x.includes(y) || y.includes(x));
 }
-export const findConnected = (list, name) => list.find((c) => c.name === name) || list.find((c) => namesMatch(c.name, name));
-const findDevice = (list, name) => list.find((d) => d.name === name) || list.find((d) => namesMatch(d.name, name));
+const sameGuid = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
+export const findConnected = (list, name, guid) => (guid && list.find((c) => sameGuid(c.guid, guid))) || list.find((c) => c.name === name) || list.find((c) => namesMatch(c.name, name));
+const findDevice = (list, name, guid) => (guid && list.find((d) => sameGuid(d.guid, guid))) || list.find((d) => d.name === name) || list.find((d) => namesMatch(d.name, name));
 
 export function buttonName(n) {
   if (n >= HATS) return t(DIRS[(n - HATS) % 4], { n: Math.floor((n - HATS) / 4) + 1 });
@@ -161,8 +162,8 @@ export function Controllers() {
   const offs = offList(s.settings || {});
   pads.off.current = offs;
   const list = [
-    ...devices.map((d) => ({ name: d.name, cfg: d, live: findConnected(pads.live, d.name) })),
-    ...pads.live.filter((c) => !devices.some((d) => namesMatch(d.name, c.name))).map((c) => ({ name: c.name, cfg: null, live: c })),
+    ...devices.map((d) => ({ name: d.name, cfg: d, live: findConnected(pads.live, d.name, d.guid) })),
+    ...pads.live.filter((c) => !findDevice(devices, c.name, c.guid)).map((c) => ({ name: c.name, cfg: null, live: c })),
   ];
   const entry = list.find((e) => e.name === sel) || list[0];
 
@@ -170,7 +171,7 @@ export function Controllers() {
   // (the game does the same when it meets one): the player only changes what is wrong
   useEffect(() => {
     if (!pads.cfg || pads.cfg.error || wizard) return;
-    const fresh = pads.live.filter((c) => c.auto && !findDevice(pads.devicesRef.current || [], c.name) && !offs.some((o) => namesMatch(o, c.name)));
+    const fresh = pads.live.filter((c) => c.auto && !findDevice(pads.devicesRef.current || [], c.name, c.guid) && !offs.some((o) => namesMatch(o, c.name)));
     if (!fresh.length) return;
     pads.setDevices([...(pads.devicesRef.current || []), ...fresh.map((c) => c.auto.device)]);
     for (const c of fresh) toast(t('{name} was set up by itself ({what}). Check it below and change what is wrong.', { name: c.name, what: c.auto.what }));

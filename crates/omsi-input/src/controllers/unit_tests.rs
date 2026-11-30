@@ -390,6 +390,7 @@ mod tests {
             pad_buttons,
             vec![(
                 "Xbox One Game Controller".to_string(),
+                None,
                 gilrs::Button::East,
                 Some(1),
                 false
