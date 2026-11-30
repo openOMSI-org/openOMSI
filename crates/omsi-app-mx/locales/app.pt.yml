@@ -4441,3 +4441,13 @@
 "Impact vibration": "Vibração de impactos"
 "Frosted windows": "Janetas geadas"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Com tempo de congelamento, os vidros do ônibus ganham uma película branca onde estariam as gotas de chuva; uma cabine aquecida e o degelador a removem novamente"
+
+"Plugin full access": "Acesso total do plugin"
+
+"Plugin {plugin} asks for full access to this computer and to the game.": "O plugin {plugin} pede acesso total a este computador e ao jogo."
+
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Com acesso total um plugin sai da sandbox: pode ler e alterar qualquer arquivo da sua conta, usar a rede, executar programas e mudar qualquer coisa no jogo. Só permita plugins em que você confia tanto quanto em um programa que instala."
+
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Permitir uma vez dá acesso total até o jogo terminar. Sempre permitir lembra disso até o código do plugin mudar. Negar mantém o plugin na sandbox nesta sessão."
+
+"Code fingerprint:": "Impressão digital do código:"

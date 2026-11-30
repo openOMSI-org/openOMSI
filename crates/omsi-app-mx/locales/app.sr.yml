@@ -4440,3 +4440,13 @@
 "Impact vibration": "Vibracija udaraca"
 "Frosted windows": "Замрзнути прозори"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "По хладном времену на стаклима аутобуса ствара се бели филм тамо где би биле капље кише; топла кабина и одмрзивач га поново уклањају"
+
+"Plugin full access": "Пун приступ додатка"
+
+"Plugin {plugin} asks for full access to this computer and to the game.": "Додатак {plugin} тражи пун приступ овом рачунару и игри."
+
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Са пуним приступом додатак излази из заштићеног окружења: може да чита и мења сваку датотеку вашег налога, користи мрежу, покреће програме и мења било шта у игри. Дозволите то само додацима којима верујете као програму који инсталирате."
+
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Дозволи једном даје пун приступ до краја игре. Увек дозволи то памти док се код додатка не промени. Одбиј оставља додатак у заштићеном окружењу током ове сесије."
+
+"Code fingerprint:": "Отисак кода:"

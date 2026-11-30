@@ -3886,3 +3886,13 @@
 "Impact vibration": "Vibrationer vid stötar"
 "Frosted windows": "Frostade fönster"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Vid frost bildas en vit film på bussens rutor där regndropparna skulle ha varit; en varm hytt och defrostern tar bort den igen"
+
+"Plugin full access": "Full åtkomst för tillägg"
+
+"Plugin {plugin} asks for full access to this computer and to the game.": "Tillägget {plugin} ber om full åtkomst till den här datorn och till spelet."
+
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Med full åtkomst lämnar ett tillägg sandlådan: det kan läsa och ändra alla filer på ditt konto, använda nätverket, starta program och ändra vad som helst i spelet. Tillåt bara tillägg som du litar på lika mycket som ett program du installerar."
+
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Tillåt en gång ger full åtkomst tills spelet avslutas. Tillåt alltid kommer ihåg det tills tilläggets kod ändras. Neka låter tillägget stanna i sandlådan under den här sessionen."
+
+"Code fingerprint:": "Kodens fingeravtryck:"
