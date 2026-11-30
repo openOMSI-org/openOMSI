@@ -3337,3 +3337,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "フルアクセスを持つプラグインはサンドボックスの外で動きます。アカウントのあらゆるファイルの読み書き、ネットワークの利用、プログラムの実行、ゲーム内のあらゆる変更ができます。インストールするプログラムと同じくらい信頼できるプラグインだけに許可してください。"
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "一度だけ許可はゲーム終了までフルアクセスを与えます。常に許可はプラグインのコードが変わるまで記憶します。拒否はこのセッションの間プラグインをサンドボックスに留めます。"
 "Code fingerprint:": "コードのフィンガープリント:"
+"Realistic damage": "リアルな損傷"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "衝突箇所の周りのへこみ、こすった場所の傷、クモの巣状にひびが入るフロントガラスと粉々になって落ちるサイドガラス、損傷後に調子が悪くなり煙を出すエンジン。オフ: OMSI 2 と同じく車両は損傷しません"

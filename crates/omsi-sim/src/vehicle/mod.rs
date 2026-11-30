@@ -20,7 +20,10 @@ mod pax_vars;
 use engine_vars::Ev;
 pub use pax_vars::PaxVars;
 mod reload;
-pub use damage::{BrokenGlass, DynamicImpact, VehicleDent};
+pub use damage::{
+    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch,
+    realistic_damage, set_realistic_damage,
+};
 mod cab_wheel;
 pub use cab_wheel::{CAB_WHEEL_MIN_FACTOR, cab_wheel_scale, is_cab_wheel_anim};
 mod cabs;
@@ -168,8 +171,10 @@ pub struct VehicleInstance {
     pub dynamic_boxes: Vec<crate::collision::Obb>,
     /// Contacts with moving vehicles, handed back to traffic after the player's physics step.
     pub dynamic_impacts: Vec<DynamicImpact>,
-    /// New dents waiting for their per-instance render mesh to be updated.
-    damage_dents: Vec<VehicleDent>,
+    /// New dents, scratches and fallen panes waiting for the view (see `damage`).
+    marks: Vec<BodyMark>,
+    /// The realistic damage the vehicle carries (see `damage`).
+    pub damage: DamageState,
     broken_glass: Vec<BrokenGlass>,
     glass_broken: Vec<bool>,
     /// A collision happened this frame: the `{trigger:collision}` block runs after physics.

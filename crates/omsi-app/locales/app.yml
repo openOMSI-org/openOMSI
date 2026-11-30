@@ -9161,3 +9161,7 @@ _version: 2
   en: "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox."
 "Not in the catalog, so not offered: {list}":
   en: "Not in the catalog, so not offered: {list}"
+"Realistic damage":
+  en: "Realistic damage"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
+  en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"

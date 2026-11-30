@@ -278,6 +278,8 @@ impl VehicleInstance {
         for (t, f) in self.trailers.iter_mut().zip(part_fades) {
             t.light_fade = f;
         }
+        // the realistic damage's frame (its smoke and glass crumbs go with the particles)
+        self.update_damage(dt);
         // the particle systems ([smoke]: exhaust, boiling coolant, wheel spray) of the
         // vehicle and its coupled parts, which read the same scripts' variables
         if !self.particles.is_empty() || self.trailers.iter().any(|t| !t.particles.is_empty()) {

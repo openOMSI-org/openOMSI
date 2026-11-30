@@ -4583,3 +4583,5 @@
 "{name} suggests plugins": "{name} empfiehlt Plugins"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Der Server empfiehlt diese Plugins aus dem openOMSI-Plugin-Katalog. Sie sind freiwillig: Sie können auch ohne sie spielen. Sie kommen aus dem Katalog, nie vom Server, und laufen in der Sandbox."
 "Not in the catalog, so not offered: {list}": "Nicht im Katalog, daher nicht angeboten: {list}"
+"Realistic damage": "Realistische Schäden"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Beulen rund um den Aufprall, Kratzer, wo das Fahrzeug entlanggeschrammt ist, Frontscheiben, die spinnennetzartig reißen, und Seitenscheiben, die zerbröseln und herausfallen, ein Motor, der nach einem Treffer schlechter läuft und raucht; aus: Fahrzeuge nehmen keinen Schaden, wie in OMSI 2"

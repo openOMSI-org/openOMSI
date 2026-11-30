@@ -428,9 +428,14 @@ impl VehicleInstance {
         self.trigger_value("malfunction_gettime")
     }
 
-    /// Repair everything (the engine fires this once the driver accepts the waiting time).
+    /// Repair everything (the engine fires this once the driver accepts the waiting time):
+    /// the scripts' malfunctions and the realistic damage's dents, glass and engine.
     pub fn repair(&mut self) -> bool {
-        self.trigger("malfunction_reset")
+        let damaged = self.has_damage();
+        if damaged {
+            self.repair_damage();
+        }
+        self.trigger("malfunction_reset") || damaged
     }
 }
 
