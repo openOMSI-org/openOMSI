@@ -18,6 +18,9 @@ pub struct FfInput {
     pub wheel_bump: f32,
     /// Time since the latest wheel jolt, for a repeatable initial kick.
     pub wheel_bump_age: f32,
+    /// Sideways kick on a steered wheel from grazing or hitting a curb, -1..1 (positive
+    /// pushes the steering wheel right, negative left).
+    pub curb_kick: f32,
     /// `FF_Vib_Amp` 0..1 and `FF_Vib_Period` (hundredths of a second) of the scripts.
     pub vib_amp: f32,
     pub vib_period: f32,
@@ -260,31 +263,90 @@ impl Controllers {
     /// The wheels' jolt this frame (None: not driving, the travel is settled anew on return).
     pub fn wheel_bump(
         &mut self,
-        body: Option<&omsi_sim::rigid::RigidBody>,
+        vehicle: Option<&omsi_sim::vehicle::VehicleInstance>,
         kmh: f32,
         dt: f32,
     ) -> f32 {
-        let Some(body) = body else {
+        let Some(vehicle) = vehicle else {
             self.settled.clear();
             return 0.0;
         };
-        let travel: Vec<f32> = body.wheels.iter().map(|w| w.compression).collect();
-        let ripples = settle(&mut self.settled, &travel, dt);
-        body.wheels
-            .iter()
-            .zip(ripples)
-            .enumerate()
-            .map(|(i, (w, ripple))| {
-                let impact_speed = body
-                    .wheel_impacts
-                    .iter()
-                    .filter(|hit| hit.obstacle == i)
-                    .map(|hit| hit.speed)
-                    .fold(0.0, f32::max);
-                bump_strength(ripple, impact_speed, kmh) * if w.steered { 1.0 } else { 0.55 }
-            })
-            .fold(0.0, f32::max)
+        let mut travel = Vec::new();
+        if let Some(body) = vehicle.rigid.as_ref() {
+            travel.extend(body.wheels.iter().map(|w| w.compression));
+        }
+        // A coupled axle is kinematic: its suspension travel is written to the leading
+        // vehicle's `Axle_Suspension_*` variables, not to a `RigidBody` wheel (#3745).
+        vehicle.trailer_bump_travel(&mut travel);
+        bump_from_travel(&mut self.settled, vehicle.rigid.as_ref(), travel, kmh, dt)
     }
+
+    /// Signed sideways kick on the steering linkage when a steered wheel hits or grazes a
+    /// curb (-1..1: positive pushes the wheel right, negative left), scaled by impact speed
+    /// and contact angle even at low crawling speeds (3-4 km/h).
+    pub fn curb_kick(&self, body: Option<&omsi_sim::rigid::RigidBody>) -> f32 {
+        let Some(body) = body.filter(|b| !b.wheel_impacts.is_empty()) else {
+            return 0.0;
+        };
+        curb_kick_for(body.orientation, &body.wheel_impacts, |i| {
+            body.wheels.get(i).is_some_and(|w| w.steered)
+        })
+    }
+}
+
+pub(super) fn curb_kick_for(
+    orientation: glam::Quat,
+    impacts: &[omsi_sim::rigid::Impact],
+    is_steered: impl Fn(usize) -> bool,
+) -> f32 {
+    let body_right = orientation * glam::Vec3::X;
+    impacts
+        .iter()
+        .filter_map(|hit| {
+            if !is_steered(hit.obstacle) {
+                return None;
+            }
+            // `hit.push` points into the obstacle; `-hit.push` pushes the tyre back out.
+            let n = -hit.push;
+            let side = n.dot(body_right).clamp(-1.0, 1.0);
+            let speed = ((hit.speed - 0.04) / 0.8).clamp(0.0, 1.0).sqrt();
+            Some(side * speed)
+        })
+        .sum::<f32>()
+        .clamp(-1.0, 1.0)
+}
+
+/// One frame's jolt from the compression samples, lead wheels first and coupled axles after
+/// them. A steered wheel reaches the linkage directly; the others, including every coupled
+/// axle (which has no impact records), reach it through the body at a lower strength.
+fn bump_from_travel(
+    settled: &mut Vec<f32>,
+    body: Option<&omsi_sim::rigid::RigidBody>,
+    travel: Vec<f32>,
+    kmh: f32,
+    dt: f32,
+) -> f32 {
+    let lead = body.map_or(0, |b| b.wheels.len());
+    let ripples = settle(settled, &travel, dt);
+    ripples
+        .into_iter()
+        .enumerate()
+        .map(|(i, ripple)| {
+            let (weight, impact) = match body.filter(|_| i < lead) {
+                Some(body) => {
+                    let impact = body
+                        .wheel_impacts
+                        .iter()
+                        .filter(|hit| hit.obstacle == i)
+                        .map(|hit| hit.speed)
+                        .fold(0.0, f32::max);
+                    (if body.wheels[i].steered { 1.0 } else { 0.55 }, impact)
+                }
+                None => (0.55, 0.0),
+            };
+            bump_strength(ripple, impact, kmh) * weight
+        })
+        .fold(0.0, f32::max)
 }
 
 /// How far each wheel's travel leaves where it settled (a 1-2 cm road seam is no jolt).
@@ -522,11 +584,21 @@ pub(super) fn tuned_wheel_force(
         steering
     };
     *smoothed = steering;
+    let curb = f.curb_kick.clamp(-1.0, 1.0) * 0.65;
+    let steer = if curb == 0.0 {
+        steering
+    } else {
+        steering + curb
+    };
     let micro = f.micro.clamp(-1.0, 1.0);
-    (steering * k_springs.clamp(0.0, 2.0) + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
+    (steer * k_springs.clamp(0.0, 2.0) + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
         .clamp(-1.0, 1.0)
 }
 
 #[cfg(test)]
 #[path = "ffb_tests.rs"]
 mod ffb_tests;
+
+#[cfg(test)]
+#[path = "curb_kick_tests.rs"]
+mod curb_kick_tests;

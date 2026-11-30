@@ -27,6 +27,7 @@ pub mod map_uses;
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
+pub mod plugin_settings;
 pub mod plugins;
 pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
@@ -3108,6 +3109,12 @@ pub fn get_settings() -> Result<Value> {
         })
     );
     v["frame_generators"] = json!(omsi_cfg::upscaler_files::frame_generation_choices());
+    // (the wgpu game's frame generation, from its DLLs beside the game; a Mac's needs no file)
+    let game_dir =
+        find_game(&load_config_raw().game).and_then(|g| g.parent().map(Path::to_path_buf));
+    v["frame_generation_choices"] = json!(omsi_cfg::upscaler_files::wgpu_frame_generation_choices(
+        game_dir.as_deref().unwrap_or(Path::new(""))
+    ));
     // no settings of our own yet: start from what the player set in OMSI 2
     if text.is_none() {
         if let Some(o) = root().ok().and_then(|r| omsi_options(&r)) {
@@ -3617,6 +3624,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // the people as drawn: the content's own, or the Rocketbox avatars (this computer only)
     v["character_models"] = json!("original");
     v["units"] = json!("metric");
+    v["time_format"] = json!("24h");
     // the trees' foliage bends and sways in the weather's wind
     v["windy_trees"] = json!(true);
     v["detailed_trees"] = json!(true);
@@ -3745,6 +3753,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("key_pedal_speed", json!(1.0)),
         ("blinker_cancel", json!(true)),
         ("ff_road_vib", json!(1.0)),
+        ("ff_impact_vib", json!(1.0)),
         ("ff_engine_vib", json!(1.0)),
         ("ff_fade", json!(0.28)),
     ] {
@@ -4087,6 +4096,13 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                 })
             }
             "units" => v[&k] = json!(units_setting(val)),
+            "time_format" => {
+                v[&k] = json!(if val.trim().eq_ignore_ascii_case("12h") {
+                    "12h"
+                } else {
+                    "24h"
+                })
+            }
             "ctrl_off" => v[&k] = json!(val),
             // the axes with a dead zone of their own (#1344): read by the game with the same parser
             "ctrl_deadzone_axes" => v[&k] = json!(val.replace(['\n', '\r'], " ").trim()),
@@ -4306,6 +4322,16 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .unwrap_or(0.0)
                 )
             }
+            "brightness" => {
+                v[&k] = json!(
+                    val.trim()
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .map(|x| x.clamp(0.0, 1.5))
+                        .unwrap_or(1.0)
+                )
+            }
             "reflections" => {
                 v[&k] = json!(
                     val.parse::<f64>()
@@ -4407,7 +4433,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .unwrap_or(1.0)
                 )
             }
-            "ff_road_vib" | "ff_engine_vib" => {
+            "ff_road_vib" | "ff_impact_vib" | "ff_engine_vib" => {
                 v[&k] = json!(val.parse::<f64>().map(|x| x.clamp(0.0, 4.0)).unwrap_or(1.0))
             }
             "ff_fade" => {
@@ -4745,8 +4771,22 @@ pub fn save_settings(v: &Value) -> Result<()> {
     Ok(())
 }
 
-/// The `settings.cfg` text for the page's values `v`; the lines of the `old` file that the
-/// page does not manage (keys of newer games, hand-written switches) are kept.
+/// Persist the unit and clock preferences alongside the other interface settings.
+fn write_display_settings(text: &mut String, v: &Value) {
+    text.push_str(&format!(
+        "time_format={}\n",
+        if v.get("time_format").and_then(|x| x.as_str()) == Some("12h") {
+            "12h"
+        } else {
+            "24h"
+        }
+    ));
+    text.push_str(&format!(
+        "units={}\n",
+        units_setting(v.get("units").and_then(|x| x.as_str()).unwrap_or("metric"))
+    ));
+}
+
 /// The `units` setting's value: `metric`, `uk` or `us` (the game's `units` module).
 fn units_setting(v: &str) -> &'static str {
     match v.trim().to_ascii_lowercase().as_str() {
@@ -4773,6 +4813,8 @@ fn weather_effects_text(v: &Value) -> String {
     )
 }
 
+/// The `settings.cfg` text for the page's values `v`; the lines of the `old` file that the
+/// page does not manage (keys of newer games, hand-written switches) are kept.
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     // a number, also as the string a select gives
@@ -4898,7 +4940,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("precision_zoom", false),
     );
     let text = format!(
-        "{text}nav_dynamic_arrows={dynamic_arrows}\nnav_map_arrows={map_arrows}\npax_voices={}\nnav_ai={}\nnav_ai_cars={}\nnav_surface={}\nnav_3d={}\nnav_classic_2d={}\nnav_widget={}\nnav_size={}\nget_up={}\ntime_speed={}\nmachine_translation={}\nshadow_casters={}\nshadow_blobs={}\nlamp_shadows={}\nctrl_deadzone={}\nupdate_check={}\nupdate_auto={}\nupdate_notify={}\npresence={}\nhardware_id={}\nreflections={}\nmouse_sens={}\nmouse_pedal_strength={}\ngraphics_api={}\nctrl_off={}\nsteering_linear={}\nold_steering={}\nred_steer_spd={}\nff_invert={}\nwheel_range={}\nwheel_lock={}\ncab_wheel_rotation={}\nfov={}\ncamera_collision={}\npedal_throttle={}\npedal_brake={}\nseat_x={}\nseat_y={}\nseat_z={}\nseat_pitch_deg={}\nsteer_look={}\nhead_tracking={}\nhead_tracking_yaw_sens={}\nhead_tracking_pitch_sens={}\nhead_tracking_roll_sens={}\nhead_tracking_x_sens={}\nhead_tracking_y_sens={}\nhead_tracking_z_sens={}\nhead_tracking_invert_yaw={}\nhead_tracking_invert_pitch={}\nhead_tracking_invert_roll={}\nhead_tracking_invert_x={}\nhead_tracking_invert_y={}\nhead_tracking_invert_z={}\nff_enabled={}\nbrake_hold={}\nauto_clutch={}\nmomentary_gears={}\nauto_shift={}\nled_glow={}\nled_mips={}\nnight_brightness={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nnotes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nmouse_steering={}\nmouse_right_off={}\nmouse_smooth={}\nmouse_hold={}\nblinker_cancel={}\nff_road_vib={}\nff_engine_vib={}\nff_fade={}\n",
+        "{text}nav_dynamic_arrows={dynamic_arrows}\nnav_map_arrows={map_arrows}\npax_voices={}\nnav_ai={}\nnav_ai_cars={}\nnav_surface={}\nnav_3d={}\nnav_classic_2d={}\nnav_widget={}\nnav_size={}\nget_up={}\ntime_speed={}\nmachine_translation={}\nshadow_casters={}\nshadow_blobs={}\nlamp_shadows={}\nctrl_deadzone={}\nupdate_check={}\nupdate_auto={}\nupdate_notify={}\npresence={}\nhardware_id={}\nreflections={}\nmouse_sens={}\nmouse_pedal_strength={}\ngraphics_api={}\nctrl_off={}\nsteering_linear={}\nold_steering={}\nred_steer_spd={}\nff_invert={}\nwheel_range={}\nwheel_lock={}\ncab_wheel_rotation={}\nfov={}\ncamera_collision={}\npedal_throttle={}\npedal_brake={}\nseat_x={}\nseat_y={}\nseat_z={}\nseat_pitch_deg={}\nsteer_look={}\nhead_tracking={}\nhead_tracking_yaw_sens={}\nhead_tracking_pitch_sens={}\nhead_tracking_roll_sens={}\nhead_tracking_x_sens={}\nhead_tracking_y_sens={}\nhead_tracking_z_sens={}\nhead_tracking_invert_yaw={}\nhead_tracking_invert_pitch={}\nhead_tracking_invert_roll={}\nhead_tracking_invert_x={}\nhead_tracking_invert_y={}\nhead_tracking_invert_z={}\nff_enabled={}\nbrake_hold={}\nauto_clutch={}\nmomentary_gears={}\nauto_shift={}\nled_glow={}\nled_mips={}\nnight_brightness={}\nbrightness={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nnotes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nmouse_steering={}\nmouse_right_off={}\nmouse_smooth={}\nmouse_hold={}\nblinker_cancel={}\nff_road_vib={}\nff_impact_vib={}\nff_engine_vib={}\nff_fade={}\n",
         match v
             .get("pax_voices")
             .and_then(|x| x.as_str())
@@ -5003,6 +5045,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         n("led_glow", 6).clamp(0, 15),
         f("led_mips", 1.3).clamp(0.0, 4.0),
         f("night_brightness", 0.0).clamp(0.0, 3.0),
+        f("brightness", 1.0).clamp(0.0, 1.5),
         f("ui_scale", 1.0).clamp(0.5, 2.0),
         b("ui_scale_window", true),
         f("chat_size", 1.0).clamp(0.5, 3.0),
@@ -5017,6 +5060,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("mouse_hold", true),
         b("blinker_cancel", true),
         f("ff_road_vib", 1.0).clamp(0.0, 4.0),
+        f("ff_impact_vib", 1.0).clamp(0.0, 4.0),
         f("ff_engine_vib", 1.0).clamp(0.0, 4.0),
         f("ff_fade", 0.28).clamp(0.0, 1.5),
     );
@@ -5425,10 +5469,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             "original"
         }
     ));
-    text.push_str(&format!(
-        "units={}\n",
-        units_setting(v.get("units").and_then(|x| x.as_str()).unwrap_or("metric"))
-    ));
+    write_display_settings(&mut text, v);
     text.push_str(&format!(
         "head_tracking_source={}\ntobii_edges={}\nhead_tracking_smoothing={}\nhead_tracking_dead_zone={}\n",
         head_tracking_source(v.get("head_tracking_source").and_then(|x| x.as_str()).unwrap_or("auto")),

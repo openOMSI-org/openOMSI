@@ -50,6 +50,13 @@ pub struct Entry {
     /// What went wrong, for `failed` and `switched_off`.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub error: String,
+    /// Its full access (`crate::native`): empty when it did not ask, else `granted`, `dev`,
+    /// `asked`, `denied`, `refused` or `error`.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub full_access: String,
+    /// The fingerprint of its code when it asked: the launcher gives consent for this one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub fingerprint: String,
 }
 
 #[derive(Debug, Default, serde::Serialize, serde::Deserialize)]
@@ -134,6 +141,15 @@ impl Status {
         }
     }
 
+    /// What full access is for plugin `name` now.
+    pub fn set_access(&mut self, name: &str, status: &str, fingerprint: &str) {
+        let k = key(name);
+        if let Some(e) = self.report.plugins.iter_mut().find(|e| e.name == k) {
+            e.full_access = status.to_string();
+            e.fingerprint = fingerprint.to_string();
+        }
+    }
+
     pub fn add(&mut self, name: &str, path: &Path, kind: &str, state: &str, error: &str) {
         self.report.plugins.push(Entry {
             name: key(name),
@@ -147,6 +163,8 @@ impl Status {
                 .chars()
                 .take(400)
                 .collect(),
+            full_access: String::new(),
+            fingerprint: String::new(),
         });
     }
 

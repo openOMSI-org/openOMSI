@@ -96,6 +96,10 @@ pub(crate) fn slider_row(
 /// The values a slider's setting runs through.
 pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
     Some(match verb {
+        "tag_preset" => (0..=5).map(|n| n as f32).collect(),
+        "tag_axle" => (2..=8).map(|n| n as f32).collect(),
+        "tag_multiplier" => (0..=40).map(|n| n as f32 * 0.05).collect(),
+        "tag_fade_start" | "tag_fade_end" => (0..=80).map(|n| n as f32).collect(),
         "vr_nav_x" | "vr_nav_y" | "vr_nav_z" => (-100..=100).map(|v| v as f32 * 0.02).collect(),
         "triple_width_mm" => (20..=200).map(|v| v as f32 * 10.0).collect(),
         "triple_distance_mm" => (20..=300).map(|v| v as f32 * 10.0).collect(),
@@ -217,7 +221,7 @@ pub(super) fn cloud_index(kind: &str) -> Option<usize> {
 pub(super) fn custom_state(app: &App) -> crate::weather_setup::CustomWeather {
     if let Some(mut c) = crate::weather_setup::custom_weather(app.args.weather.as_deref()) {
         // Wetness keeps evolving while driving; never restore an old serialized value just
-        // because another custom field (brightness, humidity, etc.) was edited.
+        // because another custom field (humidity, etc.) was edited.
         c.road_wetness = app.session.wetness;
         return c;
     }

@@ -49,7 +49,8 @@ pub(crate) struct MaterialUniform {
 
 /// A material's own light (openOMSI `[matl_emissive]`, see `omsi_model::Emission`), as the
 /// enhanced picture draws it: in HDR, so that it blooms by its brightness and keeps its
-/// colour however bright. The classic picture does not draw it.
+/// colour however bright. The plain pictures lay it on as a light map, held at white
+/// (09_vanilla.wgsl `own_light`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct EmissionLight {
     /// Its colour (linear rgb): the temperature's where the material gives one.
@@ -340,9 +341,10 @@ pub struct MaterialExtra {
     /// the light map's slot (the shaders sample it as `t_light`) and the light is the
     /// material's own colour; this is its strength in the shader's terms (the .cfg value
     /// x0.25, the LED panels' `Lighting::led_glow` scale; 0 = the keyword is not there).
-    /// Only the enhanced picture draws it, as an emission like an LED panel's dots; its
-    /// halo comes from its brightness as any light's does. `params2.x` is left off, so the
-    /// classic picture draws the material as if the keyword were not there.
+    /// The enhanced picture draws it as an emission like an LED panel's dots; its halo comes
+    /// from its brightness as any light's does. `params2.x` is left off, so the plain
+    /// pictures do not take the mask for a light map: they add the glow themselves
+    /// (09_vanilla.wgsl `own_light`).
     pub glow: f32,
     /// `[led_glow_effect]` (an openOMSI extension): the share (0..1) of the `Led glow`
     /// setting an LED panel's dots burn with; `None` the whole of it. With the keyword
@@ -525,6 +527,7 @@ impl Renderer {
     ) {
         if let Some(m) = scene.instances[instance].materials.get_mut(slot) {
             *m = material;
+            scene.update_active_film(instance);
         }
     }
 
@@ -950,8 +953,8 @@ impl Renderer {
             ],
             params2: [
                 // ([matl_glow]'s mask rides in the light map's slot, but the material is
-                // not a light-mapped one: `params2.x` stays off so the classic picture is as
-                // it was - the enhanced one draws the glow, see `MaterialExtra::glow`)
+                // not a light-mapped one: `params2.x` stays off - both pictures draw the glow
+                // from `glow` instead, see `MaterialExtra::glow`)
                 // (nor is one whose emission texture rides there, `EmissionLight::textured`)
                 if lightmap.is_some()
                     && extra.glow <= 0.0

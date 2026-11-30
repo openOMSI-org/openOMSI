@@ -759,6 +759,8 @@ fn new_player(
         give_ticket: false,
         give_change: false,
         door_buttons: hashbrown::HashMap::new(),
+        pending_trigger_frames: hashbrown::HashSet::new(),
+        queued_trigger_releases: Vec::new(),
         cam_before_special: None,
         held_keys: Default::default(),
         held_repeat: Default::default(),
@@ -803,6 +805,7 @@ fn new_player(
         blinker_cancel: crate::settings::Settings::load().blinker_cancel,
         trolley_view: None,
         panto_fx: Default::default(),
+        plugin_hold: None,
         trolley_sound: Default::default(),
         announce: crate::auto_announce::AutoAnnounce::new(),
     }

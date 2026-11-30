@@ -2,6 +2,9 @@
 
 use super::*;
 
+mod vehicle;
+use vehicle::vehicle_pages;
+
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -79,6 +82,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "ssao", "Ambient occlusion", later).filter(|_| shown("ssao")),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| shown("shadow_casters")),
         switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")),
+        slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),
         slider_row(app, "night_brightness", "Night brightness", "Enhanced graphics: how much brighter the night is shown", &|v| if v < 0.01 { "Off".to_string() } else { format!("+{v:.2}") }).filter(|_| shown("night_brightness")),
         slider_row(app, "led_glow", "LED glow", "How strongly the dots of LED destination displays glow", &|v| format!("{}/15", v as i64)).filter(|_| shown("led_glow")),
         slider_row(app, "led_mips", "LED mip strength", "Lower: sharper LED dots that shimmer from a distance; higher: calmer, softer dots", &|v| format!("{v:.2}")).filter(|_| shown("led_mips")),
@@ -276,6 +280,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("language", "Language", "The language of the game's interface"),
         pick("ui_theme", "Interface theme", "The colours used by the game's interface, map and pause menu"),
         pick("units", "Units", "Speeds, distances and temperatures in the game's own texts"),
+        pick("time_format", "Time format", ""),
         pick("ui_theme_pack", "Theme pack", "The look of the menus, the panels and the loading screen: openOMSI's own, or one a mod or plugin brings"),
         switch_row(app, "machine_translation", "Translate the remaining texts automatically (offline, downloads 620 MB once)", "Translates texts nobody has translated, on this machine"),
         slider_row(app, "ui_scale", "Game interface size", "The size of the texts, the menu, the timetable and the navigator", &pct),
@@ -382,213 +387,18 @@ fn add_graphics_action_rows(
     graphics.splice(at..at, upscaler_rows(app, file));
 }
 
-pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
-    let has = app.player.is_some();
-    let server = crate::input_script::on_server(&app.args);
-    let mut display: Vec<(String, String)> = Vec::new();
-    if has {
-        let typed_number = if app.menus.menu_edit_number {
-            app.menus.menu_edit.clone().unwrap_or_default()
-        } else {
-            app.player.as_ref().unwrap().vehicle.number()
-        };
-        let typed_ident = if app.menus.menu_edit_ident {
-            app.menus.menu_edit.clone().unwrap_or_default()
-        } else {
-            app.player.as_ref().unwrap().vehicle.ident()
-        };
-
-        display.push(opens(
-            "Destination display",
-            "Change the current destination",
-            "dest",
-        ));
-        display.push(opens(
-            "Depot file (HOF)",
-            "Change the current depot file (used for the timetable)",
-            "hof",
-        ));
-        display.push(opens(
-            "Fleet number",
-            "Change the vehicle's current fleet number",
-            "number",
-        ));
-        if app.net.lan.is_none()
-            && !app
-                .player
-                .as_ref()
-                .unwrap()
-                .vehicle
-                .ty
-                .paint_schemes
-                .is_empty()
-        {
-            display.push(opens(
-                "Livery",
-                "Repaint the vehicle you drive where it stands: same bus, same passengers",
-                "livery",
-            ));
-        }
-        display.push((
-            row(
-                "Custom fleet number",
-                if app.menus.menu_edit_number { 'E' } else { 'e' },
-                &typed_number,
-                "Enter custom fleet number (not from the list)",
-                None,
-            ),
-            "custom_number_edit".to_string(),
-        ));
-        display.push((
-            row(
-                "Custom plate",
-                if app.menus.menu_edit_ident { 'E' } else { 'e' },
-                &typed_ident,
-                "Enter custom plate (leave free for automatic)",
-                None,
-            ),
-            "custom_ident_edit".to_string(),
-        ));
-    }
-    if !server {
-        display.push(opens(
-            "Driver",
-            "Change the current driver profile",
-            "driver",
-        ));
-    }
-    let mut fleet: Vec<(String, String)> = Vec::new();
-    if has || !app.session.placed.is_empty() {
-        fleet.push(button(
-            "Drive the next vehicle",
-            "Switch",
-            "Take the wheel of another vehicle standing in the world",
-            "switch",
-        ));
-        // (one of them by name, rather than going through them one by one, #2026)
-        if app.session.placed.len() > 1 {
-            fleet.push(opens(
-                "Drive another vehicle",
-                "Choose which of the vehicles standing in the world to drive",
-                "switchto",
-            ));
-        }
-    }
-    fleet.push(opens(
-        "Place a vehicle",
-        "Place a vehicle of your choice",
-        "place",
-    ));
-    if has {
-        fleet.push(button(
-            "Couple",
-            "Couple",
-            "Couple the vehicle to the one in front of or behind it",
-            "couple",
-        ));
-        fleet.push(button(
-            "Uncouple",
-            "Uncouple",
-            "Separate the coupled vehicles",
-            "uncouple",
-        ));
-        if app.session.on_foot.is_none() {
-            fleet.push(button(
-                "Get up and out",
-                "Get out",
-                "Step out of your car and explore the world",
-                "getout",
-            ));
-        }
-        fleet.push(button(
-            "Remove this vehicle",
-            "Remove",
-            "Removes the current vehicle",
-            "remove",
-        ));
-        // (#728: another bus in this one's place, or this one again with its files read
-        // anew - a script or a .bus changed - without starting the game again)
-        fleet.push(button(
-            "Swap for another vehicle",
-            "Swap",
-            "Put another vehicle in this one's place and drive it",
-            "swap",
-        ));
-        fleet.push(button("Reload this vehicle", "Reload", "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here", "reload"));
-    }
-    if !app.session.placed.is_empty() {
-        fleet.push(button(
-            "Remove the placed vehicles",
-            "Remove",
-            "Removes all vehicles you've placed from the world",
-            "clearplaced",
-        ));
-    }
-    let mut service: Vec<(String, String)> = Vec::new();
-    if has {
-        service.push(button(
-            "Refuel",
-            "Refuel",
-            "Fills the tank of the current vehicle",
-            "refuel",
-        ));
-        service.push(button("Wash", "Wash", "Cleans the current vehicle", "wash"));
-        service.push(button(
-            "Repair",
-            "Repair",
-            "Repairs the current vehicle",
-            "repair",
-        ));
-        service.push(button(
-            "Put back on its wheels",
-            "Reset",
-            "Return the vehicle to an upright position",
-            "reset",
-        ));
-        if !server && app.menus.navigator.is_some() {
-            service.push(button(
-                "Move on the map",
-                "Pick",
-                "Teleports you to any location on the map",
-                "teleport",
-            ));
-            service.push(opens(
-                "Teleport to a start point",
-                "Teleport to a starting point on the map",
-                "tplist",
-            ));
-        }
-    }
-    vec![
-        (
-            "Display and driver",
-            sectioned_rows(
-                display,
-                "Destination and depot",
-                &[("number", "Vehicle identification"), ("driver", "Driver")],
-            ),
-        ),
-        (
-            "Vehicles",
-            sectioned_rows(
-                fleet,
-                "Switch and place vehicles",
-                &[
-                    ("couple", "Coupling"),
-                    ("getout", "Driver"),
-                    ("remove", "Replace and remove vehicles"),
-                ],
-            ),
-        ),
-        (
-            "Service",
-            sectioned_rows(
-                service,
-                "Vehicle maintenance",
-                &[("reset", "Recovery and relocation")],
-            ),
-        ),
-    ]
+/// The tab-axle override is only available for vehicles with three or more physics axles.
+pub(crate) fn tag_axle_available(app: &App) -> bool {
+    app.player
+        .as_ref()
+        .and_then(|p| p.vehicle.rigid.as_ref())
+        .is_some_and(|rb| {
+            rb.wheel_axle
+                .iter()
+                .copied()
+                .max()
+                .is_some_and(|last| last >= 2)
+        })
 }
 
 pub(super) fn world_pages(app: &App) -> Vec<Page> {
@@ -865,13 +675,6 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                     format!("{} m", v as i64)
                 }
             },
-        ));
-        weather.extend(slider_row(
-            app,
-            "brightness",
-            "Brightness",
-            "Brightness of the custom weather lighting.",
-            &|v| format!("{:.0} %", v * 100.0),
         ));
         let kind = app
             .session
@@ -1249,8 +1052,9 @@ mod tests {
     }
 }
 
-/// The upscaler's rows of the graphics page (after the render scale's): the upscaler, and
-/// FSR 1's quality and sharpening while it is chosen, and DLSS's sharpening while it is.
+/// The upscaler's rows of the graphics page (after the render scale's): the upscaler, DLSS's
+/// or FSR 3's quality and frame generation while one is chosen, FSR 1's quality and
+/// sharpening while it is, and DLSS's sharpening while it is.
 fn upscaler_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
     let fsr = app.settings.upscaler == "fsr1";
     let temporal = app.settings.temporal_upscaling().is_some();
@@ -1258,11 +1062,18 @@ fn upscaler_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
         .settings
         .temporal_upscaling()
         .is_some_and(|t| t.upscaler == omsi_render::TemporalUpscaler::Dlss);
-    let offered =
-        !omsi_cfg::upscaler_files::available(&omsi_cfg::upscaler_files::program_dir()).is_empty();
-    let generation = app.settings.temporal_upscaling().is_some_and(|t| {
-        omsi_cfg::upscaler_files::frame_generation_choices().contains(&t.upscaler.as_str())
-    });
+    let dir = omsi_cfg::upscaler_files::program_dir();
+    let offered = !omsi_cfg::upscaler_files::available(&dir).is_empty();
+    // (a generator this machine has that runs with the chosen upscaler; Windows' on DirectX 12,
+    // which DLSS and FSR 3 take unless Vulkan is chosen)
+    let vulkan = cfg!(windows) && app.settings.graphics_api.eq_ignore_ascii_case("vulkan");
+    let generation = !vulkan
+        && app.settings.temporal_upscaling().is_some_and(|t| {
+            omsi_cfg::upscaler_files::wgpu_frame_generation_choices(&dir)
+                .into_iter()
+                .filter_map(omsi_render::FrameGenerationKind::parse)
+                .any(|k| k.takes(t.upscaler))
+        });
     let pct = |v: f32| format!("{:.0} %", v * 100.0);
     [
         select_row(file, "upscaler", "Upscaling", omsi_cfg::upscaler_files::menu_help(offered)),
