@@ -179,6 +179,7 @@ pub(crate) fn info_of(cfg: &ServerCfg, _root: &Path) -> omsi_net::ws::ServerInfo
         weather: cfg.weather.clone().unwrap_or_default(),
         password: false,
         vehicles: cfg.vehicles.clone(),
+        plugins: cfg.plugins.clone(),
         // (announced once checked: `announce_fleet`)
         fleet: Vec::new(),
         fleet_version: 0,

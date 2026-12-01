@@ -13,22 +13,70 @@ struct Held {
     /// A latching switch put in while the menu was open: its press is still to come, when
     /// the menu closes (`resume`).
     pending: bool,
+    /// A latching switch in since before the game started, let go of while the menu was
+    /// open: its press never reached the bus, only its way back is to come (`resume`).
+    initial: bool,
 }
 
 /// Button-down actions remember their original mapping until release. Editing a binding
 /// must release that action, rather than sending an unrelated new action's key-up.
 #[derive(Default)]
-pub(super) struct HeldButtons(Vec<Held>);
+pub(super) struct HeldButtons {
+    held: Vec<Held>,
+    /// The buttons seen moving in this game, worked or not: (device, its GUID, button).
+    moved: Vec<(String, Option<String>, usize)>,
+}
 
-fn same_held_device(h: &Held, guid: Option<&str>, name: &str) -> bool {
-    match (h.guid.as_deref(), guid) {
-        (Some(hg), Some(g)) => hg.eq_ignore_ascii_case(g),
-        (None, None) => names_match(&h.device, name),
+/// The same device instance: by GUID where both have one, else by name.
+fn same_device(a_guid: Option<&str>, a_name: &str, guid: Option<&str>, name: &str) -> bool {
+    match (a_guid, guid) {
+        (Some(ag), Some(g)) => ag.eq_ignore_ascii_case(g),
+        (None, None) => names_match(a_name, name),
         _ => false,
     }
 }
 
+fn same_held_device(h: &Held, guid: Option<&str>, name: &str) -> bool {
+    same_device(h.guid.as_deref(), &h.device, guid, name)
+}
+
 impl HeldButtons {
+    /// `button` moved where it works nothing (a device or the controllers off, a menu
+    /// open): its next move is no first one.
+    pub(super) fn saw(&mut self, guid: Option<&str>, name: &str, button: usize) {
+        if !self.seen(guid, name, button) {
+            self.moved
+                .push((name.to_string(), guid.map(str::to_string), button));
+        }
+    }
+
+    fn seen(&self, guid: Option<&str>, name: &str, button: usize) -> bool {
+        self.moved
+            .iter()
+            .any(|(n, g, b)| *b == button && same_device(g.as_deref(), n, guid, name))
+    }
+
+    /// A latching switch let go of without a press before: it was in before the game
+    /// started (no device tells a button already down then, or the game takes no press
+    /// from it: `dinput::state_change_events`), with the bus it works as it was left -
+    /// a situation saved with the battery on and its switch in. Its way back works as
+    /// when it went in during the game. Doing nothing, the bus stayed on with the switch
+    /// out and from then on the switch worked the wrong way round (#3861).
+    fn first_out(
+        &self,
+        cfg: &[DeviceCfg],
+        guid: Option<&str>,
+        name: &str,
+        button: usize,
+    ) -> Option<Vec<String>> {
+        if self.seen(guid, name, button) {
+            return None;
+        }
+        let d = find_device_cfg_for(cfg, guid, name)?;
+        let bound = d.actions_of(button);
+        (!bound.is_empty() && d.latching.contains(&button)).then_some(bound)
+    }
+
     pub(super) fn event(
         &mut self,
         cfg: &[DeviceCfg],
@@ -38,9 +86,24 @@ impl HeldButtons {
         down: bool,
         actions: &mut Vec<(String, bool)>,
     ) {
+        if !down
+            && !self
+                .held
+                .iter()
+                .any(|h| same_held_device(h, guid, name) && h.button == button)
+        {
+            if let Some(bound) = self.first_out(cfg, guid, name, button) {
+                for a in &bound {
+                    let back = latch_release(a);
+                    actions.push((back.clone(), true));
+                    actions.push((back, false));
+                }
+            }
+        }
+        self.saw(guid, name, button);
         if down {
             if self
-                .0
+                .held
                 .iter()
                 .any(|h| same_held_device(h, guid, name) && h.button == button)
             {
@@ -54,7 +117,7 @@ impl HeldButtons {
                 return;
             }
             actions.extend(bound.iter().map(|a| (a.clone(), true)));
-            self.0.push(Held {
+            self.held.push(Held {
                 device: name.to_string(),
                 guid: guid.map(str::to_string),
                 button,
@@ -64,14 +127,17 @@ impl HeldButtons {
                 fresh: true,
                 out: false,
                 pending: false,
+                initial: false,
             });
         } else if let Some(i) = self
-            .0
+            .held
             .iter()
             .position(|h| same_held_device(h, guid, name) && h.button == button)
         {
-            let h = self.0.remove(i);
-            actions.extend(h.actions.iter().map(|a| (a.clone(), false)));
+            let h = self.held.remove(i);
+            if !h.initial {
+                actions.extend(h.actions.iter().map(|a| (a.clone(), false)));
+            }
             if h.latching {
                 for a in &h.actions {
                     let back = latch_release(a);
@@ -83,10 +149,10 @@ impl HeldButtons {
     }
 
     pub(super) fn release(&mut self, actions: &mut Vec<(String, bool)>) {
-        for h in self.0.drain(..) {
+        for h in self.held.drain(..) {
             // Do not toggle a latching switch just because its configuration changed.
             // (a pending one never sent its press: there is nothing to let go of)
-            if !h.pending {
+            if !h.pending && !h.initial {
                 actions.extend(h.actions.into_iter().map(|a| (a, false)));
             }
         }
@@ -98,7 +164,7 @@ impl HeldButtons {
     /// the switch went out in the game at ESC or alt-tab and only came back once it was
     /// switched off and on again by hand (#1876).
     pub(super) fn release_momentary(&mut self, actions: &mut Vec<(String, bool)>) {
-        self.0.retain(|h| {
+        self.held.retain(|h| {
             if !h.latching {
                 actions.extend(h.actions.iter().map(|a| (a.clone(), false)));
             }
@@ -121,17 +187,35 @@ impl HeldButtons {
         live: bool,
     ) {
         if let Some(i) = self
-            .0
+            .held
             .iter()
             .position(|h| same_held_device(h, guid, name) && h.button == button)
         {
-            if self.0[i].pending && !down {
+            if self.held[i].pending && !down {
                 // in and out again within the pause: nothing happened
-                self.0.remove(i);
+                self.held.remove(i);
             } else {
-                self.0[i].out = !down;
+                self.held[i].out = !down;
             }
             return;
+        }
+        if !down && live {
+            // (in since before the game started, out during the pause: its way back
+            // comes when the menu closes)
+            if let Some(bound) = self.first_out(cfg, guid, name, button) {
+                self.held.push(Held {
+                    device: name.to_string(),
+                    guid: guid.map(str::to_string),
+                    button,
+                    actions: bound,
+                    latching: true,
+                    continuous: false,
+                    fresh: true,
+                    out: true,
+                    pending: false,
+                    initial: true,
+                });
+            }
         }
         if !down || !live {
             return;
@@ -143,7 +227,7 @@ impl HeldButtons {
         if bound.is_empty() || !d.latching.contains(&button) {
             return;
         }
-        self.0.push(Held {
+        self.held.push(Held {
             device: name.to_string(),
             guid: guid.map(str::to_string),
             button,
@@ -153,17 +237,18 @@ impl HeldButtons {
             fresh: true,
             out: false,
             pending: true,
+            initial: false,
         });
     }
 
     pub(super) fn resume(&mut self, cfg: &[DeviceCfg], actions: &mut Vec<(String, bool)>) {
-        for h in self.0.iter_mut().filter(|h| h.pending) {
+        for h in self.held.iter_mut().filter(|h| h.pending) {
             h.pending = false;
             h.fresh = true;
             actions.extend(h.actions.iter().map(|a| (a.clone(), true)));
         }
         let out: Vec<(String, Option<String>, usize)> = self
-            .0
+            .held
             .iter()
             .filter(|h| h.out)
             .map(|h| (h.device.clone(), h.guid.clone(), h.button))
@@ -176,7 +261,7 @@ impl HeldButtons {
     pub(super) fn repeating(&mut self) -> Vec<String> {
         let mut due = Vec::new();
         for h in self
-            .0
+            .held
             .iter_mut()
             .filter(|h| h.continuous && !h.out && !h.pending)
         {
@@ -420,5 +505,69 @@ mod tests {
         held.event(&cfg, gb, "Side Panel", 0, false, &mut actions);
         assert_eq!(actions.last(), Some(&("gear_up".to_string(), false)));
         assert!(held.repeating().is_empty());
+    }
+
+    fn pairs(actions: &[(String, bool)]) -> Vec<(&str, bool)> {
+        actions.iter().map(|(a, d)| (a.as_str(), *d)).collect()
+    }
+
+    /// #3861: a latch in since before the game started (a situation saved with the bus on
+    /// and its switch in) switches back when it is let go, and goes in as usual after.
+    #[test]
+    fn a_latch_in_since_the_start_switches_back_when_let_go() {
+        let mut cfg = wheel();
+        cfg[0].latching = vec![0];
+        let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
+        held.event(&cfg, None, "Wheel", 0, false, &mut actions);
+        // its way back only: no key-up of a press the bus never had
+        assert_eq!(
+            pairs(&actions),
+            [
+                ("bus_doorfront0", true),
+                ("bus_doorfront0", false),
+                ("bus_doorfront1", true),
+                ("bus_doorfront1", false),
+                ("bus_doorrear0", true),
+                ("bus_doorrear0", false)
+            ]
+        );
+        actions.clear();
+        held.event(&cfg, None, "Wheel", 0, true, &mut actions);
+        assert_eq!(actions.len(), 3);
+        assert!(actions.iter().all(|(_, down)| *down));
+    }
+
+    /// The same latch let go of while the menu is open switches back when it closes.
+    #[test]
+    fn a_latch_in_since_the_start_let_go_in_the_menu_switches_back_when_it_closes() {
+        let mut cfg = wheel();
+        cfg[0].latching = vec![0];
+        let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
+        held.while_editing(&cfg, None, "Wheel", 0, false, true);
+        held.saw(None, "Wheel", 0);
+        assert!(actions.is_empty());
+        held.resume(&cfg, &mut actions);
+        assert_eq!(actions.len(), 6);
+        assert_eq!(actions[0], ("bus_doorfront0".to_string(), true));
+        assert_eq!(actions[1], ("bus_doorfront0".to_string(), false));
+        actions.clear();
+        // (and nothing more of it once it is through)
+        held.resume(&cfg, &mut actions);
+        held.release(&mut actions);
+        assert!(actions.is_empty());
+    }
+
+    /// A release with no press before is no first one when the press came where it worked
+    /// nothing (a device switched off): that latch stays out of the bus as before. Nor does
+    /// a plain button do anything.
+    #[test]
+    fn a_release_after_a_press_seen_elsewhere_or_of_a_plain_button_does_nothing() {
+        let mut cfg = wheel();
+        cfg[0].latching = vec![0];
+        let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
+        held.saw(None, "Wheel", 0);
+        held.event(&cfg, None, "Wheel", 0, false, &mut actions);
+        held.event(&cfg, None, "Wheel", 1, false, &mut actions);
+        assert!(actions.is_empty());
     }
 }
