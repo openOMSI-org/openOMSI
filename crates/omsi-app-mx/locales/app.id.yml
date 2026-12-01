@@ -2974,7 +2974,7 @@
 "Passenger weight": "Berat penumpang"
 "For passengers whose file gives no weight; default 75 kg": "Untuk penumpang yang berkasnya tidak mencantumkan berat; bawaan 75 kg"
 "Road dirt on the vehicles": "Kotoran jalan pada kendaraan"
-"Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2": "Enhanced: kendaraan mengumpulkan kotoran jalan di tempat jatuhnya - cipratan di belakang roda dan sisi bawah di jalan basah, lapisan di bagian belakang, debu saat kering, lumpur salju di musim dingin - dan hujan mencucinya; jika mati: kotoran bawaan bus, seperti di OMSI 2"
+"The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2": "Kendaraan mengumpulkan kotoran jalan di tempat jatuhnya - cipratan di belakang roda dan sisi bawah di jalan basah, lapisan di bagian belakang, debu saat kering, lumpur salju di musim dingin - dan hujan mencucinya; jika mati: kotoran bawaan bus, seperti di OMSI 2"
 "sent to the plugins": "dikirim ke plugin"
 "no plugin is listening for commands": "tidak ada plugin yang mendengarkan perintah"
 "plugin command queue is full": "antrean perintah plugin penuh"
@@ -2991,15 +2991,11 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Dengan akses penuh, plugin keluar dari sandbox: plugin dapat membaca dan mengubah setiap file akun Anda, memakai jaringan, menjalankan program, dan mengubah apa pun di game. Izinkan hanya plugin yang Anda percayai seperti program yang Anda pasang."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Izinkan sekali memberi akses penuh sampai game berakhir. Selalu izinkan mengingatnya sampai kode plugin berubah. Tolak membiarkan plugin tetap di sandbox selama sesi ini."
 "Code fingerprint:": "Sidik jari kode:"
-
+"Realistic damage": "Kerusakan realistis"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Penyok di sekitar benturan, goresan di tempat kendaraan bergesekan, kaca depan yang retak seperti jaring laba-laba dan kaca samping yang hancur lalu jatuh, mesin yang bekerja lebih buruk dan berasap setelah terkena; mati: kendaraan tidak rusak, seperti di OMSI 2"
 "WebSocket host 1": "Host WebSocket 1"
-
 "WebSocket host 2": "Host WebSocket 2"
-
 "WebSocket host 3": "Host WebSocket 3"
-
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Nama host atau alamat wss:// yang boleh dihubungkan oleh plugin (kosong: tidak diatur). Digabungkan dengan websocket-hosts.txt di folder plugin."
-
 "WebSocket host allow-list updated": "Daftar izin host WebSocket diperbarui"
-
 "Not set": "Tidak diatur"

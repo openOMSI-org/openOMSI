@@ -47,6 +47,8 @@ fn player() -> Player {
         skinned: vec![],
         damaged: vec![],
         glass_cracks: vec![],
+        damage_originals: vec![],
+        scratch_layers: vec![],
         hidden: false,
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),
