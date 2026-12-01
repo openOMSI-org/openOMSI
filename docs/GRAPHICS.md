@@ -158,6 +158,10 @@ turns it off when the graphics card is the limit.
 
 ### Other light options
 
+- **Brightness** (`brightness`, 0–150 %): how bright the world's light is, on every map and in
+  every weather; 100 % keeps the original look. It is a player preference in Graphics, not a
+  property of the weather, so changing maps or loading a saved situation does not change it. An
+  old `br=` in custom weather is still read and written, but no longer sets the brightness.
 - **Road glare** (`road_glare`, 0–200 %): highlights of the sun, headlights and street lamps on
   roads and ground in Enhanced, wet roads included. Daylight is not changed.
 - **Traffic headlight brightness** (`traffic_headlights`, 0–200 %): other vehicles' headlamp
@@ -329,7 +333,7 @@ game asks for first. The others follow, so a machine without it still starts.
 
 | Platform | Automatic tries |
 | --- | --- |
-| Windows | DirectX 12, Vulkan, OpenGL, ANGLE (Vulkan first with a discrete AMD Radeon) |
+| Windows | DirectX 12, Vulkan, OpenGL, ANGLE (Vulkan first with a discrete AMD Radeon; with mX Graphics also with a discrete NVIDIA GeForce) |
 | Linux, Android | Vulkan, then OpenGL |
 | Mac, iPhone, iPad | always Metal |
 
