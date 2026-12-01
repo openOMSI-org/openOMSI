@@ -167,3 +167,27 @@ fn a_hosts_bus_tells_its_number_plate_and_depot_file() {
     v.host.hof = None;
     assert_eq!(super::car_meta(&v).hof, "", "no depot file: none named");
 }
+
+#[test]
+fn world_interest_follows_walker_away_from_own_vehicle() {
+    let mut p = omsi_net::Pose::default();
+    assert!(super::peer_view(&p).is_none());
+    p.walker = Some(omsi_net::Walker {
+        x: 1500.0,
+        y: 900.0,
+        z: 5.0,
+        heading: 90.0,
+        aboard: Some(omsi_net::Aboard {
+            owner: 1,
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    assert_eq!(
+        super::peer_view(&p),
+        Some((glam::DVec3::new(1500.0, 900.0, 5.0), 90.0))
+    );
+    p.x = -100.0;
+    p.y = -200.0;
+    assert_eq!(super::peer_view(&p).unwrap().0.x, 1500.0);
+}

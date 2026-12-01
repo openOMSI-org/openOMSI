@@ -34,11 +34,12 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         cx.gfx.scene.as_mut(),
     ) {
         let center = cx
-            .player
-            .player
+            .people
+            .on_foot
             .as_ref()
-            .map(|p| p.vehicle.position)
-            .or(cx.view.camera.as_ref().map(|c| c.position))
+            .map(|f| f.pos)
+            .or_else(|| cx.player.player.as_ref().map(|p| p.vehicle.position))
+            .or_else(|| cx.view.camera.as_ref().map(|c| c.position))
             .unwrap_or(DVec3::ZERO);
         let aspect = cx
             .gfx

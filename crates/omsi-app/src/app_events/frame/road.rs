@@ -33,11 +33,13 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         cx.gfx.renderer.as_ref(),
         cx.gfx.scene.as_mut(),
     ) {
-        let bus = cx.player.player.as_ref().map(|p| p.vehicle.position);
-        let camera = cx.view.camera.as_ref().map(|c| c.position);
-        let walking_host = cx.people.on_foot.is_some()
-            && cx.net.lan.as_ref().is_some_and(|l| l.role == omsi_net::Role::Host);
-        let center = if walking_host { camera.or(bus) } else { bus.or(camera) }
+        let center = cx
+            .people
+            .on_foot
+            .as_ref()
+            .map(|f| f.pos)
+            .or_else(|| cx.player.player.as_ref().map(|p| p.vehicle.position))
+            .or_else(|| cx.view.camera.as_ref().map(|c| c.position))
             .unwrap_or(DVec3::ZERO);
         let aspect = cx
             .gfx

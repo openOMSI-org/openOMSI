@@ -193,8 +193,23 @@ pub struct LanWorld {
     pub points: omsi_lan::game::points::PointsSync,
 }
 
-/// The line a timetable bus shows and the depot terminus it is set to, `#<index>` (host;
-/// `#-1` for none, so that a client still knows it is a timetable bus).
+/// World interest follows the person's actual position, not a bus left behind.
+/// The walker already carries world coordinates (including when aboard another bus).
+pub(crate) fn peer_view(pose: &omsi_net::Pose) -> Option<(DVec3, f64)> {
+    if let Some(w) = pose.walker {
+        let at = DVec3::new(w.x, w.y, w.z);
+        if at.is_finite() && w.heading.is_finite() {
+            return Some((at, w.heading as f64));
+        }
+    }
+    if pose.has_vehicle() {
+        let at = DVec3::new(pose.x, pose.y, pose.z);
+        if at.is_finite() && pose.heading.is_finite() {
+            return Some((at, pose.heading as f64));
+        }
+    }
+    None
+}
 
 impl LanWorld {
     /// Once a frame, after `LanSession::tick`.
@@ -478,7 +493,14 @@ impl LanWorld {
         me: Option<DVec3>,
     ) {
         // where the players are: the world is kept around them too
-        let players: Vec<(u32, DVec3)> = lan
+        let viewers: Vec<(u32, DVec3, f64)> = lan
+            .peers()
+            .filter(|p| p.has_pose)
+            .filter_map(|p| peer_view(&p.pose).map(|(at, heading)| (p.pose.id, at, heading)))
+            .collect();
+        let players: Vec<(u32, DVec3)> = viewers.iter().map(|&(id, at, _)| (id, at)).collect();
+        // The relayed passengers still belong to the actual vehicle, not its walker.
+        let vehicle_positions: Vec<(u32, DVec3)> = lan
             .peers()
             .filter(|p| p.has_pose && p.pose.has_vehicle())
             .map(|p| (p.pose.id, DVec3::new(p.pose.x, p.pose.y, p.pose.z)))
@@ -490,12 +512,9 @@ impl LanWorld {
             // (the list is kept: no allocation a frame)
             t.lan_eyes.clear();
             t.lan_eyes.extend(
-                lan.peers()
-                    .filter(|p| p.has_pose && p.pose.has_vehicle())
-                    .map(|p| {
-                        let at = DVec3::new(p.pose.x, p.pose.y, p.pose.z);
-                        crate::traffic::Viewer::lan_player(at, p.pose.heading as f64)
-                    }),
+                viewers
+                    .iter()
+                    .map(|&(_, at, heading)| crate::traffic::Viewer::lan_player(at, heading)),
             );
         }
         if let Some(h) = humans.as_deref_mut() {
@@ -633,7 +652,7 @@ impl LanWorld {
                 if *peer == id {
                     continue;
                 }
-                let bus_near = players_at
+                let bus_near = vehicle_positions
                     .iter()
                     .any(|(pp, pos)| pp == peer && (*pos - at).truncate().length() < CAR_RADIUS);
                 for (pid, track) in &up.tracks {

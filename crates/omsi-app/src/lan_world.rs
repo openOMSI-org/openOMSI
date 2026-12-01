@@ -203,9 +203,6 @@ pub struct LanWorld {
     pub points: omsi_lan::game::points::PointsSync,
 }
 
-/// The line a timetable bus shows and the depot terminus it is set to, `#<index>` (host;
-/// `#-1` for none, so that a client still knows it is a timetable bus).
-
 /// World interest follows the person's actual position, not a bus left behind.
 /// The walker already carries world coordinates (including when aboard another bus).
 pub(crate) fn peer_view(pose: &omsi_net::Pose) -> Option<(DVec3, f64)> {
@@ -513,7 +510,8 @@ impl LanWorld {
             .collect();
         let players: Vec<(u32, DVec3)> = viewers.iter().map(|&(id, at, _)| (id, at)).collect();
         // The relayed passengers still belong to the actual vehicle, not its walker.
-        let vehicle_positions: Vec<(u32, DVec3)> = lan.peers()
+        let vehicle_positions: Vec<(u32, DVec3)> = lan
+            .peers()
             .filter(|p| p.has_pose && p.pose.has_vehicle())
             .map(|p| (p.pose.id, DVec3::new(p.pose.x, p.pose.y, p.pose.z)))
             .collect();
@@ -524,9 +522,9 @@ impl LanWorld {
             // (the list is kept: no allocation a frame)
             t.lan_eyes.clear();
             t.lan_eyes.extend(
-                viewers.iter().map(|&(_, at, heading)| {
-                    crate::traffic::Viewer::lan_player(at, heading)
-                }),
+                viewers
+                    .iter()
+                    .map(|&(_, at, heading)| crate::traffic::Viewer::lan_player(at, heading)),
             );
         }
         if let Some(h) = humans.as_deref_mut() {
