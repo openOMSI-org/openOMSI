@@ -3414,11 +3414,6 @@
 "12-hour (AM/PM)": "12 saat (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Darbe titreşimi"
-
-"No starred map":
-  tr: "Yıldızlı harita yok"
-"Star a map to find it here.":
-  tr: "Burada bulmak için bir haritayı yıldızlayın."
 "Plugin full access": "Eklentinin tam erişimi"
 "Plugin {plugin} asks for full access to this computer and to the game.": "{plugin} eklentisi bu bilgisayara ve oyuna tam erişim istiyor."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Tam erişimle bir eklenti korumalı alandan çıkar: hesabınızdaki her dosyayı okuyup değiştirebilir, ağı kullanabilir, program çalıştırabilir ve oyundaki her şeyi değiştirebilir. Yalnızca kurduğunuz bir program kadar güvendiğiniz eklentilere izin verin."
@@ -3441,3 +3436,5 @@
 "{name} suggests plugins": "{name} eklenti öneriyor"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Sunucu, openOMSI eklenti kataloğundaki bu eklentileri öneriyor. İsteğe bağlıdırlar: onlarsız da oynayabilirsiniz. Sunucudan değil, katalogdan gelirler ve korumalı alanda çalışırlar."
 "Not in the catalog, so not offered: {list}": "Katalogda yok, bu yüzden sunulmuyor: {list}"
+"No starred map": "Yıldızlı harita yok"
+"Star a map to find it here.": "Burada bulmak için bir haritayı yıldızlayın."

@@ -4255,11 +4255,6 @@
 "12-hour (AM/PM)": "12 hores (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibració dels impactes"
-
-"No starred map":
-  ca: "Cap mapa destacat"
-"Star a map to find it here.":
-  ca: "Marca un mapa amb una estrella per trobar-lo aquí."
 "Plugin full access": "Accés complet del connector"
 "Plugin {plugin} asks for full access to this computer and to the game.": "El connector {plugin} demana accés complet a aquest ordinador i al joc."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Amb accés complet un connector surt de l’entorn aïllat: pot llegir i canviar qualsevol fitxer del teu compte, fer servir la xarxa, executar programes i canviar qualsevol cosa del joc. Permet-ho només als connectors en què confiïs tant com en un programa que instal·les."
@@ -4282,3 +4277,5 @@
 "{name} suggests plugins": "{name} suggereix connectors"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "El servidor suggereix aquests connectors del catàleg de connectors d’openOMSI. Són opcionals: pots jugar sense ells. Venen del catàleg, mai del servidor, i s’executen a l’entorn aïllat."
 "Not in the catalog, so not offered: {list}": "No són al catàleg, per tant no s’ofereixen: {list}"
+"No starred map": "Cap mapa destacat"
+"Star a map to find it here.": "Marca un mapa amb una estrella per trobar-lo aquí."

@@ -4438,13 +4438,10 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "多人遊戲：距離超過120公尺或幀率低於20時，其他玩家的巴士保留車身但隱藏司機和目的地顯示器；幀率高於26時恢復完整細節"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "撞擊震動"
-
-"No starred map":
-  zh-tw: "沒有已加星號的地圖"
-"Star a map to find it here.":
-  zh-tw: "為地圖加上星號即可在此處找到。"
 "Plugin full access": "外掛完整存取"
 "Plugin {plugin} asks for full access to this computer and to the game.": "外掛 {plugin} 要求完整存取這台電腦和遊戲。"
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "擁有完整存取權的外掛會離開沙盒：它可以讀取和修改你帳戶中的任何檔案、使用網路、執行程式，並變更遊戲中的任何內容。只允許你像信任所安裝程式一樣信任的外掛。"
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "允許一次會在遊戲結束前給予完整存取。永遠允許會記住，直到外掛的程式碼改變。拒絕會讓外掛在本次工作階段中留在沙盒裡。"
 "Code fingerprint:": "程式碼指紋："
+"No starred map": "沒有已加星號的地圖"
+"Star a map to find it here.": "為地圖加上星號即可在此處找到。"

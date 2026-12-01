@@ -4560,11 +4560,6 @@
 "12-hour (AM/PM)": "12-საათიანი (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "დარტყმების ვიბრაცია"
-
-"No starred map":
-  ka: "რჩეული რუკები არ არის"
-"Star a map to find it here.":
-  ka: "მონიშნეთ რუკა ვარსკვლავით, რომ აქ იპოვოთ."
 "Plugin full access": "დანამატის სრული წვდომა"
 "Plugin {plugin} asks for full access to this computer and to the game.": "დანამატი {plugin} ითხოვს სრულ წვდომას ამ კომპიუტერსა და თამაშზე."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "სრული წვდომით დანამატი ტოვებს იზოლირებულ გარემოს: მას შეუძლია თქვენი ანგარიშის ნებისმიერი ფაილის წაკითხვა და შეცვლა, ქსელის გამოყენება, პროგრამების გაშვება და თამაშში ნებისმიერი რამის შეცვლა. ნება დართეთ მხოლოდ იმ დანამატებს, რომლებსაც ისე ენდობით, როგორც დაყენებულ პროგრამას."
@@ -4587,3 +4582,5 @@
 "{name} suggests plugins": "{name} გირჩევთ დანამატებს"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "სერვერი გირჩევთ ამ დანამატებს openOMSI-ის დანამატების კატალოგიდან. ისინი არასავალდებულოა: შეგიძლიათ მათ გარეშეც ითამაშოთ. ისინი კატალოგიდან მოდის და არა სერვერიდან, და იზოლირებულ გარემოში მუშაობს."
 "Not in the catalog, so not offered: {list}": "არ არის კატალოგში, ამიტომ არ შემოგვთავაზება: {list}"
+"No starred map": "რჩეული რუკები არ არის"
+"Star a map to find it here.": "მონიშნეთ რუკა ვარსკვლავით, რომ აქ იპოვოთ."

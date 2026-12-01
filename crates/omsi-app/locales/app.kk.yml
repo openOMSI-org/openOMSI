@@ -3399,11 +3399,6 @@
 "12-hour (AM/PM)": "12 сағаттық (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Соққы дірілі"
-
-"No starred map":
-  kk: "Таңдаулы карта жоқ"
-"Star a map to find it here.":
-  kk: "Картаны осы жерден табу үшін жұлдызшамен белгілеңіз."
 "Plugin full access": "Плагиннің толық қолжетімділігі"
 "Plugin {plugin} asks for full access to this computer and to the game.": "{plugin} плагині осы компьютерге және ойынға толық қолжетімділік сұрайды."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Толық қолжетімділікпен плагин құмсалғыштан шығады: ол есептік жазбаңыздың кез келген файлын оқып, өзгерте алады, желіні пайдаланады, бағдарламаларды іске қосады және ойында кез келген нәрсені өзгертеді. Тек орнатқан бағдарламаңыздай сенетін плагиндерге рұқсат етіңіз."
@@ -3426,3 +3421,5 @@
 "{name} suggests plugins": "{name} плагиндерді ұсынады"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Сервер openOMSI плагиндер каталогындағы осы плагиндерді ұсынады. Олар міндетті емес: оларсыз да ойнауға болады. Олар серверден емес, каталогтан алынады және құмсалғышта жұмыс істейді."
 "Not in the catalog, so not offered: {list}": "Каталогта жоқ, сондықтан ұсынылмайды: {list}"
+"No starred map": "Таңдаулы карта жоқ"
+"Star a map to find it here.": "Картаны осы жерден табу үшін жұлдызшамен белгілеңіз."

@@ -4560,11 +4560,6 @@
 "12-hour (AM/PM)": "12 heures (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibrations des chocs"
-
-"No starred map":
-  fr: "Aucune carte favorite"
-"Star a map to find it here.":
-  fr: "Ajoutez une étoile à une carte pour la retrouver ici."
 "Plugin full access": "Accès complet du plugin"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Le plugin {plugin} demande un accès complet à cet ordinateur et au jeu."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Avec un accès complet, un plugin quitte le bac à sable : il peut lire et modifier tous les fichiers de votre compte, utiliser le réseau, lancer des programmes et changer n’importe quoi dans le jeu. N’autorisez que les plugins en qui vous avez autant confiance qu’en un programme que vous installez."
@@ -4587,3 +4582,5 @@
 "{name} suggests plugins": "{name} suggère des plugins"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Le serveur suggère ces plugins du catalogue de plugins openOMSI. Ils sont facultatifs : vous pouvez jouer sans eux. Ils viennent du catalogue, jamais du serveur, et tournent dans le bac à sable."
 "Not in the catalog, so not offered: {list}": "Pas dans le catalogue, donc pas proposés : {list}"
+"No starred map": "Aucune carte favorite"
+"Star a map to find it here.": "Ajoutez une étoile à une carte pour la retrouver ici."

@@ -4561,11 +4561,6 @@
 "12-hour (AM/PM)": "12 Stunden (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Aufprallvibration"
-
-"No starred map":
-  de: "Keine markierte Karte"
-"Star a map to find it here.":
-  de: "Markiere eine Karte mit einem Stern, um sie hier zu finden."
 "Plugin full access": "Vollzugriff für Plugin"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Das Plugin {plugin} bittet um Vollzugriff auf diesen Computer und das Spiel."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Mit Vollzugriff verlässt ein Plugin die Sandbox: Es kann jede Datei Ihres Kontos lesen und ändern, das Netzwerk nutzen, Programme starten und alles im Spiel ändern. Erlauben Sie das nur Plugins, denen Sie so vertrauen wie einem Programm, das Sie installieren."
@@ -4588,3 +4583,12 @@
 "{name} suggests plugins": "{name} empfiehlt Plugins"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Der Server empfiehlt diese Plugins aus dem openOMSI-Plugin-Katalog. Sie sind freiwillig: Sie können auch ohne sie spielen. Sie kommen aus dem Katalog, nie vom Server, und laufen in der Sandbox."
 "Not in the catalog, so not offered: {list}": "Nicht im Katalog, daher nicht angeboten: {list}"
+"The openOMSI launcher ({launcher}) could not open its window ({why}).": "Der openOMSI-Launcher ({launcher}) konnte sein Fenster nicht öffnen ({why})."
+"The launcher's log, to attach to a report: {log}": "Das Protokoll des Launchers, für einen Fehlerbericht: {log}"
+"Play now with the game's own menu instead of the launcher?": "Jetzt mit dem eigenen Menü des Spiels statt mit dem Launcher spielen?"
+"its web view could not show the window": "seine Web-Ansicht konnte das Fenster nicht zeigen"
+"Microsoft Edge WebView2 is missing or damaged": "Microsoft Edge WebView2 fehlt oder ist beschädigt"
+"it crashed; its log says where": "er ist abgestürzt; sein Protokoll sagt, wo"
+"No": "Nein"
+"No starred map": "Keine markierte Karte"
+"Star a map to find it here.": "Markiere eine Karte mit einem Stern, um sie hier zu finden."

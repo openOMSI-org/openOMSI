@@ -3419,11 +3419,6 @@
 "12-hour (AM/PM)": "12 ore (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibrazione degli urti"
-
-"No starred map":
-  it: "Nessuna mappa preferita"
-"Star a map to find it here.":
-  it: "Aggiungi una stella a una mappa per trovarla qui."
 "Plugin full access": "Accesso completo del plugin"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Il plugin {plugin} chiede l’accesso completo a questo computer e al gioco."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Con l’accesso completo un plugin esce dalla sandbox: può leggere e modificare ogni file del tuo account, usare la rete, avviare programmi e cambiare qualsiasi cosa nel gioco. Consentilo solo ai plugin di cui ti fidi quanto di un programma che installi."
@@ -3446,3 +3441,5 @@
 "{name} suggests plugins": "{name} suggerisce dei plugin"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Il server suggerisce questi plugin del catalogo dei plugin di openOMSI. Sono facoltativi: puoi giocare anche senza. Vengono dal catalogo, mai dal server, e girano nella sandbox."
 "Not in the catalog, so not offered: {list}": "Non nel catalogo, quindi non offerti: {list}"
+"No starred map": "Nessuna mappa preferita"
+"Star a map to find it here.": "Aggiungi una stella a una mappa per trovarla qui."

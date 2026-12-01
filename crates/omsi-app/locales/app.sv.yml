@@ -4007,11 +4007,6 @@
 "12-hour (AM/PM)": "12 timmar (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibrationer vid stötar"
-
-"No starred map":
-  sv: "Ingen stjärnmärkt karta"
-"Star a map to find it here.":
-  sv: "Stjärnmärk en karta för att hitta den här."
 "Plugin full access": "Full åtkomst för tillägg"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Tillägget {plugin} ber om full åtkomst till den här datorn och till spelet."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Med full åtkomst lämnar ett tillägg sandlådan: det kan läsa och ändra alla filer på ditt konto, använda nätverket, starta program och ändra vad som helst i spelet. Tillåt bara tillägg som du litar på lika mycket som ett program du installerar."
@@ -4034,3 +4029,5 @@
 "{name} suggests plugins": "{name} föreslår tillägg"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Servern föreslår de här tilläggen ur openOMSI:s tilläggskatalog. De är valfria: du kan spela utan dem. De kommer från katalogen, aldrig från servern, och körs i sandlådan."
 "Not in the catalog, so not offered: {list}": "Finns inte i katalogen, erbjuds därför inte: {list}"
+"No starred map": "Ingen stjärnmärkt karta"
+"Star a map to find it here.": "Stjärnmärk en karta för att hitta den här."

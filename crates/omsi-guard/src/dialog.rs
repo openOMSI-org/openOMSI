@@ -82,6 +82,110 @@ pub fn show(m: &Message) {
     platform_show(&text, m.is_final());
 }
 
+/// Ask the player a yes-or-no question (Yes, No in the settings' language); true for Yes.
+/// Where no dialog can be shown (no desktop, a test) the answer is No, except that
+/// `OMSI_GUARD_DIALOG_FILE`'s tests answer with `OMSI_GUARD_DIALOG_ANSWER=yes`.
+pub fn ask(text: &str) -> bool {
+    crate::note(&format!("question: {}", text.replace('\n', " ")));
+    if let Some(file) = omsi_cfg::flags::OMSI_GUARD_DIALOG_FILE.var() {
+        use std::io::Write;
+        if let Ok(mut f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(file)
+        {
+            let _ = writeln!(f, "{}\n---", text);
+        }
+        return omsi_cfg::flags::OMSI_GUARD_DIALOG_ANSWER
+            .var()
+            .is_some_and(|a| a == "yes");
+    }
+    platform_ask(text)
+}
+
+#[cfg(target_os = "macos")]
+fn platform_ask(text: &str) -> bool {
+    let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");
+    let (no, yes) = (q(&tr("No")), q(&tr("Yes")));
+    let script = format!(
+        "set r to display dialog \"{}\" with title \"openOMSI\" buttons {{\"{no}\", \"{yes}\"}} default button 2 with icon caution\nbutton returned of r",
+        q(text)
+    );
+    std::process::Command::new("osascript")
+        .arg("-e")
+        .arg(script)
+        .output()
+        .is_ok_and(|o| o.status.success() && String::from_utf8_lossy(&o.stdout).trim() == tr("Yes"))
+}
+
+#[cfg(windows)]
+fn platform_ask(text: &str) -> bool {
+    use windows::Win32::UI::WindowsAndMessaging::{
+        IDYES, MB_ICONWARNING, MB_SETFOREGROUND, MB_YESNO, MessageBoxW,
+    };
+    use windows::core::PCWSTR;
+    let wide = |s: &str| {
+        s.encode_utf16()
+            .chain(std::iter::once(0))
+            .collect::<Vec<u16>>()
+    };
+    let (b, t) = (wide(text), wide("openOMSI"));
+    // SAFETY: two NUL-terminated wide strings that live through the call
+    let answer = unsafe {
+        MessageBoxW(
+            None,
+            PCWSTR(b.as_ptr()),
+            PCWSTR(t.as_ptr()),
+            MB_YESNO | MB_ICONWARNING | MB_SETFOREGROUND,
+        )
+    };
+    answer == IDYES
+}
+
+#[cfg(all(unix, not(target_os = "macos"), not(target_os = "android")))]
+fn platform_ask(text: &str) -> bool {
+    let desktop =
+        std::env::var_os("DISPLAY").is_some() || std::env::var_os("WAYLAND_DISPLAY").is_some();
+    if !desktop {
+        eprintln!("openOMSI: {text}");
+        return false;
+    }
+    let (yes, no) = (trf("Yes", &[]), trf("No", &[]));
+    let zenity = std::process::Command::new("zenity")
+        .arg("--question")
+        .arg("--title=openOMSI")
+        .arg("--width=520")
+        .arg("--no-markup")
+        .arg(format!("--ok-label={yes}"))
+        .arg(format!("--cancel-label={no}"))
+        .arg(format!("--text={text}"))
+        .status();
+    if let Ok(s) = zenity {
+        if s.code().is_some() {
+            return s.success();
+        }
+    }
+    let kdialog = std::process::Command::new("kdialog")
+        .arg("--title")
+        .arg("openOMSI")
+        .arg("--yesno")
+        .arg(text)
+        .status();
+    match kdialog {
+        Ok(s) if s.code().is_some() => s.success(),
+        _ => {
+            eprintln!("openOMSI: {text}");
+            false
+        }
+    }
+}
+
+#[cfg(any(target_os = "android", not(any(unix, windows))))]
+fn platform_ask(text: &str) -> bool {
+    eprintln!("openOMSI: {text}");
+    false
+}
+
 #[cfg(target_os = "macos")]
 fn platform_show(text: &str, last: bool) {
     let q = |s: &str| s.replace('\\', "\\\\").replace('"', "\\\"");

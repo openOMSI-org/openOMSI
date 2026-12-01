@@ -3773,11 +3773,6 @@
 "12-hour (AM/PM)": "12 uur (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Trillingen bij schokken"
-
-"No starred map":
-  nl: "Geen favoriete kaart"
-"Star a map to find it here.":
-  nl: "Geef een kaart een ster om hem hier te vinden."
 "Plugin full access": "Volledige toegang voor plug-in"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Plug-in {plugin} vraagt volledige toegang tot deze computer en tot het spel."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Met volledige toegang verlaat een plug-in de sandbox: hij kan elk bestand van je account lezen en wijzigen, het netwerk gebruiken, programma's starten en alles in het spel veranderen. Sta dit alleen toe voor plug-ins die je net zo vertrouwt als een programma dat je installeert."
@@ -3800,3 +3795,5 @@
 "{name} suggests plugins": "{name} raadt plug-ins aan"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "De server raadt deze plug-ins uit de openOMSI-plug-incatalogus aan. Ze zijn optioneel: je kunt zonder spelen. Ze komen uit de catalogus, nooit van de server, en draaien in de sandbox."
 "Not in the catalog, so not offered: {list}": "Niet in de catalogus, dus niet aangeboden: {list}"
+"No starred map": "Geen favoriete kaart"
+"Star a map to find it here.": "Geef een kaart een ster om hem hier te vinden."

@@ -3109,11 +3109,6 @@
 "12-hour (AM/PM)": "12 giờ (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Rung va chạm"
-
-"No starred map":
-  vi: "Không có bản đồ gắn sao"
-"Star a map to find it here.":
-  vi: "Gắn sao cho bản đồ để tìm thấy ở đây."
 "Plugin full access": "Quyền truy cập đầy đủ của plugin"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Plugin {plugin} yêu cầu quyền truy cập đầy đủ vào máy tính này và trò chơi."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Với quyền truy cập đầy đủ, plugin rời khỏi hộp cát: nó có thể đọc và thay đổi mọi tệp trong tài khoản của bạn, dùng mạng, chạy chương trình và thay đổi bất cứ điều gì trong trò chơi. Chỉ cho phép những plugin bạn tin tưởng như một chương trình bạn cài đặt."
@@ -3136,3 +3131,5 @@
 "{name} suggests plugins": "{name} gợi ý plugin"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Máy chủ gợi ý các plugin này từ danh mục plugin của openOMSI. Chúng không bắt buộc: bạn có thể chơi mà không cần chúng. Chúng đến từ danh mục, không bao giờ từ máy chủ, và chạy trong hộp cát."
 "Not in the catalog, so not offered: {list}": "Không có trong danh mục nên không được đề xuất: {list}"
+"No starred map": "Không có bản đồ gắn sao"
+"Star a map to find it here.": "Gắn sao cho bản đồ để tìm thấy ở đây."

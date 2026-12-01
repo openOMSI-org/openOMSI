@@ -4559,11 +4559,6 @@
 "12-hour (AM/PM)": "12 часов (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Вибрация от ударов"
-
-"No starred map":
-  ru: "Нет избранных карт"
-"Star a map to find it here.":
-  ru: "Отметьте карту звёздочкой, чтобы найти её здесь."
 "Plugin full access": "Полный доступ плагина"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Плагин {plugin} запрашивает полный доступ к этому компьютеру и к игре."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "С полным доступом плагин выходит из песочницы: он может читать и изменять любые файлы вашей учётной записи, пользоваться сетью, запускать программы и менять в игре что угодно. Разрешайте только тем плагинам, которым доверяете так же, как устанавливаемой программе."
@@ -4611,3 +4606,12 @@
 "A Steam download is running already.": "Скачивание из Steam уже идёт."
 "On this phone: open the code's link in the Steam app instead.": "На этом телефоне: вместо этого откройте ссылку кода в приложении Steam."
 "Open in the Steam app": "Открыть в приложении Steam"
+"The openOMSI launcher ({launcher}) could not open its window ({why}).": "Лаунчер openOMSI ({launcher}) не смог открыть окно ({why})."
+"The launcher's log, to attach to a report: {log}": "Журнал лаунчера, чтобы приложить к отчёту: {log}"
+"Play now with the game's own menu instead of the launcher?": "Играть сейчас через собственное меню игры вместо лаунчера?"
+"its web view could not show the window": "его веб-движок не смог показать окно"
+"Microsoft Edge WebView2 is missing or damaged": "Microsoft Edge WebView2 отсутствует или повреждён"
+"it crashed; its log says where": "он аварийно завершился; место указано в его журнале"
+"No": "Нет"
+"No starred map": "Нет избранных карт"
+"Star a map to find it here.": "Отметьте карту звёздочкой, чтобы найти её здесь."

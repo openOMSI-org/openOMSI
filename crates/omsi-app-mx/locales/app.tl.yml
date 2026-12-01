@@ -2985,13 +2985,10 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Multiplayer: lagpas 120 m at kapag mas mababa sa 20 FPS, mananatili ang katawan ng ibang bus ngunit mawawala ang tsuper at mga display ng destinasyon; babalik nang buo lampas 26 FPS"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Pag-vibrate sa mga bangga"
-
-"No starred map":
-  tl: "Walang naka-star na mapa"
-"Star a map to find it here.":
-  tl: "Lagyan ng star ang isang mapa para makita ito rito."
 "Plugin full access": "Buong access ng plugin"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Humihingi ang plugin na {plugin} ng buong access sa computer na ito at sa laro."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Sa buong access, lumalabas ang plugin sa sandbox: mababasa at mababago nito ang bawat file ng iyong account, magagamit ang network, makapagpapatakbo ng mga programa at mababago ang kahit ano sa laro. Payagan lang ang mga plugin na pinagkakatiwalaan mo gaya ng programang ini-install mo."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Ang Payagan nang isang beses ay nagbibigay ng buong access hanggang matapos ang laro. Tinatandaan ito ng Palaging payagan hanggang magbago ang code ng plugin. Pinananatili ng Tanggihan ang plugin sa sandbox para sa session na ito."
 "Code fingerprint:": "Fingerprint ng code:"
+"No starred map": "Walang naka-star na mapa"
+"Star a map to find it here.": "Lagyan ng star ang isang mapa para makita ito rito."

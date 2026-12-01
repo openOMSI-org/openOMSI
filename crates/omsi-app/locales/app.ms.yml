@@ -3109,11 +3109,6 @@
 "12-hour (AM/PM)": "12 jam (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Getaran hentaman"
-
-"No starred map":
-  ms: "Tiada peta berbintang"
-"Star a map to find it here.":
-  ms: "Tandakan bintang pada peta untuk mencarinya di sini."
 "Plugin full access": "Akses penuh pemalam"
 "Plugin {plugin} asks for full access to this computer and to the game.": "Pemalam {plugin} meminta akses penuh ke komputer ini dan ke permainan."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Dengan akses penuh, pemalam keluar dari kotak pasir: ia boleh membaca dan menukar setiap fail akaun anda, menggunakan rangkaian, menjalankan program dan menukar apa sahaja dalam permainan. Benarkan hanya pemalam yang anda percayai seperti program yang anda pasang."
@@ -3136,3 +3131,5 @@
 "{name} suggests plugins": "{name} mencadangkan pemalam"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Pelayan mencadangkan pemalam ini daripada katalog pemalam openOMSI. Ia pilihan: anda boleh bermain tanpanya. Ia datang daripada katalog, bukan daripada pelayan, dan berjalan dalam kotak pasir."
 "Not in the catalog, so not offered: {list}": "Tiada dalam katalog, jadi tidak ditawarkan: {list}"
+"No starred map": "Tiada peta berbintang"
+"Star a map to find it here.": "Tandakan bintang pada peta untuk mencarinya di sini."

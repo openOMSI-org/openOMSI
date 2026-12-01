@@ -3402,11 +3402,6 @@
 "12-hour (AM/PM)": "12 órás (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Ütközések rezgése"
-
-"No starred map":
-  hu: "Nincs csillagozott pálya"
-"Star a map to find it here.":
-  hu: "Csillagozz meg egy pályát, hogy itt megtaláld."
 "Plugin full access": "A bővítmény teljes hozzáférése"
 "Plugin {plugin} asks for full access to this computer and to the game.": "A(z) {plugin} bővítmény teljes hozzáférést kér ehhez a számítógéphez és a játékhoz."
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Teljes hozzáféréssel a bővítmény elhagyja a homokozót: olvashatja és módosíthatja fiókja bármely fájlját, használhatja a hálózatot, programokat indíthat és bármit megváltoztathat a játékban. Csak olyan bővítménynek engedélyezze, amelyben annyira megbízik, mint egy telepített programban."
@@ -3429,3 +3424,5 @@
 "{name} suggests plugins": "{name} bővítményeket ajánl"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "A szerver ezeket a bővítményeket ajánlja az openOMSI bővítménykatalógusából. Nem kötelezők: nélkülük is játszhat. A katalógusból jönnek, sosem a szerverről, és homokozóban futnak."
 "Not in the catalog, so not offered: {list}": "Nincsenek a katalógusban, ezért nincsenek felkínálva: {list}"
+"No starred map": "Nincs csillagozott pálya"
+"Star a map to find it here.": "Csillagozz meg egy pályát, hogy itt megtaláld."

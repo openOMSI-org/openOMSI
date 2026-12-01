@@ -3454,11 +3454,6 @@
 "12-hour (AM/PM)": "12時間制 (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "衝撃の振動"
-
-"No starred map":
-  ja: "スター付きのマップはありません"
-"Star a map to find it here.":
-  ja: "マップにスターを付けるとここに表示されます。"
 "Plugin full access": "プラグインのフルアクセス"
 "Plugin {plugin} asks for full access to this computer and to the game.": "プラグイン {plugin} がこのコンピューターとゲームへのフルアクセスを求めています。"
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "フルアクセスを持つプラグインはサンドボックスの外で動きます。アカウントのあらゆるファイルの読み書き、ネットワークの利用、プログラムの実行、ゲーム内のあらゆる変更ができます。インストールするプログラムと同じくらい信頼できるプラグインだけに許可してください。"
@@ -3481,3 +3476,5 @@
 "{name} suggests plugins": "{name} がプラグインを勧めています"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "サーバーは openOMSI プラグインカタログのこれらのプラグインを勧めています。任意なので、なくても遊べます。プラグインはサーバーからではなくカタログから届き、サンドボックスで動きます。"
 "Not in the catalog, so not offered: {list}": "カタログにないため提示されません: {list}"
+"No starred map": "スター付きのマップはありません"
+"Star a map to find it here.": "マップにスターを付けるとここに表示されます。"
