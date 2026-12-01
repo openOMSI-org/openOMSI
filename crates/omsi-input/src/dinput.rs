@@ -192,6 +192,40 @@ fn state_release_events(name: &str, state: &RawState) -> Vec<(String, usize, boo
     out
 }
 
+/// The buttons moved between two reads of a device, then its hat switches as buttons after
+/// the 128 (up, right, down, left of each): the D-pad of a wheel rim - Moza's among others -
+/// is a hat, and could not be given a key. On a device's first read (`first`) a button
+/// found down is no press: it was down before the game started, as a latching switch left
+/// in with the bus it works saved on. Pressed then, it switched that bus off as the
+/// situation loaded and stood in against it from then on (#3861); its release still comes.
+fn state_change_events(
+    name: &str,
+    was: &RawState,
+    now: &RawState,
+    first: bool,
+) -> Vec<(String, usize, bool)> {
+    let mut out = Vec::new();
+    let mut moved = |button: usize, was: bool, now: bool| {
+        if was != now && !(first && now) {
+            out.push((name.to_string(), button, now));
+        }
+    };
+    for b in 0..128 {
+        moved(b, was.buttons[b] & 0x80 != 0, now.buttons[b] & 0x80 != 0);
+    }
+    for k in 0..4 {
+        let (was, now) = (pov_dirs(was.pov[k]), pov_dirs(now.pov[k]));
+        for dir in 0..4 {
+            moved(
+                crate::controllers::HAT_BUTTONS + k * 4 + dir,
+                was[dir],
+                now[dir],
+            );
+        }
+    }
+    out
+}
+
 /// State snapshots have no chronological ordering between buttons. Release old gears
 /// before selecting new ones, even when the new gear has the lower button number.
 fn order_button_events(events: &mut [(String, usize, bool)]) {
@@ -288,6 +322,9 @@ pub struct DirectInput {
     pending_open: Vec<(GUID, String, Instant, u32)>,
     /// Button changes since the last `poll`: (device, button, down).
     pub events: Vec<(String, usize, bool)>,
+    /// The devices read once already in this game: one opened again after read failures
+    /// has its buttons down pressed again, as the release before had let them go.
+    read_once: Vec<GUID>,
     last_force: Instant,
 }
 
@@ -808,6 +845,7 @@ impl DirectInput {
             scan,
             pending_open: Vec::new(),
             events: Vec::new(),
+            read_once: Vec::new(),
             last_force: Instant::now(),
         })
     }
@@ -1334,26 +1372,12 @@ impl DirectInput {
             d.retry_at = None;
             d.read_failures = 0;
             d.valid = true;
-            for b in 0..128 {
-                let (was, now) = (d.state.buttons[b] & 0x80 != 0, s.buttons[b] & 0x80 != 0);
-                if was != now {
-                    self.events.push((d.name.clone(), b, now));
-                }
+            let first = !self.read_once.contains(&d.guid);
+            if first {
+                self.read_once.push(d.guid);
             }
-            // the hat switches as buttons after the 128 (up, right, down, left of each): the
-            // D-pad of a wheel rim - Moza's among others - is a hat, and could not be given a key
-            for k in 0..4 {
-                let (was, now) = (pov_dirs(d.state.pov[k]), pov_dirs(s.pov[k]));
-                for dir in 0..4 {
-                    if was[dir] != now[dir] {
-                        self.events.push((
-                            d.name.clone(),
-                            crate::controllers::HAT_BUTTONS + k * 4 + dir,
-                            now[dir],
-                        ));
-                    }
-                }
-            }
+            self.events
+                .extend(state_change_events(&d.name, &d.state, &s, first));
             d.state = s;
         }
         self.reopen_devices(reopen);
