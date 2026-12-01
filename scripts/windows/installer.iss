@@ -82,9 +82,9 @@ Type: files; Name: "{app}\.openomsi-previous"
 Type: filesandordirs; Name: "{app}\.openomsi-update"
 
 [Code]
-; Files added by in-app updates are not in Inno's uninstall log. The launcher lists them in
-; .openomsi-files; remove them here just as installer.nsi does. Entries with a path separator
-; are skipped, so a bad manifest cannot delete anything outside the game folder.
+// Files added by in-app updates are not in Inno's uninstall log. The launcher lists them in
+// .openomsi-files; remove them here just as installer.nsi does. Entries with a path separator
+// are skipped, so a bad manifest cannot delete anything outside the game folder.
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Manifest: string;
