@@ -43,7 +43,7 @@ pub struct Water {
     pub depth: f32,
     /// How wet the road is there (0 dry or no `[moisture]` road .. 1 wet through).
     pub wet: f32,
-    /// Dry dust on unpaved `[surface]` types (3 dirt, 4 grass, 5 gravel, 12 loose dirt/sand).
+    /// Dry dust on unpaved `[surface]` types (3 dirt, 4 grass, 5 gravel).
     pub dust: f32,
 }
 

@@ -305,6 +305,7 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                     w,
                     wetness,
                     rain_quality,
+                    cx.common.settings.tyre_dust,
                 );
                 cx.weather.spray.sprites(cam.position, &mut scene.smoke);
                 cx.perf.profile.add(
