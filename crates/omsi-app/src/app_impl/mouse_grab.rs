@@ -1,20 +1,19 @@
-//! Mouse steering with the cursor held where `mouse_hold` asks: locked where the system allows
+//! Mouse steering with the cursor caught where `mouse_hold` asks: locked where the system allows
 //! (macOS, Wayland), or kept in the window and put back in its middle before an edge (Windows,
-//! X11). The wheel reaches its full lock past the window edge. The system cursor stays visible
-//! in the hold too (#2863); the drawn cross marks the steering point where the cursor itself
-//! cannot follow it. With the setting off the cursor is free and shown, confined to the window
-//! where the system allows, and its place steers without a frame's delay. Looking round, a
-//! menu, the plugins' panels and another window let the hold go.
+//! X11). The wheel reaches its full lock past the window edge. The system cursor stays hidden in
+//! the hold, and the drawn cross marks the steering point. With the setting off the cursor is
+//! free and shown, confined to the window where the system allows, and its place steers without
+//! a frame's delay. Looking round, a menu, the plugins' panels and another window let the hold go.
 
 use super::*;
 
 /// How the window holds the cursor while the mouse steers.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum GrabMode {
-    /// The cursor stands still; the mouse's raw movement steers.
+    /// The cursor stands still and hidden; the mouse's raw movement steers.
     Locked,
-    /// The cursor is kept in the window and put back in its middle before an edge; its own
-    /// movement steers, with the system's pointer speed.
+    /// The cursor is hidden, kept in the window and put back in its middle before an edge;
+    /// its own movement steers, with the system's pointer speed.
     Warp,
     /// The cursor stays visible and free, by choice or when the system cannot hold it;
     /// its position steers.
@@ -197,7 +196,7 @@ impl App {
     /// mode): the cursor is locked where it stands and shows OMSI's four arrows, and the view
     /// turns by the mouse's own movement (`look_raw`) - nothing moves the cursor, so it
     /// neither stops at the screen's edge nor jumps anywhere when the button comes up, and
-    /// the steering's locked cursor simply stays locked and visible. Where the system
+    /// the steering's locked cursor simply stays locked and hidden. Where the system
     /// cannot lock it (Windows, X11) the cursor's way turns the view as before.
     pub(crate) fn sync_look_hold(&mut self) {
         let photo_look = self.photo.as_ref().is_some_and(|p| p.looking);
@@ -226,7 +225,7 @@ impl App {
                 return;
             }
             // (the cursor shows the four arrows where it stands; the steering's locked cursor
-            // stays visible in the middle of the window, and the steering cross shows the
+            // stays hidden in the middle of the window, and the steering cross is the
             // mouse's place meanwhile)
             if self.input.look_lock == Some(true) {
                 win.set_cursor_visible(true);
@@ -254,9 +253,9 @@ impl App {
         }
     }
 
-    /// Where the interface draws the steering cross while the cursor is held and cannot show
-    /// the steering point itself (it stands in the middle, or is put back at an edge): the
-    /// steering point, kept in the window. None while the free cursor shows itself.
+    /// Where the interface draws the steering cross while the cursor is hidden and held
+    /// (the system's own crosshair cursor showed it before the cursor was held): the
+    /// steering point, kept in the window. None while the cursor shows itself.
     pub(crate) fn steer_cross_point(&self) -> Option<(f32, f32)> {
         let held = matches!(
             self.input.mouse_grab.mode,
@@ -324,7 +323,7 @@ impl App {
             return;
         }
         // (the setting on: the hold keeps the full lock past the window edge; the system
-        // cursor stays shown in it, #2863)
+        // cursor stays hidden in it, and the drawn cross marks the steering point)
         match (self.input.mouse_grab.mode, want) {
             (None, true) => self.catch_cursor(),
             (Some(mode), false) => self.free_cursor(mode),
@@ -369,9 +368,11 @@ impl App {
         } else {
             GrabMode::Plain
         };
-        // #2863: the system pointer stays visible in the hold. The drawn cross still marks
-        // where the mouse steers when the pointer cannot follow it past the window.
-        win.set_cursor_visible(true);
+        // #2863: the free cursor shows its own position; the hold keeps the system pointer
+        // hidden as before, with only the drawn cross marking where the mouse steers.
+        if mode != GrabMode::Plain {
+            win.set_cursor_visible(false);
+        }
         g.caught(mode, warped.then_some(centre));
         log::info!("mouse steering: cursor held ({mode:?})");
     }
