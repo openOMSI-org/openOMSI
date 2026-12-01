@@ -256,7 +256,7 @@ pub static FNS: &[ApiFn] = &[
         NEW,
         Lan,
         false,
-        |c, _| {
+        |c, a| {
             c.io().lan_session().map(|s| {
                 rec(vec![
                     ("host", s.host.into()),
