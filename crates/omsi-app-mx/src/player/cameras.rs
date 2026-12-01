@@ -1,4 +1,4 @@
-﻿//! The bus's cameras and its meshes put where its state says.
+//! The bus's cameras and its meshes put where its state says.
 
 use super::*;
 
@@ -61,8 +61,8 @@ impl Player {
     }
 
     /// As [`Player::sync_driver`], with the driver's hands shown in the cab view or not
-    /// (Settings â†’ "Driver's hands in the cab view").
-    /// `like_omsi` sits him as OMSI 2 does, back on the seat with his hands off the wheel (Settings â†’
+    /// (Settings → "Driver's hands in the cab view").
+    /// `like_omsi` sits him as OMSI 2 does, back on the seat with his hands off the wheel (Settings →
     /// "Driver sits as in OMSI 2").
     pub(crate) fn sync_driver_hands(
         &mut self,
