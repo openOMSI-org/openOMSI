@@ -330,6 +330,47 @@ fn a_car_brakes_before_a_wall_rather_than_into_it() {
     assert_eq!(t.scenery_through.len(), 1);
 }
 
+/// A fence a map laid piece by piece across the way (13 pieces 2 m apart, #4035): the car
+/// stands `PATIENCE` seconds for the first and gives the whole run up with it, rather than
+/// standing as long again for every piece.
+#[test]
+fn a_car_gives_up_a_run_of_scenery_at_once() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, turn(15.0));
+    let fence: Vec<_> = (0..13)
+        .map(|k| {
+            block(
+                DVec2::new(0.0, 100.0 + 2.0 * k as f64),
+                DVec2::new(3.0, 0.3),
+                0.0,
+            )
+        })
+        .collect();
+    with_scenery(&mut t, &fence);
+    let id = add_car(&mut t, &f, 0, 30.0, 0x31, Some(12.0));
+    let mut stood = 0.0f32;
+    for _ in 0..(40.0 / 0.02) as usize {
+        t.advance(0.02, None);
+        if car(&t, id).state.speed < 0.05 {
+            stood += 0.02;
+        }
+        if car(&t, id).vehicle.position.y > 130.0 {
+            break;
+        }
+    }
+    assert!(
+        car(&t, id).vehicle.position.y > 130.0,
+        "it is still at y = {:.1}, the fence ends at 124",
+        car(&t, id).vehicle.position.y
+    );
+    assert_eq!(t.scenery_through.len(), fence.len());
+    assert!(
+        stood < scenery::PATIENCE + 3.0,
+        "it stood {stood:.1} s: one wait for the whole fence is {:.0} s",
+        scenery::PATIENCE
+    );
+}
+
 /// A post standing 30 cm into the lane at its edge: the car is nudged round it within the
 /// lane and drives past without touching it or stopping, and back to the middle of the lane
 /// afterwards.
