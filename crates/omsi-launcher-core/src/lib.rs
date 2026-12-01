@@ -33,6 +33,7 @@ pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
 mod situations;
+mod whole_file;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
 };
@@ -312,7 +313,7 @@ pub fn omsi_options(root: &Path) -> Option<OmsiOptions> {
 }
 
 pub fn save_config(c: &Config) -> Result<()> {
-    std::fs::write(config_path(), serde_json::to_vec_pretty(c)?)?;
+    whole_file::write_whole(&config_path(), &serde_json::to_vec_pretty(c)?)?;
     // the folder is looked for again: a folder that was not a complete OMSI 2 when it was
     // first chosen (still being copied, a part missing) and is now stayed "not found" until
     // the launcher was restarted, however often it was chosen and saved again
@@ -3666,6 +3667,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("collision_objects", json!(true)),
         ("collision_pedestrians", json!(true)),
         ("realistic_road_physics", json!(false)),
+        ("realistic_damage", json!(true)),
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
         ("hands_in_cab", json!(false)),
@@ -4014,6 +4016,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "collision_objects"
             | "collision_pedestrians"
             | "realistic_road_physics"
+            | "realistic_damage"
             | "head_movement"
             | "driverview_smooth"
             | "hands_in_cab"
@@ -4767,7 +4770,7 @@ pub fn option_presets() -> Vec<(String, Value)> {
 pub fn save_settings(v: &Value) -> Result<()> {
     let p = data_dir().join("settings.cfg");
     let old = std::fs::read_to_string(&p).ok();
-    std::fs::write(p, settings_to_text(v, old.as_deref()))?;
+    whole_file::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
     Ok(())
 }
 
@@ -5341,6 +5344,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("detailed_trees={}\n", b("detailed_trees", true)));
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
+    text.push_str(&format!(
+        "realistic_damage={}\n",
+        b("realistic_damage", true)
+    ));
     text.push_str(&format!("sim_thread={}\n", b("sim_thread", false)));
     text.push_str(&format!("mx_graphics={}\n", b("mx_graphics", false)));
     text.push_str(&format!(
@@ -5637,10 +5644,32 @@ pub fn check_join(text: &str) -> Value {
 // ---------------------------------------------------------------------------------------
 // small services for the window
 
-/// A line into ~/.openomsi/launcher.log.
+/// How the desktop launcher (`openomsi-launcher-app`) ends when it cannot show its window,
+/// read by the game's start guard (omsi-guard's `launcher_link`), which then tells the player
+/// what to do and offers the game's own menu instead. A panic still ends it with Rust's 101.
+pub mod launcher_exit {
+    /// The web view did not start (WebView2 or WebKitGTK refused the window).
+    pub const WEBVIEW_FAILED: i32 = 3;
+    /// Windows has no usable WebView2 runtime (none registered, or its files are gone).
+    pub const WEBVIEW_MISSING: i32 = 4;
+    /// Set by a launcher started on its own when it hands the failure to the game program:
+    /// what went wrong, in English, for the guard's message.
+    pub const FAILED_ENV: &str = "OPENOMSI_LAUNCHER_FAILED";
+}
+
+/// The launcher's log: ~/.openomsi/launcher.log (on Windows in the openOMSI data folder).
+pub fn launcher_log_path() -> std::path::PathBuf {
+    data_dir().join("launcher.log")
+}
+
+/// A line into ~/.openomsi/launcher.log. The log is kept below 1 MB: past that the old part
+/// becomes launcher.log.old, so the lines of the last starts are always there to attach.
 pub fn log_to_file(line: &str) {
     use std::io::Write;
-    let p = data_dir().join("launcher.log");
+    let p = launcher_log_path();
+    if std::fs::metadata(&p).is_ok_and(|m| m.len() > 1 << 20) {
+        let _ = std::fs::rename(&p, p.with_extension("log.old"));
+    }
     if let Ok(mut f) = std::fs::OpenOptions::new()
         .create(true)
         .append(true)

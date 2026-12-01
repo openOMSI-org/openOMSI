@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (146260, 13590761749898890667)
+            (156158, 12791370245580566630)
         );
     }
 
@@ -400,6 +400,10 @@ mod tests {
     /// And a road's surface samples its texture up to two mip levels sharper with a low
     /// anisotropic setting, so its thin lane paint stays seen far down the road; a terrain
     /// material (`[terrainmapping]`) keeps the setting's filtering.
+    /// And the wet panes' blur leaving non-finite reads out, an enhanced drop's view kept
+    /// near it as the classic one's (#4258, #4333).
+    /// And the road dirt in the classic pictures too, its look following the weather.
+    /// And the road dirt wiped off the glass the wipers have swept, its bodies picked by a grid.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -408,10 +412,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (166573, 10512490570785614156));
+        assert_eq!((scene.len(), fnv1a(&scene)), (180110, 4626529232120511924));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (146260, 13590761749898890667)
+            (156158, 12791370245580566630)
         );
     }
 }

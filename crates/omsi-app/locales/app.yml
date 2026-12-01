@@ -2901,8 +2901,8 @@ _version: 2
   en: "Built-up snow on roads and roofs"
 "Road dirt on the vehicles":
   en: "Road dirt on the vehicles"
-"Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2":
-  en: "Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2"
+"The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2":
+  en: "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2"
 "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2":
   en: "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2"
 "How much the view sways on its own when nothing is done to it - a head at rest is never quite still, most of it seen while the bus waits at a stop":
@@ -9161,3 +9161,71 @@ _version: 2
   en: "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox."
 "Not in the catalog, so not offered: {list}":
   en: "Not in the catalog, so not offered: {list}"
+"OMSI 2 from Steam":
+  en: "OMSI 2 from Steam"
+"Your own copy, from your Steam account":
+  en: "Your own copy, from your Steam account"
+"Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI.":
+  en: "Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI."
+"Sign in with a QR code":
+  en: "Sign in with a QR code"
+"Open the Steam app on your phone, tap the Steam Guard button, then on the QR code button, and point it at this code. The code changes now and then; the one shown is always the right one.":
+  en: "Open the Steam app on your phone, tap the Steam Guard button, then on the QR code button, and point it at this code. The code changes now and then; the one shown is always the right one."
+"Scanned. Approve the sign-in in the Steam app.":
+  en: "Scanned. Approve the sign-in in the Steam app."
+"Signed in to Steam as {name}.":
+  en: "Signed in to Steam as {name}."
+"Sign out":
+  en: "Sign out"
+"Reading the account…":
+  en: "Reading the account…"
+"This Steam account does not own OMSI 2.":
+  en: "This Steam account does not own OMSI 2."
+"What to download":
+  en: "What to download"
+"Folder":
+  en: "Folder"
+"It becomes the OMSI 2 folder once the download is done. A download that was stopped goes on where it was.":
+  en: "It becomes the OMSI 2 folder once the download is done. A download that was stopped goes on where it was."
+"Choose where OMSI 2 goes":
+  en: "Choose where OMSI 2 goes"
+"Download {size}":
+  en: "Download {size}"
+"Getting the file lists from Steam…":
+  en: "Getting the file lists from Steam…"
+"{n} min left":
+  en: "{n} min left"
+"Downloaded into {folder}.":
+  en: "Downloaded into {folder}."
+"Stopped. Downloading again goes on where it was.":
+  en: "Stopped. Downloading again goes on where it was."
+"OMSI 2 was downloaded from Steam.":
+  en: "OMSI 2 was downloaded from Steam."
+"Not signed in to Steam.":
+  en: "Not signed in to Steam."
+"The Steam sign-in has expired: sign in again.":
+  en: "The Steam sign-in has expired: sign in again."
+"A Steam download is running already.":
+  en: "A Steam download is running already."
+"On this phone: open the code's link in the Steam app instead.":
+  en: "On this phone: open the code's link in the Steam app instead."
+"Open in the Steam app":
+  en: "Open in the Steam app"
+"The openOMSI launcher ({launcher}) could not open its window ({why}).":
+  en: "The openOMSI launcher ({launcher}) could not open its window ({why})."
+"The launcher's log, to attach to a report: {log}":
+  en: "The launcher's log, to attach to a report: {log}"
+"Play now with the game's own menu instead of the launcher?":
+  en: "Play now with the game's own menu instead of the launcher?"
+"its web view could not show the window":
+  en: "its web view could not show the window"
+"Microsoft Edge WebView2 is missing or damaged":
+  en: "Microsoft Edge WebView2 is missing or damaged"
+"it crashed; its log says where":
+  en: "it crashed; its log says where"
+"No":
+  en: "No"
+"Realistic damage":
+  en: "Realistic damage"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
+  en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
