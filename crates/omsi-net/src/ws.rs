@@ -72,6 +72,9 @@ pub struct ServerInfo {
     pub fleet: Vec<FleetPaints>,
     /// Zero means the server did not announce a paint catalogue (older builds).
     pub fleet_version: u32,
+    /// Plugins of the openOMSI catalog the server suggests (catalog ids, `plugins =` of its
+    /// server.cfg): names only, the launcher installs from the catalog if the player wants.
+    pub plugins: Vec<String>,
     /// Where it answered (`http(s)://…`), set by `query`: when using WebSocket, a
     /// server added by its bare address (`1.2.3.4`, `host:27025`) is joined there.
     pub reached_at: String,
@@ -236,7 +239,7 @@ impl ServerInfo {
     }
 
     fn to_json_base(&self) -> String {
-        format!(
+        let json = format!(
             "{{\"name\":{},\"motd\":{},\"map\":{},\"players\":{},\"max_players\":{},\"version\":{},\"icon\":{},\"date\":{},\"direct\":{},\"time\":{},\"weather\":{},\"password\":{},\"protocol\":{},\"vehicles\":{},\"fleet_version\":{},\"fleet\":{},\"world\":{}}}",
             json_str(&self.name),
             json_str(&self.motd),
@@ -257,6 +260,14 @@ impl ServerInfo {
             self.world
                 .map(|w| w.to_json())
                 .unwrap_or_else(|| "null".into())
+        );
+        if self.plugins.is_empty() {
+            return json;
+        }
+        format!(
+            "{},\"plugins\":{}}}",
+            &json[..json.len() - 1],
+            json_str(&self.plugins.join(";"))
         )
     }
 
@@ -314,10 +325,30 @@ impl ServerInfo {
                 .and_then(|v| v.get("fleet").cloned())
                 .and_then(|v| serde_json::from_value::<Vec<FleetPaints>>(v).ok())
                 .unwrap_or_default(),
+            plugins: clean_plugin_ids(text("plugins").unwrap_or_default().split(';')),
             reached_at: String::new(),
             ..Default::default()
         })
     }
+}
+
+/// Catalog ids as a server may name them: lower-case letters, digits, `.`, `_`, `-`, at most
+/// 64 characters, 16 ids; anything else is left out (a server's text never reaches the page
+/// as more than an id to look up in the catalog).
+pub fn clean_plugin_ids<'a>(ids: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids {
+        let id = id.trim().to_ascii_lowercase();
+        let ok = !id.is_empty()
+            && id.len() <= 64
+            && id.chars().all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-')
+            });
+        if ok && !out.contains(&id) && out.len() < 16 {
+            out.push(id);
+        }
+    }
+    out
 }
 
 fn json_str(s: &str) -> String {

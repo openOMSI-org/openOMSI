@@ -103,7 +103,7 @@ struct SettingsPage: View {
         // on a Mac; one at work takes the place of the anti-aliasing and the render scale)
         let temporal = Choices.temporal(store.setting("temporal_upscalers"))
         let temporalOn = temporal.contains { $0.0 == store.setting("upscaler")?.string } && !store.flag("triple_screen")
-        let generators = Choices.temporal(store.setting("frame_generators"))
+        let generators = Choices.temporal(store.setting("frame_generation_choices"))
         let generationOn = temporalOn && generators.contains { $0.0 == store.setting("upscaler")?.string }
         return Card("Graphics") {
             SettingSelect(label: "Graphics", key: "graphics", options: [("vanilla", "Vanilla (as OMSI 2)"), ("vanilla_plus", "Vanilla+"), ("enhanced", "Enhanced")])
@@ -139,6 +139,7 @@ struct SettingsPage: View {
                 SettingSelect(label: "Shadows cast by", key: "shadow_casters", options: [("all", "Every solid mesh"), ("omsi", "[shadow] meshes, as OMSI")])
                 SettingToggle(label: "Detail texturing up close", key: "detail_textures", fallback: true)
             }
+            SettingSlider(label: "Brightness", key: "brightness", range: 0 ... 1.5, step: 0.05, fallback: 1) { String(format: "%.0f %%", $0 * 100) }
             if enhanced {
                 SettingSlider(label: "Night brightness", key: "night_brightness", range: 0 ... 3, step: 0.25, fallback: 0) { $0 < 0.01 ? off : String(format: "+%.2f", $0) }
                 SettingSlider(label: "LED glow", key: "led_glow", range: 0 ... 15, step: 1, fallback: 6) { $0 < 0.5 ? off : "\(Int($0))" }
@@ -265,10 +266,11 @@ struct SettingsPage: View {
             SettingToggle(label: "Invert force feedback by default", key: "ff_invert")
             if !phone { note("Wheels with a saved direction use their own setting under Controls → Game controllers.") }
             SettingSlider(label: "Road texture vibration", key: "ff_road_vib", range: 0 ... 4, step: 0.05, fallback: 1) { vibration($0) }
+            SettingSlider(label: "Impact vibration", key: "ff_impact_vib", range: 0 ... 4, step: 0.05, fallback: 1) { vibration($0) }
             SettingSlider(label: "Engine vibration", key: "ff_engine_vib", range: 0 ... 4, step: 0.05, fallback: 1) { vibration($0) }
             SettingSlider(label: "Vibration fade-out", key: "ff_fade", range: 0 ... 1.5, step: 0.05, fallback: 0.28, round: 0.01) { $0 < 0.01 ? off : "\(Int(($0 * 1000).rounded())) ms" }
             button("Reset wheel settings", "arrow.counterclockwise") {
-                patch(["wheel_range": 900, "wheel_lock": 0, "cab_wheel_rotation": 0, "ff_invert": false, "ff_enabled": true, "ff_road_vib": 1, "ff_engine_vib": 1, "ff_fade": 0.28])
+                patch(["wheel_range": 900, "wheel_lock": 0, "cab_wheel_rotation": 0, "ff_invert": false, "ff_enabled": true, "ff_road_vib": 1, "ff_impact_vib": 1, "ff_engine_vib": 1, "ff_fade": 0.28])
             }
         }
     }

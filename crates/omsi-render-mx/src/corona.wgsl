@@ -19,6 +19,11 @@ struct Camera {
 @group(0) @binding(0) var<uniform> camera: Camera;
 @group(1) @binding(0) var t_corona: texture_2d<f32>;
 @group(1) @binding(1) var s_corona: sampler;
+// How much of each lamp is in sight, one texel a corona of the frame's list in rows of
+// `GLARE_SIGHT_ROW` (glare_sight.wgsl). One texel: no sight for this picture (a mirror, a
+// headset's eye, a device without the test).
+@group(2) @binding(0) var t_glare_sight: texture_2d<f32>;
+const GLARE_SIGHT_ROW: u32 = 1024u;
 
 struct CoronaIn {
     @location(0) pos: vec3<f32>,      // relative to the render origin
@@ -28,6 +33,7 @@ struct CoronaIn {
     @location(4) up: vec4<f32>,       // xyz up / rotation axis, w rotating mode (0 flat, 1 about up, 2 billboard)
     @location(5) extra: vec4<f32>,    // x cos of the inner cone, y z offset (<0 default), z parameter bits
     @builtin(vertex_index) vid: u32,
+    @builtin(instance_index) iid: u32,
 };
 struct CoronaOut {
     @builtin(position) clip: vec4<f32>,
@@ -307,17 +313,26 @@ fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
     let wp = in.pos + (right * c.x * stretch.x + upv * c.y * stretch.y) * size + select(view_dir * min(pull, dist * 0.9), vec3<f32>(0.0), streak);
     out.clip = camera.view_proj * vec4<f32>(wp, 1.0);
     // A lamp's glare quad (Enhanced, *Glow of lights*) is `GLARE_K` times its sprite and flat,
-    // facing the eye. Left at the lamp's own depth it cuts into whatever stands within its
-    // reach - the bumper, the road in front of the bus, the lens itself - along a straight
-    // line, and fights with the lens's own depth: a bright plane standing in the air, seen
-    // the plainer the lower the camera. A glare is the eye's and the lens's, not a thing in
-    // the world: it is moved towards the eye in depth only (as a smoke puff is, above; its
-    // size on the screen stays) by the quad's own radius, so that only what truly stands
-    // between the eye and the lamp, further out than that, covers it.
+    // facing the eye. Depth-tested as a quad standing in the air it is cut by whatever it
+    // reaches into, along the line where that passes through its plane: the bumper, the road
+    // in front of the bus, and the facade beside a street lamp - a bright slab with a hard
+    // diagonal edge, the larger the further the quad is moved towards the eye. A glare is
+    // the eye's and the lens's, not a thing in the world: where the window's picture has the
+    // lamps' sight (glare_sight.wgsl) the quad is drawn over the scene, as bright as the
+    // lamp is in sight; elsewhere it keeps the depth test, moved towards the eye by the
+    // lamp's own sprite only, so that the cut stays at the lamp, where its core hides it.
     if (!streak && !flake && glare > 1.0) {
-        let push = min(size, dist * 0.9);
-        let nearer = camera.view_proj * vec4<f32>(wp + view_dir * push, 1.0);
-        out.clip.z = nearer.z / nearer.w * out.clip.w;
+        let sight_size = textureDimensions(t_glare_sight);
+        if (sight_size.x > 1u) {
+            let at = vec2<i32>(i32(in.iid % GLARE_SIGHT_ROW), i32(in.iid / GLARE_SIGHT_ROW));
+            brightness = brightness * textureLoad(t_glare_sight, at, 0).r;
+            // (in front of all but the nearest centimetres: the reversed depth's near end)
+            out.clip.z = out.clip.w * 0.99999;
+        } else {
+            let push = min(size / glare, dist * 0.9);
+            let nearer = camera.view_proj * vec4<f32>(wp + view_dir * push, 1.0);
+            out.clip.z = nearer.z / nearer.w * out.clip.w;
+        }
     }
     out.uv = c * 0.5 + 0.5;
     out.color = vec4<f32>(in.color.rgb, brightness);
