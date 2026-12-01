@@ -32,6 +32,114 @@ fn walker() -> OnFoot {
     }
 }
 
+/// Getting back into the bus after a walk restores the cab's angle and zoom, while taking
+/// the wheel of a *different* placed bus starts that bus with its own camera state (#3922).
+/// The test goes through the callers the fix changes, so a reset added back into either of
+/// them makes it fail.
+#[test]
+fn reboarding_restores_the_look_but_a_new_bus_starts_fresh() {
+    use clap::Parser;
+
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    let new_bus = || {
+        crate::spawn::test_player(
+            crate::schedule::tests::script_test_vehicle("", "", ""),
+            vec![],
+        )
+    };
+    app.player = Some(new_bus());
+    app.session.placed.push(new_bus());
+    app.view = "driver".into();
+    app.cam.look = (25.0, -8.0);
+    app.cam.look_smooth = (25.0, -8.0);
+    app.cam.look_view = "driver#0".into();
+    app.cam.view_zoom.insert("driver".into(), 0.7);
+    app.cam.cam_zooms.insert("driver#0".into(), 0.7);
+
+    // Walking puts the cab's angle aside; the walker looks straight ahead meanwhile.
+    app.session.on_foot = Some(walker());
+    app.view = "foot".into();
+    crate::app_impl::sync_view_look(&mut app.cam, &app.view, app.player.as_ref());
+    assert_eq!(app.cam.look, (0.0, 0.0));
+
+    {
+        let mut player = crate::app::PlayerPart {
+            player: &mut app.player,
+            placed: &mut app.session.placed,
+            seat_bus: &mut app.session.seat_bus,
+            safe_pose: &mut app.session.safe_pose,
+            safe_age: &mut app.session.safe_age,
+            pumping: &mut app.session.pumping,
+        };
+        let mut people = crate::app::PeoplePart {
+            humans: &mut app.session.humans,
+            humans_populate_t: &mut app.session.humans_populate_t,
+            on_foot: &mut app.session.on_foot,
+        };
+        let mut view = crate::app::ViewPart {
+            camera: &mut app.camera,
+            cam: &mut app.cam,
+            view: &mut app.view,
+        };
+        let mut ui = crate::app::UiPart {
+            ui: &mut app.ui,
+            photo: &mut app.photo,
+            photo_settings: &mut app.photo_settings,
+            devtools: &mut app.devtools,
+            service_msg: &mut app.service_msg,
+        };
+        super::sit_at_the_wheel(&mut people, &mut view, &mut ui, &player);
+    }
+    assert_eq!(app.view, "driver");
+    assert_eq!(app.cam.look, (25.0, -8.0), "the cab angle comes back");
+    assert_eq!(app.cam.view_zoom.get("driver"), Some(&0.7), "and its zoom");
+
+    // Taking the other bus is a vehicle change: it must not inherit the first bus's look.
+    app.cam.look = (25.0, -8.0);
+    app.cam.look_view = "driver#0".into();
+    app.cam.view_zoom.insert("driver".into(), 0.7);
+    {
+        let mut player = crate::app::PlayerPart {
+            player: &mut app.player,
+            placed: &mut app.session.placed,
+            seat_bus: &mut app.session.seat_bus,
+            safe_pose: &mut app.session.safe_pose,
+            safe_age: &mut app.session.safe_age,
+            pumping: &mut app.session.pumping,
+        };
+        let mut people = crate::app::PeoplePart {
+            humans: &mut app.session.humans,
+            humans_populate_t: &mut app.session.humans_populate_t,
+            on_foot: &mut app.session.on_foot,
+        };
+        let mut view = crate::app::ViewPart {
+            camera: &mut app.camera,
+            cam: &mut app.cam,
+            view: &mut app.view,
+        };
+        let mut ui = crate::app::UiPart {
+            ui: &mut app.ui,
+            photo: &mut app.photo,
+            photo_settings: &mut app.photo_settings,
+            devtools: &mut app.devtools,
+            service_msg: &mut app.service_msg,
+        };
+        super::take_placed(
+            0,
+            &mut player,
+            &mut people,
+            &mut view,
+            &mut ui,
+            &app.sound,
+            &app.settings,
+        );
+    }
+    assert_eq!(app.cam.look, (0.0, 0.0), "the new bus starts straight ahead");
+    assert_eq!(app.cam.look_smooth, (0.0, 0.0));
+    assert!(!app.cam.view_looks.keys().any(|k| k.starts_with("driver#")));
+    assert_eq!(app.cam.view_zoom.get("driver"), None);
+}
+
 /// The bus's sound fades in as the eyes come in through its wall, inside its box (and
 /// a coupled part's), and not at all from outside.
 #[test]
