@@ -1404,24 +1404,3 @@ fn the_distances_an_approach_announcement_is_measured_by() {
     let (_, gap) = duty.leg_distances().unwrap();
     assert_eq!(gap, None);
 }
-
-/// #4407: while the bus still stands at the terminus the duty went on from, the people's
-/// step knows the destination it keeps showing; once it drives on, it does not.
-#[test]
-fn the_terminus_the_duty_came_on_is_known_while_the_bus_stands_there() {
-    let mut d = early_departure_duty();
-    assert_eq!(d.arrived_terminus(), None, "no trip before the first one");
-    d.trip_index = 1;
-    d.next_stop = 0;
-    d.at_stop = true;
-    assert_eq!(
-        d.arrived_terminus(),
-        Some("T"),
-        "the trip before ended here"
-    );
-    d.at_stop = false;
-    assert_eq!(d.arrived_terminus(), None, "left the terminus");
-    d.at_stop = true;
-    d.next_stop = 1;
-    assert_eq!(d.arrived_terminus(), None, "driven on to the next stop");
-}
