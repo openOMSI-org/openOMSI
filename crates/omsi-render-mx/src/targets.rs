@@ -249,12 +249,20 @@ impl Renderer {
     }
 
     /// The ground albedo picture for a frame of this size: made for the frames that draw it
-    /// (`ground_ok`), let go of once no frame can. A mirror's or the other eye's frame leaves
-    /// it at the window's size rather than making it again at its own.
-    pub(crate) fn keep_ground(&mut self, w: u32, h: u32, ground_ok: bool, enhanced: bool) {
+    /// (`ground_ok`), let go of once the window's frame cannot draw it. A mirror's or the other
+    /// eye's frame leaves it as it is, at the window's size: a plainly shaded mirror let it go
+    /// in every frame, and the window's next frame made it again.
+    pub(crate) fn keep_ground(
+        &mut self,
+        w: u32,
+        h: u32,
+        ground_ok: bool,
+        enhanced: bool,
+        lead_view: bool,
+    ) {
         if ground_ok {
             self.ensure_ground(w, h, true);
-        } else if !enhanced || !self.ground_eligible() {
+        } else if lead_view && (!enhanced || !self.ground_eligible()) {
             self.ensure_ground(w, h, false);
         }
     }
