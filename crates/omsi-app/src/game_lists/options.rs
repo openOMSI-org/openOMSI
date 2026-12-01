@@ -73,7 +73,6 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "announce_approach_m" => s.announce_approach_m,
         "volume" => s.volume,
         "led_glow" => s.led_glow as f32,
-        "nightmap_glow" => s.nightmap_glow,
         "night_brightness" => s.night_brightness,
         "fsr_sharpness" => s.fsr_sharpness,
         "dlss_sharpness" => s.dlss_sharpness,
@@ -153,7 +152,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
-        _ => return None,
+        _ => return environment::option_now_more(app, verb),
     })
 }
 
@@ -577,14 +576,10 @@ fn toggle_head_tracking_invert(
     Some((key, bit))
 }
 
-/// The new graphics sliders, kept separate to avoid growing the already-long
+/// The two new graphics sliders, kept separate to avoid growing the already-long
 /// general settings handler past the size budget.
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
     match verb {
-        "nightmap_glow" => {
-            app.settings.nightmap_glow = v.clamp(0.0, 4.0);
-            Some(("nightmap_glow", app.settings.nightmap_glow.to_string()))
-        }
         "brightness" => {
             app.settings.brightness = v.clamp(0.0, 1.5);
             Some(("brightness", app.settings.brightness.to_string()))
