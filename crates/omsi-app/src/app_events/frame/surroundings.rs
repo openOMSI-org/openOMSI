@@ -129,6 +129,50 @@ fn spray_due(wetness: f32, dry_dirt: bool, active: bool) -> bool {
     wetness > 0.0 || dry_dirt || active
 }
 
+/// The tyres' spray, and with `tyre_dust` on their dust off a dry dirt road (#1620), into
+/// the frame's smoke: the pass runs while there is water on the road, a dusty tyre on a dry
+/// frame, or sprites still fading out. `vehicles`: the player's bus, the traffic and the
+/// other players' buses; the last tuple is (wetness, snow on the road, rain quality, dt).
+#[allow(clippy::too_many_arguments)]
+fn tyre_spray(
+    spray: &mut puddles::Spray,
+    smoke: &mut Vec<omsi_render::SmokeParticle>,
+    profile: &mut crate::profile_keys::ProfileTimes,
+    vehicles: (Option<&Player>, Option<&traffic::Traffic>, &lan::LanGame),
+    w: &omsi_scene::World,
+    settings: &crate::settings::Settings,
+    (eye, wind): (DVec3, Vec3),
+    (wetness, snowy, rain_quality, dt): (f32, bool, u8, f32),
+) {
+    let (player, traffic, remotes) = vehicles;
+    let dry_dirt = settings.tyre_dust
+        && !snowy
+        && wetness < 0.15
+        && any_dusty_tyre(w, player, traffic, remotes, rain_quality);
+    if !spray_due(wetness, dry_dirt, !spray.is_empty()) || omsi_cfg::flags::OMSI_NO_SPRAY.is_set() {
+        return;
+    }
+    let started = Instant::now();
+    steps::throw_spray(
+        spray,
+        dt,
+        player,
+        traffic,
+        remotes,
+        eye,
+        wind,
+        w,
+        wetness,
+        rain_quality,
+        settings.tyre_dust,
+    );
+    spray.sprites(eye, smoke);
+    profile.add(
+        crate::profile_keys::ProfKey::LightsSpray,
+        started.elapsed().as_secs_f64(),
+    );
+}
+
 crate::app::stage_ctx!(
     /// The lights' stage's part of the game: the lamps, the rain and the spray, the sounds of the world around.
     LightsCx {
@@ -277,42 +321,29 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             let wetness = puddles::road_wetness(*cx.weather.wetness, wt.snow);
             // (the vehicles' own wheel spray goes with the same water: only through puddles -
             // in snow it keeps the scripts' own slush)
-            if !(wt.snow || wt.snow_on_road || kind == 2) {
+            let snowy = wt.snow || wt.snow_on_road || kind == 2;
+            if !snowy {
                 omsi_sim::particles::set_road_water(Some(puddles::road_water_hook(w, wetness)));
             }
-            let dry_dirt = cx.common.settings.tyre_dust
-                && !(wt.snow || wt.snow_on_road || kind == 2)
-                && wetness < 0.15
-                && any_dusty_tyre(
-                    w,
+            tyre_spray(
+                &mut cx.weather.spray,
+                &mut scene.smoke,
+                &mut cx.perf.profile,
+                (
                     cx.player.player.as_ref(),
                     cx.traffic.traffic.as_ref(),
                     &cx.net.remotes,
-                    rain_quality,
-                );
-            if spray_due(wetness, dry_dirt, !cx.weather.spray.is_empty())
-                && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()
-            {
-                let __ts = Instant::now();
-                steps::throw_spray(
-                    &mut cx.weather.spray,
-                    if *cx.clock.paused { 0.0 } else { dt },
-                    cx.player.player.as_ref(),
-                    cx.traffic.traffic.as_ref(),
-                    &cx.net.remotes,
-                    cam.position,
-                    spray_wind,
-                    w,
+                ),
+                w,
+                cx.common.settings,
+                (cam.position, spray_wind),
+                (
                     wetness,
+                    snowy,
                     rain_quality,
-                    cx.common.settings.tyre_dust,
-                );
-                cx.weather.spray.sprites(cam.position, &mut scene.smoke);
-                cx.perf.profile.add(
-                    crate::profile_keys::ProfKey::LightsSpray,
-                    __ts.elapsed().as_secs_f64(),
-                );
-            }
+                    if *cx.clock.paused { 0.0 } else { dt },
+                ),
+            );
             // the rain heard in the street and the footsteps on the pavement
             if let (Some(amb), Some(a)) = (cx.sound.ambience.as_mut(), cx.sound.audio.as_ref()) {
                 let steps = cx
