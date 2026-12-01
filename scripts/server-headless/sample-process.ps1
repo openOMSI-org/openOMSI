@@ -31,7 +31,11 @@ while ($watch.Elapsed.TotalSeconds -lt $DurationSeconds) {
     $percentOneCore = [Math]::Max(0, 100.0 * ($proc.CPU - $lastCpu) / $seconds)
     $percentSystem = $percentOneCore / [Math]::Max(1, $logicalCores)
     $rss = $proc.WorkingSet64 / 1MB
-    $line = ('{0},{1:F3},{2:F3},{3:F3},{4:F3}' -f ((Get-Date).ToUniversalTime().ToString('o')), $elapsed, $percentOneCore, $percentSystem, $rss)
+    # -f follows the console's culture: a French or German Windows writes 1,500 and
+    # splits every number into two CSV columns. The CSV is always invariant.
+    $line = [string]::Format([System.Globalization.CultureInfo]::InvariantCulture,
+        '{0},{1:F3},{2:F3},{3:F3},{4:F3}',
+        (Get-Date).ToUniversalTime().ToString('o'), $elapsed, $percentOneCore, $percentSystem, $rss)
     [System.IO.File]::AppendAllText($csv, $line + "`n", $utf8)
     $lastTime = $elapsed
     $lastCpu = $proc.CPU
