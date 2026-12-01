@@ -1183,7 +1183,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 out.push((tr("This bus has no list of fleet numbers"), "back".into()));
             }
         }
-        ListKind::Plates => out = plate_rows(app),
+        ListKind::Plates => out = plates::rows(app),
         ListKind::Liveries => out.extend(app.player.iter().flat_map(|p| {
             liveries::items(
                 p.vehicle.host.paint_scheme.flatten(),
@@ -1221,35 +1221,6 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
         out.insert(0, (label, "search".into()));
     }
     out.push((tr("Back"), "back".into()));
-    out
-}
-
-/// The map's registrations as chooser lines, with a blank one labelled so it can be picked.
-fn plate_rows(app: &App) -> Vec<(String, String)> {
-    let tr = |t: &str| omsi_ui::tr(t).into_owned();
-    let mut out = Vec::new();
-    if let Some(w) = app.world.as_deref() {
-        let mut seen_blank = false;
-        for reg in w.registrations() {
-            if reg.is_empty() {
-                if seen_blank {
-                    continue;
-                }
-                seen_blank = true;
-            }
-            out.push((
-                if reg.is_empty() {
-                    tr("Blank plate")
-                } else {
-                    reg.clone()
-                },
-                format!("plate\u{1}{reg}"),
-            ));
-        }
-    }
-    if out.is_empty() {
-        out.push((tr("This map has no number plates"), "back".into()));
-    }
     out
 }
 
@@ -2004,6 +1975,7 @@ mod graphics;
 mod liveries;
 mod menu_pages;
 mod options;
+mod plates;
 pub(crate) mod place_names;
 mod rows;
 mod saves;
