@@ -134,7 +134,11 @@ fn reboarding_restores_the_look_but_a_new_bus_starts_fresh() {
             &app.settings,
         );
     }
-    assert_eq!(app.cam.look, (0.0, 0.0), "the new bus starts straight ahead");
+    assert_eq!(
+        app.cam.look,
+        (0.0, 0.0),
+        "the new bus starts straight ahead"
+    );
     assert_eq!(app.cam.look_smooth, (0.0, 0.0));
     assert!(!app.cam.view_looks.keys().any(|k| k.starts_with("driver#")));
     assert_eq!(app.cam.view_zoom.get("driver"), None);
