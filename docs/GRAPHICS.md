@@ -333,7 +333,7 @@ game asks for first. The others follow, so a machine without it still starts.
 
 | Platform | Automatic tries |
 | --- | --- |
-| Windows | DirectX 12, Vulkan, OpenGL, ANGLE (Vulkan first with a discrete AMD Radeon) |
+| Windows | DirectX 12, Vulkan, OpenGL, ANGLE (Vulkan first with a discrete AMD Radeon; with mX Graphics also with a discrete NVIDIA GeForce) |
 | Linux, Android | Vulkan, then OpenGL |
 | Mac, iPhone, iPad | always Metal |
 
