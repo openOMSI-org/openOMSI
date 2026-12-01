@@ -708,7 +708,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
         "detail_textures" => s.detail_textures,
-        "ground_bump" => s.ground_bump,
         "clouds" => s.clouds,
         "ray_tracing" => s.ray_tracing_on,
         "rt_gi" => s.rt_gi,
@@ -765,7 +764,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "voice_enabled" => s.voice_enabled,
         "voice_all_off" => s.voice_all_off,
         "voice_talker_list" => s.voice_talker_list,
-        _ => return None,
+        _ => return environment::toggle_now_more(app, id),
     })
 }
 
@@ -1155,10 +1154,6 @@ fn toggle_set_graphics_and_controls(
             app.settings.detail_textures = on;
             Some(("detail_textures", bit))
         }
-        "ground_bump" => {
-            app.settings.ground_bump = on;
-            Some(("ground_bump", bit))
-        }
         "clouds" => {
             app.settings.clouds = on;
             Some(("clouds", bit))
@@ -1412,7 +1407,7 @@ fn toggle_set_graphics_and_controls(
             app.settings.voice_talker_list = on;
             Some(("voice_talker_list", bit))
         }
-        _ => None,
+        _ => environment::toggle_set_more(app, id, on, bit),
     }
 }
 
