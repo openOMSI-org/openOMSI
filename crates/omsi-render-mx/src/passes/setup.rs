@@ -683,15 +683,7 @@ impl Renderer {
                 }
                 None => [0.0; 4],
             },
-            inside_b: match lighting.inside {
-                Some((_, h, bb)) => [
-                    (h as f32).to_radians().cos(),
-                    bb[0] * 0.5,
-                    bb[1] * 0.5,
-                    bb[2] * 0.5,
-                ],
-                None => [1.0, 0.0, 0.0, 0.0],
-            },
+            inside_b: inside_b(lighting),
             inside_c: match lighting.inside {
                 Some(v @ (_, _, bb)) => {
                     let block = !f.env.no_own_vehicle_lamp_block
@@ -983,5 +975,19 @@ mod tests {
             classic_spot(&[other, off, enhanced, player], DVec3::ZERO)[0][3],
             100.0
         );
+    }
+}
+
+/// The camera uniform's `inside_b`: the cosine of the inside vehicle's heading and the half
+/// sizes of its box (none: no turn, no box).
+fn inside_b(lighting: &crate::Lighting) -> [f32; 4] {
+    match lighting.inside {
+        Some((_, h, bb)) => [
+            (h as f32).to_radians().cos(),
+            bb[0] * 0.5,
+            bb[1] * 0.5,
+            bb[2] * 0.5,
+        ],
+        None => [1.0, 0.0, 0.0, 0.0],
     }
 }
