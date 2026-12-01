@@ -82,15 +82,16 @@ fn session_action(sh: &mut Shell, v: &PauseView, id: &str, rect: Rect, kind: But
     }
 }
 
-pub(super) fn rail(sh: &mut Shell, v: &PauseView) {
+pub(super) fn rail(sh: &mut Shell, v: &PauseView, l: f32) {
     let size = sh.ui.size;
-    let r = Rect::new(0.0, 0.0, RAIL_W, size.y);
+    // (the background out to the screen's edge, the buttons right of what the system covers)
+    let r = Rect::new(0.0, 0.0, RAIL_W + l, size.y);
     let ui = &mut sh.ui;
     ui.solid(r);
     if th().glass.is_some() {
         // (a glass theme: the rail a pane of its own over the picture)
         ui.surface(
-            Rect::new(8.0, 8.0, RAIL_W - 14.0, (size.y - 16.0).max(0.0)),
+            Rect::new(l + 8.0, 8.0, RAIL_W - 14.0, (size.y - 16.0).max(0.0)),
             corner(14.0),
             th().sidebar,
         );
@@ -102,24 +103,24 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView) {
     if let (Some(tex), Some(aspect)) = (sh.logo_tex, sh.logo_wide) {
         // (as wide as the rail's buttons, at most 52 high: the version under it before Resume)
         let h = 52.0f32.min((RAIL_W - 32.0) / aspect);
-        ui.image(Rect::new(16.0, 10.0, h * aspect, h), tex, 0.0);
+        ui.image(Rect::new(l + 16.0, 10.0, h * aspect, h), tex, 0.0);
         ui.text_in(
             &format!("openOMSI {}", crate::startup::VERSION),
-            Rect::new(18.0, 10.0 + h, RAIL_W - 36.0, 13.0),
+            Rect::new(l + 18.0, 10.0 + h, RAIL_W - 36.0, 13.0),
             9.5,
             Weight::Regular,
             th().ink_muted,
             Align::Left,
         );
     } else if let Some(tex) = sh.logo_tex {
-        ui.image(Rect::new(18.0, 18.0, 32.0, 32.0), tex, 7.0);
+        ui.image(Rect::new(l + 18.0, 18.0, 32.0, 32.0), tex, 7.0);
     }
     match sh.logo_title.as_deref().filter(|_| sh.logo_wide.is_none()) {
         _ if sh.logo_wide.is_some() => {}
         Some(title) => {
             ui.text_in(
                 title,
-                Rect::new(60.0, 17.0, RAIL_W - 72.0, 22.0),
+                Rect::new(l + 60.0, 17.0, RAIL_W - 72.0, 22.0),
                 18.0,
                 Weight::Bold,
                 th().ink,
@@ -127,7 +128,7 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView) {
             );
             ui.text_in(
                 &format!("openOMSI {}", crate::startup::VERSION),
-                Rect::new(60.0, 38.0, RAIL_W - 72.0, 18.0),
+                Rect::new(l + 60.0, 38.0, RAIL_W - 72.0, 18.0),
                 11.0,
                 Weight::Regular,
                 th().ink_muted,
@@ -137,7 +138,7 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView) {
         None => {
             ui.text(
                 "openOMSI",
-                Vec2::new(60.0, 32.0),
+                Vec2::new(l + 60.0, 32.0),
                 18.0,
                 Weight::Bold,
                 th().ink,
@@ -145,7 +146,7 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView) {
             );
             ui.text_in(
                 crate::startup::VERSION,
-                Rect::new(60.0, 38.0, RAIL_W - 72.0, 18.0),
+                Rect::new(l + 60.0, 38.0, RAIL_W - 72.0, 18.0),
                 11.0,
                 Weight::Regular,
                 th().ink_muted,
@@ -157,12 +158,12 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView) {
         sh,
         v,
         "resume",
-        Rect::new(16.0, 78.0, RAIL_W - 32.0, 54.0),
+        Rect::new(l + 16.0, 78.0, RAIL_W - 32.0, 54.0),
         ButtonKind::Primary,
     );
     sh.ui.text_in(
         &omsi_ui::tr("Pause menu"),
-        Rect::new(26.0, 144.0, RAIL_W - 42.0, 20.0),
+        Rect::new(l + 26.0, 144.0, RAIL_W - 42.0, 20.0),
         11.0,
         Weight::Medium,
         th().ink_muted,
@@ -170,7 +171,12 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView) {
     );
     let show_driver = size.y >= 440.0;
     let foot = if show_driver { 138.0 } else { 76.0 };
-    let area = Rect::new(12.0, 176.0, RAIL_W - 24.0, (size.y - 176.0 - foot).max(0.0));
+    let area = Rect::new(
+        l + 12.0,
+        176.0,
+        RAIL_W - 24.0,
+        (size.y - 176.0 - foot).max(0.0),
+    );
     let categories = Category::available(&ids(v));
     let mut picked = None;
     let selected = sh.pause_category;
@@ -198,17 +204,17 @@ pub(super) fn rail(sh: &mut Shell, v: &PauseView) {
         sh,
         v,
         "quit",
-        Rect::new(16.0, size.y - foot + 6.0, RAIL_W - 32.0, 54.0),
+        Rect::new(l + 16.0, size.y - foot + 6.0, RAIL_W - 32.0, 54.0),
         ButtonKind::Danger,
     );
     if show_driver {
-        driver(sh, v, size.y);
+        driver(sh, v, l, size.y);
     }
 }
 
-fn driver(sh: &mut Shell, v: &PauseView, height: f32) {
+fn driver(sh: &mut Shell, v: &PauseView, l: f32, height: f32) {
     let ui = &mut sh.ui;
-    let chip = Rect::new(16.0, height - 66.0, RAIL_W - 32.0, 52.0);
+    let chip = Rect::new(l + 16.0, height - 66.0, RAIL_W - 32.0, 52.0);
     ui.p().rounded(chip, corner(8.0), th().surface);
     let av = Vec2::new(chip.x + 24.0, chip.center().y);
     ui.p().circle(av, 16.0, th().surface_3);
