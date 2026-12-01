@@ -884,9 +884,10 @@ impl Renderer {
                 .clamp(0.0, 1.0);
             self.tone.flash = self.tone.lightning.step(storm, f.dt);
         }
-        let probe_redraw = enhanced
-            && (lead_view || self.sky.sky_state.is_none())
-            && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        // (the enhanced uniform is written whole for the lead view, and the first frame)
+        let whole = enhanced && (lead_view || self.sky.sky_state.is_none());
+        let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
     }
 }
