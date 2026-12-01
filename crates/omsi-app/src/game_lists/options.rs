@@ -735,7 +735,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "software_cursor" => s.software_cursor,
         "triple_screen" => s.triple.enabled,
         "triple_hud_center" => s.triple_hud_center,
-        "hud_safe_area" => s.hud_safe_area,
         "triple_span" => s.triple_span,
         "vr" => s.vr,
         "vr_desktop_mirror" => s.vr_desktop_mirror,
@@ -765,7 +764,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "voice_enabled" => s.voice_enabled,
         "voice_all_off" => s.voice_all_off,
         "voice_talker_list" => s.voice_talker_list,
-        _ => return None,
+        _ => return environment::toggle_now_more(app, id),
     })
 }
 
@@ -1284,10 +1283,6 @@ fn toggle_set_graphics_and_controls(
             app.settings.triple_hud_center = on;
             Some(("triple_hud_center", bit))
         }
-        "hud_safe_area" => {
-            app.settings.hud_safe_area = on;
-            Some(("hud_safe_area", bit))
-        }
         "triple_span" => {
             app.settings.triple_span = on;
             Some(("triple_span", bit))
@@ -1412,7 +1407,7 @@ fn toggle_set_graphics_and_controls(
             app.settings.voice_talker_list = on;
             Some(("voice_talker_list", bit))
         }
-        _ => None,
+        _ => environment::toggle_set_more(app, id, on, bit),
     }
 }
 

@@ -87,3 +87,30 @@ pub(super) fn option_set_environment(
         _ => set_graphics_brightness(app, verb, v),
     }
 }
+
+/// Switches added after options.rs reached its size cap, read here from `toggle_now`'s last
+/// arm.
+pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
+    let s = &app.settings;
+    Some(match id {
+        "hud_safe_area" => s.hud_safe_area,
+        _ => return None,
+    })
+}
+
+/// Switches added after options.rs reached its size cap, set here from `toggle_set`'s last
+/// step.
+pub(super) fn toggle_set_more(
+    app: &mut App,
+    id: &str,
+    on: bool,
+    bit: String,
+) -> Option<(&'static str, String)> {
+    match id {
+        "hud_safe_area" => {
+            app.settings.hud_safe_area = on;
+            Some(("hud_safe_area", bit))
+        }
+        _ => None,
+    }
+}
