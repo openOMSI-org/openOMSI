@@ -1200,6 +1200,7 @@ fn lighting_for(
         0.0,
         0.0,
         settings.shadows,
+        settings.brightness,
         sky,
     );
     l.shadows = settings.shadows && daylight.altitude_deg > 2.0;

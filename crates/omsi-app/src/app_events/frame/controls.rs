@@ -39,6 +39,7 @@ impl App {
         ctl.ff_invert = self.settings.ff_invert;
         ctl.ff_enabled = self.settings.ff_enabled;
         ctl.ff_road = self.settings.ff_road_vib;
+        ctl.ff_impact = self.settings.ff_impact_vib;
         ctl.ff_engine = self.settings.ff_engine_vib;
         ctl.ff_fade = self.settings.ff_fade;
         ctl.steer_gain = if self.settings.wheel_lock >= 45.0 {
@@ -122,6 +123,7 @@ impl App {
             .map(|p| p.vehicle.physics.velocity_kmh())
             .unwrap_or(0.0);
         let wheel_bump = ctl.wheel_bump(driving.map(|p| &p.vehicle), kmh, dt);
+        let curb_kick = ctl.curb_kick(driving.and_then(|p| p.vehicle.rigid.as_ref()));
         ctl.feedback(crate::controllers::FfInput {
             on: driving.is_some(),
             kmh,
@@ -131,6 +133,7 @@ impl App {
                 .unwrap_or(0.0),
             wheel_bump,
             wheel_bump_age: 0.0,
+            curb_kick,
             vib_amp: driving
                 .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
                 .unwrap_or(0.0),

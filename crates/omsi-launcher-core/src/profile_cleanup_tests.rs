@@ -241,6 +241,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
 fn a_graphics_profile_holds_the_whole_graphics_tab() {
     for k in [
         "shadow_blobs",
+        "brightness",
         "night_brightness",
         "gpu_texture_compression",
     ] {
@@ -249,6 +250,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
     let mut mine = settings_from_text(None);
     for (k, x) in [
         ("shadow_blobs", json!(false)),
+        ("brightness", json!(0.7)),
         ("night_brightness", json!(1.5)),
         ("gpu_texture_compression", json!(false)),
         ("graphics", json!("enhanced")),
@@ -266,12 +268,14 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
     assert_eq!(
         (
             &saved["shadow_blobs"],
+            &saved["brightness"],
             &saved["night_brightness"],
             &saved["gpu_texture_compression"],
             &saved["graphics"]
         ),
         (
             &json!(false),
+            &json!(0.7),
             &json!(1.5),
             &json!(false),
             &json!("enhanced")

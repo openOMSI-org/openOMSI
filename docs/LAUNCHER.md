@@ -291,6 +291,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Sun shadows (`shadows`) | all graphics modes: the sun's drawn or ray-traced shadows | on |
 | Shadows cast by (`shadow_casters`) | every solid mesh, or only `[shadow]` meshes as OMSI | every solid mesh |
 | Detail texturing up close (`detail_textures`) | fine grain on ground and roads | on |
+| Brightness (`brightness`) | every map and weather: the world's light, 0–150 % | 100 % |
 | Night brightness (`night_brightness`) | Enhanced: lifts the night, Off to +3 | Off |
 | LED glow (`led_glow`) | Enhanced: LED destination dots' glow, Off to 15 | 6 |
 | LED mip strength (`led_mips`) | Enhanced: LED matrix sharpness vs. shimmer, 0 to 4 | 1.3 |
@@ -402,6 +403,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Force feedback and vibration (`ff_enabled`) | off: the game sends the wheel no forces | on |
 | Invert force feedback by default (`ff_invert`) | wheels with a saved direction keep their own | off |
 | Road texture vibration (`ff_road_vib`) | Off to 400 % | Normal |
+| Impact vibration (`ff_impact_vib`) | Off to 400 % | Normal |
 | Engine vibration (`ff_engine_vib`) | Off to 400 % | Normal |
 | Vibration fade-out (`ff_fade`) | how long a jolt eases away, Off to 1.5 s | 280 ms |
 
@@ -662,7 +664,7 @@ menus.
 | `mouse_steering` | mouse steering as last left (`O`) | off |
 | `milezero` | the MileZero radio card over the navigator | off |
 | `pax_no_ticket` | the fare is paid without a ticket | off |
-| `pax_late_tolerance_min` | minutes late before boarders complain; 0 off | 5 |
+| `pax_late_tolerance_min` | minutes late before boarders complain; 0 off; a map's `[pax_late_tolerance_min]` overrides it | 5 |
 | `pax_free_drive` | stops fill in free drive: `auto`, `on`, `off` | `auto` |
 | `pax_board_when_stopped` | people walk to the bus only once it stands with a door open | off |
 | `pax_stop_numbers_exact` | a stop's passenger numbers as the map writes them | off |

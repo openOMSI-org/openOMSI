@@ -59,6 +59,8 @@ _version: 2
   en: "Smooth mouse steering (off: the wheel follows the cursor at once, as in OMSI)"
 "Road texture vibration":
   en: "Road texture vibration"
+"Impact vibration":
+  en: "Impact vibration"
 "Engine vibration":
   en: "Engine vibration"
 "Vibration fade-out":
@@ -4805,6 +4807,8 @@ _version: 2
   en: "Ambience"
 "Draws the clouds":
   en: "Draws the clouds"
+"All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look":
+  en: "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Enhanced graphics: how much brighter the night is shown":
   en: "Enhanced graphics: how much brighter the night is shown"
 "How loud the ambience is":
@@ -5137,12 +5141,18 @@ _version: 2
   en: "The vehicle did not load cleanly: {n} errors, {w} warnings"
 "log lines":
   en: "log lines"
+"heaviest mesh":
+  en: "heaviest mesh"
+"heaviest texture":
+  en: "heaviest texture"
 "materials":
   en: "materials"
 "meshes":
   en: "meshes"
 "missing":
   en: "missing"
+"most materials":
+  en: "most materials"
 "paint schemes":
   en: "paint schemes"
 "parts":
@@ -5151,6 +5161,8 @@ _version: 2
   en: "script variables"
 "textures":
   en: "textures"
+"triangles":
+  en: "triangles"
 "warnings":
   en: "warnings"
 "Launcher layout":
@@ -8869,3 +8881,13 @@ _version: 2
   en: "Draw other players' buses in less detail when far away"
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps":
   en: "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps"
+"Plugin full access":
+  en: "Plugin full access"
+"Plugin {plugin} asks for full access to this computer and to the game.":
+  en: "Plugin {plugin} asks for full access to this computer and to the game."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.":
+  en: "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.":
+  en: "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session."
+"Code fingerprint:":
+  en: "Code fingerprint:"
