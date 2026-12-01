@@ -1,4 +1,3 @@
-# Ratified here: main grew these Rust files after the ratchet was recorded, and the PR check runs against the merge ref. Raise the shared ratchet to the current sizes.
 # Size ratchet of the Rust sources, checked by scripts/size-budget.sh (see there).
 # file <lines> <path>: files over 1500 lines may grow 5 % past this.
 # fn <lines> <crate>::<name> <where>: functions over 300 lines may grow 5 % past this.
@@ -35,6 +34,7 @@ file 2197 crates/omsi-model/src/lib.rs
 file 3646 crates/omsi-net/src/lib.rs
 file 1674 crates/omsi-net/src/tests.rs
 file 1950 crates/omsi-plugin/src/lib.rs
+file 1579 crates/omsi-plugin/src/api/fns/native.rs
 file 1521 crates/omsi-navigator-mx/src/city_map.rs
 file 1617 crates/omsi-render-mx/src/resources/textures.rs
 file 2096 crates/omsi-render-mx/src/tests.rs
@@ -96,7 +96,7 @@ fn 476 crates/omsi-app-mx::info crates/omsi-app-mx/src/app_events/frame/stages.r
 fn 510 crates/omsi-app-mx::items crates/omsi-app-mx/src/game_lists.rs
 fn 361 crates/omsi-app-mx::left_now crates/omsi-app-mx/src/app_impl/mouse.rs
 fn 301 crates/omsi-app-mx::from_text crates/omsi-app-mx/src/settings.rs
-fn 369 crates/omsi-app-mx::lights crates/omsi-app-mx/src/app_events/frame/surroundings.rs
+fn 342 crates/omsi-app-mx::lights crates/omsi-app-mx/src/app_events/frame/surroundings.rs
 fn 371 crates/omsi-app-mx::option_set crates/omsi-app-mx/src/game_lists/options.rs
 fn 341 crates/omsi-app-mx::options_pages crates/omsi-app-mx/src/game_lists/menu_pages.rs
 fn 434 crates/omsi-app-mx::photo_render crates/omsi-app-mx/src/photo/render.rs
@@ -133,6 +133,7 @@ fn 324 crates/omsi-app::toggle_set crates/omsi-app/src/game_lists/options.rs
 fn 435 crates/omsi-app::world_pages crates/omsi-app/src/game_lists/menu_pages.rs
 # Two functions at 301 lines came in with the merge of main, not this change.
 fn 301 crates/omsi-app::assemble_app crates/omsi-app/src/lib.rs
+fn 307 crates/omsi-launcher-api::answer crates/omsi-launcher-api/src/lib.rs
 fn 301 crates/omsi-launcher-model::handle crates/omsi-launcher-model/src/state.rs
 fn 1068 crates/omsi-launcher-core::settings_from_text_on crates/omsi-launcher-core/src/lib.rs
 fn 681 crates/omsi-launcher-core::settings_to_text crates/omsi-launcher-core/src/lib.rs
@@ -196,5 +197,3 @@ fn 410 crates/omsi-sim::step_trolley crates/omsi-sim/src/vehicle/trolley.rs
 fn 391 crates/omsi-sim::weigh_crossings crates/omsi-sim/src/ai_traffic/junctions.rs
 fn 441 crates/omsi-soundscape::events crates/omsi-soundscape/src/rules.rs
 fn 386 crates/omsi-trolley::sub crates/omsi-trolley/src/pole.rs
-file 1579 crates/omsi-plugin/src/api/fns/native.rs
-fn 309 crates/omsi-app::lights crates/omsi-app/src/app_events/frame/surroundings.rs
