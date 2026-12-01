@@ -3333,3 +3333,8 @@
 "Flash high beams": "Flash high beams"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "衝撃の振動"
+"Plugin full access": "プラグインのフルアクセス"
+"Plugin {plugin} asks for full access to this computer and to the game.": "プラグイン {plugin} がこのコンピューターとゲームへのフルアクセスを求めています。"
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "フルアクセスを持つプラグインはサンドボックスの外で動きます。アカウントのあらゆるファイルの読み書き、ネットワークの利用、プログラムの実行、ゲーム内のあらゆる変更ができます。インストールするプログラムと同じくらい信頼できるプラグインだけに許可してください。"
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "一度だけ許可はゲーム終了までフルアクセスを与えます。常に許可はプラグインのコードが変わるまで記憶します。拒否はこのセッションの間プラグインをサンドボックスに留めます。"
+"Code fingerprint:": "コードのフィンガープリント:"

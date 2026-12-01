@@ -4133,3 +4133,8 @@
 "Flash high beams": "Flash high beams"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibració dels impactes"
+"Plugin full access": "Accés complet del connector"
+"Plugin {plugin} asks for full access to this computer and to the game.": "El connector {plugin} demana accés complet a aquest ordinador i al joc."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Amb accés complet un connector surt de l’entorn aïllat: pot llegir i canviar qualsevol fitxer del teu compte, fer servir la xarxa, executar programes i canviar qualsevol cosa del joc. Permet-ho només als connectors en què confiïs tant com en un programa que instal·les."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Permet una vegada dona accés complet fins que acabi el joc. Permet sempre ho recorda fins que canviï el codi del connector. Denega deixa el connector a l’entorn aïllat durant aquesta sessió."
+"Code fingerprint:": "Empremta del codi:"
