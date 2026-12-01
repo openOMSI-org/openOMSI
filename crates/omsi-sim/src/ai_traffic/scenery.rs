@@ -28,6 +28,8 @@
 //! The AI of Omsi.exe does not know the scenery at all; a map can lay a path through an
 //! object. A car that stood `PATIENCE` seconds for one thing gives it up, and so does every
 //! car after it: it drives through as Omsi.exe's would rather than block the road for good.
+//! What its way runs through right behind that thing (a fence laid piece by piece) goes
+//! with it, not one wait per piece.
 
 use super::*;
 use crate::collision::CollisionWorld;
@@ -43,6 +45,11 @@ pub const STOP_SHORT: f32 = 0.5;
 /// Seconds a car stands for one thing in the scenery (or tries to steer free of it) before
 /// it gives it up and drives through, as Omsi.exe's AI would.
 pub const PATIENCE: f32 = 6.0;
+/// Things of the scenery this close one behind the other along a car's way (m, of travel)
+/// are one run: given up together (`rest_of_run`).
+const RUN_GAP: f32 = 5.0;
+/// ... as far as this along its way (m).
+const RUN_MAX: f32 = 100.0;
 /// Seconds a body steers to work free after a step was taken back.
 pub const RECOVER_FOR: f32 = 2.0;
 /// A step that takes the body this much deeper into something (m) is taken back.
@@ -555,7 +562,9 @@ impl TrafficSim {
         if car.state.speed < 0.1 {
             car.guard.held += ts.dt;
             if car.guard.held > PATIENCE {
+                let rest = self.rest_of_run(i, &world, &what, odo - self.cars[i].state.odometer);
                 self.give_up(i, what, "stood for");
+                self.give_up_too(i, rest);
                 return (stop_at, why);
             }
         } else {
@@ -583,10 +592,72 @@ impl TrafficSim {
         }
     }
 
+    /// What car `i`'s way runs through right after `first` (`first_at` metres ahead), each
+    /// thing within `RUN_GAP` of the one before: a fence or a rail a map placed piece by
+    /// piece across the way. Given up with the first, or the car stood `PATIENCE` seconds
+    /// for every piece (#4035: 13 pieces 2 m apart on Novi Sad, the road blocked for a
+    /// minute and a half).
+    fn rest_of_run(
+        &self,
+        i: usize,
+        world: &CollisionWorld,
+        first: &Obb,
+        first_at: f32,
+    ) -> Vec<Obb> {
+        let car = &self.cars[i];
+        let st = &car.state;
+        let road_z = car.body.position.z;
+        let (shape, poses) = Shape::of(&car.vehicle, (st.front, st.rear, car.half_width), road_z);
+        let way = |d: f32| st.way_point(&self.net, d);
+        // (further than a standing car looks: its reach covers only the first few pieces)
+        let mut left: Vec<Obb> = self
+            .scenery_near_way(i, world, RUN_MAX)
+            .into_iter()
+            .filter(|o| !same(o, first))
+            .collect();
+        let (mut out, mut last) = (Vec::new(), first_at);
+        while let Some(h) = first_contact(
+            &car.body,
+            &shape,
+            &poses,
+            &way,
+            road_z,
+            st.speed,
+            (last + RUN_GAP).min(RUN_MAX),
+            &left,
+            false,
+        ) {
+            last = h.at;
+            left.retain(|o| !same(o, &h.obstacle));
+            out.push(h.obstacle);
+        }
+        out
+    }
+
+    /// The rest of a run car `i` gave up (`rest_of_run`): the traffic drives through it too.
+    fn give_up_too(&mut self, i: usize, rest: Vec<Obb>) {
+        let car = &mut self.cars[i];
+        car.guard.near.retain(|o| !rest.iter().any(|r| same(o, r)));
+        let before = self.scenery_through.len();
+        for o in rest {
+            if !self.scenery_through.iter().any(|x| same(x, &o)) {
+                self.scenery_through.push(o);
+            }
+        }
+        let added = self.scenery_through.len() - before;
+        if added > 0 {
+            log::info!(
+                "t={:.1}: car {} gives up {added} more thing(s) of the scenery right behind it along its way",
+                self.time,
+                car.id
+            );
+        }
+    }
+
     /// A look along car `i`'s way (see the module): the scenery near it, where the body
     /// would first touch it, and a nudge round it where it touches at the side.
     fn look_at_scenery(&mut self, i: usize, world: &CollisionWorld, ts: &TickScene) {
-        let near = self.scenery_near_way(i, world);
+        let near = self.scenery_near_way(i, world, scenery_reach(&self.cars[i].state));
         let net = &self.net;
         let car = &self.cars[i];
         let st = &car.state;
@@ -650,13 +721,12 @@ impl TrafficSim {
         }
     }
 
-    /// The scenery along car `i`'s way within its reach and beside it by what a body can
+    /// The scenery along car `i`'s way within `reach` and beside it by what a body can
     /// swing out, less what the traffic drives through and the parked cars (which it
     /// passes as parked cars).
-    fn scenery_near_way(&self, i: usize, world: &CollisionWorld) -> Vec<Obb> {
+    fn scenery_near_way(&self, i: usize, world: &CollisionWorld, reach: f32) -> Vec<Obb> {
         let car = &self.cars[i];
         let st = &car.state;
-        let reach = scenery_reach(st);
         let height = car
             .vehicle
             .ty
