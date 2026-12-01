@@ -326,7 +326,7 @@ impl Renderer {
         if enhanced && lead_view && self.ensure_cloud_targets(clouds.0, clouds.1) {
             scene.camera_heaps = None;
         }
-        self.keep_ground(width, height, ground_ok, enhanced);
+        self.keep_ground(width, height, ground_ok, enhanced, lead_view);
         scene.frame_heap.ground = self
             .targets
             .ground
