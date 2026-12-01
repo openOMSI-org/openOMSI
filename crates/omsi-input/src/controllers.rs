@@ -1373,6 +1373,9 @@ pub struct Controllers {
     /// How long (s) a vibration eases away once it stops (Settings: `ff_fade`; 0 = it
     /// stops where it stands).
     pub ff_fade: f32,
+    /// How strongly a steered wheel's sideways kick from hitting a curb reaches the wheel
+    /// (1 = default).
+    pub ff_curb: f32,
     /// The wheel's rotation over the rotation that is the bus's full lock (Settings:
     /// `wheel_range` / `wheel_lock`; 1 = the whole wheel is the full lock, as OMSI).
     pub steer_gain: f32,
@@ -1401,6 +1404,8 @@ pub struct Controllers {
     ff_lateral: f32,
     ff_bump: f32,
     ff_bump_age: f32,
+    /// Sideways curb kick held and eased over `ff_fade` (-1..1).
+    ff_curb_kick: f32,
     /// The trembling of the tarmac and the engine, and the little state it keeps.
     ff_micro: Micro,
     /// The scripts' shaking and the state its fade keeps.
@@ -1538,6 +1543,7 @@ impl Controllers {
             ff_impact: 1.0,
             ff_engine: 1.0,
             ff_fade: FF_FADE,
+            ff_curb: 1.0,
             steer_gain: 1.0,
             enabled: true,
             actions: Vec::new(),
@@ -1553,6 +1559,7 @@ impl Controllers {
             ff_lateral: 0.0,
             ff_bump: 0.0,
             ff_bump_age: 0.0,
+            ff_curb_kick: 0.0,
             ff_micro: Micro::default(),
             ff_vib: ScriptVib::default(),
             ff_rumble: 0.0,
@@ -1651,6 +1658,7 @@ impl Controllers {
                 self.held.while_editing(&self.cfg, name, *n, *down, live);
             }
             if self.editing || !self.enabled || self.off(name) {
+                self.held.saw(name, *n);
                 continue;
             }
             self.held
@@ -2099,6 +2107,26 @@ impl Controllers {
                 .step(on, f.vib_amp, f.vib_period, self.ff_fade, f.dt);
         f.wheel_bump = self.ff_bump;
         f.wheel_bump_age = self.ff_bump_age;
+        let incoming_curb = if on {
+            (f.curb_kick * self.ff_curb.clamp(0.0, 2.0)).clamp(-1.0, 1.0)
+        } else {
+            0.0
+        };
+        self.ff_curb_kick = if !on {
+            0.0
+        } else if self.ff_fade > 0.01 {
+            let eased = self.ff_curb_kick * (-f.dt.max(0.0) / (self.ff_fade * 0.25)).exp();
+            if incoming_curb.abs() >= eased.abs() {
+                incoming_curb
+            } else if eased.abs() < 0.002 {
+                0.0
+            } else {
+                eased
+            }
+        } else {
+            incoming_curb
+        };
+        f.curb_kick = self.ff_curb_kick;
         f.vib_amp = vib_amp;
         f.vib_period = vib_period;
         f.micro = micro;

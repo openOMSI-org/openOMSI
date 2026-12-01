@@ -59,7 +59,15 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
         let o = vec2<f32>(dot(tilt, right), -dot(tilt, up)) * 0.3;
         var seen = behind;
         if (has_picture) {
-            var uv = clamp(uv0 - o, vec2<f32>(0.001), vec2<f32>(0.999));
+            // (no further across the screen than a few of the drop's own widths, as in the
+            // classic pictures, #4258: a drop's bent view went up to a seventh of the screen
+            // aside, onto the dashboard below the windscreen, and only the depth prepass's
+            // test below kept it off - which a slow card runs without, the frame rate
+            // governor having turned the ambient occlusion off: the drops came out black)
+            var shift = -o * dims;
+            let most = clamp(g.size_px * 6.0, 3.0, dims.y * 0.025);
+            shift = shift * min(1.0, most / max(length(shift), 1e-4));
+            var uv = clamp(uv0 + shift / dims, vec2<f32>(0.001), vec2<f32>(0.999));
             // (only what lies beyond the glass: where the bent way lands on the cab's own
             // dashboard or pillar, in front of the pane, the drop shows what is straight
             // behind it instead)

@@ -157,6 +157,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_TOMORROW_KEY_FILE` | file; default `settings/tomorrow-api-key.txt` | Private text file holding your Tomorrow.io API key. |
 | `OMSI_TOMORROW_CACHE_DIR` | folder; default `settings/weather-cache` | Private cache of Tomorrow.io answers and the shared request budget. |
 | `OMSI_NO_PLUGINS` | flag | No plugins loaded. |
+| `OMSI_PLUGIN_FULL_ACCESS_DEV` | plugin names, separated by commas | Give these plugins full access without asking, for a developer's own plugins while they work on them (see [PLUGINS.md](PLUGINS.md)). The game logs a warning for each. Never for plugins you did not write. |
 | `OMSI_PLUGIN_HOST32` | path; default: beside the game | Path of `omsi-plugin-host32.exe`, which runs 32-bit OMSI plugins. |
 | `OMSI_PLUGIN_PROCESS_ALLOW` | path of a JSON manifest | Pre-approve plugin helper programs: the manifest binds plugin content and helpers in its folder to SHA-256 hashes. Otherwise the game asks the player. Any change revokes the approval; packages must declare `process`. Approved programs run with the game's account permissions. |
 | `OMSI_WINE` | path; default: found on the PATH | The Wine program used to run Windows plugins. |
@@ -182,6 +183,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
 | `OMSI_PRESENCE_URL` | URL; default: built-in | Base URL of the presence ("playing now") service. |
 | `OMSI_NO_UPDATE` | flag | No update check. |
+| `OMSI_UPDATE_KEY` | text | With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh). |
 | `OMSI_UPDATE_URL` | URL or `file:///...json`; default: built-in | Another release description for the update check. |
 | `OMSI_HEALTH_URL` | URL or `file:///...json`; default: built-in | Another list of broken releases for the start guard, instead of `release/health.json` on GitHub. |
 
@@ -293,6 +295,7 @@ files, or show a debug view.
 | `OMSI_FRAME_ORDER` | flag | Log the window's frame and the offscreen run's step as their ordered stages (phase, what each reads and writes, its profile key), once at start. |
 | `OMSI_GROUND_LANES` | flag | Along every street lane, every metre, how far the ground lies over or under the lane. |
 | `OMSI_LIST_ALIGNED` | flag | Log the splines aligned to the terrain. |
+| `OMSI_STEAM_TRACE` | flag | Print the packets of the Steam connection to stderr (the launcher's OMSI 2 download from your Steam account). |
 | `OMSI_TRACE_VARS` | text | a,b,$c: the listed variables every half second of the run. |
 | `OMSI_WATCH_VARS` | text | a,b: log every change of these variables of the player's bus. |
 | `OMSI_WHEEL_TRACE` | flag | Log the deepest a drawn tyre goes into the road, once a second. |
@@ -480,6 +483,7 @@ that `key V` opened).
 | `OMSI_FAKE_GPU_ERROR` | `open`, `open-panic`, `pipeline`, `lost-build`, `build`, `lost`, `frame` or `mesh` | Simulate this GPU error. Only in builds with the renderer's `test-hooks` feature (on by default). |
 | `OMSI_GUARD_FORCE` | flag | The start guard also watches a development build (one run from a cargo target folder). |
 | `OMSI_GUARD_TEST_BREAK` | flag | With it, a file guard-test-break beside the program (panic, exit, hang or nothing) breaks this start before its first frames on purpose (scripts/guard-e2e.sh). |
+| `OMSI_GUARD_DIALOG_ANSWER` | text | With OMSI_GUARD_DIALOG_FILE: yes answers the start guard's questions with Yes (scripts/guard-e2e.sh). |
 | `OMSI_GUARD_DIALOG_FILE` | text | The start guard writes the messages it would show the player into this file instead (scripts/guard-e2e.sh). |
 | `OMSI_UI_PREVIEW` | default `target/ui-preview.png` | Plugin UI preview test: the picture's path. |
 

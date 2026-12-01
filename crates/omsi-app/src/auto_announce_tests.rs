@@ -276,14 +276,14 @@ fn a_previously_unavailable_hof_is_retried_on_a_new_trip() {
         "HRoad".to_string(),
         "HRoad1".to_string(),
     ]];
-    assert_eq!(a.layout_lookup(0, None), None);
+    assert_eq!(a.layout_lookup(0, None, &[]), None);
     assert_eq!(a.layout, Some((0, None)));
-    assert_eq!(a.layout_lookup(0, Some(&hof)), None);
+    assert_eq!(a.layout_lookup(0, Some(&hof), &[]), None);
 
     a.new_trip(1, true);
 
     assert_eq!(
-        a.layout_lookup(0, Some(&hof)),
+        a.layout_lookup(0, Some(&hof), &[]),
         Some(LayoutStatus::Two(TwoRecordings { first: 2, pairs: 3 }))
     );
 }
@@ -466,4 +466,113 @@ fn the_same_reason_is_told_once_not_at_every_trip() {
     assert_eq!(a.take_note(), None, "the next trip says nothing new");
     a.note = Some(announce::QuietReason::NoBusstopCounter);
     assert_eq!(a.take_note(), Some(announce::QuietReason::NoBusstopCounter));
+}
+
+#[test]
+fn jinhe_city_g91_advances_through_every_stop_on_plain_ibis_vor() {
+    use omsi_sim::timetable_run::{PlannedStop, PlannedTrip, PlayerDuty, StopDir};
+
+    let stop = |name: &str, x: f64| PlannedStop {
+        object_id: 1,
+        name: name.into(),
+        arr: 0.0,
+        dep: 0.0,
+        position: Some(glam::DVec3::new(x, 0.0, 0.0)),
+        dir: StopDir::default(),
+        stops: true,
+        closed: None,
+    };
+    let trip = PlannedTrip {
+        name: "9107".into(),
+        line: "G91".into(),
+        terminus: "JinHeNan".into(),
+        departure: 0.0,
+        end: 600.0,
+        stops: vec![
+            stop("YongSheng", 0.0),
+            stop("HuaDuDD", 200.0),
+            stop("DongShaZhen", 400.0),
+            stop("Art Center", 600.0),
+            stop("JinHeNan", 800.0),
+            stop("JinHeNan", 1000.0),
+        ],
+    };
+    let mut duty = PlayerDuty::new("G91".into(), "9107".into(), vec![trip], 0, 0, true);
+
+    // (EVEND-style IBIS: `IBIS_vor` only increments `IBIS_busstop`, no `IBIS_vor_stumm`)
+    let script = "{trigger:IBIS_vor}\n(L.L.IBIS_busstop) 1 + (S.L.IBIS_busstop)\n{end}\n";
+    let mut bus =
+        crate::schedule::tests::script_test_vehicle(script, "IBIS_RouteIndex\nIBIS_busstop\n", "");
+    bus.set_var("IBIS_RouteIndex", 0.0);
+    bus.set_var("IBIS_busstop", 0.0);
+    bus.position = glam::DVec3::new(0.0, 0.0, 0.0);
+    bus.host.hof = Some(std::sync::Arc::new(omsi_vehicle::Hof {
+        info_busstop_lists: vec![vec![
+            "YongSheng-G91".into(),
+            "YongSheng-G91".into(),
+            "HuaDuDD N1".into(),
+            "DongShaZhen".into(),
+            "DongShaZhen1".into(),
+            "Art Center".into(),
+            "Art Center1".into(),
+            "JinHeNan-T".into(),
+            "JinHeNan1".into(),
+            "JinHeNan1".into(),
+        ]],
+        ..Default::default()
+    }));
+
+    let mut a = AutoAnnounce::new();
+    let policy = Policy::default();
+
+    // Stop 0 (YongSheng): stays at 0, does not skip over YongSheng-G91 to HuaDuDD N1.
+    duty.update(&mut bus, 0.0);
+    a.step(&duty, &mut bus, 0.0, policy);
+    assert!(duty.at_stop());
+    assert_eq!(
+        a.layout,
+        Some((
+            0,
+            Some(LayoutStatus::Two(TwoRecordings { first: 1, pairs: 3 }))
+        ))
+    );
+    assert_eq!(bus.var("IBIS_busstop"), Some(0.0));
+
+    // Leave each stop (watchdog advances to the preview half) and arrive at the next
+    // (auto-announce presses `IBIS_vor` onto the arrival half).
+    let expected = [
+        (1, 100.0, 200.0, 1.0, 2.0),
+        (2, 300.0, 400.0, 3.0, 4.0),
+        (3, 500.0, 600.0, 5.0, 6.0),
+        (4, 700.0, 800.0, 7.0, 8.0),
+    ];
+    let mut now = 1.0;
+    for (next_stop, mid_x, stop_x, preview, arrival) in expected {
+        bus.position = glam::DVec3::new(mid_x, 0.0, 0.0);
+        duty.update(&mut bus, now);
+        assert!(!duty.at_stop());
+        assert_eq!(duty.next_stop, next_stop);
+        a.step(&duty, &mut bus, now, policy);
+        now += SCRIPT_GRACE + 0.5;
+        a.step(&duty, &mut bus, now, policy);
+        now += MIN_GAP + 0.1;
+        a.step(&duty, &mut bus, now, policy);
+        assert_eq!(
+            bus.var("IBIS_busstop"),
+            Some(preview),
+            "departure before stop {next_stop}"
+        );
+
+        bus.position = glam::DVec3::new(stop_x, 0.0, 0.0);
+        now += 10.0;
+        duty.update(&mut bus, now);
+        assert!(duty.at_stop());
+        a.step(&duty, &mut bus, now, policy);
+        assert_eq!(
+            bus.var("IBIS_busstop"),
+            Some(arrival),
+            "arrival at stop {next_stop}"
+        );
+        now += 5.0;
+    }
 }

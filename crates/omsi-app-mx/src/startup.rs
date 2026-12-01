@@ -368,7 +368,7 @@ fn angle_available() -> bool {
 /// iPad; on Windows DirectX
 /// 12 first (the Windows drivers' best-kept path: on Vulkan they reset the device -
 /// "the graphics device was lost" - far more often; with `auto` and a discrete AMD Radeon
-/// Vulkan first, see `vulkan_adapter`), then Vulkan, then OpenGL for a card
+/// or NVIDIA GeForce Vulkan first, see `vulkan_adapter`), then Vulkan, then OpenGL for a card
 /// without either (a GeForce GT 530), then OpenGL ES on ANGLE over DirectX 11 when its DLLs
 /// are there; elsewhere Vulkan, then OpenGL. Settings → Graphics API (`graphics_api`) or
 /// OMSI_BACKEND=vulkan|dx12|gl|angle puts one first: a driver whose Vulkan misbehaves is
@@ -482,7 +482,11 @@ fn vulkan_adapter(
         .iter()
         .find(|a| a.0 == mx::DeviceType::DiscreteGpu)?;
     let lost = lost_mark.is_some_and(|m| m.trim() == vulkan_lost_mark(vendor, device));
-    (auto_api(wanted) && vendor == 0x1002 && !lost).then_some((vendor, device))
+    // (a discrete NVIDIA card too: since mX reads every resource from its heap (0.3.58) its
+    // Direct3D 12 path draws an RTX at about half the frame rate of its Vulkan one at the same
+    // spot, #4343, and the devices lost with mX on NVIDIA were lost on Direct3D 12, #4157 and
+    // #4166. A device lost on Vulkan sends Auto back to Direct3D 12 here, as for a Radeon.)
+    (auto_api(wanted) && matches!(vendor, 0x1002 | 0x10de) && !lost).then_some((vendor, device))
 }
 
 fn vulkan_lost_mark(vendor: u32, device: u32) -> String {
@@ -568,7 +572,7 @@ struct Opener {
     /// The round (graphics chips, then software renderers) and the instance in it.
     software_round: bool,
     k: usize,
-    /// The Radeon Auto opens Vulkan on: the other Vulkan adapters wait until DirectX 12 was
+    /// The Radeon or GeForce Auto opens Vulkan on: the other Vulkan adapters wait until DirectX 12 was
     /// tried too.
     vulkan_pin: Option<(u32, u32)>,
 }
@@ -1291,17 +1295,35 @@ mod window_tests {
     }
 
     #[test]
-    fn auto_opens_vulkan_only_on_a_discrete_amd_radeon() {
+    fn auto_opens_vulkan_only_on_a_discrete_amd_radeon_or_nvidia_geforce() {
         use mx::DeviceType::{DiscreteGpu, IntegratedGpu};
         let amd = (DiscreteGpu, 0x1002, 0x744c);
         let apu = (IntegratedGpu, 0x1002, 0x164e);
         let nvidia = (DiscreteGpu, 0x10de, 0x2684);
+        let intel_arc = (DiscreteGpu, 0x8086, 0x56a0);
+        let intel_igpu = (IntegratedGpu, 0x8086, 0x9a49);
         let pick = |wanted, mark: Option<&str>, a: &[_]| super::vulkan_adapter(wanted, mark, a);
         assert_eq!(pick("auto", None, &[apu, amd]), Some((0x1002, 0x744c)));
         assert_eq!(pick("", None, &[amd]), Some((0x1002, 0x744c)));
         assert_eq!(pick("auto", None, &[apu]), None);
-        assert_eq!(pick("auto", None, &[apu, nvidia]), None);
-        assert_eq!(pick("auto", None, &[nvidia, amd]), None);
+        // (an RTX on Vulkan: DirectX 12 drew it at half the frame rate, #4343; a laptop's
+        // integrated chip beside it does not count)
+        assert_eq!(
+            pick("auto", None, &[intel_igpu, nvidia]),
+            Some((0x10de, 0x2684))
+        );
+        assert_eq!(pick("auto", None, &[nvidia, amd]), Some((0x10de, 0x2684)));
+        assert_eq!(pick("dx12", None, &[nvidia]), None);
+        assert_eq!(
+            pick(
+                "auto",
+                Some(&super::vulkan_lost_mark(0x10de, 0x2684)),
+                &[nvidia]
+            ),
+            None
+        );
+        assert_eq!(pick("auto", None, &[intel_arc]), None);
+        assert_eq!(pick("auto", None, &[intel_igpu]), None);
         assert_eq!(pick("vulkan", None, &[amd]), None);
         assert_eq!(pick("dx12", None, &[amd]), None);
         let mark = super::vulkan_lost_mark(0x1002, 0x744c);
