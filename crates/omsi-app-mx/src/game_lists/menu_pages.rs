@@ -1195,8 +1195,12 @@ mod tests {
     }
     #[test]
     fn the_running_sessions_mode_decides_what_else_it_forces() {
-        let file = "graphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\n";
+        // (a version 5 file: sun shadows in Vanilla are the player's own choice, #2743; an
+        // older file's shadows=1 was only the launcher's default and is migrated to off)
+        let file = "version=5\ngraphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\n";
         assert!(crate::settings::Settings::from_text(file).shadows);
+        let old = "graphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\n";
+        assert!(!crate::settings::Settings::from_text(old).shadows);
         let s = text_in_mode(file, "vanilla_plus");
         assert_eq!(s.graphics, "vanilla_plus");
         assert!(s.shadows && s.ssao && s.detail_textures && !s.classic());
