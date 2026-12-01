@@ -202,15 +202,6 @@ impl PlayerDuty {
         self.at_stop
     }
 
-    /// The terminus of the trip before this one, while the bus still stands at it: the duty
-    /// went on to the next trip as soon as that terminus was served ([`Self::update`]), and
-    /// the destination display keeps showing it until the driver re-signs the bus. The
-    /// people at the stop board the next trip only once the sign names it (#4407).
-    pub fn arrived_terminus(&self) -> Option<&str> {
-        (self.trip_index > 0 && self.at_stop && self.next_stop == 0)
-            .then(|| self.trips[self.trip_index - 1].terminus.as_str())
-    }
-
     /// How late (s, negative = early) the bus left the last stop it served on this trip;
     /// None while it has not left one.
     pub fn left_late(&self) -> Option<f64> {

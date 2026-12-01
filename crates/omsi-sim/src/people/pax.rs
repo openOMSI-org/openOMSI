@@ -562,13 +562,11 @@ pub enum Takes {
     /// Those whose line record lists its terminus, as in Omsi.exe: a timetable bus.
     Terminus,
     /// Duty fallback unless the stop identifies the sign as another service.
-    /// `next` is the stop due at; `done` means the trip reached its last stop; `arrived` the
-    /// terminus the bus came on, while it still stands at it (see `at_stop`).
+    /// `next` is the stop due at; `done` means the trip reached its last stop.
     Duty {
         trip: Arc<DutyTrip>,
         next: usize,
         done: bool,
-        arrived: Option<String>,
     },
     /// Nobody waiting: another player's bus (their game boards it), a bus the player left
     /// standing (its riders get off as ever).
@@ -706,18 +704,6 @@ pub fn at_stop(id: i64, stop: &PaxStop, terminus: Option<&str>, takes: &Takes) -
         {
             AtStop::Empties
         }
-        // The duty went on to the next trip as soon as the bus had served this terminus, and
-        // the bus shows the destination it came on until the driver re-signs it: the people
-        // waiting here belong to the next trip and board it once the sign is changed, not
-        // before (#4407). Omsi.exe's people know the sign alone, and at the terminus it still
-        // names the trip that just ended.
-        Takes::Duty {
-            trip,
-            arrived: Some(arrived),
-            ..
-        } if same_destination(t, arrived) && !same_destination(t, &trip.terminus) => {
-            AtStop::Empties
-        }
         _ => AtStop::Serves,
     }
 }
@@ -732,45 +718,6 @@ fn without_route(terminus: &str) -> Option<&str> {
     let route = first.chars().all(|c| c.is_ascii_alphanumeric())
         && first.chars().any(|c| c.is_ascii_digit());
     Some(rest.trim()).filter(|r| route && !r.is_empty())
-}
-
-/// Whether the destination a depot file's row names (`shown`, with the route in front of it
-/// and a `via` way behind) is the place the timetable names (`name`): "Scunthorpe Via Scotter"
-/// and "Scunthorpe Bus Station" are Scunthorpe, "402 Apsley Station" is Apsley Station, and
-/// "Spektefeld" is "Spektefeld Schulzentrum" (the first words, as the depot file's own
-/// matching allows; see `omsi_vehicle::hof::terminus_match_score`).
-fn same_destination(shown: &str, name: &str) -> bool {
-    let shown = destination_words(shown, true);
-    let name = destination_words(name, false);
-    if shown.is_empty() || name.is_empty() {
-        return false;
-    }
-    let first_words = |long: &str, short: &str| {
-        long.strip_prefix(short)
-            .is_some_and(|rest| rest.starts_with(' '))
-    };
-    shown == name || first_words(&shown, &name) || first_words(&name, &shown)
-}
-
-/// A destination's name as the words that name the place: lower case, punctuation as spaces,
-/// the `via` way behind it dropped, and, for a depot file's row, its route in front (see
-/// `same_destination`).
-fn destination_words(name: &str, strip_route: bool) -> String {
-    let name = name.trim();
-    let name = match strip_route {
-        true => without_route(name).unwrap_or(name),
-        false => name,
-    };
-    let lower = name.to_lowercase();
-    // ("Via Apsley Station" is a name of its own, not this place with a way behind it)
-    let head = lower
-        .split_once(" via ")
-        .map_or(lower.as_str(), |(head, _)| head);
-    let words: String = head
-        .chars()
-        .map(|c| if c.is_alphanumeric() { c } else { ' ' })
-        .collect();
-    words.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// Only known, disjoint stop records contradict the duty; unknown spellings still work.
@@ -843,7 +790,6 @@ pub fn fit(
         trip,
         next,
         done: false,
-        ..
     } = takes
     else {
         return None;

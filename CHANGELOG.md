@@ -20,10 +20,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
-- **Passengers at a terminus wait for the destination sign**: they were already boarding as the
-  bus stood at the stop, because the duty had gone on to the next trip while the display still
-  showed the trip that ended. They board once the sign names the next trip, as in OMSI 2
-  ([#4407](https://github.com/openOMSI-org/openOMSI/issues/4407)).
 - **AI cars no longer stand in the middle of a junction at a map's short stop-line stub**: a
   second stop line of a crossing object only holds a car when there is room to drive up to it,
   so a stub of a fraction of a metre tagged with another movement's light no longer stops

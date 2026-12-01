@@ -375,7 +375,6 @@ fn who_boards_the_players_bus() {
         trip: dt.clone(),
         next,
         done,
-        arrived: None,
     };
     let here = test_stop("Bauernhof Grundorf", "Bauernhof");
     let set = |t: &[&str]| t.iter().map(|x| x.to_string()).collect::<HashSet<String>>();
@@ -554,7 +553,6 @@ fn who_boards_the_players_bus() {
         )),
         next: 0,
         done: false,
-        arrived: None,
     };
     assert_eq!(
         fit(
@@ -832,70 +830,6 @@ fn a_route_in_front_of_the_terminus_is_not_part_of_its_name() {
             "{shown}"
         );
     }
-}
-
-/// #4407: at the terminus it has just served, a bus still showing the destination it came
-/// on takes nobody until the driver re-signs it, however the two spellings differ; a trip
-/// ending where it came on (a circular) keeps its people, and so does one that served no
-/// terminus.
-#[test]
-fn a_bus_still_showing_the_terminus_it_came_on_takes_nobody() {
-    let here = test_stop("Scunthorpe", "");
-    let trip = |terminus: &str| {
-        Arc::new(DutyTrip {
-            name: "100".into(),
-            departure: 0.0,
-            terminus: terminus.into(),
-            public: true,
-            stops: vec![(1, "Scunthorpe".into(), true), (2, terminus.into(), true)],
-        })
-    };
-    let takes = |terminus: &str, arrived: Option<&str>| Takes::Duty {
-        trip: trip(terminus),
-        next: 0,
-        done: false,
-        arrived: arrived.map(str::to_string),
-    };
-    // the sign of the trip that ended, in the spellings a depot file gives the same place
-    for shown in ["Scunthorpe Via Scotter", "Scunthorpe Bus Station"] {
-        assert_eq!(
-            at_stop(1, &here, Some(shown), &takes("Lincoln", Some("Scunthorpe"))),
-            AtStop::Empties,
-            "{shown}"
-        );
-    }
-    // re-signed for the next trip, even in a spelling the stop records do not know
-    for shown in [
-        "Lincoln",
-        "Lincoln Via Market Rasen",
-        "R Lincoln Bus Station",
-    ] {
-        assert_eq!(
-            at_stop(1, &here, Some(shown), &takes("Lincoln", Some("Scunthorpe"))),
-            AtStop::Serves,
-            "{shown}"
-        );
-    }
-    // a circular ends where it came on: the same sign is its own
-    assert_eq!(
-        at_stop(
-            1,
-            &here,
-            Some("Scunthorpe Via Scotter"),
-            &takes("Scunthorpe", Some("Scunthorpe"))
-        ),
-        AtStop::Serves
-    );
-    // no terminus served at all: nothing changes
-    assert_eq!(
-        at_stop(
-            1,
-            &here,
-            Some("Scunthorpe Via Scotter"),
-            &takes("Lincoln", None)
-        ),
-        AtStop::Serves
-    );
 }
 
 #[test]
