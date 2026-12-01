@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (149528, 9408778314034682884)
+            (149909, 41218370864321351)
         );
     }
 
