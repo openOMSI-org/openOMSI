@@ -4426,7 +4426,7 @@
 "Passenger weight": "Težina putnika"
 "For passengers whose file gives no weight; default 75 kg": "Za putnike čija datoteka ne navodi težinu; podrazumevano 75 kg"
 "Road dirt on the vehicles": "Prljavština sa puta na vozilima"
-"Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2": "Enhanced: vozila skupljaju prljavštinu sa puta tamo gde pada - prskanje iza točkova i na donjim bokovima na mokrom putu, sloj pozadi, prašina po suvom, bljuzgavica zimi - a kiša je spira; isključeno: sopstvena prljavština autobusa, kao u OMSI 2"
+"The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2": "Vozila skupljaju prljavštinu sa puta tamo gde pada - prskanje iza točkova i na donjim bokovima na mokrom putu, sloj pozadi, prašina po suvom, bljuzgavica zimi - a kiša je spira; isključeno: sopstvena prljavština autobusa, kao u OMSI 2"
 "sent to the plugins": "poslato dodacima"
 "no plugin is listening for commands": "nijedan dodatak ne sluša komande"
 "plugin command queue is full": "ред команди додатака је пун"
@@ -4474,3 +4474,5 @@
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Дозволи једном даје пун приступ до краја игре. Увек дозволи то памти док се код додатка не промени. Одбиј оставља додатак у заштићеном окружењу током ове сесије."
 
 "Code fingerprint:": "Отисак кода:"
+"Realistic damage": "Реалистична оштећења"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Улегнућа око места удара, огреботине где је возило окрзнуло препреку, ветробранска стакла која пуцају у паучину и бочна стакла која се распадну и испадну, мотор који после удара ради лошије и дими; искључено: возила се не оштећују, као у OMSI 2"

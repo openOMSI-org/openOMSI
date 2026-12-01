@@ -3387,7 +3387,7 @@
 "Passenger weight": "Yolcu ağırlığı"
 "For passengers whose file gives no weight; default 75 kg": "Dosyasında ağırlık olmayan yolcular için; varsayılan 75 kg"
 "Road dirt on the vehicles": "Araçlarda yol kiri"
-"Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2": "Enhanced: araçlar yol kirini düştüğü yerde toplar - ıslak yolda tekerleklerin arkasında ve alt yanlarda sıçrama, arkada film, kuruda toz, kışın sulu kar - ve yağmur onu yıkar; kapalıyken: otobüsün kendi kiri, OMSI 2'deki gibi"
+"The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2": "Araçlar yol kirini düştüğü yerde toplar - ıslak yolda tekerleklerin arkasında ve alt yanlarda sıçrama, arkada film, kuruda toz, kışın sulu kar - ve yağmur onu yıkar; kapalıyken: otobüsün kendi kiri, OMSI 2'deki gibi"
 "the conductor of my bus": "otobüsümün kondüktörü"
 "the conductor of #{owner}'s bus": "#{owner}'in otobüsünün kondüktörü"
 "No longer the conductor of my bus": "Artık otobüsümün kondüktörü değil"
@@ -3484,3 +3484,5 @@
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Sunucu, openOMSI eklenti kataloğundaki bu eklentileri öneriyor. İsteğe bağlıdırlar: onlarsız da oynayabilirsiniz. Sunucudan değil, katalogdan gelirler ve korumalı alanda çalışırlar."
 
 "Not in the catalog, so not offered: {list}": "Katalogda yok, bu yüzden sunulmuyor: {list}"
+"Realistic damage": "Gerçekçi hasar"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Darbe noktasının çevresinde göçükler, aracın sürtündüğü yerlerde çizikler, örümcek ağı gibi çatlayan ön camlar ve ufalanıp düşen yan camlar, darbe aldıktan sonra kötü çalışan ve duman çıkaran bir motor; kapalı: araçlar OMSI 2'deki gibi hasar almaz"
