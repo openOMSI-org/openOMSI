@@ -759,13 +759,12 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "notes_script" => s.notes_script,
         "notes_trip" => s.notes_trip,
         "notes_tickets" => s.notes_tickets,
-        "notes_tickets_right" => s.notes_tickets_right,
         "chat" => s.chat,
         "name_tags" => s.name_tags,
         "voice_enabled" => s.voice_enabled,
         "voice_all_off" => s.voice_all_off,
         "voice_talker_list" => s.voice_talker_list,
-        _ => return None,
+        _ => return environment::toggle_now_more(app, id),
     })
 }
 
@@ -1388,10 +1387,6 @@ fn toggle_set_graphics_and_controls(
             app.settings.notes_tickets = on;
             Some(("notes_tickets", bit))
         }
-        "notes_tickets_right" => {
-            app.settings.notes_tickets_right = on;
-            Some(("notes_tickets_right", bit))
-        }
         "chat" => {
             app.settings.chat = on;
             Some(("chat", bit))
@@ -1412,7 +1407,7 @@ fn toggle_set_graphics_and_controls(
             app.settings.voice_talker_list = on;
             Some(("voice_talker_list", bit))
         }
-        _ => None,
+        _ => environment::toggle_set_more(app, id, on, bit),
     }
 }
 
