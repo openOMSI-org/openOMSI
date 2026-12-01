@@ -398,7 +398,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
     // `foo_orm`: see omsi_texture::pbr): the normal map bends the normal, the packed map
     // gives the occlusion, roughness and metalness in place of the guesses above
     var pbr_ao = 1.0;
-    if (!LEAN && pbr_normal_flag() > 0.5 && (!terrain || camera.ground.x > 0.5)) {
+    if (!LEAN && pbr_normal_flag() > 0.5 && (!terrain || (camera.ground.x > 0.5 && !from_ground))) {
         var tn = textureSampleBias(t_pbr_normal, s_diffuse, duv, camera.lod.x).xyz * 2.0 - vec3<f32>(1.0);
         // (an OpenGL-style map, green up: `_gl` in its name)
         if (pbr_normal_flag() > 1.5) {

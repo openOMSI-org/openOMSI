@@ -3257,7 +3257,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             "shadow_size": shadow[i], "clouds": true, "rain_quality": rain[i], "windy_trees": !low, "detailed_trees": !low,
             "view_distance": view[i], "min_obj_size": obj_size[i], "max_obj_dist": obj_dist[i],
             "mirror_size": mirror[i], "mirror_refresh": refresh[i], "mirror_quality": mirror_quality[i], "render_scale": scale[i],
-            "detail_textures": !low, "ground_bump": false, "ssao": !low, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
+            "detail_textures": !low, "ssao": !low, "shadows": !low, "reflections": 1.0, "road_glare": 1.0, "traffic_headlights": 1.0,
             "light_shadows": light_shadows[i], "cloud_shadows": i >= 3, "light_glow": i >= 3, "volumetric_fog": true,
             "street_light": street_light[i], "puddles": puddles[i],
         });
@@ -3265,7 +3265,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
         // (Low is Vanilla, which draws none of these: it leaves them as they are, so that going back
         // to Vanilla+ does not find them off)
         if low {
-            for k in ["ssao", "shadows", "detail_textures", "ground_bump"] {
+            for k in ["ssao", "shadows", "detail_textures"] {
                 preset.as_object_mut().map(|o| o.remove(k));
             }
         }
