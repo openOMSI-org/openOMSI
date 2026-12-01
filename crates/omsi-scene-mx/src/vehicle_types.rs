@@ -31,8 +31,15 @@ pub struct VehicleRender {
     pub skinned: Vec<(usize, MeshId, Vec<Mat4>)>,
     /// Vehicle meshes with per-instance collision damage: (mesh index, GPU copy, CPU geometry).
     pub damaged: Vec<(usize, MeshId, omsi_geometry::MeshData)>,
-    /// Colored, opaque crack overlays attached to damaged glass panes.
+    /// Overlays lying on the vehicle's meshes: the cracks over its broken glass and the
+    /// scratches in its paint, (mesh index, instance, its own mesh), shown with the mesh.
     pub glass_cracks: Vec<(usize, usize, MeshId)>,
+    /// The model's own mesh of each instance the realistic damage drew from a copy (mesh
+    /// index, the set's mesh), for a repair to put back.
+    pub damage_originals: Vec<(usize, MeshId)>,
+    /// The scratch layers among `glass_cracks`: (instance, its CPU geometry, which each
+    /// new scratch on the mesh adds to).
+    pub scratch_layers: Vec<(usize, omsi_geometry::MeshData)>,
     /// An AI vehicle out of sight: its instances are hidden and not updated (see
     /// `Traffic::sync`).
     pub hidden: bool,
