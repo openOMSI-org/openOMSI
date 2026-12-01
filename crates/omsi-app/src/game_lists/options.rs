@@ -716,7 +716,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "volumetric_fog" => s.volumetric_fog,
         "windy_trees" => s.windy_trees,
         "rain_lights" => s.rain_lights,
-        "window_frost" => s.window_frost,
         "detailed_trees" => s.detailed_trees,
         "road_snow" => s.road_snow,
         "procedural_dirt" => s.procedural_dirt,
@@ -765,7 +764,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "voice_enabled" => s.voice_enabled,
         "voice_all_off" => s.voice_all_off,
         "voice_talker_list" => s.voice_talker_list,
-        _ => return None,
+        _ => return environment::toggle_now_more(app, id),
     })
 }
 
@@ -1191,10 +1190,6 @@ fn toggle_set_graphics_and_controls(
             app.settings.rain_lights = on;
             Some(("rain_lights", bit))
         }
-        "window_frost" => {
-            app.settings.window_frost = on;
-            Some(("window_frost", bit))
-        }
         "detailed_trees" => {
             app.settings.detailed_trees = on;
             Some(("detailed_trees", bit))
@@ -1412,7 +1407,7 @@ fn toggle_set_graphics_and_controls(
             app.settings.voice_talker_list = on;
             Some(("voice_talker_list", bit))
         }
-        _ => None,
+        _ => environment::toggle_set_more(app, id, on, bit),
     }
 }
 

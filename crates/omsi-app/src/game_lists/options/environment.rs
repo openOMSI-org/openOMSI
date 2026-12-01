@@ -87,3 +87,30 @@ pub(super) fn option_set_environment(
         _ => set_graphics_brightness(app, verb, v),
     }
 }
+
+/// Switches added after options.rs reached its size cap, read here from `toggle_now`'s last
+/// arm.
+pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
+    let s = &app.settings;
+    Some(match id {
+        "window_frost" => s.window_frost,
+        _ => return None,
+    })
+}
+
+/// Switches added after options.rs reached its size cap, set here from `toggle_set`'s last
+/// step.
+pub(super) fn toggle_set_more(
+    app: &mut App,
+    id: &str,
+    on: bool,
+    bit: String,
+) -> Option<(&'static str, String)> {
+    match id {
+        "window_frost" => {
+            app.settings.window_frost = on;
+            Some(("window_frost", bit))
+        }
+        _ => None,
+    }
+}
