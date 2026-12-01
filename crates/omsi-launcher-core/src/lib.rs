@@ -33,6 +33,7 @@ pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
 mod situations;
+mod whole_file;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
 };
@@ -312,7 +313,7 @@ pub fn omsi_options(root: &Path) -> Option<OmsiOptions> {
 }
 
 pub fn save_config(c: &Config) -> Result<()> {
-    std::fs::write(config_path(), serde_json::to_vec_pretty(c)?)?;
+    whole_file::write_whole(&config_path(), &serde_json::to_vec_pretty(c)?)?;
     // the folder is looked for again: a folder that was not a complete OMSI 2 when it was
     // first chosen (still being copied, a part missing) and is now stayed "not found" until
     // the launcher was restarted, however often it was chosen and saved again
@@ -4778,7 +4779,7 @@ pub fn option_presets() -> Vec<(String, Value)> {
 pub fn save_settings(v: &Value) -> Result<()> {
     let p = data_dir().join("settings.cfg");
     let old = std::fs::read_to_string(&p).ok();
-    std::fs::write(p, settings_to_text(v, old.as_deref()))?;
+    whole_file::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
     Ok(())
 }
 
