@@ -319,9 +319,12 @@ fn allowed_now(host: &str) -> bool {
     }
 }
 
+/// Whether a feed's host is still allowed: asked before every read and reconnect.
+pub type Allowed = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
 /// Close a feed whose host left the list (also checked before every reconnect).
-fn host_removed(host: &str, url: &str, state: &Mutex<String>) -> bool {
-    if allowed_now(host) {
+fn host_removed(allowed: &Allowed, host: &str, url: &str, state: &Mutex<String>) -> bool {
+    if allowed(host) {
         return false;
     }
     log::info!("ws feed {url}: host is no longer allowed, closing");
@@ -364,6 +367,10 @@ impl Drop for Feed {
 pub struct Feeds {
     slots: [Option<Feed>; SLOTS],
     connector: Connector,
+    /// Where a feed's thread checks that its host is still allowed: the player's live list
+    /// in the game (`new`); None keeps to the `allow` list the feed was opened with, so a
+    /// test's feed does not depend on the process-wide list other tests load.
+    allowed: Option<Allowed>,
 }
 
 impl Default for Feeds {
@@ -383,7 +390,9 @@ impl Drop for Feeds {
 impl Feeds {
     /// Feeds over real WebSocket connections.
     pub fn new() -> Feeds {
-        Feeds::with_connector(Arc::new(|url| live(url)))
+        let mut feeds = Feeds::with_connector(Arc::new(|url| live(url)));
+        feeds.allowed = Some(Arc::new(allowed_now));
+        feeds
     }
 
     /// Feeds whose connections come from `connector` (the tests).
@@ -391,6 +400,7 @@ impl Feeds {
         Feeds {
             slots: Default::default(),
             connector,
+            allowed: None,
         }
     }
 
@@ -409,9 +419,13 @@ impl Feeds {
         let connector = self.connector.clone();
         let url = end.url.clone();
         let host = end.host.clone();
+        let allowed = self.allowed.clone().unwrap_or_else(|| {
+            let list = allow.to_vec();
+            Arc::new(move |h: &str| list.iter().any(|a| a.eq_ignore_ascii_case(h)))
+        });
         std::thread::Builder::new()
             .name(format!("plugin ws {slot}"))
-            .spawn(move || run(url, host, connector, q, s, st))
+            .spawn(move || run(url, host, allowed, connector, q, s, st))
             .map_err(|e| e.to_string())?;
         self.slots[slot] = Some(Feed { queue, state, stop });
         Ok(slot)
@@ -467,13 +481,14 @@ fn push(queue: &Mutex<VecDeque<String>>, text: String) {
 fn run(
     url: String,
     host: String,
+    allowed: Allowed,
     connector: Connector,
     queue: Arc<Mutex<VecDeque<String>>>,
     state: Arc<Mutex<String>>,
     stop: Arc<AtomicBool>,
 ) {
     while !stop.load(Ordering::Relaxed) {
-        if host_removed(&host, &url, &state) {
+        if host_removed(&allowed, &host, &url, &state) {
             return;
         }
         set_state(&state, "connecting");
@@ -485,7 +500,7 @@ fn run(
                         set_state(&state, "closed");
                         return;
                     }
-                    if host_removed(&host, &url, &state) {
+                    if host_removed(&allowed, &host, &url, &state) {
                         return;
                     }
                     match link.next() {
@@ -507,7 +522,7 @@ fn run(
         }
         let until = Instant::now() + RETRY;
         while Instant::now() < until && !stop.load(Ordering::Relaxed) {
-            if host_removed(&host, &url, &state) {
+            if host_removed(&allowed, &host, &url, &state) {
                 return;
             }
             std::thread::sleep(Duration::from_millis(50));
@@ -890,5 +905,47 @@ mod tests {
         }
         assert!(tries >= 2, "the feed opened again after its pause");
         feeds.close(slot).unwrap();
+    }
+
+    /// A feed opened with its own `allow` list keeps to it, whatever the process-wide list
+    /// holds: the plugin loading tests set that list (to nothing at all) in the same test
+    /// binary, and a feed checking it closed or not by the order the tests ran in.
+    #[test]
+    fn a_feed_keeps_to_the_list_it_was_opened_with() {
+        apply_hosts(); // (the process-wide list loaded, without this test's host)
+        let (connector, opened) = scripted(vec![None; 500]);
+        let mut feeds = Feeds::with_connector(connector);
+        let slot = feeds
+            .open_with(
+                "wss://only-this-test.example.org/live",
+                &hosts(&["only-this-test.example.org"]),
+            )
+            .unwrap();
+        opened.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_state(&feeds, slot, "open");
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(feeds.state(slot).unwrap(), "open");
+        feeds.close(slot).unwrap();
+    }
+
+    /// In the game a feed asks the player's live list (`Feeds::new`): taking its host off
+    /// the list closes it.
+    #[test]
+    fn a_feed_closes_when_its_host_is_taken_off_the_list() {
+        let (connector, opened) = scripted(vec![None; 500]);
+        let mut feeds = Feeds::with_connector(connector);
+        let on = Arc::new(AtomicBool::new(true));
+        let flag = on.clone();
+        feeds.allowed = Some(Arc::new(move |_: &str| flag.load(Ordering::Relaxed)));
+        let slot = feeds
+            .open_with(
+                "wss://feeds.example.org/live",
+                &hosts(&["feeds.example.org"]),
+            )
+            .unwrap();
+        opened.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_state(&feeds, slot, "open");
+        on.store(false, Ordering::Relaxed);
+        wait_state(&feeds, slot, "closed");
     }
 }
