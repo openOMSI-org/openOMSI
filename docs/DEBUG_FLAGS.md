@@ -182,6 +182,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
 | `OMSI_PRESENCE_URL` | URL; default: built-in | Base URL of the presence ("playing now") service. |
 | `OMSI_NO_UPDATE` | flag | No update check. |
+| `OMSI_UPDATE_KEY` | text | With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh). |
 | `OMSI_UPDATE_URL` | URL or `file:///...json`; default: built-in | Another release description for the update check. |
 | `OMSI_HEALTH_URL` | URL or `file:///...json`; default: built-in | Another list of broken releases for the start guard, instead of `release/health.json` on GitHub. |
 
@@ -480,6 +481,7 @@ that `key V` opened).
 | `OMSI_FAKE_GPU_ERROR` | `open`, `open-panic`, `pipeline`, `lost-build`, `build`, `lost`, `frame` or `mesh` | Simulate this GPU error. Only in builds with the renderer's `test-hooks` feature (on by default). |
 | `OMSI_GUARD_FORCE` | flag | The start guard also watches a development build (one run from a cargo target folder). |
 | `OMSI_GUARD_TEST_BREAK` | flag | With it, a file guard-test-break beside the program (panic, exit, hang or nothing) breaks this start before its first frames on purpose (scripts/guard-e2e.sh). |
+| `OMSI_GUARD_DIALOG_ANSWER` | text | With OMSI_GUARD_DIALOG_FILE: yes answers the start guard's questions with Yes (scripts/guard-e2e.sh). |
 | `OMSI_GUARD_DIALOG_FILE` | text | The start guard writes the messages it would show the player into this file instead (scripts/guard-e2e.sh). |
 | `OMSI_UI_PREVIEW` | default `target/ui-preview.png` | Plugin UI preview test: the picture's path. |
 
