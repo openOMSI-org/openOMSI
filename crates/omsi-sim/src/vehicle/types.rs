@@ -443,9 +443,21 @@ impl VehicleType {
         bus_file: &Path,
         keep_meshes: bool,
     ) -> Result<VehicleType> {
-        let def =
+        let mut def =
             Vehicle::load(bus_file).with_context(|| format!("loading {}", bus_file.display()))?;
         let dir = def.dir().to_path_buf();
+        // where the engine is, for the realistic damage: from its placed running sounds
+        // (the AI's own set when the vehicle has no other), unless the file says it
+        if def.damage.engine == omsi_vehicle::EnginePlace::Auto {
+            def.damage.engine_found = def
+                .sound
+                .as_ref()
+                .or(def.sound_ai.as_ref())
+                .and_then(|rel| {
+                    omsi_vehicle::SoundCfg::load(&omsi_cfg::resolve_path(&dir, rel)).ok()
+                })
+                .and_then(|cfg| omsi_vehicle::damage_spec::engine_from_sounds(&cfg));
+        }
         let model_rel = def.model.clone().context("vehicle has no [model]")?;
         let model_path = omsi_cfg::resolve_path(&dir, &model_rel);
         let mut model = Model::load(&model_path)
