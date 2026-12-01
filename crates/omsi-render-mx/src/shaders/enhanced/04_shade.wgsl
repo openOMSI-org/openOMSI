@@ -574,7 +574,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         if (dirt.a > 0.0) {
             albedo = mix(albedo, dirt.rgb, dirt.a);
             ambient_albedo = mix(ambient_albedo, dirt.rgb, dirt.a);
-            rough = mix(rough, mix(0.9, 0.45, dirt_wet), dirt.a);
+            rough = mix(rough, clamp(dirt_rough, 0.2, 1.0), dirt.a);
             f0 = mix(f0, vec3<f32>(0.03), dirt.a);
             metal = metal * (1.0 - dirt.a);
             if (glass) {
