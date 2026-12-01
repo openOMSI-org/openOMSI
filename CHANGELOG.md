@@ -8,6 +8,15 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Realistic damage**: a vehicle that runs into something now crumples round the blow
+  (every panel it reaches by the same amount, so the seams stay closed), is scratched where it
+  slid along a wall or another vehicle, and its glass breaks as real glass does: the windscreen
+  cracks in a web and stays in, side windows crumble and fall out. Where the engine's place is
+  known (`[damage_engine]`, or the bus's placed engine sounds), a blow near it makes the engine
+  give less drive, misfire and smoke. The player's bus takes it as the AI cars do. It is on by
+  default (Options, Simulation, **Realistic damage**); off is as in OMSI 2. Modders tune it with
+  the `.bus` file's `[damage_*]` keywords and read or set it through the `Damage_*` script
+  variables (see [Modding](docs/MODDING.md#damage)).
 - **Brightness lives in the Graphics settings**: it is one player preference for every map and
   weather instead of a value in World options and custom weather, which had to be set again and
   again. The old `br=` in custom weather is still read and written, but no longer changes the
