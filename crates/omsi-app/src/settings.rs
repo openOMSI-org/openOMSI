@@ -379,7 +379,7 @@ pub struct Settings {
     /// with ruts and tyre tracks, and thaws again (omsi_scene::road_snow); off, the weather's
     /// on/off snow on road as in OMSI 2. A set `OMSI_ROAD_SNOW` overrides it.
     pub road_snow: bool,
-    /// Enhanced: the vehicles gather road dirt where it lands (#1386,
+    /// The vehicles gather road dirt where it lands (#1386,
     /// omsi_scene::road_dirt), in place of their own dirt overlays; off, those overlays as in
     /// OMSI 2. On by default.
     pub procedural_dirt: bool,

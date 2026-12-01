@@ -4426,7 +4426,7 @@
 "Passenger weight": "乘客重量"
 "For passengers whose file gives no weight; default 75 kg": "用於檔案未標明重量的乘客；預設 75 kg"
 "Road dirt on the vehicles": "車輛上的道路污垢"
-"Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2": "Enhanced：車輛會在污垢落下之處累積道路污垢 - 濕路上車輪後方與車身下側的濺泥、車尾的污膜、乾燥時的灰塵、冬天的雪泥 - 雨水會將其沖刷，洗車可清除；關閉時：公車本身的污垢，同 OMSI 2"
+"The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2": "車輛會在污垢落下之處累積道路污垢 - 濕路上車輪後方與車身下側的濺泥、車尾的污膜、乾燥時的灰塵、冬天的雪泥 - 雨水會將其沖刷，洗車可清除；關閉時：公車本身的污垢，同 OMSI 2"
 "sent to the plugins": "已傳送至外掛程式"
 "no plugin is listening for commands": "沒有外掛程式在監聽指令"
 "plugin command queue is full": "外掛程式指令佇列已滿"

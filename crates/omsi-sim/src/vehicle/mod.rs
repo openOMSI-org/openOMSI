@@ -36,6 +36,8 @@ mod drive;
 mod emission;
 pub mod road_dirt;
 pub use road_dirt::{DirtWeather, RoadDirt};
+pub mod wiper_blades;
+pub use wiper_blades::WiperSweep;
 mod instance;
 mod light_emitters;
 mod load;
@@ -214,6 +216,10 @@ pub struct VehicleInstance {
     /// `omsi_scene::road_dirt`): then its own dirt overlays are hidden, one of the two showing.
     /// A vehicle past the picture's limit keeps its overlays.
     pub road_dirt_drawn: std::sync::atomic::AtomicBool,
+    /// The fields its wiper blades have swept, one per blade (`wiper_blades::blades`): the
+    /// road dirt is wiped off the glass there (`WiperSweep`). Empty until the picture draws
+    /// its road dirt.
+    pub wiper_sweeps: Vec<WiperSweep>,
     /// Rigid-body dynamics (player vehicles); None = simple kinematic model.
     pub rigid: Option<crate::rigid::RigidBody>,
     /// The tyre meshes that are seated on their physical hub (see `seat_wheels`): mesh,

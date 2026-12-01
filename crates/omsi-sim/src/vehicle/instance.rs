@@ -297,6 +297,7 @@ impl VehicleInstance {
             dirt: 0.0,
             road_dirt: RoadDirt::default(),
             road_dirt_drawn: Default::default(),
+            wiper_sweeps: Vec::new(),
             rigid: None,
             wheel_seats: None,
             ai_odometer: 0.0,

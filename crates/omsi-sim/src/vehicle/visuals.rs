@@ -148,6 +148,7 @@ impl VehicleInstance {
         }
         crate::anim::apply_parents(&self.animators, &mut self.mesh_transforms);
         self.seat_wheels();
+        self.track_wipers(dt);
         if let Some(want) = omsi_cfg::flags::OMSI_DEBUG_ANIM.var() {
             for (i, m) in self.ty.meshes.iter().enumerate() {
                 let file = &self.ty.model.meshes[m.def_index].file;
