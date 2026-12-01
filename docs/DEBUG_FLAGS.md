@@ -294,6 +294,7 @@ files, or show a debug view.
 | `OMSI_FRAME_ORDER` | flag | Log the window's frame and the offscreen run's step as their ordered stages (phase, what each reads and writes, its profile key), once at start. |
 | `OMSI_GROUND_LANES` | flag | Along every street lane, every metre, how far the ground lies over or under the lane. |
 | `OMSI_LIST_ALIGNED` | flag | Log the splines aligned to the terrain. |
+| `OMSI_STEAM_TRACE` | flag | Print the packets of the Steam connection to stderr (the launcher's OMSI 2 download from your Steam account). |
 | `OMSI_TRACE_VARS` | text | a,b,$c: the listed variables every half second of the run. |
 | `OMSI_WATCH_VARS` | text | a,b: log every change of these variables of the player's bus. |
 | `OMSI_WHEEL_TRACE` | flag | Log the deepest a drawn tyre goes into the road, once a second. |
