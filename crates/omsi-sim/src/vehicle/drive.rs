@@ -242,6 +242,12 @@ impl VehicleInstance {
         self.put(self.v_brake, c.brake);
         self.put(self.v_clutch, c.clutch);
         let m_wheel = self.trolley_torque(self.get(self.v_m_wheel));
+        // (a damaged engine gives less of its drive; braking with it is left as it is)
+        let m_wheel = if m_wheel > 0.0 {
+            m_wheel * self.engine_torque_factor()
+        } else {
+            m_wheel
+        };
         // each wheel: its own brake force, and its share of the vehicle's (the rolling
         // resistance's share is the physics' own)
         let n = (self.v_wheels.len() * 2).max(1) as f32;
@@ -364,7 +370,15 @@ impl VehicleInstance {
                     self.crashes += 1;
                     self.last_impact = e;
                     self.collided = true;
-                    self.break_glass_for_impact(Vec3::from_array(coll_pos), speed, e);
+                    // into the body: the way the obstacle pushed it out, turned into its frame
+                    let n = contact.normal;
+                    let into = Vec3::new(
+                        (n.x * ch - n.y * sh) as f32,
+                        (n.x * sh + n.y * ch) as f32,
+                        0.0,
+                    );
+                    let slide = Vec3::new(0.0, self.physics.speed, 0.0);
+                    self.take_hit(Vec3::from_array(coll_pos), into, speed, e, slide);
                     if hit.mass > 0.0 && hit.id <= -2 && e >= 1000.0 {
                         self.dynamic_impacts.push(DynamicImpact {
                             obstacle_id: hit.id,
@@ -705,13 +719,20 @@ impl VehicleInstance {
                         hit.speed * 3.6
                     );
                 }
+                // into the body (against the way the obstacle was pushed) and how the body
+                // slid past it, in the body's frame: for its dents and scratches
+                let to_body = rb.orientation.inverse();
+                let into = to_body.mul_vec3(-hit.push).normalize_or_zero();
+                let past = o.velocity.as_vec2().extend(0.0);
+                let slide = to_body.mul_vec3(rb.velocity - past);
                 if hit.speed < crate::rigid::CRASH_SPEED
                     || (hit.energy < 1000.0 && !hit.broke)
                     || (o.mass > 0.0 && self.touching.contains(&o.id))
                 {
+                    self.scrape(hit.point, into, slide);
                     continue;
                 }
-                self.break_glass_for_impact(hit.point, hit.speed, hit.energy);
+                self.take_hit(hit.point, into, hit.speed, hit.energy, slide);
                 if o.mass > 0.0 && o.id <= -2 {
                     let point =
                         rb.position + rb.orientation.mul_vec3(hit.point - rb.cog).as_dvec3();
@@ -752,7 +773,6 @@ impl VehicleInstance {
             self.last_impact = energy;
             self.crashes += 1;
             self.collided = true;
-            self.break_glass_for_impact(hit.point, hit.speed, hit.energy);
         }
         self.position = rb.origin();
         let (heading, pitch, bank) = rb.heading_pitch_bank();
