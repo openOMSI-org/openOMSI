@@ -232,7 +232,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (148887, 13969208724975408301)
+            (149528, 9408778314034682884)
         );
     }
 
@@ -400,6 +400,8 @@ mod tests {
     /// ignores, so the classic shader can stop at the first of them.
     /// And #3472: a light-mapped surface keeps ADDSMOOTH's night factor, only a display
     /// takes the display's lift.
+    /// And the wet panes' blur leaving non-finite reads out, an enhanced drop's view kept
+    /// near it as the classic one's (#4258, #4333).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -408,10 +410,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (176488, 16324607526939598743));
+        assert_eq!((scene.len(), fnv1a(&scene)), (177134, 15382230446012695508));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (148887, 13969208724975408301)
+            (149528, 9408778314034682884)
         );
     }
 }
