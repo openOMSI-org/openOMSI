@@ -44,4 +44,4 @@ windows = { workspace = true, features = ["Win32_Foundation", "Win32_System_Syst
 rfd.workspace = true
 
 [dev-dependencies]
-serde-saphyr = "1.3"
+serde-saphyr = "2.2"
