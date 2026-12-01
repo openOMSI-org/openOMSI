@@ -4439,3 +4439,8 @@
 "Cab camera right": "Cab camera right"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Вибрация от ударов"
+"Plugin full access": "Полный доступ плагина"
+"Plugin {plugin} asks for full access to this computer and to the game.": "Плагин {plugin} запрашивает полный доступ к этому компьютеру и к игре."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "С полным доступом плагин выходит из песочницы: он может читать и изменять любые файлы вашей учётной записи, пользоваться сетью, запускать программы и менять в игре что угодно. Разрешайте только тем плагинам, которым доверяете так же, как устанавливаемой программе."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Разрешить один раз даёт полный доступ до выхода из игры. Разрешать всегда запоминает его, пока код плагина не изменится. Запретить оставляет плагин в песочнице на этот сеанс."
+"Code fingerprint:": "Отпечаток кода:"

@@ -4440,3 +4440,8 @@
 "Cab camera right": "Cab camera right"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibración de impactos"
+"Plugin full access": "Acceso completo del plugin"
+"Plugin {plugin} asks for full access to this computer and to the game.": "El plugin {plugin} pide acceso completo a este ordenador y al juego."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Con acceso completo un plugin sale del entorno aislado: puede leer y cambiar cualquier archivo de tu cuenta, usar la red, ejecutar programas y cambiar cualquier cosa del juego. Permítelo solo a plugins en los que confíes tanto como en un programa que instalas."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Permitir una vez da acceso completo hasta que termine el juego. Permitir siempre lo recuerda hasta que cambie el código del plugin. Denegar deja el plugin en el entorno aislado durante esta sesión."
+"Code fingerprint:": "Huella del código:"
