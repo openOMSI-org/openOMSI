@@ -365,17 +365,13 @@ default 100 %) and **Pedal rest zone** (0–40 %, default 15 %).
 | Mouse pedal strength (`mouse_pedal_strength`) | cursor travel for full pedal, 50–200 % | 100 % |
 | Smooth mouse steering (`mouse_smooth`) | off: the wheel follows the cursor at once | on |
 | The mouse works the pedals (`mouse_pedals`) | off: the mouse only steers | on |
-| Hold the cursor while the mouse steers (`mouse_hold`) | off: visible system crosshair, window edges are the lock | on |
+| Hold the cursor while the mouse steers (`mouse_hold`) | off: system crosshair, window edges are the lock | on |
 | A right click ends the mouse steering (`mouse_right_off`) | as in OMSI | off |
 | Indicators cancel themselves (`blinker_cancel`) | as the bus's script does | on |
 | The keyboard brake stays on until the throttle (`brake_hold`) | as in OMSI | on |
 | Pedal keys speed (`key_pedal_speed`) | 25–200 %, 100 % = OMSI | 100 % |
 | Automatic clutch (`auto_clutch`) | manual gearboxes | on |
 | Automated manual gearbox (`auto_shift`) | shifts a manual gearbox by the engine speed | off |
-
-The cursor stays visible in both modes. Where the window cannot confine it (macOS), the hold keeps
-a locked cursor so a click outside cannot take focus away from the game; the drawn cross shows the
-steering point.
 
 **Change the keys** opens the Controls page.
 

@@ -103,15 +103,6 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
 
-### Fixed
-
-- **The system cursor is shown while the mouse steers**: with *Hold the cursor while the mouse
-  steers* on, the drawn cross used to lag a frame behind at a low frame rate. The system's own
-  pointer now stays visible in the hold too, while the hold still lets the wheel reach its full
-  lock past the window's edges. The switch remains in the settings; where the window cannot
-  confine the cursor (macOS), a locked cursor keeps the pointer in the game
-  ([#2863](https://github.com/openOMSI-org/openOMSI/issues/2863)).
-
 ### New and improved
 
 - **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked

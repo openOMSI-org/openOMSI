@@ -100,11 +100,10 @@ impl App {
             return;
         }
         // The wheel and the pedals keep their own point, `mouse_grab.at`, while the view turns.
-        // Where the cursor is held while the mouse steers (it stays hidden in the hold, the
-        // steering cross shows the point) it is not put back where the look began - that was
-        // the cursor's jump as the button came up - its movement only counts afresh from where
-        // it is. Where the free cursor itself shows the point (`mouse_hold` off) it goes back
-        // there, so the two agree.
+        // Where the cursor is held while the mouse steers (the steering cross shows the point)
+        // it is not put back where the look began - that was the cursor's jump as the button
+        // came up - its movement only counts afresh from where it is. Where the free cursor
+        // itself shows the point (`mouse_hold` off) it goes back there, so the two agree.
         if self.input.mouse_drive
             && self.menus.game_menu.is_none()
             && self.input.look_lock.is_none()
