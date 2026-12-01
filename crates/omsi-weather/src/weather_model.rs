@@ -398,7 +398,7 @@ impl WeatherModel {
         stats: &ClimateStats,
     ) -> [f32; 366] {
         let place = omsi_sim::daylight::place();
-        let mut m = WeatherModel::new(clock, &place, &Some(stats.clone()), &None);
+        let mut m = WeatherModel::create(clock, &place, &Some(stats.clone()), &None, false);
         let mut sums = [0.0f32; 366];
         let mut counts = [0u32; 366];
         let mut t = (clock.day_of_year - 1) as f64 * 24.0 + place.solar_hours(clock);
@@ -444,20 +444,34 @@ impl WeatherModel {
         climate_stats: &Option<ClimateStats>,
         climate_cache: &Option<[f32; 366]>,
     ) -> WeatherModel {
+        Self::create(clock, place, climate_stats, climate_cache, true)
+    }
+
+    fn create(
+        clock: &omsi_sim::SimClock,
+        place: &omsi_sim::daylight::SunPlace,
+        climate_stats: &Option<ClimateStats>,
+        climate_cache: &Option<[f32; 366]>,
+        use_cache: bool,
+    ) -> WeatherModel {
         let solar = place.solar_hours(clock);
         let hours = (clock.day_of_year - 1) as f64 * 24.0 + solar;
         let year_seed = (clock.year.rem_euclid(100_000) as u32).wrapping_mul(2_654_435_761);
         let is_leap = omsi_sim::clock::days_in_year(clock.year) == 366;
-        let climate_cache = climate_stats
-            .iter()
-            .map(|s| {
-                if let Some(c) = climate_cache {
-                    *c
-                } else {
-                    WeatherModel::mean_daily_precipitation(clock, s)
-                }
-            })
-            .next();
+        let climate_cache = if use_cache {
+            climate_stats
+                .iter()
+                .map(|s| {
+                    if let Some(c) = climate_cache {
+                        *c
+                    } else {
+                        WeatherModel::mean_daily_precipitation(clock, s)
+                    }
+                })
+                .next()
+        } else {
+            None
+        };
         let mut m = WeatherModel {
             hours: hours - SPIN_UP_HOURS,
             year_seed,
