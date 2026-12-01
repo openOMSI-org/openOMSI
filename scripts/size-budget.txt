@@ -1,4 +1,3 @@
-# Ratified here: main grew these Rust files after the ratchet was recorded, and the PR check runs against the merge ref. Raise the shared ratchet to the current sizes.
 # Size ratchet of the Rust sources, checked by scripts/size-budget.sh (see there).
 # file <lines> <path>: files over 1500 lines may grow 5 % past this.
 # fn <lines> <crate>::<name> <where>: functions over 300 lines may grow 5 % past this.
@@ -198,4 +197,3 @@ fn 410 crates/omsi-sim::step_trolley crates/omsi-sim/src/vehicle/trolley.rs
 fn 391 crates/omsi-sim::weigh_crossings crates/omsi-sim/src/ai_traffic/junctions.rs
 fn 441 crates/omsi-soundscape::events crates/omsi-soundscape/src/rules.rs
 fn 386 crates/omsi-trolley::sub crates/omsi-trolley/src/pole.rs
-file 1579 crates/omsi-plugin/src/api/fns/native.rs
