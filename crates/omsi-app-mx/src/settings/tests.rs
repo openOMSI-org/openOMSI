@@ -496,7 +496,13 @@ fn graphics_modes() {
     assert_eq!(Settings::from_text("enhanced=0\n").graphics, "vanilla_plus");
     assert_eq!(Settings::from_text("enhanced=1\n").graphics, "enhanced");
     let v_old = Settings::from_text("graphics=vanilla\nshadows=1\nssao=1\n");
-    assert!(v_old.classic() && !v_old.shadows && !v_old.ssao && !v_old.detail_textures && !v_old.enhanced);
+    assert!(
+        v_old.classic()
+            && !v_old.shadows
+            && !v_old.ssao
+            && !v_old.detail_textures
+            && !v_old.enhanced
+    );
     let v = Settings::from_text("version=5\ngraphics=vanilla\nshadows=1\nssao=1\n");
     assert!(v.classic() && v.shadows && !v.ssao && !v.detail_textures && !v.enhanced);
     assert!(Settings::from_text("graphics=enhanced\nenhanced=0\n").enhanced);
