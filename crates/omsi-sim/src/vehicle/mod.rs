@@ -20,7 +20,10 @@ mod pax_vars;
 use engine_vars::Ev;
 pub use pax_vars::PaxVars;
 mod reload;
-pub use damage::{BrokenGlass, DynamicImpact, VehicleDent};
+pub use damage::{
+    BodyMark, BrokenGlass, DamageState, DynamicImpact, VehicleDent, VehicleScratch,
+    realistic_damage, set_realistic_damage,
+};
 mod cab_wheel;
 pub use cab_wheel::{CAB_WHEEL_MIN_FACTOR, cab_wheel_scale, is_cab_wheel_anim};
 mod cabs;
@@ -33,6 +36,8 @@ mod drive;
 mod emission;
 pub mod road_dirt;
 pub use road_dirt::{DirtWeather, RoadDirt};
+pub mod wiper_blades;
+pub use wiper_blades::WiperSweep;
 mod instance;
 mod light_emitters;
 mod load;
@@ -168,8 +173,10 @@ pub struct VehicleInstance {
     pub dynamic_boxes: Vec<crate::collision::Obb>,
     /// Contacts with moving vehicles, handed back to traffic after the player's physics step.
     pub dynamic_impacts: Vec<DynamicImpact>,
-    /// New dents waiting for their per-instance render mesh to be updated.
-    damage_dents: Vec<VehicleDent>,
+    /// New dents, scratches and fallen panes waiting for the view (see `damage`).
+    marks: Vec<BodyMark>,
+    /// The realistic damage the vehicle carries (see `damage`).
+    pub damage: DamageState,
     broken_glass: Vec<BrokenGlass>,
     glass_broken: Vec<bool>,
     /// A collision happened this frame: the `{trigger:collision}` block runs after physics.
@@ -209,6 +216,10 @@ pub struct VehicleInstance {
     /// `omsi_scene::road_dirt`): then its own dirt overlays are hidden, one of the two showing.
     /// A vehicle past the picture's limit keeps its overlays.
     pub road_dirt_drawn: std::sync::atomic::AtomicBool,
+    /// The fields its wiper blades have swept, one per blade (`wiper_blades::blades`): the
+    /// road dirt is wiped off the glass there (`WiperSweep`). Empty until the picture draws
+    /// its road dirt.
+    pub wiper_sweeps: Vec<WiperSweep>,
     /// Rigid-body dynamics (player vehicles); None = simple kinematic model.
     pub rigid: Option<crate::rigid::RigidBody>,
     /// The tyre meshes that are seated on their physical hub (see `seat_wheels`): mesh,
