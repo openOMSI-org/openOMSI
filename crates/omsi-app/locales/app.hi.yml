@@ -3423,8 +3423,5 @@
 "{name} suggests plugins": "{name} प्लगइन सुझाता है"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "सर्वर openOMSI प्लगइन कैटलॉग के ये प्लगइन सुझाता है। ये वैकल्पिक हैं: आप इनके बिना भी खेल सकते हैं। ये कैटलॉग से आते हैं, कभी सर्वर से नहीं, और सैंडबॉक्स में चलते हैं।"
 "Not in the catalog, so not offered: {list}": "कैटलॉग में नहीं हैं, इसलिए नहीं दिए गए: {list}"
-
-"AI horn patience":
-  hi: "AI हॉर्न धैर्य"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  hi: "सामने खड़े वाहन को हॉर्न बजाने से पहले और बाद के हॉर्न के बीच AI चालक कितनी देर प्रतीक्षा करते हैं; 100% मूल समय है"
+"AI horn patience": "AI हॉर्न धैर्य"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "सामने खड़े वाहन को हॉर्न बजाने से पहले और बाद के हॉर्न के बीच AI चालक कितनी देर प्रतीक्षा करते हैं; 100% मूल समय है"

@@ -2991,8 +2991,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Với quyền truy cập đầy đủ, plugin rời khỏi hộp cát: nó có thể đọc và thay đổi mọi tệp trong tài khoản của bạn, dùng mạng, chạy chương trình và thay đổi bất cứ điều gì trong trò chơi. Chỉ cho phép những plugin bạn tin tưởng như một chương trình bạn cài đặt."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Cho phép một lần cấp quyền truy cập đầy đủ cho đến khi trò chơi kết thúc. Luôn cho phép ghi nhớ điều đó cho đến khi mã của plugin thay đổi. Từ chối giữ plugin trong hộp cát cho phiên này."
 "Code fingerprint:": "Dấu vân tay mã:"
-
-"AI horn patience":
-  vi: "Độ kiên nhẫn bấm còi AI"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  vi: "Thời gian tài xế AI chờ trước khi bấm còi xe đứng trước họ và giữa các lần bấm sau; 100% là thời gian gốc"
+"AI horn patience": "Độ kiên nhẫn bấm còi AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Thời gian tài xế AI chờ trước khi bấm còi xe đứng trước họ và giữa các lần bấm sau; 100% là thời gian gốc"

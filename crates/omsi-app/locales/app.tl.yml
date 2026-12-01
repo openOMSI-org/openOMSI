@@ -3130,8 +3130,5 @@
 "{name} suggests plugins": "Nagmumungkahi ng mga plugin ang {name}"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Iminumungkahi ng server ang mga plugin na ito mula sa plugin catalog ng openOMSI. Opsyonal ang mga ito: maaari kang maglaro nang wala ang mga ito. Galing ang mga ito sa catalog, hindi kailanman sa server, at tumatakbo sa sandbox."
 "Not in the catalog, so not offered: {list}": "Wala sa catalog, kaya hindi inaalok: {list}"
-
-"AI horn patience":
-  tl: "Pasensya sa busina ng AI"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  tl: "Gaano katagal naghihintay ang mga driver ng AI bago bumusina sa sasakyang nakahinto sa harap nila, at sa pagitan ng mga kasunod na busina; 100% ang orihinal na oras"
+"AI horn patience": "Pasensya sa busina ng AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Gaano katagal naghihintay ang mga driver ng AI bago bumusina sa sasakyang nakahinto sa harap nila, at sa pagitan ng mga kasunod na busina; 100% ang orihinal na oras"

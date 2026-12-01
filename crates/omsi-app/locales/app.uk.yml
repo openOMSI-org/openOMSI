@@ -3529,8 +3529,5 @@
 "{name} suggests plugins": "{name} радить плагіни"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Сервер радить ці плагіни з каталогу плагінів openOMSI. Вони необов'язкові: можна грати й без них. Вони беруться з каталогу, а не із сервера, і працюють у пісочниці."
 "Not in the catalog, so not offered: {list}": "Немає в каталозі, тому не пропонуються: {list}"
-
-"AI horn patience":
-  uk: "Терпіння клаксона ШІ"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  uk: "Скільки водії ШІ чекають перед тим, як посигналити машині, що стоїть попереду, та між повторними сигналами; 100% — початковий час"
+"AI horn patience": "Терпіння клаксона ШІ"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Скільки водії ШІ чекають перед тим, як посигналити машині, що стоїть попереду, та між повторними сигналами; 100% — початковий час"

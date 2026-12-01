@@ -3436,8 +3436,5 @@
 "{name} suggests plugins": "{name} eklenti öneriyor"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Sunucu, openOMSI eklenti kataloğundaki bu eklentileri öneriyor. İsteğe bağlıdırlar: onlarsız da oynayabilirsiniz. Sunucudan değil, katalogdan gelirler ve korumalı alanda çalışırlar."
 "Not in the catalog, so not offered: {list}": "Katalogda yok, bu yüzden sunulmuyor: {list}"
-
-"AI horn patience":
-  tr: "YZ korna sabrı"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  tr: "YZ sürücülerinin önlerinde duran bir araca korna çalmadan önce ve sonraki kornalar arasında ne kadar bekleyeceği; %100 özgün süredir"
+"AI horn patience": "YZ korna sabrı"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "YZ sürücülerinin önlerinde duran bir araca korna çalmadan önce ve sonraki kornalar arasında ne kadar bekleyeceği; %100 özgün süredir"

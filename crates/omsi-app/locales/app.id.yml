@@ -3131,8 +3131,5 @@
 "{name} suggests plugins": "{name} menyarankan plugin"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Server menyarankan plugin dari katalog plugin openOMSI ini. Semuanya opsional: Anda bisa bermain tanpanya. Plugin berasal dari katalog, tidak pernah dari server, dan berjalan di sandbox."
 "Not in the catalog, so not offered: {list}": "Tidak ada di katalog, jadi tidak ditawarkan: {list}"
-
-"AI horn patience":
-  id: "Kesabaran klakson AI"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  id: "Berapa lama pengemudi AI menunggu sebelum membunyikan klakson ke kendaraan yang berhenti di depannya, dan jeda antar klakson berikutnya; 100% adalah waktu asli"
+"AI horn patience": "Kesabaran klakson AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Berapa lama pengemudi AI menunggu sebelum membunyikan klakson ke kendaraan yang berhenti di depannya, dan jeda antar klakson berikutnya; 100% adalah waktu asli"

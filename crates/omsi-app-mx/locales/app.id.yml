@@ -2991,8 +2991,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Dengan akses penuh, plugin keluar dari sandbox: plugin dapat membaca dan mengubah setiap file akun Anda, memakai jaringan, menjalankan program, dan mengubah apa pun di game. Izinkan hanya plugin yang Anda percayai seperti program yang Anda pasang."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Izinkan sekali memberi akses penuh sampai game berakhir. Selalu izinkan mengingatnya sampai kode plugin berubah. Tolak membiarkan plugin tetap di sandbox selama sesi ini."
 "Code fingerprint:": "Sidik jari kode:"
-
-"AI horn patience":
-  id: "Kesabaran klakson AI"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  id: "Berapa lama pengemudi AI menunggu sebelum membunyikan klakson ke kendaraan yang berhenti di depannya, dan jeda antar klakson berikutnya; 100% adalah waktu asli"
+"AI horn patience": "Kesabaran klakson AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Berapa lama pengemudi AI menunggu sebelum membunyikan klakson ke kendaraan yang berhenti di depannya, dan jeda antar klakson berikutnya; 100% adalah waktu asli"

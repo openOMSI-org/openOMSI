@@ -3675,8 +3675,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "拥有完全访问权限的插件会离开沙盒：它可以读取和修改你账户中的任何文件、使用网络、运行程序，并更改游戏中的任何内容。只允许你像信任所安装程序一样信任的插件。"
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "允许一次在游戏结束前给予完全访问。始终允许会记住，直到插件代码改变。拒绝会让插件在本次会话中留在沙盒里。"
 "Code fingerprint:": "代码指纹："
-
-"AI horn patience":
-  zh: "AI 鸣笛耐心"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  zh: "AI 驾驶员在对前方静止车辆鸣笛前的等待时间，以及后续鸣笛的间隔；100% 为原始时间"
+"AI horn patience": "AI 鸣笛耐心"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "AI 驾驶员在对前方静止车辆鸣笛前的等待时间，以及后续鸣笛的间隔；100% 为原始时间"

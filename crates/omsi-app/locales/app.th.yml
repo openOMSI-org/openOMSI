@@ -3131,8 +3131,5 @@
 "{name} suggests plugins": "{name} แนะนำปลั๊กอิน"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "เซิร์ฟเวอร์แนะนำปลั๊กอินเหล่านี้จากแคตตาล็อกปลั๊กอินของ openOMSI ไม่บังคับ: คุณเล่นได้โดยไม่ต้องมี ปลั๊กอินมาจากแคตตาล็อก ไม่เคยมาจากเซิร์ฟเวอร์ และทำงานในแซนด์บ็อกซ์"
 "Not in the catalog, so not offered: {list}": "ไม่อยู่ในแคตตาล็อก จึงไม่ได้เสนอ: {list}"
-
-"AI horn patience":
-  th: "ความอดทนในการบีบแตรของ AI"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  th: "ระยะเวลาที่คนขับ AI รอก่อนบีบแตรใส่รถที่จอดอยู่ข้างหน้า และระยะห่างระหว่างการบีบแตรครั้งถัดไป 100% คือค่าเดิม"
+"AI horn patience": "ความอดทนในการบีบแตรของ AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "ระยะเวลาที่คนขับ AI รอก่อนบีบแตรใส่รถที่จอดอยู่ข้างหน้า และระยะห่างระหว่างการบีบแตรครั้งถัดไป 100% คือค่าเดิม"

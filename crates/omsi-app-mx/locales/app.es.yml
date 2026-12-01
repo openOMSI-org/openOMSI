@@ -4443,8 +4443,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Con acceso completo un plugin sale del entorno aislado: puede leer y cambiar cualquier archivo de tu cuenta, usar la red, ejecutar programas y cambiar cualquier cosa del juego. Permítelo solo a plugins en los que confíes tanto como en un programa que instalas."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Permitir una vez da acceso completo hasta que termine el juego. Permitir siempre lo recuerda hasta que cambie el código del plugin. Denegar deja el plugin en el entorno aislado durante esta sesión."
 "Code fingerprint:": "Huella del código:"
-
-"AI horn patience":
-  es: "Paciencia del claxon de la IA"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  es: "Cuánto tiempo esperan los conductores de la IA antes de tocar el claxon a un vehículo detenido delante y entre bocinazos posteriores; 100 % es el tiempo original"
+"AI horn patience": "Paciencia del claxon de la IA"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Cuánto tiempo esperan los conductores de la IA antes de tocar el claxon a un vehículo detenido delante y entre bocinazos posteriores; 100 % es el tiempo original"

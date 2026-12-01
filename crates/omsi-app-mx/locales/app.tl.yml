@@ -2990,8 +2990,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Sa buong access, lumalabas ang plugin sa sandbox: mababasa at mababago nito ang bawat file ng iyong account, magagamit ang network, makapagpapatakbo ng mga programa at mababago ang kahit ano sa laro. Payagan lang ang mga plugin na pinagkakatiwalaan mo gaya ng programang ini-install mo."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Ang Payagan nang isang beses ay nagbibigay ng buong access hanggang matapos ang laro. Tinatandaan ito ng Palaging payagan hanggang magbago ang code ng plugin. Pinananatili ng Tanggihan ang plugin sa sandbox para sa session na ito."
 "Code fingerprint:": "Fingerprint ng code:"
-
-"AI horn patience":
-  tl: "Pasensya sa busina ng AI"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  tl: "Gaano katagal naghihintay ang mga driver ng AI bago bumusina sa sasakyang nakahinto sa harap nila, at sa pagitan ng mga kasunod na busina; 100% ang orihinal na oras"
+"AI horn patience": "Pasensya sa busina ng AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Gaano katagal naghihintay ang mga driver ng AI bago bumusina sa sasakyang nakahinto sa harap nila, at sa pagitan ng mga kasunod na busina; 100% ang orihinal na oras"

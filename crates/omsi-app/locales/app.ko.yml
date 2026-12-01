@@ -3182,8 +3182,5 @@
 "{name} suggests plugins": "{name}에서 플러그인을 추천합니다"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "서버가 openOMSI 플러그인 카탈로그의 이 플러그인을 추천합니다. 선택 사항이며 없어도 플레이할 수 있습니다. 플러그인은 서버가 아니라 카탈로그에서 오고 샌드박스에서 실행됩니다."
 "Not in the catalog, so not offered: {list}": "카탈로그에 없어 제공되지 않음: {list}"
-
-"AI horn patience":
-  ko: "AI 경적 인내심"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  ko: "AI 운전자가 앞에 정차한 차량에 경적을 울리기 전 대기 시간과 이후 경적 사이의 간격입니다. 100%가 기본 설정입니다"
+"AI horn patience": "AI 경적 인내심"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "AI 운전자가 앞에 정차한 차량에 경적을 울리기 전 대기 시간과 이후 경적 사이의 간격입니다. 100%가 기본 설정입니다"

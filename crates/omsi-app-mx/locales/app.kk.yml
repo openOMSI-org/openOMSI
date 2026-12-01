@@ -3282,8 +3282,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Толық қолжетімділікпен плагин құмсалғыштан шығады: ол есептік жазбаңыздың кез келген файлын оқып, өзгерте алады, желіні пайдаланады, бағдарламаларды іске қосады және ойында кез келген нәрсені өзгертеді. Тек орнатқан бағдарламаңыздай сенетін плагиндерге рұқсат етіңіз."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Бір рет рұқсат ету ойын аяқталғанша толық қолжетімділік береді. Әрқашан рұқсат ету оны плагин коды өзгергенше есте сақтайды. Тыйым салу плагинді осы сеансқа құмсалғышта қалдырады."
 "Code fingerprint:": "Код саусақ ізі:"
-
-"AI horn patience":
-  kk: "AI дыбыстық белгі шыдамдылығы"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  kk: "AI жүргізушілері алдында тұрған көлікке дыбыс бермес бұрын және кейінгі белгілер арасында қанша күтеді; 100% — бастапқы уақыт"
+"AI horn patience": "AI дыбыстық белгі шыдамдылығы"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "AI жүргізушілері алдында тұрған көлікке дыбыс бермес бұрын және кейінгі белгілер арасында қанша күтеді; 100% — бастапқы уақыт"

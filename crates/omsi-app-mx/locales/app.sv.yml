@@ -3889,8 +3889,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Med full åtkomst lämnar ett tillägg sandlådan: det kan läsa och ändra alla filer på ditt konto, använda nätverket, starta program och ändra vad som helst i spelet. Tillåt bara tillägg som du litar på lika mycket som ett program du installerar."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Tillåt en gång ger full åtkomst tills spelet avslutas. Tillåt alltid kommer ihåg det tills tilläggets kod ändras. Neka låter tillägget stanna i sandlådan under den här sessionen."
 "Code fingerprint:": "Kodens fingeravtryck:"
-
-"AI horn patience":
-  sv: "AI-tutans tålamod"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  sv: "Hur länge AI-förare väntar innan de tutar på ett stillastående fordon framför dem, och mellan efterföljande tutningar; 100% är den ursprungliga tiden"
+"AI horn patience": "AI-tutans tålamod"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Hur länge AI-förare väntar innan de tutar på ett stillastående fordon framför dem, och mellan efterföljande tutningar; 100% är den ursprungliga tiden"

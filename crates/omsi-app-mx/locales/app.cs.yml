@@ -3298,8 +3298,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "S plným přístupem plugin opouští sandbox: může číst a měnit každý soubor vašeho účtu, používat síť, spouštět programy a měnit cokoli ve hře. Povolte to jen pluginům, kterým věříte jako programu, který instalujete."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Povolit jednou dává plný přístup do konce hry. Vždy povolit si to pamatuje, dokud se kód pluginu nezmění. Zamítnout nechá plugin v sandboxu po tuto relaci."
 "Code fingerprint:": "Otisk kódu:"
-
-"AI horn patience":
-  cs: "Trpělivost klaksonu AI"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  cs: "Jak dlouho řidiči AI čekají, než zatroubí na stojící vozidlo před sebou, a mezi dalšími zatroubeními; 100 % je původní časování"
+"AI horn patience": "Trpělivost klaksonu AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Jak dlouho řidiči AI čekají, než zatroubí na stojící vozidlo před sebou, a mezi dalšími zatroubeními; 100 % je původní časování"

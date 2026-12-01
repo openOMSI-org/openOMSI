@@ -3131,8 +3131,5 @@
 "{name} suggests plugins": "{name} gợi ý plugin"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Máy chủ gợi ý các plugin này từ danh mục plugin của openOMSI. Chúng không bắt buộc: bạn có thể chơi mà không cần chúng. Chúng đến từ danh mục, không bao giờ từ máy chủ, và chạy trong hộp cát."
 "Not in the catalog, so not offered: {list}": "Không có trong danh mục nên không được đề xuất: {list}"
-
-"AI horn patience":
-  vi: "Độ kiên nhẫn bấm còi AI"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  vi: "Thời gian tài xế AI chờ trước khi bấm còi xe đứng trước họ và giữa các lần bấm sau; 100% là thời gian gốc"
+"AI horn patience": "Độ kiên nhẫn bấm còi AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Thời gian tài xế AI chờ trước khi bấm còi xe đứng trước họ và giữa các lần bấm sau; 100% là thời gian gốc"

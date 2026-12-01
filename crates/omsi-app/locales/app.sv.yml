@@ -4029,8 +4029,5 @@
 "{name} suggests plugins": "{name} föreslår tillägg"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Servern föreslår de här tilläggen ur openOMSI:s tilläggskatalog. De är valfria: du kan spela utan dem. De kommer från katalogen, aldrig från servern, och körs i sandlådan."
 "Not in the catalog, so not offered: {list}": "Finns inte i katalogen, erbjuds därför inte: {list}"
-
-"AI horn patience":
-  sv: "AI-tutans tålamod"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  sv: "Hur länge AI-förare väntar innan de tutar på ett stillastående fordon framför dem, och mellan efterföljande tutningar; 100% är den ursprungliga tiden"
+"AI horn patience": "AI-tutans tålamod"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Hur länge AI-förare väntar innan de tutar på ett stillastående fordon framför dem, och mellan efterföljande tutningar; 100% är den ursprungliga tiden"

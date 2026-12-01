@@ -3042,8 +3042,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "전체 접근 권한이 있으면 플러그인은 샌드박스를 벗어납니다. 계정의 모든 파일을 읽고 바꾸고, 네트워크를 쓰고, 프로그램을 실행하고, 게임의 무엇이든 바꿀 수 있습니다. 설치하는 프로그램만큼 신뢰하는 플러그인에만 허용하세요."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "한 번 허용은 게임이 끝날 때까지 전체 접근을 줍니다. 항상 허용은 플러그인 코드가 바뀔 때까지 기억합니다. 거부는 이번 세션 동안 플러그인을 샌드박스에 둡니다."
 "Code fingerprint:": "코드 지문:"
-
-"AI horn patience":
-  ko: "AI 경적 인내심"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  ko: "AI 운전자가 앞에 정차한 차량에 경적을 울리기 전 대기 시간과 이후 경적 사이의 간격입니다. 100%가 기본 설정입니다"
+"AI horn patience": "AI 경적 인내심"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "AI 운전자가 앞에 정차한 차량에 경적을 울리기 전 대기 시간과 이후 경적 사이의 간격입니다. 100%가 기본 설정입니다"

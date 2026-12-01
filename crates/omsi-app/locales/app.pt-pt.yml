@@ -4584,8 +4584,5 @@
 "{name} suggests plugins": "{name} sugere plugins"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "O servidor sugere estes plugins do catálogo de plugins do openOMSI. São opcionais: pode jogar sem eles. Vêm do catálogo, nunca do servidor, e correm na sandbox."
 "Not in the catalog, so not offered: {list}": "Não estão no catálogo, por isso não são oferecidos: {list}"
-
-"AI horn patience":
-  pt-pt: "Paciência da buzina da IA"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  pt-pt: "Quanto tempo os condutores da IA esperam antes de buzinar a um veículo parado à sua frente e entre buzinadelas seguintes; 100% é o tempo original"
+"AI horn patience": "Paciência da buzina da IA"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Quanto tempo os condutores da IA esperam antes de buzinar a um veículo parado à sua frente e entre buzinadelas seguintes; 100% é o tempo original"

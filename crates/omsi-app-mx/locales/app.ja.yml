@@ -3337,8 +3337,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "フルアクセスを持つプラグインはサンドボックスの外で動きます。アカウントのあらゆるファイルの読み書き、ネットワークの利用、プログラムの実行、ゲーム内のあらゆる変更ができます。インストールするプログラムと同じくらい信頼できるプラグインだけに許可してください。"
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "一度だけ許可はゲーム終了までフルアクセスを与えます。常に許可はプラグインのコードが変わるまで記憶します。拒否はこのセッションの間プラグインをサンドボックスに留めます。"
 "Code fingerprint:": "コードのフィンガープリント:"
-
-"AI horn patience":
-  ja: "AIのクラクションまでの忍耐"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  ja: "前方に停車している車両にクラクションを鳴らすまでの待ち時間と、その後の間隔です。100%が元のタイミングです"
+"AI horn patience": "AIのクラクションまでの忍耐"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "前方に停車している車両にクラクションを鳴らすまでの待ち時間と、その後の間隔です。100%が元のタイミングです"

@@ -3476,8 +3476,5 @@
 "{name} suggests plugins": "{name} がプラグインを勧めています"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "サーバーは openOMSI プラグインカタログのこれらのプラグインを勧めています。任意なので、なくても遊べます。プラグインはサーバーからではなくカタログから届き、サンドボックスで動きます。"
 "Not in the catalog, so not offered: {list}": "カタログにないため提示されません: {list}"
-
-"AI horn patience":
-  ja: "AIのクラクションまでの忍耐"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  ja: "前方に停車している車両にクラクションを鳴らすまでの待ち時間と、その後の間隔です。100%が元のタイミングです"
+"AI horn patience": "AIのクラクションまでの忍耐"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "前方に停車している車両にクラクションを鳴らすまでの待ち時間と、その後の間隔です。100%が元のタイミングです"

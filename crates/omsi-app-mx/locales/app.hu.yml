@@ -3284,8 +3284,5 @@
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Teljes hozzáféréssel a bővítmény elhagyja a homokozót: olvashatja és módosíthatja fiókja bármely fájlját, használhatja a hálózatot, programokat indíthat és bármit megváltoztathat a játékban. Csak olyan bővítménynek engedélyezze, amelyben annyira megbízik, mint egy telepített programban."
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Az Engedélyezés egyszer a játék végéig ad teljes hozzáférést. A Mindig engedélyez megjegyzi, amíg a bővítmény kódja nem változik. Az Elutasítás erre a munkamenetre a homokozóban hagyja a bővítményt."
 "Code fingerprint:": "Kód ujjlenyomata:"
-
-"AI horn patience":
-  hu: "AI duda türelem"
-"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
-  hu: "Mennyi ideig várnak az AI-sofőrök, mielőtt rádudálnak az előttük álló járműre, illetve az ismételt dudálások között; a 100% az eredeti időzítés"
+"AI horn patience": "AI duda türelem"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Mennyi ideig várnak az AI-sofőrök, mielőtt rádudálnak az előttük álló járműre, illetve az ismételt dudálások között; a 100% az eredeti időzítés"
