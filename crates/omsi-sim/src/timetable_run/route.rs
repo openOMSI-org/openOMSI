@@ -308,7 +308,15 @@ pub fn bridge_gaps(net: &Network, lanes: &[usize]) -> (Vec<usize>, Vec<usize>) {
                 let gap = (net.lanes[b].start() - net.lanes[a].end())
                     .truncate()
                     .length();
-                if let Some(way) = way_between(net, a, b, (gap * 2.5 + 60.0) as f32) {
+                // `b` is the parallel path of the piece that continues `a` (line 30 after
+                // Novostroyki on Chistogorsk steps from path 0 to path 1 of the next piece,
+                // 3.75 m to the side): that piece's own path, then a lane change onto `b`,
+                // as the route's own lane changes are driven. Stepped across at the joint,
+                // the way ahead jumped sideways there, and the bus swerved and stood across
+                // the road (#3709).
+                if let Some(&n) = net.lanes[a].next.iter().find(|&&n| net.parallel(n, b)) {
+                    out.push(n);
+                } else if let Some(way) = way_between(net, a, b, (gap * 2.5 + 60.0) as f32) {
                     out.extend(way);
                 }
             }
