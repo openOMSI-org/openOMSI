@@ -154,6 +154,7 @@ impl PeopleSim {
             stop_target_objects: None,
             dialog: None,
             duty: None,
+            arrived: None,
             stamped: Vec::new(),
             pedestrians: 14,
             max_people: people_limit,

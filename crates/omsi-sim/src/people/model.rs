@@ -425,6 +425,11 @@ pub struct PeopleSim {
     /// The player's duty (`set_duty`): its trip, the stop of it the duty is due at, and
     /// whether the trip has reached its last stop. A fallback for unrecognized signs.
     pub duty: Option<(Arc<DutyTrip>, usize, bool)>,
+    /// The terminus of the trip before the duty's, while the bus still stands at it: the
+    /// duty went on to the next trip as soon as that terminus was served, and the
+    /// destination display still shows it until the driver re-signs the bus. The people
+    /// there board the next trip only once the sign names it (#4407).
+    pub arrived: Option<String>,
     /// Whether the stops of the map fill in free drive (`pax_free_drive`, #2712): `auto`
     /// fills them while the player has no duty, as OMSI's passengers turned up whatever was
     /// being driven.

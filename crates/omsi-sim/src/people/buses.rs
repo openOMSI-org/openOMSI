@@ -368,6 +368,7 @@ impl PeopleSim {
                     trip: trip.clone(),
                     next: *next,
                     done: *done,
+                    arrived: self.arrived.clone(),
                 },
                 None => Takes::Terminus,
             };

@@ -199,15 +199,18 @@ impl Humans {
     pub fn set_duty(&mut self, duty: Option<&crate::schedule::PlayerDuty>) {
         let Some(d) = duty else {
             self.sim.duty = None;
+            self.sim.arrived = None;
             return;
         };
         // the trip the IBIS is given: on a works trip from the depot the next one with a line
         let (t, next) = d.trip_for_ibis();
         let done = std::ptr::eq(t, d.trip()) && d.trip_done();
+        let arrived = d.arrived_terminus().map(str::to_string);
         let trip = match self.sim.duty.take() {
             Some((trip, ..)) if trip.name == t.name && trip.departure == t.departure => trip,
             _ => Arc::new(DutyTrip::of(&trip_plan(t), self.sim.stop_names.as_ref())),
         };
+        self.sim.arrived = arrived;
         self.sim.duty = Some((trip, next, done));
     }
 
