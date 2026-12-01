@@ -37,7 +37,24 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             .people
             .on_foot
             .as_ref()
-            .map(|f| f.pos)
+            .map(|f| {
+                if f.seat.is_none() && f.inside.is_none() {
+                    return f.pos;
+                }
+
+                let aboard = cx.people.humans.as_ref().and_then(|h| {
+                    let (bus, local) = f
+                        .seat
+                        .and_then(|(bus, seat)| h.seat_floor(bus, seat).map(|local| (bus, local)))
+                        .or(f.inside)?;
+                    h.cabin_world(bus, local).map(|(at, _)| at)
+                });
+
+                aboard
+                    .filter(|at| at.is_finite())
+                    .or_else(|| cx.view.camera.as_ref().map(|c| c.position))
+                    .unwrap_or(f.pos)
+            })
             .or_else(|| cx.player.player.as_ref().map(|p| p.vehicle.position))
             .or_else(|| cx.view.camera.as_ref().map(|c| c.position))
             .unwrap_or(DVec3::ZERO);
