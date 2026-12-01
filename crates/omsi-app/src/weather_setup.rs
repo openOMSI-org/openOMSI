@@ -27,6 +27,18 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
     if let Some(ref s) = stats
         && cache.is_none()
     {
+        // unwrap() cannot fail here since we know that the stats file exists
+        let climate_cfg_path = ClimateStats::climate_file_path(&args.map, &args.root).unwrap();
+        let climate_cfg_timestamp = std::fs::metadata(climate_cfg_path)
+            .map(|md| {
+                md.modified().map(|ts| {
+                    ts.duration_since(std::time::UNIX_EPOCH)
+                        .unwrap_or(std::time::Duration::ZERO)
+                })
+            })
+            .flatten()
+            .unwrap_or(std::time::Duration::ZERO)
+            .as_millis();
         let clock = omsi_sim::SimClock {
             year: 2001,
             day_of_year: 1,
@@ -40,6 +52,12 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
         if let Some(cp) = cache_path {
             let file = std::fs::File::create(cp);
             if let Ok(mut f) = file {
+                let _ = writeln!(f, "[climate_cfg_timestamp]").map_err(|e| {
+                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+                });
+                let _ = writeln!(f, "{}\n", climate_cfg_timestamp).map_err(|e| {
+                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the timestamp {climate_cfg_timestamp}: {e}")
+                });
                 let _ = writeln!(f, "[daily_precip]").map_err(|e| {
                     log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
                 });

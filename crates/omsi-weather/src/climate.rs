@@ -12,16 +12,20 @@ pub struct ClimateStats {
 }
 
 impl ClimateStats {
-    pub fn for_map(map: &str, root: &Path) -> Option<ClimateStats> {
+    pub fn climate_file_path(map: &str, root: &Path) -> Option<PathBuf> {
         Path::new(map).parent().map(|dir| {
             let rel = dir.strip_prefix(root).unwrap_or(&dir);
             const CLIMATE_CFG: &'static str = "openomsi_climate.cfg";
-            let climate_path = omsi_cfg::find_in_roots(&rel.join(CLIMATE_CFG).to_string_lossy())
+            omsi_cfg::find_in_roots(&rel.join(CLIMATE_CFG).to_string_lossy())
                 .map(|x| x.1)
-                .unwrap_or_else(|| dir.join(CLIMATE_CFG));
-            let f = CfgFile::read(climate_path).ok()?;
-            Self::from_cfg(&f)
-        })?
+                .unwrap_or_else(|| dir.join(CLIMATE_CFG))
+        })
+    }
+
+    pub fn for_map(map: &str, root: &Path) -> Option<ClimateStats> {
+        let climate_path = Self::climate_file_path(map, root)?;
+        let f = CfgFile::read(climate_path).ok()?;
+        Self::from_cfg(&f)
     }
 
     fn read_monthly_values(r: &mut CfgReader, what: &str) -> Option<Vec<f32>> {
@@ -77,6 +81,9 @@ impl ClimateStats {
     }
 
     pub fn cache_for_map(map: &str, root: &Path) -> Option<[f32; 366]> {
+        let climate_cfg_md = std::fs::metadata(Self::climate_file_path(map, root)?).ok()?;
+        let timestamp = climate_cfg_md.modified().ok()?.duration_since(std::time::UNIX_EPOCH).unwrap_or(std::time::Duration::ZERO).as_millis();
+        let mut timestamp_in_file = u128::MAX;
         Path::new(map).parent().map(|dir| {
             let rel = dir.strip_prefix(root).unwrap_or(&dir);
             const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
@@ -97,12 +104,18 @@ impl ClimateStats {
                     "daily_precip" => {
                         precip_cache = Self::read_monthly_values(&mut r, "openomsi_climate_cache.cfg: precipitation cache");
                     }
+                    "climate_cfg_timestamp" => {
+                        timestamp_in_file = r.i64() as u128;
+                    }
                     _ => {
                         log::warn!("openomsi_climate_cache.cfg: unknown section [{k}] occurred");
                     }
                 }
             }
-            if let Some(c) = precip_cache {
+            if timestamp_in_file != timestamp {
+                None
+            }
+            else if let Some(c) = precip_cache {
                 if c.iter().all(|x| (0.0..=500.0).contains(x)) {
                     let c: Option<&[f32; 366]> = c.as_array().or_else(|| {log::warn!("openomsi_climate_cache.cfg: {} elements provided, 366 expected", c.len()); None});
                     c.map(|a| *a)
