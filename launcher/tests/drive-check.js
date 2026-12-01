@@ -498,7 +498,7 @@ async function mobileContinuePrimary() {
         page: 'drive',
         choice: { ...CHOICE_DEFAULTS, lan_mode: c.joined ? 'join' : 'off', lan_addr: c.joined ? 'example.test' : '', lan_server: c.joined ? { asked: true } : null, map: 'maps/Test/global.cfg', bus: 'vehicles/Test.bus', paint: '' },
         situations: c.situations,
-        poll: { instances: [] },
+        poll: { instances: [], jobs: [] },
         maps: [], vehicles: [],
       });
       render(html`<${MobileApp} />`, root);
