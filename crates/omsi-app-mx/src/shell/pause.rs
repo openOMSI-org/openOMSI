@@ -129,6 +129,41 @@ fn count_badge_rect(
     (x + badge_width <= right).then(|| Rect::new(x, y + 9.0, badge_width, 22.0))
 }
 
+/// Where the pause menu's parts go on a screen of `size` points whose system covers `left`
+/// and `right` points of its sides (an iPhone's island, an Android phone's camera cut-out in
+/// landscape, see `platform::safe_insets`): the rail's buttons and the page's words beside
+/// them, their backgrounds out to the screen's edges. Laid out from the edge, the rail's
+/// Resume button, its categories and the page's right-hand column ran under the island.
+#[derive(Debug, PartialEq)]
+pub(super) struct Frame {
+    pub sidebar: bool,
+    /// What the rail's contents are moved right by (its background reaches the edge).
+    pub inset_left: f32,
+    /// The page's contents.
+    pub page: Rect,
+    /// The page's background (and what the interface takes of the mouse).
+    pub backing: Rect,
+}
+
+impl Frame {
+    pub fn of(size: Vec2, left: f32, right: f32, list: bool) -> Frame {
+        let (l, r) = (left.max(0.0), right.max(0.0));
+        let room = (size.x - l - r).max(0.0);
+        // Drawing a submenu must not change the category that opened it.
+        let sidebar = room >= if list { NARROW } else { 700.0 };
+        let x = if sidebar { RAIL_W + l } else { l };
+        let page = Rect::new(x, 0.0, (size.x - x - r).max(0.0), size.y);
+        let from = if sidebar { x } else { 0.0 };
+        let backing = Rect::new(from, 0.0, (size.x - from).max(0.0), size.y);
+        Frame {
+            sidebar,
+            inset_left: if sidebar { l } else { 0.0 },
+            page,
+            backing,
+        }
+    }
+}
+
 pub(crate) fn draw(sh: &mut Shell, v: &PauseView) {
     if sh.pause_category != navigation::Category::Online {
         sh.pause_online.confirm = None;
@@ -156,11 +191,11 @@ pub(crate) fn draw(sh: &mut Shell, v: &PauseView) {
         sh.settings_search = Default::default();
     }
     let size = sh.ui.size;
-    // Drawing a submenu must not change the category that opened it.
-    let sidebar = size.x >= if v.list.is_some() { NARROW } else { 700.0 };
-    let left = if sidebar { RAIL_W } else { 0.0 };
-    let page = Rect::new(left, 0.0, (size.x - left).max(0.0), size.y);
-    sh.ui.solid(page);
+    let (il, _, ir, _) = crate::platform::safe_insets();
+    let k = 1.0 / sh.scale.max(0.25);
+    let frame = Frame::of(size, il * k, ir * k, v.list.is_some());
+    let (sidebar, page) = (frame.sidebar, frame.page);
+    sh.ui.solid(frame.backing);
     let bg = th().bg;
     let solid = !(sh.pause_hidden && v.list.is_none());
     match (th().glass, sh.ui.backdrop) {
@@ -171,11 +206,11 @@ pub(crate) fn draw(sh: &mut Shell, v: &PauseView) {
         }
         // (the blurred picture not there yet: as good as solid)
         (Some(_), _) => sh.ui.p().rect(
-            page,
+            frame.backing,
             bg.alpha(if solid { HOME_VEIL } else { GLASS_HOME_VEIL }),
         ),
         (None, _) => sh.ui.p().rect(
-            page,
+            frame.backing,
             if v.list.is_some() {
                 bg
             } else {
@@ -189,7 +224,7 @@ pub(crate) fn draw(sh: &mut Shell, v: &PauseView) {
         navigation_ui::page(sh, v, page, !sidebar);
     }
     if sidebar {
-        navigation_ui::rail(sh, v);
+        navigation_ui::rail(sh, v, frame.inset_left);
     }
     (sh.ui.input.pressed, sh.ui.input.released) = saved_click;
     if management_open {
@@ -1286,6 +1321,30 @@ mod tests {
         let badge = count_badge_rect(120.0, 28.0, 100.0, 400.0, 10.0).unwrap();
         assert_eq!(badge, Rect::new(232.0, 19.0, 28.0, 22.0));
         assert!(count_badge_rect(250.0, 28.0, 100.0, 370.0, 10.0).is_none());
+    }
+
+    #[test]
+    fn the_rail_and_the_page_keep_out_of_the_island() {
+        // an iPhone 16 Pro on its side: 874 x 402 points, the island's 62 on the left
+        let f = Frame::of(Vec2::new(874.0, 402.0), 62.0, 62.0, false);
+        assert!(f.sidebar);
+        assert_eq!(f.inset_left, 62.0);
+        assert_eq!(
+            f.page,
+            Rect::new(RAIL_W + 62.0, 0.0, 874.0 - RAIL_W - 124.0, 402.0)
+        );
+        // (the page's background still reaches the right-hand edge)
+        assert_eq!(f.backing.right(), 874.0);
+        // nothing covered: as before
+        let f = Frame::of(Vec2::new(1280.0, 720.0), 0.0, 0.0, true);
+        assert_eq!((f.sidebar, f.inset_left), (true, 0.0));
+        assert_eq!(f.page, Rect::new(RAIL_W, 0.0, 1280.0 - RAIL_W, 720.0));
+        assert_eq!(f.backing, f.page);
+        // too narrow beside the cut-outs for the rail: the page alone, its words beside them
+        let f = Frame::of(Vec2::new(760.0, 360.0), 40.0, 40.0, false);
+        assert!(!f.sidebar);
+        assert_eq!(f.page, Rect::new(40.0, 0.0, 680.0, 360.0));
+        assert_eq!(f.backing, Rect::new(0.0, 0.0, 760.0, 360.0));
     }
 
     #[test]
