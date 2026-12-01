@@ -8,6 +8,7 @@
 mod addons;
 pub mod i18n;
 mod plugin_catalog;
+mod steam;
 mod timetable;
 mod updates;
 mod versions;
@@ -596,6 +597,7 @@ fn server_query(address: String) -> Answer {
         "name": i.name, "motd": i.motd, "map": i.map, "players": i.players, "max_players": i.max_players,
         "version": i.version, "icon": icon, "date": i.date, "time": i.time, "weather": i.weather, "password": i.password,
         "vehicles": i.vehicles, "fleet_version": i.fleet_version, "fleet": i.fleet, "reached_at": i.reached_at,
+        "plugins": i.plugins,
     }))
 }
 
@@ -1041,6 +1043,17 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "bootstrap" => bootstrap(p),
         "translations" => translations(arg::<String>(args, "lang")?),
         "config_save" => config_save(arg::<String>(args, "root")?, arg::<String>(args, "game")?),
+        "steam_status" => steam::status(),
+        "steam_login" => steam::login(),
+        "steam_login_cancel" => steam::login_cancel(),
+        "steam_logout" => steam::logout(),
+        "steam_library" => steam::library(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false)),
+        "steam_download" => steam::download(
+            arg::<Option<String>>(args, "folder")?.unwrap_or_default(),
+            arg::<String>(args, "language")?,
+            arg::<Option<Vec<u32>>>(args, "dlc")?.unwrap_or_default(),
+        ),
+        "steam_cancel" => steam::cancel(),
         "maps" => maps(),
         "list_dir" => list_dir(
             arg::<Option<String>>(args, "path")?,
@@ -1199,6 +1212,11 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "radio_stations_save" => radio_stations_save(arg::<Vec<Value>>(args, "list")?),
         "mods_status" => mods_status(),
         "plugins_status" => Ok(core::plugins::status()),
+        "plugin_full_access" => {
+            core::plugins::set_full_access(&arg::<String>(args, "name")?, arg::<bool>(args, "on")?)
+                .map(|_| json!(true))
+                .map_err(err)
+        }
         "plugin_set_enabled" => {
             core::plugins::set_enabled(&arg::<String>(args, "name")?, arg::<bool>(args, "on")?)
                 .map(|_| json!(true))

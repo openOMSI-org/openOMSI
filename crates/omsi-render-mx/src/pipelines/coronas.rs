@@ -40,6 +40,9 @@ pub(crate) struct Coronas {
     pub smoke_bind_group: HeapGroup,
     /// corona.wgsl's places in the heap (`groups_to_heap`)
     pub layout: crate::shaders::HeapLayout,
+    /// Group 2: the one-texel stand-in for the lamps' sight (`GlareSight`), set where a
+    /// picture has none (the shader keeps the glare's depth test then).
+    pub sight_none: HeapGroup,
     shader: mx::ShaderModule,
 }
 
@@ -132,12 +135,35 @@ impl Coronas {
                 source: &crate::shaders::groups_to_heap(&corona_shader_source()),
             },
         );
+        let none = device
+            .create_texture(&mx::TextureDescriptor {
+                label: Some("glare sight (none)"),
+                size: mx::Extent3d {
+                    width: 1,
+                    height: 1,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: mx::TextureDimension::D2,
+                format: mx::TextureFormat::R8Unorm,
+                usage: mx::TextureUsages::TEXTURE_BINDING,
+                view_formats: &[],
+            })
+            .expect("mX: a texture");
+        let sight_none = crate::lighting::glare_sight_group(
+            &layout,
+            &none
+                .create_view(&Default::default())
+                .expect("mX: a texture view"),
+        );
         let coronas = Coronas {
             sampler: corona_sampler,
             bind_group: corona_bind_group,
             smoke_bind_group,
             shader: corona_shader,
             layout,
+            sight_none,
         };
         (coronas, corona_texture)
     }
