@@ -560,12 +560,27 @@ fn glass_blur(uv: vec2<f32>, lod: f32) -> vec3<f32> {
     let dims = vec2<f32>(textureDimensions(t_env));
     let o = exp2(lod) * 0.75 / dims;
     let c = clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999));
-    var s = textureSampleLevel(t_env, s_ao, c, lod).rgb * 2.0;
-    s = s + textureSampleLevel(t_env, s_ao, clamp(c + vec2<f32>(o.x, o.y * 0.5), vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
-    s = s + textureSampleLevel(t_env, s_ao, clamp(c + vec2<f32>(-o.x * 0.5, o.y), vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
-    s = s + textureSampleLevel(t_env, s_ao, clamp(c + vec2<f32>(-o.x, -o.y * 0.5), vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
-    s = s + textureSampleLevel(t_env, s_ao, clamp(c + vec2<f32>(o.x * 0.5, -o.y), vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
-    return s / 6.0;
+    var s = glass_tap(c, lod) * 2.0;
+    s = s + glass_tap(c + vec2<f32>(o.x, o.y * 0.5), lod);
+    s = s + glass_tap(c + vec2<f32>(-o.x * 0.5, o.y), lod);
+    s = s + glass_tap(c + vec2<f32>(-o.x, -o.y * 0.5), lod);
+    s = s + glass_tap(c + vec2<f32>(o.x * 0.5, -o.y), lod);
+    if (s.w <= 0.0) {
+        // (nothing finite round the point: the caller's `finite_or` takes its own colour)
+        return vec3<f32>(bitcast<f32>(0x7fc00000u));
+    }
+    return s.rgb / s.w;
+}
+
+// One read of the picture behind the glass for `glass_blur`: its colour and weight 1, or
+// weight 0 where the read is not a finite number. A NaN or an overflow of the half-float
+// picture (above 65504) in one texel made the whole blur non-finite, and the pane fell back
+// to its flat mist colour - drops and veil a uniform grey over the windscreen, in squares
+// as large as the blur level's texels. Tested on the bits (`all_finite`): Direct3D's and
+// Vulkan's compilers may fold `x == x` to true.
+fn glass_tap(uv: vec2<f32>, lod: f32) -> vec4<f32> {
+    let s = textureSampleLevel(t_env, s_ao, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
+    return select(vec4<f32>(0.0), vec4<f32>(clamp(s, vec3<f32>(0.0), vec3<f32>(60000.0)), 1.0), all_finite(s));
 }
 
 // The snow a pane holds while it snows (see enhanced/07_glass.wgsl `glass_snow`):

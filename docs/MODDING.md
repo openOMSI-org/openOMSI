@@ -251,7 +251,9 @@ lights_innen
 - The light has the material's own colour.
 - `value` is the brightness on the scale of the **LED glow** setting: `6` matches that
   setting's default, `20` is brighter than its maximum. The setting itself does not scale it.
-- It shows by day and by night, only in the Enhanced renderers.
+- It shows by day and by night, in every graphics mode. Enhanced draws it brighter than white
+  with a glow round it; Vanilla and Vanilla+ hold it at the material's full colour
+  (`6`, the default's match, and more is full, `3` half).
 - A material that also has a `[matl_lightmap]` keeps the light map and does not glow.
 - For a switched glow (a tail lamp), put it on a `[matl_item]` of a `[matl_change]`.
 
