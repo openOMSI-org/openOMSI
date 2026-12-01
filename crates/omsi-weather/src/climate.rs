@@ -82,7 +82,12 @@ impl ClimateStats {
 
     pub fn cache_for_map(map: &str, root: &Path) -> Option<[f32; 366]> {
         let climate_cfg_md = std::fs::metadata(Self::climate_file_path(map, root)?).ok()?;
-        let timestamp = climate_cfg_md.modified().ok()?.duration_since(std::time::UNIX_EPOCH).unwrap_or(std::time::Duration::ZERO).as_millis();
+        let timestamp = climate_cfg_md
+            .modified()
+            .ok()?
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or(std::time::Duration::ZERO)
+            .as_millis();
         let mut timestamp_in_file = u128::MAX;
         Path::new(map).parent().map(|dir| {
             let rel = dir.strip_prefix(root).unwrap_or(&dir);
