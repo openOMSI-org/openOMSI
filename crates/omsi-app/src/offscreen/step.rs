@@ -946,6 +946,7 @@ impl Offscreen<'_> {
             ref srv_admin,
             ref run_clock,
             ref remotes_off,
+            ref lan_off,
             ref mut player,
             ref mut traffic,
             ref camera,
@@ -971,10 +972,12 @@ impl Offscreen<'_> {
             // be thousands of metres away - fall outside the 600 m filter in
             // `populate_with` and are never seeded without this loop.
             if i.is_multiple_of(super::steps_in(2.0)) {
-                let player_centers: Vec<glam::DVec3> = remotes_off
-                    .remotes
-                    .values()
-                    .map(|r| r.vehicle().position)
+                let player_centers: Vec<glam::DVec3> = lan_off
+                    .as_ref()
+                    .into_iter()
+                    .flat_map(|lan| lan.peers())
+                    .filter(|p| p.has_pose)
+                    .filter_map(|p| crate::lan_world::peer_view(&p.pose).map(|(at, _)| at))
                     .chain(player.as_ref().map(|p| p.vehicle.position))
                     .collect();
                 for c in &player_centers {

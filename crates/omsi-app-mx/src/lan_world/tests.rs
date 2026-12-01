@@ -187,7 +187,22 @@ fn world_interest_follows_walker_away_from_own_vehicle() {
         super::peer_view(&p),
         Some((glam::DVec3::new(1500.0, 900.0, 5.0), 90.0))
     );
+    p.flags |= omsi_net::FLAG_VEHICLE;
+    p.bus = "test.bus".into();
     p.x = -100.0;
     p.y = -200.0;
-    assert_eq!(super::peer_view(&p).unwrap().0.x, 1500.0);
+    p.z = 3.0;
+    p.heading = 45.0;
+
+    assert!(p.has_vehicle());
+    assert_eq!(
+        super::peer_view(&p),
+        Some((glam::DVec3::new(1500.0, 900.0, 5.0), 90.0))
+    );
+
+    p.walker.as_mut().unwrap().x = f64::NAN;
+    assert_eq!(
+        super::peer_view(&p),
+        Some((glam::DVec3::new(-100.0, -200.0, 3.0), 45.0))
+    );
 }
