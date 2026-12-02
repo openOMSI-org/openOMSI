@@ -236,7 +236,7 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
     let mut reordered: Vec<Batch> = Vec::with_capacity(batches.len());
     let mut k = 0;
     while k < batches.len() {
-        let sortable = |b: &Batch| b.pipe / 4 <= PIPE_ALPHA_TEST;
+        let sortable = |b: &Batch| pipe_kind(b.pipe) <= PIPE_ALPHA_TEST;
         if !sortable(&batches[k]) {
             reordered.push(batches[k].clone());
             k += 1;
@@ -248,7 +248,7 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
             k += 1;
         }
         let mut run = batches[start..k].to_vec();
-        run.sort_by_key(|b| (b.pipe / 4, b.material, b.pipe));
+        run.sort_by_key(|b| (pipe_kind(b.pipe), b.material, b.pipe));
         reordered.extend(run);
     }
     state_changes(&[&reordered])
@@ -359,12 +359,27 @@ pub(crate) fn horizontal_sort_distance(
     glam::Vec2::new(p.x, p.y).length()
 }
 
-/// A main-pass draw's pipeline: the kind, whether back faces are culled, and whether the
-/// raster depth bias applies (`[matl_Zbias]` and no-depth-check decals). The opaque
-/// and alpha-tested draws are batched in this order (kinds 0 and 1 first).
-pub(crate) fn pipe_code(kind: u8, cull: bool, surface: bool) -> u8 {
+/// A main-pass draw's pipeline: the kind, whether the shading leaves out the PBR and glass code
+/// (`no_pbr`, only the opaque and alpha-tested kinds), whether back faces are culled, and
+/// whether the raster depth bias applies (`[matl_Zbias]` and no-depth-check decals). The
+/// opaque and alpha-tested draws are batched in this order (kinds 0 and 1 first).
+pub(crate) fn pipe_code(kind: u8, no_pbr: bool, cull: bool, surface: bool) -> u8 {
     debug_assert!(kind < PIPE_KINDS);
-    kind * 4 + (cull as u8) * 2 + surface as u8
+    debug_assert!(!no_pbr || kind <= PIPE_ALPHA_TEST);
+    kind * 8 + (no_pbr as u8) * PIPE_PLAIN + (cull as u8) * 2 + surface as u8
+}
+
+/// The bit of a pipeline code (`pipe_code`) for the shading without the PBR and glass code.
+pub(crate) const PIPE_PLAIN: u8 = 4;
+
+pub(crate) fn pipe_kind(pipe: u8) -> u8 {
+    pipe / 8
+}
+
+/// Whether the draw takes the shading without the PBR and glass code: only a cut-out or opaque
+/// material with no PBR data and no glass, for which the full shader gives the same picture.
+pub(crate) fn plain_material(kind: u8, material: &Material) -> bool {
+    kind <= PIPE_ALPHA_TEST && !material.uniform.is_rich()
 }
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).

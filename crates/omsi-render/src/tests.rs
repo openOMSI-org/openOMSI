@@ -1238,9 +1238,9 @@ fn terrain_paint_fast_path_preserves_composition() {
             let pp = renderer.hdr_pass.as_mut().unwrap();
             let mut saved = Vec::new();
             for variant in 0..4 {
-                let original = pp.pipelines[PIPE_BLEND_NO_WRITE as usize * 4 + variant].clone();
+                let original = pp.pipelines[PIPE_BLEND_NO_WRITE as usize * 8 + variant].clone();
                 saved.push(std::mem::replace(
-                    &mut pp.pipelines[PIPE_TERRAIN_PAINT as usize * 4 + variant],
+                    &mut pp.pipelines[PIPE_TERRAIN_PAINT as usize * 8 + variant],
                     original,
                 ));
             }
@@ -1249,7 +1249,7 @@ fn terrain_paint_fast_path_preserves_composition() {
                 .unwrap();
             for (variant, pipeline) in saved.into_iter().enumerate() {
                 renderer.hdr_pass.as_mut().unwrap().pipelines
-                    [PIPE_TERRAIN_PAINT as usize * 4 + variant] = pipeline;
+                    [PIPE_TERRAIN_PAINT as usize * 8 + variant] = pipeline;
             }
             let delta = actual
                 .iter()

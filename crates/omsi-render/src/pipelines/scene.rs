@@ -141,6 +141,7 @@ impl SceneBase {
         bias: i32,
         alpha_to_coverage: bool,
         terrain_paint: bool,
+        pbr: bool,
         samples: u32,
         surfaces: bool,
     ) -> wgpu::RenderPipeline {
@@ -152,6 +153,7 @@ impl SceneBase {
                 if use_alpha_to_coverage { 1.0 } else { 0.0 },
             ),
             ("TERRAIN_PAINT", if terrain_paint { 1.0 } else { 0.0 }),
+            ("RICH", if pbr { 1.0 } else { 0.0 }),
         ]
         .into_iter()
         .chain(self.trees.iter().copied())
@@ -224,7 +226,15 @@ impl SceneBase {
         )
     }
 
-    pub(crate) const PIPELINES: usize = PIPE_KINDS as usize * 4;
+    pub(crate) const PIPELINES: usize = PIPE_KINDS as usize * 8;
+
+    /// Whether the pipeline at `index` is compiled with its own shader: a slot without the PBR
+    /// code (see `pipe_code`) only where `plain` (the entry point shades with 09_vanilla.wgsl
+    /// alone) and the kind is opaque or alpha-tested; the other such slots share their twin.
+    pub(crate) fn compiled_at(index: usize, plain: bool) -> bool {
+        let pipe = index as u8;
+        pipe & PIPE_PLAIN == 0 || (plain && pipe_kind(pipe) <= PIPE_ALPHA_TEST)
+    }
 
     /// The ground albedo pass's pipelines (`fs_ground`): the terrain's opaque base (0 to 3:
     /// two-sided or culled, without or with the surface bias) and its paint layers blended
@@ -297,8 +307,8 @@ impl SceneBase {
         )
     }
 
-    /// The pipeline at `index` of the ones per `pipe_code` (kind, then culled, then surface
-    /// bias): the kind decides blending and the depth write.
+    /// The pipeline at `index` of the ones per `pipe_code` (kind, then plain, then culled,
+    /// then surface bias): the kind decides blending and the depth write.
     pub(crate) fn pipeline_at_for(
         &self,
         device: &wgpu::Device,
@@ -308,8 +318,12 @@ impl SceneBase {
         index: usize,
         surfaces: bool,
     ) -> wgpu::RenderPipeline {
-        let kind = (index / 4) as u8;
-        let (cull, surface) = (index & 2 != 0, index & 1 != 0);
+        let kind = pipe_kind(index as u8);
+        let (no_pbr, cull, surface) = (
+            index & PIPE_PLAIN as usize != 0,
+            index & 2 != 0,
+            index & 1 != 0,
+        );
         let blend = matches!(kind, PIPE_BLEND | PIPE_BLEND_NO_WRITE | PIPE_TERRAIN_PAINT)
             .then_some(wgpu::BlendState::ALPHA_BLENDING);
         let depth_write = kind != PIPE_BLEND_NO_WRITE && kind != PIPE_TERRAIN_PAINT;
@@ -327,6 +341,7 @@ impl SceneBase {
             if surface { self.bias } else { 0 },
             kind == PIPE_ALPHA_TEST,
             kind == PIPE_TERRAIN_PAINT && fs.starts_with("fs_enhanced"),
+            !no_pbr,
             samples,
             surfaces,
         )

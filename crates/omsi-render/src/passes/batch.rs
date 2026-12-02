@@ -52,7 +52,7 @@ impl DrawPlan {
         let needs = !cfg!(target_vendor = "apple")
             || remaining.iter().chain(&self.cab_batches).any(|b| {
                 matches!(
-                    b.pipe / 4,
+                    pipe_kind(b.pipe),
                     PIPE_ALPHA_TEST | PIPE_BLEND | PIPE_BLEND_NO_WRITE
                 )
             });
@@ -320,6 +320,7 @@ fn surface_depth_items(
             items.push(DrawItem {
                 pipe: pipe_code(
                     PIPE_SURFACE_DEPTH,
+                    false,
                     culls_back_faces(scene, inst),
                     instance_depth_bias(inst, mat),
                 ),
@@ -366,7 +367,12 @@ fn opaque_items(
                 continue;
             }
             items.push(DrawItem {
-                pipe: pipe_code(kind, cull, instance_depth_bias(inst, mat)),
+                pipe: pipe_code(
+                    kind,
+                    plain_material(kind, mat),
+                    cull,
+                    instance_depth_bias(inst, mat),
+                ),
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -484,7 +490,12 @@ fn blended_items(
                 kind
             };
             let item = DrawItem {
-                pipe: pipe_code(kind, cull, instance_depth_bias(inst, mat)),
+                pipe: pipe_code(
+                    kind,
+                    plain_material(kind, mat),
+                    cull,
+                    instance_depth_bias(inst, mat),
+                ),
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -677,7 +688,7 @@ impl Renderer {
                 .filter_map(|x| x.trim().parse().ok())
                 .collect();
             let include = |b: &Batch| {
-                let kind = b.pipe / 4;
+                let kind = pipe_kind(b.pipe);
                 !skip.contains(&kind)
                     && !(kind == PIPE_TERRAIN_PAINT && skip.contains(&PIPE_BLEND_NO_WRITE))
             };
@@ -925,7 +936,7 @@ impl Renderer {
             *c.entry("presurface views").or_default() += plan.has_presurface as u8 as f64;
             *c.entry("terrain paint batches").or_default() += main_batches
                 .iter()
-                .filter(|b| b.pipe / 4 == PIPE_TERRAIN_PAINT)
+                .filter(|b| pipe_kind(b.pipe) == PIPE_TERRAIN_PAINT)
                 .count() as f64;
             // the state the main pass's bundles set (each part starts afresh), and what an
             // order by material within the opaque runs would set instead
@@ -1190,7 +1201,7 @@ mod tests {
             instances: 0..1,
         };
         // opaque culled (pipe 2) and not culled (pipe 0) of two looks, then a blended one
-        let batches = [b(0, 1), b(0, 2), b(2, 1), b(2, 2), b(8, 1)];
+        let batches = [b(0, 1), b(0, 2), b(2, 1), b(2, 2), b(16, 1)];
         assert_eq!(state_changes(&[&batches]), (3, 5));
         // two parts: each sets its own state
         assert_eq!(state_changes(&[&batches[..3], &batches[3..]]), (4, 5));
