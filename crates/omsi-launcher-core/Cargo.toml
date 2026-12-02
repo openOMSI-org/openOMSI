@@ -32,7 +32,7 @@ omsi-timetable = { path = "../omsi-timetable" }
 omsi-content = { path = "../omsi-content" }
 omsi-model = { path = "../omsi-model" }
 omsi-net = { path = "../omsi-net" }
-mlua = { version = "0.10", features = ["lua54", "vendored"] }
+mlua = { version = "0.12", features = ["lua54", "vendored"] }
 
 [target.'cfg(unix)'.dependencies]
 libc.workspace = true
