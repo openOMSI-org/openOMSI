@@ -12,7 +12,7 @@ log.workspace = true
 sha2.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-mlua = { version = "0.10", features = ["lua54", "vendored"] }
+mlua = { version = "0.12", features = ["lua54", "vendored"] }
 wasmi = "2"
 oop-format = { git = "https://github.com/openOMSI-org/openOMSI-Development-Tools", rev = "496d9bd" }
 # (the plugin WebSocket feeds: a read-only wss client, #3098)
