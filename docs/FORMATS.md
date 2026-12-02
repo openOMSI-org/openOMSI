@@ -1056,7 +1056,7 @@ A `[mesh]` may also name a **glTF 2.0** (`.gltf` with its `.bin`, or `.glb`), **
 ASCII) or **Wavefront OBJ** (with its `.mtl`) file. These are right-handed with y up; openOMSI
 turns z round, so a model built in Blender with the front along +y comes in facing the way it
 faced in the modeller. glTF and FBX bring their colour textures (as files or packed), skins and
-morph targets; OBJ brings `Kd`, `d`/`Tr` and `map_Kd`. See [Tutorial 5: your own models](MAPPER_MODELS.md).
+morph targets; OBJ brings `Kd`, `d`/`Tr` and `map_Kd`.
 
 ## Scripts (.osc)
 

@@ -1,7 +1,7 @@
 // The frame every page shares: head, header, footer. No icon font, no images in the chrome but
 // the wordmark; the little glyphs are drawn in CSS.
 
-import { DISCORD, DONATE, REPO, SITE_URL } from "./config.mjs";
+import { DISCORD, REPO, SITE_URL } from "./config.mjs";
 import { esc } from "./md.mjs";
 
 export const BASE = (process.env.SITE_BASE || "/").replace(/\/?$/, "/");
@@ -71,7 +71,6 @@ function header(pagePath = "/") {
   <nav class="site-menu" id="site-menu" aria-label="Site">
     ${NAV.map((n) => `<a href="${u(n.href)}"${pagePath.startsWith(n.match) ? ' aria-current="page"' : ""}>${n.label}</a>`).join("")}
     <a href="${u("docs/getting-started/")}">Getting started</a>
-    <a href="${u("docs/mapper/")}">openMapper</a>
     <a href="https://github.com/${REPO}">GitHub</a>
     <a href="${DISCORD}">Discord</a>
   </nav>
@@ -103,7 +102,6 @@ function footer() {
       <div>
         <h2>Family</h2>
         <ul>
-          <li><a href="${u("docs/mapper/")}">openMapper</a></li>
           <li><a href="https://github.com/openOMSI-org/openOMSI-Plugins">Plugin catalog</a></li>
           <li><a href="https://github.com/openOMSI-org/openOMSI-Development-Tools">Development Tools</a></li>
         </ul>
@@ -112,7 +110,6 @@ function footer() {
         <h2>Community</h2>
         <ul>
           <li><a href="${DISCORD}">Discord</a></li>
-          ${DONATE.map((d) => `<li><a href="${d.url}" rel="noopener">${esc(d.name)}</a></li>`).join("\n          ")}
         </ul>
       </div>
     </div>

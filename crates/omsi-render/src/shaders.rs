@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (146862, 12435660336774902278)
+            (156577, 1932561567424328225)
         );
     }
 
@@ -399,6 +399,9 @@ mod tests {
     /// takes the display's lift.
     /// And the wet panes' blur leaving non-finite reads out, an enhanced drop's view kept
     /// near it as the classic one's (#4258, #4333).
+    /// And the road dirt in the classic pictures too, its look following the weather.
+    /// And the road dirt wiped off the glass the wipers have swept, its bodies picked by a grid.
+    /// And no road dirt deep inside the body on what does not face out of it (#4536).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -407,10 +410,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (177151, 8951804185403956147));
+        assert_eq!((scene.len(), fnv1a(&scene)), (178917, 6066838505906297517));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (146862, 12435660336774902278)
+            (156577, 1932561567424328225)
         );
     }
 }

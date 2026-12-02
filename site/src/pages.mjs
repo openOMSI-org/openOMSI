@@ -1,6 +1,6 @@
 // The pages themselves, as plain template strings.
 
-import { DISCORD, DONATE, PLATFORMS, REPO, SERVERS } from "./config.mjs";
+import { DISCORD, PLATFORMS, REPO, SERVERS } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { pageShell, u } from "./layout.mjs";
 import { downloadLine, downloadRows, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
@@ -33,13 +33,12 @@ export function homePage(ctx) {
       <li><b>Multiplayer.</b> LAN sessions, and a dedicated server that runs the whole map without a window. <a href="${u("docs/server/")}">Dedicated server</a></li>
       <li><b>Android and VR.</b> The full game on a phone with on-screen wheel or tilt steering and a cab panel; OpenXR headsets on Windows. <a href="${u("docs/android/")}">Android</a>, <a href="${u("docs/vr/")}">VR</a></li>
       <li><b>More for modders.</b> PBR materials, textures up to 16K, any number of interior lights, HTML textures, and plugins as Lua, compiled <code>.oop</code> (Lua or WebAssembly) or OMSI's own DLLs. <a href="${u("docs/modding/")}">Modding</a>, <a href="${u("docs/plugins/")}">plugins</a></li>
-      <li><b>openMapper.</b> A map editor: draw roads, place buildings and trees, shape the ground and drive the map in openOMSI on one key. <a href="${u("docs/mapper/")}">openMapper</a></li>
     </ul>
   </section>
 
   <section class="community" aria-labelledby="h-comm">
-    <h2 id="h-comm">Community and support</h2>
-    <p>Questions, screenshots and mods are on <a href="${DISCORD}">Discord</a>. Bugs and wishes go to <a href="${u("issues/")}">Issues</a>. The project is free and open source under the GNU AGPL v3; if you want to support its development: ${DONATE.map((d) => `<a href="${d.url}" rel="noopener">${esc(d.name)}</a>`).join(" or ")}.</p>
+    <h2 id="h-comm">Community</h2>
+    <p>Questions, screenshots and mods are on <a href="${DISCORD}">Discord</a>. Bugs and wishes go to <a href="${u("issues/")}">Issues</a>. The project is free and open source under the GNU AGPL v3.</p>
     <p>Also from the family: the <a href="https://github.com/openOMSI-org/openOMSI-Plugins">plugin catalog</a> of reviewed open source plugins and the <a href="https://github.com/openOMSI-org/openOMSI-Development-Tools">Development Tools</a>, a workbench for plugins.</p>
   </section>
 </div>
@@ -223,7 +222,6 @@ export function docsIndexPage(groups, ctx) {
   const start = [
     ["Get started", "docs/getting-started/", "Install openOMSI, point it at OMSI 2 and drive your first bus."],
     ["Settings", "docs/launcher/", "The launcher and every setting, page by page."],
-    ["Make a map", "docs/mapper/", "openMapper, the map editor: install and five tutorials."],
     ["Make content", "docs/modding/", "What openOMSI adds for vehicle, object and map makers."],
     ["Write a plugin", "docs/plugins/", "Your first Lua plugin, then the whole omsi.* API."],
     ["Look up a format", "docs/formats/", "Every OMSI 2 file format as openOMSI reads it."],
@@ -284,11 +282,11 @@ export function docPage(page, ctx) {
   if (page.kind === "section") crumbs.push(`<a href="${u(page.parent.url)}">${esc(page.parent.title)}</a>`);
   const isDocRoot = page.kind === "single" || page.kind === "overview";
   const lead = isDocRoot ? (doc.summary || "") : "";
-  const edit = doc.remote === "mapper" ? `https://github.com/openOMSI-org/openMapper/edit/main/docs/${doc.file}.md` : `https://github.com/${REPO}/edit/main/docs/${doc.file}.md`;
+  const edit = `https://github.com/${REPO}/edit/main/docs/${doc.file}.md`;
   const meta = [
     `${isDocRoot ? readMin(doc) : pageMin(page)} min read`,
     `<a href="${edit}" class="ext">Edit this page</a>`,
-    doc.remote === "mapper" ? "" : `<code>docs/${doc.file}.md</code>`,
+    `<code>docs/${doc.file}.md</code>`,
   ].filter(Boolean).map((m) => `<span>${m}</span>`).join("");
 
   let chapterList = "";
