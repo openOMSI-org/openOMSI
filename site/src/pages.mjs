@@ -1,6 +1,6 @@
 // The pages themselves, as plain template strings.
 
-import { DISCORD, DONATE, PLATFORMS, REPO, SERVERS } from "./config.mjs";
+import { DISCORD, PLATFORMS, REPO, SERVERS } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { pageShell, u } from "./layout.mjs";
 import { downloadLine, downloadRows, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
@@ -38,8 +38,8 @@ export function homePage(ctx) {
   </section>
 
   <section class="community" aria-labelledby="h-comm">
-    <h2 id="h-comm">Community and support</h2>
-    <p>Questions, screenshots and mods are on <a href="${DISCORD}">Discord</a>. Bugs and wishes go to <a href="${u("issues/")}">Issues</a>. The project is free and open source under the GNU AGPL v3; if you want to support its development: ${DONATE.map((d) => `<a href="${d.url}" rel="noopener">${esc(d.name)}</a>`).join(" or ")}.</p>
+    <h2 id="h-comm">Community</h2>
+    <p>Questions, screenshots and mods are on <a href="${DISCORD}">Discord</a>. Bugs and wishes go to <a href="${u("issues/")}">Issues</a>. The project is free and open source under the GNU AGPL v3.</p>
     <p>Also from the family: the <a href="https://github.com/openOMSI-org/openOMSI-Plugins">plugin catalog</a> of reviewed open source plugins and the <a href="https://github.com/openOMSI-org/openOMSI-Development-Tools">Development Tools</a>, a workbench for plugins.</p>
   </section>
 </div>
