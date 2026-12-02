@@ -1463,7 +1463,12 @@ pub(crate) fn streaming(cx: StreamingCx) {
             centers.extend(
                 lan.peers()
                     .filter(|p| p.has_pose && p.pose.walker.is_some())
-                    .filter_map(|p| crate::lan_world::peer_view(&p.pose).map(|(at, _)| at)),
+                    .filter_map(|p| {
+                        crate::lan_world::peer_streaming_center(
+                            &p.pose,
+                            cx.net.remotes.remotes.contains_key(&p.pose.id),
+                        )
+                    }),
             );
         }
     }

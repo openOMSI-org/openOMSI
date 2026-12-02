@@ -50,10 +50,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
                     h.cabin_world(bus, local).map(|(at, _)| at)
                 });
 
-                aboard
-                    .filter(|at| at.is_finite())
-                    .or_else(|| cx.view.camera.as_ref().map(|c| c.position))
-                    .unwrap_or(f.pos)
+                aboard_traffic_center(aboard, f.pos, cx.view.camera.as_ref().map(|c| c.position))
             })
             .or_else(|| cx.player.player.as_ref().map(|p| p.vehicle.position))
             .or_else(|| cx.view.camera.as_ref().map(|c| c.position))
@@ -263,4 +260,36 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             __t4.elapsed().as_secs_f64(),
         );
     }
+}
+
+fn aboard_traffic_center(aboard: Option<DVec3>, walker: DVec3, camera: Option<DVec3>) -> DVec3 {
+    aboard
+        .filter(|at| at.is_finite())
+        .or_else(|| walker.is_finite().then_some(walker))
+        .or(camera)
+        .unwrap_or(walker)
+}
+
+#[test]
+fn aboard_traffic_center_prefers_walker_over_camera() {
+    let seat = DVec3::new(100.0, 200.0, 0.0);
+    let walker = DVec3::new(150.0, 250.0, 0.0);
+    let camera = DVec3::new(5000.0, 5000.0, 0.0);
+    let invalid = DVec3::new(f64::NAN, 0.0, 0.0);
+
+    assert_eq!(
+        aboard_traffic_center(Some(seat), walker, Some(camera)),
+        seat
+    );
+
+    assert_eq!(aboard_traffic_center(None, walker, Some(camera)), walker);
+
+    assert_eq!(
+        aboard_traffic_center(Some(invalid), walker, Some(camera)),
+        walker
+    );
+
+    assert_eq!(aboard_traffic_center(None, invalid, Some(camera)), camera);
+
+    assert_eq!(aboard_traffic_center(None, walker, None), walker);
 }
