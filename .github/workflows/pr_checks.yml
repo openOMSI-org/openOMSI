@@ -59,9 +59,10 @@ jobs:
 
       # No Rust file and no function may grow past its recorded size (+5 %), and new ones stay
       # under 1500 / 300 lines: scripts/size-budget.sh, baseline in scripts/size-budget.txt.
+      # Only what the PR grows fails; an overrun main already has is a warning.
       - name: File and function sizes
         if: ${{ !cancelled() }}
-        run: bash scripts/size-budget.sh
+        run: bash scripts/size-budget.sh --base "$BASE"
 
       # The changed Rust files should be properly formatted
       - name: Formatting
