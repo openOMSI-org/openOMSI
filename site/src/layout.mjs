@@ -1,7 +1,7 @@
 // The frame every page shares: head, header, footer. No icon font, no images in the chrome but
 // the wordmark; the little glyphs are drawn in CSS.
 
-import { DISCORD, DONATE, REPO, SITE_URL } from "./config.mjs";
+import { DISCORD, REPO, SITE_URL } from "./config.mjs";
 import { esc } from "./md.mjs";
 
 export const BASE = (process.env.SITE_BASE || "/").replace(/\/?$/, "/");
@@ -112,7 +112,6 @@ function footer() {
         <h2>Community</h2>
         <ul>
           <li><a href="${DISCORD}">Discord</a></li>
-          ${DONATE.map((d) => `<li><a href="${d.url}" rel="noopener">${esc(d.name)}</a></li>`).join("\n          ")}
         </ul>
       </div>
     </div>
