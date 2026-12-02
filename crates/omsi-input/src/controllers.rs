@@ -22,8 +22,10 @@ use std::path::Path;
 mod held;
 use held::HeldButtons;
 mod identity;
+#[cfg(test)]
+pub(crate) use identity::find_device_cfg;
+pub(crate) use identity::find_device_cfg_for;
 pub use identity::{find_connected, find_connected_for};
-pub(crate) use identity::{find_device_cfg, find_device_cfg_for};
 mod ffb;
 #[cfg(windows)]
 use ffb::VIB_SHARE;
@@ -1327,8 +1329,9 @@ fn save_cfg_to(path: &Path, devices: &[DeviceCfg]) -> Result<(), String> {
 }
 
 /// Scale only the configured gamepad, rather than borrowing a wheel's vibration setting.
-fn rumble_scale(cfg: &[DeviceCfg], name: &str) -> f32 {
-    find_device_cfg(cfg, name)
+/// `guid`: the pad's, so a GUID-bound entry of one of two same-named pads is its own.
+fn rumble_scale(cfg: &[DeviceCfg], guid: Option<&str>, name: &str) -> f32 {
+    find_device_cfg_for(cfg, guid, name)
         .and_then(|d| d.ff_scale)
         .map(|s| s.1)
         .unwrap_or(1.0)
@@ -1358,8 +1361,8 @@ fn set_steering(out: &mut Analog, value: f32, stick: bool) {
     }
 }
 
-fn custom_gamepad_axes(cfg: &[DeviceCfg], name: &str) -> bool {
-    find_device_cfg(cfg, name).is_some_and(|d| d.axes.iter().any(Option::is_some))
+fn custom_gamepad_axes(cfg: &[DeviceCfg], guid: Option<&str>, name: &str) -> bool {
+    find_device_cfg_for(cfg, guid, name).is_some_and(|d| d.axes.iter().any(Option::is_some))
 }
 
 /// XInput exposes triggers as buttons in gilrs. Supply their full -1..1 travel in
@@ -1442,6 +1445,9 @@ pub struct Controllers {
     /// The steering device: its name, physical position (-1..1, before dead zone
     /// and steering gain) now and previously, and whether it pushes back.
     steer: Option<(String, f32, f32, bool)>,
+    /// The steering device's GUID (None where the device has none): its force feedback
+    /// settings are those of its own entry, also with two same-named wheels.
+    steer_guid: Option<String>,
     ff_t: f32,
     /// The steering force the wheel's `FfTune::smoothing` last handed on (0 while the
     /// forces are off, so a wheel taken up again starts from nothing).
@@ -1601,6 +1607,7 @@ impl Controllers {
             auto_saved: None,
             cfg_unread: false,
             steer: None,
+            steer_guid: None,
             ff_t: 0.0,
             ff_smooth: 0.0,
             ff_lateral: 0.0,
@@ -1620,9 +1627,14 @@ impl Controllers {
     }
 
     /// Whether this device steers the bus (set up so, or steering now): the photo mode's camera takes none for its gamepad (a wheel turned it).
+    /// (by name: the caller has no device GUID, so every entry of that name counts, also each
+    /// of two same-named wheels bound to their GUIDs)
     pub fn steers(&self, name: &str) -> bool {
         self.steer.as_ref().is_some_and(|s| names_match(&s.0, name))
-            || find_device_cfg(&self.cfg, name).is_some_and(|d| d.steers())
+            || self
+                .cfg
+                .iter()
+                .any(|d| names_match(&d.name, name) && d.steers())
     }
     /// A wheel or joystick steers the bus (then the arrow keys look around, as in OMSI:
     /// a G29's buttons set to the arrow keys turned the view there).
@@ -1772,6 +1784,7 @@ impl Controllers {
             .map(|(_, c)| c.clone())
             .collect();
         let mut steer: Option<(String, f32, bool)> = None;
+        let mut steer_guid: Option<String> = None;
         // (a device set up to steer has the wheel; one nobody set up only lends its X axis)
         let mut steering_set_up = false;
         let dz = self.deadzone.clamp(0.0, 0.3);
@@ -1810,6 +1823,7 @@ impl Controllers {
                             set_steering(&mut out, steering, c.gamepad);
                             if !c.gamepad && takes_feedback(&steer, c.ff) {
                                 steer = Some((c.name.clone(), position, c.ff));
+                                steer_guid = c.guid.clone();
                             }
                             continue;
                         }
@@ -1905,6 +1919,7 @@ impl Controllers {
                         out.steering.get_or_insert(steering);
                         if takes_feedback(&steer, c.ff) {
                             steer = Some((c.name.clone(), position, c.ff));
+                            steer_guid = c.guid.clone();
                         }
                     }
                 }
@@ -1929,6 +1944,7 @@ impl Controllers {
             .as_ref()
             .filter(|s| steer.as_ref().is_some_and(|n| n.0 == s.0))
             .map(|s| s.1);
+        self.steer_guid = steer.as_ref().and(steer_guid);
         self.steer = steer.map(|(name, v, ff)| (name, v, before.unwrap_or(v), ff));
         out
     }
@@ -1962,7 +1978,11 @@ impl Controllers {
                 // its triggers were no pedals, #171)
                 let xinput = cfg!(windows) && gilrs_is_system_gamepad(&pad) && !is_di_pad(&pad);
                 if pad.mapping_source() == gilrs::MappingSource::None
-                    || custom_gamepad_axes(&self.cfg, pad.name())
+                    || custom_gamepad_axes(
+                        &self.cfg,
+                        format_uuid(pad.uuid()).as_deref(),
+                        pad.name(),
+                    )
                 {
                     continue;
                 }
@@ -2081,7 +2101,9 @@ impl Controllers {
         // never gilrs's pads above - the same default layout all the same
         #[cfg(target_os = "macos")]
         for (name, axes) in self.devices.gc.connected() {
-            if custom_gamepad_axes(&self.cfg, &name) || off.iter().any(|d| names_match(d, &name)) {
+            if custom_gamepad_axes(&self.cfg, None, &name)
+                || off.iter().any(|d| names_match(d, &name))
+            {
                 continue;
             }
             let axis = |k: usize| axes.iter().find(|(c, _)| *c == k).map_or(0.0, |(_, v)| *v);
@@ -2204,7 +2226,7 @@ impl Controllers {
         if self.ff_source_logged.as_deref() != self.steer.as_ref().map(|s| s.0.as_str()) {
             self.ff_source_logged = self.steer.as_ref().map(|s| s.0.clone());
             if let Some((name, _, _, effect)) = self.steer.as_ref() {
-                let cfg = find_device_cfg(&self.cfg, name);
+                let cfg = find_device_cfg_for(&self.cfg, self.steer_guid.as_deref(), name);
                 let (steering, vibration) = cfg.and_then(|d| d.ff_scale).unwrap_or((1.0, 1.0));
                 #[cfg(windows)]
                 let axis_reversed = self
@@ -2227,7 +2249,7 @@ impl Controllers {
             (self.steer.clone(), self.devices.di.as_mut())
         {
             // (the file's [FFScale] of the device: steering forces, then vibration)
-            let cfg = find_device_cfg(&self.cfg, &name);
+            let cfg = find_device_cfg_for(&self.cfg, self.steer_guid.as_deref(), &name);
             let (k_s, k_e) = cfg.and_then(|d| d.ff_scale).unwrap_or((1.0, 1.0));
             // The scripts' shaking is the wheel's own periodic effect where it has one
             // (a rattle of a few ms sampled once a frame comes out as a random wobble).
@@ -2279,7 +2301,7 @@ impl Controllers {
                 self.wheel = crate::evdev_ff::Wheel::open(&name);
             }
             if let Some(w) = self.wheel.as_mut() {
-                let cfg = find_device_cfg(&self.cfg, &name);
+                let cfg = find_device_cfg_for(&self.cfg, self.steer_guid.as_deref(), &name);
                 let (k_s, k_e) = cfg.and_then(|d| d.ff_scale).unwrap_or((1.0, 1.0));
                 let tune = cfg.and_then(|d| d.ff_tune).unwrap_or_default();
                 let force = if on {
@@ -2342,7 +2364,7 @@ impl Controllers {
                 p.is_ff_supported() && !self.disabled.iter().any(|n| names_match(n, p.name()))
             })
             .map(|(id, p)| {
-                let scale = rumble_scale(&self.cfg, p.name());
+                let scale = rumble_scale(&self.cfg, format_uuid(p.uuid()).as_deref(), p.name());
                 (id, (amp * scale).min(1.0), scale)
             })
             .collect();

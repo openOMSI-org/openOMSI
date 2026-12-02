@@ -356,11 +356,34 @@ fn hot_reload_gamepad_vibration_uses_its_own_device_scale() {
             ..Default::default()
         },
     ];
-    assert_eq!(rumble_scale(&cfg, "Xbox Controller"), 0.5);
+    assert_eq!(rumble_scale(&cfg, None, "Xbox Controller"), 0.5);
     cfg[1].ff_scale = Some((1.0, 1.5));
-    assert_eq!(rumble_scale(&cfg, "Xbox Controller"), 1.5);
-    assert_eq!(rumble_scale(&cfg, "Test wheel"), 1.25);
-    assert_eq!(rumble_scale(&cfg, "Unconfigured gamepad"), 1.0);
+    assert_eq!(rumble_scale(&cfg, None, "Xbox Controller"), 1.5);
+    assert_eq!(rumble_scale(&cfg, None, "Test wheel"), 1.25);
+    assert_eq!(rumble_scale(&cfg, None, "Unconfigured gamepad"), 1.0);
+}
+
+/// Two pads of the same name, each bound to its GUID: each takes its own entry's vibration
+/// strength and axes; a lookup by the name alone finds neither (it cannot tell them apart).
+#[test]
+fn same_named_pads_take_their_own_entry_by_guid() {
+    let (a, b) = (
+        "aaaaaaaa-0000-0000-0000-000000000001",
+        "bbbbbbbb-0000-0000-0000-000000000002",
+    );
+    let pad = |guid: &str, vib: f32| DeviceCfg {
+        name: "Side Pad".into(),
+        guid: Some(guid.into()),
+        ff_scale: Some((1.0, vib)),
+        ..Default::default()
+    };
+    let mut cfg = vec![pad(a, 0.5), pad(b, 1.5)];
+    cfg[1].axes[0] = Some((Func::Steering, false));
+    assert_eq!(rumble_scale(&cfg, Some(a), "Side Pad"), 0.5);
+    assert_eq!(rumble_scale(&cfg, Some(b), "Side Pad"), 1.5);
+    assert!(!custom_gamepad_axes(&cfg, Some(a), "Side Pad"));
+    assert!(custom_gamepad_axes(&cfg, Some(b), "Side Pad"));
+    assert_eq!(rumble_scale(&cfg, None, "Side Pad"), 1.0);
 }
 
 #[test]
@@ -371,9 +394,9 @@ fn hot_reload_custom_gamepad_layout_owns_analog_controls() {
         ..Default::default()
     }];
     cfg[0].buttons.push(("horn".into(), "0".into()));
-    assert!(!custom_gamepad_axes(&cfg, "Xbox Controller"));
+    assert!(!custom_gamepad_axes(&cfg, None, "Xbox Controller"));
     cfg[0].axes[0] = Some((Func::Steering, false));
-    assert!(custom_gamepad_axes(&cfg, "Xbox Controller"));
+    assert!(custom_gamepad_axes(&cfg, None, "Xbox Controller"));
     let mut axes = vec![(0, 0.2), (1, -0.1)];
     gamepad_triggers(&mut axes, 0.0, 1.0);
     assert_eq!(axes[2..], [(6, -1.0), (7, 1.0)]);

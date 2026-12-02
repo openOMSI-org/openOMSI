@@ -31,6 +31,7 @@ pub fn find_connected_for<'a>(
 }
 
 /// An exact device name wins over a shorter alias elsewhere in the same OMSI file.
+#[cfg(test)]
 pub(crate) fn find_device_cfg<'a>(cfg: &'a [DeviceCfg], name: &str) -> Option<&'a DeviceCfg> {
     find_device_cfg_for(cfg, None, name)
 }
