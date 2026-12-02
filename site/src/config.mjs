@@ -5,10 +5,6 @@ export const REPO = "openOMSI-org/openOMSI";
 export const MAPPER_REPO = "openOMSI-org/openMapper";
 export const PRESENCE = "https://openomsi.savvabestbrother.workers.dev";
 export const DISCORD = "https://discord.gg/openomsi";
-export const DONATE = [
-  { name: "Buy Me a Coffee", url: "https://buymeacoffee.com/usonskyyy" },
-  { name: "Ko-fi", url: "https://ko-fi.com/usonance" },
-];
 export const SITE_URL = "https://openomsi.org";
 
 // A document is split into one page per `##` chapter when it is longer than this (bytes).
