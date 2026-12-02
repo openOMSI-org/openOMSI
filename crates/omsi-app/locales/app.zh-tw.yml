@@ -4560,50 +4560,28 @@
 "12-hour (AM/PM)": "12小時制 (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "撞擊震動"
-"Keep vehicle controls while walking": "Keep vehicle controls while walking"
-
 "Plugin full access": "外掛完整存取"
-
 "Plugin {plugin} asks for full access to this computer and to the game.": "外掛 {plugin} 要求完整存取這台電腦和遊戲。"
-
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "擁有完整存取權的外掛會離開沙盒：它可以讀取和修改你帳戶中的任何檔案、使用網路、執行程式，並變更遊戲中的任何內容。只允許你像信任所安裝程式一樣信任的外掛。"
-
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "允許一次會在遊戲結束前給予完整存取。永遠允許會記住，直到外掛的程式碼改變。拒絕會讓外掛在本次工作階段中留在沙盒裡。"
-
 "Code fingerprint:": "程式碼指紋："
-
 "Full access": "完整存取"
-
 "Code changed since full access was allowed": "允許完整存取後程式碼已變更"
-
 "Full access denied in the last game": "上次遊戲中拒絕了完整存取"
-
 "Asks for full access": "要求完整存取"
-
 "Give {name} full access?": "給予 {name} 完整存取？"
-
 "The access is for the code the game checked last. If the plugin changes, the game asks again.": "存取權針對遊戲最後檢查的程式碼。外掛變更後，遊戲會再次詢問。"
-
 "Allow full access": "允許完整存取"
-
 "{name} has full access": "{name} 擁有完整存取"
-
 "{name} no longer has full access": "{name} 不再擁有完整存取"
-
 "Take full access away": "收回完整存取"
-
 "Start the game once with this plugin: it checks the plugin's code first": "請先用此外掛啟動一次遊戲：遊戲會先檢查外掛的程式碼"
-
 "Full access of plugins no longer here": "已不存在外掛的完整存取"
-
 "Plugins you gave full access to that are not in the plugins folders now. Remove what you no longer need.": "你給予了完整存取但現在不在外掛資料夾中的外掛。刪除不再需要的項目。"
-
 "Open the file": "開啟檔案"
-
 "{name} suggests plugins": "{name} 推薦外掛"
-
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "伺服器推薦 openOMSI 外掛目錄中的這些外掛。它們是選用的：沒有它們也能玩。外掛來自目錄，絕不來自伺服器，並在沙盒中執行。"
-
 "Not in the catalog, so not offered: {list}": "不在目錄中，因此未提供：{list}"
 "Realistic damage": "真實損傷"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "撞擊點周圍的凹陷、車輛擦過處的刮痕、蛛網狀破裂的前擋風玻璃與碎裂脫落的側窗、受損後運轉變差並冒煙的引擎；關閉：車輛不會受損，與 OMSI 2 相同"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"

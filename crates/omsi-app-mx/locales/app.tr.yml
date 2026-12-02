@@ -3291,16 +3291,11 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Çok oyunculu: 120 m ötesinde ve kare hızı 20'nin altındayken diğer otobüsler gövdelerini korur ancak sürücü ve tabelaları gizlenir; 26 FPS üzerinde tamamen geri gelir"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Darbe titreşimi"
-"Keep vehicle controls while walking": "Keep vehicle controls while walking"
-
 "Plugin full access": "Eklentinin tam erişimi"
-
 "Plugin {plugin} asks for full access to this computer and to the game.": "{plugin} eklentisi bu bilgisayara ve oyuna tam erişim istiyor."
-
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Tam erişimle bir eklenti korumalı alandan çıkar: hesabınızdaki her dosyayı okuyup değiştirebilir, ağı kullanabilir, program çalıştırabilir ve oyundaki her şeyi değiştirebilir. Yalnızca kurduğunuz bir program kadar güvendiğiniz eklentilere izin verin."
-
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Bir kez izin ver oyun bitene kadar tam erişim verir. Her zaman izin ver, eklentinin kodu değişene kadar bunu hatırlar. Reddet, eklentiyi bu oturum boyunca korumalı alanda tutar."
-
 "Code fingerprint:": "Kod parmak izi:"
 "Realistic damage": "Gerçekçi hasar"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Darbe noktasının çevresinde göçükler, aracın sürtündüğü yerlerde çizikler, örümcek ağı gibi çatlayan ön camlar ve ufalanıp düşen yan camlar, darbe aldıktan sonra kötü çalışan ve duman çıkaran bir motor; kapalı: araçlar OMSI 2'deki gibi hasar almaz"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"

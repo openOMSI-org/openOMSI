@@ -3400,50 +3400,28 @@
 "12-hour (AM/PM)": "12 гадзін (AM/PM)"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Вібрацыя ад удараў"
-"Keep vehicle controls while walking": "Keep vehicle controls while walking"
-
 "Plugin full access": "Поўны доступ плагіна"
-
 "Plugin {plugin} asks for full access to this computer and to the game.": "Плагін {plugin} запытвае поўны доступ да гэтага камп'ютара і да гульні."
-
 "With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "З поўным доступам плагін выходзіць з пясочніцы: ён можа чытаць і змяняць любыя файлы вашага ўліковага запісу, карыстацца сеткай, запускаць праграмы і змяняць у гульні што заўгодна. Дазваляйце толькі тым плагінам, якім давяраеце гэтак жа, як праграме, што ўсталёўваеце."
-
 "Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Дазволіць адзін раз дае поўны доступ да выхаду з гульні. Дазваляць заўсёды запамінае яго, пакуль код плагіна не зменіцца. Забараніць пакідае плагін у пясочніцы на гэты сеанс."
-
 "Code fingerprint:": "Адбітак кода:"
-
 "Full access": "Поўны доступ"
-
 "Code changed since full access was allowed": "Код змяніўся пасля таго, як поўны доступ быў дазволены"
-
 "Full access denied in the last game": "У мінулай гульні поўны доступ забаронены"
-
 "Asks for full access": "Запытвае поўны доступ"
-
 "Give {name} full access?": "Даць {name} поўны доступ?"
-
 "The access is for the code the game checked last. If the plugin changes, the game asks again.": "Доступ даецца для кода, які гульня праверыла апошнім. Калі плагін зменіцца, гульня спытае зноў."
-
 "Allow full access": "Дазволіць поўны доступ"
-
 "{name} has full access": "{name} мае поўны доступ"
-
 "{name} no longer has full access": "{name} больш не мае поўнага доступу"
-
 "Take full access away": "Адклікаць поўны доступ"
-
 "Start the game once with this plugin: it checks the plugin's code first": "Спачатку запусціце гульню з гэтым плагінам: яна праверыць яго код"
-
 "Full access of plugins no longer here": "Поўны доступ плагінаў, якіх больш няма"
-
 "Plugins you gave full access to that are not in the plugins folders now. Remove what you no longer need.": "Плагіны, якім вы далі поўны доступ, але якіх цяпер няма ў папках плагінаў. Выдаліце тое, што больш не трэба."
-
 "Open the file": "Адкрыць файл"
-
 "{name} suggests plugins": "{name} раіць плагіны"
-
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Сервер раіць гэтыя плагіны з каталога плагінаў openOMSI. Яны неабавязковыя: можна гуляць і без іх. Яны бяруцца з каталога, а не з сервера, і працуюць у пясочніцы."
-
 "Not in the catalog, so not offered: {list}": "Няма ў каталогу, таму не прапануюцца: {list}"
 "Realistic damage": "Рэалістычныя пашкоджанні"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Увагнутасці вакол месца ўдару, драпіны там, дзе машына праехала ўшчыльную да перашкоды, лабавое шкло трэскаецца павуцінай, а бакавое рассыпаецца і выпадае, рухавік пасля ўдару працуе горш і дыміць; выкл.: машыны не пашкоджваюцца, як у OMSI 2"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
