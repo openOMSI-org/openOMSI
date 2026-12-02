@@ -1092,6 +1092,15 @@ impl PluginIo for Io<'_> {
     fn traffic_remove(&mut self, id: u64) -> bool {
         self.app_mut().is_some_and(|a| pbus::traffic_remove(a, id))
     }
+    fn traffic_spawn_on_trip(
+        &mut self,
+        line: &str,
+        tour: &str,
+        trip: usize,
+    ) -> Result<u64, String> {
+        let app = self.app_mut().ok_or("no game")?;
+        pbus::traffic_spawn_on_trip(app, line, tour, trip)
+    }
     fn traffic_clear(&mut self) -> Option<usize> {
         pbus::traffic_clear(self.app_mut()?)
     }
