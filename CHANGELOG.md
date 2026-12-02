@@ -26,10 +26,17 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   comes and goes on the left, the passenger's request, payment and change stay in one panel at
   the right edge, for drivers using head tracking on maps with the ticket machine on that side
   ([#2273](https://github.com/openOMSI-org/openOMSI/issues/2273)).
+- **AI traffic can change lanes to let the player's bus out of a stop**: with `OMSI_AI_YIELD_OUT_CHANGE=1`, a car coming up behind a bus indicating out moves to a free neighbouring lane at once. By default it still stops and lets the bus out, as in OMSI 2
+  ([#3436](https://github.com/openOMSI-org/openOMSI/issues/3436)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
   ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+- **Dedicated servers can share the AI timetable buses' positions** with a live map: `share_ai = 1`
+  in `server.cfg` turns on `GET /buses` on the web port, with line, tour, trip, next stop, delay
+  and position, refreshed every second and with the same CORS header as `GET /players`. It is
+  off by default and tells nothing about players
+  ([#1336](https://github.com/openOMSI-org/openOMSI/issues/1336)).
 
 ### Fixes
 
