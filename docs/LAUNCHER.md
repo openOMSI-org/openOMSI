@@ -613,6 +613,9 @@ started from the command line.
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
 | Corner (`navigator_corner`) | top left, top right, bottom left, bottom right | bottom left |
 
+Bind *Show / hide the route arrows* on the **Controls** page to flip the dynamic arrows without
+opening the Alt menu.
+
 ### Updates, privacy and support
 
 | Setting | What it does | Default |

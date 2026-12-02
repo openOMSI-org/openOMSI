@@ -56,7 +56,6 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
 | Project | What it is |
 | --- | --- |
 | [openOMSI](https://github.com/openOMSI-org/openOMSI) | the game and its launcher (this repository) |
-| [openMapper](https://github.com/openOMSI-org/openMapper) | a simple map editor: draw roads, place objects, shape the ground, drive the map in openOMSI ([docs/MAPPER.md](docs/MAPPER.md)) |
 | [openOMSI Plugins](https://github.com/openOMSI-org/openOMSI-Plugins) | the catalog of reviewed, open source Lua plugins |
 | [Development Tools](https://github.com/openOMSI-org/openOMSI-Development-Tools) | the plugin workbench: projects, API docs, the `.oop` compiler |
 | [Add-ons list](docs/ADDONS.md) | projects others make for openOMSI, shown on the launcher's *Add-ons* page |
@@ -165,7 +164,6 @@ The documentation is on the website, **https://openomsi.org/**, and in [`docs/`]
 | [PBR materials](docs/PBR.md) | normal, roughness, metalness and occlusion maps |
 | [Map packages](docs/MAP_PACKAGE.md) | optional surroundings a map can ship for the navigator and city map |
 | [Plugins](docs/PLUGINS.md) | Lua and WebAssembly plugins, `.oop` files, OMSI plugin DLLs ([API reference](docs/PLUGIN_API.md)) |
-| [openMapper](docs/MAPPER.md) | the map editor: install and five tutorials |
 | [Trams, metros and trains](docs/RAIL.md) | rail vehicles, tracks and stations |
 | [Transport modes](docs/TRANSPORT_MODES.md) | how a vehicle and a map say what kind of transport they are for |
 | [Trolleybuses](docs/TROLLEYBUS.md) | the overhead wire and the poles |

@@ -5,7 +5,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import {
-  DOC_GROUPS, MAPPER_DOCS, MAPPER_GROUP, MAPPER_REPO, REPO, SPLIT_BYTES, SPLIT_CHAPTER_BYTES,
+  DOC_GROUPS, REPO, SPLIT_BYTES, SPLIT_CHAPTER_BYTES,
 } from "./config.mjs";
 import { createMarkdown, firstParagraph, makeSlugger, plainText } from "./md.mjs";
 
@@ -71,14 +71,14 @@ function buildPages(doc, tokens, lines) {
   });
 }
 
-export function loadDocs({ docsDir, mapperText }) {
+export function loadDocs({ docsDir }) {
   const docs = [];
   const byFile = new Map();
   const groups = [];
 
-  const addDoc = (g, meta, src, remote) => {
+  const addDoc = (g, meta, src) => {
     const doc = {
-      file: meta.file, slug: meta.slug || slugOf(meta.file), group: g, remote,
+      file: meta.file, slug: meta.slug || slugOf(meta.file), group: g,
       title: meta.title, summary: meta.summary, bytes: src.length, src,
       url: `/docs/${meta.slug || slugOf(meta.file)}/`, pages: [], anchors: new Map(), headings: [],
     };
@@ -86,29 +86,17 @@ export function loadDocs({ docsDir, mapperText }) {
     return doc;
   };
 
-  for (const g of [...DOC_GROUPS, MAPPER_GROUP]) {
+  for (const g of DOC_GROUPS) {
     const group = { id: g.id, title: g.title, blurb: g.blurb, items: [] };
     groups.push(group);
-    if (g.id === "mapper") {
-      for (const m of MAPPER_DOCS) {
-        const text = mapperText?.[m.file];
-        if (text == null) continue;
-        addDoc(group, m, text, "mapper");
-      }
-      continue;
-    }
     for (const m of g.docs) {
       const p = path.join(docsDir, `${m.file}.md`);
       if (!fs.existsSync(p)) { console.warn(`  ! docs/${m.file}.md is listed but missing`); continue; }
       addDoc(group, m, fs.readFileSync(p, "utf8"));
     }
   }
-  // OPENMAPPER lives in the content group; the editor's own documents follow it in the menu
-  const mapperIdx = groups.findIndex((g) => g.id === "mapper");
-  if (groups[mapperIdx].items.length === 0) groups.splice(mapperIdx, 1);
-
   // a docs/*.md nobody listed is still published (under "Notes"), so no document is lost
-  const known = new Set(docs.filter((d) => !d.remote).map((d) => d.file));
+  const known = new Set(docs.map((d) => d.file));
   const strays = fs.readdirSync(docsDir).filter((f) => f.endsWith(".md")).map((f) => f.slice(0, -3)).filter((f) => !known.has(f));
   if (strays.length) {
     const notes = groups.find((g) => g.id === "notes");
@@ -214,15 +202,6 @@ function makeLinkResolver({ docsDir, byFile }) {
   return (href, env) => {
     const doc = env.doc;
     if (/^(https?:|mailto:|tel:)/i.test(href)) return { href, external: true };
-    // images of openMapper's documents live in its repository
-    if (doc?.remote === "mapper" && !href.startsWith("#")) {
-      const m = href.match(/^(?:\.\/)?([A-Za-z0-9_\-]+)\.md(?:#(.*))?$/);
-      if (m) {
-        const target = byFile.get(m[1]);
-        if (target?.remote === "mapper") return { href: target.url + (m[2] ? "#" + m[2] : "") };
-      }
-      return { href: `https://github.com/${MAPPER_REPO}/blob/main/docs/${href}`, external: true };
-    }
     const [file, anchor] = href.split("#");
     const pageFor = (d, a) => {
       if (!a) return d.url;
