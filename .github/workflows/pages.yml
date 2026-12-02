@@ -39,6 +39,7 @@ jobs:
         run: |
           node --version
           npm ci --no-audit --no-fund
+          node --test src/
           node build.mjs --check
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
