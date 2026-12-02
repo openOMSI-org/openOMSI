@@ -5,6 +5,17 @@ use super::*;
 mod vehicle;
 use vehicle::vehicle_pages;
 
+/// macOS only: the fullscreen picture's own render resolution (#4300).
+fn fullscreen_resolution_row(file: &serde_json::Value) -> Option<(String, String)> {
+    select_row(
+        file,
+        "fullscreen_resolution",
+        "Fullscreen resolution",
+        "At once",
+    )
+    .filter(|_| cfg!(target_os = "macos"))
+}
+
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -115,8 +126,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             "Fullscreen",
             "Switches the window between windowed and fullscreen",
         ),
-        pick("fullscreen_resolution", "Fullscreen resolution", "At once")
-            .filter(|_| cfg!(target_os = "macos")),
+        fullscreen_resolution_row(&file),
         pick("resolution", "Window size", later),
         switch_row(
             app,
