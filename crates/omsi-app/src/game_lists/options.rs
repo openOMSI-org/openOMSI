@@ -5,40 +5,9 @@ use super::*;
 mod environment;
 use environment::option_set_environment;
 
-// Built-in steering profiles. These are gameplay tuning choices, not vehicle-specific
-// factory specifications. Profile 5 is a read-only indication of custom slider values.
-fn tag_preset_value(rb: &omsi_sim::rigid::RigidBody) -> f32 {
-    let Some(tag) = rb.tag_axle_steering else {
-        return 0.0;
-    };
-    let matches = |strength: f32, start: f32, end: f32| {
-        (tag.multiplier - strength).abs() < 0.001
-            && (tag.fade_start_kmh - start).abs() < 0.001
-            && (tag.fade_end_kmh - end).abs() < 0.001
-    };
-    if matches(0.5, 10.0, 30.0) {
-        1.0
-    } else if matches(1.0, 15.0, 40.0) {
-        2.0
-    } else if matches(1.5, 15.0, 40.0) {
-        3.0
-    } else if matches(2.0, 15.0, 40.0) {
-        4.0
-    } else {
-        5.0
-    }
-}
-
-pub(super) fn tag_preset_name(value: f32) -> &'static str {
-    match value.round() as i32 {
-        0 => "Original (off)",
-        1 => "Gentle · 0.5×",
-        2 => "Standard · 1.0×",
-        3 => "Agile · 1.5×",
-        4 => "Tight turns · 2.0×",
-        _ => "Custom",
-    }
-}
+mod tag_axle;
+pub(super) use tag_axle::tag_preset_name;
+use tag_axle::tag_preset_value;
 
 /// The value of the slider setting `verb` (`arg`: the seat's axis).
 pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
@@ -220,6 +189,9 @@ pub(super) fn option_set(
             }
         }
         return None; // Vehicle-local live setting, not a global preference.
+    }
+    if let Some(value) = set_graphics_brightness(app, verb, v) {
+        return Some(value);
     }
     match verb {
         "speed" => {
@@ -578,6 +550,7 @@ fn toggle_head_tracking_invert(
 
 /// The two new graphics sliders, kept separate to avoid growing the already-long
 /// general settings handler past the size budget.
+#[rustfmt::skip]
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
     match verb {
         "brightness" => {
@@ -601,6 +574,7 @@ fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'stati
 
 /// The cab wheel's rotation lock to lock (`cab_wheel_rotation`): the player's bus takes it at
 /// once, the AI buses keep their own wheels.
+#[rustfmt::skip]
 fn set_cab_wheel_rotation(app: &mut App, v: f32) -> (&'static str, String) {
     app.settings.cab_wheel_rotation = crate::settings::cab_wheel_rotation(v);
     if let Some(p) = app.player.as_mut() {
@@ -614,6 +588,7 @@ fn set_cab_wheel_rotation(app: &mut App, v: f32) -> (&'static str, String) {
 }
 
 /// Whether the switch `id` is on (None: `id` is no switch).
+#[rustfmt::skip]
 pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
     if id == "tag_steering" {
         let rb = app.player.as_ref()?.vehicle.rigid.as_ref()?;
@@ -623,6 +598,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
         "passenger_connections" => s.passenger_connections,
+        "passenger_ambient_talk" => s.passenger_ambient_talk,
         "passenger_hailing" => s.passenger_hailing,
         "passenger_mass" => s.passenger_mass,
         "passenger_full_bus_reaction" => s.passenger_full_bus_reaction,
@@ -700,6 +676,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "nav_map_arrows" => s.nav_map_arrows,
         "exact_fare" => s.exact_fare,
         "pax_bad_driving" => s.pax_bad_driving,
+        "pax_bad_driving_alight" => s.pax_bad_driving_alight,
         "pax_stop_numbers_exact" => s.pax_stop_numbers_exact,
         "auto_announce" => s.auto_announce,
         "announce_arrival" => s.announce_arrival,
@@ -769,6 +746,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
 }
 
 /// Switch `id` on or off; the key and value to keep for the next game.
+#[rustfmt::skip]
 pub(super) fn toggle_set(app: &mut App, id: &str, on: bool) -> Option<(&'static str, String)> {
     if id == "tag_steering" {
         if !super::menu_pages::tag_axle_available(app) {
@@ -818,6 +796,13 @@ fn toggle_set_gameplay(
         "passenger_mass" => {
             app.settings.passenger_mass = on;
             Some(("passenger_mass", bit))
+        }
+        "passenger_ambient_talk" => {
+            app.settings.passenger_ambient_talk = on;
+            if let Some(h) = app.session.humans.as_mut() {
+                h.ambient_talk = on;
+            }
+            Some(("passenger_ambient_talk", bit))
         }
         "passenger_hailing" => {
             app.settings.passenger_hailing = on;
@@ -1106,6 +1091,13 @@ fn toggle_set_environment_and_graphics(
         "pax_bad_driving" => {
             app.settings.pax_bad_driving = on;
             Some(("pax_bad_driving", bit))
+        }
+        "pax_bad_driving_alight" => {
+            app.settings.pax_bad_driving_alight = on;
+            if let Some(h) = app.session.humans.as_mut() {
+                h.bad_driving_alight = on;
+            }
+            Some(("pax_bad_driving_alight", bit))
         }
         "pax_stop_numbers_exact" => {
             app.settings.pax_stop_numbers_exact = on;

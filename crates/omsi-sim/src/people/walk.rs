@@ -264,7 +264,7 @@ impl PeopleSim {
         world: &dyn World,
         net: Option<&Network>,
         traffic: Option<&TrafficSim>,
-        cars: &[(DVec2, DVec2, f64)],
+        cars: &[Block],
         remove: &mut Vec<usize>,
     ) -> Want {
         // (the state is looked at in place: it was copied, walk and all, for everybody on
@@ -403,7 +403,7 @@ impl PeopleSim {
         walk: &mut PedWalk,
         net: &Network,
         traffic: Option<&TrafficSim>,
-        cars: &[(DVec2, DVec2, f64)],
+        cars: &[Block],
         dt: f32,
     ) -> Want {
         let mut ped = self.ped.take();
@@ -420,7 +420,7 @@ impl PeopleSim {
         walk: &mut PedWalk,
         net: &Network,
         traffic: Option<&TrafficSim>,
-        cars: &[(DVec2, DVec2, f64)],
+        cars: &[Block],
         dt: f32,
     ) -> Want {
         let pos2 = self.people[i].position.truncate();
@@ -597,7 +597,7 @@ impl PeopleSim {
         net: &Network,
         next: &Leg,
         traffic: Option<&TrafficSim>,
-        cars: &[(DVec2, DVec2, f64)],
+        cars: &[Block],
         pace: f64,
         held: f32,
     ) -> Result<(), &'static str> {
@@ -652,23 +652,30 @@ impl PeopleSim {
             ped.crossings(net, next.lane).to_vec()
         };
         for x in crossings {
-            for (p, v, half) in cars {
-                let rel = x - *p;
+            for car in cars {
+                let rel = x - car.center;
                 let dist = rel.length();
                 if dist > 90.0 {
                     continue;
                 }
-                if dist < half + 1.5 {
+                // A long bus beside the crossing is not a circle with its length as
+                // diameter. Keep orientation and width even while it is stationary.
+                // Otherwise pedestrians wait for that bus while traffic waits for them.
+                let clearance = BODY_OUTSIDE + 0.15;
+                // Cheap conservative bound before the oriented check: far bodies need
+                // no trigonometry. The sum includes both expanded half extents, so it
+                // contains every corner even when the bus is rotated.
+                if dist < car.half.x + car.half.y + 2.0 * clearance && car.near(x, clearance) {
                     return Err("a vehicle stands on the crossing");
                 }
-                let speed = v.length();
+                let speed = car.vel.length();
                 if speed < 0.5 {
                     continue;
                 }
-                let dir = *v / speed;
+                let dir = car.vel / speed;
                 let along = rel.dot(dir);
                 let lateral = rel.perp_dot(dir).abs();
-                if along > -half && lateral < 3.5 && along / speed < t_cross + margin {
+                if along > -car.half.y && lateral < 3.5 && along / speed < t_cross + margin {
                     return Err("waits for a car to pass");
                 }
             }
