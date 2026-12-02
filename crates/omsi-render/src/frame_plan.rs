@@ -360,12 +360,12 @@ pub(crate) fn horizontal_sort_distance(
 }
 
 /// A main-pass draw's pipeline: the kind, whether the shading leaves out the PBR and glass code
-/// (`no_pbr`, only the opaque and alpha-tested kinds), whether back faces are culled, and
+/// (`no_pbr`, not for the depth-only surface kind), whether back faces are culled, and
 /// whether the raster depth bias applies (`[matl_Zbias]` and no-depth-check decals). The
 /// opaque and alpha-tested draws are batched in this order (kinds 0 and 1 first).
 pub(crate) fn pipe_code(kind: u8, no_pbr: bool, cull: bool, surface: bool) -> u8 {
     debug_assert!(kind < PIPE_KINDS);
-    debug_assert!(!no_pbr || kind <= PIPE_ALPHA_TEST);
+    debug_assert!(!no_pbr || kind != PIPE_SURFACE_DEPTH);
     kind * 8 + (no_pbr as u8) * PIPE_PLAIN + (cull as u8) * 2 + surface as u8
 }
 
@@ -376,10 +376,11 @@ pub(crate) fn pipe_kind(pipe: u8) -> u8 {
     pipe / 8
 }
 
-/// Whether the draw takes the shading without the PBR and glass code: only a cut-out or opaque
-/// material with no PBR data and no glass, for which the full shader gives the same picture.
+/// Whether the draw takes the shading without the PBR and glass code: a material with no PBR
+/// data and no glass, for which the full shader gives the same picture (blended ones too: most
+/// of a night's blended draws are plain, and the full shader's registers cost them waves).
 pub(crate) fn plain_material(kind: u8, material: &Material) -> bool {
-    kind <= PIPE_ALPHA_TEST && !material.uniform.is_rich()
+    kind != PIPE_SURFACE_DEPTH && !material.uniform.is_rich()
 }
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).

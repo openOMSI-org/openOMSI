@@ -230,10 +230,11 @@ impl SceneBase {
 
     /// Whether the pipeline at `index` is compiled with its own shader: a slot without the PBR
     /// code (see `pipe_code`) only where `plain` (the entry point shades with 09_vanilla.wgsl
-    /// alone) and the kind is opaque or alpha-tested; the other such slots share their twin.
+    /// alone) and the kind shades (not the depth-only surface kind); the other such slots share
+    /// their twin.
     pub(crate) fn compiled_at(index: usize, plain: bool) -> bool {
         let pipe = index as u8;
-        pipe & PIPE_PLAIN == 0 || (plain && pipe_kind(pipe) <= PIPE_ALPHA_TEST)
+        pipe & PIPE_PLAIN == 0 || (plain && pipe_kind(pipe) != PIPE_SURFACE_DEPTH)
     }
 
     /// The ground albedo pass's pipelines (`fs_ground`): the terrain's opaque base (0 to 3:

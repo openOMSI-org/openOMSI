@@ -972,12 +972,12 @@ fn surface_depth_coverage_excludes_glass_and_terrain_masks() {
 
 #[test]
 fn pipeline_codes_cover_the_table() {
-    // every kind x culling x depth bias has its own code (and one without the PBR code for the
-    // opaque and alpha-tested kinds), and those sort before the blended ones
+    // every kind x culling x depth bias has its own code (and one without the PBR and glass code
+    // but for the depth-only surface kind), and the opaque ones sort before the blended ones
     let mut seen = std::collections::HashSet::new();
     for kind in 0..PIPE_KINDS {
         for no_pbr in [false, true] {
-            if no_pbr && kind > PIPE_ALPHA_TEST {
+            if no_pbr && kind == PIPE_SURFACE_DEPTH {
                 continue;
             }
             for cull in [false, true] {
@@ -994,7 +994,7 @@ fn pipeline_codes_cover_the_table() {
             }
         }
     }
-    assert_eq!(seen.len(), PIPE_KINDS as usize * 4 + 2 * 4);
+    assert_eq!(seen.len(), PIPE_KINDS as usize * 8 - 4);
     assert_eq!(pipe_code(PIPE_OPAQUE, false, false, false), 0);
     assert!(
         pipe_code(PIPE_ALPHA_TEST, true, true, true)
