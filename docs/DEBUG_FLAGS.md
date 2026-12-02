@@ -166,7 +166,6 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.md) and
 [Weather and seasons](WEATHER.md) for the features themselves.
 
-| `OMSI_STEAM_TRACE` | flag | Print Steam networking packets to stderr. |
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_LAN_IP` | `a.b.c.d[,e.f.g.h]` | LAN addresses to offer first, when the detection gets them wrong. |
@@ -295,6 +294,7 @@ files, or show a debug view.
 | `OMSI_FRAME_ORDER` | flag | Log the window's frame and the offscreen run's step as their ordered stages (phase, what each reads and writes, its profile key), once at start. |
 | `OMSI_GROUND_LANES` | flag | Along every street lane, every metre, how far the ground lies over or under the lane. |
 | `OMSI_LIST_ALIGNED` | flag | Log the splines aligned to the terrain. |
+| `OMSI_STEAM_TRACE` | flag | Print the packets of the Steam connection to stderr (the launcher's OMSI 2 download from your Steam account). |
 | `OMSI_TRACE_VARS` | text | a,b,$c: the listed variables every half second of the run. |
 | `OMSI_WATCH_VARS` | text | a,b: log every change of these variables of the player's bus. |
 | `OMSI_WHEEL_TRACE` | flag | Log the deepest a drawn tyre goes into the road, once a second. |
@@ -482,6 +482,7 @@ that `key V` opened).
 | `OMSI_FAKE_GPU_ERROR` | `open`, `open-panic`, `pipeline`, `lost-build`, `build`, `lost`, `frame` or `mesh` | Simulate this GPU error. Only in builds with the renderer's `test-hooks` feature (on by default). |
 | `OMSI_GUARD_FORCE` | flag | The start guard also watches a development build (one run from a cargo target folder). |
 | `OMSI_GUARD_TEST_BREAK` | flag | With it, a file guard-test-break beside the program (panic, exit, hang or nothing) breaks this start before its first frames on purpose (scripts/guard-e2e.sh). |
+| `OMSI_GUARD_DIALOG_ANSWER` | text | With OMSI_GUARD_DIALOG_FILE: yes answers the start guard's questions with Yes (scripts/guard-e2e.sh). |
 | `OMSI_GUARD_DIALOG_FILE` | text | The start guard writes the messages it would show the player into this file instead (scripts/guard-e2e.sh). |
 | `OMSI_UI_PREVIEW` | default `target/ui-preview.png` | Plugin UI preview test: the picture's path. |
 
