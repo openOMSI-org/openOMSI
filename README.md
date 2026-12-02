@@ -239,8 +239,9 @@ openOMSI is released under the [GNU Affero General Public License, version 3 onl
 The launcher's bus preview encodes its pictures with
 [jpeg-encoder](https://crates.io/crates/jpeg-encoder): this software is based in part on the
 work of the Independent JPEG Group.
-The openOMSI name and original project logos are marks of `usonskyyyy`, who created
-the original codebase; see [TRADEMARKS.md](TRADEMARKS.md). The official organization is
+The original openOMSI codebase was created by `usonskyyyy`. For historical attribution,
+project identity and use of the name and logos, see [TRADEMARKS.md](TRADEMARKS.md).
+The official organization is
 [openOMSI.org (`openOMSI-org`)](https://github.com/openOMSI-org).
 OMSI and OMSI 2 are trademarks of their
 respective owners. openOMSI is an independent project and is not affiliated with them.
