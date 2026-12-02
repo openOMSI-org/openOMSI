@@ -219,6 +219,35 @@ openOMSI/
 Issues and pull requests are welcome - see [CONTRIBUTING.md](CONTRIBUTING.md); how the project is
 run, reviewed and released is in [GOVERNANCE.md](GOVERNANCE.md).
 
+## Support openOMSI
+
+openOMSI is an open-source community project. If you enjoy the project and would like
+to support the people developing and maintaining it, you can optionally buy one of
+our lead developers a coffee.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://github.com/isaacsa2"><img src="https://github.com/isaacsa2.png?size=128" width="80" alt="isaacsa2"></a><br>
+      <strong><a href="https://github.com/isaacsa2">Isaac</a></strong><br>
+      Lead Developer · Organization Owner<br><br>
+      <a href="https://buymeacoffee.com/isaacsa2"><img alt="Buy Isaac a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black"></a>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://github.com/thibautgnt"><img src="https://github.com/thibautgnt.png?size=128" width="80" alt="thibautgnt"></a><br>
+      <strong><a href="https://github.com/thibautgnt">Thibaut</a></strong><br>
+      Lead Developer<br><br>
+      <a href="https://buymeacoffee.com/thibautgenet"><img alt="Buy Thibaut a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black"></a>
+    </td>
+  </tr>
+</table>
+
+**Support is entirely optional.** These links support the individual developers,
+not a shared project fund. Donations do not unlock features, grant privileges,
+or affect access to openOMSI. Reporting bugs, testing builds, translating and
+contributing code are equally welcome ways to help. Thank you to everyone who
+contributes to the project!
+
 ## Help and community
 
 Questions, screenshots and mods are on [Discord](https://discord.gg/openomsi). Report bugs and request features through [GitHub Issues](https://github.com/openOMSI-org/openOMSI/issues).
