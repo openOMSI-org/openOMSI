@@ -452,6 +452,19 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
     match kind {
         ListKind::ControllerDevices(tab) => match (*tab).min(COMMON_TABS.len() - 1) {
             0 => {
+                let (profiles, active) = omsi_launcher_lib::input_profiles::names_and_active();
+                if !profiles.is_empty() {
+                    out.push((
+                        crate::game_lists::row(
+                            "Controls profile",
+                            'o',
+                            active.as_deref().unwrap_or("-"),
+                            "Click or Left / Right: switch to another profile of keys and controllers at once (profiles are made on the launcher's Controls page)",
+                            None,
+                        ),
+                        "controls_profile".into(),
+                    ));
+                }
                 out.push(crate::game_lists::button(
                     "Reload saved controllers",
                     "Reload",
@@ -853,12 +866,61 @@ fn save(app: &mut App, devices: Vec<DeviceCfg>) {
     }
 }
 
+/// The controls profile row: one click (or Right) takes the next profile, Left the previous
+/// one; the keys and the controllers' mappings are read again at once.
+fn switch_profile(app: &mut App, mv: Move) {
+    let (names, active) = omsi_launcher_lib::input_profiles::names_and_active();
+    if names.is_empty() {
+        app.service_msg = Some((
+            "No controls profiles yet: make them on the launcher's Controls page".into(),
+            5.0,
+        ));
+        return;
+    }
+    let n = names.len();
+    let now = active
+        .as_deref()
+        .and_then(|a| names.iter().position(|x| x == a));
+    let to = match (now, mv) {
+        (None, _) => 0,
+        (Some(i), Move::Dec) => (i + n - 1) % n,
+        (Some(i), _) => (i + 1) % n,
+    };
+    let name = names[to].clone();
+    if let Err(e) = omsi_launcher_lib::input_profiles::switch_from_game(&name) {
+        app.service_msg = Some((format!("Controls profile not switched ({e})"), 6.0));
+        return;
+    }
+    match crate::controllers::read_cfg_checked(&app.args.root) {
+        Ok(devices) => {
+            if let Some(c) = app.input.controllers.as_mut() {
+                c.install_cfg(devices);
+            }
+            app.input.last_ctl_steer = None;
+        }
+        Err(e) => {
+            app.service_msg = Some((
+                format!("Controls profile {name}: the controllers were not reloaded ({e})"),
+                6.0,
+            ));
+            app.reload_keyboard_cfg();
+            return;
+        }
+    }
+    app.reload_keyboard_cfg();
+    app.service_msg = Some((format!("Controls profile: {name}"), 3.0));
+}
+
 pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Option<ListKind> {
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
     if action == "back" {
         return parent(kind);
     }
     if let ListKind::ControllerDevices(_) = kind {
+        if verb == "controls_profile" {
+            switch_profile(app, mv);
+            return Some(kind.clone());
+        }
         if verb == "pad_type" {
             let to = step(
                 PAD_TYPES
