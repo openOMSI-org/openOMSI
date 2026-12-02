@@ -90,7 +90,7 @@ struct Enhanced {
     // which bodies' boxes reach each cell of a grid over them (vehicle_dirt.rs `DirtGrid`):
     // xy its corner, z the cell's side, w the cells a side; two 32-bit masks a cell
     dirt_grid: vec4<f32>,
-    dirt_cells: array<vec4<u32>, 512>,
+    dirt_cells: array<vec4<u32>, 128>,
 };
 @group(0) @binding(11) var<uniform> enh: Enhanced;
 @group(0) @binding(13) var s_lin: sampler;
