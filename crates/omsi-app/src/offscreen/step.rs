@@ -226,6 +226,10 @@ impl Offscreen<'_> {
                     parse_time(&args.time) + *srv_clock + srv_admin.shift,
                     srv_weather_name.as_str(),
                 );
+                // where the AI timetable buses are, for GET /buses when share_ai is on
+                if let (Some(s), Some(t)) = (schedule.as_ref(), traffic.as_ref()) {
+                    omsi_lan::gateway::update_server_ai_buses(&s.ai_bus_rows(&t.sim));
+                }
                 // the shared world, counted for GET /status
                 let (cars, buses, dormant, parked) =
                     traffic.as_ref().map(|t| t.counts()).unwrap_or_default();
