@@ -457,12 +457,42 @@ impl App {
             if nav.screen_wants_history() {
                 nav.set_completed_stops(self.session.duty.as_ref());
             }
+            // a charter trip: the way to the pick-up, then to the destination
+            let charter = self
+                .session
+                .charter
+                .as_mut()
+                .and_then(|c| c.nav_target().map(|t| (t, c)));
+            let charter_led = charter.is_some();
+            if let (Some(((key, to), c)), Some(bus)) = (charter, p) {
+                let generation = match nav.map_net() {
+                    Some(_) => nav.global_version + (1 << 40),
+                    None => self.session.traffic.as_ref().map_or(0, |t| t.lanes_generation),
+                };
+                c.nav_retry -= dt;
+                if nav.wants_route(key, generation) && c.nav_retry <= 0.0 {
+                    c.nav_retry = 2.0;
+                    let net = nav
+                        .map_net()
+                        .or(self.session.traffic.as_ref().map(|t| &t.sim.net));
+                    let found = net.and_then(|net| {
+                        crate::charter::route(net, bus.vehicle.position, bus.vehicle.heading, to)
+                    });
+                    if let Some((lanes, m)) = found {
+                        if key == "charter:dest" {
+                            c.route_m = Some(m);
+                        }
+                        nav.set_route(key, lanes, true, generation);
+                    }
+                }
+            }
             match (
                 trip,
                 self.session.schedule.as_ref(),
                 self.session.traffic.as_ref(),
                 self.world.as_ref(),
             ) {
+                _ if charter_led => {}
                 (Some((key, name)), Some(sch), _, _) if nav.map_net().is_some() => {
                     if nav.wants_route(&key, 0) {
                         let lanes = sch.trip_route_in(nav.map_net().unwrap(), &name);

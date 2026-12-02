@@ -12,6 +12,7 @@ export const CHOICE_DEFAULTS = {
   time: 9 * 60, start_trip: null, date: '1989-05-30',
   season: 'auto', phase: 'mid', own_date: null,
   weather: '', traffic: 30, passengers: true, schedule: true, autostart: false, comfortable_cabin_on_start: false, on_foot: false,
+  charter: false, charter_from: null, charter_to: null, charter_size: 20,
   lan_mode: 'off', lan_addr: '', lan_ws_fallback: null, session_buses: '', version: 2,
 };
 
@@ -572,6 +573,18 @@ export function pickedTrip() {
   return line === c.line && tour === c.tour ? index : null;
 }
 
+/** The charter trip of a free drive as the game is started with it, or null. */
+export function charterOf(c) {
+  if (!c.free || !c.charter || !c.charter_from?.at || !c.charter_to?.at) return null;
+  return {
+    from: c.charter_from.at,
+    from_name: c.charter_from.name || '',
+    to: c.charter_to.at,
+    to_name: c.charter_to.name || '',
+    size: Math.max(1, Math.min(200, Math.round(Number(c.charter_size) || 20))),
+  };
+}
+
 /** What the game is started with. */
 export async function duty(extra = {}) {
   const c = S.choice;
@@ -614,6 +627,7 @@ export async function duty(extra = {}) {
     tutorial: null,
     situation: null,
     depot: depotBusOf(c)?.id || null,
+    charter: charterOf(c),
     ...extra,
   };
 }

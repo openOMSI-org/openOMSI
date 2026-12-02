@@ -260,6 +260,7 @@ impl frame_stages::Host<WindowStage> for WindowFrame<'_> {
             Duty => {
                 if once_a_frame {
                     app.frame_duty(frame_step());
+                    app.frame_charter(frame_step());
                 }
             }
             Integrations => app.frame_integrations(el, dt()),

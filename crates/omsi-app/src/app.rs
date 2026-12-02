@@ -698,6 +698,9 @@ impl App {
         mut scene: &mut Scene,
     ) {
         report_missing_content(&w, &mut self.service_msg);
+        if self.session.charter.is_none() {
+            self.session.charter = crate::charter::Charter::from_args(&self.args);
+        }
         {
             {
                 // (once more when it fails: a file read while the start was still reading

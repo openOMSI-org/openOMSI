@@ -7,6 +7,7 @@ import { tourId, choose, curMap, curLine, curTour, pickedTrip, mapName, duty, bu
 import { call } from '../api.js';
 import { RouteMap } from '../routemap.js';
 import { MapPicker } from './map-picker.js';
+import { CharterCard } from './charter.js';
 import { hms, mapPicture, depotRun, tripAt, lineMatches, findTours, tourRoute, chooseLine, chooseTour, pickTrip, Notes, tripLength, tripTime, TripEnds, entryName } from './drive.js';
 
 export function MapRow() {
@@ -186,6 +187,7 @@ export function DutyStep() {
     ${m && c.lan_mode !== 'join' && html`<${Notes} kind="map" file=${m.file} />`}
     <${Segmented} full value=${c.free ? 'free' : 'line'} options=${[['line', 'Timetable'], ['free', 'Free drive']]} onChange=${(v) => choose({ free: v === 'free' })} />
     ${body}
+    ${c.free && html`<${CharterCard} />`}
     ${m && html`<${Field} label="Start at"><${Select} value=${c.entry} options=${entries} onChange=${(v) => choose({ entry: Number(v) })} /></${Field}>`}
     <${CommandLine} />`;
 }

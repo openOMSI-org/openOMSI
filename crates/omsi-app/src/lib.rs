@@ -14,6 +14,8 @@
 mod admin;
 mod admin_panel;
 mod auto_announce;
+/// A charter trip on a free drive (`--charter-from` / `--charter-to`).
+mod charter;
 mod player_list;
 mod voice_chat;
 use omsi_platform::discord;
@@ -807,6 +809,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             humans: None,
             duty: None,
             duty_places: false,
+            charter: None,
             rain,
             cabin_air,
             spray,

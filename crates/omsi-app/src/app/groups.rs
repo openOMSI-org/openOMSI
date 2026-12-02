@@ -600,6 +600,8 @@ pub(crate) struct SessionState {
     pub(crate) duty: Option<schedule::PlayerDuty>,
     /// The duty was told the places of the stops beyond the loaded tiles.
     pub(crate) duty_places: bool,
+    /// The charter trip of a free drive, while there is one (see `charter`).
+    pub(crate) charter: Option<crate::charter::Charter>,
     pub(crate) rain: rain::Rain,
     /// The player's bus's cabin air and the condensation on its glass.
     pub(crate) cabin_air: crate::condensation::CabinAir,

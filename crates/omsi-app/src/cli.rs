@@ -75,6 +75,14 @@ pub(crate) struct Args {
     /// from the game menu, or a placed one taken over at its driver's door (G).
     #[arg(long)]
     pub(crate) on_foot: bool,
+    /// A charter trip on a free drive: where the group waits, `x;y;name` (world metres and
+    /// the place's name), and where it goes (`--charter-to`), with how many travel.
+    #[arg(long = "charter-from")]
+    pub(crate) charter_from: Option<String>,
+    #[arg(long = "charter-to")]
+    pub(crate) charter_to: Option<String>,
+    #[arg(long = "charter-size")]
+    pub(crate) charter_size: Option<u32>,
     /// Control preset: `simple` (W/S/A/D and Up/Down drive, Left/Right switch the interior
     /// camera as in OMSI; the default), `wasd`,
     /// `arrows` (leaves W, S and D to the jobs `Inputs/keyboard.cfg` gives them - wipers,

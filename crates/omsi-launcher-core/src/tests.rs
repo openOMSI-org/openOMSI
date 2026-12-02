@@ -1348,3 +1348,37 @@ fn the_maps_own_passenger_numbers_reach_the_world_through_the_settings_file() {
         );
     }
 }
+
+#[test]
+fn a_charter_on_a_free_drive_reaches_the_game_and_none_on_a_duty() {
+    let d = Duty {
+        map: "maps/x/global.cfg".into(),
+        bus: "Vehicles/x.bus".into(),
+        time: "09:00".into(),
+        charter: Some(Charter {
+            from: [1200.04, -35.5],
+            from_name: "Rathaus".into(),
+            to: [80.0, 400.0],
+            to_name: String::new(),
+            size: 0,
+        }),
+        ..Default::default()
+    };
+    let a = duty_args_for_root(&d, Path::new("test-omsi")).unwrap();
+    let at = |k: &str| a.iter().position(|x| x == k).map(|i| a[i + 1].clone());
+    assert_eq!(
+        at("--charter-from").as_deref(),
+        Some("1200.0;-35.5;Rathaus")
+    );
+    assert_eq!(
+        at("--charter-to").as_deref(),
+        Some("80.0;400.0;Destination")
+    );
+    assert_eq!(at("--charter-size").as_deref(), Some("1"));
+    let duty = Duty {
+        line: Some("14".into()),
+        ..d
+    };
+    let a = duty_args_for_root(&duty, Path::new("test-omsi")).unwrap();
+    assert!(!a.iter().any(|x| x == "--charter-from"));
+}
