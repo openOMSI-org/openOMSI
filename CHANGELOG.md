@@ -125,6 +125,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Cruise control's key can be chosen in the launcher**: the Controls page now lists
+  `cruise_control` under *The game*, so a player who needs Num0 for something else can give it
+  another key (or bind a controller button) without editing `keyboard.cfg` by hand. Until then
+  Num0 still works, and buses that use Num0 themselves keep it
+  ([#4344](https://github.com/openOMSI-org/openOMSI/issues/4344)).
 - **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
   with its total triangles, the `.o3d` with the most triangles, the one with the most materials
   and the largest texture file, so a modder can see which asset to work on first
