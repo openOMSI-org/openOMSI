@@ -8,6 +8,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Opt-in rain reflections for pathless roads and painted asphalt**: `[wet]` in a `.sli` or a texture sidecar gives a sealed surface the same wet sheen and puddles as a pathed road; a paint layer's brush mask weights the film where it opted in, while existing `[moisture]` paint keeps its former film and soil, grass and gravel stay matte
+  ([#4323](https://github.com/openOMSI-org/openOMSI/issues/4323)).
 - **Realistic damage**: a vehicle that runs into something now crumples round the blow
   (every panel it reaches by the same amount, so the seams stay closed), is scratched where it
   slid along a wall or another vehicle, and its glass breaks as real glass does: the windscreen
@@ -26,6 +28,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   Display settings. The 3D view keeps the window's own aspect and the HUD stays edge to edge,
   as in OMSI 2; the new desktop-only `hud_safe_area` option centres it in a 16:9 area
   ([#3322](https://github.com/openOMSI-org/openOMSI/issues/3322)).
+- **Plugins can read the host's session details in a LAN game**: `omsi.lan.session()` gives the host's name, map, date, clock, weather and season as announced on joining, so an RP launcher can show the server it is connected to. It is read only and needs the `lan` permission
+  ([#2536](https://github.com/openOMSI-org/openOMSI/issues/2536)).
 - **AI traffic can change lanes to let the player's bus out of a stop**: with `OMSI_AI_YIELD_OUT_CHANGE=1`, a car coming up behind a bus indicating out moves to a free neighbouring lane at once. By default it still stops and lets the bus out, as in OMSI 2
   ([#3436](https://github.com/openOMSI-org/openOMSI/issues/3436)).
 - **Map makers can set how late a bus may be before passengers complain about punctuality**:
@@ -125,10 +129,19 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Cruise control's key can be chosen in the launcher**: the Controls page now lists
+  `cruise_control` under *The game*, so a player who needs Num0 for something else can give it
+  another key (or bind a controller button) without editing `keyboard.cfg` by hand. Until then
+  Num0 still works, and buses that use Num0 themselves keep it
+  ([#4344](https://github.com/openOMSI-org/openOMSI/issues/4344)).
 - **Model test shows what makes content heavy**: a bus, scenery object, human or mesh is checked
   with its total triangles, the `.o3d` with the most triangles, the one with the most materials
   and the largest texture file, so a modder can see which asset to work on first
   ([#2710](https://github.com/openOMSI-org/openOMSI/issues/2710)).
+- **A key can show and hide the route arrows**: bind *Show / hide the route arrows* in the
+  launcher and press it to flip the dynamic arrows without opening the Alt quick menu; the map
+  arrows stay as they are and the setting is saved as before
+  ([#3118](https://github.com/openOMSI-org/openOMSI/issues/3118)).
 
 ## 0.3.59 - 2026-11-26
 
