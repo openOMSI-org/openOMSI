@@ -584,6 +584,7 @@ comparing the two.
 | --- | --- | --- |
 | `OMSI_AI_MODEL_LOCK` | flag | AI cars steer no further than their model's own steering lock (no 60 degree allowance for tight turns). |
 | `OMSI_AI_WAY_ONLY` | flag | AI vehicles stand on their way with the plain ground sampler, as before (A/B). |
+| `OMSI_AI_YIELD_OUT_CHANGE` | flag | AI cars change to a free neighbouring lane at once when the player's bus indicates out of a stop; off: they stop and let it out (A/B). |
 | `OMSI_CROSSING_DEFORM` | flag | Apply the crossings' ground deformation again (A/B; Omsi.exe does not). |
 | `OMSI_DEBUG_RAIL` | flag | Log a rail vehicle's speed, requested drive and brake, and adhesion, twice a second. |
 | `OMSI_HEIGHTPROFILE_GROUND` | flag | The wheels stand on the splines' [heightprofile]s again (A/B). |
