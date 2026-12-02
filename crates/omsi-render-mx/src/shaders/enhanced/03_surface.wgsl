@@ -290,6 +290,68 @@ fn emission_light(buv: vec2<f32>, base: vec3<f32>, slot: f32, pre: f32) -> vec3<
 // (and how wet the dirt that `road_dirt` found is, 0..1, and how rough: `dirt_rough`)
 var<private> dirt_wet: f32;
 var<private> dirt_rough: f32;
+
+// Whether the point `p` (a vehicle's model frame) lies on the triangle a b c: within a few
+// centimetres of its plane (the glass under a blade's straight rubber curves a little) and
+// inside its edges.
+fn on_swept(p: vec3<f32>, a: vec3<f32>, b: vec3<f32>, c: vec3<f32>) -> bool {
+    let n = cross(b - a, c - a);
+    let nn = dot(n, n);
+    if (nn < 1e-8) {
+        return false;
+    }
+    if (abs(dot(p - a, n)) > 0.06 * sqrt(nn)) {
+        return false;
+    }
+    let u = dot(cross(c - b, p - b), n) / nn;
+    let v = dot(cross(a - c, p - c), n) / nn;
+    return min(u, min(v, 1.0 - u - v)) > -0.003;
+}
+
+// How much of the road dirt at `p` (a vehicle's model frame) its wipers have wiped off
+// (0..1): `n` fields from the `first` (`enh.wipe`, vehicle_dirt.rs `WiperField`), each the
+// blade at places along its travel, the glass between two of them swept.
+fn wiped_off(first: i32, n: i32, p: vec3<f32>) -> f32 {
+    var off = 0.0;
+    for (var k = 0; k < min(n, 3); k = k + 1) {
+        let b = (first + k) * 22;
+        if (b < 0 || b + 22 > 176) {
+            break;
+        }
+        let s = enh.wipe[b];
+        if (distance(p, s.xyz) > s.w) {
+            continue;
+        }
+        let h = enh.wipe[b + 1];
+        let places = min(i32(h.x + 0.5), 10);
+        for (var j = 0; j + 1 < places; j = j + 1) {
+            let a0 = enh.wipe[b + 2 + 2 * j].xyz;
+            let b0 = enh.wipe[b + 3 + 2 * j].xyz;
+            let a1 = enh.wipe[b + 4 + 2 * j].xyz;
+            let b1 = enh.wipe[b + 5 + 2 * j].xyz;
+            if (on_swept(p, a0, b0, b1) || on_swept(p, a0, b1, a1)) {
+                off = max(off, clamp(h.y, 0.0, 1.0));
+                break;
+            }
+        }
+    }
+    return off;
+}
+
+// How far a vehicle's surface `depth` metres in from a side or an end of its box faces out of
+// it (`out`: its normal's share along the way out there), 0..1. Soft at the skin: an inset
+// door or a rounded edge facing a little away takes nearly as much, without a seam where one
+// mesh meets the next. Deeper in only what faces out takes it: the saloon's floor, its seats
+// and the pillars beside the wall stand across the side and took the dirt too (#4536).
+fn facing_out(out: f32, depth: f32) -> f32 {
+    return mix(smoothstep(-0.3, 0.2, out), smoothstep(0.25, 0.6, out), smoothstep(0.02, 0.1, depth));
+}
+
+// The index of the lowest bit set in `m` (not 0): its power of two is exact in an f32.
+fn lowest_bit(m: u32) -> i32 {
+    return i32(floor(log2(f32(m & (~m + 1u))) + 0.5));
+}
+
 fn road_dirt(world: vec3<f32>, n: vec3<f32>, pane: bool) -> vec4<f32> {
     return road_dirt_of(world, n, pane, 64);
 }
@@ -305,7 +367,33 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
     let rain_now = clamp(enh.dirt_n.y, 0.0, 1.0);
     let snow_now = clamp(enh.dirt_n.z, 0.0, 1.0);
     let frost = clamp(enh.dirt_n.w, 0.0, 1.0);
-    for (var i = 0; i < count; i = i + 1) {
+    // (only the bodies whose box reaches the point's cell of the frame's grid, in the order
+    // of the list: vehicle_dirt.rs `DirtGrid`)
+    let g = enh.dirt_grid;
+    let cells = i32(g.w + 0.5);
+    let cell = vec2<i32>(floor((world.xy - g.xy) / max(g.z, 1e-3)));
+    if (cells < 1 || any(cell < vec2<i32>(0)) || any(cell >= vec2<i32>(cells))) {
+        return vec4<f32>(0.0);
+    }
+    let at = cell.y * cells + cell.x;
+    let words = enh.dirt_cells[at / 2];
+    var mask = select(words.xy, words.zw, (at & 1) == 1);
+    loop {
+        // (the lowest bit set, by the exponent of its power of two: countTrailingZeros is
+        // GLSL's findLSB, which ANGLE's GLSL ES 3.0 lacks - the pipelines failed there)
+        var i = 0;
+        if (mask.x != 0u) {
+            i = lowest_bit(mask.x);
+            mask.x = mask.x & (mask.x - 1u);
+        } else if (mask.y != 0u) {
+            i = 32 + lowest_bit(mask.y);
+            mask.y = mask.y & (mask.y - 1u);
+        } else {
+            break;
+        }
+        if (i >= count) {
+            continue;
+        }
         let b = i * 8;
         let o = enh.dirt[b];
         let r = enh.dirt[b + 1];
@@ -329,10 +417,8 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         }
         let to_side = min(p.x - lo.x, hi.x - p.x);
         let to_end = min(p.y - lo.y, hi.y - p.y);
-        // (soft: an inset door or a rounded edge facing a little away takes nearly as much,
-        // without a seam where one mesh meets the next)
-        let on_side = smoothstep(0.65, 0.2, to_side) * smoothstep(-0.3, 0.2, side_out);
-        let on_end = smoothstep(0.7, 0.25, to_end) * smoothstep(-0.3, 0.2, end_out);
+        let on_side = smoothstep(0.65, 0.2, to_side) * facing_out(side_out, to_side);
+        let on_end = smoothstep(0.7, 0.25, to_end) * facing_out(end_out, to_end);
         let on_roof = smoothstep(0.35, 0.1, hi.z - p.z) * smoothstep(0.6, 0.9, ln.z);
         let outside = max(on_side, on_end);
         // (not this one's outside: the next box may hold the point too - an articulated
@@ -437,6 +523,10 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         if (pane) {
             cover = min(c * 0.55 + clump * 0.4, 0.7) * (1.0 - 0.6 * channel);
             col = mix(col, vec3<f32>(0.30, 0.28, 0.25), 0.3 * (1.0 - wet));
+        }
+        // the glass the wipers have swept: wiped off there, as much as they cleared
+        if (kind.w > 0.5) {
+            cover = cover * (1.0 - wiped_off(i32(kind.z + 0.5), i32(kind.w + 0.5), p));
         }
         // wet dirt glossy, dry dust and salt chalk-matt, frozen slush a little icy
         dirt_rough = mix(mix(0.85, 0.97, max(dusty, salt)), 0.32, wet) - 0.2 * frozen;

@@ -1047,8 +1047,11 @@ impl Renderer {
                 [beam.clamp(0.0, 1.0), 1.0, 0.0, 0.0]
             },
             rt_ext: [0.0; 4],
-            dirt_n: dirt.0,
-            dirt: dirt.1,
+            dirt_n: dirt.n,
+            dirt: dirt.rows,
+            wipe: dirt.wipe,
+            dirt_grid: dirt.grid.at,
+            dirt_cells: dirt.grid.cells,
             moon_light: st
                 .moon_light
                 .extend(if lighting.casts_moon_shadows() {

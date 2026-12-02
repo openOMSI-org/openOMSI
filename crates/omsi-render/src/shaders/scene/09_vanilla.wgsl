@@ -255,8 +255,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // the D3D material's own highlight (specular colour and power of the o3d file or a
     // [matl_allcolor]), lit at the vertices (see `vertex_specular`) and added after the
     // texture as D3D's specular is; the sun's not in its shadow
-    // (a PBR surface has its own highlights, below, in place of the vertex specular; the
-    // road dirt takes the shine off what it covers)
+    // (a PBR surface has its own highlights, below, in place of the vertex specular)
     let specular = select(in.spec_sun * shadow + in.spec_sky, vec3<f32>(0.0), pbr_lit) * dirt_shine;
     if (classic) {
         // D3D adds its vertex specular after the encoded texture stages. Adding
@@ -300,6 +299,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // [matl_envmap] sphere map), added in linear light: GGX, as Enhanced reflects them
         // (`plain_pbr_specular`). It takes the place of the D3D highlight and the environment
         // stage below.
+        // (the road dirt takes the shine off it as off the D3D highlight: `dirt_shine`)
         lit = lit + plain_pbr_specular(in, n, geo_n, v_eye, f0, pbr_rough, pbr_nv, shadow, ao, map_lamps) * dirt_shine;
     }
     if (material.params2.y > 0.0 && !pbr_lit) {

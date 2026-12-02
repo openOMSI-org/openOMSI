@@ -5,7 +5,7 @@
 //! of their front section.
 
 use glam::{DVec3, Vec3};
-use omsi_render::{Renderer, VehicleDirt};
+use omsi_render::{Renderer, VehicleDirt, WIPER_PLACES, WIPERS_PER_BODY, WiperField};
 use omsi_sim::VehicleInstance;
 use omsi_sim::vehicle::RoadDirt;
 use std::sync::atomic::Ordering;
@@ -61,7 +61,29 @@ fn body(
         wet: dirt.wet,
         slush: dirt.slush,
         mud: dirt.mud,
+        ..Default::default()
     }
+}
+
+/// The glass the wipers of `v` have swept (`omsi_sim::vehicle::WiperSweep`), for its body.
+fn wiper_fields(v: &VehicleInstance, body: &mut VehicleDirt) {
+    let mut n = 0;
+    for w in v.wiper_sweeps.iter().filter(|w| w.swept()) {
+        if n == WIPERS_PER_BODY {
+            break;
+        }
+        let mut field = WiperField {
+            clear: w.clear,
+            ..Default::default()
+        };
+        for (k, place) in w.places().iter().take(WIPER_PLACES).enumerate() {
+            field.places[k] = *place;
+            field.count = k as u32 + 1;
+        }
+        body.wipers[n] = field;
+        n += 1;
+    }
+    body.wiper_count = n as u32;
 }
 
 /// `OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud]`: the dirt every vehicle carries, for
@@ -87,7 +109,9 @@ fn forced() -> Option<RoadDirt> {
 fn bodies(v: &VehicleInstance) -> impl Iterator<Item = VehicleDirt> + '_ {
     let d = forced().unwrap_or(v.road_dirt);
     // (a body whose file says `[procedural_dirt_off]` keeps its own dirt instead)
-    std::iter::once(body(&v.ty.def, v.position, v.body_rotation(), &d))
+    let mut front = body(&v.ty.def, v.position, v.body_rotation(), &d);
+    wiper_fields(v, &mut front);
+    std::iter::once(front)
         .filter(|_| !v.ty.def.procedural_dirt_off)
         .chain(
             v.trailers

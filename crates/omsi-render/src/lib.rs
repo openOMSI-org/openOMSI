@@ -30,7 +30,9 @@ use gpu_memory::adapter_vram_mb;
 use passes::{Encoders, FrameArgs, FrameEnv, PassTimers, StageClock};
 mod frame_plan;
 mod vehicle_dirt;
-pub use vehicle_dirt::{DIRT_VEHICLES, DIRT_VEHICLES_CLASSIC, VehicleDirt};
+pub use vehicle_dirt::{
+    DIRT_VEHICLES, DIRT_VEHICLES_CLASSIC, VehicleDirt, WIPER_PLACES, WIPERS_PER_BODY, WiperField,
+};
 mod gpu;
 mod lighting;
 pub mod pipeline_cache;
