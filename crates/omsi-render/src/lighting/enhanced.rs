@@ -985,7 +985,7 @@ impl Renderer {
                 lighting.led_glow,
                 lighting.led_mips,
                 if self.options.light_glow { 1.0 } else { 0.0 },
-                0.0,
+                self.nightmap_glow,
             ],
             moon: lighting
                 .moon_dir
