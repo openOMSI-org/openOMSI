@@ -898,7 +898,8 @@ fn msaa_depth_prepass_preserves_layered_surfaces() {
     let base = renderer.add_terrain_material(&mut scene, None, None, None, 1.0, None, 1.0);
     let ground = quad(&renderer, &mut scene, 0.0, base);
     scene.instances[ground].render_phase = RenderPhase::Terrain;
-    let paint = renderer.add_terrain_layer_material(&mut scene, None, mask, None, 1.0, None, 1.0);
+    let paint =
+        renderer.add_terrain_layer_material(&mut scene, None, mask, None, 1.0, None, 1.0, false);
     let layer = quad(&renderer, &mut scene, 0.0, paint);
     scene.instances[layer].ground_layer = true;
     scene.instances[layer].render_phase = RenderPhase::Terrain;
@@ -1181,6 +1182,7 @@ fn terrain_paint_fast_path_preserves_composition() {
                 8.0,
                 None,
                 1.0,
+                false,
             );
             paint_materials.push(mat);
             let layer = quad(&renderer, &mut scene, [-6.0, 6.0, -6.0, 6.0], 0.0, mat);
