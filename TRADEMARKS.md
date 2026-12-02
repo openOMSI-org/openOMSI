@@ -18,7 +18,7 @@ separately transferred or licensed.
 
 ## Official organization
 
-The official organization is **openOMSI.org**, available on GitHub as
+The official organization is **openOMSI.net**, available on GitHub as
 [`openOMSI-org`](https://github.com/openOMSI-org). It was previously named
 `openOMSI-Project`.
 

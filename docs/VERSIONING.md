@@ -212,7 +212,7 @@ See [Troubleshooting](TROUBLESHOOTING.md) for what players can do themselves.
 ## The website
 
 `.github/workflows/pages.yml` builds `site/` from the Markdown files in `docs/` and publishes
-it to GitHub Pages (https://openomsi.org/) whenever they change on `main`.
+it to GitHub Pages (https://openomsi.net/) whenever they change on `main`.
 
 - A documentation change is one edit in `docs/`. The build splits long documents into
   chapters, makes the menu, the search index and the links, and fails on a broken link.

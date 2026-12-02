@@ -9,7 +9,7 @@ use std::sync::{
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 pub const DEFAULT_APP_ID: &str = "1568733650634145792";
-const WEBSITE: &str = "https://openomsi.org/";
+const WEBSITE: &str = "https://openomsi.net/";
 const COMMUNITY: &str = "https://discord.gg/openomsi";
 const MAX_FRAME: usize = 64 * 1024;
 #[cfg(not(test))]

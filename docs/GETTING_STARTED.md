@@ -15,7 +15,7 @@ key by key.
 
 ## Download
 
-Get the newest stable version from **[openomsi.org/download](https://openomsi.org/download/)**
+Get the newest stable version from **[openomsi.net/download](https://openomsi.net/download/)**
 (the same files are on GitHub under
 [Releases → Latest](https://github.com/openOMSI-org/openOMSI/releases/latest)).
 

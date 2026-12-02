@@ -204,7 +204,7 @@ export function privacyPage(inner, ctx) {
   const body = `<main id="main" class="wrap page prose-page"><article class="doc">${inner}</article></main>`;
   return pageShell({
     title: "Privacy",
-    description: "How openOMSI handles information in the game, on openomsi.org and in its community services.",
+    description: "How openOMSI handles information in the game, on openomsi.net and in its community services.",
     path: "/privacy/", body, assetVersion: ctx.v,
   });
 }

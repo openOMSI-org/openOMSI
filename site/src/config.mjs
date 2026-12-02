@@ -5,7 +5,7 @@ export const REPO = "openOMSI-org/openOMSI";
 export const MAPPER_REPO = "openOMSI-org/openMapper";
 export const PRESENCE = "https://openomsi.savvabestbrother.workers.dev";
 export const DISCORD = "https://discord.gg/openomsi";
-export const SITE_URL = "https://openomsi.org";
+export const SITE_URL = "https://openomsi.net";
 
 // A document is split into one page per `##` chapter when it is longer than this (bytes).
 export const SPLIT_BYTES = 26000;
@@ -195,7 +195,7 @@ export const SERVERS = [
   { key: "server-linux-arm64", name: "Linux", arch: "ARM64", note: "Raspberry Pi 4/5, ARM VPS" },
 ];
 
-// Old addresses (https://openomsi.org/#/docs/USER_GUIDE) keep working: the home page sends them on.
+// Old addresses (https://openomsi.net/#/docs/USER_GUIDE) keep working: the home page sends them on.
 export const LEGACY_ROUTES = {
   "/download": "/download/",
   "/beta": "/download/beta/",

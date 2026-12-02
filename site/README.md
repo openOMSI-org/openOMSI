@@ -1,6 +1,6 @@
 # The website
 
-openomsi.org is a static site built from this folder and from [`docs/`](../docs). There is no
+openomsi.net is a static site built from this folder and from [`docs/`](../docs). There is no
 framework and no bundler: `build.mjs` is one Node script (Node 20 or newer) that writes plain HTML,
 CSS and a few small scripts into `site/dist/`. Every page works without JavaScript; scripts only add
 search, filters for long tables, copy buttons and the live parts (latest release, downloads,
@@ -42,7 +42,7 @@ menu (the build warns about, and still publishes, a file that is not listed).
 * A code block without a language is guessed: `[keyword]` lines are an OMSI file, shell prompts a
   shell, box-drawing characters a diagram. Name the language when the guess is wrong.
 
-Old addresses (`https://openomsi.org/#/docs/USER_GUIDE`) are sent to their new pages by
+Old addresses (`https://openomsi.net/#/docs/USER_GUIDE`) are sent to their new pages by
 `assets/js/legacy.js`, which the build writes from the document list.
 
 openMapper's documents are `docs/MAPPER*.md`, written here like the rest. A renamed or merged document

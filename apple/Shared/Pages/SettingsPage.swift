@@ -502,7 +502,7 @@ struct SettingsPage: View {
             HStack {
                 Text("openOMSI \(store.version) (\(store.build))").font(.inter(12)).foregroundStyle(Theme.muted)
                 Spacer()
-                Button("Privacy") { Platform.openURL("https://openomsi.org/privacy/") }.buttonStyle(.ghost)
+                Button("Privacy") { Platform.openURL("https://openomsi.net/privacy/") }.buttonStyle(.ghost)
             }
             SectionTitle("Reset").padding(.top, 8)
             HStack {

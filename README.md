@@ -7,9 +7,9 @@
 
 <p align="center">
   <a href="https://github.com/openOMSI-org/openOMSI/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/openOMSI-org/openOMSI?label=version&color=f47f30&style=for-the-badge"></a>
-  <a href="https://openomsi.org/"><img alt="Playing now" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fopenomsi.savvabestbrother.workers.dev%2Fbadge&label=playing%20now&style=for-the-badge&logo=steam&logoColor=white"></a>
+  <a href="https://openomsi.net/"><img alt="Playing now" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fopenomsi.savvabestbrother.workers.dev%2Fbadge&label=playing%20now&style=for-the-badge&logo=steam&logoColor=white"></a>
   <a href="https://github.com/openOMSI-org/openOMSI/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/openOMSI-org/openOMSI/release.yml?branch=main&style=for-the-badge&label=build"></a>
-  <a href="https://openomsi.org/"><img alt="Docs" src="https://img.shields.io/badge/docs-website-2d3138?style=for-the-badge"></a>
+  <a href="https://openomsi.net/"><img alt="Docs" src="https://img.shields.io/badge/docs-website-2d3138?style=for-the-badge"></a>
   <a href="https://discord.gg/openomsi"><img alt="Discord" src="https://img.shields.io/badge/discord-join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/openOMSI-org/openOMSI?style=for-the-badge"></a>
 </p>
@@ -65,7 +65,7 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
 
 The newest stable version is always at
 [**Releases → Latest**](https://github.com/openOMSI-org/openOMSI/releases/latest) and on the
-[website](https://openomsi.org/download/). Newer, untested builds are published as
+[website](https://openomsi.net/download/). Newer, untested builds are published as
 *Pre-release* (beta) on the [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
 | Platform | File |
@@ -147,7 +147,7 @@ window) or put into the `Mods` folder next to the game.
 
 ## Documentation
 
-The documentation is on the website, **https://openomsi.org/**, and in [`docs/`](docs):
+The documentation is on the website, **https://openomsi.net/**, and in [`docs/`](docs):
 
 | Document | What is in it |
 | --- | --- |
@@ -242,6 +242,6 @@ work of the Independent JPEG Group.
 The original openOMSI codebase was created by `usonskyyyy`. For historical attribution,
 project identity and use of the name and logos, see [TRADEMARKS.md](TRADEMARKS.md).
 The official organization is
-[openOMSI.org (`openOMSI-org`)](https://github.com/openOMSI-org).
+[openOMSI.net (`openOMSI-org`)](https://github.com/openOMSI-org).
 OMSI and OMSI 2 are trademarks of their
 respective owners. openOMSI is an independent project and is not affiliated with them.

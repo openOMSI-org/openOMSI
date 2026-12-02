@@ -2,7 +2,7 @@
   "name": "openomsi-site",
   "private": true,
   "type": "module",
-  "description": "openomsi.org: a static site generated from site/ and docs/",
+  "description": "openomsi.net: a static site generated from site/ and docs/",
   "engines": { "node": ">=20" },
   "scripts": {
     "build": "node build.mjs",

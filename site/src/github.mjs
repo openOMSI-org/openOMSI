@@ -1,5 +1,5 @@
 // What the site shows of GitHub (releases, their notes, the issue list) is read once, here, when the
-// site is built, and served from openomsi.org itself: a visitor's browser then neither waits for
+// site is built, and served from openomsi.net itself: a visitor's browser then neither waits for
 // GitHub nor runs into its request limit (60 an hour for a visitor without a token), and a bad
 // answer from GitHub (it does give out error pages) costs nothing. The page still asks GitHub once in
 // the background whether a newer release is out than the build knew (see static/js/dynamic.js).

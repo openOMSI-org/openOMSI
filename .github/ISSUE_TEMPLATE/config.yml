@@ -7,5 +7,5 @@ contact_links:
     url: https://github.com/openOMSI-org/openOMSI/security/advisories/new
     about: A vulnerability in the game, the server or the updater - report it privately, not as an issue (see SECURITY.md).
   - name: Documentation
-    url: https://openomsi.org/docs/troubleshooting/
+    url: https://openomsi.net/docs/troubleshooting/
     about: Settings, controls, multiplayer and common problems explained.

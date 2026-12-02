@@ -12,7 +12,7 @@ import { SettingsNavigation } from './settings-navigation.js';
 import { OptimiseBlock } from './optimise.js';
 
 const REPO_URL = 'https://github.com/openOmsi-project/openOMSI';
-const PRIVACY_URL = 'https://openomsi.org/privacy/';
+const PRIVACY_URL = 'https://openomsi.net/privacy/';
 
 /** A number, also of the text a select keeps ("0.65"); NaN for anything else. */
 function num(x) {
