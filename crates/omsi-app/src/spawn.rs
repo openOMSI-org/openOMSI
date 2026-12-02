@@ -172,6 +172,78 @@ impl PreparedPlayer {
     }
 }
 
+/// The bus to drive read on a worker thread while the map's first tiles load. It was read on
+/// the window's thread once the tiles were there, at the end of the loading bar, and the
+/// window stood still ("Not responding" on Windows) for as long as that took; the start now
+/// only puts it down.
+pub(crate) struct StartBusPrefetch {
+    receiver: std::sync::mpsc::Receiver<Result<PreparedPlayer>>,
+    world: Arc<World>,
+    bus: String,
+    ready: Option<Result<PreparedPlayer>>,
+}
+
+impl StartBusPrefetch {
+    /// Starts the reading of `--bus` for `world` (none without a bus).
+    pub(crate) fn begin(args: &Args, world: &Arc<World>, renderer: &Renderer) -> Option<Self> {
+        let bus = args.bus.clone()?;
+        let prefetch = world.placement_prefetch(renderer);
+        let worker_args = args.clone();
+        let (tx, receiver) = std::sync::mpsc::channel();
+        std::thread::Builder::new()
+            .name("start-bus".into())
+            .spawn(move || {
+                let start = std::time::Instant::now();
+                let result = PreparedPlayer::load(&worker_args).map(|mut prepared| {
+                    prepared.prefetch(prefetch, worker_args.paint.as_deref());
+                    prepared
+                });
+                log::info!(
+                    "start bus: read on a worker in {:.3} s",
+                    start.elapsed().as_secs_f64()
+                );
+                let _ = tx.send(result);
+            })
+            .map_err(|e| log::warn!("start bus: no worker ({e}), read at the start"))
+            .ok()?;
+        Some(Self {
+            receiver,
+            world: world.clone(),
+            bus,
+            ready: None,
+        })
+    }
+
+    /// Still being read.
+    pub(crate) fn pending(&mut self) -> bool {
+        use std::sync::mpsc::TryRecvError;
+        if self.ready.is_some() {
+            return false;
+        }
+        match self.receiver.try_recv() {
+            Ok(r) => {
+                self.ready = Some(r);
+                false
+            }
+            Err(TryRecvError::Empty) => true,
+            Err(TryRecvError::Disconnected) => false,
+        }
+    }
+
+    /// What was read, if it was for this world and this bus.
+    pub(crate) fn take_for(
+        mut self,
+        args: &Args,
+        world: &Arc<World>,
+    ) -> Option<Result<PreparedPlayer>> {
+        if !Arc::ptr_eq(&self.world, world) || args.bus.as_deref() != Some(self.bus.as_str()) {
+            return None;
+        }
+        self.pending();
+        self.ready.take()
+    }
+}
+
 /// A vehicle chosen in the game menu being read on a worker thread (one at a time): the
 /// game goes on meanwhile, and the bus driven stays until its replacement is ready.
 pub(crate) struct PendingPlacement {

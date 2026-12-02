@@ -661,6 +661,8 @@ impl App {
                         700.0,
                         crate::release_free_memory,
                     ));
+                    self.menus.start_bus =
+                        crate::spawn::StartBusPrefetch::begin(&self.args, &w, &renderer);
                     self.world = Some(w);
                     self.cam.starting = Some(cam);
                 }
@@ -701,7 +703,25 @@ impl App {
                 // (once more when it fails: a file read while the start was still reading
                 // others; a failure is said on the screen - the game went on without a bus
                 // and the player found himself on foot, with no word why)
-                let first = spawn_player(&self.args, &w, &renderer, &mut scene);
+                let prefetched = self
+                    .menus
+                    .start_bus
+                    .take()
+                    .and_then(|b| b.take_for(&self.args, &w));
+                let first = match prefetched {
+                    Some(Ok(prepared)) => crate::spawn::spawn_player_prepared(
+                        &self.args,
+                        &w,
+                        &renderer,
+                        &mut scene,
+                        prepared,
+                    ),
+                    Some(Err(e)) => {
+                        log::warn!("start bus: the worker could not read it ({e:#}); reading it now");
+                        spawn_player(&self.args, &w, &renderer, &mut scene)
+                    }
+                    None => spawn_player(&self.args, &w, &renderer, &mut scene),
+                };
                 let spawned = match first {
                     Err(e) if self.args.bus.is_some() => {
                         log::warn!("the bus could not be put down ({e:#}); trying again");
@@ -1057,6 +1077,10 @@ impl App {
             }
             None => None,
         };
+        // (the tiles are there but the bus is still being read: the loading screen stays,
+        // drawn and answering, instead of the window standing still while it is read)
+        let bus_pending = self.menus.start_bus.as_mut().is_some_and(|b| b.pending());
+        let progress = progress.or_else(|| bus_pending.then_some((99, 100)));
         let Some((done, total)) = progress else {
             // (the loading screen, if it showed, runs its bar to the end and fades over the
             // first pictures: `frame_ui`)

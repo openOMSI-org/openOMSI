@@ -296,6 +296,14 @@ use world_load::*;
 #[rustfmt::skip]
 pub fn run() -> Result<()> {
     omsi_cfg::migrate_legacy_data_dir();
+    // The end of a map's loading (the bus, the traffic's and the timetable's vehicles put
+    // down) keeps the window's thread busy for seconds: Windows then greyed the window out
+    // as "Not responding", and a click on it offered to close the game. The window is kept
+    // as it is meanwhile; the loading goes on either way.
+    #[cfg(windows)]
+    unsafe {
+        windows::Win32::UI::WindowsAndMessaging::DisableProcessWindowsGhosting();
+    }
     // mX Graphics on: the game is mX's from here on, wgpu is not touched
     if startup::mx_graphics() {
         return openomsi_game_mx::run();
@@ -889,6 +897,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             swapped_in: None,
             parked_transfer: None,
             pending_placement: None,
+            start_bus: None,
             menu_drag: None,
             menu_kbd: true,
         },

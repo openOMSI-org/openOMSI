@@ -527,6 +527,8 @@ pub(crate) struct MenuState {
     pub(crate) parked_transfer: Option<crate::on_foot::ParkedTransfer>,
     /// The vehicle chosen being read on a worker thread (see `App::place_vehicle`).
     pub(crate) pending_placement: Option<crate::spawn::PendingPlacement>,
+    /// The bus to drive being read while the map loads (see `spawn::StartBusPrefetch`).
+    pub(crate) start_bus: Option<crate::spawn::StartBusPrefetch>,
     /// The line of the open list whose slider the mouse button holds (it follows the cursor).
     pub(crate) menu_drag: Option<usize>,
     /// The keyboard chose the line of the menu last (the mouse moved since: false), so the
