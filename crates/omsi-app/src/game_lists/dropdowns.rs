@@ -739,11 +739,13 @@ pub(super) fn sync_live(app: &mut App) {
         n.arrows = s.nav_dynamic_arrows;
         n.light = s.is_light_theme();
     }
+    let map = app.world.as_deref().map(|w| &w.global);
     if let Some(h) = app.session.humans.as_mut() {
         h.apply_settings(
             s,
             app.args
                 .passenger_connections_allowed(app.net.lan.is_some()),
+            map,
         );
     }
 }

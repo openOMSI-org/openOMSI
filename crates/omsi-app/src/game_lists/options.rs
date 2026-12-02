@@ -147,7 +147,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         }
         "wet" => app.session.wetness,
         "cloud_cover" => crate::weather_setup::cover_of(app.session.weather.as_ref()?),
-        "brightness" => custom_state(app).brightness,
+        "brightness" => s.brightness,
         "humidity" => custom_state(app).humidity,
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
@@ -580,6 +580,10 @@ fn toggle_head_tracking_invert(
 /// general settings handler past the size budget.
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
     match verb {
+        "brightness" => {
+            app.settings.brightness = v.clamp(0.0, 1.5);
+            Some(("brightness", app.settings.brightness.to_string()))
+        }
         "road_glare" => {
             app.settings.road_glare = v.clamp(0.0, 2.0);
             Some(("road_glare", app.settings.road_glare.to_string()))
@@ -659,6 +663,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
         "realistic_road" => s.realistic_road_physics,
+        "realistic_damage" => s.realistic_damage,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
         "mouse_smooth" => s.mouse_smooth,
@@ -921,6 +926,11 @@ fn toggle_set_gameplay(
         "coll_vehicles" => {
             app.settings.collision_vehicles = on;
             Some(("collision_vehicles", bit))
+        }
+        "realistic_damage" => {
+            app.settings.realistic_damage = on;
+            omsi_sim::vehicle::set_realistic_damage(on);
+            Some(("realistic_damage", bit))
         }
         "realistic_road" => {
             app.settings.realistic_road_physics = on;
@@ -1410,7 +1420,6 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
             "visibility"
                 | "rain_amt"
                 | "wet"
-                | "brightness"
                 | "humidity"
                 | "temp"
                 | "wind_speed"

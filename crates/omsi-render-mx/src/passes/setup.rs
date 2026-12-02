@@ -326,10 +326,7 @@ impl Renderer {
         if enhanced && lead_view && self.ensure_cloud_targets(clouds.0, clouds.1) {
             scene.camera_heaps = None;
         }
-        // (the ground albedo picture only while that pass can run; read through the heap)
-        if prepass_on {
-            self.ensure_ground(width, height, self.ground_eligible());
-        }
+        self.keep_ground(width, height, ground_ok, enhanced, lead_view);
         scene.frame_heap.ground = self
             .targets
             .ground
@@ -862,9 +859,10 @@ impl Renderer {
                 .clamp(0.0, 1.0);
             self.tone.flash = self.tone.lightning.step(storm, f.dt);
         }
-        let probe_redraw = enhanced
-            && (lead_view || self.sky.sky_state.is_none())
-            && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        // (the enhanced uniform is written whole for the lead view, and the first frame)
+        let whole = enhanced && (lead_view || self.sky.sky_state.is_none());
+        let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
     }
 }
