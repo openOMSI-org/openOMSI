@@ -28,6 +28,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
   ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+- **Driving motion blur can be switched on in Graphics**: the view streaks away from the centre
+  as the player bus gains speed, with the HUD kept sharp, and a strength slider sets how much.
+  Mirrors, headset views and extra screens stay sharp, and very slow movement leaves FSR 1 alone
+  ([#3743](https://github.com/openOMSI-org/openOMSI/issues/3743)).
 - **Dedicated servers can share the AI timetable buses' positions** with a live map: `share_ai = 1`
   in `server.cfg` turns on `GET /buses` on the web port, with line, tour, trip, next stop, delay
   and position, refreshed every second and with the same CORS header as `GET /players`. It is

@@ -386,6 +386,26 @@ fn add_graphics_action_rows(
         .or_else(|| graphics.iter().position(|r| r.1 == "sel anisotropy"))
         .unwrap_or(graphics.len());
     graphics.splice(at..at, upscaler_rows(app, file));
+    // (the driving motion blur and its strength, after the brightness: #3743)
+    let at = graphics
+        .iter()
+        .position(|r| r.1 == "brightness")
+        .map_or(graphics.len(), |k| k + 1);
+    graphics.splice(at..at, motion_blur_rows(app));
+}
+
+/// The driving motion blur's switch and, while it is on, its strength (#3743).
+fn motion_blur_rows(app: &App) -> Vec<(String, String)> {
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    let shown = shown_in_mode(session_mode(app), "driving_motion_blur");
+    [
+        switch_row(app, "driving_motion_blur", "Driving motion blur", "All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp"),
+        slider_row(app, "driving_motion_blur_intensity", "Driving motion blur strength", "", &pct)
+            .filter(|_| shown && app.settings.driving_motion_blur),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// The tab-axle override is only available for vehicles with three or more physics axles.
