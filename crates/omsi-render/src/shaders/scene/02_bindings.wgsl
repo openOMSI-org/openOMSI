@@ -5,9 +5,11 @@
 // hidden surface removal as well - for everything it draws, and the heavy shading then
 // ran for every covered layer of the city, not once per pixel.
 override ALPHA_TEST: bool = true;
-// Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 // false: a material without PBR data or glass, shaded without those paths' registers.
 override RICH: bool = true;
+// false: no road dirt on vehicle parts (the draw has none to show).
+override DIRT: bool = true;
+// Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;
 @group(0) @binding(5) var t_shadow: texture_depth_2d;

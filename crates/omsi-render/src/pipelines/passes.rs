@@ -58,16 +58,16 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
 }
 
 fn take_scene(made: &mut impl Iterator<Item = Made>, plain: bool) -> Vec<wgpu::RenderPipeline> {
-    let mut pipelines: Vec<wgpu::RenderPipeline> = Vec::with_capacity(SceneBase::PIPELINES);
-    for i in 0..SceneBase::PIPELINES {
-        let pipeline = if SceneBase::compiled_at(i, plain) {
-            one(made)
-        } else {
-            pipelines[i - PIPE_PLAIN as usize].clone()
-        };
-        pipelines.push(pipeline);
-    }
-    pipelines
+    let own: Vec<Made> = (0..SceneBase::PIPELINES)
+        .map(|i| SceneBase::compiled_at(i, plain).then(|| one(made)))
+        .collect();
+    (0..SceneBase::PIPELINES)
+        .map(|i| {
+            own[i]
+                .clone()
+                .unwrap_or_else(|| own[SceneBase::twin_of(i)].clone().expect("a twin"))
+        })
+        .collect()
 }
 
 fn take(made: &mut impl Iterator<Item = Made>, plain: bool) -> PassPipelines {

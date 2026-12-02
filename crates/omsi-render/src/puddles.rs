@@ -324,7 +324,8 @@ impl Pipelines {
                     }));
                 }
             }
-            // (the slots without the PBR code take the same shading)
+            // (the slots without the PBR code, and those without the dirt, take the same shading)
+            vehicle.extend_from_within(first..);
             vehicle.extend_from_within(first..);
         }
         let chassis = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {

@@ -360,20 +360,34 @@ pub(crate) fn horizontal_sort_distance(
 }
 
 /// A main-pass draw's pipeline: the kind, whether the shading leaves out the PBR and glass code
-/// (`no_pbr`, not for the depth-only surface kind), whether back faces are culled, and
+/// (`no_pbr`, not for the depth-only surface kind), whether it lays the road dirt on vehicle
+/// parts (`dirt`, always for the shading with the PBR code), whether back faces are culled, and
 /// whether the raster depth bias applies (`[matl_Zbias]` and no-depth-check decals). The
 /// opaque and alpha-tested draws are batched in this order (kinds 0 and 1 first).
-pub(crate) fn pipe_code(kind: u8, no_pbr: bool, cull: bool, surface: bool) -> u8 {
+pub(crate) fn pipe_code(kind: u8, no_pbr: bool, dirt: bool, cull: bool, surface: bool) -> u8 {
     debug_assert!(kind < PIPE_KINDS);
     debug_assert!(!no_pbr || kind != PIPE_SURFACE_DEPTH);
-    kind * 8 + (no_pbr as u8) * PIPE_PLAIN + (cull as u8) * 2 + surface as u8
+    debug_assert!(no_pbr || dirt);
+    kind * 16
+        + (dirt as u8) * PIPE_DIRT
+        + (no_pbr as u8) * PIPE_PLAIN
+        + (cull as u8) * 2
+        + surface as u8
 }
 
 /// The bit of a pipeline code (`pipe_code`) for the shading without the PBR and glass code.
 pub(crate) const PIPE_PLAIN: u8 = 4;
+/// The bit of a pipeline code for the shading with the road dirt on vehicle parts.
+pub(crate) const PIPE_DIRT: u8 = 8;
 
 pub(crate) fn pipe_kind(pipe: u8) -> u8 {
-    pipe / 8
+    pipe / 16
+}
+
+/// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
+/// one only on a vehicle part while a body is dirty (the shader's own condition, from upload.rs).
+pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool {
+    !plain || (vehicle_part && dirt_on)
 }
 
 /// Whether the draw takes the shading without the PBR and glass code: a material with no PBR
