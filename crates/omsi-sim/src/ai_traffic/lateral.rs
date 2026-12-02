@@ -237,8 +237,20 @@ impl TrafficSim {
                 why = "choice";
             } else {
                 // going round what stands in the way: the lane beside, else the other
-                // half of the road
-                self.plan_bypass(i, sc.lead, sc.standing, ts);
+                // half of the road. With `OMSI_AI_YIELD_OUT_CHANGE`, a bus indicating out of
+                // its stop is moved for at once, before the car has had to brake for it;
+                // only this game's player is known to be signalling, and `can_merge` still
+                // keeps every player's bus out of the lane moved into. Without the switch
+                // it stops and lets the bus out, as it always did.
+                let yield_out = if self.yield_out_lane_change
+                    && sc.player == self.player
+                    && sc.lead.is_some_and(|(_, who)| who == Some(usize::MAX))
+                {
+                    sc.player.and_then(|p| self.letting_out(i, &p))
+                } else {
+                    None
+                };
+                self.plan_bypass(i, sc.lead, sc.standing, yield_out, ts);
                 if self.cars[i].state.change.is_some() {
                     why = "bypass";
                 } else {
