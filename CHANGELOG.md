@@ -29,6 +29,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Road markings stay seen far down the road with a low anisotropic setting**: a road surface
+  samples its texture up to two mip levels sharper than the picture asks for, standing in for
+  the anisotropic taps a 4x (or lower) setting misses, so a map's painted lane lines keep their
+  contrast where they mipped into the asphalt; 16x filtering is unchanged.
 - **AI cars no longer stand in the middle of a junction at a map's short stop-line stub**: a
   second stop line of a crossing object only holds a car when there is room to drive up to it,
   so a stub of a fraction of a metre tagged with another movement's light no longer stops

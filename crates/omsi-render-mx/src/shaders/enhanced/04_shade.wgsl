@@ -53,7 +53,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
     if (from_ground) {
         tex = vec4<f32>(textureLoad(mx_tex2d[mx_mat.ground], vec2<i32>(in.clip.xy), 0).rgb, 1.0);
     } else {
-        tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
+        tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, terrain)), duv);
         if (!LEAN && is_snow_pane()) {
             tex = glass_snow(in, film_water);
         }

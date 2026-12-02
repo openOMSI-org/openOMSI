@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (156577, 1932561567424328225)
+            (156616, 15682972635168108441)
         );
     }
 
@@ -397,6 +397,9 @@ mod tests {
     /// ignores, so the classic shader can stop at the first of them.
     /// And #3472: a light-mapped surface keeps ADDSMOOTH's night factor, only a display
     /// takes the display's lift.
+    /// And a road's surface samples its texture up to two mip levels sharper with a low
+    /// anisotropic setting, so its thin lane paint stays seen far down the road; a terrain
+    /// material (`[terrainmapping]`) keeps the setting's filtering.
     /// And the wet panes' blur leaving non-finite reads out, an enhanced drop's view kept
     /// near it as the classic one's (#4258, #4333).
     /// And the road dirt in the classic pictures too, its look following the weather.
@@ -410,10 +413,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (178917, 6066838505906297517));
+        assert_eq!((scene.len(), fnv1a(&scene)), (180110, 4626529232120511924));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (156577, 1932561567424328225)
+            (156616, 15682972635168108441)
         );
     }
 }
