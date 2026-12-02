@@ -29,7 +29,7 @@ pub const WIPER_PLACES: usize = 10;
 /// The uniform's vectors per wiper field (see `WiperField::pack`).
 pub(crate) const WIPE_ROWS: usize = 2 + 2 * WIPER_PLACES;
 /// The cells a side of the grid over the frame's dirty bodies (`DirtGrid`).
-pub(crate) const GRID_CELLS: usize = 32;
+pub(crate) const GRID_CELLS: usize = 16;
 /// How far round its box a body's dirt reaches (m): `road_dirt` takes a point that far
 /// outside the box as still on it.
 const BOX_MARGIN: f32 = 0.15;
