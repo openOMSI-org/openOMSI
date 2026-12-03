@@ -235,6 +235,11 @@ impl ApplicationHandler for App {
                         self.icao_edit_text(text);
                     }
                 }
+                if event.state == ElementState::Pressed && self.menus.menu_edit_ws_host.is_some() {
+                    if let Some(text) = event.text.as_deref() {
+                        self.ws_host_edit_text(text);
+                    }
+                }
                 if event.state == ElementState::Pressed && self.menus.menu_edit_number {
                     if let Some(text) = event.text.as_deref() {
                         self.number_edit_text(text);
@@ -251,6 +256,7 @@ impl ApplicationHandler for App {
                 if event.state == ElementState::Pressed
                     && self.menus.menu_edit.is_some()
                     && !self.menus.menu_edit_icao
+                    && self.menus.menu_edit_ws_host.is_none()
                     && (self.menus.menu_edit_search
                         || matches!(
                             self.menus.list_kind,

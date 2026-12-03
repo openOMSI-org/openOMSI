@@ -7,7 +7,7 @@ use omsi_script::Host;
 use omsi_script::SysVar;
 
 /// Load every plugin of every content root; a disabled session never scans those folders.
-pub(crate) fn load(disabled: bool) -> Plugins {
+pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings) -> Plugins {
     if disabled || omsi_cfg::flags::OMSI_NO_PLUGINS.is_set() {
         if disabled {
             log::info!("plugins disabled for this session (--no-plugins)");
@@ -31,6 +31,11 @@ pub(crate) fn load(disabled: bool) -> Plugins {
     let permissions = std::sync::Arc::new(omsi_plugin::api::process::ProcessPermissions::new(
         crate::lan::data_dir().map(|p| p.join("plugin-process-permissions.json")),
     ));
+    omsi_plugin::ws::set_setting_hosts(&[
+        settings.ws_host_1.clone(),
+        settings.ws_host_2.clone(),
+        settings.ws_host_3.clone(),
+    ]);
     Plugins::load_with_process_permissions(
         &dirs,
         &HostConfig::detect(),
@@ -1091,6 +1096,15 @@ impl PluginIo for Io<'_> {
     }
     fn traffic_remove(&mut self, id: u64) -> bool {
         self.app_mut().is_some_and(|a| pbus::traffic_remove(a, id))
+    }
+    fn traffic_spawn_on_trip(
+        &mut self,
+        line: &str,
+        tour: &str,
+        trip: usize,
+    ) -> Result<u64, String> {
+        let app = self.app_mut().ok_or("no game")?;
+        pbus::traffic_spawn_on_trip(app, line, tour, trip)
     }
     fn traffic_clear(&mut self) -> Option<usize> {
         pbus::traffic_clear(self.app_mut()?)
