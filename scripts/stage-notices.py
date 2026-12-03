@@ -26,9 +26,21 @@ parser = argparse.ArgumentParser()
 parser.add_argument("destination", type=Path)
 args = parser.parse_args()
 args.destination.mkdir(parents=True, exist_ok=True)
+shutil.copyfile(ROOT / "LICENSE", args.destination / "LICENSE")
+notice = (ROOT / "NOTICE.md").read_bytes()
+parts = [notice, b"\n\n## Included attribution and license texts\n"]
+seen = {}
 for name in FILES:
-    source = ROOT / name
-    target = args.destination / (name if "/" not in name else name.replace("/", "__"))
-    shutil.copyfile(source, target)
-    if target.read_bytes() != source.read_bytes():
-        raise RuntimeError(f"Notice mismatch: {name}")
+    if name in ("LICENSE", "NOTICE.md"):
+        continue
+    data = (ROOT / name).read_bytes()
+    if data in seen:
+        parts.append(f"\n### {name}\nIdentical text: {seen[data]}\n".encode())
+        continue
+    seen[data] = name
+    parts.extend([f"\n### {name}\n\n".encode(), data, b"\n"])
+bundle = b"".join(parts)
+target = args.destination / "NOTICE.md"
+target.write_bytes(bundle)
+if target.read_bytes() != bundle:
+    raise RuntimeError("Notice bundle mismatch")
