@@ -140,6 +140,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_IGNORE_TRANSPORT` | flag | Run a vehicle on a map built for other transport modes (the log still says so). |
 | `OMSI_TRAFFIC_ALL_GROUPS` | flag | Let restricted AI groups (aircraft, depot fleets) drive everywhere. |
 | `OMSI_TRACKIR_NATIVE` | `0`; default on | `0` turns the native TrackIR interface off. |
+| `OMSI_VARIABLE_SEASONS` | flag | By date: let each plant change its seasonal texture on its own day in the 15 days before or after the map's `[addseason]` date, instead of all plants on that date. The date's look still prevails; a season chosen with `--season` is unchanged. |
 | `OMSI_TOBII_DLL` | path | The Tobii Stream Engine DLL to load instead of the one from Tobii Experience. |
 
 ## Content, folders and plugins

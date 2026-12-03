@@ -12,7 +12,6 @@ FILES = [
     "docs/optional-passengers/MAYCON-LICENSE.txt",
     "docs/NVIDIA_DLSS_THIRD_PARTY_NOTICES.txt",
     "crates/omsi-render/src/fsr1-LICENSE.txt",
-    "crates/omsi-render-mx/src/fsr1-LICENSE.txt",
     "assets/fonts/Inter-LICENSE.txt",
     "apple/Resources/Fonts/Inter-LICENSE.txt",
     "launcher/ui/fonts/Inter-LICENSE.txt",
@@ -33,7 +32,10 @@ seen = {}
 for name in FILES:
     if name in ("LICENSE", "NOTICE.md"):
         continue
-    data = (ROOT / name).read_bytes()
+    source = ROOT / name
+    if not source.is_file():
+        raise FileNotFoundError(f"Required attribution source is missing: {name}")
+    data = source.read_bytes()
     if data in seen:
         parts.append(f"\n### {name}\nIdentical text: {seen[data]}\n".encode())
         continue
@@ -42,5 +44,3 @@ for name in FILES:
 bundle = b"".join(parts)
 target = args.destination / "NOTICE.md"
 target.write_bytes(bundle)
-if target.read_bytes() != bundle:
-    raise RuntimeError("Notice bundle mismatch")

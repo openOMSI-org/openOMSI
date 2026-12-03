@@ -6,6 +6,7 @@ on:
       - '**/Cargo.lock'
       - '**/package-lock.json'
       - 'NOTICE.md'
+      - 'CONTRIBUTORS.md'
       - 'scripts/stage-notices.py'
       - '.github/workflows/dependency_license_inventory.yml'
 permissions:
@@ -16,7 +17,6 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
       - name: Verify known notice staging
         run: python3 scripts/stage-notices.py /tmp/openomsi-notices
       - name: Resolve locked dependency metadata

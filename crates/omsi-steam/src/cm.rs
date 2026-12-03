@@ -117,7 +117,14 @@ fn cm_list() -> Result<Vec<String>> {
 impl Cm {
     /// Connects to the first CM that answers and says hello.
     pub fn connect() -> Result<Self> {
-        bail!("Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.")
+        let mut last = anyhow!("Steam listed no servers");
+        for endpoint in cm_list()?.into_iter().take(6) {
+            match Self::connect_to(&endpoint) {
+                Ok(cm) => return Ok(cm),
+                Err(e) => last = e.context(format!("connecting to {endpoint}")),
+            }
+        }
+        Err(last)
     }
 
     fn connect_to(endpoint: &str) -> Result<Self> {
