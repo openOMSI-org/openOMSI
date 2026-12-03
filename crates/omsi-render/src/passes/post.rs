@@ -243,6 +243,7 @@ impl Renderer {
         self.options.fsr1
             && (f.with_overlays || f.xr_view)
             && !f.vanilla_fxaa
+            && f.motion_blur <= 0.0
             && f.scene_target.is_some()
             && f.width < f.full_w
             && f.height < f.target.texture().height()
@@ -307,6 +308,10 @@ impl Renderer {
                     height as f32,
                     sharpen,
                     if f.vanilla_fxaa { 1.0 } else { 0.0 },
+                    f.motion_blur,
+                    0.0,
+                    0.0,
+                    0.0,
                 ]),
             );
             if fsr {
