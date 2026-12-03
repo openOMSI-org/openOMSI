@@ -19,4 +19,7 @@ fn old_renderer_settings_keep_the_players_other_preferences() {
         assert_eq!(Settings::from_text(&launcher_saved).graphics_api, api);
         assert!(!launcher_saved.contains("mx_graphics"));
     }
+    let old = Settings::from_text("mx_graphics=1\nupscaler=xess\nframe_generation=xess\n");
+    assert_eq!(old.upscaler, "default");
+    assert_eq!(old.frame_generation, "off");
 }

@@ -24,8 +24,10 @@ for name in paths:
     if re.match(r'crates/omsi-[^/]+-mx/', name) or name.startswith('tools/mx_port/'):
         errors.append(name)
     if name.startswith(('crates/', 'launcher/ui/', 'apple/Shared/', '.github/workflows/')) and path.suffix in {'.rs', '.toml', '.js', '.swift', '.yml'}:
-        if re.search(r'openomsi_game_mx|omsi[\w-]*[-_]mx::|OMSI_MX\b|OMSI_MX_SOFTWARE\b', path.read_text()):
+        if re.search(r'openomsi_game_mx|mx_upscale::|omsi[\w-]*[-_]mx::|OMSI_MX\b|OMSI_MX_SOFTWARE\b', path.read_text()):
             errors.append(name + ': runtime integration')
+        if name.startswith('crates/omsi-app/src/') and 'renderer_migration_tests' not in name and 'mx_graphics' in path.read_text():
+            errors.append(name + ': retired renderer setting')
 for name in ['launcher/ui/js/pages/settings-schema.js', 'launcher/ui/js/pages/settings-layout.js', 'apple/Shared/Pages/SettingsPage.swift']:
     if 'mx_graphics' in (root / name).read_text():
         errors.append(name + ': retired setting exposed')

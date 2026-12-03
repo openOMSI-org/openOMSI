@@ -27,7 +27,8 @@ jobs:
       fail-fast: false
       matrix:
         # Rust is expensive on shared runners: scan main, daily and manual runs,
-        # while keeping pull requests on the two lightweight languages.
+        # while keeping ordinary pull requests on the two lightweight languages.
+        # The renderer-removal draft also validates the changed Rust integration.
         language: ${{ fromJSON((github.event_name == 'pull_request' && github.head_ref != 'refactor/remove-mx-integration') && '["javascript-typescript", "actions"]' || '["rust", "javascript-typescript", "actions"]') }}
     steps:
       - uses: actions/checkout@v7

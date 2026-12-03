@@ -40,6 +40,7 @@ jobs:
       - name: Clippy
         run: cargo clippy --locked --workspace --all-targets
       - name: Unit and integration tests (including migration and downlevel GPU limits)
+        if: ${{ !cancelled() }}
         env:
           RUST_MIN_STACK: "67108864"
         run: cargo test --locked --workspace --no-fail-fast
