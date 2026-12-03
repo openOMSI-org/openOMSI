@@ -23,6 +23,7 @@ pub(crate) use move_here::ask as ask_move;
 mod preview;
 pub(crate) mod quick_menu;
 pub(crate) mod remote_panel;
+pub(crate) mod setvar_editor;
 pub(crate) mod trip_summary;
 pub(crate) mod view_editor;
 
@@ -50,6 +51,7 @@ pub(crate) struct GamePanels {
     pub(crate) view: Option<view_editor::ViewEditor>,
     pub(crate) radio: Option<radio_panel::RadioPanel>,
     pub(crate) remote: Option<remote_panel::RemotePanel>,
+    pub(crate) setvars: Option<setvar_editor::SetvarEditor>,
     /// Where the map camera's click asks to move the bus to.
     pub(crate) move_to: Option<glam::DVec3>,
     pub(crate) take: Option<u64>,
@@ -69,6 +71,7 @@ impl GamePanels {
             || self.move_to.is_some()
             || self.take.is_some()
             || self.remote.is_some()
+            || self.setvars.is_some()
     }
 
     /// Whether the panels have the mouse.
@@ -271,12 +274,14 @@ impl crate::App {
                 "take" => take_control::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
+                "setvars" => setvar_editor::click(self, el),
                 _ => {}
             }
         }
         for c in changes {
             match c.panel.as_str() {
                 "view" => view_editor::change(self, &c.element, &c.value),
+                "setvars" => setvar_editor::change(self, &c.element, &c.value),
                 "dest" => dest_form::change(self, &c.element, &c.value),
                 "multiplayer" => {}
                 _ => {}
@@ -375,6 +380,14 @@ impl crate::App {
                     .remote
                     .as_ref()
                     .map(|r| r.panel(self, pal)),
+            ),
+            (
+                "setvars",
+                self.menus
+                    .game_panels
+                    .setvars
+                    .as_ref()
+                    .map(|e| e.panel(pal)),
             ),
         ];
         let gp = &mut self.menus.game_panels;
@@ -499,7 +512,8 @@ impl crate::App {
                 || gp.dest.is_some()
                 || gp.move_to.is_some()
                 || gp.take.is_some()
-                || gp.remote.is_some();
+                || gp.remote.is_some()
+                || gp.setvars.is_some();
         };
         match (pr.kind, pr.element.as_deref()) {
             (crate::plugin_ui::HitKind::Slider, Some(el)) => {
@@ -569,6 +583,7 @@ impl crate::App {
             || gp.trip.take().is_some()
             || gp.radio.take().is_some()
             || gp.remote.take().is_some()
+            || gp.setvars.take().is_some()
         {
             return true;
         }
