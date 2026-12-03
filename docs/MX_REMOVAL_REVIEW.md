@@ -108,4 +108,8 @@ Reintegration requires explicitly revising or removing scripts/check-wgpu-only.p
 
 The renderer dependency is fixed at 2c7697d2c41b49bd56771df049d367c3d43e1b00, including the GLES program-cache deadlock fix. Cargo.lock uses the same revision. The ANGLE WARP check follows artifact upload so diagnostic test builds remain available if startup fails.
 
-Before integrating #4586 after this removal, drop crates/omsi-render-mx/src/fsr1-LICENSE.txt from scripts/stage-notices.py and NOTICE.md, preserving the retained wgpu MIT notice. Its author branch requires this reconciliation and has not been modified here.
+Merge order: **#4586 (attribution) → #4597 (native Steam download suspension) → #4589 (this removal)**. All three target main and are intended for individual squash merges. Revalidate each next PR after main changes.
+
+#4586 was reconciled at 2aef53294f81368e728fcc4b43740f8dff5385b5: its notice bundle excludes the deleted mX-only FSR path and retains the mandatory wgpu MIT notice. Steam suspension and governance policy were removed from that attribution PR. #4597 handles the native Steam client separately.
+
+The Windows Graphics API selector now offers one DirectX 11 (through ANGLE) choice. Legacy dx11/d3d11 preferences normalize to angle when loaded or saved by the launcher. This removes duplicate choices without claiming native DX11 support or repairing the known ANGLE runtime limitations.

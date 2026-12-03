@@ -1,5 +1,9 @@
 # PR compatibility with the temporary mX removal
 
+## Integration sequence
+
+**#4586 → #4597 → #4589**, each targeting main for its own squash merge. The attribution branch now excludes removed mX notices and no longer changes Steam behavior or governance. #4597 suspends the native Steam content client. The original per-PR snapshot below predates these corrections; its #4586 title, head and pending notice-path adaptation are historical. Revalidate the next PR after each main merge.
+
 ## Reconciliation with main at 79ae3f8 (2026-12-03)
 
 The original inventory below is historical. Main now includes #4593, #4492,

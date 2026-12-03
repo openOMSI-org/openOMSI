@@ -23,3 +23,19 @@ fn retired_renderer_is_dropped_without_resetting_player_preferences() {
         }
     }
 }
+
+#[test]
+fn legacy_dx11_aliases_select_the_single_angle_backend() {
+    for alias in ["dx11", "d3d11", "angle"] {
+        let old = format!("graphics_api={alias}\nvolume=0.37\n");
+        let mut loaded = settings_from_text_on(Some(&old), false);
+        assert_eq!(loaded["graphics_api"], "angle");
+        // Older launcher pages may still submit either alias directly.
+        loaded["graphics_api"] = json!(alias);
+        let saved = settings_to_text(&loaded, Some(&old));
+        assert!(saved.contains("graphics_api=angle\n"));
+        let reloaded = settings_from_text_on(Some(&saved), false);
+        assert_eq!(reloaded["graphics_api"], "angle");
+        assert_eq!(reloaded["volume"], 0.37);
+    }
+}
