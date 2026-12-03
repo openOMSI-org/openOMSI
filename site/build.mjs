@@ -12,7 +12,7 @@ import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { MOVED_DOCS, REPO, MOVED_PAGES, PLATFORMS, SERVERS, SITE_URL, LEGACY_ROUTES } from "./src/config.mjs";
 import { loadDocs } from "./src/docs.mjs";
-import { cleanHtml, loadGithub } from "./src/github.mjs";
+import { loadGithub, safeHtml } from "./src/github.mjs";
 import { createMarkdown } from "./src/md.mjs";
 import { u } from "./src/layout.mjs";
 import {
@@ -69,9 +69,10 @@ if (gh) {
     },
   });
   notes.set({ linkify: true });
+  notes.renderer.rules.html_block = notes.renderer.rules.html_inline = (t, i) => safeHtml(t[i].content);
   const full = [];
   const releases = gh.releases.map((r) => {
-    const body_html = cleanHtml(notes.render(r.body, { doc: null }));
+    const body_html = notes.render(r.body, { doc: null });
     write(`assets/data/releases/${r.tag_name}.json`, JSON.stringify({ html_url: r.html_url, assets: r.assets, body_html }));
     const { body, assets, ...meta } = r;
     full.push({ ...meta, assets, body_html });
