@@ -130,11 +130,11 @@ struct SettingsPage: View {
                 SettingSelect(label: "Render scale", key: "render_scale", options: Choices.renderScale)
             }
             SettingSelect(label: "Anisotropic", key: "anisotropy", options: [("1", "Off"), ("2", "2x"), ("4", "4x"), ("8", "8x"), ("16", "16x")])
+            SettingToggle(label: "Sun shadows", key: "shadows", fallback: true, help: "All graphics modes: the sun's shadows, drawn or ray-traced; independent of the quality preset")
             if !classic {
                 SettingSelect(label: "Shadow map", key: "shadow_size", options: Choices.shadowSize)
                 if !traced {
                     SettingToggle(label: "Ambient occlusion", key: "ssao", fallback: true)
-                    SettingToggle(label: "Sun shadows", key: "shadows", fallback: true)
                 }
                 SettingSelect(label: "Shadows cast by", key: "shadow_casters", options: [("all", "Every solid mesh"), ("omsi", "[shadow] meshes, as OMSI")])
                 SettingToggle(label: "Detail texturing up close", key: "detail_textures", fallback: true)

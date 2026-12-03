@@ -3133,6 +3133,12 @@ _version: 2
   en: "Shutter"
 "Motion blur (rolling shot)":
   en: "Motion blur (rolling shot)"
+"Driving motion blur":
+  en: "Driving motion blur"
+"Driving motion blur strength":
+  en: "Driving motion blur strength"
+"All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp":
+  en: "All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp"
 "Shutter speed":
   en: "Shutter speed"
 "The bus stands still: nothing to blur.":
@@ -8881,16 +8887,6 @@ _version: 2
   en: "Draw other players' buses in less detail when far away"
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps":
   en: "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps"
-"16:9 HUD safe area":
-  en: "16:9 HUD safe area"
-"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout":
-  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout"
-"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges":
-  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges"
-"3440 x 1440 (21:9)":
-  en: "3440 x 1440 (21:9)"
-"5120 x 1440 (32:9)":
-  en: "5120 x 1440 (32:9)"
 "Plugin full access":
   en: "Plugin full access"
 "Plugin {plugin} asks for full access to this computer and to the game.":
@@ -8905,3 +8901,13 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"16:9 HUD safe area":
+  en: "16:9 HUD safe area"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout":
+  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges":
+  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges"
+"3440 x 1440 (21:9)":
+  en: "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)":
+  en: "5120 x 1440 (32:9)"
