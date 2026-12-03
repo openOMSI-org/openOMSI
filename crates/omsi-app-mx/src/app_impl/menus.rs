@@ -67,6 +67,11 @@ impl App {
             self.menus.menu_edit_icao = false;
             self.menus.menu_edit = None;
         }
+        if self.menus.menu_edit_ws_host.is_some() {
+            crate::platform::text_input(self.window.as_deref(), false);
+            self.menus.menu_edit_ws_host = None;
+            self.menus.menu_edit = None;
+        }
         let was_open = self.menus.game_menu.take().is_some();
         self.menus.menu_top = None;
         if was_open {
