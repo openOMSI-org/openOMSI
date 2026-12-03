@@ -62,6 +62,16 @@ fn literal_host(host: &str) -> bool {
         .any(|p| p.chars().next().is_some_and(|c| c.is_ascii_digit()))
 }
 
+/// A name that resolves on this machine (or through the search domain) rather than on the
+/// public internet. A player's allow-list cannot make one safe: `localhost`, `*.local`,
+/// `*.localhost` and single-label names are all refused.
+fn local_name(host: &str) -> bool {
+    host == "localhost"
+        || host.ends_with(".local")
+        || host.ends_with(".localhost")
+        || !host.contains('.')
+}
+
 /// Check `url` against the player's allow-list. The error says what is wrong (the plugin
 /// shows it to whoever wrote the plugin), the same way `send` refuses a port.
 pub fn endpoint(url: &str, allow: &[String]) -> Result<Endpoint, String> {
@@ -112,14 +122,19 @@ pub fn endpoint(url: &str, allow: &[String]) -> Result<Endpoint, String> {
             "\"{host}\" is a literal address, give the host name"
         ));
     }
+    if local_name(&host) {
+        return Err(format!(
+            "\"{host}\" is a local or single-label name, give a public host name"
+        ));
+    }
     if allow.is_empty() {
         return Err(format!(
-            "no host is allowed yet: the player adds them to {HOSTS_FILE} in the plugins folder"
+            "no host is allowed yet: the player adds them on the in-game Plugins page or in {HOSTS_FILE} in the plugins folder"
         ));
     }
     if !allow.iter().any(|a| a.eq_ignore_ascii_case(&host)) {
         return Err(format!(
-            "\"{host}\" is not on the player's list of allowed hosts ({HOSTS_FILE})"
+            "\"{host}\" is not on the player's list of allowed hosts (in-game Plugins page or {HOSTS_FILE} in the plugins folder)"
         ));
     }
     Ok(Endpoint {
@@ -128,42 +143,127 @@ pub fn endpoint(url: &str, allow: &[String]) -> Result<Endpoint, String> {
     })
 }
 
+/// A host name as the player may type it: a bare host, or a whole `wss://` address whose host
+/// is taken. Empty is unset. Any other scheme, a port, a user name or a local name is refused;
+/// the same host rules as a feed URL.
+pub fn normalize_host(raw: &str) -> Result<Option<String>, String> {
+    let line = raw.split('#').next().unwrap_or("").trim();
+    if line.is_empty() {
+        return Ok(None);
+    }
+    let lower = line.to_ascii_lowercase();
+    let after_scheme = match lower.strip_prefix("wss://") {
+        Some(rest) => rest,
+        None if lower.contains("://") => {
+            return Err("only wss:// addresses or a bare host name are allowed".into());
+        }
+        None => lower.as_str(),
+    };
+    let authority = after_scheme.split(['/', '?']).next().unwrap_or("");
+    if authority.contains('@') {
+        return Err("a user name or password in the address is not allowed".into());
+    }
+    if authority
+        .rsplit_once(':')
+        .is_some_and(|(_, p)| !p.is_empty())
+    {
+        return Err("a port in the address is not allowed".into());
+    }
+    let host = authority.trim_end_matches('.').to_string();
+    check_host(&host)?;
+    Ok(Some(host))
+}
+
+/// The host rules shared by the game's settings and `websocket-hosts.txt`.
+fn check_host(host: &str) -> Result<(), String> {
+    if host.is_empty() {
+        return Err("the address has no host".into());
+    }
+    if !host
+        .chars()
+        .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '.')
+    {
+        return Err(format!("\"{host}\" is not a host name"));
+    }
+    if literal_host(host) {
+        return Err(format!(
+            "\"{host}\" is a literal address, give the host name"
+        ));
+    }
+    if local_name(host) {
+        return Err(format!(
+            "\"{host}\" is a local or single-label name, give a public host name"
+        ));
+    }
+    Ok(())
+}
+
 /// The hosts of a `websocket-hosts.txt`: one per line, `#` starts a comment, case does not
-/// matter, at most [`SLOTS`] are kept (the file is the player's, the game only reads it).
+/// matter, at most [`SLOTS`] are kept. A whole `wss://host:443/path` is accepted here, as it
+/// was before the game could set hosts too; a line that cannot name a host is logged and
+/// skipped. The file is the player's, the game only reads it.
 pub fn hosts_from(text: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     for line in text.lines() {
+        if out.len() >= SLOTS {
+            break;
+        }
         let line = line.split('#').next().unwrap_or("").trim();
-        if line.is_empty() || out.len() >= SLOTS {
+        if line.is_empty() {
             continue;
         }
-        // (a whole address is accepted as well as a bare host: wss://host/path)
-        let line = line
-            .strip_prefix("wss://")
-            .or_else(|| line.strip_prefix("WSS://"))
-            .unwrap_or(line);
-        let host = line
+        let lower = line.to_ascii_lowercase();
+        let rest = lower.strip_prefix("wss://").unwrap_or(lower.as_str());
+        let host = rest
             .split(['/', '?', ':'])
             .next()
             .unwrap_or("")
             .trim_end_matches('.')
-            .to_ascii_lowercase();
-        if !out.iter().any(|h| h == &host) {
-            out.push(host);
+            .to_string();
+        match check_host(&host) {
+            Ok(()) => {
+                if !out.iter().any(|h| h == &host) {
+                    out.push(host);
+                }
+            }
+            Err(e) => log::warn!("ws feeds: ignoring {HOSTS_FILE} line {line:?}: {e}"),
         }
     }
+    out
+}
+
+/// Merge file hosts with the player's settings hosts (up to [`SLOTS`] total), in that order.
+/// Empty or invalid settings entries are ignored.
+pub fn merge_hosts(file_hosts: Vec<String>, extra: &[String]) -> Vec<String> {
+    let mut out = file_hosts;
+    for raw in extra {
+        if out.len() >= SLOTS {
+            break;
+        }
+        if let Ok(Some(host)) = normalize_host(raw) {
+            if !out.iter().any(|h| h == &host) {
+                out.push(host);
+            }
+        }
+    }
+    out.truncate(SLOTS);
     out
 }
 
 /// The hosts the player allowed, read from the plugins folder at start-up (see
 /// [`load_hosts`]). Empty until then, which allows nothing.
 static HOSTS: Mutex<Option<Vec<String>>> = Mutex::new(None);
+/// Hosts from the player's settings, merged with the file list by [`set_setting_hosts`].
+static SETTING_HOSTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
+static FILE_HOSTS: Mutex<Vec<String>> = Mutex::new(Vec::new());
 
-/// Read `websocket-hosts.txt` from the plugins folder `dir` (`#` comments, one host per
-/// line, at most [`SLOTS`]) and keep it. A missing file allows nothing.
-pub fn load_hosts(dir: &std::path::Path) {
-    let text = std::fs::read_to_string(dir.join(HOSTS_FILE)).unwrap_or_default();
-    let hosts = hosts_from(&text);
+fn apply_hosts() {
+    let file = FILE_HOSTS.lock().unwrap_or_else(|e| e.into_inner()).clone();
+    let extra = SETTING_HOSTS
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    let hosts = merge_hosts(file, &extra);
     if !hosts.is_empty() {
         log::info!(
             "ws feeds: {} host(s) allowed: {}",
@@ -174,6 +274,32 @@ pub fn load_hosts(dir: &std::path::Path) {
     *HOSTS.lock().unwrap_or_else(|e| e.into_inner()) = Some(hosts);
 }
 
+/// Read `websocket-hosts.txt` from the plugins folder `dir` (`#` comments, one host per
+/// line, at most [`SLOTS`]) and keep it. A missing file allows nothing.
+pub fn load_hosts(dir: &std::path::Path) {
+    let text = std::fs::read_to_string(dir.join(HOSTS_FILE)).unwrap_or_default();
+    let hosts = hosts_from(&text);
+    *FILE_HOSTS.lock().unwrap_or_else(|e| e.into_inner()) = hosts;
+    apply_hosts();
+}
+
+/// Replace the player's setting hosts (up to [`SLOTS`]) and re-merge with the file list.
+pub fn set_setting_hosts(hosts: &[String]) {
+    let mut clean: Vec<String> = Vec::new();
+    for raw in hosts {
+        if clean.len() >= SLOTS {
+            break;
+        }
+        if let Ok(Some(host)) = normalize_host(raw) {
+            if !clean.iter().any(|h| h == &host) {
+                clean.push(host);
+            }
+        }
+    }
+    *SETTING_HOSTS.lock().unwrap_or_else(|e| e.into_inner()) = clean;
+    apply_hosts();
+}
+
 /// The hosts the player allowed (nothing before [`load_hosts`] ran, in the tests as well).
 pub fn hosts() -> Vec<String> {
     HOSTS
@@ -181,6 +307,29 @@ pub fn hosts() -> Vec<String> {
         .unwrap_or_else(|e| e.into_inner())
         .clone()
         .unwrap_or_default()
+}
+
+/// Whether `host` is still on the player's list. Before the list is loaded the host was
+/// checked when the feed opened, so there is nothing to revoke yet.
+fn allowed_now(host: &str) -> bool {
+    let allow = HOSTS.lock().unwrap_or_else(|e| e.into_inner());
+    match allow.as_ref() {
+        Some(list) => list.iter().any(|a| a.eq_ignore_ascii_case(host)),
+        None => true,
+    }
+}
+
+/// Whether a feed's host is still allowed: asked before every read and reconnect.
+pub type Allowed = Arc<dyn Fn(&str) -> bool + Send + Sync>;
+
+/// Close a feed whose host left the list (also checked before every reconnect).
+fn host_removed(allowed: &Allowed, host: &str, url: &str, state: &Mutex<String>) -> bool {
+    if allowed(host) {
+        return false;
+    }
+    log::info!("ws feed {url}: host is no longer allowed, closing");
+    set_state(state, "closed");
+    true
 }
 
 /// What one read of a feed gave.
@@ -218,6 +367,10 @@ impl Drop for Feed {
 pub struct Feeds {
     slots: [Option<Feed>; SLOTS],
     connector: Connector,
+    /// Where a feed's thread checks that its host is still allowed: the player's live list
+    /// in the game (`new`); None keeps to the `allow` list the feed was opened with, so a
+    /// test's feed does not depend on the process-wide list other tests load.
+    allowed: Option<Allowed>,
 }
 
 impl Default for Feeds {
@@ -237,7 +390,9 @@ impl Drop for Feeds {
 impl Feeds {
     /// Feeds over real WebSocket connections.
     pub fn new() -> Feeds {
-        Feeds::with_connector(Arc::new(|url| live(url)))
+        let mut feeds = Feeds::with_connector(Arc::new(|url| live(url)));
+        feeds.allowed = Some(Arc::new(allowed_now));
+        feeds
     }
 
     /// Feeds whose connections come from `connector` (the tests).
@@ -245,6 +400,7 @@ impl Feeds {
         Feeds {
             slots: Default::default(),
             connector,
+            allowed: None,
         }
     }
 
@@ -262,9 +418,14 @@ impl Feeds {
         let (q, s, st) = (queue.clone(), state.clone(), stop.clone());
         let connector = self.connector.clone();
         let url = end.url.clone();
+        let host = end.host.clone();
+        let allowed = self.allowed.clone().unwrap_or_else(|| {
+            let list = allow.to_vec();
+            Arc::new(move |h: &str| list.iter().any(|a| a.eq_ignore_ascii_case(h)))
+        });
         std::thread::Builder::new()
             .name(format!("plugin ws {slot}"))
-            .spawn(move || run(url, connector, q, s, st))
+            .spawn(move || run(url, host, allowed, connector, q, s, st))
             .map_err(|e| e.to_string())?;
         self.slots[slot] = Some(Feed { queue, state, stop });
         Ok(slot)
@@ -316,14 +477,20 @@ fn push(queue: &Mutex<VecDeque<String>>, text: String) {
 }
 
 /// One feed's thread: connect, drain, and when the connection ends wait and connect again.
+/// The host is checked again on the way, so removing it from the player's list closes the feed.
 fn run(
     url: String,
+    host: String,
+    allowed: Allowed,
     connector: Connector,
     queue: Arc<Mutex<VecDeque<String>>>,
     state: Arc<Mutex<String>>,
     stop: Arc<AtomicBool>,
 ) {
     while !stop.load(Ordering::Relaxed) {
+        if host_removed(&allowed, &host, &url, &state) {
+            return;
+        }
         set_state(&state, "connecting");
         match connector(&url) {
             Ok(mut link) => {
@@ -331,6 +498,9 @@ fn run(
                 loop {
                     if stop.load(Ordering::Relaxed) {
                         set_state(&state, "closed");
+                        return;
+                    }
+                    if host_removed(&allowed, &host, &url, &state) {
                         return;
                     }
                     match link.next() {
@@ -352,6 +522,9 @@ fn run(
         }
         let until = Instant::now() + RETRY;
         while Instant::now() < until && !stop.load(Ordering::Relaxed) {
+            if host_removed(&allowed, &host, &url, &state) {
+                return;
+            }
             std::thread::sleep(Duration::from_millis(50));
         }
     }
@@ -492,21 +665,72 @@ mod tests {
             endpoint("wss://feeds.example.org./x", &allow).unwrap().host,
             "feeds.example.org"
         );
+        // a name that resolves on this machine is not safe even when the player lists it
+        for host in ["localhost", "feeds.local", "feeds", "feeds.localhost"] {
+            let listed = hosts(&[host]);
+            let err = endpoint(&format!("wss://{host}/x"), &listed).unwrap_err();
+            assert!(err.contains("local"), "{host}: {err}");
+        }
     }
 
     #[test]
     fn the_players_file_names_at_most_three_hosts() {
-        let text = "# my feeds\nfeeds.example.org   # the position feed\n\nwss://second.example.org/live\nFEEDS.example.org\nthird.example.org\nfourth.example.org\n";
+        let text = "# my feeds\nfeeds.example.org   # ask bob@example.com\n\nwss://second.example.org/live\nFEEDS.example.org\nwss://third.example.org:443/live\nfourth.example.org\n";
         assert_eq!(
             hosts_from(text),
-            hosts(&[
+            [
                 "feeds.example.org",
                 "second.example.org",
                 "third.example.org"
-            ])
+            ]
         );
         assert!(hosts_from("").is_empty());
         assert!(hosts_from("# nothing but a comment\n").is_empty());
+    }
+
+    #[test]
+    fn settings_hosts_merge_with_file_hosts() {
+        let file = hosts_from("feeds.example.org\nsecond.example.org\n");
+        let merged = merge_hosts(
+            file,
+            &[
+                "second.example.org".to_string(),
+                "wss://third.example.org/live".to_string(),
+                "fourth.example.org".to_string(),
+            ],
+        );
+        assert_eq!(
+            merged,
+            [
+                "feeds.example.org",
+                "second.example.org",
+                "third.example.org"
+            ]
+        );
+        assert_eq!(
+            normalize_host("  WSS://Example.ORG./path ").unwrap(),
+            Some("example.org".to_string())
+        );
+        assert_eq!(
+            normalize_host("Feeds.Example.ORG").unwrap(),
+            Some("feeds.example.org".to_string())
+        );
+        assert_eq!(normalize_host("").unwrap(), None);
+        for raw in [
+            "ws://feeds.example.org",
+            "https://feeds.example.org",
+            "ftp://feeds.example.org",
+            "wsss://feeds.example.org",
+        ] {
+            let err = normalize_host(raw).unwrap_err();
+            assert!(err.contains("wss://"), "{raw}: {err}");
+        }
+        assert!(normalize_host("1.2.3.4").is_err());
+        assert!(normalize_host("feeds.example.org:443").is_err());
+        assert!(normalize_host("user@feeds.example.org").is_err());
+        for raw in ["localhost", "feeds.local", "feeds", "feeds.localhost"] {
+            assert!(normalize_host(raw).is_err(), "{raw} was accepted");
+        }
     }
 
     /// A link that gives back the script and then says the connection is over.
@@ -681,5 +905,47 @@ mod tests {
         }
         assert!(tries >= 2, "the feed opened again after its pause");
         feeds.close(slot).unwrap();
+    }
+
+    /// A feed opened with its own `allow` list keeps to it, whatever the process-wide list
+    /// holds: the plugin loading tests set that list (to nothing at all) in the same test
+    /// binary, and a feed checking it closed or not by the order the tests ran in.
+    #[test]
+    fn a_feed_keeps_to_the_list_it_was_opened_with() {
+        apply_hosts(); // (the process-wide list loaded, without this test's host)
+        let (connector, opened) = scripted(vec![None; 500]);
+        let mut feeds = Feeds::with_connector(connector);
+        let slot = feeds
+            .open_with(
+                "wss://only-this-test.example.org/live",
+                &hosts(&["only-this-test.example.org"]),
+            )
+            .unwrap();
+        opened.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_state(&feeds, slot, "open");
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(feeds.state(slot).unwrap(), "open");
+        feeds.close(slot).unwrap();
+    }
+
+    /// In the game a feed asks the player's live list (`Feeds::new`): taking its host off
+    /// the list closes it.
+    #[test]
+    fn a_feed_closes_when_its_host_is_taken_off_the_list() {
+        let (connector, opened) = scripted(vec![None; 500]);
+        let mut feeds = Feeds::with_connector(connector);
+        let on = Arc::new(AtomicBool::new(true));
+        let flag = on.clone();
+        feeds.allowed = Some(Arc::new(move |_: &str| flag.load(Ordering::Relaxed)));
+        let slot = feeds
+            .open_with(
+                "wss://feeds.example.org/live",
+                &hosts(&["feeds.example.org"]),
+            )
+            .unwrap();
+        opened.recv_timeout(Duration::from_secs(5)).unwrap();
+        wait_state(&feeds, slot, "open");
+        on.store(false, Ordering::Relaxed);
+        wait_state(&feeds, slot, "closed");
     }
 }
