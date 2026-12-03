@@ -43,7 +43,7 @@ The [inventory run](https://github.com/openOMSI-org/openOMSI/actions/runs/470101
 - Steam content download: [PR #4497](https://github.com/openOMSI-org/openOMSI/pull/4497) introduced a separate native Rust client, `omsi-steam`, with QR authentication, account entitlement queries and Valve CDN downloads. It does not depend on Steamworks or SteamCMD. Steam Subscriber Agreement section 2.G restricts protocol emulation without written consent, subject to applicable exceptions. Account ownership alone is not authorization for a third-party client. Obtain written clarification or suspend this integration in public builds; retain legitimate local installation import. Review token storage and account safety separately.
 - UnRAR: `unrar-rs 0.16.9` is used in launcher-core install.rs and install/source.rs for opening and extracting RAR archives. No RAR creation or compression implementation was identified; ZIP creation uses a separate crate. The exact upstream license file and its additional restrictions require review against AGPL before release. Consider a compatible replacement if unresolved.
 - NVIDIA: retain existing opt-in direct vendor download and original terms; no new compatibility claim.
-- These are release-review findings, not a grant of rights or a legal determination. No feature has been disabled by this documentation change.
+- These are release-review findings, not a grant of rights or a legal determination. The alternative Steam content client is temporarily blocked at its connection entry point in this PR. Existing local imports and Steam Presence are separate. UI messaging and release artifact validation remain required before integration.
 
 Official references:
 - https://store.steampowered.com/subscriber_agreement/
