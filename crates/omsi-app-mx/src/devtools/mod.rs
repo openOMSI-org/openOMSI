@@ -292,13 +292,13 @@ impl App {
             || self.input.keys.contains(&KeyCode::ControlRight);
         let shift = self.input.keys.contains(&KeyCode::ShiftLeft)
             || self.input.keys.contains(&KeyCode::ShiftRight);
+        let alt = self.input.keys.contains(&KeyCode::AltLeft)
+            || self.input.keys.contains(&KeyCode::AltRight);
         // (not where the player bound Ctrl+Shift+D to something, #2478)
         if pressed
             && !repeat
-            && code == KeyCode::KeyD
-            && ctrl
-            && shift
-            && !self.chord_bound(code, shift, ctrl, false)
+            && self.shortcut_hit("devtools", code, shift, ctrl, alt)
+            && !self.chord_bound(code, shift, ctrl, alt)
         {
             self.toggle_devtools();
             return true;
