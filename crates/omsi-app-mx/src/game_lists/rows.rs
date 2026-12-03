@@ -29,6 +29,9 @@ pub(crate) fn row(name: &str, kind: char, value: &str, desc: &str, frac: Option<
     )
 }
 
+/// Rows shown on macOS only (the fullscreen resolution, #4300).
+pub(crate) const MACOS: bool = cfg!(target_os = "macos");
+
 /// A row that opens another list.
 pub(crate) fn opens(name: &str, desc: &str, id: &str) -> (String, String) {
     (row(name, 'o', "", desc, None), id.to_string())
