@@ -5,6 +5,50 @@ use super::*;
 mod vehicle;
 use vehicle::vehicle_pages;
 
+fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
+    let host = |n: usize, name: &str, key: &str| {
+        let (val, editing) = match n {
+            0 => (
+                &app.settings.ws_host_1,
+                app.menus.menu_edit_ws_host == Some(0),
+            ),
+            1 => (
+                &app.settings.ws_host_2,
+                app.menus.menu_edit_ws_host == Some(1),
+            ),
+            _ => (
+                &app.settings.ws_host_3,
+                app.menus.menu_edit_ws_host == Some(2),
+            ),
+        };
+        let typed = if editing {
+            let mut s = app.menus.menu_edit.clone().unwrap_or_default();
+            if s.is_empty() {
+                s.push('_');
+            }
+            format!("{s}  ({})", omsi_ui::tr("typing"))
+        } else if val.is_empty() {
+            omsi_ui::tr("Not set").into_owned()
+        } else {
+            val.clone()
+        };
+        (
+            row(
+                name,
+                if editing { 'E' } else { 'e' },
+                &typed,
+                "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.",
+                None,
+            ),
+            key.to_string(),
+        )
+    };
+    vec![
+        host(0, "WebSocket host 1", "ws_host_1_edit"),
+        host(1, "WebSocket host 2", "ws_host_2_edit"),
+        host(2, "WebSocket host 3", "ws_host_3_edit"),
+    ]
+}
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -311,6 +355,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ("Camera", camera),
         ("Controls", controls),
         ("Interface", interface),
+        ("Plugins", plugin_ws_rows(app)),
     ];
     if app.vr_active() && app.player.is_some() {
         let desc = "Navigator position (this bus)";
@@ -1089,6 +1134,7 @@ mod tests {
         );
     }
 }
+mod tests;
 
 /// The upscaler's rows of the graphics page (after the render scale's): the upscaler, DLSS's
 /// or FSR 3's quality and frame generation while one is chosen, FSR 1's quality and
