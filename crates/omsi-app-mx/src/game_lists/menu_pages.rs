@@ -412,11 +412,7 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Change the vehicle's current fleet number",
             "number",
         ));
-        display.push(opens(
-            "Number plate",
-            "Choose one of the map's number plates",
-            "plate",
-        ));
+        display.push(plates::plate_row());
         if app.net.lan.is_none()
             && !app
                 .player

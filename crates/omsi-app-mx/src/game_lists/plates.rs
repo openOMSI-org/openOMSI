@@ -30,3 +30,12 @@ pub(super) fn rows(app: &App) -> Vec<(String, String)> {
     }
     out
 }
+
+/// The vehicle page's row that opens the plate list (here, as menu_pages.rs is at its size cap).
+pub(super) fn plate_row() -> (String, String) {
+    super::opens(
+        "Number plate",
+        "Choose one of the map's number plates",
+        "plate",
+    )
+}
