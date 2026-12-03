@@ -475,7 +475,6 @@ async function serverOnlyBusPicker() {
   return issues;
 }
 
-<<<<<<< HEAD
 /** A map's star must save into the same favourites list a bus's star uses, and the Starred
  * filter must then show that map alone without changing the choice when it is starred. */
 async function mapPickerFavourites() {
