@@ -260,7 +260,7 @@ bugs and features that we then implemented in our own code. Thank you.
 
 ## License
 
-See [NOTICE.md](NOTICE.md) for the project attribution and third-party notice index.
+See [NOTICE.md](NOTICE.md) for the project attribution and third-party notice index, and [CONTRIBUTORS.md](CONTRIBUTORS.md) for contributor recognition.
 
 openOMSI is released under the [GNU Affero General Public License, version 3 only](LICENSE)
 (`AGPL-3.0-only`). The historical MIT copyright and permission notice is retained in
