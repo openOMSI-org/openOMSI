@@ -64,6 +64,9 @@ pub struct SplineTexture {
     /// `[scaleTexByLength]` after this texture: its v runs over the whole spline, however
     /// long (the sagging wires), instead of per metre.
     pub scale_by_length: bool,
+    /// `[wet]` (openOMSI) after this texture: it is a sealed road surface that keeps a
+    /// water film in the rain even where the spline has no `[path]`.
+    pub wet: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -143,6 +146,13 @@ impl Spline {
                     let a = r.i32();
                     if let Some(t) = s.textures.last_mut() {
                         t.alpha = a;
+                    }
+                }
+                "wet" => {
+                    // A per-texture flag like `[matl_alpha]`: a pathless bay can take
+                    // rain reflections without a sidecar on its asphalt picture.
+                    if let Some(t) = s.textures.last_mut() {
+                        t.wet = true;
                     }
                 }
                 "heightprofile" => {
@@ -225,5 +235,21 @@ impl Spline {
             }
         }
         s
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Spline;
+
+    #[test]
+    fn wet_flag_belongs_to_the_texture_before_it() {
+        let def = Spline::parse(&omsi_cfg::CfgFile::from_str(
+            "bay.sli",
+            "[texture]\nasphalt.bmp\n[wet]\n[texture]\ngrass.bmp\n",
+        ));
+        assert!(def.textures[0].wet);
+        assert!(!def.textures[1].wet);
+        assert!(def.unknown_keywords.is_empty());
     }
 }
