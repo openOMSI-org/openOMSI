@@ -1157,14 +1157,6 @@ _version: 2
   en: "Expected"
 "Number plate":
   en: "Number plate"
-"Number plate...":
-  en: "Number plate..."
-"Blank plate":
-  en: "Blank plate"
-"Choose one of the map's number plates":
-  en: "Choose one of the map's number plates"
-"This map has no number plates":
-  en: "This map has no number plates"
 "LED glow":
   en: "LED glow"
 "LED mip strength":
@@ -3167,6 +3159,12 @@ _version: 2
   en: "Shutter"
 "Motion blur (rolling shot)":
   en: "Motion blur (rolling shot)"
+"Driving motion blur":
+  en: "Driving motion blur"
+"Driving motion blur strength":
+  en: "Driving motion blur strength"
+"All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp":
+  en: "All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp"
 "Shutter speed":
   en: "Shutter speed"
 "The bus stands still: nothing to blur.":
@@ -9119,12 +9117,45 @@ _version: 2
 "How loud the motor of the bus you drive is (trams and trolleybuses too)":
   en: "How loud the motor of the bus you drive is (trams and trolleybuses too)"
 
+"Cruise control: on / off":
+  en: "Cruise control: on / off"
+
 "Time format":
   en: "Time format"
 "24-hour":
   en: "24-hour"
 "12-hour (AM/PM)":
   en: "12-hour (AM/PM)"
+"Setvars":
+  en: "Setvars"
+"Change this bus's variables - its equipment and options - and save named presets":
+  en: "Change this bus's variables - its equipment and options - and save named presets"
+"Change a value and it is set on the bus at once. Values you choose stay over the repaint's own setvars.":
+  en: "Change a value and it is set on the bus at once. Values you choose stay over the repaint's own setvars."
+"Apply preset":
+  en: "Apply preset"
+"Delete preset":
+  en: "Delete preset"
+"Name for the current setvars":
+  en: "Name for the current setvars"
+"Save preset":
+  en: "Save preset"
+"Find a variable":
+  en: "Find a variable"
+"No setvars match the filter.":
+  en: "No setvars match the filter."
+"Esc or Close leaves the values on the bus.":
+  en: "Esc or Close leaves the values on the bus."
+"Setvars cannot be edited on a server":
+  en: "Setvars cannot be edited on a server"
+"No vehicle to edit the setvars of":
+  en: "No vehicle to edit the setvars of"
+"Enter a name for the preset":
+  en: "Enter a name for the preset"
+"No setvars to save":
+  en: "No setvars to save"
+"Choose a preset first":
+  en: "Choose a preset first"
 "Plugin full access":
   en: "Plugin full access"
 "Plugin {plugin} asks for full access to this computer and to the game.":
@@ -9237,3 +9268,11 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"Number plate...":
+  en: "Number plate..."
+"Blank plate":
+  en: "Blank plate"
+"Choose one of the map's number plates":
+  en: "Choose one of the map's number plates"
+"This map has no number plates":
+  en: "This map has no number plates"

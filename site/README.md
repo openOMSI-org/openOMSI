@@ -45,8 +45,7 @@ menu (the build warns about, and still publishes, a file that is not listed).
 Old addresses (`https://openomsi.org/#/docs/USER_GUIDE`) are sent to their new pages by
 `assets/js/legacy.js`, which the build writes from the document list.
 
-openMapper's documents are `docs/MAPPER*.md`, written here like the rest. A renamed or merged document
-keeps its old address: `MOVED_DOCS` and `MOVED_PAGES` in `src/config.mjs` write a redirect page for it.
+A renamed or merged document keeps its old address: `MOVED_DOCS` and `MOVED_PAGES` in `src/config.mjs` write a redirect page for it.
 
 ## Releases and issues
 
