@@ -377,3 +377,138 @@ fn touch_sit_is_only_offered_standing_inside_a_bus() {
     f.transit = Some(Transit::walk(DVec3::ZERO, DVec3::X, None));
     assert!(!f.can_touch_sit());
 }
+
+/// The LAN walker position must follow the bus, not the old boarding point.
+#[test]
+fn walker_pose_follows_moving_bus() {
+    use omsi_sim::people::cabin::{BusNow, Cabin, Seat};
+    use omsi_sim::people::pax::Takes;
+    use omsi_sim::people::{PeopleSim, remote_bus_id};
+
+    let mut app = crate::assemble_app(
+        <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
+        Default::default(),
+    );
+
+    let owner = 7;
+    let bus = BusId::Ai(remote_bus_id(owner));
+    let local = glam::Vec3::new(0.5, 2.0, 1.0);
+
+    let cabin = Arc::new(Cabin {
+        data: Default::default(),
+        graph: omsi_sim::crowd::PathGraph::new(vec![local], &[]),
+        links: Vec::new(),
+        link_pack: Vec::new(),
+        step_packs: Vec::new(),
+        entries: Vec::new(),
+        exits: Vec::new(),
+        desk: None,
+        seats: vec![Seat {
+            pos: local + glam::Vec3::Z * 0.45,
+            floor: local,
+            rot: 0.0,
+            seated: true,
+            height: 0.45,
+            omsi_seat: 0,
+            switch_var: None,
+            taken_var: None,
+            group: 0,
+        }],
+        parts: Vec::new(),
+        groups: 1,
+        point_group: vec![0],
+        link_room: Vec::new(),
+        routes: Vec::new(),
+        stampers: Vec::new(),
+        sale: None,
+        money_point: None,
+        money_var: None,
+        change_point: None,
+    });
+
+    let mut people = PeopleSim::new(std::path::Path::new("/nonexistent"), 0);
+
+    Arc::make_mut(&mut people.last_buses).push(BusNow {
+        id: bus,
+        cabin,
+        pos: DVec3::ZERO,
+        rot: glam::Mat4::IDENTITY,
+        heading: 0.0,
+        speed: 10.0,
+        entry_open: Vec::new(),
+        exit_open: Vec::new(),
+        walk_open: None,
+        interior: 0.0,
+        air: Default::default(),
+        half: DVec2::new(1.25, 6.0),
+        centre: DVec2::ZERO,
+        accel: DVec2::ZERO,
+        trailers: Vec::new(),
+        terminus: None,
+        takes: Takes::Nobody,
+        next_stop: None,
+        places_off: Vec::new(),
+        served: None,
+        route: None,
+    });
+
+    app.session.humans = Some(crate::humans::Humans { sim: people });
+
+    let mut f = walker();
+    f.pos = local.as_dvec3();
+    f.seat = Some((bus, 0));
+    f.cam = FootCam::Free;
+    app.session.on_foot = Some(f);
+
+    let before = app.walker_pose().unwrap();
+    assert_eq!(before.x, 0.5);
+
+    // Move the remote bus without updating OnFoot::pos.
+    let humans = app.session.humans.as_mut().unwrap();
+    Arc::make_mut(&mut humans.sim.last_buses)[0].pos = DVec3::new(2000.0, 300.0, 10.0);
+
+    let pose = app.walker_pose().unwrap();
+    assert_eq!(pose.x, 2000.5);
+    assert_eq!(pose.y, 302.0);
+    assert_eq!(pose.z, 11.0);
+    assert!(pose.seated);
+
+    let aboard = pose.aboard.unwrap();
+    assert_eq!(aboard.owner, owner);
+    assert_eq!(aboard.seat, Some(0));
+
+    // Standing inside the same moving bus must also work.
+    let f = app.session.on_foot.as_mut().unwrap();
+    f.seat = None;
+    f.inside = Some((bus, local));
+
+    let pose = app.walker_pose().unwrap();
+    assert_eq!(pose.x, 2000.5);
+    assert_eq!(pose.y, 302.0);
+    assert_eq!(pose.z, 11.0);
+    assert!(!pose.seated);
+
+    let aboard = pose.aboard.unwrap();
+    assert_eq!(aboard.owner, owner);
+    assert_eq!(aboard.seat, None);
+
+    // Without the bus snapshot, keep the original walker position.
+    let humans = app.session.humans.as_mut().unwrap();
+    Arc::make_mut(&mut humans.sim.last_buses).clear();
+
+    let pose = app.walker_pose().unwrap();
+    assert_eq!(pose.x, 0.5);
+    assert_eq!(pose.y, 2.0);
+    assert_eq!(pose.z, 1.0);
+
+    // Walking outside must retain the original vertical offset.
+    let f = app.session.on_foot.as_mut().unwrap();
+    f.inside = None;
+    f.lift = 0.25;
+
+    let pose = app.walker_pose().unwrap();
+    assert_eq!(pose.x, 0.5);
+    assert_eq!(pose.y, 2.0);
+    assert_eq!(pose.z, 1.25);
+    assert!(pose.aboard.is_none());
+}
