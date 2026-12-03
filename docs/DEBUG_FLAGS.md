@@ -140,6 +140,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_IGNORE_TRANSPORT` | flag | Run a vehicle on a map built for other transport modes (the log still says so). |
 | `OMSI_TRAFFIC_ALL_GROUPS` | flag | Let restricted AI groups (aircraft, depot fleets) drive everywhere. |
 | `OMSI_TRACKIR_NATIVE` | `0`; default on | `0` turns the native TrackIR interface off. |
+| `OMSI_VARIABLE_SEASONS` | flag | By date: let each plant change its seasonal texture on its own day in the 15 days before or after the map's `[addseason]` date, instead of all plants on that date. The date's look still prevails; a season chosen with `--season` is unchanged. |
 | `OMSI_TOBII_DLL` | path | The Tobii Stream Engine DLL to load instead of the one from Tobii Experience. |
 
 ## Content, folders and plugins
@@ -584,6 +585,7 @@ comparing the two.
 | --- | --- | --- |
 | `OMSI_AI_MODEL_LOCK` | flag | AI cars steer no further than their model's own steering lock (no 60 degree allowance for tight turns). |
 | `OMSI_AI_WAY_ONLY` | flag | AI vehicles stand on their way with the plain ground sampler, as before (A/B). |
+| `OMSI_AI_YIELD_OUT_CHANGE` | flag | AI cars change to a free neighbouring lane at once when the player's bus indicates out of a stop; off: they stop and let it out (A/B). |
 | `OMSI_CROSSING_DEFORM` | flag | Apply the crossings' ground deformation again (A/B; Omsi.exe does not). |
 | `OMSI_DEBUG_RAIL` | flag | Log a rail vehicle's speed, requested drive and brake, and adhesion, twice a second. |
 | `OMSI_HEIGHTPROFILE_GROUND` | flag | The wheels stand on the splines' [heightprofile]s again (A/B). |

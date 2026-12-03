@@ -11,6 +11,11 @@ pub(crate) struct Upscale {
     pub buf: wgpu::Buffer,
 }
 
+/// The uniform of a triple-screen panel: the enlarged upscale struct, with no blur.
+pub(crate) fn panel_params(w: u32, h: u32, x: u32) -> [f32; 8] {
+    [w as f32, h as f32, x as f32, 0.0, 0.0, 0.0, 0.0, 0.0]
+}
+
 pub(crate) fn build(device: &wgpu::Device, format: wgpu::TextureFormat, use_fsr1: bool) -> Upscale {
     // --- render scale: the smaller 3D picture scaled up to the window
     log::info!("renderer: compiling the upscaler shaders");
@@ -48,7 +53,7 @@ pub(crate) fn build(device: &wgpu::Device, format: wgpu::TextureFormat, use_fsr1
         .then(|| build_fsr(device, format, &upscale_layout))
         .flatten();
     let panel_pipeline = upscale_pipeline_for("fs_panel");
-    let upscale_buf = uniform_buffer(device, "upscale params", 16);
+    let upscale_buf = uniform_buffer(device, "upscale params", 32);
     Upscale {
         upscale_pipeline,
         fsr,

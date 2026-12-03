@@ -22,6 +22,10 @@ on:
         type: choice
         default: all
         options: [all, windows, macos, linux, android]
+      innosetup:
+        description: Also build the optional Inno Setup Windows installer
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
@@ -217,6 +221,19 @@ jobs:
           pwsh -NoProfile -Command '$s = Get-AuthenticodeSignature out/MicrosoftEdgeWebview2Setup.exe; if ($s.Status -ne "Valid" -or $s.SignerCertificate.Subject -notmatch "(^|, )O=Microsoft Corporation(,|$)") { throw "WebView2 bootstrapper signature: $($s.Status) $($s.SignerCertificate.Subject)" }'
           WEBVIEW2_SETUP=out/MicrosoftEdgeWebview2Setup.exe sh scripts/windows/make-installer.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
           rm -f out/MicrosoftEdgeWebview2Setup.exe
+      # Opt-in alternative to NSIS, built from the same release folder with no binary assets
+      # of its own (the icon already in assets/ is used). It is a separate file so the
+      # default -setup.exe and the website's download links stay unchanged.
+      - name: Inno Setup installer
+        if: ${{ inputs.innosetup }}
+        shell: bash
+        run: |
+          export PATH="/c/Program Files (x86)/Inno Setup 6:/c/Program Files/Inno Setup 6:$PATH"
+          if ! command -v ISCC >/dev/null && ! command -v iscc >/dev/null; then
+            choco install innosetup -y --no-progress
+            export PATH="/c/Program Files (x86)/Inno Setup 6:/c/Program Files/Inno Setup 6:$PATH"
+          fi
+          sh scripts/windows/make-innosetup.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-innosetup.exe"
       - name: Installer install and uninstall
         if: matrix.arch == 'x64'
         shell: pwsh
@@ -244,6 +261,30 @@ jobs:
             if (Test-Path $p) { throw "the uninstaller left $p" }
           }
           if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the uninstaller deleted the player's mods" }
+      # The optional Inno artifact goes through the same install/uninstall assertions when it
+      # is built: a compiled installer that is only uploaded is never really exercised.
+      - name: Inno Setup installer install and uninstall
+        if: ${{ matrix.arch == 'x64' && inputs.innosetup }}
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\openOMSI-inno"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\openOMSI\openOMSI.lnk"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI_is1"
+          $setup = "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-innosetup.exe"
+          Start-Process -Wait $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-", "/DIR=$dir"
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\unins000.exe", $lnk, $key) {
+            if (-not (Test-Path $p)) { throw "the Inno installer did not make $p" }
+          }
+          New-Item -ItemType Directory -Force "$dir\Mods\mine" | Out-Null
+          Set-Content "$dir\Mods\mine\keep.txt" "a player's mod"
+          Set-Content "$dir\later.dll" "a file an update brought"
+          Set-Content "$dir\openomsi.exe.old-update" "the version before"
+          Set-Content "$dir\.openomsi-files" "later.dll`nopenomsi.exe`n..`nMods`n"
+          Start-Process -Wait "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-"
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $key) {
+            if (Test-Path $p) { throw "the Inno uninstaller left $p" }
+          }
+          if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the Inno uninstaller deleted the player's mods" }
       - uses: actions/upload-artifact@v7
         with:
           # (a release keeps its files; a pull request's test builds are fetched within days)

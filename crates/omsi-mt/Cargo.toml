@@ -15,4 +15,4 @@ ureq.workspace = true
 sha2.workspace = true
 
 [target.'cfg(all(target_os = "macos", target_arch = "aarch64"))'.dependencies]
-ct2rs = { version = "0.10.1", default-features = false, features = ["tokenizers", "accelerate", "ruy"] }
+ct2rs = { version = "0.11.3", default-features = false, features = ["tokenizers", "accelerate", "ruy"] }

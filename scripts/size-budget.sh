@@ -5,6 +5,8 @@
 #   scripts/size-budget.sh            check the tracked .rs files against the baseline
 #   scripts/size-budget.sh --update   lower the baseline to today's sizes (never raises one)
 #   scripts/size-budget.sh --list     print every file and its longest function, largest first
+#   scripts/size-budget.sh --base REV check, but only fail on what this change grew: an entry
+#                                     already over its limit at REV is a warning (CI passes main)
 #
 # Rules (lines counted as in the file, comments and blank lines included):
 # * a file may have at most max(1500, its recorded size + 5 %) lines; a new file 1500;
@@ -25,7 +27,13 @@ import os, re, subprocess, sys
 
 FILE_CAP, FN_CAP, GROWTH = 1500, 300, 1.05
 repo = sys.argv[1]
-mode = sys.argv[2] if len(sys.argv) > 2 else "--check"
+args = sys.argv[2:]
+base_rev = None
+if "--base" in args:
+    i = args.index("--base")
+    base_rev = args[i + 1]
+    del args[i:i + 2]
+mode = args[0] if args else "--check"
 baseline_path = os.path.join(repo, "scripts", "size-budget.txt")
 
 
@@ -213,26 +221,49 @@ if mode == "--update":
 if mode != "--check":
     sys.exit(f"unknown option {mode}")
 
-errors = []
+def git_text(rev, path):
+    r = subprocess.run(["git", "-C", repo, "show", f"{rev}:{path}"], capture_output=True, text=True, errors="replace")
+    return r.stdout if r.returncode == 0 else ""
+
+
+def base_file_lines(f):
+    text = git_text(base_rev, f)
+    return text.count("\n") + (0 if text.endswith("\n") or not text else 1)
+
+
+def base_fn_lines(key):
+    crate, name = key.rsplit("::", 1)
+    paths = subprocess.run(["git", "-C", repo, "ls-tree", "-r", "--name-only", base_rev, "--", crate + "/"],
+                           capture_output=True, text=True).stdout.split()
+    return max((n for p in paths if p.endswith(".rs") and crate_of(p) == crate
+                for fn, _, n in functions(git_text(base_rev, p)) if fn == name), default=0)
+
+
+errors, warnings = [], []
 for f, (n, _) in sorted(sizes.items()):
     limit = max(FILE_CAP, int(base_files.get(f, 0) * GROWTH))
     if n > limit:
         what = f"recorded {base_files[f]}" if f in base_files else "a new file"
-        errors.append(f"{f}: {n} lines, over its limit of {limit} ({what}). Split it rather than grow it.")
+        msg = f"{f}: {n} lines, over its limit of {limit} ({what}). Split it rather than grow it."
+        (warnings if base_rev and n <= base_file_lines(f) else errors).append(msg)
 for key, (n, where) in sorted(fns.items()):
     limit = int(base_fns[key] * GROWTH) if key in base_fns else FN_CAP
     if n > limit:
         what = f"recorded {base_fns[key]}" if key in base_fns else "new, or under 300 before"
-        errors.append(f"{where}: fn {key.split('::')[-1]} is {n} lines, over its limit of {limit} ({what}). Extract parts of it.")
+        msg = f"{where}: fn {key.split('::')[-1]} is {n} lines, over its limit of {limit} ({what}). Extract parts of it."
+        (warnings if base_rev and n <= base_fn_lines(key) else errors).append(msg)
 
 lowered = sum(1 for f, n in base_files.items() if f in sizes and sizes[f][0] < n) + \
     sum(1 for k, n in base_fns.items() if k in fns and fns[k][0] < n) + \
     sum(1 for k in base_fns if k not in fns)
-for e in errors:
-    if os.environ.get("GITHUB_ACTIONS"):
-        print(f"::error::{e}")
-    else:
-        print(e)
+for level, items in (("warning", warnings), ("error", errors)):
+    for e in items:
+        if os.environ.get("GITHUB_ACTIONS"):
+            print(f"::{level}::{e}")
+        else:
+            print(f"{level}: {e}")
+if warnings:
+    print(f"\nsize budget: {len(warnings)} already over at {base_rev}, not grown by this change")
 if errors:
     print(f"\nsize budget: {len(errors)} over (scripts/size-budget.sh explains the rules)")
     sys.exit(1)
