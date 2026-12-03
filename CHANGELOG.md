@@ -142,6 +142,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **Continue is the main button when the map has a last situation**: when the selected map has a
+  *Last situation* (the game left `laststn.osn` there), the yellow action is *Continue* instead of
+  *Start*, so an unsaved timetable is not lost by starting fresh
+  ([#3180](https://github.com/openOMSI-org/openOMSI/issues/3180)).
 - **Cruise control's key can be chosen in the launcher**: the Controls page now lists
   `cruise_control` under *The game*, so a player who needs Num0 for something else can give it
   another key (or bind a controller button) without editing `keyboard.cfg` by hand. Until then
