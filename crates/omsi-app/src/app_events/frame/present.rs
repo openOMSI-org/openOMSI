@@ -128,6 +128,26 @@ impl App {
             if self.photo.is_some() {
                 self.photo_render(lighting);
             }
+            // Driving motion blur follows the player bus's own speed, not the weather's.
+            // Set after the photo and screenshot renders, so those stay unchanged.
+            let blur_amount = if self.settings.driving_motion_blur
+                && self.photo.is_none()
+                && !self.paused
+                && matches!(self.view.as_str(), "driver" | "pax" | "outside")
+            {
+                self.player
+                    .as_ref()
+                    .map(|p| {
+                        (p.vehicle.physics.speed.abs() / 30.0).clamp(0.0, 1.0)
+                            * self.settings.driving_motion_blur_intensity
+                    })
+                    .unwrap_or(0.0)
+            } else {
+                0.0
+            };
+            if let Some(r) = self.renderer.as_mut() {
+                r.set_driving_motion_blur(blur_amount);
+            }
             let (frame, view, shown_nothing) = self.frame_acquire(&mut reconfigure);
             let presented = frame.is_some();
             match view {

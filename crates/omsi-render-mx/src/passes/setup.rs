@@ -172,7 +172,9 @@ impl Renderer {
             && self.options.msaa <= 1
             && !(lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced)
             && !env.no_fxaa;
-        // Rain films need a sampleable scene target, even without puddles or scaling.
+        let blur = self.driving_blur_amount(with_overlays && projection.is_none());
+        // Rain films are drawn after copying the clean current-frame scene. Classic
+        // graphics need a sampleable scene target too, even without puddles or scaling.
         let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
@@ -181,7 +183,8 @@ impl Renderer {
         let scaled = (width, height) != (full_w, full_h)
             || vanilla_fxaa
             || (glass_on && !enhanced_view)
-            || temporal_frame;
+            || temporal_frame
+            || blur > 0.0;
         let scene_target: Option<(mx::TextureView, HeapGroup)> = if temporal_frame {
             // (the picture goes into the upscaler's input, not into the render scale's target)
             self.temporal
@@ -402,6 +405,7 @@ impl Renderer {
             width,
             height,
             vanilla_fxaa,
+            motion_blur: blur,
             glass_on,
             scaled,
             scene_target,

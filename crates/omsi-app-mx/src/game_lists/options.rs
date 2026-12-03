@@ -22,6 +22,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "led_glow" => s.led_glow as f32,
         "nightmap_glow" => s.nightmap_glow,
         "night_brightness" => s.night_brightness,
+        "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
         "fsr_sharpness" => s.fsr_sharpness,
         "dlss_sharpness" => s.dlss_sharpness,
         "reflections" => s.reflections,
@@ -499,10 +500,14 @@ fn set_vol_traction(app: &mut App, v: f32) -> Option<(&'static str, String)> {
     Some(("vol_traction", app.settings.vol_traction.to_string()))
 }
 
-/// The two new graphics sliders, kept separate to avoid growing the already-long
-/// general settings handler past the size budget.
+/// Two new graphics sliders, kept apart to keep the long handler within the size budget.
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
     match verb {
+        "driving_motion_blur_intensity" => {
+            let v = v.clamp(0.0, 1.0);
+            app.settings.driving_motion_blur_intensity = v;
+            Some(("driving_motion_blur_intensity", v.to_string()))
+        }
         "road_glare" => {
             app.settings.road_glare = v.clamp(0.0, 2.0);
             Some(("road_glare", app.settings.road_glare.to_string()))
@@ -617,6 +622,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "auto_announce" => s.auto_announce,
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
+        "driving_motion_blur" => s.driving_motion_blur,
         "detail_textures" => s.detail_textures,
         "clouds" => s.clouds,
         "ray_tracing" => s.ray_tracing_on,
@@ -1024,6 +1030,10 @@ fn toggle_set_graphics_and_controls(
         "ssao" => {
             app.settings.ssao = on;
             Some(("ssao", bit))
+        }
+        "driving_motion_blur" => {
+            app.settings.driving_motion_blur = on;
+            Some(("driving_motion_blur", bit))
         }
         "detail_textures" => {
             app.settings.detail_textures = on;

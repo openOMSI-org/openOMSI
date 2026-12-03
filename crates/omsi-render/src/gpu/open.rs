@@ -1093,10 +1093,11 @@ impl Renderer {
             adapter: None,
             gpu_memory_seen: Default::default(),
             instant_exposure: false,
+            driving_motion_blur: 0.0,
             depth_readback: false,
             overlay_pipeline_1x,
             xr_ui_pipeline,
-            started: animation_start(),
+            started: render_clock_start(),
             tree_gust_drift: std::cell::Cell::new((glam::DVec2::ZERO, 0.0)),
             ao_sampler: ssao.sampler,
             ao_layout: ssao.layout,
@@ -1239,9 +1240,9 @@ fn new_view_history() -> ViewHistory {
     }
 }
 
-/// (OMSI_RENDER_CLOCK=<s>: the animations' clock starts that far on - offscreen stills of
-/// moving things, the windy trees, at different moments)
-fn animation_start() -> std::time::Instant {
+/// When the animations' clock starts: now, or `OMSI_RENDER_CLOCK=<s>` that far back -
+/// offscreen stills of moving things, the windy trees, at different moments.
+fn render_clock_start() -> std::time::Instant {
     std::time::Instant::now()
         .checked_sub(std::time::Duration::from_secs_f64(
             omsi_cfg::flags::OMSI_RENDER_CLOCK

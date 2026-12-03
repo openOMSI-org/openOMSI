@@ -195,6 +195,7 @@ pub(super) fn material_extra(
         tree: false,
         sway: None,
         moisture: 0.0,
+        wet_opt_in: false,
         transmap_declared: ov.iter().any(|o| o.transmap.is_some()),
         // (the last addressing command of the slot decides; the colour is given in bytes)
         border: ov

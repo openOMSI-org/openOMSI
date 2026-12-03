@@ -10,13 +10,17 @@ Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settin
 
 | Mode | What it draws |
 | --- | --- |
-| **Vanilla** (`vanilla`) | as OMSI 2 draws it: no sun shadows, ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
+| **Vanilla** (`vanilla`) | as OMSI 2 draws it by default: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
 | **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras |
 | **Enhanced** (`enhanced`) | openOMSI's physically based renderer |
 | **Enhanced + Real-Time Ray Tracing** | Enhanced with hardware ray tracing (the old name: Enhanced+) |
 
 `--enhanced` and `--enhanced-plus` choose a mode for one game from the command line. A settings
 file with `graphics=enhanced_plus` reads as Enhanced with ray tracing on.
+
+**Sun shadows** (`shadows`) are a separate switch in every mode: they can be turned on in Vanilla
+or off in Enhanced, including with Real-Time Ray Tracing. The Low preset starts them off; the
+other presets start them on, and changing them afterwards leaves the mode alone.
 
 ### Enhanced
 
@@ -53,7 +57,8 @@ traces:
 - the sky's occlusion within two metres;
 - reflections on wet roads, water, glass and lacquered paint, including what is off screen.
 
-Its shadows, occlusion and reflections cannot be switched off one by one.
+Its occlusion and reflections are tied to ray tracing; the sun's shadows can still be switched
+off with **Sun shadows**.
 
 #### Ray-traced global illumination (experimental)
 
@@ -110,14 +115,15 @@ is shown; anything else reads *Custom*.
 
 | Preset | Mode | Main changes |
 | --- | --- | --- |
-| **Low** | Vanilla | no MSAA, 75 % render scale, 512 shadows, 128 mirrors (economical), 300 m view, few small objects, low rain, no puddles |
+| **Low** | Vanilla | no MSAA, 75 % render scale, 512 shadows, sun shadows off, 128 mirrors (economical), 300 m view, few small objects, low rain, no puddles |
 | **Medium** | Vanilla+ | the defaults: 4x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
 | **High** | Enhanced | 2x MSAA, street lamps and vehicles cast shadows, low puddles |
 | **Extra** | Enhanced | 4x MSAA, 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
 | **Max** | Enhanced | 16x anisotropic, 4096 shadows, every light casts shadows, mirrors as the picture, 2000 m view and 1500 m objects, street light On |
 | **Ultra** | Enhanced | Max plus Real-Time Ray Tracing |
 
-The video memory is left as it is.
+The video memory is left as it is. **Sun shadows** can be changed after any preset: Low starts
+with them off, the others with them on.
 
 **Optimise for my PC** measures your next drive for about a minute and adjusts the graphics to
 reach the frame rate you aim at (*Automatic* is the screen's rate, or 60 to 144 fps). Your
