@@ -604,6 +604,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
         omsi_platform::diagnostics::game_started();
     }
     let settings = settings::Settings::load();
+    omsi_plugin::ws::set_setting_hosts(&[settings.ws_host_1.clone(), settings.ws_host_2.clone(), settings.ws_host_3.clone()]);
     applog::log_system(&settings);
     if args.drive_keys.eq_ignore_ascii_case("simple")
         && !settings.drive_keys.eq_ignore_ascii_case("simple")
@@ -880,6 +881,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             loading: Default::default(),
             menu_edit: None, load_request: None,
             menu_edit_icao: false,
+            menu_edit_ws_host: None,
             menu_edit_number: false,
             menu_edit_ident: false,
             menu_edit_search: false,
