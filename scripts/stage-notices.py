@@ -15,7 +15,6 @@ FILES = [
     "assets/fonts/Inter-LICENSE.txt",
     "apple/Resources/Fonts/Inter-LICENSE.txt",
     "launcher/ui/fonts/Inter-LICENSE.txt",
-    "site/static/fonts/Inter-LICENSE.txt",
     "assets/icons/material/LICENSE.txt",
     "launcher/patches/glib/LICENSE",
     "launcher/patches/glib/COPYRIGHT",
