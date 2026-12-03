@@ -43,8 +43,7 @@ pub const OMSI2_APP: u32 = 252530;
 /// Change only after the project has obtained the required Valve authorization.
 /// No launcher setting, environment variable or build feature bypasses this hold.
 pub const CONTENT_DOWNLOADS_ENABLED: bool = false;
-pub const CONTENT_DOWNLOADS_DISABLED_REASON: &str =
-    "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.";
+pub const CONTENT_DOWNLOADS_DISABLED_REASON: &str = "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.";
 
 /// Reject native Steam network activity before opening a connection or starting a job.
 pub fn ensure_content_downloads_enabled() -> Result<()> {
