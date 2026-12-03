@@ -162,8 +162,7 @@ impl Renderer {
         // picture's size, `full_*` the window's (HUD); mirrors keep their own size.
         let (full_w, full_h) = (width, height);
         // With temporal upscaling the window's picture (only it: no mirror, headset eye or
-        // texture) is drawn at the size the upscaler asks for, and the upscaler does what FXAA
-        // and the render scale would
+        // texture) is drawn at the upscaler's size; it does what FXAA and the render scale would
         let temporal_frame = with_overlays
             && projection.is_none()
             && self.temporal_window
