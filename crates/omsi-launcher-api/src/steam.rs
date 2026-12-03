@@ -67,6 +67,7 @@ pub fn status() -> Answer {
         return Ok(json!({
             "available": false,
             "disabled_reason": omsi_steam::CONTENT_DOWNLOADS_DISABLED_REASON,
+            "default_folder": default_folder(),
             "account": null,
             "login": "disabled",
             "qr": null,
@@ -381,6 +382,8 @@ mod suspension_tests {
     fn disabled_requests_never_start_login_or_download_jobs() {
         assert_eq!(status().unwrap()["available"], false);
         assert_eq!(status().unwrap()["login"], "disabled");
+        // Native Apple clients decode this required field even while downloads are disabled.
+        assert!(status().unwrap()["default_folder"].is_string());
         assert_eq!(
             login().unwrap_err(),
             omsi_steam::CONTENT_DOWNLOADS_DISABLED_REASON
