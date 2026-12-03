@@ -542,12 +542,18 @@ pub fn compile(input: &CompileInput) -> Program {
     // last definition of the name, if that is below the call). One defined above its call - or
     // a macro calling itself - is `SC_ErrorInCommand_macroinvalid` there and does nothing.
     // Blocks are numbered in the order of their headers, so "after the call" is a higher id.
+    //
+    // (edited build: a macro defined above its call is found as well, as openOMSI did up to
+    // 0.3.59. Many buses call macros their main script defines before the call - the
+    // retarder lever of the Hyundai Citybus Series among them - and went dead with the
+    // exe's rule. A macro calling itself is still refused; a chain that runs too long is cut
+    // at the run's budget as ever.)
     for (block, op, name) in pending {
         match p.macros.get(&name).copied() {
-            Some(id) if id as usize > block => p.blocks[block].ops[op] = Op::Macro(id),
+            Some(id) if id as usize != block => p.blocks[block].ops[op] = Op::Macro(id),
             found => {
                 let (file, line) = (p.blocks[block].file.clone(), p.blocks[block].line);
-                let why = found.map_or("not found", |_| "is defined above its call");
+                let why = found.map_or("not found", |_| "calls itself");
                 p.errors.push(ScriptError {
                     file,
                     line,
