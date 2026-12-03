@@ -32,6 +32,14 @@ standard upscaler and disabled frame generation. No preferences file is reset wh
 
 ## Validation and limits
 
+Latest reconciliation (2026-12-03): merge upstream main
+79ae3f8e5f67ee43116a6f2822b4d1f4c6e20c92 into the removal branch, preserving
+the retained changes from #4593, #4492, #4484, #4457 and #4476. Removed mX
+files stay removed, including newly added mX menu modules. The previous head
+8ad6cb1577dc117c983efec1009f2b6e1d419dde passed Release, PR checks, CodeQL,
+security audit and secret scan; its Apple rerun was queued. Those results are
+not validation of the new merge head. Heavy build/test validation remains in CI.
+
 | Validation | Recorded result |
 | --- | --- |
 | Linux cargo check --locked --workspace | Passed before the final upscaler cleanup |
@@ -49,11 +57,11 @@ standard upscaler and disabled frame generation. No preferences file is reset wh
 | CodeQL Rust/JavaScript/Actions, remaining CI | Running at last inspection; no all-green claim |
 | Real startup, legacy GPUs, low VRAM and performance | Hardware validation outstanding |
 
-The dedicated migration workflow tests Windows, Linux and macOS, and builds an Android
-debug native library. Existing release CI packages optimized builds without publishing a
-release for a pull request; ci:all-platforms is enabled. Unit/integration tests still run
-if Clippy fails. The permanent PR guard rejects restored crates, dependencies, entry-point
-dispatch and launcher switches. Heavy local tests are not restarted on resume.
+The duplicate migration workflow was removed; existing Release CI runs regression
+tests and packages optimized platform builds without publishing a release for a
+pull request; ci:all-platforms is enabled. The PR guard rejects restored crates,
+dependencies, entry-point dispatch and launcher switches until an explicitly
+reviewed reintegration. Heavy local tests are delegated to CI.
 
 No real-device FPS, memory or startup result is inferred from compilation or the no-op GPU
 tests. Before integration, test a map/vehicle session and launcher return on each platform,

@@ -1,5 +1,18 @@
 # PR compatibility with the temporary mX removal
 
+## Reconciliation with main at 79ae3f8 (2026-12-03)
+
+The original inventory below is historical. Main now includes #4593, #4492,
+#4484, #4457 and #4476. Their retained wgpu/shared implementations are included
+in the removal branch, including launcher Continue, plugin WebSocket host settings,
+timetable spawning, split menu tests and optional Inno Setup packaging/tests.
+Modified and newly added files under omsi-app-mx remain deleted. The settings
+default conflict keeps all three new WebSocket hosts without restoring mx_graphics.
+These were removal-related modify/delete conflicts and one settings-default
+conflict; this does not assert that unrelated open PRs are conflict-free.
+CI must validate the resulting merge head. Other open PRs and auxiliary branches
+still require revalidation against the updated main before future integration.
+
 Snapshot: 2026-12-03. Original upstream main: `10e7c54f32f9aa976bc56847a51bf966d0fed3ee`. Runtime removal: `f52f9a42e474a6ea14558b88d1b5265b964011aa`.
 
 48 PRs were examined. #4384 and #4578 closed during preparation without being merged; 46 remain open, plus removal Draft #4589. No new external PR or source-head change appeared in the final refresh. This is compatibility analysis, not approval or proof of runtime correctness.
