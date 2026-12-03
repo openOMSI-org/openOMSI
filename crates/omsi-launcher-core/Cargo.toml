@@ -23,7 +23,7 @@ anyhow.workspace = true
 sha2.workspace = true
 rayon.workspace = true
 zip.workspace = true
-sevenz-rust2 = { version = "0.25", default-features = false, features = ["util", "deflate"] }
+sevenz-rust2 = { version = "0.26", default-features = false, features = ["util", "deflate"] }
 unrar-rs = { version = "0.16", default-features = false, features = ["crypto-rust"] }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-map = { path = "../omsi-map" }
