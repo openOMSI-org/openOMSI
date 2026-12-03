@@ -137,6 +137,8 @@ fn restore_runtime_graphics(
     target.ground_bump = source.ground_bump.clone();
     target.night_brightness = source.night_brightness.clone();
     target.brightness = source.brightness;
+    target.driving_motion_blur = source.driving_motion_blur;
+    target.driving_motion_blur_intensity = source.driving_motion_blur_intensity;
     target.led_glow = source.led_glow.clone();
     target.led_mips = source.led_mips.clone();
     target.shadow_blobs = source.shadow_blobs.clone();
