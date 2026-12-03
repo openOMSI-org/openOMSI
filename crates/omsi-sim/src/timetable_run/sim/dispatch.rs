@@ -45,7 +45,7 @@ impl ScheduleSim {
         }
         self.roll_day(day_time);
         for i in 0..self.departures.len() {
-            if !self.is_player_tour(i) {
+            if !self.departures[i].one_off && !self.is_player_tour(i) {
                 self.departures[i].spawned = false;
             }
         }
@@ -60,6 +60,13 @@ impl ScheduleSim {
     /// The timetable buses on the road (by car id).
     pub fn car_ids(&self) -> Vec<u64> {
         self.car_departure.keys().copied().collect()
+    }
+
+    /// The car running departure `i`, while it is on the road.
+    pub fn car_of_departure(&self, i: usize) -> Option<u64> {
+        self.car_departure
+            .iter()
+            .find_map(|(&car, &d)| (d == i).then_some(car))
     }
 
     /// Car `id` runs no departure any more.

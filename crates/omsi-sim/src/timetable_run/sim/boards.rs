@@ -589,6 +589,7 @@ pub(crate) mod tests {
             tour: "101 Mo-Do".into(),
             mask: -1,
             spawned: false,
+            one_off: false,
             yesterday: false,
         });
         sim.times = vec![vec![TripTimes {
@@ -632,6 +633,7 @@ pub(crate) mod tests {
             tour: "1".into(),
             mask: -1,
             spawned: false,
+            one_off: false,
             yesterday: false,
         });
         sim.times = vec![vec![TripTimes {
@@ -738,6 +740,7 @@ pub(crate) mod tests {
             mask,
             spawned: false,
             yesterday,
+            one_off: false,
         };
         sim.departures = vec![d(1800.0, true), d(82_800.0, false), d(88_200.0, false)];
         sim.night_twin = super::load::night_twins(&sim.departures);
@@ -848,6 +851,7 @@ pub(crate) mod tests {
                 tour: tour.into(),
                 mask,
                 spawned: false,
+                one_off: false,
                 yesterday: false,
             })
             .collect();
