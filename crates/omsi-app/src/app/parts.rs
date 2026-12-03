@@ -244,6 +244,7 @@ impl App {
             depot_base,
             depot_prev: _,
             charter: _,
+            g_meter: _,
         } = session;
         Parts {
             common: Common {

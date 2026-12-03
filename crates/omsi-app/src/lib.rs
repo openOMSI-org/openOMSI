@@ -16,6 +16,8 @@ mod admin_panel;
 mod auto_announce;
 /// A charter trip on a free drive (`--charter-from` / `--charter-to`).
 mod charter;
+/// The ride comfort meter at the bottom of the screen (setting `g_meter`).
+mod g_meter;
 mod player_list;
 mod voice_chat;
 use omsi_platform::discord;
@@ -810,6 +812,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             duty: None,
             duty_places: false,
             charter: None,
+            g_meter: Default::default(),
             rain,
             cabin_air,
             spray,

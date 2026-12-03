@@ -33,7 +33,8 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     let film_water = window_wetness(in);
     if (material.emissive.w > 1.5) {
         // a pane's film of water: drops, not the sliding texture (`glass_film_classic`)
-        return glass_film_classic(in, film_water);
+        let film = glass_film_classic(in, film_water);
+        return vec4<f32>(film.rgb, film.a * rain_film_coverage(in));
     }
     var duv = tex_address(in.uv);
     if (material.extra.x > 0.5) {

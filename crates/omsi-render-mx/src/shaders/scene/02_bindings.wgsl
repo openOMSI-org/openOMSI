@@ -421,6 +421,24 @@ fn tex_address(uv: vec2<f32>) -> vec2<f32> {
     return select(uv, abs(uv), material.flags.y > 1.5);
 }
 
+// Where the vehicle's own rain film is there at all: the low-detail alpha of its texture
+// (or of its [matl_transmap]). Some buses lay one film over the whole body and let its
+// texture's alpha show the windows only; the drops drawn here took no notice of it and sat
+// on the walls and the paint as well. A film whose texture has no alpha is glass all over;
+// one whose drops are sparse dots still averages above nothing on its panes, at the coarse
+// level read here, and nothing at all where it is clear.
+fn rain_film_coverage(in: FsIn) -> f32 {
+    let duv = tex_address(in.uv);
+    let levels = f32(textureNumLevels(t_diffuse));
+    let lod = max(levels - 4.0, 0.0);
+    var a = textureSampleLevel(t_diffuse, s_diffuse, duv, lod).a;
+    if (material.params.z > 0.5 && material.params.w > 0.5) {
+        let tl = f32(textureNumLevels(t_trans));
+        a = textureSampleLevel(t_trans, s_diffuse, tex_address(in.uv - in.params.zw), max(tl - 4.0, 0.0)).a;
+    }
+    return smoothstep(0.003, 0.03, a);
+}
+
 fn reflection_mask(uv: vec2<f32>, diffuse_a: f32) -> f32 {
     let mask = textureSampleBias(t_envmask, s_diffuse, uv, camera.lod.x).a;
     return select(diffuse_a, mask, has_env_mask());

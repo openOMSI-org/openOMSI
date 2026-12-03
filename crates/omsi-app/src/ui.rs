@@ -418,6 +418,8 @@ pub struct Frame<'a> {
     pub milezero: Option<&'a MzView>,
     /// The navigator's own rectangle, for the MileZero card to stand by.
     pub nav_rect: Option<[f32; 4]>,
+    /// The ride comfort meter at the bottom middle (setting `g_meter`).
+    pub g_meter: Option<crate::g_meter::GMeterView>,
     /// What kind of menu the lines belong to.
     pub menu_kind: MenuKind,
     /// The open list's title and the small line above it (the line a tour list is of).
@@ -832,6 +834,9 @@ impl Ui {
         // --- the notifications: cards over the navigator (under it when it is in a top
         // corner; at the top middle without it)
         self.draw_notices(r, scene, f, s);
+        if let Some(g) = f.g_meter.filter(|_| f.menu.is_none() && !f.paused) {
+            self.draw_g_meter(r, scene, f, g, s);
+        }
         if let Some(fps) = f.fps.as_deref() {
             // (on a small flat card, as the other plates: over a bright sky bare text was hard to read)
             let l = self.text.label_op(
@@ -1059,6 +1064,36 @@ impl Ui {
     /// little and fading, and goes fading while the room it took closes; the newest stands
     /// on top of the stack.
     #[rustfmt::skip]
+    /// The ride comfort meter: a round card at the bottom middle, its faint inner ring the
+    /// pull the passengers take without minding, and the dot where the pull is.
+    fn draw_g_meter(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, g: crate::g_meter::GMeterView, s: f32) {
+        let rad = (40.0 * s).round();
+        let cx = (f.width * 0.5).round();
+        let cy = (f.height - rad - 18.0 * s).round();
+        let circle = |x: f32, y: f32, rr: f32| [x - rr, y - rr, x + rr, y + rr];
+        let card = self.hud.card;
+        self.text.shadow(r, scene, circle(cx, cy, rad), rad, 8.0 * s, 2.0 * s, 42);
+        self.text.rounded(r, scene, circle(cx, cy, rad), rad, card);
+        // the rim and the inner ring, drawn as a lighter disc with the card over its middle
+        let ink = hud::text(self.hud.ink);
+        let faint = |a: u8| [ink[0], ink[1], ink[2], a];
+        let inner = rad * crate::g_meter::EASY / crate::g_meter::FULL;
+        let line = (1.5 * s).max(1.0);
+        self.text.rounded(r, scene, circle(cx, cy, rad - 3.0 * s), rad - 3.0 * s, faint(60));
+        self.text.rounded(r, scene, circle(cx, cy, rad - 3.0 * s - line), rad - 3.0 * s - line, card);
+        self.text.rounded(r, scene, circle(cx, cy, inner), inner, faint(50));
+        self.text.rounded(r, scene, circle(cx, cy, inner - line), inner - line, card);
+        // a small cross in the middle
+        let arm = 4.0 * s;
+        self.text.rounded(r, scene, [cx - arm, cy - line * 0.5, cx + arm, cy + line * 0.5], 0.0, faint(70));
+        self.text.rounded(r, scene, [cx - line * 0.5, cy - arm, cx + line * 0.5, cy + arm], 0.0, faint(70));
+        // the dot, kept inside the rim
+        let dr = (7.0 * s).round();
+        let reach = rad - 3.0 * s - dr;
+        let (dx, dy) = (cx + g.dot.0 * reach, cy + g.dot.1 * reach);
+        self.text.rounded(r, scene, circle(dx, dy, dr), dr, crate::g_meter::dot_color(g.level));
+    }
+
     fn draw_notices(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32) {
         if f.notices.is_empty() {
             return;

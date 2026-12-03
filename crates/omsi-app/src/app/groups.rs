@@ -602,6 +602,8 @@ pub(crate) struct SessionState {
     pub(crate) duty_places: bool,
     /// The charter trip of a free drive, while there is one (see `charter`).
     pub(crate) charter: Option<crate::charter::Charter>,
+    /// The ride comfort meter's readings (see `g_meter`).
+    pub(crate) g_meter: crate::g_meter::GMeter,
     pub(crate) rain: rain::Rain,
     /// The player's bus's cabin air and the condensation on its glass.
     pub(crate) cabin_air: crate::condensation::CabinAir,

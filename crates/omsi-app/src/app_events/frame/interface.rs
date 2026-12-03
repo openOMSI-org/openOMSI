@@ -981,6 +981,10 @@ impl App {
                     }),
                 milezero: mz_view.as_ref(),
                 nav_rect: self.menus.navigator.as_ref().and_then(|n| n.screen_rect()),
+                g_meter: (self.settings.g_meter
+                    && self.player.is_some()
+                    && self.menus.game_menu.is_none())
+                .then(|| self.session.g_meter.view()),
             };
             ui.draw_at(r, scene, &frame, dt, hud[0]);
         }
