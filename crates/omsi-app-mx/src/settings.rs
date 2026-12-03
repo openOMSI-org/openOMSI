@@ -7,7 +7,7 @@ use std::path::PathBuf;
 /// Version of the settings file (`version=`); files without it are version 1.
 #[cfg(test)]
 #[rustfmt::skip]
-pub const SETTINGS_VERSION: u32 = 4;
+pub const SETTINGS_VERSION: u32 = 5;
 
 #[derive(Debug, Clone, PartialEq)]
 #[rustfmt::skip]
@@ -1143,15 +1143,13 @@ impl Settings {
             self.ray_tracing_on = true;
         }
         self.enhanced = self.graphics == "enhanced";
-        // Ray tracing traces the sun's shadows, the ambient occlusion and the reflections: they
-        // belong to it and cannot be switched off apart
+        // Ray tracing traces the ambient occlusion and the reflections: they belong to it and
+        // cannot be switched off apart. Sun shadows stay a separate choice in every mode (#2743).
         if self.ray_tracing() {
-            self.shadows = true;
             self.ssao = true;
             self.reflections = 1.0;
         }
         if self.classic() {
-            self.shadows = false;
             self.ssao = false;
             self.detail_textures = false;
         }
@@ -1165,6 +1163,12 @@ impl Settings {
         if version == 3 && self.passenger_animation == "enhanced" {
             log::info!("settings: passenger_animation=enhanced from a version 3 settings file taken as Original OMSI (choose Natural again to keep it)");
             self.passenger_animation = "original".into();
+        }
+        // Files older than version 5 may carry `graphics=vanilla` with `shadows=1` because that
+        // was the launcher default while Vanilla forced sun shadows off (#2743).
+        if version < 5 && self.classic() && self.shadows {
+            log::info!("settings: shadows=1 with graphics=vanilla from a version < 5 settings file taken as off (turn Sun shadows on again to keep it)");
+            self.shadows = false;
         }
     }
 
