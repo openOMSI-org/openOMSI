@@ -1633,9 +1633,10 @@ impl Settings {
     pub fn fullscreen_scene_cap(
         &self,
         spanned: bool,
+        use_saved_size: bool,
         resolution: Option<(u32, u32)>,
     ) -> Option<(u32, u32)> {
-        if !self.fullscreen || spanned {
+        if !self.fullscreen || spanned || !use_saved_size {
             return None;
         }
         #[cfg(target_os = "macos")]
@@ -1666,11 +1667,13 @@ mod resolution_tests {
         let mut s = super::Settings::from_text("fullscreen=1\nresolution=1280x800\nfullscreen_resolution=1920x1080\n");
         assert_eq!(s.fullscreen_resolution, Some((1920, 1080)));
         let expected = if cfg!(target_os = "macos") { Some((1920, 1080)) } else { window };
-        assert_eq!(s.fullscreen_scene_cap(false, window), expected);
+        assert_eq!(s.fullscreen_scene_cap(false, true, window), expected);
+        assert_eq!(s.fullscreen_scene_cap(false, false, None), None);
+        assert_eq!(s.fullscreen_scene_cap(false, false, window), None);
         s.fullscreen = false;
-        assert_eq!(s.fullscreen_scene_cap(false, window), None);
+        assert_eq!(s.fullscreen_scene_cap(false, true, window), None);
         s.fullscreen = true;
-        assert_eq!(s.fullscreen_scene_cap(true, window), None);
+        assert_eq!(s.fullscreen_scene_cap(true, true, window), None);
     }
 }
 

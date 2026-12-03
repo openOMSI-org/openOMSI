@@ -26,9 +26,11 @@ fn the_custom_fullscreen_resolution_is_a_mac_only_scene_cap() {
     } else {
         window
     };
-    assert_eq!(s.fullscreen_scene_cap(false, window), expected);
+    assert_eq!(s.fullscreen_scene_cap(false, true, window), expected);
+    assert_eq!(s.fullscreen_scene_cap(false, false, None), None);
+    assert_eq!(s.fullscreen_scene_cap(false, false, window), None);
     s.fullscreen = false;
-    assert_eq!(s.fullscreen_scene_cap(false, window), None);
+    assert_eq!(s.fullscreen_scene_cap(false, true, window), None);
     s.fullscreen = true;
-    assert_eq!(s.fullscreen_scene_cap(true, window), None);
+    assert_eq!(s.fullscreen_scene_cap(true, true, window), None);
 }

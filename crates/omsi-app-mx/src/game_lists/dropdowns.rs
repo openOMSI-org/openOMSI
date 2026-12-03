@@ -234,10 +234,11 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 reload_settings(app);
                 // The custom fullscreen size rescales the picture without rebuilding it.
                 if cfg!(target_os = "macos") && key == "fullscreen_resolution" {
+                    let default_size = app.args.size == crate::cli::DEFAULT_SIZE;
                     let cap = app.settings.fullscreen_scene_cap(
                         app.gfx.spanned,
-                        crate::settings::Settings::resolution()
-                            .filter(|_| app.args.size == crate::cli::DEFAULT_SIZE),
+                        default_size,
+                        crate::settings::Settings::resolution().filter(|_| default_size),
                     );
                     if let Some(r) = app.renderer.as_mut() {
                         r.options.max_scene = cap;

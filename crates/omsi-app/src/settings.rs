@@ -1570,9 +1570,10 @@ impl Settings {
     pub fn fullscreen_scene_cap(
         &self,
         spanned: bool,
+        use_saved_size: bool,
         resolution: Option<(u32, u32)>,
     ) -> Option<(u32, u32)> {
-        if !self.fullscreen || spanned {
+        if !self.fullscreen || spanned || !use_saved_size {
             return None;
         }
         #[cfg(target_os = "macos")]
