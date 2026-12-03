@@ -419,6 +419,7 @@ fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
     exclude_texture: Option<TextureId>,
+    frost_on: bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
 ) {
@@ -441,7 +442,9 @@ fn blended_items(
             // original, whose blend takes it out whole; drawn anyway it ran the full
             // shading over the whole windscreen for nothing - a bus's cab view had
             // three or four such screen-sized layers.
-            if mat.alpha == AlphaMode::Blend
+            let keep_frost = frost_on && inst.ordered && mat.uniform.emissive[3] > 1.5;
+            if !keep_frost
+                && mat.alpha == AlphaMode::Blend
                 && inst
                     .slot_alpha
                     .get(*slot as usize)
@@ -622,7 +625,14 @@ impl Renderer {
                 };
                 let keyed = self.blended_order(scene, f, visible, &blended);
                 items.clear();
-                blended_items(scene, keyed, exclude_texture, &mut items, &mut cab_items);
+                blended_items(
+                    scene,
+                    keyed,
+                    exclude_texture,
+                    f.with_overlays && f.lighting.glass_frost > 0.001,
+                    &mut items,
+                    &mut cab_items,
+                );
                 main_draws[1] += items.len();
                 batch_items(scene, &mut items, false, list, &mut main_batches);
                 if phase == RenderPhase::Terrain {
