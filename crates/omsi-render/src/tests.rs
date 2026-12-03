@@ -2146,6 +2146,7 @@ mod more;
 mod night_coverage;
 mod own_light;
 mod pbr_maps;
+mod pipe_codes;
 mod prepass_reach;
 mod rebuild;
 mod snow_track_field;

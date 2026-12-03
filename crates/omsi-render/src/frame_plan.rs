@@ -605,3 +605,14 @@ pub(crate) struct ViewCulling {
     pub(crate) sizes: hashbrown::HashMap<[u64; 4], f32>,
     pub(crate) scratch: hashbrown::HashMap<[u64; 4], f32>,
 }
+
+impl MaterialUniform {
+    /// Whether the shader's PBR or glass code reads anything of it: a PBR map flag or factor
+    /// bit, a pane (`emissive.w`) or a snow pane (`wipe_bounds.w`).
+    pub(crate) fn is_rich(&self) -> bool {
+        self.pbr.iter().any(|&f| f != 0.0)
+            || self.base_color[3] != 0.0
+            || self.emissive[3] > 0.5
+            || self.wipe_bounds[3] < 0.0
+    }
+}
