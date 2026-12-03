@@ -157,6 +157,8 @@ pub(crate) struct FrameCtx<'a> {
     pub width: u32,
     pub height: u32,
     pub vanilla_fxaa: bool,
+    /// Driving motion blur of this frame (0 off .. 1 at full strength).
+    pub motion_blur: f32,
     pub glass_on: bool,
     pub scaled: bool,
     pub scene_target: Option<(wgpu::TextureView, wgpu::BindGroup)>,

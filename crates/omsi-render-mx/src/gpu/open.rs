@@ -939,6 +939,7 @@ impl Renderer {
             adapter: None,
             gpu_memory_seen: Default::default(),
             instant_exposure: false,
+            driving_motion_blur: 0.0,
             depth_readback: false,
             overlay_pipeline_1x,
             xr_ui_pipeline,
