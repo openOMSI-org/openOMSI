@@ -93,3 +93,11 @@ fallback must not count as the requested backend passing. Reintroduce it in a se
 experimental PR with an opt-in setting, a migration plan and clear performance evidence.
 Avoid restoring duplicate application/simulation crates. Remove the no-mX guard only in
 that explicitly reviewed reintegration, after Isaac authorizes the change.
+
+### Final review follow-up
+
+Reintegration requires explicitly revising or removing scripts/check-wgpu-only.py and its CI checks in the reintegration proposal. The guard enforces the current wgpu-only architecture until then.
+
+The renderer dependency is fixed at 2c7697d2c41b49bd56771df049d367c3d43e1b00, including the GLES program-cache deadlock fix. Cargo.lock uses the same revision. The ANGLE WARP check follows artifact upload so diagnostic test builds remain available if startup fails.
+
+Before integrating #4586 after this removal, drop crates/omsi-render-mx/src/fsr1-LICENSE.txt from scripts/stage-notices.py and NOTICE.md, preserving the retained wgpu MIT notice. Its author branch requires this reconciliation and has not been modified here.

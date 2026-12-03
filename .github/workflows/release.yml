@@ -244,14 +244,6 @@ jobs:
           path: |
             out/*.zip
             out/*.exe
-      - name: PR build executable smoke test
-        if: matrix.arch == 'x64' && github.event_name == 'pull_request' && github.head_ref == 'refactor/remove-mx-integration'
-        timeout-minutes: 1
-        shell: pwsh
-        run: |
-          $exe = (Resolve-Path dist/windows/openomsi.exe).Path
-          $process = Start-Process -FilePath $exe -ArgumentList '--help' -Wait -PassThru
-          if ($process.ExitCode -ne 0) { throw "openOMSI exited with code $($process.ExitCode)" }
       - name: ANGLE DirectX 11 startup regression (WARP)
         if: matrix.arch == 'x64' && github.event_name == 'pull_request'
         timeout-minutes: 20

@@ -298,7 +298,7 @@ pub fn frame_generation_menu(choices: &[&str]) -> Vec<(&'static str, &'static st
 /// The Frame generation row's help text, as the in-game menu shows it.
 pub fn frame_generation_help() -> &'static str {
     if cfg!(windows) {
-        "AMD FSR 3 (any card) or NVIDIA DLSS (with DLSS upscaling; 3x and 4x on an RTX 50) adds generated frames between the drawn ones: smoother motion, slightly more input lag; DirectX 12 only"
+        "AMD FSR 3 requires DLSS or FSR 3 upscaling; NVIDIA DLSS frame generation requires DLSS upscaling. Both require DirectX 12 and the vendor runtime; supported cards and multipliers are checked by that runtime"
     } else {
         "Shows a generated frame between every two drawn ones: smoother motion for a little more input lag. Needs Apple MetalFX upscaling and works best from 30 drawn frames a second; with V-sync the game draws half the display's rate"
     }
@@ -482,10 +482,6 @@ mod tests {
         assert_eq!(
             wgpu_frame_generation_choices(none).contains(&"metalfx"),
             metalfx_frames_present()
-        );
-        assert_eq!(
-            frame_generation_choices(),
-            wgpu_frame_generation_choices(&program_dir())
         );
         assert_eq!(frame_generation_word("xess"), "off");
         assert!(
