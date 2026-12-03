@@ -556,8 +556,10 @@ impl SoundSet {
                     }
                     clip
                 });
+            // (edited build: a blank or missing file plays nothing now but leaves the entry
+            // its sound, as before 0.3.60. Freeing it - Omsi.exe's way - kept the door and
+            // retarder sounds of buses whose scripts name such a file silent for good)
             let Some(clip) = clip else {
-                self.free_file_trigger_entries(engine, trigger);
                 return;
             };
             Some(clip)
@@ -585,24 +587,6 @@ impl SoundSet {
             let e = ctx.eval(s, var, object_to_world);
             if e.audible && !e.wrong_view {
                 s.voice = Some(engine.play(clip, ctx.params(s, &e, false, object_to_world)));
-            }
-        }
-    }
-
-    /// The entries listening to `trigger` after a `(T.F.)` whose file did not load: their
-    /// buffer freed (0x75030c stops the playing sound) and none in its place, so they stay
-    /// silent until a `(T.F.)` gives them a file that loads (see `play_file_trigger`).
-    fn free_file_trigger_entries(&mut self, engine: &AudioEngine, trigger: &str) {
-        for s in self.sounds.iter_mut() {
-            if s.def
-                .triggers
-                .iter()
-                .any(|d| d.trim().eq_ignore_ascii_case(trigger))
-            {
-                if let Some(id) = s.voice.take() {
-                    engine.stop(id);
-                }
-                s.clip = None;
             }
         }
     }
