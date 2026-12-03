@@ -525,7 +525,7 @@ impl Devices {
                         };
                         self.pad_buttons.push((
                             pad.name().to_string(),
-                            format_uuid(pad.uuid()),
+                            None,
                             b,
                             number,
                             matches!(ev.event, EventType::ButtonPressed(..)),
@@ -558,7 +558,7 @@ impl Devices {
                             if track_xinput {
                                 gilrs_edges.push((name.clone(), n, down));
                             }
-                            out.push((name, format_uuid(pad.uuid()), n, down));
+                            out.push((name, None, n, down));
                         }
                     }
                     // (the hat switches: a wheel rim's, a gamepad's D-pad - on macOS and Linux
@@ -573,11 +573,11 @@ impl Devices {
                             continue;
                         };
                         let name = pad.name().to_string();
-                        let guid = format_uuid(pad.uuid());
+                        let hat_id = format!("gilrs:{}", usize::from(ev.id));
                         let (was, now) = hat_tests::step_hat_state(
                             &mut self.hats,
                             &name,
-                            guid.as_deref(),
+                            Some(hat_id.as_str()),
                             axis,
                             value,
                         );
@@ -707,7 +707,7 @@ impl Devices {
                 if self.direct_input() && (is_di || !gilrs_is_system_gamepad(&pad)) {
                     continue;
                 }
-                let guid = format_uuid(pad.uuid());
+                let guid = None;
                 #[allow(unused_mut)]
                 let mut axes: Vec<(u32, f32)> = pad
                     .state()
@@ -1112,16 +1112,6 @@ fn push_xinput_edges(
         out.push((name.to_string(), n, down));
         pad_buttons.push((name.to_string(), None, btn, Some(n), down));
     }
-}
-
-fn format_uuid(uuid: [u8; 16]) -> Option<String> {
-    (uuid != [0u8; 16]).then(|| {
-        format!(
-            "{:02x}{:02x}{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}-{:02x}{:02x}{:02x}{:02x}{:02x}{:02x}",
-            uuid[0], uuid[1], uuid[2], uuid[3], uuid[4], uuid[5], uuid[6], uuid[7],
-            uuid[8], uuid[9], uuid[10], uuid[11], uuid[12], uuid[13], uuid[14], uuid[15]
-        )
-    })
 }
 
 #[cfg(windows)]
@@ -1970,11 +1960,7 @@ impl Controllers {
                 // its triggers were no pedals, #171)
                 let xinput = cfg!(windows) && gilrs_is_system_gamepad(&pad) && !is_di_pad(&pad);
                 if pad.mapping_source() == gilrs::MappingSource::None
-                    || custom_gamepad_axes(
-                        &self.cfg,
-                        format_uuid(pad.uuid()).as_deref(),
-                        pad.name(),
-                    )
+                    || custom_gamepad_axes(&self.cfg, None, pad.name())
                 {
                     continue;
                 }
@@ -2356,7 +2342,7 @@ impl Controllers {
                 p.is_ff_supported() && !self.disabled.iter().any(|n| names_match(n, p.name()))
             })
             .map(|(id, p)| {
-                let scale = rumble_scale(&self.cfg, format_uuid(p.uuid()).as_deref(), p.name());
+                let scale = rumble_scale(&self.cfg, None, p.name());
                 (id, (amp * scale).min(1.0), scale)
             })
             .collect();
