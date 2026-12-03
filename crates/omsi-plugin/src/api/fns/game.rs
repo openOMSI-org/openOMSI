@@ -248,6 +248,28 @@ pub static FNS: &[ApiFn] = &[
         }
     ),
     def!(
+        "lan.session",
+        "lan",
+        [],
+        "table or nil",
+        "The host's name and world as it announced them on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD` from that announcement; `time` is the live session clock in seconds since midnight, the same on the host and every client). Nothing outside a LAN session; the host alone supplies the session details, and plugins can only read them.",
+        NEW,
+        Lan,
+        false,
+        |c, a| {
+            c.io().lan_session().map(|s| {
+                rec(vec![
+                    ("host", s.host.into()),
+                    ("map", s.map.into()),
+                    ("date", s.date.into()),
+                    ("time", s.time.into()),
+                    ("weather", s.weather.into()),
+                    ("season", s.season.into()),
+                ])
+            })
+        }
+    ),
+    def!(
         "lan.send",
         "lan",
         [p("to", "integer"), p("text", "string")],

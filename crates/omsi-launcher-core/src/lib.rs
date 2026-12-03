@@ -3262,10 +3262,10 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             "street_light": street_light[i], "puddles": puddles[i],
         });
         let mut preset = preset;
-        // (Low is Vanilla, which draws none of these: it leaves them as they are, so that going back
-        // to Vanilla+ does not find them off)
+        // (Low is Vanilla, which draws no ambient occlusion or detail grain: it leaves them as
+        // they are. Sun shadows are a separate choice: Low starts them off, the other presets on)
         if low {
-            for k in ["ssao", "shadows", "detail_textures"] {
+            for k in ["ssao", "detail_textures"] {
                 preset.as_object_mut().map(|o| o.remove(k));
             }
         }
@@ -4623,6 +4623,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     if version == 3 && v["passenger_animation"] == "enhanced" {
         v["passenger_animation"] = json!("original");
     }
+    if version < 5 && v["graphics"] == "vanilla" && v["shadows"] == true {
+        v["shadows"] = json!(false);
+    }
     v
 }
 
@@ -4843,7 +4846,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("vanilla_plus"),
     );
     let text = format!(
-        "# openOMSI settings (written by the launcher)\nversion=4\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
+        "# openOMSI settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 4),
         n("anisotropy", 8),
         b("ssao", true),
