@@ -38,7 +38,7 @@ A plain `.lua` plugin has every permission but `native`. Starting a native helpe
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
 | `network_remote` | `omsi.ws` (read-only feeds to hosts the player allows) |
-| `lan` | sending in a LAN session |
+| `lan` | sending in a LAN session, reading the host's session details |
 | `process` | starting native helper programs |
 | `native` | full access to the computer: any file, network address and program, the whole Lua library, native plugins. The plugin asks; only the player gives it, for one build of its code |
 
@@ -118,7 +118,7 @@ What the bus drives with now: the pedals (0 to 1) and the steering (-1 left to 1
 
 `omsi.bus.cruise()` → number or nil
 
-The speed the cruise control holds, km/h (`nil` while it is off). The player switches it with Num0.
+The speed the cruise control holds, km/h (`nil` while it is off). The player switches it with Num0 or a key of their own in the launcher's Controls page.
 
 *Since 0.3.55.*
 
@@ -3329,6 +3329,14 @@ Parameters: `to` integer; `text` string.
 ```lua
 omsi.lan.send(0, "hello")  -- this plugin on every other player's game
 ```
+
+### omsi.lan.session
+
+`omsi.lan.session()` → table or nil
+
+The host's name and world as it announced them on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD` from that announcement; `time` is the live session clock in seconds since midnight, the same on the host and every client). Nothing outside a LAN session; the host alone supplies the session details, and plugins can only read them.
+
+*Since 0.2.22. Permission: `lan`.*
 
 ## Full access
 
