@@ -2240,6 +2240,8 @@
 "Plate {ident}": "Номерний знак {ident}"
 "MileZero integration": "Інтеграція MileZero"
 "The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection": "Радіо MileZero над навігатором: що грає, кнопка відтворення (пауза, доки не натиснете), замовлення пісень; якість потоку підлаштовується під з'єднання"
+"MileZero volume": "Гучність MileZero"
+"How loud the MileZero stream plays": "Наскільки гучно грає потік MileZero"
 "Loading": "Завантаження"
 "Request": "Замовити"
 "Live radio": "Живе радіо"

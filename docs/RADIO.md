@@ -59,6 +59,29 @@ line with an `http(s)` address in the text files under `plugins` becomes a stati
 **Shift+R** moves the whole list one station on, so the buttons reach the stations behind the
 first ones.
 
+## MileZero
+
+[MileZero](https://milezero.live) is an internet radio station for simulator and gaming
+audiences, built into openOMSI with its own card beside the navigator, separate from the bus's
+radio. It plays whatever bus you drive, with or without a radio in the cab.
+
+**Settings → Sound → Radio stations → MileZero integration** turns it on before you drive (in the
+game: **Options → Sound**). The card then shows the song, the artist, the presenter and the cover.
+Hover over it to open it:
+
+- **Play / pause**: the stream starts paused, until you press play.
+- **Request**: type a song and press Enter to send it to the studio (Esc cancels).
+- **Volume**: drag the slider, or click anywhere along it. It is kept for the next game.
+
+The same volume is the **MileZero volume** slider under the switch in the launcher and in the
+game's options, 80 % at first. The stream's quality follows your connection: it steps down when
+the sound keeps stopping and back up once it plays smoothly again.
+
+| Key | What it does | Default |
+| --- | --- | --- |
+| `milezero` | the MileZero card over the navigator | off |
+| `milezero_volume` | how loud the MileZero stream plays, 0 to 1 | 0.8 |
+
 ## A map's stations
 
 A map may bring its own `radio.cfg` beside its `global.cfg`. Its stations come first on the buttons

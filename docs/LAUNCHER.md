@@ -668,6 +668,7 @@ menus.
 | `info_bar` | OMSI's information bar (`Shift+Y`), as last left | off |
 | `mouse_steering` | mouse steering as last left (`O`) | off |
 | `milezero` | the MileZero radio card over the navigator | off |
+| `milezero_volume` | how loud the MileZero stream plays, 0 to 1 | 0.8 |
 | `pax_no_ticket` | the fare is paid without a ticket | off |
 | `pax_late_tolerance_min` | minutes late before boarders complain; 0 off; a map's `[pax_late_tolerance_min]` overrides it | 5 |
 | `pax_free_drive` | stops fill in free drive: `auto`, `on`, `off` | `auto` |

@@ -437,7 +437,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
         }
     }
     if let Some(a) = cx.sound.audio.as_ref() {
-        cx.sound.milezero.update(a, cx.common.settings.milezero);
+        cx.sound.milezero.update(a, cx.common.settings.milezero, cx.common.settings.milezero_volume);
         if let Some(world) = cx.world.world.as_ref() {
             if let Some(net) = world.trolley_net.lock().clone() {
                 cx.sound.switch_sound.update(

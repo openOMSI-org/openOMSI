@@ -18,6 +18,12 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
+  *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
+  be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same
+  slider is in the game's Sound options, and the MileZero card has its own: hover over the card
+  and drag it, or click anywhere along it; the volume is kept for the next game. Before, the
+  stream always played at full loudness. The Radio page of the documentation now covers MileZero.
 - **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
   high beams on while its key or button is down and restores the previous state on release,
   without taking `F` or the player's `Alt+F` flashlight

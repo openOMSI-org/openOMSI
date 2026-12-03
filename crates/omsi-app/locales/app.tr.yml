@@ -2197,6 +2197,8 @@
 "Plate {ident}": "Plaka {ident}"
 "MileZero integration": "MileZero entegrasyonu"
 "The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection": "Navigatörün üstünde MileZero radyosu: çalan parça, oynat düğmesi (basana kadar duraklatılmış), şarkı istekleri; yayın kalitesi bağlantınıza uyar"
+"MileZero volume": "MileZero ses düzeyi"
+"How loud the MileZero stream plays": "MileZero yayınının ne kadar yüksek çaldığı"
 "Loading": "Yükleniyor"
 "Request": "İste"
 "Live radio": "Canlı radyo"

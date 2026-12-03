@@ -33,7 +33,7 @@ export const DOC_GROUPS = [
       { file: "GRAPHICS", title: "Graphics", summary: "Renderers, quality settings, DLSS and FSR, mirrors." },
       { file: "MODS", title: "Mods", summary: "The content folder, installing mods and archives, the object editor." },
       { file: "WEATHER", title: "Weather and seasons", summary: "Season, weather files and live weather from Tomorrow.io." },
-      { file: "RADIO", title: "Radio", summary: "Stations, your own music and the radio in the cab." },
+      { file: "RADIO", title: "Radio", summary: "Stations, your own music, MileZero and the radio in the cab." },
       { file: "ANDROID", title: "Android", summary: "The full game on phones and tablets: install, controls, storage." },
       { file: "APPLE", title: "iPhone, iPad and Mac", summary: "The Apple launcher and builds." },
       { file: "VR", title: "Virtual reality", summary: "Drive in an OpenXR headset on Windows." },
