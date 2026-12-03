@@ -3159,6 +3159,12 @@ _version: 2
   en: "Shutter"
 "Motion blur (rolling shot)":
   en: "Motion blur (rolling shot)"
+"Driving motion blur":
+  en: "Driving motion blur"
+"Driving motion blur strength":
+  en: "Driving motion blur strength"
+"All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp":
+  en: "All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp"
 "Shutter speed":
   en: "Shutter speed"
 "The bus stands still: nothing to blur.":
