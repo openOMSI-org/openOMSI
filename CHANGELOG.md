@@ -37,6 +37,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
   ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+- **Plugins can put an extra AI bus on a timetable trip on demand**:
+  `omsi.traffic.spawn_on_trip(line, tour, trip)` starts a bus on an existing route at the
+  trip's beginning, using the tour's vehicle and the ordinary AI driving; the id it returns
+  can be given to `omsi.traffic.remove`
+  ([#3981](https://github.com/openOMSI-org/openOMSI/issues/3981)).
 - **Driving motion blur can be switched on in Graphics**: the view streaks away from the centre
   as the player bus gains speed, with the HUD kept sharp, and a strength slider sets how much.
   Mirrors, headset views and extra screens stay sharp, and very slow movement leaves FSR 1 alone

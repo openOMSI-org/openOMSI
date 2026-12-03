@@ -4947,6 +4947,32 @@
       "permission": "traffic_write"
     },
     {
+      "name": "traffic.spawn_on_trip",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Puts an extra AI bus on trip `trip` (from 1 in the order the tour leaves) of `line` and `tour`, at the trip's beginning: it follows the timetable's route, stops and traffic lights with the tour's vehicle from `ailists.cfg`. It does not take the tour's next trip; `traffic.remove(id)` takes it off. Returns `false` and the reason when the line, tour or trip is unknown, the tour has no vehicle, or there is no clear place on loaded lanes.",
+      "params": [
+        {
+          "name": "line",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tour",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "trip",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "vehicle id, or false and the reason",
+      "multi": true,
+      "permission": "traffic_write"
+    },
+    {
       "name": "trigger",
       "group": "vehicle",
       "since": "0.1.5",
