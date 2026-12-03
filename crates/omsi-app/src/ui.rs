@@ -420,6 +420,8 @@ pub struct Frame<'a> {
     pub nav_rect: Option<[f32; 4]>,
     /// The ride comfort meter at the bottom middle (setting `g_meter`).
     pub g_meter: Option<crate::g_meter::GMeterView>,
+    /// The eco driving meter beside it (setting `eco_meter`).
+    pub eco: Option<crate::eco::EcoView>,
     /// What kind of menu the lines belong to.
     pub menu_kind: MenuKind,
     /// The open list's title and the small line above it (the line a tour list is of).
@@ -837,6 +839,9 @@ impl Ui {
         if let Some(g) = f.g_meter.filter(|_| f.menu.is_none() && !f.paused) {
             self.draw_g_meter(r, scene, f, g, s);
         }
+        if let Some(e) = f.eco.filter(|_| f.menu.is_none() && !f.paused) {
+            self.draw_eco(r, scene, f, e, s);
+        }
         if let Some(fps) = f.fps.as_deref() {
             // (on a small flat card, as the other plates: over a bright sky bare text was hard to read)
             let l = self.text.label_op(
@@ -1092,6 +1097,87 @@ impl Ui {
         let reach = rad - 3.0 * s - dr;
         let (dx, dy) = (cx + g.dot.0 * reach, cy + g.dot.1 * reach);
         self.text.rounded(r, scene, circle(dx, dy, dr), dr, crate::g_meter::dot_color(g.level));
+    }
+
+    /// The eco driving meter: a card at the bottom, left of the comfort meter (in the middle
+    /// without it) - the score, the bar with its zones and needle, and the lamps.
+    fn draw_eco(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, e: crate::eco::EcoView, s: f32) {
+        let (w, h) = ((300.0 * s).round(), (84.0 * s).round());
+        let bottom = f.height - 18.0 * s;
+        let x0 = if f.g_meter.is_some() {
+            (f.width * 0.5 - 40.0 * s - 12.0 * s - w).round()
+        } else {
+            (f.width * 0.5 - w * 0.5).round()
+        }
+        .max(8.0 * s);
+        let y0 = (bottom - h).round();
+        self.hud_card(r, scene, [x0, y0, x0 + w, y0 + h], hud::RADIUS * s, 1.0, s);
+        let ink = hud::text(self.hud.ink);
+        let faint = |a: u8| [ink[0], ink[1], ink[2], a];
+        let pad = 12.0 * s;
+        // the score
+        let head = self.text.label_op(r, scene, "ECO", (12.0 * s).round() as u32, faint(170), 1.0);
+        let (hx, hy) = ((x0 + pad).round(), (y0 + pad * 0.8).round());
+        scene.overlays.push((head.tex, [hx, hy, hx + head.w as f32, hy + head.h as f32]));
+        let col = crate::eco::score_color(e.score);
+        let num = self.text.label_op(r, scene, &e.score.to_string(), (26.0 * s).round() as u32, col, 1.0);
+        let (nx, ny) = ((x0 + pad).round(), (hy + head.h as f32).round());
+        scene.overlays.push((num.tex, [nx, ny, nx + num.w as f32, ny + num.h as f32]));
+        // the bar: the eco band green, then amber, the red zone red, the needle on it
+        let bx0 = (x0 + pad + 64.0 * s).round();
+        let bx1 = (x0 + w - pad).round();
+        let by = (y0 + pad + 8.0 * s).round();
+        let bh = (10.0 * s).round();
+        let bw = bx1 - bx0;
+        let rr = bh * 0.5;
+        match e.zones {
+            Some((eco_top, red)) => {
+                let (g, a) = (bx0 + bw * eco_top, bx0 + bw * red);
+                self.text.rounded(r, scene, [bx0, by, bx1, by + bh], rr, [255, 69, 58, 200]);
+                self.text.rounded(r, scene, [bx0, by, a, by + bh], rr, [255, 179, 64, 200]);
+                self.text.rounded(r, scene, [bx0, by, g, by + bh], rr, [52, 199, 89, 200]);
+            }
+            None => {
+                self.text.rounded(r, scene, [bx0, by, bx1, by + bh], rr, faint(50));
+                self.text.rounded(r, scene, [bx0, by, bx0 + bw * e.bar, by + bh], rr, [10, 132, 255, 220]);
+            }
+        }
+        if e.zones.is_some() {
+            let nx = (bx0 + bw * e.bar).round();
+            let nw = (3.0 * s).max(2.0);
+            self.text.rounded(r, scene, [nx - nw, by - 4.0 * s, nx + nw, by + bh + 4.0 * s], nw, ink);
+        }
+        let unit = if e.zones.is_some() { "RPM" } else { "PEDAL" };
+        let ul = self.text.label_op(r, scene, unit, (10.0 * s).round() as u32, faint(140), 1.0);
+        let (ux, uy) = (bx0, (by + bh + 5.0 * s).round());
+        scene.overlays.push((ul.tex, [ux, uy, ux + ul.w as f32, uy + ul.h as f32]));
+        // the lamps: coasting, then the events with their counts
+        let c = e.counts;
+        let lamps: [(String, bool, [u8; 4]); 6] = [
+            ("타력".to_string(), e.coasting, [52, 199, 89, 255]),
+            (format!("급출발 {}", c.hard_starts), e.lit[0], [255, 179, 64, 255]),
+            (format!("급가속 {}", c.hard_pulls), e.lit[1], [255, 179, 64, 255]),
+            (format!("레드존 {}", c.red_zone), e.lit[2], [255, 69, 58, 255]),
+            (format!("급제동 {}", c.hard_brakes), e.lit[3], [255, 179, 64, 255]),
+            (format!("공회전 {}", c.idles), e.lit[4], [255, 179, 64, 255]),
+        ];
+        let px = (10.0 * s).round() as u32;
+        let ly = (y0 + h - pad * 0.7 - 16.0 * s).round();
+        let mut lx = bx0;
+        for (text, on, lit) in lamps.iter() {
+            let ink_l = if *on { [20, 20, 22, 255] } else { faint(150) };
+            let l = self.text.label_op(r, scene, text, px, ink_l, 1.0);
+            let cw = l.w as f32 + 10.0 * s;
+            if lx + cw > x0 + w - pad * 0.5 {
+                break;
+            }
+            let bg = if *on { *lit } else { faint(28) };
+            self.text.rounded(r, scene, [lx, ly, lx + cw, ly + 16.0 * s], 8.0 * s, bg);
+            let tx = (lx + 5.0 * s).round();
+            let ty = (ly + 8.0 * s - l.h as f32 * 0.5).round();
+            scene.overlays.push((l.tex, [tx, ty, tx + l.w as f32, ty + l.h as f32]));
+            lx += cw + 4.0 * s;
+        }
     }
 
     fn draw_notices(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame, s: f32) {

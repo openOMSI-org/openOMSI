@@ -985,6 +985,10 @@ impl App {
                     && self.player.is_some()
                     && self.menus.game_menu.is_none())
                 .then(|| self.session.g_meter.view()),
+                eco: (self.settings.eco_meter
+                    && self.player.is_some()
+                    && self.menus.game_menu.is_none())
+                .then(|| self.session.eco.view()),
             };
             ui.draw_at(r, scene, &frame, dt, hud[0]);
         }

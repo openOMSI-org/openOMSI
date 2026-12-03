@@ -674,6 +674,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "get_up" => s.get_up,
         "trip_summary" => s.trip_summary,
         "g_meter" => s.g_meter,
+        "eco_meter" => s.eco_meter,
         "sim_thread" => s.sim_thread,
         "full_tank" => s.full_tank,
         "time_sync" => s.time_sync,
@@ -983,6 +984,10 @@ fn toggle_set_gameplay(
         "g_meter" => {
             app.settings.g_meter = on;
             Some(("g_meter", bit))
+        }
+        "eco_meter" => {
+            app.settings.eco_meter = on;
+            Some(("eco_meter", bit))
         }
         // (taken at the next start: never in the middle of a session)
         "sim_thread" => {

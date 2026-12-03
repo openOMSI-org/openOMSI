@@ -604,6 +604,8 @@ pub(crate) struct SessionState {
     pub(crate) charter: Option<crate::charter::Charter>,
     /// The ride comfort meter's readings (see `g_meter`).
     pub(crate) g_meter: crate::g_meter::GMeter,
+    /// The eco driving meter's record of the drive (see `eco`).
+    pub(crate) eco: crate::eco::Eco,
     pub(crate) rain: rain::Rain,
     /// The player's bus's cabin air and the condensation on its glass.
     pub(crate) cabin_air: crate::condensation::CabinAir,
