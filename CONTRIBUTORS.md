@@ -2,6 +2,19 @@
 
 The original openOMSI codebase was created by usonskyyyy. We thank everyone who has contributed to the project, including through code, documentation, translations, testing and bug reports.
 
+## Project leadership and maintainers
+
+| Role | GitHub account |
+| --- | --- |
+| Organization owner and lead developer | [@isaacsa2](https://github.com/isaacsa2) |
+| Lead developer | [@thibautgnt](https://github.com/thibautgnt) |
+| Repository maintainer (write access verified) | [@m3rlinek01](https://github.com/m3rlinek01) |
+| Repository maintainer (write access verified) | [@shamough1792](https://github.com/shamough1792) |
+| Repository maintainer (write access verified) | [@szambonurek-88](https://github.com/szambonurek-88) |
+| Repository maintainer (write access verified) | [@trolley813](https://github.com/trolley813) |
+
+Leadership follows [GOVERNANCE.md](GOVERNANCE.md). Repository permissions were checked on December 3, 2026 for the accounts above; this is a partial snapshot, not an exhaustive access roster. Merge eligibility remains subject to repository rules. Historical contributor credit is independent of current access.
+
 ## Recognized contributors
 
 The following alphabetical list recognizes GitHub user accounts with at least two contributions reported by the repository's contributors API in the export supplied by the project maintainer on December 2, 2026. Accounts classified as bots by GitHub are excluded. The snapshot contains 119 unique accounts, of which 92 meet this criterion.
