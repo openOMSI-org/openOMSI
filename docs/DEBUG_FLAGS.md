@@ -546,7 +546,6 @@ comparing the two.
 | `OMSI_NO_GROUND_PASS` | flag | The terrain's paint layers lit one by one again, not laid into one albedo picture first (A/B). |
 | `OMSI_NO_GROUND_SPLINE_BATCHING` | flag | No batching of ground splines. |
 | `OMSI_NO_LAMP_SIGHT` | flag | Enhanced by night: every lamp near the line of sight dazzles, hidden or not. |
-| `OMSI_NO_LEAN` | flag | Enhanced main pass: draw every material with the full scene pipelines, not the lean ones of plain materials on a dry frame. |
 | `OMSI_NO_LIGHT_MAP` | flag | No night light maps on the tiles (A/B). |
 | `OMSI_NO_MATERIAL_SPLINE_BATCHING` | flag | No batching of splines by material. |
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
