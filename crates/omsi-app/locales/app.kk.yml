@@ -3448,3 +3448,5 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Плагдин қосыла алатын хост атауы немесе wss:// мекенжайы (бос: орнатылмаған). Плагдиндер қалтасындағы websocket-hosts.txtпен біріктіріледі."
 "WebSocket host allow-list updated": "WebSocket хосттарының рұқсат тізімі жаңартылды"
 "Not set": "Орнатылмаған"
+
+"Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."

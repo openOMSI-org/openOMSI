@@ -3209,3 +3209,5 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "플러그인이 연결할 수 있는 호스트 이름 또는 wss:// 주소(비어 있음: 설정되지 않음). 플러그인 폴더의 websocket-hosts.txt와 병합됩니다."
 "WebSocket host allow-list updated": "WebSocket 호스트 허용 목록이 업데이트되었습니다"
 "Not set": "설정되지 않음"
+
+"Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."

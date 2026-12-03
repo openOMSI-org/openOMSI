@@ -3158,3 +3158,5 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Nama hos atau alamat wss:// yang boleh disambung oleh plugin (kosong: tidak ditetapkan). Digabungkan dengan websocket-hosts.txt dalam folder plugin."
 "WebSocket host allow-list updated": "Senarai hos WebSocket dibenarkan dikemas kini"
 "Not set": "Tidak ditetapkan"
+
+"Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
