@@ -596,7 +596,7 @@ impl Renderer {
                         .create_view(&Default::default())
                         .expect("mX: a texture view");
                     // (z: where the panel starts in the window, for `fs_panel`)
-                    let params = [w as f32, height as f32, v.viewport[0] as f32, 0.0];
+                    let params = crate::pipelines::upscale::panel_params(w, height, v.viewport[0]);
                     let buf = buffer_init(
                         &self.device,
                         &self.queue,

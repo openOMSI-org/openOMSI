@@ -8,7 +8,8 @@
 //! else (a declaration built at runtime, a compiled `.oop`, a malformed table) leaves the
 //! settings hidden until the game has run the plugin and written the real schema.
 
-use mlua::{ChunkMode, HookTriggers, Lua, Result as LuaResult, Value as LuaValue, VmState};
+use mlua::chunk::ChunkMode;
+use mlua::{HookTriggers, Lua, Result as LuaResult, Value as LuaValue, VmState};
 use serde_json::{Map, Value, json};
 use std::cell::{Cell, RefCell};
 use std::path::Path;
@@ -64,7 +65,8 @@ pub fn from_source(src: &str) -> Option<Value> {
                     .then_some(VmState::Continue)
                     .ok_or_else(|| mlua::Error::runtime("plugin settings declaration too long"))
             },
-        );
+        )
+        .ok()?;
     }
     let chunk = format!("return {expression}");
     let _: LuaValue = lua.load(&chunk).set_mode(ChunkMode::Text).eval().ok()?;

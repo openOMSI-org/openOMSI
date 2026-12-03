@@ -467,7 +467,7 @@ Every change in the game sends the `setting(key, value)` event. `omsi.plugin.set
 
 ### Other players
 
-In a LAN game, `omsi.lan.send(player, text)` reaches the same plugin on another player's game (`0`: every other player). It arrives as `lan_message(from, text)`. Texts are short (120 characters, no `|`), about ten a second at most, carried in the session's own messages. A game without the plugin ignores them.
+In a LAN game, `omsi.lan.send(player, text)` reaches the same plugin on another player's game (`0`: every other player). It arrives as `lan_message(from, text)`. Texts are short (120 characters, no `|`), about ten a second at most, carried in the session's own messages. A game without the plugin ignores them. `omsi.lan.session()` reads the host's name, map, date, clock, weather and season as announced when this player joined; no plugin can change them. Both need the `lan` permission.
 
 ### Programs on this computer
 
@@ -635,7 +635,7 @@ Scenery objects can also have Lua scripts, named with `[lua_script]` in the `.sc
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
 | `network_remote` | `omsi.ws` (read-only feeds to hosts the player allows) |
-| `lan` | sending in a LAN session |
+| `lan` | sending in a LAN session, reading the host's session details |
 | `process` | starting native helper programs |
 | `native` | full access to the computer (see [Full access](#full-access)) |
 
