@@ -279,13 +279,18 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         .filter(|_| d.line.as_deref().is_none_or(|l| l.trim().is_empty()))
     {
         if c.from.iter().chain(&c.to).all(|v| v.is_finite()) {
+            // (`--charter-from=x;y;name` in one word: a place west or south of the map's origin
+            // starts with a minus, which on its own the game would take for an option)
             a.extend([
-                "--charter-from".into(),
-                Charter::place(c.from, &c.from_name, "Pick-up point"),
-                "--charter-to".into(),
-                Charter::place(c.to, &c.to_name, "Destination"),
-                "--charter-size".into(),
-                c.size.clamp(1, 200).to_string(),
+                format!(
+                    "--charter-from={}",
+                    Charter::place(c.from, &c.from_name, "Pick-up point")
+                ),
+                format!(
+                    "--charter-to={}",
+                    Charter::place(c.to, &c.to_name, "Destination")
+                ),
+                format!("--charter-size={}", c.size.clamp(1, 200)),
             ]);
         }
     }
