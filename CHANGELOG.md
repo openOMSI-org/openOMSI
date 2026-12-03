@@ -36,6 +36,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
   ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+- **Driving motion blur can be switched on in Graphics**: the view streaks away from the centre
+  as the player bus gains speed, with the HUD kept sharp, and a strength slider sets how much.
+  Mirrors, headset views and extra screens stay sharp, and very slow movement leaves FSR 1 alone
+  ([#3743](https://github.com/openOMSI-org/openOMSI/issues/3743)).
 - **Dedicated servers can share the AI timetable buses' positions** with a live map: `share_ai = 1`
   in `server.cfg` turns on `GET /buses` on the web port, with line, tour, trip, next stop, delay
   and position, refreshed every second and with the same CORS header as `GET /players`. It is
@@ -44,6 +48,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **The camera keeps its angle and zoom when the driver gets back into the bus**: sitting down
+  no longer resets the head to straight ahead after getting up, so a cab adjusted with the
+  mouse stays as the player left it
+  ([#3922](https://github.com/openOMSI-org/openOMSI/issues/3922)).
 - **AI cars no longer stand in the middle of a junction at a map's short stop-line stub**: a
   second stop line of a crossing object only holds a car when there is room to drive up to it,
   so a stub of a fraction of a metre tagged with another movement's light no longer stops
@@ -126,6 +134,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
   packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
   OMSI does.
+- **Sun shadows are independent of the graphics preset**: the switch is now offered in every mode,
+  including Vanilla and Real-Time Ray Tracing, and an explicit Off turns the drawn or traced sun
+  shadows off; Low starts them off and the other presets on
+  ([#2743](https://github.com/openOMSI-org/openOMSI/issues/2743)).
 
 ### New and improved
 

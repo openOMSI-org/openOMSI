@@ -84,6 +84,13 @@ pub(super) fn option_set_environment(
             app.edit_weather(|w| w.wind.0 = v);
             None
         }
+        "driving_motion_blur_intensity" => {
+            app.settings.driving_motion_blur_intensity = v.clamp(0.0, 1.0);
+            Some((
+                "driving_motion_blur_intensity",
+                app.settings.driving_motion_blur_intensity.to_string(),
+            ))
+        }
         _ => set_graphics_brightness(app, verb, v),
     }
 }
@@ -94,6 +101,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
         "notes_tickets_right" => s.notes_tickets_right,
+        "driving_motion_blur" => s.driving_motion_blur,
         _ => return None,
     })
 }
@@ -111,6 +119,20 @@ pub(super) fn toggle_set_more(
             app.settings.notes_tickets_right = on;
             Some(("notes_tickets_right", bit))
         }
+        "driving_motion_blur" => {
+            app.settings.driving_motion_blur = on;
+            Some(("driving_motion_blur", bit))
+        }
         _ => None,
     }
+}
+
+/// Sliders added after options.rs reached its size cap, read here from `option_now`'s last arm
+/// (set in `option_set_environment` above).
+pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
+    let s = &app.settings;
+    Some(match verb {
+        "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
+        _ => return None,
+    })
 }
