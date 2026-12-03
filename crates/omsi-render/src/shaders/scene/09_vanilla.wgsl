@@ -379,7 +379,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // to mirror the sky, strongest where you look along it (the Fresnel sheen that makes a
     // wet street read as wet)
     let outside = weather_outside_n(in.world, n, material.extra.x > 0.5, in.params2.w);
-    let wet = camera.shadow.w * material.params2.z * outside * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
+    // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
+    // brush mask laid down the road; `[moisture]` paint and roads keep the whole film.
+    let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
+    let wet = camera.shadow.w * material.params2.z * outside * paint_cover * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
     if (wet > 0.0) {
         let vdir = normalize(in.world - eye);
         let facing = clamp(-dot(vdir, n), 0.0, 1.0);
