@@ -318,7 +318,9 @@ fn version_parts(v: &str) -> Vec<u64> {
 
 /// A pull request's test build: `release.yml` gives it the version `<release>-pr<number>`.
 pub fn is_test_build(version: &str) -> bool {
-    version.contains("-pr")
+    // (and an edited build of one's own, `0.3.62-edited`: the project's release would take
+    // its changes away)
+    version.contains("-pr") || version.contains("-edited")
 }
 
 /// Whether `candidate` is a newer version than `current`.

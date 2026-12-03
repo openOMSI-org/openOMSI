@@ -42,6 +42,7 @@ fn the_platform_file_of_a_github_release() {
     // a pull request's test build keeps itself, however new the release
     assert!(parse_release(&v, "0.1.7-pr12", false).unwrap().is_none());
     assert!(is_test_build("0.1.1313-pr1192") && !is_test_build("0.1.1313"));
+    assert!(is_test_build("0.3.62-edited"));
 }
 
 #[test]

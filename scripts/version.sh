@@ -6,6 +6,13 @@
 # See docs/VERSIONING.md. Needs the tags (CI: fetch-depth: 0).
 set -eu
 cd "$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)"
+# An edited build of one's own: this version, never replaced by the project's releases (see
+# omsi-platform's updater, `is_test_build`). Delete the file EDITED_VERSION to number as ever.
+if [ -f EDITED_VERSION ]; then
+  tr -d ' \r\n' < EDITED_VERSION
+  echo
+  exit 0
+fi
 base=$(tr -d ' \r\n' < VERSION)
 last() { git tag -l "$@" "v$base.*" 2>/dev/null | sed "s/^v$base\.//" | grep -E '^[0-9]+$' | sort -n | tail -1; }
 n=$(last --points-at HEAD)
