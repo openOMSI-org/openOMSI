@@ -20,6 +20,7 @@ import { ModsPage } from '../pages/mods.js';
 import { TroubleshootPage, problems } from '../pages/troubleshoot.js';
 import { SettingsPage } from '../pages/settings.js';
 import { ControlsPage } from '../pages/controls.js';
+import { continueIsPrimary } from '../pages/drive-classic.js';
 import { GamesPage } from '../pages/games.js';
 import { TutorialsPage } from '../pages/tutorials.js';
 import { SetupPage } from '../pages/setup.js';
@@ -84,6 +85,8 @@ function MobileDrive() {
   }, [c?.lan_mode, c?.lan_addr]);
   if (!c) return null;
   const joined = c.lan_mode === 'join';
+  const resumeFirst = !joined && continueIsPrimary(s.situations);
+  const lastSituation = resumeFirst ? s.situations.find((x) => x.name === 'Last situation') : null;
   const srv = c.lan_server || {};
   const m = curMap();
   const v = curBus();
@@ -125,7 +128,10 @@ function MobileDrive() {
       </div>
       <div class="m-go">
         ${trip && !depotRun(trip) ? html`<div class="sign"><span class="no">${trip.line}</span><span class="to">${trip.terminus}</span></div>` : c.free && html`<div class="sign"><span class="no"><${Icon} name="route" /></span><span class="to">${t('Free drive')}</span></div>`}
-        <button class="m-start" disabled=${!ready || busy} onClick=${() => go()}>
+        ${!joined && s.situations?.length > 0 && html`<button class=${'m-start' + (resumeFirst ? '' : ' secondary')} disabled=${busy} onClick=${() => go({ situation: (lastSituation || s.situations[0]).file })}>
+            <${Icon} name="history" size=${24} />${busy ? t('Starting…') : t('Continue')}
+          </button>`}
+        <button class=${'m-start' + (resumeFirst ? ' secondary' : '')} disabled=${!ready || busy} onClick=${() => go()}>
           <${Icon} name="play" size=${24} />${busy ? t('Starting…') : joined ? t('Join and drive') : c.lan_mode === 'host' ? t('Host and drive') : c.free ? t('Start driving') : t('Start the duty')}
         </button>
       </div>
