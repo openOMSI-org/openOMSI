@@ -527,6 +527,8 @@ pub(crate) struct MenuState {
     pub(crate) parked_transfer: Option<crate::on_foot::ParkedTransfer>,
     /// The vehicle chosen being read on a worker thread (see `App::place_vehicle`).
     pub(crate) pending_placement: Option<crate::spawn::PendingPlacement>,
+    /// The bus to drive being read while the map loads (see `spawn::StartBusPrefetch`).
+    pub(crate) start_bus: Option<crate::spawn::StartBusPrefetch>,
     /// The line of the open list whose slider the mouse button holds (it follows the cursor).
     pub(crate) menu_drag: Option<usize>,
     /// The keyboard chose the line of the menu last (the mouse moved since: false), so the
@@ -598,6 +600,8 @@ pub(crate) struct SessionState {
     pub(crate) duty: Option<schedule::PlayerDuty>,
     /// The duty was told the places of the stops beyond the loaded tiles.
     pub(crate) duty_places: bool,
+    /// The charter trip of a free drive, while there is one (see `charter`).
+    pub(crate) charter: Option<crate::charter::Charter>,
     pub(crate) rain: rain::Rain,
     /// The player's bus's cabin air and the condensation on its glass.
     pub(crate) cabin_air: crate::condensation::CabinAir,

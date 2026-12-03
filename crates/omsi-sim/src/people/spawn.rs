@@ -91,6 +91,7 @@ impl PeopleSim {
             player_next_stop: None,
             seats: HashMap::new(),
             stops: HashMap::new(),
+            charter: None,
             odometer: HashMap::new(),
             pax_req: HashMap::new(),
             pax_busy: HashMap::new(),
@@ -216,7 +217,7 @@ impl PeopleSim {
             .stops
             .keys()
             .copied()
-            .filter(|id| !present.contains(id))
+            .filter(|id| !present.contains(id) && !self.is_charter_stop(*id))
             .collect();
         let mut removed = 0usize;
         for i in (0..self.people.len()).rev() {
@@ -247,7 +248,7 @@ impl PeopleSim {
             .stops
             .keys()
             .copied()
-            .filter(|id| !used.contains(id))
+            .filter(|id| !used.contains(id) && !self.is_charter_stop(*id))
             .collect();
         let rebuilt = idle.len();
         for id in idle {

@@ -579,6 +579,19 @@ impl App {
         remember_setting("drive_keys", "omsi");
     }
 
+    /// Reads the keys in use again (after a controls profile switch in the controller menu).
+    /// Unlike `install_keyboard_cfg` this leaves a ready-made driving keys preset alone.
+    pub(crate) fn reload_keyboard_cfg(&mut self) {
+        let runtime = keyboard_cfg(self);
+        self.input.game_keys = runtime.game.clone();
+        if let Some(p) = self.player.as_mut() {
+            p.bindings = runtime.vehicles;
+        }
+        self.input.own_keys = crate::startup::own_keys(&self.args.root);
+        self.input.own_shift =
+            crate::startup::own_bindings(&self.args.root, omsi_content::input::KEY_SHIFT);
+    }
+
     pub(crate) fn begin_key_capture(&mut self, game: bool, index: usize) {
         self.menus.key_capture = Some((game, index));
         self.service_msg = Some((

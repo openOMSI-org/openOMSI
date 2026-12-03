@@ -391,6 +391,32 @@ impl PeopleSim {
             .map(|x| x.0)
     }
 
+    /// The seat of bus `bus` a ray from `origin` along `dir` (world) points at: the one whose
+    /// hip point lies nearest along the ray within `width` (m) of it and `reach` (m) of the
+    /// origin, and whether it is free. For a walker who clicks the seat to sit on.
+    pub fn seat_on_ray(&self, bus: BusId, origin: DVec3, dir: Vec3, reach: f64, width: f64) -> Option<(usize, bool)> {
+        let bn = self.last_buses.iter().find(|b| b.id == bus)?;
+        let dir = dir.as_dvec3().normalize_or_zero();
+        if dir == DVec3::ZERO {
+            return None;
+        }
+        let taken = self.seats.get(&bn.id);
+        bn.cabin
+            .seats
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.seated)
+            .filter_map(|(k, s)| {
+                // (the cushion a little under the hip, where the click lands)
+                let p = bn.world(s.pos - Vec3::new(0.0, 0.0, 0.1)) - origin;
+                let along = p.dot(dir);
+                let off = (p - dir * along).length();
+                (along > 0.0 && along < reach && off < width).then_some((k, along))
+            })
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+            .map(|(k, _)| (k, !taken.and_then(|t| t.get(k)).copied().unwrap_or(false)))
+    }
+
     /// Where seat `seat` of bus `bus` has its floor (cabin frame).
     pub fn seat_floor(&self, bus: BusId, seat: usize) -> Option<Vec3> {
         self.last_buses.iter().find(|b| b.id == bus)?.cabin.seats.get(seat).map(|s| s.floor)

@@ -67,6 +67,36 @@ pub struct Duty {
     /// The depot bus driven: it starts with the wear it was left with (see [`depot`]).
     #[serde(default)]
     pub depot: Option<String>,
+    /// A charter trip on a free drive: a group picked up at one place and taken to another.
+    #[serde(default)]
+    pub charter: Option<Charter>,
+}
+
+/// A charter trip's two places (world metres, as the route map gives them, with a name: a
+/// stop's or the launcher's own word for a point on the map) and how many travel.
+#[derive(Deserialize, Default, Debug, Clone)]
+pub struct Charter {
+    pub from: [f64; 2],
+    #[serde(default)]
+    pub from_name: String,
+    pub to: [f64; 2],
+    #[serde(default)]
+    pub to_name: String,
+    #[serde(default)]
+    pub size: u32,
+}
+
+impl Charter {
+    /// One place as the game's `--charter-from` / `--charter-to` take it: `x;y;name`.
+    fn place(at: [f64; 2], name: &str, fallback: &str) -> String {
+        let name = name.trim().replace(['\n', '\r'], " ");
+        let name = if name.is_empty() {
+            fallback.to_string()
+        } else {
+            name
+        };
+        format!("{:.1};{:.1};{name}", at[0], at[1])
+    }
 }
 
 /// The command line a duty becomes.
@@ -241,6 +271,28 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
     }
     if d.on_foot.unwrap_or(false) {
         a.push("--on-foot".into());
+    }
+    // (a charter only on a free drive: a duty has its own passengers and route)
+    if let Some(c) = d
+        .charter
+        .as_ref()
+        .filter(|_| d.line.as_deref().is_none_or(|l| l.trim().is_empty()))
+    {
+        if c.from.iter().chain(&c.to).all(|v| v.is_finite()) {
+            // (`--charter-from=x;y;name` in one word: a place west or south of the map's origin
+            // starts with a minus, which on its own the game would take for an option)
+            a.extend([
+                format!(
+                    "--charter-from={}",
+                    Charter::place(c.from, &c.from_name, "Pick-up point")
+                ),
+                format!(
+                    "--charter-to={}",
+                    Charter::place(c.to, &c.to_name, "Destination")
+                ),
+                format!("--charter-size={}", c.size.clamp(1, 200)),
+            ]);
+        }
     }
     let profile = d
         .profile

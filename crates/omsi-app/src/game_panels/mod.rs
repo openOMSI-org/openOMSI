@@ -25,6 +25,7 @@ pub(crate) mod quick_menu;
 pub(crate) mod remote_panel;
 pub(crate) mod setvar_editor;
 pub(crate) mod trip_summary;
+pub(crate) mod charter_panel;
 pub(crate) mod view_editor;
 
 /// The panels' owner in their `UiState` (there is no other).
@@ -46,6 +47,7 @@ pub(crate) struct GamePanels {
     alt_alone: bool,
     pub(crate) quick: Option<quick_menu::QuickMenu>,
     pub(crate) trip: Option<trip_summary::TripPanel>,
+    pub(crate) charter: Option<charter_panel::CharterPanel>,
     pub(crate) dest: Option<dest_form::DestForm>,
     pub(crate) multiplayer: Option<multiplayer::Multiplayer>,
     pub(crate) view: Option<view_editor::ViewEditor>,
@@ -65,6 +67,7 @@ impl GamePanels {
         self.multiplayer.is_some()
             || self.quick.is_some()
             || self.trip.is_some()
+            || self.charter.is_some()
             || self.dest.is_some()
             || self.view.is_some()
             || self.radio.is_some()
@@ -267,6 +270,7 @@ impl crate::App {
             match c.panel.as_str() {
                 "quick" => quick_menu::click(self, el),
                 "trip" => trip_summary::click(self, el),
+                "charter" => charter_panel::click(self, el),
                 "dest" => dest_form::click(self, el),
                 "multiplayer" => multiplayer::click(self, el),
                 "view" => view_editor::click(self, el),
@@ -333,6 +337,14 @@ impl crate::App {
             (
                 "trip",
                 self.menus.game_panels.trip.as_ref().map(|t| t.panel(pal)),
+            ),
+            (
+                "charter",
+                self.menus
+                    .game_panels
+                    .charter
+                    .as_ref()
+                    .map(|c| c.panel(pal)),
             ),
             (
                 "dest",

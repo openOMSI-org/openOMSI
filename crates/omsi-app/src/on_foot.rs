@@ -955,6 +955,37 @@ impl App {
         WheelCx::of(&mut self.parts()).sit_at_the_wheel();
     }
 
+    /// A click standing inside a bus: into the very seat clicked (not the nearest one, as G
+    /// takes). True when the click was on a seat (a taken one is said, and not sat on).
+    pub(crate) fn click_seat(&mut self, origin: DVec3, dir: glam::Vec3) -> bool {
+        let Some(f) = self.session.on_foot.as_ref().filter(|f| f.can_touch_sit()) else {
+            return false;
+        };
+        let Some((bus, _)) = f.inside else {
+            return false;
+        };
+        let Some(h) = self.session.humans.as_ref() else {
+            return false;
+        };
+        // (within the bus's length, and a seat's half width round the ray)
+        match h.seat_on_ray(bus, origin, dir, 14.0, 0.4) {
+            Some((k, true)) => {
+                let f = self.session.on_foot.as_mut().unwrap();
+                f.seat = Some((bus, k));
+                f.inside = None;
+                f.face_seat = true;
+                f.vel = DVec2::ZERO;
+                f.kneel = false;
+                true
+            }
+            Some((_, false)) => {
+                self.service_msg = Some(("This seat is taken".into(), 2.5));
+                true
+            }
+            None => false,
+        }
+    }
+
     /// G on foot: into a seat by the nearest door (the own bus's front door: the wheel),
     /// or up from the seat and out.
     pub(crate) fn use_seat(&mut self) {

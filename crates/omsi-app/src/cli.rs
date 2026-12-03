@@ -75,6 +75,15 @@ pub(crate) struct Args {
     /// from the game menu, or a placed one taken over at its driver's door (G).
     #[arg(long)]
     pub(crate) on_foot: bool,
+    /// A charter trip on a free drive: where the group waits, `x;y;name` (world metres and
+    /// the place's name), and where it goes (`--charter-to`), with how many travel.
+    // (a place west or south of the map's origin starts with a minus: a value, not an option)
+    #[arg(long = "charter-from", allow_hyphen_values = true)]
+    pub(crate) charter_from: Option<String>,
+    #[arg(long = "charter-to", allow_hyphen_values = true)]
+    pub(crate) charter_to: Option<String>,
+    #[arg(long = "charter-size")]
+    pub(crate) charter_size: Option<u32>,
     /// Control preset: `simple` (W/S/A/D and Up/Down drive, Left/Right switch the interior
     /// camera as in OMSI; the default), `wasd`,
     /// `arrows` (leaves W, S and D to the jobs `Inputs/keyboard.cfg` gives them - wipers,
@@ -432,6 +441,40 @@ mod passenger_connection_authority_tests {
             let args = Args::parse_from(std::iter::once("openomsi").chain(flags));
             assert!(!args.passenger_connections_allowed(false));
             assert!(!args.passenger_connections_allowed(true));
+        }
+    }
+}
+
+#[cfg(test)]
+mod charter_args_tests {
+    use super::*;
+    #[test]
+    fn a_charter_place_west_or_south_of_the_origin_is_a_value_not_an_option() {
+        // as the launcher of 0.3.60 wrote it (the place its own word) and as it writes it now
+        for args in [
+            vec![
+                "--charter-from",
+                "-1192.1;-1358.1;Pick-up point",
+                "--charter-to",
+                "79.5;188.5;행선지",
+                "--charter-size",
+                "30",
+            ],
+            vec![
+                "--charter-from=-1192.1;-1358.1;Pick-up point",
+                "--charter-to=79.5;188.5;행선지",
+                "--charter-size=30",
+            ],
+        ] {
+            let a = Args::try_parse_from(std::iter::once("openomsi").chain(args)).unwrap();
+            assert_eq!(
+                a.charter_from.as_deref(),
+                Some("-1192.1;-1358.1;Pick-up point")
+            );
+            assert_eq!(a.charter_to.as_deref(), Some("79.5;188.5;행선지"));
+            assert_eq!(a.charter_size, Some(30));
+            let from = crate::charter::parse_place(a.charter_from.as_deref().unwrap()).unwrap();
+            assert_eq!((from.at.x, from.at.y), (-1192.1, -1358.1));
         }
     }
 }

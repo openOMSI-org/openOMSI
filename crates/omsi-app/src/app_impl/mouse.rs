@@ -711,6 +711,21 @@ impl App {
         if self.scenery_object_click_event(pressed) {
             return;
         }
+        // on foot inside a bus: a click on a seat sits down on that very seat
+        if pressed
+            && self.view == "foot"
+            && self
+                .session
+                .on_foot
+                .as_ref()
+                .is_some_and(|f| f.can_touch_sit())
+        {
+            if let Some((o, d, _)) = self.cursor_ray_now() {
+                if self.click_seat(o, d) {
+                    return;
+                }
+            }
+        }
         // on foot: the own bus's switches, doors and flaps from inside it or standing by it
         if self.view == "foot" && !self.foot_reaches_bus() {
             return;

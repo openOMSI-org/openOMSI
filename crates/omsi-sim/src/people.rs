@@ -57,6 +57,8 @@ use std::sync::Arc;
 pub mod model;
 #[rustfmt::skip]
 pub mod free_drive;
+/// A charter trip on a free drive: its two stops and the group riding between them.
+pub mod charter;
 #[rustfmt::skip]
 pub mod cabin;
 #[rustfmt::skip]

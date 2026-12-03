@@ -186,6 +186,24 @@ impl PeopleSim {
                 if same_way && matches_trip {
                     reg.next = Some(*id);
                 }
+                // a charter trip: the player's bus takes the group on at the pick-up,
+                // empties at the destination and passes the rest; other buses pass the
+                // charter's stops (see `charter`)
+                if let Some(verdict) = self.charter.as_ref().and_then(|c| c.at_stop(*id, bn.id)) {
+                    match verdict {
+                        AtStop::Empties => reg.all_exit = true,
+                        AtStop::Passes => {}
+                        AtStop::Serves if same_way => {
+                            let lateral = d.truncate().dot(s_right);
+                            let along = d.truncate().dot(s_fwd);
+                            let in_box = lateral.abs() < 2.5
+                                && along.abs() < (s.length as f64 - 5.0).max(0.0);
+                            self.stops.get_mut(id).unwrap().buses.push((bn.id, in_box));
+                        }
+                        AtStop::Serves => {}
+                    }
+                    continue;
+                }
                 // Active timetable service belongs to one platform, not every nearby
                 // stop with the same destination (including the opposite carriageway).
                 if bn.served.is_some_and(|served| served != *id) {
@@ -390,6 +408,13 @@ impl PeopleSim {
     /// sub_5ce4e0: stamp (stamper_prop) or buy (ticketbuy_prop) at a bus that has a
     /// validator / a cash desk, else nothing to do; the ticket bought (sub_5ce2dc).
     pub fn decide_pax_ticket(&mut self, i: usize, bn: &BusNow) -> (u8, u8) {
+        // (a charter's group has paid for the trip: nobody stops at the desk or the validator)
+        let chartered = self.charter.as_ref().is_some_and(|c| {
+            self.pax(i).and_then(|p| p.dest.as_deref()) == Some(c.dest_name.as_str())
+        });
+        if chartered {
+            return (TICKET_NONE, 0);
+        }
         let Some(tp) = self.tickets.clone() else {
             return (TICKET_NONE, 0);
         };

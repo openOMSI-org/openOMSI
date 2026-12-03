@@ -381,6 +381,19 @@ pub fn switch(name: &str) -> Result<()> {
 pub fn rename(old: &str, new: &str) -> Result<()> {
     rename_in(&dir()?, old, new)
 }
+/// The profiles' names and the one in use, for the game's own controller menu.
+pub fn names_and_active() -> (Vec<String>, Option<String>) {
+    match dir() {
+        Ok(d) => (names(&d), read(&d).active),
+        Err(_) => (Vec::new(), None),
+    }
+}
+/// Switches the profile from inside the running game (its controller menu). Unlike `switch`
+/// this does not refuse while a game runs: the game that asks reloads its keys and
+/// controllers from the new files right after.
+pub fn switch_from_game(name: &str) -> Result<()> {
+    switch_in(&dir()?, rival().as_deref(), name)
+}
 pub fn delete(name: &str) -> Result<()> {
     delete_in(&dir()?, name)
 }

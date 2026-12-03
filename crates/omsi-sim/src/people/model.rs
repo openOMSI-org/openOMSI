@@ -272,6 +272,8 @@ pub struct PeopleSim {
     pub seats: HashMap<BusId, Vec<bool>>,
     /// The bus stops as Omsi.exe keeps them for the people (see `humans_pax`).
     pub stops: HashMap<i64, PaxStop>,
+    /// A charter trip's two stops, while there is one (see `charter`).
+    pub charter: Option<super::charter::CharterStops>,
     /// Kilometres each bus has driven (the odometer the riders read, +0x430).
     pub odometer: HashMap<BusId, f64>,
     /// The `PAX_Entry<n>_Req` / `PAX_Exit<n>_Req` of each bus this frame.

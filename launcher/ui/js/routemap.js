@@ -627,6 +627,46 @@ function drawEditorStops(g, d, editor, hover, X, Y, W, H, v, taken, free, P) {
   }
 }
 
+/** Places picked on the map (a charter's pick-up and destination): a pin with its letter and
+ * name. `marks`: [{ at: [x, y] (world metres), letter, name }]. */
+function drawMarks(g, d, marks, X, Y, P) {
+  g.font = '700 12px Inter, sans-serif';
+  for (const m of marks) {
+    if (!m?.at) continue;
+    const x = X(m.at[0] - d.origin[0]);
+    const y = Y(m.at[1] - d.origin[1]);
+    g.save();
+    g.shadowColor = LOOK.cardShadow;
+    g.shadowBlur = 6;
+    g.fillStyle = m.color || LOOK.route;
+    g.beginPath();
+    g.arc(x, y - 16, 11, 0, Math.PI * 2);
+    g.moveTo(x - 7, y - 9);
+    g.lineTo(x, y);
+    g.lineTo(x + 7, y - 9);
+    g.fill();
+    g.restore();
+    g.strokeStyle = LOOK.pin;
+    g.lineWidth = 2;
+    g.beginPath();
+    g.arc(x, y - 16, 11, 0, Math.PI * 2);
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.fillText(m.letter || '', x, y - 12);
+    g.textAlign = 'left';
+    if (m.name) {
+      const w = g.measureText(m.name).width + 14;
+      g.fillStyle = P?.card || LOOK.card;
+      g.beginPath();
+      g.roundRect(x + 14, y - 26, w, 20, 7);
+      g.fill();
+      g.fillStyle = P?.card_text || LOOK.text;
+      g.fillText(m.name, x + 21, y - 12);
+    }
+  }
+}
+
 const MIN_MPP = 0.15;
 const MAX_MPP = 200;
 
@@ -900,6 +940,7 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
       }
     }
     if (editor && d.busstops) drawEditorStops(g, d, editor, hoverStop, X, Y, W, H, v, taken, free, P);
+    if (editor?.marks && d.origin) drawMarks(g, d, editor.marks, X, Y, P);
     // entry points: amber, the hovered one ringed grey, the chosen one white
     (editor ? [] : d.entries).forEach((e, i) => {
       const x = X(e.at[0]);
@@ -1121,8 +1162,19 @@ export function RouteMap({ map, date, trip, stops = [], entry = -1, onEntry, hei
         }
         if (d && d.moved < 5) {
           if (ed.current) {
-            const i = stopAt(at(e));
-            if (i >= 0) ed.current.onStop?.(data.busstops[i].id, e);
+            const p = at(e);
+            const i = stopAt(p);
+            const o = data?.origin || [0, 0];
+            if (i >= 0) {
+              const b = data.busstops[i];
+              ed.current.onStop?.(b.id, e, { id: b.id, name: b.name, at: [b.at[0] + o[0], b.at[1] + o[1]] });
+            } else if (ed.current.onPoint && view.current) {
+              // (a point anywhere else on the map, in world metres)
+              const v = view.current;
+              const W = box.current.clientWidth;
+              const H = box.current.clientHeight;
+              ed.current.onPoint([v.cx + (p[0] - W / 2) * v.mpp + o[0], v.cy - (p[1] - H / 2) * v.mpp + o[1]], e);
+            }
           } else {
             const i = entryAt(at(e));
             if (i >= 0) onEntry?.(data.entries[i].index);
