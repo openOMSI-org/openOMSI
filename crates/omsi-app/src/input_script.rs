@@ -790,13 +790,16 @@ impl App {
                     self.quick_save();
                     return true;
                 }
-                // Num0: cruise control (#3976), unless the game's keys or this bus use Num0 alone
+                // Num0: cruise control (#3976) until the player gives the action its own key in
+                // keyboard.cfg's [game] (editable in the launcher's Controls, #4344). The
+                // game's keys or this bus using Num0 alone still stand back.
                 KeyCode::Numpad0
                     if !alt
                         && !ctrl
                         && !shift_now
                         && self.player.is_some()
-                        && !self.chord_bound(code, shift_now, ctrl, alt) =>
+                        && !self.chord_bound(code, shift_now, ctrl, alt)
+                        && omsi_input::actions::is_cruise_fallback(&self.input.game_keys, code) =>
                 {
                     self.game_action("cruise_control");
                     return true;

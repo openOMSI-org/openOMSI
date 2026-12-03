@@ -39,6 +39,7 @@ pub struct Game {
     pub log: RefCell<Vec<String>>,
     pub sounds: RefCell<Vec<(PathBuf, Sound)>>,
     pub lan_sent: Vec<(String, u32, String)>,
+    pub lan_session: Option<LanSessionInfo>,
     /// The passengers of the frame who decided about their ticket.
     pub ticket_asks: Vec<TicketAsk>,
     /// The plugins (owner marks) that leave the IBIS to the driver.
@@ -787,6 +788,9 @@ impl PluginIo for Game {
     }
     fn lan(&self) -> Option<(bool, u32, String)> {
         Some((true, 1, "Host".into()))
+    }
+    fn lan_session(&self) -> Option<LanSessionInfo> {
+        self.lan_session.clone()
     }
     fn lan_players(&self) -> Vec<LanPlayer> {
         vec![LanPlayer {
