@@ -45,6 +45,12 @@ These terms concern use as branding. They do not reduce the permissions granted
 for source code or artwork under their applicable copyright licenses, including
 the rights to copy, modify and distribute the software.
 
+## Branding changes
+
+Future branding changes should document the provenance and applicable permissions of
+new names, logos and artwork. A change of project identity does not remove historical
+attribution or transfer existing intellectual property rights.
+
 ## Third-party marks
 
 OMSI, OMSI 2 and other third-party names and logos belong to their respective

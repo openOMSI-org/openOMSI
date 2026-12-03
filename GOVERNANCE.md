@@ -23,6 +23,18 @@ access. Access should follow the principle of least privilege.
 The original openOMSI codebase was created by usonskyyyy. This historical credit
 and the attribution of other contributors remain unchanged by the leadership transition.
 
+## Institutional representation
+
+Official project statements and administrative decisions are made by the organization
+owner or explicitly authorized representatives within their assigned roles. Former
+administrative roles do not confer ongoing authority to speak for the current
+administration. This policy does not restrict anyone's lawful exercise of their
+individual intellectual property rights or imply a transfer of those rights.
+
+Legal and licensing concerns may be directed to the current administration through
+the official organization. Preserve relevant notices and records, and seek appropriate
+review before making claims on behalf of third-party rights holders.
+
 ## Development priorities
 
 Stability first. Compatibility always. Performance by design. Features when ready.
