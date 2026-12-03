@@ -40,8 +40,10 @@ review before making claims on behalf of third-party rights holders.
 Stability first. Compatibility always. Performance by design. Features when ready.
 
 The current roadmap prioritizes bug fixes, memory and frame-time stability,
-compatibility with low-memory GPUs, and validation of both wgpu and mX before
-major gameplay expansion. Architecture and OMSI compatibility improvements,
+compatibility with low-memory GPUs, and stabilization of the established wgpu
+renderer before major gameplay expansion. The experimental mX renderer is planned
+for removal in the next update to reduce duplicated maintenance and validation
+work. Historical attribution and applicable license notices remain preserved. Architecture and OMSI compatibility improvements,
 traffic and passenger simulation, and the dedicated-server track follow the
 published roadmap and their technical dependencies. Multiplayer security and
 dedicated-server work may proceed in parallel with stabilization.
