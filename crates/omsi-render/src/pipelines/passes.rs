@@ -57,7 +57,14 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
     made.next().flatten().expect("a pipeline of the main pass")
 }
 
+/// GL compiles one pipeline at a time (ANGLE on WARP took 14 min instead of 2): the plain
+/// variants would nearly triple its startup, so there every slot takes the full shader.
+fn plain_variants(plain: bool) -> bool {
+    plain && !gl_backend()
+}
+
 fn take_scene(made: &mut impl Iterator<Item = Made>, plain: bool) -> Vec<wgpu::RenderPipeline> {
+    let plain = plain_variants(plain);
     let own: Vec<Made> = (0..SceneBase::PIPELINES)
         .map(|i| SceneBase::compiled_at(i, plain).then(|| one(made)))
         .collect();
@@ -98,7 +105,9 @@ impl PassKit<'_> {
     ) {
         let device = self.device;
         for samples in [self.msaa, 1] {
-            for i in (0..SceneBase::PIPELINES).filter(|&i| SceneBase::compiled_at(i, fs.plain())) {
+            for i in (0..SceneBase::PIPELINES)
+                .filter(|&i| SceneBase::compiled_at(i, plain_variants(fs.plain())))
+            {
                 jobs.push(Box::new(move || {
                     Some(
                         self.scene
