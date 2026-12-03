@@ -13,11 +13,10 @@ use std::{
 #[ignore = "subprocess helper, exercised by the process wait tests"]
 fn process_wait_child() {
     let gate = std::env::var_os("PLUGIN_WAIT_TEST_GATE").expect("helper gate");
-    std::fs::write(
-        Path::new(&gate).with_extension("pid"),
-        std::process::id().to_string(),
-    )
-    .unwrap();
+    // Publish the PID only after the complete value has been written.
+    let pending_pid = Path::new(&gate).with_extension("pid.pending");
+    std::fs::write(&pending_pid, std::process::id().to_string()).unwrap();
+    std::fs::rename(&pending_pid, Path::new(&gate).with_extension("pid")).unwrap();
     let deadline = Instant::now() + Duration::from_secs(30);
     while !Path::new(&gate).exists() {
         if Instant::now() > deadline {
