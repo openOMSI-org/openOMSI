@@ -8,7 +8,7 @@
     "build": "node build.mjs",
     "dev": "node dev.mjs",
     "check": "node build.mjs --check",
-    "test": "node --test src/"
+    "test": "node --test"
   },
   "dependencies": {
     "highlight.js": "11.11.1",
