@@ -75,7 +75,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "ssao", "Ambient occlusion", later).filter(|_| shown("ssao")),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| s.shadows),
         switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")),
-        switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| shown("ground_bump")),
+        switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| matches!(crate::settings::graphics_mode(mode), "enhanced" | "enhanced_plus")),
         slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),
         switch_row(app, "driving_motion_blur", "Driving motion blur", "All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp"),
         slider_row(app, "driving_motion_blur_intensity", "Driving motion blur strength", "", &pct).filter(|_| shown("driving_motion_blur") && app.settings.driving_motion_blur),
@@ -1055,8 +1055,7 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         "detail_textures" | "road_snow" => mode != "vanilla",
         "reflections" => mode != "enhanced_plus",
         // (the road dirt is laid in every picture, Vanilla's too)
-        "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"
-        | "ground_bump" => {
+        "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }
         // (the ray-traced picture has its own occlusion)
@@ -1131,7 +1130,6 @@ mod tests {
             "ssao",
             "shadow_casters",
             "detail_textures",
-            "ground_bump",
             "night_brightness",
             "led_glow",
             "led_mips",
@@ -1188,7 +1186,6 @@ mod tests {
                 "shadow_size",
                 "shadow_casters",
                 "detail_textures",
-                "ground_bump",
                 "night_brightness",
                 "led_glow",
                 "led_mips",
@@ -1211,15 +1208,13 @@ mod tests {
     fn the_running_sessions_mode_decides_what_else_it_forces() {
         // (a version 5 file: sun shadows in Vanilla are the player's own choice, #2743; an
         // older file's shadows=1 was only the launcher's default and is migrated to off)
-        let file =
-            "version=5\ngraphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\nground_bump=1\n";
+        let file = "version=5\ngraphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\n";
         assert!(crate::settings::Settings::from_text(file).shadows);
-        assert!(!crate::settings::Settings::from_text(file).ground_bump);
         let old = "graphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\n";
         assert!(!crate::settings::Settings::from_text(old).shadows);
         let s = text_in_mode(file, "vanilla_plus");
         assert_eq!(s.graphics, "vanilla_plus");
-        assert!(s.shadows && s.ssao && s.detail_textures && s.ground_bump && !s.classic());
+        assert!(s.shadows && s.ssao && s.detail_textures && !s.classic());
         let s = text_in_mode(
             "graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n",
             "vanilla",
