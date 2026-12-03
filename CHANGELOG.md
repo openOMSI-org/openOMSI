@@ -24,6 +24,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **An optional Inno Setup build for Windows**: maintainers can now make the per-user installer
+  with Inno Setup as well as NSIS, from the same release folder and without extra binary assets;
+  it creates the Start menu and desktop shortcuts, updates an older install in place, and leaves
+  player content alone on uninstall. The Release workflow has an `innosetup` input for it
+  ([#2013](https://github.com/openOMSI-org/openOMSI/issues/2013)).
 - **Plugins can read the host's session details in a LAN game**: `omsi.lan.session()` gives the host's name, map, date, clock, weather and season as announced on joining, so an RP launcher can show the server it is connected to. It is read only and needs the `lan` permission
   ([#2536](https://github.com/openOMSI-org/openOMSI/issues/2536)).
 - **AI traffic can change lanes to let the player's bus out of a stop**: with `OMSI_AI_YIELD_OUT_CHANGE=1`, a car coming up behind a bus indicating out moves to a free neighbouring lane at once. By default it still stops and lets the bus out, as in OMSI 2
