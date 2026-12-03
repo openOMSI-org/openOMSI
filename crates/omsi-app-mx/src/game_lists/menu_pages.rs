@@ -303,6 +303,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ("Camera", camera),
         ("Controls", controls),
         ("Interface", interface),
+        ("Plugins", super::plugin_ws_rows::plugin_ws_rows(app)),
     ];
     if app.vr_active() && app.player.is_some() {
         let desc = "Navigator position (this bus)";
