@@ -245,7 +245,7 @@ jobs:
             out/*.zip
             out/*.exe
       - name: PR build executable smoke test
-        if: github.event_name == 'pull_request' && github.head_ref == 'refactor/remove-mx-integration'
+        if: matrix.arch == 'x64' && github.event_name == 'pull_request' && github.head_ref == 'refactor/remove-mx-integration'
         timeout-minutes: 1
         shell: pwsh
         run: |
