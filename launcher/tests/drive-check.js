@@ -518,9 +518,6 @@ async function mapPickerFavourites() {
   } finally {
     render(null, host);
     host.remove();
-  } finally {
-    render(null, host);
-    host.remove();
     set(saved);
   }
   return issues;
