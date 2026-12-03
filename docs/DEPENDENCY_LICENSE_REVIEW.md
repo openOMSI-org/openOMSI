@@ -25,3 +25,9 @@ Rust lockfiles do not contain sufficient license metadata. Resolve each exact lo
 - Add automated artifact checks after the packaging paths and required notice set are verified.
 
 No complete dependency compatibility determination or artifact inspection has been performed yet.
+
+## Static packaging findings
+
+The release workflow previously copied LICENSE to desktop ZIPs and server ZIPs, but did not stage the central notice index. Android assets and the macOS app bundle lacked explicit project notice staging; the Docker runtime image lacked even the project LICENSE. This change stages known notices verbatim in desktop distributions, Android assets and the macOS bundle, and adds the three project documents to the Docker image. The installer uses a flat wildcard, so staged third-party filenames are flattened to avoid silently omitting subdirectories. Source-relative links in NOTICE.md refer to the source repository, not the flattened package layout.
+
+Steam redistributables are present in assets/steam_redist and require separate redistribution and license review. Windows CRT, WebView2, Android libc++ and other native runtime terms also require verification. No final artifact has been inspected yet.

@@ -31,6 +31,7 @@ RUN apt-get update \
  && apt-get install -y --no-install-recommends ca-certificates libasound2 libudev1 curl \
  && rm -rf /var/lib/apt/lists/*
 COPY --from=build /out/ /opt/openomsi/
+COPY LICENSE NOTICE.md CONTRIBUTORS.md /opt/openomsi/
 ENV LD_LIBRARY_PATH=/opt/openomsi
 # the players' buses (lan-store), the logs and the server's data: a volume, so they outlive
 # the container
