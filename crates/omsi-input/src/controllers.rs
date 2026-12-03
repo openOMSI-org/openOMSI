@@ -289,7 +289,7 @@ pub struct Devices {
     #[cfg(target_os = "macos")]
     hid_axes: Vec<crate::mac_hid::HidAxes>,
     #[cfg(any(target_os = "linux", target_os = "macos"))]
-    hats: Vec<(String, String, [i8; 8])>,
+    hats: Vec<(String, Option<String>, [i8; 8])>,
     /// The buttons of the pads gilrs knows a layout of, by what they are (south, D-pad left)
     /// and not by number: what `gamepad_profile` binds, whatever the system numbers them.
     /// The number the button has in `gamectrler.cfg` comes along where it is known, to tell
@@ -574,7 +574,13 @@ impl Devices {
                         };
                         let name = pad.name().to_string();
                         let guid = format_uuid(pad.uuid());
-                        let (was, now) = step_hat_state(&mut self.hats, &name, &guid, axis, value);
+                        let (was, now) = hat_tests::step_hat_state(
+                            &mut self.hats,
+                            &name,
+                            guid.as_deref(),
+                            axis,
+                            value,
+                        );
                         let (hat, y) = (axis / 2, axis % 2 == 1);
                         let dir = |v: i8| match (y, v) {
                             (true, -1) => Some(0),
@@ -2825,56 +2831,6 @@ mod hot_reload_tests;
 #[path = "controllers/dead_zone_tests.rs"]
 mod dead_zone_tests;
 
-/// Update and return `(was, now)` for a Linux/macOS hat axis keyed by `(name, guid)`.
 #[cfg(any(target_os = "linux", target_os = "macos", test))]
-fn step_hat_state(
-    hats: &mut Vec<(String, String, [i8; 8])>,
-    name: &str,
-    guid: &str,
-    axis: usize,
-    value: f32,
-) -> (i8, i8) {
-    let k = match hats.iter().position(|(n, g, _)| n == name && g == guid) {
-        Some(k) => k,
-        None => {
-            hats.push((name.to_string(), guid.to_string(), [0; 8]));
-            hats.len() - 1
-        }
-    };
-    let now = if value > 0.5 {
-        1
-    } else if value < -0.5 {
-        -1
-    } else {
-        0
-    };
-    let was = std::mem::replace(&mut hats[k].2[axis], now);
-    (was, now)
-}
-
-#[cfg(test)]
-mod hat_tests {
-    use super::step_hat_state;
-
-    #[test]
-    fn same_named_pads_keep_independent_hat_state() {
-        let mut hats = Vec::new();
-        assert_eq!(
-            step_hat_state(&mut hats, "Gamepad", "guid-1", 0, 1.0),
-            (0, 1)
-        );
-        assert_eq!(
-            step_hat_state(&mut hats, "Gamepad", "guid-2", 0, 1.0),
-            (0, 1)
-        );
-        assert_eq!(
-            step_hat_state(&mut hats, "Gamepad", "guid-1", 0, 0.0),
-            (1, 0)
-        );
-        assert_eq!(
-            step_hat_state(&mut hats, "Gamepad", "guid-2", 0, 1.0),
-            (1, 1)
-        );
-        assert_eq!(hats.len(), 2);
-    }
-}
+#[path = "controllers/hat_tests.rs"]
+mod hat_tests;
