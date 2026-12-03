@@ -324,7 +324,6 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Simulation on its own thread (`sim_thread`) | | off |
 | Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
 | Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (ANGLE), OpenGL, ANGLE; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
-| mX Graphics (Experimental) (`mx_graphics`) | runs the game on mX instead of wgpu; next start | off |
 
 ### World and memory
 

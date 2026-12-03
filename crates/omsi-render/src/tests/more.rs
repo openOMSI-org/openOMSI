@@ -1410,17 +1410,11 @@ fn the_corona_shader_translates_to_glsl() {
 }
 
 /// The Enhanced lamp core keeps the sprite's own outline (#3802). Taking the centre
-/// sample with `max(lit, shape)` replaced a shaped picture with a centred dot. Both
-/// renderers must keep the bitmap-shaped core.
+/// sample with `max(lit, shape)` replaced a shaped picture with a centred dot. The
+/// renderer must keep the bitmap-shaped core.
 #[test]
 fn the_enhanced_lamp_core_follows_the_sprite() {
-    for (name, src) in [
-        ("wgpu", include_str!("../corona.wgsl")),
-        (
-            "mX",
-            include_str!("../../../omsi-render-mx/src/corona.wgsl"),
-        ),
-    ] {
+    for (name, src) in [("wgpu", include_str!("../corona.wgsl"))] {
         assert!(
             src.contains("shape = mix(shape * (core + 0.22), shape, wet);")
                 && !src.contains("core * max(lit, shape)"),
@@ -1432,16 +1426,10 @@ fn the_enhanced_lamp_core_follows_the_sprite() {
 /// A lamp's glare is drawn by how much of the lamp is in sight (glare_sight.wgsl), not
 /// depth-tested as a quad moved towards the eye by its whole radius: in 0.3.59 that cut the
 /// quad along every facade beside a street lamp, a bright slab with a hard diagonal edge.
-/// Both renderers, and the sight's rows the same in the shaders and the Rust side.
+/// The sight's rows must be the same in the shaders and the Rust side.
 #[test]
 fn the_glare_goes_by_the_lamps_sight() {
-    for (name, src) in [
-        ("wgpu", include_str!("../corona.wgsl")),
-        (
-            "mX",
-            include_str!("../../../omsi-render-mx/src/corona.wgsl"),
-        ),
-    ] {
+    for (name, src) in [("wgpu", include_str!("../corona.wgsl"))] {
         assert!(
             src.contains("textureLoad(t_glare_sight, at, 0).r")
                 && !src.contains("let push = min(size, dist * 0.9);"),
@@ -1455,11 +1443,6 @@ fn the_glare_goes_by_the_lamps_sight() {
     }
     let row = format!("const ROW: u32 = {}u;", crate::lighting::GLARE_SIGHT_ROW);
     assert!(include_str!("../glare_sight.wgsl").contains(&row));
-    assert_eq!(
-        include_str!("../glare_sight.wgsl"),
-        include_str!("../../../omsi-render-mx/src/glare_sight.wgsl"),
-        "the glare sight shaders of the two renderers"
-    );
 }
 
 /// Where the device cannot read storage buffers in a vertex shader, or none at all, the

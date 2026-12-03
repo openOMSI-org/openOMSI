@@ -6,6 +6,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### Renderer integration
+
+The mX integration is temporarily removed from the game. wgpu is the only integrated
+renderer; existing graphics API and player preferences are kept. Older mX entries below
+describe historical releases and do not apply to current builds.
+
 ### New and improved
 
 - **Opt-in rain reflections for pathless roads and painted asphalt**: `[wet]` in a `.sli` or a texture sidecar gives a sealed surface the same wet sheen and puddles as a pathed road; a paint layer's brush mask weights the film where it opted in, while existing `[moisture]` paint keeps its former film and soil, grass and gravel stay matte
