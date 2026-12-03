@@ -1621,6 +1621,27 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                         app.start_icao_edit();
                     }
                 }
+                "ws_host_1_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(0) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(0);
+                    }
+                }
+                "ws_host_2_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(1) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(1);
+                    }
+                }
+                "ws_host_3_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(2) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(2);
+                    }
+                }
                 "time_edit" | "clock_ontime" | "clock_set" | "clock_shift" if step => {
                     clock_lines::clock_action(app, verb, arg)
                 }

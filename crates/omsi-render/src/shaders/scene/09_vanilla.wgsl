@@ -632,6 +632,10 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     let a = a_drop + a_under * (1.0 - a_drop);
     if (a <= 1e-4) {
+        if (frost > 0.001) {
+            let f = clamp(frost, 0.0, 1.0);
+            return vec4<f32>(min(glass_frost_color(f), vec3<f32>(1.5)), f);
+        }
         return vec4<f32>(0.0);
     }
     let col = (drop_col * a_drop + under * a_under * (1.0 - a_drop)) / a;
