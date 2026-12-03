@@ -195,9 +195,7 @@ impl App {
             }
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
-            "headlight_flash" => {
-                self.tap_headlight_flash();
-            }
+            "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),
             "get_up" => {
@@ -509,13 +507,11 @@ impl App {
 
     /// A plugin or VR binding has no held state: tap the flash unless a key already
     /// holds it (#2184).
-    fn tap_headlight_flash(&mut self) -> bool {
-        if self.input.headlight_flash_active {
-            return true;
+    fn tap_headlight_flash(&mut self) {
+        if !self.input.headlight_flash_active {
+            self.game_action_pressed("headlight_flash", true);
+            self.game_action_pressed("headlight_flash", false);
         }
-        self.game_action_pressed("headlight_flash", true);
-        self.game_action_pressed("headlight_flash", false);
-        true
     }
 
     /// A global action with a held state: the momentary full-beam flash (#2184). The bus's
