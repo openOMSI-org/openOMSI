@@ -354,6 +354,17 @@ pub trait PluginIo {
     fn traffic_remove(&mut self, _id: u64) -> bool {
         false
     }
+    /// Put an extra AI bus on trip `trip` (from 1 in the tour's order) of `line`/`tour` at
+    /// the trip's beginning, using the tour's vehicle from the ailists: its id, or why it
+    /// could not be put on the road.
+    fn traffic_spawn_on_trip(
+        &mut self,
+        _line: &str,
+        _tour: &str,
+        _trip: usize,
+    ) -> Result<u64, String> {
+        Err("AI traffic spawning unavailable".into())
+    }
     /// Remove every car that does not run to a timetable; how many went.
     fn traffic_clear(&mut self) -> Option<usize> {
         None

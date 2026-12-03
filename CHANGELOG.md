@@ -24,6 +24,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **An optional Inno Setup build for Windows**: maintainers can now make the per-user installer
+  with Inno Setup as well as NSIS, from the same release folder and without extra binary assets;
+  it creates the Start menu and desktop shortcuts, updates an older install in place, and leaves
+  player content alone on uninstall. The Release workflow has an `innosetup` input for it
+  ([#2013](https://github.com/openOMSI-org/openOMSI/issues/2013)).
 - **Plugins can read the host's session details in a LAN game**: `omsi.lan.session()` gives the host's name, map, date, clock, weather and season as announced on joining, so an RP launcher can show the server it is connected to. It is read only and needs the `lan` permission
   ([#2536](https://github.com/openOMSI-org/openOMSI/issues/2536)).
 - **AI traffic can change lanes to let the player's bus out of a stop**: with `OMSI_AI_YIELD_OUT_CHANGE=1`, a car coming up behind a bus indicating out moves to a free neighbouring lane at once. By default it still stops and lets the bus out, as in OMSI 2
@@ -32,6 +37,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   a map's `global.cfg` can now contain `[pax_late_tolerance_min]` in minutes; maps without it
   keep the player's setting and its 5-minute default
   ([#2718](https://github.com/openOMSI-org/openOMSI/issues/2718)).
+- **Plugins can put an extra AI bus on a timetable trip on demand**:
+  `omsi.traffic.spawn_on_trip(line, tour, trip)` starts a bus on an existing route at the
+  trip's beginning, using the tour's vehicle and the ordinary AI driving; the id it returns
+  can be given to `omsi.traffic.remove`
+  ([#3981](https://github.com/openOMSI-org/openOMSI/issues/3981)).
 - **Driving motion blur can be switched on in Graphics**: the view streaks away from the centre
   as the player bus gains speed, with the HUD kept sharp, and a strength slider sets how much.
   Mirrors, headset views and extra screens stay sharp, and very slow movement leaves FSR 1 alone
@@ -140,6 +150,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **Maps can be starred in the launcher**: the map picker has a star on each tile and a *Starred*
   filter, using the same favourites list as buses, so the maps you drive most are one click away
   ([#4116](https://github.com/openOMSI-org/openOMSI/issues/4116)).
+- **Continue is the main button when the map has a last situation**: when the selected map has a
+  *Last situation* (the game left `laststn.osn` there), the yellow action is *Continue* instead of
+  *Start*, so an unsaved timetable is not lost by starting fresh
+  ([#3180](https://github.com/openOMSI-org/openOMSI/issues/3180)).
 - **Cruise control's key can be chosen in the launcher**: the Controls page now lists
   `cruise_control` under *The game*, so a player who needs Num0 for something else can give it
   another key (or bind a controller button) without editing `keyboard.cfg` by hand. Until then
