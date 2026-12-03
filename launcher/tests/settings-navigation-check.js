@@ -118,6 +118,10 @@ export async function run(root) {
     assert(root.textContent.includes('Save current graphics as profile'), 'Search must include the custom profiles block');
     search.value = 'shadow_casters'; search.dispatchEvent(new Event('input', { bubbles: true }));
     await sleep(100);
+    // (the profile just loaded turned Sun shadows off: the shadow map's own rows follow it, #2743)
+    assert(!root.querySelector('[data-setting-key="shadow_casters"]'), 'Shadows cast by must follow Sun shadows');
+    set({ settings: { ...S.settings, shadows: true } });
+    await sleep(100);
     assert(root.querySelector('[data-setting-key="shadow_casters"]'), 'Search must include all settings');
     search.value = 'upscaler'; search.dispatchEvent(new Event('input', { bubbles: true }));
     await sleep(80);

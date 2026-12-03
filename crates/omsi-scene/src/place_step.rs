@@ -337,6 +337,7 @@ impl World {
             let gdirs: Vec<&Path> = ground_dirs.iter().map(|p| p.as_path()).collect();
             let gcfg = self.textures.cfg(&gt.texture, &gdirs);
             let wet = gcfg.wetness_kind();
+            let wet_opt_in = gcfg.wet && gcfg.sealed_surface();
             let m = renderer.add_terrain_layer_material(
                 scene,
                 layer_tex,
@@ -345,6 +346,7 @@ impl World {
                 gt.repeats(),
                 lm,
                 wet,
+                wet_opt_in,
             );
             let m = gpu.material(renderer, scene, m);
             tg.materials.push(m);
@@ -393,6 +395,7 @@ impl World {
                     });
                 let gdirs: Vec<&Path> = ground_dirs.iter().map(|p| p.as_path()).collect();
                 let cfg = self.textures.cfg(&gt.texture, &gdirs);
+                let wet_opt_in = cfg.wet && cfg.sealed_surface();
                 let m = renderer.add_terrain_layer_material(
                     scene,
                     layer_tex,
@@ -401,6 +404,7 @@ impl World {
                     gt.repeats(),
                     lm,
                     cfg.wetness_kind(),
+                    wet_opt_in,
                 );
                 let m = gpu.material(renderer, scene, m);
                 tg.materials.push(m);
@@ -468,7 +472,12 @@ impl World {
                 };
                 let dirs_ref: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
                 let cfg = self.textures.cfg(&t.file, &dirs_ref);
-                let wet = cfg.wetness_kind();
+                // Omsi.exe uses a mapped [path] as its cue for a wet road. Here it is
+                // explicit: `[wet]` in the .sli after this texture, or in the texture's
+                // .cfg sidecar. Soil, grass and gravel still soak it up rather than
+                // mirror it.
+                let opt_in = t.wet && cfg.sealed_surface();
+                let wet = cfg.wetness_kind().max(if opt_in { 0.5 } else { 0.0 });
                 if cfg.terrain_mapping {
                     sg.terrain.push(sg.materials.len());
                 }
