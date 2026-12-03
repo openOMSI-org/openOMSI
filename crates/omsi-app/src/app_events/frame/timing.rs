@@ -213,7 +213,7 @@ impl App {
                 self.perf.governor = (0.0, 0, 0.0);
                 // Frame generation under Apple's 30 drawn frames a second: its generated frames
                 // cost the card more than they bring (an M2 at 2940x1846: 35 a second fell to 13
-                // with it). Off for this drive, as SSAO and the shadows below.
+                // with it). Off for this drive, as SSAO below.
                 let settled = self
                     .perf
                     .generation_since
@@ -302,11 +302,10 @@ impl App {
                         }
                         if self.perf.governor_low >= 2 && fps < 30.0 {
                             self.perf.governor_low = 0;
-                            // (SSAO first, then the shadows; for this drive only)
-                            let what = r.lighten().or_else(|| {
-                                std::mem::replace(&mut self.settings.shadows, false)
-                                    .then_some("shadows off")
-                            });
+                            // (SSAO, for this drive only; the sun's shadows stay as set:
+                            // turned off here, every tree and object stopped casting one
+                            // part-way through a drive, #4040)
+                            let what = r.lighten();
                             if let Some(what) = what {
                                 log::warn!(
                                     "frame rate {fps:.0} fps at the smallest render scale: {what} to keep up"
