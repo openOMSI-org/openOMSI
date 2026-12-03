@@ -4439,6 +4439,16 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Multijogador: além de 120 m e abaixo de 20 FPS, os ônibus de outros jogadores mantêm a carroceria, mas perdem os motoristas e letreiros; voltam ao normal acima de 26 FPS"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibração de impactos"
+"Driving motion blur": "Desfoque de movimento ao dirigir"
+"Driving motion blur strength": "Intensidade do desfoque de movimento ao dirigir"
+"All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp": "Todos os modos gráficos: a imagem se estende a partir do centro quando o ônibus do jogador acelera, com o HUD nítido"
+"Plugin full access": "Acesso total do plugin"
+"Plugin {plugin} asks for full access to this computer and to the game.": "O plugin {plugin} pede acesso total a este computador e ao jogo."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Com acesso total um plugin sai da sandbox: pode ler e alterar qualquer arquivo da sua conta, usar a rede, executar programas e mudar qualquer coisa no jogo. Só permita plugins em que você confia tanto quanto em um programa que instala."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Permitir uma vez dá acesso total até o jogo terminar. Sempre permitir lembra disso até o código do plugin mudar. Negar mantém o plugin na sandbox nesta sessão."
+"Code fingerprint:": "Impressão digital do código:"
+"Realistic damage": "Danos realistas"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Amassados ao redor da batida, arranhões onde o veículo raspou, para-brisas que trincam em teia e vidros laterais que se esfarelam e caem, um motor que funciona pior e solta fumaça depois de atingido; desligado: os veículos não sofrem danos, como no OMSI 2"
 "Change switch": "Mudar o interruptor"
 "Screenshot (second key)": "Captura de tela (segunda tecla)"
 "Trolley poles": "Hastes do trolebús"
@@ -4465,15 +4475,3 @@
 "Door 7": "Porta 7"
 "Door 8": "Porta 8"
 "Door 9": "Porta 9"
-
-"Plugin full access": "Acesso total do plugin"
-
-"Plugin {plugin} asks for full access to this computer and to the game.": "O plugin {plugin} pede acesso total a este computador e ao jogo."
-
-"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Com acesso total um plugin sai da sandbox: pode ler e alterar qualquer arquivo da sua conta, usar a rede, executar programas e mudar qualquer coisa no jogo. Só permita plugins em que você confia tanto quanto em um programa que instala."
-
-"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Permitir uma vez dá acesso total até o jogo terminar. Sempre permitir lembra disso até o código do plugin mudar. Negar mantém o plugin na sandbox nesta sessão."
-
-"Code fingerprint:": "Impressão digital do código:"
-"Realistic damage": "Danos realistas"
-"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Amassados ao redor da batida, arranhões onde o veículo raspou, para-brisas que trincam em teia e vidros laterais que se esfarelam e caem, um motor que funciona pior e solta fumaça depois de atingido; desligado: os veículos não sofrem danos, como no OMSI 2"

@@ -4132,6 +4132,16 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Multijugador: més enllà de 120 m i sota 20 FPS, els autobusos d'altres jugadors mantenen la carrosseria però oculten conductors i rètols; es recuperen completament per sobre de 26 FPS"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Vibració dels impactes"
+"Driving motion blur": "Desenfocament de moviment en conduir"
+"Driving motion blur strength": "Intensitat del desenfocament de moviment en conduir"
+"All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp": "Tots els modes gràfics: la vista s'estira des del centre quan l'autobús del jugador accelera, amb l'HUD nítid"
+"Plugin full access": "Accés complet del connector"
+"Plugin {plugin} asks for full access to this computer and to the game.": "El connector {plugin} demana accés complet a aquest ordinador i al joc."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Amb accés complet un connector surt de l’entorn aïllat: pot llegir i canviar qualsevol fitxer del teu compte, fer servir la xarxa, executar programes i canviar qualsevol cosa del joc. Permet-ho només als connectors en què confiïs tant com en un programa que instal·les."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Permet una vegada dona accés complet fins que acabi el joc. Permet sempre ho recorda fins que canviï el codi del connector. Denega deixa el connector a l’entorn aïllat durant aquesta sessió."
+"Code fingerprint:": "Empremta del codi:"
+"Realistic damage": "Danys realistes"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Abonyegaments al voltant del cop, ratllades on el vehicle ha fregat, parabrises que s'esquerden en teranyina i vidres laterals que s'esmicolen i cauen, un motor que funciona pitjor i fa fum després d'un cop; desactivat: els vehicles no pateixen danys, com a OMSI 2"
 "Change switch": "Canviar l'interruptor"
 "Screenshot (second key)": "Captura de pantalla (segona tecla)"
 "Trolley poles": "Pals del troleibús"
@@ -4158,15 +4168,3 @@
 "Door 7": "Porta 7"
 "Door 8": "Porta 8"
 "Door 9": "Porta 9"
-
-"Plugin full access": "Accés complet del connector"
-
-"Plugin {plugin} asks for full access to this computer and to the game.": "El connector {plugin} demana accés complet a aquest ordinador i al joc."
-
-"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Amb accés complet un connector surt de l’entorn aïllat: pot llegir i canviar qualsevol fitxer del teu compte, fer servir la xarxa, executar programes i canviar qualsevol cosa del joc. Permet-ho només als connectors en què confiïs tant com en un programa que instal·les."
-
-"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Permet una vegada dona accés complet fins que acabi el joc. Permet sempre ho recorda fins que canviï el codi del connector. Denega deixa el connector a l’entorn aïllat durant aquesta sessió."
-
-"Code fingerprint:": "Empremta del codi:"
-"Realistic damage": "Danys realistes"
-"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Abonyegaments al voltant del cop, ratllades on el vehicle ha fregat, parabrises que s'esquerden en teranyina i vidres laterals que s'esmicolen i cauen, un motor que funciona pitjor i fa fum després d'un cop; desactivat: els vehicles no pateixen danys, com a OMSI 2"

@@ -257,7 +257,7 @@ impl Renderer {
                         "temporal motion",
                         std::mem::size_of::<MotionUniform>() as u64,
                     ),
-                    blit_buf: uniform_buffer(&self.device, "temporal blit", 16),
+                    blit_buf: uniform_buffer(&self.device, "temporal blit", 32),
                     prev_models: None,
                     prev_epoch: u64::MAX,
                     prev_entries: 0,
@@ -652,7 +652,16 @@ impl Renderer {
             .write_buffer(
                 &d.blit_buf,
                 0,
-                bytemuck::cast_slice(&[full.0 as f32, full.1 as f32, sharpen, 2.0]),
+                bytemuck::cast_slice(&[
+                    full.0 as f32,
+                    full.1 as f32,
+                    sharpen,
+                    2.0,
+                    f.motion_blur,
+                    0.0,
+                    0.0,
+                    0.0,
+                ]),
             )
             .expect("mX: a queue write");
         let bg = if ok { &t.output_bg } else { &t.color_bg };
@@ -662,7 +671,16 @@ impl Renderer {
                 .write_buffer(
                     &self.scale.upscale_buf,
                     0,
-                    bytemuck::cast_slice(&[render.0 as f32, render.1 as f32, 0.0, 0.0]),
+                    bytemuck::cast_slice(&[
+                        render.0 as f32,
+                        render.1 as f32,
+                        0.0,
+                        0.0,
+                        f.motion_blur,
+                        0.0,
+                        0.0,
+                        0.0,
+                    ]),
                 )
                 .expect("mX: a queue write");
         }

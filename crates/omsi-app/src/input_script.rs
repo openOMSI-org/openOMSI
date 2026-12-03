@@ -790,10 +790,15 @@ impl App {
                     self.quick_save();
                     return true;
                 }
-                // cruise control (#3976), unless the game's keys or this bus use the same key
+                // cruise control (#3976) on its shortcut (Num0 by default), unless the player
+                // gave the action its own key in keyboard.cfg's [game] (#4344) or the game's
+                // keys or this bus use the same key
                 _ if bound!("cruise")
                     && self.player.is_some()
-                    && !self.chord_bound(code, shift_now, ctrl, alt) =>
+                    && !self.chord_bound(code, shift_now, ctrl, alt)
+                    && !self.input.game_keys.iter().any(|b| {
+                        b.action.eq_ignore_ascii_case("cruise_control") && b.scan_code != 0
+                    }) =>
                 {
                     self.game_action("cruise_control");
                     return true;

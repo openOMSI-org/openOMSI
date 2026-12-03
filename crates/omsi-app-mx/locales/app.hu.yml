@@ -3279,6 +3279,16 @@
 "Multiplayer: beyond 120 m, and whenever the frame rate is under 20, other players' buses keep their body but lose the driver figures and destination displays nobody reads from there; they come back in full over 26 fps": "Többjátékos: 120 m felett és 20 FPS alatt a többi busz megtartja karosszériáját, de elrejti a sofőrt és a kijelzőket; 26 FPS felett újra teljes részletességgel jelennek meg"
 "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look": "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look"
 "Impact vibration": "Ütközések rezgése"
+"Driving motion blur": "Mozgáséléklet vezetés közben"
+"Driving motion blur strength": "Mozgáséléklet erőssége vezetés közben"
+"All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp": "Minden grafikus módban: a kép a középpontból nyúlik ki, amikor a játékos busza gyorsul, a HUD éles marad"
+"Plugin full access": "A bővítmény teljes hozzáférése"
+"Plugin {plugin} asks for full access to this computer and to the game.": "A(z) {plugin} bővítmény teljes hozzáférést kér ehhez a számítógéphez és a játékhoz."
+"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Teljes hozzáféréssel a bővítmény elhagyja a homokozót: olvashatja és módosíthatja fiókja bármely fájlját, használhatja a hálózatot, programokat indíthat és bármit megváltoztathat a játékban. Csak olyan bővítménynek engedélyezze, amelyben annyira megbízik, mint egy telepített programban."
+"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Az Engedélyezés egyszer a játék végéig ad teljes hozzáférést. A Mindig engedélyez megjegyzi, amíg a bővítmény kódja nem változik. Az Elutasítás erre a munkamenetre a homokozóban hagyja a bővítményt."
+"Code fingerprint:": "Kód ujjlenyomata:"
+"Realistic damage": "Valósághű sérülések"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Horpadások az ütközés körül, karcok, ahol a jármű hozzásúrlódott valamihez, pókhálószerűen megrepedő szélvédők és szétmorzsolódó, kieső oldalablakok, egy találat után rosszabbul járó és füstölő motor; ki: a járművek nem sérülnek, mint az OMSI 2-ben"
 "Change switch": "Kapcsoló átváltása"
 "Screenshot (second key)": "Képernyőkép (második billentyű)"
 "Trolley poles": "Trolibusz rudak"
@@ -3305,15 +3315,3 @@
 "Door 7": "7. ajtó"
 "Door 8": "8. ajtó"
 "Door 9": "9. ajtó"
-
-"Plugin full access": "A bővítmény teljes hozzáférése"
-
-"Plugin {plugin} asks for full access to this computer and to the game.": "A(z) {plugin} bővítmény teljes hozzáférést kér ehhez a számítógéphez és a játékhoz."
-
-"With full access a plugin leaves the sandbox: it can read and change every file of your account, use the network, run programs and change anything in the game. Only allow plugins you trust as much as a program you install.": "Teljes hozzáféréssel a bővítmény elhagyja a homokozót: olvashatja és módosíthatja fiókja bármely fájlját, használhatja a hálózatot, programokat indíthat és bármit megváltoztathat a játékban. Csak olyan bővítménynek engedélyezze, amelyben annyira megbízik, mint egy telepített programban."
-
-"Allow once gives full access until the game ends. Always allow remembers it until the plugin's code changes. Deny keeps the plugin in the sandbox for this session.": "Az Engedélyezés egyszer a játék végéig ad teljes hozzáférést. A Mindig engedélyez megjegyzi, amíg a bővítmény kódja nem változik. Az Elutasítás erre a munkamenetre a homokozóban hagyja a bővítményt."
-
-"Code fingerprint:": "Kód ujjlenyomata:"
-"Realistic damage": "Valósághű sérülések"
-"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Horpadások az ütközés körül, karcok, ahol a jármű hozzásúrlódott valamihez, pókhálószerűen megrepedő szélvédők és szétmorzsolódó, kieső oldalablakok, egy találat után rosszabbul járó és füstölő motor; ki: a járművek nem sérülnek, mint az OMSI 2-ben"
