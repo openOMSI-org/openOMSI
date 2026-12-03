@@ -10,8 +10,6 @@ The project is distributed under AGPL-3.0-only, subject to separately licensed m
 
 Some ideas and fixes date back to public [neoOMSI](https://github.com/neoOMSI/neoOMSI) reports and pull requests that informed implementations in openOMSI. See the README acknowledgements and the rear-door boarding reference in [pax.rs](crates/omsi-sim/src/people/pax.rs). This acknowledgement does not establish direct copying or a license grant for any particular external code.
 
-The project also acknowledges Sobol and OpenOMS for contributions and reference material reported by the maintainers. The current tree documents Sobol vehicle lighting compatibility in [extensions.rs](crates/omsi-model/src/extensions.rs) and [MODDING.md](docs/MODDING.md). The exact upstream revision, incorporated material and applicable license for any additional OpenOMS-derived code still require verification; this acknowledgement is not a substitute for the applicable copyright and permission notices.
-
 See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency review](docs/DEPENDENCY_LICENSE_REVIEW.md) for outstanding release checks.
 
 ## Known third-party material
