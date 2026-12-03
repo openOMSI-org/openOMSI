@@ -17,6 +17,23 @@ pub fn is_modifier(code: KeyCode) -> bool {
     )
 }
 
+/// Whether a DIK scan code is a modifier key (either side, or OMSI's "both" code).
+pub fn is_modifier_scan(scan: i32) -> bool {
+    matches!(scan, SHIFT_BOTH | CTRL_BOTH | ALT_BOTH)
+        || [
+            KeyCode::ShiftLeft,
+            KeyCode::ShiftRight,
+            KeyCode::ControlLeft,
+            KeyCode::ControlRight,
+            KeyCode::AltLeft,
+            KeyCode::AltRight,
+            KeyCode::SuperLeft,
+            KeyCode::SuperRight,
+        ]
+        .iter()
+        .any(|&key| is_modifier(key) && dik_code(key) == Some(scan))
+}
+
 /// DIK_* scan code for a winit key, if known.
 pub fn dik_code(key: KeyCode) -> Option<i32> {
     use KeyCode::*;
@@ -427,6 +444,13 @@ pub fn scan_name(scan: i32) -> Option<String> {
         "Semicolon" => ";".into(),
         _ => n,
     })
+}
+
+/// The scan code behind a name [`scan_name`] writes ("Ctrl+Shift+P" is parsed a part at a
+/// time by [`crate::shortcuts`]). None for a name no key has.
+pub fn scan_code(name: &str) -> Option<i32> {
+    let name = name.trim().to_ascii_lowercase();
+    (1..=221).find(|&scan| scan_name(scan).is_some_and(|n| n.eq_ignore_ascii_case(&name)))
 }
 
 #[cfg(test)]
