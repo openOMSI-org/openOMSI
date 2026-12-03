@@ -20,7 +20,25 @@ const FROM_ISO = { de: 'german', fr: 'french', pl: 'polish', hu: 'hungarian' };
 const gb = (b) => `${(b / 1e9).toFixed(b >= 1e10 ? 0 : 1)} GB`;
 const sizeIn = (sizes, lang) => (sizes?.[''] || 0) + (sizes?.[lang] || 0);
 
+// Read availability once. A suspended integration never mounts the login/download
+// component, so it cannot poll, load a saved account's library or display a QR code.
 export function SteamCard() {
+  const [status, setStatus] = useState(null);
+  useEffect(() => {
+    let live = true;
+    call('steam_status')
+      .then((s) => { if (live) setStatus(s); })
+      .catch((e) => { if (live) setStatus({ available: false, disabled_reason: e.message }); });
+    return () => { live = false; };
+  }, []);
+  if (!status) return null;
+  if (status.available !== true) {
+    return html`<${Card} title="OMSI 2 from Steam"><${Notice} kind="warn">${t(status.disabled_reason || "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.")}</${Notice}></${Card}>`;
+  }
+  return html`<${ActiveSteamCard} />`;
+}
+
+function ActiveSteamCard() {
   const [st, setSt] = useState(null);
   const [lib, setLib] = useState(null);
   const [libError, setLibError] = useState('');
