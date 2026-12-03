@@ -1,6 +1,6 @@
 # `omsi-pack`
 
-`omsi-pack` defines the opt-in `.oopp` directory format shared by openMapper and openOMSI.
+`omsi-pack` defines the opt-in `.oopp` directory format used by openOMSI.
 An ordinary map remains a normal OMSI folder/archive. A publisher pack adds a signed manifest;
 protected packs also split each asset into authenticated chunks.
 
@@ -22,7 +22,7 @@ For a protected pack, the publisher assigns `key_id` as the lowercase SHA-256 of
 32-byte AES key. Generate a new random content key for each new pack or version.
 
 A protected pack built for one sale also has `licence_id`: 1 to 128 ASCII letters, digits,
-dots, underscores or hyphens, the same format as openMapper's placement-watermark buyer IDs.
+dots, underscores or hyphens.
 The ID is opaque, for example 32 random hexadecimal characters. A `licence_id` without a
 `key_id` is rejected. The field is omitted when absent, so shared packs keep their existing
 canonical bytes and signatures.

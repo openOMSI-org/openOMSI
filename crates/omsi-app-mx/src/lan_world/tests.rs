@@ -167,3 +167,232 @@ fn a_hosts_bus_tells_its_number_plate_and_depot_file() {
     v.host.hof = None;
     assert_eq!(super::car_meta(&v).hof, "", "no depot file: none named");
 }
+
+#[test]
+fn world_interest_follows_walker_away_from_own_vehicle() {
+    let mut p = omsi_net::Pose::default();
+    assert!(super::peer_view(&p).is_none());
+    p.walker = Some(omsi_net::Walker {
+        x: 1500.0,
+        y: 900.0,
+        z: 5.0,
+        heading: 90.0,
+        aboard: Some(omsi_net::Aboard {
+            owner: 1,
+            ..Default::default()
+        }),
+        ..Default::default()
+    });
+    assert_eq!(
+        super::peer_view(&p),
+        Some((glam::DVec3::new(1500.0, 900.0, 5.0), 90.0))
+    );
+    p.flags |= omsi_net::FLAG_VEHICLE;
+    p.bus = "test.bus".into();
+    p.x = -100.0;
+    p.y = -200.0;
+    p.z = 3.0;
+    p.heading = 45.0;
+
+    assert!(p.has_vehicle());
+    assert_eq!(
+        super::peer_view(&p),
+        Some((glam::DVec3::new(1500.0, 900.0, 5.0), 90.0))
+    );
+
+    p.walker.as_mut().unwrap().x = f64::NAN;
+    assert_eq!(
+        super::peer_view(&p),
+        Some((glam::DVec3::new(-100.0, -200.0, 3.0), 45.0))
+    );
+}
+
+#[test]
+fn relayed_riders_follow_bus_not_walker() {
+    use super::*;
+
+    let owner = 1;
+    let mut pose = omsi_net::Pose::default();
+    pose.id = owner;
+    pose.flags |= omsi_net::FLAG_VEHICLE;
+    pose.bus = "test.bus".into();
+    pose.x = 0.0;
+    pose.y = 0.0;
+    pose.z = 0.0;
+    pose.walker = Some(omsi_net::Walker {
+        x: 2000.0,
+        y: 0.0,
+        z: 0.0,
+        heading: 0.0,
+        ..Default::default()
+    });
+
+    assert!(pose.has_vehicle());
+    let walker_at = peer_view(&pose).unwrap().0;
+    assert_eq!(walker_at, DVec3::new(2000.0, 0.0, 0.0));
+    let vehicle_positions = [(owner, DVec3::new(pose.x, pose.y, pose.z))];
+
+    let rider = PersonState {
+        id: 7,
+        activity: NetActivity::Sit,
+        place: PersonPlace::Aboard {
+            bus: nw::PLAYER_BUS | owner,
+            x: 0.5,
+            y: 1.0,
+            z: 0.0,
+            heading: 0.0,
+            seat: Some(2),
+        },
+    };
+    let mut track = Track {
+        samples: Vec::new(),
+        heard: Instant::now(),
+    };
+    track.push(0.0, rider);
+    let mut up = Upstream::default();
+    up.tracks.insert(7, track);
+    up.ids.insert(7, (1 << 29) + 7);
+    up.files.insert(7, "test.hum".into());
+    let mut ups = HashMap::new();
+    ups.insert(owner, up);
+
+    let mut others = Vec::new();
+    gather_relayed_people(
+        &ups,
+        &vehicle_positions,
+        2,
+        DVec3::new(100.0, 0.0, 0.0),
+        &mut others,
+    );
+    assert_eq!(others.len(), 1);
+    let (state, file) = &others[0];
+    assert_eq!(state.id, RELAYED | 7);
+    assert_eq!(file.as_str(), "test.hum");
+    assert!(matches!(state.activity, NetActivity::Sit));
+    match state.place {
+        PersonPlace::Aboard {
+            bus,
+            x,
+            y,
+            z,
+            heading,
+            seat,
+        } => {
+            assert_eq!(bus, nw::PLAYER_BUS | owner);
+            assert_eq!((x, y, z, heading), (0.5, 1.0, 0.0, 0.0));
+            assert_eq!(seat, Some(2));
+        }
+        _ => panic!("relayed rider is no longer aboard the bus"),
+    }
+
+    others.clear();
+    gather_relayed_people(
+        &ups,
+        &vehicle_positions,
+        3,
+        walker_at + DVec3::new(100.0, 0.0, 0.0),
+        &mut others,
+    );
+    assert!(others.is_empty());
+}
+
+#[test]
+fn streaming_avoids_duplicate_vehicle_fallback() {
+    use super::*;
+
+    let mut pose = omsi_net::Pose::default();
+    pose.flags |= omsi_net::FLAG_VEHICLE;
+    pose.bus = "test.bus".into();
+    pose.x = 100.0;
+    pose.y = 200.0;
+    pose.z = 0.0;
+
+    pose.walker = Some(omsi_net::Walker {
+        x: 2000.0,
+        y: 1000.0,
+        z: 0.0,
+        ..Default::default()
+    });
+
+    let walker = DVec3::new(2000.0, 1000.0, 0.0);
+    let vehicle = DVec3::new(100.0, 200.0, 0.0);
+
+    assert_eq!(peer_streaming_center(&pose, true), Some(walker));
+    assert_eq!(peer_streaming_center(&pose, false), Some(walker));
+
+    pose.walker.as_mut().unwrap().x = f64::NAN;
+
+    assert_eq!(peer_streaming_center(&pose, true), None);
+    assert_eq!(peer_streaming_center(&pose, false), Some(vehicle));
+
+    pose.flags &= !omsi_net::FLAG_VEHICLE;
+
+    assert_eq!(peer_streaming_center(&pose, false), None);
+}
+
+#[test]
+fn host_position_buffers_are_reused() {
+    use super::*;
+
+    let mut viewers = Vec::new();
+    let mut vehicle_positions = Vec::new();
+
+    let mut owner = omsi_net::Pose::default();
+    owner.id = 1;
+    owner.flags |= omsi_net::FLAG_VEHICLE;
+    owner.bus = "test.bus".into();
+    owner.x = 100.0;
+    owner.y = 200.0;
+
+    owner.walker = Some(omsi_net::Walker {
+        x: 2000.0,
+        y: 1000.0,
+        z: 0.0,
+        heading: 90.0,
+        ..Default::default()
+    });
+
+    let mut other = omsi_net::Pose::default();
+    other.id = 2;
+    other.flags |= omsi_net::FLAG_VEHICLE;
+    other.bus = "test.bus".into();
+    other.x = 300.0;
+
+    refresh_host_positions([&owner, &other], &mut viewers, &mut vehicle_positions);
+
+    assert_eq!(viewers.len(), 2);
+    assert_eq!(vehicle_positions.len(), 2);
+
+    assert_eq!(viewers[0], (1, DVec3::new(2000.0, 1000.0, 0.0), 90.0));
+
+    assert_eq!(vehicle_positions[0], (1, DVec3::new(100.0, 200.0, 0.0)));
+
+    let viewer_capacity = viewers.capacity();
+    let vehicle_capacity = vehicle_positions.capacity();
+
+    owner.walker.as_mut().unwrap().x = 2500.0;
+    owner.x = 150.0;
+
+    refresh_host_positions([&owner], &mut viewers, &mut vehicle_positions);
+
+    assert_eq!(viewers.len(), 1);
+    assert_eq!(vehicle_positions.len(), 1);
+
+    assert_eq!(viewers[0], (1, DVec3::new(2500.0, 1000.0, 0.0), 90.0));
+
+    assert_eq!(vehicle_positions[0], (1, DVec3::new(150.0, 200.0, 0.0)));
+
+    assert_eq!(viewers.capacity(), viewer_capacity);
+    assert_eq!(vehicle_positions.capacity(), vehicle_capacity);
+
+    refresh_host_positions(
+        std::iter::empty::<&omsi_net::Pose>(),
+        &mut viewers,
+        &mut vehicle_positions,
+    );
+
+    assert!(viewers.is_empty());
+    assert!(vehicle_positions.is_empty());
+    assert_eq!(viewers.capacity(), viewer_capacity);
+    assert_eq!(vehicle_positions.capacity(), vehicle_capacity);
+}
