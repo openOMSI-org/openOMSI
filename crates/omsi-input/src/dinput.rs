@@ -126,6 +126,14 @@ pub struct Device {
     read_failures: u8,
     ff: Option<IDirectInputEffect>,
     ff_error_logged: bool,
+    /// (edited build) When the constant force was last checked to be playing, whether its
+    /// restart was logged, and whether the first force sent was logged.
+    ff_checked: Instant,
+    ff_restart_logged: bool,
+    ff_first_logged: bool,
+    /// How many times it was started again (a driver that never reports its effect playing
+    /// is left alone after a few).
+    ff_restarts: u8,
     /// The periodic effect of the shaking, the magnitude and period last given it, and when
     /// (set at most 100 times a second, as the constant force).
     vib: Option<IDirectInputEffect>,
@@ -876,6 +884,7 @@ impl DirectInput {
                         reopen.push((d.guid, d.name.clone()));
                     }
                     d.ff_error_logged = false;
+                    d.ff_restarts = 0;
                     if let Some(e) = d.ff.as_ref() {
                         let _ = e.Start(1, 0);
                     }
@@ -1227,6 +1236,10 @@ impl DirectInput {
                 read_failures: 0,
                 ff,
                 ff_error_logged: false,
+                ff_checked: Instant::now(),
+                ff_restart_logged: false,
+                ff_first_logged: false,
+                ff_restarts: 0,
                 vib,
                 vib_last: (0, 0),
                 vib_at: None,
@@ -1339,6 +1352,13 @@ impl DirectInput {
                     log::info!("{}: DirectInput attempting reacquire", d.name);
                 }
                 let acquired = reacquire(&d.dev, d.ff.is_some());
+                // (edited build) taking the device again stops its effects: start the force
+                // again, or the wheel stays limp until the window loses and regains focus
+                if acquired {
+                    if let Some(e) = d.ff.as_ref() {
+                        let _ = unsafe { e.Start(1, 0) };
+                    }
+                }
                 if log_failure {
                     log::info!(
                         "{}: DirectInput reacquire {}",
@@ -1497,6 +1517,38 @@ impl DirectInput {
                 } else {
                     result
                 };
+                if result.is_ok() && !d.ff_first_logged && cf.lMagnitude.abs() > 200 {
+                    d.ff_first_logged = true;
+                    log::info!(
+                        "{name}: force feedback: first force sent ({:.2} on axis {})",
+                        f,
+                        d.ff_axis / 4
+                    );
+                }
+                // (edited build) an effect that is not playing takes the new force and stays
+                // still: a device taken before the window had the focus, a driver that stopped
+                // it (a PXN wheel answered no force at all) - look twice a second and start it
+                if result.is_ok()
+                    && d.ff_restarts < 5
+                    && d.ff_checked.elapsed() >= Duration::from_millis(500)
+                {
+                    d.ff_checked = Instant::now();
+                    let mut status = 0u32;
+                    if e.GetEffectStatus(&mut status).is_ok() && status & DIEGES_PLAYING == 0 {
+                        let started = e.Start(1, 0);
+                        d.ff_restarts += 1;
+                        if !d.ff_restart_logged {
+                            d.ff_restart_logged = true;
+                            log::info!(
+                                "{name}: force feedback effect was not playing - started it again ({})",
+                                match &started {
+                                    Ok(()) => "ok".to_string(),
+                                    Err(err) => err.to_string(),
+                                }
+                            );
+                        }
+                    }
+                }
                 match result {
                     Ok(_) => d.ff_error_logged = false,
                     Err(err) if !d.ff_error_logged => {
