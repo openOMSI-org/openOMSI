@@ -7,7 +7,7 @@
 
 FROM rust:1-bookworm AS build
 RUN apt-get update \
- && apt-get install -y --no-install-recommends cmake pkg-config libasound2-dev libudev-dev libgtk-3-dev libxkbcommon-dev libwayland-dev libssl-dev \
+ && apt-get install -y --no-install-recommends python3 cmake pkg-config libasound2-dev libudev-dev libgtk-3-dev libxkbcommon-dev libwayland-dev libssl-dev \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
 COPY . .
@@ -19,6 +19,7 @@ RUN --mount=type=cache,target=/usr/local/cargo/registry \
  && cargo build --locked --release -p omsi-app \
  && mkdir -p /out \
  && cp target/release/openomsi /out/ \
+ && python3 scripts/stage-notices.py /out \
  && strip --strip-debug /out/openomsi \
  && (cp target/release/libsteam_api.so /out/ 2>/dev/null || true) \
  && ldd /out/openomsi
