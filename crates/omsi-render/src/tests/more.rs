@@ -2900,6 +2900,6 @@ fn adaptive_modes_defer_enhanced_resources_and_keep_plain_ao() {
         assert!(renderer.sky.cloud_shape_cpu.is_empty());
         assert!(renderer.ssao_pipeline.is_none());
         assert_eq!(renderer.plain_ssao_pipeline.is_some(), ssao);
-        assert!(renderer.lights.fog_lamps_pipeline.is_none());
+        assert!(renderer.lights.fog_lamps.is_none());
     }
 }

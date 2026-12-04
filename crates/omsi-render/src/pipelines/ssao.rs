@@ -103,7 +103,7 @@ pub(crate) fn ssao(device: &wgpu::Device, enabled: bool, enhanced: bool) -> Ssao
 pub(crate) struct FogLamps {
     pub layout: wgpu::BindGroupLayout,
     pub buf: wgpu::Buffer,
-    pub pipeline: Option<[wgpu::RenderPipeline; 2]>,
+    pub pipeline: [wgpu::RenderPipeline; 2],
 }
 
 pub(crate) fn fog_lamps(
@@ -111,7 +111,10 @@ pub(crate) fn fog_lamps(
     scene: &super::scene::SceneBase,
     hdr_format: wgpu::TextureFormat,
     gl: bool,
-) -> FogLamps {
+) -> Option<FogLamps> {
+    if gl || array_path().no_storage() || basic_pipelines() {
+        return None;
+    }
     // the lamps in the fog: the camera group (lights, grid, the enhanced uniform) and the
     // prepass depth, added onto the high-range picture
     let fog_lamps_layout = depth_reading_layout(device, "fog lamps", false);
@@ -120,50 +123,46 @@ pub(crate) fn fog_lamps(
         "fog lamps params",
         std::mem::size_of::<FogLampUniform>() as u64,
     );
-    let fog_lamps_pipeline = (!gl && !array_path().no_storage() && !basic_pipelines())
-        .then(|| {
-            optional_pipeline(device, "the lamps in the fog", || {
-                log::info!("renderer: compiling the lamps in the fog shaders");
-                let module = compile_shader(
-                    device,
-                    wgpu::ShaderModuleDescriptor {
-                        label: Some("fog lamps"),
-                        source: wgpu::ShaderSource::Wgsl(fog_lamps_shader_source().into()),
-                    },
-                );
-                let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-                    label: Some("fog lamps"),
-                    bind_group_layouts: &[Some(&scene.camera_layout), Some(&fog_lamps_layout)],
-                    immediate_size: 0,
-                });
-                let make = |entry: &str, blend: Option<wgpu::BlendState>| {
-                    no_vertex_pipeline(entry, &layout, &module, entry, &[target(hdr_format, blend)])
-                        .vs("vs_fog_lamps")
-                        .create(device)
-                };
-                // (the second added onto what is there)
-                let add = wgpu::BlendState {
-                    color: wgpu::BlendComponent {
-                        src_factor: wgpu::BlendFactor::One,
-                        dst_factor: wgpu::BlendFactor::One,
-                        operation: wgpu::BlendOperation::Add,
-                    },
-                    alpha: wgpu::BlendComponent {
-                        src_factor: wgpu::BlendFactor::Zero,
-                        dst_factor: wgpu::BlendFactor::One,
-                        operation: wgpu::BlendOperation::Add,
-                    },
-                };
-                [
-                    make("fs_fog_lamps", None),
-                    make("fs_fog_composite", Some(add)),
-                ]
-            })
-        })
-        .flatten();
-    FogLamps {
+    let fog_lamps_pipeline = optional_pipeline(device, "the lamps in the fog", || {
+        log::info!("renderer: compiling the lamps in the fog shaders");
+        let module = compile_shader(
+            device,
+            wgpu::ShaderModuleDescriptor {
+                label: Some("fog lamps"),
+                source: wgpu::ShaderSource::Wgsl(fog_lamps_shader_source().into()),
+            },
+        );
+        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("fog lamps"),
+            bind_group_layouts: &[Some(&scene.camera_layout), Some(&fog_lamps_layout)],
+            immediate_size: 0,
+        });
+        let make = |entry: &str, blend: Option<wgpu::BlendState>| {
+            no_vertex_pipeline(entry, &layout, &module, entry, &[target(hdr_format, blend)])
+                .vs("vs_fog_lamps")
+                .create(device)
+        };
+        // (the second added onto what is there)
+        let add = wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        };
+        [
+            make("fs_fog_lamps", None),
+            make("fs_fog_composite", Some(add)),
+        ]
+    })?;
+    Some(FogLamps {
         layout: fog_lamps_layout,
         buf: fog_lamps_buf,
         pipeline: fog_lamps_pipeline,
-    }
+    })
 }

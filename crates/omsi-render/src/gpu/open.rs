@@ -1023,9 +1023,7 @@ impl Renderer {
                 snow_track: std::cell::RefCell::new(scene.snow_track),
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
-                fog_lamps_pipeline: fog_lamps.pipeline,
-                fog_lamps_layout: fog_lamps.layout,
-                fog_lamps_buf: fog_lamps.buf,
+                fog_lamps,
                 vol_fog: (!leave_out_enhanced)
                     .then(|| {
                         crate::vol_fog::VolFog::new(
