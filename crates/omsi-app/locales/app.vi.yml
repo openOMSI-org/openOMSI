@@ -3152,6 +3152,8 @@
 "{name} suggests plugins": "{name} gợi ý plugin"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Máy chủ gợi ý các plugin này từ danh mục plugin của openOMSI. Chúng không bắt buộc: bạn có thể chơi mà không cần chúng. Chúng đến từ danh mục, không bao giờ từ máy chủ, và chạy trong hộp cát."
 "Not in the catalog, so not offered: {list}": "Không có trong danh mục nên không được đề xuất: {list}"
+"Sun glow": "Ánh chói mặt trời"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla và Vanilla+: quầng sáng và hình ngôi sao quanh mặt trời khi còn nhìn thấy, như trong OMSI 2"
 "Realistic damage": "Hư hại chân thực"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Vết móp quanh chỗ va chạm, vết xước ở nơi xe quệt qua, kính chắn gió nứt hình mạng nhện và kính bên vỡ vụn rồi rơi ra, động cơ chạy kém đi và bốc khói sau khi bị va; tắt: xe không bị hư hại, như trong OMSI 2"
 "WebSocket host 1": "Máy chủ WebSocket 1"

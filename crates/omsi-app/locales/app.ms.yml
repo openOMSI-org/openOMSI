@@ -3152,6 +3152,8 @@
 "{name} suggests plugins": "{name} mencadangkan pemalam"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Pelayan mencadangkan pemalam ini daripada katalog pemalam openOMSI. Ia pilihan: anda boleh bermain tanpanya. Ia datang daripada katalog, bukan daripada pelayan, dan berjalan dalam kotak pasir."
 "Not in the catalog, so not offered: {list}": "Tiada dalam katalog, jadi tidak ditawarkan: {list}"
+"Sun glow": "Silauan matahari"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla dan Vanilla+: silauan dan bintang di sekeliling matahari selagi ia kelihatan, seperti dalam OMSI 2"
 "Realistic damage": "Kerosakan realistik"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Kemik di sekitar hentaman, calar di tempat kenderaan bergesel, cermin depan yang retak seperti sarang labah-labah dan tingkap sisi yang hancur lalu jatuh, enjin yang berjalan lebih teruk dan berasap selepas dilanggar; mati: kenderaan tidak rosak, seperti dalam OMSI 2"
 "WebSocket host 1": "Hos WebSocket 1"

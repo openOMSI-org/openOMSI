@@ -4603,6 +4603,8 @@
 "{name} suggests plugins": "{name} გირჩევთ დანამატებს"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "სერვერი გირჩევთ ამ დანამატებს openOMSI-ის დანამატების კატალოგიდან. ისინი არასავალდებულოა: შეგიძლიათ მათ გარეშეც ითამაშოთ. ისინი კატალოგიდან მოდის და არა სერვერიდან, და იზოლირებულ გარემოში მუშაობს."
 "Not in the catalog, so not offered: {list}": "არ არის კატალოგში, ამიტომ არ შემოგვთავაზება: {list}"
+"Sun glow": "მზის ნათება"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla და Vanilla+: ნათება და ვარსკვლავი მზის გარშემო, სანამ ჩანს, როგორც OMSI 2-ში"
 "Realistic damage": "რეალისტური დაზიანებები"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "ჩაზნექილობები დარტყმის ადგილის გარშემო, ნაკაწრები იქ, სადაც მანქანა რამეს მიეხახუნა, ობობის ქსელივით დაბზარული საქარე მინები და დაფშვნილი, ჩამოცვენილი გვერდითი მინები, ძრავი, რომელიც დარტყმის შემდეგ უარესად მუშაობს და ბოლავს; გამორთული: მანქანები არ ზიანდება, როგორც OMSI 2-ში"
 "WebSocket host 1": "WebSocket ჰოსტი 1"

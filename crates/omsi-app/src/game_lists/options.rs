@@ -717,6 +717,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "windy_trees" => s.windy_trees,
         "rain_lights" => s.rain_lights,
         "detailed_trees" => s.detailed_trees,
+        "sun_glow" => s.sun_glow,
         "road_snow" => s.road_snow,
         "procedural_dirt" => s.procedural_dirt,
         "mirror_hud_every_frame" => s.mirror_hud_every_frame,
@@ -1182,17 +1183,16 @@ fn toggle_set_graphics_and_controls(
             app.settings.volumetric_fog = on;
             Some(("volumetric_fog", bit))
         }
-        "windy_trees" => {
-            app.settings.windy_trees = on;
-            Some(("windy_trees", bit))
-        }
-        "rain_lights" => {
-            app.settings.rain_lights = on;
-            Some(("rain_lights", bit))
-        }
-        "detailed_trees" => {
-            app.settings.detailed_trees = on;
-            Some(("detailed_trees", bit))
+        "windy_trees" | "rain_lights" | "detailed_trees" | "sun_glow" => {
+            let s = &mut app.settings;
+            let (key, setting) = match id {
+                "windy_trees" => ("windy_trees", &mut s.windy_trees),
+                "rain_lights" => ("rain_lights", &mut s.rain_lights),
+                "detailed_trees" => ("detailed_trees", &mut s.detailed_trees),
+                _ => ("sun_glow", &mut s.sun_glow),
+            };
+            *setting = on;
+            Some((key, bit))
         }
         // (the next picture tells the road snow, see `picture_lighting`)
         "procedural_dirt" => {

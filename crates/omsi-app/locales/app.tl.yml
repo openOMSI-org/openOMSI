@@ -3151,6 +3151,8 @@
 "{name} suggests plugins": "Nagmumungkahi ng mga plugin ang {name}"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Iminumungkahi ng server ang mga plugin na ito mula sa plugin catalog ng openOMSI. Opsyonal ang mga ito: maaari kang maglaro nang wala ang mga ito. Galing ang mga ito sa catalog, hindi kailanman sa server, at tumatakbo sa sandbox."
 "Not in the catalog, so not offered: {list}": "Wala sa catalog, kaya hindi inaalok: {list}"
+"Sun glow": "Silaw ng araw"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla at Vanilla+: ang silaw at bituin sa paligid ng araw habang ito ay nakikita, gaya ng sa OMSI 2"
 "Realistic damage": "Makatotohanang pinsala"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Mga yupi sa paligid ng banggaan, mga gasgas kung saan sumayad ang sasakyan, mga windshield na nabibitak na parang sapot at mga bintana sa gilid na nadudurog at nahuhulog, makinang humihina at umuusok kapag natamaan; naka-off: walang pinsala ang mga sasakyan, gaya sa OMSI 2"
 "WebSocket host 1": "Host ng WebSocket 1"

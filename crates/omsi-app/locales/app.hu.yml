@@ -3445,6 +3445,8 @@
 "{name} suggests plugins": "{name} bővítményeket ajánl"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "A szerver ezeket a bővítményeket ajánlja az openOMSI bővítménykatalógusából. Nem kötelezők: nélkülük is játszhat. A katalógusból jönnek, sosem a szerverről, és homokozóban futnak."
 "Not in the catalog, so not offered: {list}": "Nincsenek a katalógusban, ezért nincsenek felkínálva: {list}"
+"Sun glow": "Napfény ragyogás"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla és Vanilla+: a ragyogás és a csillag a nap körül, amíg látszik, mint az OMSI 2-ben"
 "Realistic damage": "Valósághű sérülések"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Horpadások az ütközés körül, karcok, ahol a jármű hozzásúrlódott valamihez, pókhálószerűen megrepedő szélvédők és szétmorzsolódó, kieső oldalablakok, egy találat után rosszabbul járó és füstölő motor; ki: a járművek nem sérülnek, mint az OMSI 2-ben"
 "WebSocket host 1": "WebSocket gazdagép 1"

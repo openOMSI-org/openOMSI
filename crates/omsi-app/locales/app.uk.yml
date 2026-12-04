@@ -3550,6 +3550,8 @@
 "{name} suggests plugins": "{name} радить плагіни"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Сервер радить ці плагіни з каталогу плагінів openOMSI. Вони необов'язкові: можна грати й без них. Вони беруться з каталогу, а не із сервера, і працюють у пісочниці."
 "Not in the catalog, so not offered: {list}": "Немає в каталозі, тому не пропонуються: {list}"
+"Sun glow": "Сяйво сонця"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla і Vanilla+: сяйво та зірка навколо сонця, поки його видно, як в OMSI 2"
 "Realistic damage": "Реалістичні пошкодження"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Вм'ятини навколо місця удару, подряпини там, де машина проїхала впритул до перешкоди, лобове скло тріскається павутиною, а бічне розсипається й випадає, двигун після удару працює гірше й димить; вимк.: машини не пошкоджуються, як в OMSI 2"
 "WebSocket host 1": "Хост WebSocket 1"

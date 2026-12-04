@@ -271,11 +271,7 @@ impl Renderer {
             level: self
                 .options
                 .light_shadows
-                .min(if self.shadows.lamp_atlas.has_cubes() {
-                    2
-                } else {
-                    1
-                }),
+                .min(1 + u8::from(self.shadows.lamp_atlas.has_cubes())),
         };
         let (grid, lamp_shadows) = self.prepare_lights(
             scene,
@@ -290,6 +286,7 @@ impl Renderer {
                 && projection.is_none()
                 && self.shadows.shadow_pipelines.len() > 6,
         );
+        let sun_glow = self.sun_glow_frame(enhanced, with_overlays && !xr_view, exclude_texture);
         self.prepare_coronas(
             scene,
             lighting.night,
@@ -297,6 +294,7 @@ impl Renderer {
                 .inside
                 .as_ref()
                 .filter(|v| point_in_vehicle_box(camera.position, v)),
+            sun_glow,
         );
         // (the mirrors draw no smoke, see `encode_main_late`)
         if exclude_texture.is_none() {
@@ -461,6 +459,7 @@ impl Renderer {
             prepass_reach,
             dt,
             overlays,
+            sun_glow,
         }
     }
 

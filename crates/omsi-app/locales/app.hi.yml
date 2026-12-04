@@ -3444,6 +3444,8 @@
 "{name} suggests plugins": "{name} प्लगइन सुझाता है"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "सर्वर openOMSI प्लगइन कैटलॉग के ये प्लगइन सुझाता है। ये वैकल्पिक हैं: आप इनके बिना भी खेल सकते हैं। ये कैटलॉग से आते हैं, कभी सर्वर से नहीं, और सैंडबॉक्स में चलते हैं।"
 "Not in the catalog, so not offered: {list}": "कैटलॉग में नहीं हैं, इसलिए नहीं दिए गए: {list}"
+"Sun glow": "सूर्य की चमक"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla और Vanilla+: सूर्य दिखने तक उसके चारों ओर चमक और तारा, जैसे OMSI 2 में"
 "Realistic damage": "यथार्थवादी क्षति"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "टक्कर के आसपास डेंट, जहाँ वाहन रगड़ते हुए निकला वहाँ खरोंचें, मकड़ी के जाले की तरह चटकने वाला सामने का शीशा और चूर-चूर होकर गिरने वाली साइड खिड़कियाँ, टक्कर के बाद खराब चलने और धुआँ देने वाला इंजन; बंद: OMSI 2 की तरह वाहनों को कोई क्षति नहीं होती"
 "WebSocket host 1": "वेबसॉकेट होस्ट 1"

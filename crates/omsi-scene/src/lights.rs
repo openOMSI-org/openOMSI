@@ -526,6 +526,9 @@ pub fn collect(
         c.beam_width = vis.max(1.0);
         c.size > 0.05
     });
+    scene
+        .coronas
+        .extend(crate::sun_glow::sun_glow(daylight, camera_pos));
     if omsi_cfg::flags::OMSI_DEBUG_CONES.is_set() {
         log::info!(
             "cones: visibility {vis:.0} m, dark {night:.2}, {} cones of {} coronas",

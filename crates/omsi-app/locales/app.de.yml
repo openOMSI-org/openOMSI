@@ -4604,6 +4604,8 @@
 "{name} suggests plugins": "{name} empfiehlt Plugins"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Der Server empfiehlt diese Plugins aus dem openOMSI-Plugin-Katalog. Sie sind freiwillig: Sie können auch ohne sie spielen. Sie kommen aus dem Katalog, nie vom Server, und laufen in der Sandbox."
 "Not in the catalog, so not offered: {list}": "Nicht im Katalog, daher nicht angeboten: {list}"
+"Sun glow": "Sonnenblendung"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla und Vanilla+: der Schein und der Stern um die Sonne, solange sie zu sehen ist, wie in OMSI 2"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).": "Der openOMSI-Launcher ({launcher}) konnte sein Fenster nicht öffnen ({why})."
 "The launcher's log, to attach to a report: {log}": "Das Protokoll des Launchers, für einen Fehlerbericht: {log}"
 "Play now with the game's own menu instead of the launcher?": "Jetzt mit dem eigenen Menü des Spiels statt mit dem Launcher spielen?"

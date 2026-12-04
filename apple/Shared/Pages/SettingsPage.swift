@@ -169,6 +169,9 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "Lights on in a downpour", key: "rain_lights", fallback: true, help: "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on")
             SettingToggle(label: "Windy trees", key: "windy_trees", fallback: true)
+            if !enhanced {
+                SettingToggle(label: "Sun glow", key: "sun_glow", fallback: true, help: "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2")
+            }
             SettingToggle(label: "Detailed trees", key: "detailed_trees", fallback: true, help: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time")
             if !classic {
                 SettingToggle(label: "Built-up snow on roads and roofs", key: "road_snow", fallback: false, help: "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2")

@@ -1112,8 +1112,18 @@ impl Renderer {
         scene: &mut Scene,
         night: f32,
         cab: Option<&(DVec3, f64, [f32; 6])>,
+        sun_glow: bool,
     ) {
         let ro = scene.render_origin;
+        // the sun's glow as much as the sun is in sight, and only where it is drawn
+        // (sun_glow.rs); drawn after the cab, over the whole picture, as Omsi.exe draws it
+        let seen = self.sun_sight.as_ref().map(|s| s.seen).unwrap_or(0.0);
+        let sun: Vec<Corona> = scene
+            .coronas
+            .iter()
+            .filter(|c| c.flags & SUN_GLOW_FLAG != 0)
+            .filter_map(|c| sun_glow_sprite(c, sun_glow, seen))
+            .collect();
         // (its lamps sit on the skin of its box: half a metre round it is the vehicle's)
         let cab = cab.map(|&(o, h, mut bb)| {
             for v in &mut bb[..3] {
@@ -1122,12 +1132,16 @@ impl Renderer {
             (o, h, bb)
         });
         let late = |c: &Corona| {
-            cab.as_ref()
-                .is_some_and(|b| point_in_vehicle_box(c.position, b))
+            c.flags & SUN_GLOW_FLAG != 0
+                || cab
+                    .as_ref()
+                    .is_some_and(|b| point_in_vehicle_box(c.position, b))
         };
         let mut order: Vec<(bool, &Corona)> = scene
             .coronas
             .iter()
+            .filter(|c| c.flags & SUN_GLOW_FLAG == 0)
+            .chain(sun.iter())
             .filter(|c| c.brightness > 0.001)
             .map(|c| (late(c), c))
             .collect();

@@ -4603,6 +4603,8 @@
 "{name} suggests plugins": "{name} 推薦外掛"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "伺服器推薦 openOMSI 外掛目錄中的這些外掛。它們是選用的：沒有它們也能玩。外掛來自目錄，絕不來自伺服器，並在沙盒中執行。"
 "Not in the catalog, so not offered: {list}": "不在目錄中，因此未提供：{list}"
+"Sun glow": "太陽光暈"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla 與 Vanilla+：太陽可見時其周圍的光暈與星芒，與 OMSI 2 相同"
 "Realistic damage": "真實損傷"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "撞擊點周圍的凹陷、車輛擦過處的刮痕、蛛網狀破裂的前擋風玻璃與碎裂脫落的側窗、受損後運轉變差並冒煙的引擎；關閉：車輛不會受損，與 OMSI 2 相同"
 "WebSocket host 1": "WebSocket 主機 1"

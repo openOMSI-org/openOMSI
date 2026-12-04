@@ -3203,6 +3203,8 @@
 "{name} suggests plugins": "{name}에서 플러그인을 추천합니다"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "서버가 openOMSI 플러그인 카탈로그의 이 플러그인을 추천합니다. 선택 사항이며 없어도 플레이할 수 있습니다. 플러그인은 서버가 아니라 카탈로그에서 오고 샌드박스에서 실행됩니다."
 "Not in the catalog, so not offered: {list}": "카탈로그에 없어 제공되지 않음: {list}"
+"Sun glow": "태양 빛번짐"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla 및 Vanilla+: 태양이 보이는 동안 그 주위의 빛과 별 모양 광채 (OMSI 2와 동일)"
 "Realistic damage": "사실적인 손상"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "충돌 지점 주변의 찌그러짐, 차량이 긁고 지나간 곳의 긁힘, 거미줄처럼 금이 가는 앞유리와 부서져 떨어지는 옆유리, 충격 후 성능이 떨어지고 연기가 나는 엔진; 끄면: OMSI 2처럼 차량이 손상되지 않습니다"
 "WebSocket host 1": "WebSocket 호스트 1"

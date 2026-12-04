@@ -3497,6 +3497,8 @@
 "{name} suggests plugins": "{name} がプラグインを勧めています"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "サーバーは openOMSI プラグインカタログのこれらのプラグインを勧めています。任意なので、なくても遊べます。プラグインはサーバーからではなくカタログから届き、サンドボックスで動きます。"
 "Not in the catalog, so not offered: {list}": "カタログにないため提示されません: {list}"
+"Sun glow": "太陽のまぶしさ"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla と Vanilla+：太陽が見えている間、その周りの光と光芒（OMSI 2 と同じ）"
 "Realistic damage": "リアルな損傷"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "衝突箇所の周りのへこみ、こすった場所の傷、クモの巣状にひびが入るフロントガラスと粉々になって落ちるサイドガラス、損傷後に調子が悪くなり煙を出すエンジン。オフ: OMSI 2 と同じく車両は損傷しません"
 "WebSocket host 1": "WebSocket ホスト 1"

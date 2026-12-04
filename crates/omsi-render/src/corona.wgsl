@@ -334,6 +334,11 @@ fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
             out.clip.z = nearer.z / nearer.w * out.clip.w;
         }
     }
+    // the sun's glow (parameter bit 32, lighting/sun_glow.rs): Omsi.exe draws it with the
+    // depth test off, over the whole picture - whether the sun is in sight is decided apart
+    if ((u32(in.extra.z + 0.5) & 32u) != 0u) {
+        out.clip.z = out.clip.w * 0.99999;
+    }
     out.uv = c * 0.5 + 0.5;
     out.color = vec4<f32>(in.color.rgb, brightness);
     out.kind = select(0.0, 1.0, streak);

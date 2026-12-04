@@ -431,3 +431,66 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     }
     return vec4<f32>(col, 1.0);
 }
+
+// The sun's sight for its glow (Vanilla and Vanilla+, *Sun glow*; lighting/sun_glow.rs):
+// a piece of the dome round the sun drawn once more after the scene, writing nothing, its
+// pixels counted by an occlusion query. Omsi.exe draws the glow only while a line from the
+// eye to the sun passes no object, no vehicle and no `ovc` deck (0x6f0e44), and it weakens
+// it by the cloud picture's cover where the sun stands (its share of the daylight,
+// 0x754e44): here `fs_sun_probe` counts the pixels within the sun's disc that no scenery
+// covers, each kept as often as the classic layer lets the sun through there (a dither by
+// its cover), and `fs_sun_probe_all` the disc's whole on the screen. Their ratio is how
+// much of the sun is in sight.
+// The probe's quad: a small square of the dome round the sun (some 3 degrees either way,
+// beyond the disc it counts on any screen), pushed onto the far plane as the dome is.
+@vertex
+fn vs_sun_probe(@builtin(vertex_index) i: u32) -> VsOut {
+    let s = normalize(camera.sun_dir.xyz);
+    let right = normalize(select(vec3<f32>(s.y, -s.x, 0.0), vec3<f32>(1.0, 0.0, 0.0), length(s.xy) < 1e-4));
+    let up = cross(right, s);
+    var corners = array<vec2<f32>, 6>(vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, -1.0), vec2<f32>(1.0, 1.0), vec2<f32>(-1.0, 1.0));
+    let c = corners[i % 6u];
+    let pos = normalize(s + (right * c.x + up * c.y) * 0.05);
+    var out: VsOut;
+    var clip = camera.view_proj * vec4<f32>(camera.cam_pos.xyz + pos * 4000.0, 1.0);
+    clip.z = 0.0;
+    out.clip = clip;
+    out.dir = pos;
+    return out;
+}
+
+fn sun_probe_inside(d: vec3<f32>, pix: f32) -> bool {
+    // (the sun's own half a degree, and at least a few pixels: some samples on any screen)
+    let r = max(0.0047, pix * 2.5);
+    return dot(d, normalize(camera.sun_dir.xyz)) >= cos(r);
+}
+
+@fragment
+fn fs_sun_probe(in: VsOut) -> @location(0) vec4<f32> {
+    let d = normalize(in.dir);
+    let pix = length(fwidth(d));
+    let size = max(vsky.cloud.y, 1.0);
+    let h0s = camera.cam_pos.z + vsky.haze.w;
+    let t_shell = vcloud_shell(d, max(vsky.cloud.x - h0s, 1.0));
+    let suv = (camera.cam_pos.xy + camera.world_origin.zw + d.xy * max(t_shell, 0.0) + vsky.cloud.zw) / size + vec2<f32>(0.5, -0.5) * (vsky.cloud.x / size);
+    let gx = clamp(dpdx(suv), vec2<f32>(-0.25), vec2<f32>(0.25));
+    let gy = clamp(dpdy(suv), vec2<f32>(-0.25), vec2<f32>(0.25));
+    let c = vanilla_clouds_3d(d, camera.fog.xyz, camera.sky_color.w > 0.5, suv, t_shell, gx, gy);
+    // (an ordered dither of the pixel: as many kept as the layer lets through)
+    let p = vec2<u32>(in.clip.xy) & vec2<u32>(3u);
+    var bayer = array<f32, 16>(0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0, 13.0, 5.0);
+    let t = (bayer[p.y * 4u + p.x] + 0.5) / 16.0;
+    if (!sun_probe_inside(d, pix) || t < c.a) {
+        discard;
+    }
+    return vec4<f32>(0.0);
+}
+
+@fragment
+fn fs_sun_probe_all(in: VsOut) -> @location(0) vec4<f32> {
+    let d = normalize(in.dir);
+    if (!sun_probe_inside(d, length(fwidth(d)))) {
+        discard;
+    }
+    return vec4<f32>(0.0);
+}

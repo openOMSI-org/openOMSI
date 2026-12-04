@@ -4050,6 +4050,8 @@
 "{name} suggests plugins": "{name} föreslår tillägg"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Servern föreslår de här tilläggen ur openOMSI:s tilläggskatalog. De är valfria: du kan spela utan dem. De kommer från katalogen, aldrig från servern, och körs i sandlådan."
 "Not in the catalog, so not offered: {list}": "Finns inte i katalogen, erbjuds därför inte: {list}"
+"Sun glow": "Solsken i ögonen"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla och Vanilla+: skenet och stjärnan runt solen så länge den syns, som i OMSI 2"
 "Realistic damage": "Realistiska skador"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Bucklor runt smällen, repor där fordonet skrapade längs något, vindrutor som spricker i ett nät och sidorutor som smulas sönder och faller ut, en motor som går sämre och ryker efter en träff; av: fordonen tar ingen skada, som i OMSI 2"
 "WebSocket host 1": "WebSocket-värd 1"

@@ -4602,6 +4602,8 @@
 "{name} suggests plugins": "{name} советует плагины"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Сервер советует эти плагины из каталога плагинов openOMSI. Они необязательны: можно играть и без них. Они берутся из каталога, а не с сервера, и работают в песочнице."
 "Not in the catalog, so not offered: {list}": "Нет в каталоге, поэтому не предлагаются: {list}"
+"Sun glow": "Сияние солнца"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla и Vanilla+: сияние и звезда вокруг солнца, пока его видно, как в OMSI 2"
 "OMSI 2 from Steam": "OMSI 2 из Steam"
 "Your own copy, from your Steam account": "Ваша копия, с вашего аккаунта Steam"
 "Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI.": "Войдите через приложение Steam на телефоне: OMSI 2 и DLC с вашего аккаунта скачаются из Steam в отдельную папку. Пароль в openOMSI не вводится."

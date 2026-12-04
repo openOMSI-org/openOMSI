@@ -3633,6 +3633,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // the trees' foliage bends and sways in the weather's wind
     v["windy_trees"] = json!(true);
     v["detailed_trees"] = json!(true);
+    // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
+    v["sun_glow"] = json!(true);
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
@@ -4544,6 +4546,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "windy_trees"
             | "rain_lights"
             | "detailed_trees"
+            | "sun_glow"
             | "road_snow"
             | "procedural_dirt"
             | "mirror_hud_every_frame"
@@ -5186,28 +5189,26 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&format!("disable_plugins={}\n", b("disable_plugins", true)));
     // voice chat (the game clamps again when it reads them)
-    {
-        let text_of = |k: &str, d: &str| {
-            v.get(k)
-                .and_then(|x| x.as_str())
-                .map(|x| x.replace(['\n', '\r'], " ").trim().to_string())
-                .unwrap_or_else(|| d.to_string())
-        };
-        text.push_str(&format!(
-            "voice_enabled={}\nvoice_mode={}\nvoice_mic_gain={}\nvoice_threshold_db={}\nvoice_input_device={}\nvoice_volume={}\nvoice_volume_nearby={}\nvoice_volume_radio={}\nvoice_range={}\nvoice_talker_list={}\nvoice_all_off={}\n",
-            b("voice_enabled", false),
-            if text_of("voice_mode", "ptt") == "open" { "open" } else { "ptt" },
-            f("voice_mic_gain", 1.0).clamp(0.0, 4.0),
-            n("voice_threshold_db", -45).clamp(-80, -10),
-            text_of("voice_input_device", ""),
-            f("voice_volume", 1.0).clamp(0.0, 2.0),
-            f("voice_volume_nearby", 1.0).clamp(0.0, 2.0),
-            f("voice_volume_radio", 1.0).clamp(0.0, 2.0),
-            n("voice_range", 75).clamp(5, 1000),
-            b("voice_talker_list", true),
-            b("voice_all_off", false),
-        ));
-    }
+    let text_of = |k: &str, d: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .map(|x| x.replace(['\n', '\r'], " ").trim().to_string())
+            .unwrap_or_else(|| d.to_string())
+    };
+    text.push_str(&format!(
+        "voice_enabled={}\nvoice_mode={}\nvoice_mic_gain={}\nvoice_threshold_db={}\nvoice_input_device={}\nvoice_volume={}\nvoice_volume_nearby={}\nvoice_volume_radio={}\nvoice_range={}\nvoice_talker_list={}\nvoice_all_off={}\n",
+        b("voice_enabled", false),
+        if text_of("voice_mode", "ptt") == "open" { "open" } else { "ptt" },
+        f("voice_mic_gain", 1.0).clamp(0.0, 4.0),
+        n("voice_threshold_db", -45).clamp(-80, -10),
+        text_of("voice_input_device", ""),
+        f("voice_volume", 1.0).clamp(0.0, 2.0),
+        f("voice_volume_nearby", 1.0).clamp(0.0, 2.0),
+        f("voice_volume_radio", 1.0).clamp(0.0, 2.0),
+        n("voice_range", 75).clamp(5, 1000),
+        b("voice_talker_list", true),
+        b("voice_all_off", false),
+    ));
     text.push_str(&format!(
         "pause_quick_actions={}\n",
         v.get("pause_quick_actions")
@@ -5362,6 +5363,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("windy_trees={}\n", b("windy_trees", true)));
     text.push_str(&format!("rain_lights={}\n", b("rain_lights", true)));
     text.push_str(&format!("detailed_trees={}\n", b("detailed_trees", true)));
+    text.push_str(&format!("sun_glow={}\n", b("sun_glow", true)));
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(

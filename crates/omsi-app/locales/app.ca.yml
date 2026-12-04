@@ -4298,6 +4298,8 @@
 "{name} suggests plugins": "{name} suggereix connectors"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "El servidor suggereix aquests connectors del catàleg de connectors d’openOMSI. Són opcionals: pots jugar sense ells. Venen del catàleg, mai del servidor, i s’executen a l’entorn aïllat."
 "Not in the catalog, so not offered: {list}": "No són al catàleg, per tant no s’ofereixen: {list}"
+"Sun glow": "Resplendor del sol"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla i Vanilla+: el resplendor i l'estel al voltant del sol mentre es veu, com a OMSI 2"
 "Realistic damage": "Danys realistes"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Abonyegaments al voltant del cop, ratllades on el vehicle ha fregat, parabrises que s'esquerden en teranyina i vidres laterals que s'esmicolen i cauen, un motor que funciona pitjor i fa fum després d'un cop; desactivat: els vehicles no pateixen danys, com a OMSI 2"
 "WebSocket host 1": "Host WebSocket 1"

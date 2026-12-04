@@ -578,6 +578,11 @@ impl Renderer {
                 })
             });
         let [g0, g1] = gbuf_attachments.unwrap_or([None, None]);
+        // the sun's sight for its glow, counted after the scene and the cab (sun_glow.rs)
+        let sun_sight = self
+            .sun_sight
+            .as_ref()
+            .filter(|s| f.sun_glow && s.free() && pp.sun_probe.is_some());
         let colors = [main_attachment, mask_attachment, g0, g1];
         let colors = if colors[2].is_some() {
             &colors[..]
@@ -612,7 +617,7 @@ impl Renderer {
                     "mirror"
                 },
             ),
-            occlusion_query_set: None,
+            occlusion_query_set: sun_sight.map(|s| s.set()),
             multiview_mask: None,
         });
         pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
@@ -664,6 +669,33 @@ impl Renderer {
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
         }
         self.encode_main_late(&mut pass, scene, f, plan, pp);
+        if let Some(s) = sun_sight {
+            self.encode_sun_sight(&mut pass, scene, pp, s);
+        }
+    }
+
+    /// The sun's sight for its glow (sun_glow.rs): the dome round the sun drawn writing
+    /// nothing, where no scenery covers it and everywhere, each counted by its query.
+    fn encode_sun_sight<'p>(
+        &self,
+        pass: &mut wgpu::RenderPass<'p>,
+        scene: &'p Scene,
+        pp: &'p PassPipelines,
+        sight: &crate::lighting::SunSight,
+    ) {
+        let (Some(probes), Some(sky)) = (pp.sun_probe.as_ref(), scene.sky_bind_group.as_ref())
+        else {
+            return;
+        };
+        for (k, pipe) in probes.iter().enumerate() {
+            pass.begin_occlusion_query(k as u32);
+            pass.set_pipeline(pipe);
+            pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+            pass.set_bind_group(1, sky, &[]);
+            pass.draw(0..6, 0..1);
+            pass.end_occlusion_query();
+        }
+        sight.counted.set(true);
     }
 
     /// What the main pass draws after the batches: the smoke, the snowfall, the coronas

@@ -86,6 +86,10 @@ fn take(made: &mut impl Iterator<Item = Made>, plain: bool) -> PassPipelines {
         snow_pipeline: made.next().flatten(),
         rain_fall_pipeline: made.next().flatten(),
         sky_pipeline: one(made),
+        sun_probe: match (made.next().flatten(), made.next().flatten()) {
+            (Some(seen), Some(all)) => Some([seen, all]),
+            _ => None,
+        },
     }
 }
 
@@ -157,7 +161,18 @@ impl PassKit<'_> {
                 self.sky
                     .pipeline_for(device, f, fs.sky, self.msaa, surfaces),
             )
-        }));
+        })); // the sun's sight for its glow, in the classic pictures only (lighting/sun_glow.rs)
+        for all in [false, true] {
+            jobs.push(Box::new(move || {
+                (fs.sky == "fs_main")
+                    .then(|| {
+                        optional_pipeline(device, "the sun's sight", || {
+                            self.sky.sun_probe_for(device, f, self.msaa, surfaces, all)
+                        })
+                    })
+                    .flatten()
+            }));
+        }
     }
 
     fn build_eye(&self) -> PassPipelines {

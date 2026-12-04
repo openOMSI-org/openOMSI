@@ -2151,6 +2151,7 @@ mod pipe_codes;
 mod prepass_reach;
 mod rebuild;
 mod snow_track_field;
+mod sun_glow;
 mod transparency;
 mod vanilla_lighting;
 

@@ -3462,6 +3462,8 @@
 "{name} suggests plugins": "{name} suggerisce dei plugin"
 "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox.": "Il server suggerisce questi plugin del catalogo dei plugin di openOMSI. Sono facoltativi: puoi giocare anche senza. Vengono dal catalogo, mai dal server, e girano nella sandbox."
 "Not in the catalog, so not offered: {list}": "Non nel catalogo, quindi non offerti: {list}"
+"Sun glow": "Bagliore del sole"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2": "Vanilla e Vanilla+: il bagliore e la stella attorno al sole finché è visibile, come in OMSI 2"
 "Realistic damage": "Danni realistici"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2": "Ammaccature intorno all'urto, graffi dove il veicolo ha strisciato, parabrezza che si crepano a ragnatela e finestrini laterali che si sbriciolano e cadono, un motore che funziona peggio e fuma dopo un urto; disattivato: i veicoli non subiscono danni, come in OMSI 2"
 "WebSocket host 1": "Host WebSocket 1"

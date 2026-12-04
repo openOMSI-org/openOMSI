@@ -9204,6 +9204,10 @@ _version: 2
   en: "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox."
 "Not in the catalog, so not offered: {list}":
   en: "Not in the catalog, so not offered: {list}"
+"Sun glow":
+  en: "Sun glow"
+"Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2":
+  en: "Vanilla and Vanilla+: the glow and the star round the sun while it is in sight, as in OMSI 2"
 "OMSI 2 from Steam":
   en: "OMSI 2 from Steam"
 "Your own copy, from your Steam account":
