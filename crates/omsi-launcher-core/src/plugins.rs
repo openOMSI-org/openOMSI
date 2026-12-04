@@ -7,6 +7,11 @@
 //! loads the plugins, and writes `~/.openomsi/plugins-status.json` after (see
 //! `omsi_plugin::status`); a plugin's settings are its data folder's `settings.json`, and
 //! `settings.schema.json` beside it says what they are.
+//!
+//! Full access (`omsi_plugin::native`): a plugin that asks for it is reported with the
+//! fingerprint of its code; the player gives it here for exactly that code, as a line
+//! `<plugin> <fingerprint>` of `~/.openomsi/native-plugins.txt`, and takes it away by removing
+//! the line. A plugin the game has not checked yet cannot be given it here.
 
 use anyhow::{Result, anyhow};
 use serde_json::{Map, Value, json};
@@ -18,6 +23,8 @@ const OFF_FILE: &str = "plugins-off.txt";
 const STATUS_FILE: &str = "plugins-status.json";
 const SETTINGS_FILE: &str = "settings.json";
 const SCHEMA_FILE: &str = "settings.schema.json";
+/// (`omsi_plugin::native::TRUST_FILE`.)
+pub const TRUST_FILE: &str = "native-plugins.txt";
 
 /// One plugin on disk.
 #[derive(Debug, Clone, PartialEq)]
@@ -178,6 +185,17 @@ pub fn find(dir: &Path) -> Vec<Found> {
         let file = name.to_ascii_lowercase();
         // (no entry is skipped for a leading dot: `lua::find_lua` loads those too)
         if p.is_dir() {
+            let lib = p.join(format!("plugin{}", native_suffix()));
+            if child(&p, "main.lua").is_none() && lib.is_file() {
+                out.push(Found {
+                    name: format!("{name}/"),
+                    stem: name.clone(),
+                    kind: "native",
+                    data_dir: Some(p.join("data")),
+                    path: lib,
+                });
+                continue;
+            }
             if child(&p, "main.lua").is_some_and(|m| m.is_file()) {
                 out.push(Found {
                     name: format!("{name}/"),
@@ -211,9 +229,86 @@ pub fn find(dir: &Path) -> Vec<Found> {
                 data_dir: Some(p.with_extension("data")),
                 path: p,
             });
+        } else if file.ends_with(&native_suffix()) {
+            // (`omsi_plugin::native::find_native`: a native library of this system)
+            let base = name[..name.len() - native_suffix().len()].to_string();
+            out.push(Found {
+                stem: base.clone(),
+                data_dir: Some(dir.join(format!("{base}.data"))),
+                name,
+                kind: "native",
+                path: p,
+            });
         }
     }
     out
+}
+
+/// `.native.dll` (`.so`, `.dylib`): the native plugins of this system.
+fn native_suffix() -> String {
+    format!(".native.{}", std::env::consts::DLL_EXTENSION)
+}
+
+/// The trust file's lines: (plugin, fingerprint) (`omsi_plugin::native::parse_trust`).
+pub fn trust_list(data: &Path) -> Vec<(String, String)> {
+    std::fs::read_to_string(data.join(TRUST_FILE))
+        .unwrap_or_default()
+        .lines()
+        .map(|l| l.split('#').next().unwrap_or("").trim())
+        .filter_map(|l| {
+            let (k, fp) = l.rsplit_once(char::is_whitespace)?;
+            let fp = fp.trim();
+            (fp.starts_with("sha256:") && fp.len() == 71).then(|| (key(k), fp.to_string()))
+        })
+        .collect()
+}
+
+fn write_trust(data: &Path, list: &[(String, String)]) -> Result<()> {
+    let mut text = String::from(
+        "# Plugins with full access to this computer, as the player allowed them in the game or\n\
+         # the launcher: the plugin and the fingerprint of its code. A plugin whose code changed\n\
+         # asks again. Remove a line to take its access away.\n",
+    );
+    for (k, fp) in list {
+        text.push_str(&format!("{k} {fp}\n"));
+    }
+    std::fs::create_dir_all(data)?;
+    let path = data.join(TRUST_FILE);
+    let temp = path.with_extension(format!("{}.new", std::process::id()));
+    std::fs::write(&temp, text)?;
+    std::fs::rename(&temp, &path)?;
+    Ok(())
+}
+
+/// Gives plugin `name` full access for the code the last game checked (`on`), or takes it
+/// away. Only a fingerprint the game reported counts: a plugin it has not seen yet, or one
+/// that did not ask, cannot be given it.
+pub fn set_full_access_in(data: &Path, name: &str, on: bool) -> Result<()> {
+    let k = key(name);
+    if k.is_empty() || k.contains(['\n', '\r']) {
+        return Err(anyhow!("no plugin name"));
+    }
+    let mut list = trust_list(data);
+    list.retain(|(n, _)| *n != k);
+    if on {
+        let report = read_json(&data.join(STATUS_FILE));
+        let entry = report
+            .as_ref()
+            .and_then(|r| r["plugins"].as_array())
+            .and_then(|a| a.iter().find(|e| e["name"].as_str() == Some(k.as_str())));
+        let fp = entry
+            .and_then(|e| e["fingerprint"].as_str())
+            .filter(|f| f.starts_with("sha256:") && f.len() == 71)
+            .ok_or_else(|| {
+                anyhow!("Start the game once with this plugin: it checks the plugin's code first")
+            })?;
+        list.push((k, fp.to_string()));
+    }
+    write_trust(data, &list)
+}
+
+pub fn set_full_access(name: &str, on: bool) -> Result<()> {
+    set_full_access_in(&crate::data_dir(), name, on)
 }
 
 /// The `plugins` folders the game reads: the content folder's, then the OMSI 2 folder's.
@@ -304,6 +399,28 @@ fn schema_for(f: &Found) -> Option<Value> {
         })
 }
 
+/// What full access is for one plugin: whether it asks (a native library always does),
+/// whether the player gave it for the code the last game checked, and that fingerprint.
+fn access(f: &Found, last: Option<&Value>, trust: &[(String, String)]) -> Value {
+    let status = last.and_then(|e| e["full_access"].as_str()).unwrap_or("");
+    let fingerprint = last.and_then(|e| e["fingerprint"].as_str()).unwrap_or("");
+    let asks = !status.is_empty() || f.kind == "native";
+    if !asks {
+        return Value::Null;
+    }
+    let k = key(&f.name);
+    let granted =
+        !fingerprint.is_empty() && trust.iter().any(|(n, fp)| *n == k && fp == fingerprint);
+    let stale = !granted && trust.iter().any(|(n, _)| *n == k);
+    json!({
+        "status": status,
+        "fingerprint": fingerprint,
+        "granted": granted,
+        // (allowed before, for code that changed since)
+        "stale": stale,
+    })
+}
+
 /// The list for the launcher's page: every plugin with `{name, title, kind, path, enabled,
 /// state, error, settings, values}`; `state` is what the last session made of it
 /// (`loaded`, `failed`, `switched_off`, `off`, or null when it has not run since).
@@ -322,6 +439,7 @@ pub fn status_in(data: &Path, dirs: &[PathBuf]) -> Value {
                 .cloned()
         })
     };
+    let trust = trust_list(data);
     let mut list = Vec::new();
     for f in find_all(dirs) {
         let last = seen(&f.name, f.kind);
@@ -340,11 +458,18 @@ pub fn status_in(data: &Path, dirs: &[PathBuf]) -> Value {
             "error": last.as_ref().and_then(|e| e["error"].as_str()).unwrap_or(""),
             "settings": schema.as_ref().map(|s| s["settings"].clone()).filter(|s| s.as_array().is_some_and(|a| !a.is_empty())).unwrap_or(Value::Null),
             "values": values.unwrap_or(Value::Null),
+            "access": access(&f, last.as_ref(), &trust),
             // (a folder plugin the catalog installed: its id and version there)
             "catalog": (f.kind == "lua" && f.path.is_dir()).then(|| f.path.file_name().and_then(|n| f.path.parent().and_then(|dir| crate::plugin_catalog::installed(dir, &n.to_string_lossy())))).flatten(),
         }));
     }
-    json!({ "dirs": dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>(), "session": at, "plugins": list })
+    json!({
+        "dirs": dirs.iter().map(|d| d.display().to_string()).collect::<Vec<_>>(),
+        "session": at,
+        "plugins": list,
+        "trust_file": data.join(TRUST_FILE).display().to_string(),
+        "trusted": trust.iter().map(|(k, fp)| json!({ "name": k, "fingerprint": fp })).collect::<Vec<_>>(),
+    })
 }
 
 /// A setting's value held to what its description allows (None: not one of it).
@@ -431,6 +556,65 @@ mod tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         d
+    }
+
+    /// Full access is given for the code the game checked, and only for that: a plugin the
+    /// game has not reported cannot have it, and changed code shows the consent as old.
+    #[test]
+    fn full_access_is_for_the_checked_code() {
+        let data = tmp("data-full");
+        let plugins = tmp("plugins-full");
+        std::fs::write(plugins.join("tool.lua"), "--@full_access").unwrap();
+        let lib = format!("Fast{}", native_suffix());
+        std::fs::write(plugins.join(&lib), "").unwrap();
+        let dirs = vec![plugins.clone()];
+        assert!(
+            set_full_access_in(&data, "tool.lua", true).is_err(),
+            "not checked yet"
+        );
+        let fp = format!("sha256:{}", "a".repeat(64));
+        std::fs::write(
+            data.join(STATUS_FILE),
+            format!(r#"{{"at":5,"plugins":[{{"name":"tool.lua","path":"x","kind":"lua","state":"loaded","full_access":"refused","fingerprint":"{fp}"}}]}}"#),
+        )
+        .unwrap();
+        let list = status_in(&data, &dirs);
+        let tool = list["plugins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["name"] == "tool.lua")
+            .unwrap()
+            .clone();
+        assert_eq!(tool["access"]["granted"], false);
+        let native = list["plugins"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .find(|p| p["kind"] == "native")
+            .unwrap()
+            .clone();
+        assert!(native["access"].is_object(), "a native library always asks");
+        set_full_access_in(&data, "tool.lua", true).unwrap();
+        assert_eq!(
+            trust_list(&data),
+            vec![("tool.lua".to_string(), fp.clone())]
+        );
+        let tool = &status_in(&data, &dirs)["plugins"][1];
+        assert_eq!(tool["name"], "tool.lua");
+        assert_eq!(tool["access"]["granted"], true);
+        // the game checked other code since: the consent is old
+        let other = format!("sha256:{}", "b".repeat(64));
+        std::fs::write(
+            data.join(STATUS_FILE),
+            format!(r#"{{"at":6,"plugins":[{{"name":"tool.lua","path":"x","kind":"lua","state":"loaded","full_access":"refused","fingerprint":"{other}"}}]}}"#),
+        )
+        .unwrap();
+        let tool = &status_in(&data, &dirs)["plugins"][1];
+        assert_eq!(tool["access"]["granted"], false);
+        assert_eq!(tool["access"]["stale"], true);
+        set_full_access_in(&data, "tool.lua", false).unwrap();
+        assert!(trust_list(&data).is_empty());
     }
 
     /// A game with plugins disabled writes an empty report: the list then shows no plugin as

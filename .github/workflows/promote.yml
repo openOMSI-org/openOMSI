@@ -52,6 +52,10 @@ jobs:
               exit 1
             fi
           done
+          # (the updater installs no newer release without its signed manifest)
+          if ! printf '%s\n' "$files" | grep -qx "openOMSI-$VERSION-manifest.json.sig"; then
+            echo "::warning::v$VERSION has no signed manifest: launchers with the signed updater will not update to it"
+          fi
           for f in openOMSI-android.apk SHA256SUMS; do
             if ! printf '%s\n' "$files" | grep -qx "$f"; then
               echo "::error::v$VERSION has no $f"

@@ -157,7 +157,9 @@ openomsi --offscreen shot.png --bus Vehicles/MAN_SD200/MAN_SD80.bus --drive 10 -
 `--check` loads a vehicle (`.bus`, `.ovh`, with its coupled parts), a scenery object (`.sco`), a
 spline (`.sli`), a human (`.hum`), a weather (`.owt`), a mesh (`.o3d`, `.x`), a map (its
 `global.cfg` or folder) or a mod (a folder or `.zip`). It lists every warning and error, and looks
-for the textures, meshes and files they name. `--deep` loads every object and spline of a map. No
+for the textures, meshes and files they name. Vehicles, objects, humans and meshes also report
+their total triangles, the `.o3d` with the most triangles, the one with the most materials and the
+largest texture file in the JSON summary. `--deep` loads every object and spline of a map. No
 window opens. The launcher's **Model test** uses the same check (see
 [Troubleshooting](TROUBLESHOOTING.md#checking-content)).
 
@@ -236,7 +238,6 @@ never need one. A few that matter outside testing:
 | `OMSI_ROOT` | the OMSI 2 folder |
 | `OMSI_CONTENT` | another content folder |
 | `OMSI_CONTENT_ZIP` | archives read in place, separated like `PATH` |
-| `OMSI_MX=off` | start once without mX Graphics, when the game does not start with it |
 | `OMSI_NO_UPDATE=1` | no update checks |
 | `OMSI_NO_PRESENCE=1` | not counted on the website's "playing now" |
 

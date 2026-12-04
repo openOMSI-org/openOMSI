@@ -15,6 +15,7 @@ use std::collections::{HashSet, VecDeque};
 use std::path::{Path, PathBuf};
 
 /// What a WebAssembly plugin is made from.
+#[derive(Clone)]
 pub struct WasmSpec {
     pub name: String,
     pub wasm: Vec<u8>,
@@ -24,6 +25,8 @@ pub struct WasmSpec {
     pub folder: Option<PathBuf>,
     /// The permissions it declared; None: all.
     pub perms: Option<HashSet<Perm>>,
+    /// Its name in the trust file (None: never full access). See `crate::native`.
+    pub consent: Option<(String, Option<PathBuf>)>,
 }
 
 /// The game and the plugin's state while the plugin runs: set only for the length of a call
@@ -134,6 +137,8 @@ impl Dispatch for Disp<'_> {
 
 /// One WebAssembly plugin.
 pub struct WasmHost {
+    /// What it was made from, to start it again (full access given).
+    spec: WasmSpec,
     pub name: String,
     pub path: PathBuf,
     binding: Box<WasmBinding>,
@@ -149,6 +154,17 @@ impl WasmHost {
         io: &mut dyn PluginIo,
         hub: SharedHub,
     ) -> Result<WasmHost, String> {
+        Self::start_with(spec, path, io, hub, None)
+    }
+
+    fn start_with(
+        spec: WasmSpec,
+        path: &Path,
+        io: &mut dyn PluginIo,
+        hub: SharedHub,
+        consent: Option<crate::native::Consent>,
+    ) -> Result<WasmHost, String> {
+        let keep = spec.clone();
         let module = WasmPlugin::load(&spec.name, &spec.wasm)?;
         let owner = crate::lua::next_owner();
         let mut state = PluginState::new(
@@ -167,12 +183,28 @@ impl WasmHost {
                 .process_grants
                 .has_candidate(path, state.folder.as_deref());
         state.process_entry = Some(path.to_path_buf());
+        let declared = spec
+            .perms
+            .as_ref()
+            .is_none_or(|p| p.contains(&Perm::Native));
+        state.consent = spec.consent.as_ref().and_then(|(key, folder)| {
+            crate::native::consent_for(key, path, folder.as_deref(), declared)
+        });
+        if let Some(old) = consent {
+            if let Some(c) = state.consent.as_mut() {
+                c.asked |= old.asked;
+            }
+        }
+        crate::native::decide(&mut state);
+        let mut module = module;
+        module.unlimited = state.native;
         let binding = WasmBinding {
             module: RefCell::new(module),
             raw: Cell::new(None),
             pending: RefCell::new(VecDeque::new()),
         };
         let mut p = WasmHost {
+            spec: keep,
             name: spec.name.clone(),
             path: path.to_path_buf(),
             binding: Box::new(binding),
@@ -245,6 +277,25 @@ impl WasmHost {
 
     /// One frame: the runtime's events, timers, watches and `frame`.
     pub fn frame(&mut self, io: &mut dyn PluginIo) {
+        crate::native::settle(&mut self.state, io);
+        if self.state.consent.as_ref().is_some_and(|c| c.restart) {
+            self.stop(io);
+            let consent = self.state.consent.take();
+            match Self::start_with(
+                self.spec.clone(),
+                &self.path.clone(),
+                io,
+                self.state.hub.clone(),
+                consent,
+            ) {
+                Ok(p) => *self = p,
+                Err(e) => {
+                    log::warn!("{} {e}", self.state.tag);
+                    self.disabled = true;
+                }
+            }
+            return;
+        }
         if self.disabled {
             return;
         }

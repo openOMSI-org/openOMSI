@@ -517,14 +517,25 @@ fn graphics_modes() {
     // an old file: its vanilla renderer is Vanilla+ now, enhanced stays enhanced
     assert_eq!(Settings::from_text("enhanced=0\n").graphics, "vanilla_plus");
     assert_eq!(Settings::from_text("enhanced=1\n").graphics, "enhanced");
-    let v = Settings::from_text("graphics=vanilla\nshadows=1\nssao=1\n");
-    assert!(v.classic() && !v.shadows && !v.ssao && !v.detail_textures && !v.enhanced);
+    let v_old = Settings::from_text("graphics=vanilla\nshadows=1\nssao=1\n");
+    assert!(
+        v_old.classic()
+            && !v_old.shadows
+            && !v_old.ssao
+            && !v_old.detail_textures
+            && !v_old.ground_bump
+            && !v_old.enhanced
+    );
+    let v = Settings::from_text("version=5\ngraphics=vanilla\nshadows=1\nssao=1\n");
+    assert!(
+        v.classic() && v.shadows && !v.ssao && !v.detail_textures && !v.ground_bump && !v.enhanced
+    );
     assert!(Settings::from_text("graphics=enhanced\nenhanced=0\n").enhanced);
     assert_eq!(graphics_mode("Vanilla+"), "vanilla_plus");
     assert_eq!(graphics_mode("OMSI 2"), "vanilla");
     assert_eq!(graphics_mode("Enhanced+"), "enhanced_plus");
     let rt = Settings::from_text("graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n");
-    assert!(rt.enhanced && rt.ray_tracing() && rt.shadows && rt.ssao && rt.reflections == 1.0);
+    assert!(rt.enhanced && rt.ray_tracing() && !rt.shadows && rt.ssao && rt.reflections == 1.0);
     assert_eq!(
         ["1", "0", "true", "off", "0.35", "7", "x"]
             .map(|v| Settings::from_text(&format!("reflections={v}\n")).reflections),
@@ -1114,22 +1125,32 @@ fn full_bus_reaction_round_trips_through_both_settings_writers() {
 fn graphics_brightness_defaults_clamp_and_roundtrip() {
     let defaults = Settings::from_text("");
     assert_eq!(
-        (defaults.road_glare, defaults.traffic_headlights),
-        (1.0, 1.0)
+        (
+            defaults.road_glare,
+            defaults.traffic_headlights,
+            defaults.brightness
+        ),
+        (1.0, 1.0, 1.0)
     );
-    let value =
-        Settings::from_text("graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\n");
+    let value = Settings::from_text(
+        "graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\nbrightness=0.6\n",
+    );
     assert_eq!((value.road_glare, value.traffic_headlights), (0.25, 1.75));
-    let clamped = Settings::from_text("road_glare=-5\ntraffic_headlights=999\n");
+    assert!((value.brightness - 0.6).abs() < 0.0001);
+    let clamped = Settings::from_text("road_glare=-5\ntraffic_headlights=999\nbrightness=99\n");
     assert_eq!((clamped.road_glare, clamped.traffic_headlights), (0.0, 2.0));
-    let invalid = Settings::from_text("road_glare=NaN\ntraffic_headlights=inf\n");
+    assert_eq!(clamped.brightness, 1.5);
+    let invalid = Settings::from_text("road_glare=NaN\ntraffic_headlights=inf\nbrightness=NaN\n");
     assert_eq!((invalid.road_glare, invalid.traffic_headlights), (1.0, 1.0));
+    assert_eq!(invalid.brightness, 1.0);
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     ui["road_glare"] = serde_json::json!(0.3);
     ui["traffic_headlights"] = serde_json::json!(1.6);
+    ui["brightness"] = serde_json::json!(0.75);
     let game = Settings::from_text(&omsi_launcher_lib::settings_to_text(&ui, None));
     assert!((game.road_glare - 0.3).abs() < 0.0001);
     assert!((game.traffic_headlights - 1.6).abs() < 0.0001);
+    assert!((game.brightness - 0.75).abs() < 0.0001);
 }
 
 #[test]

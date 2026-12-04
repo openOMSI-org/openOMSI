@@ -1,6 +1,6 @@
 // Builds the website into site/dist:  node build.mjs   (or: npm run build)
 //
-// Inputs: ../docs/*.md (the documentation), openMapper's own docs (fetched; cached in .cache/),
+// Inputs: ../docs/*.md (the documentation),
 //         static/ (CSS, JS, fonts), ../assets/ (logos, icon), privacy/index.html (the policy text).
 // Output: plain HTML files with real addresses (/docs/user-guide/), a search index and a sitemap.
 // No bundler, no framework: the pages work without JavaScript, which only adds search, filters and
@@ -10,11 +10,12 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { MAPPER_DOCS, MAPPER_REPO, MOVED_DOCS, REPO, MOVED_PAGES, PLATFORMS, SERVERS, SITE_URL, LEGACY_ROUTES } from "./src/config.mjs";
+import { MOVED_DOCS, REPO, MOVED_PAGES, PLATFORMS, SERVERS, SEASON, SITE_URL, LEGACY_ROUTES } from "./src/config.mjs";
 import { loadDocs } from "./src/docs.mjs";
-import { cleanHtml, loadGithub } from "./src/github.mjs";
+import { loadGithub, safeHtml } from "./src/github.mjs";
 import { createMarkdown } from "./src/md.mjs";
 import { u } from "./src/layout.mjs";
+import { OS_ICONS } from "./src/os-icons.mjs";
 import {
   docPage, docsIndexPage, downloadPage, homePage, issuesPage, notFoundPage, privacyPage, releasesPage,
 } from "./src/pages.mjs";
@@ -41,34 +42,14 @@ copyDir(path.join(root, "assets/logos"), "assets/logos");
 fs.copyFileSync(path.join(root, "assets/icons/app/openomsi-256.png"), path.join(out, "assets/icon.png"));
 fs.copyFileSync(path.join(root, "assets/icons/app/openomsi.svg"), path.join(out, "assets/icon.svg"));
 const hash = crypto.createHash("sha1");
-for (const f of ["css/site.css", "js/site.js", "js/dynamic.js", "js/theme.js", "js/nav.js"]) hash.update(fs.readFileSync(path.join(here, "static", f)));
+for (const f of ["css/site.css", "js/site.js", "js/dynamic.js", "js/theme.js", "js/nav.js", ...(SEASON ? [`css/${SEASON}.css`, `js/${SEASON}.js`] : [])]) hash.update(fs.readFileSync(path.join(here, "static", f)));
 const v = hash.digest("hex").slice(0, 8);
 
 // ---- the builds, for the scripts of the download list
-write("assets/js/data.js", `// (generated from site/src/config.mjs)\nwindow.OMSI = ${JSON.stringify({ PLATFORMS, SERVERS })};\n`);
-
-// ---- openMapper's documents come from its own repository
-async function mapperDocs() {
-  const result = {};
-  fs.mkdirSync(cacheDir, { recursive: true });
-  for (const d of MAPPER_DOCS) {
-    const cached = path.join(cacheDir, `mapper-${d.file}.md`);
-    try {
-      const r = await fetch(`https://raw.githubusercontent.com/${MAPPER_REPO}/main/docs/${d.file}.md`, { signal: AbortSignal.timeout(15000) });
-      if (!r.ok) throw new Error(String(r.status));
-      result[d.file] = await r.text();
-      fs.writeFileSync(cached, result[d.file]);
-    } catch (e) {
-      if (fs.existsSync(cached)) { result[d.file] = fs.readFileSync(cached, "utf8"); console.warn(`  ! openMapper ${d.file}.md: ${e.message}, using the cached copy`); }
-      else console.warn(`  ! openMapper ${d.file}.md: ${e.message}, skipped`);
-    }
-  }
-  return result;
-}
+write("assets/js/data.js", `// (generated from site/src/config.mjs)\nwindow.OMSI = ${JSON.stringify({ PLATFORMS, SERVERS, OS_ICONS })};\n`);
 
 console.log("Reading the documentation…");
-const mapperText = await mapperDocs();
-const { docs, groups, order } = loadDocs({ docsDir: path.join(root, "docs"), mapperText });
+const { docs, groups, order } = loadDocs({ docsDir: path.join(root, "docs") });
 
 const ctx = { v, groups };
 
@@ -89,9 +70,10 @@ if (gh) {
     },
   });
   notes.set({ linkify: true });
+  notes.renderer.rules.html_block = notes.renderer.rules.html_inline = (t, i) => safeHtml(t[i].content);
   const full = [];
   const releases = gh.releases.map((r) => {
-    const body_html = cleanHtml(notes.render(r.body, { doc: null }));
+    const body_html = notes.render(r.body, { doc: null });
     write(`assets/data/releases/${r.tag_name}.json`, JSON.stringify({ html_url: r.html_url, assets: r.assets, body_html }));
     const { body, assets, ...meta } = r;
     full.push({ ...meta, assets, body_html });
@@ -137,10 +119,10 @@ fs.copyFileSync(path.join(root, "docs/plugin-api.json"), (fs.mkdirSync(path.join
 // ---- legacy hash addresses: the home page's script reads this table
 const legacy = { routes: LEGACY_ROUTES, docs: {}, anchors: {} };
 for (const d of docs) {
-  legacy.docs[d.remote === "mapper" ? `mapper/${d.file}` : d.file] = d.url;
-  if (d.pages.length > 1) for (const [id, p] of d.anchors) if (id && p.url !== d.url) (legacy.anchors[d.remote === "mapper" ? `mapper/${d.file}` : d.file] ??= {})[id] = p.url;
+  legacy.docs[d.file] = d.url;
+  if (d.pages.length > 1) for (const [id, p] of d.anchors) if (id && p.url !== d.url) (legacy.anchors[d.file] ??= {})[id] = p.url;
 }
-for (const [file, slug] of Object.entries({ USER_GUIDE: "user-guide", NVIDIA_DLSS: "nvidia-dlss", WEATHER_REGIONS: "weather-regions", OPENMAPPER: "openmapper", "mapper/TUTORIAL": "mapper-tutorial", "mapper/FEATURES": "mapper-features", "mapper/ROADMAP": "mapper-roadmap" }))
+for (const [file, slug] of Object.entries({ USER_GUIDE: "user-guide", NVIDIA_DLSS: "nvidia-dlss", WEATHER_REGIONS: "weather-regions" }))
   legacy.docs[file] ??= `/docs/${MOVED_DOCS[slug]}/`;
 write("assets/js/legacy.js", `// (generated) #/docs/NAME#anchor and the other old hash addresses lead to their new pages
 (function () {
@@ -150,8 +132,8 @@ write("assets/js/legacy.js", `// (generated) #/docs/NAME#anchor and the other ol
   var base = ${JSON.stringify(u(""))};
   var parts = h.slice(1).split("#"), path = parts[0].replace(/\\/+$/, ""), anchor = parts[1] ? "#" + parts[1] : "";
   var to = null, m;
-  if ((m = path.match(/^\\/docs\\/([^\\/]+)$/)) || (m = path.match(/^\\/mapper\\/docs\\/([^\\/]+)$/))) {
-    var key = path.indexOf("/mapper/") === 0 ? "mapper/" + m[1] : m[1];
+  if ((m = path.match(/^\\/docs\\/([^\\/]+)$/))) {
+    var key = m[1];
     to = L.docs[key];
     if (to && parts[1] && L.anchors[key] && L.anchors[key][parts[1]]) to = L.anchors[key][parts[1]];
   } else if ((m = path.match(/^\\/issues\\/(\\d+)$/))) {

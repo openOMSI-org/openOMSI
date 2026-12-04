@@ -691,6 +691,7 @@ impl Renderer {
             if let Some(sb) = &scene.smoke_buf {
                 pass.set_pipeline(&pp.smoke_pipeline);
                 pass.set_bind_group(1, &self.lights.smoke_bind_group, &[]);
+                pass.set_bind_group(2, &self.lights.glare_sight_none, &[]);
                 pass.set_vertex_buffer(0, sb.slice(..));
                 pass.draw(0..6, 0..scene.smoke_count);
             }
@@ -791,6 +792,15 @@ impl Renderer {
             if let Some(cb) = scene.corona_buf.as_ref().filter(|_| coronas_on) {
                 pass.set_pipeline(&pp.corona_pipeline);
                 pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+                // (the window's picture: each lamp's sight, its glare drawn over the scene by
+                // it; a mirror, a headset's eye or a picture without the test: the stand-in)
+                let sight = self
+                    .tone
+                    .glare_sight
+                    .as_ref()
+                    .and_then(|g| g.group.as_ref())
+                    .filter(|_| f.lead_view);
+                pass.set_bind_group(2, sight.unwrap_or(&self.lights.glare_sight_none), &[]);
                 pass.set_vertex_buffer(0, cb.slice(..));
                 // in runs by picture (the standard glow, the lights' own bitmaps, the cone)
                 for &(tex, first, count, _) in scene.corona_runs.iter().filter(|r| r.3 == late) {

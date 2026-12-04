@@ -88,6 +88,9 @@ pub(crate) struct CameraUniform {
     /// (Every shader's copy of this struct carries it, read or not - see the test
     /// `shaders_validate_and_match_the_uniforms`.)
     pub(crate) spot: [[f32; 4]; 4],
+    /// x: the `ground_bump` graphics option: fine relief read from the ground texture where no
+    /// normal map is supplied (Enhanced only). The rest is free.
+    pub(crate) ground: [f32; 4],
 }
 
 /// The period the sky's cloud patterns repeat with (m): 5 x the cloud field (14 km), 8 x
@@ -183,6 +186,14 @@ pub(crate) struct EnhancedUniform {
     pub(crate) dirt_n: [f32; 4],
     pub(crate) dirt:
         [[f32; 4]; crate::vehicle_dirt::DIRT_VEHICLES * crate::vehicle_dirt::DIRT_ROWS],
+    /// The glass the vehicles' wipers have swept (`vehicle_dirt::pack_all`), right after the
+    /// dirt (a classic frame writes the two at once).
+    pub(crate) wipe: [[f32; 4]; crate::vehicle_dirt::WIPE_FIELDS * crate::vehicle_dirt::WIPE_ROWS],
+    /// Which bodies reach each cell of a grid over them (`vehicle_dirt::DirtGrid`), right
+    /// after the wiper fields.
+    pub(crate) dirt_grid: [f32; 4],
+    pub(crate) dirt_cells:
+        [[u32; 4]; crate::vehicle_dirt::GRID_CELLS * crate::vehicle_dirt::GRID_CELLS / 2],
 }
 
 #[repr(C)]

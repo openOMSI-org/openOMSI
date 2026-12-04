@@ -273,7 +273,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Graphics (`graphics`) | Vanilla (as OMSI 2), Vanilla+, Enhanced | Vanilla+ |
-| Real-Time Ray Tracing (`ray_tracing`) | Enhanced: traced shadows, occlusion, reflections; next start | off |
+| Real-Time Ray Tracing (`ray_tracing`) | Enhanced: traced sun shadows (when Sun shadows is on), occlusion, reflections; next start | off |
 | Ray-traced global illumination (`rt_gi`) | experimental, with Real-Time Ray Tracing: light bounced between surfaces | off |
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
@@ -288,9 +288,11 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Anisotropic (`anisotropy`) | texture filtering, Off to 16x | 8x |
 | Shadow map (`shadow_size`) | 256 to 4096 | 2048 |
 | Ambient occlusion (`ssao`) | not in Vanilla | on |
-| Sun shadows (`shadows`) | not in Vanilla | on |
+| Sun shadows (`shadows`) | all graphics modes: the sun's drawn or ray-traced shadows | on |
 | Shadows cast by (`shadow_casters`) | every solid mesh, or only `[shadow]` meshes as OMSI | every solid mesh |
 | Detail texturing up close (`detail_textures`) | fine grain on ground and roads | on |
+| Ground bump from texture (`ground_bump`) | Enhanced: fine relief on terrain with no normal map, read from its own texture; road splines need a supplied normal map | off |
+| Brightness (`brightness`) | every map and weather: the world's light, 0–150 % | 100 % |
 | Night brightness (`night_brightness`) | Enhanced: lifts the night, Off to +3 | Off |
 | LED glow (`led_glow`) | Enhanced: LED destination dots' glow, Off to 15 | 6 |
 | LED mip strength (`led_mips`) | Enhanced: LED matrix sharpness vs. shimmer, 0 to 4 | 1.3 |
@@ -322,8 +324,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | off |
 | Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
-| Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (ANGLE), OpenGL, ANGLE; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
-| mX Graphics (Experimental) (`mx_graphics`) | runs the game on mX instead of wgpu; next start | off |
+| Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (through ANGLE), OpenGL; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
 
 ### World and memory
 
@@ -551,6 +552,7 @@ OMSI's own options.
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
 | Realistic road physics (`realistic_road_physics`) | | off |
+| Realistic damage (`realistic_damage`) | dents, scratches, broken glass, an engine that runs worse and smokes; off is as in OMSI 2 | on |
 | Start at the real time (`use_real_time`) | | off |
 | Start on today's date (`use_real_date`) | | off |
 | Keep today's year (`use_real_year`) | even outside the map's years | off |
@@ -611,6 +613,9 @@ started from the command line.
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
 | Corner (`navigator_corner`) | top left, top right, bottom left, bottom right | bottom left |
 
+Bind *Show / hide the route arrows* on the **Controls** page to flip the dynamic arrows without
+opening the Alt menu.
+
 ### Updates, privacy and support
 
 | Setting | What it does | Default |
@@ -663,7 +668,7 @@ menus.
 | `mouse_steering` | mouse steering as last left (`O`) | off |
 | `milezero` | the MileZero radio card over the navigator | off |
 | `pax_no_ticket` | the fare is paid without a ticket | off |
-| `pax_late_tolerance_min` | minutes late before boarders complain; 0 off | 5 |
+| `pax_late_tolerance_min` | minutes late before boarders complain; 0 off; a map's `[pax_late_tolerance_min]` overrides it | 5 |
 | `pax_free_drive` | stops fill in free drive: `auto`, `on`, `off` | `auto` |
 | `pax_board_when_stopped` | people walk to the bus only once it stands with a door open | off |
 | `pax_stop_numbers_exact` | a stop's passenger numbers as the map writes them | off |

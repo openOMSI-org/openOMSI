@@ -1212,7 +1212,65 @@ mod ai_plate_tests {
         let mut host = omsi_sim::VehicleHost::new(Default::default());
         host.initial_number = number;
         host.initial_ident = ident;
-        let v = omsi_sim::VehicleInstance::new(ty, host);
+        let v = omsi_sim::VehicleInstance::new(ty.clone(), host);
         assert_eq!(v.str_var("plate_shown"), "GRZ LI 14");
+        // A blank line of registrations.txt is an empty plate, not the player's one (#1751).
+        let (number, ident) = ai_identity(&ty, 7, |_| Some(String::new()), None);
+        assert_eq!(number, None);
+        assert_eq!(ident.as_deref(), Some(""));
+        let mut host = omsi_sim::VehicleHost::new(Default::default());
+        host.initial_number = number;
+        host.initial_ident = ident;
+        let v = omsi_sim::VehicleInstance::new(ty, host);
+        assert_eq!(v.str_var("plate_shown"), "");
+    }
+}
+
+impl Traffic {
+    /// A car a plugin asks for (`traffic.spawn`): on the street lane nearest `at`, of a type
+    /// the random traffic draws from whose file names `model` (any of them without), at
+    /// about `speed` km/h. Its id, or None without a lane or a type.
+    pub(crate) fn plugin_spawn(
+        &mut self,
+        world: &World,
+        at: glam::DVec3,
+        model: Option<&str>,
+        speed: Option<f32>,
+    ) -> Option<u64> {
+        let (lane, s, _) = self
+            .net
+            .nearest_lane(at, omsi_sim::traffic::LaneKind::Street)?;
+        let sets = self.random_sets();
+        let pick = match model {
+            Some(m) => {
+                let m = m.to_ascii_lowercase().replace('\\', "/");
+                sets.into_iter().find(|(t, _)| {
+                    t.def
+                        .path
+                        .to_string_lossy()
+                        .to_ascii_lowercase()
+                        .replace('\\', "/")
+                        .contains(&m)
+                })?
+            }
+            None => {
+                let i = (self.rand() as usize) % sets.len().max(1);
+                sets.into_iter().nth(i)?
+            }
+        };
+        let seed = self.rand();
+        Some(self.create_car(
+            world,
+            at,
+            omsi_sim::traffic::LaneKind::Street,
+            lane,
+            s,
+            pick.0,
+            seed,
+            Some(pick.1),
+            None,
+            speed.map(|k| k / 3.6),
+            None,
+        ))
     }
 }

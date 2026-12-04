@@ -298,6 +298,7 @@ impl App {
                 }
             }
             "view_toggle_informationdisplay" => self.set_info_bar(!self.menus.info_bar),
+            "view_toggle_route_arrows" => self.toggle_route_arrows(),
             // (Omsi.exe's camera reset, 0x7edde4, puts back the field of view with the
             // direction: the zoom goes as well, #244)
             "view_reset_direction" => {
@@ -623,6 +624,16 @@ impl App {
             self.settings.info_bar = on;
             crate::game_lists::remember_setting("info_bar", if on { "1" } else { "0" });
         }
+    }
+
+    /// The same switch the Alt quick menu's arrows tile flips, without opening the menu (#3118).
+    pub(crate) fn toggle_route_arrows(&mut self) {
+        crate::game_lists::option_do(
+            self,
+            "nav_dynamic_arrows",
+            "",
+            crate::game_lists::Move::Next,
+        );
     }
 
     pub(crate) fn toggle_cruise(&mut self) {

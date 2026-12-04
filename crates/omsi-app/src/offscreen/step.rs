@@ -236,6 +236,10 @@ impl Offscreen<'_> {
                     parse_time(&args.time) + *srv_clock + srv_admin.shift,
                     srv_weather_name.as_str(),
                 );
+                // where the AI timetable buses are, for GET /buses when share_ai is on
+                if let (Some(s), Some(t)) = (schedule.as_ref(), traffic.as_ref()) {
+                    omsi_lan::gateway::update_server_ai_buses(&s.ai_bus_rows(&t.sim));
+                }
                 // the shared world, counted for GET /status
                 let (cars, buses, dormant, parked) =
                     traffic.as_ref().map(|t| t.counts()).unwrap_or_default();
@@ -382,6 +386,7 @@ impl Offscreen<'_> {
                         0.0,
                         0.0,
                         settings.shadows,
+                        settings.brightness,
                         sky,
                     );
                     let pixels = renderer.render_to_image(scene, w, h, &view_cam, &lighting)?;
@@ -959,6 +964,7 @@ impl Offscreen<'_> {
             ref srv_admin,
             ref run_clock,
             ref remotes_off,
+            ref lan_off,
             ref mut player,
             ref mut traffic,
             ref camera,
@@ -984,10 +990,12 @@ impl Offscreen<'_> {
             // be thousands of metres away - fall outside the 600 m filter in
             // `populate_with` and are never seeded without this loop.
             if i.is_multiple_of(super::steps_in(2.0)) {
-                let player_centers: Vec<glam::DVec3> = remotes_off
-                    .remotes
-                    .values()
-                    .map(|r| r.vehicle().position)
+                let player_centers: Vec<glam::DVec3> = lan_off
+                    .as_ref()
+                    .into_iter()
+                    .flat_map(|lan| lan.peers())
+                    .filter(|p| p.has_pose)
+                    .filter_map(|p| crate::lan_world::peer_view(&p.pose).map(|(at, _)| at))
                     .chain(player.as_ref().map(|p| p.vehicle.position))
                     .chain(lan_places(self.lan_off.as_ref()))
                     .collect();

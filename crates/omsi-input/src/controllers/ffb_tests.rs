@@ -1345,26 +1345,60 @@ fn smooth_asphalt_rumbles_less_than_cobblestone() {
 }
 
 #[test]
-fn impact_strength_scales_bumps_independently_of_road_rumble() {
-    let mut ctl = super::Controllers::new(std::path::Path::new("."), None);
-    ctl.ff_road = 0.0;
-    ctl.ff_impact = 2.0;
-    ctl.feedback(super::FfInput {
+fn curb_kick_pushes_steering_away_from_curb_even_at_low_speed() {
+    use omsi_sim::rigid::Impact;
+
+    let steered = [true, false];
+
+    // Rear-wheel-only curb contact does not kick the steering wheel.
+    let rear_only = [Impact {
+        point: glam::Vec3::ZERO,
+        speed: 1.0,
+        energy: 0.0,
+        obstacle: 1,
+        broke: false,
+        push: glam::Vec3::X,
+    }];
+    assert_eq!(
+        super::curb_kick_for(glam::Quat::IDENTITY, &rear_only, |i| steered[i]),
+        0.0
+    );
+
+    // Right-side curb at ~3 km/h (0.85 m/s) pushes the front wheel left (negative).
+    let mut front_hit = [Impact {
+        point: glam::Vec3::ZERO,
+        speed: 0.85,
+        energy: 0.0,
+        obstacle: 0,
+        broke: false,
+        push: glam::Vec3::X,
+    }];
+    let right_kick = super::curb_kick_for(glam::Quat::IDENTITY, &front_hit, |i| steered[i]);
+    assert!(
+        right_kick < -0.8,
+        "expected strong left kick, got {right_kick}"
+    );
+
+    // Left-side curb pushes the front wheel right (positive).
+    front_hit[0].push = -glam::Vec3::X;
+    let left_kick = super::curb_kick_for(glam::Quat::IDENTITY, &front_hit, |i| steered[i]);
+    assert!(
+        left_kick > 0.8,
+        "expected strong right kick, got {left_kick}"
+    );
+
+    // `wheel_force` applies the kick directionally.
+    let mut t = 0.0;
+    let f_right = super::FfInput {
         on: true,
-        kmh: 30.0,
-        wheel_bump: 0.3,
+        kmh: 3.0,
+        curb_kick: right_kick,
         dt: 0.016,
         ..Default::default()
-    });
-    assert!((ctl.ff_bump - 0.6).abs() < 1e-4, "got {}", ctl.ff_bump);
-    ctl.ff_impact = 0.0;
-    ctl.ff_fade = 0.0;
-    ctl.feedback(super::FfInput {
-        on: true,
-        kmh: 30.0,
-        wheel_bump: 0.8,
-        dt: 0.016,
-        ..Default::default()
-    });
-    assert_eq!(ctl.ff_bump, 0.0);
+    };
+    let force = super::wheel_force(&f_right, 0.0, 0.0, &mut t, 1.0, 0.0);
+    assert!(
+        force < -0.4,
+        "expected negative steering force, got {force}"
+    );
 }

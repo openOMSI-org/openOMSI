@@ -330,6 +330,47 @@ fn a_car_brakes_before_a_wall_rather_than_into_it() {
     assert_eq!(t.scenery_through.len(), 1);
 }
 
+/// A fence a map laid piece by piece across the way (13 pieces 2 m apart, #4035): the car
+/// stands `PATIENCE` seconds for the first and gives the whole run up with it, rather than
+/// standing as long again for every piece.
+#[test]
+fn a_car_gives_up_a_run_of_scenery_at_once() {
+    let f = Fixture::new();
+    let mut t = traffic(&f, turn(15.0));
+    let fence: Vec<_> = (0..13)
+        .map(|k| {
+            block(
+                DVec2::new(0.0, 100.0 + 2.0 * k as f64),
+                DVec2::new(3.0, 0.3),
+                0.0,
+            )
+        })
+        .collect();
+    with_scenery(&mut t, &fence);
+    let id = add_car(&mut t, &f, 0, 30.0, 0x31, Some(12.0));
+    let mut stood = 0.0f32;
+    for _ in 0..(40.0 / 0.02) as usize {
+        t.advance(0.02, None);
+        if car(&t, id).state.speed < 0.05 {
+            stood += 0.02;
+        }
+        if car(&t, id).vehicle.position.y > 130.0 {
+            break;
+        }
+    }
+    assert!(
+        car(&t, id).vehicle.position.y > 130.0,
+        "it is still at y = {:.1}, the fence ends at 124",
+        car(&t, id).vehicle.position.y
+    );
+    assert_eq!(t.scenery_through.len(), fence.len());
+    assert!(
+        stood < scenery::PATIENCE + 3.0,
+        "it stood {stood:.1} s: one wait for the whole fence is {:.0} s",
+        scenery::PATIENCE
+    );
+}
+
 /// A post standing 30 cm into the lane at its edge: the car is nudged round it within the
 /// lane and drives past without touching it or stopping, and back to the middle of the lane
 /// afterwards.
@@ -494,7 +535,11 @@ fn a_bus_does_not_stop_for_the_pole_of_its_own_stop() {
     let i = t.cars.iter().position(|c| c.id == id).unwrap();
     let seen = |t: &TrafficSim| -> Vec<i64> {
         let world = t.occluders.clone().unwrap();
-        let mut ids: Vec<i64> = t.scenery_near_way(i, &world).iter().map(|o| o.id).collect();
+        let mut ids: Vec<i64> = t
+            .scenery_near_way(i, &world, super::scenery::scenery_reach(&t.cars[i].state))
+            .iter()
+            .map(|o| o.id)
+            .collect();
         ids.sort_unstable();
         ids
     };
@@ -580,4 +625,63 @@ fn a_car_the_player_hits_stands_with_its_hazards_on_until_the_police_come() {
     );
     assert!(c.state.s > s + 1.0, "driving on");
     assert_eq!(t.take_fled(), 0);
+}
+
+/// A timetable route that steps from path 0 of a straight piece to path 1 of the next one,
+/// 3.75 m to the side and not linked (line 30 after Novostroyki on Chistogorsk, #3709): the
+/// route goes on along the next piece's path 0 and changes lane onto path 1 there. Stepped
+/// across at the joint, the body swerved before it and stood across the road for good.
+#[test]
+fn a_step_to_the_parallel_path_of_the_next_piece_is_a_lane_change() {
+    let f = Fixture::new();
+    let lane = |x: f64, y0: f64, y1: f64| {
+        LaneBuilder::polyline(
+            vec![DVec3::new(x, y0, 0.0), DVec3::new(x, y1, 0.0)],
+            LaneKind::Street,
+            3.5,
+        )
+    };
+    let net = Network {
+        lanes: vec![
+            lane(0.0, 0.0, 70.9),
+            lane(0.0, 70.9, 150.0),
+            lane(3.75, 0.0, 70.9),
+            lane(3.75, 70.9, 150.0),
+            lane(3.75, 150.0, 400.0),
+        ],
+        ..Default::default()
+    };
+    let mut t = traffic(&f, net);
+    let (route, _) = crate::timetable_run::bridge_gaps(&t.net, &[0, 3, 4]);
+    assert_eq!(
+        route,
+        vec![0, 1, 3, 4],
+        "on along path 0, then over to path 1"
+    );
+    let id = add_car(&mut t, &f, 0, 10.0, 0x31, Some(10.0));
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    t.cars[i].state.route = route;
+    t.cars[i].state.route_index = 0;
+    t.cars[i].state.planned_next = None;
+    t.cars[i].state.plan_next(&t.net);
+    let (mut worst, mut slowest) = (0.0f64, f32::MAX);
+    for _ in 0..(20.0 / 0.02) as usize {
+        t.advance(0.02, None);
+        let c = car(&t, id);
+        worst = worst.max(c.body.heading.abs().min((360.0 - c.body.heading).abs()));
+        slowest = slowest.min(c.state.speed);
+    }
+    let c = car(&t, id);
+    assert_eq!(
+        c.state.lane, 4,
+        "it drove on: lane {} s {:.1}",
+        c.state.lane, c.state.s
+    );
+    assert!(
+        (c.body.position.x - 3.75).abs() < 0.2,
+        "over in path 1: x = {:.2}",
+        c.body.position.x
+    );
+    assert!(worst < 12.0, "the body turned {worst:.1}° off the road");
+    assert!(slowest > 5.0, "it slowed to {slowest:.1} m/s");
 }

@@ -54,7 +54,6 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | `OMSI_GRAPHICS` | `vanilla`, `vanilla_plus` or `enhanced`; default: the setting | Use another renderer for this run. |
 | `OMSI_ENHANCED` | flag | Enhanced graphics for this run. |
 | `OMSI_ENHANCED_PLUS` | flag | Enhanced+ (ray traced) graphics for this run. |
-| `OMSI_MX` | `on`/`1`/`true` or `off`/`0`/`false`; default: the setting | mX Graphics for this run, over the `mx_graphics` setting. On starts the game on mX, off on wgpu. |
 | `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
@@ -140,6 +139,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_IGNORE_TRANSPORT` | flag | Run a vehicle on a map built for other transport modes (the log still says so). |
 | `OMSI_TRAFFIC_ALL_GROUPS` | flag | Let restricted AI groups (aircraft, depot fleets) drive everywhere. |
 | `OMSI_TRACKIR_NATIVE` | `0`; default on | `0` turns the native TrackIR interface off. |
+| `OMSI_VARIABLE_SEASONS` | flag | By date: let each plant change its seasonal texture on its own day in the 15 days before or after the map's `[addseason]` date, instead of all plants on that date. The date's look still prevails; a season chosen with `--season` is unchanged. |
 | `OMSI_TOBII_DLL` | path | The Tobii Stream Engine DLL to load instead of the one from Tobii Experience. |
 
 ## Content, folders and plugins
@@ -156,6 +156,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_TOMORROW_KEY_FILE` | file; default `settings/tomorrow-api-key.txt` | Private text file holding your Tomorrow.io API key. |
 | `OMSI_TOMORROW_CACHE_DIR` | folder; default `settings/weather-cache` | Private cache of Tomorrow.io answers and the shared request budget. |
 | `OMSI_NO_PLUGINS` | flag | No plugins loaded. |
+| `OMSI_PLUGIN_FULL_ACCESS_DEV` | plugin names, separated by commas | Give these plugins full access without asking, for a developer's own plugins while they work on them (see [PLUGINS.md](PLUGINS.md)). The game logs a warning for each. Never for plugins you did not write. |
 | `OMSI_PLUGIN_HOST32` | path; default: beside the game | Path of `omsi-plugin-host32.exe`, which runs 32-bit OMSI plugins. |
 | `OMSI_PLUGIN_PROCESS_ALLOW` | path of a JSON manifest | Pre-approve plugin helper programs: the manifest binds plugin content and helpers in its folder to SHA-256 hashes. Otherwise the game asks the player. Any change revokes the approval; packages must declare `process`. Approved programs run with the game's account permissions. |
 | `OMSI_WINE` | path; default: found on the PATH | The Wine program used to run Windows plugins. |
@@ -181,6 +182,7 @@ LAN play and the services the game talks to. See [Playing together](MULTIPLAYER.
 | `OMSI_NO_PRESENCE` | flag | No presence ("playing now") service. |
 | `OMSI_PRESENCE_URL` | URL; default: built-in | Base URL of the presence ("playing now") service. |
 | `OMSI_NO_UPDATE` | flag | No update check. |
+| `OMSI_UPDATE_KEY` | text | With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh). |
 | `OMSI_UPDATE_URL` | URL or `file:///...json`; default: built-in | Another release description for the update check. |
 | `OMSI_HEALTH_URL` | URL or `file:///...json`; default: built-in | Another list of broken releases for the start guard, instead of `release/health.json` on GitHub. |
 
@@ -292,6 +294,7 @@ files, or show a debug view.
 | `OMSI_FRAME_ORDER` | flag | Log the window's frame and the offscreen run's step as their ordered stages (phase, what each reads and writes, its profile key), once at start. |
 | `OMSI_GROUND_LANES` | flag | Along every street lane, every metre, how far the ground lies over or under the lane. |
 | `OMSI_LIST_ALIGNED` | flag | Log the splines aligned to the terrain. |
+| `OMSI_STEAM_TRACE` | flag | Print the packets of the Steam connection to stderr (the launcher's OMSI 2 download from your Steam account). |
 | `OMSI_TRACE_VARS` | text | a,b,$c: the listed variables every half second of the run. |
 | `OMSI_WATCH_VARS` | text | a,b: log every change of these variables of the player's bus. |
 | `OMSI_WHEEL_TRACE` | flag | Log the deepest a drawn tyre goes into the road, once a second. |
@@ -474,11 +477,11 @@ that `key V` opened).
 | `OMSI_BRIDGE_ONLY` | flag | LAN: forget our own addresses so that only what the rendezvous bridge reports is tried. |
 | `OMSI_CLOUDFLARED_OWN` | flag | LAN tunnel: only the game's own downloaded cloudflared, to test the download. |
 | `OMSI_APPLE_EXIT_AFTER` | number | iPhone/iPad: the session ends by itself after this many seconds (checks the way back to the Swift launcher without a person). |
-| `OMSI_MX_SOFTWARE` | flag | Let mX Graphics draw on a software renderer (WARP, llvmpipe) on a computer; without it a computer where only one opens starts again on wgpu. |
 | `OMSI_GPU_LIMITS` | `default` or `downlevel` | Request only the WebGPU default (or downlevel) limits. Set by the `small_chip` test. |
 | `OMSI_FAKE_GPU_ERROR` | `open`, `open-panic`, `pipeline`, `lost-build`, `build`, `lost`, `frame` or `mesh` | Simulate this GPU error. Only in builds with the renderer's `test-hooks` feature (on by default). |
 | `OMSI_GUARD_FORCE` | flag | The start guard also watches a development build (one run from a cargo target folder). |
 | `OMSI_GUARD_TEST_BREAK` | flag | With it, a file guard-test-break beside the program (panic, exit, hang or nothing) breaks this start before its first frames on purpose (scripts/guard-e2e.sh). |
+| `OMSI_GUARD_DIALOG_ANSWER` | text | With OMSI_GUARD_DIALOG_FILE: yes answers the start guard's questions with Yes (scripts/guard-e2e.sh). |
 | `OMSI_GUARD_DIALOG_FILE` | text | The start guard writes the messages it would show the player into this file instead (scripts/guard-e2e.sh). |
 | `OMSI_UI_PREVIEW` | default `target/ui-preview.png` | Plugin UI preview test: the picture's path. |
 
@@ -543,7 +546,6 @@ comparing the two.
 | `OMSI_NO_GROUND_PASS` | flag | The terrain's paint layers lit one by one again, not laid into one albedo picture first (A/B). |
 | `OMSI_NO_GROUND_SPLINE_BATCHING` | flag | No batching of ground splines. |
 | `OMSI_NO_LAMP_SIGHT` | flag | Enhanced by night: every lamp near the line of sight dazzles, hidden or not. |
-| `OMSI_NO_LEAN` | flag | Enhanced main pass: draw every material with the full scene pipelines, not the lean ones of plain materials on a dry frame. |
 | `OMSI_NO_LIGHT_MAP` | flag | No night light maps on the tiles (A/B). |
 | `OMSI_NO_MATERIAL_SPLINE_BATCHING` | flag | No batching of splines by material. |
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
@@ -580,6 +582,7 @@ comparing the two.
 | --- | --- | --- |
 | `OMSI_AI_MODEL_LOCK` | flag | AI cars steer no further than their model's own steering lock (no 60 degree allowance for tight turns). |
 | `OMSI_AI_WAY_ONLY` | flag | AI vehicles stand on their way with the plain ground sampler, as before (A/B). |
+| `OMSI_AI_YIELD_OUT_CHANGE` | flag | AI cars change to a free neighbouring lane at once when the player's bus indicates out of a stop; off: they stop and let it out (A/B). |
 | `OMSI_CROSSING_DEFORM` | flag | Apply the crossings' ground deformation again (A/B; Omsi.exe does not). |
 | `OMSI_DEBUG_RAIL` | flag | Log a rail vehicle's speed, requested drive and brake, and adhesion, twice a second. |
 | `OMSI_HEIGHTPROFILE_GROUND` | flag | The wheels stand on the splines' [heightprofile]s again (A/B). |

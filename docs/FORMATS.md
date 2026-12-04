@@ -148,6 +148,7 @@ Other openOMSI map files (`openomsi_weather.cfg`, `openomsi_climate.cfg`, `openo
 | `[mapcam]` | Start camera of the editor |
 | `[standarddepot]`, `[moneysystem]`, `[ticketpack]` | Default depot, currency and ticket files |
 | `[repair_time_min]`, `[years]`, `[realyearoffset]` | Repair time, year range, year offset |
+| `[pax_late_tolerance_min] minutes` | How late a bus may be before boarders complain; overrides the player's setting, 0 off |
 | `[backgroundimage]` | Editor background picture |
 | `[groundtex]` | A ground texture (below) |
 | `[addseason] kind start end` | Season by day of year (see [Seasons](#seasons)) |
@@ -531,6 +532,7 @@ asphalt.bmp
 | --- | --- |
 | `[length]` | Segment length |
 | `[texture]`, `[matl_alpha]` | A texture of the profile, and its alpha mode |
+| `[wet]` | The last texture is a sealed road surface: it keeps rain reflections even without a `[path]` (openOMSI) |
 | `[scaleTexByLength]`, `[patchwork_chain]` | Texture mapping |
 | `[heightprofile]` | Height profile the wheels may stand on |
 | `[profile]`, `[profilepnt] x z u v` | Cross-section points (extruded as they are) |
@@ -895,7 +897,8 @@ The SD200's roller sets `Rollband_Tex_V` from the depot and terminus strings, so
 
 - `[matl_glow] <texture> <value>` makes the slot its own light. The texture is a greyscale mask
   (white full, black none); the light is the material's own colour. `value` is a brightness on
-  the scale of the **Led glow** setting (`6` matches its default). Only Enhanced draws it. It
+  the scale of the **Led glow** setting (`6` matches its default). Enhanced draws it in HDR;
+  Vanilla and Vanilla+ add it as a light map, full from `6` up. It
   uses the light map's slot, so a slot with a `[matl_lightmap]` keeps that and has no glow. The
   last `[matl_glow]` of a slot counts.
 - `[led_glow_effect] <value>` (0..1) is how much of the **Led glow** setting the slot's dots burn
@@ -903,13 +906,14 @@ The SD200's roller sets `Rollband_Tex_V` from the depot and terminus strings, so
   under an all-white light map is taken for an LED panel.
 - `[matl_basecolor]` (three lines, sRGB 0..1), `[matl_metallic]`, `[matl_roughness]`,
   `[matl_normal_strength]` and `[matl_occlusion_strength]` (one line each) are PBR factors: the
-  value itself without a map, the map's value scaled with one. Only Enhanced draws them. See
+  value itself without a map, the map's value scaled with one. Only Enhanced draws them, except
+  the base colour, which every mode takes. See
   [PBR materials](PBR.md#factors-without-textures).
 - `[matl_emissive]` (r, g, b, strength, optional variable), `[matl_emissive_nits]`,
   `[matl_emissive_kelvin]` (temperature, optional variable or `filament`),
   `[matl_emissive_texture]` and `[matl_emissive_fade]` (seconds up, optional seconds down) make
-  the slot its own light in HDR, which the scripts can switch, dim and tint. Only Enhanced draws
-  it. See [Emissive materials](PBR.md#emissive-materials).
+  the slot its own light in HDR, which the scripts can switch, dim and tint. Enhanced draws it in
+  HDR; Vanilla and Vanilla+ add it as a light map, held at white. See [Emissive materials](PBR.md#emissive-materials).
 
 ### Smoke particles
 
@@ -1053,7 +1057,7 @@ A `[mesh]` may also name a **glTF 2.0** (`.gltf` with its `.bin`, or `.glb`), **
 ASCII) or **Wavefront OBJ** (with its `.mtl`) file. These are right-handed with y up; openOMSI
 turns z round, so a model built in Blender with the front along +y comes in facing the way it
 faced in the modeller. glTF and FBX bring their colour textures (as files or packed), skins and
-morph targets; OBJ brings `Kd`, `d`/`Tr` and `map_Kd`. See [Tutorial 5: your own models](MAPPER_MODELS.md).
+morph targets; OBJ brings `Kd`, `d`/`Tr` and `map_Kd`.
 
 ## Scripts (.osc)
 
@@ -1132,9 +1136,8 @@ A `$` word that is not a string operator compiles to nothing, silently (a lone `
   script files too (the Opel Manta's `antrieb_frame` into `calc_eng_M`), through the words
   before the next file's first header, at the same macro depth.
 - Block words are case-sensitive: `{End}` is not `{end}`.
-- A `(M.L.name)` finds only a macro defined **below** it, in the script files taken in their
-  listed order (Omsi.exe builds the word stream from its end). A macro defined above its call,
-  or the macro itself, is `macroinvalid`, and the call does nothing.
+- A `(M.L.name)` resolves a macro regardless of its definition order. An unknown macro
+  produces `macroinvalid`, and the call does nothing.
 - `{if}` ... `{else}` ... `{endif}` tests `st[0] != 0` and does **not** pop it. The stock
   scripts depend on it (`(L.L.bremse_feststell) {if} ! (S.L.bremse_feststell)`).
 - A reached `{else}` jumps to the next `{endif}`, even when a stray `{endif}` already closed its
@@ -1204,6 +1207,7 @@ are in [PBR materials](PBR.md).
 | --- | --- |
 | `[terrainmapping]` | Map the texture in world coordinates |
 | `[moisture]` | The surface darkens when it rains |
+| `[wet]` | The surface holds a rain film without `[moisture]`, even with no `[path]` or when painted on the terrain (openOMSI); a painted layer's brush mask weights that film, while `[moisture]` paint keeps its old one; soil, grass and gravel still soak it up |
 | `[puddles]` | The surface collects puddles |
 | `[surface] n` | Material: 0 asphalt, 1 concrete, 2 cobblestone, 3 dirt, 4 grass, 5 gravel, 6 snow, 7 deep snow. Scripts read it as `Axle_SurfaceID_` |
 

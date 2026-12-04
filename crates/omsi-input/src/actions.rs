@@ -61,6 +61,7 @@ pub fn bus_uses_action(
         n.as_str(),
         "blinker_left_toggle"
             | "blinker_right_toggle"
+            | "clear_window_snow"
             | "ticket_give"
             | "change_give"
             | "change_take"
@@ -125,6 +126,19 @@ pub fn is_pause_key(
         });
     }
     chord == 0 && is_pause_fallback(game_keys, code, own_keys)
+}
+
+/// True when `code` can fall back to built-in Num0 cruise control. The launcher adds an
+/// unbound `cruise_control` entry for the player to edit; only one with a key of its own wins
+/// over the fallback (#4344).
+pub fn is_cruise_fallback(
+    game_keys: &[omsi_content::KeyBinding],
+    code: winit::keyboard::KeyCode,
+) -> bool {
+    code == winit::keyboard::KeyCode::Numpad0
+        && !game_keys
+            .iter()
+            .any(|b| b.action.eq_ignore_ascii_case("cruise_control") && b.scan_code != 0)
 }
 
 /// True when `code` can fall back to built-in `P` pause (no `sim_pause` entry in `game_keys`).
@@ -266,5 +280,32 @@ mod tests {
         assert!(!is_pause_fallback(&rebound, KeyCode::KeyP, &none));
         assert!(!is_pause_fallback(&unbound, KeyCode::KeyP, &none));
         assert!(!is_pause_fallback(&[], KeyCode::KeyP, &own));
+    }
+
+    /// Num0 works until the player gives cruise control a key of its own; then only that key
+    /// toggles it (#4344). The unbound entry the launcher adds for editing is not such a key.
+    #[test]
+    fn the_cruise_control_fallback_yields_to_a_players_key() {
+        let unbound = vec![omsi_content::KeyBinding {
+            action: "cruise_control".into(),
+            scan_code: 0,
+            modifier: 0,
+        }];
+        assert!(is_cruise_fallback(&[], winit::keyboard::KeyCode::Numpad0));
+        assert!(is_cruise_fallback(
+            &unbound,
+            winit::keyboard::KeyCode::Numpad0
+        ));
+        assert!(!is_cruise_fallback(&[], winit::keyboard::KeyCode::KeyC));
+        let bound = vec![omsi_content::KeyBinding {
+            action: "CRUISE_CONTROL".into(),
+            scan_code: 44,
+            modifier: 0,
+        }];
+        assert!(!is_cruise_fallback(
+            &bound,
+            winit::keyboard::KeyCode::Numpad0
+        ));
+        assert!(!is_cruise_fallback(&bound, winit::keyboard::KeyCode::KeyC));
     }
 }

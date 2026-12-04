@@ -127,6 +127,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "led_glow" => (0..16).map(|v| v as f32).collect(),
         "night_brightness" => (0..=12).map(|v| v as f32 * 0.25).collect(),
         "fsr_sharpness" | "dlss_sharpness" => (0..=20).map(|v| v as f32 * 0.05).collect(),
+        "driving_motion_blur_intensity" => (0..=20).map(|v| v as f32 * 0.05).collect(),
         "reflections" => (0..=20).map(|v| v as f32 / 20.0).collect(),
         "road_glare" | "traffic_headlights" => (0..=40).map(|v| v as f32 * 0.05).collect(),
         "led_mips" => (0..=80).map(|v| v as f32 * 0.05).collect(),
@@ -221,7 +222,7 @@ pub(super) fn cloud_index(kind: &str) -> Option<usize> {
 pub(super) fn custom_state(app: &App) -> crate::weather_setup::CustomWeather {
     if let Some(mut c) = crate::weather_setup::custom_weather(app.args.weather.as_deref()) {
         // Wetness keeps evolving while driving; never restore an old serialized value just
-        // because another custom field (brightness, humidity, etc.) was edited.
+        // because another custom field (humidity, etc.) was edited.
         c.road_wetness = app.session.wetness;
         return c;
     }

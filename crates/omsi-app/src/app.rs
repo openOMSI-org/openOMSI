@@ -826,7 +826,7 @@ impl App {
                     }
                     // Until owner handoff is validated, connections are single-player only.
                     let transfers = self.args.passenger_connections_allowed(self.net.lan.is_some());
-                    h.apply_settings(&self.settings, transfers);
+                    h.apply_settings(&self.settings, transfers, Some(&w.global));
                     if let Some(p) = self.player.as_mut() {
                         h.set_cabin(&mut p.vehicle);
                         h.ticket_key = ticket_key_name(&self.args.root, &p.bindings);
@@ -1458,16 +1458,19 @@ pub(crate) fn streaming(cx: StreamingCx) {
                 .values()
                 .map(|r| r.vehicle().position),
         );
-        // (and around those on foot, who may be far from any bus)
-        centers.extend(
-            cx.net
-                .lan
-                .iter()
-                .flat_map(|l| l.peers())
-                .filter(|p| p.has_pose && p.pose.walker.is_some())
-                .filter_map(|p| p.pose.whereabouts())
-                .map(|(at, _)| DVec3::from_array(at)),
-        );
+        if let Some(lan) = cx.net.lan.as_ref() {
+            // A conductor or walker may be far from the vehicle they left parked.
+            centers.extend(
+                lan.peers()
+                    .filter(|p| p.has_pose && p.pose.walker.is_some())
+                    .filter_map(|p| {
+                        crate::lan_world::peer_streaming_center(
+                            &p.pose,
+                            cx.net.remotes.remotes.contains_key(&p.pose.id),
+                        )
+                    }),
+            );
+        }
     }
     let (Some(streamer), Some(w), Some(r), Some(scene)) = (
         cx.gfx.gfx.streamer.as_mut(),

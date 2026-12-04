@@ -2,8 +2,9 @@ import { html, render } from '../ui/vendor/preact-htm.js';
 import { hostLaunchStaysOnDrive } from './drive-mode-check.js';
 import { Tours } from '../ui/js/pages/drive-duty.js';
 import { BusPicker } from '../ui/js/pages/bus-picker.js';
+import { continueIsPrimary } from '../ui/js/pages/drive-classic.js';
 import { S, set, remember } from '../ui/js/store.js';
-import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
+import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, CHOICE_DEFAULTS, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
 
 const OPTIONS = {
   Map: () => one('.page-drive .map-row'),
@@ -473,6 +474,68 @@ async function serverOnlyBusPicker() {
   return issues;
 }
 
+/** Render the phone's Drive page and check the primary action for each saved-situation state. */
+async function mobileContinuePrimary() {
+  const issues = [];
+  const { MobileApp } = await import('../ui/js/mobile/mobile.js');
+  const saved = { choice: S.choice, situations: S.situations, page: S.page, poll: S.poll, maps: S.maps, vehicles: S.vehicles, driveBeforeJoin: S.driveBeforeJoin };
+  const root = document.createElement('div');
+  document.body.append(root);
+  const phone = document.documentElement.classList.contains('phone');
+  document.documentElement.classList.add('phone');
+  root.style.height = '600px';
+  const slot = { name: 'Quicksave', file: 'q', saved: 1, slot: true };
+  const last = { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false };
+  const cases = [
+    { name: 'no saves', situations: [], primary: 'Start', rows: [] },
+    { name: 'slot-only save', situations: [slot], primary: 'Start', rows: ['Quicksave'] },
+    { name: 'Last situation', situations: [slot, last], primary: 'Continue', rows: ['Quicksave', 'Last situation'] },
+    { name: 'joined server', joined: true, situations: [last], primary: 'Join and drive', rows: [] },
+  ];
+  try {
+    for (const c of cases) {
+      set({
+        page: 'drive',
+        choice: { ...CHOICE_DEFAULTS, lan_mode: c.joined ? 'join' : 'off', lan_addr: c.joined ? 'example.test' : '', lan_server: c.joined ? { asked: true } : null, map: 'maps/Test/global.cfg', bus: 'vehicles/Test.bus', paint: '' },
+        situations: c.situations,
+        poll: { instances: [], jobs: [] },
+        maps: [], vehicles: [],
+      });
+      render(html`<${MobileApp} />`, root);
+      await settle(80);
+      const buttons = [...root.querySelectorAll('.m-go .m-start')];
+      const action = (re) => buttons.find((b) => re.test(b.textContent.replace(/\s+/g, ' ').trim()));
+      const cont = action(/^Continue$/);
+      const start = action(/^(Join and drive|Host and drive|Start driving|Start the duty)$/);
+      if (!start) issues.push(`mobile ${c.name}: no Start action is rendered`);
+      if (c.joined) {
+        if (cont) issues.push('mobile joined server: Continue must not be offered');
+      } else {
+        // Continue only exists when there is a saved situation to resume.
+        if (c.situations.length > 0 && !cont) issues.push(`mobile ${c.name}: no Continue action is rendered`);
+        if (c.primary === 'Continue' && !start) issues.push('mobile Last situation: Start must stay available with Continue');
+      }
+      const primary = buttons.find((b) => !b.classList.contains('secondary'));
+      const wanted = c.primary === 'Continue' ? cont : start;
+      if (!primary || primary !== wanted) issues.push(`mobile ${c.name}: ${c.primary} must be the primary action`);
+      if (c.name === 'no saves' && cont) issues.push('mobile no saves: Continue must not be offered');
+      const rows = [...root.querySelectorAll('.m-list .m-row-label')].map((x) => x.textContent.trim().split('\n')[0]);
+      for (const name of c.rows) if (!rows.includes(name)) issues.push(`mobile ${c.name}: save row ${name} is missing`);
+      render(null, root);
+      await settle(30);
+    }
+  } catch (e) {
+    issues.push(`mobile primary action check: ${e.message}`);
+  } finally {
+    render(null, root);
+    root.remove();
+    document.documentElement.classList.toggle('phone', phone);
+    root.style.height = '';
+    set(saved);
+  }
+  return issues;
+}
+
 export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
   const report = {};
   for (const theme of themes) for (const layout of layouts) {
@@ -500,6 +563,16 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
   report['duplicate tour numbers'] = await duplicateTourNumbers();
   report['duty date'] = await dateOutsideTheMapsYears();
   report['transport modes'] = transportModes();
+  const primaryCases = [
+    [[], false],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }], false],
+    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+  ];
+  report['continue is primary for an active duty'] = primaryCases
+    .filter(([list, want]) => continueIsPrimary(list) !== want)
+    .map(([list]) => `unexpected primary state for ${list.map((x) => x.name).join(', ') || 'no saves'}`);
+  report['mobile continue and start'] = await mobileContinuePrimary();
   report['server-only bus picker'] = await serverOnlyBusPicker();
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }

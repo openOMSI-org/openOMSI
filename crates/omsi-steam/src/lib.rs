@@ -1,0 +1,268 @@
+//! OMSI 2 from the player's own Steam account.
+//!
+//! Native authentication and content downloads are suspended pending Valve authorization.
+//!
+//! The launcher shows a QR code, the player scans it with the Steam mobile app and approves,
+//! and the OMSI 2 they own (the base game and the DLC on their account) is downloaded from
+//! Steam's content servers into the openOMSI content folder. It is what Steam itself does
+//! for the Windows client, done natively: no Steam client, no Windows, no password typed
+//! into openOMSI.
+//!
+//! The steps, each in its own module:
+//!
+//! 1. [`cm`] - a WebSocket to a Steam connection manager.
+//! 2. [`auth`] - the QR sign-in (`Authentication.BeginAuthSessionViaQR`), then a logon with
+//!    the refresh token it gives (kept for the next time).
+//! 3. [`apps`] - the account's licences, the apps and depots in them (PICS), the depots of
+//!    OMSI 2 and its DLC, their keys and the manifest request codes.
+//! 4. [`download`] - the manifests and chunks from the content servers, decrypted with the
+//!    depot keys and written into the folder; what is already there is checked, not fetched.
+//!
+//! Nothing is sent anywhere but Valve's own servers.
+
+pub mod apps;
+pub mod auth;
+pub mod cm;
+pub mod content;
+pub mod download;
+pub mod kv;
+pub mod proto;
+
+pub use apps::Depot;
+pub use auth::{Account, Poll, QrLogin};
+pub use cm::Cm;
+pub use download::{Cdn, DepotJob, Progress, Report};
+
+use anyhow::{Result, bail};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::time::{Duration, Instant};
+
+/// OMSI 2's Steam app.
+pub const OMSI2_APP: u32 = 252530;
+
+/// Change only after the project has obtained the required Valve authorization.
+/// No launcher setting, environment variable or build feature bypasses this hold.
+pub const CONTENT_DOWNLOADS_ENABLED: bool = false;
+pub const CONTENT_DOWNLOADS_DISABLED_REASON: &str = "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.";
+
+/// Reject native Steam network activity before opening a connection or starting a job.
+pub fn ensure_content_downloads_enabled() -> Result<()> {
+    if !CONTENT_DOWNLOADS_ENABLED {
+        bail!(CONTENT_DOWNLOADS_DISABLED_REASON);
+    }
+    Ok(())
+}
+
+/// What to download by default: every owned depot that is not a language depot, and the
+/// language depots of `language` (Steam's names: "english", "german", ...).
+pub fn default_selection(depots: &[Depot], language: &str) -> Vec<Depot> {
+    depots
+        .iter()
+        .filter(|d| {
+            d.owned
+                && d.language
+                    .as_deref()
+                    .is_none_or(|l| l.eq_ignore_ascii_case(language))
+        })
+        .cloned()
+        .collect()
+}
+
+/// What to download: the owned depots of the base game and of the DLC in `dlc`, every
+/// non-language depot and the language depots of `language`.
+pub fn selection(depots: &[Depot], language: &str, dlc: &[u32]) -> Vec<Depot> {
+    default_selection(depots, language)
+        .into_iter()
+        .filter(|d| d.dlc_app.is_none_or(|a| dlc.contains(&a)))
+        .collect()
+}
+
+/// What happens during a QR sign-in, for whoever shows it.
+pub enum LoginEvent<'a> {
+    /// A code to show (the first, or a new one that replaces the one shown: Steam only
+    /// takes the newest).
+    Code(&'a str),
+    /// The Steam app has scanned the code and asks the player to approve.
+    Scanned,
+}
+
+/// The whole QR sign-in: shows codes through `on` until the player approves in the Steam
+/// app, for up to 15 minutes or until `cancel` is set.
+///
+/// Steam drops a connection that is not logged on after a minute, but the sign-in lives on
+/// its side: a new connection asks about the same one. Only an expired sign-in takes a new
+/// code.
+pub fn qr_login(
+    device: &str,
+    cancel: &AtomicBool,
+    mut on: impl FnMut(LoginEvent),
+) -> Result<Account> {
+    let started = Instant::now();
+    let too_long = || started.elapsed() > Duration::from_secs(15 * 60);
+    'outer: loop {
+        if too_long() {
+            bail!("no sign-in in 15 minutes");
+        }
+        let mut cm = Cm::connect()?;
+        let mut qr = auth::begin_qr(&mut cm, device)?;
+        on(LoginEvent::Code(&qr.url));
+        let mut scanned = false;
+        loop {
+            if cancel.load(Ordering::Relaxed) {
+                cm.close();
+                bail!("the sign-in was cancelled");
+            }
+            if too_long() {
+                bail!("no sign-in in 15 minutes");
+            }
+            // (the wait in short steps, so a cancel is heard soon)
+            let wait_until = Instant::now() + qr.interval;
+            let mut waited = Ok(());
+            while waited.is_ok() && Instant::now() < wait_until && !cancel.load(Ordering::Relaxed) {
+                waited = cm.idle(
+                    wait_until
+                        .saturating_duration_since(Instant::now())
+                        .min(Duration::from_secs(1)),
+                );
+            }
+            let mut step = waited.and_then(|_| auth::poll(&mut cm, &mut qr));
+            if let Err(e) = &step
+                && e.downcast_ref::<cm::Disconnected>().is_some()
+            {
+                cm = Cm::connect()?;
+                step = auth::poll(&mut cm, &mut qr);
+            }
+            match step {
+                Ok(Poll::Waiting(true)) if !scanned => on(LoginEvent::Code(&qr.url)),
+                Ok(Poll::Waiting(_)) => {}
+                Ok(Poll::Scanned) => {
+                    if !scanned {
+                        on(LoginEvent::Scanned);
+                    }
+                    scanned = true;
+                }
+                Ok(Poll::Done(a)) => {
+                    cm.close();
+                    return Ok(a);
+                }
+                // an expired code: a new one
+                Err(_) => continue 'outer,
+            }
+        }
+    }
+}
+
+/// A QR code as an SVG picture (black on white, with its quiet zone).
+pub fn qr_svg(text: &str) -> Result<String> {
+    let qr = qrcodegen::QrCode::encode_text(text, qrcodegen::QrCodeEcc::Medium)
+        .map_err(|e| anyhow::anyhow!("{e:?}"))?;
+    let n = qr.size();
+    let mut out = format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"-4 -4 {0} {0}\" shape-rendering=\"crispEdges\"><rect x=\"-4\" y=\"-4\" width=\"{0}\" height=\"{0}\" fill=\"#fff\"/><path fill=\"#000\" d=\"",
+        n + 8
+    );
+    for y in 0..n {
+        for x in 0..n {
+            if qr.get_module(x, y) {
+                out.push_str(&format!("M{x},{y}h1v1h-1z"));
+            }
+        }
+    }
+    out.push_str("\"/></svg>");
+    Ok(out)
+}
+
+/// A Steam `EResult` by name, for messages.
+pub fn eresult_name(r: i32) -> String {
+    let name = match r {
+        1 => "OK",
+        2 => "Fail",
+        3 => "NoConnection",
+        5 => "InvalidPassword",
+        6 => "LoggedInElsewhere",
+        8 => "InvalidParam",
+        9 => "FileNotFound",
+        10 => "Busy",
+        15 => "AccessDenied",
+        16 => "Timeout",
+        20 => "ServiceUnavailable",
+        26 => "Revoked",
+        27 => "Expired",
+        34 => "LogonSessionReplaced",
+        84 => "RateLimitExceeded",
+        _ => return format!("EResult {r}"),
+    };
+    format!("{name}, {r}")
+}
+
+/// A logged-on session: what the launcher holds between the sign-in and the download.
+pub struct Session {
+    pub cm: Cm,
+    pub owned: apps::Owned,
+}
+
+impl Session {
+    /// Logs on with a saved sign-in.
+    pub fn logon(account: &Account) -> Result<Self> {
+        let mut cm = Cm::connect()?;
+        auth::logon(&mut cm, account)?;
+        Self::after_logon(cm)
+    }
+
+    /// Logs on anonymously (public data and free depots only).
+    pub fn anonymous() -> Result<Self> {
+        let mut cm = Cm::connect()?;
+        auth::logon_anonymous(&mut cm)?;
+        // (no licence list comes for an anonymous logon: it has package 17906, Steam's one
+        // for anonymous downloads)
+        let owned = apps::owned(
+            &mut cm,
+            &[apps::License {
+                package_id: 17906,
+                access_token: 0,
+            }],
+        )?;
+        Ok(Self { cm, owned })
+    }
+
+    fn after_logon(mut cm: Cm) -> Result<Self> {
+        let licenses = apps::licenses(&mut cm)?;
+        let owned = apps::owned(&mut cm, &licenses)?;
+        Ok(Self { cm, owned })
+    }
+
+    /// The depots of an app and its DLC (owned or not, see `Depot::owned`).
+    pub fn depots(&mut self, app_id: u32) -> Result<Vec<Depot>> {
+        apps::depots(&mut self.cm, app_id, &self.owned)
+    }
+
+    /// Fetches the keys and manifests of the chosen depots and the list of content servers:
+    /// everything the download needs, which then runs without the connection.
+    pub fn prepare(&mut self, depots: &[Depot]) -> Result<(Cdn, Vec<DepotJob>)> {
+        let cdn = Cdn::new(download::content_servers(&mut self.cm)?);
+        let mut jobs = Vec::new();
+        for d in depots {
+            let key = apps::depot_key(&mut self.cm, d.app_id, d.depot_id)?;
+            let code = apps::manifest_request_code(&mut self.cm, d.app_id, d.depot_id, d.manifest)?;
+            let manifest = cdn.manifest(d.depot_id, d.manifest, code, &key)?;
+            jobs.push(DepotJob {
+                depot_id: d.depot_id,
+                manifest,
+                key,
+            });
+        }
+        Ok((cdn, jobs))
+    }
+}
+
+#[cfg(test)]
+mod suspension_tests {
+    #[test]
+    fn native_client_rejects_connections_before_network_io() {
+        let error = match super::Cm::connect() {
+            Ok(_) => panic!("suspended native client opened a connection"),
+            Err(error) => error,
+        };
+        assert_eq!(error.to_string(), super::CONTENT_DOWNLOADS_DISABLED_REASON);
+    }
+}

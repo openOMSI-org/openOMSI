@@ -77,9 +77,67 @@ impl Report {
 #[derive(Default)]
 struct Counts {
     meshes: usize,
+    triangles: usize,
     materials: usize,
     textures: usize,
     missing: usize,
+    heaviest_mesh: Option<(String, usize, usize)>,
+    most_materials_mesh: Option<(String, usize)>,
+    heaviest_texture: Option<(String, u64)>,
+    texture_files: HashSet<String>,
+}
+
+/// Keep the greatest of several meshes or texture files, the first one on a tie.
+fn note_max<T: Ord>(best: &mut Option<(String, T)>, file: String, value: T) {
+    match best {
+        Some((_, seen)) if value <= *seen => {}
+        _ => *best = Some((file, value)),
+    }
+}
+
+/// The `.o3d` with the most triangles; its material count is reported but does not decide a tie.
+fn note_mesh(
+    best: &mut Option<(String, usize, usize)>,
+    file: String,
+    triangles: usize,
+    materials: usize,
+) {
+    match best {
+        Some((_, seen_triangles, _)) if triangles <= *seen_triangles => {}
+        _ => *best = Some((file, triangles, materials)),
+    }
+}
+
+/// A texture `find_texture` found: its file size, counted once for the whole vehicle.
+fn note_texture(counts: &mut Counts, found: Option<PathBuf>) {
+    let Some(path) = found else { return };
+    if !counts
+        .texture_files
+        .insert(path.to_string_lossy().to_ascii_lowercase())
+    {
+        return;
+    }
+    let Some(bytes) = omsi_cfg::vfs::file_size(&path) else {
+        return;
+    };
+    note_max(&mut counts.heaviest_texture, name_of(&path), bytes);
+}
+
+/// The extra figures of a checked model: triangle count, heaviest `.o3d`, most materials and
+/// largest texture file. Additive: an older game binary does not emit these fields.
+fn add_asset_details(summary: &mut Value, counts: &Counts) {
+    summary["triangles"] = json!(counts.triangles);
+    summary["heaviest_mesh"] = counts.heaviest_mesh.as_ref().map_or(Value::Null, |(file, triangles, materials)| {
+        json!({"file": file, "triangles": triangles, "materials": materials})
+    });
+    summary["most_materials_mesh"] = counts.most_materials_mesh.as_ref().map_or(
+        Value::Null,
+        |(file, materials)| json!({"file": file, "materials": materials}),
+    );
+    summary["heaviest_texture"] = counts.heaviest_texture.as_ref().map_or(
+        Value::Null,
+        |(file, bytes)| json!({"file": file, "bytes": bytes}),
+    );
 }
 
 fn name_of(p: &Path) -> String {
@@ -114,14 +172,30 @@ fn check_textures(
 ) {
     let dirs = ty.texture_dirs(root);
     let dir_refs: Vec<&Path> = dirs.iter().map(PathBuf::as_path).collect();
+    // a `[CTCTexture]` slot gets its picture from a paint scheme, not from this file
+    let ctc: HashSet<String> = ty
+        .model
+        .ctc_textures
+        .iter()
+        .map(|(name, _)| name.trim().to_ascii_lowercase())
+        .collect();
     let mut seen = HashSet::new();
     counts.meshes += ty.meshes.len();
     for vm in &ty.meshes {
-        let file = vm
-            .file
-            .file_name()
-            .map(|f| f.to_string_lossy().to_string())
-            .unwrap_or_default();
+        let file = name_of(&vm.file);
+        let triangles = vm.data.indices.len() / 3;
+        counts.triangles += triangles;
+        note_mesh(
+            &mut counts.heaviest_mesh,
+            file.clone(),
+            triangles,
+            vm.materials.len(),
+        );
+        note_max(
+            &mut counts.most_materials_mesh,
+            file.clone(),
+            vm.materials.len(),
+        );
         for (slot, m) in vm.materials.iter().enumerate() {
             counts.materials += 1;
             let t = m.texture.trim();
@@ -137,24 +211,28 @@ fn check_textures(
                 o.use_text_texture.is_some()
                     || o.use_script_texture.is_some()
                     || o.freetex.is_some()
-            }) || ty.texchange(t).is_some();
+            }) || ty.texchange(t).is_some()
+                || ctc.contains(&t.to_ascii_lowercase());
             if generated {
                 continue;
             }
-            if omsi_texture::find_texture(t, &dir_refs).is_none() {
-                counts.missing += 1;
-                report.warn(
-                    "texture",
-                    format!("the texture {t} was not found (mesh {file})"),
-                    Some(format!(
-                        "looked in {} and it is not there",
-                        dirs.iter()
-                            .map(|d| d.display().to_string())
-                            .collect::<Vec<_>>()
-                            .join(", ")
-                    )),
-                    part,
-                );
+            match omsi_texture::find_texture(t, &dir_refs) {
+                Some(found) => note_texture(counts, Some(found)),
+                None => {
+                    counts.missing += 1;
+                    report.warn(
+                        "texture",
+                        format!("the texture {t} was not found (mesh {file})"),
+                        Some(format!(
+                            "looked in {} and it is not there",
+                            dirs.iter()
+                                .map(|d| d.display().to_string())
+                                .collect::<Vec<_>>()
+                                .join(", ")
+                        )),
+                        part,
+                    );
+                }
             }
         }
     }
@@ -212,7 +290,7 @@ fn check_vehicle(root: &Path, bus: &Path, report: &Report) -> (bool, Value) {
                     }
                 }
             }
-            let summary = json!({
+            let mut summary = json!({
                 "kind": "vehicle",
                 "name": name,
                 "parts": parts,
@@ -223,6 +301,7 @@ fn check_vehicle(root: &Path, bus: &Path, report: &Report) -> (bool, Value) {
                 "paint_schemes": schemes,
                 "variables": vars,
             });
+            add_asset_details(&mut summary, &counts);
             (true, summary)
         }
         Err(e) => {
@@ -294,6 +373,16 @@ fn check_model(
         match omsi_o3d::load_mesh(&path) {
             Ok(m) => {
                 counts.meshes += 1;
+                let file = md.file.trim().to_string();
+                let triangles = m.triangles.len();
+                counts.triangles += triangles;
+                note_mesh(
+                    &mut counts.heaviest_mesh,
+                    file.clone(),
+                    triangles,
+                    m.materials.len(),
+                );
+                note_max(&mut counts.most_materials_mesh, file, m.materials.len());
                 for mat in &m.materials {
                     counts.materials += 1;
                     let t = mat.texture.trim();
@@ -304,20 +393,23 @@ fn check_model(
                     {
                         continue;
                     }
-                    if omsi_texture::find_texture(t, &dir_refs).is_none() {
-                        counts.missing += 1;
-                        report.warn(
-                            "texture",
-                            format!("the texture {t} was not found (mesh {})", md.file.trim()),
-                            Some(format!(
-                                "looked in {} and it is not there",
-                                dirs.iter()
-                                    .map(|d| d.display().to_string())
-                                    .collect::<Vec<_>>()
-                                    .join(", ")
-                            )),
-                            part,
-                        );
+                    match omsi_texture::find_texture(t, &dir_refs) {
+                        Some(found) => note_texture(counts, Some(found)),
+                        None => {
+                            counts.missing += 1;
+                            report.warn(
+                                "texture",
+                                format!("the texture {t} was not found (mesh {})", md.file.trim()),
+                                Some(format!(
+                                    "looked in {} and it is not there",
+                                    dirs.iter()
+                                        .map(|d| d.display().to_string())
+                                        .collect::<Vec<_>>()
+                                        .join(", ")
+                                )),
+                                part,
+                            );
+                        }
                     }
                 }
             }
@@ -415,19 +507,18 @@ fn check_object(root: &Path, path: &Path, report: &Report) -> (bool, Value) {
             );
         }
     }
-    (
-        true,
-        json!({
-            "kind": "object",
-            "name": sco.friendly_name,
-            "meshes": counts.meshes,
-            "materials": counts.materials,
-            "textures": counts.textures,
-            "textures_missing": counts.missing,
-            "variables": vars,
-            "paths": sco.paths.len(),
-        }),
-    )
+    let mut summary = json!({
+        "kind": "object",
+        "name": sco.friendly_name,
+        "meshes": counts.meshes,
+        "materials": counts.materials,
+        "textures": counts.textures,
+        "textures_missing": counts.missing,
+        "variables": vars,
+        "paths": sco.paths.len(),
+    });
+    add_asset_details(&mut summary, &counts);
+    (true, summary)
 }
 
 /// A spline: the .sli and the textures of its profiles.
@@ -519,10 +610,9 @@ fn check_human(root: &Path, path: &Path, report: &Report) -> (bool, Value) {
             ),
         }
     }
-    (
-        true,
-        json!({"kind": "human", "meshes": counts.meshes, "textures": counts.textures, "textures_missing": counts.missing, "height": h.height}),
-    )
+    let mut summary = json!({"kind": "human", "meshes": counts.meshes, "textures": counts.textures, "textures_missing": counts.missing, "height": h.height});
+    add_asset_details(&mut summary, &counts);
+    (true, summary)
 }
 
 /// A weather file.
@@ -543,10 +633,21 @@ fn check_mesh(path: &Path, report: &Report) -> (bool, Value) {
     let part = name_of(path);
     set_part(&part);
     match omsi_o3d::load_mesh(path) {
-        Ok(m) => (
-            true,
-            json!({"kind": "mesh", "materials": m.materials.len(), "vertices": m.vertices.len()}),
-        ),
+        Ok(m) => {
+            let mut counts = Counts::default();
+            let file = name_of(path);
+            counts.triangles = m.triangles.len();
+            note_mesh(
+                &mut counts.heaviest_mesh,
+                file.clone(),
+                counts.triangles,
+                m.materials.len(),
+            );
+            note_max(&mut counts.most_materials_mesh, file, m.materials.len());
+            let mut summary = json!({"kind": "mesh", "materials": m.materials.len(), "vertices": m.vertices.len()});
+            add_asset_details(&mut summary, &counts);
+            (true, summary)
+        }
         Err(e) => {
             report.error("mesh", format!("{e}"), &part);
             (false, json!({"kind": "mesh"}))
@@ -1031,4 +1132,31 @@ pub fn run(args: &[String], find_root: fn() -> Option<PathBuf>) -> anyhow::Resul
         })
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_greatest_mesh_and_texture_are_kept() {
+        let mut heaviest: Option<(String, usize, usize)> = None;
+        let mut most_materials: Option<(String, usize)> = None;
+        let mut heaviest_texture: Option<(String, u64)> = None;
+        for (file, triangles, materials, bytes) in [
+            ("a.o3d", 10, 4, 100),
+            ("b.o3d", 40, 1, 10),
+            ("c.o3d", 30, 9, 200),
+        ] {
+            note_mesh(&mut heaviest, file.into(), triangles, materials);
+            note_max(&mut most_materials, file.into(), materials);
+            note_max(&mut heaviest_texture, file.into(), bytes);
+        }
+        assert_eq!(heaviest, Some(("b.o3d".into(), 40, 1)));
+        assert_eq!(most_materials, Some(("c.o3d".into(), 9)));
+        assert_eq!(heaviest_texture, Some(("c.o3d".into(), 200)));
+        // on a tie the first one seen stays
+        note_mesh(&mut heaviest, "d.o3d".into(), 40, 2);
+        assert_eq!(heaviest, Some(("b.o3d".into(), 40, 1)));
+    }
 }

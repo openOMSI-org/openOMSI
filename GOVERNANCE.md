@@ -5,15 +5,38 @@ players. Changes to these rules are made like any other change, by a pull reques
 
 ## People
 
+The official GitHub organization is [openOMSI-org](https://github.com/openOMSI-org).
+Following the leadership transition on 1 December 2026, the organization is
+administered by [@isaacsa2](https://github.com/isaacsa2).
+
 | Role | Who | What they do |
 | --- | --- | --- |
-| Lead developers | [@thibautgnt](https://github.com/thibautgnt), [@isaacsa2](https://github.com/isaacsa2) | review and merge pull requests, decide what goes into a release, promote betas |
-| Repository administrator | [@turbo-devv](https://github.com/turbo-devv) | the repository's and organization's settings, secrets and access; reviews pull requests |
-| Maintainers | everyone with write access to the repository | review pull requests, triage issues, promote betas |
+| Organization owner | [@isaacsa2](https://github.com/isaacsa2) | organization and repository administration, access control, security policies and overall project governance |
+| Lead developers | [@isaacsa2](https://github.com/isaacsa2), [@thibautgnt](https://github.com/thibautgnt) | coordinate technical decisions, review changes, plan releases and oversee the development roadmap |
+| Maintainers | contributors with granted write access | review pull requests, triage issues and carry out authorized release duties |
 | Contributors | anyone | issues, pull requests, translations, testing betas |
 
-The original openOMSI codebase was created by usonskyyyy. The official organization is
-[openOMSI-org](https://github.com/openOMSI-org).
+Administrative and maintainer privileges are granted explicitly through GitHub.
+A former role, contributor status or mention in a document does not itself grant
+access. Access should follow the principle of least privilege.
+
+The original openOMSI codebase was created by usonskyyyy. This historical credit
+and the attribution of other contributors remain unchanged by the leadership transition.
+
+## Development priorities
+
+Stability first. Compatibility always. Performance by design. Features when ready.
+
+The current roadmap prioritizes bug fixes, memory and frame-time stability,
+compatibility with low-memory GPUs, and validation of wgpu before
+major gameplay expansion. Architecture and OMSI compatibility improvements,
+traffic and passenger simulation, and the dedicated-server track follow the
+published roadmap and their technical dependencies. Multiplayer security and
+dedicated-server work may proceed in parallel with stabilization.
+
+Roadmap dates are planning estimates, not release commitments. Technical approval
+and the decision to schedule a merge are separate: a sound contribution can be
+approved while its integration waits for the appropriate development phase.
 
 ## How a change gets in
 
@@ -23,15 +46,19 @@ The original openOMSI codebase was created by usonskyyyy. The official organizat
    comment), so it can be tried before it is merged.
 3. It is merged when its checks are green and **one maintainer other than the author** has
    approved it, with every review conversation resolved. A red check is fixed before merging,
-   even where GitHub would allow the merge.
-   [`.github/CODEOWNERS`](.github/CODEOWNERS) asks the lead developers and the administrator
-   for a review automatically.
+   even where GitHub would allow the merge. Confirmed infrastructure failures and failures
+   inherited from `main` do not, by themselves, justify a technical Request Changes review.
+   A branch that is behind `main` is not, by itself, a code defect. Required checks and
+   integration conflicts must still be addressed before merging.
+   [`.github/CODEOWNERS`](.github/CODEOWNERS) defines automatic review requests; actual
+   reviewer authority depends on current repository access.
 4. For a change to one of these, the author also asks a **second** maintainer to look at it
    when one is available: the release and update workflows (`.github/workflows/`,
    `scripts/release-notes.sh`, the updater), the online protocol, the formats of saves and
    settings, and anything security related.
 5. `main` must always be good enough to ship. Work that is not finished stays in a draft pull
-   request, or comes in switched off behind a setting.
+   request, or comes in switched off behind a setting. High-impact changes also require
+   appropriate runtime or regression validation; green CI alone is not sufficient.
 
 ## Releases
 
@@ -60,11 +87,12 @@ the fix is promoted to stable without waiting for the week.
 ## Decisions and disagreements
 
 Most decisions are made in the pull request or the issue itself. When maintainers disagree,
-the discussion moves to the team's Discord channel, and the lead developers decide. A
-decision that changes how the project is run is written down here.
+the discussion moves to the team's Discord channel. Lead developers coordinate technical
+decisions; the organization owner is responsible for administrative and governance decisions.
+A decision that changes how the project is run is written down here.
 
 ## Becoming a maintainer
 
 A contributor who has had several pull requests merged and reviews others' work can be
-proposed by a maintainer. The lead developers agree, and the administrator grants write
-access.
+proposed by a maintainer. The lead developers agree, and the organization owner or an explicitly authorized
+administrator grants the appropriate access.

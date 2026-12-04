@@ -10,10 +10,16 @@ use crate::io::MeshTransform;
 
 const NEW: &str = crate::api::VERSION;
 
-/// The id of an object this plugin drives, or the error a script sees.
+/// The id of an object this plugin drives, or the error a script sees. A plugin of the
+/// plugins folder that may change the world (`world_write`) reaches every object; a vehicle's
+/// or an object's script only its own.
 fn own(c: &mut Ctx<'_>, id: i64) -> Result<(), ApiError> {
     let name = c.state().name.clone();
-    if c.io().object_owned_by(id, &name) {
+    let scripted =
+        name.starts_with(crate::VEHICLE_PREFIX) || name.starts_with(crate::OBJECT_PREFIX);
+    if (!scripted && c.state().allows(crate::api::Perm::WorldWrite))
+        || c.io().object_owned_by(id, &name)
+    {
         Ok(())
     } else {
         Err(ApiError(format!(

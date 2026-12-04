@@ -110,6 +110,40 @@ fn signalled(second: bool, other_approach: bool) -> Network {
     net
 }
 
+/// A stop-line stub of a crossing object: `stub` m of the object's own path carrying light
+/// 0, then another path of the object with light 1 (a map's stub tagged with the other
+/// movement's light), and the road out.
+fn signalled_stub(stub: f64) -> Network {
+    let key = |path: u16| {
+        Some(LaneKey {
+            tile: (0, 0),
+            id: 5,
+            path,
+        })
+    };
+    let approach = street(DVec3::ZERO, 0.0, 150.0);
+    let mut line = street(DVec3::new(0.0, 150.0, 0.0), 0.0, stub);
+    line.source = 2;
+    line.key = key(0);
+    line.traffic_light = Some((0, 0));
+    let mut second = street(DVec3::new(0.0, 150.0 + stub, 0.0), 0.0, 10.0);
+    second.source = 2;
+    second.key = key(1);
+    second.traffic_light = Some((1, 0));
+    let lanes = vec![
+        approach,
+        line,
+        second,
+        street(DVec3::new(0.0, 160.0 + stub, 0.0), 0.0, 300.0),
+    ];
+    let mut net = Network {
+        lanes,
+        ..Default::default()
+    };
+    net.link(1.5);
+    net
+}
+
 /// The car's front, metres past the line of lane 1 (+ = over it).
 fn over_line(t: &TrafficSim, id: u64) -> f32 {
     let c = get(t, id);
@@ -301,6 +335,37 @@ fn the_second_red_of_a_crossing_holds_a_car_through_the_first_green() {
         c.state.lane
     );
     assert!(over_line(&t, id) > 10.0);
+}
+
+/// A map's stop-line stub carrying another movement's light right after it (New Territories
+/// East v2's Tai Po junction, `tp_road_FINAL` path 146 -> 200: 0.87 m apart): a car that came
+/// in on the stub's green has no room to stand between the lines, so the second must not
+/// hold it mid-junction. A second line with a real lane to drive up in still holds.
+#[test]
+fn a_second_light_inside_a_stop_line_stub_does_not_hold_the_car() {
+    let f = Fixture::new();
+    for (stub, passes) in [(0.9, true), (10.0, false)] {
+        let mut t = with_lights(&f, signalled_stub(stub), 2);
+        show(&mut t, 0, 6);
+        show(&mut t, 1, 0);
+        let id = car(&mut t, &f, 0, 100.0, 0x40, 8.0);
+        ticks(&mut t, 20.0);
+        let c = get(&t, id);
+        if passes {
+            assert_eq!(
+                c.state.lane, 3,
+                "the stub's second red held the car (lane {}, stub {stub} m)",
+                c.state.lane
+            );
+        } else {
+            assert_eq!(
+                c.state.lane, 1,
+                "the second line with a lane between did not hold (lane {}, stub {stub} m)",
+                c.state.lane
+            );
+            assert!(c.state.speed < 0.1);
+        }
+    }
 }
 
 #[test]

@@ -5,6 +5,50 @@ use super::*;
 mod vehicle;
 use vehicle::vehicle_pages;
 
+fn plugin_ws_rows(app: &App) -> Vec<(String, String)> {
+    let host = |n: usize, name: &str, key: &str| {
+        let (val, editing) = match n {
+            0 => (
+                &app.settings.ws_host_1,
+                app.menus.menu_edit_ws_host == Some(0),
+            ),
+            1 => (
+                &app.settings.ws_host_2,
+                app.menus.menu_edit_ws_host == Some(1),
+            ),
+            _ => (
+                &app.settings.ws_host_3,
+                app.menus.menu_edit_ws_host == Some(2),
+            ),
+        };
+        let typed = if editing {
+            let mut s = app.menus.menu_edit.clone().unwrap_or_default();
+            if s.is_empty() {
+                s.push('_');
+            }
+            format!("{s}  ({})", omsi_ui::tr("typing"))
+        } else if val.is_empty() {
+            omsi_ui::tr("Not set").into_owned()
+        } else {
+            val.clone()
+        };
+        (
+            row(
+                name,
+                if editing { 'E' } else { 'e' },
+                &typed,
+                "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.",
+                None,
+            ),
+            key.to_string(),
+        )
+    };
+    vec![
+        host(0, "WebSocket host 1", "ws_host_1_edit"),
+        host(1, "WebSocket host 2", "ws_host_2_edit"),
+        host(2, "WebSocket host 3", "ws_host_3_edit"),
+    ]
+}
 pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let s = &app.settings;
     let file = settings_file();
@@ -34,6 +78,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "coll_objects", "Collisions with objects", "Enables/disables collisions with objects such as buildings, streetlights, etc."),
         switch_row(app, "coll_vehicles", "Collisions with vehicles", "Enables/Disables Collisions with Other Vehicles"),
         switch_row(app, "realistic_road", "Realistic road physics", "Tyres that slip, grip and roughness by road surface, wind on the bus; trams and trains: pantograph on the wire, body on its springs; off, vehicles drive as in OMSI 2"),
+        switch_row(app, "realistic_damage", "Realistic damage", "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"),
         switch_row(app, "collision_pedestrians", "Collisions with people", "Enables/disables knocking down people"),
         switch_row(app, "timetable_win", "Timetable window (Insert)", "Displays a list of all stops (only when a tour is active)"),
         switch_row(app, "trip_summary", "Trip summary", "At the end of each trip: its stops with the times planned and driven, to copy or to save"),
@@ -77,11 +122,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("anisotropy", "Anisotropic", later),
         switch_row(app, "ray_tracing", "Real-Time Ray Tracing", "Enhanced: the sun's shadows, the ambient occlusion and the reflections traced with hardware ray queries, where the card has them; the heaviest option (takes effect when the game starts the next time)").filter(|_| shown("ray_tracing")),
         switch_row(app, "rt_gi", "Ray-traced global illumination (experimental)", "With Real-Time Ray Tracing: the light the surfaces round a point send back to it - a sunlit road brightening a wall, a red bus tinting the pavement, the light through the windows filling the saloon; traced at half size and gathered over a few frames, so it can lag or shimmer in motion").filter(|_| shown("rt_gi")),
-        switch_row(app, "shadows", "Sun shadows", "Enables/Disables shadows").filter(|_| shown("shadows")),
-        pick("shadow_size", "Shadow map", later).filter(|_| shown("shadow_size")),
+        switch_row(app, "shadows", "Sun shadows", "All graphics modes: enables/disables the sun's shadows, drawn or ray-traced"),
+        pick("shadow_size", "Shadow map", later).filter(|_| s.shadows),
         switch_row(app, "ssao", "Ambient occlusion", later).filter(|_| shown("ssao")),
-        pick("shadow_casters", "Shadows cast by", later).filter(|_| shown("shadow_casters")),
-        switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")),
+        pick("shadow_casters", "Shadows cast by", later).filter(|_| s.shadows),
+        switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")), switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| shown("ground_bump")),
+        slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),
         slider_row(app, "night_brightness", "Night brightness", "Enhanced graphics: how much brighter the night is shown", &|v| if v < 0.01 { "Off".to_string() } else { format!("+{v:.2}") }).filter(|_| shown("night_brightness")),
         slider_row(app, "led_glow", "LED glow", "How strongly the dots of LED destination displays glow", &|v| format!("{}/15", v as i64)).filter(|_| shown("led_glow")),
         slider_row(app, "led_mips", "LED mip strength", "Lower: sharper LED dots that shimmer from a distance; higher: calmer, softer dots", &|v| format!("{v:.2}")).filter(|_| shown("led_mips")),
@@ -100,7 +146,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "windy_trees", "Windy trees", "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"),
         switch_row(app, "detailed_trees", "Detailed trees", "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"),
         switch_row(app, "road_snow", "Built-up snow on roads and roofs", "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2").filter(|_| shown("road_snow")),
-        switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
+        switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
     ]
         .into_iter()
         .flatten()
@@ -308,6 +354,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ("Camera", camera),
         ("Controls", controls),
         ("Interface", interface),
+        ("Plugins", plugin_ws_rows(app)),
     ];
     if app.vr_active() && app.player.is_some() {
         let desc = "Navigator position (this bus)";
@@ -384,6 +431,26 @@ fn add_graphics_action_rows(
         .or_else(|| graphics.iter().position(|r| r.1 == "sel anisotropy"))
         .unwrap_or(graphics.len());
     graphics.splice(at..at, upscaler_rows(app, file));
+    // (the driving motion blur and its strength, after the brightness: #3743)
+    let at = graphics
+        .iter()
+        .position(|r| r.1 == "brightness")
+        .map_or(graphics.len(), |k| k + 1);
+    graphics.splice(at..at, motion_blur_rows(app));
+}
+
+/// The driving motion blur's switch and, while it is on, its strength (#3743).
+fn motion_blur_rows(app: &App) -> Vec<(String, String)> {
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    let shown = shown_in_mode(session_mode(app), "driving_motion_blur");
+    [
+        switch_row(app, "driving_motion_blur", "Driving motion blur", "All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp"),
+        slider_row(app, "driving_motion_blur_intensity", "Driving motion blur strength", "", &pct)
+            .filter(|_| shown && app.settings.driving_motion_blur),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// The tab-axle override is only available for vehicles with three or more physics axles.
@@ -675,13 +742,6 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                 }
             },
         ));
-        weather.extend(slider_row(
-            app,
-            "brightness",
-            "Brightness",
-            "Brightness of the custom weather lighting.",
-            &|v| format!("{:.0} %", v * 100.0),
-        ));
         let kind = app
             .session
             .weather
@@ -858,11 +918,13 @@ pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)>
 fn shown_in_mode(mode: &str, key: &str) -> bool {
     let mode = crate::settings::graphics_mode(mode);
     match key {
-        "shadows" | "ssao" => !matches!(mode, "vanilla" | "enhanced_plus"),
-        "shadow_size" | "shadow_casters" | "detail_textures" | "road_snow" => mode != "vanilla",
+        // (sun shadows are a separate choice in every mode, #2743)
+        "ssao" => !matches!(mode, "vanilla" | "enhanced_plus"),
+        "detail_textures" | "road_snow" => mode != "vanilla",
         "reflections" => mode != "enhanced_plus",
+        // (the road dirt is laid in every picture, Vanilla's too)
         "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"
-        | "procedural_dirt" => {
+        | "ground_bump" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }
         // (the ray-traced picture has its own occlusion)
@@ -923,140 +985,7 @@ pub(crate) fn page_titles(app: &App, kind: &ListKind) -> Option<(Vec<String>, us
     Some(r)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::shown_in_mode;
-    use crate::game_lists::{mode_of_session, text_in_mode};
-    use crate::startup::SessionSettings;
-
-    #[test]
-    fn graphics_rows_follow_the_sessions_mode() {
-        let keys = [
-            "shadows",
-            "shadow_size",
-            "ssao",
-            "shadow_casters",
-            "detail_textures",
-            "night_brightness",
-            "led_glow",
-            "led_mips",
-            "reflections",
-            "road_glare",
-            "traffic_headlights",
-            "mirror_quality",
-            "cloud_quality",
-            "street_light",
-            "msaa",
-            "ray_tracing",
-            "light_shadows",
-            "cloud_shadows",
-            "light_glow",
-            "volumetric_fog",
-            "road_snow",
-        ];
-        let shown = |mode: &str| {
-            keys.iter()
-                .filter(|k| shown_in_mode(mode, k))
-                .copied()
-                .collect::<Vec<_>>()
-        };
-        assert_eq!(
-            shown("vanilla"),
-            ["reflections", "traffic_headlights", "msaa"]
-        );
-        assert_eq!(
-            shown("vanilla_plus"),
-            [
-                "shadows",
-                "shadow_size",
-                "ssao",
-                "shadow_casters",
-                "detail_textures",
-                "reflections",
-                "traffic_headlights",
-                "msaa",
-                "road_snow"
-            ]
-        );
-        assert_eq!(shown("enhanced"), keys);
-        assert_eq!(
-            shown("Enhanced+"),
-            [
-                "shadow_size",
-                "shadow_casters",
-                "detail_textures",
-                "night_brightness",
-                "led_glow",
-                "led_mips",
-                "road_glare",
-                "traffic_headlights",
-                "mirror_quality",
-                "cloud_quality",
-                "street_light",
-                "msaa",
-                "ray_tracing",
-                "light_shadows",
-                "cloud_shadows",
-                "light_glow",
-                "volumetric_fog",
-                "road_snow"
-            ]
-        );
-    }
-    #[test]
-    fn the_running_sessions_mode_decides_what_it_forces() {
-        let file = "graphics=vanilla\nshadows=1\nssao=1\ndetail_textures=1\n";
-        assert!(!crate::settings::Settings::from_text(file).shadows);
-        let s = text_in_mode(file, "vanilla_plus");
-        assert_eq!(s.graphics, "vanilla_plus");
-        assert!(s.shadows && s.ssao && s.detail_textures && !s.classic());
-        let s = text_in_mode(
-            "graphics=enhanced_plus\nshadows=0\nssao=0\nreflections=0\n",
-            "vanilla",
-        );
-        assert!(!s.ray_tracing() && !s.enhanced && !s.shadows && !s.ssao && s.reflections == 0.0);
-        let s = text_in_mode("graphics=vanilla\nshadows=0\n", "enhanced_plus");
-        assert!(s.ray_tracing() && s.enhanced && s.shadows && s.ssao && s.reflections == 1.0);
-    }
-
-    #[test]
-    fn the_sessions_mode_comes_from_how_the_game_was_started() {
-        let session = |enhanced_plus, enhanced, classic| SessionSettings {
-            enhanced_plus,
-            enhanced,
-            classic,
-            ..Default::default()
-        };
-        assert_eq!(
-            mode_of_session(&session(false, false, true), "vanilla"),
-            "vanilla"
-        );
-        assert_eq!(
-            mode_of_session(&session(false, false, false), "vanilla_plus"),
-            "vanilla_plus"
-        );
-        assert_eq!(
-            mode_of_session(&session(false, true, false), "enhanced"),
-            "enhanced"
-        );
-        assert_eq!(
-            mode_of_session(&session(false, true, false), "enhanced_plus"),
-            "enhanced_plus"
-        );
-        assert_eq!(
-            mode_of_session(&session(false, true, false), "vanilla"),
-            "enhanced"
-        );
-        assert_eq!(
-            mode_of_session(&session(true, true, false), "vanilla"),
-            "enhanced_plus"
-        );
-        assert_eq!(
-            mode_of_session(&session(false, false, false), "enhanced"),
-            "vanilla_plus"
-        );
-    }
-}
+mod tests;
 
 /// The upscaler's rows of the graphics page (after the render scale's): the upscaler, DLSS's
 /// or FSR 3's quality and frame generation while one is chosen, FSR 1's quality and
