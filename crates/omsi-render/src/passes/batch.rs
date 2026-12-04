@@ -52,7 +52,7 @@ impl DrawPlan {
         let needs = !cfg!(target_vendor = "apple")
             || remaining.iter().chain(&self.cab_batches).any(|b| {
                 matches!(
-                    b.pipe / 4,
+                    pipe_kind(b.pipe),
                     PIPE_ALPHA_TEST | PIPE_BLEND | PIPE_BLEND_NO_WRITE
                 )
             });
@@ -320,6 +320,8 @@ fn surface_depth_items(
             items.push(DrawItem {
                 pipe: pipe_code(
                     PIPE_SURFACE_DEPTH,
+                    false,
+                    true,
                     culls_back_faces(scene, inst),
                     instance_depth_bias(inst, mat),
                 ),
@@ -339,6 +341,7 @@ fn opaque_items(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
+    dirt_on: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -365,8 +368,15 @@ fn opaque_items(
             if exclude_texture.is_some_and(|t| mat.uses_texture(t)) {
                 continue;
             }
+            let plain = plain_material(kind, mat);
             items.push(DrawItem {
-                pipe: pipe_code(kind, cull, instance_depth_bias(inst, mat)),
+                pipe: pipe_code(
+                    kind,
+                    plain,
+                    dirt_draw(plain, inst.vehicle_part(), dirt_on),
+                    cull,
+                    instance_depth_bias(inst, mat),
+                ),
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -386,6 +396,7 @@ fn opaque_items_parts(
     scene: &Scene,
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
+    dirt_on: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -394,7 +405,7 @@ fn opaque_items_parts(
         _ => 1,
     };
     if parts <= 1 {
-        return opaque_items(scene, visible, exclude_texture, items, blended);
+        return opaque_items(scene, visible, exclude_texture, dirt_on, items, blended);
     }
     let chunk = visible.len().div_ceil(parts);
     for (i, b) in run_parts(pool, parts, |k| {
@@ -403,6 +414,7 @@ fn opaque_items_parts(
             scene,
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
             exclude_texture,
+            dirt_on,
             &mut i,
             &mut b,
         );
@@ -419,6 +431,7 @@ fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
     exclude_texture: Option<TextureId>,
+    dirt_on: bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
 ) {
@@ -483,8 +496,15 @@ fn blended_items(
             } else {
                 kind
             };
+            let plain = plain_material(kind, mat);
             let item = DrawItem {
-                pipe: pipe_code(kind, cull, instance_depth_bias(inst, mat)),
+                pipe: pipe_code(
+                    kind,
+                    plain,
+                    dirt_draw(plain, inst.vehicle_part(), dirt_on),
+                    cull,
+                    instance_depth_bias(inst, mat),
+                ),
                 mesh: inst.mesh as u32,
                 range: ri as u32,
                 material: mat_id as u32,
@@ -512,6 +532,7 @@ impl Renderer {
     ) -> DrawPlan {
         let list = &mut draw_list;
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
+        let dirt_on = self.vehicle_dirt.list.borrow().iter().any(|v| v.any());
         let mut items: Vec<DrawItem> = Vec::new();
         let has_presurface = visible
             .iter()
@@ -599,6 +620,7 @@ impl Renderer {
                     scene,
                     visible,
                     exclude_texture,
+                    dirt_on,
                     &mut items,
                     &mut blended,
                 );
@@ -622,7 +644,14 @@ impl Renderer {
                 };
                 let keyed = self.blended_order(scene, f, visible, &blended);
                 items.clear();
-                blended_items(scene, keyed, exclude_texture, &mut items, &mut cab_items);
+                blended_items(
+                    scene,
+                    keyed,
+                    exclude_texture,
+                    dirt_on,
+                    &mut items,
+                    &mut cab_items,
+                );
                 main_draws[1] += items.len();
                 batch_items(scene, &mut items, false, list, &mut main_batches);
                 if phase == RenderPhase::Terrain {
@@ -677,7 +706,7 @@ impl Renderer {
                 .filter_map(|x| x.trim().parse().ok())
                 .collect();
             let include = |b: &Batch| {
-                let kind = b.pipe / 4;
+                let kind = pipe_kind(b.pipe);
                 !skip.contains(&kind)
                     && !(kind == PIPE_TERRAIN_PAINT && skip.contains(&PIPE_BLEND_NO_WRITE))
             };
@@ -925,7 +954,7 @@ impl Renderer {
             *c.entry("presurface views").or_default() += plan.has_presurface as u8 as f64;
             *c.entry("terrain paint batches").or_default() += main_batches
                 .iter()
-                .filter(|b| b.pipe / 4 == PIPE_TERRAIN_PAINT)
+                .filter(|b| pipe_kind(b.pipe) == PIPE_TERRAIN_PAINT)
                 .count() as f64;
             // the state the main pass's bundles set (each part starts afresh), and what an
             // order by material within the opaque runs would set instead
@@ -1190,7 +1219,7 @@ mod tests {
             instances: 0..1,
         };
         // opaque culled (pipe 2) and not culled (pipe 0) of two looks, then a blended one
-        let batches = [b(0, 1), b(0, 2), b(2, 1), b(2, 2), b(8, 1)];
+        let batches = [b(0, 1), b(0, 2), b(2, 1), b(2, 2), b(16, 1)];
         assert_eq!(state_changes(&[&batches]), (3, 5));
         // two parts: each sets its own state
         assert_eq!(state_changes(&[&batches[..3], &batches[3..]]), (4, 5));
@@ -1236,6 +1265,7 @@ mod tests {
             &scene,
             &[(inst, 10.0, false)],
             None,
+            false,
             &mut items,
             &mut blended,
         );
@@ -1432,8 +1462,8 @@ mod tests {
             .unwrap();
         let key = |d: &super::DrawItem| (d.pipe, d.mesh, d.range, d.material, d.look, d.entry);
         let (mut a, mut ab, mut b, mut bb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        super::opaque_items(&scene, &visible, None, &mut a, &mut ab);
-        super::opaque_items_parts(Some(&pool), &scene, &visible, None, &mut b, &mut bb);
+        super::opaque_items(&scene, &visible, None, false, &mut a, &mut ab);
+        super::opaque_items_parts(Some(&pool), &scene, &visible, None, false, &mut b, &mut bb);
         assert_eq!(
             (a.iter().map(key).collect::<Vec<_>>(), ab),
             (b.iter().map(key).collect::<Vec<_>>(), bb)
