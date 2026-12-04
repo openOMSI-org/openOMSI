@@ -22,6 +22,10 @@ on:
         type: choice
         default: all
         options: [all, windows, macos, linux, android]
+      innosetup:
+        description: Also build the optional Inno Setup Windows installer
+        type: boolean
+        default: false
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
@@ -69,6 +73,8 @@ jobs:
       TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ env.TARGET }}
@@ -164,14 +170,6 @@ jobs:
           ) -join "`n"
           Set-Content -Path dist/windows/FidelityFX-BINARIES-NOTICE.txt -Value $note -Encoding UTF8
           Get-ChildItem dist/windows/amd_fidelityfx_*.dll | Select-Object Name,Length
-      - name: ANGLE DirectX 11 startup regression (WARP)
-        if: matrix.arch == 'x64' && github.event_name == 'pull_request'
-        timeout-minutes: 20
-        shell: pwsh
-        env:
-          ANGLE_TEST_LIBRARY_DIRECTORY: ${{ github.workspace }}/dist/windows
-        run: |
-          cargo test --locked --release --target x86_64-pc-windows-msvc -p omsi-render --test angle_startup -- --ignored --nocapture
       # The Visual C++ runtime beside the program (Microsoft allows it to be shipped
       # app-locally): without it a PC lacking the Redistributable refused to start the game
       # ("VCRUNTIME140_1.dll was not found"). It cannot be linked in instead - the OpenXR
@@ -192,6 +190,7 @@ jobs:
           $name = "openOMSI-$env:OPENOMSI_VERSION-windows-${{ matrix.arch }}"
           New-Item -ItemType Directory -Force out | Out-Null
           Copy-Item README.md, LICENSE dist/windows/
+          python scripts/stage-notices.py dist/windows
           Compress-Archive -Path dist/windows/* -DestinationPath "out/$name.zip"
           # the dedicated server for Windows (Server 2016 and later): the same program
           # started with --server, start.cmd, and run-server.cmd that asks for the folder,
@@ -201,6 +200,7 @@ jobs:
           # (Steam's library: the x64 program does not start without it beside it)
           if (Test-Path dist/windows/steam_api64.dll) { Copy-Item dist/windows/steam_api64.dll dist/server/ }
           Copy-Item docs/SERVER.md dist/server/README.md
+          python scripts/stage-notices.py dist/server
           New-Item -ItemType File -Force dist/server/.openomsi-content | Out-Null
           Compress-Archive -Path dist/server/* -DestinationPath "out/openOMSI-$env:OPENOMSI_VERSION-server-windows-${{ matrix.arch }}.zip"
       - name: Installer
@@ -217,6 +217,19 @@ jobs:
           pwsh -NoProfile -Command '$s = Get-AuthenticodeSignature out/MicrosoftEdgeWebview2Setup.exe; if ($s.Status -ne "Valid" -or $s.SignerCertificate.Subject -notmatch "(^|, )O=Microsoft Corporation(,|$)") { throw "WebView2 bootstrapper signature: $($s.Status) $($s.SignerCertificate.Subject)" }'
           WEBVIEW2_SETUP=out/MicrosoftEdgeWebview2Setup.exe sh scripts/windows/make-installer.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-setup.exe"
           rm -f out/MicrosoftEdgeWebview2Setup.exe
+      # Opt-in alternative to NSIS, built from the same release folder with no binary assets
+      # of its own (the icon already in assets/ is used). It is a separate file so the
+      # default -setup.exe and the website's download links stay unchanged.
+      - name: Inno Setup installer
+        if: ${{ inputs.innosetup }}
+        shell: bash
+        run: |
+          export PATH="/c/Program Files (x86)/Inno Setup 6:/c/Program Files/Inno Setup 6:$PATH"
+          if ! command -v ISCC >/dev/null && ! command -v iscc >/dev/null; then
+            choco install innosetup -y --no-progress
+            export PATH="/c/Program Files (x86)/Inno Setup 6:/c/Program Files/Inno Setup 6:$PATH"
+          fi
+          sh scripts/windows/make-innosetup.sh dist/windows "out/openOMSI-$OPENOMSI_VERSION-windows-${{ matrix.arch }}-innosetup.exe"
       - name: Installer install and uninstall
         if: matrix.arch == 'x64'
         shell: pwsh
@@ -244,6 +257,30 @@ jobs:
             if (Test-Path $p) { throw "the uninstaller left $p" }
           }
           if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the uninstaller deleted the player's mods" }
+      # The optional Inno artifact goes through the same install/uninstall assertions when it
+      # is built: a compiled installer that is only uploaded is never really exercised.
+      - name: Inno Setup installer install and uninstall
+        if: ${{ matrix.arch == 'x64' && inputs.innosetup }}
+        shell: pwsh
+        run: |
+          $dir = "$env:RUNNER_TEMP\openOMSI-inno"
+          $lnk = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\openOMSI\openOMSI.lnk"
+          $key = "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\openOMSI_is1"
+          $setup = "out/openOMSI-$env:OPENOMSI_VERSION-windows-x64-innosetup.exe"
+          Start-Process -Wait $setup -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-", "/DIR=$dir"
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\unins000.exe", $lnk, $key) {
+            if (-not (Test-Path $p)) { throw "the Inno installer did not make $p" }
+          }
+          New-Item -ItemType Directory -Force "$dir\Mods\mine" | Out-Null
+          Set-Content "$dir\Mods\mine\keep.txt" "a player's mod"
+          Set-Content "$dir\later.dll" "a file an update brought"
+          Set-Content "$dir\openomsi.exe.old-update" "the version before"
+          Set-Content "$dir\.openomsi-files" "later.dll`nopenomsi.exe`n..`nMods`n"
+          Start-Process -Wait "$dir\unins000.exe" -ArgumentList "/VERYSILENT", "/SUPPRESSMSGBOXES", "/SP-"
+          foreach ($p in "$dir\openomsi.exe", "$dir\openomsi-launcher-app.exe", "$dir\later.dll", "$dir\openomsi.exe.old-update", "$dir\.openomsi-files", $lnk, $key) {
+            if (Test-Path $p) { throw "the Inno uninstaller left $p" }
+          }
+          if (-not (Test-Path "$dir\Mods\mine\keep.txt")) { throw "the Inno uninstaller deleted the player's mods" }
       - uses: actions/upload-artifact@v7
         with:
           # (a release keeps its files; a pull request's test builds are fetched within days)
@@ -252,6 +289,49 @@ jobs:
           path: |
             out/*.zip
             out/*.exe
+      # The WARP test takes about 15 minutes: only when the pull request changes the renderer,
+      # a crate it is built from, the dependencies or this workflow (which fetches ANGLE).
+      - name: Renderer changed
+        id: renderer
+        if: matrix.arch == 'x64' && github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          dirs=$(python - <<'EOF'
+          import json, os, subprocess
+          m = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--locked"]))
+          pkgs = {p["id"]: p for p in m["packages"]}
+          nodes = {n["id"]: n["deps"] for n in m["resolve"]["nodes"]}
+          todo = [i for i, p in pkgs.items() if p["name"] == "omsi-render"]
+          seen = set()
+          while todo:
+              i = todo.pop()
+              if i in seen or pkgs[i]["source"] is not None:
+                  continue
+              seen.add(i)
+              todo += [d["pkg"] for d in nodes[i]]
+          for i in sorted(seen):
+              print(os.path.relpath(os.path.dirname(pkgs[i]["manifest_path"]), m["workspace_root"]).replace("\\", "/"))
+          EOF
+          )
+          [ -n "$dirs" ] || { echo "No crate found for omsi-render."; exit 1; }
+          # Only skip on a verified PR merge checkout; otherwise run the regression test.
+          # (base.sha can be days older than the main the merge is built on: check the merge's second parent)
+          if [ "$(git rev-parse -q --verify HEAD^2)" = "$PR_HEAD" ] && git diff --quiet HEAD^1 HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The renderer and its crates are not changed: the WARP test is skipped."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: ANGLE DirectX 11 startup regression (WARP)
+        if: matrix.arch == 'x64' && github.event_name == 'pull_request' && steps.renderer.outputs.changed == 'true'
+        timeout-minutes: 20
+        shell: pwsh
+        env:
+          ANGLE_TEST_LIBRARY_DIRECTORY: ${{ github.workspace }}/dist/windows
+        run: |
+          cargo test --locked --release --target x86_64-pc-windows-msvc -p omsi-render --test angle_startup -- --ignored --nocapture
 
   windows-tests:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'windows' }}
@@ -307,6 +387,7 @@ jobs:
         run: |
           mkdir -p out
           cp README.md LICENSE dist/macos/
+          python3 scripts/stage-notices.py dist/macos/
           (cd dist/macos && ditto -c -k --sequesterRsrc . "../../out/openOMSI-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.zip")
           sh scripts/macos/make-dmg.sh dist/macos/openOMSI.app "out/openOMSI-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.dmg"
       - uses: actions/upload-artifact@v7
@@ -383,6 +464,8 @@ jobs:
           mkdir -p out
           cp README.md LICENSE dist/linux/
           cp LICENSE dist/server/
+          python3 scripts/stage-notices.py dist/linux/
+          python3 scripts/stage-notices.py dist/server/
           (cd dist/linux && zip -qr "../../out/openOMSI-$OPENOMSI_VERSION-linux-${{ matrix.arch }}.zip" .)
           (cd dist/server && zip -qr "../../out/openOMSI-$OPENOMSI_VERSION-server-linux-${{ matrix.arch }}.zip" .)
       - uses: actions/upload-artifact@v7

@@ -16,8 +16,6 @@ ignored there too.
 
 - File formats in detail: [File formats](FORMATS.md).
 - Installing mods and the content folder: [Mods](MODS.md).
-- Making maps and models with the editor: [openMapper](MAPPER.md) and
-  [Importing models](MAPPER_MODELS.md).
 
 ## Limits openOMSI lifts
 

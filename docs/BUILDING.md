@@ -220,6 +220,28 @@ scripts/build-plugin-host.sh
 Copy `dist/omsi-plugin-host32.exe` next to the game. Off Windows the game runs it through Wine.
 See [Writing plugins](PLUGINS.md).
 
+## Packaging
+
+The release workflow makes the archives and installers from these build folders. To make the same
+files locally, build the game first, then:
+
+| Platform | Command | Result |
+| --- | --- | --- |
+| Windows, NSIS | `sh scripts/windows/make-installer.sh dist/windows out/openOMSI-setup.exe` | per-user `openOMSI-setup.exe` (needs [NSIS](https://nsis.sourceforge.io/)) |
+| Windows, Inno Setup | `sh scripts/windows/make-innosetup.sh dist/windows out/openOMSI-innosetup.exe` | the same per-user install, built with Inno Setup 6 |
+| macOS | `sh scripts/macos/make-dmg.sh dist/macos/openOMSI.app out/openOMSI.dmg` | disk image with an Applications shortcut |
+| Linux | `(cd dist/linux && zip -qr ../../out/openOMSI.zip .)` | portable archive |
+
+Both Windows installers put the game in `%LOCALAPPDATA%\Programs\openOMSI`, add a Start menu
+entry and offer a desktop shortcut; neither needs administrator rights. Run the newest setup over
+an older install to update it, or use the uninstaller to remove only the game's own files. Choose
+one installer format: installing both into the same folder is not supported.
+
+`OPENOMSI_VERSION` sets the version shown by the installers (otherwise `scripts/version.sh` is
+used). None of these scripts adds binary assets to the repository: the installer pictures come
+from `assets/icons/app/`. The Release workflow has an `innosetup` input to build the Inno Setup
+installer in CI as an extra artifact beside the default NSIS one.
+
 ## Tests and checks
 
 ```bash

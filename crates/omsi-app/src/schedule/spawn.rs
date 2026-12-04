@@ -7,7 +7,44 @@ use super::*;
 const STAND_STILL: f32 = 0.5;
 const STAND_REACH: f64 = 30.0;
 
+/// Why a plugin's on-demand trip did not get a bus.
+fn placement_error(placed: Placed) -> &'static str {
+    match placed {
+        Placed::Spawned => "the bus is on the road",
+        Placed::Early => "the trip cannot start here",
+        Placed::Wait => "the trip's route is not loaded here yet",
+        Placed::Drop => "the trip has no route or vehicle",
+        Placed::Busy => "there is no clear place to put the bus",
+    }
+}
+
 impl Schedule {
+    /// Put an extra bus on a trip of a timetable line and tour at `day_time`, as a plugin's
+    /// on-demand departure. Its vehicle, route, stops and lights are the tour's own; it is
+    /// not handed on to the tour's next trip.
+    pub fn spawn_plugin_trip(
+        &mut self,
+        world: &World,
+        traffic: &mut Traffic,
+        day_time: f64,
+        line: &str,
+        tour: &str,
+        trip: usize,
+    ) -> Result<u64, String> {
+        let i = self.sim.extra_departure(line, tour, trip, day_time)?;
+        let result = match self.spawn_departure(i, world, traffic, day_time, None) {
+            Placed::Spawned => self
+                .sim
+                .car_of_departure(i)
+                .ok_or_else(|| "the bus did not enter the timetable".to_string()),
+            placed => Err(placement_error(placed).to_string()),
+        };
+        if result.is_err() {
+            self.sim.discard_extra_departure(i);
+        }
+        result
+    }
+
     /// Put departure `i` on the road where its bus is at `day_time`: on the part of the route
     /// the loaded tiles have, which is carried on as more tiles come.
     ///

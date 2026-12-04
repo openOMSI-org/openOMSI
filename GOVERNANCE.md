@@ -28,7 +28,7 @@ and the attribution of other contributors remain unchanged by the leadership tra
 Stability first. Compatibility always. Performance by design. Features when ready.
 
 The current roadmap prioritizes bug fixes, memory and frame-time stability,
-compatibility with low-memory GPUs, and validation of both wgpu and mX before
+compatibility with low-memory GPUs, and validation of wgpu before
 major gameplay expansion. Architecture and OMSI compatibility improvements,
 traffic and passenger simulation, and the dedicated-server track follow the
 published roadmap and their technical dependencies. Multiplayer security and

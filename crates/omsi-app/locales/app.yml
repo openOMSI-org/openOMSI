@@ -445,6 +445,10 @@ _version: 2
   en: "Sun shadows"
 "Detail texturing up close":
   en: "Detail texturing up close"
+"Ground bump from texture":
+  en: "Ground bump from texture"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass":
+  en: "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass"
 "Clouds":
   en: "Clouds"
 "Fullscreen":
@@ -3159,6 +3163,12 @@ _version: 2
   en: "Shutter"
 "Motion blur (rolling shot)":
   en: "Motion blur (rolling shot)"
+"Driving motion blur":
+  en: "Driving motion blur"
+"Driving motion blur strength":
+  en: "Driving motion blur strength"
+"All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp":
+  en: "All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp"
 "Shutter speed":
   en: "Shutter speed"
 "The bus stands still: nothing to blur.":
@@ -6787,10 +6797,6 @@ _version: 2
   en: "AMD FSR 1 (experimental)"
 "Apple MetalFX (experimental)":
   en: "Apple MetalFX (experimental)"
-"mX Graphics (Experimental)":
-  en: "mX Graphics (Experimental)"
-"Draws the game with mX, openOMSI's own graphics library, instead of wgpu (takes effect when the game starts the next time). Ray tracing and frame generation stay off with it; where mX cannot start, the game draws as before.":
-  en: "Draws the game with mX, openOMSI's own graphics library, instead of wgpu (takes effect when the game starts the next time). Ray tracing and frame generation stay off with it; where mX cannot start, the game draws as before."
 "Standard (Catmull-Rom)":
   en: "Standard (Catmull-Rom)"
 "Standard Catmull-Rom or experimental FSR 1; changes show at once":
@@ -9111,12 +9117,45 @@ _version: 2
 "How loud the motor of the bus you drive is (trams and trolleybuses too)":
   en: "How loud the motor of the bus you drive is (trams and trolleybuses too)"
 
+"Cruise control: on / off":
+  en: "Cruise control: on / off"
+
 "Time format":
   en: "Time format"
 "24-hour":
   en: "24-hour"
 "12-hour (AM/PM)":
   en: "12-hour (AM/PM)"
+"Setvars":
+  en: "Setvars"
+"Change this bus's variables - its equipment and options - and save named presets":
+  en: "Change this bus's variables - its equipment and options - and save named presets"
+"Change a value and it is set on the bus at once. Values you choose stay over the repaint's own setvars.":
+  en: "Change a value and it is set on the bus at once. Values you choose stay over the repaint's own setvars."
+"Apply preset":
+  en: "Apply preset"
+"Delete preset":
+  en: "Delete preset"
+"Name for the current setvars":
+  en: "Name for the current setvars"
+"Save preset":
+  en: "Save preset"
+"Find a variable":
+  en: "Find a variable"
+"No setvars match the filter.":
+  en: "No setvars match the filter."
+"Esc or Close leaves the values on the bus.":
+  en: "Esc or Close leaves the values on the bus."
+"Setvars cannot be edited on a server":
+  en: "Setvars cannot be edited on a server"
+"No vehicle to edit the setvars of":
+  en: "No vehicle to edit the setvars of"
+"Enter a name for the preset":
+  en: "Enter a name for the preset"
+"No setvars to save":
+  en: "No setvars to save"
+"Choose a preset first":
+  en: "Choose a preset first"
 "Plugin full access":
   en: "Plugin full access"
 "Plugin {plugin} asks for full access to this computer and to the game.":
@@ -9235,3 +9274,78 @@ _version: 2
   en: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"
 "Your bus is not sent to the other players ({why}): they see a stand-in in its place":
   en: "Your bus is not sent to the other players ({why}): they see a stand-in in its place"
+"WebSocket host 1":
+  en: "WebSocket host 1"
+"WebSocket host 2":
+  en: "WebSocket host 2"
+"WebSocket host 3":
+  en: "WebSocket host 3"
+"A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.":
+  en: "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder."
+"WebSocket host allow-list updated":
+  en: "WebSocket host allow-list updated"
+"Not set":
+  en: "Not set"
+"Number plate...":
+  en: "Number plate..."
+"Blank plate":
+  en: "Blank plate"
+"Choose one of the map's number plates":
+  en: "Choose one of the map's number plates"
+"This map has no number plates":
+  en: "This map has no number plates"
+"Change switch":
+  en: "Change switch"
+"Screenshot (second key)":
+  en: "Screenshot (second key)"
+"Trolley poles":
+  en: "Trolley poles"
+"Cruise control":
+  en: "Cruise control"
+"Flashlight":
+  en: "Flashlight"
+"Mirror panels":
+  en: "Mirror panels"
+"Mirror panel editor":
+  en: "Mirror panel editor"
+"Toggle fullscreen":
+  en: "Toggle fullscreen"
+"Hide the tutorial":
+  en: "Hide the tutorial"
+"All saloon lights":
+  en: "All saloon lights"
+"Put the bus into service":
+  en: "Put the bus into service"
+"Pantograph":
+  en: "Pantograph"
+"Next radio station":
+  en: "Next radio station"
+"Cycle the navigator":
+  en: "Cycle the navigator"
+"Where am I?":
+  en: "Where am I?"
+"Save the personnel file":
+  en: "Save the personnel file"
+"Reset all app shortcuts":
+  en: "Reset all app shortcuts"
+"Put every app shortcut back on its original key (Left on a line resets just that one)":
+  en: "Put every app shortcut back on its original key (Left on a line resets just that one)"
+"Enter to change; Left resets; Delete clears; Esc cancels":
+  en: "Enter to change; Left resets; Delete clears; Esc cancels"
+"That shortcut no longer exists":
+  en: "That shortcut no longer exists"
+"That key cannot be bound to a shortcut":
+  en: "That key cannot be bound to a shortcut"
+"Press a key for this shortcut (Delete clears it, Esc cancels)":
+  en: "Press a key for this shortcut (Delete clears it, Esc cancels)"
+"App shortcuts back to their defaults":
+  en: "App shortcuts back to their defaults"
+"Door 7":
+  en: "Door 7"
+"Door 8":
+  en: "Door 8"
+"Door 9":
+  en: "Door 9"
+
+"Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.":
+  en: "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."

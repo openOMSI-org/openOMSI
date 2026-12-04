@@ -257,7 +257,9 @@ pub fn marks(src: &str) -> Vec<Mark> {
         let Some(node) = tree.node_by_id(&id) else {
             continue;
         };
-        let b = node.abs_bounding_box();
+        let Some(b) = node.abs_bounding_box() else {
+            continue;
+        };
         // (the box is the canvas's, the view box applied: back into the SVG's own units, where
         // the element is grown round its middle)
         // (the element's place on the canvas is its parent's transform after its own: the

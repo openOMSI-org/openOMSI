@@ -76,7 +76,8 @@ The release carries:
 | Files | Platforms |
 | --- | --- |
 | `openOMSI-<version>-<os>-<arch>.zip` | `windows-x64`, `windows-arm64`, `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64` |
-| `openOMSI-<version>-windows-<arch>-setup.exe` | Windows installers (x64, ARM64) |
+| `openOMSI-<version>-windows-<arch>-setup.exe` | Windows installers (x64, ARM64), built with NSIS |
+| `openOMSI-<version>-windows-<arch>-innosetup.exe` | Optional Windows installers (x64, ARM64), built with Inno Setup |
 | `openOMSI-<version>-macos-<arch>.dmg` | macOS disk images (arm64, x64) |
 | `openOMSI-<version>-android-arm64.apk`, `openOMSI-android.apk` | Android |
 | `openOMSI-<version>-server-<os>-<arch>.zip` | Dedicated server: `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64` |
@@ -84,6 +85,10 @@ The release carries:
 | `SHA256SUMS` | SHA-256 of every file above |
 
 The release notes come from this version's section of `CHANGELOG.md` (`scripts/release-notes.sh`).
+
+The `-setup.exe` is the default Windows installer. The `-innosetup.exe` files are only built when
+the workflow's **innosetup** input is selected; both install the same files in the same per-user
+folder, so only one of them should be used on a computer.
 
 The workflow has an **only** input (`windows`, `macos`, `linux` or `android`) to release a beta
 of one platform, for a fix only that platform needs. Such a beta never gets the other

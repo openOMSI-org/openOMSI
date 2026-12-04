@@ -3,7 +3,8 @@
 import { DISCORD, PLATFORMS, REPO, SERVERS } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { pageShell, u } from "./layout.mjs";
-import { downloadLine, downloadRows, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
+import { downloadLine, downloadTable, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
+import { OS_ICONS } from "./os-icons.mjs";
 
 const NEEDS_OMSI = `<b>openOMSI needs an installed copy of the original OMSI&nbsp;2.</b> It contains no game content: it plays on the
 maps, vehicles and files of your OMSI&nbsp;2 and does not start without one. Your OMSI&nbsp;2 folder is never written to.`;
@@ -13,58 +14,56 @@ export function homePage(ctx) {
   const { groups } = ctx;
   const dl = homeDownload(ctx.gh);
   const docLinks = groups.filter((g) => g.id !== "notes").map((g) => `<div><h3>${esc(g.title)}</h3><ul>${g.items.slice(0, 4).map((d) => `<li><a href="${u(d.url)}">${esc(d.title)}</a></li>`).join("")}</ul></div>`).join("");
-  const body = `<main id="main" class="wrap home-main" data-latest="${esc(ctx.gh?.latest || "")}">
-<div class="home-text">
-  <header class="intro">
-    <h1 class="wordmark"><img class="on-dark" src="${u("assets/logos/openomsi-wordmark-light.svg")}" alt="openOMSI" height="52"><img class="on-light" src="${u("assets/logos/openomsi-wordmark-dark.svg")}" alt="" height="52"></h1>
-    <p class="lead">A from-scratch recreation of the bus simulator OMSI&nbsp;2, written in Rust. It loads your OMSI&nbsp;2 maps, buses and mods as they are, on a 64-bit, multithreaded engine for Windows, macOS, Linux and Android.</p>
-    <p class="status"><span id="home-version">${dl.version}</span><span id="home-players" hidden></span><span class="warn">Early development: expect bugs</span></p>
-    <aside class="notice" role="note"><p>${NEEDS_OMSI}</p></aside>
-  </header>
-
-  <section class="about" aria-labelledby="h-about">
-    <h2 id="h-about">What it does</h2>
-    <ul class="about-list">
-      <li><b>Runs your content as it is.</b> Maps, splines, scenery, buses, scripts, timetables, HOF files, weather, tickets and plugins load the way OMSI&nbsp;2.2.032 loads them. Existing mods need no conversion, and the OMSI&nbsp;2 folder is never written to. <a href="${u("docs/formats/")}">File formats</a></li>
-      <li><b>A new engine.</b> 64-bit with no 2&nbsp;GB limit, tiles and textures loaded on worker threads, Metal, Vulkan and DirectX&nbsp;12. Four graphics modes, from Vanilla, which looks like OMSI&nbsp;2, to Enhanced+ with physically based light, ray-traced shadows and reflections. <a href="${u("docs/architecture/")}">Architecture</a></li>
-      <li><b>A real launcher.</b> Map, line, tour and bus on one screen with a route map and a live bus preview. Mods from a folder or an archive, wheels and pedals with force feedback, updates on a Stable or Beta channel. <a href="${u("docs/launcher/")}">The launcher</a></li>
-      <li><b>Driving as in OMSI&nbsp;2.</b> Timetables, tickets, passengers and AI traffic as the original runs them, a navigator in the cab, a city map, a photo mode and a remote cockpit on a phone or tablet. <a href="${u("docs/driving/")}">Driving</a></li>
-      <li><b>Trams, metros, trains and trolleybuses.</b> Rail vehicles on their own tracks and a real overhead wire. <a href="${u("docs/rail/")}">Rail</a>, <a href="${u("docs/trolleybus/")}">trolleybuses</a></li>
-      <li><b>Multiplayer.</b> LAN sessions, and a dedicated server that runs the whole map without a window. <a href="${u("docs/server/")}">Dedicated server</a></li>
-      <li><b>Android and VR.</b> The full game on a phone with on-screen wheel or tilt steering and a cab panel; OpenXR headsets on Windows. <a href="${u("docs/android/")}">Android</a>, <a href="${u("docs/vr/")}">VR</a></li>
-      <li><b>More for modders.</b> PBR materials, textures up to 16K, any number of interior lights, HTML textures, and plugins as Lua, compiled <code>.oop</code> (Lua or WebAssembly) or OMSI's own DLLs. <a href="${u("docs/modding/")}">Modding</a>, <a href="${u("docs/plugins/")}">plugins</a></li>
-      <li><b>openMapper.</b> A map editor: draw roads, place buildings and trees, shape the ground and drive the map in openOMSI on one key. <a href="${u("docs/mapper/")}">openMapper</a></li>
-    </ul>
-  </section>
-
-  <section class="community" aria-labelledby="h-comm">
-    <h2 id="h-comm">Community</h2>
-    <p>Questions, screenshots and mods are on <a href="${DISCORD}">Discord</a>. Bugs and wishes go to <a href="${u("issues/")}">Issues</a>. The project is free and open source under the GNU AGPL v3.</p>
-    <p>Also from the family: the <a href="https://github.com/openOMSI-org/openOMSI-Plugins">plugin catalog</a> of reviewed open source plugins and the <a href="https://github.com/openOMSI-org/openOMSI-Development-Tools">Development Tools</a>, a workbench for plugins.</p>
-  </section>
-</div>
-
-<div class="home-rail">
-  <aside class="panel get" aria-labelledby="h-get">
-    <h2 id="h-get">Download</h2>
+  const tile = (href, text, label, cls = "") => `<a class="tile${cls ? " " + cls : ""}" href="${href}"><p class="tile-text">${text}</p><p class="tile-label">${label}</p></a>`;
+  const body = `<main id="main" class="home-v2" data-latest="${esc(ctx.gh?.latest || "")}">
+<section class="wrap hero2" aria-labelledby="h-hero">
+  <p class="hero-meta"><span id="home-version">${dl.version}</span><span id="home-players" hidden></span><span class="warn">Early development: expect bugs</span></p>
+  <h1 id="h-hero" class="hero-title">OMSI&nbsp;2, rebuilt from scratch in Rust.</h1>
+  <p class="hero-lead">It loads your OMSI&nbsp;2 maps, buses and mods as they are, on a 64-bit, multithreaded engine for Windows, macOS, Linux and Android.</p>
+  <div class="hero-actions">
     <div class="hero-dls" id="hero-download">${dl.button}</div>
+    <a class="btn pill-quiet" href="${u("docs/")}">Read the docs</a>
+  </div>
+  <p class="hero-note">You need an installed copy of the original OMSI&nbsp;2. openOMSI contains no game content and never writes to your OMSI&nbsp;2 folder.</p>
+</section>
+
+<section class="wrap tiles" aria-label="What it does">
+  ${tile(u("docs/formats/"), "Your maps, buses and mods load as they are. Nothing to convert.", "Compatibility", "wide")}
+  ${tile(u("docs/architecture/"), "64-bit, no 2&nbsp;GB limit. Metal, Vulkan and DirectX&nbsp;12.", "Engine")}
+  ${tile(u("docs/graphics/"), "Four graphics modes, from Vanilla to ray-traced Enhanced+.", "Graphics")}
+  ${tile(u("docs/launcher/"), "Map, line, tour and bus on one screen.", "Launcher")}
+  ${tile(u("docs/driving/"), "Timetables, tickets, passengers and AI traffic, as in OMSI&nbsp;2.", "Driving")}
+  ${tile(u("docs/rail/"), "Trams, metros, trains and trolleybuses on a real overhead wire.", "Rail and trolleybuses")}
+  ${tile(u("docs/server/"), "LAN sessions and a dedicated server without a window.", "Multiplayer", "wide dark")}
+  ${tile(u("docs/android/"), "The full game on a phone. OpenXR headsets on Windows.", "Android and VR")}
+  ${tile(u("docs/modding/"), "PBR, 16K textures, plugins in Lua, WebAssembly or DLL.", "Modding", "wide")}
+</section>
+
+<section class="wrap home-grid">
+  <div class="home-block" aria-labelledby="h-get">
+    <h2 id="h-get" class="block-title">Download</h2>
     <p class="get-version muted" id="get-version">${dl.info}</p>
     <ul class="get-others" id="get-others">${dl.others}</ul>
     <p class="get-links"><a href="${u("download/")}">All downloads and installing</a> · <a href="${u("download/beta/")}">Beta</a> · <a href="https://github.com/${REPO}">Source code</a></p>
-  </aside>
-
-  <section class="panel" aria-labelledby="h-rel">
-    <h2 id="h-rel">Latest release</h2>
+  </div>
+  <div class="home-block" aria-labelledby="h-rel">
+    <h2 id="h-rel" class="block-title">Latest release</h2>
     <div class="gh rel-notes" id="home-notes">${dl.notes}</div>
     <p class="get-links"><a href="${u("releases/")}">All release notes</a></p>
-  </section>
+  </div>
+</section>
 
-  <section class="panel" aria-labelledby="h-docs">
-    <h2 id="h-docs">Documentation</h2>
-    <div class="doc-cols">${docLinks}</div>
-    <p class="get-links"><a href="${u("docs/")}">All documents</a> · press <kbd>/</kbd> to search</p>
-  </section>
-</div>
+<section class="wrap home-docs" aria-labelledby="h-docs">
+  <h2 id="h-docs" class="section-title">Documentation</h2>
+  <div class="doc-cols">${docLinks}</div>
+  <p class="get-links"><a href="${u("docs/")}">All documents</a></p>
+</section>
+
+<section class="wrap tiles tiles-2" aria-label="Community">
+  ${tile(DISCORD, "Questions, screenshots and mods are on Discord.", "Community")}
+  ${tile(u("issues/"), "Found a bug or want something? Open an issue.", "Issues")}
+</section>
+<p class="wrap home-fine">Free and open source under the GNU AGPL v3. Also from the project: the <a href="https://github.com/openOMSI-org/openOMSI-Plugins">plugin catalog</a> and the <a href="https://github.com/openOMSI-org/openOMSI-Development-Tools">Development Tools</a>.</p>
 </main>`;
   return pageShell({
     title: "",
@@ -102,32 +101,32 @@ export function downloadPage(beta, ctx) {
 
   <section aria-labelledby="h-game">
     <h2 id="h-game">Game and launcher</h2>
-    <div class="dl-list" id="dl-games">${rel ? downloadRows(rel, PLATFORMS) : ""}</div>
+    <div id="dl-games">${rel ? downloadTable(rel, PLATFORMS, "get") : [...new Set(PLATFORMS.map((p) => p.name.toLowerCase()))].map((n) => `<span id="get-${n}"></span>`).join("")}</div>
   </section>
 
   <section aria-labelledby="h-server">
     <h2 id="h-server">Dedicated server</h2>
     <p class="muted">Only for hosting a multiplayer session without playing on that machine. To play, take the game above. See <a href="${u("docs/server/")}">Dedicated server</a>.</p>
-    <div class="dl-list" id="dl-servers">${rel ? downloadRows(rel, SERVERS) : ""}</div>
+    <div id="dl-servers">${rel ? downloadTable(rel, SERVERS) : ""}</div>
   </section>
 
   <section aria-labelledby="install" class="install">
     <h2 id="install">Installing</h2>
     <div class="install-grid">
-      <div id="os-windows"><h3>Windows</h3>
+      <div id="os-windows"><h3>${OS_ICONS.Windows}Windows</h3>
         <p>Run the setup: it installs openOMSI for you, with no administrator rights. The <i>Portable .zip</i> goes into a folder of your own (not <code>Program Files</code>); run <code>openomsi.exe</code> there.</p>
         <p>SmartScreen may warn about an unknown app: <i>More info</i>, then <i>Run anyway</i>. Almost every PC is <b>x64</b>; <b>ARM64</b> is only for Snapdragon laptops.</p></div>
-      <div id="os-macos"><h3>macOS</h3>
+      <div id="os-macos"><h3>${OS_ICONS.macOS}macOS</h3>
         <p>Open the <code>.dmg</code>, drag <code>openOMSI.app</code> onto Applications and open it. <b>Apple silicon</b> is for M1 and newer, <b>Intel</b> for older Macs.</p>
         <p>If macOS refuses an app from the internet: right-click, <i>Open</i>, <i>Open</i>, or run once:</p>
         <figure class="code bare"><pre><code>xattr -dr com.apple.quarantine openOMSI.app</code></pre></figure></div>
-      <div id="os-linux"><h3>Linux</h3>
+      <div id="os-linux"><h3>${OS_ICONS.Linux}Linux</h3>
         <p>Unpack and run <code>./openomsi</code> (<code>chmod +x openomsi</code> if it does not start). It needs Vulkan or OpenGL drivers and <b>WebKitGTK 4.1</b> for the launcher window:</p>
         <table class="plain"><tbody>
           <tr><td>Debian, Ubuntu</td><td><code>libwebkit2gtk-4.1-0</code></td></tr>
           <tr><td>Fedora</td><td><code>webkit2gtk4.1</code></td></tr>
           <tr><td>Arch</td><td><code>webkit2gtk-4.1</code></td></tr></tbody></table></div>
-      <div id="os-android"><h3>Android</h3>
+      <div id="os-android"><h3>${OS_ICONS.Android}Android</h3>
         <p>Install the <code>.apk</code>, allow access to all files and copy the whole OMSI&nbsp;2 folder to <code>openOMSI/OMSI 2</code> on the phone. See <a href="${u("docs/android/")}">Android</a>.</p></div>
     </div>
     <h3>Mods and updates</h3>
@@ -213,31 +212,46 @@ export function privacyPage(inner, ctx) {
 // Documentation
 
 export function docsIndexPage(groups, ctx) {
-  const cards = (g) =>
-    g.items.map((d) => {
-      const chapters = d.pages.length > 1 ? `${d.pages.length - 1} chapters` : "";
-      return `<li><a class="doc-card" href="${u(d.url)}"><b>${esc(d.title)}</b><span>${esc(d.summary)}</span><small>${[chapters, `${readMin(d)} min read`].filter(Boolean).join(" · ")}</small></a></li>`;
-    }).join("");
-  const sections = groups.map((g) => `<section aria-labelledby="g-${g.id}"><h2 id="g-${g.id}">${esc(g.title)} <small>${esc(g.blurb)}</small></h2>
-    <ul class="doc-cards">${cards(g)}</ul></section>`).join("\n");
-  const start = [
-    ["Get started", "docs/getting-started/", "Install openOMSI, point it at OMSI 2 and drive your first bus."],
-    ["Settings", "docs/launcher/", "The launcher and every setting, page by page."],
-    ["Make a map", "docs/mapper/", "openMapper, the map editor: install and five tutorials."],
-    ["Make content", "docs/modding/", "What openOMSI adds for vehicle, object and map makers."],
-    ["Write a plugin", "docs/plugins/", "Your first Lua plugin, then the whole omsi.* API."],
-    ["Look up a format", "docs/formats/", "Every OMSI 2 file format as openOMSI reads it."],
-  ].map(([t, h, d]) => `<a class="start-card" href="${u(h)}"><b>${t}</b><span>${d}</span></a>`).join("");
-  const body = `<main id="main" class="wrap page">
-  <header class="page-head">
+  // three kinds of reader, each with the groups written for them
+  const AUDIENCES = [
+    { id: "play", title: "Play", text: "Install, set up and drive. Graphics, mods, multiplayer and every platform.", groups: ["start", "play", "multiplayer"] },
+    { id: "create", title: "Create", text: "Maps, vehicles, objects, routes and plugins, with the reference for every format.", groups: ["transport", "content", "plugins", "reference"] },
+    { id: "develop", title: "Develop", text: "How openOMSI is built, test plans and licensing notes.", groups: ["project", "notes"] },
+  ];
+  const byId = new Map(groups.map((g) => [g.id, g]));
+  const rows = (g) => g.items.map((d) =>
+    `<li><a href="${u(d.url)}"><b>${esc(d.title)}</b><span>${esc(d.summary)}</span></a></li>`).join("");
+  const group = (g) => `<section class="dg" aria-labelledby="g-${g.id}"><h3 id="g-${g.id}">${esc(g.title)}</h3><ul>${rows(g)}</ul></section>`;
+  const used = new Set();
+  const bands = AUDIENCES.map((a) => {
+    const gs = a.groups.map((id) => byId.get(id)).filter((g) => g && g.items.length);
+    gs.forEach((g) => used.add(g.id));
+    return { ...a, gs };
+  });
+  const rest = groups.filter((g) => !used.has(g.id) && g.items.length);
+  if (rest.length) bands[bands.length - 1].gs.push(...rest);
+  const quick = [
+    ["Install openOMSI", "docs/getting-started/"],
+    ["Keys and controls", "docs/driving/"],
+    ["Install mods", "docs/mods/"],
+    ["Play together", "docs/multiplayer/"],
+    ["Something is wrong", "docs/troubleshooting/"],
+  ].map(([t, h]) => `<a class="chip" href="${u(h)}">${t}</a>`).join("");
+  const body = `<main id="main" class="wrap page docs-home">
+  <header class="dh-head">
     <h1>Documentation</h1>
-    <p class="lead">Written next to the code and published from the repository, so it describes the version on <code>main</code>. Press <kbd>/</kbd> to search all of it.</p>
+    <p class="lead">Everything about playing openOMSI and making things for it.</p>
+    <button class="dh-search" type="button" data-search-open hidden><svg viewBox="0 0 16 16" width="18" height="18" aria-hidden="true"><circle cx="7" cy="7" r="4.6" fill="none" stroke="currentColor" stroke-width="1.7"/><path d="M10.5 10.5 14 14" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg><span>Search the documentation</span></button>
+    <nav class="chips" aria-label="Common questions">${quick}</nav>
   </header>
-  <div class="start-cards">${start}</div>
-  ${sections}
+  ${bands.map((b) => `<section class="band" id="${b.id}" aria-labelledby="b-${b.id}">
+    <div class="band-head"><h2 id="b-${b.id}">${b.title}</h2><p>${b.text}</p></div>
+    <div class="band-groups">${b.gs.map(group).join("")}</div>
+  </section>`).join("")}
+  <p class="dh-foot muted">The documentation is written next to the code and describes the newest version. Missing something? <a href="https://github.com/${REPO}/issues/new/choose">Tell us on GitHub</a> or ask on <a href="${DISCORD}">Discord</a>.</p>
 </main>`;
   return pageShell({
-    title: "Documentation", description: "The openOMSI documentation: user guide, modding, plugins, file formats and internals.",
+    title: "Documentation", description: "The openOMSI documentation: playing, making maps and content, plugins, file formats and internals.",
     path: "/docs/", body, scripts: [], assetVersion: ctx.v,
   });
 }
@@ -249,7 +263,7 @@ function navTree(groups, current) {
   const curDoc = current.doc;
   return groups.map((g) => {
     const open = g.items.includes(curDoc);
-    return `<section class="nav-group"><h2>${esc(g.title)}</h2><ul>${g.items.map((d) => {
+    return `<details class="nav-group"${open ? " open" : ""}><summary>${esc(g.title)}<span class="num">${g.items.length}</span></summary><ul>${g.items.map((d) => {
       const active = d === curDoc;
       const head = `<a href="${u(d.url)}"${active && current.kind !== "chapter" && current.kind !== "section" ? ' aria-current="page"' : ""}>${esc(d.title)}</a>`;
       let sub = "";
@@ -264,7 +278,7 @@ function navTree(groups, current) {
         }).join("")}</ul>`;
       }
       return `<li${active ? ' class="is-open"' : ""}>${head}${sub}</li>`;
-    }).join("")}</ul></section>`;
+    }).join("")}</ul></details>`;
   }).join("");
 }
 
@@ -284,11 +298,10 @@ export function docPage(page, ctx) {
   if (page.kind === "section") crumbs.push(`<a href="${u(page.parent.url)}">${esc(page.parent.title)}</a>`);
   const isDocRoot = page.kind === "single" || page.kind === "overview";
   const lead = isDocRoot ? (doc.summary || "") : "";
-  const edit = doc.remote === "mapper" ? `https://github.com/openOMSI-org/openMapper/edit/main/docs/${doc.file}.md` : `https://github.com/${REPO}/edit/main/docs/${doc.file}.md`;
+  const edit = `https://github.com/${REPO}/edit/main/docs/${doc.file}.md`;
   const meta = [
     `${isDocRoot ? readMin(doc) : pageMin(page)} min read`,
-    `<a href="${edit}" class="ext">Edit this page</a>`,
-    doc.remote === "mapper" ? "" : `<code>docs/${doc.file}.md</code>`,
+    `${doc.group.title}`,
   ].filter(Boolean).map((m) => `<span>${m}</span>`).join("");
 
   let chapterList = "";
@@ -305,7 +318,7 @@ export function docPage(page, ctx) {
   const pn = (p, dir) => !p ? "" : `<a class="pn pn-${dir}" href="${u(p.url)}"><span>${dir === "prev" ? "Previous" : "Next"}</span><b>${esc(p.title)}</b>${p.doc !== doc ? `<small>${esc(p.doc.title)}</small>` : ""}</a>`;
 
   const body = `<div class="docs-layout">
-  <nav class="docs-nav" id="docs-nav" aria-label="Documentation"><div class="nav-head"><a href="${u("docs/")}">All documentation</a><button type="button" class="nav-close" data-nav-close aria-label="Close the menu">&times;</button></div>${navTree(ctx.groups, page)}</nav>
+  <nav class="docs-nav" id="docs-nav" aria-label="Documentation"><div class="nav-head"><a href="${u("docs/")}">All documentation</a><button type="button" class="nav-close" data-nav-close aria-label="Close the menu">&times;</button></div><div class="nav-filter" hidden><input type="search" placeholder="Filter pages" aria-label="Filter the documentation pages" data-nav-filter></div>${navTree(ctx.groups, page)}<p class="nav-none muted" hidden>No page matches.</p></nav>
   <div class="nav-scrim" data-nav-close aria-hidden="true"></div>
   <script src="${u("assets/js/nav.js")}?v=${ctx.v}"></script>
   <main id="main" class="docs-main">
@@ -326,7 +339,7 @@ export function docPage(page, ctx) {
       <p class="doc-foot muted">Something wrong or missing? <a href="${edit}" class="ext">Fix it on GitHub</a> or <a href="https://github.com/${REPO}/issues/new" class="ext">open an issue</a>.</p>
     </article>
   </main>
-  <aside class="docs-toc" aria-label="On this page">${toc ? `<h2>On this page</h2><ol>${toc}</ol>` : ""}</aside>
+  <aside class="docs-toc" aria-label="On this page">${toc ? `<h2>On this page</h2><ol>${toc}</ol>` : ""}<div class="toc-tools"><a href="#main" data-top>Back to top</a><a href="${edit}">Edit this page</a><a href="https://github.com/${REPO}/issues/new/choose">Report a problem</a></div></aside>
 </div>`;
   const desc = (isDocRoot ? doc.summary : page.sections[0]?.text?.slice(0, 160)) || doc.summary;
   return pageShell({

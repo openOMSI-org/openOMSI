@@ -60,6 +60,7 @@ fi
 # --- the launcher page (the desktop launcher's, shown in a web view over the window)
 mkdir -p "$build/assets/launcher"
 cp -R launcher/ui "$build/assets/launcher/ui"
+python3 scripts/stage-notices.py "$build/assets/notices"
 
 # --- the package
 sed -e "s/@VERSION_CODE@/$code/" -e "s/@VERSION_NAME@/$version/" -e "s/android:label=\"openOMSI\"/android:label=\"$label\"/"     android/AndroidManifest.xml > "$build/AndroidManifest.xml"

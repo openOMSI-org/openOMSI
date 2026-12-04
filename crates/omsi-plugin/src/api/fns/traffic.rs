@@ -62,6 +62,14 @@ fn bounding_box(c: &AiCar) -> Value {
     ])
 }
 
+/// A spawned vehicle's id, or `false` and the reason it could not be put on the road.
+fn id_or_reason(r: Result<u64, String>) -> Value {
+    match r {
+        Ok(id) => Value::List(vec![Value::Int(id as i64), Value::Nil]),
+        Err(why) => Value::List(vec![Value::Bool(false), Value::Str(why)]),
+    }
+}
+
 /// A person as `people.list` and `people.get` give them.
 fn person(p: Person) -> Value {
     let t = p.pax_ticket.as_ref();
@@ -320,6 +328,30 @@ pub static FNS: &[ApiFn] = &[
         |c, a| {
             let id = a.int(0)? as u64;
             Ok::<_, ApiError>(c.io().traffic_remove(id))
+        }
+    ),
+    def!(
+        "traffic.spawn_on_trip",
+        "traffic",
+        [
+            p("line", "string"),
+            p("tour", "string"),
+            p("trip", "integer")
+        ],
+        "vehicle id, or false and the reason",
+        "Puts an extra AI bus on trip `trip` (from 1 in the order the tour leaves) of `line` and `tour`, at the trip's beginning: it follows the timetable's route, stops and traffic lights with the tour's vehicle from `ailists.cfg`. It does not take the tour's next trip; `traffic.remove(id)` takes it off. Returns `false` and the reason when the line, tour or trip is unknown, the tour has no vehicle, or there is no clear place on loaded lanes.",
+        NEW,
+        TrafficWrite,
+        true,
+        |c, a| {
+            let (line, tour) = (a.str(0)?, a.str(1)?);
+            let trip = match usize::try_from(a.int(2)?) {
+                Ok(n) if n >= 1 => n,
+                _ => return Ok::<_, ApiError>(id_or_reason(Err("trip must be from 1".into()))),
+            };
+            Ok::<_, ApiError>(id_or_reason(
+                c.io().traffic_spawn_on_trip(&line, &tour, trip),
+            ))
         }
     ),
     def!(

@@ -2,8 +2,7 @@
 // builds exist. Everything else (titles, summaries, page splits) is read from the Markdown itself.
 
 export const REPO = "openOMSI-org/openOMSI";
-export const MAPPER_REPO = "openOMSI-org/openMapper";
-export const PRESENCE = "https://openomsi.savvabestbrother.workers.dev";
+export const PRESENCE = "https://presence.openomsi.org";
 export const DISCORD = "https://discord.gg/openomsi";
 export const SITE_URL = "https://openomsi.org";
 
@@ -54,22 +53,6 @@ export const DOC_GROUPS = [
       { file: "VOICE", title: "Voice chat", summary: "Push-to-talk between players in a session." },
       { file: "TRAFFIC_TABLE", title: "The traffic table", summary: "How the host's AI vehicles go over the network." },
       { file: "FREETEX_SYNC", title: "Freetex images", summary: "How a vehicle's own pictures reach other players." },
-    ],
-  },
-  {
-    id: "openmapper",
-    title: "openMapper",
-    blurb: "The map editor: install, tutorials, reference.",
-    docs: [
-      { file: "MAPPER", title: "openMapper", summary: "The map editor: install, first start and a tour of the window." },
-      { file: "MAPPER_FIRST_MAP", title: "Tutorial 1: your first map", summary: "From an empty map to driving it in openOMSI." },
-      { file: "MAPPER_REAL_PLACE", title: "Tutorial 2: a real place", summary: "OpenStreetMap, satellite imagery and real terrain heights." },
-      { file: "MAPPER_LINES", title: "Tutorial 3: lines and traffic", summary: "Stops, lines, timetables, tours, depots and AI traffic." },
-      { file: "MAPPER_TERRAIN", title: "Tutorial 4: terrain", summary: "Sculpting, height maps, ground textures, water and tiles." },
-      { file: "MAPPER_MODELS", title: "Tutorial 5: your own models", summary: "Import, edit and texture models, with PBR maps." },
-      { file: "MAPPER_TOOLS", title: "Tools reference", summary: "Every tool and panel of the editor." },
-      { file: "MAPPER_KEYS", title: "Keys and mouse", summary: "Every shortcut and mouse action." },
-      { file: "MAPPER_TROUBLESHOOTING", title: "Checks and problems", summary: "Map checks, saving and versions, collaboration, common problems." },
     ],
   },
   {
@@ -127,7 +110,6 @@ export const DOC_GROUPS = [
     docs: [
       { file: "BUILDING", title: "Building from source", summary: "Toolchains, targets and the commands." },
       { file: "ARCHITECTURE", title: "Architecture", summary: "Crates, threads, data flow, memory and coordinate frames." },
-      { file: "MX_PORT", title: "Porting the renderer to mX", summary: "Moving the renderer from wgpu to openOMSI's own graphics library." },
       { file: "HISTORY", title: "History", summary: "A timeline of how openOMSI was built." },
       { file: "REFACTOR_CHECKS", title: "Refactor checks", summary: "How to show a refactor changed nothing." },
     ],
@@ -147,19 +129,11 @@ export const DOC_GROUPS = [
   },
 ];
 
-// openMapper's documents now live in docs/ (MAPPER*.md). Nothing is read from its repository any more.
-export const MAPPER_DOCS = [];
-export const MAPPER_GROUP = { id: "mapper", title: "openMapper", blurb: "The map editor.", docs: [] };
-
 // Documents that were renamed or merged: the old address sends the reader to the new one.
 export const MOVED_DOCS = {
   "user-guide": "getting-started",
   "nvidia-dlss": "graphics",
   "weather-regions": "weather",
-  "openmapper": "mapper",
-  "mapper-tutorial": "mapper-first-map",
-  "mapper-features": "mapper-tools",
-  "mapper-roadmap": "mapper",
 };
 // ... and the chapters the old user guide was cut into
 export const MOVED_PAGES = {
@@ -202,5 +176,10 @@ export const LEGACY_ROUTES = {
   "/releases": "/releases/",
   "/releases/beta": "/releases/beta/",
   "/issues": "/issues/",
-  "/mapper": "/docs/mapper/",
 };
+
+// A seasonal layer over the base design: static/css/<season>.css and static/js/<season>.js are added
+// to every page. "" turns it off and the site is the plain base design again.
+export const SEASON = "winter";
+// the seasonal look switches itself off at this moment (UTC); the appearance menu counts down to it
+export const SEASON_END = "2027-01-01T00:00:00Z";

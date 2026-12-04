@@ -79,6 +79,8 @@ pub struct ServerCfg {
     pub plugins: Vec<String>,
     /// `GET /players` on the web port tells who drives what and where (for a web map).
     pub share_positions: bool,
+    /// `GET /buses` on the web port tells where the AI timetable buses are (for a web map).
+    pub share_ai: bool,
     /// A player whose bus the server lacks sends it, and the server passes it on to the
     /// others (`mods::upload`).
     pub accept_uploads: bool,
@@ -236,6 +238,9 @@ plugins =
 # tell anyone who asks the web port (GET /players) the players' names, buses, lines and
 # positions - for a live map of the server on a website; tell your players when it is on
 share_positions = 0
+# also tell the web port (GET /buses) where the AI timetable buses are, with their line,
+# tour, trip and destination; no player data is added by this
+share_ai = 0
 
 # a player whose bus this server does not have sends it the files that bus uses (the variant
 # and paint driven, its sounds and fonts, not the whole pack), unless they turned Share my
@@ -404,6 +409,7 @@ impl ServerCfg {
             vehicles: parse_vehicles(kv.get("vehicles").map(String::as_str).unwrap_or_default()),
             plugins: parse_plugins(kv.get("plugins").map(String::as_str).unwrap_or_default()),
             share_positions: flag("share_positions", false),
+            share_ai: flag("share_ai", false),
             accept_uploads: flag("accept_uploads", true),
             uploads_keep_days: num("uploads_keep_days", 30).clamp(1, 3650) as u64,
             parked_buses: num("parked_buses", 0).clamp(0, 536) as usize,
@@ -816,6 +822,15 @@ mod passenger_density_tests {
         }
         // the old trap: a number for the switch is not a density, and not on
         assert!(!load("passengers = 50\n").passengers);
+    }
+
+    /// Sharing the AI buses is a separate opt-in: off in an old file and in a new one.
+    #[test]
+    fn sharing_ai_positions_is_off_by_default() {
+        assert!(!load("").share_ai);
+        assert!(!load(super::DEFAULT_CFG).share_ai);
+        assert!(load("share_ai = 1\n").share_ai);
+        assert!(!load("share_ai = 50\n").share_ai);
     }
 
     /// The AI limits of the game's options, set for the server: left empty, the machine's

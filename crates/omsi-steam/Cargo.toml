@@ -19,7 +19,7 @@ qrcodegen = "1.8"
 aes = "0.9"
 cbc = { version = "0.2", features = ["alloc"] }
 sha1 = "0.11"
-base64 = "0.22"
+base64 = "0.23"
 # (the chunks of older depots are LZMA, Steam's "VZip")
 lzma-rs = "0.3"
 

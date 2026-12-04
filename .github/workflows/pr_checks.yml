@@ -9,6 +9,10 @@ name: PR checks
 on:
   pull_request:
 
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -43,6 +47,10 @@ jobs:
             fi
           done < <(git diff --name-only --diff-filter=AM "$BASE" HEAD)
           exit $status
+
+      - name: Only the supported renderer is integrated
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check-wgpu-only.py
 
       - name: Translations
         if: ${{ !cancelled() }}
