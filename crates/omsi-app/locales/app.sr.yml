@@ -1855,6 +1855,8 @@
 "crashes": "ruši"
 "Softer": "Mekše"
 "Stronger": "Jače"
+"Nightmap glow": "Сјај ноћне мапе"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Напредна графика: колико се површине осветљене ноћном мапом светле и замагљују у главном приказу; 0 задржава првобитни изглед, то није LED сјај ни lightmap"
 "Night brightness": "Noćna osvetljenost"
 "Rain quality": "Kvalitet kiše"
 "Mirror panels every frame": "Panele retrovizora iscrtavaj u svakom kadru"
@@ -4643,3 +4645,4 @@
 "Door 9": "Vrata 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

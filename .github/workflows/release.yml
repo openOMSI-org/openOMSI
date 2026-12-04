@@ -73,6 +73,8 @@ jobs:
       TARGET: ${{ matrix.arch == 'arm64' && 'aarch64-pc-windows-msvc' || 'x86_64-pc-windows-msvc' }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ env.TARGET }}
@@ -287,8 +289,43 @@ jobs:
           path: |
             out/*.zip
             out/*.exe
-      - name: ANGLE DirectX 11 startup regression (WARP)
+      # The WARP test takes about 15 minutes: only when the pull request changes the renderer,
+      # a crate it is built from, the dependencies or this workflow (which fetches ANGLE).
+      - name: Renderer changed
+        id: renderer
         if: matrix.arch == 'x64' && github.event_name == 'pull_request'
+        env:
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          dirs=$(python - <<'EOF'
+          import json, os, subprocess
+          m = json.loads(subprocess.check_output(["cargo", "metadata", "--format-version", "1", "--locked"]))
+          pkgs = {p["id"]: p for p in m["packages"]}
+          nodes = {n["id"]: n["deps"] for n in m["resolve"]["nodes"]}
+          todo = [i for i, p in pkgs.items() if p["name"] == "omsi-render"]
+          seen = set()
+          while todo:
+              i = todo.pop()
+              if i in seen or pkgs[i]["source"] is not None:
+                  continue
+              seen.add(i)
+              todo += [d["pkg"] for d in nodes[i]]
+          for i in sorted(seen):
+              print(os.path.relpath(os.path.dirname(pkgs[i]["manifest_path"]), m["workspace_root"]).replace("\\", "/"))
+          EOF
+          )
+          [ -n "$dirs" ] || { echo "No crate found for omsi-render."; exit 1; }
+          # Only skip on a verified PR merge checkout; otherwise run the regression test.
+          # (base.sha can be days older than the main the merge is built on: check the merge's second parent)
+          if [ "$(git rev-parse -q --verify HEAD^2)" = "$PR_HEAD" ] && git diff --quiet HEAD^1 HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "The renderer and its crates are not changed: the WARP test is skipped."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+      - name: ANGLE DirectX 11 startup regression (WARP)
+        if: matrix.arch == 'x64' && github.event_name == 'pull_request' && steps.renderer.outputs.changed == 'true'
         timeout-minutes: 20
         shell: pwsh
         env:

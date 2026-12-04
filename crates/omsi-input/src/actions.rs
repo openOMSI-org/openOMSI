@@ -12,6 +12,7 @@ pub fn is_game_action(name: &str) -> bool {
                 | "screenshot"
                 | "photo_mode"
                 | "flashlight"
+                | "headlight_flash"
                 | "cruise_control"
                 | "clean_screen"
                 | "get_up"
@@ -177,6 +178,13 @@ mod tests {
     fn the_head_tracking_recentre_is_a_game_action() {
         assert!(is_game_action("head_tracking_recenter"));
         assert!(is_game_action("Head_Tracking_Recenter"));
+    }
+
+    /// The momentary full-beam flash is a game action, not a bus key (#2184).
+    #[test]
+    fn the_headlight_flash_is_a_game_action() {
+        assert!(is_game_action("headlight_flash"));
+        assert!(is_game_action("Headlight_Flash"));
     }
 
     /// The game's own vehicle keys count for any bus; a script's trigger, an alias and a
