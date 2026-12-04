@@ -9288,6 +9288,16 @@ _version: 2
   en: "AI horn patience"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
   en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
+"16:9 HUD safe area":
+  en: "16:9 HUD safe area"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout":
+  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges":
+  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges"
+"3440 x 1440 (21:9)":
+  en: "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)":
+  en: "5120 x 1440 (32:9)"
 "Number plate...":
   en: "Number plate..."
 "Blank plate":
