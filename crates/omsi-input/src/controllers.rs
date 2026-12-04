@@ -1658,6 +1658,7 @@ impl Controllers {
                 self.held.while_editing(&self.cfg, name, *n, *down, live);
             }
             if self.editing || !self.enabled || self.off(name) {
+                self.held.saw(name, *n);
                 continue;
             }
             self.held

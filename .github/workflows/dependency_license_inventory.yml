@@ -1,0 +1,42 @@
+name: Dependency license inventory
+on:
+  pull_request:
+    paths:
+      - '**/Cargo.toml'
+      - '**/Cargo.lock'
+      - '**/package-lock.json'
+      - 'NOTICE.md'
+      - 'CONTRIBUTORS.md'
+      - 'scripts/stage-notices.py'
+      - '.github/workflows/dependency_license_inventory.yml'
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Verify known notice staging
+        run: python3 scripts/stage-notices.py /tmp/openomsi-notices
+      - name: Resolve locked dependency metadata
+        run: |
+          mkdir -p license-inventory
+          cargo metadata --locked --format-version 1 > license-inventory/game.json
+          cargo metadata --locked --format-version 1 --manifest-path launcher/src-tauri/Cargo.toml > license-inventory/launcher.json
+          cp site/package-lock.json license-inventory/site.json
+      - name: Report declared licenses
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          for path in (Path('license-inventory/game.json'), Path('license-inventory/launcher.json')):
+              data = json.loads(path.read_text())
+              rows = sorted((p['name'], p['version'], p.get('source') or 'workspace/path', p.get('license') or 'UNDECLARED', p.get('license_file') or '') for p in data['packages'])
+              path.with_suffix('.tsv').write_text('name\tversion\tsource\tlicense\tlicense_file\n' + '\n'.join('\t'.join(r) for r in rows) + '\n')
+          PY
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: dependency-license-inventory
+          path: license-inventory/

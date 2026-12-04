@@ -16,9 +16,8 @@
 use crate::PluginIo;
 use crate::api::{self, Binding, CallError, Ctx, PluginState, Value, runtime};
 use crate::ui::{self, SharedUi};
-use mlua::{
-    ChunkMode, Function, HookTriggers, Lua, LuaOptions, MultiValue, StdLib, Table, VmState,
-};
+use mlua::chunk::ChunkMode;
+use mlua::{Function, HookTriggers, Lua, LuaOptions, MultiValue, StdLib, Table, VmState};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -616,7 +615,7 @@ impl LuaBinding {
                     }
                     _ => Ok(VmState::Continue),
                 },
-            );
+            )?;
         }
         let b = LuaBinding {
             by_id: lua.create_table()?,
@@ -705,9 +704,9 @@ impl LuaBinding {
                         _ => return Err(mlua::Error::runtime("expected coroutine")),
                     };
                     let caller = lua.current_thread();
-                    arm_budget(&thread, deadline.clone(), overran.clone());
+                    arm_budget(&thread, deadline.clone(), overran.clone())?;
                     let result = thread.resume::<MultiValue>(args);
-                    arm_budget(&caller, deadline.clone(), overran.clone());
+                    arm_budget(&caller, deadline.clone(), overran.clone())?;
                     match result {
                         Ok(mut values) => {
                             values.push_front(mlua::Value::Boolean(true));
@@ -1157,7 +1156,11 @@ impl PluginIo for NoVehicle {
     fn fire(&mut self, _: &str, _: bool) {}
 }
 
-fn arm_budget(thread: &mlua::Thread, deadline: Rc<Cell<Option<Instant>>>, overran: Rc<Cell<bool>>) {
+fn arm_budget(
+    thread: &mlua::Thread,
+    deadline: Rc<Cell<Option<Instant>>>,
+    overran: Rc<Cell<bool>>,
+) -> mlua::Result<()> {
     thread.set_hook(
         HookTriggers::new().every_nth_instruction(10_000),
         move |_, _| {
@@ -1171,5 +1174,5 @@ fn arm_budget(thread: &mlua::Thread, deadline: Rc<Cell<Option<Instant>>>, overra
                 Ok(VmState::Continue)
             }
         },
-    );
+    )
 }

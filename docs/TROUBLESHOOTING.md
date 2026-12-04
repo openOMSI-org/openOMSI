@@ -71,7 +71,6 @@ itself after failed starts. If the game runs in safe mode, try in turn:
 - **Settings → General → Disable plugins** on;
 - another **Graphics API**;
 - **Graphics** set to *Vanilla*;
-- **mX Graphics** off.
 
 ### When the launcher window does not open
 

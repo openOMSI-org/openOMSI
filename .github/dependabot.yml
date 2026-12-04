@@ -45,6 +45,12 @@ updates:
       # glow is the one wgpu's GL backend uses (the ANGLE setup hands it wgpu-hal's context)
       - dependency-name: "glow"
         update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      # windows and windows-core are the ones wgpu-hal's DX12 backend uses (frame generation
+      # hands it D3D12 textures): they move with wgpu
+      - dependency-name: "windows"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "windows-core"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
 
   - package-ecosystem: github-actions
     directory: /

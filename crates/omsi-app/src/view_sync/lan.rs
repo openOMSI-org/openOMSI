@@ -154,6 +154,11 @@ pub(crate) fn apply_lan(
             }
         }
     }
+    // (a dedicated server's picture is never looked at: posing the players' buses and their
+    // drivers there each step only took the time its simulation needs, #4423)
+    if crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed) {
+        return;
+    }
     // draw them like AI traffic
     let struggling = view.budget.step(view.fps);
     let enabled = view.others_detail;

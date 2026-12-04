@@ -5,6 +5,8 @@ use glam::{Vec2, Vec3};
 use omsi_geometry::MeshData;
 use omsi_render::{MaterialId, Renderer, Scene, TextureId};
 use omsi_sim::VehicleInstance;
+#[cfg(test)]
+use omsi_sim::vehicle::wiper_blades::{blade_ends, combined_blade_ends};
 use omsi_weather::window_drops::{Canvas, Drops};
 use rayon::prelude::*;
 
@@ -135,53 +137,22 @@ impl WindowWipers {
         render: &crate::VehicleRender,
     ) -> Self {
         let instances = &render.instances;
-        let mut blades = Vec::new();
-        for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
-            let def = &vehicle.ty.model.meshes[vm.def_index];
-            let name = def.file.to_ascii_lowercase();
-            let animated = def.animations.iter().any(|a| {
-                let v = a.variable.to_ascii_lowercase();
-                v.contains("wiper") || v.contains("wisch")
-            });
-            // Prefer a separate blade; some buses (C2) export blade and arm together.
-            if !animated
-                || !["wiper", "wisch"].iter().any(|s| name.contains(s))
-                || ["wash", "wasser", "schalter", "switch", "hebel", "motor"]
-                    .iter()
-                    .any(|s| name.contains(s))
-            {
-                continue;
-            }
-            let Some(data) = vehicle.ty.mesh_data(mesh) else {
-                continue;
-            };
-            // A separate blade takes precedence over an arm mesh. Otherwise find the
-            // narrow rubber strip, whatever the mesh is named: a plain principal axis
-            // tilts towards the arm of a combined mesh and clears the glass at that
-            // wrong angle. Keep the axis as a fallback for a mesh made only of rubber.
-            if name.contains("arm")
-                && vehicle.ty.model.meshes.iter().any(|d| {
-                    let n = d.file.to_ascii_lowercase();
-                    n.contains("wischerblatt")
-                        || n.contains("wiperblade")
-                        || n.contains("wiper_blade")
-                })
-            {
-                continue;
-            }
-            let Some(ends) =
-                combined_blade_ends(&data.positions).or_else(|| blade_ends(&data.positions))
-            else {
-                continue;
-            };
-            let previous = ends.map(|p| vehicle.mesh_transforms[mesh].transform_point3(p));
-            blades.push(Blade {
-                mesh,
-                ends,
-                previous,
-                current: previous,
-            });
-        }
+        // (the blades are found once per type: `omsi_sim::vehicle::wiper_blades`, which the
+        // road dirt's wiper fields use too)
+        let blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
+            .iter()
+            .map(|b| {
+                let previous = b
+                    .ends
+                    .map(|p| vehicle.mesh_transforms[b.mesh].transform_point3(p));
+                Blade {
+                    mesh: b.mesh,
+                    ends: b.ends,
+                    previous,
+                    current: previous,
+                }
+            })
+            .collect();
         let mut films = Vec::new();
         if !blades.is_empty() {
             for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
@@ -853,80 +824,6 @@ fn wipe_drops(film: &mut Film, previous: [Vec3; 2], current: [Vec3; 2]) {
             pane_project(across * 0.15, film.bounds[2] < 0.0),
         );
     }
-}
-
-/// An arm biases the principal axis of a combined mesh away from the rubber. Find
-/// its dominant long, narrow strip first, using a bounded set of candidate lines.
-/// This runs once on loading; both density and length favour the blade over its joints.
-fn combined_blade_ends(points: &[Vec3]) -> Option<[Vec3; 2]> {
-    if points.len() < 2 {
-        return None;
-    }
-    let mut best = None;
-    let mut score = 0.0;
-    for i in 0..64 {
-        let a = points[i * points.len() / 64];
-        // A fixed stride samples across exporter vertex groups without a runtime RNG.
-        let b = points[(i * 811 + points.len() / 2) % points.len()];
-        if a.distance_squared(b) < 0.09 {
-            continue;
-        }
-        let axis = (b - a).normalize();
-        let mut count = 0;
-        let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
-        for &p in points {
-            let d = p - a;
-            if d.cross(axis).length_squared() < 0.015 * 0.015 {
-                count += 1;
-                let t = d.dot(axis);
-                lo = lo.min(t);
-                hi = hi.max(t);
-            }
-        }
-        let candidate = count as f32 * (hi - lo).powi(2);
-        if candidate > score {
-            score = candidate;
-            best = Some((a, axis));
-        }
-    }
-    let (a, axis) = best?;
-    let contact: Vec<_> = points
-        .iter()
-        .copied()
-        .filter(|p| (*p - a).cross(axis).length_squared() < 0.015 * 0.015)
-        .collect();
-    blade_ends(&contact)
-}
-
-/// Principal axis of the narrow blade mesh; box diagonals include its thickness and
-/// give the wrong contact line on a blade exported at an angle.
-fn blade_ends(points: &[Vec3]) -> Option<[Vec3; 2]> {
-    if points.len() < 2 {
-        return None;
-    }
-    let centre = points.iter().copied().sum::<Vec3>() / points.len() as f32;
-    let mut axis = points
-        .iter()
-        .map(|p| *p - centre)
-        .max_by(|a, b| a.length_squared().total_cmp(&b.length_squared()))?
-        .normalize_or_zero();
-    for _ in 0..8 {
-        axis = points
-            .iter()
-            .map(|p| {
-                let d = *p - centre;
-                d * d.dot(axis)
-            })
-            .sum::<Vec3>()
-            .normalize_or_zero();
-    }
-    let (mut lo, mut hi) = (f32::INFINITY, f32::NEG_INFINITY);
-    for p in points {
-        let t = (*p - centre).dot(axis);
-        lo = lo.min(t);
-        hi = hi.max(t);
-    }
-    (hi - lo > 0.15 && hi - lo < 2.0).then_some([centre + axis * lo, centre + axis * hi])
 }
 
 /// Rasterise only the precipitation slot, once. Mesh coordinates rather than texture UV keep

@@ -201,6 +201,7 @@ impl Renderer {
             && self.options.msaa <= 1
             && !(lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced)
             && !env.no_fxaa;
+        let blur = self.driving_blur_amount(with_overlays && projection.is_none());
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
         let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
@@ -211,7 +212,8 @@ impl Renderer {
         let scaled = (width, height) != (full_w, full_h)
             || vanilla_fxaa
             || (glass_on && !enhanced_view)
-            || temporal_frame;
+            || temporal_frame
+            || blur > 0.0;
         let scene_target: Option<(wgpu::TextureView, wgpu::BindGroup)> = if temporal_frame {
             // (the picture goes into the upscaler's input, not into the render scale's target)
             self.temporal
@@ -438,6 +440,7 @@ impl Renderer {
             width,
             height,
             vanilla_fxaa,
+            motion_blur: blur,
             glass_on,
             scaled,
             scene_target,
@@ -806,6 +809,7 @@ impl Renderer {
                 lighting.air_temp.clamp(-40.0, 45.0),
             ],
             spot: classic_spot(&scene.lights, ro),
+            ground: ground_flag(lighting.enhanced, lighting.ground_bump),
         };
         self.queue
             .write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&cu));
@@ -887,11 +891,17 @@ impl Renderer {
                 .clamp(0.0, 1.0);
             self.tone.flash = self.tone.lightning.step(storm, f.dt);
         }
-        let probe_redraw = enhanced
-            && (lead_view || self.sky.sky_state.is_none())
-            && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        // (the enhanced uniform is written whole for the lead view, and the first frame)
+        let whole = enhanced && (lead_view || self.sky.sky_state.is_none());
+        let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
     }
+}
+
+/// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option.
+fn ground_flag(enhanced: bool, bump: bool) -> [f32; 4] {
+    [(enhanced && bump) as u8 as f32, 0.0, 0.0, 0.0]
 }
 
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot

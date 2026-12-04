@@ -10,7 +10,7 @@ Choose the mode in **Settings → Graphics → Graphics** (`graphics` in `settin
 
 | Mode | What it draws |
 | --- | --- |
-| **Vanilla** (`vanilla`) | as OMSI 2 draws it: no sun shadows, ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
+| **Vanilla** (`vanilla`) | as OMSI 2 draws it by default: sun shadows off, no ambient occlusion, detail grain, snow cover or rain drops of openOMSI's own |
 | **Vanilla+** (`vanilla_plus`, default) | the same renderer with those extras |
 | **Enhanced** (`enhanced`) | openOMSI's physically based renderer |
 | **Enhanced + Real-Time Ray Tracing** | Enhanced with hardware ray tracing (the old name: Enhanced+) |
@@ -22,6 +22,10 @@ Vanilla and Vanilla+ draw the sun's glow as OMSI 2 does with *Sun glow* on: a gl
 round the sun, over the whole picture, while the sun is in sight. A building, a tree, a vehicle
 or an overcast sky hides it, and a cloud in front of the sun weakens it. It is on by default;
 **Settings → Graphics → Sun glow** (`sun_glow`) turns it off.
+
+**Sun shadows** (`shadows`) are a separate switch in every mode: they can be turned on in Vanilla
+or off in Enhanced, including with Real-Time Ray Tracing. The Low preset starts them off; the
+other presets start them on, and changing them afterwards leaves the mode alone.
 
 ### Enhanced
 
@@ -58,7 +62,8 @@ traces:
 - the sky's occlusion within two metres;
 - reflections on wet roads, water, glass and lacquered paint, including what is off screen.
 
-Its shadows, occlusion and reflections cannot be switched off one by one.
+Its occlusion and reflections are tied to ray tracing; the sun's shadows can still be switched
+off with **Sun shadows**.
 
 #### Ray-traced global illumination (experimental)
 
@@ -101,7 +106,7 @@ Limits:
   can shimmer in motion;
 - what the picture does not show (behind the camera, round a corner) is lit without the saloon
   lamps, headlamps, lit windows and the moon;
-- with mX Graphics off, the ground drawn from its albedo picture gets no traced light (as it
+- the ground drawn from its albedo picture gets no traced light (as it
   gets no traced occlusion there), and a graphics card that takes only 16 textures a shader
   stage (the Intel Vulkan profile) has no global illumination.
 
@@ -115,14 +120,15 @@ is shown; anything else reads *Custom*.
 
 | Preset | Mode | Main changes |
 | --- | --- | --- |
-| **Low** | Vanilla | no MSAA, 75 % render scale, 512 shadows, 128 mirrors (economical), 300 m view, few small objects, low rain, no puddles |
+| **Low** | Vanilla | no MSAA, 75 % render scale, 512 shadows, sun shadows off, 128 mirrors (economical), 300 m view, few small objects, low rain, no puddles |
 | **Medium** | Vanilla+ | the defaults: 4x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
 | **High** | Enhanced | 2x MSAA, street lamps and vehicles cast shadows, low puddles |
 | **Extra** | Enhanced | 4x MSAA, 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
 | **Max** | Enhanced | 16x anisotropic, 4096 shadows, every light casts shadows, mirrors as the picture, 2000 m view and 1500 m objects, street light On |
 | **Ultra** | Enhanced | Max plus Real-Time Ray Tracing |
 
-The video memory is left as it is.
+The video memory is left as it is. **Sun shadows** can be changed after any preset: Low starts
+with them off, the others with them on.
 
 **Optimise for my PC** measures your next drive for about a minute and adjusts the graphics to
 reach the frame rate you aim at (*Automatic* is the screen's rate, or 60 to 144 fps). Your
@@ -350,15 +356,6 @@ driver. It is for chips whose DirectX 12, Vulkan and OpenGL drivers are missing 
 HD Graphics 2000–4000, AMD Radeon HD 5000/6000). It is tried last, and only when `libEGL.dll` and
 `libGLESv2.dll` are beside `openomsi.exe`. The Windows x64 package ships them (there is no ARM64
 build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
-
-### mX Graphics
-
-**mX Graphics (Experimental)** (`mx_graphics`, off by default, from the next start) runs the whole
-game on [mX](https://github.com/openOMSI-org/mX), openOMSI's own graphics library, instead of
-wgpu. With it on, the graphics API also offers DirectX 11 on Windows, Macs without Metal 3 run on
-mX's Metal 2 path, and the upscalers and frame generation are mX's (Intel XeSS among them where its
-DLLs are beside the game). mX has not yet run the game on Windows, Linux or Android graphics
-cards. If the game does not start with it, switch it off in the launcher.
 
 ## Memory and distances
 

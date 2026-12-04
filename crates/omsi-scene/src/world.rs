@@ -85,7 +85,8 @@ pub struct World {
     /// The map's `Holidays.txt`, read when first asked.
     pub calendar: std::sync::OnceLock<omsi_map::Calendar>,
     /// The number plates of `registrations.txt` (the active chrono scenarios' first, the
-    /// latest before, then the map's own: the original), read when first asked.
+    /// latest before, then the map's own: the original), read when first asked; blank lines
+    /// are kept as empty plates (#1751).
     pub registrations: std::sync::OnceLock<Vec<String>>,
     /// The clock the run starts at: a scenery object placed before the simulation's clock
     /// reaches the boards runs its `{init}` on it (it ran on 09:00 of 1989).
@@ -143,7 +144,15 @@ pub struct World {
     /// Parked cars standing in the loaded tiles, and the options' `[AIMaxCountParked]`
     /// (0 = every space the map fills, -1 = none): past it the spaces stay empty.
     pub parked_live: std::sync::atomic::AtomicUsize,
+    /// The cars the cap held back (see `parked_share::ParkedHold`).
+    pub(crate) parked_held: Mutex<crate::parked_share::ParkedHold>,
     pub parked_max: i64,
+    /// The parking spaces of the tiles come in so far and how many tiles those were, and
+    /// the map's tiles within the load radius now: the chance of a space getting its car
+    /// under `parked_max` (see `parked_share`).
+    pub parked_spaces: std::sync::atomic::AtomicU64,
+    pub parked_tiles_seen: std::sync::atomic::AtomicU64,
+    pub parked_area: std::sync::atomic::AtomicUsize,
     /// The loaded tiles' night light maps (`.map.LM.bmp`), for the light map atlas.
     pub light_maps: Mutex<HashMap<(i32, i32), Arc<omsi_texture::Image>>>,
     pub(super) light_maps_generation: std::sync::atomic::AtomicU64,

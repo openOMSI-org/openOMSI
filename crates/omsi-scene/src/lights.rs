@@ -240,6 +240,15 @@ const UNSEEN_LIGHT_RANGE: f64 = 120.0;
 /// How far the camera may move before the nearby static lights are gathered again.
 const NEAR_MARGIN: f64 = 100.0;
 
+/// How much the map's lamps light the scene in the darkness `night`: nothing by day, in full
+/// from dusk on. The weather switches them on by day too (Omsi.exe's daylight sum), where
+/// their coronas and night maps show they are lit but their pools are lost in the daylight,
+/// while any light at all makes every pixel walk the lamp grid: 0.46 ms of a 3.2 ms GPU
+/// frame in a rainy morning at 1440p.
+fn lamp_light_level(night: f32) -> f32 {
+    ((night - 0.2) / 0.3).clamp(0.0, 1.0)
+}
+
 /// The map's lights and coronas near the camera, switched for the lamp state. Going
 /// through every corona of a city map (traffic lights, street lamps, signs) each frame
 /// cost a millisecond; the near ones only change when the camera has moved on, the lamps
@@ -249,6 +258,7 @@ const NEAR_MARGIN: f64 = 100.0;
 pub(crate) struct NearLights {
     generation: u64,
     lamps_on: bool,
+    lamps_light: bool,
     centre: DVec3,
     counts: (usize, usize),
     lights: Vec<PointLight>,
@@ -331,20 +341,24 @@ pub fn collect(
         let generation = world
             .tiles_generation
             .load(std::sync::atomic::Ordering::Relaxed);
+        let lamp_level = lamp_light_level(night);
+        let lamps_light = daylight.lamps_on && lamp_level > 0.0;
         let stale = near.generation != generation
             || near.lamps_on != daylight.lamps_on
+            || near.lamps_light != lamps_light
             || near.counts != (static_lights.len(), static_coronas.len())
             || (near.centre - camera_pos).length() > NEAR_MARGIN;
         if stale {
             *near = NearLights {
                 generation,
                 lamps_on: daylight.lamps_on,
+                lamps_light,
                 centre: camera_pos,
                 counts: (static_lights.len(), static_coronas.len()),
                 lights: Vec::new(),
                 coronas: Vec::new(),
             };
-            if daylight.lamps_on {
+            if lamps_light {
                 near.lights.extend(static_lights.iter().filter(|l| {
                     (l.position - camera_pos).length() < MAP_LIGHT_RANGE + NEAR_MARGIN
                 }));
@@ -368,7 +382,11 @@ pub fn collect(
         scene.lights.extend(
             near.lights
                 .iter()
-                .filter(|l| (l.position - camera_pos).length() < MAP_LIGHT_RANGE),
+                .filter(|l| (l.position - camera_pos).length() < MAP_LIGHT_RANGE)
+                .map(|l| PointLight {
+                    intensity: l.intensity * lamp_level,
+                    ..*l
+                }),
         );
         scene.coronas.extend(
             near.coronas
@@ -1179,6 +1197,15 @@ mod scoped_corona_cache_tests {
 #[cfg(test)]
 mod near_glow_tests {
     use super::*;
+
+    #[test]
+    fn lamps_light_nothing_by_day_and_fade_in_at_dusk() {
+        assert_eq!(lamp_light_level(0.0), 0.0);
+        assert_eq!(lamp_light_level(0.2), 0.0);
+        assert!((lamp_light_level(0.35) - 0.5).abs() < 1e-6);
+        assert_eq!(lamp_light_level(0.5), 1.0);
+        assert_eq!(lamp_light_level(1.0), 1.0);
+    }
 
     /// A signal's narrow, road-facing cone, as the stock ones declare it.
     fn signal() -> Corona {

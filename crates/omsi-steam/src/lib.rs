@@ -1,5 +1,7 @@
 //! OMSI 2 from the player's own Steam account.
 //!
+//! Native authentication and content downloads are suspended pending Valve authorization.
+//!
 //! The launcher shows a QR code, the player scans it with the Steam mobile app and approves,
 //! and the OMSI 2 they own (the base game and the DLC on their account) is downloaded from
 //! Steam's content servers into the openOMSI content folder. It is what Steam itself does
@@ -37,6 +39,19 @@ use std::time::{Duration, Instant};
 
 /// OMSI 2's Steam app.
 pub const OMSI2_APP: u32 = 252530;
+
+/// Change only after the project has obtained the required Valve authorization.
+/// No launcher setting, environment variable or build feature bypasses this hold.
+pub const CONTENT_DOWNLOADS_ENABLED: bool = false;
+pub const CONTENT_DOWNLOADS_DISABLED_REASON: &str = "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.";
+
+/// Reject native Steam network activity before opening a connection or starting a job.
+pub fn ensure_content_downloads_enabled() -> Result<()> {
+    if !CONTENT_DOWNLOADS_ENABLED {
+        bail!(CONTENT_DOWNLOADS_DISABLED_REASON);
+    }
+    Ok(())
+}
 
 /// What to download by default: every owned depot that is not a language depot, and the
 /// language depots of `language` (Steam's names: "english", "german", ...).
@@ -237,5 +252,17 @@ impl Session {
             });
         }
         Ok((cdn, jobs))
+    }
+}
+
+#[cfg(test)]
+mod suspension_tests {
+    #[test]
+    fn native_client_rejects_connections_before_network_io() {
+        let error = match super::Cm::connect() {
+            Ok(_) => panic!("suspended native client opened a connection"),
+            Err(error) => error,
+        };
+        assert_eq!(error.to_string(), super::CONTENT_DOWNLOADS_DISABLED_REASON);
     }
 }

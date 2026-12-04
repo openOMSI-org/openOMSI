@@ -88,11 +88,20 @@ impl App {
             on_road,
         )
         .1;
+        // a variable season changes the plants' mix as the days pass, even while the map's
+        // texture folder stays the same
+        let mix = crate::season_phase::mix_on(
+            &self.args,
+            &w.global,
+            self.clock.day_of_year,
+            self.clock.year,
+        );
+        let mix_changed = mix != omsi_texture::season_mix();
         let Some((was_date, was_season)) = self.session.world_day.clone() else {
             self.session.world_day = Some((date, omsi_texture::season_folder()));
             return;
         };
-        if was_date == date && was_season == season {
+        if was_date == date && was_season == season && !mix_changed {
             return;
         }
         self.session.world_day = Some((date, season.clone()));
@@ -104,13 +113,20 @@ impl App {
         let Some(st) = self.gfx.streamer.as_mut() else {
             return;
         };
-        if was_season != season {
-            log::info!(
-                "season: the textures of {:?} now (were {:?})",
-                season,
-                was_season
-            );
+        if was_season != season || mix_changed {
+            if was_season != season {
+                log::info!(
+                    "season: the textures of {:?} now (were {:?})",
+                    season,
+                    was_season
+                );
+            } else {
+                log::info!("season: a plant changes its look today");
+            }
             omsi_texture::set_season_folder(season);
+            if mix_changed {
+                omsi_texture::set_season_mix(mix);
+            }
             omsi_cfg::content_changed();
             st.reload(None);
         } else if !changed.is_empty() {

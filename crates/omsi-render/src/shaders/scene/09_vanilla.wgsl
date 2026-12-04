@@ -31,7 +31,7 @@ fn fs_vanilla_reflections(in: FsIn) -> EnhancedOut {
 fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) -> vec4<f32> {
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
-    if (material.emissive.w > 1.5) {
+    if (RICH && material.emissive.w > 1.5) {
         // a pane's film of water: drops, not the sliding texture (`glass_film_classic`)
         return glass_film_classic(in, film_water);
     }
@@ -42,11 +42,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     // a PBR set's height map (in its ORM map's alpha, `foo_height`): parallax occlusion
     // mapping, as Enhanced has it (`parallax_uv`)
-    if (material.pbr.x > 3.5 && material.extra.x < 0.5) {
+    if (RICH && material.pbr.x > 3.5 && material.extra.x < 0.5) {
         duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
     }
     var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
-    if (is_snow_pane()) {
+    if (RICH && is_snow_pane()) {
         // (as the enhanced picture lays it, `glass_snow_with`: no cabin air here, so no
         // defroster, and the height on the glass by the bus's level frame)
         let fz = clamp((in.world.z - camera.inside_a.z - camera.inside_c.z) / max(camera.inside_b.w, 0.1), -1.0, 1.0);
@@ -132,7 +132,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     ao = ao * pbr.ao;
     var diffuse = camera.sun_color.rgb * camera.sun_dir.w * ndl * shadow + (camera.sky_color.rgb * from_above * (0.6 + 0.4 * shadow) + camera.ambient.xyz) * ao;
     var albedo = tex.rgb;
-    if (pbr_set(1u)) {
+    if (RICH && pbr_set(1u)) {
         // [matl_basecolor] or a glTF material's base colour factor: the colour the texture
         // is multiplied with (the colour itself where there is none), as Enhanced has it -
         // without it a model whose colour is the factor alone stood white in these pictures
@@ -145,10 +145,24 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let nz = detail_noise(world_pattern_xy(in.world), k);
         albedo = albedo * (1.0 + (nz - 0.5) * 0.42 * k);
     }
+    // the road dirt on a vehicle's outside (#1386, the `procedural_dirt` setting,
+    // enhanced/03_surface.wgsl `road_dirt_of`, the nearest `DIRT_CLASSIC` bodies): laid over
+    // the texture before the light, as in the enhanced picture; it takes the shine off what
+    // it covers unless it is wet, and a pane dirtied loses its view through it (not on a
+    // `[matl_nodirt]` slot: bit 32)
+    var dirt = vec4<f32>(0.0);
+    let dirt_pane = mode > 1.5 && material.emissive.w > 0.5 && material.flags.x < 0.5;
+    dirt_wet = 0.0;
+    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && material.extra.x < 0.5 && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+        dirt = road_dirt_of(in.world, n, dirt_pane, DIRT_CLASSIC);
+        albedo = mix(albedo, dirt.rgb, dirt.a);
+    }
+    // (how much of the surface's own highlight and reflection is left)
+    let dirt_shine = 1.0 - dirt.a * (1.0 - 0.6 * dirt_wet);
     // The PBR surface (a roughness or metalness map or factor): metal has no diffuse colour,
     // its reflection takes the texture's; what the specular lobe reflects is not left for the
     // diffuse part (`spec_ms`), so nothing sends out more light than falls on it.
-    let pbr_lit = pbr.lit > 0.5;
+    let pbr_lit = RICH && pbr.lit > 0.5;
     let f0 = mix(vec3<f32>(0.04), albedo * material.color.rgb, pbr.metal);
     let v_eye = safe_normal(eye - in.world);
     let pbr_nv = clamp(dot(n, v_eye), 1e-4, 1.0);
@@ -242,7 +256,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // [matl_allcolor]), lit at the vertices (see `vertex_specular`) and added after the
     // texture as D3D's specular is; the sun's not in its shadow
     // (a PBR surface has its own highlights, below, in place of the vertex specular)
-    let specular = select(in.spec_sun * shadow + in.spec_sky, vec3<f32>(0.0), pbr_lit);
+    let specular = select(in.spec_sun * shadow + in.spec_sky, vec3<f32>(0.0), pbr_lit) * dirt_shine;
     if (classic) {
         // D3D adds its vertex specular after the encoded texture stages. Adding
         // it in linear light encoded it again at the target and washed out dusk.
@@ -285,7 +299,8 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // [matl_envmap] sphere map), added in linear light: GGX, as Enhanced reflects them
         // (`plain_pbr_specular`). It takes the place of the D3D highlight and the environment
         // stage below.
-        lit = lit + plain_pbr_specular(in, n, geo_n, v_eye, f0, pbr_rough, pbr_nv, shadow, ao, map_lamps);
+        // (the road dirt takes the shine off it as off the D3D highlight: `dirt_shine`)
+        lit = lit + plain_pbr_specular(in, n, geo_n, v_eye, f0, pbr_rough, pbr_nv, shadow, ao, map_lamps) * dirt_shine;
     }
     if (material.params2.y > 0.0 && !pbr_lit) {
         // [matl_envmap]: sphere map reflection, masked by the diffuse alpha like the original
@@ -349,13 +364,25 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // more by that light, as a photograph lit by the night, the reflection went twice
         // and the paint and the windows lost their shine at dusk and by night, which they
         // keep in OMSI (#2284).
-        lit = srgb_decode(mix(srgb_encode(lit), srgb_encode(env.rgb), kk * camera.cam_pos.w));
+        lit = srgb_decode(mix(srgb_encode(lit), srgb_encode(env.rgb), kk * camera.cam_pos.w * dirt_shine));
+    }
+    if (dirt.a > 0.0 && dirt_wet > 0.0 && !dirt_pane) {
+        // wet dirt: a faint sheen of the sky at grazing angles, as on the wet paint
+        let vdir = normalize(in.world - eye);
+        let facing = clamp(abs(dot(vdir, n)), 0.0, 1.0);
+        let env_night = select(1.0 - 0.85 * clamp(camera.sun_color.w, 0.0, 1.0), 1.0, classic);
+        let env_light = clamp(camera.sun_color.r * camera.sun_dir.w + camera.sky_color.r + camera.ambient.r, 0.05, 1.0) * env_night;
+        let sheen = dirt.a * dirt_wet * (0.03 + 0.25 * pow(1.0 - facing, 5.0)) * smoothstep(-0.35, 0.25, n.z);
+        lit = mix(lit, camera.sky_color.rgb * env_light, sheen);
     }
     // wet road: a surface whose texture carries [moisture] darkens under rain and starts
     // to mirror the sky, strongest where you look along it (the Fresnel sheen that makes a
     // wet street read as wet)
     let outside = weather_outside_n(in.world, n, material.extra.x > 0.5, in.params2.w);
-    let wet = camera.shadow.w * material.params2.z * outside * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
+    // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
+    // brush mask laid down the road; `[moisture]` paint and roads keep the whole film.
+    let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
+    let wet = camera.shadow.w * material.params2.z * outside * paint_cover * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
     if (wet > 0.0) {
         let vdir = normalize(in.world - eye);
         let facing = clamp(-dot(vdir, n), 0.0, 1.0);
@@ -439,13 +466,16 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (mode < 0.5) {
         a = 1.0;
     }
-    if (!is_snow_pane()) {
+    if (dirt_pane) {
+        a = mix(a, 1.0, dirt.a * 0.85);
+    }
+    if (!RICH || !is_snow_pane()) {
         a = a * clamp(film_water, 0.0, 1.0);
     }
     if (mode > 1.5 && min(material.emissive.r, min(material.emissive.g, material.emissive.b)) > 0.99 && material.emissive.w < 1.5) {
         a = encoded_blend_alpha(rgb, a, light);
     }
-    if (material.emissive.w > 0.5 && material.emissive.w < 1.5) {
+    if (RICH && material.emissive.w > 0.5 && material.emissive.w < 1.5) {
         // a pane in the rain without a film of its own (`pane_rain`): the traffic's windows
         let g = pane_rain(in.world, in.local, in.normal);
         if (g.cover > 0.001 || g.veil > 0.001 || g.mist > 0.001) {
@@ -635,7 +665,7 @@ fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
     var o = PlainPbr(geo_n, rough, 0.0, 1.0, 0.0);
     // (not the terrain, whose uv is tile space, nor a self-lit [matl_noz]-style surface that
     // takes no light at all)
-    if (material.extra.x > 0.5 || material.params.y > 0.5) {
+    if (!RICH || material.extra.x > 0.5 || material.params.y > 0.5) {
         return o;
     }
     if (pbr_normal_flag() > 0.5) {

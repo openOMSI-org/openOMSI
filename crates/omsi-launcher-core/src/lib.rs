@@ -7,6 +7,8 @@
 //! `install` runs mod installs as background jobs, `index` caches the content lists and
 //! tells the page when they changed, `instances` keeps track of the games started.
 
+#![recursion_limit = "256"]
+
 pub mod ai_lists;
 pub mod crash;
 pub mod depot;
@@ -33,6 +35,7 @@ pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
 mod situations;
+mod whole_file;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
 };
@@ -312,7 +315,7 @@ pub fn omsi_options(root: &Path) -> Option<OmsiOptions> {
 }
 
 pub fn save_config(c: &Config) -> Result<()> {
-    std::fs::write(config_path(), serde_json::to_vec_pretty(c)?)?;
+    whole_file::write_whole(&config_path(), &serde_json::to_vec_pretty(c)?)?;
     // the folder is looked for again: a folder that was not a complete OMSI 2 when it was
     // first chosen (still being copied, a part missing) and is now stayed "not found" until
     // the launcher was restarted, however often it was chosen and saved again
@@ -3147,7 +3150,7 @@ const SETTING_ALIASES: &[(&str, &str)] = &[
 /// OMSI's `texmemlimit=`, its alias) was the textures' budget, which `video_memory=` - all
 /// the game holds on the card - replaced; kept, a 401 or a 1000 meant for the textures would
 /// be taken for something else by whoever reads it next.
-const RETIRED_SETTINGS: &[&str] = &["texture_memory", "nav_light"];
+const RETIRED_SETTINGS: &[&str] = &["texture_memory", "nav_light", "mx_graphics"];
 
 /// A window size as the settings keep it: "WxH" in pixels (each 320..16384), else "auto".
 pub fn resolution_text(v: &str) -> String {
@@ -3261,10 +3264,10 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
             "street_light": street_light[i], "puddles": puddles[i],
         });
         let mut preset = preset;
-        // (Low is Vanilla, which draws none of these: it leaves them as they are, so that going back
-        // to Vanilla+ does not find them off)
+        // (Low is Vanilla, which draws no ambient occlusion or detail grain: it leaves them as
+        // they are. Sun shadows are a separate choice: Low starts them off, the other presets on)
         if low {
-            for k in ["ssao", "shadows", "detail_textures"] {
+            for k in ["ssao", "detail_textures"] {
                 preset.as_object_mut().map(|o| o.remove(k));
             }
         }
@@ -3505,6 +3508,7 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["cloud_shadows"] = json!(false);
     v["light_glow"] = json!(false);
     v["volumetric_fog"] = json!(true);
+    v["ground_bump"] = json!(false);
     v["pause_quick_actions"] = json!("default");
     // (the interface theme's id: "openomsi" is openOMSI's own look)
     v["ui_theme_pack"] = json!("openomsi");
@@ -3561,7 +3565,7 @@ fn display_defaults(v: &mut Value) {
 }
 
 pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
-    let mut v = json!({ "msaa": 4, "anisotropy": 8, "ssao": true, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
+    let mut v = json!({ "msaa": 4, "anisotropy": 8, "ssao": true, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
     v["rear_door_boarding"] = json!(false);
     // (#2037: five speakers for the [3d] sounds - set apart, the `json!` above is already as
     // deep as the macro may go)
@@ -3633,7 +3637,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
-    v["mx_graphics"] = json!(false);
     v["mirror_hud_every_frame"] = json!(false);
     v["mirror_shadows"] = json!(false);
     v["mirror_particles"] = json!(false);
@@ -3668,6 +3671,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("collision_objects", json!(true)),
         ("collision_pedestrians", json!(true)),
         ("realistic_road_physics", json!(false)),
+        ("realistic_damage", json!(true)),
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
         ("hands_in_cab", json!(false)),
@@ -4000,6 +4004,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "vsync"
             | "exact_fare"
             | "detail_textures"
+            | "ground_bump"
             | "texture_compression"
             | "chat"
             | "tooltips"
@@ -4016,6 +4021,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "collision_objects"
             | "collision_pedestrians"
             | "realistic_road_physics"
+            | "realistic_damage"
             | "head_movement"
             | "driverview_smooth"
             | "hands_in_cab"
@@ -4041,9 +4047,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "parked_buses_drawn" => {
                 v[&k] = json!(val.parse::<f64>().map(|x| x.max(-1.0) as i64).unwrap_or(-1))
             }
-            "drive_keys" | "navigator_corner" | "boarding" | "render_scale" | "pax_voices" => {
-                v[&k] = json!(val)
-            }
+            "drive_keys" | "shortcuts" | "navigator_corner" | "boarding" | "render_scale"
+            | "pax_voices" => v[&k] = json!(val),
             "touch_door_mode" => {
                 v[&k] = json!(if val.eq_ignore_ascii_case("direct") {
                     "direct"
@@ -4168,9 +4173,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                 v[&k] = json!(match val.to_ascii_lowercase().as_str() {
                     "vulkan" => "vulkan",
                     "dx12" => "dx12",
-                    "dx11" => "dx11",
+                    "dx11" | "d3d11" | "angle" => "angle",
                     "gl" => "gl",
-                    "angle" => "angle",
                     _ => "auto",
                 })
             }
@@ -4525,7 +4529,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             }
             "perf_overlay" => v[&k] = json!(perf_overlay_mode(val)),
             "sim_thread" => v[&k] = json!(b(val)),
-            "mx_graphics" => v[&k] = json!(b(val)),
             "mirror_hud" => v[&k] = json!(val.trim().parse::<u8>().map(|x| x.min(7)).unwrap_or(0)),
             "windy_trees"
             | "rain_lights"
@@ -4621,6 +4624,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     }
     if version == 3 && v["passenger_animation"] == "enhanced" {
         v["passenger_animation"] = json!("original");
+    }
+    if version < 5 && v["graphics"] == "vanilla" && v["shadows"] == true {
+        v["shadows"] = json!(false);
     }
     v
 }
@@ -4770,7 +4776,7 @@ pub fn option_presets() -> Vec<(String, Value)> {
 pub fn save_settings(v: &Value) -> Result<()> {
     let p = data_dir().join("settings.cfg");
     let old = std::fs::read_to_string(&p).ok();
-    std::fs::write(p, settings_to_text(v, old.as_deref()))?;
+    whole_file::write_whole(&p, settings_to_text(v, old.as_deref()).as_bytes())?;
     Ok(())
 }
 
@@ -4842,7 +4848,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("vanilla_plus"),
     );
     let text = format!(
-        "# openOMSI settings (written by the launcher)\nversion=4\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
+        "# openOMSI settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 4),
         n("anisotropy", 8),
         b("ssao", true),
@@ -4855,6 +4861,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("bottom-left"),
         v.get("boarding").and_then(|x| x.as_str()).unwrap_or("auto"),
         b("detail_textures", true),
+        b("ground_bump", false),
         b("exact_fare", true),
         matches!(graphics, "enhanced" | "enhanced_plus") as u8,
         match graphics {
@@ -4867,6 +4874,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         v.get("drive_keys")
             .and_then(|x| x.as_str())
             .unwrap_or("simple"),
+        v.get("shortcuts").and_then(|x| x.as_str()).unwrap_or(""),
         // "auto" or a fraction, as a string (the page's select) or a number
         match v.get("render_scale") {
             Some(Value::String(s)) if !s.trim().is_empty() => s.trim().to_string(),
@@ -4999,9 +5007,8 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         {
             "vulkan" => "vulkan",
             "dx12" => "dx12",
-            "dx11" => "dx11",
+            "dx11" | "d3d11" | "angle" => "angle",
             "gl" => "gl",
-            "angle" => "angle",
             _ => "auto",
         },
         v.get("ctrl_off")
@@ -5345,14 +5352,14 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("sun_glow={}\n", b("sun_glow", true)));
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
-    text.push_str(&format!("sim_thread={}\n", b("sim_thread", false)));
-    text.push_str(&format!("mx_graphics={}\n", b("mx_graphics", false)));
     text.push_str(&format!(
-        "rear_door_boarding={}\n",
-        b("rear_door_boarding", false)
+        "realistic_damage={}\n",
+        b("realistic_damage", true)
     ));
+    text.push_str(&format!("sim_thread={}\n", b("sim_thread", false)));
     text.push_str(&format!(
-        "mirror_hud_every_frame={}\n",
+        "rear_door_boarding={}\nmirror_hud_every_frame={}\n",
+        b("rear_door_boarding", false),
         b("mirror_hud_every_frame", false)
     ));
     text.push_str(&format!(
@@ -5880,3 +5887,6 @@ mod passenger_connections_tests;
 #[cfg(test)]
 #[path = "passenger_settings_tests.rs"]
 mod passenger_settings_tests;
+
+#[cfg(test)]
+mod renderer_migration_tests;

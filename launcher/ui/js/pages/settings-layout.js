@@ -1,7 +1,7 @@
 const groups = {
   graphics: [
-    ['display', 'Display', 'fullscreen resolution vsync max_fps graphics_api mx_graphics sim_thread'],
-    ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures led_glow led_mips'],
+    ['display', 'Display', 'fullscreen resolution vsync max_fps graphics_api sim_thread'],
+    ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures ground_bump led_glow led_mips'],
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters brightness night_brightness shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
     ['weather', 'Weather & effects', 'clouds sun_glow cloud_quality cloud_shadows rain_quality vehicle_smoke windy_trees detailed_trees road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
@@ -33,7 +33,7 @@ const groups = {
   gameplay: [
     ['passengers', 'Passengers', 'boarding standing_chance passenger_* character_models exact_fare pax_* auto_announce'],
     ['traffic', 'Traffic', '#Traffic ai_*'],
-    ['simulation', 'Simulation', 'maintenance collision_* realistic_road_physics use_real_* time_* metar_sync get_up full_tank trip_summary'],
+    ['simulation', 'Simulation', 'maintenance collision_* realistic_road_physics realistic_damage use_real_* time_* metar_sync get_up full_tank trip_summary'],
   ],
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],

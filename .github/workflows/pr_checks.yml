@@ -9,6 +9,10 @@ name: PR checks
 on:
   pull_request:
 
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -44,6 +48,10 @@ jobs:
           done < <(git diff --name-only --diff-filter=AM "$BASE" HEAD)
           exit $status
 
+      - name: Only the supported renderer is integrated
+        if: ${{ !cancelled() }}
+        run: python3 scripts/check-wgpu-only.py
+
       - name: Translations
         if: ${{ !cancelled() }}
         run: |
@@ -59,9 +67,10 @@ jobs:
 
       # No Rust file and no function may grow past its recorded size (+5 %), and new ones stay
       # under 1500 / 300 lines: scripts/size-budget.sh, baseline in scripts/size-budget.txt.
+      # Only what the PR grows fails; an overrun main already has is a warning.
       - name: File and function sizes
         if: ${{ !cancelled() }}
-        run: bash scripts/size-budget.sh
+        run: bash scripts/size-budget.sh --base "$BASE"
 
       # The changed Rust files should be properly formatted
       - name: Formatting

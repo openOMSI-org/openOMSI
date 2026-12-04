@@ -57,10 +57,30 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
     made.next().flatten().expect("a pipeline of the main pass")
 }
 
-fn take(made: &mut impl Iterator<Item = Made>) -> PassPipelines {
+/// GL compiles one pipeline at a time (ANGLE on WARP took 14 min instead of 2): the plain
+/// variants would nearly triple its startup, so there every slot takes the full shader.
+fn plain_variants(plain: bool) -> bool {
+    plain && !gl_backend()
+}
+
+fn take_scene(made: &mut impl Iterator<Item = Made>, plain: bool) -> Vec<wgpu::RenderPipeline> {
+    let plain = plain_variants(plain);
+    let own: Vec<Made> = (0..SceneBase::PIPELINES)
+        .map(|i| SceneBase::compiled_at(i, plain).then(|| one(made)))
+        .collect();
+    (0..SceneBase::PIPELINES)
+        .map(|i| {
+            own[i]
+                .clone()
+                .unwrap_or_else(|| own[SceneBase::twin_of(i)].clone().expect("a twin"))
+        })
+        .collect()
+}
+
+fn take(made: &mut impl Iterator<Item = Made>, plain: bool) -> PassPipelines {
     PassPipelines {
-        pipelines: (0..SceneBase::PIPELINES).map(|_| one(made)).collect(),
-        rain_pipelines: (0..SceneBase::PIPELINES).map(|_| one(made)).collect(),
+        pipelines: take_scene(made, plain),
+        rain_pipelines: take_scene(made, plain),
         corona_pipeline: one(made),
         smoke_pipeline: one(made),
         snow_pipeline: made.next().flatten(),
@@ -70,6 +90,12 @@ fn take(made: &mut impl Iterator<Item = Made>) -> PassPipelines {
             (Some(seen), Some(all)) => Some([seen, all]),
             _ => None,
         },
+    }
+}
+
+impl PassShaders<'_> {
+    fn plain(&self) -> bool {
+        matches!(self.scene, "fs_main" | "fs_vanilla_reflections")
     }
 }
 
@@ -83,7 +109,9 @@ impl PassKit<'_> {
     ) {
         let device = self.device;
         for samples in [self.msaa, 1] {
-            for i in 0..SceneBase::PIPELINES {
+            for i in (0..SceneBase::PIPELINES)
+                .filter(|&i| SceneBase::compiled_at(i, plain_variants(fs.plain())))
+            {
                 jobs.push(Box::new(move || {
                     Some(
                         self.scene
@@ -163,7 +191,7 @@ impl PassKit<'_> {
             false,
             &mut jobs,
         );
-        take(&mut compile_all(self.device, jobs).into_iter())
+        take(&mut compile_all(self.device, jobs).into_iter(), false)
     }
 
     pub(crate) fn build(
@@ -228,11 +256,11 @@ impl PassKit<'_> {
             );
         }
         let mut made = compile_all(self.device, jobs).into_iter();
-        let pass = take(&mut made);
+        let pass = take(&mut made, true);
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = enhanced.then(|| take(&mut made));
+        let hdr_pass = enhanced.then(|| take(&mut made, false));
         let hdr_eye_pass = None;
-        let reflection_pass = reflections.then(|| take(&mut made));
+        let reflection_pass = reflections.then(|| take(&mut made, true));
         Passes {
             pass,
             hdr_pass,
