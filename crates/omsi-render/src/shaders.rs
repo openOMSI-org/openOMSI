@@ -408,6 +408,7 @@ mod tests {
     /// only where it can move the film's front.
     /// And the FILM override: the rain films' pipelines compile nothing but the film.
     /// And without `roof_dry`, which only ever returned 0.
+    /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -416,7 +417,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (182863, 12566630173767337395));
+        assert_eq!((scene.len(), fnv1a(&scene)), (183210, 11579897335209062834));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (160205, 2767407255408526385)
