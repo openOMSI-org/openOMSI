@@ -1240,7 +1240,7 @@ mod file {
             supric: 0.5,
         };
         let text = cfg_text(&[wheel(Some(tune))]);
-        assert!(text.contains("[FFScale]\r\n0.800\r\n1.200\r\n\r\n[openOMSI.FFTuning]\r\n1.250\r\n2.000\r\n0.500\r\n0.060\r\n0.015\r\n0.000\r\n\r\n[openOMSI.FFInvert]\r\n1\r\n"), "{text}");
+        assert!(text.contains("[FFScale]\r\n0.800\r\n1.200\r\n\r\n[openOMSI.FFTuning]\r\n1.250\r\n2.000\r\n0.500\r\n0.060\r\n0.015\r\n0.500\r\n\r\n[openOMSI.FFInvert]\r\n1\r\n"), "{text}");
         let back = parse_cfg(&text);
         assert_eq!(back[0].ff_tune, Some(tune));
         assert_eq!(cfg_text(&back), text);
