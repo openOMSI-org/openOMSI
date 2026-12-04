@@ -5,12 +5,13 @@ on:
     branches: [perf/adaptive-graphics-resources]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: adaptive-graphics-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   render:
-    if: github.repository == 'isaacsa2/openOMSI' && github.ref == 'refs/heads/perf/adaptive-graphics-resources'
+    if: github.repository == 'isaacsa2/openOMSI' && github.ref == 'refs/heads/perf/adaptive-graphics-resources' && !contains(github.event.head_commit.message, '[package-only]')
     runs-on: windows-latest
     timeout-minutes: 90
     env:
@@ -27,6 +28,7 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: adaptive-render
+          cache-on-failure: true
       - name: Prepare test overlay
         shell: pwsh
         run: |
@@ -78,6 +80,7 @@ jobs:
       - name: Mode resource tests
         run: cargo test --locked --release -p omsi-render --lib adaptive_modes -- --test-threads=1
       - name: Real D3D12 WARP frames and rebuilds
+        timeout-minutes: 15
         env:
           WGPU_BACKEND: dx12
         run: cargo test --locked --release -p omsi-render --test adaptive_graphics -- --ignored --nocapture --test-threads=1
@@ -89,7 +92,14 @@ jobs:
           Copy-Item target/release/openomsi.exe, assets/steam_redist/steam_api64.dll dist/windows/
           Copy-Item docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md dist/windows/README-ADAPTIVE.md
           python scripts/stage-notices.py dist/windows
-          git diff 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84 HEAD -- crates/omsi-render docs/ADAPTIVE_GRAPHICS_RESOURCES.md docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md | Out-File -Encoding utf8 dist/windows/adaptive-graphics-upstream.patch
+          git diff --output=dist/windows/adaptive-graphics-upstream.patch 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84 HEAD -- crates/omsi-render docs/ADAPTIVE_GRAPHICS_RESOURCES.md docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the upstream patch' }
+          $patchCheck = Join-Path $env:RUNNER_TEMP upstream-patch-check
+          git worktree add --detach $patchCheck 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the upstream patch check' }
+          git -C $patchCheck apply --check "$env:GITHUB_WORKSPACE/dist/windows/adaptive-graphics-upstream.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'The generated patch does not apply to the upstream base' }
+          git worktree remove $patchCheck
           git rev-parse HEAD | Set-Content dist/windows/BUILD-COMMIT.txt
           & dist/windows/openomsi.exe --help
           if ($LASTEXITCODE -ne 0) { throw 'The game executable did not start' }
@@ -106,3 +116,48 @@ jobs:
           name: adaptive-graphics-warp-frames
           path: adaptive-frames/
           if-no-files-found: warn
+
+  package-validated-build:
+    if: github.repository == 'isaacsa2/openOMSI' && github.ref == 'refs/heads/perf/adaptive-graphics-resources' && contains(github.event.head_commit.message, '[package-only]')
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify the validated source is unchanged
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $source = '132fea1410be98590d55c84a5d2b795f139cabd4'
+          $run = gh api repos/${{ github.repository }}/actions/runs/47320215461 | ConvertFrom-Json
+          if ($run.conclusion -ne 'success' -or $run.head_sha -ne $source) { throw 'The source game build is not validated' }
+          git diff --quiet $source HEAD -- . ':!.github/workflows/adaptive-graphics.yml'
+          if ($LASTEXITCODE -ne 0) { throw 'Source changed; a complete build/test checkpoint is required' }
+      - uses: actions/download-artifact@v4
+        with:
+          name: openOMSI-adaptive-graphics-windows-x64
+          path: dist/windows
+          run-id: 47320215461
+          github-token: ${{ github.token }}
+      - name: Replace and check the upstream patch without text conversion
+        shell: pwsh
+        run: |
+          git diff --output=dist/windows/adaptive-graphics-upstream.patch 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84 HEAD -- crates/omsi-render docs/ADAPTIVE_GRAPHICS_RESOURCES.md docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md
+          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the upstream patch' }
+          $patchCheck = Join-Path $env:RUNNER_TEMP upstream-patch-check
+          git worktree add --detach $patchCheck 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84
+          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the upstream patch check' }
+          git -C $patchCheck apply --check "$env:GITHUB_WORKSPACE/dist/windows/adaptive-graphics-upstream.patch"
+          if ($LASTEXITCODE -ne 0) { throw 'The patch does not apply to upstream' }
+          git worktree remove $patchCheck
+          git rev-parse HEAD | Set-Content dist/windows/PACKAGE-COMMIT.txt
+          $binary = Get-FileHash dist/windows/openomsi.exe -Algorithm SHA256
+          "$($binary.Hash.ToLower())  openomsi.exe" | Set-Content dist/windows/SHA256SUMS
+      - name: Publish validated game overlay
+        uses: actions/upload-artifact@v4
+        with:
+          name: openOMSI-adaptive-graphics-windows-x64
+          path: dist/windows/
+          if-no-files-found: error
