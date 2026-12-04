@@ -138,7 +138,6 @@ pub struct Settings {
     /// On macOS: the size the 3D picture is drawn at in fullscreen and scaled up to the
     /// screen from (`fullscreen_resolution=WxH`); the display's own resolution stays put.
     /// None: the window size's, as on every other platform.
-    #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
     pub fullscreen_resolution: Option<(u32, u32)>,
     pub vsync: bool,
     /// Master volume 0..1.
@@ -1604,12 +1603,9 @@ impl Settings {
         if !self.fullscreen || spanned || !use_saved_size {
             return None;
         }
-        #[cfg(target_os = "macos")]
-        {
+        if cfg!(target_os = "macos") {
             self.fullscreen_resolution.or(resolution)
-        }
-        #[cfg(not(target_os = "macos"))]
-        {
+        } else {
             resolution
         }
     }
