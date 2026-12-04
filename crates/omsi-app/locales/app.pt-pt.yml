@@ -1856,6 +1856,8 @@
 "crashes": "colisões"
 "Softer": "Mais suave"
 "Stronger": "Mais forte"
+"Nightmap glow": "Brilho do mapa noturno"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Gráficos melhorados: o quanto as superfícies iluminadas por um mapa noturno brilham e desfocam na vista principal; 0 mantém o aspeto original, não é o brilho LED nem os mapas de luz"
 "Night brightness": "Brilho noturno"
 "Rain quality": "Qualidade da chuva"
 "Mirror panels every frame": "Painéis dos espelhos a cada fotograma"
@@ -4648,3 +4650,4 @@
 "Door 9": "Porta 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Os downloads de conteúdo da Steam estão temporariamente desativados até a autorização da Valve. Importe uma instalação legítima do OMSI 2 já existente."
+"Flash high beams": "Flash high beams"

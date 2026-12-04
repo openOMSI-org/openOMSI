@@ -19,8 +19,8 @@ more.
 
 ## Deploy
 
-Cloudflare's Workers Builds deploys it from this repository on every push to `main`
-(Worker `openomsi`, root directory `services/presence`, deploy command `npx wrangler deploy`).
+`.github/workflows/services.yml` deploys it on every push to `main` that touches `services/`
+(Worker `openomsi`, at `https://presence.openomsi.org`).
 By hand: `npx wrangler login` once, then `npx wrangler deploy` in this folder.
 
 It runs on Cloudflare's free plan (a Worker and one Durable Object, which keeps the sessions in memory and nothing in its storage): 100 000

@@ -1601,6 +1601,8 @@
 "Archives": "Archieven"
 "Distance": "Afstand"
 "Stops": "Haltes"
+"Nightmap glow": "Nachtkaartgloed"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Verbeterde graphics: hoe sterk oppervlakken die door een nachtkaart zijn verlicht in de hoofdweergave gloeien en vervagen; 0 behoudt het oorspronkelijke uiterlijk, geen LED-gloed of lightmaps"
 "Night brightness": "Nachthelderheid"
 "Rain quality": "Regenkwaliteit"
 "Mirror panels every frame": "Spiegelpanelen elk frame"
@@ -3859,3 +3861,4 @@
 "Door 9": "Deur 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

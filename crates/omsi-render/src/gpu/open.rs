@@ -1076,14 +1076,7 @@ impl Renderer {
             },
             shadows: shadow_resources(shadows, precip, scene.shadow_layout),
             history: new_view_history(),
-            errors: GpuErrors {
-                gpu_error: errors.gpu_error,
-                rt_error: errors.rt_error,
-                out_of_memory: errors.out_of_memory,
-                device_lost: errors.device_lost,
-                refused_submits: errors.refused_submits,
-                rejected: Default::default(),
-            },
+            errors: new_gpu_errors(errors),
             _device_poller: DevicePoller::start(&device),
             mip_pipeline: mip.pipeline,
             mip_text_pipeline: mip.text_pipeline,
@@ -1114,6 +1107,7 @@ impl Renderer {
             temporal: None,
             temporal_failed: false,
             temporal_window: false,
+            nightmap_glow: 0.0,
             temporal_kept: None,
             upscaler_retry: None,
             upscaler_retried: false,
@@ -1258,4 +1252,15 @@ fn render_clock_start() -> std::time::Instant {
                 .unwrap_or(0.0),
         ))
         .unwrap_or_else(std::time::Instant::now)
+}
+
+fn new_gpu_errors(errors: pipelines::errors::ErrorFlags) -> GpuErrors {
+    GpuErrors {
+        gpu_error: errors.gpu_error,
+        rt_error: errors.rt_error,
+        out_of_memory: errors.out_of_memory,
+        device_lost: errors.device_lost,
+        refused_submits: errors.refused_submits,
+        rejected: Default::default(),
+    }
 }

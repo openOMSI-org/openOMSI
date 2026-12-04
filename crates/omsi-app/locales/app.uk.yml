@@ -1275,6 +1275,8 @@
 "Archives": "Архіви"
 "Distance": "Відстань"
 "Stops": "Зупинки"
+"Nightmap glow": "Світіння нічної карти"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Розширена графіка: наскільки сильно поверхні, освітлені нічною картою, світяться й розмиваються в головному вигляді; 0 зберігає початковий вигляд, це не світіння LED і не lightmap"
 "Night brightness": "Яскравість уночі"
 "Rain quality": "Якість дощу"
 "Mirror panels every frame": "Панелі дзеркал щокадру"
@@ -3593,3 +3595,4 @@
 "Door 9": "Двері 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

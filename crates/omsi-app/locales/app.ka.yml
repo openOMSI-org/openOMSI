@@ -1854,6 +1854,8 @@
 "crashes": "ავარიები"
 "Softer": "უფრო რბილი"
 "Stronger": "უფრო მკვეთრი"
+"Nightmap glow": "ღამის რუკის ნათება"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "გაფართოებული გრაფიკა: რამდენად ძლიერად ანათებს და ბუნდოვდება ღამის რუკით განათებული ზედაპირები მთავარ ხედში; 0 ინარჩუნებს ორიგინალურ იერს, ეს არ არის LED-ნათება ან სინათლის რუკები"
 "Night brightness": "ღამის სიკაშკაშე"
 "Rain quality": "წვიმის ხარისხი"
 "Mirror panels every frame": "სარკის პანელები ყოველ კადრზე"
@@ -4646,3 +4648,4 @@
 "Door 9": "კარი 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

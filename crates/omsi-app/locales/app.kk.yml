@@ -1243,6 +1243,8 @@
 "Archives": "Мұрағаттар"
 "Distance": "Қашықтық"
 "Stops": "Аялдамалар"
+"Nightmap glow": "Түнгі карта жарығы"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Кеңейтілген графика: негізгі көріністе түнгі картамен жарықтандырылған беттердің қаншалықты жарық шашып, бұлдырайтыны; 0 бастапқы көріністі сақтайды, бұл LED жарығы немесе жарық карталары емес"
 "Night brightness": "Түнгі жарықтық"
 "Rain quality": "Жаңбырдың сапасы"
 "Mirror panels every frame": "Айна панельдері әр кадрда"
@@ -3485,3 +3487,4 @@
 "Door 9": "Есік 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

@@ -1145,28 +1145,38 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
         (
             defaults.road_glare,
             defaults.traffic_headlights,
+            defaults.nightmap_glow,
             defaults.brightness
         ),
-        (1.0, 1.0, 1.0)
+        (1.0, 1.0, 0.0, 1.0)
     );
     let value = Settings::from_text(
-        "graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\nbrightness=0.6\n",
+        "graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\nnightmap_glow=2.5\nbrightness=0.6\n",
     );
     assert_eq!((value.road_glare, value.traffic_headlights), (0.25, 1.75));
+    assert!((value.nightmap_glow - 2.5).abs() < 0.0001);
     assert!((value.brightness - 0.6).abs() < 0.0001);
-    let clamped = Settings::from_text("road_glare=-5\ntraffic_headlights=999\nbrightness=99\n");
+    let clamped = Settings::from_text(
+        "road_glare=-5\ntraffic_headlights=999\nnightmap_glow=99\nbrightness=99\n",
+    );
     assert_eq!((clamped.road_glare, clamped.traffic_headlights), (0.0, 2.0));
+    assert_eq!(clamped.nightmap_glow, 4.0);
     assert_eq!(clamped.brightness, 1.5);
-    let invalid = Settings::from_text("road_glare=NaN\ntraffic_headlights=inf\nbrightness=NaN\n");
+    let invalid = Settings::from_text(
+        "road_glare=NaN\ntraffic_headlights=inf\nnightmap_glow=NaN\nbrightness=NaN\n",
+    );
     assert_eq!((invalid.road_glare, invalid.traffic_headlights), (1.0, 1.0));
+    assert_eq!(invalid.nightmap_glow, 0.0);
     assert_eq!(invalid.brightness, 1.0);
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     ui["road_glare"] = serde_json::json!(0.3);
     ui["traffic_headlights"] = serde_json::json!(1.6);
+    ui["nightmap_glow"] = serde_json::json!(1.25);
     ui["brightness"] = serde_json::json!(0.75);
     let game = Settings::from_text(&omsi_launcher_lib::settings_to_text(&ui, None));
     assert!((game.road_glare - 0.3).abs() < 0.0001);
     assert!((game.traffic_headlights - 1.6).abs() < 0.0001);
+    assert!((game.nightmap_glow - 1.25).abs() < 0.0001);
     assert!((game.brightness - 0.75).abs() < 0.0001);
 }
 
