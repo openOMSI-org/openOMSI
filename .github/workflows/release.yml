@@ -79,7 +79,8 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           key: ${{ env.TARGET }}
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' || (github.repository == 'isaacsa2/openOMSI' && github.head_ref == 'perf/mirror-occlusion-culling') }}
           workspaces: |
             . -> target
             launcher/src-tauri -> target
@@ -305,7 +306,8 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
-          save-if: ${{ github.ref == 'refs/heads/main' }}
+          cache-on-failure: true
+          save-if: ${{ github.ref == 'refs/heads/main' || (github.repository == 'isaacsa2/openOMSI' && github.head_ref == 'perf/mirror-occlusion-culling') }}
       - name: Workspace regression tests
         env:
           CARGO_PROFILE_DEV_DEBUG: line-tables-only

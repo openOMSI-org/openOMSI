@@ -14,6 +14,7 @@ pub(crate) struct Visibility {
     size: (u32, u32),
     frame: u64,
     requested: Vec<TextureId>,
+    stable_key: Option<u64>,
     pub(crate) recording: bool,
     submitted: std::time::Instant,
     pub(crate) queries: u64,
@@ -36,6 +37,7 @@ impl Visibility {
             size: (0, 0),
             frame: 0,
             requested: Vec::new(),
+            stable_key: None,
             recording: false,
             submitted: std::time::Instant::now(),
             queries: 0,
@@ -139,6 +141,9 @@ impl Renderer {
             && self.options.temporal.is_none()
             && !self.options.fsr1
             && self.options.render_scale == 1.0;
+        if !v.active {
+            v.stable_key = None;
+        }
         v.size = (width, height);
         v.requested.clear();
         v.recording = false;
@@ -160,7 +165,11 @@ impl Renderer {
         v.requested = ids.to_vec();
         v.requested.sort_unstable();
         v.requested.dedup();
-        if scene.visibility_pending() || !aspect.is_finite() || aspect <= 0.0 {
+        if v.requested.is_empty()
+            || scene.visibility_pending()
+            || !aspect.is_finite()
+            || aspect <= 0.0
+        {
             return Vec::new();
         }
         let key = context_key(scene, camera, aspect, v.size, &v.requested);
@@ -193,7 +202,7 @@ impl Renderer {
         scene: &Scene,
         f: &FrameCtx,
         plan: &DrawPlan,
-        _camera: &Camera,
+        camera: &Camera,
         ordinary: bool,
     ) -> Vec<(TextureId, Batch)> {
         if !f.with_overlays {
@@ -208,6 +217,18 @@ impl Renderer {
             || v.requested.is_empty()
             || v.size != (f.width, f.height)
         {
+            return Vec::new();
+        }
+        let key = context_key(
+            scene,
+            camera,
+            f.width as f32 / f.height as f32,
+            v.size,
+            &v.requested,
+        );
+        if v.stable_key.replace(key) != Some(key) {
+            // Queries cannot save work while the scene/view keeps changing. Wait for
+            // two matching main views before spending GPU time on a proof.
             return Vec::new();
         }
         // Time-deformed foliage cannot certify delayed depth. A future implementation can
