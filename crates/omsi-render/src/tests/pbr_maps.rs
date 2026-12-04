@@ -269,7 +269,9 @@ fn a_material_is_plain_only_without_pbr_inputs_or_glass() {
     window.bump[2] = 1.0;
     assert!(!window.is_rich(), "an opaque named window is no pane");
     window.params[0] = 2.0;
-    assert!(window.is_rich(), "a blended named window is");
+    assert!(!window.is_rich(), "nor a blended one without envmap or transmap");
+    window.params[2] = 1.0;
+    assert!(window.is_rich(), "a blended one with a transmap is");
     for factors in [
         PbrFactors {
             base_color: Some([1.0; 3]),
