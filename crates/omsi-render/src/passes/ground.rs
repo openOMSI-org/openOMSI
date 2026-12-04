@@ -16,7 +16,7 @@ pub(crate) struct GroundPlan {
 
 impl GroundPlan {
     pub(crate) fn active(&self) -> bool {
-        !self.base.is_empty()
+        !self.base.is_empty() && !self.paint.is_empty()
     }
 }
 
