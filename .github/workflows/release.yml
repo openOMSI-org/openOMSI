@@ -41,7 +41,6 @@ env:
 
 jobs:
   version:
-    if: github.repository != 'isaacsa2/openOMSI' || github.head_ref != 'perf/adaptive-graphics-resources'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.v.outputs.version }}
