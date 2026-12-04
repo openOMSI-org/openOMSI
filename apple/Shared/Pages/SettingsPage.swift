@@ -141,6 +141,7 @@ struct SettingsPage: View {
             }
             SettingSlider(label: "Brightness", key: "brightness", range: 0 ... 1.5, step: 0.05, fallback: 1) { String(format: "%.0f %%", $0 * 100) }
             if enhanced {
+                SettingToggle(label: "Ground bump from texture", key: "ground_bump", fallback: false)
                 SettingSlider(label: "Night brightness", key: "night_brightness", range: 0 ... 3, step: 0.25, fallback: 0) { $0 < 0.01 ? off : String(format: "+%.2f", $0) }
                 SettingSlider(label: "LED glow", key: "led_glow", range: 0 ... 15, step: 1, fallback: 6) { $0 < 0.5 ? off : "\(Int($0))" }
                 SettingSlider(label: "LED mip strength", key: "led_mips", range: 0 ... 4, step: 0.05, fallback: 1.3) { $0 < 0.005 ? off : String(format: "%.2f", $0) }
