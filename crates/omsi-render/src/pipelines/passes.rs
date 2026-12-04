@@ -63,12 +63,28 @@ fn plain_variants() -> bool {
     !gl_backend()
 }
 
+/// Whether slot `i` of `scene`'s set is compiled with its own shader (else it shares its twin).
+/// Apple's shader compiler service aborts in its backend on the enhanced shader's plain
+/// cut-out variant (M4 Pro, macOS 27: MCObjectStreamer::emitInstruction, XPC interrupted),
+/// and the renderer fell back to 1x MSAA without snowfall: there the cut-outs keep the full one.
+fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
+    SceneBase::compiled_at(i, plain)
+        && !(cfg!(target_vendor = "apple")
+            && scene.starts_with("fs_enhanced")
+            && pipe_kind(i as u8) == PIPE_ALPHA_TEST
+            && i & PIPE_PLAIN as usize != 0)
+}
+
 /// The rain films' set (`film`) takes the shader with only the film's code
 /// (`FILM`); a film is never plain (`MaterialUniform::is_rich`), so it has no plain slots.
-fn take_scene(made: &mut impl Iterator<Item = Made>, film: bool) -> Vec<wgpu::RenderPipeline> {
+fn take_scene(
+    made: &mut impl Iterator<Item = Made>,
+    film: bool,
+    scene: &str,
+) -> Vec<wgpu::RenderPipeline> {
     let plain = plain_variants() && !film;
     let own: Vec<Made> = (0..SceneBase::PIPELINES)
-        .map(|i| SceneBase::compiled_at(i, plain).then(|| one(made)))
+        .map(|i| own_shader(i, plain, scene).then(|| one(made)))
         .collect();
     (0..SceneBase::PIPELINES)
         .map(|i| {
@@ -79,10 +95,10 @@ fn take_scene(made: &mut impl Iterator<Item = Made>, film: bool) -> Vec<wgpu::Re
         .collect()
 }
 
-fn take(made: &mut impl Iterator<Item = Made>) -> PassPipelines {
+fn take(made: &mut impl Iterator<Item = Made>, scene: &str) -> PassPipelines {
     PassPipelines {
-        pipelines: take_scene(made, false),
-        rain_pipelines: take_scene(made, true),
+        pipelines: take_scene(made, false, scene),
+        rain_pipelines: take_scene(made, true, scene),
         corona_pipeline: one(made),
         smoke_pipeline: one(made),
         snow_pipeline: made.next().flatten(),
@@ -105,7 +121,7 @@ impl PassKit<'_> {
             let plain = plain_variants() && !film;
             // (GL keeps one shader for every slot, see `plain_variants`)
             let film = film && plain_variants();
-            for i in (0..SceneBase::PIPELINES).filter(|&i| SceneBase::compiled_at(i, plain)) {
+            for i in (0..SceneBase::PIPELINES).filter(|&i| own_shader(i, plain, fs.scene)) {
                 jobs.push(Box::new(move || {
                     Some(
                         self.scene
@@ -174,7 +190,10 @@ impl PassKit<'_> {
             false,
             &mut jobs,
         );
-        take(&mut compile_all(self.device, jobs).into_iter())
+        take(
+            &mut compile_all(self.device, jobs).into_iter(),
+            "fs_enhanced_color",
+        )
     }
 
     pub(crate) fn build(
@@ -239,11 +258,11 @@ impl PassKit<'_> {
             );
         }
         let mut made = compile_all(self.device, jobs).into_iter();
-        let pass = take(&mut made);
+        let pass = take(&mut made, "fs_main");
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = enhanced.then(|| take(&mut made));
+        let hdr_pass = enhanced.then(|| take(&mut made, "fs_enhanced"));
         let hdr_eye_pass = None;
-        let reflection_pass = reflections.then(|| take(&mut made));
+        let reflection_pass = reflections.then(|| take(&mut made, "fs_vanilla_reflections"));
         Passes {
             pass,
             hdr_pass,
@@ -290,5 +309,22 @@ impl EyePipelineKit {
         .build_eye();
         let prefill = super::scene::eye_prepass(device, &self.scene, self.msaa);
         (pass, prefill)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_apples_enhanced_plain_cut_outs_share_the_full_shader() {
+        let cut_out = (PIPE_ALPHA_TEST * 16 + PIPE_PLAIN) as usize;
+        assert_eq!(
+            own_shader(cut_out, true, "fs_enhanced"),
+            !cfg!(target_vendor = "apple")
+        );
+        assert!(own_shader(cut_out, true, "fs_main"));
+        assert!(own_shader(PIPE_PLAIN as usize, true, "fs_enhanced"));
+        assert!(own_shader(SceneBase::twin_of(cut_out), true, "fs_enhanced"));
     }
 }
