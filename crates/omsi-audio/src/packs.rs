@@ -108,15 +108,16 @@ fn adaptive_limit(packs: &[Pack], configured: i32) -> i32 {
     if !matches!(configured, 100 | 200) {
         return configured;
     }
-    let (own, nearby) = packs.iter().fold((0usize, 0usize), |(own, near), p| {
+    let mut own = 0usize;
+    let mut nearby = 0usize;
+    for p in packs {
         if p.key == 0.0 {
-            (own.saturating_add(p.entries), near.saturating_add(p.entries))
-        } else if p.key <= 1.0 {
-            (own, near.saturating_add(p.entries))
-        } else {
-            (own, near)
+            own = own.saturating_add(p.entries);
         }
-    });
+        if p.key <= 1.0 {
+            nearby = nearby.saturating_add(p.entries);
+        }
+    }
     let ceiling = if own >= 256 { 1024 } else { 512 };
     // Round up in buckets rather than changing the limit for every entry.
     let demand = nearby.min(ceiling);
