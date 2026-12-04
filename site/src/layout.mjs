@@ -34,8 +34,8 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property="og:t
 <link rel="icon" type="image/svg+xml" href="${u("assets/icon.svg")}">
 <link rel="apple-touch-icon" href="${u("assets/icon.png")}">
 <meta name="color-scheme" content="dark light">
-<meta name="theme-color" content="${SEASON === "winter" ? "#061a20" : "#0d0d0d"}" media="(prefers-color-scheme: dark)">
-<meta name="theme-color" content="${SEASON === "winter" ? "#f2fafa" : "#ffffff"}" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="${SEASON === "winter" ? "#0a1216" : "#0d0d0d"}" data-base="#0d0d0d" data-season-color="#0a1216" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="${SEASON === "winter" ? "#f8fbfc" : "#ffffff"}" data-base="#ffffff" data-season-color="#f8fbfc" media="(prefers-color-scheme: light)">
 <link rel="preload" href="${u("assets/fonts/Inter-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <script src="${u("assets/js/theme.js")}${v}"></script>
 <link rel="stylesheet" href="${u("assets/css/site.css")}${v}">

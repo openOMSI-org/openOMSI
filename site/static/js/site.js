@@ -11,14 +11,18 @@
   const sysDark = matchMedia("(prefers-color-scheme: dark)");
   const showTheme = () => {
     const eff = root.dataset.theme || (sysDark.matches ? "dark" : "light");
-    $$("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.themeSet === eff)));
+    $$("[data-theme-set]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.themeSet === eff));
+      if (root.dataset.theme === b.dataset.themeSet) b.title = "Click again to follow your system's theme"; else b.removeAttribute("title");
+    });
   };
   const setTheme = (t) => {
-    root.dataset.theme = t;
-    try { localStorage.setItem("theme", t); } catch {}
+    if (t) root.dataset.theme = t; else delete root.dataset.theme;
+    try { if (t) localStorage.setItem("theme", t); else localStorage.removeItem("theme"); } catch {}
     showTheme();
   };
-  $$("[data-theme-set]").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeSet)));
+  // clicking the theme that was picked before once more forgets the choice: the system decides again
+  $$("[data-theme-set]").forEach((b) => b.addEventListener("click", () => setTheme(root.dataset.theme === b.dataset.themeSet ? "" : b.dataset.themeSet)));
   sysDark.addEventListener("change", showTheme);
   showTheme();
 
@@ -45,9 +49,9 @@
       const count = () => {
         const ms = end - Date.now();
         if (!left || !(ms > 0)) return;
-        const d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.max(1, Math.ceil((ms % 36e5) / 6e4));
+        const tm = Math.ceil(ms / 6e4), d = Math.floor(tm / 1440), h = Math.floor((tm % 1440) / 60), m = tm % 60;
         const p = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
-        const rest = d ? `${p(d, "day")} and ${p(h, "hour")}` : h ? `${p(h, "hour")} and ${p(m, "minute")}` : p(m, "minute");
+        const rest = d ? (h ? `${p(d, "day")} and ${p(h, "hour")}` : p(d, "day")) : h ? (m ? `${p(h, "hour")} and ${p(m, "minute")}` : p(h, "hour")) : p(m, "minute");
         left.textContent = `Here until ${until}. Available for another ${rest}.`;
       };
       count();
@@ -61,6 +65,13 @@
       });
     }
   }
+
+  // ---- the browser bar takes the page's colour, with or without the seasonal look
+  const barColour = () => $$('meta[name="theme-color"][data-base]').forEach((m) => {
+    m.content = "season" in root.dataset ? m.dataset.seasonColor : m.dataset.base;
+  });
+  barColour();
+  document.addEventListener("season", barColour);
 
   // ---- the seasonal look ends at SEASON_END (UTC) on the dot, also on a page that is already open.
   // Timers can be late (sleep, a tab in the background), so the time is checked again whenever the

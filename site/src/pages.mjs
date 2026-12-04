@@ -30,7 +30,7 @@ export function homePage(ctx) {
 <section class="wrap tiles" aria-label="What it does">
   ${tile(u("docs/formats/"), "Your maps, buses and mods load as they are. Nothing to convert.", "Compatibility", "wide")}
   ${tile(u("docs/architecture/"), "64-bit, no 2&nbsp;GB limit. Metal, Vulkan and DirectX&nbsp;12.", "Engine")}
-  ${tile(u("docs/architecture/"), "Four graphics modes, from Vanilla to ray-traced Enhanced+.", "Graphics")}
+  ${tile(u("docs/graphics/"), "Four graphics modes, from Vanilla to ray-traced Enhanced+.", "Graphics")}
   ${tile(u("docs/launcher/"), "Map, line, tour and bus on one screen.", "Launcher")}
   ${tile(u("docs/driving/"), "Timetables, tickets, passengers and AI traffic, as in OMSI&nbsp;2.", "Driving")}
   ${tile(u("docs/rail/"), "Trams, metros, trains and trolleybuses on a real overhead wire.", "Rail and trolleybuses")}
