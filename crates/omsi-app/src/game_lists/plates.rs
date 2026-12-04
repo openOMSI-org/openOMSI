@@ -30,3 +30,34 @@ pub(super) fn rows(app: &App) -> Vec<(String, String)> {
     }
     out
 }
+
+/// A fleet number picked from the bus's list: one listed without a plate sets the number only
+/// and keeps the plate the bus has (#1751).
+pub(super) fn run_number(app: &mut App, arg: &str) {
+    let Some((n, reg)) = arg.split_once('\u{1}') else {
+        return;
+    };
+    let Some(p) = app.player.as_mut() else {
+        return;
+    };
+    if reg.is_empty() {
+        if !n.is_empty() {
+            if let Some(i) = p.vehicle.ty.program.str_var("number") {
+                p.vehicle.state.str_vars[i as usize] = n.to_string();
+            }
+        }
+    } else {
+        super::set_identity_to_player_vehicle(p, n, Some(reg));
+    }
+    app.service_msg = Some((
+        omsi_ui::i18n::tr_fill("Fleet number {n}", &[("{n}", &n)]),
+        3.0,
+    ));
+}
+
+/// A plate picked in the plates chooser, a blank one included; the fleet number stays.
+pub(super) fn run_plate(app: &mut App, action: &str) {
+    if let (Some(reg), Some(p)) = (action.strip_prefix("plate\u{1}"), app.player.as_mut()) {
+        super::set_identity_to_player_vehicle(p, "", Some(reg));
+    }
+}
