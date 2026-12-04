@@ -4612,6 +4612,8 @@
 "WebSocket host allow-list updated": "Листа дозвољених WebSocket домаћина је ажурирана"
 "Not set": "Није подешено"
 "Tyre dust": "Прашина од гума"
+"No starred map": "Нема означених мапа"
+"Star a map to find it here.": "Означите мапу звездицом да бисте је овде пронашли."
 "16:9 HUD safe area": "Безбедна зона HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "У веома широким прозорима центрирати интерфејс у зони 16:9; искључено: интерфејс OMSI 2 од ивице до ивице"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "У веома широким прозорима центрирати интерфејс у зони 16:9; искључено: интерфејс OMSI 2, прикачен за ивице прозора"
@@ -4649,4 +4651,6 @@
 "Door 9": "Vrata 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Замрзнути прозори"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "По хладном времену на стаклима аутобуса ствара се бели филм тамо где би биле капље кише; топла кабина и одмрзивач га поново уклањају"
 "Flash high beams": "Flash high beams"

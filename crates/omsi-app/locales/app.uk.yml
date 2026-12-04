@@ -3559,6 +3559,8 @@
 "WebSocket host allow-list updated": "Список дозволених хостів WebSocket оновлено"
 "Not set": "Не задано"
 "Tyre dust": "Пил з шин"
+"No starred map": "Немає обраних мап"
+"Star a map to find it here.": "Позначте мапу зірочкою, щоб знайти її тут."
 "16:9 HUD safe area": "Безпечна зона HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "У дуже широких вікнах розташовувати інтерфейс по центру в зоні 16:9; вимкнено: інтерфейс OMSI 2 на всю ширину вікна"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "У дуже широких вікнах розташовувати інтерфейс по центру в зоні 16:9; вимкнено: інтерфейс OMSI 2, прив'язаний до країв вікна"
@@ -3596,4 +3598,6 @@
 "Door 9": "Двері 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Замерзлі вікна"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "У морозну погоду на шибках автобуса з'являється біла плівка там, де були б краплі дощу; теплий салон і розморожувач знову її прибирають"
 "Flash high beams": "Flash high beams"

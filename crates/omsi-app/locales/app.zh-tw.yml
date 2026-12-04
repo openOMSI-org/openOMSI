@@ -4612,6 +4612,8 @@
 "WebSocket host allow-list updated": "WebSocket 主機允許清單已更新"
 "Not set": "未設定"
 "Tyre dust": "輪胎揚塵"
+"No starred map": "沒有已加星號的地圖"
+"Star a map to find it here.": "為地圖加上星號即可在此處找到。"
 "16:9 HUD safe area": "16:9 HUD 安全區"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "在超寬視窗中將介面置中顯示於 16:9 區域內；關閉：OMSI 2 的介面填滿整個視窗"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "在超寬視窗中將介面置中顯示於 16:9 區域內；關閉：OMSI 2 的介面貼齊視窗邊緣"
@@ -4649,4 +4651,6 @@
 "Door 9": "車門 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "結霜的車窗"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "嚴寒天氣下，車窗上原本會有雨滴的地方會結出一層白霜；溫暖的駕駛室和除霜器會再次將其清除"
 "Flash high beams": "Flash high beams"

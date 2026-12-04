@@ -3466,6 +3466,8 @@
 "WebSocket host allow-list updated": "WebSocket sunucu izin listesi güncellendi"
 "Not set": "Ayarlanmadı"
 "Tyre dust": "Lastik tozu"
+"No starred map": "Yıldızlı harita yok"
+"Star a map to find it here.": "Burada bulmak için bir haritayı yıldızlayın."
 "16:9 HUD safe area": "16:9 HUD güvenli alanı"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Çok geniş pencerelerde arayüzü 16:9 alanda ortala; kapalı: OMSI 2 arayüzü kenardan kenara"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Çok geniş pencerelerde arayüzü 16:9 alanda ortala; kapalı: OMSI 2 arayüzü pencere kenarlarına sabitlenmiş"
@@ -3503,4 +3505,6 @@
 "Door 9": "Kapı 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Buzlu camlar"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Donma havasında otobüs camlarında yağmur damlalarının olacağı yerde beyaz bir tabaka oluşur; sıcak kabin ve buz çözücü bunu yeniden temizler"
 "Flash high beams": "Flash high beams"

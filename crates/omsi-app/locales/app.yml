@@ -9286,6 +9286,10 @@ _version: 2
   en: "Not set"
 "Tyre dust":
   en: "Tyre dust"
+"No starred map":
+  en: "No starred map"
+"Star a map to find it here.":
+  en: "Star a map to find it here."
 "16:9 HUD safe area":
   en: "16:9 HUD safe area"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout":
@@ -9359,5 +9363,9 @@ _version: 2
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.":
   en: "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows":
+  en: "Frosted windows"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again":
+  en: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"
 "Flash high beams":
   en: "Flash high beams"

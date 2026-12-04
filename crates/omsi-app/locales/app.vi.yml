@@ -3161,6 +3161,8 @@
 "WebSocket host allow-list updated": "Danh sách máy chủ WebSocket được phép đã được cập nhật"
 "Not set": "Chưa đặt"
 "Tyre dust": "Bụi lốp"
+"No starred map": "Không có bản đồ gắn sao"
+"Star a map to find it here.": "Gắn sao cho bản đồ để tìm thấy ở đây."
 "16:9 HUD safe area": "Vùng an toàn HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Căn giữa giao diện trong vùng 16:9 ở cửa sổ rất rộng; tắt: giao diện OMSI 2 tràn từ mép này sang mép kia"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Căn giữa giao diện trong vùng 16:9 ở cửa sổ rất rộng; tắt: giao diện OMSI 2 được neo vào các mép cửa sổ"
@@ -3198,4 +3200,6 @@
 "Door 9": "Cửa 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Kính đóng băng"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Trời đóng băng, kính xe buýt hình thành một lớp màng trắng ở nơi lẽ ra có hạt mưa; cabin ấm và thiết bị rã băng sẽ làm sạch lại"
 "Flash high beams": "Flash high beams"

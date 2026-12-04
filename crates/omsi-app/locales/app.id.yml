@@ -3161,6 +3161,8 @@
 "WebSocket host allow-list updated": "Daftar izin host WebSocket diperbarui"
 "Not set": "Tidak diatur"
 "Tyre dust": "Debu ban"
+"No starred map": "Tidak ada peta berbintang"
+"Star a map to find it here.": "Beri bintang pada peta untuk menemukannya di sini."
 "16:9 HUD safe area": "Area aman HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Pusatkan antarmuka dalam area 16:9 pada jendela yang sangat lebar; nonaktif: antarmuka OMSI 2 dari tepi ke tepi"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Pusatkan antarmuka dalam area 16:9 pada jendela yang sangat lebar; nonaktif: antarmuka OMSI 2, yang melekat pada tepi jendela"
@@ -3198,4 +3200,6 @@
 "Door 9": "Pintu 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Jendela berais"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Saat cuaca membeku, kaca bus membentuk lapisan putih di tempat tetesan hujan seharusnya; kabin yang hangat dan defroster membersihkannya lagi"
 "Flash high beams": "Flash high beams"
