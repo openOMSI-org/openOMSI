@@ -22,6 +22,10 @@ describe historical releases and do not apply to current builds.
   jump to the side cameras and back to the front, so a junction can be checked without
   dragging the view and looking for the reset button
   ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+- **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
+  high beams on while its key or button is down and restores the previous state on release,
+  without taking `F` or the player's `Alt+F` flashlight
+  ([#2184](https://github.com/openOMSI-org/openOMSI/issues/2184)).
 - **Opt-in rain reflections for pathless roads and painted asphalt**: `[wet]` in a `.sli` or a texture sidecar gives a sealed surface the same wet sheen and puddles as a pathed road; a paint layer's brush mask weights the film where it opted in, while existing `[moisture]` paint keeps its former film and soil, grass and gravel stay matte
   ([#4323](https://github.com/openOMSI-org/openOMSI/issues/4323)).
 - **Realistic damage**: a vehicle that runs into something now crumples round the blow
