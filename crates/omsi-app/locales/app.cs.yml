@@ -1247,6 +1247,8 @@
 "Archives": "Archivy"
 "Distance": "Vzdálenost"
 "Stops": "Zastávky"
+"Nightmap glow": "Svítání noční mapy"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Rozšířená grafika: jak silně svítí a rozmazují se povrchy osvětlené noční mapou v hlavním pohledu; 0 zachovává původní vzhled, nejde o svítání LED ani lightmapy"
 "Night brightness": "Jas v noci"
 "Rain quality": "Kvalita deště"
 "Mirror panels every frame": "Panely zrcátek v každém snímku"

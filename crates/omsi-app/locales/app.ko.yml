@@ -951,6 +951,8 @@
 "Archives": "압축 파일"
 "Distance": "거리"
 "Stops": "정류장"
+"Nightmap glow": "야간 맵 글로우"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "향상된 그래픽: 메인 화면에서 야간 맵으로 조명된 표면이 얼마나 빛나고 흐려지는지; 0은 원래 모습을 유지하며, LED 글로우나 라이트맵이 아닙니다"
 "Night brightness": "야간 밝기"
 "Rain quality": "비 품질"
 "Mirror panels every frame": "매 프레임 거울 패널"

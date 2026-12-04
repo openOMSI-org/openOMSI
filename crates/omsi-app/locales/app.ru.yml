@@ -1854,6 +1854,8 @@
 "crashes": "аварии"
 "Softer": "Мягче"
 "Stronger": "Сильнее"
+"Nightmap glow": "Свечение ночной карты"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Расширенная графика: насколько сильно освещённые ночной картой поверхности светятся и размываются в главном виде; 0 сохраняет исходный вид, это не свечение LED и не lightmap"
 "Night brightness": "Яркость ночью"
 "Rain quality": "Качество дождя"
 "Mirror panels every frame": "Панели зеркал каждый кадр"

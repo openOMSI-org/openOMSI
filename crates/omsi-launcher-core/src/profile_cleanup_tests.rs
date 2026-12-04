@@ -250,6 +250,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
         "shadow_blobs",
         "brightness",
         "night_brightness",
+        "nightmap_glow",
         "gpu_texture_compression",
     ] {
         assert!(GRAPHICS_PROFILE_KEYS.contains(&k), "{k}");
@@ -259,6 +260,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
         ("shadow_blobs", json!(false)),
         ("brightness", json!(0.7)),
         ("night_brightness", json!(1.5)),
+        ("nightmap_glow", json!(2.0)),
         ("gpu_texture_compression", json!(false)),
         ("graphics", json!("enhanced")),
         ("language", json!("PTB")),
@@ -277,6 +279,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
             &saved["shadow_blobs"],
             &saved["brightness"],
             &saved["night_brightness"],
+            &saved["nightmap_glow"],
             &saved["gpu_texture_compression"],
             &saved["graphics"]
         ),
@@ -284,6 +287,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
             &json!(false),
             &json!(0.7),
             &json!(1.5),
+            &json!(2.0),
             &json!(false),
             &json!("enhanced")
         )

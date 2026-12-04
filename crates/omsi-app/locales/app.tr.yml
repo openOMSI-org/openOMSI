@@ -1245,6 +1245,8 @@
 "Archives": "Arşivler"
 "Distance": "Mesafe"
 "Stops": "Duraklar"
+"Nightmap glow": "Gece haritası parlaması"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Geliştirilmiş grafikler: ana görünümde gece haritasıyla aydınlatılan yüzeylerin ne kadar parlayıp bulanıklaştığı; 0 özgün görünümü korur, LED parlaması veya lightmap değildir"
 "Night brightness": "Gece parlaklığı"
 "Rain quality": "Yağmur kalitesi"
 "Mirror panels every frame": "Ayna panelleri her karede"

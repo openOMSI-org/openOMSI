@@ -3721,6 +3721,10 @@ _version: 2
   en: "Softer"
 "Stronger":
   en: "Stronger"
+"Nightmap glow":
+  en: "Nightmap glow"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps":
+  en: "Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps"
 "Night brightness":
   en: "Night brightness"
 "Rain quality":

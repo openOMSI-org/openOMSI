@@ -951,6 +951,8 @@
 "Archives": "Arkib"
 "Distance": "Jarak"
 "Stops": "Hentian"
+"Nightmap glow": "Glow peta malam"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Grafik dipertingkat: sejauh mana permukaan yang diterangi peta malam bersinar dan kabur dalam paparan utama; 0 mengekalkan rupa asal, bukan glow LED atau peta cahaya"
 "Night brightness": "Kecerahan malam"
 "Rain quality": "Kualiti hujan"
 "Mirror panels every frame": "Panel cermin setiap bingkai"

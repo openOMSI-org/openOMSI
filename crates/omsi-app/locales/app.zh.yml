@@ -1582,6 +1582,8 @@
 "Archives": "压缩包"
 "Distance": "距离"
 "Stops": "站点"
+"Nightmap glow": "夜景贴图辉光"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "增强图形：主视图中由夜景贴图照亮的表面辉光和模糊的强度；0 保持原始外观，不是 LED 辉光或光照贴图"
 "Night brightness": "夜间亮度"
 "Rain quality": "雨效质量"
 "Mirror panels every frame": "每帧更新后视镜面板"

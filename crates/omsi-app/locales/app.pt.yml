@@ -1856,6 +1856,8 @@
 "crashes": "colisões"
 "Softer": "Mais suave"
 "Stronger": "Mais forte"
+"Nightmap glow": "Brilho do mapa noturno"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Gráficos aprimorados: o quanto as superfícies iluminadas por um mapa noturno brilham e desfocam na vista principal; 0 mantém a aparência original, não é o brilho LED nem os mapas de luz"
 "Night brightness": "Brilho noturno"
 "Rain quality": "Qualidade da chuva"
 "Mirror panels every frame": "Painéis dos espelhos a cada quadro"

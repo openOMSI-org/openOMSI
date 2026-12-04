@@ -950,6 +950,8 @@
 "Archives": "Mga archive"
 "Distance": "Distansya"
 "Stops": "Mga hintuan"
+"Nightmap glow": "Glow ng mapa sa gabi"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Pinahusay na graphics: kung gaano kalakas ang glow at blur ng mga ibabaw na nililiwanagan ng mapa sa gabi sa pangunahing tanaw; 0 pinanatili ang orihinal na itsura, hindi ito LED glow o lightmap"
 "Night brightness": "Liwanag sa gabi"
 "Rain quality": "Kalidad ng ulan"
 "Mirror panels every frame": "Mga mirror panel bawat frame"
