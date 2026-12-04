@@ -1,58 +1,69 @@
-//! ffb_supric.rs \u2014 an alternative force-feedback model ("Supric", after the wheel ini it
-//! comes from), added ON TOP of the stock steering force.
-//!
-//! Enabled by the last value `supric` of `[openOMSI.FFTuning]` in gamectrler.cfg
-//! (0 = no change at all, the stock bit-for-bit force; 1.0 = full effect; 0..2).
-//!
-//! The model, all forces normalised to -1..1:
-//!   column stiffness growing with speed (max at 88 km/h) -> a heavier wheel at speed
-//!   tyre self-alignment from the lateral acceleration      -> a pull back in turns
-//!   steering-column damper growing with speed              -> less oscillation
-//!   a workzone that amplifies the force near the centre    -> overcomes the wheel's dead zone
-//!   engine vibration by rpm and load                       -> the buzz of a bus engine
-//!   wheel bump (kerb kick)                                 -> taken as the game computes it
-//! Inputs: `FfInput` (kmh, lateral_accel, wheel_bump, wheel_bump_age, engine_rpm,
-//! engine_load, dt) \u2014 nothing invented here.
+//! An opt-in add-on to the stock steering force, enabled by the last value
+//! `supric` of `[openOMSI.FFTuning]` in gamectrler.cfg (0 = off, 1 = full, 0..2):
+//! steering-column stiffness and damper growing with speed, plus a smooth centre
+//! workzone that pushes small forces past a gear wheel's dead zone. Everything is
+//! scaled by the stock `rolling` factor, so a parked bus keeps the stock feel.
+//! Vibrations stay on the stock effects path. At `supric == 0` the stock force is
+//! bit-for-bit unchanged.
 
 use super::ffb::FfInput;
 
-/// The Supric add-on force, -1..1. `t` = the FFB's internal clock (seconds), `x`/`x0` the
-/// wheel angle -1..1 this frame and the frame before.
-pub fn supric_force(f: &FfInput, x: f32, x0: f32, dt: f32, t: f32) -> f32 {
+/// The add-on force, -1..1. `rolling` is the stock rolling factor (0 parked, 1 at
+/// ~5 km/h and up).
+pub fn supric_force(f: &FfInput, x: f32, x0: f32, dt: f32, rolling: f32) -> f32 {
     let v = f.kmh.abs();
-    let sf88 = (v / 88.0).min(1.0); // stiffness max at 88 km/h (steering_stift_speed)
+    let sf = (v / 55.0).min(1.0); // builds through the urban range, full at 55 km/h
     let dx = ((x - x0) / dt.max(1e-3)).clamp(-4.0, 4.0); // wheel speed, bounded
 
-    // --- column stiffness (steering_stift_base + steering_stift_speed) ---
-    let stift = 0.55 * (0.35 + 0.65 * sf88);
-    let spring = -stift * x / (0.5 + 1.15 * x.abs());
+    let stiffness = 0.42 * sf * rolling;
+    let spring = -stiffness * x / (0.45 + 1.25 * x.abs());
+    let damper = -(0.12 + 0.28 * sf) * dx * rolling;
 
-    // --- tyre self-alignment (tyre_self_stabilization + speed coeff) ---
-    // front axle side force ~ a_lat; the return torque ~ force * caster trail.
-    let sat = -(f.lateral_accel / 9.81).clamp(-1.0, 1.0) * (0.25 + 0.75 * sf88) * 0.45;
+    let mut force = spring + damper;
 
-    // --- damper, growing with speed (damper_force) ---
-    let damp = -(0.10 + 0.25 * sf88) * dx;
-
-    // --- steering_force: overall scale (ini 100 -> 1.0) ---
-    let mut force = (spring + sat + damp) * 1.0;
-
-    // --- workzone: amplify near the centre to get past the mechanical dead zone ---
-    let wz = 0.06;
-    if x.abs() < wz {
-        force *= 2.0; // steering_workzone_multiplier
-    }
-
-    // --- engine vibration (vibration_force_engine / overload) ---
-    let rpm = f.engine_rpm;
-    if rpm > 1.0 {
-        let freq = (rpm / 60.0).clamp(8.0, 45.0); // Hz
-        let load = f.engine_load.clamp(0.0, 1.0).max(0.2);
-        force += 0.03 * load * (std::f32::consts::TAU * freq * t).sin();
-    }
-
-    // --- wheel kick (kerb / pothole): wheel_bump already computed by the game ---
-    force += f.wheel_bump.clamp(0.0, 1.0) * 0.4 * (std::f32::consts::TAU * f.wheel_bump_age * 9.0).cos();
+    // Smooth centre workzone (continuous Gaussian, no step): overcomes a gear
+    // wheel's dead zone, only while rolling.
+    let bell = (-((x / 0.045).powi(2))).exp();
+    force *= 1.0 + 0.85 * bell * rolling;
 
     force.clamp(-1.0, 1.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn input(kmh: f32) -> FfInput {
+        FfInput {
+            on: true,
+            kmh,
+            dt: 0.016,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_parked_bus_gets_no_force_at_all() {
+        let f = input(0.0);
+        for x in [0.0, 0.03, 0.3, -0.5, 1.0] {
+            assert_eq!(supric_force(&f, x, x, f.dt, 0.0), 0.0, "x={x}");
+        }
+    }
+
+    #[test]
+    fn the_force_is_continuous_across_the_centre() {
+        let f = input(30.0);
+        let a = supric_force(&f, 0.044, 0.044, f.dt, 1.0);
+        let b = supric_force(&f, 0.046, 0.046, f.dt, 1.0);
+        assert!((a - b).abs() < 0.01, "{a} vs {b}");
+    }
+
+    #[test]
+    fn the_output_stays_bounded() {
+        let f = input(120.0);
+        for x in [-1.0, -0.3, 0.0, 0.3, 1.0] {
+            let v = supric_force(&f, x, -x, 0.004, 1.0);
+            assert!(v.abs() <= 1.0, "{v}");
+        }
+    }
 }
