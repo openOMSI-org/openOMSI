@@ -72,6 +72,11 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **An audio device that drops out for a moment no longer floods the log, and the sound
+  comes back**: an error the device repeats is written once with a count every few seconds
+  instead of thousands of times a second, a burst of them opens the output again, and while
+  the device is not back yet it is tried again, less and less often
+  ([#4598](https://github.com/openOMSI-org/openOMSI/issues/4598)).
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI
