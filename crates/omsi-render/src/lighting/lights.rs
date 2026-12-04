@@ -794,7 +794,15 @@ impl Renderer {
             grid[base..base + n].sort_by_key(|&g| g >= road_light_end);
         }
         let tiles = if lamp_shadows && enhanced {
-            wants.tiles(scene, eye, own, &mut gpu_lights, self.gpu_timers[1].as_ref().map_or(4, |t| t.shadow_budget))
+            wants.tiles(
+                scene,
+                eye,
+                own,
+                &mut gpu_lights,
+                self.gpu_timers[1]
+                    .as_ref()
+                    .map_or(4, |t| t.shadow_budget.level()),
+            )
         } else {
             Vec::new()
         };

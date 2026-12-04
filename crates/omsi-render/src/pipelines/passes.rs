@@ -42,13 +42,8 @@ pub(crate) struct Passes {
 /// Decide before making shader modules and cloud/probe resources, not only before the
 /// draw pipelines: WGSL validation still processes unused entry points, and the probe's
 /// unused pipelines would invoke the native shader compiler.
-pub(crate) fn leave_out_enhanced(options: &RenderOptions, adapter_name: &str) -> bool {
-    options.preview_only
-        || sixteen_texture_units()
-        || (options.no_enhanced
-            && (cfg!(target_os = "android")
-                || adapter_name.to_ascii_lowercase().contains("opengl")
-                || gl_backend()))
+pub(crate) fn leave_out_enhanced(options: &RenderOptions, _adapter_name: &str) -> bool {
+    options.preview_only || sixteen_texture_units() || options.no_enhanced
 }
 
 type Made = Option<wgpu::RenderPipeline>;
@@ -57,10 +52,16 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
     made.next().flatten().expect("a pipeline of the main pass")
 }
 
-fn take(made: &mut impl Iterator<Item = Made>) -> PassPipelines {
+fn take(made: &mut impl Iterator<Item = Made>, msaa: u32) -> PassPipelines {
+    let pipelines: Vec<_> = (0..SceneBase::PIPELINES).map(|_| one(made)).collect();
+    let rain_pipelines = if msaa == 1 {
+        pipelines.clone()
+    } else {
+        (0..SceneBase::PIPELINES).map(|_| one(made)).collect()
+    };
     PassPipelines {
-        pipelines: (0..SceneBase::PIPELINES).map(|_| one(made)).collect(),
-        rain_pipelines: (0..SceneBase::PIPELINES).map(|_| one(made)).collect(),
+        pipelines,
+        rain_pipelines,
         corona_pipeline: one(made),
         smoke_pipeline: one(made),
         snow_pipeline: made.next().flatten(),
@@ -78,7 +79,10 @@ impl PassKit<'_> {
         jobs: &mut Vec<Job<'s, Made>>,
     ) {
         let device = self.device;
-        for samples in [self.msaa, 1] {
+        for samples in [self.msaa, 1]
+            .into_iter()
+            .take(if self.msaa == 1 { 1 } else { 2 })
+        {
             for i in 0..SceneBase::PIPELINES {
                 jobs.push(Box::new(move || {
                     Some(
@@ -148,7 +152,7 @@ impl PassKit<'_> {
             false,
             &mut jobs,
         );
-        take(&mut compile_all(self.device, jobs).into_iter())
+        take(&mut compile_all(self.device, jobs).into_iter(), self.msaa)
     }
 
     pub(crate) fn build(
@@ -213,11 +217,11 @@ impl PassKit<'_> {
             );
         }
         let mut made = compile_all(self.device, jobs).into_iter();
-        let pass = take(&mut made);
+        let pass = take(&mut made, self.msaa);
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = enhanced.then(|| take(&mut made));
+        let hdr_pass = enhanced.then(|| take(&mut made, self.msaa));
         let hdr_eye_pass = None;
-        let reflection_pass = reflections.then(|| take(&mut made));
+        let reflection_pass = reflections.then(|| take(&mut made, self.msaa));
         Passes {
             pass,
             hdr_pass,

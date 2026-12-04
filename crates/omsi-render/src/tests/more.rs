@@ -2874,3 +2874,32 @@ fn the_rain_and_snow_shaders_translate_to_glsl_with_a_float_roof_map() {
         glsl_of(&roof_as_float(src)).unwrap();
     }
 }
+
+#[test]
+fn adaptive_modes_defer_enhanced_resources_and_keep_plain_ao() {
+    for ssao in [false, true] {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        let instance = wgpu::Instance::new(descriptor);
+        let renderer = pollster::block_on(Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            RenderOptions {
+                msaa: 1,
+                no_enhanced: true,
+                ssao,
+                ..Default::default()
+            },
+        ))
+        .unwrap();
+        assert!(renderer.hdr_pass.is_none());
+        assert!(renderer.reflection_pass.is_none());
+        assert!(renderer.tone.probe.is_none());
+        assert!(renderer.sky.cloud_shape_cpu.is_empty());
+        assert!(renderer.ssao_pipeline.is_none());
+        assert_eq!(renderer.plain_ssao_pipeline.is_some(), ssao);
+        assert!(renderer.lights.fog_lamps_pipeline.is_none());
+    }
+}

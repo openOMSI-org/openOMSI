@@ -55,7 +55,9 @@ pub(crate) struct TileWants {
 }
 
 fn budget_limit(total: usize, budget: u8) -> usize {
-    total.saturating_mul(usize::from(budget.clamp(1, 4))).div_ceil(4)
+    total
+        .saturating_mul(usize::from(budget.clamp(1, 4)))
+        .div_ceil(4)
 }
 
 impl TileWants {
@@ -214,7 +216,12 @@ impl TileWants {
             }
         }
         self.cubes.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let wants: Vec<LampKey> = self.cubes.iter().take(budget_limit(CUBE_BLOCKS, budget)).map(|c| c.1).collect();
+        let wants: Vec<LampKey> = self
+            .cubes
+            .iter()
+            .take(budget_limit(CUBE_BLOCKS, budget))
+            .map(|c| c.1)
+            .collect();
         let mut had = Vec::new();
         for (w, block) in scene.cube_slots.assign(&wants) {
             let (_, _, idx, lamp) = self.cubes[w];
@@ -242,11 +249,16 @@ impl TileWants {
         budget: u8,
     ) {
         self.world.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let wants: Vec<LampKey> = self.world.iter().take(budget_limit(WORLD_SLOTS.len(), budget)).map(|w| w.1).collect();
+        let wants: Vec<LampKey> = self
+            .world
+            .iter()
+            .take(budget_limit(WORLD_SLOTS.len(), budget))
+            .map(|w| w.1)
+            .collect();
         let fresh = if scene.lamp_slots.is_cold() {
             usize::MAX
         } else {
-            NEW_LAMPS_PER_FRAME
+            budget_limit(NEW_LAMPS_PER_FRAME, budget)
         };
         for (w, slot) in scene.lamp_slots.assign(&wants, fresh) {
             let (_, _, idx, mut lamp) = self.world[w];

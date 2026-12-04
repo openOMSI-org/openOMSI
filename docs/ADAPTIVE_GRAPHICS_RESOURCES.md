@@ -1,12 +1,9 @@
 # Adaptive graphics resources
 
-Experimental implementation scope; runtime changes pending.
+Vanilla/Vanilla+ now omit Enhanced pass pipelines, the reflection probe and cloud resources on all backends, using the existing mode omission path. SSAO modules and pipelines are created only when enabled; Vanilla+ retains the two-channel AO path. At 1x MSAA the main and single-sampled film lists share pipeline handles. Temporal, FSR, DLSS and ray tracing initialization/fallback paths remain in place. Mode selection continues to follow the existing session/rebuild rules; no compilation is added to the draw loop. Shared layout/uniform compatibility resources remain allocated.
 
-## Lazy pipelines
-Audit renderer constructors and mode transitions. Defer mode-exclusive shader modules, pipelines and targets until required. Preserve shared resources, error scopes, fallback profiles and backend compatibility. Validate Vanilla, Vanilla+, Enhanced and supported upscalers.
-
-## Adaptive shadows
-Use fresh GPU timing samples and hysteresis to adjust dynamic lamp admission and refresh budgets. Preserve the configured shadow map resolution, existing hardware safety limits, sun shadows and explicit user settings. Prioritize player headlamps and visible cabin lights. Never sample an invalid or reassigned shadow tile. Without GPU timing support retain existing behavior. Avoid blocking GPU readback.
+Timestamp queries are requested automatically for Enhanced if supported. The main view asynchronously measures the actual lamp shadow interval (not solar shadows, queue gaps or the entire frame). Eight recent samples feed a 3 ms/1.5 ms hysteresis band; lowering requires eight pressure samples and recovery takes 32. Stale samples (two seconds) restore full capacity. Unsupported devices keep the original capacity and refresh rate. World/cube/other-vehicle tile admission scales with pressure; player headlamps and cabin admission stay prioritized. World foliage refresh periods scale from 3 to 12 frames. Changed caster/matrix keys, newly allocated tiles and explicit every-frame diagnostics always redraw immediately. Shadow map resolution, solar shadows, persistent settings and light intensity are unchanged.
 
 ## Validation
-Compare startup time, RAM/VRAM, GPU pass timings and frame pacing across graphics modes, day/night, mirrors and mode transitions. Test unsupported timing backends and recovery from GPU pressure. No performance claims until measured.
+
+The standalone controller tests pass locally (pressure, recovery, invalid and stale samples). Formatting and diff checks run locally. The reduced Windows workflow compiles omsi-render and runs controller/resource tests with the Noop backend. Noop tests validate initialization and cannot establish visual correctness. Check day/night, mirrors, moving vehicles/foliage, tile reassignment, mode restarts and supported upscalers on physical hardware. Performance and visual comparisons remain unmeasured.

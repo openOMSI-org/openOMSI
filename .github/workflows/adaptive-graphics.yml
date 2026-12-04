@@ -1,0 +1,27 @@
+name: Adaptive graphics resources
+on:
+  workflow_dispatch:
+  push:
+    branches: [perf/adaptive-graphics-resources]
+permissions:
+  contents: read
+concurrency:
+  group: adaptive-graphics-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  render:
+    if: github.repository == 'isaacsa2/openOMSI' && github.ref == 'refs/heads/perf/adaptive-graphics-resources'
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      RUST_MIN_STACK: '67108864'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: adaptive-render
+      - name: Controller tests
+        run: cargo test --locked -p omsi-render --lib gpu::shadow_budget::tests
+      - name: Mode resource tests
+        run: cargo test --locked -p omsi-render --lib adaptive_modes -- --test-threads=1
