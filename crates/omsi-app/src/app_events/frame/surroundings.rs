@@ -129,6 +129,23 @@ fn spray_due(wetness: f32, dry_dirt: bool, active: bool) -> bool {
     wetness > 0.0 || dry_dirt || active
 }
 
+/// The spray pass of a frame: None when it has no work (`spray_due`), else whether it may
+/// throw new dust. Snow on the road stops the dust itself, not only the dry-dirt reason to
+/// run the pass: a pass kept alive by wet roads or fading sprites in a snow transition must
+/// not shed new dust either (roofed wheels look at no wetness). `dusty`: whether a tyre is on
+/// a dusty surface, asked only when it matters.
+fn spray_work(
+    tyre_dust: bool,
+    snowy: bool,
+    wetness: f32,
+    active: bool,
+    dusty: impl FnOnce() -> bool,
+) -> Option<bool> {
+    let dust = tyre_dust && !snowy;
+    let dry_dirt = dust && wetness < 0.15 && dusty();
+    spray_due(wetness, dry_dirt, active).then_some(dust)
+}
+
 /// The tyres' spray, and with `tyre_dust` on their dust off a dry dirt road (#1620), into
 /// the frame's smoke: the pass runs while there is water on the road, a dusty tyre on a dry
 /// frame, or sprites still fading out. `vehicles`: the player's bus, the traffic and the
@@ -145,13 +162,12 @@ fn tyre_spray(
     (wetness, snowy, rain_quality, dt): (f32, bool, u8, f32),
 ) {
     let (player, traffic, remotes) = vehicles;
-    let dry_dirt = settings.tyre_dust
-        && !snowy
-        && wetness < 0.15
-        && any_dusty_tyre(w, player, traffic, remotes, rain_quality);
-    if !spray_due(wetness, dry_dirt, !spray.is_empty()) || omsi_cfg::flags::OMSI_NO_SPRAY.is_set() {
+    let work = spray_work(settings.tyre_dust, snowy, wetness, !spray.is_empty(), || {
+        any_dusty_tyre(w, player, traffic, remotes, rain_quality)
+    });
+    let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
         return;
-    }
+    };
     let started = Instant::now();
     steps::throw_spray(
         spray,
@@ -164,7 +180,7 @@ fn tyre_spray(
         w,
         wetness,
         rain_quality,
-        settings.tyre_dust,
+        dust,
     );
     spray.sprites(eye, smoke);
     profile.add(

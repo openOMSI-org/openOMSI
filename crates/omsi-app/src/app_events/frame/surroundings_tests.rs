@@ -110,3 +110,16 @@ fn dry_paved_roads_early_out_of_the_spray_pass() {
     assert!(spray_due(0.01, false, false), "wet roads still need it");
     assert!(spray_due(0.0, false, true), "old sprites still fade out");
 }
+
+/// A snow transition with the pass still running for the rain or the sprites in the air:
+/// the pass goes on, but throws no new dust (#1620).
+#[test]
+fn snow_stops_new_dust_even_while_the_spray_pass_runs() {
+    let dusty = || true;
+    assert_eq!(spray_work(true, true, 0.3, false, dusty), Some(false), "wet");
+    assert_eq!(spray_work(true, true, 0.0, true, dusty), Some(false), "fading");
+    assert_eq!(spray_work(true, true, 0.0, false, dusty), None, "nothing to do");
+    assert_eq!(spray_work(true, false, 0.0, true, dusty), Some(true));
+    assert_eq!(spray_work(true, false, 0.0, false, dusty), Some(true), "dry dirt");
+    assert_eq!(spray_work(false, false, 0.3, false, dusty), Some(false), "dust off");
+}

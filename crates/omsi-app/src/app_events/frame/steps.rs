@@ -573,8 +573,9 @@ pub(crate) fn duty_step(
 /// The tyres' spray (see `puddles`): what every vehicle's tyres throw up from the water on
 /// the road, `wetness` as wet as the picture draws it, the air moving with `wind`. At a
 /// lower `quality` (`rain::quality`) only the player's bus throws spray (1), or none (0):
-/// what is in the air settles all the same. `tyre_dust` turns the optional dry-dirt dust off
-/// altogether, including under a roof and on the frames after the rain.
+/// what is in the air settles all the same. `tyre_dust` off (the setting, or snow on the
+/// road) turns the optional dry-dirt dust off altogether, including under a roof and on the
+/// frames after the rain.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn throw_spray(
     spray: &mut puddles::Spray,
