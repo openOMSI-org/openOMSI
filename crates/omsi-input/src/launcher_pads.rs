@@ -244,7 +244,7 @@ fn device_json(d: &DeviceCfg) -> Value {
 }
 
 /// `ff_tune`'s keys, in `FfTune::values`' order.
-const TUNE_KEYS: [&str; 5] = ["centring", "damping", "parking", "min_force", "smoothing"];
+const TUNE_KEYS: [&str; 6] = ["centring", "damping", "parking", "min_force", "smoothing", "supric"];
 
 fn round3(v: f32) -> f64 {
     (v as f64 * 1000.0).round() / 1000.0
@@ -449,7 +449,7 @@ mod tests {
         let json = device_json(&devices[0]);
         assert_eq!(
             json["ff_tune"],
-            json!({ "centring": 0.8, "damping": 2.5, "parking": 0.0, "min_force": 0.05, "smoothing": 0.02 })
+            json!({ "centring": 0.8, "damping": 2.5, "parking": 0.0, "min_force": 0.05, "smoothing": 0.02, "supric": 0.0 })
         );
         let back = device_from(&json).unwrap();
         assert_eq!(back, devices[0]);
@@ -481,7 +481,8 @@ mod tests {
                 damping: 0.0,
                 parking: 1.0,
                 min_force: 0.2,
-                smoothing: 0.0
+                smoothing: 0.0,
+                supric: 0.0
             })
         );
     }

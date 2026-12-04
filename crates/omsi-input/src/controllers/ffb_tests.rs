@@ -1185,6 +1185,7 @@ fn a_tuning_out_of_range_is_brought_into_it() {
         parking: f32::NAN,
         min_force: 1.0,
         smoothing: 2.0,
+        supric: 9.0,
     };
     assert_eq!(
         wild.clamped(),
@@ -1193,7 +1194,8 @@ fn a_tuning_out_of_range_is_brought_into_it() {
             damping: 0.0,
             parking: 1.0,
             min_force: 0.2,
-            smoothing: 0.05
+            smoothing: 0.05,
+            supric: 2.0
         }
     );
     assert_eq!(
@@ -1235,9 +1237,10 @@ mod file {
             parking: 0.5,
             min_force: 0.06,
             smoothing: 0.015,
+            supric: 0.0,
         };
         let text = cfg_text(&[wheel(Some(tune))]);
-        assert!(text.contains("[FFScale]\r\n0.800\r\n1.200\r\n\r\n[openOMSI.FFTuning]\r\n1.250\r\n2.000\r\n0.500\r\n0.060\r\n0.015\r\n\r\n[openOMSI.FFInvert]\r\n1\r\n"), "{text}");
+        assert!(text.contains("[FFScale]\r\n0.800\r\n1.200\r\n\r\n[openOMSI.FFTuning]\r\n1.250\r\n2.000\r\n0.500\r\n0.060\r\n0.015\r\n0.000\r\n\r\n[openOMSI.FFInvert]\r\n1\r\n"), "{text}");
         let back = parse_cfg(&text);
         assert_eq!(back[0].ff_tune, Some(tune));
         assert_eq!(cfg_text(&back), text);
@@ -1300,7 +1303,8 @@ mod file {
                 damping: 0.0,
                 parking: 1.0,
                 min_force: 0.2,
-                smoothing: 0.05
+                smoothing: 0.05,
+                supric: 0.0
             })
         );
         // a section that ends at once leaves everything at its default, and what follows is
