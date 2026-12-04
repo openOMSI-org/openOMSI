@@ -96,7 +96,7 @@ impl Renderer {
         ) else {
             return;
         };
-        let blended = |b: &Batch| matches!(b.pipe / 4, PIPE_BLEND | PIPE_BLEND_NO_WRITE);
+        let blended = |b: &Batch| matches!(pipe_kind(b.pipe), PIPE_BLEND | PIPE_BLEND_NO_WRITE);
         for batches in [&plan.main_batches, &plan.cab_batches] {
             encode_batches_filtered(&mut pass, scene, batches, blended, |pipe| {
                 &p.glass_mask[mask_cull(pipe)]

@@ -1363,6 +1363,9 @@ pub struct LanSession {
     /// Our own world: sent in hellos, welcomes and the host's clock messages (the game
     /// keeps its time up to date with `set_clock`).
     pub world: WorldInfo,
+    /// The world when this session began, never changed by the game: the host's join-time
+    /// snapshot for the plugin session view (a client reads the host's welcome instead).
+    join_world: WorldInfo,
     peers: HashMap<u32, Peer>,
     max_peers: usize,
     /// FIFO admission for joiners beyond the eight parallel loading slots.
@@ -1540,7 +1543,8 @@ impl LanSession {
             session: 0,
             session_required: false,
             strangers_told: false,
-            world,
+            world: world.clone(),
+            join_world: world,
             peers: HashMap::new(),
             max_peers: MAX_PEERS,
             waiting_joins: std::collections::VecDeque::new(),
@@ -1835,6 +1839,12 @@ impl LanSession {
         if let Some(w) = self.welcome.as_ref().map(|w| w.world.clone()) {
             self.compare_worlds(&w);
         }
+    }
+
+    /// The world when this session began, kept for the host's join-time plugin view:
+    /// unlike `world`, weather and date changes do not alter it.
+    pub fn join_world(&self) -> &WorldInfo {
+        &self.join_world
     }
 
     /// Chat lines and notices since the last call.

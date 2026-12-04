@@ -194,6 +194,12 @@ pub struct Instance {
     pub(crate) slot_depth_caps: Vec<overlay::DepthCaps>,
 }
 
+impl Instance {
+    pub(crate) fn vehicle_part(&self) -> bool {
+        self.roof.is_some() && !self.blob && !self.surface
+    }
+}
+
 /// The rain the renderer draws round the camera (rain.wgsl): every drop is worked out on
 /// the GPU from these.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

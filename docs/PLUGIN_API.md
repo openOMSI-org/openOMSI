@@ -38,7 +38,7 @@ A plain `.lua` plugin has every permission but `native`. Starting a native helpe
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
 | `network_remote` | `omsi.ws` (read-only feeds to hosts the player allows) |
-| `lan` | sending in a LAN session |
+| `lan` | sending in a LAN session, reading the host's session details |
 | `process` | starting native helper programs |
 | `native` | full access to the computer: any file, network address and program, the whole Lua library, native plugins. The plugin asks; only the player gives it, for one build of its code |
 
@@ -118,7 +118,7 @@ What the bus drives with now: the pedals (0 to 1) and the steering (-1 left to 1
 
 `omsi.bus.cruise()` → number or nil
 
-The speed the cruise control holds, km/h (`nil` while it is off). The player switches it with Num0.
+The speed the cruise control holds, km/h (`nil` while it is off). The player switches it with Num0 or a key of their own in the launcher's Controls page.
 
 *Since 0.3.55.*
 
@@ -1792,6 +1792,21 @@ Parameters: `at` table; `options` table, optional.
 
 *Since unreleased. Permission: `traffic_write`.*
 
+### omsi.traffic.spawn_on_trip
+
+`omsi.traffic.spawn_on_trip(line, tour, trip)` → vehicle id, or false and the reason
+
+Puts an extra AI bus on trip `trip` (from 1 in the order the tour leaves) of `line` and `tour`, at the trip's beginning: it follows the timetable's route, stops and traffic lights with the tour's vehicle from `ailists.cfg`. It does not take the tour's next trip; `traffic.remove(id)` takes it off. Returns `false` and the reason when the line, tour or trip is unknown, the tour has no vehicle, or there is no clear place on loaded lanes.
+
+Parameters: `line` string; `tour` string; `trip` integer.
+
+*Since 0.2.22. Permission: `traffic_write`.*
+
+```lua
+local id, why = omsi.traffic.spawn_on_trip("59", "2", 3)
+if not id then print("no bus:", why) end
+```
+
 ## People
 
 `omsi.people.*` reads the pedestrians and passengers, and lets a plugin set a boarding passenger's ticket. See [Passengers' tickets](PLUGINS.md#passengers-tickets) for the full flow.
@@ -3217,7 +3232,7 @@ end)
 
 ## Read-only WebSocket feeds
 
-`omsi.ws.*` listens to `wss://` feeds from hosts the player allowed in `websocket-hosts.txt` in the plugins folder. The connection runs on its own thread and nothing is sent to the server.
+`omsi.ws.*` listens to `wss://` feeds from hosts the player allowed in the in-game options or in `websocket-hosts.txt` in the plugins folder (merged, up to 3 hosts). The connection runs on its own thread and nothing is sent to the server.
 
 ### omsi.ws.close
 
@@ -3233,7 +3248,7 @@ Parameters: `slot` integer.
 
 `omsi.ws.open(url)` → the feed's slot (0-2), or an error
 
-Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in `websocket-hosts.txt` in the plugins folder; the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.
+Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in the in-game options or in `websocket-hosts.txt` in the plugins folder (merged, up to 3 hosts); the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.
 
 Parameters: `url` string.
 
@@ -3314,6 +3329,14 @@ Parameters: `to` integer; `text` string.
 ```lua
 omsi.lan.send(0, "hello")  -- this plugin on every other player's game
 ```
+
+### omsi.lan.session
+
+`omsi.lan.session()` → table or nil
+
+The host's name and world as it announced them on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD` from that announcement; `time` is the live session clock in seconds since midnight, the same on the host and every client). Nothing outside a LAN session; the host alone supplies the session details, and plugins can only read them.
+
+*Since 0.2.22. Permission: `lan`.*
 
 ## Full access
 
@@ -4301,3 +4324,4 @@ end)
 - **`object_frame`**`(id, dt)`: A frame of an object this script drives, while it is in range; `dt` is the game seconds since the last frame of that object (at the rate of the `.sco`'s `[lua_rate]`, else every game frame). *Since 0.2.22.*
 - **`object_gone`**`(id)`: An object this script drives left its range or was unloaded with its tile; its state in the script can go. *Since 0.2.22.*
 - **`object_click`**`(id, event)`: The player clicked the `[mouseevent]` of a mesh of an object this script drives. *Since 0.2.22.*
+
