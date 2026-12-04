@@ -56,19 +56,12 @@ impl Renderer {
             );
         if puddles_on {
             // (the vehicle the camera is in is drawn into the puddles' picture as well)
-            let all: Vec<Batch>;
-            let batches = if cab_batches.is_empty() {
-                main_batches
-            } else {
-                all = main_batches.iter().chain(cab_batches).cloned().collect();
-                &all
-            };
             self.encode_puddle_reflections(
                 encoder,
                 width,
                 height,
                 scene,
-                batches,
+                [main_batches, cab_batches],
                 &plan.list,
                 lighting,
                 camera,
