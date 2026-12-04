@@ -18,6 +18,10 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **Cab camera shortcuts on touch screens**: the cab panel now has left and right arrows that
+  jump to the side cameras and back to the front, so a junction can be checked without
+  dragging the view and looking for the reset button
+  ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
 - **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
   high beams on while its key or button is down and restores the previous state on release,
   without taking `F` or the player's `Alt+F` flashlight

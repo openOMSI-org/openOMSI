@@ -3505,6 +3505,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "プラグインが接続できるホスト名または wss:// アドレス（空欄：未設定）。プラグインフォルダーの websocket-hosts.txt と統合されます。"
 "WebSocket host allow-list updated": "WebSocket ホストの許可リストを更新しました"
 "Not set": "未設定"
+"Cab camera left": "Cab camera left"
+"Cab camera right": "Cab camera right"
 "No starred map": "スター付きのマップはありません"
 "Star a map to find it here.": "マップにスターを付けるとここに表示されます。"
 "16:9 HUD safe area": "16:9 HUD 安全領域"

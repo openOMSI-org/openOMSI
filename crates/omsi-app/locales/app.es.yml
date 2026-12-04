@@ -4611,6 +4611,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Un nombre de host o una dirección wss:// a la que puede conectarse un complemento (vacío: no definido). Se combina con websocket-hosts.txt en la carpeta de complementos."
 "WebSocket host allow-list updated": "Lista de hosts permitidos de WebSocket actualizada"
 "Not set": "No definido"
+"Cab camera left": "Cab camera left"
+"Cab camera right": "Cab camera right"
 "No starred map": "Ningún mapa destacado"
 "Star a map to find it here.": "Marca un mapa con una estrella para encontrarlo aquí."
 "16:9 HUD safe area": "Área segura del HUD 16:9"
