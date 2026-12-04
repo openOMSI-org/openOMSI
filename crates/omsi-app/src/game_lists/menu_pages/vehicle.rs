@@ -31,6 +31,11 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Change the vehicle's current fleet number",
             "number",
         ));
+        display.push(opens(
+            "Number plate",
+            "Choose one of the map's number plates",
+            "plate",
+        ));
         if app.net.lan.is_none()
             && !app
                 .player
@@ -45,6 +50,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
                 "Livery",
                 "Repaint the vehicle you drive where it stands: same bus, same passengers",
                 "livery",
+            ));
+        }
+        if !server {
+            display.push(button(
+                "Setvars",
+                "Edit",
+                "Change this bus's variables - its equipment and options - and save named presets",
+                "setvars",
             ));
         }
         display.push((

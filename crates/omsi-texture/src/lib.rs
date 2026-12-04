@@ -22,6 +22,8 @@ pub mod ktx;
 pub mod tga;
 
 #[cfg(test)]
+mod cfg_tests;
+#[cfg(test)]
 mod format_tests;
 
 /// The widest and tallest texture any decoder accepts (what Direct3D 9 cards held).
@@ -86,6 +88,10 @@ pub struct TextureCfg {
     pub terrain_mapping_alpha: bool,
     pub puddles: bool,
     pub moisture: bool,
+    /// `[wet]` (openOMSI): the surface holds a water film in the rain without a
+    /// `[moisture]` sidecar: a pathless bus bay or a road painted on the terrain.
+    /// Porous `[surface]`s still soak it up rather than mirror it.
+    pub wet: bool,
     /// `[surface]`: 0 asphalt, 1 concrete, 2 cobblestone, 3 dirt, 4 grass, 5 gravel,
     /// 6 snow, 7 deep snow. This is the id the scripts see as `Axle_SurfaceID_`.
     pub surface: i32,
@@ -100,7 +106,8 @@ impl TextureCfg {
     /// here and there (`[moisture]` on asphalt, concrete, cobbles), 0 one that only soaks it
     /// up as everything outside does - `[moisture]` on grass, earth or gravel (`[surface]` 3
     /// to 5): a lawn holds no film to mirror the lamps in, and the stock grass strips glowed
-    /// like mirrors at night in the rain.
+    /// like mirrors at night in the rain. `[wet]` marks a sealed surface that takes the same
+    /// film without a `[moisture]` sidecar, for splines with no `[path]` and painted roads.
     pub fn wetness_kind(&self) -> f32 {
         if self.puddles {
             1.0
@@ -108,27 +115,40 @@ impl TextureCfg {
             0.0
         } else if self.moisture {
             0.5
+        } else if self.wet && self.sealed_surface() {
+            0.5
         } else {
             0.0
         }
     }
 
+    /// Whether this is a surface a water film can stand on, rather than soil, grass,
+    /// gravel or snow. A `.cfg` without `[surface]` has OMSI's asphalt default.
+    pub fn sealed_surface(&self) -> bool {
+        !self.surface_given || (0..=2).contains(&self.surface)
+    }
+
     pub fn load(path: &Path) -> TextureCfg {
+        omsi_cfg::CfgFile::read(path)
+            .map(|f| Self::parse(&f))
+            .unwrap_or_default()
+    }
+
+    pub fn parse(file: &omsi_cfg::CfgFile) -> TextureCfg {
         let mut c = TextureCfg::default();
-        if let Ok(f) = omsi_cfg::CfgFile::read(path) {
-            let mut r = f.reader();
-            while let Some(k) = r.next_keyword() {
-                match k.as_str() {
-                    "terrainmapping" => c.terrain_mapping = true,
-                    "terrainmapping_alpha" => c.terrain_mapping_alpha = true,
-                    "puddles" => c.puddles = true,
-                    "moisture" => c.moisture = true,
-                    "surface" => {
-                        c.surface = r.i32();
-                        c.surface_given = true;
-                    }
-                    _ => {}
+        let mut r = file.reader();
+        while let Some(k) = r.next_keyword() {
+            match k.as_str() {
+                "terrainmapping" => c.terrain_mapping = true,
+                "terrainmapping_alpha" => c.terrain_mapping_alpha = true,
+                "puddles" => c.puddles = true,
+                "moisture" => c.moisture = true,
+                "wet" => c.wet = true,
+                "surface" => {
+                    c.surface = r.i32();
+                    c.surface_given = true;
                 }
+                _ => {}
             }
         }
         c
@@ -713,7 +733,8 @@ impl TextureCache {
     }
 
     /// The `<texture>.cfg` sidecar of a texture, if it has one: `[moisture]` marks a
-    /// surface that darkens in the wet, `[puddles]` one that collects puddles.
+    /// surface that darkens in the wet, `[puddles]` one that collects puddles, and
+    /// `[wet]` a sealed surface that keeps a film without `[moisture]`.
     /// Read once per texture while the content stays as it was: every material slot of
     /// every placed type asked, each time looking for the sidecar under four names and
     /// reading it.

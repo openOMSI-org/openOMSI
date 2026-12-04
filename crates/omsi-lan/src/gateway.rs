@@ -485,6 +485,39 @@ pub fn update_server_players(list: Vec<omsi_net::ws::PlayerInfo>) {
     }
 }
 
+/// A server run: the AI timetable buses `GET /buses` lists now. Nothing is kept when the
+/// server does not share them (`share_ai = 0`).
+pub fn update_server_ai_buses(rows: &[omsi_sim::timetable_run::AiBusRow]) {
+    if let Ok(w) = WS_PATH.lock() {
+        if let Some(g) = w.as_ref().and_then(|w| w.gateway.as_ref()) {
+            if let Ok(mut i) = g.info.lock() {
+                if !i.ai_buses_public {
+                    return;
+                }
+                i.ai_bus_list = rows
+                    .iter()
+                    .map(|b| omsi_net::ws::AiBusInfo {
+                        id: b.id,
+                        bus: b.bus.clone(),
+                        line: b.line.clone(),
+                        tour: b.tour.clone(),
+                        destination: b.terminus.clone(),
+                        trip: b.trip.clone(),
+                        next_stop_id: b.next_stop_id,
+                        next_stop_index: b.next_stop_index,
+                        delay_s: b.delay_s,
+                        x: b.x,
+                        y: b.y,
+                        heading: b.heading,
+                        speed_kmh: b.speed_kmh,
+                        number: b.number.clone(),
+                    })
+                    .collect();
+            }
+        }
+    }
+}
+
 /// A dedicated server's administration on the web gateway: `/api/admin/…` and the panel
 /// (`omsi_admin::http`), answered from the hub on the gateway's threads.
 struct AdminApi {

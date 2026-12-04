@@ -10,7 +10,8 @@
 //!   player coming in this way as an address of its own. The same port answers
 //!   `GET /status` (a small JSON object about the server, for the launcher's list),
 //!   `GET /icon.png` and, when the server shares them (`share_positions`), `GET /players`:
-//!   who drives what and where, for a web map of the server. A dedicated server with an
+//!   who drives what and where, for a web map of the server. A dedicated server may also
+//!   share its AI timetable buses (`share_ai`) at `GET /buses`. A dedicated server with an
 //!   admin password also takes `POST /admin`
 //!   from the machine it runs on (see [`local_admin`]): the administration a tool beside the
 //!   server uses, without joining the session.
@@ -24,6 +25,9 @@ pub use session::query_session;
 
 #[path = "ws/bridge_close.rs"]
 mod bridge_close;
+#[path = "ws/buses.rs"]
+mod buses;
+pub use buses::{AiBusInfo, ai_buses_json};
 #[cfg(test)]
 mod rebind_tests;
 #[cfg(test)]
@@ -72,6 +76,9 @@ pub struct ServerInfo {
     pub fleet: Vec<FleetPaints>,
     /// Zero means the server did not announce a paint catalogue (older builds).
     pub fleet_version: u32,
+    /// Plugins of the openOMSI catalog the server suggests (catalog ids, `plugins =` of its
+    /// server.cfg): names only, the launcher installs from the catalog if the player wants.
+    pub plugins: Vec<String>,
     /// Where it answered (`http(s)://…`), set by `query`: when using WebSocket, a
     /// server added by its bare address (`1.2.3.4`, `host:27025`) is joined there.
     pub reached_at: String,
@@ -79,6 +86,10 @@ pub struct ServerInfo {
     pub players_public: bool,
     /// The players now, for `GET /players`.
     pub player_list: Vec<PlayerInfo>,
+    /// `GET /buses` answers (the server shares its AI timetable buses); otherwise 404.
+    pub ai_buses_public: bool,
+    /// The AI timetable buses now, for `GET /buses`.
+    pub ai_bus_list: Vec<AiBusInfo>,
     /// `POST /admin` from this machine with this password (empty: no such door).
     pub local_admin_password: String,
     /// The admin commands that came in that way, for the host loop to run.
@@ -236,7 +247,7 @@ impl ServerInfo {
     }
 
     fn to_json_base(&self) -> String {
-        format!(
+        let json = format!(
             "{{\"name\":{},\"motd\":{},\"map\":{},\"players\":{},\"max_players\":{},\"version\":{},\"icon\":{},\"date\":{},\"direct\":{},\"time\":{},\"weather\":{},\"password\":{},\"protocol\":{},\"vehicles\":{},\"fleet_version\":{},\"fleet\":{},\"world\":{}}}",
             json_str(&self.name),
             json_str(&self.motd),
@@ -257,6 +268,14 @@ impl ServerInfo {
             self.world
                 .map(|w| w.to_json())
                 .unwrap_or_else(|| "null".into())
+        );
+        if self.plugins.is_empty() {
+            return json;
+        }
+        format!(
+            "{},\"plugins\":{}}}",
+            &json[..json.len() - 1],
+            json_str(&self.plugins.join(";"))
         )
     }
 
@@ -314,10 +333,30 @@ impl ServerInfo {
                 .and_then(|v| v.get("fleet").cloned())
                 .and_then(|v| serde_json::from_value::<Vec<FleetPaints>>(v).ok())
                 .unwrap_or_default(),
+            plugins: clean_plugin_ids(text("plugins").unwrap_or_default().split(';')),
             reached_at: String::new(),
             ..Default::default()
         })
     }
+}
+
+/// Catalog ids as a server may name them: lower-case letters, digits, `.`, `_`, `-`, at most
+/// 64 characters, 16 ids; anything else is left out (a server's text never reaches the page
+/// as more than an id to look up in the catalog).
+pub fn clean_plugin_ids<'a>(ids: impl IntoIterator<Item = &'a str>) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for id in ids {
+        let id = id.trim().to_ascii_lowercase();
+        let ok = !id.is_empty()
+            && id.len() <= 64
+            && id.chars().all(|c| {
+                c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, '.' | '_' | '-')
+            });
+        if ok && !out.contains(&id) && out.len() < 16 {
+            out.push(id);
+        }
+    }
+    out
 }
 
 fn json_str(s: &str) -> String {
@@ -890,6 +929,22 @@ fn serve(
                         "404 Not Found",
                         "text/plain",
                         b"this server does not share its players' positions".to_vec(),
+                    )
+                }
+            }
+            "/buses" | "/buses.json" => {
+                let i = info.lock().unwrap_or_else(|e| e.into_inner());
+                if i.ai_buses_public {
+                    (
+                        "200 OK",
+                        "application/json",
+                        ai_buses_json(&i.ai_bus_list).into_bytes(),
+                    )
+                } else {
+                    (
+                        "404 Not Found",
+                        "text/plain",
+                        b"this server does not share its AI buses' positions".to_vec(),
                     )
                 }
             }
@@ -1992,6 +2047,23 @@ mod tests {
         let r = get("/players");
         assert!(
             r.starts_with("HTTP/1.1 200") && r.ends_with("\"lat\":null,\"lon\":null}]"),
+            "{r}"
+        );
+        // the AI buses need their own switch, and their strings and numbers stay safe
+        assert!(get("/buses").starts_with("HTTP/1.1 404"));
+        gw.info.lock().unwrap().ai_buses_public = true;
+        gw.info.lock().unwrap().ai_bus_list = vec![AiBusInfo {
+            id: 1042,
+            tour: "40/Weekday-\"1\"".into(),
+            speed_kmh: f32::NAN,
+            ..Default::default()
+        }];
+        let r = get("/buses");
+        assert!(
+            r.starts_with("HTTP/1.1 200")
+                && r.contains("Access-Control-Allow-Origin: *")
+                && r.contains("\\\"1\\\"")
+                && r.contains("\"speed_kmh\":null"),
             "{r}"
         );
     }

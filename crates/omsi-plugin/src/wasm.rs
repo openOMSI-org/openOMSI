@@ -68,6 +68,8 @@ pub struct WasmPlugin {
     stop: Option<TypedFunc<(), ()>>,
     /// Why the plugin stopped working (a trap, its fuel burnt): it is called no more.
     pub disabled: Option<String>,
+    /// Full access (`crate::native`): no limit on a call's work.
+    pub unlimited: bool,
 }
 
 impl WasmPlugin {
@@ -126,6 +128,7 @@ impl WasmPlugin {
             memory,
             store,
             disabled: None,
+            unlimited: false,
         })
     }
 
@@ -196,7 +199,11 @@ impl WasmPlugin {
         self.store.data_mut().dispatch = Some(unsafe {
             std::mem::transmute::<*mut (dyn Dispatch + '_), *mut (dyn Dispatch + 'static)>(erased)
         });
-        let _ = self.store.set_fuel(FUEL_PER_CALL);
+        let _ = self.store.set_fuel(if self.unlimited {
+            u64::MAX
+        } else {
+            FUEL_PER_CALL
+        });
         let result = f(&mut self.store);
         self.store.data_mut().dispatch = None;
         match result {

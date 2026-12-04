@@ -52,6 +52,32 @@ impl VehicleInstance {
         self.seat.0
     }
 
+    /// What the body drives through this frame, for its road dirt (`RoadDirt`).
+    pub(super) fn dirt_weather(&self) -> DirtWeather {
+        DirtWeather {
+            kmh: self.physics.velocity_kmh(),
+            street: self.host.street_cond,
+            precip: self.host.falling_precip().clamp(0.0, 1.0),
+            snow: self.host.precip_type as i32 == 2,
+            offroad: self.host.offroad,
+        }
+    }
+
+    /// How many times as fast as any this body gathers its road dirt (its
+    /// `[procedural_dirt_rate]`, none with `[procedural_dirt_off]`, `OMSI_ROAD_DIRT_RATE`).
+    pub(super) fn road_dirt_rate(&self) -> f32 {
+        let own = if self.ty.def.procedural_dirt_off {
+            0.0
+        } else {
+            self.ty.def.procedural_dirt_rate.unwrap_or(1.0)
+        };
+        own * omsi_cfg::flags::OMSI_ROAD_DIRT_RATE
+            .var()
+            .and_then(|v| v.trim().parse::<f32>().ok())
+            .filter(|x| x.is_finite() && *x > 0.0)
+            .unwrap_or(1.0)
+    }
+
     /// Dirt and spray. OMSI writes three engine variables every frame and the bus scripts
     /// turn them into what you see: `Dirt_Norm` is how dirty the body is (the `[alphascale]`
     /// of the dirt overlay), `DirtRate` how fast the windscreen is soiling right now
@@ -70,26 +96,8 @@ impl VehicleInstance {
         self.dirt = (self.dirt + dt * speed * (8.0e-5 + 1.2e-3 * rain + off)).clamp(0.0, 1.0);
         self.set_engine_ev(Ev::DirtNorm, self.dirt);
         // (and the dirt by where it lands, for the enhanced picture: `RoadDirt`)
-        let rate = if self.ty.def.procedural_dirt_off {
-            0.0
-        } else {
-            self.ty.def.procedural_dirt_rate.unwrap_or(1.0)
-        } * omsi_cfg::flags::OMSI_ROAD_DIRT_RATE
-            .var()
-            .and_then(|v| v.trim().parse::<f32>().ok())
-            .filter(|x| x.is_finite() && *x > 0.0)
-            .unwrap_or(1.0);
-        self.road_dirt.step_at(
-            dt,
-            DirtWeather {
-                kmh: self.physics.velocity_kmh(),
-                street: self.host.street_cond,
-                precip: rain,
-                snow: self.host.precip_type as i32 == 2,
-                offroad: self.host.offroad,
-            },
-            rate,
-        );
+        self.road_dirt
+            .step_at(dt, self.dirt_weather(), self.road_dirt_rate());
         // spray off a wet road, dust off a dry one
         self.set_engine_ev(Ev::DirtRate, speed * (1.5e-4 + 6.0e-3 * rain));
         // rain soaks the glass in a few seconds; without it the film dries in twenty seconds.

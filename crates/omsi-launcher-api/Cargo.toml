@@ -20,3 +20,5 @@ omsi-net = { path = "../omsi-net" }
 # the public server list: fetched and moderated here, shown by the Multiplayer page
 omsi-serverlist = { path = "../omsi-serverlist" }
 omsi-weather = { path = "../omsi-weather" }
+# OMSI 2 downloaded from the player's own Steam account (the Setup page)
+omsi-steam = { path = "../omsi-steam" }

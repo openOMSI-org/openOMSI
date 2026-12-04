@@ -16,9 +16,8 @@
 use crate::PluginIo;
 use crate::api::{self, Binding, CallError, Ctx, PluginState, Value, runtime};
 use crate::ui::{self, SharedUi};
-use mlua::{
-    ChunkMode, Function, HookTriggers, Lua, LuaOptions, MultiValue, StdLib, Table, VmState,
-};
+use mlua::chunk::ChunkMode;
+use mlua::{Function, HookTriggers, Lua, LuaOptions, MultiValue, StdLib, Table, VmState};
 use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -174,6 +173,9 @@ pub struct LuaSpec {
     pub folder: Option<PathBuf>,
     /// The permissions it declared; None: all, as a plain `.lua` file has.
     pub perms: Option<std::collections::HashSet<api::Perm>>,
+    /// Its name in the trust file and the folder its fingerprint covers (None: it can never
+    /// have full access, as a vehicle's or an object's script). See `crate::native`.
+    pub consent: Option<(String, Option<PathBuf>)>,
 }
 
 impl LuaSpec {
@@ -206,6 +208,7 @@ impl LuaSpec {
             data_dir,
             folder: Some(folder),
             perms: None,
+            consent: None,
         }
     }
 }
@@ -285,6 +288,9 @@ impl LuaPlugin {
                 .process_grants
                 .has_candidate(path, state.folder.as_deref());
         state.process_entry = Some(path.to_path_buf());
+        state.consent = spec.consent.as_ref().and_then(|(key, folder)| {
+            crate::native::consent_for(key, path, folder.as_deref(), false)
+        });
         let mut p = LuaPlugin {
             name: spec.name.clone(),
             path: path.to_path_buf(),
@@ -309,13 +315,28 @@ impl LuaPlugin {
     fn start(&mut self, io: &mut dyn PluginIo) -> Result<(), String> {
         self.stamp = self.spec.source.stamp();
         let (source, chunk) = self.spec.source.main()?;
+        // full access: asked for (declared, or asked before a restart) and allowed
+        let declared = self
+            .spec
+            .perms
+            .as_ref()
+            .is_some_and(|p| p.contains(&api::Perm::Native))
+            || crate::native::lua_declares(&source);
+        if let Some(c) = self.state.consent.as_mut() {
+            c.asked |= declared;
+            c.fingerprint = None;
+            c.restart = false;
+        }
+        crate::native::decide(&mut self.state);
         let binding = LuaBinding::new(self).map_err(|e| e.to_string())?;
         self.binding = Some(Box::new(binding));
         let r = self.with_ctx(io, |ctx, b| {
             b.depth.set(1);
-            b.deadline.set(Some(
-                Instant::now() + Duration::from_millis(runtime::LOAD_BUDGET_MS),
-            ));
+            if !b.native {
+                b.deadline.set(Some(
+                    Instant::now() + Duration::from_millis(runtime::LOAD_BUDGET_MS),
+                ));
+            }
             let top = b
                 .lua
                 .load(&source)
@@ -390,6 +411,19 @@ impl LuaPlugin {
     /// One frame: a reload when the files changed, then the runtime's frame (the events,
     /// timers, watches and `frame`).
     pub fn frame(&mut self, io: &mut dyn PluginIo) {
+        crate::native::settle(&mut self.state, io);
+        if self.state.consent.as_ref().is_some_and(|c| c.restart) {
+            log::info!(
+                "{} starts again with what the player allowed",
+                self.state.tag
+            );
+            self.stop(io);
+            self.reset_state();
+            if let Err(e) = self.start(io) {
+                log::warn!("{} {e}", self.state.tag);
+            }
+            return;
+        }
         if self
             .last_check
             .is_none_or(|t| t.elapsed() > Duration::from_secs(1))
@@ -481,6 +515,14 @@ impl LuaPlugin {
                 .process_grants
                 .has_candidate(&self.path, s.folder.as_deref());
         s.process_entry = Some(self.path.clone());
+        // (what the player said stays; the code is looked at again when it starts)
+        s.consent = self.state.consent.take().map(|c| crate::native::Consent {
+            key: c.key,
+            entry: c.entry,
+            folder: c.folder,
+            asked: c.asked,
+            ..Default::default()
+        });
         self.state = Box::new(s);
         self.disabled = false;
         self.start_pending = false;
@@ -525,22 +567,36 @@ pub struct LuaBinding {
     overran: Rc<Cell<bool>>,
     globals: Table,
     process_enabled: bool,
+    /// Full access (see `crate::native`): every library, no sandbox, no limits.
+    native: bool,
 }
 
 impl LuaBinding {
     /// A Lua state with the safe libraries and the `omsi` table.
     fn new(p: &LuaPlugin) -> mlua::Result<LuaBinding> {
-        let libs = StdLib::TABLE
-            | StdLib::STRING
-            | StdLib::MATH
-            | StdLib::UTF8
-            | StdLib::COROUTINE
-            | StdLib::PACKAGE
-            | StdLib::OS;
-        let lua = Lua::new_with(libs, LuaOptions::default())?;
-        lua.set_memory_limit(MEMORY_LIMIT)?;
+        let native = p.state.native;
+        let lua = if native {
+            // SAFETY: the player gave this plugin full access: `debug`, C modules and binary
+            // chunks are what it asked for
+            unsafe { Lua::unsafe_new_with(StdLib::ALL, LuaOptions::default()) }
+        } else {
+            let libs = StdLib::TABLE
+                | StdLib::STRING
+                | StdLib::MATH
+                | StdLib::UTF8
+                | StdLib::COROUTINE
+                | StdLib::PACKAGE
+                | StdLib::OS;
+            let lua = Lua::new_with(libs, LuaOptions::default())?;
+            lua.set_memory_limit(MEMORY_LIMIT)?;
+            lua
+        };
         let g = lua.globals();
-        sandbox(&lua, &g)?;
+        if !native {
+            sandbox(&lua, &g)?;
+        } else if let Some(dir) = p.spec.folder.as_deref() {
+            open_paths(&g, dir)?;
+        }
         // a call that runs past its deadline is stopped (and keeps being stopped, should
         // the plugin catch the error, until it gives up)
         let deadline: Rc<Cell<Option<Instant>>> = Rc::new(Cell::new(None));
@@ -559,7 +615,7 @@ impl LuaBinding {
                     }
                     _ => Ok(VmState::Continue),
                 },
-            );
+            )?;
         }
         let b = LuaBinding {
             by_id: lua.create_table()?,
@@ -572,6 +628,7 @@ impl LuaBinding {
             overran,
             globals: g.clone(),
             process_enabled: p.state.allows(api::Perm::Process),
+            native,
             lua,
         };
         b.bind(p)?;
@@ -647,9 +704,9 @@ impl LuaBinding {
                         _ => return Err(mlua::Error::runtime("expected coroutine")),
                     };
                     let caller = lua.current_thread();
-                    arm_budget(&thread, deadline.clone(), overran.clone());
+                    arm_budget(&thread, deadline.clone(), overran.clone())?;
                     let result = thread.resume::<MultiValue>(args);
-                    arm_budget(&caller, deadline.clone(), overran.clone());
+                    arm_budget(&caller, deadline.clone(), overran.clone())?;
                     match result {
                         Ok(mut values) => {
                             values.push_front(mlua::Value::Boolean(true));
@@ -664,7 +721,13 @@ impl LuaBinding {
             )?;
         }
         self.globals.set("omsi", omsi)?;
-        require(lua, &self.globals, p.slot.clone(), source_ptr(p))?;
+        require(
+            lua,
+            &self.globals,
+            p.slot.clone(),
+            source_ptr(p),
+            self.native,
+        )?;
         lua.load(PRELUDE)
             .set_name("=omsi")
             .set_mode(ChunkMode::Text)
@@ -753,7 +816,7 @@ impl LuaBinding {
 
     /// Run `f` as a call into the plugin: the outermost one gets the time budget.
     fn guarded<R>(&self, f: impl FnOnce() -> mlua::Result<R>) -> Result<R, CallError> {
-        let outer = self.depth.get() == 0;
+        let outer = self.depth.get() == 0 && !self.native;
         if outer {
             self.overran.set(false);
             self.deadline.set(Some(
@@ -926,7 +989,13 @@ fn source_ptr(p: &LuaPlugin) -> *const dyn LuaSource {
 
 /// `require`: `package.preload`, then the plugin's source - never the disk's search path or
 /// a C library. Modules load as text only.
-fn require(lua: &Lua, g: &Table, slot: Slot, source: *const dyn LuaSource) -> mlua::Result<()> {
+fn require(
+    lua: &Lua,
+    g: &Table,
+    slot: Slot,
+    source: *const dyn LuaSource,
+    native: bool,
+) -> mlua::Result<()> {
     let package: Table = g.get("package")?;
     let searchers: Table = package.get("searchers")?;
     let searcher = lua.create_function(move |lua, name: String| {
@@ -955,11 +1024,43 @@ fn require(lua: &Lua, g: &Table, slot: Slot, source: *const dyn LuaSource) -> ml
             )),
         }
     })?;
+    if native {
+        // [1] package.preload, [2] the plugin's own modules, then Lua's own searchers of
+        // `package.path` and `package.cpath` (C modules too)
+        let n = searchers.raw_len();
+        for i in (2..=n).rev() {
+            searchers.raw_set(i + 1, searchers.raw_get::<mlua::Value>(i)?)?;
+        }
+        searchers.raw_set(2, searcher)?;
+        return Ok(());
+    }
     // [1] package.preload stays; the file searchers go
     for i in (2..=searchers.raw_len()).rev() {
         searchers.raw_set(i, mlua::Value::Nil)?;
     }
     searchers.raw_set(2, searcher)?;
+    Ok(())
+}
+
+/// A plugin with full access finds Lua and C modules in its own folder first, then where
+/// Lua looks for them on the system.
+fn open_paths(g: &Table, dir: &Path) -> mlua::Result<()> {
+    let package: Table = g.get("package")?;
+    let d = dir.to_string_lossy();
+    let sep = std::path::MAIN_SEPARATOR;
+    let path: String = package.get("path").unwrap_or_default();
+    let cpath: String = package.get("cpath").unwrap_or_default();
+    package.set(
+        "path",
+        format!("{d}{sep}?.lua;{d}{sep}?{sep}init.lua;{d}{sep}lib{sep}?.lua;{path}"),
+    )?;
+    package.set(
+        "cpath",
+        format!(
+            "{d}{sep}?.{ext};{d}{sep}lib{sep}?.{ext};{cpath}",
+            ext = std::env::consts::DLL_EXTENSION
+        ),
+    )?;
     Ok(())
 }
 
@@ -1055,7 +1156,11 @@ impl PluginIo for NoVehicle {
     fn fire(&mut self, _: &str, _: bool) {}
 }
 
-fn arm_budget(thread: &mlua::Thread, deadline: Rc<Cell<Option<Instant>>>, overran: Rc<Cell<bool>>) {
+fn arm_budget(
+    thread: &mlua::Thread,
+    deadline: Rc<Cell<Option<Instant>>>,
+    overran: Rc<Cell<bool>>,
+) -> mlua::Result<()> {
     thread.set_hook(
         HookTriggers::new().every_nth_instruction(10_000),
         move |_, _| {
@@ -1069,5 +1174,5 @@ fn arm_budget(thread: &mlua::Thread, deadline: Rc<Cell<Option<Instant>>>, overra
                 Ok(VmState::Continue)
             }
         },
-    );
+    )
 }

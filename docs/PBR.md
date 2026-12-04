@@ -5,8 +5,9 @@ roughness, metalness and ambient occlusion maps for how a surface reflects light
 for modders who want to add these maps to buses, objects and splines.
 
 The maps are an addition. Content without them looks as it always did, and content with them
-still works in OMSI 2, which ignores the extra files. PBR maps are drawn by the **Enhanced** and
-**Enhanced+** renderers on every platform (see [Graphics](GRAPHICS.md)).
+still works in OMSI 2, which ignores the extra files. PBR maps are drawn by every renderer -
+Vanilla, Vanilla+, Enhanced and Enhanced+ - on every platform (see [Graphics](GRAPHICS.md) and
+[PBR in Vanilla and Vanilla+](#pbr-in-vanilla-and-vanilla) below).
 
 ## Adding maps to a texture
 
@@ -16,7 +17,8 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 1. Take the texture the model uses, for example `Texture/bus.dds`.
 2. Export the maps with the same base name and a suffix from the table below, for example
    `Texture/bus_nn.png` and `Texture/bus_orm.png`.
-3. Start the game with the Enhanced or Enhanced+ renderer.
+3. Start the game. Every renderer draws the maps; Enhanced and Enhanced+ add their HDR sky
+   probe, soft shadows and traced reflections.
 
 | Map | Suffixes | Values |
 |---|---|---|
@@ -41,6 +43,23 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 > mods already use single letters for other purposes (`_n` is often a night map), so a single
 > letter is never taken as a PBR map.
 
+## Ground, splines and crossings
+
+The same suffix table works on a spline's or a crossing's ground texture. For example, put
+`asphalt_nn.png` beside `asphalt.bmp` to give the road its own normal map. On terrain the map is
+read by the **Enhanced** and **Enhanced+** renderers just as on a bus: the green channel follows
+the suffix's convention (Direct3D green down, OpenGL green up), and a map whose green looks wrong
+can be renamed with `_gl` to invert it. A supplied normal or bump map always wins over generated relief.
+
+With the **Ground bump from texture** graphics option (`ground_bump`, off by default) an Enhanced
+renderer also gives the map's **terrain** that has **no** normal or bump map fine relief from the
+diffuse texture's own luminance: grit in soil and pale blades in grass become small slopes in the
+surface normal, so a low sun or a headlight picks them out. The slopes are taken one texel apart in
+the tiled picture and are clamped, so a hard-edged texture cannot tip the ground over. There is no
+extra file for a map maker to supply for this path. A uniform picture has no gradient and keeps its
+flat normal, and the classic renderers keep the original flat ground. This generated relief applies
+only to terrain; road splines and crossings need a supplied normal map to get the same detail.
+
 ### Size and memory
 
 - PBR maps are kept at up to 4096 pixels per side.
@@ -53,8 +72,8 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 A material can also be given its PBR values as numbers, for surfaces that are the same all
 over (a polished reflector, a rubber seal, a painted rail), without making texture files. Put
 the keywords after the `[matl]` they belong to in the model `.cfg`, one value per line, as the
-other `[matl_*]` commands. OMSI 2 does not know these keywords and skips them; only the
-**Enhanced** and **Enhanced+** renderers draw them.
+other `[matl_*]` commands. OMSI 2 does not know these keywords and skips them; every openOMSI
+renderer draws them all.
 
 ```
 [matl]
@@ -106,10 +125,11 @@ the `.cfg` take precedence. The base colour factor is the `.o3d` material colour
 
 A material can give off light of its own, with a colour and a brightness that need not be
 those of its texture: a halogen filament, an LED, a dashboard lamp, a display. The scripts can
-switch it, dim it and change its colour, and it can fade up and down as a bulb does. Only the
-**Enhanced** and **Enhanced+** renderers draw it; OMSI 2 and the classic picture skip the
-keywords. The light is drawn in HDR: it is brighter than white where it is strong, blooms by
-its brightness and keeps its colour.
+switch it, dim it and change its colour, and it can fade up and down as a bulb does. OMSI 2
+skips the keywords. The **Enhanced** and **Enhanced+** renderers draw the light in HDR: it is
+brighter than white where it is strong, blooms by its brightness and keeps its colour. Vanilla
+and Vanilla+ draw it too, laid on as a light map is and held at white: a strength of 1, or
+200 cd/m² and more, shows the full colour, by day as by night, without the bloom.
 
 ```
 [matl]
@@ -161,7 +181,6 @@ filament
 - Export at the diffuse texture's resolution, or half of it.
 - Prefer one packed `_orm` file to three separate maps: one file is read instead of three.
 - Check the green channel of a normal map. If dents look like bumps, add or remove `_gl`.
-- To import a model with PBR materials, see [Importing models](MAPPER_MODELS.md).
 
 ## What the maps do
 
@@ -221,3 +240,30 @@ With **Enhanced+** (ray tracing on), reflections are traced. Each noticeably ref
 sends a ray along its GGX lobe, and the rays are gathered over frames and neighbouring pixels.
 A rough surface gets a blurred reflection of the real street; glass, chrome or a wet road gets a
 sharp one, each as strong as its Fresnel term says.
+
+## PBR in Vanilla and Vanilla+
+
+Vanilla and Vanilla+ draw PBR content with the same metal/roughness model, inside OMSI 2's
+lighting. A material without PBR maps or factors is drawn exactly as before, so stock content
+keeps the OMSI 2 look.
+
+- **Normal map:** bends the normal for the sun, the light from above, the map's lamps and the
+  vehicles' lights. The sun's shadow keeps the mesh's own normal. A normal map alone keeps
+  OMSI's own highlight and `[matl_envmap]`.
+- **Height map:** parallax occlusion mapping, as in Enhanced.
+- **Occlusion:** the map darkens the sky and ambient light, together with SSAO where it is on.
+- **Roughness or metalness** (a map or a factor): the surface is lit as a PBR surface. The sun,
+  the map's lamps and the vehicles' lights give GGX highlights (the sun's in its shadow), and the
+  sky gives a split-sum reflection. A material with `[matl_envmap]` reflects its sphere map,
+  blurred by the roughness and scaled by the envmap strength, in place of the sky. The sphere
+  map is a daylight photo, so it is lit by the scene's sun, sky and ambient light: by night a
+  polished surface is dark. These replace the `.o3d` specular highlight and
+  OMSI's environment stage. A metal has no diffuse colour and reflects in its texture's colour;
+  a dielectric's diffuse light is reduced by what its reflection takes.
+- **Light levels:** OMSI's light colours (the `envir.cfg` sun, sky and ambient, the lamps) are
+  numbers Direct3D multiplies into the gamma-encoded texture. The diffuse part stays on that
+  scale, as for every other material. The reflections are added in linear light, with each
+  light's colour decoded, so a highlight is as bright against the diffuse picture beside it as
+  in Enhanced. The low-range picture holds them at white; there is no bloom.
+- Without the Enhanced sky probe, the reflected sky is OMSI's sky colour, fog colour and ambient
+  light from zenith to horizon, the same sky the rain on the panes reflects.

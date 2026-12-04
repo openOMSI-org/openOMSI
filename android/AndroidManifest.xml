@@ -14,6 +14,9 @@
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
     <!-- updates: the APK of a newer GitHub release handed to the system's installer -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- updates: the card "Updated to openOMSI x.y.z" that opens the new version (Android may
+         not start it by itself), asked for when an update is installed -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- voice chat in multiplayer: asked for when it is first switched on; used while a talk key is held -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- the on-screen buttons' feedback -->
@@ -56,5 +59,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- the new version just installed over this one (see OmsiActivity.Updated) -->
+        <receiver android:name=".OmsiActivity$Updated" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
     </application>
 </manifest>

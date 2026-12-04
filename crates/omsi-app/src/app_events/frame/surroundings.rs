@@ -58,7 +58,7 @@ impl App {
 crate::app::stage_ctx!(
     /// The lights' stage's part of the game: the lamps, the rain and the spray, the sounds of the world around.
     LightsCx {
-        reads: [clock, world, net, view, menus],
+        reads: [clock, world, net, view, menus, integrations],
         writes: [perf, sound, weather, people, gfx, traffic, player]
     }
 );
@@ -121,6 +121,17 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
                 tv.push_effects(scene, &p.vehicle);
             }
             p.panto_fx.push_effects(scene);
+        }
+        // the plugins' own lights (`omsi.light`)
+        if let Some(hub) = cx.integrations.plugins.as_ref().map(|p| p.hub.clone()) {
+            let v = hub.visuals.borrow();
+            let lights: Vec<omsi_scene::plugin_meshes::Light> =
+                v.lights.values().map(scene_light).collect();
+            omsi_scene::plugin_meshes::push_lights(
+                scene,
+                lights.iter(),
+                cx.player.player.as_ref().map(|p| &p.vehicle),
+            );
         }
         cx.perf.profile.add(
             crate::profile_keys::ProfKey::LightsCollect,
@@ -521,5 +532,18 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
                 cx.perf.profile.add(k, v);
             }
         }
+    }
+}
+
+/// A plugin's light as the scene lights it.
+fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin_meshes::Light {
+    omsi_scene::plugin_meshes::Light {
+        pos: l.pos,
+        radius: l.radius,
+        color: l.color,
+        intensity: l.intensity,
+        direction: l.direction,
+        cone: l.cone,
+        on_bus: l.frame == omsi_plugin::api::visuals::LightFrame::Bus,
     }
 }

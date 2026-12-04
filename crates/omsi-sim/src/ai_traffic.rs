@@ -129,6 +129,10 @@ pub struct TrafficSim {
     /// can; on some maps a parked car stands in the lane with no way round, and the traffic
     /// behind it waits for good.
     pub drive_through_parked: bool,
+    /// `OMSI_AI_YIELD_OUT_CHANGE`: a car coming up behind the player's bus indicating out
+    /// of a stop changes to a free neighbouring lane at once, instead of stopping and
+    /// letting the bus out (OMSI's behaviour). Off by default.
+    pub yield_out_lane_change: bool,
     /// Tiles whose lanes the network has (lanes stay once they are in).
     pub lane_tiles: hashbrown::HashSet<(i32, i32)>,
     /// Counts the times tiles brought their lanes: whoever resolved something against the

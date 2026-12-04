@@ -7,7 +7,7 @@ use omsi_script::Host;
 use omsi_script::SysVar;
 
 /// Load every plugin of every content root; a disabled session never scans those folders.
-pub(crate) fn load(disabled: bool) -> Plugins {
+pub(crate) fn load(disabled: bool, settings: &crate::settings::Settings) -> Plugins {
     if disabled || omsi_cfg::flags::OMSI_NO_PLUGINS.is_set() {
         if disabled {
             log::info!("plugins disabled for this session (--no-plugins)");
@@ -31,6 +31,11 @@ pub(crate) fn load(disabled: bool) -> Plugins {
     let permissions = std::sync::Arc::new(omsi_plugin::api::process::ProcessPermissions::new(
         crate::lan::data_dir().map(|p| p.join("plugin-process-permissions.json")),
     ));
+    omsi_plugin::ws::set_setting_hosts(&[
+        settings.ws_host_1.clone(),
+        settings.ws_host_2.clone(),
+        settings.ws_host_3.clone(),
+    ]);
     Plugins::load_with_process_permissions(
         &dirs,
         &HostConfig::detect(),
@@ -564,6 +569,78 @@ impl PluginIo for Io<'_> {
             .is_some_and(|a| crate::plugin_io::object::set_visible(a, id, mesh, v))
     }
 
+    fn scene_objects(&self, x: f64, y: f64, r: f64) -> Vec<omsi_plugin::SceneObject> {
+        self.app()
+            .map(|a| crate::plugin_io::insides::scene_objects(a, x, y, r))
+            .unwrap_or_default()
+    }
+    fn bus_meshes(&self) -> Vec<omsi_plugin::BusMesh> {
+        self.app()
+            .map(crate::plugin_io::insides::bus_meshes)
+            .unwrap_or_default()
+    }
+    fn bus_mesh_get(&self, index: usize) -> Option<omsi_plugin::MeshGeometry> {
+        crate::plugin_io::insides::bus_mesh_get(self.app()?, index)
+    }
+    fn bus_mesh_set(&mut self, index: usize, g: omsi_plugin::MeshGeometry) -> Result<(), String> {
+        let a = self.app_mut().ok_or("no game")?;
+        crate::plugin_io::insides::bus_mesh_set(a, index, g)
+    }
+    fn bus_mesh_reset(&mut self, index: usize) -> bool {
+        self.app_mut()
+            .is_some_and(|a| crate::plugin_io::insides::bus_mesh_reset(a, index))
+    }
+    fn bus_set_motion(&mut self, v: Option<[f64; 3]>, add: bool, spin: Option<[f64; 3]>) -> bool {
+        self.app_mut()
+            .is_some_and(|a| crate::plugin_io::insides::bus_set_motion(a, v, add, spin))
+    }
+    fn bus_service(&mut self, what: &str) -> Option<f64> {
+        crate::plugin_io::insides::bus_service(self.app_mut()?, what)
+    }
+    fn bus_set_dirt(&mut self, dirt: f32) -> bool {
+        self.app_mut()
+            .is_some_and(|a| crate::plugin_io::insides::bus_set_dirt(a, dirt))
+    }
+    fn bus_hold_controls(&mut self, c: omsi_plugin::HeldControls) -> bool {
+        self.app_mut()
+            .is_some_and(|a| crate::plugin_io::insides::bus_hold_controls(a, c))
+    }
+    fn bus_change(&mut self, file: &str, paint: Option<&str>) -> Result<(), String> {
+        let a = self.app_mut().ok_or("no game")?;
+        crate::plugin_io::insides::bus_change(a, file, paint)
+    }
+    fn object_edit(
+        &mut self,
+        id: i64,
+        pos: Option<[f64; 3]>,
+        heading: Option<f64>,
+        hidden: Option<bool>,
+        reset: bool,
+    ) -> bool {
+        self.app_mut().is_some_and(|a| {
+            crate::plugin_io::insides::object_edit(a, id, pos, heading, hidden, reset)
+        })
+    }
+    fn scene_raycast(&self, from: [f64; 3], dir: [f64; 3], max: f64) -> Option<[f64; 3]> {
+        crate::plugin_io::insides::scene_raycast(self.app()?, from, dir, max)
+    }
+    fn people_spawn(&mut self, pos: [f64; 3], heading: f64, to: Option<[f64; 3]>) -> Option<i64> {
+        crate::plugin_io::insides::people_spawn(self.app_mut()?, pos, heading, to)
+    }
+    fn traffic_spawn(
+        &mut self,
+        pos: [f64; 3],
+        model: Option<&str>,
+        speed: Option<f32>,
+    ) -> Option<u64> {
+        crate::plugin_io::insides::traffic_spawn(self.app_mut()?, pos, model, speed)
+    }
+    fn vehicle_files(&self) -> Vec<(String, String)> {
+        self.app()
+            .map(crate::plugin_io::insides::vehicle_files)
+            .unwrap_or_default()
+    }
+
     fn system(&mut self, name: &str) -> Option<f32> {
         let v = SysVar::from_name(name)?;
         self.veh_mut().map(|veh| veh.host.sys_var(v))
@@ -1020,6 +1097,15 @@ impl PluginIo for Io<'_> {
     fn traffic_remove(&mut self, id: u64) -> bool {
         self.app_mut().is_some_and(|a| pbus::traffic_remove(a, id))
     }
+    fn traffic_spawn_on_trip(
+        &mut self,
+        line: &str,
+        tour: &str,
+        trip: usize,
+    ) -> Result<u64, String> {
+        let app = self.app_mut().ok_or("no game")?;
+        pbus::traffic_spawn_on_trip(app, line, tour, trip)
+    }
     fn traffic_clear(&mut self) -> Option<usize> {
         pbus::traffic_clear(self.app_mut()?)
     }
@@ -1339,6 +1425,9 @@ impl PluginIo for Io<'_> {
     // --- LAN ---
     fn lan(&self) -> Option<(bool, u32, String)> {
         pworld::lan(self.app()?)
+    }
+    fn lan_session(&self) -> Option<op::LanSessionInfo> {
+        self.app().and_then(pworld::lan_session)
     }
     fn lan_players(&self) -> Vec<op::LanPlayer> {
         self.app().map(pworld::lan_players).unwrap_or_default()
