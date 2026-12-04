@@ -3084,8 +3084,6 @@
 "Upscaling": "Escalat"
 "AMD FSR 1 (experimental)": "AMD FSR 1 (experimental)"
 "Apple MetalFX (experimental)": "Apple MetalFX (experimental)"
-"mX Graphics (Experimental)": "mX Graphics (experimental)"
-"Draws the game with mX, openOMSI's own graphics library, instead of wgpu (takes effect when the game starts the next time). Ray tracing and frame generation stay off with it; where mX cannot start, the game draws as before.": "Dibuixa el joc amb mX, la biblioteca gràfica pròpia d'openOMSI, en lloc de wgpu (s'aplica la propera vegada que s'iniciï el joc). El traçat de raigs i la generació de fotogrames queden desactivats; si mX no es pot iniciar, el joc es dibuixa com abans."
 "Standard (Catmull-Rom)": "Estàndard (Catmull-Rom)"
 "Standard Catmull-Rom or experimental FSR 1; changes show at once": "Catmull-Rom estàndard o FSR 1 experimental; els canvis es veuen a l'instant"
 "FSR quality": "Qualitat de FSR"
@@ -4335,3 +4333,5 @@
 "Door 7": "Porta 7"
 "Door 8": "Porta 8"
 "Door 9": "Porta 9"
+
+"Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."

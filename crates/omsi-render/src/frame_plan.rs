@@ -236,7 +236,7 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
     let mut reordered: Vec<Batch> = Vec::with_capacity(batches.len());
     let mut k = 0;
     while k < batches.len() {
-        let sortable = |b: &Batch| b.pipe / 4 <= PIPE_ALPHA_TEST;
+        let sortable = |b: &Batch| pipe_kind(b.pipe) <= PIPE_ALPHA_TEST;
         if !sortable(&batches[k]) {
             reordered.push(batches[k].clone());
             k += 1;
@@ -248,7 +248,7 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
             k += 1;
         }
         let mut run = batches[start..k].to_vec();
-        run.sort_by_key(|b| (b.pipe / 4, b.material, b.pipe));
+        run.sort_by_key(|b| (pipe_kind(b.pipe), b.material, b.pipe));
         reordered.extend(run);
     }
     state_changes(&[&reordered])
@@ -359,12 +359,42 @@ pub(crate) fn horizontal_sort_distance(
     glam::Vec2::new(p.x, p.y).length()
 }
 
-/// A main-pass draw's pipeline: the kind, whether back faces are culled, and whether the
-/// raster depth bias applies (`[matl_Zbias]` and no-depth-check decals). The opaque
-/// and alpha-tested draws are batched in this order (kinds 0 and 1 first).
-pub(crate) fn pipe_code(kind: u8, cull: bool, surface: bool) -> u8 {
+/// A main-pass draw's pipeline: the kind, whether the shading leaves out the PBR and glass code
+/// (`no_pbr`, not for the depth-only surface kind), whether it lays the road dirt on vehicle
+/// parts (`dirt`, always for the shading with the PBR code), whether back faces are culled, and
+/// whether the raster depth bias applies (`[matl_Zbias]` and no-depth-check decals). The
+/// opaque and alpha-tested draws are batched in this order (kinds 0 and 1 first).
+pub(crate) fn pipe_code(kind: u8, no_pbr: bool, dirt: bool, cull: bool, surface: bool) -> u8 {
     debug_assert!(kind < PIPE_KINDS);
-    kind * 4 + (cull as u8) * 2 + surface as u8
+    debug_assert!(!no_pbr || kind != PIPE_SURFACE_DEPTH);
+    debug_assert!(no_pbr || dirt);
+    kind * 16
+        + (dirt as u8) * PIPE_DIRT
+        + (no_pbr as u8) * PIPE_PLAIN
+        + (cull as u8) * 2
+        + surface as u8
+}
+
+/// The bit of a pipeline code (`pipe_code`) for the shading without the PBR and glass code.
+pub(crate) const PIPE_PLAIN: u8 = 4;
+/// The bit of a pipeline code for the shading with the road dirt on vehicle parts.
+pub(crate) const PIPE_DIRT: u8 = 8;
+
+pub(crate) fn pipe_kind(pipe: u8) -> u8 {
+    pipe / 16
+}
+
+/// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
+/// one only on a vehicle part while a body is dirty (the shader's own condition, from upload.rs).
+pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool {
+    !plain || (vehicle_part && dirt_on)
+}
+
+/// Whether the draw takes the shading without the PBR and glass code: a material with no PBR
+/// data and no glass, for which the full shader gives the same picture (blended ones too: most
+/// of a night's blended draws are plain, and the full shader's registers cost them waves).
+pub(crate) fn plain_material(kind: u8, material: &Material) -> bool {
+    kind != PIPE_SURFACE_DEPTH && !material.uniform.is_rich()
 }
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).
@@ -574,4 +604,15 @@ pub(crate) struct ViewCulling {
     pub(crate) drawn: Vec<u64>,
     pub(crate) sizes: hashbrown::HashMap<[u64; 4], f32>,
     pub(crate) scratch: hashbrown::HashMap<[u64; 4], f32>,
+}
+
+impl MaterialUniform {
+    /// Whether the shader's PBR or glass code reads anything of it: a PBR map flag or factor
+    /// bit, a pane (`emissive.w`) or a snow pane (`wipe_bounds.w`).
+    pub(crate) fn is_rich(&self) -> bool {
+        self.pbr.iter().any(|&f| f != 0.0)
+            || self.base_color[3] != 0.0
+            || self.emissive[3] > 0.5
+            || self.wipe_bounds[3] < 0.0
+    }
 }

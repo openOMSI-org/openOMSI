@@ -1,10 +1,20 @@
 # Changelog
 
+<!-- Renderer removal follow-up -->
+- Preserve the selected graphics API when the game saves settings.
+- Update the wgpu fork to revision 2c7697d2, including its GLES program-cache deadlock fix.
+
 Releases are started by hand from `main` as the beta `MAJOR.MINOR.PATCH`, and tested betas are
 promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the downloads are on the
 [Releases](https://github.com/openOMSI-org/openOMSI/releases) page.
 
 ## Unreleased
+
+### Renderer integration
+
+The mX integration is temporarily removed from the game. wgpu is the only integrated
+renderer; existing graphics API and player preferences are kept. Older mX entries below
+describe historical releases and do not apply to current builds.
 
 ### New and improved
 
