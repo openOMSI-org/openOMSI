@@ -126,7 +126,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("shadow_size", "Shadow map", later).filter(|_| s.shadows),
         switch_row(app, "ssao", "Ambient occlusion", later).filter(|_| shown("ssao")),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| s.shadows),
-        switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")),
+        switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")), switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| shown("ground_bump")),
         slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),
         slider_row(app, "night_brightness", "Night brightness", "Enhanced graphics: how much brighter the night is shown", &|v| if v < 0.01 { "Off".to_string() } else { format!("+{v:.2}") }).filter(|_| shown("night_brightness")),
         slider_row(app, "led_glow", "LED glow", "How strongly the dots of LED destination displays glow", &|v| format!("{}/15", v as i64)).filter(|_| shown("led_glow")),
@@ -923,7 +923,8 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
         "detail_textures" | "road_snow" => mode != "vanilla",
         "reflections" => mode != "enhanced_plus",
         // (the road dirt is laid in every picture, Vanilla's too)
-        "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality" => {
+        "night_brightness" | "led_glow" | "led_mips" | "mirror_quality" | "cloud_quality"
+        | "ground_bump" => {
             matches!(mode, "enhanced" | "enhanced_plus")
         }
         // (the ray-traced picture has its own occlusion)
@@ -984,7 +985,6 @@ pub(crate) fn page_titles(app: &App, kind: &ListKind) -> Option<(Vec<String>, us
     Some(r)
 }
 
-#[cfg(test)]
 mod tests;
 
 /// The upscaler's rows of the graphics page (after the render scale's): the upscaler, DLSS's
