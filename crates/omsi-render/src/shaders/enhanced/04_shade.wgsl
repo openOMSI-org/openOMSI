@@ -189,12 +189,9 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         return vec4<f32>(c * aer.a + aer.rgb * pre, alpha);
     }
     let outside = weather_outside_n(in.world, safe_normal(in.normal), terrain, in.params2.w);
-    // where the rain reaches: out in the weather, and for what faces up not under a roof
-    // (`roof_dry`: the road under a bridge or in a depot stays dry)
-    var rain_reach = outside;
-    if (camera.shadow.w > 0.0 && outside > 0.0 && in.normal.z > 0.3) {
-        rain_reach = outside * (1.0 - roof_dry(in.world) * smoothstep(0.3, 0.7, safe_normal(in.normal).z));
-    }
+    // where the rain reaches: out in the weather (no roof mask: no texture unit left for one,
+    // see `camera_layout_entries`)
+    let rain_reach = outside;
     // the normal as the content gives it: never turned towards the viewer (Direct3D does
     // not either, and OMSI's foliage points every leaf's normal up so the whole crown is lit
     // evenly - turned round, the crown went dark above the horizon line)
