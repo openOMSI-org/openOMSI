@@ -347,6 +347,11 @@ pub(crate) struct InputState {
     /// Door trigger groups currently held by the Shift+number shortcut. Keeping the
     /// release until physical key-up prevents latched button states and door chatter.
     pub(crate) door_key_triggers: hashbrown::HashMap<KeyCode, Vec<String>>,
+    /// The key or mouse button held for the momentary high-beam flash (#2184). Its release
+    /// ends the flash even when the chord has changed since the press.
+    pub(crate) headlight_flash_scan: Option<i32>,
+    /// Whether a full-beam flash is held, by a key, a button or a controller (#2184).
+    pub(crate) headlight_flash_active: bool,
     pub(crate) mouse_look: bool,
     /// The left and right mouse buttons held.
     pub(crate) buttons_held: (bool, bool),

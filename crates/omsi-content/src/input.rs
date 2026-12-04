@@ -245,6 +245,19 @@ impl KeyboardCfg {
                 modifier: 0,
             });
         }
+        // OMSI 2 has no flash key: the momentary full beam gets its own unbound entry, so
+        // giving it a key or a wheel button leaves `F` (the bus's high beam) alone (#2184).
+        if !self
+            .game
+            .iter()
+            .any(|b| b.action.eq_ignore_ascii_case("headlight_flash"))
+        {
+            self.game.push(KeyBinding {
+                action: "headlight_flash".into(),
+                scan_code: 0,
+                modifier: 0,
+            });
+        }
         // Cruise control has a built-in Num0 fallback, but the player can give its own key in
         // the launcher's Controls page (#4344). The unbound entry is what the page edits; an
         // entry already in the file wins, so a player's key is never replaced.
@@ -551,6 +564,57 @@ mod tests {
             cfg.game
                 .iter()
                 .filter(|b| b.action == "head_tracking_recenter")
+                .collect::<Vec<_>>(),
+            vec![&custom]
+        );
+    }
+
+    /// The flash is on the list with no key, for the player to give one; a key they gave it
+    /// stays, and the entry survives a save (#2184).
+    #[test]
+    fn the_headlight_flash_is_unbound_and_round_trips() {
+        let action = "headlight_flash";
+        let cfg = KeyboardCfg::default()
+            .with_game_defaults()
+            .with_game_defaults();
+        let keys: Vec<_> = cfg
+            .game
+            .iter()
+            .filter(|b| b.action.eq_ignore_ascii_case(action))
+            .collect();
+        assert_eq!(keys.len(), 1);
+        assert_eq!((keys[0].scan_code, keys[0].modifier), (0, 0));
+
+        let path = std::env::temp_dir().join(format!(
+            "omsi-headlight-flash-test-{}.cfg",
+            std::process::id()
+        ));
+        cfg.save(&path).unwrap();
+        let back = KeyboardCfg::load(&path).unwrap();
+        let _ = std::fs::remove_file(&path);
+        assert_eq!(
+            back.game
+                .iter()
+                .filter(|b| b.action.eq_ignore_ascii_case(action))
+                .map(|b| (b.scan_code, b.modifier))
+                .collect::<Vec<_>>(),
+            vec![(0, 0)]
+        );
+
+        let custom = KeyBinding {
+            action: "Headlight_Flash".into(),
+            scan_code: 59,
+            modifier: KEY_SHIFT,
+        };
+        let cfg = KeyboardCfg {
+            game: vec![custom.clone()],
+            ..Default::default()
+        }
+        .with_game_defaults();
+        assert_eq!(
+            cfg.game
+                .iter()
+                .filter(|b| b.action.eq_ignore_ascii_case(action))
                 .collect::<Vec<_>>(),
             vec![&custom]
         );

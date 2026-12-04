@@ -938,6 +938,8 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             input_away: false,
             keys: Default::default(),
             door_key_triggers: Default::default(),
+            headlight_flash_scan: None,
+            headlight_flash_active: false,
             mouse_look: false,
             buttons_held: (false, false),
             mmb_held: false,
