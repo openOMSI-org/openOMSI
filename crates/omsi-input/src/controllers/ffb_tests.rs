@@ -1237,7 +1237,7 @@ mod file {
             parking: 0.5,
             min_force: 0.06,
             smoothing: 0.015,
-            supric: 0.0,
+            supric: 0.5,
         };
         let text = cfg_text(&[wheel(Some(tune))]);
         assert!(text.contains("[FFScale]\r\n0.800\r\n1.200\r\n\r\n[openOMSI.FFTuning]\r\n1.250\r\n2.000\r\n0.500\r\n0.060\r\n0.015\r\n0.000\r\n\r\n[openOMSI.FFInvert]\r\n1\r\n"), "{text}");
