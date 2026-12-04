@@ -90,6 +90,24 @@ fn perturb_normal(n: vec3<f32>, p: vec3<f32>, uv: vec2<f32>, tn: vec3<f32>) -> v
     return safe_normal(t * k * tn.x + b * k * tn.y + n * max(tn.z, 0.05));
 }
 
+// The luminance of a surface sample, read as the height a generated bump works from:
+// asphalt's dark chippings and grass's pale blades carry their fine relief in the colour
+// picture when no normal map was supplied.
+fn relief_luma(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// A normal from the picture's own luminance. `h`, `hx` and `hy` are the luminance here and
+// one texel along each of `uv`'s axes; the slope is held short so a hard-edged picture
+// cannot turn the surface flat over. A uniform picture leaves the normal as it was.
+fn image_normal(n: vec3<f32>, p: vec3<f32>, uv: vec2<f32>, h: f32, hx: f32, hy: f32, strength: f32) -> vec3<f32> {
+    let slope = clamp(vec2<f32>(h - hx, h - hy) * strength, vec2<f32>(-0.75), vec2<f32>(0.75));
+    if (all(slope == vec2<f32>(0.0))) {
+        return n;
+    }
+    return perturb_normal(n, p, uv, vec3<f32>(slope, 1.0));
+}
+
 // The enhanced pass's two targets: the picture, and the screen mask (r: 1 on the bus's own
 // screens, carried by the coverage of what is drawn over them; g: 1 on an LED panel's own
 // dots, 0.25 on other screens, see MASK_FORMAT; b is wet puddles' reflected-light weight).

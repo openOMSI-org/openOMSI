@@ -184,6 +184,8 @@
 "Ambient occlusion": "Ortam tıkanıklığı (AO)"
 "Sun shadows": "Güneş gölgeleri"
 "Detail texturing up close": "Yakında detay dokusu"
+"Ground bump from texture": "Zemin çıkıntısı dokudan"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Gelişmiş: normal haritası olmayan arazi, kendi dokusundan ince kabartma alır; alçak güneş topraktaki tanecikleri ve çimen yapraklarını ortaya çıkarır"
 "Clouds": "Bulutlar"
 "Fullscreen": "Tam ekran"
 "V-sync": "V-sync"

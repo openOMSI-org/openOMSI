@@ -183,6 +183,8 @@
 "Ambient occlusion": "Ambient occlusion"
 "Sun shadows": "Bayangan matahari"
 "Detail texturing up close": "Detail tekstur jarak dekat"
+"Ground bump from texture": "Bump tanah dari tekstur"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: medan tanpa peta normal mendapat relief halus dari teksturnya sendiri, sehingga matahari rendah menonjolkan butiran tanah dan helai rumput"
 "Clouds": "Awan"
 "Fullscreen": "Layar penuh"
 "V-sync": "V-sync"

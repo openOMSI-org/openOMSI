@@ -183,6 +183,8 @@
 "Ambient occlusion": "การบดบังแสงแวดล้อม"
 "Sun shadows": "เงาจากแสงอาทิตย์"
 "Detail texturing up close": "รายละเอียดพื้นผิวระยะใกล้"
+"Ground bump from texture": "ความนูนของพื้นดินจากเท็กซ์เจอร์"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: พื้นที่ที่ไม่มีแผนที่ปกติจะได้ความนูนละเอียดจากเท็กซ์เจอร์ของตัวเอง เมื่อแสงแดดต่ำจะเห็นเม็ดดินและใบหญ้า"
 "Clouds": "เมฆ"
 "Fullscreen": "เต็มหน้าจอ"
 "V-sync": "ซิงก์แนวตั้ง"

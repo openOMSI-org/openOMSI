@@ -183,6 +183,8 @@
 "Ambient occlusion": "Đổ bóng môi trường"
 "Sun shadows": "Bóng nắng"
 "Detail texturing up close": "Chi tiết bề mặt ở cự ly gần"
+"Ground bump from texture": "Gờn mặt đất từ kết cấu"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: địa hình không có bản đồ pháp tuyến nhận độ nhám tinh từ chính kết cấu của nó, để ánh sáng thấp làm nổi bật hạt đất và ngọn cỏ"
 "Clouds": "Mây"
 "Fullscreen": "Toàn màn hình"
 "V-sync": "Đồng bộ dọc"

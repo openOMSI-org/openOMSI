@@ -220,6 +220,8 @@
 "Ambient occlusion": "Oclusión ambiental"
 "Sun shadows": "Sombras del sol"
 "Detail texturing up close": "Texturas detalladas de cerca"
+"Ground bump from texture": "Relieve del suelo a partir de la textura"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass": "Enhanced: el terreno sin mapa normal obtiene un relieve fino de su propia textura, para que el sol bajo destaque los granos de tierra y las hojas de hierba"
 "Clouds": "Nubes"
 "Fullscreen": "Pantalla completa"
 "V-sync": "V-sync"
