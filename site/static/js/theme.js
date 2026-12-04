@@ -7,7 +7,11 @@
   try {
     var t = localStorage.getItem("theme");
     if (t === "light" || t === "dark") d.dataset.theme = t;
+    // "season-v2": a new key name turns the seasonal look back on for everyone after an update
+    if (localStorage.getItem("season-v2") === "off") d.removeAttribute("data-season");
   } catch (e) {}
+  var end = Date.parse(d.dataset.seasonEnd || "");
+  if (end && Date.now() >= end) d.removeAttribute("data-season");
   var ua = navigator.userAgent || "";
   var os = /Android/i.test(ua) ? "android"
     : /Windows/i.test(ua) ? (/ARM|aarch64/i.test(ua) ? "windows-arm" : "windows")
