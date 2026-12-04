@@ -282,6 +282,7 @@ impl Pipelines {
         });
         let mut vehicle = Vec::new();
         for kind in 0..PIPE_KINDS {
+            let first = vehicle.len();
             for cull in [false, true] {
                 for _surface in [false, true] {
                     let mut primitive = one_sided_primitive(cull);
@@ -324,6 +325,9 @@ impl Pipelines {
                     }));
                 }
             }
+            // (the slots without the PBR code, and those without the dirt, take the same shading)
+            vehicle.extend_from_within(first..);
+            vehicle.extend_from_within(first..);
         }
         let chassis = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("puddle closed chassis"),

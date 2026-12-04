@@ -69,6 +69,8 @@ fn a_lua_oop_runs_from_memory_within_its_permissions() {
                 omsi.message("lua " .. u.x)
                 local ok = pcall(omsi.set_var, "doors", 1)
                 omsi.message("set_var allowed: " .. tostring(ok))
+                local lan_ok = pcall(omsi.lan.session)
+                omsi.message("lan.session allowed: " .. tostring(lan_ok))
             end)
         "#,
         )
@@ -81,7 +83,14 @@ fn a_lua_oop_runs_from_memory_within_its_permissions() {
     assert_eq!(plugins.lua.len(), 1, "loaded");
     let mut game = Game::default();
     plugins.frame(&mut game);
-    assert_eq!(game.messages, ["lua 42", "set_var allowed: false"]);
+    assert_eq!(
+        game.messages,
+        [
+            "lua 42",
+            "set_var allowed: false",
+            "lan.session allowed: false"
+        ]
+    );
     // no code on disk; the asset in the cache
     assert!(!d.join(".oop-cache/greeter/main.lua").exists());
     assert!(!d.join(".oop-cache/greeter/util.lua").exists());

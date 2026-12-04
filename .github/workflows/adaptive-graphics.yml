@@ -12,16 +12,97 @@ jobs:
   render:
     if: github.repository == 'isaacsa2/openOMSI' && github.ref == 'refs/heads/perf/adaptive-graphics-resources'
     runs-on: windows-latest
-    timeout-minutes: 30
+    timeout-minutes: 90
     env:
       RUST_MIN_STACK: '67108864'
+      ADAPTIVE_TEST_OUTPUT: adaptive-frames
+      WGPU_DX12_COMPILER: dynamicdxc
+      CARGO_PROFILE_RELEASE_LTO: 'false'
+      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           key: adaptive-render
+      - name: Prepare test overlay
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist/windows | Out-Null
+          "$env:GITHUB_WORKSPACE/dist/windows" | Out-File -FilePath $env:GITHUB_PATH -Append
+      - name: DirectX shader compiler
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R microsoft/DirectXShaderCompiler --pattern "dxc_*.zip" -D dxc
+          $zip = Get-ChildItem dxc/*.zip | Where-Object { $_.Name -notmatch "linux|pdb" } | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath dxc/x
+          $arch = if ("x64" -eq "arm64") { "arm64" } else { "x64" }
+          Copy-Item "dxc/x/bin/$arch/dxcompiler.dll", "dxc/x/bin/$arch/dxil.dll" dist/windows/
+          Get-ChildItem dist/windows
+      - name: ANGLE (DirectX 11)
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ANGLE_TAG: angle-8091-36b74e4dd4
+          ANGLE_SHA256: 1c0086155a17445110dd97400018ca6e72ea245ef178989b457720ee1fba3af5
+        run: |
+          gh release download $env:ANGLE_TAG -R openOMSI-org/angle-openomsi --pattern "*-windows-x64.zip" -D angle
+          $zip = Get-ChildItem angle/*.zip | Select-Object -First 1
+          $have = (Get-FileHash $zip.FullName -Algorithm SHA256).Hash.ToLower()
+          if ($have -ne $env:ANGLE_SHA256) { throw "ANGLE zip: SHA-256 $have, expected $env:ANGLE_SHA256" }
+          Expand-Archive $zip.FullName -DestinationPath angle/x
+          $dir = Get-ChildItem angle/x -Directory | Select-Object -First 1
+          foreach ($line in Get-Content (Join-Path $dir.FullName "SHA256SUMS")) {
+            $want, $name = $line -split '\s+\*?', 2
+            $got = (Get-FileHash (Join-Path $dir.FullName $name) -Algorithm SHA256).Hash.ToLower()
+            if ($got -ne $want.ToLower()) { throw "ANGLE ${name}: SHA-256 $got, expected $want" }
+          }
+          Copy-Item (Join-Path $dir.FullName "libEGL.dll"), (Join-Path $dir.FullName "libGLESv2.dll"), (Join-Path $dir.FullName "LICENSE-ANGLE.txt") dist/windows/
+          Get-ChildItem dist/windows
+      - name: Visual C++ runtime
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory -ErrorAction SilentlyContinue | Sort-Object FullName | Select-Object -Last 1
+          $dir = if ($crt) { $crt.FullName } elseif ("x64" -eq "x64") { "$env:SystemRoot\System32" } else { throw "no ARM64 Visual C++ runtime in $vs" }
+          foreach ($dll in "vcruntime140.dll", "vcruntime140_1.dll", "msvcp140.dll") {
+            Copy-Item (Join-Path $dir $dll) dist/windows/
+          }
+          Get-ChildItem dist/windows
       - name: Controller tests
-        run: cargo test --locked -p omsi-render --lib gpu::shadow_budget::tests
+        run: cargo test --locked --release -p omsi-render --lib gpu::shadow_budget::tests
       - name: Mode resource tests
-        run: cargo test --locked -p omsi-render --lib adaptive_modes -- --test-threads=1
+        run: cargo test --locked --release -p omsi-render --lib adaptive_modes -- --test-threads=1
+      - name: Real D3D12 WARP frames and rebuilds
+        env:
+          WGPU_BACKEND: dx12
+        run: cargo test --locked --release -p omsi-render --test adaptive_graphics -- --ignored --nocapture --test-threads=1
+      - name: Build the game executable
+        run: cargo build --locked --release -p omsi-app --bin openomsi
+      - name: Stage test overlay and upstream patch
+        shell: pwsh
+        run: |
+          Copy-Item target/release/openomsi.exe, assets/steam_redist/steam_api64.dll dist/windows/
+          Copy-Item docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md dist/windows/README-ADAPTIVE.md
+          python scripts/stage-notices.py dist/windows
+          git diff 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84 HEAD -- crates/omsi-render docs/ADAPTIVE_GRAPHICS_RESOURCES.md docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md | Out-File -Encoding utf8 dist/windows/adaptive-graphics-upstream.patch
+          git rev-parse HEAD | Set-Content dist/windows/BUILD-COMMIT.txt
+          & dist/windows/openomsi.exe --help
+          if ($LASTEXITCODE -ne 0) { throw 'The game executable did not start' }
+      - name: Publish game test overlay
+        uses: actions/upload-artifact@v4
+        with:
+          name: openOMSI-adaptive-graphics-windows-x64
+          path: dist/windows/
+          if-no-files-found: error
+      - name: Publish renderer validation images
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: adaptive-graphics-warp-frames
+          path: adaptive-frames/
+          if-no-files-found: warn

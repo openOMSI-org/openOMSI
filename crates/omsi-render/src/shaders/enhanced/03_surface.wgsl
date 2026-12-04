@@ -44,8 +44,7 @@ fn rut_water(world: vec3<f32>, ruts: f32, wet: f32) -> vec2<f32> {
 }
 
 // How far the rain is kept off the ground at `world` (0 open sky .. 1 under a roof). The
-// mX renderer reads its dry map here (omsi-render-mx enhanced/03_surface.wgsl); this one has
-// no texture unit left for it in the camera group (sixteen with the materials', see
+// renderer has no texture unit left for it in the camera group (sixteen with the materials', see
 // `camera_layout_entries`), so the ground is out in the weather as before.
 fn roof_dry(world: vec3<f32>) -> f32 {
     return 0.0;
@@ -312,6 +311,15 @@ fn wiped_off(first: i32, n: i32, p: vec3<f32>) -> f32 {
     return off;
 }
 
+// How far a vehicle's surface `depth` metres in from a side or an end of its box faces out of
+// it (`out`: its normal's share along the way out there), 0..1. Soft at the skin: an inset
+// door or a rounded edge facing a little away takes nearly as much, without a seam where one
+// mesh meets the next. Deeper in only what faces out takes it: the saloon's floor, its seats
+// and the pillars beside the wall stand across the side and took the dirt too (#4536).
+fn facing_out(out: f32, depth: f32) -> f32 {
+    return mix(smoothstep(-0.3, 0.2, out), smoothstep(0.25, 0.6, out), smoothstep(0.02, 0.1, depth));
+}
+
 // The index of the lowest bit set in `m` (not 0): its power of two is exact in an f32.
 fn lowest_bit(m: u32) -> i32 {
     return i32(floor(log2(f32(m & (~m + 1u))) + 0.5));
@@ -382,10 +390,8 @@ fn road_dirt_of(world: vec3<f32>, n: vec3<f32>, pane: bool, most: i32) -> vec4<f
         }
         let to_side = min(p.x - lo.x, hi.x - p.x);
         let to_end = min(p.y - lo.y, hi.y - p.y);
-        // (soft: an inset door or a rounded edge facing a little away takes nearly as much,
-        // without a seam where one mesh meets the next)
-        let on_side = smoothstep(0.65, 0.2, to_side) * smoothstep(-0.3, 0.2, side_out);
-        let on_end = smoothstep(0.7, 0.25, to_end) * smoothstep(-0.3, 0.2, end_out);
+        let on_side = smoothstep(0.65, 0.2, to_side) * facing_out(side_out, to_side);
+        let on_end = smoothstep(0.7, 0.25, to_end) * facing_out(end_out, to_end);
         let on_roof = smoothstep(0.35, 0.1, hi.z - p.z) * smoothstep(0.6, 0.9, ln.z);
         let outside = max(on_side, on_end);
         // (not this one's outside: the next box may hold the point too - an articulated
