@@ -66,6 +66,12 @@ pub struct VehicleHost {
     pub temperature: f32,
     pub abs_humidity: f32,
     pub sun_alt: f32,
+    /// Vehicle orientation `[roll, pitch, yaw]` (rad) and longitudinal road gradient angle
+    /// (rad), updated each frame by `VehicleInstance::update`. The orientation callbacks
+    /// accept OMSI's consist index, but only the vehicle running the script is supported.
+    pub vehicle_angles: [f32; 3],
+    /// Gradient of the plane through the tyre contacts (rad), not the body's pitch.
+    pub road_gradient: f32,
     /// Last collision: position (vehicle frame, m) and energy (kJ), for the coll_* sysvars.
     /// The energy is this frame's crash: the vehicle clears it once its `collision` block
     /// has run.
@@ -252,6 +258,11 @@ callbacks! {
     GetArrBusTimeDiff = "getarrbustimediff",
     GetRadioName = "getradioname",
     GetRadioSong = "getradiosong",
+    GetRoll = "getroll",
+    GetPitch = "getpitch",
+    GetYaw = "getyaw",
+    GetRoadGradientPercent = "getroadgradientpercent",
+    GetRoadGradientAngle = "getroadgradientangle",
 }
 
 /// The weather's air temperature and humidity (bits of two f32), known before any vehicle
@@ -409,6 +420,8 @@ impl VehicleHost {
             temperature: self.temperature,
             abs_humidity: self.abs_humidity,
             sun_alt: self.sun_alt,
+            vehicle_angles: self.vehicle_angles,
+            road_gradient: self.road_gradient,
             wear_lifespan: self.wear_lifespan,
             humans_on_path_link: self.humans_on_path_link.clone(),
             humans_on_seat: self.humans_on_seat.clone(),
@@ -429,21 +442,21 @@ impl VehicleHost {
     }
 
     /// The complete system-variable context in `SysVar::ALL` order.
-    pub fn system_values(&self) -> [f32; 22] {
+    pub fn system_values(&self) -> [f32; SysVar::ALL.len()] {
         SysVar::ALL.map(|v| self.read_sys_var(v))
     }
 
     /// An authoritative AI frame context, available before scripts run.
-    pub fn apply_ai_system_values(&mut self, values: &[f32; 22]) {
+    pub fn apply_ai_system_values(&mut self, values: &[f32; SysVar::ALL.len()]) {
         for (var, value) in SysVar::ALL.into_iter().zip(values) {
-            self.set_sys_var(var, *value);
+            self.assign_sys_var(var, *value);
         }
         self.time_written = None;
         self.external_ai_clock = true;
     }
 
     /// Shared environment fields; collisions, mouse picking and wear belong to this car.
-    pub fn apply_ai_globals(&mut self, values: &[f32; 22]) {
+    pub fn apply_ai_globals(&mut self, values: &[f32; SysVar::ALL.len()]) {
         for (var, value) in SysVar::ALL.into_iter().zip(values) {
             if !matches!(
                 var,
@@ -455,11 +468,77 @@ impl VehicleHost {
                     | SysVar::MouseY
                     | SysVar::WearLifespan
             ) {
-                self.set_sys_var(var, *value);
+                self.assign_sys_var(var, *value);
             }
         }
         self.time_written = None;
         self.external_ai_clock = true;
+    }
+
+    /// Apply one system variable, including the weather's wind: only the AI snapshot paths
+    /// call this, never a script's `(S.S.x)` store. This is an inherent method, not a `Host`
+    /// method: scripts reach the writes through `Host::set_sys_var`, which filters the wind.
+    pub fn assign_sys_var(&mut self, v: SysVar, value: f32) {
+        if !value.is_finite() {
+            return;
+        }
+        match v {
+            SysVar::Timegap => self.clock.timegap = value,
+            SysVar::GetTime => self.clock.run_time = value as f64,
+            SysVar::NoSound => self.no_sound = value,
+            SysVar::Pause => self.clock.paused = value > 0.5,
+            SysVar::Time => {
+                self.clock.time = (value as f64).rem_euclid(86400.0);
+                self.time_written = Some(self.clock.time);
+            }
+            SysVar::Day | SysVar::Month | SysVar::Year => {
+                let (d, m) = self.clock.day_month();
+                let (y, m, d) = match v {
+                    SysVar::Day => (self.clock.year, m, value as i32),
+                    SysVar::Month => (self.clock.year, value as i32, d),
+                    _ => (value as i32, m, d),
+                };
+                self.clock.set_date(y, m, d);
+            }
+            SysVar::DayOfYear => {
+                self.clock.day_of_year =
+                    (value as i32).clamp(1, crate::clock::days_in_year(self.clock.year))
+            }
+            SysVar::MouseX => self.mouse.0 = value,
+            SysVar::MouseY => self.mouse.1 = value,
+            SysVar::PrecipType => self.precip_type = value,
+            SysVar::PrecipRate => self.precip_rate = value,
+            SysVar::CollPosX => self.coll_pos[0] = value,
+            SysVar::CollPosY => self.coll_pos[1] = value,
+            SysVar::CollPosZ => self.coll_pos[2] = value,
+            SysVar::CollEnergy => self.coll_energy = value,
+            SysVar::WeatherTemperature => self.temperature = value,
+            SysVar::WeatherAbsHum => self.abs_humidity = value,
+            SysVar::WearLifespan => self.wear_lifespan = value,
+            SysVar::AutoClutch => self.auto_clutch = value,
+            SysVar::SunAlt => self.sun_alt = value,
+            SysVar::WindSpd => {
+                let spd = (value / 3.6).max(0.0);
+                let dir = self.wind.truncate();
+                let unit = if dir.length_squared() > 1e-8 {
+                    dir.normalize()
+                } else {
+                    glam::Vec2::new(0.0, -1.0)
+                };
+                self.wind = (unit * spd).extend(self.wind.z);
+            }
+            // The reader uses `x.atan2(y)`, so the axes are positive here. Negating them
+            // made every applied AI wind direction the opposite of the one sent.
+            SysVar::WindDir => {
+                let spd = self.wind.truncate().length();
+                let rad = value.to_radians();
+                self.wind = glam::Vec3::new(rad.sin() * spd, rad.cos() * spd, self.wind.z);
+            }
+            // Derived from `sun_alt`, which is authoritative: the app refreshes it every
+            // frame and sends it in the same snapshot. Writing a clamped, lossy sine back
+            // would corrupt night altitudes and round-trip even daytime values.
+            SysVar::DirectionalLight => {}
+        }
     }
 
     fn read_sys_var(&self, v: SysVar) -> f32 {
@@ -499,6 +578,16 @@ impl VehicleHost {
             SysVar::WearLifespan => self.wear_lifespan,
             SysVar::AutoClutch => self.auto_clutch,
             SysVar::SunAlt => self.sun_alt,
+            SysVar::WindSpd => self.wind.truncate().length() * 3.6,
+            SysVar::WindDir => {
+                let w = self.wind.truncate();
+                if w.length_squared() < 1e-8 {
+                    0.0
+                } else {
+                    w.x.atan2(w.y).to_degrees().rem_euclid(360.0)
+                }
+            }
+            SysVar::DirectionalLight => self.sun_alt.to_radians().sin().clamp(0.0, 1.0),
         }
     }
 
@@ -630,46 +719,16 @@ impl Host for VehicleHost {
     /// time, the mouse, the weather, the sun) takes the write for the rest of this frame
     /// only; the clock keeps it - `time_written` hands a new time of day to the game - and so
     /// do the collision values and the switches.
+    ///
+    /// The wind is the weather's, refreshed from the map each frame, and the rigid body
+    /// uses it for drag: a script storing to `wind_spd` or `wind_dir` must not change the
+    /// wind its own bus feels. AI/LAN snapshots use `assign_sys_var`, which still applies
+    /// the host's wind to its copies.
     fn set_sys_var(&mut self, v: SysVar, value: f32) {
-        if !value.is_finite() {
+        if matches!(v, SysVar::WindSpd | SysVar::WindDir) {
             return;
         }
-        match v {
-            SysVar::Timegap => self.clock.timegap = value,
-            SysVar::GetTime => self.clock.run_time = value as f64,
-            SysVar::NoSound => self.no_sound = value,
-            SysVar::Pause => self.clock.paused = value > 0.5,
-            SysVar::Time => {
-                self.clock.time = (value as f64).rem_euclid(86400.0);
-                self.time_written = Some(self.clock.time);
-            }
-            SysVar::Day | SysVar::Month | SysVar::Year => {
-                let (d, m) = self.clock.day_month();
-                let (y, m, d) = match v {
-                    SysVar::Day => (self.clock.year, m, value as i32),
-                    SysVar::Month => (self.clock.year, value as i32, d),
-                    _ => (value as i32, m, d),
-                };
-                self.clock.set_date(y, m, d);
-            }
-            SysVar::DayOfYear => {
-                self.clock.day_of_year =
-                    (value as i32).clamp(1, crate::clock::days_in_year(self.clock.year))
-            }
-            SysVar::MouseX => self.mouse.0 = value,
-            SysVar::MouseY => self.mouse.1 = value,
-            SysVar::PrecipType => self.precip_type = value,
-            SysVar::PrecipRate => self.precip_rate = value,
-            SysVar::CollPosX => self.coll_pos[0] = value,
-            SysVar::CollPosY => self.coll_pos[1] = value,
-            SysVar::CollPosZ => self.coll_pos[2] = value,
-            SysVar::CollEnergy => self.coll_energy = value,
-            SysVar::WeatherTemperature => self.temperature = value,
-            SysVar::WeatherAbsHum => self.abs_humidity = value,
-            SysVar::WearLifespan => self.wear_lifespan = value,
-            SysVar::AutoClutch => self.auto_clutch = value,
-            SysVar::SunAlt => self.sun_alt = value,
-        }
+        self.assign_sys_var(v, value);
     }
 
     fn callback(&mut self, name: &str, id: NameId, stacks: &mut Stacks, state: &mut State) {
@@ -896,6 +955,80 @@ mod tests {
         assert_eq!(h.falling_precip(), 0.0);
         h.precip_type = 2.0;
         assert_eq!(h.falling_precip(), 0.125);
+    }
+
+    #[test]
+    fn wind_directional_light_and_orientation_macros_report_expected_values() {
+        let mut h = VehicleHost::default();
+        h.wind = glam::Vec3::new(10.0, 0.0, 0.0);
+        h.sun_alt = 30.0;
+        h.vehicle_angles = [0.1, -0.05, 1.5];
+        h.road_gradient = 0.05;
+        assert!((h.read_sys_var(SysVar::WindSpd) - 36.0).abs() < 1e-4);
+        assert!((h.read_sys_var(SysVar::WindDir) - 90.0).abs() < 1e-4);
+        assert!((h.read_sys_var(SysVar::DirectionalLight) - 0.5).abs() < 1e-4);
+
+        let mut stacks = Stacks::default();
+        let mut state = omsi_script::State::default();
+        for (cb, expected) in [
+            ("getroll", 0.1f32),
+            ("getpitch", -0.05),
+            ("getyaw", 1.5),
+            ("getroadgradientangle", 0.05),
+            ("getroadgradientpercent", 0.05f32.tan() * 100.0),
+        ] {
+            stacks.push(0.0);
+            let id = omsi_script::NameId::default();
+            omsi_script::Host::callback(&mut h, cb, id, &mut stacks, &mut state);
+            let got = stacks.pop();
+            assert!((got - expected).abs() < 1e-4, "{cb}: {got} != {expected}");
+        }
+    }
+
+    #[test]
+    fn applying_system_values_keeps_sun_altitude_and_wind_direction() {
+        let mut host = VehicleHost::default();
+        host.wind = glam::Vec3::new(10.0, 0.0, 3.0);
+        host.sun_alt = -10.0;
+        let values = host.system_values();
+        host.apply_ai_system_values(&values);
+        assert_eq!(host.sun_alt, -10.0);
+        assert_eq!(host.system_values(), values);
+
+        let mut ai = VehicleHost::default();
+        ai.apply_ai_system_values(&values);
+        assert_eq!(ai.sun_alt, -10.0);
+        // Only horizontal wind is published as a system variable; the vertical component
+        // stays local to each vehicle and is not part of the AI frame snapshot.
+        assert!((ai.read_sys_var(SysVar::WindSpd) - 36.0).abs() < 1e-4);
+        assert!((ai.read_sys_var(SysVar::WindDir) - 90.0).abs() < 1e-4);
+
+        Host::set_sys_var(&mut ai, SysVar::DirectionalLight, 0.5);
+        assert_eq!(ai.sun_alt, -10.0);
+
+        // A script's store cannot alter the wind its own rigid body uses for drag, while the
+        // authoritative snapshot above still applied it to this copy.
+        Host::set_sys_var(&mut ai, SysVar::WindSpd, 3.6);
+        Host::set_sys_var(&mut ai, SysVar::WindDir, 270.0);
+        assert!((ai.read_sys_var(SysVar::WindSpd) - 36.0).abs() < 1e-4);
+        assert!((ai.read_sys_var(SysVar::WindDir) - 90.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn wind_direction_and_directional_light_are_published_in_system_values_order() {
+        let mut h = VehicleHost::default();
+        let values = h.system_values();
+        assert_eq!(values.len(), SysVar::ALL.len());
+        assert_eq!(values[SysVar::WindSpd as usize], 0.0);
+        assert_eq!(values[SysVar::WindDir as usize], 0.0);
+        assert_eq!(values[SysVar::DirectionalLight as usize], 0.0);
+
+        h.wind = glam::Vec3::new(0.0, -10.0, 4.0);
+        h.sun_alt = 90.0;
+        let values = h.system_values();
+        assert!((values[SysVar::WindSpd as usize] - 36.0).abs() < 1e-4);
+        assert!((values[SysVar::WindDir as usize] - 180.0).abs() < 1e-4);
+        assert!((values[SysVar::DirectionalLight as usize] - 1.0).abs() < 1e-4);
     }
 
     /// `"" (T.F.x)` fires the entry again with the file it has and `" " (T.F.x)` stops and
