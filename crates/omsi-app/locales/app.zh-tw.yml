@@ -912,6 +912,8 @@
 "How heavy the wheel is to turn while the bus stands or crawls; it eases as the bus rolls.": "巴士停止或緩慢移動時轉動方向盤的沉重程度；巴士行駛起來後會變輕。"
 "Lifts the smallest forces above the point where your wheel starts to feel them; useful on belt and gear wheels with a dead centre, leave at 0 on direct drive.": "將最小的力道提升到方向盤開始能感受到的門檻之上；適用於中央有死區的皮帶式和齒輪式方向盤，直驅方向盤請保持 0。"
 "Softens sudden steps in the steering force that can feel grainy on strong wheels at low frame rates; higher values add a little delay.": "柔化轉向力道的突然跳動，這在低影格率下的強力方向盤上可能感覺粗糙；數值越高會增加些許延遲。"
+"Supric model": "Supric model"
+"Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel.": "Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel."
 "Overall strength of the steering forces on this wheel; lower it on a strong direct-drive base, raise it on a weak wheel.": "此方向盤上轉向力道的整體強度；強力的直驅底座請調低，力道弱的方向盤請調高。"
 "Overall strength of shakes, kerb jolts and the road and engine tremble on this wheel.": "此方向盤上晃動、撞上路緣的衝擊以及路面與引擎震顫的整體強度。"
 "Off: the game sends the wheel no forces; any resistance left comes from the wheel's own driver software (for example the centre spring in Logitech G HUB)": "關閉：遊戲不會向方向盤傳送任何力道；剩下的阻力來自方向盤本身的驅動軟體（例如 Logitech G HUB 中的回中彈簧）"

@@ -153,7 +153,7 @@ type Rows = Vec<(String, String)>;
 /// 5 % steps), the steps to the top of its range, and the factor and unit it reads in. A
 /// value is a whole number of steps divided by the steps per unit, so the defaults (1 and 0)
 /// come out exact and a wheel put back to them is saved without the section.
-const TUNING: [(&str, &str, &str, f32, usize, f32, &str); 5] = [
+const TUNING: [(&str, &str, &str, f32, usize, f32, &str); 6] = [
     (
         "centring",
         "Self-centring",
@@ -199,6 +199,15 @@ const TUNING: [(&str, &str, &str, f32, usize, f32, &str); 5] = [
         1000.0,
         "ms",
     ),
+    (
+        "supric",
+        "Supric model",
+        "Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel.",
+        20.0,
+        40,
+        100.0,
+        "%",
+    ),
 ];
 
 /// The value of `t` a `TUNING` action changes (smoothing in seconds).
@@ -209,6 +218,7 @@ fn tuning<'a>(t: &'a mut FfTune, verb: &str) -> Option<&'a mut f32> {
         "parking" => &mut t.parking,
         "min_force" => &mut t.min_force,
         "smoothing" => &mut t.smoothing,
+        "supric" => &mut t.supric,
         _ => return None,
     })
 }
@@ -1286,6 +1296,7 @@ mod tests {
             "parking",
             "min_force",
             "smoothing",
+            "supric",
         ] {
             assert!(slider_verb(verb), "{verb}");
             assert!(crate::game_lists::is_slider(verb), "{verb}");
@@ -1338,7 +1349,7 @@ mod tests {
         );
         assert_eq!(
             TUNING.iter().map(|r| r.4 as f32 / r.3).collect::<Vec<_>>(),
-            [2.0, 3.0, 2.0, 0.2, 0.05]
+            [2.0, 3.0, 2.0, 0.2, 0.05, 2.0]
         );
     }
 }
