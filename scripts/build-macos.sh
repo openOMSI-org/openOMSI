@@ -28,5 +28,6 @@ cp "launcher/src-tauri/target/$target/release/openomsi-launcher-app" "$app/Conte
 cp assets/icons/app/openomsi.icns "$app/Contents/Resources/openomsi.icns"
 # (the bundle's version is numbers only: a test build's -pr<number> is left out there)
 sed -e "s/@VERSION@/${version%%-*}/g" scripts/macos/Info.plist > "$app/Contents/Info.plist"
+python3 scripts/stage-notices.py "$app/Contents/Resources/notices"
 codesign --force --deep --sign - "$app" >/dev/null 2>&1 || true
 printf '\nopenOMSI %s built. Play: open "%s/%s"\n' "$version" "$PWD" "$app"

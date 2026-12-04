@@ -26,7 +26,7 @@
 <main>
 <p><a href="../">openOMSI</a></p>
 <h1>Privacy Policy</h1>
-<p class="muted">Last updated: 23 November 2026. Applies to openOMSI on every platform (Windows, macOS, Linux, Android, iPhone and iPad), to openomsi.org, to project-operated online services, and to community services and forms.</p>
+<p class="muted">Last updated: 29 November 2026. Applies to openOMSI on every platform (Windows, macOS, Linux, Android, iPhone and iPad), to openomsi.org, to project-operated online services, and to community services and forms.</p>
 
 <p>openOMSI is an independent, open-source project. It has no advertising, does not sell personal information,
 and does not use personal information for advertising or commercial profiling.</p>
@@ -89,6 +89,25 @@ Turn it off in the launcher: Settings, General, <em>Discord Rich Presence</em>.<
 <p><strong>Steam.</strong> On Windows, macOS and Linux, if the Steam client is running and you own OMSI 2 on Steam, openOMSI
 connects to Steam as OMSI 2. Steam may then record and show that you are playing OMSI 2. openOMSI sends Steam no
 other information about your game.</p>
+
+<h3>Downloading OMSI 2 from your Steam account</h3>
+<p>This is optional and starts only when you choose <em>Sign in with a QR code</em> on the launcher's Setup page.
+openOMSI shows a QR code; you scan it with the Steam app and approve the sign-in there. Your Steam password is never
+typed into openOMSI and openOMSI never sees it.</p>
+<p>The sign-in and the download talk to Valve's servers only: <code>api.steampowered.com</code> (the list of
+Steam servers), Steam's connection servers, and Steam's content servers (over HTTPS). Valve receives what any Steam
+sign-in and download gives it: your IP address, your account, the device name <code>openOMSI on</code> followed by
+your operating system (shown in the Steam app's list of devices), and which depots of OMSI 2 and its DLC are
+downloaded. Valve's own privacy policy applies to that. Nothing of it is sent to the openOMSI project or to anyone
+else.</p>
+<p>After the sign-in, Steam gives openOMSI a sign-in token, so you do not have to scan again next time. openOMSI
+keeps it, with your Steam account name, in <code>steam.json</code> in the openOMSI data folder, readable only by
+your user account on desktop systems and inside the app's own storage on phones and tablets. It is used only to
+download OMSI 2 and its DLC you own. <em>Sign out</em> on the Setup page deletes the file. You can also end the
+sign-in from Steam itself: in the Steam app or on the Steam website, remove the "openOMSI" device from your
+authorised devices.</p>
+<p>Only the OMSI 2 and the DLC that your account owns can be downloaded; they are stored on your device in the
+folder you choose. openOMSI is not affiliated with or endorsed by Valve.</p>
 
 <h3>Crash reports and diagnostics</h3>
 <p>Nothing is sent automatically when the game crashes. The crash window offers to copy a report or to open a new
@@ -241,7 +260,7 @@ interest in running and protecting its community and services.</p>
   <li>GitHub (updates, downloads, issues, website);</li>
   <li>Google (Forms, Google Fonts, STUN);</li>
   <li>Discord (community, Rich Presence) and Discord bot providers;</li>
-  <li>Valve (Steam);</li>
+  <li>Valve (Steam status, and downloading OMSI 2 from your Steam account);</li>
   <li>Hugging Face (translation models);</li>
   <li>Microsoft (WebView2 on Windows);</li>
   <li>jsDelivr (website);</li>

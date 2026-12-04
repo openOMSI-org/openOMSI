@@ -15,6 +15,8 @@ serde.workspace = true
 serde_json.workspace = true
 ureq.workspace = true
 sha2.workspace = true
+# (the signed manifests of the releases: Ed25519, see updater::signed)
+ring.workspace = true
 zip.workspace = true
 
 # Discord's IPC pipe on Windows (see `discord`)

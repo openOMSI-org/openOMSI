@@ -206,6 +206,7 @@ The address is shown to whoever asks the server's status.
 | `parked_buses` | `0` | How many uploaded buses stand parked in the world for any player to take ([below](#parked-buses)). 0 to 536. Needs `accept_uploads = 1`. |
 | `share_maps` | `0` (missing: `1`) | A player who joins without the server's map gets it from the server, with everything it uses ([below](#sharing-the-map)). |
 | `share_positions` | `0` | `GET /players` on the web port tells anyone the players' names, buses, lines and positions ([below](#web-endpoints)). |
+| `share_ai` | `0` | `GET /buses` on the web port tells anyone where the AI timetable buses are, with line, tour, trip and destination ([below](#web-endpoints)). No player data. |
 | `allow_player_teleport` | `0` | `1`: every player may teleport their **own** bus (F4 map, navigator map, start points). `0`: only admins and moderators. It never moves another player. |
 | `plugins` | empty | Plugins of the openOMSI plugin catalog the server suggests, by their catalog ids, separated by `;` ([below](#suggested-plugins)). |
 
@@ -586,6 +587,7 @@ The web port (`web_port`, also behind the tunnel) answers:
 | `GET /status` | JSON: `name`, `motd`, `map`, `players`, `max_players`, `version`, `date`, `time`, `weather`, `protocol`, `vehicles`, the announced fleet, `plugins` (the suggested catalog ids, when there are any), and `world` (AI cars, buses, parked cars, people walking, waiting and aboard, traffic and passenger density). |
 | `GET /icon.png` | The server icon. |
 | `GET /players` | Only with `share_positions = 1`, else `404`. |
+| `GET /buses` | Only with `share_ai = 1`, else `404`. |
 | WebSocket | Players joining over the web ([below](#websocket-players)). |
 | `/admin/`, `/api/admin/` | The [web panel](#web-panel) and its API. |
 | `POST /admin` | The [local tool](#local-tool-post-admin). |
@@ -605,6 +607,21 @@ The web port (`web_port`, also behind the tunnel) answers:
 | `lat`, `lon` | On a map with `[worldcoordinates]` (such as Berlin-Spandau), else `null`. |
 
 It is off by default: tell your players when you turn it on.
+
+`GET /buses` has the same CORS header and is refreshed every second, but tells only the AI timetable buses:
+
+| Field | Meaning |
+|---|---|
+| `id` | `ai-<id>` of the bus in the simulation, kept apart from player ids. |
+| `ai` | Always `true`, so a map can draw these buses like players. |
+| `bus`, `line`, `tour`, `destination` | Vehicle file, line, tour and the trip's terminus. |
+| `x`, `y`, `heading`, `speed_kmh` | World metres, degrees clockwise from north and speed. |
+| `trip` | The timetable trip (`.ttp`) file, empty when the bus drives none now. |
+| `next_stop_id`, `next_stop_index` | The map object and its index in the trip of the next stop, `null` when none is known. |
+| `delay_s` | Seconds behind (positive) or ahead of the timetable. |
+| `number` | The bus's fleet number, empty when its script has none. |
+
+It needs `share_ai = 1` and adds no player data; it is off by default.
 
 ### WebSocket players
 
@@ -696,6 +713,7 @@ Tell your players what is kept, for example in the `motd`. `server.cfg` lists th
 | Players' buses (`accept_uploads = 1`) | `~/.openomsi/lan-store` | `uploads_keep_days` after last use. |
 | Name, icon, map, players count, motd | The public list (`public_server = 1`) | Until three minutes after the server stops. |
 | Names, buses, lines, positions | Anyone asking `GET /players` (`share_positions = 1`) | Live only. |
+| AI buses' lines, tours, trips and positions | Anyone asking `GET /buses` (`share_ai = 1`) | Live only, no player data. |
 
 Voice is passed on and never recorded or decoded.
 A game hosting from the launcher cuts addresses in `game.log` the same way. Before a crash report becomes a GitHub issue, the launcher also removes the account's folder and name and the driver's name.

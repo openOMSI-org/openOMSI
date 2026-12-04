@@ -25,6 +25,7 @@ use omsi_timetable::TimetableData;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub use boards::AiBusRow;
 pub use choice::{depot_file, pool_depot};
 pub use dispatch::{TOUR_ENTRY_LANES, tour_entry};
 pub use place::Placing;
@@ -67,6 +68,9 @@ struct Departure {
     /// by the day (`Schedule::runs`), so a session carries on past midnight.
     mask: i32,
     spawned: bool,
+    /// A plugin's one-off extra bus: once it has run it is never re-spawned on a new day
+    /// or after a clock restart, and its index never joins a tour's regular departures.
+    one_off: bool,
     /// A night tour's trip after 24:00 as the day after the tour began sees it: at its time
     /// less a day (24:30 = 00:30), run when yesterday's mask has the tour (`runs`). The
     /// trip's own departure (24:30) is tonight's, reached by the tour's bus before midnight.

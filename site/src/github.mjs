@@ -78,13 +78,26 @@ export async function loadGithub(cacheDir) {
   }
 }
 
-// Release notes are Markdown written by the maintainers; they get the same care as anything else
-// that ends up on the page (the Content-Security-Policy stops scripts anyway).
-export function cleanHtml(html) {
-  return html
-    .replace(/<\s*(script|iframe|object|embed|style|link|meta|base|form)\b[\s\S]*?(<\/\s*\1\s*>|$)/gi, "")
-    .replace(/<\s*(script|iframe|object|embed|style|link|meta|base|form)\b[^>]*>/gi, "")
-    .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, "")
-    .replace(/\s(href|src)\s*=\s*("\s*javascript:[^"]*"|'\s*javascript:[^']*')/gi, "")
-    .replace(/<a\s/gi, '<a rel="noopener" ');
+// Release notes are Markdown written by the maintainers; the raw HTML in them is held to a short
+// list of tags and attributes (images, mostly), everything else shows as text.
+const TAGS = new Set(["img", "picture", "source", "br", "details", "summary", "sub", "sup", "kbd", "b", "i", "em", "strong", "p", "span"]);
+const ATTRS = new Set(["src", "srcset", "alt", "width", "height", "title", "align", "media", "class"]);
+const escText = (t) => t.replace(/&(?![a-z0-9#]+;)/gi, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escAttr = (t) => t.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+function safeTag(tag) {
+  const m = tag.match(/^<(\/?)([a-z][a-z0-9]*)(\s[^>]*?)?\/?>$/i);
+  const name = m?.[2].toLowerCase();
+  if (!TAGS.has(name)) return escText(tag);
+  if (m[1]) return `</${name}>`;
+  let out = `<${name}`;
+  for (const [, a, , dq, sq, bare] of (m[3] || "").matchAll(/([a-z-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'=<>`]+))/gi)) {
+    const attr = a.toLowerCase();
+    const value = dq ?? sq ?? bare;
+    if (!ATTRS.has(attr) || ((attr === "src" || attr === "srcset") && !/^https:\/\//i.test(value))) continue;
+    out += ` ${attr}="${escAttr(value)}"`;
+  }
+  return out + ">";
 }
+
+export const safeHtml = (html) => html.split(/(<[^<>]*>)/).map((p, i) => (i % 2 ? safeTag(p) : escText(p))).join("");

@@ -787,6 +787,20 @@ fn owner_root<'a>(path: &Path, roots: &'a [PathBuf]) -> Option<&'a PathBuf> {
         .max_by_key(|r| r.components().count())
 }
 
+/// A file as OMSI names it relative to a content root (`Vehicles/Bus/bus.bus`), with `/`
+/// separators. A path already relative to the game root is returned as it is; an absolute
+/// path outside every content root is not one of OMSI's files and gives None.
+pub fn content_relative(path: &Path) -> Option<String> {
+    if path.is_relative() {
+        return Some(path.to_string_lossy().replace('\\', "/"));
+    }
+    let roots = content_roots();
+    let owner = owner_root(path, &roots)?;
+    path.strip_prefix(owner)
+        .ok()
+        .map(|rel| rel.to_string_lossy().replace('\\', "/"))
+}
+
 /// The same relative location of `base` under `root` (None if `base` belongs to `root`
 /// itself, or to no root at all).
 fn mirrored_base(base: &Path, root: &Path, roots: &[PathBuf]) -> Option<PathBuf> {

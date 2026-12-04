@@ -132,6 +132,10 @@ impl Offscreen<'_> {
             );
             let mut ci = crate::condensation::inputs_for(&p.vehicle, weather, people, 0);
             ci.engine = engine;
+            // (the bus's own heating script does not run over these minutes: its cabin
+            // temperature would stay where the picture's first frame left it, the street's,
+            // and no pane could mist; the model heats the cabin itself here)
+            ci.scripted = None;
             let mut cabin = crate::condensation::CabinAir::new();
             for _ in 0..(minutes * 60.0) as usize {
                 cabin.step(1.0, &ci);

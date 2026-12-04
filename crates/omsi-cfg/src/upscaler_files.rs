@@ -20,17 +20,6 @@ const FSR3_VULKAN: [&str; 2] = [
     "amd_fidelityfx_loader_vk.dll",
     "amd_fidelityfx_upscaler_vk.dll",
 ];
-const XESS: [&str; 1] = ["libxess.dll"];
-/// Frame generation's, beside its upscaler's (`mx_upscale::FrameGenMethod::files`).
-const DLSS_G: [&str; 4] = [
-    "sl.dlss_g.dll",
-    "sl.reflex.dll",
-    "sl.pcl.dll",
-    "nvngx_dlssg.dll",
-];
-const FSR3_FG_DX12: [&str; 1] = ["amd_fidelityfx_framegeneration_dx12.dll"];
-const FSR3_FG_VULKAN: [&str; 1] = ["amd_fidelityfx_framegeneration_vk.dll"];
-const XESS_FG: [&str; 2] = ["libxess_fg.dll", "libxell.dll"];
 /// Our wgpu game's: AMD's loader and FSR 3 frame generation (DirectX 12).
 const FRAME_GENERATION: [&str; 2] = [
     "amd_fidelityfx_loader_dx12.dll",
@@ -66,7 +55,6 @@ pub fn files(upscaler: &str, api: Api) -> &'static [&'static str] {
         ("dlss", _) => &DLSS,
         ("fsr3", Api::Dx12) => &FSR3_DX12,
         ("fsr3", Api::Vulkan) => &FSR3_VULKAN,
-        ("xess", _) => &XESS,
         _ => &[],
     }
 }
@@ -143,7 +131,7 @@ pub fn available(dir: &Path) -> Vec<&'static str> {
 }
 
 fn offered(dir: &Path, windows: bool, rtx: bool, metalfx: bool) -> Vec<&'static str> {
-    let files = ["dlss", "fsr3", "xess"]
+    let files = ["dlss", "fsr3"]
         .into_iter()
         .filter(|u| windows && present(dir, u) && (*u != "dlss" || rtx));
     files.chain(metalfx.then_some("metalfx")).collect()
@@ -160,7 +148,6 @@ pub fn label(upscaler: &str) -> &'static str {
     match upscaler {
         "dlss" => "NVIDIA DLSS (experimental)",
         "metalfx" => "Apple MetalFX (experimental)",
-        "xess" => "Intel XeSS (experimental)",
         _ => "AMD FSR 3 (experimental)",
     }
 }
@@ -216,7 +203,7 @@ pub fn menu_help(offered: bool) -> &'static str {
     } else if cfg!(target_os = "macos") {
         "Standard Catmull-Rom or AMD FSR 1 change at once; Apple MetalFX takes the place of the anti-aliasing and the render scale, from the next start"
     } else {
-        "Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS, AMD FSR 3 or Intel XeSS take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start"
+        "Standard Catmull-Rom or AMD FSR 1 change at once; NVIDIA DLSS or AMD FSR 3 take the place of the anti-aliasing and the render scale, on DirectX 12 or Vulkan, from the next start"
     }
 }
 
@@ -231,7 +218,6 @@ pub fn frame_generation_word(s: &str) -> &'static str {
         "dlss" | "dlss2x" => "dlss2x",
         "dlss3x" => "dlss3x",
         "dlss4x" => "dlss4x",
-        "xess" => "xess",
         _ => "off",
     }
 }
@@ -271,33 +257,9 @@ pub fn wgpu_frame_generation_choices(dir: &Path) -> Vec<&'static str> {
     )
 }
 
-/// The frame generation this machine can run, as the menus offer it: `metalfx` on a Mac; on
-/// Windows those whose files are beside the game (each with its upscaler's).
+/// The frame generation this machine can run through the integrated renderer.
 pub fn frame_generation_choices() -> Vec<&'static str> {
-    let mut choices = generators(metalfx_frames_present());
-    if cfg!(windows) {
-        choices.extend(windows_generators(&program_dir(), rtx_present()));
-    }
-    choices
-}
-
-fn windows_generators(dir: &Path, rtx: bool) -> Vec<&'static str> {
-    let has = |files: &[&str]| files.iter().all(|f| dir.join(f).is_file());
-    let mut out = Vec::new();
-    if rtx && has(&DLSS) && has(&DLSS_G) {
-        out.extend(["dlss2x", "dlss3x", "dlss4x"]);
-    }
-    if (has(&FSR3_DX12) && has(&FSR3_FG_DX12)) || (has(&FSR3_VULKAN) && has(&FSR3_FG_VULKAN)) {
-        out.push("fsr3");
-    }
-    if has(&XESS) && has(&XESS_FG) {
-        out.push("xess");
-    }
-    out
-}
-
-fn generators(metalfx: bool) -> Vec<&'static str> {
-    metalfx.then_some("metalfx").into_iter().collect()
+    wgpu_frame_generation_choices(&program_dir())
 }
 
 fn choices(amd: bool, nvidia: bool, metalfx: bool) -> Vec<&'static str> {
@@ -325,7 +287,6 @@ pub fn frame_generation_menu(choices: &[&str]) -> Vec<(&'static str, &'static st
         ("dlss3x", "NVIDIA DLSS 3x (experimental)"),
         ("dlss4x", "NVIDIA DLSS 4x (experimental)"),
         ("fsr3", "AMD FSR 3 (experimental)"),
-        ("xess", "Intel XeSS (experimental)"),
     ] {
         if choices.contains(&word) {
             menu.push((word, name));
@@ -337,7 +298,7 @@ pub fn frame_generation_menu(choices: &[&str]) -> Vec<(&'static str, &'static st
 /// The Frame generation row's help text, as the in-game menu shows it.
 pub fn frame_generation_help() -> &'static str {
     if cfg!(windows) {
-        "Shows generated frames between the drawn ones: smoother motion for a little more input lag. Needs the same vendor's upscaling (NVIDIA DLSS, AMD FSR 3 or Intel XeSS, which runs on DirectX 12 only) and works best from 40 drawn frames a second"
+        "AMD FSR 3 requires DLSS or FSR 3 upscaling; NVIDIA DLSS frame generation requires DLSS upscaling. Both require DirectX 12 and the vendor runtime; supported cards and multipliers are checked by that runtime"
     } else {
         "Shows a generated frame between every two drawn ones: smoother motion for a little more input lag. Needs Apple MetalFX upscaling and works best from 30 drawn frames a second; with V-sync the game draws half the display's rate"
     }
@@ -404,6 +365,17 @@ mod tests {
             std::fs::write(dir.join(f), b"").unwrap();
         }
         assert_eq!(offered(&dir, true, false, false), ["fsr3"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn retired_upscaler_dlls_do_not_expose_unsupported_choices() {
+        let dir = scratch("retired");
+        for file in ["libxess.dll", "libxess_fg.dll", "libxell.dll"] {
+            std::fs::write(dir.join(file), b"").unwrap();
+        }
+        assert!(offered(&dir, true, true, false).is_empty());
+        assert_eq!(frame_generation_word("xess"), "off");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -492,8 +464,6 @@ mod tests {
             ],
             ["fsr3", "dlss2x", "dlss4x"]
         );
-        assert_eq!(generators(true), ["metalfx"]);
-        assert!(generators(false).is_empty());
         assert_eq!(
             choices(true, true, false),
             ["fsr3", "dlss2x", "dlss3x", "dlss4x"]
@@ -513,9 +483,11 @@ mod tests {
             wgpu_frame_generation_choices(none).contains(&"metalfx"),
             metalfx_frames_present()
         );
-        assert_eq!(
-            frame_generation_choices().is_empty(),
-            !metalfx_frames_present()
+        assert_eq!(frame_generation_word("xess"), "off");
+        assert!(
+            !frame_generation_menu(&["xess"])
+                .iter()
+                .any(|(word, _)| *word == "xess")
         );
     }
 

@@ -245,6 +245,20 @@ impl KeyboardCfg {
                 modifier: 0,
             });
         }
+        // Cruise control has a built-in Num0 fallback, but the player can give its own key in
+        // the launcher's Controls page (#4344). The unbound entry is what the page edits; an
+        // entry already in the file wins, so a player's key is never replaced.
+        if !self
+            .game
+            .iter()
+            .any(|b| b.action.eq_ignore_ascii_case("cruise_control"))
+        {
+            self.game.push(KeyBinding {
+                action: "cruise_control".into(),
+                scan_code: 0,
+                modifier: 0,
+            });
+        }
         if !self
             .game
             .iter()
@@ -456,6 +470,47 @@ mod tests {
             cfg.game
                 .iter()
                 .filter(|b| b.action.eq_ignore_ascii_case("view_toggle_interior"))
+                .count(),
+            1
+        );
+        assert!(cfg.game.contains(&custom));
+    }
+
+    /// Cruise control is an editable [game] entry, unbound by default so the built-in Num0
+    /// fallback still works until the player gives it a key (#4344). An entry in the file
+    /// (even an unbound one) is never replaced.
+    #[test]
+    fn cruise_control_is_an_editable_game_key() {
+        let cfg = KeyboardCfg::default()
+            .with_game_defaults()
+            .with_game_defaults();
+        let b = cfg
+            .game
+            .iter()
+            .find(|b| b.action == "cruise_control")
+            .unwrap();
+        assert_eq!((b.scan_code, b.modifier), (0, 0));
+        assert_eq!(
+            cfg.game
+                .iter()
+                .filter(|b| b.action.eq_ignore_ascii_case("cruise_control"))
+                .count(),
+            1
+        );
+        let custom = KeyBinding {
+            action: "CRUISE_CONTROL".into(),
+            scan_code: 44,
+            modifier: KEY_ALT,
+        };
+        let cfg = KeyboardCfg {
+            game: vec![custom.clone()],
+            ..Default::default()
+        }
+        .with_game_defaults();
+        assert_eq!(
+            cfg.game
+                .iter()
+                .filter(|b| b.action.eq_ignore_ascii_case("cruise_control"))
                 .count(),
             1
         );

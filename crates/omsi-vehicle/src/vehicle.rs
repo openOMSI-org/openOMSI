@@ -237,6 +237,9 @@ pub struct Vehicle {
     pub procedural_dirt_off: bool,
     pub procedural_dirt_rate: Option<f32>,
     pub procedural_dirt_box: Option<[f32; 6]>,
+    /// The `[damage_*]` keywords of the realistic damage (openOMSI; OMSI 2 skips them), see
+    /// `damage_spec`.
+    pub damage: crate::damage_spec::DamageSpec,
     /// `[cog]`: centre of gravity (x right, y forward, z up) of the physics object.
     pub cog: Option<[f32; 3]>,
     /// `[schwerpunkt]`: height of the centre of gravity.
@@ -627,6 +630,9 @@ impl Vehicle {
                         *x = x.abs();
                     }
                     v.bounding_box = Some(bb);
+                }
+                k2 if k2.starts_with("damage_") => {
+                    v.damage.read(k2, &mut r);
                 }
                 "procedural_dirt_off" => v.procedural_dirt_off = true,
                 "procedural_dirt_rate" => {

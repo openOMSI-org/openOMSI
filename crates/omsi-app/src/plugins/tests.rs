@@ -8,7 +8,7 @@ fn disabled_session_accepts_cli_flag_and_returns_no_plugins() {
     assert!(!normal.no_plugins);
     let disabled = crate::cli::Args::try_parse_from(["openomsi", "--no-plugins"]).unwrap();
     assert!(disabled.no_plugins);
-    assert!(load(disabled.no_plugins).is_empty());
+    assert!(load(disabled.no_plugins, &crate::settings::Settings::default()).is_empty());
 }
 
 fn snapshot(info: Vec<(&'static str, InfoValue)>) -> Io<'static> {

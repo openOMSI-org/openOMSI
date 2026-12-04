@@ -1,11 +1,11 @@
-//! The vehicles' road dirt for the enhanced picture (openOMSI, #1386, the `procedural_dirt`
+//! The vehicles' road dirt for every picture (openOMSI, #1386, the `procedural_dirt`
 //! setting): each frame the vehicles nearest the camera hand the renderer what dirt they
 //! carry (`omsi_sim::vehicle::RoadDirt`) and the shape to lay it out on, their box and their
 //! wheels (`omsi_render::VehicleDirt`). An articulated bus's rear sections carry the dirt
 //! of their front section.
 
 use glam::{DVec3, Vec3};
-use omsi_render::{DIRT_VEHICLES, Renderer, VehicleDirt};
+use omsi_render::{Renderer, VehicleDirt, WIPER_PLACES, WIPERS_PER_BODY, WiperField};
 use omsi_sim::VehicleInstance;
 use omsi_sim::vehicle::RoadDirt;
 use std::sync::atomic::Ordering;
@@ -61,7 +61,29 @@ fn body(
         wet: dirt.wet,
         slush: dirt.slush,
         mud: dirt.mud,
+        ..Default::default()
     }
+}
+
+/// The glass the wipers of `v` have swept (`omsi_sim::vehicle::WiperSweep`), for its body.
+fn wiper_fields(v: &VehicleInstance, body: &mut VehicleDirt) {
+    let mut n = 0;
+    for w in v.wiper_sweeps.iter().filter(|w| w.swept()) {
+        if n == WIPERS_PER_BODY {
+            break;
+        }
+        let mut field = WiperField {
+            clear: w.clear,
+            ..Default::default()
+        };
+        for (k, place) in w.places().iter().take(WIPER_PLACES).enumerate() {
+            field.places[k] = *place;
+            field.count = k as u32 + 1;
+        }
+        body.wipers[n] = field;
+        n += 1;
+    }
+    body.wiper_count = n as u32;
 }
 
 /// `OMSI_ROAD_DIRT=spray,film,dust,wet[,slush,mud]`: the dirt every vehicle carries, for
@@ -87,7 +109,9 @@ fn forced() -> Option<RoadDirt> {
 fn bodies(v: &VehicleInstance) -> impl Iterator<Item = VehicleDirt> + '_ {
     let d = forced().unwrap_or(v.road_dirt);
     // (a body whose file says `[procedural_dirt_off]` keeps its own dirt instead)
-    std::iter::once(body(&v.ty.def, v.position, v.body_rotation(), &d))
+    let mut front = body(&v.ty.def, v.position, v.body_rotation(), &d);
+    wiper_fields(v, &mut front);
+    std::iter::once(front)
         .filter(|_| !v.ty.def.procedural_dirt_off)
         .chain(
             v.trailers
@@ -98,13 +122,14 @@ fn bodies(v: &VehicleInstance) -> impl Iterator<Item = VehicleDirt> + '_ {
 }
 
 /// One frame: the dirt of the `vehicles` nearest `eye` with any on them, or none (`on`: the
-/// setting). The road dirt is drawn by the enhanced picture alone: without one the vehicles
-/// keep their own dirt overlays (`omsi_sim::vehicle::road_dirt::set_procedural_dirt`).
-/// The picture holds `DIRT_VEHICLES` bodies; the vehicles are given them whole, nearest
+/// setting). Every picture draws it, Vanilla and Vanilla+ as well as Enhanced; with the
+/// setting off the vehicles keep their own dirt overlays
+/// (`omsi_sim::vehicle::road_dirt::set_procedural_dirt`).
+/// The picture holds `DIRT_VEHICLES` bodies (`DIRT_VEHICLES_CLASSIC` in Vanilla and
+/// Vanilla+, `Renderer::vehicle_dirt_room`); the vehicles are given them whole, nearest
 /// first, and each is told whether it got them (`VehicleInstance::road_dirt_drawn`): one
 /// that did not keeps its own dirt overlays, a clean one has nothing to lay on.
 pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInstance)]) {
-    let on = on && !r.options.no_enhanced;
     omsi_sim::vehicle::road_dirt::set_procedural_dirt(on);
     if !on {
         for (_, v) in vehicles {
@@ -123,9 +148,11 @@ pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInsta
         }
     }
     dirty.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let list = allot(dirty.into_iter().map(|(_, v)| v), DIRT_VEHICLES, |v| {
-        bodies(v).filter(VehicleDirt::any).collect()
-    });
+    let list = allot(
+        dirty.into_iter().map(|(_, v)| v),
+        r.vehicle_dirt_room(),
+        |v| bodies(v).filter(VehicleDirt::any).collect(),
+    );
     r.set_vehicle_dirt(&list);
 }
 

@@ -305,9 +305,10 @@ pub struct MaterialExtra {
     /// OMSI 2 shows a tree standing right under a street lamp dark; Vanilla+ and Enhanced
     /// still light them.
     pub tree: bool,
-    /// 1 when the texture's `.cfg` sidecar carries `[moisture]`/`[puddles]`: the road of a
-    /// junction or crossing object gets wet and collects puddles like a spline's.
+    /// Wetness from `[moisture]`/`[puddles]` on a junction or crossing object; `[wet]`
+    /// paint opts its brush mask to weight the film (`extra.x` 1.5).
     pub moisture: f32,
+    pub wet_opt_in: bool,
     /// `[matl_transmap]` was given, whether or not its file is there: Omsi.exe raises the
     /// material's transmap flag before it reads the name (0x7fbbf4), and with it the
     /// `[matl_envmap]` reflection goes by the texture's alpha instead of the factor.
@@ -775,6 +776,7 @@ impl Renderer {
         repeats: f32,
         nightmap: Option<TextureId>,
         moisture: f32,
+        wet_opt_in: bool,
     ) -> MaterialId {
         // The brush mask includes fully transparent road cutouts. Those fragments must
         // never write biased terrain depth over the splines drawn in the next phase:
@@ -795,6 +797,7 @@ impl Renderer {
             moisture,
             MaterialExtra {
                 no_z_write: true,
+                wet_opt_in,
                 ..MaterialExtra::default()
             },
         )
@@ -942,7 +945,7 @@ impl Renderer {
                 },
             ],
             extra: [
-                if terrain.is_some() { 1.0 } else { 0.0 },
+                terrain.map_or(0.0, |_| 1.0 + extra.wet_opt_in as u32 as f32 * 0.5),
                 terrain.map(|t| t.0).unwrap_or(1.0),
                 terrain.map(|t| t.1).unwrap_or(1.0),
                 match (nightmap.is_some(), extra.night_switched) {
@@ -971,13 +974,8 @@ impl Renderer {
                 // night texture supplies a clear vehicle material's coverage; bit 32: no road
                 // dirt (`[matl_nodirt]`)
                 (if env_mask.is_some() { 1.0 } else { 0.0 })
-                    + if extra.transmap_declared || transmap.is_some() {
-                        2.0
-                    } else {
-                        0.0
-                    }
-                    + if extra.metal_ok { 4.0 } else { 0.0 }
-                    + if extra.solid { 8.0 } else { 0.0 }
+                    + (extra.transmap_declared || transmap.is_some()) as u32 as f32 * 2.0
+                    + (extra.metal_ok as u32 * 4 + extra.solid as u32 * 8) as f32
                     + if extra.no_dirt { 32.0 } else { 0.0 }
                     + if extra.night_alpha
                         && alpha == AlphaMode::Blend

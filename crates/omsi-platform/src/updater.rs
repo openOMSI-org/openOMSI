@@ -7,8 +7,9 @@
 //! channel can also return to an older stable release when the project flags the installed
 //! release as broken and GitHub supplies a SHA-256 for the replacement:
 //!
-//! * **Windows, macOS, Linux**: the archive is downloaded (and checked against the SHA-256
-//!   GitHub lists for it), unpacked into `.openomsi-update` beside the program, and every
+//! * **Windows, macOS, Linux**: the archive is downloaded (and checked against the release's
+//!   signed manifest, see `signed`: a SHA-256 per file, signed with the project's key built
+//!   into the program), unpacked into `.openomsi-update` beside the program, and every
 //!   program file it holds takes the place of the old one: the old one is renamed to
 //!   `*.old-update` first (Windows lets a running .exe be renamed, not overwritten) and put
 //!   back if anything fails. On macOS the running `.app` bundle is the one replaced,
@@ -48,6 +49,7 @@ use std::sync::{Arc, Mutex};
 
 #[cfg(test)]
 mod downgrade_tests;
+pub mod signed;
 #[cfg(test)]
 mod tests;
 mod unpack;
@@ -78,8 +80,13 @@ pub struct Release {
     pub asset_name: String,
     pub asset_url: String,
     pub size: u64,
-    /// `sha256:<hex>` as GitHub lists it for the asset (None for releases older than that).
+    /// `sha256:<hex>` as GitHub lists it for the asset (None for releases older than that);
+    /// once `signed::trusted` has checked the release, the signed manifest's.
     pub sha256: Option<String>,
+    /// Where the release's signed manifest is (`signed`), when it has one.
+    pub manifest_url: Option<String>,
+    /// The archive's files and their SHA-256, from the signed manifest (`signed::trusted`).
+    pub signed_files: Option<std::collections::BTreeMap<String, String>>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -245,7 +252,8 @@ impl Updater {
         let status = self.status.clone();
         std::thread::spawn(move || {
             let file = download_dir().join(&r.asset_name);
-            match download(&r, &file, &status) {
+            let checked = signed::trusted(&r, current_version());
+            match checked.and_then(|t| download(&t, &file, &status)) {
                 Ok(()) => {
                     log::info!(
                         "update {}: downloaded in the background ({})",
@@ -586,6 +594,10 @@ fn latest_from_site() -> anyhow::Result<Option<Release>> {
         return Ok(None);
     };
     let url = format!("{REPO_URL}/releases/download/{tag}/{name}");
+    let manifest_url = format!(
+        "{REPO_URL}/releases/download/{tag}/{}",
+        signed::manifest_name(&version)
+    );
     // (the files come a few minutes after the tag: not there yet, nothing to offer yet)
     let size = match with_retries("looking for the file", || agent().head(&url).call()) {
         Ok(r) => r
@@ -603,6 +615,8 @@ fn latest_from_site() -> anyhow::Result<Option<Release>> {
         asset_url: url,
         size,
         sha256: None,
+        manifest_url: Some(manifest_url),
+        signed_files: None,
     }))
 }
 
@@ -694,6 +708,15 @@ fn release_of(v: &serde_json::Value) -> anyhow::Result<Option<Release>> {
     else {
         return Ok(None);
     };
+    let manifest = signed::manifest_name(&version);
+    let manifest_url = v["assets"]
+        .as_array()
+        .and_then(|a| {
+            a.iter()
+                .find(|a| a["name"].as_str() == Some(manifest.as_str()))
+        })
+        .and_then(|a| a["browser_download_url"].as_str())
+        .map(str::to_string);
     Ok(Some(Release {
         version,
         page: v["html_url"]
@@ -711,6 +734,8 @@ fn release_of(v: &serde_json::Value) -> anyhow::Result<Option<Release>> {
             .as_str()
             .and_then(|d| d.strip_prefix("sha256:"))
             .map(|h| h.to_ascii_lowercase()),
+        manifest_url,
+        signed_files: None,
     }))
 }
 
@@ -995,6 +1020,8 @@ fn download_and_install(r: &Release, status: &Mutex<Status>) -> anyhow::Result<(
             );
         }
     }
+    // (the signed manifest first: a release it does not vouch for is not even downloaded)
+    let r = &signed::trusted(r, current_version())?;
     let file = download_dir().join(&r.asset_name);
     download(r, &file, status)?;
     log::info!("update {}: downloaded {}", r.version, file.display());
@@ -1012,7 +1039,7 @@ fn download_and_install(r: &Release, status: &Mutex<Status>) -> anyhow::Result<(
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
         let place = install_place()?;
-        if let Err(e) = install_archive(&file, &place) {
+        if let Err(e) = install_archive(&file, &place, r.signed_files.as_ref()) {
             // (a program that cannot start here is never offered again, only a newer one)
             if e.downcast_ref::<crate::recovery::SelfTestFailed>()
                 .is_some()
@@ -1201,14 +1228,29 @@ pub(crate) fn target_of(name: &str, place: &Place) -> PathBuf {
 /// `*.old-update`, with the version they belong to (`.openomsi-previous`), until the new
 /// version has started well once (`cleanup_after_update`): until then the start guard can
 /// go back to them (`recovery::rollback`).
-pub fn install_archive(zip: &Path, place: &Place) -> anyhow::Result<()> {
-    install_archive_with(zip, place, true)
+pub fn install_archive(
+    zip: &Path,
+    place: &Place,
+    signed_files: Option<&std::collections::BTreeMap<String, String>>,
+) -> anyhow::Result<()> {
+    install_archive_checked(zip, place, true, signed_files)
 }
 
 pub(crate) fn install_archive_with(
     zip: &Path,
     place: &Place,
     self_test: bool,
+) -> anyhow::Result<()> {
+    install_archive_checked(zip, place, self_test, None)
+}
+
+/// `install_archive`, the unpacked files checked against `signed_files` (the release's
+/// signed manifest) before anything is replaced.
+pub(crate) fn install_archive_checked(
+    zip: &Path,
+    place: &Place,
+    self_test: bool,
+    signed_files: Option<&std::collections::BTreeMap<String, String>>,
 ) -> anyhow::Result<()> {
     let staging = place.dir.join(STAGING);
     unpack(zip, &staging).map_err(|e| {
@@ -1217,6 +1259,12 @@ pub(crate) fn install_archive_with(
             short_path(&place.dir)
         )
     })?;
+    if let Some(files) = signed_files {
+        if let Err(e) = signed::check_unpacked(&staging, files) {
+            let _ = std::fs::remove_dir_all(&staging);
+            return Err(e);
+        }
+    }
     let mut items: Vec<String> = std::fs::read_dir(&staging)?
         .flatten()
         .map(|e| e.file_name().to_string_lossy().to_string())
