@@ -8,6 +8,9 @@ import { Button, Card, Search, Segmented, Select, Toggle, Notice, Empty, Spinner
 import { SettingRow, settingRow } from './settings.js';
 import { actionText, actionNamesVersion, padActions, useActionNames, useKeyCatalog, PAD_ACTION_GROUPS } from './actions.js';
 import { SetupWizard, FeedbackTest, useMoving, Meter } from './controller-setup.js';
+import { namesMatch, sameTarget, pressFor, findConnected, findDevice } from './device-match.js';
+
+export { namesMatch, findConnected };
 
 export const AXES = ['X axis', 'Y axis', 'Z axis', 'X rotation', 'Y rotation', 'Z rotation', 'Slider 1', 'Slider 2'];
 export const FUNCS = [
@@ -33,18 +36,7 @@ const HATS = 128;
 const PAD_WORDS = new Set(['Cross', 'Circle', 'Square', 'Triangle', 'D-pad up', 'D-pad down', 'D-pad left', 'D-pad right', 'Right stick click', 'View', 'Share']);
 const DIRS = ['Hat {n} up', 'Hat {n} right', 'Hat {n} down', 'Hat {n} left'];
 
-const norm = (s) => (s || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-export function namesMatch(a, b) {
-  const [x, y] = [norm(a), norm(b)];
-  return !!x && (x === y || x.includes(y) || y.includes(x));
-}
-const sameGuid = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 const deviceKey = (name, guid) => (guid ? `${name}\0${guid.trim().toLowerCase()}` : name);
-const sameTarget = (d, name, guid) => (guid ? sameGuid(d.guid, guid) : !d.guid && d.name === name);
-// a press from a device (its name, and its GUID when it has one) is meant for this name and GUID
-const pressFor = (name, guid, pName, pGuid) => (guid && pGuid ? sameGuid(guid, pGuid) : namesMatch(name, pName));
-export const findConnected = (list, name, guid) => (guid && list.find((c) => sameGuid(c.guid, guid))) || list.find((c) => c.name === name) || list.find((c) => namesMatch(c.name, name));
-const findDevice = (list, name, guid) => (guid && list.find((d) => sameGuid(d.guid, guid))) || list.find((d) => d.name === name) || list.find((d) => namesMatch(d.name, name));
 
 export function buttonName(n) {
   if (n >= HATS) return t(DIRS[(n - HATS) % 4], { n: Math.floor((n - HATS) / 4) + 1 });
