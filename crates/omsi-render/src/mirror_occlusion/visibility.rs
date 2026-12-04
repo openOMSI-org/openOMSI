@@ -153,6 +153,9 @@ impl Renderer {
         enabled: bool,
         lighting: &Lighting,
     ) {
+        // Zero means automatic scale. At small/native viewports it still draws
+        // at full resolution and is eligible, just like an explicit 1.0.
+        let native_size = self.scene_size(width, height) == (width, height);
         let v = &mut self.mirror_visibility;
         v.frame = v.frame.wrapping_add(1);
         v.active = enabled
@@ -164,7 +167,7 @@ impl Renderer {
             )
             && self.options.temporal.is_none()
             && !self.options.fsr1
-            && self.options.render_scale == 1.0;
+            && native_size;
         if !v.active {
             v.stable_key = None;
         }

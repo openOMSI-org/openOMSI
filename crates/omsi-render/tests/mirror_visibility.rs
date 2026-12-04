@@ -99,6 +99,8 @@ fn warp_mirrors_require_fresh_complete_geometry_proofs() {
         near: 0.1,
         far: 200.0,
     };
+    assert_eq!(r.options.render_scale, 0.0, "exercise automatic native scale");
+    assert_eq!(r.scene_size(96, 64), (96, 64));
     let (_, baseline) = frame(&mut r, &mut s, &[tex], &camera, false);
     let mut hidden_frames = 0;
     let mut refresh = false;
