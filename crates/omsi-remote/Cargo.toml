@@ -6,6 +6,7 @@ license.workspace = true
 description = "openOMSI's remote cockpit: a page on a phone or tablet of the same network that shows the bus's switches and works them, with layouts of its own for every vehicle"
 
 [dependencies]
+omsi-cfg = { path = "../omsi-cfg" }
 omsi-sim = { path = "../omsi-sim" }
 omsi-texture = { path = "../omsi-texture" }
 omsi-model = { path = "../omsi-model" }
@@ -21,5 +22,4 @@ tungstenite = { version = "0.30", default-features = false, features = ["handsha
 
 [dev-dependencies]
 omsi-vehicle = { path = "../omsi-vehicle" }
-omsi-cfg = { path = "../omsi-cfg" }
 parking_lot.workspace = true

@@ -4,6 +4,7 @@
 
 use anyhow::{Context, Result};
 use glam::Vec3;
+use omsi_cfg::codepage::lookup_legacy_name;
 use omsi_sim::{VehicleInstance, VehicleType};
 use std::collections::HashMap;
 use std::path::Path;
@@ -90,8 +91,7 @@ pub fn export_glb(
                 let tex_name = mat
                     .map(|m| m.texture.trim().to_string())
                     .unwrap_or_default();
-                let tex_name = subst
-                    .get(&tex_name.to_ascii_lowercase())
+                let tex_name = lookup_legacy_name(&tex_name, |key| subst.get(key))
                     .cloned()
                     .unwrap_or(tex_name);
                 // OMSI reads the diffuse alpha only as an alpha test ([matl_alpha] 1) or a
