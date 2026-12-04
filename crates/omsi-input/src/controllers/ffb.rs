@@ -587,6 +587,7 @@ pub(super) fn tuned_wheel_force(
         steering += super::ffb_supric::supric_force(f, x, x0, dt, rolling) * tune.supric;
         steering = steering / (1.0 + 0.15 * steering.abs());
         steering = steering / (1.0 + 0.15 * steering.abs());
+        steering = steering / (1.0 + 0.15 * steering.abs());
     }
     // A wheel that buzzes on a force changing at the frame rate is handed the steering part
     // through a low-pass of its own; the vibrations stay sharp, since they are the point.
