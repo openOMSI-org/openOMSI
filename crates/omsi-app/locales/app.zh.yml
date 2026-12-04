@@ -3843,6 +3843,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "插件可以连接的主机名或 wss:// 地址（留空：未设置）。与插件文件夹中的 websocket-hosts.txt 合并。"
 "WebSocket host allow-list updated": "WebSocket 主机允许列表已更新"
 "Not set": "未设置"
+"No starred map": "没有已加星标的地图"
+"Star a map to find it here.": "为地图加上星标即可在此处找到。"
 "16:9 HUD safe area": "16:9 HUD 安全区"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "在超宽窗口中把界面居中显示在 16:9 区域内；关闭：OMSI 2 的界面铺满整个窗口"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "在超宽窗口中把界面居中显示在 16:9 区域内；关闭：OMSI 2 的界面贴靠窗口边缘"

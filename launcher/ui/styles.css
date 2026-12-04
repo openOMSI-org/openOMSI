@@ -724,6 +724,12 @@ table.table { width: 100%; border-collapse: collapse; }
 .tile .cap { padding: 10px 12px 12px; }
 .tile .cap b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tile .cap span { color: var(--muted); font-size: 12.5px; }
+/* a map's star sits over its tile, above the selected map's ring (#4116) */
+.tile-wrap { position: relative; }
+.tile-wrap > .tile { display: block; width: 100%; }
+.tile-star { position: absolute; top: 8px; right: 8px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
+.tile-wrap:hover .tile-star, .tile-star.on, .tile-star:focus-visible { opacity: 1; }
+@media (hover: none) { .tile-star { opacity: 1; } }
 
 .picker { display: grid; grid-template-columns: 380px minmax(0, 1fr); height: 100%; min-height: 0; }
 .picker .left { background: var(--sidebar); display: flex; flex-direction: column; min-height: 0; }

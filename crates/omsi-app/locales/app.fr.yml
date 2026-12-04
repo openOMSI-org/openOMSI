@@ -4611,6 +4611,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Un nom d'hôte ou une adresse wss:// à laquelle un plugin peut se connecter (vide : non défini). Fusionné avec websocket-hosts.txt dans le dossier des plugins."
 "WebSocket host allow-list updated": "Liste des hôtes WebSocket autorisés mise à jour"
 "Not set": "Non défini"
+"No starred map": "Aucune carte favorite"
+"Star a map to find it here.": "Ajoutez une étoile à une carte pour la retrouver ici."
 "16:9 HUD safe area": "Zone sûre du HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centrer l'interface dans une zone 16:9 dans les fenêtres très larges ; désactivé : interface OMSI 2 sur toute la largeur"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centrer l'interface dans une zone 16:9 dans les fenêtres très larges ; désactivé : interface OMSI 2, ancrée aux bords de la fenêtre"

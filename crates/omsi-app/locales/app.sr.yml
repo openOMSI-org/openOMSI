@@ -4611,6 +4611,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Назив домаћина или wss:// адреса на коју се прикључак може повезати (празно: није подешено). Спојано са websocket-hosts.txt у фасцикли прикључака."
 "WebSocket host allow-list updated": "Листа дозвољених WebSocket домаћина је ажурирана"
 "Not set": "Није подешено"
+"No starred map": "Нема означених мапа"
+"Star a map to find it here.": "Означите мапу звездицом да бисте је овде пронашли."
 "16:9 HUD safe area": "Безбедна зона HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "У веома широким прозорима центрирати интерфејс у зони 16:9; искључено: интерфејс OMSI 2 од ивице до ивице"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "У веома широким прозорима центрирати интерфејс у зони 16:9; искључено: интерфејс OMSI 2, прикачен за ивице прозора"

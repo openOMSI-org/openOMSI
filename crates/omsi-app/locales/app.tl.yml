@@ -3159,6 +3159,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Isang pangalan ng host o wss:// address na maaaring kumonekta ang plugin (blangko: hindi naitakda). Pinagsama sa websocket-hosts.txt sa folder ng mga plugin."
 "WebSocket host allow-list updated": "Na-update ang listahan ng pinapahintulutang host ng WebSocket"
 "Not set": "Hindi naitakda"
+"No starred map": "Walang naka-star na mapa"
+"Star a map to find it here.": "Lagyan ng star ang isang mapa para makita ito rito."
 "16:9 HUD safe area": "Ligtas na lugar ng HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Ipakita ang interface sa gitna ng 16:9 na lugar sa napakalapad na window; patay: ang interface ng OMSI 2 mula gilid hanggang gilid"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Ipakita ang interface sa gitna ng 16:9 na lugar sa napakalapad na window; patay: ang interface ng OMSI 2, na nakadikit sa mga gilid ng window"

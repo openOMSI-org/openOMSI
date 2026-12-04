@@ -3450,6 +3450,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Плагдин қосыла алатын хост атауы немесе wss:// мекенжайы (бос: орнатылмаған). Плагдиндер қалтасындағы websocket-hosts.txtпен біріктіріледі."
 "WebSocket host allow-list updated": "WebSocket хосттарының рұқсат тізімі жаңартылды"
 "Not set": "Орнатылмаған"
+"No starred map": "Таңдаулы карта жоқ"
+"Star a map to find it here.": "Картаны осы жерден табу үшін жұлдызшамен белгілеңіз."
 "16:9 HUD safe area": "16:9 HUD қауіпсіз аймағы"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Өте кең терезелерде интерфейсті 16:9 аймағында ортасына салу; өшірулі: OMSI 2 интерфейсі шетінен шетіне дейін"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Өте кең терезелерде интерфейсті 16:9 аймағында ортасына салу; өшірулі: OMSI 2 интерфейсі терезе жиектеріне бекітілген"

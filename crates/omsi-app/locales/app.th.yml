@@ -3160,6 +3160,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "ชื่อโฮสต์หรือที่อยู่ wss:// ที่ปลั๊กอินสามารถเชื่อมต่อได้ (เว้นว่าง: ไม่ได้ตั้งค่า) รวมกับ websocket-hosts.txt ในโฟลเดอร์ปลั๊กอิน"
 "WebSocket host allow-list updated": "อัปเดตรายการโฮสต์ WebSocket ที่อนุญาตแล้ว"
 "Not set": "ไม่ได้ตั้งค่า"
+"No starred map": "ไม่มีแผนที่ที่ติดดาว"
+"Star a map to find it here.": "ติดดาวแผนที่เพื่อค้นหาได้ที่นี่"
 "16:9 HUD safe area": "พื้นที่ปลอดภัย HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "จัดวางอินเทอร์เฟซให้อยู่กลางพื้นที่ 16:9 ในหน้าต่างที่กว้างมาก; ปิด: อินเทอร์เฟซของ OMSI 2 แบบเต็มขอบหน้าต่าง"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "จัดวางอินเทอร์เฟซให้อยู่กลางพื้นที่ 16:9 ในหน้าต่างที่กว้างมาก; ปิด: อินเทอร์เฟซของ OMSI 2 ที่ยึดติดกับขอบหน้าต่าง"
