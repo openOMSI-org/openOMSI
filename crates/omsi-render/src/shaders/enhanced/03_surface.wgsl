@@ -44,8 +44,7 @@ fn rut_water(world: vec3<f32>, ruts: f32, wet: f32) -> vec2<f32> {
 }
 
 // How far the rain is kept off the ground at `world` (0 open sky .. 1 under a roof). The
-// mX renderer reads its dry map here (omsi-render-mx enhanced/03_surface.wgsl); this one has
-// no texture unit left for it in the camera group (sixteen with the materials', see
+// renderer has no texture unit left for it in the camera group (sixteen with the materials', see
 // `camera_layout_entries`), so the ground is out in the weather as before.
 fn roof_dry(world: vec3<f32>) -> f32 {
     return 0.0;
