@@ -3537,6 +3537,7 @@ fn display_defaults(v: &mut Value) {
     v["triple_screen"] = json!(false);
     v["triple_span"] = json!(true);
     v["triple_hud_center"] = json!(true);
+    v["hud_safe_area"] = json!(false);
     v["triple_fov_deg"] = json!(0.0);
     v["triple_width_mm"] = json!(600);
     v["triple_distance_mm"] = json!(650);
@@ -3998,6 +3999,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "triple_screen"
             | "triple_span"
             | "triple_hud_center"
+            | "hud_safe_area"
             | "vr"
             | "vr_desktop_mirror"
             | "fullscreen"
@@ -5325,8 +5327,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     let triple_fov = f("triple_fov_deg", 0.0);
     text.push_str(&format!(
-        "triple_hud_center={}\ntriple_fov_deg={}\n",
+        "triple_hud_center={}\nhud_safe_area={}\ntriple_fov_deg={}\n",
         b("triple_hud_center", true),
+        b("hud_safe_area", false),
         if triple_fov < 20.0 {
             0.0
         } else {

@@ -349,11 +349,28 @@ fn triple_hud_defaults_to_the_centre_panel_and_can_span() {
 }
 
 #[test]
+fn ultrawide_hud_is_full_window_unless_a_safe_area_is_asked_for() {
+    let s = super::Settings::from_text("");
+    assert!(!s.hud_safe_area);
+    assert_eq!(s.hud_viewport((3440, 1440)), [0.0, 0.0, 3440.0, 1440.0]);
+    assert_eq!(s.hud_viewport((5120, 1440)), [0.0, 0.0, 5120.0, 1440.0]);
+    let s = super::Settings::from_text("hud_safe_area=1\n");
+    assert!(s.hud_safe_area);
+    if !crate::platform::MOBILE {
+        assert_eq!(s.hud_viewport((3440, 1440)), [440.0, 0.0, 2560.0, 1440.0]);
+        assert_eq!(s.hud_viewport((5120, 1440)), [1280.0, 0.0, 2560.0, 1440.0]);
+    }
+    // (a window no wider than 16:9 keeps all of it, and a phone keeps its touch controls)
+    assert_eq!(s.hud_viewport((1280, 800)), [0.0, 0.0, 1280.0, 800.0]);
+}
+
+#[test]
 fn triple_fov_and_hud_preferences_round_trip() {
     let s = super::Settings::from_text(
-        "triple_screen=1\ntriple_hud_center=0\ntriple_fov_deg=75\nfov=50\n",
+        "triple_screen=1\ntriple_hud_center=0\nhud_safe_area=1\ntriple_fov_deg=75\nfov=50\n",
     );
     assert_eq!(super::Settings::from_text(&s.to_text()), s);
+    assert!(s.hud_safe_area);
     assert_eq!(s.triple.fov_deg, 75.0);
     assert_eq!(s.fov, 50.0);
     assert_eq!(
@@ -1250,4 +1267,24 @@ fn display_units_and_clock_format_survive_launcher_and_game_saves() {
         "24h"
     );
     assert_eq!(Settings::from_text("").time_format, "24h");
+}
+
+/// The `mouse_hold` key is offered in the settings pages and old files must load and be written
+/// back unchanged (#2863).
+#[test]
+fn mouse_hold_is_read_and_written_back() {
+    for (text, on) in [("mouse_hold=1\n", true), ("mouse_hold=0\n", false)] {
+        assert_eq!(Settings::from_text(text).mouse_hold, on);
+        let ui = omsi_launcher_lib::settings_from_text(Some(text));
+        assert_eq!(ui["mouse_hold"].as_bool(), Some(on));
+        let saved = omsi_launcher_lib::settings_to_text(&ui, Some(text));
+        let expected = format!("mouse_hold={}", on as u8);
+        assert!(saved.lines().any(|line| line == expected.as_str()));
+        assert_eq!(Settings::from_text(&saved).mouse_hold, on);
+        assert_eq!(
+            omsi_launcher_lib::settings_from_text(Some(&saved))["mouse_hold"].as_bool(),
+            Some(on)
+        );
+    }
+    assert!(!Settings::from_text("mouse_hold=off\n").mouse_hold);
 }

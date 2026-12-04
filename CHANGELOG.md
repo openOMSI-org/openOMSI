@@ -42,6 +42,10 @@ describe historical releases and do not apply to current builds.
   comes and goes on the left, the passenger's request, payment and change stay in one panel at
   the right edge, for drivers using head tracking on maps with the ticket machine on that side
   ([#2273](https://github.com/openOMSI-org/openOMSI/issues/2273)).
+- **Ultrawide window sizes are offered**: 3440 x 1440 (21:9) and 5120 x 1440 (32:9) join the
+  Display settings. The 3D view keeps the window's own aspect and the HUD stays edge to edge,
+  as in OMSI 2; the new desktop-only `hud_safe_area` option centres it in a 16:9 area
+  ([#3322](https://github.com/openOMSI-org/openOMSI/issues/3322)).
 - **An optional Inno Setup build for Windows**: maintainers can now make the per-user installer
   with Inno Setup as well as NSIS, from the same release folder and without extra binary assets;
   it creates the Start menu and desktop shortcuts, updates an older install in place, and leaves
