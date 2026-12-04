@@ -3451,6 +3451,8 @@
 "WebSocket host allow-list updated": "WebSocket хосттарының рұқсат тізімі жаңартылды"
 "Not set": "Орнатылмаған"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"No starred map": "Таңдаулы карта жоқ"
+"Star a map to find it here.": "Картаны осы жерден табу үшін жұлдызшамен белгілеңіз."
 "16:9 HUD safe area": "16:9 HUD қауіпсіз аймағы"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Өте кең терезелерде интерфейсті 16:9 аймағында ортасына салу; өшірулі: OMSI 2 интерфейсі шетінен шетіне дейін"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Өте кең терезелерде интерфейсті 16:9 аймағында ортасына салу; өшірулі: OMSI 2 интерфейсі терезе жиектеріне бекітілген"
@@ -3488,4 +3490,6 @@
 "Door 9": "Есік 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Мұздалған терезелер"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Аязды ауа райында автобус терезелерінде жаңбыр тамшылары болатын жерде ақ қабыршақ пайда болады; жылы салон және жылытқыш оны қайтадан кетіреді"
 "Flash high beams": "Flash high beams"

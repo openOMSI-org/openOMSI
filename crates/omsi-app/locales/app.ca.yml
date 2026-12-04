@@ -4307,6 +4307,8 @@
 "WebSocket host allow-list updated": "Llista de permissos d'hosts WebSocket actualitzada"
 "Not set": "No definit"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"No starred map": "Cap mapa destacat"
+"Star a map to find it here.": "Marca un mapa amb una estrella per trobar-lo aquí."
 "16:9 HUD safe area": "Àrea segura del HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centra la interfície en una àrea 16:9 en finestres molt amples; desactivat: la interfície d'OMSI 2 de vora a vora"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centra la interfície en una àrea 16:9 en finestres molt amples; desactivat: la interfície d'OMSI 2, ancorada a les vores de la finestra"
@@ -4344,4 +4346,6 @@
 "Door 9": "Porta 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Finestres gelades"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Amb fred intens, els vidres de l'autobús desenvolupen una pel·lícula blanca on hi haurien les gotes de pluja; una cabina calenta i el descongelador la tornen a netejar"
 "Flash high beams": "Flash high beams"

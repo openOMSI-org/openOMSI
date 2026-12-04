@@ -3453,6 +3453,8 @@
 "WebSocket host allow-list updated": "वेबसॉकेट होस्ट अनुमति-सूची अपडेट की गई"
 "Not set": "सेट नहीं"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"No starred map": "कोई तारांकित मानचित्र नहीं"
+"Star a map to find it here.": "इसे यहाँ खोजने के लिए किसी मानचित्र को तारांकित करें।"
 "16:9 HUD safe area": "16:9 HUD सुरक्षित क्षेत्र"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "बहुत चौड़ी खिड़कियों में इंटरफ़ेस को 16:9 क्षेत्र में केन्द्रित करें; बंद: OMSI 2 का इंटरफ़ेस किनारे से किनारे"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "बहुत चौड़ी खिड़कियों में इंटरफ़ेस को 16:9 क्षेत्र में केन्द्रित करें; बंद: OMSI 2 का इंटरफ़ेस, खिड़की के किनारों से जुड़ा"
@@ -3490,4 +3492,6 @@
 "Door 9": "दरवाज़ा 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "फ्रॉस्ट वाली खिड़कियाँ"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "ठिठुरती ठंड में बस के शीशों पर वहीं सफ़ेद परत बन जाती है जहाँ बूंदें होतीं; गर्म केबिन और डिफ्रॉस्टर इसे फिर साफ़ कर देते हैं"
 "Flash high beams": "Flash high beams"

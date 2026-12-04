@@ -4059,6 +4059,8 @@
 "WebSocket host allow-list updated": "Listan över tillåtna WebSocket-värdar har uppdaterats"
 "Not set": "Ej angivet"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"No starred map": "Ingen stjärnmärkt karta"
+"Star a map to find it here.": "Stjärnmärk en karta för att hitta den här."
 "16:9 HUD safe area": "16:9-säkerhetsområde för HUD"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centrera gränssnittet i ett 16:9-område i mycket breda fönster; av: OMSI 2:s gränssnitt från kant till kant"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centrera gränssnittet i ett 16:9-område i mycket breda fönster; av: OMSI 2:s gränssnitt, förankrat vid fönsterkanterna"
@@ -4096,4 +4098,6 @@
 "Door 9": "Dörr 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Frostade fönster"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Vid frost bildas en vit film på bussens rutor där regndropparna skulle ha varit; en varm hytt och defrostern tar bort den igen"
 "Flash high beams": "Flash high beams"
