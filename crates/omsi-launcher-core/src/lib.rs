@@ -3150,7 +3150,7 @@ const SETTING_ALIASES: &[(&str, &str)] = &[
 /// OMSI's `texmemlimit=`, its alias) was the textures' budget, which `video_memory=` - all
 /// the game holds on the card - replaced; kept, a 401 or a 1000 meant for the textures would
 /// be taken for something else by whoever reads it next.
-const RETIRED_SETTINGS: &[&str] = &["texture_memory", "nav_light"];
+const RETIRED_SETTINGS: &[&str] = &["texture_memory", "nav_light", "mx_graphics"];
 
 /// A window size as the settings keep it: "WxH" in pixels (each 320..16384), else "auto".
 pub fn resolution_text(v: &str) -> String {
@@ -3635,7 +3635,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
-    v["mx_graphics"] = json!(false);
     v["mirror_hud_every_frame"] = json!(false);
     v["mirror_shadows"] = json!(false);
     v["mirror_particles"] = json!(false);
@@ -4171,9 +4170,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                 v[&k] = json!(match val.to_ascii_lowercase().as_str() {
                     "vulkan" => "vulkan",
                     "dx12" => "dx12",
-                    "dx11" => "dx11",
+                    "dx11" | "d3d11" | "angle" => "angle",
                     "gl" => "gl",
-                    "angle" => "angle",
                     _ => "auto",
                 })
             }
@@ -4529,7 +4527,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             }
             "perf_overlay" => v[&k] = json!(perf_overlay_mode(val)),
             "sim_thread" => v[&k] = json!(b(val)),
-            "mx_graphics" => v[&k] = json!(b(val)),
             "mirror_hud" => v[&k] = json!(val.trim().parse::<u8>().map(|x| x.min(7)).unwrap_or(0)),
             "windy_trees"
             | "rain_lights"
@@ -5006,9 +5003,8 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         {
             "vulkan" => "vulkan",
             "dx12" => "dx12",
-            "dx11" => "dx11",
+            "dx11" | "d3d11" | "angle" => "angle",
             "gl" => "gl",
-            "angle" => "angle",
             _ => "auto",
         },
         v.get("ctrl_off")
@@ -5357,7 +5353,6 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("realistic_damage", true)
     ));
     text.push_str(&format!("sim_thread={}\n", b("sim_thread", false)));
-    text.push_str(&format!("mx_graphics={}\n", b("mx_graphics", false)));
     text.push_str(&format!(
         "rear_door_boarding={}\nmirror_hud_every_frame={}\n",
         b("rear_door_boarding", false),
@@ -5888,3 +5883,6 @@ mod passenger_connections_tests;
 #[cfg(test)]
 #[path = "passenger_settings_tests.rs"]
 mod passenger_settings_tests;
+
+#[cfg(test)]
+mod renderer_migration_tests;

@@ -21,6 +21,9 @@ use crate::wire::{Contact, WireNet};
 use glam::{DMat3, DVec3};
 
 pub const G: f64 = 9.81;
+/// Legacy animation phase range in radians, kept for deterministic pole motion.
+#[expect(clippy::approx_constant)]
+const HAND_PHASE_RANGE: f64 = 6.28;
 /// How stiffly the spring's force falls as the arm rises (per radian).
 const SPRING_FALL: f64 = 0.35;
 /// Damping of the arm's turning (1/s, times its inertia).
@@ -611,10 +614,10 @@ impl Pole {
                     self.hand = Hand {
                         held: 0.0,
                         phase: [
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
                         ],
                     };
                 }
@@ -623,10 +626,10 @@ impl Pole {
                     self.hand = Hand {
                         held: 0.0,
                         phase: [
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
                         ],
                     };
                     out.push(PoleEvent {
@@ -642,10 +645,10 @@ impl Pole {
                     self.hand = Hand {
                         held: 0.0,
                         phase: [
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
-                            self.rand() * 6.28,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
+                            self.rand() * HAND_PHASE_RANGE,
                         ],
                     };
                 }

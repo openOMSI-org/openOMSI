@@ -171,9 +171,6 @@ percentiles, every stage in milliseconds, CPU time per frame).
 > **Tip:** Stage times hold still between runs far better than frame times. Still take several
 > runs of each binary, on one machine, and compare the medians.
 
-`tools/mx_port/bench_wgpu_vs_mx.py` compares wgpu and mX builds offscreen (see
-[Porting the renderer to mX](MX_PORT.md)).
-
 ## Tests with the original install
 
 Tests that read the original OMSI 2 install are `#[ignore]`d, so CI shows them as ignored instead

@@ -117,6 +117,7 @@ fn cm_list() -> Result<Vec<String>> {
 impl Cm {
     /// Connects to the first CM that answers and says hello.
     pub fn connect() -> Result<Self> {
+        crate::ensure_content_downloads_enabled()?;
         let mut last = anyhow!("Steam listed no servers");
         for endpoint in cm_list()?.into_iter().take(6) {
             match Self::connect_to(&endpoint) {

@@ -35,7 +35,9 @@ struct SteamCard: View {
         Card("OMSI 2 from Steam", hint: "Your own copy, from your Steam account") {
             VStack(alignment: .leading, spacing: 14) {
                 if let st {
-                    if signingIn {
+                    if st.available != true {
+                        Notice(text: st.disabled_reason ?? String(localized: "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."), kind: .warn)
+                    } else if signingIn {
                         signIn(st)
                     } else if st.account == nil {
                         signedOut(st)
@@ -185,6 +187,11 @@ struct SteamCard: View {
         while !Task.isCancelled {
             if let s = await Self.off({ try Bridge.api(SteamStatus.self, "steam_status") }) {
                 st = s
+                if s.available != true {
+                    lib = nil
+                    libError = ""
+                    return
+                }
                 if s.account != nil, lib == nil, libError.isEmpty {
                     do {
                         let l = try await Self.offThrowing { try Bridge.api(SteamLibrary.self, "steam_library") }
@@ -240,6 +247,8 @@ struct SteamStatus: Decodable, Sendable {
         var rate: Double
     }
 
+    var available: Bool?
+    var disabled_reason: String?
     var account: String?
     var login: String
     var qr_url: String?
