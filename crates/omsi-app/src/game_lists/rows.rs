@@ -123,7 +123,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "passenger_weight_kg" => (8..=24).map(|n| n as f32 * 5.0).collect(),
         // (#4033: how far before the stop the approach announcement plays: 20 m .. 500 m)
         "announce_approach_m" => (2..=50).map(|n| n as f32 * 10.0).collect(),
-        "volume" => VOLUME.to_vec(),
+        "volume" => (0..=100).map(|v| v as f32 / 100.0).collect(),
         "led_glow" => (0..16).map(|v| v as f32).collect(),
         "night_brightness" => (0..=12).map(|v| v as f32 * 0.25).collect(),
         "fsr_sharpness" | "dlss_sharpness" => (0..=20).map(|v| v as f32 * 0.05).collect(),
@@ -134,9 +134,10 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "ui_scale" => (10..=40).map(|v| v as f32 * 0.05).collect(),
         "chat_size" => (5..=30).map(|v| v as f32 * 0.1).collect(),
         "ui_opacity" => (4..=20).map(|v| v as f32 * 0.05).collect(),
-        "voice_volume" | "voice_mic_gain" => (0..=40).map(|v| v as f32 * 0.05).collect(),
+        "voice_volume" => (0..=200).map(|v| v as f32 / 100.0).collect(),
+        "voice_mic_gain" => (0..=40).map(|v| v as f32 * 0.05).collect(),
         "vol_ai" | "vol_scenery" | "vol_traction" | "vol_ambient" | "radio_speaker"
-        | "radio_hiss" | "radio_dropouts" => (0..=20).map(|v| v as f32 * 0.05).collect(),
+        | "radio_hiss" | "radio_dropouts" => (0..=100).map(|v| v as f32 / 100.0).collect(),
         "wheel_range" => (6..=60).map(|v| v as f32 * 30.0).collect(),
         "cab_wheel_rotation" => std::iter::once(0.0)
             .chain((6..=60).map(|v| v as f32 * 30.0))
