@@ -66,6 +66,8 @@ pub(crate) struct TemporalTargets {
     pub(crate) motion_view: wgpu::TextureView,
     mask: wgpu::Texture,
     pub(crate) mask_view: wgpu::TextureView,
+    /// The late motion's group 2 over `mask_view` (`TemporalPipelines::glass_layout`).
+    pub(crate) late_glass_bg: Option<wgpu::BindGroup>,
     output_tex: wgpu::Texture,
     output_view: wgpu::TextureView,
     output_bg: wgpu::BindGroup,
@@ -466,6 +468,16 @@ impl Renderer {
         let output_view = output_tex.create_view(&Default::default());
         let color_raw_view = color.create_view(&Default::default());
         let color_bg = self.picture_group(&color_view);
+        let late_glass_bg = self.temporal_pipes.as_ref().map(|p| {
+            self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("temporal late motion glass"),
+                layout: &p.glass_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&mask_view),
+                }],
+            })
+        });
         let output_bg = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("temporal output"),
             layout: &self.scale.upscale_layout,
@@ -501,6 +513,7 @@ impl Renderer {
             motion_view,
             mask,
             mask_view,
+            late_glass_bg,
             output_tex,
             output_view,
             output_bg,
