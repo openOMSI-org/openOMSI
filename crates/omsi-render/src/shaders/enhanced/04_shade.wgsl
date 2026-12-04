@@ -2,7 +2,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     *night_glow = 0.0;
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
-    if (material.emissive.w > 1.5) {
+    if (RICH && material.emissive.w > 1.5) {
         // a pane's film of water: drops laid out on the glass, each a lens that mirrors the
         // sky probe and shows the street upside down through itself, and the haze of the wet
         // glass between them (07_glass.wgsl `glass_film`)
@@ -15,7 +15,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         duv = in.uv * material.extra.z;
     }
     // a height map (in the PBR set's ORM alpha, `foo_height`): parallax occlusion mapping
-    if (material.pbr.x > 3.5 && !terrain) {
+    if (RICH && material.pbr.x > 3.5 && !terrain) {
         duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
     }
     // (without the [texcoordtransX/Y] offset: the transmap, night map and light map stay
@@ -167,7 +167,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
                 let bent = textureSampleGrad(t_diffuse, s_diffuse, mirror_bend(duv, drop_duv, drop_dw, drops), drop_duv[0], drop_duv[1]).rgb * material.color.rgb;
                 t = mix(t, bent * (1.0 - 0.45 * drops.rim), drops.cover);
             }
-            if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+            if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
                 dirt_wet = 0.0;
                 let _dirt = road_dirt(in.world, safe_normal(in.normal), false);
                 if (dirt_wet > 0.0) {
@@ -223,7 +223,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // depth, its letters a `\S:n` transparency map: the EMT Citaro's Krueger matrix
     // (Mallorca) was taken for glass, which gives no light of its own, and its letters stayed
     // grey at night while its light map lit them in Vanilla+ (#2927).
-    let glass = !terrain && mode > 1.5 && (material.bump.z > 0.5 || material.emissive.w > 0.5) &&
+    let glass = RICH && !terrain && mode > 1.5 && (material.bump.z > 0.5 || material.emissive.w > 0.5) &&
         (has_env || material.params.z > 0.5 || material.emissive.w > 0.5) && material.flags.x < 0.5;
     // An envmap on opaque vehicle paint is legacy material data, not a request to make
     // the whole body behave like glass. Keep the diffuse/sun response, but use the
@@ -417,7 +417,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let hy = relief_luma(textureSampleBias(t_diffuse, s_diffuse, duv + vec2<f32>(0.0, texel.y), camera.lod.x).rgb);
         n = image_normal(n, in.world, duv, h, hx, hy, 2.5);
     }
-    if (material.pbr.y + material.pbr.z + material.pbr.w > 0.5 && !terrain) {
+    if (RICH && material.pbr.y + material.pbr.z + material.pbr.w > 0.5 && !terrain) {
         let orm = textureSampleBias(t_pbr_orm, s_diffuse, duv, camera.lod.x).rgb;
         if (material.pbr.y > 0.5) {
             pbr_ao = orm.r;
@@ -433,7 +433,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // The PBR factors (openOMSI `[matl_metallic]`, `[matl_roughness]`,
     // `[matl_occlusion_strength]`; `PbrFactors`), as glTF takes them: with a map the map
     // times the factor, without one the factor itself, in place of the guesses above.
-    if (material.base_color.w > 1.5 && !terrain) {
+    if (RICH && material.base_color.w > 1.5 && !terrain) {
         if (pbr_set(16u)) {
             pbr_ao = mix(1.0, pbr_ao, material.pbr_factor.w);
         }
@@ -576,7 +576,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // the road dirt on a vehicle's outside (#1386, `road_dirt`): over the paint and the glass,
     // matt where dry, glossy while wet; a pane dirtied loses its view through it
     // (not on a slot marked `[matl_nodirt]`: material.params2.w's bit 32)
-    if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
         dirt_wet = 0.0;
         let dirt = road_dirt(in.world, n, glass);
         if (dirt.a > 0.0) {

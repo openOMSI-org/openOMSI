@@ -605,5 +605,5 @@ fn parallax_uv(uv: vec2<f32>, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec2<
 
 // The PBR set's normal map flag without the height map's mark (see omsi_texture::pbr).
 fn pbr_normal_flag() -> f32 {
-    return select(material.pbr.x, material.pbr.x - 4.0, material.pbr.x > 3.5);
+    return select(0.0, select(material.pbr.x, material.pbr.x - 4.0, material.pbr.x > 3.5), RICH);
 }

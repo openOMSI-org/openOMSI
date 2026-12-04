@@ -608,11 +608,13 @@ pub(crate) struct ViewCulling {
 
 impl MaterialUniform {
     /// Whether the shader's PBR or glass code reads anything of it: a PBR map flag or factor
-    /// bit, a pane (`emissive.w`) or a snow pane (`wipe_bounds.w`).
+    /// bit, a pane (`emissive.w`, or a blended named window: the enhanced shader's `glass`)
+    /// or a snow pane (`wipe_bounds.w`).
     pub(crate) fn is_rich(&self) -> bool {
         self.pbr.iter().any(|&f| f != 0.0)
             || self.base_color[3] != 0.0
             || self.emissive[3] > 0.5
+            || (self.params[0] > 1.5 && self.bump[2] > 0.5)
             || self.wipe_bounds[3] < 0.0
     }
 }

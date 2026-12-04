@@ -335,13 +335,13 @@ struct MaterialParams {
 
 // Whether the material's commands set the PBR factor of bit `b` (see `base_color.w`).
 fn pbr_set(b: u32) -> bool {
-    return (u32(material.base_color.w + 0.5) & b) != 0u;
+    return RICH && (u32(material.base_color.w + 0.5) & b) != 0u;
 }
 
 // Whether a PBR map or factor says how the material reflects (its roughness or metalness):
 // it mirrors the probe as an envmapped one does.
 fn pbr_reflective() -> bool {
-    return material.pbr.z > 0.5 || material.pbr.w > 0.5 || pbr_set(6u);
+    return RICH && (material.pbr.z > 0.5 || material.pbr.w > 0.5 || pbr_set(6u));
 }
 @group(1) @binding(2) var<uniform> material: MaterialParams;
 @group(1) @binding(3) var t_trans: texture_2d<f32>;
