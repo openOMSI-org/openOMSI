@@ -1181,8 +1181,17 @@ mod ai_plate_tests {
         let mut host = omsi_sim::VehicleHost::new(Default::default());
         host.initial_number = number;
         host.initial_ident = ident;
-        let v = omsi_sim::VehicleInstance::new(ty, host);
+        let v = omsi_sim::VehicleInstance::new(ty.clone(), host);
         assert_eq!(v.str_var("plate_shown"), "GRZ LI 14");
+        // A blank line of registrations.txt is an empty plate, not the player's one (#1751).
+        let (number, ident) = ai_identity(&ty, 7, |_| Some(String::new()), None);
+        assert_eq!(number, None);
+        assert_eq!(ident.as_deref(), Some(""));
+        let mut host = omsi_sim::VehicleHost::new(Default::default());
+        host.initial_number = number;
+        host.initial_ident = ident;
+        let v = omsi_sim::VehicleInstance::new(ty, host);
+        assert_eq!(v.str_var("plate_shown"), "");
     }
 }
 
