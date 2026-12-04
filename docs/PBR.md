@@ -43,6 +43,23 @@ suffix, as Substance, Blender, Materialize and similar tools export them.
 > mods already use single letters for other purposes (`_n` is often a night map), so a single
 > letter is never taken as a PBR map.
 
+## Ground, splines and crossings
+
+The same suffix table works on a spline's or a crossing's ground texture. For example, put
+`asphalt_nn.png` beside `asphalt.bmp` to give the road its own normal map. On terrain the map is
+read by the **Enhanced** and **Enhanced+** renderers just as on a bus: the green channel follows
+the suffix's convention (Direct3D green down, OpenGL green up), and a map whose green looks wrong
+can be renamed with `_gl` to invert it. A supplied normal or bump map always wins over generated relief.
+
+With the **Ground bump from texture** graphics option (`ground_bump`, off by default) an Enhanced
+renderer also gives the map's **terrain** that has **no** normal or bump map fine relief from the
+diffuse texture's own luminance: grit in soil and pale blades in grass become small slopes in the
+surface normal, so a low sun or a headlight picks them out. The slopes are taken one texel apart in
+the tiled picture and are clamped, so a hard-edged texture cannot tip the ground over. There is no
+extra file for a map maker to supply for this path. A uniform picture has no gradient and keeps its
+flat normal, and the classic renderers keep the original flat ground. This generated relief applies
+only to terrain; road splines and crossings need a supplied normal map to get the same detail.
+
 ### Size and memory
 
 - PBR maps are kept at up to 4096 pixels per side.

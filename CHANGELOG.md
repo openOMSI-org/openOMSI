@@ -68,6 +68,10 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
+  is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
+  plate empty, as in OMSI
+  ([#1751](https://github.com/openOMSI-org/openOMSI/issues/1751)).
 - **The camera keeps its angle and zoom when the driver gets back into the bus**: sitting down
   no longer resets the head to straight ahead after getting up, so a cab adjusted with the
   mouse stays as the player left it

@@ -47,6 +47,9 @@ struct Camera {
     lod: vec4<f32>,           // x mip bias, y ground-prepass flag, z road sunlight glare, w air temperature (degC)
     // the classic picture's headlight (`CameraUniform::spot`, see `classic_spot`)
     spot: array<vec4<f32>, 4>,
+    // x: the `ground_bump` graphics option - fine relief from the surface texture where no
+    // normal map is supplied (Enhanced only)
+    ground: vec4<f32>,
 };
 
 // 1 when the point lies inside the player's vehicle (its [boundingbox], shrunk a little so

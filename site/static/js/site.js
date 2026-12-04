@@ -7,17 +7,97 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-  // ---- theme: system -> light -> dark
+  // ---- theme: light or dark. Until the visitor picks one the system's choice is used.
+  const sysDark = matchMedia("(prefers-color-scheme: dark)");
+  const showTheme = () => {
+    const eff = root.dataset.theme || (sysDark.matches ? "dark" : "light");
+    $$("[data-theme-set]").forEach((b) => {
+      b.setAttribute("aria-pressed", String(b.dataset.themeSet === eff));
+      if (root.dataset.theme === b.dataset.themeSet) b.title = "Click again to follow your system's theme"; else b.removeAttribute("title");
+    });
+  };
   const setTheme = (t) => {
     if (t) root.dataset.theme = t; else delete root.dataset.theme;
     try { if (t) localStorage.setItem("theme", t); else localStorage.removeItem("theme"); } catch {}
-    $$("[data-theme-set]").forEach((b) => b.setAttribute("aria-pressed", String((b.dataset.themeSet || "") === (t || ""))));
-    const names = { "": "system", light: "light", dark: "dark" };
-    $$("[data-theme-cycle]").forEach((b) => { b.title = `Colour theme: ${names[t || ""]}`; b.setAttribute("aria-label", b.title); });
+    showTheme();
   };
-  $$("[data-theme-set]").forEach((b) => b.addEventListener("click", () => setTheme(b.dataset.themeSet)));
-  $$("[data-theme-cycle]").forEach((b) => b.addEventListener("click", () => setTheme({ "": "light", light: "dark", dark: "" }[root.dataset.theme || ""])));
-  setTheme(root.dataset.theme || "");
+  // clicking the theme that was picked before once more forgets the choice: the system decides again
+  $$("[data-theme-set]").forEach((b) => b.addEventListener("click", () => setTheme(root.dataset.theme === b.dataset.themeSet ? "" : b.dataset.themeSet)));
+  sysDark.addEventListener("change", showTheme);
+  showTheme();
+
+  // ---- the appearance menu in the top bar: theme, and the seasonal look with its snow
+  const apBtn = $("[data-appearance-open]"), apPop = $("#appearance");
+  if (apBtn && apPop) {
+    const isOpen = () => apPop.classList.contains("open");
+    const setOpen = (open) => {
+      apPop.classList.toggle("open", open);
+      apBtn.setAttribute("aria-expanded", String(open));
+    };
+    apBtn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!isOpen()); });
+    document.addEventListener("click", (e) => { if (isOpen() && !apPop.contains(e.target)) setOpen(false); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); apBtn.focus(); } });
+    const season = $("[data-season-toggle]", apPop);
+    const end = Date.parse(root.dataset.seasonEnd || "");
+    if (season && end && Date.now() >= end) {
+      // the season is over: its switches leave the menu
+      $$(".ap-sep, .ap-switch", apPop).forEach((el) => { el.hidden = true; });
+    } else if (season) {
+      // "available for another N days and N hours", fresh every time the tip is shown
+      const left = $("[data-season-left]", apPop);
+      const until = new Date(end).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
+      const count = () => {
+        const ms = end - Date.now();
+        if (!left || !(ms > 0)) return;
+        const tm = Math.ceil(ms / 6e4), d = Math.floor(tm / 1440), h = Math.floor((tm % 1440) / 60), m = tm % 60;
+        const p = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+        const rest = d ? (h ? `${p(d, "day")} and ${p(h, "hour")}` : p(d, "day")) : h ? (m ? `${p(h, "hour")} and ${p(m, "minute")}` : p(h, "hour")) : p(m, "minute");
+        left.textContent = `Here until ${until}. Available for another ${rest}.`;
+      };
+      count();
+      $$(".ap-help", apPop).forEach((el) => { el.addEventListener("pointerenter", count); el.addEventListener("focusin", count); });
+      const name = season.dataset.seasonName;
+      season.checked = root.dataset.season === name;
+      season.addEventListener("change", () => {
+        if (season.checked) root.dataset.season = name; else delete root.dataset.season;
+        try { localStorage.setItem("season-v2", season.checked ? "on" : "off"); } catch {}
+        document.dispatchEvent(new CustomEvent("season", { detail: season.checked }));
+      });
+    }
+  }
+
+  // ---- the browser bar takes the page's colour, with or without the seasonal look
+  const barColour = () => $$('meta[name="theme-color"][data-base]').forEach((m) => {
+    m.content = "season" in root.dataset ? m.dataset.seasonColor : m.dataset.base;
+  });
+  barColour();
+  document.addEventListener("season", barColour);
+
+  // ---- the seasonal look ends at SEASON_END (UTC) on the dot, also on a page that is already open.
+  // Timers can be late (sleep, a tab in the background), so the time is checked again whenever the
+  // page comes back, and the last wait is never longer than a minute.
+  const seasonEnd = Date.parse(root.dataset.seasonEnd || "");
+  if (seasonEnd && Date.now() < seasonEnd) {
+    let timer = 0, over = false;
+    const expire = () => {
+      if (over) return;
+      over = true;
+      clearTimeout(timer);
+      const was = "season" in root.dataset;
+      delete root.dataset.season;
+      $$(".ap-sep, .ap-switch").forEach((el) => { el.hidden = true; });
+      if (was) document.dispatchEvent(new CustomEvent("season", { detail: false }));
+    };
+    const check = () => {
+      clearTimeout(timer);
+      const ms = seasonEnd - Date.now();
+      if (ms <= 0) expire(); else timer = setTimeout(check, Math.min(ms, 6e4));
+    };
+    check();
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); });
+    addEventListener("focus", check);
+    addEventListener("pageshow", check);
+  }
 
   // ---- the site menu on a phone
   const menuBtn = $("[data-menu-toggle]");
@@ -43,6 +123,35 @@
     toggle.addEventListener("click", () => setNav(!document.body.classList.contains("nav-open")));
     $$("[data-nav-close]").forEach((b) => b.addEventListener("click", () => setNav(false)));
     addEventListener("keydown", (e) => { if (e.key === "Escape") setNav(false); });
+  }
+
+  // ---- docs menu: filter the pages by title
+  const navFilter = $("[data-nav-filter]");
+  if (navFilter) {
+    navFilter.parentElement.hidden = false;
+    const groups = $$("#docs-nav .nav-group");
+    const wasOpen = groups.map((g) => g.open);
+    const none = $("#docs-nav .nav-none");
+    navFilter.addEventListener("input", () => {
+      const q = navFilter.value.trim().toLowerCase();
+      let any = false;
+      groups.forEach((g, i) => {
+        let hits = 0;
+        for (const li of $$(":scope > ul > li", g)) {
+          const hit = !q || li.textContent.toLowerCase().includes(q) || $("summary", g).textContent.toLowerCase().includes(q);
+          li.hidden = !hit;
+          if (hit) hits++;
+        }
+        g.hidden = q && !hits;
+        g.open = q ? hits > 0 : wasOpen[i];
+        if (hits) any = true;
+      });
+      if (none) none.hidden = any;
+    });
+    navFilter.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { const a = $("#docs-nav .nav-group:not([hidden]) li:not([hidden]) a"); if (a) location.href = a.href; }
+      if (e.key === "Escape" && navFilter.value) { e.stopPropagation(); navFilter.value = ""; navFilter.dispatchEvent(new Event("input")); }
+    });
   }
 
   // ---- copy buttons on code
@@ -109,6 +218,13 @@
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
     if ((e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); open(); }
   });
+  const SUGGEST = `<div class="sr-group">Popular pages</div>${[
+    ["Getting started", "docs/getting-started/", "Install openOMSI and drive your first bus"],
+    ["Driving", "docs/driving/", "Keys, cameras, doors, tickets"],
+    ["Mods", "docs/mods/", "Install mods and archives"],
+    ["Playing together", "docs/multiplayer/", "Host or join a session"],
+    ["Troubleshooting", "docs/troubleshooting/", "Slow frames, crashes, logs"],
+  ].map(([t, h, d]) => `<a class="sr" href="${base}${h}"><b>${t}</b><p>${d}</p></a>`).join("")}`;
   function load() {
     if (!loading) {
       loading = fetch(`${base}assets/search-index.json`).then((r) => r.json()).then((rows) => {
@@ -157,7 +273,7 @@
     return (from ? "…" : "") + r.text.slice(from, from + 150) + "…";
   }
   function draw(list, terms = []) {
-    if (!input.value.trim()) { box.innerHTML = `<div class="sr-empty">${index ? `Search ${index.length} sections of the documentation.` : "Loading the index…"}</div>`; return; }
+    if (!input.value.trim()) { box.innerHTML = SUGGEST; shown = []; return; }
     if (!list.length) { box.innerHTML = `<div class="sr-empty">${index ? "Nothing found." : "Loading the index…"}</div>`; return; }
     box.innerHTML = list.map((r, i) => `<a class="sr" role="option" href="${base}${r.url.replace(/^\//, "")}" aria-selected="${i === sel}"><b>${hl(r.head || r.page || r.doc, terms)}</b><small>${esc([r.doc, r.page && r.head ? r.page : ""].filter(Boolean).join(" › "))}</small><p>${hl(snippet(r, terms), terms)}</p></a>`).join("");
   }
