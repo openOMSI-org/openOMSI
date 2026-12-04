@@ -124,6 +124,7 @@ pub(super) fn toggle_set_more(
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
             Some(("notes_tickets_right", bit))
+        }
         "hud_safe_area" => {
             app.settings.hud_safe_area = on;
             Some(("hud_safe_area", bit))
