@@ -526,6 +526,30 @@ mod tests {
         assert_eq!(g.at.unwrap().0, 0.0);
     }
 
+    /// With the hold off, the visible system cursor is the steering point: each report is taken
+    /// at once, with no warp to wait for (#1948).
+    #[test]
+    fn the_plain_cursor_steers_from_its_own_position_without_a_warp() {
+        let mut g = MouseGrab {
+            mode: Some(GrabMode::Plain),
+            ..Default::default()
+        };
+        assert_eq!(
+            g.cursor_at(1200.0, 300.0, (800.0, 450.0), SIZE),
+            CursorStep::Moved { warp: false }
+        );
+        assert_eq!(g.at, Some((1200.0, 300.0)));
+        assert_eq!(g.last, Some((1200.0, 300.0)));
+        assert!(!g.warp_pending);
+        // even when the cursor stands outside the central quarter: no recentring
+        assert_eq!(
+            g.cursor_at(20.0, 880.0, (1200.0, 300.0), SIZE),
+            CursorStep::Moved { warp: false }
+        );
+        assert_eq!(g.at, Some((20.0, 880.0)));
+        assert!(!g.warp_pending);
+    }
+
     /// A tablet's pen reports where it stands, wherever the window puts the cursor: after a
     /// few reports that never come back to the middle the steering follows the pen (#1945).
     #[test]
