@@ -115,6 +115,9 @@ impl World {
             let dirs = self.texture_dirs(&self.root, &st.dir);
             for t in &st.def.textures {
                 push(&t.file, &dirs, &mut names);
+                if !is_null_texture(&t.file) {
+                    push(&night_texture_name(&t.file), &dirs, &mut names);
+                }
             }
         }
         for (ot, tex, ..) in &p.trees {

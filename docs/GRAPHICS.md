@@ -178,6 +178,10 @@ turns it off when the graphics card is the limit.
 - **Traffic headlight brightness** (`traffic_headlights`, 0–200 %): other vehicles' headlamp
   glow and beams on the road, in every mode. Your bus and street lamps are not changed.
 - **Night brightness** (`night_brightness`): lifts the night in Enhanced.
+- **Nightmap glow** (`nightmap_glow`, Off to 4): soft glow and blur around surfaces lit by a
+  night map in the main view of Enhanced, like an exterior display, but not a light map or an
+  LED panel's own glow. Off by default; mirrors, photos, off-screen pictures and headset eyes
+  keep their original look.
 - **LED glow** (`led_glow`, 0–15): how bright an LED destination matrix's dots burn, with a halo.
 - **LED mip strength** (`led_mips`, 0–4): how sharp an LED matrix stays. 0 gives the sharpest
   dots and the worst shimmer; 4 is calm; 1.3 keeps the dots a couple of pixels across.
