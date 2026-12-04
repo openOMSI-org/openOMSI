@@ -1946,41 +1946,13 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::Streets => show_street(app, arg),
         ListKind::Numbers => {
-            run_number(app, arg);
+            plates::run_number(app, arg);
             None
         }
         ListKind::Plates => {
-            run_plate(app, action);
+            plates::run_plate(app, action);
             None
         }
-    }
-}
-
-fn run_number(app: &mut App, arg: &str) {
-    let Some((n, reg)) = arg.split_once('\u{1}') else {
-        return;
-    };
-    let Some(p) = app.player.as_mut() else {
-        return;
-    };
-    if reg.is_empty() {
-        if !n.is_empty() {
-            if let Some(i) = p.vehicle.ty.program.str_var("number") {
-                p.vehicle.state.str_vars[i as usize] = n.to_string();
-            }
-        }
-    } else {
-        set_identity_to_player_vehicle(p, n, Some(reg));
-    }
-    app.service_msg = Some((
-        omsi_ui::i18n::tr_fill("Fleet number {n}", &[("{n}", &n)]),
-        3.0,
-    ));
-}
-
-fn run_plate(app: &mut App, action: &str) {
-    if let (Some(reg), Some(p)) = (action.strip_prefix("plate\u{1}"), app.player.as_mut()) {
-        set_identity_to_player_vehicle(p, "", Some(reg));
     }
 }
 
