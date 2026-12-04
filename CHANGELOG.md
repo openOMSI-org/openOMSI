@@ -18,6 +18,10 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
+  high beams on while its key or button is down and restores the previous state on release,
+  without taking `F` or the player's `Alt+F` flashlight
+  ([#2184](https://github.com/openOMSI-org/openOMSI/issues/2184)).
 - **Opt-in rain reflections for pathless roads and painted asphalt**: `[wet]` in a `.sli` or a texture sidecar gives a sealed surface the same wet sheen and puddles as a pathed road; a paint layer's brush mask weights the film where it opted in, while existing `[moisture]` paint keeps its former film and soil, grass and gravel stay matte
   ([#4323](https://github.com/openOMSI-org/openOMSI/issues/4323)).
 - **Realistic damage**: a vehicle that runs into something now crumples round the blow
@@ -34,6 +38,10 @@ describe historical releases and do not apply to current builds.
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **Ultrawide window sizes are offered**: 3440 x 1440 (21:9) and 5120 x 1440 (32:9) join the
+  Display settings. The 3D view keeps the window's own aspect and the HUD stays edge to edge,
+  as in OMSI 2; the new desktop-only `hud_safe_area` option centres it in a 16:9 area
+  ([#3322](https://github.com/openOMSI-org/openOMSI/issues/3322)).
 - **An optional Inno Setup build for Windows**: maintainers can now make the per-user installer
   with Inno Setup as well as NSIS, from the same release folder and without extra binary assets;
   it creates the Start menu and desktop shortcuts, updates an older install in place, and leaves

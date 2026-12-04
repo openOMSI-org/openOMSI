@@ -1,4 +1,5 @@
-fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bool, eye: vec3<f32>) -> vec4<f32> {
+fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow: ptr<function, f32>, capture: bool, eye: vec3<f32>) -> vec4<f32> {
+    *night_glow = 0.0;
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
     if (material.emissive.w > 1.5) {
@@ -1019,7 +1020,15 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
             // (a window lit from inside shows some 80 cd/mÂ² - a room's 300 lux off its
             // walls and through a curtain - an illuminated sign more: over the dark street
             // round it, a little over the screen's white, so that it keeps its colour)
-            emit = emit + nm * select(min(enh.exposure.z * 3.6, 1.2), mix(max(enh.exposure.z * 2.0, 0.8), 0.8, near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz) * (1.0 - outside)), switched);
+            let lit = select(min(enh.exposure.z * 3.6, 1.2), mix(max(enh.exposure.z * 2.0, 0.8), 0.8, near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz) * (1.0 - outside)), switched);
+            emit = emit + nm * lit;
+            // A night map lights a surface (a window, a sign), not an ordinary light map: mark
+            // it for `post.wgsl`'s separate glow in the mask's g (0.50..0.89, the band the
+            // screens', LEDs' and puddles' codes leave free), with the brightness kept for the
+            // post pass to read back. It reads the marker only for the window's own view.
+            if (material.flags.x < 0.5 && !glass) {
+                *night_glow = clamp(dot(nm, vec3<f32>(0.299, 0.587, 0.114)) * lit * 1.5, 0.0, 1.0);
+            }
         }
     }
     if (material.params2.x > 0.5 && !terrain && !glass) {

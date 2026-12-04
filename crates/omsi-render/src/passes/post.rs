@@ -83,7 +83,14 @@ impl Renderer {
                     [0.0, 0.0, 0.0, contrast]
                 }
             },
-            e: [shortfall_gain, 0.0, 0.0, 0.0],
+            // y: the nightmap glow is only on the window's own view. A mirror, an off-screen
+            // picture, a photo and a headset eye keep the old picture even with the setting on.
+            e: [
+                shortfall_gain,
+                if f.main_view { self.nightmap_glow } else { 0.0 },
+                0.0,
+                0.0,
+            ],
             f: grade[0],
             g: grade[1],
             h: grade[2],

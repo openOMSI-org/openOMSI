@@ -151,19 +151,18 @@ impl Renderer {
             exclude_texture,
             projection,
             second_eye,
+            main_view,
         } = a;
         // render origin: the camera position rounded to 100 m, kept while the camera stays near it
         if (camera.position - scene.render_origin).abs().max_element() > 200.0 {
             self.set_render_origin(scene, (camera.position / 100.0).floor() * 100.0);
         }
         let ro = scene.render_origin;
-        // The window's 3D picture may be drawn smaller and scaled up to it (render scale):
-        // from here on `width` and `height` are the size of the picture, `full_*` the
-        // window's (the HUD is drawn at that size). Mirrors keep their own size.
+        // The window's 3D picture may be drawn smaller (render scale): `width`/`height` are the
+        // picture's size, `full_*` the window's (HUD); mirrors keep their own size.
         let (full_w, full_h) = (width, height);
         // With temporal upscaling the window's picture (only it: no mirror, headset eye or
-        // texture) is drawn at the size the upscaler asks for, and the upscaler does what FXAA
-        // and the render scale would
+        // texture) is drawn at the upscaler's size; it does what FXAA and the render scale would
         let temporal_frame = with_overlays
             && projection.is_none()
             && self.temporal_window
@@ -432,6 +431,7 @@ impl Renderer {
             exclude_texture,
             projection,
             second_eye,
+            main_view,
             ro,
             full_w,
             temporal_frame,
