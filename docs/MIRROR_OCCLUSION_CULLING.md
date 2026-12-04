@@ -1,15 +1,17 @@
-# Mirror occlusion culling (experimental)
+# Mirror occlusion culling
 
-This draft tracks implementation; no runtime optimization is enabled yet.
+The desktop mirror scheduler now filters direct-view roots with bounded, asynchronous GPU occlusion queries. The main view's actual mirror meshes are queried against its completed depth buffer, with no colour/depth writes and no fragment discard. All queried surfaces using one texture must have zero samples. The existing frustum checks, refresh budgets and dependency ordering remain in place.
 
-## Integration
+Fixed cameras, HUD panels (including every-frame panels), forced `Only` updates and indirect mirror dependencies retain their existing behavior. VR, triple screens, OpenGL/ANGLE, Noop and temporal/spatial upscaling currently use the original scheduler. Unsupported/unknown or biased materials, non-diffuse mirror texture uses, overlays and late rain-film draws cannot supply a hidden proof. Visible wind-deformed foliage also disables proof generation because its depth changes without CPU transforms.
 
-- Preserve `mirror_in_view`, `mirror_draw_plan` and `mirror_turn_plan` in `crates/omsi-app/src/camera_util.rs`. Filter direct-view roots only; dependencies must still be drawn.
-- Identify actual mirror-sampling surfaces, not reflection camera positions. Aggregate visibility across all surfaces sharing a texture. Unknown geometry, transparent materials and unsupported query paths fail open.
-- Investigate wgpu occlusion queries against the main view's opaque depth, with conservative proxy geometry or actual mirror meshes. Use asynchronous bounded readback, never wait for the GPU on the render thread. Results are delayed and must not be treated as current-frame proof.
-- Invalidate stale results on camera/projection changes, vehicle or mirror changes, scene changes and resize; periodically refresh hidden mirrors and prioritize newly visible mirrors. Preserve fixed cameras, HUD panels, indirect reflection dependencies and existing VR/triple-screen behavior until all relevant views can be tested.
-- Keep existing refresh budgets and texture lifetime. No new settings or backend requirements.
+Queries, the two small readback buffers and the depth-only pipeline are created lazily; at most 64 draws and one readback are in flight. Results are accepted only for an identical scene revision, resource/material identities, camera/projection and viewport, within two frames and 100 ms. Every eighth frame forces a normal mirror refresh. Pending instance changes, moving/skinned geometry, changed texture coverage, replaced resources, resize and rebuilt renderers invalidate results. Failed, unavailable or stale results render normally. Native backends may spend CPU/GPU work on a query that produces no saving; no performance gain has been measured.
 
-## Validation
+This conservative first implementation benefits stable views only. Driving, active scene changes and complex content may keep the original update frequency. The renderer never waits for query completion in gameplay. Callers changing public instance fields or GPU handles directly must call `Scene::invalidate_mirror_visibility()`; renderer-managed mutations track this automatically. `Renderer::mirror_visibility_counts()` reports geometry query and direct-root skip counts.
 
-Test visible, partially visible, fully hidden, unknown, newly visible, shared-texture and indirect mirrors; fixed cameras, HUD, articulated buses, VR and triple-screen. Test unsupported backends and delayed readback. Compare mirror pictures, GPU frame time and CPU frame time on identical routes and camera poses. Do not claim gains without measurements.
+## Tests
+
+- Standard workspace tests cover delayed/stale results, duplicate/shared IDs, fixed/HUD roots and indirect dependencies.
+- The existing Release workflow's Windows test job runs `cargo test --locked -p omsi-render --test mirror_visibility -- --ignored --nocapture --test-threads=1` on native D3D12 WARP. It checks real geometry, query resolve/readback, complete/partial occlusion, shared-texture surfaces, camera/instance changes, disabled/unknown paths and unchanged output pixels. A fallback backend does not count as success.
+- The normal Release artifact `windows-x64` contains the game and launchers. Extract into a new folder, select the original OMSI 2 folder, map and bus. Compare mirrors from the same camera while stationary, then turn/move the camera and drive. Try interior/door mirrors, articulated buses, camera screens, Ctrl+M panels, every-frame and budgeted refresh, resize, VR/triple screens and ANGLE. Report the actual backend/mode and logs. No original OMSI assets are included.
+
+Physical map/mod compatibility, visual comparisons and performance measurements remain pending. WARP validates functionality, not GPU performance. No merge is performed by this work.

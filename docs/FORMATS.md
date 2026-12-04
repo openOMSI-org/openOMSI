@@ -532,6 +532,7 @@ asphalt.bmp
 | --- | --- |
 | `[length]` | Segment length |
 | `[texture]`, `[matl_alpha]` | A texture of the profile, and its alpha mode |
+| `[wet]` | The last texture is a sealed road surface: it keeps rain reflections even without a `[path]` (openOMSI) |
 | `[scaleTexByLength]`, `[patchwork_chain]` | Texture mapping |
 | `[heightprofile]` | Height profile the wheels may stand on |
 | `[profile]`, `[profilepnt] x z u v` | Cross-section points (extruded as they are) |
@@ -1056,7 +1057,7 @@ A `[mesh]` may also name a **glTF 2.0** (`.gltf` with its `.bin`, or `.glb`), **
 ASCII) or **Wavefront OBJ** (with its `.mtl`) file. These are right-handed with y up; openOMSI
 turns z round, so a model built in Blender with the front along +y comes in facing the way it
 faced in the modeller. glTF and FBX bring their colour textures (as files or packed), skins and
-morph targets; OBJ brings `Kd`, `d`/`Tr` and `map_Kd`. See [Tutorial 5: your own models](MAPPER_MODELS.md).
+morph targets; OBJ brings `Kd`, `d`/`Tr` and `map_Kd`.
 
 ## Scripts (.osc)
 
@@ -1207,6 +1208,7 @@ are in [PBR materials](PBR.md).
 | --- | --- |
 | `[terrainmapping]` | Map the texture in world coordinates |
 | `[moisture]` | The surface darkens when it rains |
+| `[wet]` | The surface holds a rain film without `[moisture]`, even with no `[path]` or when painted on the terrain (openOMSI); a painted layer's brush mask weights that film, while `[moisture]` paint keeps its old one; soil, grass and gravel still soak it up |
 | `[puddles]` | The surface collects puddles |
 | `[surface] n` | Material: 0 asphalt, 1 concrete, 2 cobblestone, 3 dirt, 4 grass, 5 gravel, 6 snow, 7 deep snow. Scripts read it as `Axle_SurfaceID_` |
 

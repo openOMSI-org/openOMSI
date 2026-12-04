@@ -152,7 +152,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "temp" => app.session.weather.as_ref()?.temp.0,
         "wind_speed" => app.session.weather.as_ref()?.wind.1,
         "wind_dir" => app.session.weather.as_ref()?.wind.0.rem_euclid(360.0),
-        _ => return None,
+        _ => return environment::option_now_more(app, verb),
     })
 }
 
@@ -764,7 +764,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "voice_enabled" => s.voice_enabled,
         "voice_all_off" => s.voice_all_off,
         "voice_talker_list" => s.voice_talker_list,
-        _ => return None,
+        _ => return environment::toggle_now_more(app, id),
     })
 }
 
@@ -1407,7 +1407,7 @@ fn toggle_set_graphics_and_controls(
             app.settings.voice_talker_list = on;
             Some(("voice_talker_list", bit))
         }
-        _ => None,
+        _ => environment::toggle_set_more(app, id, on, bit),
     }
 }
 

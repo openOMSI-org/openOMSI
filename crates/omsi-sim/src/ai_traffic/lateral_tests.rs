@@ -337,6 +337,78 @@ fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
 }
 
 #[test]
+fn a_car_moves_over_at_once_to_let_the_players_bus_out_of_its_bay() {
+    // two lanes north, the car on the right one coming up behind a bus standing in a bay
+    // on its right. The bus indicates left; the car takes the free lane beside it rather
+    // than waiting for the bus to pull out in front of it.
+    let f = Fixture::new();
+    let lanes = vec![street(-3.5, 0.0, 0.0, 600.0), street(0.0, 0.0, 0.0, 600.0)];
+    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    t.yield_out_lane_change = true;
+    let id = add_car(&mut t, &f, 1, 60.0, 0x606, Some(5.0));
+    // (a car driving along, not one just put on the road: those keep their lane for 5 s)
+    car_mut(&mut t, id).state.change_cooldown = 0.0;
+    let bus: PlayerBox = (DVec3::new(1.2, 95.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+    t.player_blinker = 1; // left, out of the bay on the right
+    t.tick(DT, Some(bus));
+
+    let c = car(&t, id).expect("still on the road");
+    let change = c.state.change.expect("the car changes lane for the bus");
+    assert_eq!(change.to, 0, "it moves into the free lane on its left");
+    assert!(
+        change.bypass,
+        "it is a short move, like going round an obstacle"
+    );
+    assert_eq!(c.sideways.why, "bypass");
+}
+
+#[test]
+fn a_car_stops_to_let_the_players_bus_out_by_default() {
+    // without `OMSI_AI_YIELD_OUT_CHANGE` the old behaviour stays: the car brakes for the
+    // signalling bus instead of leaving its lane to get past it
+    let f = Fixture::new();
+    let lanes = vec![street(-3.5, 0.0, 0.0, 600.0), street(0.0, 0.0, 0.0, 600.0)];
+    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    t.yield_out_lane_change = false;
+    let id = add_car(&mut t, &f, 1, 60.0, 0x606, Some(5.0));
+    // (a car driving along, not one just put on the road: those keep their lane for 5 s)
+    car_mut(&mut t, id).state.change_cooldown = 0.0;
+    let bus: PlayerBox = (DVec3::new(1.2, 95.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+    t.player_blinker = 1;
+    t.tick(DT, Some(bus));
+
+    let c = car(&t, id).expect("still on the road");
+    assert!(
+        c.state.change.is_none(),
+        "the default is to stop and let the bus out"
+    );
+    // (`AiCar::held`: a stop point holds it back this frame; `state.held` would mean it
+    // already stands, which a car still 26 m off at 5 m/s cannot after one tick)
+    assert!(c.held, "it is held back for the bus");
+}
+
+#[test]
+fn an_early_yield_out_move_is_not_a_bypass_of_the_car_in_front() {
+    // the bus signals 35 m ahead, but a moving car nearer than it is the lead: with the switch
+    // on, the car must not use that car's gap to decide to change lanes
+    let f = Fixture::new();
+    let lanes = vec![street(-3.5, 0.0, 0.0, 600.0), street(0.0, 0.0, 0.0, 600.0)];
+    let mut t = traffic(&f, net_of(lanes, &[(0, 1)]));
+    t.yield_out_lane_change = true;
+    let me = add_car(&mut t, &f, 1, 60.0, 0x606, Some(5.0));
+    add_car(&mut t, &f, 1, 82.0, 0x707, Some(8.0));
+    let bus: PlayerBox = (DVec3::new(1.75, 95.0, 0.0), 0.0, 6.0, 1.25, 0.0);
+    t.player_blinker = 1;
+    t.tick(DT, Some(bus));
+
+    let c = car(&t, me).expect("still on the road");
+    assert!(
+        c.state.change.is_none(),
+        "the gap to the moving car ahead is not a reason to move over"
+    );
+}
+
+#[test]
 fn a_car_overtakes_on_a_road_built_of_short_pieces() {
     // two lanes north made of 40 m spline pieces: the move carries on across the joints,
     // so a car stuck behind a slow one closes up and goes past it (held to the end of each

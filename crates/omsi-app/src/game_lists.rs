@@ -599,6 +599,9 @@ impl App {
         let Some((game, index)) = self.menus.key_capture else {
             return;
         };
+        if shortcuts::capture(self, scan, chord, index) {
+            return;
+        }
         let mut cfg = keyboard_cfg(self);
         let list = if game {
             &mut cfg.game
@@ -692,7 +695,11 @@ fn keyboard_pages(app: &App) -> Vec<Page> {
             ));
         }
     }
-    vec![("Driving and bus", vehicle), ("Game and camera", game)]
+    vec![
+        ("Driving and bus", vehicle),
+        ("Game and camera", game),
+        ("App shortcuts", shortcuts::page(app)),
+    ]
 }
 
 pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
@@ -770,7 +777,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
             ];
         }
         ListKind::Keyboard(tab) => {
-            return keyboard_pages(app).swap_remove((*tab).min(1)).1;
+            return keyboard_pages(app).swap_remove((*tab).min(2)).1;
         }
         ListKind::Events => {
             let names = crate::describe::names(&app.args.root, &app.settings.language);
@@ -1621,6 +1628,27 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                         app.start_icao_edit();
                     }
                 }
+                "ws_host_1_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(0) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(0);
+                    }
+                }
+                "ws_host_2_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(1) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(1);
+                    }
+                }
+                "ws_host_3_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(2) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(2);
+                    }
+                }
                 "time_edit" | "clock_ontime" | "clock_set" | "clock_shift" if step => {
                     clock_lines::clock_action(app, verb, arg)
                 }
@@ -1703,12 +1731,12 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
         }
         ListKind::Keyboard(_) => {
-            if !matches!(mv, Move::Next) {
+            if !matches!(mv, Move::Next | Move::Dec) {
                 return Some(kind.clone());
             }
             match verb {
-                "key_events" => Some(ListKind::Events),
-                "keybind" => {
+                "key_events" if matches!(mv, Move::Next) => Some(ListKind::Events),
+                "keybind" if matches!(mv, Move::Next) => {
                     let mut p = arg.split_whitespace();
                     let game = p.next() == Some("g");
                     if let Some(index) = p.next().and_then(|n| n.parse::<usize>().ok()) {
@@ -1716,6 +1744,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                     }
                     Some(kind.clone())
                 }
+                _ if shortcuts::run(app, verb, arg, mv) => Some(kind.clone()),
                 _ => Some(kind.clone()),
             }
         }
@@ -1962,6 +1991,7 @@ mod options;
 pub(crate) mod place_names;
 mod rows;
 mod saves;
+mod shortcuts;
 mod streets;
 pub(crate) use dropdowns::*;
 pub(crate) use duty::*;

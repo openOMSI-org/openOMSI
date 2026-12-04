@@ -47,6 +47,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
                 "livery",
             ));
         }
+        if !server {
+            display.push(button(
+                "Setvars",
+                "Edit",
+                "Change this bus's variables - its equipment and options - and save named presets",
+                "setvars",
+            ));
+        }
         display.push((
             row(
                 "Custom fleet number",

@@ -77,7 +77,7 @@ impl Renderer {
     /// A vehicle part's roof height relative to the render origin, as its parameters
     /// carry it (see `instance_entries`).
     pub(crate) fn roof_code(i: &Instance, ro: DVec3) -> Option<f32> {
-        let roof = i.roof.filter(|_| !i.blob && !i.surface)?;
+        let roof = i.roof.filter(|_| i.vehicle_part())?;
         let z =
             (i.origin - ro).z as f32 + i.transform.transform_point3(Vec3::new(0.0, 0.0, roof)).z;
         // (the snow on the roof in the code's ten thousands: 1..41 for 0..1 where the roads'
@@ -89,6 +89,9 @@ impl Renderer {
     }
 
     pub fn prepare(&self, scene: &mut Scene) {
+        if scene.visibility_pending() {
+            scene.invalidate_mirror_visibility();
+        }
         Self::prepare_bounds(scene);
         scene.bind_groups.clear();
         let moved_z = std::mem::take(&mut scene.origin_moved_z);

@@ -435,7 +435,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
     // (not under snow: a snowy road took the rain's gloss and the snow on it shone like
     // plastic in every headlight)
     let dry_snow = 1.0 - clamp(enh.weather.y, 0.0, 1.0);
-    let wet_soaked = camera.shadow.w * material.params2.z * rain_reach * dry_snow;
+    // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
+    // brush mask laid down the road; `[moisture]` paint keeps its former whole film.
+    let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
+    let wet_soaked = camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow;
     // (the lanes' wheel tracks: water stands in them, and they dry first - `rut_water`)
     var ruts = vec2<f32>(0.0);
     if (wet_soaked > 0.0 && !terrain) {

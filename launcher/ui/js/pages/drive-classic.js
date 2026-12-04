@@ -14,6 +14,10 @@ import { NameDialog } from './depot.js';
 
 const STEPS = [['bus', 'Bus'], ['day', 'Day & weather'], ['duty', 'Map & duty']];
 
+/** The game left `laststn.osn` on this map: a duty is still in progress and starting a new one
+ * would lose it unless the player saved. Offer Continue first in that case (#3180). */
+export const continueIsPrimary = (situations) => (situations || []).some((x) => x.name === 'Last situation');
+
 export function ClassicDrive() {
   const s = useStore();
   const c = s.choice;
@@ -77,6 +81,7 @@ export function StartBar({ step, go }) {
   }, [armed]);
   const trip = tour && !c.free ? (pickedTrip() != null ? tour.trips.find((x) => x.index === pickedTrip()) : tour.trips[tripAt(tour, c.time * 60)]) : null;
   const joined = c.lan_mode === 'join';
+  const resumeFirst = !joined && continueIsPrimary(s.situations);
   const refusal = transportRefusal(m, v);
   const ready = m && v && (c.free || (line && tour)) && !noServerBus() && !refusal;
   const running = s.poll.instances?.length || 0;
@@ -129,16 +134,16 @@ export function StartBar({ step, go }) {
     </div>
     <div class="bar-actions">
       ${running > 0 && html`<a class="small" onClick=${() => set({ page: 'games' })}>${t('{n} game(s) running', { n: running })}</a>`}
-      <${Continue} go=${launch} busy=${busy} />
+      <${Continue} go=${launch} busy=${busy} primary=${resumeFirst} />
       ${next < STEPS.length && html`<${Button} big onClick=${() => go(STEPS[next][0])}>${t('Next:')} ${t(STEPS[next][1])}<${Icon} name="right" /></${Button}>`}
-      <${Button} kind="primary" big icon="play" disabled=${!ready || busy} onClick=${() => launch()}>
+      <${Button} kind=${resumeFirst ? '' : 'primary'} big icon="play" disabled=${!ready || busy} onClick=${() => launch()}>
         ${busy ? t('Starting…') : another ? t('Start another game') : joined ? t('Join and drive') : c.lan_mode === 'host' ? t('Host and drive') : c.free ? t('Start driving') : t('Start the duty')}
       </${Button}>
     </div>
   </div>${dialog}`;
 }
 
-function Continue({ go, busy }) {
+function Continue({ go, busy, primary }) {
   const s = useStore();
   const [open, setOpen] = useState(false);
   const [ask, dialog] = useConfirm();
@@ -175,7 +180,7 @@ function Continue({ go, busy }) {
     loadSituations();
   };
   return html`<div class="menu-box" ref=${box}>
-    <${Button} big icon="history" label="Continue" onClick=${() => setOpen(!open)} />
+    <${Button} big kind=${primary ? 'primary' : ''} icon="history" label="Continue" onClick=${() => setOpen(!open)} />
     ${open && html`<div class="menu up">
       ${s.situations.map((x) => html`<div class="menu-item" role="button" tabindex="0" aria-disabled=${busy} onClick=${() => !busy && (setOpen(false), go({ situation: x.file }))} onKeyDown=${(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && !busy && (e.preventDefault(), setOpen(false), go({ situation: x.file }))}>
         <${Icon} name="play" size=${16} />

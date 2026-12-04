@@ -69,6 +69,7 @@ impl ScheduleSim {
                             tour: tour.number.clone(),
                             mask,
                             spawned: false,
+                            one_off: false,
                             yesterday: false,
                         };
                         // (a trip after 24:00 runs in the early hours of the next day as
@@ -491,9 +492,14 @@ impl ScheduleSim {
         day_bits(&self.calendar, &c)
     }
 
-    /// Whether departure `i`'s tour runs on the current day.
+    /// Whether departure `i`'s tour runs on the current day. A one-off departure (a plugin's
+    /// `spawn_on_trip`) runs only while its bus is on the road: it is no daily service, so
+    /// the stop boards do not keep showing it after the bus is gone, or on the next days.
     pub(super) fn runs(&self, i: usize) -> bool {
         let d = &self.departures[i];
+        if d.one_off {
+            return self.car_departure.values().any(|&j| j == i);
+        }
         let bits = if d.yesterday {
             self.yesterday_bits
         } else {
@@ -585,7 +591,7 @@ impl ScheduleSim {
             }
             let mine = self.is_player_tour(i);
             let d = &mut self.departures[i];
-            if d.spawned && !mine {
+            if d.spawned && !d.one_off && !mine {
                 d.spawned = false;
                 n += 1;
             }

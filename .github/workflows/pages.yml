@@ -1,7 +1,7 @@
 # Builds the website (site/: a static generator, see site/README.md) from the documentation
 # (docs/*.md) and publishes it to GitHub Pages. It is rebuilt when a release is published or changed
-# (the site carries the releases and the issue list, read at build time) and every day (openMapper's
-# documents are read from its own repository).
+# (the site carries the releases and the issue list, read at build time) and every day to refresh
+# the release and issue snapshots.
 name: Website
 
 on:
@@ -39,6 +39,7 @@ jobs:
         run: |
           node --version
           npm ci --no-audit --no-fund
+          npm test
           node build.mjs --check
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5

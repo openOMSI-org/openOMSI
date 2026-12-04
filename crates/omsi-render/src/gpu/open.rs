@@ -1100,20 +1100,11 @@ impl Renderer {
             adapter: None,
             gpu_memory_seen: Default::default(),
             instant_exposure: false,
+            driving_motion_blur: 0.0,
             depth_readback: false,
             overlay_pipeline_1x,
             xr_ui_pipeline,
-            // (OMSI_RENDER_CLOCK=<s>: the animations' clock starts that far on - offscreen
-            // stills of moving things, the windy trees, at different moments)
-            started: std::time::Instant::now()
-                .checked_sub(std::time::Duration::from_secs_f64(
-                    omsi_cfg::flags::OMSI_RENDER_CLOCK
-                        .var()
-                        .and_then(|v| v.trim().parse::<f64>().ok())
-                        .filter(|s| s.is_finite() && *s >= 0.0)
-                        .unwrap_or(0.0),
-                ))
-                .unwrap_or_else(std::time::Instant::now),
+            started: render_clock_start(),
             tree_gust_drift: std::cell::Cell::new((glam::DVec2::ZERO, 0.0)),
             ao_sampler: ssao.sampler,
             ao_layout: ssao.layout,
@@ -1141,6 +1132,7 @@ impl Renderer {
             device,
             queue,
             adapter_name,
+            mirror_visibility: mirror_occlusion::Visibility::new(&scene),
             camera_layout: scene.camera_layout,
             material_layout: scene.material_layout,
             pass: passes.pass,
@@ -1253,4 +1245,18 @@ fn new_view_history() -> ViewHistory {
         object_sizes: Default::default(),
         object_sizes_scratch: Default::default(),
     }
+}
+
+/// When the animations' clock starts: now, or `OMSI_RENDER_CLOCK=<s>` that far back -
+/// offscreen stills of moving things, the windy trees, at different moments.
+fn render_clock_start() -> std::time::Instant {
+    std::time::Instant::now()
+        .checked_sub(std::time::Duration::from_secs_f64(
+            omsi_cfg::flags::OMSI_RENDER_CLOCK
+                .var()
+                .and_then(|v| v.trim().parse::<f64>().ok())
+                .filter(|s| s.is_finite() && *s >= 0.0)
+                .unwrap_or(0.0),
+        ))
+        .unwrap_or_else(std::time::Instant::now)
 }

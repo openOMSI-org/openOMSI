@@ -71,7 +71,6 @@ function header(pagePath = "/") {
   <nav class="site-menu" id="site-menu" aria-label="Site">
     ${NAV.map((n) => `<a href="${u(n.href)}"${pagePath.startsWith(n.match) ? ' aria-current="page"' : ""}>${n.label}</a>`).join("")}
     <a href="${u("docs/getting-started/")}">Getting started</a>
-    <a href="${u("docs/mapper/")}">openMapper</a>
     <a href="https://github.com/${REPO}">GitHub</a>
     <a href="${DISCORD}">Discord</a>
   </nav>
@@ -103,7 +102,6 @@ function footer() {
       <div>
         <h2>Family</h2>
         <ul>
-          <li><a href="${u("docs/mapper/")}">openMapper</a></li>
           <li><a href="https://github.com/openOMSI-org/openOMSI-Plugins">Plugin catalog</a></li>
           <li><a href="https://github.com/openOMSI-org/openOMSI-Development-Tools">Development Tools</a></li>
         </ul>

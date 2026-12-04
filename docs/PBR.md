@@ -164,7 +164,6 @@ filament
 - Export at the diffuse texture's resolution, or half of it.
 - Prefer one packed `_orm` file to three separate maps: one file is read instead of three.
 - Check the green channel of a normal map. If dents look like bumps, add or remove `_gl`.
-- To import a model with PBR materials, see [Importing models](MAPPER_MODELS.md).
 
 ## What the maps do
 

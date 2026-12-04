@@ -497,35 +497,7 @@ impl VehicleType {
                 let p = mesh_path(root, &dir, &model_dir, &md.file);
                 match omsi_o3d::load_mesh(&p) {
                     Ok(m) => {
-                        let skin: Vec<SkinBone> = if md.smooth_skin {
-                            m.bones
-                                .iter()
-                                .map(|b| {
-                                    let id = md
-                                        .bones
-                                        .iter()
-                                        .find(|(n, _)| n.trim().eq_ignore_ascii_case(b.name.trim()))
-                                        .map(|(_, id)| *id)
-                                        .filter(|id| *id >= 0);
-                                    SkinBone {
-                                        def_index: id.map(|id| start + id as usize),
-                                        weights: b
-                                            .weights
-                                            .iter()
-                                            .map(|w| (w.vertex, w.weight))
-                                            .collect(),
-                                    }
-                                })
-                                .collect()
-                        } else {
-                            Vec::new()
-                        };
-                        // (a mesh none of whose bones is bound moves as a rigid one)
-                        let skin = if skin.iter().any(|b| b.def_index.is_some()) {
-                            skin
-                        } else {
-                            Vec::new()
-                        };
+                        let skin = skin_bones(md, &m, start);
                         let pack = winding_pack(&p);
                         match omsi_geometry::positive_det_faces_forward(&m) {
                             Some(forward) => votes
@@ -1959,5 +1931,35 @@ mod legacy_trolley_tests {
         assert!(!shown(&model.meshes[2]));
         assert!(shown(&model.meshes[3]));
         assert!(!shown(&model.meshes[4]));
+    }
+}
+
+/// A smooth-skinned mesh's bones, each bound to the model's mesh of its name (`start`: the
+/// first mesh of the LOD), with its vertex weights. Empty for a rigid mesh, and for one none
+/// of whose bones is bound (it moves as a rigid one).
+fn skin_bones(md: &omsi_model::MeshDef, m: &omsi_o3d::Mesh, start: usize) -> Vec<SkinBone> {
+    if !md.smooth_skin {
+        return Vec::new();
+    }
+    let skin: Vec<SkinBone> = m
+        .bones
+        .iter()
+        .map(|b| {
+            let id = md
+                .bones
+                .iter()
+                .find(|(n, _)| n.trim().eq_ignore_ascii_case(b.name.trim()))
+                .map(|(_, id)| *id)
+                .filter(|id| *id >= 0);
+            SkinBone {
+                def_index: id.map(|id| start + id as usize),
+                weights: b.weights.iter().map(|w| (w.vertex, w.weight)).collect(),
+            }
+        })
+        .collect();
+    if skin.iter().any(|b| b.def_index.is_some()) {
+        skin
+    } else {
+        Vec::new()
     }
 }

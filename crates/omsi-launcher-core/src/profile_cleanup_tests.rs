@@ -106,15 +106,16 @@ fn the_presets_rise_in_steps() {
     }
 }
 
-/// Low is Vanilla, which draws no ambient occlusion, sun shadows or detail grain: it leaves them as
-/// they are, so that a player who picks Low and goes back to Vanilla+ finds them on, and what is not
-/// graphics (the video memory) stays as it was.
+/// Low is Vanilla: it starts with the sun's shadows off, keeps ambient occlusion and detail grain
+/// as they are, and leaves what is not graphics (the video memory) alone. The other presets start
+/// the shadows on; the player can change them after any preset.
 #[test]
-fn low_then_back_to_vanilla_plus_keeps_the_shadows() {
+fn low_then_back_to_vanilla_plus_sets_then_restores_the_shadows() {
     let low = &graphics_presets()[0].1;
-    for k in ["ssao", "shadows", "detail_textures"] {
+    for k in ["ssao", "detail_textures"] {
         assert!(low.get(k).is_none(), "{k}");
     }
+    assert_eq!(low["shadows"], json!(false));
     let mut v = settings_from_text(Some("graphics=vanilla_plus\nvideo_memory=3000\n"));
     apply_graphics_profile(low, &mut v);
     assert_eq!(effective_mode(&v), "vanilla");
@@ -129,7 +130,7 @@ fn low_then_back_to_vanilla_plus_keeps_the_shadows() {
             &saved["detail_textures"],
             &saved["video_memory"]
         ),
-        (&json!(true), &json!(true), &json!(true), &json!(3000))
+        (&json!(false), &json!(true), &json!(true), &json!(3000))
     );
     let mut back = saved.clone();
     apply_graphics_profile(&graphics_presets()[1].1, &mut back);
