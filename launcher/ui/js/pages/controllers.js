@@ -50,7 +50,7 @@ export const newDevice = (name) => ({ name, second: '0', axes: Array.from({ leng
 // a wheel's force feedback tuning: multipliers of the self-centring, the damping and the parking
 // resistance, the minimum force (a share of full force) and the smoothing (seconds); none saved
 // (null) is these
-const FF_TUNE = { centring: 1, damping: 1, parking: 1, min_force: 0, smoothing: 0 };
+const FF_TUNE = { centring: 1, damping: 1, parking: 1, min_force: 0, smoothing: 0, supric: 0 };
 export const tuneOf = (c) => Object.fromEntries(Object.entries(FF_TUNE).map(([k, v]) => [k, Number.isFinite(c?.ff_tune?.[k]) ? c.ff_tune[k] : v]));
 /** Changes some of the tuning; all back at the defaults saves none, so the device stays as it was. */
 export function setTune(c, patch) {
@@ -733,6 +733,7 @@ function FeedbackCard({ d, live, axis, change, onTest }) {
       <div class="ff-grid">
         <${FeedbackSlider} label="Minimum force" help="Lifts the smallest forces above the point where your wheel starts to feel them; useful on belt and gear wheels with a dead centre, leave at 0 on direct drive." value=${tune.min_force} max=${0.2} step=${0.01} onChange=${tuned('min_force')} />
         <${FeedbackSlider} label="Smoothing" help="Softens sudden steps in the steering force that can feel grainy on strong wheels at low frame rates; higher values add a little delay." value=${tune.smoothing} max=${0.05} step=${0.005} format=${smoothMs} onChange=${tuned('smoothing')} />
+        <${FeedbackSlider} label="Supric model" help="An extra force-feedback model on top of the stock forces - column stiffness and damper growing with speed, tyre self-alignment, engine buzz and kerb kicks; 0 keeps the stock feel." value=${tune.supric} max=${2} onChange=${tuned('supric')} />
       </div>
       <div class="section-title">${t('Vibration')}</div>
       <div class="ff-grid">

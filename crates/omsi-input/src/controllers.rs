@@ -22,6 +22,7 @@ use std::path::Path;
 mod held;
 use held::HeldButtons;
 mod ffb;
+mod ffb_supric;
 #[cfg(windows)]
 use ffb::VIB_SHARE;
 #[cfg(test)]
