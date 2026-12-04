@@ -8,7 +8,7 @@ impl Renderer {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Scene {
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-            visibility_revision: std::cell::Cell::new(0),
+            visibility_revision: std::sync::atomic::AtomicU64::new(0),
             meshes: Vec::new(),
             textures: Vec::new(),
             glass_slot: None,
@@ -439,7 +439,7 @@ impl Renderer {
             if i.mirror_only != on {
                 scene
                     .visibility_revision
-                    .set(scene.visibility_revision.get().wrapping_add(1));
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                 i.mirror_only = on;
             }
         }

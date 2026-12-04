@@ -513,7 +513,7 @@ impl Renderer {
         }
         scene
             .visibility_revision
-            .set(scene.visibility_revision.get().wrapping_add(1));
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         m.pose = m.pose.wrapping_add(1);
         let had_depth_planes = m.depth_normals.iter().any(|normal| *normal != Vec3::ZERO);
         m.depth_normals.clear();

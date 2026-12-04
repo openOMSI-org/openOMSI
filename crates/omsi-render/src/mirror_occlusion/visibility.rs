@@ -49,7 +49,7 @@ impl Scene {
     /// Renderer-managed instance, mesh and texture updates invalidate automatically.
     pub fn invalidate_mirror_visibility(&self) {
         self.visibility_revision
-            .set(self.visibility_revision.get().wrapping_add(1));
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 
     pub(crate) fn invalidate_texture_visibility(&self, id: TextureId) {
@@ -78,7 +78,10 @@ fn context_key(
 ) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     scene.serial.hash(&mut h);
-    scene.visibility_revision.get().hash(&mut h);
+    scene
+        .visibility_revision
+        .load(std::sync::atomic::Ordering::Relaxed)
+        .hash(&mut h);
     camera.position.to_array().map(f64::to_bits).hash(&mut h);
     [
         camera.yaw,
