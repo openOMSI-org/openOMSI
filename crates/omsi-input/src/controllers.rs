@@ -591,15 +591,10 @@ impl Devices {
                         };
                         if was != now {
                             if let Some(d) = dir(was) {
-                                out.push((
-                                    name.clone(),
-                                    guid.clone(),
-                                    HAT_BUTTONS + hat * 4 + d,
-                                    false,
-                                ));
+                                out.push((name.clone(), None, HAT_BUTTONS + hat * 4 + d, false));
                             }
                             if let Some(d) = dir(now) {
-                                out.push((name, guid, HAT_BUTTONS + hat * 4 + d, true));
+                                out.push((name, None, HAT_BUTTONS + hat * 4 + d, true));
                             }
                         }
                     }
