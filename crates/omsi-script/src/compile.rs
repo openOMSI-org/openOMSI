@@ -536,22 +536,16 @@ pub fn compile(input: &CompileInput) -> Program {
         *op = Op::Jump(u32::MAX);
     }
     p.consts = consts;
-    // Resolve macro calls. Omsi.exe sub_5d1db8 reads all script files as one stream of words
-    // and builds it from the last word to the first, registering each `{macro:}` header as it
-    // passes it: a `(M.L.name)` can only find a macro whose header comes after the call (the
-    // last definition of the name, if that is below the call). One defined above its call - or
-    // a macro calling itself - is `SC_ErrorInCommand_macroinvalid` there and does nothing.
-    // Blocks are numbered in the order of their headers, so "after the call" is a higher id.
+    // Resolve macro calls independently of definition order for mod compatibility.
     for (block, op, name) in pending {
         match p.macros.get(&name).copied() {
-            Some(id) if id as usize > block => p.blocks[block].ops[op] = Op::Macro(id),
-            found => {
+            Some(id) => p.blocks[block].ops[op] = Op::Macro(id),
+            None => {
                 let (file, line) = (p.blocks[block].file.clone(), p.blocks[block].line);
-                let why = found.map_or("not found", |_| "is defined above its call");
                 p.errors.push(ScriptError {
                     file,
                     line,
-                    message: format!("SC_ErrorInCommand_macroinvalid: macro \"{name}\" {why}"),
+                    message: format!("SC_ErrorInCommand_macroinvalid: macro \"{name}\" not found"),
                 });
                 // A missing macro leaves the stack untouched in the original; emulate by
                 // replacing with a no-op pair.
