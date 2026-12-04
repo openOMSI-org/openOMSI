@@ -414,6 +414,9 @@ impl App {
             || self.menus.chooser.is_some()
             || self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
         let t = &self.input.touch;
+        // (with the combined On-Foot layout the stick is out as well; a vehicle control
+        // is one that has a layout, not one that happens to be the only layout shown)
+        let vehicle = !t.hidden && t.throttle_r.w > 0.0;
         let role = if let Some(k) = t.button_at(p) {
             Role::Button(k, t.buttons[k].btn)
         } else if let Some(ph) = self.photo.as_ref() {
@@ -436,27 +439,24 @@ impl App {
         } else if t.stick_r > 0.0 && p.distance(t.stick_c) <= t.stick_r * 1.3 {
             Role::Stick
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.throttle_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Throttle
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.brake_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Brake
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.clutch_r.w > 0.0
             && t.clutch_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Clutch
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
+            && t.wheel_r > 0.0
             && !t.tilt
             && p.distance(t.wheel_c) <= t.wheel_r * 1.15
         {

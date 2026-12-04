@@ -152,8 +152,8 @@ impl App {
         let atlas = &mut t.atlas;
         // the wheel, the stick and the pedals
         let driving = !t.buttons.is_empty()
-            && t.stick_r == 0.0
             && !t.hidden
+            && t.wheel_r > 0.0
             && t.throttle_r.w > 0.0
             && t.buttons.iter().any(|b| matches!(b.btn, Btn::Gear(..)));
         if driving {

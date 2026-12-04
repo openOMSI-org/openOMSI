@@ -3590,6 +3590,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["touch_door_mode"] = json!("standard");
     v["touch_pedal_length"] = json!(1.0);
     v["touch_pedal_deadzone"] = json!(0.15);
+    v["touch_on_foot_hud"] = json!(false);
     // (the game's menus switch these: saved through this page's writer, unknown they were dropped)
     for k in ["full_tank", "trip_summary"] {
         v[k] = json!(true);
@@ -4525,7 +4526,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mouse_smooth"
             | "mouse_hold"
             | "mouse_pedals"
-            | "blinker_cancel" => v[&k] = json!(b(val)),
+            | "blinker_cancel"
+            | "touch_on_foot_hud" => v[&k] = json!(b(val)),
             "nav_light" => v[&k] = json!(b(val)),
             "nav_classic_2d" => v[&k] = json!(b(val)),
             "info_bar" | "disable_plugins" => v[&k] = json!(b(val)),
@@ -5230,9 +5232,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("key_pedal_speed", 1.0).clamp(0.25, 2.0)
     ));
     text.push_str(&format!(
-        "touch_pedal_length={}\ntouch_pedal_deadzone={}\n",
+        "touch_pedal_length={}\ntouch_pedal_deadzone={}\ntouch_on_foot_hud={}\n",
         f("touch_pedal_length", 1.0).clamp(0.8, 1.6),
-        f("touch_pedal_deadzone", 0.15).clamp(0.0, 0.4)
+        f("touch_pedal_deadzone", 0.15).clamp(0.0, 0.4),
+        b("touch_on_foot_hud", false)
     ));
     text.push_str(&format!(
         "resolution={}\n",

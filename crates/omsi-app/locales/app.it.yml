@@ -3470,6 +3470,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Un nome host o un indirizzo wss:// a cui un plugin può connettersi (vuoto: non impostato). Unito a websocket-hosts.txt nella cartella dei plugin."
 "WebSocket host allow-list updated": "Elenco degli host WebSocket autorizzati aggiornato"
 "Not set": "Non impostato"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "No starred map": "Nessuna mappa preferita"
 "Star a map to find it here.": "Aggiungi una stella a una mappa per trovarla qui."
 "16:9 HUD safe area": "Area sicura HUD 16:9"

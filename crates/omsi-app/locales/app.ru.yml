@@ -4642,6 +4642,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Имя хоста или адрес wss://, к которому может подключаться плагин (пусто: не задано). Объединяется с websocket-hosts.txt в папке плагинов."
 "WebSocket host allow-list updated": "Список разрешённых хостов WebSocket обновлён"
 "Not set": "Не задано"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "No starred map": "Нет избранных карт"
 "Star a map to find it here.": "Отметьте карту звёздочкой, чтобы найти её здесь."
 "16:9 HUD safe area": "Безопасная зона HUD 16:9"

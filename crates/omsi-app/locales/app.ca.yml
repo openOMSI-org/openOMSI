@@ -4306,6 +4306,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Un nom d'host o una adreça wss:// a la qual pot connectar un complement (buit: no definit). Es combina amb websocket-hosts.txt a la carpeta de complements."
 "WebSocket host allow-list updated": "Llista de permissos d'hosts WebSocket actualitzada"
 "Not set": "No definit"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "No starred map": "Cap mapa destacat"
 "Star a map to find it here.": "Marca un mapa amb una estrella per trobar-lo aquí."
 "16:9 HUD safe area": "Àrea segura del HUD 16:9"

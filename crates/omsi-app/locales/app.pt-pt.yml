@@ -4613,6 +4613,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Um nome de anfitrião ou endereço wss:// ao qual um plugin se pode ligar (vazio: não definido). Combinado com websocket-hosts.txt na pasta dos plugins."
 "WebSocket host allow-list updated": "Lista de anfitriões WebSocket autorizados atualizada"
 "Not set": "Não definido"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "No starred map": "Nenhum mapa com estrela"
 "Star a map to find it here.": "Marque um mapa com estrela para o encontrar aqui."
 "16:9 HUD safe area": "Área segura do HUD 16:9"
