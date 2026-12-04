@@ -10,9 +10,11 @@ use std::collections::HashMap;
 /// The current AI-context wire format: 25 system values, a 136-byte header.
 ///
 /// `LEGACY_MAGIC` identified the 124-byte header (22 system values). The two formats cannot be
-/// mixed: a packet of one generation would make the other read floating-point bytes as lengths.
-/// Giving the new format its own magic rejects old packets at the network boundary, before any
-/// header or trip is decoded; the general LAN `PROTOCOL` stays unchanged for everything else.
+/// mixed: a packet of one generation would make the other read floating-point bytes as lengths,
+/// and a peer of the other generation would lose the whole context. So the change goes with LAN
+/// `PROTOCOL` 19: a host turns away a game of 18 at its hello, with a message saying both
+/// players need the same version. The magic is the second gate: an old packet that still
+/// arrives is dropped at the network boundary, before any header or trip is decoded.
 pub const MAGIC: u8 = 0xC7;
 pub const LEGACY_MAGIC: u8 = 0xB7;
 const CHUNK: usize = 1000;

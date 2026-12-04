@@ -1349,10 +1349,18 @@ fn old_protocol_is_turned_away() {
     let mut buf = [0u8; 512];
     // a protocol 2 game: its hello, and its poses sent blindly
     let told = format!("protocol {PROTOCOL}, your game protocol 2");
+    // protocol 18, the last with the 22-value AI script context: a mixed session would drop
+    // the whole context without a word, so the hello is refused with a message (#4352)
+    assert!(PROTOCOL > 18);
+    let told_18 = format!("protocol {PROTOCOL}, your game protocol 18");
     for (msg, want) in [
         (
             "HELLO|2|-|someone|Vehicles/x.bus|m|1989-05-30|32400||0|0|0|0|12|2.5",
             told.as_str(),
+        ),
+        (
+            "HELLO|18|-|someone|Vehicles/x.bus|m|1989-05-30|32400||0|0|0|0|12|2.5",
+            told_18.as_str(),
         ),
         (
             "POSE|2|someone|Vehicles/x.bus||1|2|3|0|0|0|0|0000|0|0|||12|2.5|-|0",
