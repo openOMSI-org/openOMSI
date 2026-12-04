@@ -26,20 +26,15 @@ fn frame(
     camera: &Camera,
     enabled: bool,
 ) -> (Vec<TextureId>, Vec<u8>) {
-    r.begin_mirror_visibility_frame(96, 64, enabled);
+    let lighting = Lighting {
+        enhanced: false,
+        shadows: false,
+        ..Default::default()
+    };
+    r.begin_mirror_visibility_frame(96, 64, enabled, &lighting);
     let hidden = r.occluded_mirror_textures(s, ids, camera, 1.5);
     let pixels = r
-        .render_to_image(
-            s,
-            96,
-            64,
-            camera,
-            &Lighting {
-                enhanced: false,
-                shadows: false,
-                ..Default::default()
-            },
-        )
+        .render_to_image(s, 96, 64, camera, &lighting)
         .expect("main frame and readback");
     (hidden, pixels)
 }

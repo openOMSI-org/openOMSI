@@ -15,6 +15,7 @@ pub(crate) struct Visibility {
     frame: u64,
     requested: Vec<TextureId>,
     stable_key: Option<u64>,
+    cull_key: u64,
     pub(crate) recording: bool,
     submitted: std::time::Instant,
     pub(crate) queries: u64,
@@ -38,6 +39,7 @@ impl Visibility {
             frame: 0,
             requested: Vec::new(),
             stable_key: None,
+            cull_key: 0,
             recording: false,
             submitted: std::time::Instant::now(),
             queries: 0,
@@ -77,8 +79,10 @@ fn context_key(
     aspect: f32,
     size: (u32, u32),
     ids: &[TextureId],
+    cull_key: u64,
 ) -> u64 {
     let mut h = std::collections::hash_map::DefaultHasher::new();
+    cull_key.hash(&mut h);
     scene.serial.hash(&mut h);
     scene
         .visibility_revision
@@ -125,10 +129,30 @@ fn context_key(
     h.finish()
 }
 
+fn cull_context_key(options: &RenderOptions, lighting: &Lighting) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    options.max_obj_dist.to_bits().hash(&mut h);
+    options.min_obj_size.to_bits().hash(&mut h);
+    options.shadow_blobs.hash(&mut h);
+    options.no_enhanced.hash(&mut h);
+    lighting.min_obj_size.to_bits().hash(&mut h);
+    lighting.fog_density.to_bits().hash(&mut h);
+    lighting.fog_base.map(f64::to_bits).hash(&mut h);
+    lighting.inside.map(|v| v.0.z.to_bits()).hash(&mut h);
+    lighting.enhanced.hash(&mut h);
+    h.finish()
+}
+
 impl Renderer {
     /// Opt in for one ordinary desktop frame. Other callers keep the original behavior.
     /// VR/triple views need visibility from every eye/screen and must pass `false`.
-    pub fn begin_mirror_visibility_frame(&mut self, width: u32, height: u32, enabled: bool) {
+    pub fn begin_mirror_visibility_frame(
+        &mut self,
+        width: u32,
+        height: u32,
+        enabled: bool,
+        lighting: &Lighting,
+    ) {
         let v = &mut self.mirror_visibility;
         v.frame = v.frame.wrapping_add(1);
         v.active = enabled
@@ -144,6 +168,7 @@ impl Renderer {
         if !v.active {
             v.stable_key = None;
         }
+        v.cull_key = cull_context_key(&self.options, lighting);
         v.size = (width, height);
         v.requested.clear();
         v.recording = false;
@@ -172,7 +197,7 @@ impl Renderer {
         {
             return Vec::new();
         }
-        let key = context_key(scene, camera, aspect, v.size, &v.requested);
+        let key = context_key(scene, camera, aspect, v.size, &v.requested, v.cull_key);
         if self.device.poll(wgpu::PollType::Poll).is_err() {
             return Vec::new();
         }
@@ -225,6 +250,7 @@ impl Renderer {
             f.width as f32 / f.height as f32,
             v.size,
             &v.requested,
+            cull_context_key(&self.options, f.lighting),
         );
         if v.stable_key.replace(key) != Some(key) {
             // Queries cannot save work while the scene/view keeps changing. Wait for
@@ -266,6 +292,26 @@ impl Renderer {
             if draws.iter().any(|b| b.pipe & 1 != 0) {
                 continue;
             }
+            // A culled/unknown usage cannot certify the whole texture. Requiring
+            // coverage of every visible instance also prevents LOD hysteresis from
+            // revealing an unqueried surface under a delayed zero.
+            let complete = scene
+                .instances
+                .iter()
+                .filter(|i| i.visible && !i.mirror_only)
+                .all(|i| {
+                    i.materials.iter().enumerate().all(|(slot, &material)| {
+                        !scene.materials[material].uses_texture(id)
+                            || draws.iter().any(|b| {
+                                plan.list[b.instances.start as usize..b.instances.end as usize]
+                                    .contains(&(i.base + slot as u32))
+                            })
+                    })
+                });
+            if !complete {
+                continue;
+            }
+
             batches.extend(draws.into_iter().map(|b| (id, b.clone())));
         }
         if batches.is_empty() || batches.len() > super::MAX_QUERIES as usize {
@@ -392,6 +438,7 @@ impl Renderer {
             f.width as f32 / f.height as f32,
             v.size,
             &v.requested,
+            cull_context_key(&self.options, f.lighting),
         );
         let ids = batches.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
         v.queries += ids.len() as u64;
@@ -402,5 +449,46 @@ impl Renderer {
         {
             v.submitted = std::time::Instant::now();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn depth_visibility_changes_reject_the_previous_context() {
+        let options = RenderOptions::default();
+        let lighting = Lighting::default();
+        let base = cull_context_key(&options, &lighting);
+        assert_ne!(
+            base,
+            cull_context_key(
+                &options,
+                &Lighting {
+                    fog_density: lighting.fog_density + 0.001,
+                    ..lighting.clone()
+                }
+            )
+        );
+        assert_ne!(
+            base,
+            cull_context_key(
+                &options,
+                &Lighting {
+                    min_obj_size: lighting.min_obj_size + 0.01,
+                    ..lighting
+                }
+            )
+        );
+        assert_ne!(
+            base,
+            cull_context_key(
+                &RenderOptions {
+                    max_obj_dist: options.max_obj_dist + 1.0,
+                    ..options
+                },
+                &Lighting::default()
+            )
+        );
     }
 }
