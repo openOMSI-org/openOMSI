@@ -1824,11 +1824,11 @@ _version: 2
 "Lifts the smallest forces above the point where your wheel starts to feel them; useful on belt and gear wheels with a dead centre, leave at 0 on direct drive.":
   en: "Lifts the smallest forces above the point where your wheel starts to feel them; useful on belt and gear wheels with a dead centre, leave at 0 on direct drive."
 "Softens sudden steps in the steering force that can feel grainy on strong wheels at low frame rates; higher values add a little delay.":
+  en: "Softens sudden steps in the steering force that can feel grainy on strong wheels at low frame rates; higher values add a little delay."
 "Supric model":
   en: "Supric model"
 "Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel.":
   en: "Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel."
-  en: "Softens sudden steps in the steering force that can feel grainy on strong wheels at low frame rates; higher values add a little delay."
 "Overall strength of the steering forces on this wheel; lower it on a strong direct-drive base, raise it on a weak wheel.":
   en: "Overall strength of the steering forces on this wheel; lower it on a strong direct-drive base, raise it on a weak wheel."
 "Overall strength of shakes, kerb jolts and the road and engine tremble on this wheel.":
