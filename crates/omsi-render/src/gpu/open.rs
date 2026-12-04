@@ -925,7 +925,7 @@ impl Renderer {
         let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
         let ssao = ssao::ssao(&device, gl);
-        let fog_lamps = ssao::fog_lamps(&device, &scene.camera_layout, hdr_format, gl);
+        let fog_lamps = ssao::fog_lamps(&device, &scene.camera_layout, hdr_format, gl || leave_out_enhanced);
         let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced);
         // (the prepass with motion vectors: only when temporal upscaling is asked for)
         let temporal_pipes =
