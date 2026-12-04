@@ -797,8 +797,7 @@ mod tests {
         );
     }
 
-    /// `top` calls `m0`, and each of 60 macros calls the next twice: 2^60 calls (a macro can
-    /// only call one defined below it, so this is how a script runs for ever).
+    /// `top` calls `m0`, and each of 60 macros calls the next twice: 2^60 calls.
     fn doubling_chain(top: &str) -> String {
         let mut src = format!("{{{top}}}\n(M.L.m0)\n{{end}}\n");
         for k in 0..60 {
@@ -899,7 +898,7 @@ mod tests {
             std::fs::write(&f, "{frame}\n(M.L.m0)\n{end}\n").unwrap();
             scripts.push(f);
         }
-        // (the macros in the last file: a call finds only a macro defined below it)
+        // Put the shared macro chain in the last file.
         let m = dir.join("m.osc");
         let chain = doubling_chain("macro:unused");
         std::fs::write(&m, chain.split_once("{end}\n").unwrap().1).unwrap();
