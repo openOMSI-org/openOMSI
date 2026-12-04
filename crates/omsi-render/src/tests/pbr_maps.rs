@@ -244,3 +244,51 @@ fn pbr_factors_reflect_the_sun_in_the_plain_pictures() {
         );
     }
 }
+
+#[test]
+fn a_material_is_plain_only_without_pbr_inputs_or_glass() {
+    let mut u: MaterialUniform = bytemuck::Zeroable::zeroed();
+    assert!(!u.is_rich());
+    let (factor, base_color) = PbrFactors::default().uniform();
+    (u.pbr_factor, u.base_color) = (factor, base_color);
+    assert!(!u.is_rich());
+    for k in 0..4 {
+        let mut maps = u;
+        maps.pbr[k] = 1.0;
+        assert!(maps.is_rich(), "map flag {k}");
+    }
+    for glass in [1.0, 2.0] {
+        let mut pane = u;
+        pane.emissive[3] = glass;
+        assert!(pane.is_rich(), "pane {glass}");
+    }
+    let mut snow_pane = u;
+    snow_pane.wipe_bounds[3] = -1.0;
+    assert!(snow_pane.is_rich());
+    for factors in [
+        PbrFactors {
+            base_color: Some([1.0; 3]),
+            ..Default::default()
+        },
+        PbrFactors {
+            metallic: Some(0.0),
+            ..Default::default()
+        },
+        PbrFactors {
+            roughness: Some(1.0),
+            ..Default::default()
+        },
+        PbrFactors {
+            normal_strength: Some(1.0),
+            ..Default::default()
+        },
+        PbrFactors {
+            occlusion_strength: Some(1.0),
+            ..Default::default()
+        },
+    ] {
+        let mut set = u;
+        (set.pbr_factor, set.base_color) = factors.uniform();
+        assert!(set.is_rich(), "{factors:?}");
+    }
+}
