@@ -41,13 +41,14 @@
     } else if (season) {
       // "available for another N days and N hours", fresh every time the tip is shown
       const left = $("[data-season-left]", apPop);
+      const until = new Date(end).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" });
       const count = () => {
         const ms = end - Date.now();
         if (!left || !(ms > 0)) return;
         const d = Math.floor(ms / 864e5), h = Math.floor((ms % 864e5) / 36e5), m = Math.max(1, Math.ceil((ms % 36e5) / 6e4));
         const p = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
         const rest = d ? `${p(d, "day")} and ${p(h, "hour")}` : h ? `${p(h, "hour")} and ${p(m, "minute")}` : p(m, "minute");
-        left.textContent = `Here until March 1. Available for another ${rest}.`;
+        left.textContent = `Here until ${until}. Available for another ${rest}.`;
       };
       count();
       $$(".ap-help", apPop).forEach((el) => { el.addEventListener("pointerenter", count); el.addEventListener("focusin", count); });

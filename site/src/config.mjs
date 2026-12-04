@@ -182,4 +182,4 @@ export const LEGACY_ROUTES = {
 // to every page. "" turns it off and the site is the plain base design again.
 export const SEASON = "winter";
 // the seasonal look switches itself off at this moment (UTC); the appearance menu counts down to it
-export const SEASON_END = "2027-03-01T00:00:00Z";
+export const SEASON_END = "2027-01-01T00:00:00Z";

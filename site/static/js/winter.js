@@ -77,9 +77,10 @@
   const canvas = document.createElement("canvas");
   canvas.className = "snow";
   canvas.setAttribute("aria-hidden", "true");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas.getContext("2d"); // null where the browser gives no 2D canvas: then no snow
   let flakes = [], w = 0, h = 0, dpr = 1, raf = 0, last = 0, clock = 0, sprite = null;
-  let on = store.get("snow") !== "off" && !still.matches;
+  let wanted = store.get("snow") !== "off";
+  let on = wanted && !still.matches;
 
   // --flake is a light-dark() pair: the canvas's own colour resolves it
   canvas.style.color = "var(--flake)";
@@ -89,6 +90,7 @@
     const s = document.createElement("canvas");
     s.width = s.height = 64;
     const x = s.getContext("2d");
+    if (!x) { sprite = null; return; }
     const gr = x.createRadialGradient(32, 32, 0, 32, 32, 32);
     gr.addColorStop(0, c);
     gr.addColorStop(0.45, c);
@@ -128,6 +130,7 @@
       if (f.y - f.r > h) Object.assign(f, make(true));
       if (f.x > w + 20) f.x -= w + 40; else if (f.x < -20) f.x += w + 40;
       const x = f.x + Math.sin(f.p) * f.a, s = f.r * 2;
+      if (!sprite) continue;
       ctx.globalAlpha = f.o;
       ctx.drawImage(sprite, x - f.r, f.y - f.r, s, s);
     }
@@ -135,7 +138,7 @@
     raf = requestAnimationFrame(frame);
   };
   const start = () => {
-    if (raf || !on || !festive || document.hidden) return;
+    if (!ctx || raf || !on || !festive || still.matches || document.hidden) return;
     if (!canvas.isConnected) document.body.append(canvas);
     size(); last = 0; raf = requestAnimationFrame(frame);
   };
@@ -149,26 +152,29 @@
 
   // the "Snow" switch in the appearance menu
   const sw = document.querySelector("[data-snow-toggle]");
-  const off = () => { stop(); ctx.clearRect(0, 0, w, h); canvas.remove(); };
+  const off = () => { stop(); if (ctx) ctx.clearRect(0, 0, w, h); canvas.remove(); };
+  const sync = () => {
+    on = wanted && !still.matches;
+    if (sw) { sw.checked = on; sw.disabled = !ctx || !festive || still.matches; }
+    if (on && festive) start(); else off();
+  };
   if (sw) {
-    sw.checked = on;
-    sw.disabled = !festive || still.matches;
     sw.addEventListener("change", () => {
-      on = sw.checked;
-      store.set("snow", on ? "on" : "off");
-      if (on) start(); else off();
+      wanted = sw.checked;
+      store.set("snow", wanted ? "on" : "off");
+      sync();
     });
   }
-  document.addEventListener("season", (e) => {
-    festive = e.detail;
-    if (sw) sw.disabled = !festive || still.matches;
-    if (festive) start(); else off();
-  });
-  start();
+  // "reduce motion" can be switched on or off while the page is open
+  still.addEventListener("change", sync);
+  document.addEventListener("season", (e) => { festive = e.detail; sync(); });
+  sync();
 
-  // ---- the greeting: once per visitor, until the middle of January
+  // ---- the greeting: once per visitor, and never once the season is over
   const KEY = "greet-ny-2027-b"; // a new key shows the greeting once more to everyone who closed it
-  if (!festive || store.get(KEY) || Date.now() > Date.UTC(2027, 0, 15)) return;
+  const end = Date.parse(root.dataset.seasonEnd || "");
+  const over = () => !end || Date.now() >= end;
+  if (!festive || store.get(KEY) || over()) return;
   const d = document.createElement("dialog");
   d.className = "greet";
   d.setAttribute("aria-labelledby", "greet-title");
@@ -185,5 +191,7 @@
   d.addEventListener("cancel", () => store.set(KEY, "1"));
   d.addEventListener("click", (e) => { if (e.target === d) close(); });
   document.body.append(d);
-  setTimeout(() => d.showModal(), 600);
+  setTimeout(() => { if (festive && !over() && !d.open) d.showModal(); }, 600);
+  // the season ends (or is switched off) while the greeting is open: it goes away without a trace
+  document.addEventListener("season", (e) => { if (!e.detail && d.open) d.close(); });
 })();
