@@ -619,6 +619,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
     }
     let settings = settings::Settings::load();
     applog::log_system(&settings);
+    omsi_sim::world_data::potholes::set_density(settings.potholes / 100.0);
     if args.drive_keys.eq_ignore_ascii_case("simple")
         && !settings.drive_keys.eq_ignore_ascii_case("simple")
     {

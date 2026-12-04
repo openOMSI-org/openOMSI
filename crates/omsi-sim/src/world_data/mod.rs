@@ -12,6 +12,8 @@
 
 mod arrivals;
 mod ground;
+/// Potholes in the road surface (edited build, setting `potholes`).
+pub mod potholes;
 mod traits;
 
 pub use arrivals::{TrafficArrival, TrafficArrivals};

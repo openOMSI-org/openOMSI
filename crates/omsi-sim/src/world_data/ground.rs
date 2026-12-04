@@ -378,11 +378,48 @@ impl WorldData {
 /// at each step (a vehicle keeps it for its life; tiles come and go under it).
 pub struct LiveGround(pub Arc<WorldCell>);
 
+/// (edited build) A pothole under (x, y) lowers what the wheel stands on - only on the road
+/// itself (not a pavement, a deck over it, the ground beside it) and only by the hole's depth.
+fn holed(
+    surface: Option<&TileSurface>,
+    key: (i32, i32),
+    x: f64,
+    y: f64,
+    mut probe: GroundProbe,
+) -> GroundProbe {
+    if super::potholes::density() <= 0.0 {
+        return probe;
+    }
+    let (Some(s), Some(g)) = (surface, probe.below) else {
+        return probe;
+    };
+    let (lx, ly) = local(key, x, y);
+    let on_road = s
+        .sample_road(lx, ly)
+        .is_some_and(|r| (r as f64 - g).abs() < 0.08);
+    if on_road {
+        let d = super::potholes::depth(x, y);
+        if d > 0.0 {
+            probe.below = Some(g - d as f64);
+        }
+    }
+    probe
+}
+
 type TileRefs = ((i32, i32), Option<Arc<TileSurface>>, Option<Arc<Terrain>>);
 
 impl crate::rigid::Ground for LiveGround {
     fn probe(&self, x: f64, y: f64, top: f64) -> GroundProbe {
-        self.0.peek().drive_probe(x, y, top)
+        let world = self.0.peek();
+        let probe = world.drive_probe(x, y, top);
+        let key = tile_key(x, y);
+        holed(
+            world.ground.surfaces.get(&key).map(|s| &**s),
+            key,
+            x,
+            y,
+            probe,
+        )
     }
 
     /// The world is taken once per step, and the tiles under the vehicle looked up once, not
@@ -403,7 +440,8 @@ impl crate::rigid::Ground for LiveGround {
                 }
             };
             let (_, surface, terrain) = &tiles[i];
-            probe_tile(surface.as_deref(), terrain.as_deref(), key, x, y, top)
+            let probe = probe_tile(surface.as_deref(), terrain.as_deref(), key, x, y, top);
+            holed(surface.as_deref(), key, x, y, probe)
         })
     }
 }

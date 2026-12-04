@@ -70,6 +70,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "pax" => s.pax_density,
         "passenger_transfer_percent" => s.passenger_transfer_percent,
         "passenger_weight_kg" => s.passenger_weight_kg,
+        "potholes" => s.potholes,
         "announce_approach_m" => s.announce_approach_m,
         "volume" => s.volume,
         "led_glow" => s.led_glow as f32,
@@ -238,6 +239,11 @@ pub(super) fn option_set(
             Some(("pax_density", v.to_string()))
         }
         "passenger_transfer_percent" => set_connection_percent(app, v),
+        "potholes" => {
+            app.settings.potholes = v.round().clamp(0.0, 100.0);
+            omsi_sim::world_data::potholes::set_density(app.settings.potholes / 100.0);
+            Some(("potholes", app.settings.potholes.to_string()))
+        }
         "passenger_weight_kg" => {
             app.settings.passenger_weight_kg = v.clamp(20.0, 200.0);
             Some((
