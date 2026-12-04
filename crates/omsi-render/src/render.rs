@@ -149,16 +149,7 @@ impl ExposureLog {
     }
 }
 
-pub(crate) fn half_to_f32(b: u16) -> f32 {
-    let sign = if b & 0x8000 != 0 { -1.0 } else { 1.0 };
-    let e = ((b >> 10) & 0x1f) as i32;
-    let m = (b & 0x3ff) as f32;
-    match e {
-        0 => sign * m / 1024.0 * 2f32.powi(-14),
-        31 => sign * f32::INFINITY,
-        _ => sign * (1.0 + m / 1024.0) * 2f32.powi(e - 15),
-    }
-}
+pub(crate) use transient::half_to_f32;
 
 impl Renderer {
     /// Whether the street-scale light (the wide occlusion and the bounced light) is on: the
@@ -1113,6 +1104,8 @@ impl Renderer {
         plan.split_rain(scene, f.glass_on);
         self.upload_draw_list(scene, &plan.list);
         clock.stage(self, "upload", "mirror.upload");
+        let mirror_queries =
+            self.plan_mirror_queries(scene, &f, &plan, camera, projection.is_none());
         let main_bundles = self.record_main_bundles(scene, &f, &plan);
         clock.stage(self, "bundles", "mirror.bundles");
         // three command buffers, finished side by side (see below): the shadow maps, the
@@ -1181,6 +1174,7 @@ impl Renderer {
             &main_bundles,
             &mut timers,
         );
+        self.encode_mirror_queries(&mut enc.picture, scene, &f, &plan, &mirror_queries);
         // Turning the recorded passes into Metal commands is the costliest CPU step of a
         // frame (wgpu checks every draw): the shadow maps, the prepass, the main pass and
         // the passes after it are finished side by side on helper threads and this one.
@@ -1210,6 +1204,7 @@ impl Renderer {
         self.encode_upscale(&mut enc.picture, scene, &f, &mut timers);
         clock.stage(self, "encode", "mirror.encode");
         self.finish_and_submit(enc, main_parts, big, with_overlays, &mut clock, timers);
+        self.resolve_mirror_queries(scene, &f, camera, mirror_queries);
         // the picture is on the queue now: the upscaler brings it up into the window, the HUD after
         if let Some(frame) = self.temporal_pending.take().filter(|_| f.temporal_frame) {
             self.temporal_present(scene, &f, frame);

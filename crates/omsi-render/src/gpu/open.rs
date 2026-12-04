@@ -967,6 +967,7 @@ impl Renderer {
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
         let cookie_atlas = cookies::CookieAtlas::new();
         Renderer {
+            mirror_visibility: mirror_occlusion::Visibility::new(&scene),
             targets: Targets {
                 scale_targets: HashMap::new(),
                 triple_targets: None,

@@ -366,7 +366,7 @@ struct SettingsPage: View {
     // --- sound -----------------------------------------------------------------------------
 
     private func volume(_ label: LocalizedStringKey, _ key: String, _ fallback: Double) -> some View {
-        SettingSlider(label: label, key: key, range: 0 ... 1, step: 0.05, fallback: fallback, round: 0.01) { pct($0) }
+        SettingSlider(label: label, key: key, range: 0 ... 1, step: 0.01, fallback: fallback, round: 0.01) { pct($0) }
     }
 
     private var sound: some View {

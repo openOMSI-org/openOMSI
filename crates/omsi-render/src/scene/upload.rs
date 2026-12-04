@@ -89,6 +89,9 @@ impl Renderer {
     }
 
     pub fn prepare(&self, scene: &mut Scene) {
+        if scene.visibility_pending() {
+            scene.invalidate_mirror_visibility();
+        }
         Self::prepare_bounds(scene);
         scene.bind_groups.clear();
         let moved_z = std::mem::take(&mut scene.origin_moved_z);

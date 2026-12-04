@@ -16,6 +16,10 @@
 //! starts, a trigger plays nothing, a `(T.F.)` sound neither (0x74f2e8 tests +0x34) -
 //! until it comes near enough again.
 //!
+//! openOMSI reserves half of a positive pack budget for surrounding sounds. This
+//! prevents a large player vehicle's inactive sound entries from muting all traffic,
+//! while keeping the original pack ordering and whole-pack cut policy.
+//!
 //! Here each [`crate::SoundSet`] is a pack: it says where it is when it is updated, and
 //! the engine sorts the frame's packs when the listener is set (once a frame), for the
 //! next frame's updates.
@@ -119,10 +123,17 @@ impl Sorted {
             ..Default::default()
         };
         let mut heard: u64 = 0;
+        let mut priority_entries: u64 = 0;
         for p in packs.iter() {
             out.ids.insert(p.id);
             if Self::cuts(maxcount, heard, p.key) {
                 out.too_far.insert(p.id);
+            } else if p.key == 0.0 && maxcount > 0 {
+                // Keep the player's packs audible, but cap their combined charge.
+                let cap = (maxcount as u64) / 2;
+                let charged = (p.entries as u64).min(cap.saturating_sub(priority_entries));
+                priority_entries += charged;
+                heard += charged;
             } else {
                 heard += p.entries as u64;
             }
@@ -255,14 +266,26 @@ mod tests {
     }
 
     #[test]
-    fn the_user_s_vehicles_are_never_cut_but_count() {
-        // the own bus (key 0) with 120 entries: with the stock 100 every other pack goes
+    fn the_user_s_vehicles_leave_room_for_surroundings() {
+        // A complex player bus cannot consume the entire positive budget.
         let packs = vec![pack(1, 0.2, 5), pack(9, 0.0, 120), pack(2, 0.4, 5)];
-        assert_eq!(cut(packs.clone(), 100), vec![1, 2]);
+        assert_eq!(cut(packs.clone(), 100), Vec::<u64>::new());
         assert_eq!(cut(packs, 200), Vec::<u64>::new());
         // a second own vehicle past the limit still plays
         let packs = vec![pack(1, 0.0, 300), pack(2, 0.0, 10)];
         assert_eq!(cut(packs, 100), Vec::<u64>::new());
+    }
+
+    #[test]
+    fn large_player_bus_and_coupled_parts_do_not_silence_all_traffic() {
+        let packs = vec![
+            pack(1, 0.0, 350),
+            pack(2, 0.0, 350),
+            pack(3, 0.1, 30),
+            pack(4, 0.2, 80),
+            pack(5, 0.3, 30),
+        ];
+        assert_eq!(cut(packs, 200), vec![5]);
     }
 
     #[test]

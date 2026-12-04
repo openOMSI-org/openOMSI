@@ -221,7 +221,7 @@ impl Renderer {
                 // ambient occlusion, the fog and the rain films read the prepass's
                 // texture - so unless that is the buffer drawn into, a tile-based GPU
                 // need not flush a full-size (multisampled) depth buffer back)
-                depth_store: if share_depth {
+                depth_store: if share_depth || self.mirror_visibility.recording {
                     wgpu::StoreOp::Store
                 } else {
                     wgpu::StoreOp::Discard
