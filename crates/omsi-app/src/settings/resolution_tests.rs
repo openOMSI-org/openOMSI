@@ -11,6 +11,14 @@ fn the_window_size_is_read_from_the_settings() {
         super::resolution_of("window_size=1920*1080\n"),
         Some((1920, 1080))
     );
+    assert_eq!(
+        super::resolution_of("resolution=3440x1440\n"),
+        Some((3440, 1440))
+    );
+    assert_eq!(
+        super::resolution_of("resolution=5120x1440\n"),
+        Some((5120, 1440))
+    );
     assert_eq!(super::resolution_of("vsync=1\n"), None);
 }
 

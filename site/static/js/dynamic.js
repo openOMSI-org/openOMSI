@@ -87,7 +87,10 @@
   async function playing() {
     const el = $("#home-players");
     if (!el) return;
+    // nobody counted (or a counter that hears no games, as right after it moved): say nothing
+    // rather than "0 playing now"
     const show = (p) => {
+      if (!(p.players > 0)) { el.hidden = true; return; }
       el.textContent = `${p.players} playing now`;
       el.title = Object.entries(p.systems || {}).map(([os, n]) => `${os}: ${n}`).join(", ");
       el.hidden = false;
