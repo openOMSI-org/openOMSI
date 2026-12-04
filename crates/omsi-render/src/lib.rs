@@ -22,6 +22,7 @@ pub mod clouds;
 mod cookies;
 pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
+pub mod mirror_occlusion;
 mod gpu_memory;
 pub use gpu_memory::{Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
 mod device_selection;
