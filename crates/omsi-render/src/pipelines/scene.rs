@@ -154,10 +154,12 @@ impl SceneBase {
                 if use_alpha_to_coverage { 1.0 } else { 0.0 },
             ),
             ("TERRAIN_PAINT", if terrain_paint { 1.0 } else { 0.0 }),
-            ("RICH", if pbr { 1.0 } else { 0.0 }),
-            ("DIRT", if dirt { 1.0 } else { 0.0 }),
         ]
         .into_iter()
+        // only when off (they default to on): wgpu's GL program cache keys on the constants in
+        // HashMap order, so each extra one made ANGLE recompile identical programs (#4580)
+        .chain((!pbr).then_some(("RICH", 0.0)))
+        .chain((!dirt).then_some(("DIRT", 0.0)))
         .chain(self.trees.iter().copied())
         .collect();
         compile_pipeline(
