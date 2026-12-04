@@ -2,7 +2,7 @@
 // builds exist. Everything else (titles, summaries, page splits) is read from the Markdown itself.
 
 export const REPO = "openOMSI-org/openOMSI";
-export const PRESENCE = "https://openomsi.savvabestbrother.workers.dev";
+export const PRESENCE = "https://presence.openomsi.org";
 export const DISCORD = "https://discord.gg/openomsi";
 export const SITE_URL = "https://openomsi.org";
 

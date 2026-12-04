@@ -8,7 +8,7 @@
 // with an error page; then the page simply stays as it was built.
 (() => {
   const REPO = "openOMSI-org/openOMSI";
-  const PRESENCE = "https://openomsi.savvabestbrother.workers.dev";
+  const PRESENCE = "https://presence.openomsi.org";
   const base = document.body.dataset.base || "/";
   const { PLATFORMS, SERVERS, OS_ICONS = {} } = window.OMSI;
   const DL_ICON = `<svg class="dl-ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
