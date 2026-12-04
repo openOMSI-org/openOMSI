@@ -202,7 +202,7 @@ const TUNING: [(&str, &str, &str, f32, usize, f32, &str); 6] = [
     (
         "supric",
         "Supric model",
-        "An extra force-feedback model on top of the stock forces - column stiffness and damper growing with speed, tyre self-alignment, engine buzz and kerb kicks; 0 keeps the stock feel.",
+        "Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel.",
         20.0,
         40,
         100.0,

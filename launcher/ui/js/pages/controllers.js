@@ -733,7 +733,7 @@ function FeedbackCard({ d, live, axis, change, onTest }) {
       <div class="ff-grid">
         <${FeedbackSlider} label="Minimum force" help="Lifts the smallest forces above the point where your wheel starts to feel them; useful on belt and gear wheels with a dead centre, leave at 0 on direct drive." value=${tune.min_force} max=${0.2} step=${0.01} onChange=${tuned('min_force')} />
         <${FeedbackSlider} label="Smoothing" help="Softens sudden steps in the steering force that can feel grainy on strong wheels at low frame rates; higher values add a little delay." value=${tune.smoothing} max=${0.05} step=${0.005} format=${smoothMs} onChange=${tuned('smoothing')} />
-        <${FeedbackSlider} label="Supric model" help="An extra force-feedback model on top of the stock forces - column stiffness and damper growing with speed, tyre self-alignment, engine buzz and kerb kicks; 0 keeps the stock feel." value=${tune.supric} max=${2} onChange=${tuned('supric')} />
+        <${FeedbackSlider} label="Supric model" help="Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel." value=${tune.supric} max=${2} onChange=${tuned('supric')} />
       </div>
       <div class="section-title">${t('Vibration')}</div>
       <div class="ff-grid">
