@@ -8,8 +8,15 @@ const AO_PREPASS_REACH: f32 = 250.0;
 /// Whether the frame needs the copy of the clean picture the rain films look through. A
 /// film washed on by the wipers is shown even when the weather is dry: without the copy it
 /// has only the sky's irradiance to draw and paints the pane as a pale rectangle (#4222).
-pub(crate) fn glass_picture_needed(rain: f32, wetness: f32, active_film: bool) -> bool {
-    rain > 0.001 || wetness > 0.02 || active_film
+/// The classic pictures read it in the films alone: with none shown (a snowfall, whose films
+/// are snow panes) it only cost a full-reach prepass, a scaled target and its copy.
+pub(crate) fn glass_picture_needed(
+    rain: f32,
+    wetness: f32,
+    active_film: bool,
+    enhanced: bool,
+) -> bool {
+    active_film || (enhanced && (rain > 0.001 || wetness > 0.02))
 }
 
 impl Renderer {
@@ -227,18 +234,13 @@ impl Renderer {
         let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
-            && glass_picture_needed(lighting.rain, lighting.wetness, glass_film)
+            && glass_picture_needed(
+                lighting.rain,
+                lighting.wetness,
+                glass_film,
+                enhanced_view,
+            )
             && !env.no_glass_picture;
-        let scaled = (width, height) != (full_w, full_h)
-            || vanilla_fxaa
-            || (glass_on && !enhanced_view)
-            || temporal_frame
-            || blur > 0.0;
-        let scene_target = self.frame_scene_target(temporal_frame, scaled, width, height);
-        let aspect = self
-            .texture_aspect
-            .unwrap_or(width as f32 / height.max(1) as f32);
-        let cam_rel = (camera.position - ro).as_vec3();
         // The mirrors are drawn with the plain shading even in Enhanced: a mirror has no depth
         // prepass (sized for the window), so every layer of its picture runs the enhanced shader
         // - 12.7 ms of GPU time for one 256-pixel mirror against 5.8 ms for the whole window on a
@@ -271,6 +273,18 @@ impl Renderer {
             && !env.no_puddle_reflections;
         let reflection_frame = !enhanced && puddles_wanted && self.reflection_pass.is_some();
         let masked_frame = enhanced || reflection_frame;
+        // (the classic picture with the puddles' reflections has its films drawn on its own
+        // HDR target and copied from there: the window takes it straight from its present)
+        let scaled = (width, height) != (full_w, full_h)
+            || vanilla_fxaa
+            || (glass_on && !masked_frame)
+            || temporal_frame
+            || blur > 0.0;
+        let scene_target = self.frame_scene_target(temporal_frame, scaled, width, height);
+        let aspect = self
+            .texture_aspect
+            .unwrap_or(width as f32 / height.max(1) as f32);
+        let cam_rel = (camera.position - ro).as_vec3();
         let eye = LightEye {
             cam_rel,
             view_proj: projection.is_none().then(|| camera.view_proj(aspect, ro)),
