@@ -68,6 +68,12 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **Roads and buildings near the bus no longer stay blurred for the rest of a drive**: a texture
+  that had to drop to 256 px because the texture budget was full (often while the map was still
+  loading) only came back when the textures took less than 85 % of the budget. A budget kept
+  full by the far tiles never got there, so the road and houses in front of the bus stayed
+  blurred while far scenery kept its full detail. Now far textures shrink to make room for
+  them ([#4002](https://github.com/openOMSI-org/openOMSI/issues/4002)).
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI

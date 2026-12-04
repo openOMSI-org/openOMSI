@@ -886,14 +886,7 @@ impl World {
         scene: &mut Scene,
         deadline: Option<std::time::Instant>,
     ) -> usize {
-        let (wanted, restores) = {
-            let mut gpu = self.gpu.lock();
-            let mut w = std::mem::take(&mut gpu.wants_upgrade);
-            w.append(&mut self.freetex_upgrades.lock());
-            let r = std::mem::take(&mut gpu.wants_restore);
-            w.extend(r.iter().cloned());
-            (w, r)
-        };
+        let (wanted, restores) = self.take_texture_upgrade_batch();
         if !wanted.is_empty() {
             let mut pending = self.upgrades_pending.lock();
             for path in wanted {
@@ -963,7 +956,10 @@ impl World {
                 }
             }
         }
-        let mut usage = self.budget_checked.lock().in_use;
+        let (mut usage, mut far_room) = {
+            let memo = self.budget_checked.lock();
+            (memo.in_use, memo.far_room)
+        };
         let video_limit = self
             .video_memory_limit
             .load(std::sync::atomic::Ordering::Relaxed);
@@ -1002,30 +998,45 @@ impl World {
             }
             let card = renderer.gpu_memory(scene);
             let before = scene.texture_bytes_of(id);
-            let allowed =
-                if near {
-                    let room = card_near_room(video_limit, card);
-                    if squeezed {
-                        room.min(
-                            before.saturating_add(texture_room(self.texture_budget_bytes(), usage)),
-                        )
-                    } else {
-                        room
-                    }
-                } else {
-                    card_near_room(video_limit, card).min(before.saturating_add(
-                        texture_restore_room(self.texture_budget_bytes(), usage, video_limit, card),
+            let allowed = if near {
+                let room = card_near_room(video_limit, card);
+                if squeezed {
+                    // (and what the far scenery can still give: see `texture_budget_pass`)
+                    room.min(before.saturating_add(
+                        texture_room(self.texture_budget_bytes(), usage).saturating_add(far_room),
                     ))
-                };
+                } else {
+                    room
+                }
+            } else {
+                card_near_room(video_limit, card).min(before.saturating_add(texture_restore_room(
+                    self.texture_budget_bytes(),
+                    usage,
+                    video_limit,
+                    card,
+                )))
+            };
             let upload = if self.player_textures.lock().contains(&path) {
                 data.clone()
             } else {
-                let Some(upload) = fit_upgrade(&data, allowed) else {
+                let Some(upload) = fit_upgrade(&data, allowed).filter(|upload| {
+                    vid.is_some()
+                        || before == 0
+                        || scene
+                            .texture_size_of(id)
+                            .is_none_or(|size| texture_upgrade_worthwhile(size, before, upload))
+                }) else {
+                    self.defer_texture_restore(&path);
                     continue;
                 };
                 upload
             };
             let replaced = renderer.replace_texture(scene, id, &upload);
+            if near && squeezed {
+                let grew = scene.texture_bytes_of(id).saturating_sub(before);
+                let own = texture_room(self.texture_budget_bytes(), usage);
+                far_room = far_room.saturating_sub(grew.saturating_sub(own));
+            }
             usage = (usage + scene.texture_bytes_of(id)).saturating_sub(before);
             if self.freetex_reloads.snapshot(id).is_some() {
                 self.freetex_reloads.remember(id, data.clone());
@@ -1046,6 +1057,7 @@ impl World {
         // came in nearly every frame. Until then they draw the texture they had (the same
         // picture: uncompressed, or with fewer levels).
         let mut memo = self.budget_checked.lock();
+        memo.far_room = memo.far_room.min(far_room);
         if memo.rebind.is_empty() && n > 0 {
             memo.rebind_since = Some(std::time::Instant::now());
         }
@@ -1194,11 +1206,13 @@ impl World {
         memo.checked = Some(t0);
         if usage <= limit && !any_dropped {
             memo.resume = false;
+            memo.near_retry_at = None;
             return 0;
         }
         if pass != BudgetPass::Now
             && !memo.resume
             && !retry_due
+            && !memo.near_retry_at.is_some_and(|at| at <= t0)
             && memo.unchanged(
                 generation,
                 usage,
@@ -1226,11 +1240,31 @@ impl World {
         } else {
             reserved_restore_bytes(&gpu, &pending)
         };
+        // A near texture squeezed while the budget was over comes back into the room under
+        // 85 % of the budget and into what the far scenery can still give: the far ones are
+        // made smaller only while the budget is over, so a budget they kept full had no room
+        // under 85 % for good, and the roads and houses in front of the bus stayed at 256 px
+        // while the far tiles kept their detail (#4002). Over the budget again, the far ones
+        // give way first, as for the near textures shrunk while they were far.
+        let far_room = far_reclaimable(
+            renderer,
+            scene,
+            &gpu,
+            &entries,
+            &spline_textures,
+            (NEAR, MIN_SIDE),
+        );
+        memo.far_room = far_room;
         let rooms = (
             card_near_room(video_limit, card).saturating_sub(reserved),
-            texture_room(limit, texture_usage).saturating_sub(reserved),
+            texture_room(limit, texture_usage)
+                .saturating_add(far_room)
+                .saturating_sub(reserved),
         );
-        restoring += queue_near_restores(&mut gpu, &pending, &entries, NEAR, rooms, t0);
+        let (near_restores, blocked) =
+            queue_near_restores(&mut gpu, &pending, &entries, NEAR, rooms, t0);
+        restoring += near_restores;
+        memo.near_retry_at = blocked.then(|| t0 + std::time::Duration::from_secs(2));
         if usage > limit {
             entries.sort_by(|a, b| b.0.total_cmp(&a.0));
             let mut over = usage - limit;
@@ -1708,6 +1742,10 @@ pub(super) struct BudgetMemo {
     /// `World::apply_texture_upgrades`), and since when.
     rebind: Vec<TextureId>,
     rebind_since: Option<std::time::Instant>,
+    /// What the far scenery could still give at the last look, for the near textures
+    /// squeezed while the budget was over (see `World::texture_budget_pass`), less what the
+    /// ones swapped in since took of it.
+    pub(super) far_room: u64,
     /// The last full look found nothing to do, with these tiles (`World::tiles_generation`),
     /// these bytes in use (within a hundredth of the budget below: the textures compressed
     /// on the workers come in one by one and change it a little all the time) and the
@@ -1719,6 +1757,9 @@ pub(super) struct BudgetMemo {
     room: u64,
     centers: Vec<DVec3>,
     pub(super) in_use: u64,
+    /// A near texture could not come back at the last look for want of room: look again
+    /// at this time even if nothing else changed, as the room may have come back.
+    pub(super) near_retry_at: Option<std::time::Instant>,
 }
 
 impl BudgetMemo {
