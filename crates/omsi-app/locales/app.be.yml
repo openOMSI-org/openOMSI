@@ -3451,6 +3451,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Імя хоста або адраса wss://, да якога можа падключыцца плагін (пуста — не зададзена). Аб'ядноўваецца з websocket-hosts.txt у папцы плагінаў."
 "WebSocket host allow-list updated": "Спіс дазволеных хоста WebSocket абноўлены"
 "Not set": "Не зададзена"
+"Tyre dust": "Пыль ад шын"
 "No starred map": "Няма адзначаных карт"
 "Star a map to find it here.": "Адзначце карту зоркай, каб знайсці яе тут."
 "16:9 HUD safe area": "Бяспечная зона HUD 16:9"

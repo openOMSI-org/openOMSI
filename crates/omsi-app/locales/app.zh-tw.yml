@@ -4611,6 +4611,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "外掛可連線的主機名稱或 wss:// 位址（空白：未設定）。與外掛資料夾中的 websocket-hosts.txt 合併。"
 "WebSocket host allow-list updated": "WebSocket 主機允許清單已更新"
 "Not set": "未設定"
+"Tyre dust": "輪胎揚塵"
 "No starred map": "沒有已加星號的地圖"
 "Star a map to find it here.": "為地圖加上星號即可在此處找到。"
 "16:9 HUD safe area": "16:9 HUD 安全區"

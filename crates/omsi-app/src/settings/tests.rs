@@ -1267,6 +1267,18 @@ fn display_units_and_clock_format_survive_launcher_and_game_saves() {
     assert_eq!(Settings::from_text("").time_format, "24h");
 }
 
+#[test]
+fn tyre_dust_is_opt_in_and_survives_a_save() {
+    assert!(!Settings::default().tyre_dust);
+    let on = Settings {
+        tyre_dust: true,
+        ..Default::default()
+    };
+    assert!(Settings::from_text(&on.to_text()).tyre_dust);
+    assert!(Settings::from_text("tyre_dust=1\n").tyre_dust);
+    assert!(!Settings::from_text("tyre_dust=0\n").tyre_dust);
+}
+
 /// The `mouse_hold` key is offered in the settings pages and old files must load and be written
 /// back unchanged (#2863).
 #[test]

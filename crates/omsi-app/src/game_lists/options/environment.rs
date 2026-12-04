@@ -104,6 +104,7 @@ pub(super) fn option_set_environment(
 pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
+        "tyre_dust" => s.tyre_dust,
         "window_frost" => s.window_frost,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
@@ -121,6 +122,10 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "tyre_dust" => {
+            app.settings.tyre_dust = on;
+            Some(("tyre_dust", bit))
+        }
         "window_frost" => {
             app.settings.window_frost = on;
             Some(("window_frost", bit))

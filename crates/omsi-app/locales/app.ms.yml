@@ -3160,6 +3160,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Nama hos atau alamat wss:// yang boleh disambung oleh plugin (kosong: tidak ditetapkan). Digabungkan dengan websocket-hosts.txt dalam folder plugin."
 "WebSocket host allow-list updated": "Senarai hos WebSocket dibenarkan dikemas kini"
 "Not set": "Tidak ditetapkan"
+"Tyre dust": "Debu tayar"
 "No starred map": "Tiada peta berbintang"
 "Star a map to find it here.": "Tandakan bintang pada peta untuk mencarinya di sini."
 "16:9 HUD safe area": "Kawasan selamat HUD 16:9"

@@ -3465,6 +3465,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Bir eklentinin bağlanabileceği sunucu adı veya wss:// adresi (boş: ayarlanmadı). Eklentiler klasöründeki websocket-hosts.txt ile birleştirilir."
 "WebSocket host allow-list updated": "WebSocket sunucu izin listesi güncellendi"
 "Not set": "Ayarlanmadı"
+"Tyre dust": "Lastik tozu"
 "No starred map": "Yıldızlı harita yok"
 "Star a map to find it here.": "Burada bulmak için bir haritayı yıldızlayın."
 "16:9 HUD safe area": "16:9 HUD güvenli alanı"

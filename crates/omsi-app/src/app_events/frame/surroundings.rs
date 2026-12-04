@@ -55,6 +55,140 @@ impl App {
     }
 }
 
+fn dusty_surface(surface: u8) -> bool {
+    matches!(surface, 3 | 4 | 5)
+}
+
+/// The player's wheel surfaces come from its scripts (`Axle_SurfaceID_`).
+fn has_dusty_tyre(v: &omsi_sim::VehicleInstance) -> bool {
+    v.rigid
+        .as_ref()
+        .is_some_and(|r| r.wheels.iter().any(|w| dusty_surface(w.surface)))
+}
+
+/// Other vehicles' surfaces are read from the world under their wheels: only the
+/// player's bus is told its `Axle_SurfaceID_` variables.
+fn has_dusty_tyre_under(world: &omsi_scene::World, v: &omsi_sim::VehicleInstance) -> bool {
+    let Some(rb) = v.rigid.as_ref() else {
+        return false;
+    };
+    let rot = v.body_rotation();
+    rb.wheels.iter().any(|wh| {
+        let hub = v.position + rot.transform_vector3(wh.attach).as_dvec3();
+        let contact = DVec3::new(
+            hub.x,
+            hub.y,
+            if wh.ground_seen {
+                wh.ground_z
+            } else {
+                hub.z - wh.radius as f64
+            },
+        );
+        world.surface_under(contact).is_some_and(dusty_surface)
+    })
+}
+
+/// The gate over vehicles already gathered: the player's bus needs some spray quality, the
+/// AI cars and other players' buses need the full one. Kept apart from the frame's types so
+/// the surface sources and both thresholds can be tested directly.
+fn any_dusty_tyre_in<'a>(
+    player: Option<&'a omsi_sim::VehicleInstance>,
+    traffic: impl IntoIterator<Item = &'a omsi_sim::VehicleInstance>,
+    remotes: impl IntoIterator<Item = &'a omsi_sim::VehicleInstance>,
+    rain_quality: u8,
+    under: impl Fn(&omsi_sim::VehicleInstance) -> bool,
+) -> bool {
+    player
+        .filter(|_| rain_quality > 0)
+        .is_some_and(has_dusty_tyre)
+        || (rain_quality >= 2
+            && (traffic.into_iter().any(|v| under(v)) || remotes.into_iter().any(|v| under(v))))
+}
+
+fn any_dusty_tyre(
+    world: &omsi_scene::World,
+    player: Option<&Player>,
+    traffic: Option<&traffic::Traffic>,
+    remotes: &lan::LanGame,
+    rain_quality: u8,
+) -> bool {
+    any_dusty_tyre_in(
+        player.map(|p| &p.vehicle),
+        traffic
+            .into_iter()
+            .flat_map(|t| t.cars.iter().map(|c| &c.vehicle)),
+        remotes.remotes.values().map(|r| r.vehicle()),
+        rain_quality,
+        |v| has_dusty_tyre_under(world, v),
+    )
+}
+
+/// Whether the spray pass has work: rain water, dry dust off a dusty tyre, or sprites left
+/// over from the last frame that still have to fade out.
+fn spray_due(wetness: f32, dry_dirt: bool, active: bool) -> bool {
+    wetness > 0.0 || dry_dirt || active
+}
+
+/// The spray pass of a frame: None when it has no work (`spray_due`), else whether it may
+/// throw new dust. Snow on the road stops the dust itself, not only the dry-dirt reason to
+/// run the pass: a pass kept alive by wet roads or fading sprites in a snow transition must
+/// not shed new dust either (roofed wheels look at no wetness). `dusty`: whether a tyre is on
+/// a dusty surface, asked only when it matters.
+fn spray_work(
+    tyre_dust: bool,
+    snowy: bool,
+    wetness: f32,
+    active: bool,
+    dusty: impl FnOnce() -> bool,
+) -> Option<bool> {
+    let dust = tyre_dust && !snowy;
+    let dry_dirt = dust && wetness < 0.15 && dusty();
+    spray_due(wetness, dry_dirt, active).then_some(dust)
+}
+
+/// The tyres' spray, and with `tyre_dust` on their dust off a dry dirt road (#1620), into
+/// the frame's smoke: the pass runs while there is water on the road, a dusty tyre on a dry
+/// frame, or sprites still fading out. `vehicles`: the player's bus, the traffic and the
+/// other players' buses; the last tuple is (wetness, snow on the road, rain quality, dt).
+#[allow(clippy::too_many_arguments)]
+fn tyre_spray(
+    spray: &mut puddles::Spray,
+    smoke: &mut Vec<omsi_render::SmokeParticle>,
+    profile: &mut crate::profile_keys::ProfileTimes,
+    vehicles: (Option<&Player>, Option<&traffic::Traffic>, &lan::LanGame),
+    w: &omsi_scene::World,
+    settings: &crate::settings::Settings,
+    (eye, wind): (DVec3, Vec3),
+    (wetness, snowy, rain_quality, dt): (f32, bool, u8, f32),
+) {
+    let (player, traffic, remotes) = vehicles;
+    let work = spray_work(settings.tyre_dust, snowy, wetness, !spray.is_empty(), || {
+        any_dusty_tyre(w, player, traffic, remotes, rain_quality)
+    });
+    let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
+        return;
+    };
+    let started = Instant::now();
+    steps::throw_spray(
+        spray,
+        dt,
+        player,
+        traffic,
+        remotes,
+        eye,
+        wind,
+        w,
+        wetness,
+        rain_quality,
+        dust,
+    );
+    spray.sprites(eye, smoke);
+    profile.add(
+        crate::profile_keys::ProfKey::LightsSpray,
+        started.elapsed().as_secs_f64(),
+    );
+}
+
 crate::app::stage_ctx!(
     /// The lights' stage's part of the game: the lamps, the rain and the spray, the sounds of the world around.
     LightsCx {
@@ -203,31 +337,29 @@ pub(super) fn lights(mut cx: LightsCx, dt: f32, daylight: omsi_sim::Daylight, be
             let wetness = puddles::road_wetness(*cx.weather.wetness, wt.snow);
             // (the vehicles' own wheel spray goes with the same water: only through puddles -
             // in snow it keeps the scripts' own slush)
-            if !(wt.snow || wt.snow_on_road || kind == 2) {
+            let snowy = wt.snow || wt.snow_on_road || kind == 2;
+            if !snowy {
                 omsi_sim::particles::set_road_water(Some(puddles::road_water_hook(w, wetness)));
             }
-            if (wetness > 0.0 || !cx.weather.spray.is_empty())
-                && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()
-            {
-                let __ts = Instant::now();
-                steps::throw_spray(
-                    &mut cx.weather.spray,
-                    if *cx.clock.paused { 0.0 } else { dt },
+            tyre_spray(
+                &mut cx.weather.spray,
+                &mut scene.smoke,
+                &mut cx.perf.profile,
+                (
                     cx.player.player.as_ref(),
                     cx.traffic.traffic.as_ref(),
                     &cx.net.remotes,
-                    cam.position,
-                    spray_wind,
-                    w,
+                ),
+                w,
+                cx.common.settings,
+                (cam.position, spray_wind),
+                (
                     wetness,
+                    snowy,
                     rain_quality,
-                );
-                cx.weather.spray.sprites(cam.position, &mut scene.smoke);
-                cx.perf.profile.add(
-                    crate::profile_keys::ProfKey::LightsSpray,
-                    __ts.elapsed().as_secs_f64(),
-                );
-            }
+                    if *cx.clock.paused { 0.0 } else { dt },
+                ),
+            );
             // the rain heard in the street and the footsteps on the pavement
             if let (Some(amb), Some(a)) = (cx.sound.ambience.as_mut(), cx.sound.audio.as_ref()) {
                 let steps = cx
@@ -534,6 +666,10 @@ pub(super) fn scripted(cx: ScriptedCx, dt: f32, daylight: omsi_sim::Daylight) {
         }
     }
 }
+
+#[cfg(test)]
+#[path = "surroundings_tests.rs"]
+mod tests;
 
 /// A plugin's light as the scene lights it.
 fn scene_light(l: &omsi_plugin::api::visuals::PluginLight) -> omsi_scene::plugin_meshes::Light {
