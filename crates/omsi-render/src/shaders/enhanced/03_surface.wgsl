@@ -90,6 +90,24 @@ fn perturb_normal(n: vec3<f32>, p: vec3<f32>, uv: vec2<f32>, tn: vec3<f32>) -> v
     return safe_normal(t * k * tn.x + b * k * tn.y + n * max(tn.z, 0.05));
 }
 
+// The luminance of a surface sample, read as the height a generated bump works from:
+// asphalt's dark chippings and grass's pale blades carry their fine relief in the colour
+// picture when no normal map was supplied.
+fn relief_luma(c: vec3<f32>) -> f32 {
+    return dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// A normal from the picture's own luminance. `h`, `hx` and `hy` are the luminance here and
+// one texel along each of `uv`'s axes; the slope is held short so a hard-edged picture
+// cannot turn the surface flat over. A uniform picture leaves the normal as it was.
+fn image_normal(n: vec3<f32>, p: vec3<f32>, uv: vec2<f32>, h: f32, hx: f32, hy: f32, strength: f32) -> vec3<f32> {
+    let slope = clamp(vec2<f32>(h - hx, h - hy) * strength, vec2<f32>(-0.75), vec2<f32>(0.75));
+    if (all(slope == vec2<f32>(0.0))) {
+        return n;
+    }
+    return perturb_normal(n, p, uv, vec3<f32>(slope, 1.0));
+}
+
 // The enhanced pass's two targets: the picture, and the screen mask (r: 1 on the bus's own
 // screens, carried by the coverage of what is drawn over them; g: 1 on an LED panel's own
 // dots, 0.25 on other screens, see MASK_FORMAT; b is wet puddles' reflected-light weight).
@@ -111,7 +129,8 @@ fn enhanced_surface(in: FsIn) -> EnhancedOut {
     rt_gbuf = vec4<f32>(0.0);
     rt_aux = vec4<f32>(0.0);
     var puddle_weight = vec2<f32>(0.0);
-    let c = shade_enhanced(in, &puddle_weight, false, camera.cam_pos.xyz);
+    var night_glow = 0.0;
+    let c = shade_enhanced(in, &puddle_weight, &night_glow, false, camera.cam_pos.xyz);
     let screen = material.flags.x > 0.5;
     // an LED panel's dots stay in the glow's source (`post.wgsl`), the other screens'
     // letters stay out of it
@@ -132,7 +151,11 @@ fn enhanced_surface(in: FsIn) -> EnhancedOut {
     // a misted pane's coverage is at least half its share, see `shade_enhanced`)
     let mist = select(0.0, glass_fog * MIST_MASK / max(coverage, 1e-3), glass_fog > 0.001);
     let screen_code = select(0.25, 1.0, led > 0.5);
-    out.mask = vec4<f32>(select(min(mist, 0.49), 1.0, screen), select(max(led, puddle_weight.y * 0.49), screen_code, screen), puddle_weight.x, coverage);
+    // A night map's glow rides in the mask's g: 0.50..0.89 survives an Rgba8Unorm target and
+    // is free (other screens carry g 0.25 or 1, LEDs 1, puddles at most 0.49). The offset keeps
+    // the brightness for post.wgsl to read back; zero leaves the other mask codes untouched.
+    let night_mark = select(0.0, 0.5 + night_glow * 0.39, enh.led.w > 0.001 && night_glow > 0.001);
+    out.mask = vec4<f32>(select(min(mist, 0.49), 1.0, screen), select(max(max(led, puddle_weight.y * 0.49), night_mark), screen_code, screen), puddle_weight.x, coverage);
     //RT out.gbuf = rt_gbuf;
     //RT out.aux = rt_aux;
     return out;

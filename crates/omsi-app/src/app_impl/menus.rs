@@ -603,6 +603,7 @@ impl App {
             "quick_menu" => crate::game_panels::quick_menu::toggle(self),
             "driver" => self.open_list(crate::game_lists::ListKind::Drivers),
             "number" => self.open_list(crate::game_lists::ListKind::Numbers),
+            "plate" => self.open_list(crate::game_lists::ListKind::Plates),
             "livery" => self.open_list(crate::game_lists::ListKind::Liveries),
             "dest" => self.open_list(crate::game_lists::ListKind::Destinations),
             "hof" => self.open_list(crate::game_lists::ListKind::Hofs),

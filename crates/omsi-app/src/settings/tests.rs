@@ -349,11 +349,28 @@ fn triple_hud_defaults_to_the_centre_panel_and_can_span() {
 }
 
 #[test]
+fn ultrawide_hud_is_full_window_unless_a_safe_area_is_asked_for() {
+    let s = super::Settings::from_text("");
+    assert!(!s.hud_safe_area);
+    assert_eq!(s.hud_viewport((3440, 1440)), [0.0, 0.0, 3440.0, 1440.0]);
+    assert_eq!(s.hud_viewport((5120, 1440)), [0.0, 0.0, 5120.0, 1440.0]);
+    let s = super::Settings::from_text("hud_safe_area=1\n");
+    assert!(s.hud_safe_area);
+    if !crate::platform::MOBILE {
+        assert_eq!(s.hud_viewport((3440, 1440)), [440.0, 0.0, 2560.0, 1440.0]);
+        assert_eq!(s.hud_viewport((5120, 1440)), [1280.0, 0.0, 2560.0, 1440.0]);
+    }
+    // (a window no wider than 16:9 keeps all of it, and a phone keeps its touch controls)
+    assert_eq!(s.hud_viewport((1280, 800)), [0.0, 0.0, 1280.0, 800.0]);
+}
+
+#[test]
 fn triple_fov_and_hud_preferences_round_trip() {
     let s = super::Settings::from_text(
-        "triple_screen=1\ntriple_hud_center=0\ntriple_fov_deg=75\nfov=50\n",
+        "triple_screen=1\ntriple_hud_center=0\nhud_safe_area=1\ntriple_fov_deg=75\nfov=50\n",
     );
     assert_eq!(super::Settings::from_text(&s.to_text()), s);
+    assert!(s.hud_safe_area);
     assert_eq!(s.triple.fov_deg, 75.0);
     assert_eq!(s.fov, 50.0);
     assert_eq!(
@@ -523,10 +540,13 @@ fn graphics_modes() {
             && !v_old.shadows
             && !v_old.ssao
             && !v_old.detail_textures
+            && !v_old.ground_bump
             && !v_old.enhanced
     );
     let v = Settings::from_text("version=5\ngraphics=vanilla\nshadows=1\nssao=1\n");
-    assert!(v.classic() && v.shadows && !v.ssao && !v.detail_textures && !v.enhanced);
+    assert!(
+        v.classic() && v.shadows && !v.ssao && !v.detail_textures && !v.ground_bump && !v.enhanced
+    );
     assert!(Settings::from_text("graphics=enhanced\nenhanced=0\n").enhanced);
     assert_eq!(graphics_mode("Vanilla+"), "vanilla_plus");
     assert_eq!(graphics_mode("OMSI 2"), "vanilla");
@@ -1125,28 +1145,38 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
         (
             defaults.road_glare,
             defaults.traffic_headlights,
+            defaults.nightmap_glow,
             defaults.brightness
         ),
-        (1.0, 1.0, 1.0)
+        (1.0, 1.0, 0.0, 1.0)
     );
     let value = Settings::from_text(
-        "graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\nbrightness=0.6\n",
+        "graphics=enhanced\nroad_glare=0.25\ntraffic_headlights=1.75\nnightmap_glow=2.5\nbrightness=0.6\n",
     );
     assert_eq!((value.road_glare, value.traffic_headlights), (0.25, 1.75));
+    assert!((value.nightmap_glow - 2.5).abs() < 0.0001);
     assert!((value.brightness - 0.6).abs() < 0.0001);
-    let clamped = Settings::from_text("road_glare=-5\ntraffic_headlights=999\nbrightness=99\n");
+    let clamped = Settings::from_text(
+        "road_glare=-5\ntraffic_headlights=999\nnightmap_glow=99\nbrightness=99\n",
+    );
     assert_eq!((clamped.road_glare, clamped.traffic_headlights), (0.0, 2.0));
+    assert_eq!(clamped.nightmap_glow, 4.0);
     assert_eq!(clamped.brightness, 1.5);
-    let invalid = Settings::from_text("road_glare=NaN\ntraffic_headlights=inf\nbrightness=NaN\n");
+    let invalid = Settings::from_text(
+        "road_glare=NaN\ntraffic_headlights=inf\nnightmap_glow=NaN\nbrightness=NaN\n",
+    );
     assert_eq!((invalid.road_glare, invalid.traffic_headlights), (1.0, 1.0));
+    assert_eq!(invalid.nightmap_glow, 0.0);
     assert_eq!(invalid.brightness, 1.0);
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     ui["road_glare"] = serde_json::json!(0.3);
     ui["traffic_headlights"] = serde_json::json!(1.6);
+    ui["nightmap_glow"] = serde_json::json!(1.25);
     ui["brightness"] = serde_json::json!(0.75);
     let game = Settings::from_text(&omsi_launcher_lib::settings_to_text(&ui, None));
     assert!((game.road_glare - 0.3).abs() < 0.0001);
     assert!((game.traffic_headlights - 1.6).abs() < 0.0001);
+    assert!((game.nightmap_glow - 1.25).abs() < 0.0001);
     assert!((game.brightness - 0.75).abs() < 0.0001);
 }
 
@@ -1235,4 +1265,24 @@ fn display_units_and_clock_format_survive_launcher_and_game_saves() {
         "24h"
     );
     assert_eq!(Settings::from_text("").time_format, "24h");
+}
+
+/// The `mouse_hold` key is offered in the settings pages and old files must load and be written
+/// back unchanged (#2863).
+#[test]
+fn mouse_hold_is_read_and_written_back() {
+    for (text, on) in [("mouse_hold=1\n", true), ("mouse_hold=0\n", false)] {
+        assert_eq!(Settings::from_text(text).mouse_hold, on);
+        let ui = omsi_launcher_lib::settings_from_text(Some(text));
+        assert_eq!(ui["mouse_hold"].as_bool(), Some(on));
+        let saved = omsi_launcher_lib::settings_to_text(&ui, Some(text));
+        let expected = format!("mouse_hold={}", on as u8);
+        assert!(saved.lines().any(|line| line == expected.as_str()));
+        assert_eq!(Settings::from_text(&saved).mouse_hold, on);
+        assert_eq!(
+            omsi_launcher_lib::settings_from_text(Some(&saved))["mouse_hold"].as_bool(),
+            Some(on)
+        );
+    }
+    assert!(!Settings::from_text("mouse_hold=off\n").mouse_hold);
 }

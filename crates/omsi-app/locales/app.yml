@@ -445,6 +445,10 @@ _version: 2
   en: "Sun shadows"
 "Detail texturing up close":
   en: "Detail texturing up close"
+"Ground bump from texture":
+  en: "Ground bump from texture"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass":
+  en: "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass"
 "Clouds":
   en: "Clouds"
 "Fullscreen":
@@ -3717,6 +3721,10 @@ _version: 2
   en: "Softer"
 "Stronger":
   en: "Stronger"
+"Nightmap glow":
+  en: "Nightmap glow"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps":
+  en: "Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps"
 "Night brightness":
   en: "Night brightness"
 "Rain quality":
@@ -9276,6 +9284,24 @@ _version: 2
   en: "WebSocket host allow-list updated"
 "Not set":
   en: "Not set"
+"16:9 HUD safe area":
+  en: "16:9 HUD safe area"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout":
+  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges":
+  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges"
+"3440 x 1440 (21:9)":
+  en: "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)":
+  en: "5120 x 1440 (32:9)"
+"Number plate...":
+  en: "Number plate..."
+"Blank plate":
+  en: "Blank plate"
+"Choose one of the map's number plates":
+  en: "Choose one of the map's number plates"
+"This map has no number plates":
+  en: "This map has no number plates"
 "Change switch":
   en: "Change switch"
 "Screenshot (second key)":
@@ -9331,3 +9357,5 @@ _version: 2
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.":
   en: "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams":
+  en: "Flash high beams"
