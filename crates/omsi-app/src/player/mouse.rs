@@ -342,54 +342,128 @@ impl Player {
         Some((name, false))
     }
 
+    /// A cab control's trigger as a click fires it; while a click waits for its frame, it
+    /// waits behind that one (see [`UnframedClick`]).
+    // (no key of this app fires a cab control by its trigger yet; its tests do)
+    #[cfg_attr(not(test), allow(dead_code))]
     pub(crate) fn trigger_cab_control(&mut self, ev: &str) -> bool {
+        if let Some(click) = self.unframed_click.as_mut() {
+            click.queue(ClickTarget::Control(ev.to_string()));
+            return self.vehicle.has_trigger(ev);
+        }
+        self.fire_cab_control(ev)
+    }
+
+    fn fire_cab_control(&mut self, ev: &str) -> bool {
         let was_interlocked = omsi_sim::input::is_stop_brake_interlocked(&self.vehicle);
         let plain = self.vehicle.trigger(ev);
-        if needs_momentary_mouse_frame(&self.vehicle, ev) {
-            self.vehicle.update_scripts_only(0.0);
-        }
-        self.clear_momentary_mouse_flag(ev);
+        self.unframed_click = Some(UnframedClick::new(ev));
         omsi_sim::input::maybe_release_held_brake(&self.vehicle, &mut self.axes, was_interlocked);
         plain
     }
 
     pub(crate) fn click(&mut self, origin: DVec3, dir: Vec3, spread: f32) -> Option<usize> {
+        match self.pick_click(origin, dir, spread) {
+            Some(target) => Some(self.click_target(target)),
+            None => {
+                // (a click on nothing lets the button go)
+                match self.unframed_click.as_mut() {
+                    Some(click) => click.let_go(true),
+                    None => self.release(),
+                }
+                None
+            }
+        }
+    }
+
+    /// Press what a click found. A second click before the frame that reads the first waits
+    /// for that frame and is pressed after it, so the scripts see both, in order.
+    pub(crate) fn click_target(&mut self, target: ClickTarget) -> usize {
+        let i = target.mesh();
+        if let Some(click) = self.unframed_click.as_mut() {
+            click.let_go(true);
+            click.queue(target);
+            return i;
+        }
         self.release();
+        self.press(target);
+        i
+    }
+
+    fn pick_click(&self, origin: DVec3, dir: Vec3, spread: f32) -> Option<ClickTarget> {
         if let Some(i) = self.pick(origin, dir, spread) {
-            let ev = self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index]
-                .mouse_event
-                .clone()
-                .unwrap();
-            log::info!("mouse event {ev}");
-            let plain = self.trigger_cab_control(&ev);
-            self.pressed_mesh = Some(i);
-            self.press_info = (plain, 0.0);
-            self.auto_drag = None;
-            return Some(i);
+            return Some(ClickTarget::Bus(i));
         }
         let (ti, i) = self.pick_trailer(origin, dir, spread)?;
-        let ev = self.vehicle.trailers[ti].ty.model.meshes
-            [self.vehicle.trailers[ti].ty.meshes[i].def_index]
-            .mouse_event
-            .clone()
-            .unwrap();
-        log::info!("trailer mouse event {ev} (part {ti})");
-        let was_interlocked = omsi_sim::input::is_stop_brake_interlocked(&self.vehicle);
-        if !self.vehicle.trigger_part(ti, &ev) {
-            self.vehicle.trigger(&ev);
+        Some(ClickTarget::Trailer(ti, i))
+    }
+
+    fn press(&mut self, target: ClickTarget) {
+        match target {
+            ClickTarget::Bus(i) => {
+                let ev = self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index]
+                    .mouse_event
+                    .clone()
+                    .unwrap();
+                log::info!("mouse event {ev}");
+                let plain = self.fire_cab_control(&ev);
+                self.pressed_mesh = Some(i);
+                self.press_info = (plain, 0.0);
+                self.auto_drag = None;
+            }
+            ClickTarget::Trailer(ti, i) => {
+                let ev = self.vehicle.trailers[ti].ty.model.meshes
+                    [self.vehicle.trailers[ti].ty.meshes[i].def_index]
+                    .mouse_event
+                    .clone()
+                    .unwrap();
+                log::info!("trailer mouse event {ev} (part {ti})");
+                let was_interlocked = omsi_sim::input::is_stop_brake_interlocked(&self.vehicle);
+                if !self.vehicle.trigger_part(ti, &ev) {
+                    self.vehicle.trigger(&ev);
+                }
+                self.unframed_click = Some(UnframedClick::new(&ev));
+                omsi_sim::input::maybe_release_held_brake(
+                    &self.vehicle,
+                    &mut self.axes,
+                    was_interlocked,
+                );
+                self.pressed_trailer_mesh = Some((ti, i));
+            }
+            ClickTarget::Control(ev) => {
+                self.fire_cab_control(&ev);
+            }
         }
-        if needs_momentary_mouse_frame(&self.vehicle, &ev) {
-            self.vehicle.update_scripts_only(0.0);
+    }
+
+    /// After the frame that met a click: a momentary key's flag is cleared (see
+    /// `clear_momentary_mouse_flag`), a button let go before the frame is let go now, and the
+    /// next click waiting is pressed (its frame is the next one).
+    pub(crate) fn settle_click(&mut self) {
+        let Some(mut click) = self.unframed_click.take() else {
+            return;
+        };
+        self.clear_momentary_mouse_flag(&click.ev);
+        if let Some(allow_auto_drag) = click.release {
+            self.release_mouse(allow_auto_drag);
         }
-        self.clear_momentary_mouse_flag(&ev);
-        omsi_sim::input::maybe_release_held_brake(&self.vehicle, &mut self.axes, was_interlocked);
-        self.pressed_trailer_mesh = Some((ti, i));
-        Some(i)
+        let mut waiting = std::mem::take(&mut click.waiting);
+        if let Some(next) = waiting.pop_front() {
+            self.press(next.target);
+            // (the mouse moved while it waited: its drag, after its press)
+            if next.motion != (0.0, 0.0) {
+                self.drag(next.motion.0, next.motion.1);
+            }
+            if let Some(pressed) = self.unframed_click.as_mut() {
+                pressed.release = next.release;
+                pressed.waiting = waiting;
+            }
+        }
     }
 
     /// Aachen ibox / ticket-printer style: press sets a flag, `_drag` / `_off` clear it.
     fn clear_momentary_mouse_flag(&mut self, ev: &str) {
-        if !needs_momentary_mouse_frame(&self.vehicle, ev) {
+        if !is_momentary_flag_key(&self.vehicle, ev) {
             return;
         }
         let drag = format!("{ev}_drag");
@@ -402,6 +476,21 @@ impl Player {
     /// movement in `mouse_x` / `mouse_y`, which is how the rotary knobs, the sun blind, the
     /// driver's window and the ignition key are operated.
     pub(crate) fn drag(&mut self, dx: f32, dy: f32) {
+        // A click waiting for its frame takes the motion that comes after it (it is dragged
+        // once it is pressed); a control let go before its frame is not dragged any more.
+        if let Some(click) = self.unframed_click.as_mut() {
+            match click.waiting.back_mut() {
+                Some(w) => {
+                    if w.release.is_none() {
+                        w.motion.0 += dx;
+                        w.motion.1 += dy;
+                    }
+                    return;
+                }
+                None if click.release.is_some() => return,
+                None => {}
+            }
+        }
         let (ev, trailer) = if let Some(i) = self.pressed_mesh {
             let Some(ev) = self.vehicle.ty.model.meshes[self.vehicle.ty.meshes[i].def_index]
                 .mouse_event
@@ -503,6 +592,10 @@ impl Player {
     }
 
     fn release_mouse(&mut self, allow_auto_drag: bool) {
+        if let Some(click) = self.unframed_click.as_mut() {
+            click.let_go(allow_auto_drag);
+            return;
+        }
         if let Some(i) = self.pressed_mesh.take() {
             let ty = self.vehicle.ty.clone();
             let def = &ty.model.meshes[ty.meshes[i].def_index];
@@ -598,15 +691,86 @@ impl Player {
     }
 }
 
-/// Whether a click needs the `{frame}` run before the flag it set is cleared.
+/// A `[mouseevent]` pressed since the last frame. Omsi.exe fires a switch's trigger as the
+/// mouse message comes (0x7bad78: the press, `_drag` or `_off` trigger and nothing else) and
+/// its scripts act on it in the next frame, with that frame's `Timegap`. A frame of the
+/// scripts run at once, with no time passing, left the scripts' derived values where a
+/// frame of no time puts them: the O305-based buses' charge lamp lit for a frame at every
+/// click (their `elec_V_battery` does not move without time and stops reading under the
+/// generator's, #3800).
+pub(crate) struct UnframedClick {
+    ev: String,
+    /// The button was let go before that frame (whether a drag control may be dragged
+    /// over, see `release_mouse`): its `_off` waits for the frame, so that a quick tap
+    /// still reaches the scripts' frame.
+    release: Option<bool>,
+    /// Clicks that came before that frame, pressed one a frame after it: a second tap on the
+    /// ticket printer's keys before the frame that read the first would otherwise have
+    /// cleared the first key's flag unread.
+    waiting: std::collections::VecDeque<WaitingClick>,
+}
+
+impl UnframedClick {
+    fn new(ev: &str) -> Self {
+        Self {
+            ev: ev.to_string(),
+            release: None,
+            waiting: Default::default(),
+        }
+    }
+
+    fn queue(&mut self, target: ClickTarget) {
+        self.waiting.push_back(WaitingClick {
+            target,
+            release: None,
+            motion: (0.0, 0.0),
+        });
+    }
+
+    /// The button is let go: the last click pressed or waiting is the one let go.
+    fn let_go(&mut self, allow_auto_drag: bool) {
+        let release = match self.waiting.back_mut() {
+            Some(w) => &mut w.release,
+            None => &mut self.release,
+        };
+        release.get_or_insert(allow_auto_drag);
+    }
+}
+
+struct WaitingClick {
+    target: ClickTarget,
+    release: Option<bool>,
+    /// The mouse's movement while it waited, dragged after its press.
+    motion: (f32, f32),
+}
+
+/// What a click presses: a mesh of the bus, one of a coupled part, or a control by its
+/// trigger.
+pub(crate) enum ClickTarget {
+    Bus(usize),
+    Trailer(usize, usize),
+    #[cfg_attr(not(test), allow(dead_code))]
+    Control(String),
+}
+
+impl ClickTarget {
+    fn mesh(&self) -> usize {
+        match self {
+            ClickTarget::Bus(i) | ClickTarget::Trailer(_, i) => *i,
+            ClickTarget::Control(_) => 0,
+        }
+    }
+}
+
+/// Whether `ev` is a flag-style momentary key whose flag a zero `_drag` clears after the
+/// frame that read it.
 ///
 /// Aachen ibox / ticket-printer buttons (#744) set a flag in the press trigger and clear it
-/// in `_drag` / `_off`; the frame script is what acts on the flag, and the engine fires the
-/// `_drag` before the next frame, so that frame has to run here. Other switches take effect
-/// on the next regular frame just as a keyboard press does. Running that frame here too
-/// made the scripts see a second frame with `Timegap == 0`, which lit the battery warning
-/// lamp of the O305-derived buses for one frame on every mouse click (#3800).
-fn needs_momentary_mouse_frame(vehicle: &omsi_sim::VehicleInstance, ev: &str) -> bool {
+/// in `_drag` / `_off`; the frame script is what acts on the flag. The click waits for the
+/// next regular frame (see [`UnframedClick`]), so no frame with `Timegap == 0` runs at the
+/// click (#3800). Rotary knobs also have `_drag` but use mouse deltas: a zero `_drag` after
+/// their frame would disturb them.
+fn is_momentary_flag_key(vehicle: &omsi_sim::VehicleInstance, ev: &str) -> bool {
     let drag = format!("{ev}_drag");
     if vehicle.ty.program.trigger(&drag).is_none()
         && vehicle
@@ -842,12 +1006,11 @@ impl Player {
 
 #[cfg(test)]
 mod momentary_frame_tests {
-    use super::needs_momentary_mouse_frame;
+    use super::is_momentary_flag_key;
 
-    /// Only flags that a `_drag` clears before the next frame need the immediate frame; a
-    /// plain switch does not, so a mouse click does not differ from a keyboard press (#3800).
+    /// Only flag-style keys get the zero `_drag` after their frame; a plain switch does not.
     #[test]
-    fn only_momentary_flags_need_the_immediate_frame() {
+    fn only_momentary_flags_are_cleared_after_their_frame() {
         let vehicle = crate::schedule::tests::script_test_vehicle(
             "{trigger:cp_gear_N}\n{end}\n\
              {trigger:ibox_taste_A1}\n{end}\n\
@@ -855,7 +1018,7 @@ mod momentary_frame_tests {
             "",
             "",
         );
-        assert!(!needs_momentary_mouse_frame(&vehicle, "cp_gear_N"));
-        assert!(needs_momentary_mouse_frame(&vehicle, "ibox_taste_A1"));
+        assert!(!is_momentary_flag_key(&vehicle, "cp_gear_N"));
+        assert!(is_momentary_flag_key(&vehicle, "ibox_taste_A1"));
     }
 }
