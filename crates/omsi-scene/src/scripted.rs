@@ -263,19 +263,24 @@ impl World {
         }
     }
 
-    /// A number plate from `registrations.txt` for a vehicle with `[registration_free]`
-    /// (OMSI gives such a vehicle's `ident` a random line of it at the spawn).
-    pub fn free_registration(&self, seed: u64) -> Option<String> {
-        let list = self.registrations.get_or_init(|| {
+    /// The cached plates of `registrations.txt`, blank lines included (#1751).
+    pub fn registrations(&self) -> &[String] {
+        self.registrations.get_or_init(|| {
             self.chrono_dirs()
                 .iter()
                 .rev()
                 .chain(std::iter::once(&self.map_dir))
                 .map(|d| omsi_cfg::resolve_path(d, "registrations.txt"))
                 .find(|p| omsi_cfg::vfs::is_file(p))
-                .map(|p| omsi_map::ailists::load_list(&p))
+                .map(|p| omsi_map::ailists::load_registrations(&p))
                 .unwrap_or_default()
-        });
+        })
+    }
+
+    /// A number plate from `registrations.txt` for a vehicle with `[registration_free]`
+    /// (OMSI gives such a vehicle's `ident` a random line of it at the spawn).
+    pub fn free_registration(&self, seed: u64) -> Option<String> {
+        let list = self.registrations();
         (!list.is_empty()).then(|| list[(seed % list.len() as u64) as usize].clone())
     }
 

@@ -12,7 +12,7 @@
 //! done here, in the order and under the conditions the view sync did it.
 
 use super::*;
-use crate::vehicle::VehicleDent;
+use crate::vehicle::{BodyMark, BrokenGlass};
 use glam::{Mat4, Vec3};
 use hashbrown::HashMap;
 
@@ -33,10 +33,11 @@ pub struct CarLooks {
     pub text_uploads: Vec<(u32, usize, u32, u32, Vec<u8>)>,
     /// The body's script texture pictures to upload, within the frame's budget.
     pub script_uploads: Vec<ScriptUpload>,
-    /// Panes cracked: (mesh, the impact in the mesh's frame, energy, the mesh's transform).
-    pub cracks: Vec<(usize, Vec3, f32, Mat4)>,
-    /// Dents taken.
-    pub dents: Vec<VehicleDent>,
+    /// Panes cracked: the glass broken (its point turned into the mesh's frame) and the
+    /// mesh's transform.
+    pub cracks: Vec<(BrokenGlass, Mat4)>,
+    /// Dents, scratches and fallen panes taken.
+    pub marks: Vec<BodyMark>,
     /// Bellows reshaped: (part, mesh, positions, normals).
     pub skins: Vec<(u32, usize, Vec<Vec3>, Vec<Vec3>)>,
 }
@@ -207,14 +208,15 @@ impl crate::ai_traffic::TrafficSim {
                 .filter_map(|g| {
                     let transform = v.mesh_transforms.get(g.mesh)?;
                     Some((
-                        g.mesh,
-                        transform.inverse().transform_point3(g.point),
-                        g.energy,
+                        BrokenGlass {
+                            point: transform.inverse().transform_point3(g.point),
+                            ..g
+                        },
                         v.mesh_local_transform(g.mesh),
                     ))
                 })
                 .collect();
-            let dents = v.take_damage_dents();
+            let marks = v.take_body_marks();
             // its coupled parts: their interior lamps by its variables, their text textures
             let mut trailers = std::mem::take(&mut v.trailers);
             for (k, part) in trailers.iter_mut().enumerate() {
@@ -298,7 +300,7 @@ impl crate::ai_traffic::TrafficSim {
                 text_uploads,
                 script_uploads,
                 cracks,
-                dents,
+                marks,
                 skins,
             });
         }

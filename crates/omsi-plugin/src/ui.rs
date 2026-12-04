@@ -51,6 +51,15 @@ const MAX_DEPTH: usize = 8;
 /// Clicks and changes kept for plugins that do not run (the game paused): the oldest go.
 const MAX_CLICKS: usize = 32;
 
+/// The tab a `Kind::Tabs` change names, counted from zero (`tabs` count from one).
+pub fn tab_index(value: &Value) -> Option<usize> {
+    match value {
+        Value::Int(n) if *n > 0 => Some((*n - 1) as usize),
+        Value::Num(n) if *n >= 1.0 => Some((*n - 1.0) as usize),
+        _ => None,
+    }
+}
+
 /// The panels of every plugin, shared by the plugins and the game.
 pub type SharedUi = Rc<RefCell<UiState>>;
 

@@ -11,5 +11,13 @@ for f in "$dist"/*; do
 done > "$list"
 include="$(cd "$(dirname "$list")" && pwd)/$(basename "$list")"
 command -v cygpath >/dev/null && include=$(cygpath -w "$include")
-makensis -V2 -NOCD -DDIST="$dist" -DOUT="$out" -DVERSION="$version" -DUNINSTALL_LIST="$include" scripts/windows/installer.nsi
+# WEBVIEW2_SETUP=<MicrosoftEdgeWebview2Setup.exe>: Microsoft's Evergreen Bootstrapper goes
+# into the installer, which runs it where Windows has no WebView2 runtime
+set --
+if [ -n "${WEBVIEW2_SETUP:-}" ]; then
+  wv2="$WEBVIEW2_SETUP"
+  command -v cygpath >/dev/null && wv2=$(cygpath -w "$wv2")
+  set -- "-DWEBVIEW2_BOOTSTRAPPER=$wv2"
+fi
+makensis -V2 -NOCD -DDIST="$dist" -DOUT="$out" -DVERSION="$version" -DUNINSTALL_LIST="$include" "$@" scripts/windows/installer.nsi
 rm -f "$list"

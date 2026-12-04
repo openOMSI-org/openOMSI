@@ -62,6 +62,20 @@ driver). The launcher window needs **WebKitGTK 4.1**: `libwebkit2gtk-4.1-0` on D
 
 Android: [Android](ANDROID.md). iPhone, iPad and the Apple app: [iPhone, iPad and Mac](APPLE.md).
 
+### Update and uninstall
+
+- **Update.** The launcher offers a new version at start and installs it when you agree
+  (or automatically, if you chose that under **Settings → General → Updates**). Running the newest
+  `-setup.exe` again works too: it replaces the program in place. Mods, settings, saves and logs
+  stay where they are.
+- **Uninstall on Windows.** Use **Settings → Apps → Installed apps → openOMSI → Uninstall**, or run
+  `uninstall.exe` in the install folder (`unins000.exe` in an Inno Setup install). It removes the
+  game and its shortcuts, but keeps `Mods` in the install folder and your data in
+  `%USERPROFILE%\.openomsi`, so reinstalling does not lose them.
+- **Uninstall on macOS.** Quit openOMSI and move `openOMSI.app` to the Trash. Your data in
+  `~/.openomsi` is kept.
+- **Portable `.zip`.** Delete its folder; copy out anything you want to keep first.
+
 ## First start
 
 When openOMSI starts without arguments it opens the **launcher**: a window with a menu on the left

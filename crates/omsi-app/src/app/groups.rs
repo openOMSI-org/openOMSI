@@ -510,6 +510,8 @@ pub(crate) struct MenuState {
     /// (loaded at the start of the next frame, where the event loop can end this session)
     pub(crate) load_request: Option<std::path::PathBuf>,
     pub(crate) menu_edit_icao: bool,
+    /// The WebSocket host allow-list being edited in the game options (0..2).
+    pub(crate) menu_edit_ws_host: Option<usize>,
     /// The fleet number being edited in the vehicle page
     pub(crate) menu_edit_number: bool,
     /// The plate being edited in the vehicle page

@@ -445,6 +445,10 @@ _version: 2
   en: "Sun shadows"
 "Detail texturing up close":
   en: "Detail texturing up close"
+"Ground bump from texture":
+  en: "Ground bump from texture"
+"Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass":
+  en: "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass"
 "Clouds":
   en: "Clouds"
 "Fullscreen":
@@ -2901,8 +2905,8 @@ _version: 2
   en: "Built-up snow on roads and roofs"
 "Road dirt on the vehicles":
   en: "Road dirt on the vehicles"
-"Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2":
-  en: "Enhanced: the vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2"
+"The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2":
+  en: "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2"
 "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2":
   en: "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2"
 "How much the view sways on its own when nothing is done to it - a head at rest is never quite still, most of it seen while the bus waits at a stop":
@@ -3159,6 +3163,12 @@ _version: 2
   en: "Shutter"
 "Motion blur (rolling shot)":
   en: "Motion blur (rolling shot)"
+"Driving motion blur":
+  en: "Driving motion blur"
+"Driving motion blur strength":
+  en: "Driving motion blur strength"
+"All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp":
+  en: "All graphics modes: the view streaks away from the centre as the player bus gains speed, with the HUD left sharp"
 "Shutter speed":
   en: "Shutter speed"
 "The bus stands still: nothing to blur.":
@@ -6787,10 +6797,6 @@ _version: 2
   en: "AMD FSR 1 (experimental)"
 "Apple MetalFX (experimental)":
   en: "Apple MetalFX (experimental)"
-"mX Graphics (Experimental)":
-  en: "mX Graphics (Experimental)"
-"Draws the game with mX, openOMSI's own graphics library, instead of wgpu (takes effect when the game starts the next time). Ray tracing and frame generation stay off with it; where mX cannot start, the game draws as before.":
-  en: "Draws the game with mX, openOMSI's own graphics library, instead of wgpu (takes effect when the game starts the next time). Ray tracing and frame generation stay off with it; where mX cannot start, the game draws as before."
 "Standard (Catmull-Rom)":
   en: "Standard (Catmull-Rom)"
 "Standard Catmull-Rom or experimental FSR 1; changes show at once":
@@ -9111,12 +9117,45 @@ _version: 2
 "How loud the motor of the bus you drive is (trams and trolleybuses too)":
   en: "How loud the motor of the bus you drive is (trams and trolleybuses too)"
 
+"Cruise control: on / off":
+  en: "Cruise control: on / off"
+
 "Time format":
   en: "Time format"
 "24-hour":
   en: "24-hour"
 "12-hour (AM/PM)":
   en: "12-hour (AM/PM)"
+"Setvars":
+  en: "Setvars"
+"Change this bus's variables - its equipment and options - and save named presets":
+  en: "Change this bus's variables - its equipment and options - and save named presets"
+"Change a value and it is set on the bus at once. Values you choose stay over the repaint's own setvars.":
+  en: "Change a value and it is set on the bus at once. Values you choose stay over the repaint's own setvars."
+"Apply preset":
+  en: "Apply preset"
+"Delete preset":
+  en: "Delete preset"
+"Name for the current setvars":
+  en: "Name for the current setvars"
+"Save preset":
+  en: "Save preset"
+"Find a variable":
+  en: "Find a variable"
+"No setvars match the filter.":
+  en: "No setvars match the filter."
+"Esc or Close leaves the values on the bus.":
+  en: "Esc or Close leaves the values on the bus."
+"Setvars cannot be edited on a server":
+  en: "Setvars cannot be edited on a server"
+"No vehicle to edit the setvars of":
+  en: "No vehicle to edit the setvars of"
+"Enter a name for the preset":
+  en: "Enter a name for the preset"
+"No setvars to save":
+  en: "No setvars to save"
+"Choose a preset first":
+  en: "Choose a preset first"
 "Plugin full access":
   en: "Plugin full access"
 "Plugin {plugin} asks for full access to this computer and to the game.":
@@ -9161,3 +9200,146 @@ _version: 2
   en: "The server suggests these plugins of the openOMSI plugin catalog. They are optional: you can play without them. They come from the catalog, never from the server, and run in the sandbox."
 "Not in the catalog, so not offered: {list}":
   en: "Not in the catalog, so not offered: {list}"
+"OMSI 2 from Steam":
+  en: "OMSI 2 from Steam"
+"Your own copy, from your Steam account":
+  en: "Your own copy, from your Steam account"
+"Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI.":
+  en: "Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI."
+"Sign in with a QR code":
+  en: "Sign in with a QR code"
+"Open the Steam app on your phone, tap the Steam Guard button, then on the QR code button, and point it at this code. The code changes now and then; the one shown is always the right one.":
+  en: "Open the Steam app on your phone, tap the Steam Guard button, then on the QR code button, and point it at this code. The code changes now and then; the one shown is always the right one."
+"Scanned. Approve the sign-in in the Steam app.":
+  en: "Scanned. Approve the sign-in in the Steam app."
+"Signed in to Steam as {name}.":
+  en: "Signed in to Steam as {name}."
+"Sign out":
+  en: "Sign out"
+"Reading the account…":
+  en: "Reading the account…"
+"This Steam account does not own OMSI 2.":
+  en: "This Steam account does not own OMSI 2."
+"What to download":
+  en: "What to download"
+"Folder":
+  en: "Folder"
+"It becomes the OMSI 2 folder once the download is done. A download that was stopped goes on where it was.":
+  en: "It becomes the OMSI 2 folder once the download is done. A download that was stopped goes on where it was."
+"Choose where OMSI 2 goes":
+  en: "Choose where OMSI 2 goes"
+"Download {size}":
+  en: "Download {size}"
+"Getting the file lists from Steam…":
+  en: "Getting the file lists from Steam…"
+"{n} min left":
+  en: "{n} min left"
+"Downloaded into {folder}.":
+  en: "Downloaded into {folder}."
+"Stopped. Downloading again goes on where it was.":
+  en: "Stopped. Downloading again goes on where it was."
+"OMSI 2 was downloaded from Steam.":
+  en: "OMSI 2 was downloaded from Steam."
+"Not signed in to Steam.":
+  en: "Not signed in to Steam."
+"The Steam sign-in has expired: sign in again.":
+  en: "The Steam sign-in has expired: sign in again."
+"A Steam download is running already.":
+  en: "A Steam download is running already."
+"On this phone: open the code's link in the Steam app instead.":
+  en: "On this phone: open the code's link in the Steam app instead."
+"Open in the Steam app":
+  en: "Open in the Steam app"
+"The openOMSI launcher ({launcher}) could not open its window ({why}).":
+  en: "The openOMSI launcher ({launcher}) could not open its window ({why})."
+"The launcher's log, to attach to a report: {log}":
+  en: "The launcher's log, to attach to a report: {log}"
+"Play now with the game's own menu instead of the launcher?":
+  en: "Play now with the game's own menu instead of the launcher?"
+"its web view could not show the window":
+  en: "its web view could not show the window"
+"Microsoft Edge WebView2 is missing or damaged":
+  en: "Microsoft Edge WebView2 is missing or damaged"
+"it crashed; its log says where":
+  en: "it crashed; its log says where"
+"No":
+  en: "No"
+"Realistic damage":
+  en: "Realistic damage"
+"Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
+  en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"WebSocket host 1":
+  en: "WebSocket host 1"
+"WebSocket host 2":
+  en: "WebSocket host 2"
+"WebSocket host 3":
+  en: "WebSocket host 3"
+"A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.":
+  en: "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder."
+"WebSocket host allow-list updated":
+  en: "WebSocket host allow-list updated"
+"Not set":
+  en: "Not set"
+"Number plate...":
+  en: "Number plate..."
+"Blank plate":
+  en: "Blank plate"
+"Choose one of the map's number plates":
+  en: "Choose one of the map's number plates"
+"This map has no number plates":
+  en: "This map has no number plates"
+"Change switch":
+  en: "Change switch"
+"Screenshot (second key)":
+  en: "Screenshot (second key)"
+"Trolley poles":
+  en: "Trolley poles"
+"Cruise control":
+  en: "Cruise control"
+"Flashlight":
+  en: "Flashlight"
+"Mirror panels":
+  en: "Mirror panels"
+"Mirror panel editor":
+  en: "Mirror panel editor"
+"Toggle fullscreen":
+  en: "Toggle fullscreen"
+"Hide the tutorial":
+  en: "Hide the tutorial"
+"All saloon lights":
+  en: "All saloon lights"
+"Put the bus into service":
+  en: "Put the bus into service"
+"Pantograph":
+  en: "Pantograph"
+"Next radio station":
+  en: "Next radio station"
+"Cycle the navigator":
+  en: "Cycle the navigator"
+"Where am I?":
+  en: "Where am I?"
+"Save the personnel file":
+  en: "Save the personnel file"
+"Reset all app shortcuts":
+  en: "Reset all app shortcuts"
+"Put every app shortcut back on its original key (Left on a line resets just that one)":
+  en: "Put every app shortcut back on its original key (Left on a line resets just that one)"
+"Enter to change; Left resets; Delete clears; Esc cancels":
+  en: "Enter to change; Left resets; Delete clears; Esc cancels"
+"That shortcut no longer exists":
+  en: "That shortcut no longer exists"
+"That key cannot be bound to a shortcut":
+  en: "That key cannot be bound to a shortcut"
+"Press a key for this shortcut (Delete clears it, Esc cancels)":
+  en: "Press a key for this shortcut (Delete clears it, Esc cancels)"
+"App shortcuts back to their defaults":
+  en: "App shortcuts back to their defaults"
+"Door 7":
+  en: "Door 7"
+"Door 8":
+  en: "Door 8"
+"Door 9":
+  en: "Door 9"
+
+"Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.":
+  en: "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."

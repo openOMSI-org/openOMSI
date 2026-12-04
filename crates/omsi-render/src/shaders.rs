@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (146221, 270789966413086859)
+            (158813, 7741495540308384378)
         );
     }
 
@@ -397,6 +397,13 @@ mod tests {
     /// ignores, so the classic shader can stop at the first of them.
     /// And #3472: a light-mapped surface keeps ADDSMOOTH's night factor, only a display
     /// takes the display's lift.
+    /// And the wet panes' blur leaving non-finite reads out, an enhanced drop's view kept
+    /// near it as the classic one's (#4258, #4333).
+    /// And the road dirt in the classic pictures too, its look following the weather.
+    /// And the road dirt wiped off the glass the wipers have swept, its bodies picked by a grid.
+    /// And no road dirt deep inside the body on what does not face out of it (#4536).
+    /// And the RICH override: a material without PBR data or glass takes the plain shading.
+    /// And the DIRT override: the plain shading leaves out the road dirt off a vehicle part.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -405,10 +412,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (165380, 8187338106408062125));
+        assert_eq!((scene.len(), fnv1a(&scene)), (179631, 17534969338474288866));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (146221, 270789966413086859)
+            (158813, 7741495540308384378)
         );
     }
 }

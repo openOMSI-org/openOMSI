@@ -255,3 +255,27 @@ fn xinput_hid_paths_are_detected_by_ig_marker_only() {
     ));
     assert!(!is_xinput_hid_path(""));
 }
+
+/// #3861: on a device's first read a button already down (a latching switch left in) is no
+/// press; its release later comes. Later reads tell every change, a reopened device's too.
+#[test]
+fn a_button_down_at_the_first_read_is_no_press() {
+    let (idle, mut down) = (RawState::default(), RawState::default());
+    down.buttons[3] = 0x80;
+    down.pov[0] = 0;
+    assert!(state_change_events("wheel", &idle, &down, true).is_empty());
+    assert_eq!(
+        state_change_events("wheel", &down, &idle, false),
+        [
+            ("wheel".to_string(), 3, false),
+            ("wheel".to_string(), crate::controllers::HAT_BUTTONS, false)
+        ]
+    );
+    assert_eq!(
+        state_change_events("wheel", &idle, &down, false),
+        [
+            ("wheel".to_string(), 3, true),
+            ("wheel".to_string(), crate::controllers::HAT_BUTTONS, true)
+        ]
+    );
+}

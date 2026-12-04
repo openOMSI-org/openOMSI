@@ -177,7 +177,18 @@ pub struct RemoteVehicle {
     draw_time: Option<f64>,
     /// Subscription cookie, table hash, and welcome generation for owner-only textures.
     texture_subscription: Option<(u64, u32, u32)>,
+    /// A dedicated server's steps since this bus's scripts last ran, and their time
+    /// (`SERVER_SCRIPT_EVERY`).
+    script_wait: (u32, f32),
 }
+
+/// A dedicated server runs a player's bus's scripts once every this many steps (15 times a
+/// second), with the time of those steps. Nobody sees or hears that copy there: its scripts
+/// keep only the doors the people on foot read, and every bus ran them sixty times a second
+/// - with six or seven players a Raspberry Pi's step outlasted its 1/60 s, its world ran
+/// slower than the clock its frames are stamped with, and the players saw the AI traffic
+/// and the lights jerk (#4423).
+const SERVER_SCRIPT_EVERY: u32 = 4;
 
 impl RemoteVehicle {
     /// Same bus/schema authorization as scripttex, including compatible name mappings.
@@ -1183,6 +1194,7 @@ fn new_remote(
         animations,
         draw_time: None,
         texture_subscription: None,
+        script_wait: (0, 0.0),
     })
 }
 
@@ -1245,10 +1257,28 @@ fn glide(cur: &mut Vec<f32>, want: &[f32], k: f32) {
     }
 }
 
+/// Whether a player's bus's scripts run this step, and for how long a time: every step in
+/// a game, every `SERVER_SCRIPT_EVERY`-th on a dedicated `server` (with the time since they
+/// last ran).
+fn scripts_due(wait: &mut (u32, f32), dt: f32, server: bool) -> Option<f32> {
+    if !server {
+        return Some(dt);
+    }
+    wait.0 += 1;
+    wait.1 += dt;
+    if wait.0 < SERVER_SCRIPT_EVERY {
+        return None;
+    }
+    let due = wait.1;
+    *wait = (0, 0.0);
+    Some(due)
+}
+
 /// One frame of another player's bus: the pose glides towards the latest state, the AI
-/// scripts run with that state as their inputs, the table's variables are pinned to the
-/// sender's values, and the horn is pressed and let go as theirs is.
-fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool) {
+/// scripts run with that state as their inputs (on a dedicated `server`, only when
+/// `scripts_due`), the table's variables are pinned to the sender's values, and the horn is
+/// pressed and let go as theirs is.
+fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool, server: bool) {
     rv.name = pose.name.clone();
     rv.vehicle.pitch = pose.pitch;
     rv.vehicle.bank = pose.bank;
@@ -1325,6 +1355,9 @@ fn drive_remote(rv: &mut RemoteVehicle, pose: &Pose, dt: f32, exact: bool) {
         rv.horn = horn;
         rv.vehicle.trigger(if horn { "horn" } else { "horn_off" });
     }
+    let Some(dt) = scripts_due(&mut rv.script_wait, dt, server) else {
+        return rv.last = pose.clone();
+    };
     let t = rv.table.clone();
     let matched = pose.table == t.hash && !rv.stand_in && !rv.fallback;
     let engine = pose.flags & omsi_net::FLAG_ENGINE != 0;
@@ -2047,9 +2080,9 @@ pub fn tick_receive(
                 ip.destination = pose.destination.clone();
                 ip.texts = pose.texts.clone();
                 ip.freetex = pose.freetex.clone();
-                drive_remote(rv, &ip, dt, true);
+                drive_remote(rv, &ip, dt, true, args.server);
             }
-            None => drive_remote(rv, &pose, dt, false),
+            None => drive_remote(rv, &pose, dt, false, args.server),
         }
         // (its sounds follow it: `view_sync::lan`)
         game.drawn

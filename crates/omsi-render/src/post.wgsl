@@ -410,6 +410,8 @@ fn grade_display(e: vec3<f32>) -> vec3<f32> {
 // that share of the picture averaged over the lobe, from the same misted glass only (the
 // frame and the dashboard beside it keep their edges).
 const MIST_MASK: f32 = 0.24;
+// (the taps of the forward lobe's average)
+const MIST_TAPS: i32 = 32;
 fn misted(uv: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
     let dims = vec2<f32>(textureDimensions(t_src));
     let px = vec2<i32>(uv * dims);
@@ -420,16 +422,23 @@ fn misted(uv: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
     }
     let fog = clamp(m / MIST_MASK, 0.0, 1.0);
     let radius = dims.y * 0.025;
+    // (the spiral of taps turned and stepped out by its own amount at every pixel: the same
+    // spiral at every pixel drew each light behind the glass as a spray of separate copies
+    // of it, and every edge as a stack of ghosts - the misted panes' "pixel" look)
+    let ign = fract(52.9829189 * fract(dot(floor(uv * dims), vec2<f32>(0.06711056, 0.00583715))));
+    let turn = ign * 6.2831853;
     var sum = c;
     var w = 1.0;
-    for (var k = 1; k < 24; k = k + 1) {
-        let a = f32(k) * 2.3999632;
-        let r = sqrt(f32(k) / 23.0) * radius;
-        let q = uv + vec2<f32>(cos(a), sin(a)) * r / dims;
+    for (var k = 0; k < MIST_TAPS; k = k + 1) {
+        let a = f32(k) * 2.3999632 + turn;
+        let rn = sqrt((f32(k) + 0.5) / f32(MIST_TAPS));
+        let q = uv + vec2<f32>(cos(a), sin(a)) * rn * radius / dims;
         let qm = textureLoad(t_mask, clamp(vec2<i32>(q * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1)), 0);
         if (qm.r > 0.004 && !is_screen_mask(qm)) {
-            sum = sum + clean(textureSampleLevel(t_src, s_lin, q, 0.0).rgb);
-            w = w + 1.0;
+            // (the forward lobe falls off smoothly: a flat disc drew a hard rim round every light)
+            let g = exp(-1.0 * rn * rn);
+            sum = sum + clean(textureSampleLevel(t_src, s_lin, q, 0.0).rgb) * g;
+            w = w + g;
         }
     }
     return mix(c, sum / w, 0.5 * fog);

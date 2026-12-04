@@ -422,6 +422,7 @@ pub(crate) fn spawn_player_prepared(
     let loaded = crate::settings::Settings::load();
     // (the road model of new bodies: the setting, or `OMSI_REALISTIC_ROAD=1`)
     omsi_sim::rigid::set_realistic_default(loaded.realistic_road_physics);
+    omsi_sim::vehicle::set_realistic_damage(loaded.realistic_damage);
     // (the cab's steering wheel turned as far as the player's own, if asked: this bus only)
     vehicle.set_cab_wheel_rotation(loaded.cab_wheel_rotation);
     let objects = loaded.collision_objects;
@@ -765,6 +766,7 @@ fn new_player(
         press_info: (true, 0.0),
         auto_drag: None,
         pressed_trailer_mesh: None,
+        unframed_click: None,
         occlude_controls: false,
         drawn_outside: false,
         startup: None,
@@ -847,6 +849,8 @@ pub(crate) fn test_player(
         skinned: vec![],
         damaged: vec![],
         glass_cracks: vec![],
+        damage_originals: vec![],
+        scratch_layers: vec![],
         hidden: false,
         interior_lamps: Default::default(),
         interior_blocks: Default::default(),

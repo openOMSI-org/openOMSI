@@ -16,7 +16,7 @@ pub(crate) struct GroundPlan {
 
 impl GroundPlan {
     pub(crate) fn active(&self) -> bool {
-        !self.base.is_empty()
+        !self.base.is_empty() && !self.paint.is_empty()
     }
 }
 
@@ -97,7 +97,7 @@ impl Renderer {
         // the terrain's base as the shader takes it (`from_ground`): every draw of it has to
         // be one the picture holds, or the frame goes without
         let is_base = |b: &Batch| {
-            b.pipe / 4 == PIPE_OPAQUE && {
+            pipe_kind(b.pipe) == PIPE_OPAQUE && {
                 let u = mat(b);
                 u.extra[0] > 0.5 && u.params[0] < 0.5 && u.params[2] < 0.5
             }
@@ -115,7 +115,7 @@ impl Renderer {
         let end = terrain_blends.end.min(main_batches.len());
         let layers = main_batches[start..end]
             .iter()
-            .take_while(|b| b.pipe / 4 == PIPE_TERRAIN_PAINT && albedo_only(mat(b), true))
+            .take_while(|b| pipe_kind(b.pipe) == PIPE_TERRAIN_PAINT && albedo_only(mat(b), true))
             .count();
         let paint: Vec<Batch> = main_batches.drain(start..start + layers).collect();
         GroundPlan { base, paint }

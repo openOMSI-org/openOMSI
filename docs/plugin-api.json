@@ -2584,6 +2584,16 @@
       "permission": "lan"
     },
     {
+      "name": "lan.session",
+      "group": "lan",
+      "since": "0.2.22",
+      "doc": "The host's name and world as it announced them on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD` from that announcement; `time` is the live session clock in seconds since midnight, the same on the host and every client). Nothing outside a LAN session; the host alone supplies the session details, and plugins can only read them.",
+      "params": [],
+      "returns": "table or nil",
+      "multi": false,
+      "permission": "lan"
+    },
+    {
       "name": "light.remove",
       "group": "scene",
       "since": "unreleased",
@@ -4937,6 +4947,32 @@
       "permission": "traffic_write"
     },
     {
+      "name": "traffic.spawn_on_trip",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Puts an extra AI bus on trip `trip` (from 1 in the order the tour leaves) of `line` and `tour`, at the trip's beginning: it follows the timetable's route, stops and traffic lights with the tour's vehicle from `ailists.cfg`. It does not take the tour's next trip; `traffic.remove(id)` takes it off. Returns `false` and the reason when the line, tour or trip is unknown, the tour has no vehicle, or there is no clear place on loaded lanes.",
+      "params": [
+        {
+          "name": "line",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tour",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "trip",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "vehicle id, or false and the reason",
+      "multi": true,
+      "permission": "traffic_write"
+    },
+    {
       "name": "trigger",
       "group": "vehicle",
       "since": "0.1.5",
@@ -6032,7 +6068,7 @@
       "name": "ws.open",
       "group": "network",
       "since": "0.2.22",
-      "doc": "Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in `websocket-hosts.txt` in the plugins folder; the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.",
+      "doc": "Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in the in-game options or in `websocket-hosts.txt` in the plugins folder (merged, up to 3 hosts); the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.",
       "params": [
         {
           "name": "url",

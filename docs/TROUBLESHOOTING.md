@@ -71,14 +71,24 @@ itself after failed starts. If the game runs in safe mode, try in turn:
 - **Settings → General → Disable plugins** on;
 - another **Graphics API**;
 - **Graphics** set to *Vanilla*;
-- **mX Graphics** off.
 
 ### When the launcher window does not open
 
-- **Windows**: the launcher needs Microsoft WebView2. On an old Windows without it, the game offers
-  Microsoft's installer.
+- **Windows**: the launcher needs Microsoft WebView2. On a Windows without it, the game offers
+  Microsoft's installer before it starts the launcher (the installer from the releases page
+  installs it as well). When WebView2 is there but refuses the window (the error
+  `0x80070578`, "invalid window handle", #3148), the launcher tries once more without GPU
+  acceleration, then the game once more with a fresh web view profile.
 - **Linux**: it needs WebKitGTK 4.1 (see [Linux and Steam Deck](#linux-and-steam-deck)). The game
-  says so in a desktop dialog and in the terminal.
+  says so in a desktop dialog and in the terminal. A window that opens but stays empty (#2713):
+  the launcher turns WebKitGTK's DMA-BUF renderer off by default; start it with
+  `OPENOMSI_WEBVIEW_SAFE=1` to turn accelerated compositing off too
+  (`WEBKIT_DISABLE_DMABUF_RENDERER=0` brings the DMA-BUF renderer back).
+
+When nothing helps, the game says why, names the launcher's log (`launcher.log`, see
+[Logs](#logs)) and offers to start with its own menu instead (the same as `openomsi --menu`), so
+the game can be played while the launcher is fixed. Started on its own, the launcher hands its
+failure to the game program, which asks the same.
 
 After a crash the launcher may offer **Use DirectX 12** (Windows) to draw with DirectX 12 from the
 next start; **Settings → Graphics API** changes it back.
