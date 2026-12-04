@@ -1,0 +1,66 @@
+use super::*;
+
+#[test]
+fn pipeline_codes_cover_the_table() {
+    // every kind x culling x depth bias has its own code, and the shadings without the PBR
+    // and glass code (but for the depth-only surface kind) come with and without the road dirt;
+    // the opaque ones sort before the blended ones
+    let mut seen = std::collections::HashSet::new();
+    for kind in 0..PIPE_KINDS {
+        for no_pbr in [false, true] {
+            if no_pbr && kind == PIPE_SURFACE_DEPTH {
+                continue;
+            }
+            for dirt in [true, false] {
+                if !dirt && !no_pbr {
+                    continue;
+                }
+                for cull in [false, true] {
+                    for surface in [false, true] {
+                        let code = pipe_code(kind, no_pbr, dirt, cull, surface);
+                        assert!((code as usize) < PIPE_KINDS as usize * 16);
+                        assert!(seen.insert(code));
+                        assert_eq!(pipe_kind(code), kind);
+                        assert_eq!(code < PIPE_BLEND * 16, kind < PIPE_BLEND);
+                    }
+                }
+            }
+        }
+    }
+    assert_eq!(seen.len(), 5 * 12 + 4);
+    assert_eq!(
+        pipe_code(PIPE_OPAQUE, true, false, false, false),
+        PIPE_PLAIN
+    );
+    assert!(
+        pipe_code(PIPE_ALPHA_TEST, true, true, true, true)
+            < pipe_code(PIPE_BLEND_NO_WRITE, false, true, false, false)
+    );
+}
+
+#[test]
+fn slots_without_their_own_shader_have_a_compiled_twin() {
+    for plain in [false, true] {
+        let mut compiled = 0;
+        for i in 0..crate::pipelines::scene::SceneBase::PIPELINES {
+            compiled += crate::pipelines::scene::SceneBase::compiled_at(i, plain) as usize;
+            assert!(crate::pipelines::scene::SceneBase::compiled_at(
+                crate::pipelines::scene::SceneBase::twin_of(i),
+                plain
+            ));
+        }
+        assert_eq!(compiled, if plain { 64 } else { 24 });
+    }
+}
+
+#[test]
+fn only_plain_draws_off_a_vehicle_or_without_dirt_leave_out_the_dirt() {
+    for (plain, vehicle, on, dirt) in [
+        (false, false, false, true),
+        (true, false, true, false),
+        (true, true, false, false),
+        (true, true, true, true),
+    ] {
+        assert_eq!(dirt_draw(plain, vehicle, on), dirt);
+    }
+}
