@@ -438,30 +438,21 @@ mod tests {
     fn ctc_lookup_matches_a_russian_texture_read_as_1252() {
         let name = "кузов.png";
         let bytes = cp1251(name);
-        let misread = encoding_rs::WINDOWS_1252
-            .decode_without_bom_handling(&bytes)
-            .0;
+        let decoder = encoding_rs::WINDOWS_1252;
+        let misread = decoder.decode_without_bom_handling(&bytes).0;
         let mut replacements = std::collections::HashMap::new();
         replacements.insert(name.to_string(), "repaint.dds");
         replacements.insert("body.bmp".to_string(), "body_repaint.dds");
-        assert_eq!(
-            lookup_legacy_name(&misread, |key| replacements.get(key)),
-            Some(&"repaint.dds")
-        );
-        assert_eq!(
-            lookup_legacy_name("BODY.BMP", |key| replacements.get(key)),
-            Some(&"body_repaint.dds")
-        );
-        assert_eq!(
-            lookup_legacy_name("missing.bmp", |key| replacements.get(key)),
-            None
-        );
+        let found = lookup_legacy_name(&misread, |key| replacements.get(key));
+        assert_eq!(found, Some(&"repaint.dds"));
+        let found = lookup_legacy_name("BODY.BMP", |key| replacements.get(key));
+        assert_eq!(found, Some(&"body_repaint.dds"));
+        let found = lookup_legacy_name("missing.bmp", |key| replacements.get(key));
+        assert_eq!(found, None);
         // A literal match must take precedence over a legacy spelling.
         replacements.insert(misread.to_ascii_lowercase(), "literal.dds");
-        assert_eq!(
-            lookup_legacy_name(&misread, |key| replacements.get(key)),
-            Some(&"literal.dds")
-        );
+        let found = lookup_legacy_name(&misread, |key| replacements.get(key));
+        assert_eq!(found, Some(&"literal.dds"));
     }
 
     #[test]
@@ -474,14 +465,11 @@ mod tests {
             .filter(|variant| variant != name);
         let first = keys.next().unwrap();
         let second = keys.find(|key| key != &first).unwrap();
-        let replacements = std::collections::HashMap::from([
-            (first, "one.dds"),
-            (second, "two.dds"),
-        ]);
-        assert_eq!(
-            lookup_legacy_name(name, |key| replacements.get(key)),
-            None
-        );
+        let mut replacements = std::collections::HashMap::new();
+        replacements.insert(first, "one.dds");
+        replacements.insert(second, "two.dds");
+        let found = lookup_legacy_name(name, |key| replacements.get(key));
+        assert_eq!(found, None);
     }
 
     #[test]
