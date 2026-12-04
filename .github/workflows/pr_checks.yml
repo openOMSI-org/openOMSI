@@ -9,6 +9,10 @@ name: PR checks
 on:
   pull_request:
 
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
