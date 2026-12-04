@@ -579,8 +579,9 @@ fn driver_camera_slot(std: usize, front: usize, choice: usize, total: usize) -> 
 
 /// The choice the cab panel's left and right arrows take (#571): camera 2 to the left (or the
 /// next one when that is the standard view), the front part's last camera to the right, and
-/// back to the standard view when the same arrow is pressed again. A bus with one driver
-/// camera has nowhere to go.
+/// back to the standard view when the same arrow is pressed again. Both stay among the front
+/// part's own cameras, never a coupled part's: a front with only the standard view has nowhere
+/// to go.
 fn cab_camera_choice(
     std: usize,
     front: usize,
@@ -588,16 +589,18 @@ fn cab_camera_choice(
     count: usize,
     right: bool,
 ) -> Option<usize> {
-    (count > 1).then(|| {
-        let front_count = front.max(1);
-        let std_slot = std % front_count;
-        let mut abs_target = if right { front_count - 1 } else { 1 };
-        if !right && abs_target == std_slot {
-            abs_target += 1;
-        }
-        let target = (abs_target + count - (std_slot % count)) % count;
-        if current == target { 0 } else { target }
-    })
+    let front = front.min(count);
+    let std_slot = std % front.max(1);
+    let mut sides = (0..front).filter(|&slot| slot != std_slot);
+    let slot = if right {
+        sides.next_back()
+    } else {
+        // camera 2 or the one after it, else the first (the standard view is camera 2)
+        let after = sides.clone().find(|&slot| slot >= 1);
+        after.or_else(|| sides.next())
+    }?;
+    let target = (slot + count - std_slot) % count;
+    Some(if current == target { 0 } else { target })
 }
 
 #[cfg(test)]
@@ -656,5 +659,20 @@ mod tests {
             Some(1),
             "left steps past the standard camera"
         );
+    }
+
+    /// Two front cameras, the standard one the second, and one on the trailer: both arrows
+    /// take the front's first camera, neither the trailer's nor the standard view.
+    #[test]
+    fn cab_panel_arrows_stay_on_the_front_with_two_front_cameras() {
+        for right in [false, true] {
+            let choice = cab_camera_choice(1, 2, 0, 3, right).unwrap();
+            assert_eq!(driver_camera_slot(1, 2, choice, 3), 0, "right: {right}");
+            assert_eq!(cab_camera_choice(1, 2, choice, 3, right), Some(0));
+        }
+        // only the standard view in front: the trailer's camera is not a side view
+        assert_eq!(cab_camera_choice(0, 1, 0, 2, false), None);
+        assert_eq!(cab_camera_choice(0, 1, 0, 2, true), None);
+        assert_eq!(cab_camera_choice(0, 0, 0, 0, true), None);
     }
 }
