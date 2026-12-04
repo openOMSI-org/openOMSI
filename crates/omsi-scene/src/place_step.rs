@@ -481,6 +481,15 @@ impl World {
                 if cfg.terrain_mapping {
                     sg.terrain.push(sg.materials.len());
                 }
+                // its copy in the `night` folder beside it, laid on it in the dark as on a
+                // scenery object: Omsi.exe lights a spline's night texture as well (the
+                // fairy lights strung along a spline stayed dark, #4136)
+                let night = Some(&t.file)
+                    .filter(|f| !is_null_texture(f))
+                    .map(|f| super::upload::night_texture_name(f))
+                    .filter(|rel| super::upload::night_texture_exists(rel, &dirs_ref))
+                    .and_then(|rel| gpu.texture(renderer, scene, &rel, &dirs, images))
+                    .map(|(id, _)| id);
                 // (lit at night by the tile's light map, as OMSI lights the roads)
                 renderer.light_map_next.set(true);
                 let m = renderer.add_material_extra(
@@ -490,7 +499,7 @@ impl World {
                     [1.0; 4],
                     false,
                     None,
-                    None,
+                    night,
                     None,
                     None,
                     [0.0; 3],

@@ -385,7 +385,7 @@ impl App {
         let mut actions = actions;
         {
             let menu_open = self.menus.game_menu.is_some() || self.menus.chooser.is_some();
-            let mut game: Vec<String> = Vec::new();
+            let mut game: Vec<(String, bool)> = Vec::new();
             actions.retain(|(name, down)| {
                 let n = name.to_ascii_lowercase();
                 // (with a menu open the buttons do nothing - but the one that opened it
@@ -420,25 +420,30 @@ impl App {
                 }
                 if gear_step(&n).is_some() {
                     if *down {
-                        game.push(n);
+                        game.push((n, *down));
                     }
+                    return false;
+                }
+                // the flash is held: its release ends it (#2184)
+                if n == "headlight_flash" {
+                    game.push((n, *down));
                     return false;
                 }
                 if crate::input_script::is_game_action(&n) {
                     if *down {
-                        game.push(n);
+                        game.push((n, *down));
                     }
                     return false;
                 }
                 true
             });
-            for n in game {
+            for (n, down) in game {
                 match gear_step(&n) {
                     Some(up) => {
                         self.shift_gear(up);
                     }
                     None => {
-                        self.game_action(&n);
+                        self.game_action_pressed(&n, down);
                     }
                 }
             }

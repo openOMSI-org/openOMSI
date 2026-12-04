@@ -1184,6 +1184,7 @@ impl App {
                         kind,
                         crate::game_lists::ListKind::Tours(..)
                             | crate::game_lists::ListKind::Numbers
+                            | crate::game_lists::ListKind::Plates
                             | crate::game_lists::ListKind::Destinations
                             | crate::game_lists::ListKind::RouteNumbers
                             | crate::game_lists::ListKind::Hofs
