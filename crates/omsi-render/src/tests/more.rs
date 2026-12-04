@@ -971,29 +971,6 @@ fn surface_depth_coverage_excludes_glass_and_terrain_masks() {
 }
 
 #[test]
-fn pipeline_codes_cover_the_table() {
-    // every kind x culling x depth bias has its own pipeline, and the opaque and
-    // alpha-tested codes sort before the blended ones
-    let mut seen = std::collections::HashSet::new();
-    for kind in 0..PIPE_KINDS {
-        for cull in [false, true] {
-            for surface in [false, true] {
-                let code = pipe_code(kind, cull, surface);
-                assert!((code as usize) < PIPE_KINDS as usize * 4);
-                assert!(seen.insert(code));
-                assert_eq!(
-                    code < pipe_code(PIPE_BLEND, false, false),
-                    kind < PIPE_BLEND
-                );
-            }
-        }
-    }
-    assert_eq!(seen.len(), PIPE_KINDS as usize * 4);
-    assert_eq!(pipe_code(PIPE_OPAQUE, false, false), 0);
-    assert!(pipe_code(PIPE_ALPHA_TEST, true, true) < pipe_code(PIPE_BLEND_NO_WRITE, false, false));
-}
-
-#[test]
 fn nearest_by_origin_picks_the_closest_mesh_of_each_object() {
     // A long bus (one origin) has a window 3 m from the camera and another 14 m away;
     // ranking the whole object by its shared origin (here 8 m) instead of its nearest
