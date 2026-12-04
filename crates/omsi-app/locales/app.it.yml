@@ -1248,6 +1248,8 @@
 "Archives": "Archivi"
 "Distance": "Distanza"
 "Stops": "Fermate"
+"Nightmap glow": "Bagliore della mappa notturna"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Grafica avanzata: quanto brillano e si sfocano le superfici illuminate da una mappa notturna nella vista principale; 0 mantiene l'aspetto originale, non è il bagliore LED né le lightmap"
 "Night brightness": "Luminosità notturna"
 "Rain quality": "Qualità della pioggia"
 "Mirror panels every frame": "Pannelli specchietti a ogni fotogramma"
@@ -3501,3 +3503,4 @@
 "Door 9": "Porta 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

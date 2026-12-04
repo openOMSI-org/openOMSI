@@ -1244,6 +1244,8 @@
 "Archives": "Archívumok"
 "Distance": "Távolság"
 "Stops": "Megállók"
+"Nightmap glow": "Éjszakai térkép fény"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Továbbfejlesztett grafika: mennyire izzanak és lágyulnak az éjszakai térképpel megvilágított felületek a fő nézetben; 0 megőrzi az eredeti megjelenést, nem LED-izzás és nem lightmap"
 "Night brightness": "Éjszakai fényerő"
 "Rain quality": "Eső minősége"
 "Mirror panels every frame": "Tükörpanelek minden képkockán"
@@ -3484,3 +3486,4 @@
 "Door 9": "9. ajtó"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

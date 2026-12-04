@@ -951,6 +951,8 @@
 "Archives": "Arsip"
 "Distance": "Jarak"
 "Stops": "Halte"
+"Nightmap glow": "Glow peta malam"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Grafis yang ditingkatkan: seberapa kuat permukaan yang diterangi peta malam bersinar dan buram di tampilan utama; 0 mempertahankan tampilan awal, bukan glow LED atau lightmap"
 "Night brightness": "Kecerahan malam"
 "Rain quality": "Kualitas hujan"
 "Mirror panels every frame": "Panel spion setiap frame"
@@ -3191,3 +3193,4 @@
 "Door 9": "Pintu 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

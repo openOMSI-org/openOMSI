@@ -951,6 +951,8 @@
 "Archives": "Tệp nén"
 "Distance": "Khoảng cách"
 "Stops": "Điểm dừng"
+"Nightmap glow": "Phát sáng bản đồ đêm"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Đồ họa nâng cao: mức độ phát sáng và làm mờ của bề mặt được chiếu sáng bằng bản đồ đêm trong góc nhìn chính; 0 giữ nguyên giao diện ban đầu, không phải phát sáng LED hay lightmap"
 "Night brightness": "Độ sáng ban đêm"
 "Rain quality": "Chất lượng mưa"
 "Mirror panels every frame": "Bảng gương mỗi khung hình"
@@ -3191,3 +3193,4 @@
 "Door 9": "Cửa 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

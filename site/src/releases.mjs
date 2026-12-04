@@ -5,6 +5,9 @@
 import { PLATFORMS, REPO } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { u } from "./layout.mjs";
+import { OS_ICONS } from "./os-icons.mjs";
+
+export const DL_ICON = `<svg class="dl-ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
 export const mb = (n) => `${(n / 1048576).toFixed(0)} MB`;
 export const date = (s) => new Date(s).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
@@ -38,8 +41,8 @@ export function homeDownload(gh) {
   for (const p of PLATFORMS) {
     const a = asset(rel, p).main;
     if (!a) continue;
-    buttons.push(`<a class="btn primary wide hero-dl" data-for="${esc(p.os)}" href="${esc(a.browser_download_url)}" title="${esc(a.name)}">Download for ${esc(p.name)} (${esc(p.arch)})</a>`);
-    others.push(`<li data-os="${esc(p.os)}"><a href="${esc(a.browser_download_url)}">${esc(p.name)} ${esc(p.arch)}</a><span class="num">${mb(a.size)}</span></li>`);
+    buttons.push(`<a class="btn primary wide hero-dl" data-for="${esc(p.os)}" href="${esc(a.browser_download_url)}" title="${esc(a.name)}">${OS_ICONS[p.name] || ""}Download for ${esc(p.name)} (${esc(p.arch)})</a>`);
+    others.push(`<li data-os="${esc(p.os)}"><a href="${esc(a.browser_download_url)}">${OS_ICONS[p.name] || ""}${esc(p.name)} ${esc(p.arch)}</a><span class="num">${mb(a.size)}</span></li>`);
   }
   return {
     version: `Latest release ${esc(v)}`,
@@ -50,15 +53,24 @@ export function homeDownload(gh) {
   };
 }
 
-// ---- download page rows
-export function downloadRows(rel, list) {
-  return list.map((p) => {
+// ---- download page: a table with one column per system, its builds one under another
+export function downloadTable(rel, list, ids = "") {
+  const cols = [];
+  for (const p of list) {
+    let c = cols.find((x) => x.name === p.name);
+    if (!c) cols.push(c = { name: p.name, items: [] });
+    c.items.push(p);
+  }
+  const rows = Math.max(...cols.map((c) => c.items.length));
+  const cell = (p, span = 1) => {
+    if (!p) return `<div class="dl-cell empty"></div>`;
     const a = asset(rel, p);
     const ext = a.main ? a.main.name.match(/\.[a-z0-9]+$/)[0] : "";
-    return `<div class="dl-row" data-os="${esc(p.os || "")}"><div class="dl-name">${esc(p.name)}<small>${esc(p.arch)}<span class="yours"> · your system</span></small></div>
-      <div class="dl-note">${esc(p.note)}${a.main ? `<span class="num muted">${mb(a.main.size)}</span>` : ""}</div>
-      <div class="dl-actions">${a.main ? `<a class="btn dl-main" href="${esc(a.main.browser_download_url)}" download>Download ${esc(ext)}</a>` : `<span class="muted">Not in this release</span>`}${a.zip ? `<a class="btn" href="${esc(a.zip.browser_download_url)}" download>Portable .zip</a>` : ""}</div></div>`;
-  }).join("");
+    return `<div class="dl-cell${span > 1 ? ` span${span}` : ""}" data-os="${esc(p.os || "")}"><p class="dl-arch">${esc(p.arch)}<span class="yours">Your system</span></p>
+      <p class="dl-note">${esc(p.note)}</p>
+      <div class="dl-actions">${a.main ? `<a class="btn dl-main" href="${esc(a.main.browser_download_url)}" download>${DL_ICON}Download ${esc(ext)}<span class="dl-size">${mb(a.main.size)}</span></a>` : `<span class="muted">Not in this release</span>`}${a.zip ? `<a class="btn dl-alt" href="${esc(a.zip.browser_download_url)}" download>Portable .zip<span class="dl-size">${mb(a.zip.size)}</span></a>` : ""}</div></div>`;
+  };
+  return `<div class="dl-table dl-c${cols.length} dl-r${rows}">${cols.map((c) => `<div class="dl-col"${ids ? ` id="${ids}-${c.name.toLowerCase()}"` : ""}><div class="dl-head">${OS_ICONS[c.name] || ""}<span>${esc(c.name)}</span></div>${c.items.map((p, k) => cell(p, k === c.items.length - 1 ? rows - k : 1)).join("")}</div>`).join("")}</div>`;
 }
 export function downloadLine(rel, beta) {
   return `${beta ? "Latest beta" : "Stable"} <b>${esc(ver(rel.tag_name))}</b> · ${date(rel.published_at)} · <a href="${u(`releases/${beta ? "beta/" : ""}`)}">release notes</a>`;
