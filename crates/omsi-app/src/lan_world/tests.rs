@@ -168,6 +168,87 @@ fn a_hosts_bus_tells_its_number_plate_and_depot_file() {
     assert_eq!(super::car_meta(&v).hof, "", "no depot file: none named");
 }
 
+/// #4266 with #4128: a native host with two clients far apart, one driving and one on foot
+/// well away from any bus, keeps the traffic and the waiting passengers round each of them
+/// where that player is - the driver at its bus, the walker where the walker is, not at a
+/// bus it left - and makes no car come or go in front of either. Real sockets on the
+/// loopback: the poses as the host has them from the wire.
+#[test]
+fn a_host_keeps_the_world_round_each_client_driving_or_on_foot() {
+    use omsi_net::{FLAG_VEHICLE, LanSession, Pose, Walker};
+    use std::time::{Duration, Instant};
+    let mut host = LanSession::host(0, "host", Default::default(), false).unwrap();
+    let address = format!("127.0.0.1:{}", host.local_addr().unwrap().port());
+    let join = |name: &str| {
+        LanSession::join(&address, name, Default::default(), Duration::from_secs(1)).unwrap()
+    };
+    let (mut driver, mut walker) = (join("driver"), join("walker"));
+    let bus_at = [1200.0, -800.0, 3.0];
+    let left_at = [10.0, 20.0, 0.0];
+    let on_foot = [-2500.0, 1500.0, 1.0];
+    let driving = Pose {
+        bus: "Vehicles/MAN_NL_NG/MAN_GN92_main.bus".into(),
+        flags: FLAG_VEHICLE,
+        x: bus_at[0],
+        y: bus_at[1],
+        z: bus_at[2],
+        heading: 90.0,
+        ..Default::default()
+    };
+    let walking = Pose {
+        x: left_at[0],
+        y: left_at[1],
+        z: left_at[2],
+        walker: Some(Walker {
+            x: on_foot[0],
+            y: on_foot[1],
+            z: on_foot[2],
+            heading: 180.0,
+            ..Default::default()
+        }),
+        ..Default::default()
+    };
+    let mine = Pose::default();
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while host.peers().filter(|p| p.has_pose).count() < 2 {
+        assert!(
+            Instant::now() < deadline,
+            "the host never had both clients' poses"
+        );
+        host.tick(0.01, &mine);
+        driver.tick(0.01, &driving);
+        walker.tick(0.01, &walking);
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let root = std::env::temp_dir().join(format!(
+        "openomsi-lan-whereabouts-{}-{}",
+        std::process::id(),
+        host.session
+    ));
+    let map = root.join("maps/test/global.cfg");
+    std::fs::create_dir_all(map.parent().unwrap()).unwrap();
+    std::fs::write(&map, "[name]\nWhereabouts\n").unwrap();
+    let world = crate::scene::World::open(&root, &map, 20261129).unwrap();
+    let mut traffic = crate::traffic::Traffic::new(&root, &world, 0).unwrap();
+    let mut view = crate::view_sync::people::PeopleView::new();
+    let mut humans = crate::humans::Humans::new(&root, &mut view);
+    super::LanWorld::default().host(&mut host, 0.01, Some(&mut traffic), Some(&mut humans), None);
+    let places = |centers: &[glam::DVec3]| {
+        let mut v: Vec<[i64; 3]> = centers
+            .iter()
+            .map(|c| [c.x.round() as i64, c.y.round() as i64, c.z.round() as i64])
+            .collect();
+        v.sort_unstable();
+        v
+    };
+    let want = vec![[-2500, 1500, 1], [1200, -800, 3]];
+    assert_eq!(places(&traffic.lan_centers), want, "the traffic's centres");
+    assert_eq!(places(&humans.lan_centers), want, "the passengers' centres");
+    assert_eq!(traffic.lan_eyes.len(), 2, "one view for each client");
+    drop((traffic, humans, world));
+    std::fs::remove_dir_all(root).unwrap();
+}
+
 #[test]
 fn world_interest_follows_walker_away_from_own_vehicle() {
     let mut p = omsi_net::Pose::default();

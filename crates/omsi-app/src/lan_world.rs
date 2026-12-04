@@ -52,7 +52,7 @@ pub const PERSON_RADIUS: f64 = 260.0;
 pub const LIGHT_RADIUS: f64 = 450.0;
 /// How far in the past a client draws the host's world (ms): two frames of moving things
 /// to glide between, and room for a late datagram.
-const INTERP_DELAY: f64 = 160.0;
+const INTERP_DELAY: f64 = 220.0;
 /// A description asked for is asked again after this long (s).
 const WANT_AGAIN: f32 = 0.8;
 const MOVING_EVERY_S: f32 = nw::MOVING_EVERY;
