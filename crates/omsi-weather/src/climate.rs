@@ -2,6 +2,8 @@ use std::path::{Path, PathBuf};
 
 use omsi_cfg::{CfgFile, CfgReader};
 
+use crate::weather_model::WeatherModel;
+
 /// Monthly climate statistics per location, specified in the map's `openomsi_climate.cfg`
 #[derive(Debug, Clone)]
 pub struct ClimateStats {
@@ -89,6 +91,7 @@ impl ClimateStats {
             .unwrap_or(std::time::Duration::ZERO)
             .as_millis();
         let mut timestamp_in_file = u128::MAX;
+        let mut version_in_file = 0;
         Path::new(map).parent().map(|dir| {
             let rel = dir.strip_prefix(root).unwrap_or(&dir);
             const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
@@ -112,12 +115,15 @@ impl ClimateStats {
                     "climate_cfg_timestamp" => {
                         timestamp_in_file = r.i64() as u128;
                     }
+                    "model_version" => {
+                        version_in_file = r.i64() as u64;
+                    }
                     _ => {
                         log::warn!("openomsi_climate_cache.cfg: unknown section [{k}] occurred");
                     }
                 }
             }
-            if timestamp_in_file != timestamp {
+            if timestamp_in_file != timestamp || version_in_file != WeatherModel::MODEL_VERSION {
                 None
             }
             else if let Some(c) = precip_cache {

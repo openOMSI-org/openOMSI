@@ -265,6 +265,10 @@ fn sun_at(year: i32, hours: f64, place: &omsi_sim::daylight::SunPlace) -> (f32, 
 }
 
 impl WeatherModel {
+    /// The model version, used in the cache. Should be updated if any logic
+    /// in the implementation is changed
+    pub const MODEL_VERSION: u64 = 1;
+
     /// The large-scale flow at model hour `h`: the pressure anomaly (hPa) and its tendency
     /// (hPa per day). Three travelling waves; winter's storms are deeper than summer's.
     fn synoptic(&self, h: f64, summer: f32) -> (f32, f32) {
@@ -671,9 +675,9 @@ impl WeatherModel {
         self.precip_unscaled = self.precip_unscaled.clamp(0.0, 1.0);
         self.precip = self.precip_unscaled;
         if let Some(c) = self.climate_cache {
-            let cache_precip = c[doy.clamp(1.0, 366.0) as usize - 1].max(0.0);
-            let scaling_factor = (self.climate_precip(doy) / cache_precip).clamp(0.0, 100.0);
-            if !scaling_factor.is_nan() {
+            let cache_precip = c[doy.clamp(1.0, 366.0) as usize - 1];
+            if cache_precip > 0.0 {
+                let scaling_factor = self.climate_precip(doy) / cache_precip;
                 self.scale_precip(scaling_factor);
             }
         }

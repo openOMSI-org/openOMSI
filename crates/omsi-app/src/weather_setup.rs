@@ -52,6 +52,15 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
         if let Some(cp) = cache_path {
             let file = std::fs::File::create(cp);
             if let Ok(mut f) = file {
+                let _ = writeln!(f, "[model_version]").map_err(|e| {
+                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+                });
+                let v = omsi_weather::weather_model::WeatherModel::MODEL_VERSION;
+                let _ = writeln!(f, "{}", v).map_err(|e| {
+                    log::warn!(
+                        "writing openomsi_climate_cache.cfg: cannot write the version {v}: {e}"
+                    )
+                });
                 let _ = writeln!(f, "[climate_cfg_timestamp]").map_err(|e| {
                     log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
                 });
