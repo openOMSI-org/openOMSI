@@ -310,11 +310,7 @@ mod tests {
 
     #[test]
     fn ordinary_demand_is_bounded_and_distant_packs_do_not_grow_it() {
-        let packs = vec![
-            pack(1, 0.0, 100),
-            pack(2, 0.2, 600),
-            pack(3, 2.0, 900),
-        ];
+        let packs = vec![pack(1, 0.0, 100), pack(2, 0.2, 600), pack(3, 2.0, 900)];
         assert_eq!(adaptive_limit(&packs, 200), 512);
         assert_eq!(adaptive_limit(&[pack(3, 2.0, 900)], 200), 200);
         assert_eq!(adaptive_limit(&[pack(1, 0.0, 2000)], 200), 1024);
