@@ -53,20 +53,6 @@ members = [
     "crates/omsi-app",
     "crates/omsi-srcscan",
     "tools/omsi-check",
-    "crates/omsi-app-mx",
-    "crates/omsi-mapdraw-mx",
-    "crates/omsi-mt-mx",
-    "crates/omsi-multiplayer-ui-mx",
-    "crates/omsi-navigator-mx",
-    "crates/omsi-photo-mx",
-    "crates/omsi-plugin-ui-mx",
-    "crates/omsi-render-mx",
-    "crates/omsi-scene-mx",
-    "crates/omsi-settings-ui-mx",
-    "crates/omsi-ui-mx",
-    "crates/omsi-xr-mx",
-    # (above: the game on mX, a second copy of every crate that draws; the mX Graphics
-    # setting picks it or the wgpu one at start, see omsi-app's `run`)
 ]
 exclude = ["launcher/src-tauri"]
 
@@ -99,10 +85,6 @@ wgpu = { version = "29", default-features = false, features = ["std", "parking_l
 # match wgpu's (Dependabot's `wgpu` group updates the three together)
 wgpu-hal = "29"
 naga = "29"
-# mX, openOMSI's own graphics library: the game with mX Graphics on (the *-mx crates)
-mx = { git = "https://github.com/openOMSI-org/mX", rev = "f6d6c15dd5221f5d14bcaf7369a277c68310c3e8" }
-# (the vendors' upscalers and frame generators on mX: DLSS, FSR 3, XeSS, MetalFX)
-mx-upscale = { git = "https://github.com/openOMSI-org/mX", rev = "f6d6c15dd5221f5d14bcaf7369a277c68310c3e8" }
 winit = "0.30"
 bytemuck = { version = "1", features = ["derive", "min_const_generics"] }
 memmap2 = "0.9"
@@ -153,16 +135,12 @@ gpu-allocator = { git = "https://github.com/openOMSI-Project/gpu-allocator", rev
 # failures, Adapter::memory_info, GLES over ANGLE (Direct3D 11) on Windows, and fixes backported from
 # v30 (Vulkan acquire fence, out-of-memory checks, DX12 textureNumLevels, 3D texture init); every crate of the
 # fork that Cargo.lock lists is patched, or the fork's and crates.io's halves would not match
-wgpu = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-wgpu-core = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-wgpu-core-deps-apple = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-wgpu-core-deps-emscripten = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-wgpu-core-deps-windows-linux-android = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-wgpu-hal = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-wgpu-types = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-wgpu-naga-bridge = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-naga = { git = "https://github.com/openOMSI-Project/wgpu-openomsi", rev = "4eb06e5bf8062be2978d93e95556a4dd83f1d3b8" }
-# mX's own naga (v30, under the *-mx crates) with its fixes: the buffer heap in HLSL for
-# Direct3D 12 and Shader Model 5 for Direct3D 11 (mX's vendor/naga/MX_PATCHES.md); a
-# dependency's patches do not reach this workspace, so it is repeated here
-naga-mx = { git = "https://github.com/openOMSI-org/mX", rev = "f6d6c15dd5221f5d14bcaf7369a277c68310c3e8", package = "naga" }
+wgpu = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }
+wgpu-core = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }
+wgpu-core-deps-apple = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }
+wgpu-core-deps-emscripten = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }
+wgpu-core-deps-windows-linux-android = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }
+wgpu-hal = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }
+wgpu-types = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }
+wgpu-naga-bridge = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }
+naga = { git = "https://github.com/openOMSI-org/wgpu-openomsi", rev = "2c7697d2c41b49bd56771df049d367c3d43e1b00" }

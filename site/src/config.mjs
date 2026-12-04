@@ -110,7 +110,6 @@ export const DOC_GROUPS = [
     docs: [
       { file: "BUILDING", title: "Building from source", summary: "Toolchains, targets and the commands." },
       { file: "ARCHITECTURE", title: "Architecture", summary: "Crates, threads, data flow, memory and coordinate frames." },
-      { file: "MX_PORT", title: "Porting the renderer to mX", summary: "Moving the renderer from wgpu to openOMSI's own graphics library." },
       { file: "HISTORY", title: "History", summary: "A timeline of how openOMSI was built." },
       { file: "REFACTOR_CHECKS", title: "Refactor checks", summary: "How to show a refactor changed nothing." },
     ],
