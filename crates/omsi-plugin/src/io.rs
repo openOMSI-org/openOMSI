@@ -354,6 +354,17 @@ pub trait PluginIo {
     fn traffic_remove(&mut self, _id: u64) -> bool {
         false
     }
+    /// Put an extra AI bus on trip `trip` (from 1 in the tour's order) of `line`/`tour` at
+    /// the trip's beginning, using the tour's vehicle from the ailists: its id, or why it
+    /// could not be put on the road.
+    fn traffic_spawn_on_trip(
+        &mut self,
+        _line: &str,
+        _tour: &str,
+        _trip: usize,
+    ) -> Result<u64, String> {
+        Err("AI traffic spawning unavailable".into())
+    }
     /// Remove every car that does not run to a timetable; how many went.
     fn traffic_clear(&mut self) -> Option<usize> {
         None
@@ -784,6 +795,11 @@ pub trait PluginIo {
     // --- LAN ----------------------------------------------------------------------------
     /// This game in a LAN session: (host, own id, own name).
     fn lan(&self) -> Option<(bool, u32, String)> {
+        None
+    }
+    /// The host's name and world as announced on joining, with the live session clock in
+    /// [`LanSessionInfo::time`], or None outside a connected LAN session.
+    fn lan_session(&self) -> Option<LanSessionInfo> {
         None
     }
     fn lan_players(&self) -> Vec<LanPlayer> {
@@ -1345,6 +1361,60 @@ impl Default for Sound {
             at: None,
             on_bus: false,
             range: 5.0,
+        }
+    }
+}
+
+/// The host's name and world as it announced them to this player on joining, for
+/// [`PluginIo::lan_session`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LanSessionInfo {
+    pub host: String,
+    /// Map file relative to the game root.
+    pub map: String,
+    /// `YYYY-MM-DD` from the host's announcement.
+    pub date: String,
+    /// Seconds since midnight on the live session clock, the same on host and clients.
+    pub time: f64,
+    /// Weather file, empty for the map's default.
+    pub weather: String,
+    /// `spring`, `summer`, `autumn`, `winter`, or a phase such as `autumn-late`.
+    pub season: String,
+}
+
+impl LanSessionInfo {
+    /// Keep what a plugin reads short, single-line and finite: the words come from a
+    /// network packet, not from the plugin's own files.
+    pub fn new(
+        host: &str,
+        map: &str,
+        date: &str,
+        time: f64,
+        weather: &str,
+        season: &str,
+    ) -> LanSessionInfo {
+        fn text(s: &str, max: usize) -> String {
+            s.chars()
+                .map(|c| if c == '|' || c.is_control() { ' ' } else { c })
+                .collect::<String>()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(max)
+                .collect()
+        }
+        LanSessionInfo {
+            host: text(host, 80),
+            map: text(map, 260),
+            date: text(date, 10),
+            time: if time.is_finite() {
+                time.rem_euclid(86_400.0)
+            } else {
+                0.0
+            },
+            weather: text(weather, 260),
+            season: text(season, 16),
         }
     }
 }

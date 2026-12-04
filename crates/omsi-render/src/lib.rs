@@ -123,7 +123,7 @@ struct PostPipelines {
 struct PassPipelines {
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
-    /// Indexed by `pipe_code`: 4 depth/blend kinds x culled x depth-biased.
+    /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
     pipelines: Vec<wgpu::RenderPipeline>,
     corona_pipeline: wgpu::RenderPipeline,
     /// Smoke particles (`[smoke]`): the corona sprite alpha-blended with the smoke texture.
@@ -251,6 +251,9 @@ pub struct Renderer {
     /// Draw the models' `[isshadow]` shadow blobs (see [`RenderOptions::shadow_blobs`]).
     /// Settable while the game runs, so the graphics list can switch it off at once.
     pub shadow_blobs: bool,
+    /// Driving motion blur of the window's next frames, 0 off .. 1 at full strength.
+    /// The app sets it from the player bus's speed each frame; the HUD is drawn afterwards.
+    pub(crate) driving_motion_blur: f32,
     /// GPU time per pass (OMSI_GPU_TIMERS, when the device has timestamp queries): the
     /// physical mirrors, desktop and each headset eye timed independently.
     gpu_timers: [Option<GpuTimers>; 4],
@@ -699,6 +702,26 @@ impl Renderer {
             self.scale.fsr_target.get_mut().clear();
         }
         !refused_now
+    }
+
+    /// The driving motion blur of the window's next frames: 0 off, 1 at full strength.
+    /// The app sets it from the player bus's speed each frame; the HUD stays sharp.
+    pub fn set_driving_motion_blur(&mut self, amount: f32) {
+        self.driving_motion_blur = if amount.is_finite() {
+            amount.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+    }
+
+    /// This frame's blur amount, zero for mirrors, VR eyes and triple panels. Values below
+    /// 0.01 count as off, so FSR 1 stays on while the bus is nearly still.
+    pub(crate) fn driving_blur_amount(&self, window: bool) -> f32 {
+        if window && self.driving_motion_blur >= 0.01 {
+            self.driving_motion_blur
+        } else {
+            0.0
+        }
     }
 
     /// FSR 1, its sharpening and the render scale as last asked for (`set_upscaler`; at the

@@ -5,6 +5,16 @@ fn panel(src: &str) -> Result<Panel, String> {
 }
 
 #[test]
+fn tab_index_counts_from_zero() {
+    assert_eq!(tab_index(&Value::Int(1)), Some(0));
+    assert_eq!(tab_index(&Value::Int(3)), Some(2));
+    assert_eq!(tab_index(&Value::Num(1.0)), Some(0));
+    assert_eq!(tab_index(&Value::Num(2.5)), Some(1));
+    assert_eq!(tab_index(&Value::Int(0)), None);
+    assert_eq!(tab_index(&Value::Str("1".into())), None);
+}
+
+#[test]
 fn colours() {
     assert_eq!(Rgba::parse("#F47F30"), Some(Rgba([0xF4, 0x7F, 0x30, 255])));
     assert_eq!(
