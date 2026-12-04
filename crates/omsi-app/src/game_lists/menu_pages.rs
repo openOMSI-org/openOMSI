@@ -528,7 +528,7 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                     ));
                 }
                 None => {
-                    let secs = format!("{}:{:02}", now, (t as i64) % 60);
+                    let secs = crate::units::ClockFormat::now().time(t, true);
                     time.push((
                         row(
                             "Exact time",
@@ -546,7 +546,7 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                 "hour",
                 "Hour",
                 "Set the hour of the day directly",
-                &|v| format!("{:02}", v as i64),
+                &|v| crate::units::ClockFormat::now().time(v as f64 * 3600.0, false),
             ));
             time.extend(slider_row(
                 app,
@@ -572,15 +572,15 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                     &format!("clock_shift {secs}"),
                 ));
             }
-            for (name, hm, secs) in [
-                ("Morning", "06:00", 6 * 3600),
-                ("Noon", "12:00", 12 * 3600),
-                ("Evening", "18:00", 18 * 3600),
-                ("Night", "23:00", 23 * 3600),
+            for (name, secs) in [
+                ("Morning", 6 * 3600),
+                ("Noon", 12 * 3600),
+                ("Evening", 18 * 3600),
+                ("Night", 23 * 3600),
             ] {
                 time.push(button(
                     name,
-                    hm,
+                    &crate::units::ClockFormat::now().time(secs as f64, false),
                     "Jump to this time of day.",
                     &format!("clock_set {secs}"),
                 ));
