@@ -87,6 +87,10 @@ Controls also offers **Indicator left (toggle)** and **Indicator right (toggle)*
 default: one press turns that side on, the next turns it off, the other side switches over. They
 suit wheel buttons such as shift paddles. A script's own cancelling still works.
 
+Controls also offers **Flash high beams** (`headlight_flash`), unbound by default: hold it for a
+momentary full beam, let go to restore what the high beams were before. `F` still toggles the
+bus's high beam and `Alt+F` the player's flashlight.
+
 ### Doors and passengers
 
 | Key | What it does |
