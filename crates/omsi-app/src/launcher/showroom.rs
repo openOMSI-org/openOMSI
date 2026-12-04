@@ -916,7 +916,7 @@ impl Showroom {
 
 pub struct Quality {
     pub options: omsi_render::RenderOptions,
-    pub(super) light: (crate::startup::SessionSettings, bool, bool, u32),
+    pub(super) light: (crate::startup::SessionSettings, bool, bool, bool, u32),
     checked: std::time::Instant,
 }
 
@@ -930,6 +930,7 @@ impl Quality {
             crate::startup::SessionSettings::for_showroom(&s),
             s.shadows,
             s.detail_textures,
+            s.ground_bump,
             s.reflections.to_bits(),
         );
         Quality {
@@ -1206,6 +1207,7 @@ fn lighting_for(
     l.shadows = settings.shadows && daylight.altitude_deg > 2.0;
     l.enhanced = super::showroom_enhanced(&settings);
     l.detail = settings.detail_textures;
+    l.ground_bump = settings.ground_bump;
     l.wetness = 0.0;
     l.snow = 0.0;
     l.fog_density = 0.0;
