@@ -13,6 +13,26 @@ pub(crate) fn glass_picture_needed(rain: f32, wetness: f32, active_film: bool) -
 }
 
 impl Renderer {
+    fn frame_scene_target(
+        &mut self,
+        temporal_frame: bool,
+        scaled: bool,
+        width: u32,
+        height: u32,
+    ) -> Option<(wgpu::TextureView, wgpu::BindGroup)> {
+        if temporal_frame {
+            // (the picture goes into the upscaler's input, not into the render scale's target)
+            self.temporal
+                .as_ref()
+                .and_then(|d| d.targets.as_ref())
+                .map(|t| (t.color_view.clone(), t.color_bg.clone()))
+        } else if scaled {
+            Some(self.scale_target(width, height))
+        } else {
+            None
+        }
+    }
+
     /// The test hooks and the fallbacks after a GPU error. False: the device is gone and
     /// nothing is drawn.
     pub(crate) fn frame_hooks(
@@ -204,26 +224,17 @@ impl Renderer {
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
         let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
+        let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
-            && glass_picture_needed(lighting.rain, lighting.wetness, scene.has_film())
+            && glass_picture_needed(lighting.rain, lighting.wetness, glass_film)
             && !env.no_glass_picture;
         let scaled = (width, height) != (full_w, full_h)
             || vanilla_fxaa
             || (glass_on && !enhanced_view)
             || temporal_frame
             || blur > 0.0;
-        let scene_target: Option<(wgpu::TextureView, wgpu::BindGroup)> = if temporal_frame {
-            // (the picture goes into the upscaler's input, not into the render scale's target)
-            self.temporal
-                .as_ref()
-                .and_then(|d| d.targets.as_ref())
-                .map(|t| (t.color_view.clone(), t.color_bg.clone()))
-        } else if scaled {
-            Some(self.scale_target(width, height))
-        } else {
-            None
-        };
+        let scene_target = self.frame_scene_target(temporal_frame, scaled, width, height);
         let aspect = self
             .texture_aspect
             .unwrap_or(width as f32 / height.max(1) as f32);
@@ -805,6 +816,7 @@ impl Renderer {
                 lighting.road_glare.clamp(0.0, 2.0),
                 lighting.air_temp.clamp(-40.0, 45.0),
             ],
+            glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
             ground: ground_flag(lighting.enhanced, lighting.ground_bump),
         };
@@ -894,6 +906,17 @@ impl Renderer {
         self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
     }
+}
+
+/// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
+/// panes, and how far its defroster has cleared the windscreen.
+fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
+    [
+        lighting.glass_frost.clamp(0.0, 1.0),
+        lighting.glass_defrost.clamp(0.0, 1.0),
+        0.0,
+        0.0,
+    ]
 }
 
 /// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option.

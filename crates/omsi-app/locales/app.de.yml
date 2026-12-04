@@ -4621,6 +4621,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Ein Hostname oder eine wss://-Adresse, mit der sich ein Plugin verbinden darf (leer: nicht gesetzt). Wird mit websocket-hosts.txt im Plugin-Ordner zusammengeführt."
 "WebSocket host allow-list updated": "WebSocket-Host-Zulassungsliste aktualisiert"
 "Not set": "Nicht festgelegt"
+"No starred map": "Keine markierte Karte"
+"Star a map to find it here.": "Markiere eine Karte mit einem Stern, um sie hier zu finden."
 "16:9 HUD safe area": "16:9-HUD-Sicherheitsbereich"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Die Oberfläche bei sehr breiten Fenstern in einem 16:9-Bereich zentrieren; aus: OMSI-2-Oberfläche über die gesamte Fensterbreite"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Die Oberfläche bei sehr breiten Fenstern in einem 16:9-Bereich zentrieren; aus: OMSI-2-Oberfläche, an den Fensterrändern ausgerichtet"
@@ -4658,4 +4660,6 @@
 "Door 9": "Tür 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Vereiste Fenster"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Bei Frost bildet sich auf den Scheiben des Busses ein weißer Film dort, wo sonst Regentropfen wären; eine warme Kabine und die Enteisungsanlage entfernen ihn wieder"
 "Flash high beams": "Lichthupe"
