@@ -2,7 +2,7 @@
 //! its repaints' `[setvar]`s and the ones given on the command line, with named presets for that
 //! bus type. Values set here stay over the repaint's `[setvar]`, as one given with `--setvar` does.
 //! The state and the file are
-//! shared with the mX front end (`omsi_launcher_model::setvar_presets`).
+//! backed by `omsi_launcher_model::setvar_presets`.
 
 use super::{button, card, divider, el, grow_row, input, note, row, text, title};
 use omsi_launcher_model::setvar_presets as store;

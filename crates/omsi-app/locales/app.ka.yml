@@ -3389,8 +3389,6 @@
 "Upscaling": "გაფართოება"
 "AMD FSR 1 (experimental)": "AMD FSR 1 (ექსპერიმენტული)"
 "Apple MetalFX (experimental)": "Apple MetalFX (ექსპერიმენტული)"
-"mX Graphics (Experimental)": "mX Graphics (ექსპერიმენტული)"
-"Draws the game with mX, openOMSI's own graphics library, instead of wgpu (takes effect when the game starts the next time). Ray tracing and frame generation stay off with it; where mX cannot start, the game draws as before.": "თამაში იხატება mX-ით, openOMSI-ის საკუთარი გრაფიკული ბიბლიოთეკით, wgpu-ის ნაცვლად (ძალაში შევა თამაშის შემდეგი გაშვებისას). სხივების მიდევნება და კადრების გენერაცია გამორთული რჩება; სადაც mX ვერ ეშვება, თამაში ძველებურად იხატება."
 "Standard (Catmull-Rom)": "სტანდარტული (Catmull-Rom)"
 "Standard Catmull-Rom or experimental FSR 1; changes show at once": "სტანდარტული Catmull-Rom ან ექსპერიმენტული FSR 1; ცვლილებები მაშინვე ჩანს"
 "FSR quality": "FSR-ის ხარისხი"
@@ -4638,3 +4636,5 @@
 "Door 7": "კარი 7"
 "Door 8": "კარი 8"
 "Door 9": "კარი 9"
+
+"Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
