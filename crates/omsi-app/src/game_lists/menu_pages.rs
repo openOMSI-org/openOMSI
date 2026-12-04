@@ -160,6 +160,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
             "Switches the window between windowed and fullscreen",
         ),
         pick("resolution", "Window size", later),
+        hud_safe_area_row(app),
         switch_row(
             app,
             "triple_screen",
@@ -1170,6 +1171,16 @@ fn head_tracking_rows(app: &App, pct: &dyn Fn(f32) -> String) -> Vec<Option<(Str
         switch_row(app, "head_tracking_invert_y", "Invert TrackIR Y", "Reverse up / down head movement"),
         switch_row(app, "head_tracking_invert_z", "Invert TrackIR Z", "Reverse forward / back head movement"),
     ]
+}
+
+fn hud_safe_area_row(app: &App) -> Option<(String, String)> {
+    switch_row(
+        app,
+        "hud_safe_area",
+        "16:9 HUD safe area",
+        "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout",
+    )
+    .filter(|_| !crate::platform::MOBILE)
 }
 
 fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
