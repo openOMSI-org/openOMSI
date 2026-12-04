@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (160740, 18353864140478515754)
+            (160205, 2767407255408526385)
         );
     }
 
@@ -407,6 +407,7 @@ mod tests {
     /// And both overrides in the enhanced shading too, and the condensation's frame scan
     /// only where it can move the film's front.
     /// And the FILM override: the rain films' pipelines compile nothing but the film.
+    /// And without `roof_dry`, which only ever returned 0.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -418,7 +419,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (182863, 12566630173767337395));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (160740, 18353864140478515754)
+            (160205, 2767407255408526385)
         );
     }
 }
