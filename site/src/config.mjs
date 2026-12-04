@@ -177,3 +177,9 @@ export const LEGACY_ROUTES = {
   "/releases/beta": "/releases/beta/",
   "/issues": "/issues/",
 };
+
+// A seasonal layer over the base design: static/css/<season>.css and static/js/<season>.js are added
+// to every page. "" turns it off and the site is the plain base design again.
+export const SEASON = "winter";
+// the seasonal look switches itself off at this moment (UTC); the appearance menu counts down to it
+export const SEASON_END = "2027-01-01T00:00:00Z";

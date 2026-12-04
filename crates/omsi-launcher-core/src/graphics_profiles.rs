@@ -18,6 +18,7 @@ pub const GRAPHICS_PROFILE_KEYS: [&str; 54] = [
     "shadows",
     "shadow_casters",
     "detail_textures",
+    "ground_bump",
     "night_brightness",
     "nightmap_glow",
     "brightness",

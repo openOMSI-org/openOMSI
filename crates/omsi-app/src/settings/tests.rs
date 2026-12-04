@@ -523,10 +523,13 @@ fn graphics_modes() {
             && !v_old.shadows
             && !v_old.ssao
             && !v_old.detail_textures
+            && !v_old.ground_bump
             && !v_old.enhanced
     );
     let v = Settings::from_text("version=5\ngraphics=vanilla\nshadows=1\nssao=1\n");
-    assert!(v.classic() && v.shadows && !v.ssao && !v.detail_textures && !v.enhanced);
+    assert!(
+        v.classic() && v.shadows && !v.ssao && !v.detail_textures && !v.ground_bump && !v.enhanced
+    );
     assert!(Settings::from_text("graphics=enhanced\nenhanced=0\n").enhanced);
     assert_eq!(graphics_mode("Vanilla+"), "vanilla_plus");
     assert_eq!(graphics_mode("OMSI 2"), "vanilla");
