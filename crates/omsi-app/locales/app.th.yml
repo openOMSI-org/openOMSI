@@ -3162,6 +3162,8 @@
 "Not set": "ไม่ได้ตั้งค่า"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
+"No starred map": "ไม่มีแผนที่ที่ติดดาว"
+"Star a map to find it here.": "ติดดาวแผนที่เพื่อค้นหาได้ที่นี่"
 "16:9 HUD safe area": "พื้นที่ปลอดภัย HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "จัดวางอินเทอร์เฟซให้อยู่กลางพื้นที่ 16:9 ในหน้าต่างที่กว้างมาก; ปิด: อินเทอร์เฟซของ OMSI 2 แบบเต็มขอบหน้าต่าง"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "จัดวางอินเทอร์เฟซให้อยู่กลางพื้นที่ 16:9 ในหน้าต่างที่กว้างมาก; ปิด: อินเทอร์เฟซของ OMSI 2 ที่ยึดติดกับขอบหน้าต่าง"
@@ -3199,4 +3201,6 @@
 "Door 9": "ประตู 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "หน้าต่างน้ำค้างแข็ง"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "ในอากาศหนาวจัด กระจกรถบัสจะเกิดฟิล์มสีขาวตรงที่ควรมีหยดฝน ห้องโดยสารที่อุ่นและระบบละลายน้ำแข็งจะทำให้หายไปอีกครั้ง"
 "Flash high beams": "Flash high beams"

@@ -4615,6 +4615,8 @@
 "Not set": "Não definido"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
+"No starred map": "Nenhum mapa com estrela"
+"Star a map to find it here.": "Marque um mapa com estrela para o encontrar aqui."
 "16:9 HUD safe area": "Área segura do HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centrar a interface numa área 16:9 em janelas muito largas; desativado: a interface do OMSI 2 de ponta a ponta"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centrar a interface numa área 16:9 em janelas muito largas; desativado: a interface do OMSI 2, fixada às bordas da janela"
@@ -4652,4 +4654,6 @@
 "Door 9": "Porta 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Os downloads de conteúdo da Steam estão temporariamente desativados até a autorização da Valve. Importe uma instalação legítima do OMSI 2 já existente."
+"Frosted windows": "Vidros geados"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Com tempo de geada, os vidros do autocarro formam uma película branca onde estariam as gotas de chuva; uma cabina quente e o descongelador eliminam-na novamente"
 "Flash high beams": "Flash high beams"

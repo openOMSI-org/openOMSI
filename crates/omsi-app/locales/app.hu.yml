@@ -3455,6 +3455,8 @@
 "Not set": "Nincs beállítva"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
+"No starred map": "Nincs csillagozott pálya"
+"Star a map to find it here.": "Csillagozz meg egy pályát, hogy itt megtaláld."
 "16:9 HUD safe area": "16:9 HUD biztonsági terület"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Nagyon széles ablakoknál a felületet egy 16:9-es területre középre igazítja; ki: az OMSI 2 felülete teljes szélességben"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Nagyon széles ablakoknál a felületet egy 16:9-es területre középre igazítja; ki: az OMSI 2 felülete az ablak széleihez rögzítve"
@@ -3492,4 +3494,6 @@
 "Door 9": "9. ajtó"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Fagyos ablakok"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Fagyos időben a busz üvegein fehér réteg jelenik meg ott, ahol az esőcseppek lennének; a meleg utastér és a jégmentesítő újra eltávolítja"
 "Flash high beams": "Flash high beams"
