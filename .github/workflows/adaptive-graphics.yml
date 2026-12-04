@@ -16,7 +16,7 @@ jobs:
     timeout-minutes: 90
     env:
       RUST_MIN_STACK: '67108864'
-      ADAPTIVE_TEST_OUTPUT: adaptive-frames
+      ADAPTIVE_TEST_OUTPUT: ${{ github.workspace }}/adaptive-frames
       WGPU_DX12_COMPILER: dynamicdxc
       CARGO_PROFILE_RELEASE_LTO: 'false'
       CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
