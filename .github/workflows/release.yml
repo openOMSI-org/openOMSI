@@ -295,7 +295,7 @@ jobs:
         id: renderer
         if: matrix.arch == 'x64' && github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
           dirs=$(python - <<'EOF'
@@ -317,7 +317,8 @@ jobs:
           )
           [ -n "$dirs" ] || { echo "No crate found for omsi-render."; exit 1; }
           # Only skip on a verified PR merge checkout; otherwise run the regression test.
-          if [ "$(git rev-parse HEAD^1)" = "$BASE_SHA" ] && git diff --quiet "$BASE_SHA" HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
+          # (base.sha can be days older than the main the merge is built on: check the merge's second parent)
+          if [ "$(git rev-parse -q --verify HEAD^2)" = "$PR_HEAD" ] && git diff --quiet HEAD^1 HEAD -- $dirs Cargo.toml Cargo.lock .github/workflows/release.yml; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "The renderer and its crates are not changed: the WARP test is skipped."
           else
