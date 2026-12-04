@@ -377,6 +377,7 @@ mod tests {
     fn a_shifter_listed_before_the_wheel_does_not_steer_and_without_a_motor_both_still_do() {
         let device = |name: &str, ff: bool| Connected {
             name: name.into(),
+            guid: None,
             hardware_id: None,
             axes: Vec::new(),
             gamepad: false,

@@ -1,5 +1,7 @@
 use super::*;
 
+const GUID: &str = "11111111-2222-3333-4444-555555555555";
+
 #[test]
 fn only_the_g923_has_its_force_flipped() {
     assert!(force_flipped_for(Some((0x046D, 0xC266)))); // G923 PlayStation/PC
@@ -21,10 +23,11 @@ fn disappearing_device_releases_buttons_and_hats() {
     let mut state = RawState::default();
     state.buttons[7] = 0x80;
     state.pov[1] = 9000;
-    let events = state_release_events("wheel", &state);
-    assert!(events.contains(&("wheel".to_string(), 7, false)));
+    let events = state_release_events("wheel", GUID, &state);
+    assert!(events.contains(&("wheel".to_string(), GUID.to_string(), 7, false)));
     assert!(events.contains(&(
         "wheel".to_string(),
+        GUID.to_string(),
         crate::controllers::HAT_BUTTONS + 5,
         false
     )));
@@ -111,14 +114,14 @@ fn invalid_state_releases_shared_wheel_shifter_and_cannot_drive() {
         state_axes(&state, valid, &[true; 8], &[(-RANGE, RANGE); 8])[0],
         (0, 1.0)
     );
-    invalidate_state("G27", &mut state, &mut valid, &mut events);
+    invalidate_state("G27", GUID, &mut state, &mut valid, &mut events);
     assert!(!valid);
     assert!(state_axes(&state, valid, &[true; 8], &[(-RANGE, RANGE); 8]).is_empty());
     assert_eq!(events.len(), 4);
     for button in [0, 8, 127] {
-        assert!(events.contains(&("G27".into(), button, false)));
+        assert!(events.contains(&("G27".into(), GUID.to_string(), button, false)));
     }
-    invalidate_state("G27", &mut state, &mut valid, &mut events);
+    invalidate_state("G27", GUID, &mut state, &mut valid, &mut events);
     assert_eq!(events.len(), 4); // no repeated releases
     // The first valid reconnect sample compares against an empty snapshot.
     assert_eq!(state.buttons[8], 0);
@@ -127,11 +130,17 @@ fn invalid_state_releases_shared_wheel_shifter_and_cannot_drive() {
 #[test]
 fn simultaneous_gate_change_releases_before_pressing_in_both_directions() {
     for (old, new) in [(1, 2), (2, 1)] {
-        let mut events = vec![("wheel".into(), new, true), ("wheel".into(), old, false)];
+        let mut events = vec![
+            ("wheel".into(), GUID.to_string(), new, true),
+            ("wheel".into(), GUID.to_string(), old, false),
+        ];
         order_button_events(&mut events);
         assert_eq!(
             events,
-            [("wheel".into(), old, false), ("wheel".into(), new, true)]
+            [
+                ("wheel".into(), GUID.to_string(), old, false),
+                ("wheel".into(), GUID.to_string(), new, true)
+            ]
         );
     }
 }
@@ -263,19 +272,29 @@ fn a_button_down_at_the_first_read_is_no_press() {
     let (idle, mut down) = (RawState::default(), RawState::default());
     down.buttons[3] = 0x80;
     down.pov[0] = 0;
-    assert!(state_change_events("wheel", &idle, &down, true).is_empty());
+    assert!(state_change_events("wheel", "g", &idle, &down, true).is_empty());
     assert_eq!(
-        state_change_events("wheel", &down, &idle, false),
+        state_change_events("wheel", "g", &down, &idle, false),
         [
-            ("wheel".to_string(), 3, false),
-            ("wheel".to_string(), crate::controllers::HAT_BUTTONS, false)
+            ("wheel".to_string(), "g".to_string(), 3, false),
+            (
+                "wheel".to_string(),
+                "g".to_string(),
+                crate::controllers::HAT_BUTTONS,
+                false
+            )
         ]
     );
     assert_eq!(
-        state_change_events("wheel", &idle, &down, false),
+        state_change_events("wheel", "g", &idle, &down, false),
         [
-            ("wheel".to_string(), 3, true),
-            ("wheel".to_string(), crate::controllers::HAT_BUTTONS, true)
+            ("wheel".to_string(), "g".to_string(), 3, true),
+            (
+                "wheel".to_string(),
+                "g".to_string(),
+                crate::controllers::HAT_BUTTONS,
+                true
+            )
         ]
     );
 }
