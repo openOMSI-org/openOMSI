@@ -67,7 +67,8 @@ const generationOffered = (s, p) => temporalOn(s, p) && generationOptions(s).len
 /** The window sizes the settings offer (`resolution`). */
 export const RESOLUTIONS = [
   ['auto', 'Automatic'], ['1280x720', '1280 x 720'], ['1280x800', '1280 x 800 (Steam Deck)'], ['1366x768', '1366 x 768'],
-  ['1600x900', '1600 x 900'], ['1920x1080', '1920 x 1080'], ['1920x1200', '1920 x 1200'], ['2560x1440', '2560 x 1440'], ['3840x2160', '3840 x 2160'],
+  ['1600x900', '1600 x 900'], ['1920x1080', '1920 x 1080'], ['1920x1200', '1920 x 1200'], ['2560x1440', '2560 x 1440'],
+  ['3440x1440', '3440 x 1440 (21:9)'], ['3840x2160', '3840 x 2160'], ['5120x1440', '5120 x 1440 (32:9)'],
 ];
 
 /** The video memory's choices: all the game holds on the graphics card (textures, meshes,
@@ -158,6 +159,7 @@ const graphics = {
       rows: [
         { type: 'toggle', key: 'fullscreen', label: 'Fullscreen' },
         { type: 'select', key: 'resolution', label: 'Window size', options: RESOLUTIONS },
+        { type: 'toggle', key: 'hud_safe_area', label: '16:9 HUD safe area', help: 'Centre the interface in a 16:9 area in very wide windows; off: OMSI 2\'s interface, anchored to the window edges', when: (s, p) => !mobile(s, p) },
         { type: 'toggle', key: 'vsync', label: 'V-sync' },
         { type: 'toggle', key: 'sim_thread', label: 'Simulation on its own thread' },
         { type: 'select', key: 'max_fps', label: 'Frame limit', options: [['0', 'Screen refresh rate'], ['30', '30 fps'], ['45', '45 fps'], ['60', '60 fps'], ['120', '120 fps'], ['144', '144 fps'], ['1000', 'Unlimited']] },
