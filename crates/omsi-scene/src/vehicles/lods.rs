@@ -246,9 +246,7 @@ impl World {
         slot: usize,
         m: &omsi_o3d::Material,
     ) -> MaterialId {
-        let name = up
-            .subst
-            .get(&m.texture.to_ascii_lowercase())
+        let name = omsi_cfg::codepage::lookup_legacy_name(&m.texture, |key| up.subst.get(key))
             .cloned()
             .unwrap_or_else(|| m.texture.clone());
         let tex =
