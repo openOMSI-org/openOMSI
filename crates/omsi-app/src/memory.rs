@@ -106,8 +106,162 @@ pub(crate) fn safe_video_memory(limit: u64, n: u32) -> u64 {
     safe.max(400_000_000)
 }
 
+/// How long the textures made smaller after the card ran out of memory take to give their
+/// memory back: no second cut before (the errors of what was being made meanwhile are the
+/// same shortage).
+const OUT_OF_MEMORY_SETTLE: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// The card ran out of memory at `now`: the textures' budget to keep from then on (three
+/// fifths of `budget`, at least 300 MB; 600 MB when there was none), and `cut_at` set to
+/// `now`. `None` while the last cut is less than [`OUT_OF_MEMORY_SETTLE`] old.
+pub(crate) fn out_of_memory_cut(
+    budget: u64,
+    cut_at: &mut Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> Option<u64> {
+    if cut_at.is_some_and(|t| now.saturating_duration_since(t) < OUT_OF_MEMORY_SETTLE) {
+        return None;
+    }
+    *cut_at = Some(now);
+    Some(if budget == 0 {
+        600_000_000
+    } else {
+        (budget * 3 / 5).max(300_000_000)
+    })
+}
+
+/// When the card ran out of memory since the last look: fewer textures from now on (see
+/// [`out_of_memory_cut`]). Whether the budget was cut.
+pub(crate) fn react_to_out_of_memory(
+    world: &omsi_scene::World,
+    renderer: &omsi_render::Renderer,
+    cut_at: &mut Option<std::time::Instant>,
+) -> bool {
+    if !renderer.take_out_of_memory() {
+        return false;
+    }
+    let Some(less) = out_of_memory_cut(
+        world.texture_budget_bytes(),
+        cut_at,
+        std::time::Instant::now(),
+    ) else {
+        return false;
+    };
+    world.set_texture_budget(less);
+    log::warn!(
+        "the graphics card ran out of memory: textures kept to {:.0} MB from now on",
+        less as f64 / 1e6
+    );
+    true
+}
+
+/// The most looks at the texture budget between two steps of a loading stage: one look makes
+/// at most a few hundred textures smaller.
+const LOADING_BUDGET_LOOKS: usize = 4;
+
+/// Between the steps of a loading stage that uploads without drawing (the random traffic's
+/// vehicles, the timetable's): the card running out of memory is answered at once, and the
+/// textures are brought back within their budget (`centers`: where the player starts) before
+/// the next step uploads more. Without it the first tiles and the random traffic went past
+/// the budget with no look at it, and a card that ran out of memory while the timetable's
+/// vehicles were read was only seen to at the first frame - the frame its device was lost in
+/// (a 3 GB card on The Adstow Project, #4011). Returns the textures made smaller or sent to
+/// be read again.
+pub(crate) fn keep_texture_budget_while_loading(
+    world: &omsi_scene::World,
+    renderer: &omsi_render::Renderer,
+    scene: &mut omsi_render::Scene,
+    centers: &[glam::DVec3],
+    cut_at: &mut Option<std::time::Instant>,
+) -> usize {
+    // (no player yet, as for an offscreen picture: no budget kept on the way)
+    if centers.is_empty() {
+        return 0;
+    }
+    react_to_out_of_memory(world, renderer, cut_at);
+    let mut shrunk = 0;
+    for _ in 0..LOADING_BUDGET_LOOKS {
+        let n = world.update_texture_budget(renderer, scene, centers, true);
+        shrunk += n;
+        // (a look that was not over the budget only brought textures back)
+        if n == 0 || !world.textures_over_budget() {
+            break;
+        }
+    }
+    shrunk
+}
+
 #[cfg(test)]
 mod tests {
+    /// The card out of memory: three fifths of the budget, no less than 300 MB, 600 MB when
+    /// there was none; not again within two seconds of the last cut.
+    #[test]
+    fn a_card_out_of_memory_cuts_the_texture_budget_once_it_settled() {
+        use std::time::{Duration, Instant};
+        let t0 = Instant::now();
+        let mut cut_at = None;
+        assert_eq!(
+            super::out_of_memory_cut(1_482_000_000, &mut cut_at, t0),
+            Some(889_200_000)
+        );
+        assert_eq!(cut_at, Some(t0));
+        let soon = t0 + Duration::from_millis(1500);
+        assert_eq!(
+            super::out_of_memory_cut(889_200_000, &mut cut_at, soon),
+            None
+        );
+        assert_eq!(cut_at, Some(t0));
+        let later = t0 + Duration::from_secs(2);
+        assert_eq!(
+            super::out_of_memory_cut(400_000_000, &mut cut_at, later),
+            Some(300_000_000)
+        );
+        let mut none = None;
+        assert_eq!(
+            super::out_of_memory_cut(0, &mut none, t0),
+            Some(600_000_000)
+        );
+    }
+
+    /// Between the loading steps on a card with room: nothing to do, no budget cut.
+    #[test]
+    fn loading_with_room_keeps_the_budget() {
+        let path =
+            std::env::temp_dir().join(format!("openomsi-loading-budget-{}", std::process::id()));
+        std::fs::create_dir_all(&path).unwrap();
+        std::fs::write(path.join("global.cfg"), "[name]\nLoading budget\n").unwrap();
+        let world = omsi_scene::World::open(&path, &path.join("global.cfg"), 20261204).unwrap();
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        let instance = wgpu::Instance::new(descriptor);
+        let renderer = pollster::block_on(omsi_render::Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            Default::default(),
+        ))
+        .unwrap();
+        let mut scene = renderer.new_scene();
+        let _ = renderer.take_out_of_memory();
+        world.set_texture_budget(1_000_000_000);
+        let mut cut_at = None;
+        let centers = [glam::DVec3::ZERO];
+        assert_eq!(
+            super::keep_texture_budget_while_loading(
+                &world,
+                &renderer,
+                &mut scene,
+                &centers,
+                &mut cut_at
+            ),
+            0
+        );
+        assert_eq!(world.texture_budget_bytes(), 1_000_000_000);
+        assert_eq!(cut_at, None);
+        let _ = std::fs::remove_dir_all(&path);
+    }
+
     #[test]
     fn the_textures_take_half_the_video_memory_of_a_card_of_its_own() {
         use std::sync::atomic::Ordering::Relaxed;

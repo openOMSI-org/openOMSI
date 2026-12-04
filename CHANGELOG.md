@@ -72,6 +72,12 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **A graphics card with little memory no longer loses its device while a map loads**: the
+  random traffic's vehicles are kept within the texture budget as they are loaded, as the
+  timetable's were, and a card that runs out of memory during the loading gets fewer textures
+  at once instead of at the first frame, when its device was already lost (a 3 GB card on The
+  Adstow Project)
+  ([#4011](https://github.com/openOMSI-org/openOMSI/issues/4011)).
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI
