@@ -123,7 +123,7 @@ struct PostPipelines {
 struct PassPipelines {
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
-    /// Indexed by `pipe_code`: 4 depth/blend kinds x culled x depth-biased.
+    /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
     pipelines: Vec<wgpu::RenderPipeline>,
     corona_pipeline: wgpu::RenderPipeline,
     /// Smoke particles (`[smoke]`): the corona sprite alpha-blended with the smoke texture.
