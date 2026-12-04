@@ -920,7 +920,7 @@ impl Renderer {
         };
         let eye_pipeline_kit =
             (!leave_out_enhanced && options.ray_tracing).then(|| passes::EyePipelineKit::new(&kit));
-        let passes = kit.build(format, hdr_format, leave_out_enhanced);
+        let passes = kit.build(format, hdr_format, &options);
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
         let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
@@ -955,12 +955,13 @@ impl Renderer {
         };
         let gpu_timers = GpuTimers::for_views(&device, !leave_out_enhanced);
         // GLES cannot reliably read the depth buffer (the same limitation as SSAO).
-        let puddles = (!gl && !passes.leave_out_enhanced).then(|| {
+        let puddles = passes::reflections_wanted(&options).then(|| {
             puddles::Pipelines::new(
                 &device,
                 &scene.shader,
                 &scene.camera_layout,
                 &scene.material_layout,
+                !leave_out_enhanced,
             )
         });
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));

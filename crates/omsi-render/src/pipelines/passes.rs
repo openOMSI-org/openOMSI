@@ -46,6 +46,14 @@ pub(crate) fn leave_out_enhanced(options: &RenderOptions, _adapter_name: &str) -
     options.preview_only || sixteen_texture_units() || options.no_enhanced
 }
 
+pub(crate) fn reflections_wanted(options: &RenderOptions) -> bool {
+    !options.preview_only
+        && options.reflections
+        && options.puddle_reflections
+        && !gl_backend()
+        && !sixteen_texture_units()
+}
+
 type Made = Option<wgpu::RenderPipeline>;
 
 fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
@@ -159,10 +167,11 @@ impl PassKit<'_> {
         &self,
         format: wgpu::TextureFormat,
         hdr_format: wgpu::TextureFormat,
-        leave_out_enhanced: bool,
+        options: &RenderOptions,
     ) -> Passes {
+        let leave_out_enhanced = leave_out_enhanced(options, "");
         let enhanced = !leave_out_enhanced;
-        let reflections = enhanced && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
+        let reflections = reflections_wanted(options);
         let mut jobs: Vec<Job<Made>> = Vec::new();
         self.pass(
             format,
