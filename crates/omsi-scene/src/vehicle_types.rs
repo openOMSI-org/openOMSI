@@ -780,8 +780,7 @@ pub(super) fn vehicle_texture_names(
         None => (vt.default_substitutions(root), None),
     };
     let subst = |name: &str| -> String {
-        subst
-            .get(&name.to_ascii_lowercase())
+        omsi_cfg::codepage::lookup_legacy_name(name, |key| subst.get(key))
             .cloned()
             .unwrap_or_else(|| name.to_string())
     };
@@ -856,8 +855,7 @@ pub(super) fn vehicle_bump_names(
     for vm in &vt.meshes {
         for o in vm.overrides.iter().filter(|o| o.envmap.is_some()) {
             if let Some((t, _)) = &o.bumpmap {
-                let name = subst
-                    .get(&t.to_ascii_lowercase())
+                let name = omsi_cfg::codepage::lookup_legacy_name(t, |key| subst.get(key))
                     .cloned()
                     .unwrap_or_else(|| t.clone());
                 if !name.trim().is_empty() {
