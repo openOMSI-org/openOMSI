@@ -45,6 +45,8 @@ struct Camera {
     glass: vec4<f32>,
     // (the classic picture's headlight, `CameraUniform::spot`: unread here)
     spot: array<vec4<f32>, 4>,
+    // (the `ground_bump` option: unread here; kept so this copy stays the full layout)
+    ground: vec4<f32>,
 };
 
 // A hash of a lattice point, from its integer bits.

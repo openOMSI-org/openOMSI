@@ -85,7 +85,8 @@ pub struct World {
     /// The map's `Holidays.txt`, read when first asked.
     pub calendar: std::sync::OnceLock<omsi_map::Calendar>,
     /// The number plates of `registrations.txt` (the active chrono scenarios' first, the
-    /// latest before, then the map's own: the original), read when first asked.
+    /// latest before, then the map's own: the original), read when first asked; blank lines
+    /// are kept as empty plates (#1751).
     pub registrations: std::sync::OnceLock<Vec<String>>,
     /// The clock the run starts at: a scenery object placed before the simulation's clock
     /// reaches the boards runs its `{init}` on it (it ran on 09:00 of 1989).

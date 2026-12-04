@@ -91,6 +91,9 @@ pub(crate) struct CameraUniform {
     /// (Every shader's copy of this struct carries it, read or not - see the test
     /// `shaders_validate_and_match_the_uniforms`.)
     pub(crate) spot: [[f32; 4]; 4],
+    /// x: the `ground_bump` graphics option: fine relief read from the ground texture where no
+    /// normal map is supplied (Enhanced only). The rest is free.
+    pub(crate) ground: [f32; 4],
 }
 
 /// The period the sky's cloud patterns repeat with (m): 5 x the cloud field (14 km), 8 x

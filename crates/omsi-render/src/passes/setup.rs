@@ -818,6 +818,7 @@ impl Renderer {
             ],
             glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
+            ground: ground_flag(lighting.enhanced, lighting.ground_bump),
         };
         self.queue
             .write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&cu));
@@ -916,6 +917,11 @@ fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
         0.0,
         0.0,
     ]
+}
+
+/// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option.
+fn ground_flag(enhanced: bool, bump: bool) -> [f32; 4] {
+    [(enhanced && bump) as u8 as f32, 0.0, 0.0, 0.0]
 }
 
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot

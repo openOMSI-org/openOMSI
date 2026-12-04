@@ -10,11 +10,12 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { MOVED_DOCS, REPO, MOVED_PAGES, PLATFORMS, SERVERS, SITE_URL, LEGACY_ROUTES } from "./src/config.mjs";
+import { MOVED_DOCS, REPO, MOVED_PAGES, PLATFORMS, SERVERS, SEASON, SITE_URL, LEGACY_ROUTES } from "./src/config.mjs";
 import { loadDocs } from "./src/docs.mjs";
 import { loadGithub, safeHtml } from "./src/github.mjs";
 import { createMarkdown } from "./src/md.mjs";
 import { u } from "./src/layout.mjs";
+import { OS_ICONS } from "./src/os-icons.mjs";
 import {
   docPage, docsIndexPage, downloadPage, homePage, issuesPage, notFoundPage, privacyPage, releasesPage,
 } from "./src/pages.mjs";
@@ -41,11 +42,11 @@ copyDir(path.join(root, "assets/logos"), "assets/logos");
 fs.copyFileSync(path.join(root, "assets/icons/app/openomsi-256.png"), path.join(out, "assets/icon.png"));
 fs.copyFileSync(path.join(root, "assets/icons/app/openomsi.svg"), path.join(out, "assets/icon.svg"));
 const hash = crypto.createHash("sha1");
-for (const f of ["css/site.css", "js/site.js", "js/dynamic.js", "js/theme.js", "js/nav.js"]) hash.update(fs.readFileSync(path.join(here, "static", f)));
+for (const f of ["css/site.css", "js/site.js", "js/dynamic.js", "js/theme.js", "js/nav.js", ...(SEASON ? [`css/${SEASON}.css`, `js/${SEASON}.js`] : [])]) hash.update(fs.readFileSync(path.join(here, "static", f)));
 const v = hash.digest("hex").slice(0, 8);
 
 // ---- the builds, for the scripts of the download list
-write("assets/js/data.js", `// (generated from site/src/config.mjs)\nwindow.OMSI = ${JSON.stringify({ PLATFORMS, SERVERS })};\n`);
+write("assets/js/data.js", `// (generated from site/src/config.mjs)\nwindow.OMSI = ${JSON.stringify({ PLATFORMS, SERVERS, OS_ICONS })};\n`);
 
 console.log("Reading the documentation…");
 const { docs, groups, order } = loadDocs({ docsDir: path.join(root, "docs") });
