@@ -272,11 +272,7 @@ impl Renderer {
             level: self
                 .options
                 .light_shadows
-                .min(if self.shadows.lamp_atlas.has_cubes() {
-                    2
-                } else {
-                    1
-                }),
+                .min(1 + u8::from(self.shadows.lamp_atlas.has_cubes())),
         };
         let (grid, lamp_shadows) = self.prepare_lights(
             scene,
