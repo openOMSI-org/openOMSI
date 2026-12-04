@@ -570,7 +570,7 @@ comparing the two.
 | `OMSI_NO_SPLINE_BATCHING` | flag | No spline batching. |
 | `OMSI_NO_SPRAY` | flag | No tyre spray. |
 | `OMSI_REPAIR_BODY_DEPTH` | flag | The old guess for [matl_alpha] 2 vehicle bodies (A/B). |
-| `OMSI_RT_REFL_HALF` | flag | Trace reflections at half size. |
+| `OMSI_RT_REFL_FULL` | flag | Trace reflections at full size (half size by default). |
 | `OMSI_SERIAL_PIPELINES` | flag | Compile the renderer's pipelines one after the other on one thread, as before (A/B). |
 | `OMSI_SHADOW_FAR_EVERY_FRAME` | flag | Redraw the far shadow map every frame. |
 | `OMSI_SHADOW_NEAR_EVERY_FRAME` | flag | Redraw the near shadow map every frame. |
