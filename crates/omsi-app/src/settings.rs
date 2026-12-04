@@ -135,9 +135,8 @@ pub struct Settings {
     /// narrow their touch controls.
     pub hud_safe_area: bool,
     pub fullscreen: bool,
-    /// On macOS: the size the 3D picture is drawn at in fullscreen and scaled up to the
-    /// screen from (`fullscreen_resolution=WxH`); the display's own resolution stays put.
-    /// None: the window size's, as on every other platform.
+    /// macOS: the fullscreen 3D picture's size (`fullscreen_resolution=WxH`), scaled to the
+    /// screen; the display's resolution stays put. None: the window size's, as elsewhere.
     pub fullscreen_resolution: Option<(u32, u32)>,
     pub vsync: bool,
     /// Master volume 0..1.
@@ -1595,9 +1594,8 @@ fn resolution_value(v: &str) -> Option<(u32, u32)> {
 }
 
 impl Settings {
-    /// The size cap for the 3D picture in fullscreen: the window size's, or on macOS the
-    /// player's custom fullscreen resolution when one is set. None when not fullscreen or
-    /// spanning three monitors.
+    /// The fullscreen 3D picture's size cap: the window size's, or on macOS the player's own
+    /// fullscreen resolution when set. None when not fullscreen or spanning three monitors.
     pub fn fullscreen_scene_cap(
         &self,
         spanned: bool,
