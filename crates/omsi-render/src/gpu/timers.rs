@@ -28,6 +28,8 @@ pub(crate) struct GpuTimers {
     /// The frame's passes are timed, their stamps not yet resolved (see `collect_gpu_timers`).
     pub(crate) unresolved: bool,
     pub(crate) waiting: bool,
+    pub(crate) shadow_budget: u8,
+    shadow_pressure: i8,
     pub(crate) ready: Arc<std::sync::atomic::AtomicBool>,
     /// The readback's mapping failed: the timers start over rather than wait for it forever.
     pub(crate) failed: Arc<std::sync::atomic::AtomicBool>,
@@ -71,6 +73,8 @@ impl GpuTimers {
             pending: Vec::new(),
             unresolved: false,
             waiting: false,
+            shadow_budget: 4,
+            shadow_pressure: 0,
             ready: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             failed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             totals: Default::default(),
@@ -262,6 +266,21 @@ impl GpuTimers {
                 }
             }
             if let Some(ticks) = all {
+                let ms = ticks as f64 * period * 1e-6;
+                if ms.is_finite() && ms > 0.0 {
+                    t.shadow_pressure = if ms > 18.0 {
+                        (t.shadow_pressure.max(0) + 1).min(8)
+                    } else if ms < 12.0 {
+                        (t.shadow_pressure.min(0) - 1).max(-8)
+                    } else { 0 };
+                    if t.shadow_pressure == 8 {
+                        t.shadow_budget = t.shadow_budget.saturating_sub(1).max(1);
+                        t.shadow_pressure = 0;
+                    } else if t.shadow_pressure == -8 {
+                        t.shadow_budget = (t.shadow_budget + 1).min(4);
+                        t.shadow_pressure = 0;
+                    }
+                }
                 let e = t.totals.entry("(all passes)").or_default();
                 e.0 += ticks as f64 * period * 1e-9;
                 e.1 += 1;
