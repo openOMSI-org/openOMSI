@@ -951,6 +951,8 @@
 "Archives": "ไฟล์บีบอัด"
 "Distance": "ระยะทาง"
 "Stops": "ป้าย"
+"Nightmap glow": "เรืองแสงแผนที่กลางคืน"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "กราฟิกขั้นสูง: ความแรงที่พื้นผิวที่ถูกส่องสว่างด้วยแผนที่กลางคืนเรืองแสงและเบลอในมุมมองหลัก; 0 คงลักษณะเดิม ไม่ใช่แสง LED หรือ lightmap"
 "Night brightness": "ความสว่างตอนกลางคืน"
 "Rain quality": "คุณภาพฝน"
 "Mirror panels every frame": "แผงกระจกมองหลังทุกเฟรม"
@@ -3193,3 +3195,4 @@
 "Door 9": "ประตู 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

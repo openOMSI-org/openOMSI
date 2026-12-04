@@ -1244,6 +1244,8 @@
 "Archives": "アーカイブ"
 "Distance": "距離"
 "Stops": "停留所"
+"Nightmap glow": "夜間マップのグロー"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "拡張グラフィック: メインビューで夜間マップに照らされた表面がどれだけ光り、ぼかすか。0 は元の表示を保ち、LED のグローやライトマップではありません"
 "Night brightness": "夜の明るさ"
 "Rain quality": "雨の品質"
 "Mirror panels every frame": "ミラーパネルを毎フレーム描画"
@@ -3538,3 +3540,4 @@
 "Door 9": "ドア9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

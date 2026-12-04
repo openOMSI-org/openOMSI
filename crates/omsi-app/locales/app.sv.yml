@@ -1847,6 +1847,8 @@
 "crashes": "kollisioner"
 "Softer": "Mjukare"
 "Stronger": "Starkare"
+"Nightmap glow": "Glöd för nattkarta"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "Förbättrad grafik: hur starkt ytor som lyses upp av en nattkarta glöder och suddas ut i huvudvyn; 0 behåller originalutseendet, inte LED-glöd eller ljuskartor"
 "Night brightness": "Nattljusstyrka"
 "Rain quality": "Regnkvalitet"
 "Mirror panels every frame": "Spegelpaneler varje bildruta"
@@ -4091,3 +4093,4 @@
 "Door 9": "Dörr 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"

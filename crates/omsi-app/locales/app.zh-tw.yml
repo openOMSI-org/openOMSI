@@ -1854,6 +1854,8 @@
 "crashes": "碰撞次數"
 "Softer": "較柔和"
 "Stronger": "較強"
+"Nightmap glow": "夜景貼圖輝光"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "增強圖形：主視圖中由夜景貼圖照亮的表面輝光與模糊的強度；0 保持原始外觀，不是 LED 輝光或光照貼圖"
 "Night brightness": "夜間亮度"
 "Rain quality": "雨效品質"
 "Mirror panels every frame": "每幀更新後視鏡面板"
@@ -4644,3 +4646,4 @@
 "Door 9": "車門 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"
