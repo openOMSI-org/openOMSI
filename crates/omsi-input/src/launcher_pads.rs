@@ -53,7 +53,7 @@ impl Pads {
 fn run(rx: Receiver<(Value, Reply)>, paths: Paths) {
     let mut window: Option<Option<isize>> = None;
     let mut io: Option<Devices> = None;
-    let mut pressed: Vec<(String, usize)> = Vec::new();
+    let mut pressed: Vec<Pressed> = Vec::new();
     let mut rests = crate::auto_setup::Rests::default();
     let mut saved: Vec<DeviceCfg> = Vec::new();
     let mut asked = Instant::now();
@@ -122,15 +122,22 @@ fn run(rx: Receiver<(Value, Reply)>, paths: Paths) {
     }
 }
 
-fn poll(d: &mut Devices, pressed: &mut Vec<(String, usize)>) {
-    pressed.extend(
-        d.poll()
-            .into_iter()
-            .filter(|(_, _, down)| *down)
-            .map(|(name, n, _)| (name, n)),
-    );
+/// A button pressed since the launcher last asked: the device's name, the button and the
+/// device's GUID, so the launcher can tell two devices of the same name apart (sent as
+/// `[name, button, guid]`).
+type Pressed = (String, usize, Option<String>);
+
+fn poll(d: &mut Devices, pressed: &mut Vec<Pressed>) {
+    pressed.extend(downs(d.poll_events()));
     let over = pressed.len().saturating_sub(64);
     pressed.drain(..over);
+}
+
+fn downs(events: Vec<(String, Option<String>, usize, bool)>) -> impl Iterator<Item = Pressed> {
+    events
+        .into_iter()
+        .filter(|(_, _, _, down)| *down)
+        .map(|(name, guid, n, _)| (name, n, guid))
 }
 
 fn load(saved: &mut Vec<DeviceCfg>, read_root: fn() -> std::path::PathBuf) -> Value {
@@ -181,7 +188,7 @@ fn off(req: &Value) -> Vec<String> {
 
 fn state(
     d: &Devices,
-    pressed: Vec<(String, usize)>,
+    pressed: Vec<Pressed>,
     rests: &crate::auto_setup::Rests,
     saved: &[DeviceCfg],
     off: &[String],
@@ -416,6 +423,30 @@ fn ffb_test(req: &Value, hwnd: Option<isize>) -> Result<Value, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_press_keeps_the_guid_of_its_device() {
+        let events = vec![
+            ("Button Box".to_string(), Some("{a}".to_string()), 3, true),
+            ("Button Box".to_string(), Some("{b}".to_string()), 3, true),
+            ("Button Box".to_string(), Some("{a}".to_string()), 3, false),
+            ("Pad".to_string(), None, 1, true),
+        ];
+        let got: Vec<Pressed> = downs(events).collect();
+        assert_eq!(
+            got,
+            vec![
+                ("Button Box".to_string(), 3, Some("{a}".to_string())),
+                ("Button Box".to_string(), 3, Some("{b}".to_string())),
+                ("Pad".to_string(), 1, None),
+            ]
+        );
+        assert_eq!(
+            json!(got[0]),
+            json!(["Button Box", 3, "{a}"]),
+            "the page reads [name, button, guid]"
+        );
+    }
 
     #[test]
     fn a_device_goes_to_the_page_and_back_unchanged() {

@@ -41,6 +41,8 @@ export function namesMatch(a, b) {
 const sameGuid = (a, b) => !!a && !!b && a.trim().toLowerCase() === b.trim().toLowerCase();
 const deviceKey = (name, guid) => (guid ? `${name}\0${guid.trim().toLowerCase()}` : name);
 const sameTarget = (d, name, guid) => (guid ? sameGuid(d.guid, guid) : !d.guid && d.name === name);
+// a press from a device (its name, and its GUID when it has one) is meant for this name and GUID
+const pressFor = (name, guid, pName, pGuid) => (guid && pGuid ? sameGuid(guid, pGuid) : namesMatch(name, pName));
 export const findConnected = (list, name, guid) => (guid && list.find((c) => sameGuid(c.guid, guid))) || list.find((c) => c.name === name) || list.find((c) => namesMatch(c.name, name));
 const findDevice = (list, name, guid) => (guid && list.find((d) => sameGuid(d.guid, guid))) || list.find((d) => d.name === name) || list.find((d) => namesMatch(d.name, name));
 
@@ -49,6 +51,7 @@ export function buttonName(n) {
   return t('Button {n}', { n: n + 1 });
 }
 
+const withGuid = (d, guid) => (guid ? { ...d, guid } : d);
 export const newDevice = (name) => ({ name, second: '0', axes: Array.from({ length: 8 }, () => [-1, false, 0]), buttons: [], ff_scale: null, ff_invert: null, ff_tune: null, latching: [], more: [] });
 // a wheel's force feedback tuning: multipliers of the self-centring, the damping and the parking
 // resistance, the minimum force (a share of full force) and the smoothing (seconds); none saved
@@ -97,7 +100,7 @@ function useControllers() {
             const st = await call('controllers_state', { off: off.current });
             if (!alive) break;
             setLive(st.connected || []);
-            for (const [name, n] of st.pressed || []) listeners.current.forEach((f) => f(name, n));
+            for (const [name, n, guid] of st.pressed || []) listeners.current.forEach((f) => f(name, n, guid));
             wait = 50;
           } catch {
             wait = 2000;
@@ -181,18 +184,19 @@ export function Controllers() {
   }, [pads.cfg, pads.live, wizard]);
 
   useEffect(() => {
-    const press = (name, n) => {
+    const press = (name, n, guid) => {
       const c = capture.current;
-      if (c && namesMatch(c.device, name)) {
+      if (c && pressFor(c.device, c.guid, name, guid)) {
         capture.current = null;
         setCapturing(null);
         assign(c.device, n, c.action, c.guid);
         return;
       }
       if (c || wizard) return;
-      const hit = list.find((e) => e.cfg && namesMatch(e.name, name)) || list.find((e) => namesMatch(e.name, name));
+      const of = (e) => pressFor(e.name, e.cfg?.guid || e.live?.guid, name, guid);
+      const hit = list.find((e) => e.cfg && of(e)) || list.find(of);
       if (hit) setSel(deviceKey(hit.name, hit.cfg?.guid || hit.live?.guid));
-      setLit({ name, n, at: Date.now() });
+      setLit({ name, guid, n, at: Date.now() });
     };
     pads.listeners.current.add(press);
     return () => pads.listeners.current.delete(press);
@@ -296,7 +300,7 @@ export function Controllers() {
   }
   if (!pads.cfg) return html`<div class="row muted"><${Spinner} /></div>`;
 
-  const wizardDevice = wizard && (findDevice(devices, wizard) || newDevice(wizard));
+  const wizardDevice = wizard && (devices.find((d) => sameTarget(d, wizard.name, wizard.guid)) || withGuid(newDevice(wizard.name), wizard.guid));
 
   return html`<div class="pads">
     <${Card} class="pads-list" title="Devices" actions=${pads.saving && html`<span class="muted small row" style="gap:6px">${pads.saving === 'saving' ? html`<${Spinner} />` : html`<${Icon} name="check" size=${16} />${t('Saved')}`}</span>`}>
@@ -315,7 +319,7 @@ export function Controllers() {
             off=${offs.some((o) => namesMatch(o, entry.name))}
             gears=${devices.some((x) => x.buttons.some(([a]) => /^kw_s_.+_fest$/.test(a)))}
             actions=${actions}
-            lit=${lit && namesMatch(lit.name, entry.name) ? lit : null}
+            lit=${lit && pressFor(entry.name, entry.cfg.guid || entry.live?.guid, lit.name, lit.guid) ? lit : null}
             capturing=${capturing && sameTarget(entry.cfg, capturing.device, capturing.guid) ? capturing.action : null}
             padButtons=${pads.cfg.pad_buttons}
             change=${(f) => change(entry.cfg.name, f, entry.cfg.guid)}
@@ -325,27 +329,28 @@ export function Controllers() {
             startCapture=${(a) => startCapture(entry.cfg.name, a, entry.cfg.guid)}
             stopCapture=${() => ((capture.current = null), setCapturing(null))}
             setOn=${(on) => setOn(entry.cfg.name, on)}
-            setUp=${() => ((capture.current = null), setCapturing(null), setWizard(entry.cfg.name))}
+            setUp=${() => ((capture.current = null), setCapturing(null), setWizard({ name: entry.cfg.name, guid: entry.cfg.guid }))}
             remove=${() => remove(entry.cfg.name, entry.cfg.guid)}
             paused=${pads.paused}
           />`
         : entry.live.gamepad
           ? html`<${PadDetail} e=${entry} padButtons=${pads.cfg.pad_buttons} customise=${() => add(entry.name, entry.live?.guid)} />`
-          : html`<${NewDevice} e=${entry} off=${offs.some((o) => namesMatch(o, entry.name))} setOn=${(on) => setOn(entry.name, on)} add=${() => add(entry.name, entry.live?.guid)} setUp=${() => ((capture.current = null), setCapturing(null), setWizard(entry.name))} />`)}
+          : html`<${NewDevice} e=${entry} off=${offs.some((o) => namesMatch(o, entry.name))} setOn=${(on) => setOn(entry.name, on)} add=${() => add(entry.name, entry.live?.guid)} setUp=${() => ((capture.current = null), setCapturing(null), setWizard({ name: entry.name, guid: entry.live?.guid }))} />`)}
     </div>
     ${wizardDevice &&
     html`<${SetupWizard}
       device=${wizardDevice}
-      live=${findConnected(pads.live, wizardDevice.name)}
+      live=${findConnected(pads.live, wizard.name, wizard.guid)}
       paused=${pads.paused}
       onClose=${() => setWizard(null)}
       onDone=${(axes, ffInvert) => {
-        if (!findDevice(pads.devicesRef.current || [], wizardDevice.name)) pads.setDevices([...(pads.devicesRef.current || []), newDevice(wizardDevice.name)]);
-        pick(wizardDevice.name);
-        change(wizardDevice.name, (c) => {
+        const { name, guid } = wizard;
+        if (!(pads.devicesRef.current || []).some((d) => sameTarget(d, name, guid))) pads.setDevices([...(pads.devicesRef.current || []), withGuid(newDevice(name), guid)]);
+        pick(name, guid);
+        change(name, (c) => {
           c.axes = axes.map((a, k) => (a ? [a[0], a[1], c.axes[k][2] & ~1] : [-1, false, c.axes[k][2] & ~1]));
           if (ffInvert != null) c.ff_invert = ffInvert;
-        });
+        }, guid);
         setWizard(null);
       }}
     />`}
