@@ -23,6 +23,17 @@ pub fn keep_for_days(days: u64) {
     buses().keep_for_days(days)
 }
 
+/// A server starts: the buses it kept that `guard` keeps back now (a protected payware bus,
+/// one its author marked, kept before the rule) are removed, list and files.
+pub(in crate::mods) fn purge_kept_back() -> Collected {
+    buses().purge_kept_back()
+}
+
+/// The files of a bus that was refused, which no kept bus uses, removed.
+pub(in crate::mods) fn drop_files_of(m: &VehicleManifest) {
+    buses().drop_files_of(m);
+}
+
 pub(in crate::mods) fn lease(m: &VehicleManifest) -> Lease<'static> {
     buses().lease(m)
 }
@@ -66,6 +77,98 @@ pub(in crate::mods) struct Collected {
 }
 
 impl Buses {
+    pub(super) fn purge_kept_back(&self) -> Collected {
+        // (judged outside the lock: their meshes are read from the store)
+        let (store, lists) = match self.lock().as_ref() {
+            Some(v) => (v.store.clone(), v.manifests.clone()),
+            None => return Collected::default(),
+        };
+        let packs = crate::mods::guard::Packs::installed();
+        let refused: Vec<(String, String)> = lists
+            .iter()
+            .filter_map(|(fp, m)| {
+                crate::mods::guard::came_kept(m, &packs, |e| store.read(e).ok())
+                    .map(|why| (fp.clone(), format!("{}: {why}", m.bus)))
+            })
+            .collect();
+        if refused.is_empty() {
+            return Collected::default();
+        }
+        let mut g = self.lock();
+        let Some(v) = g.as_mut() else {
+            return Collected::default();
+        };
+        let mut gone = Vec::new();
+        for (fp, why) in &refused {
+            let Some(k) = v.manifests.iter().position(|(f, _)| f == fp) else {
+                continue;
+            };
+            log::info!("vehicles: removed, not passed on any more: {why}");
+            let (_, m) = v.manifests.remove(k);
+            let _ = std::fs::remove_file(v.dir.join(format!("{fp}.json")));
+            if v.withheld_of.remove(fp).is_some() {
+                let _ = std::fs::remove_file(v.dir.join(format!("{fp}.withheld.json")));
+            }
+            if v.mounted.remove(fp) {
+                if let Some(base) = mounts() {
+                    omsi_cfg::vfs::unmount_sealed(&base.join(fp));
+                }
+            }
+            gone.push(m);
+        }
+        let mut out = self.remove_unused_files(v, &gone);
+        out.buses = gone.len();
+        write_cache_pins(v);
+        log::info!(
+            "vehicles: {} kept buses are protected or kept back by their authors and were removed - {} files, {:.1} MB",
+            out.buses,
+            out.files,
+            out.bytes as f64 / 1e6
+        );
+        out
+    }
+
+    pub(super) fn drop_files_of(&self, m: &VehicleManifest) {
+        let mut g = self.lock();
+        if let Some(v) = g.as_mut() {
+            let out = self.remove_unused_files(v, std::slice::from_ref(m));
+            if out.files > 0 {
+                log::info!(
+                    "vehicles: {} files of {} removed ({:.1} MB): it is not kept",
+                    out.files,
+                    m.bus,
+                    out.bytes as f64 / 1e6
+                );
+            }
+        }
+    }
+
+    /// The files of `gone` that no kept bus uses and no upload holds, removed.
+    fn remove_unused_files(&self, v: &mut Vehicles, gone: &[VehicleManifest]) -> Collected {
+        let kept: HashSet<String> = v
+            .manifests
+            .iter()
+            .flat_map(|(_, m)| m.entries.iter().map(|e| e.sha256.to_ascii_lowercase()))
+            .collect();
+        let mut out = Collected::default();
+        let mut done: HashSet<String> = HashSet::new();
+        for e in gone.iter().flat_map(|m| m.entries.iter()) {
+            let sha = e.sha256.to_ascii_lowercase();
+            if kept.contains(&sha) || self.leased(&sha) || !done.insert(sha.clone()) {
+                continue;
+            }
+            if let Some(f) = v.store.has(e) {
+                if std::fs::remove_file(&f.blob).is_ok() {
+                    v.store.remove_packed(&sha, pieces::count(e.size));
+                    v.sizes.remove(&sha);
+                    out.files += 1;
+                    out.bytes += e.size;
+                }
+            }
+        }
+        out
+    }
+
     pub(super) fn keep_for_days(&self, days: u64) {
         *self.keep.lock().unwrap_or_else(|e| e.into_inner()) =
             std::time::Duration::from_secs(days.max(1) * 86_400);

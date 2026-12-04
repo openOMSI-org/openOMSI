@@ -320,6 +320,10 @@ Every bus is a list of files in `lan-store/vehicles/<fingerprint>.json`. Two ver
 
 `accept_uploads = 0` turns uploads off. A game hosting a session (not a dedicated server) takes its players' buses the same way.
 
+**What is never passed on.** A bus is not sent, not kept and not served when one of its models is a protected OMSI 2 mesh (the form payware ships in), when its author put a `noshare` marker file in its folder ([Sharing and paid content](MULTIPLAYER.md#sharing-and-paid-content)), or when it comes from a publisher pack that is protected or says it may not be passed on. The same holds for the map and what it uses, and for the buses of the `vehicles` list. A bus like that kept by an earlier version is removed when the server starts, and `server.log` says which and how much.
+
+**Who can read the files.** They travel encrypted and are kept sealed, but the key is on the server machine and openOMSI is open source: the operator can read what players send. Tell your players.
+
 ## Administration
 
 The server has two roles. The role comes from the password given, and the server alone decides it. Every operation is checked on the server.

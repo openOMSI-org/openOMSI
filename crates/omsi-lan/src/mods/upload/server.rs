@@ -368,11 +368,18 @@ impl Incoming {
         let bus = m.bus.clone();
         let got = got + uploads().take_came(&bus);
         let files: Vec<String> = m.entries.iter().map(|e| e.sha256.clone()).collect();
+        let offered = m.clone();
         let kept = crate::mods::vehicles::commit(m);
         self.lease = None;
         let (fp, new) = match kept {
             Ok(r) => r,
-            Err(e) => return writeln!(out, "ERR {e}"),
+            Err(e) => {
+                // (a protected bus: what came of it goes again at once, never served)
+                if e == says::KEPT_BACK {
+                    crate::mods::vehicles::drop_files_of(&offered);
+                }
+                return writeln!(out, "ERR {e}");
+            }
         };
         if new {
             log::info!(
@@ -545,6 +552,15 @@ impl Uploads {
             log::warn!("uploads: no store; players' buses are not taken");
             self.accept(false);
         }
+        // what was kept before that is protected payware or kept back by its author goes
+        // (`guard`; in the background: the meshes of every kept bus are read)
+        if crate::mods::vehicles::is_open() {
+            let _ = std::thread::Builder::new()
+                .name("lan-store-purge".into())
+                .spawn(|| {
+                    crate::mods::vehicles::purge_kept_back();
+                });
+        }
         self.serving.store(self.accepting(), Ordering::Relaxed);
     }
 
@@ -578,7 +594,8 @@ impl Uploads {
         paint: &str,
         own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
     ) {
-        if bus.is_empty() || !self.serving() {
+        // (the joining players get our bus only when we share it: `set_sharing`)
+        if bus.is_empty() || !self.serving() || !sharing() {
             return;
         }
         let key = format!("{bus}|{paint}");
@@ -594,7 +611,10 @@ impl Uploads {
             .name("lan-keep-own".into())
             .spawn(move || {
                 let r = match own_manifest(&root, &bus, &paint, own) {
-                    Some((_, _, files)) => keep_files(&bus, files),
+                    Some((m, _, files)) => match crate::mods::guard::bus_kept(&files, &m.entries) {
+                        Some(why) => Err(format!("not passed on: {why}")),
+                        None => keep_files(&bus, files),
+                    },
                     None => Err("its files make no valid list".to_string()),
                 };
                 match r {

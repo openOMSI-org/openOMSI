@@ -807,6 +807,18 @@ fn remote_cockpit_round_trips_and_is_off_by_default() {
     assert_eq!(Settings::from_text(&s.to_text()), s);
 }
 
+/// Our bus is shared unless the player turns it off, and the choice is kept.
+#[test]
+fn sharing_my_bus_is_on_unless_turned_off() {
+    assert!(Settings::default().share_my_bus);
+    assert!(Settings::from_text("voice_enabled=1\n").share_my_bus);
+    let off = Settings {
+        share_my_bus: false,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&off.to_text()), off);
+}
+
 #[test]
 fn voice_chat_is_off_by_default_and_round_trips() {
     let d = Settings::default();

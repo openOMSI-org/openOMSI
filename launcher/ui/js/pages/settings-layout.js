@@ -38,7 +38,7 @@ const groups = {
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
     ['hud', 'Information on screen', 'show_fps perf_overlay notes* chat* name_tags photo_mode'],
-    ['online', 'Online', 'discord_* disable_plugins presence hardware_id'],
+    ['online', 'Online', 'discord_* disable_plugins presence hardware_id share_my_bus'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],
     ['support', 'Support & reset', '#Reset #Support @reset @support'],

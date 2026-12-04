@@ -12,11 +12,13 @@
 //! and every file against the list (`vehicles::want`). A player who announced another bus's
 //! fingerprint is drawn as that other bus - its own doing; no file goes unchecked.
 //!
-//! The server takes what it lacks, without asking anybody (`accept_uploads` of
-//! `server.cfg`): it checks every file as a joining player checks the host's (`refuse_path`,
-//! size, hash, no program) and keeps the bus by its content (`vehicles`): every version
-//! of it, each under the fingerprint the server works out itself, still there after a
-//! restart. What it has already - in any bus - is never sent again.
+//! The player can keep their bus to themselves (`set_sharing`, the setting `share_my_bus`, on
+//! by default), and a bus with protected (payware) models or an author's `noshare` marker is
+//! never sent, nor kept by a server (`guard`). The server takes what it lacks
+//! (`accept_uploads` of `server.cfg`): it checks every file as a joining player checks the
+//! host's (`refuse_path`, size, hash, no program) and keeps the bus by its content
+//! (`vehicles`): every version of it, each under the fingerprint the server works out itself,
+//! still there after a restart. What it has already - in any bus - is never sent again.
 //!
 //! The other players get the bus by its fingerprint when they draw its player
 //! (`vehicles::want`): their own copy when it is the same, else fetched from the server.
@@ -45,6 +47,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
+#[cfg(test)]
+mod kept_back_tests;
 mod notices;
 mod own_bus;
 mod requests;

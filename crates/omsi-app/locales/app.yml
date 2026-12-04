@@ -9272,6 +9272,12 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"Share my bus with other players":
+  en: "Share my bus with other players"
+"Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent":
+  en: "Players on the server see your bus as it is: its files go to the server, which passes them on. A bus with protected (payware) models, or whose author put a noshare file in its folder, is never sent"
+"Your bus is not sent to the other players ({why}): they see a stand-in in its place":
+  en: "Your bus is not sent to the other players ({why}): they see a stand-in in its place"
 "WebSocket host 1":
   en: "WebSocket host 1"
 "WebSocket host 2":

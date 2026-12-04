@@ -38,6 +38,35 @@ pub(in crate::mods) struct Sender {
 
 static SENDER: std::sync::LazyLock<Sender> = std::sync::LazyLock::new(Sender::default);
 
+/// Whether the player shares their bus (`share_my_bus` of the settings): on unless turned off.
+static SHARING: AtomicBool = AtomicBool::new(true);
+
+/// The player's setting: our bus goes to the servers we join (and, hosting, to the players who
+/// join us). Off, nothing of it is listed or sent: the others see a stand-in, or their own copy.
+pub fn set_sharing(on: bool) {
+    SHARING.store(on, Ordering::Relaxed);
+}
+
+pub fn sharing() -> bool {
+    SHARING.load(Ordering::Relaxed)
+}
+
+/// Our bus's files once listed: sent, unless the bus is protected payware or its author keeps
+/// it back (`guard`) - then nothing goes, and the player is told why.
+pub(super) fn send_ours(
+    bus: &str,
+    m: &VehicleManifest,
+    files: Vec<(String, PathBuf)>,
+    host: SocketAddr,
+    session: u64,
+    quiet: bool,
+) -> Result<usize, Failure> {
+    if let Some(why) = crate::mods::guard::bus_kept(&files, &m.entries) {
+        return Err(Failure::KeptBack(why.to_string()));
+    }
+    send_files(bus, files, host, session, quiet)
+}
+
 /// The game's own `Sender`.
 pub(in crate::mods) fn sender() -> &'static Sender {
     &SENDER
@@ -114,6 +143,10 @@ impl Sender {
         let Some((host, session)) = self.host() else {
             return;
         };
+        if !sharing() {
+            log::info!("uploads: the player does not share their bus: nothing is sent");
+            return;
+        }
         if bus.is_empty()
             || self.refused.load(Ordering::Relaxed)
             || self
@@ -134,7 +167,7 @@ impl Sender {
             .name("lan-upload".into())
             .spawn(move || {
                 let r = match own_manifest(&root, &bus, &paint, own) {
-                    Some((_, _, files)) => send_files(&bus, files, host, session, false),
+                    Some((m, _, files)) => send_ours(&bus, &m, files, host, session, false),
                     None => Err(Failure::from("its files make no valid list")),
                 };
                 self.finish(&bus, r, false);
@@ -167,6 +200,22 @@ impl Sender {
                 1,
                 false,
             ),
+            // (said once, not offered again this session)
+            Err(Failure::KeptBack(why)) => {
+                log::info!("uploads: {bus} is not sent: {why}");
+                self.refused.store(true, Ordering::Relaxed);
+                show(kept_back_line(&why), 0, 0, false);
+            }
+            Err(e) if e.host_says(says::KEPT_BACK) => {
+                log::info!("uploads: {bus}: the server found a protected model in it");
+                self.refused.store(true, Ordering::Relaxed);
+                show(
+                    kept_back_line("the server found a protected (payware) model in it"),
+                    0,
+                    0,
+                    false,
+                );
+            }
             Err(e) if no_uploads(&e) => {
                 log::info!("uploads: {bus}: {e}");
                 self.refused.store(true, Ordering::Relaxed);
@@ -216,7 +265,7 @@ impl Sender {
         paint: &str,
         own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
     ) {
-        if bus.is_empty() {
+        if bus.is_empty() || !sharing() {
             return;
         }
         let Some((host, session)) = self.host() else {
@@ -253,7 +302,7 @@ impl Sender {
             .name("lan-upload".into())
             .spawn(move || {
                 let r = match own_manifest(&root, &bus, &paint, own) {
-                    Some((_, _, files)) => send_files(&bus, files, host, session, true),
+                    Some((m, _, files)) => send_ours(&bus, &m, files, host, session, true),
                     None => Err(Failure::from("its files make no valid list")),
                 };
                 self.finish(&bus, r, true);
@@ -270,6 +319,11 @@ impl Sender {
             s.busy = false;
         }
     }
+}
+
+/// What the player is told when their bus is kept back (`why` in English, as `guard` says it).
+pub(super) fn kept_back_line(why: &str) -> String {
+    format!("Your bus is not sent to the other players ({why}): they see a stand-in in its place")
 }
 
 /// `OFFER2` on a connection: for each file of `manifest` (as `body`) the host wants, the

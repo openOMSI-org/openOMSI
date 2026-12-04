@@ -4,41 +4,8 @@ use super::*;
 
 mod environment;
 use environment::option_set_environment;
-
-// Built-in steering profiles. These are gameplay tuning choices, not vehicle-specific
-// factory specifications. Profile 5 is a read-only indication of custom slider values.
-fn tag_preset_value(rb: &omsi_sim::rigid::RigidBody) -> f32 {
-    let Some(tag) = rb.tag_axle_steering else {
-        return 0.0;
-    };
-    let matches = |strength: f32, start: f32, end: f32| {
-        (tag.multiplier - strength).abs() < 0.001
-            && (tag.fade_start_kmh - start).abs() < 0.001
-            && (tag.fade_end_kmh - end).abs() < 0.001
-    };
-    if matches(0.5, 10.0, 30.0) {
-        1.0
-    } else if matches(1.0, 15.0, 40.0) {
-        2.0
-    } else if matches(1.5, 15.0, 40.0) {
-        3.0
-    } else if matches(2.0, 15.0, 40.0) {
-        4.0
-    } else {
-        5.0
-    }
-}
-
-pub(super) fn tag_preset_name(value: f32) -> &'static str {
-    match value.round() as i32 {
-        0 => "Original (off)",
-        1 => "Gentle · 0.5×",
-        2 => "Standard · 1.0×",
-        3 => "Agile · 1.5×",
-        4 => "Tight turns · 2.0×",
-        _ => "Custom",
-    }
-}
+mod tag_preset;
+pub(super) use tag_preset::*;
 
 /// The value of the slider setting `verb` (`arg`: the seat's axis).
 pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
@@ -764,6 +731,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "voice_enabled" => s.voice_enabled,
         "voice_all_off" => s.voice_all_off,
         "voice_talker_list" => s.voice_talker_list,
+        "share_my_bus" => s.share_my_bus,
         _ => return environment::toggle_now_more(app, id),
     })
 }
@@ -1406,6 +1374,11 @@ fn toggle_set_graphics_and_controls(
         "voice_talker_list" => {
             app.settings.voice_talker_list = on;
             Some(("voice_talker_list", bit))
+        }
+        "share_my_bus" => {
+            app.settings.share_my_bus = on;
+            omsi_lan::mods::upload::set_sharing(on);
+            Some(("share_my_bus", bit))
         }
         _ => environment::toggle_set_more(app, id, on, bit),
     }
