@@ -337,6 +337,9 @@ fn agx_sigmoid(x: vec3<f32>) -> vec3<f32> {
 }
 const AGX_SAT: f32 = 1.22;
 const AGX_POWER: f32 = 1.1;
+const AGX_MID: f32 = -2.4739311883;
+const AGX_LO: f32 = -12.47393;
+const AGX_RANGE: f32 = 16.499999;
 fn agx_tone(c: vec3<f32>, contrast: f32) -> vec3<f32> {
     let inset = mat3x3<f32>(
         vec3<f32>(0.842479062253094, 0.0423282422610123, 0.0423756549057051),
@@ -346,14 +349,12 @@ fn agx_tone(c: vec3<f32>, contrast: f32) -> vec3<f32> {
         vec3<f32>(1.19687900512017, -0.0528968517574562, -0.0529716355144438),
         vec3<f32>(-0.0980208811401368, 1.15190312990417, -0.0980434501171241),
         vec3<f32>(-0.0990297440797205, -0.0989611768448433, 1.15107367264116));
-    let lo = -12.47393;
-    let hi = 4.026069;
     // (the contrast about mid grey, in the log encoding: the same knob as the natural
-    // curve's, a camera's by day and less at night)
-    let mid = log2(0.18);
+    // curve's, a camera's by day and less at night), folded with the 16.5 stops' scaling
+    let scale = contrast / AGX_RANGE;
+    let bias = (AGX_MID * (1.0 - contrast) - AGX_LO) / AGX_RANGE;
     var v = log2(max(inset * max(c, vec3<f32>(0.0)), vec3<f32>(1e-10)));
-    v = mid + (v - vec3<f32>(mid)) * contrast;
-    v = clamp((v - vec3<f32>(lo)) / (hi - lo), vec3<f32>(0.0), vec3<f32>(1.0));
+    v = clamp(v * scale + bias, vec3<f32>(0.0), vec3<f32>(1.0));
     v = agx_sigmoid(v);
     // (the "punchy" look: AgX's base is a neutral, rather flat film; a camera's picture has
     // more bite in the middle tones and more colour)
@@ -489,12 +490,12 @@ fn graded(in: VsOut) -> vec3<f32> {
     }
     c = grade_scene(c);
     if (p.d.x > 0.5) {
-        c = filmic_grade(c * pow(2.0, ev));
+        c = filmic_grade(c * exp2(ev));
         // the lens: the corners a little darker
         let q = in.uv * 2.0 - vec2<f32>(1.0);
         c = c * (1.0 - p.d.y * pow(clamp(dot(q, q) * 0.5, 0.0, 1.0), 1.6));
     } else {
-        c = tone_curve(c * pow(2.0, ev), max(p.d.w, 0.5));
+        c = tone_curve(c * exp2(ev), max(p.d.w, 0.5));
     }
     var e = grade_display(to_srgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))));
     // triangular dither of one code value: no bands in the sky's gradient
