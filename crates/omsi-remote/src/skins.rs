@@ -206,9 +206,7 @@ impl Textures<'_> {
         if generated(name) {
             return None;
         }
-        let name = self
-            .subst
-            .get(&name.trim().to_ascii_lowercase())
+        let name = omsi_cfg::codepage::lookup_legacy_name(name.trim(), |key| self.subst.get(key))
             .cloned()
             .unwrap_or_else(|| name.to_string());
         let path = omsi_texture::find_texture(&name, &self.dirs)?;
