@@ -101,7 +101,7 @@ Limits:
   can shimmer in motion;
 - what the picture does not show (behind the camera, round a corner) is lit without the saloon
   lamps, headlamps, lit windows and the moon;
-- with mX Graphics off, the ground drawn from its albedo picture gets no traced light (as it
+- the ground drawn from its albedo picture gets no traced light (as it
   gets no traced occlusion there), and a graphics card that takes only 16 textures a shader
   stage (the Intel Vulkan profile) has no global illumination.
 
@@ -343,7 +343,7 @@ game asks for first. The others follow, so a machine without it still starts.
 
 | Platform | Automatic tries |
 | --- | --- |
-| Windows | DirectX 12, Vulkan, OpenGL, ANGLE (Vulkan first with a discrete AMD Radeon; with mX Graphics also with a discrete NVIDIA GeForce) |
+| Windows | DirectX 12, Vulkan, OpenGL, ANGLE (Vulkan first with a discrete AMD Radeon) |
 | Linux, Android | Vulkan, then OpenGL |
 | Mac, iPhone, iPad | always Metal |
 
@@ -355,15 +355,6 @@ driver. It is for chips whose DirectX 12, Vulkan and OpenGL drivers are missing 
 HD Graphics 2000–4000, AMD Radeon HD 5000/6000). It is tried last, and only when `libEGL.dll` and
 `libGLESv2.dll` are beside `openomsi.exe`. The Windows x64 package ships them (there is no ARM64
 build). With ANGLE the log names the adapter `ANGLE (…Direct3D11…)`.
-
-### mX Graphics
-
-**mX Graphics (Experimental)** (`mx_graphics`, off by default, from the next start) runs the whole
-game on [mX](https://github.com/openOMSI-org/mX), openOMSI's own graphics library, instead of
-wgpu. With it on, the graphics API also offers DirectX 11 on Windows, Macs without Metal 3 run on
-mX's Metal 2 path, and the upscalers and frame generation are mX's (Intel XeSS among them where its
-DLLs are beside the game). mX has not yet run the game on Windows, Linux or Android graphics
-cards. If the game does not start with it, switch it off in the launcher.
 
 ## Memory and distances
 
