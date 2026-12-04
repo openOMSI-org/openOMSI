@@ -80,6 +80,8 @@ pub(crate) struct CloudPass {
     trace_bgs: Vec<wgpu::BindGroup>,
     /// A depth texel for a frame without the prepass's depth (nothing is skipped).
     no_depth: wgpu::TextureView,
+    /// The trace's depth bind group and the view it reads (made again when that changes).
+    depth_bg: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     /// What the camera group reads before there are clouds: no cloud anywhere.
     placeholder: wgpu::TextureView,
     targets: Option<CloudTargets>,
@@ -216,6 +218,7 @@ impl CloudPass {
             rounds,
             trace_bgs,
             no_depth,
+            depth_bg: None,
             placeholder: placeholder_tex.create_view(&Default::default()),
             targets: None,
             frame: 0,
@@ -404,22 +407,27 @@ impl CloudPass {
             params: [1.0, ratio, 2.0 * (fr.fov * 0.5).tan() / th as f32, 0.0],
         };
         queue.write_buffer(view_buf, 0, bytemuck::bytes_of(&u));
-        let depth_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("cloud trace depth"),
-            layout: &self.depth_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: wgpu::BindingResource::TextureView(fr.depth.unwrap_or(&self.no_depth)),
-            }],
-        });
-        let rounds: Vec<usize> = if fr.still {
-            (1..=STILL_ROUNDS as usize).collect()
+        let depth = fr.depth.unwrap_or(&self.no_depth);
+        if self.depth_bg.as_ref().is_none_or(|(v, _)| v != depth) {
+            let bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("cloud trace depth"),
+                layout: &self.depth_layout,
+                entries: &[wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(depth),
+                }],
+            });
+            self.depth_bg = Some((depth.clone(), bg));
+        }
+        let depth_bg = &self.depth_bg.as_ref().unwrap().1;
+        let rounds = if fr.still {
+            1..=STILL_ROUNDS as usize
         } else if history.is_none() {
             // Seed all four subpixel phases on the first frame after a reset.
             // A single first-frame trace left blocks that the history kept reusing.
-            (1..=4).collect()
+            1..=4
         } else {
-            vec![0]
+            0..=0
         };
         for (n, round) in rounds.into_iter().enumerate() {
             {
@@ -457,7 +465,7 @@ impl CloudPass {
                 pass.set_pipeline(&self.trace_pipeline);
                 pass.set_bind_group(0, &self.trace_bgs[round], &[]);
                 pass.set_bind_group(1, sky_bg, &[]);
-                pass.set_bind_group(2, &depth_bg, &[]);
+                pass.set_bind_group(2, depth_bg, &[]);
                 pass.draw(0..3, 0..1);
             }
             {
