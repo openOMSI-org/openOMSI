@@ -1136,9 +1136,8 @@ A `$` word that is not a string operator compiles to nothing, silently (a lone `
   script files too (the Opel Manta's `antrieb_frame` into `calc_eng_M`), through the words
   before the next file's first header, at the same macro depth.
 - Block words are case-sensitive: `{End}` is not `{end}`.
-- A `(M.L.name)` finds only a macro defined **below** it, in the script files taken in their
-  listed order (Omsi.exe builds the word stream from its end). A macro defined above its call,
-  or the macro itself, is `macroinvalid`, and the call does nothing.
+- A `(M.L.name)` resolves a macro regardless of its definition order. An unknown macro
+  produces `macroinvalid`, and the call does nothing.
 - `{if}` ... `{else}` ... `{endif}` tests `st[0] != 0` and does **not** pop it. The stock
   scripts depend on it (`(L.L.bremse_feststell) {if} ! (S.L.bremse_feststell)`).
 - A reached `{else}` jumps to the next `{endif}`, even when a stray `{endif}` already closed its
