@@ -5,35 +5,40 @@ on:
     branches: [perf/adaptive-graphics-resources]
 permissions:
   contents: read
-  actions: read
 concurrency:
   group: adaptive-graphics-${{ github.ref }}
   cancel-in-progress: true
 jobs:
-  render:
-    if: github.repository == 'isaacsa2/openOMSI' && github.ref == 'refs/heads/perf/adaptive-graphics-resources' && !contains(github.event.head_commit.message, '[package-only]')
+  windows-x64:
+    if: github.repository == 'isaacsa2/openOMSI' && github.ref == 'refs/heads/perf/adaptive-graphics-resources'
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     env:
+      TARGET: x86_64-pc-windows-msvc
       RUST_MIN_STACK: '67108864'
       ADAPTIVE_TEST_OUTPUT: ${{ github.workspace }}/adaptive-frames
       WGPU_DX12_COMPILER: dynamicdxc
-      CARGO_PROFILE_RELEASE_LTO: 'false'
-      CARGO_PROFILE_RELEASE_CODEGEN_UNITS: '16'
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc,i686-pc-windows-msvc
       - uses: Swatinem/rust-cache@v2
         with:
-          key: adaptive-render
+          key: adaptive-normal-windows-x64
           cache-on-failure: true
-      - name: Prepare test overlay
+          workspaces: |
+            . -> target
+            launcher/src-tauri -> target
+      - name: Prepare normal package
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force dist/windows | Out-Null
           "$env:GITHUB_WORKSPACE/dist/windows" | Out-File -FilePath $env:GITHUB_PATH -Append
+          $version = (bash scripts/version.sh).Trim()
+          "OPENOMSI_VERSION=$version-pr426" | Out-File -FilePath $env:GITHUB_ENV -Append
       - name: DirectX shader compiler
         shell: pwsh
         env:
@@ -65,6 +70,40 @@ jobs:
           }
           Copy-Item (Join-Path $dir.FullName "libEGL.dll"), (Join-Path $dir.FullName "libGLESv2.dll"), (Join-Path $dir.FullName "LICENSE-ANGLE.txt") dist/windows/
           Get-ChildItem dist/windows
+      - name: AMD FidelityFX SDK 2.4.0 (FSR 3 and its frame generation, x64; MIT-listed DLLs)
+        shell: pwsh
+        run: |
+          git init -q ffx
+          git -C ffx remote add origin https://github.com/GPUOpen-LibrariesAndSDKs/FidelityFX-SDK
+          git -C ffx sparse-checkout set --no-cone /Kits/FidelityFX/signedbin/amd_fidelityfx_loader_dx12.dll /Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_dx12.dll /Kits/FidelityFX/signedbin/amd_fidelityfx_loader_vk.dll /Kits/FidelityFX/signedbin/amd_fidelityfx_upscaler_vk.dll /Kits/FidelityFX/signedbin/amd_fidelityfx_framegeneration_dx12.dll /Kits/FidelityFX/docs/license.md /3rdpartynotice.md
+          git -C ffx fetch -q --depth 1 origin 7539ae8b6568ad29ed78a753404351daf3b5cca7
+          git -C ffx checkout -q FETCH_HEAD
+          if ((git -C ffx rev-parse HEAD) -ne '7539ae8b6568ad29ed78a753404351daf3b5cca7') { throw 'FidelityFX SDK commit mismatch' }
+          $files = @('amd_fidelityfx_loader_dx12.dll', 'amd_fidelityfx_upscaler_dx12.dll', 'amd_fidelityfx_loader_vk.dll', 'amd_fidelityfx_upscaler_vk.dll', 'amd_fidelityfx_framegeneration_dx12.dll')
+          $licence = Get-Content ffx/Kits/FidelityFX/docs/license.md -Raw
+          $mitSection = $licence.IndexOf('These source files')
+          $mitGrant = $licence.IndexOf('are subject to the following license:', $mitSection)
+          if ($mitSection -lt 0 -or $mitGrant -lt 0 -or $licence.Substring($mitGrant) -notmatch 'Permission is hereby granted') { throw 'FidelityFX MIT exception section missing' }
+          foreach ($file in $files) {
+            $entry = 'Kits\FidelityFX\signedbin\' + $file
+            if ($licence.Substring($mitSection, $mitGrant - $mitSection) -notlike ('*' + $entry + '*')) { throw "Not explicitly MIT-licensed: $file" }
+            $signed = Get-AuthenticodeSignature (Join-Path ffx/Kits/FidelityFX/signedbin $file)
+            if ($signed.Status -ne 'Valid' -or $signed.SignerCertificate.Subject -notmatch '(^|, )O=Advanced Micro Devices(,|$)') { throw "AMD signature of ${file}: $($signed.Status)" }
+            Copy-Item (Join-Path ffx/Kits/FidelityFX/signedbin $file) dist/windows/
+          }
+          Copy-Item ffx/Kits/FidelityFX/docs/license.md dist/windows/LICENSE-FidelityFX.md
+          Copy-Item ffx/3rdpartynotice.md dist/windows/THIRD-PARTY-FidelityFX.md
+          $note = @(
+            'These five DLLs are listed as MIT-licensed exceptions in the pinned AMD FidelityFX SDK 2.4.0 license:',
+            'amd_fidelityfx_loader_dx12.dll, amd_fidelityfx_upscaler_dx12.dll,',
+            'amd_fidelityfx_loader_vk.dll, amd_fidelityfx_upscaler_vk.dll,',
+            'amd_fidelityfx_framegeneration_dx12.dll',
+            'Original SDK commit: 7539ae8b6568ad29ed78a753404351daf3b5cca7',
+            'Full license: LICENSE-FidelityFX.md (MIT grant is near the end)',
+            'Additional upstream third-party notices: THIRD-PARTY-FidelityFX.md'
+          ) -join "`n"
+          Set-Content -Path dist/windows/FidelityFX-BINARIES-NOTICE.txt -Value $note -Encoding UTF8
+          Get-ChildItem dist/windows/amd_fidelityfx_*.dll | Select-Object Name,Length
       - name: Visual C++ runtime
         shell: pwsh
         run: |
@@ -76,21 +115,22 @@ jobs:
           }
           Get-ChildItem dist/windows
       - name: Controller tests
-        run: cargo test --locked --release -p omsi-render --lib gpu::shadow_budget::tests
-      - name: Mode resource tests
-        run: cargo test --locked --release -p omsi-render --lib adaptive_modes -- --test-threads=1
+        run: cargo test --locked --release --target $env:TARGET -p omsi-render --lib gpu::shadow_budget::tests
+      - name: Mode resource and shader tests
+        run: cargo test --locked --release --target $env:TARGET -p omsi-render --lib adaptive_modes -- --test-threads=1
       - name: Real D3D12 WARP frames and rebuilds
         timeout-minutes: 15
-        env:
-          WGPU_BACKEND: dx12
-        run: cargo test --locked --release -p omsi-render --test adaptive_graphics -- --ignored --nocapture --test-threads=1
-      - name: Build the game executable
-        run: cargo build --locked --release -p omsi-app --bin openomsi
-      - name: Stage test overlay and upstream patch
+        run: cargo test --locked --release --target $env:TARGET -p omsi-render --test adaptive_graphics -- --ignored --nocapture --test-threads=1
+      - name: Build normal Windows distribution
+        shell: cmd
+        run: scripts\build-windows.cmd %TARGET%
+      - name: Validate and stage the complete package
         shell: pwsh
         run: |
-          Copy-Item target/release/openomsi.exe, assets/steam_redist/steam_api64.dll dist/windows/
-          Copy-Item docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md dist/windows/README-ADAPTIVE.md
+          foreach ($exe in 'openomsi.exe', 'openomsi-launcher.exe', 'openomsi-launcher-app.exe', 'omsi-plugin-host32.exe') {
+            if (-not (Test-Path (Join-Path dist/windows $exe))) { throw "Missing normal distribution executable: $exe" }
+          }
+          Copy-Item README.md, docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md dist/windows/
           python scripts/stage-notices.py dist/windows
           git diff --output=dist/windows/adaptive-graphics-upstream.patch 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84 HEAD -- crates/omsi-render docs/ADAPTIVE_GRAPHICS_RESOURCES.md docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md
           if ($LASTEXITCODE -ne 0) { throw 'Could not generate the upstream patch' }
@@ -98,15 +138,16 @@ jobs:
           git worktree add --detach $patchCheck 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84
           if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the upstream patch check' }
           git -C $patchCheck apply --check "$env:GITHUB_WORKSPACE/dist/windows/adaptive-graphics-upstream.patch"
-          if ($LASTEXITCODE -ne 0) { throw 'The generated patch does not apply to the upstream base' }
+          if ($LASTEXITCODE -ne 0) { throw 'The generated patch does not apply to upstream' }
           git worktree remove $patchCheck
           git rev-parse HEAD | Set-Content dist/windows/BUILD-COMMIT.txt
+          Get-ChildItem dist/windows/*.exe | ForEach-Object { $h = Get-FileHash $_.FullName -Algorithm SHA256; "$($h.Hash.ToLower())  $($_.Name)" } | Set-Content dist/windows/SHA256SUMS
           & dist/windows/openomsi.exe --help
           if ($LASTEXITCODE -ne 0) { throw 'The game executable did not start' }
-      - name: Publish game test overlay
+      - name: Publish normal Windows x64 distribution
         uses: actions/upload-artifact@v4
         with:
-          name: openOMSI-adaptive-graphics-windows-x64
+          name: openOMSI-adaptive-graphics-normal-windows-x64
           path: dist/windows/
           if-no-files-found: error
       - name: Publish renderer validation images
@@ -116,48 +157,3 @@ jobs:
           name: adaptive-graphics-warp-frames
           path: adaptive-frames/
           if-no-files-found: warn
-
-  package-validated-build:
-    if: github.repository == 'isaacsa2/openOMSI' && github.ref == 'refs/heads/perf/adaptive-graphics-resources' && contains(github.event.head_commit.message, '[package-only]')
-    runs-on: windows-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Verify the validated source is unchanged
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          $source = '132fea1410be98590d55c84a5d2b795f139cabd4'
-          $run = gh api repos/${{ github.repository }}/actions/runs/47320215461 | ConvertFrom-Json
-          if ($run.conclusion -ne 'success' -or $run.head_sha -ne $source) { throw 'The source game build is not validated' }
-          git diff --quiet $source HEAD -- . ':!.github/workflows/adaptive-graphics.yml'
-          if ($LASTEXITCODE -ne 0) { throw 'Source changed; a complete build/test checkpoint is required' }
-      - uses: actions/download-artifact@v4
-        with:
-          name: openOMSI-adaptive-graphics-windows-x64
-          path: dist/windows
-          run-id: 47320215461
-          github-token: ${{ github.token }}
-      - name: Replace and check the upstream patch without text conversion
-        shell: pwsh
-        run: |
-          git diff --output=dist/windows/adaptive-graphics-upstream.patch 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84 HEAD -- crates/omsi-render docs/ADAPTIVE_GRAPHICS_RESOURCES.md docs/ADAPTIVE_GRAPHICS_TEST_BUILD.md
-          if ($LASTEXITCODE -ne 0) { throw 'Could not generate the upstream patch' }
-          $patchCheck = Join-Path $env:RUNNER_TEMP upstream-patch-check
-          git worktree add --detach $patchCheck 4ae0ac6c308a7d59ed591b6f75ab10ae8a052b84
-          if ($LASTEXITCODE -ne 0) { throw 'Could not prepare the upstream patch check' }
-          git -C $patchCheck apply --check "$env:GITHUB_WORKSPACE/dist/windows/adaptive-graphics-upstream.patch"
-          if ($LASTEXITCODE -ne 0) { throw 'The patch does not apply to upstream' }
-          git worktree remove $patchCheck
-          git rev-parse HEAD | Set-Content dist/windows/PACKAGE-COMMIT.txt
-          $binary = Get-FileHash dist/windows/openomsi.exe -Algorithm SHA256
-          "$($binary.Hash.ToLower())  openomsi.exe" | Set-Content dist/windows/SHA256SUMS
-      - name: Publish validated game overlay
-        uses: actions/upload-artifact@v4
-        with:
-          name: openOMSI-adaptive-graphics-windows-x64
-          path: dist/windows/
-          if-no-files-found: error
