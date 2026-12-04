@@ -1243,6 +1243,8 @@
 "Archives": "आर्काइव"
 "Distance": "दूरी"
 "Stops": "स्टॉप"
+"Nightmap glow": "नाइटमैप ग्लो"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps": "उन्नत ग्राफ़िक्स: मुख्य दृश्य में नाइटमैप से प्रकाशित सतहें कितनी चमकती और धुंधली होती हैं; 0 मूल रूप बनाए रखता है, यह LED ग्लो या लाइटमैप नहीं है"
 "Night brightness": "रात की चमक"
 "Rain quality": "बारिश की गुणवत्ता"
 "Mirror panels every frame": "मिरर पैनल हर फ़्रेम"
@@ -3484,3 +3486,4 @@
 "Door 9": "दरवाज़ा 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Flash high beams": "Flash high beams"
