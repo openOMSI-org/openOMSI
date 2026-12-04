@@ -2,7 +2,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     *night_glow = 0.0;
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
-    if (RICH && material.emissive.w > 1.5) {
+    if (FILM || (RICH && material.emissive.w > 1.5)) {
         // a pane's film of water: drops laid out on the glass, each a lens that mirrors the
         // sky probe and shows the street upside down through itself, and the haze of the wet
         // glass between them (07_glass.wgsl `glass_film`)

@@ -1043,6 +1043,7 @@ fn shaders_validate_and_match_the_uniforms() {
         ("scene", scene_shader_source(false)),
         ("scene opaque", scene_shader_source(false)),
         ("scene terrain paint", scene_shader_source(false)),
+        ("scene film", scene_shader_source(false)),
         ("sky", sky_shader_source()),
         ("corona", corona_shader_source()),
         ("fog lamps", fog_lamps_shader_source()),
@@ -1136,6 +1137,9 @@ fn shaders_validate_and_match_the_uniforms() {
         }
         if *name == "scene terrain paint" {
             constants.insert("TERRAIN_PAINT".into(), 1.0);
+        }
+        if *name == "scene film" {
+            constants.insert("FILM".into(), 1.0);
         }
         if name.starts_with("scene ") || *name == "temporal motion" {
             constants.insert("DETAILED_TREES".into(), 1.0);

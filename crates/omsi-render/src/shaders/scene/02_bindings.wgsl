@@ -9,6 +9,8 @@ override ALPHA_TEST: bool = true;
 override RICH: bool = true;
 // false: no road dirt on vehicle parts (the draw has none to show).
 override DIRT: bool = true;
+// true: the rain films' pipelines, whose every draw is a film - nothing but its code compiled.
+override FILM: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;

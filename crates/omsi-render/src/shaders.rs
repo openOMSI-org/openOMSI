@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (160730, 9590838080926057041)
+            (160740, 18353864140478515754)
         );
     }
 
@@ -406,6 +406,7 @@ mod tests {
     /// And the DIRT override: the plain shading leaves out the road dirt off a vehicle part.
     /// And both overrides in the enhanced shading too, and the condensation's frame scan
     /// only where it can move the film's front.
+    /// And the FILM override: the rain films' pipelines compile nothing but the film.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -414,10 +415,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (182728, 4256593173716118076));
+        assert_eq!((scene.len(), fnv1a(&scene)), (182863, 12566630173767337395));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (160730, 9590838080926057041)
+            (160740, 18353864140478515754)
         );
     }
 }

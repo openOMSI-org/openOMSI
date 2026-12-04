@@ -63,8 +63,10 @@ fn plain_variants() -> bool {
     !gl_backend()
 }
 
-fn take_scene(made: &mut impl Iterator<Item = Made>) -> Vec<wgpu::RenderPipeline> {
-    let plain = plain_variants();
+/// The rain films' set (`film`) takes the shader with only the film's code
+/// (`FILM`); a film is never plain (`MaterialUniform::is_rich`), so it has no plain slots.
+fn take_scene(made: &mut impl Iterator<Item = Made>, film: bool) -> Vec<wgpu::RenderPipeline> {
+    let plain = plain_variants() && !film;
     let own: Vec<Made> = (0..SceneBase::PIPELINES)
         .map(|i| SceneBase::compiled_at(i, plain).then(|| one(made)))
         .collect();
@@ -79,8 +81,8 @@ fn take_scene(made: &mut impl Iterator<Item = Made>) -> Vec<wgpu::RenderPipeline
 
 fn take(made: &mut impl Iterator<Item = Made>) -> PassPipelines {
     PassPipelines {
-        pipelines: take_scene(made),
-        rain_pipelines: take_scene(made),
+        pipelines: take_scene(made, false),
+        rain_pipelines: take_scene(made, true),
         corona_pipeline: one(made),
         smoke_pipeline: one(made),
         snow_pipeline: made.next().flatten(),
@@ -98,14 +100,16 @@ impl PassKit<'_> {
         jobs: &mut Vec<Job<'s, Made>>,
     ) {
         let device = self.device;
-        for samples in [self.msaa, 1] {
-            for i in
-                (0..SceneBase::PIPELINES).filter(|&i| SceneBase::compiled_at(i, plain_variants()))
-            {
+        // (the second set draws the rain films, `encode_rain_film`)
+        for (film, samples) in [(false, self.msaa), (true, 1)] {
+            let plain = plain_variants() && !film;
+            // (GL keeps one shader for every slot, see `plain_variants`)
+            let film = film && plain_variants();
+            for i in (0..SceneBase::PIPELINES).filter(|&i| SceneBase::compiled_at(i, plain)) {
                 jobs.push(Box::new(move || {
                     Some(
                         self.scene
-                            .pipeline_at_for(device, f, fs.scene, samples, i, surfaces),
+                            .pipeline_at_for(device, f, fs.scene, samples, i, surfaces, film),
                     )
                 }));
             }

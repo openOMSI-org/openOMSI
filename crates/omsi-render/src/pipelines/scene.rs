@@ -145,6 +145,7 @@ impl SceneBase {
         dirt: bool,
         samples: u32,
         surfaces: bool,
+        film: bool,
     ) -> wgpu::RenderPipeline {
         let use_alpha_to_coverage = alpha_to_coverage && samples > 1;
         let constants: Vec<(&str, f64)> = [
@@ -160,6 +161,7 @@ impl SceneBase {
         // HashMap order, so each extra one made ANGLE recompile identical programs (#4580)
         .chain((!pbr).then_some(("RICH", 0.0)))
         .chain((!dirt).then_some(("DIRT", 0.0)))
+        .chain(film.then_some(("FILM", 1.0)))
         .chain(self.trees.iter().copied())
         .collect();
         compile_pipeline(
@@ -328,6 +330,7 @@ impl SceneBase {
         samples: u32,
         index: usize,
         surfaces: bool,
+        film: bool,
     ) -> wgpu::RenderPipeline {
         let kind = pipe_kind(index as u8);
         let (no_pbr, dirt, cull, surface) = (
@@ -357,6 +360,7 @@ impl SceneBase {
             dirt,
             samples,
             surfaces,
+            film,
         )
     }
 }
