@@ -50,8 +50,9 @@ fn view_pos(px: vec2<i32>) -> vec3<f32> {
 
 // view-space depth (negative, metres) of a raw depth value
 fn lin(d: f32) -> f32 {
-    let h = p.inv_proj * vec4<f32>(0.0, 0.0, d, 1.0);
-    return h.z / h.w;
+    // (inv_proj * (0, 0, d, 1), without the two columns multiplied by zero)
+    let h = p.inv_proj[2].zw * d + p.inv_proj[3].zw;
+    return h.x / h.y;
 }
 
 // A 4x4 ordered pattern rather than white noise: every 4x4 block of pixels holds the same
@@ -258,7 +259,8 @@ const TENT = array<f32, 36>(
 fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(in.clip.xy);
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
-    let z0 = lin(textureLoad(t_depth, px * 2, 0));
+    let d0 = textureLoad(t_depth, px * 2, 0);
+    let z0 = lin(d0);
     // Without bounced light (every pipeline but the Enhanced one, and the Enhanced with the
     // bounce off) the blur is the plain 6x6 one: as cheap and as it always was.
     if (p.wide.z <= 0.0) {
@@ -278,7 +280,7 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
             }
         }
         let blurred0 = select(1.0, sum0 / wsum0, wsum0 > 0.0);
-        return vec4<f32>(select(1.0, blurred0, (bitcast<u32>(blurred0) & 0x7f800000u) != 0x7f800000u), select(-z0, 60000.0, textureLoad(t_depth, px * 2, 0) <= 0.0), 0.0, 0.0);
+        return vec4<f32>(select(1.0, blurred0, (bitcast<u32>(blurred0) & 0x7f800000u) != 0x7f800000u), select(-z0, 60000.0, d0 <= 0.0), 0.0, 0.0);
     }
     var sum = 0.0;
     var gi_sum = vec3<f32>(0.0);
@@ -308,5 +310,5 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let blurred = select(1.0, sum / wsum, wsum > 0.0);
     let gi = select(vec3<f32>(0.0), gi_sum / gsum, gsum > 0.0);
     let pk = bounce_pack(gi);
-    return vec4<f32>(select(1.0, blurred, (bitcast<u32>(blurred) & 0x7f800000u) != 0x7f800000u), select(-z0, 60000.0, textureLoad(t_depth, px * 2, 0) <= 0.0), pk.x, pk.y);
+    return vec4<f32>(select(1.0, blurred, (bitcast<u32>(blurred) & 0x7f800000u) != 0x7f800000u), select(-z0, 60000.0, d0 <= 0.0), pk.x, pk.y);
 }
