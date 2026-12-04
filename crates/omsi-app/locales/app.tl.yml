@@ -3162,6 +3162,8 @@
 "Fullscreen resolution": "Resolusyon ng buong screen"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Iguguhit ang 3D view sa laki na ito at iniangkop sa screen nang hindi binabago ang resolusyon ng display; agad na nailalapat"
 "At once": "Agad"
+"No starred map": "Walang naka-star na mapa"
+"Star a map to find it here.": "Lagyan ng star ang isang mapa para makita ito rito."
 "16:9 HUD safe area": "Ligtas na lugar ng HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Ipakita ang interface sa gitna ng 16:9 na lugar sa napakalapad na window; patay: ang interface ng OMSI 2 mula gilid hanggang gilid"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Ipakita ang interface sa gitna ng 16:9 na lugar sa napakalapad na window; patay: ang interface ng OMSI 2, na nakadikit sa mga gilid ng window"
@@ -3199,4 +3201,6 @@
 "Door 9": "Pinto 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Mga bintanang may yelo"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Sa malamig na panahon, nabubuo ang puting pelikula sa mga bintana ng bus kung saan sana may mga patak ng ulan; ang mainit na taksi at defroster ay muling nag-aalis nito"
 "Flash high beams": "Flash high beams"

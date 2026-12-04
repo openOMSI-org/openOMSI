@@ -3470,6 +3470,8 @@
 "Fullscreen resolution": "Rozlišení celé obrazovky"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Vykresluje 3D pohled v této velikosti a zvětšuje jej na obrazovku bez změny rozlišení displeje; projeví se okamžitě"
 "At once": "Okamžitě"
+"No starred map": "Žádná označená mapa"
+"Star a map to find it here.": "Označte mapu hvězdičkou, abyste ji zde našli."
 "16:9 HUD safe area": "Bezpečná oblast HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centrovat rozhraní v oblasti 16:9 u velmi širokých oken; vypnuto: rozhraní OMSI 2 přes celou šířku okna"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centrovat rozhraní v oblasti 16:9 u velmi širokých oken; vypnuto: rozhraní OMSI 2 přichycené k okrajům okna"
@@ -3507,4 +3509,6 @@
 "Door 9": "Dveře 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Námrazová okna"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Za mrazu se na sklech autobusu objeví bílý film tam, kde by byly kapky deště; teplá kabina a odmražovač jej znovu odstraní"
 "Flash high beams": "Flash high beams"

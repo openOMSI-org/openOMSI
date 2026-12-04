@@ -4616,6 +4616,8 @@
 "Fullscreen resolution": "Resolução em tela cheia"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Desenha a visualização 3D neste tamanho e a ajusta à tela sem alterar a resolução do monitor; aplicado imediatamente"
 "At once": "Imediatamente"
+"No starred map": "Nenhum mapa com estrela"
+"Star a map to find it here.": "Marque um mapa com estrela para encontrá-lo aqui."
 "16:9 HUD safe area": "Área segura do HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centralize a interface em uma área 16:9 em janelas muito largas; desativado: a interface do OMSI 2 de borda a borda"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centralize a interface em uma área 16:9 em janelas muito largas; desativado: a interface do OMSI 2, fixada nas bordas da janela"
@@ -4653,4 +4655,6 @@
 "Door 9": "Porta 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Os downloads de conteúdo da Steam estão temporariamente desativados até a autorização da Valve. Importe uma instalação legítima do OMSI 2 já existente."
+"Frosted windows": "Janetas geadas"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Com tempo de congelamento, os vidros do ônibus ganham uma película branca onde estariam as gotas de chuva; uma cabine aquecida e o degelador a removem novamente"
 "Flash high beams": "Flash high beams"

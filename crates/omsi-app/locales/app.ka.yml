@@ -4614,6 +4614,8 @@
 "Fullscreen resolution": "სრული ეკრანის გარჩევადობა"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3D ხედს ამ ზომით ხატავს და ეკრანზე ასკალებს დისპლეის გარჩევადობის შეცვლის გარეშე; გამოიყენება დაუყოვნებლივ"
 "At once": "დაუყოვნებლივ"
+"No starred map": "რჩეული რუკები არ არის"
+"Star a map to find it here.": "მონიშნეთ რუკა ვარსკვლავით, რომ აქ იპოვოთ."
 "16:9 HUD safe area": "16:9 HUD უსაფრთხო ზონა"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "ძალიან ფართო ფანჯრებში ინტერფეისი 16:9 ზონაში ცენტრირდება; გამორთული: OMSI 2-ის ინტერფეისი კიდიდან კიდემდე"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "ძალიან ფართო ფანჯრებში ინტერფეისი 16:9 ზონაში ცენტრირდება; გამორთული: OMSI 2-ის ინტერფეისი, მიმაგრებული ფანჯრის კიდეებზე"
@@ -4651,4 +4653,6 @@
 "Door 9": "კარი 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "გაყინული ფანჯრები"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "ყინვიან ამინდში ავტობუსის მინებზე თეთრი აპკი ჩნდება იქ, სადაც წვიმის წვეთები იქნებოდა; თბილი სალონი და გალღობა მას ისევ აშორებს"
 "Flash high beams": "Flash high beams"

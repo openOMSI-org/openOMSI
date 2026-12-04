@@ -3827,6 +3827,8 @@
 "Fullscreen resolution": "Vollschermresolutie"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Tekent het 3D-beeld op deze grootte en schaalt het naar het scherm zonder de schermresolutie te wijzigen; wordt direct toegepast"
 "At once": "Direct"
+"No starred map": "Geen favoriete kaart"
+"Star a map to find it here.": "Geef een kaart een ster om hem hier te vinden."
 "16:9 HUD safe area": "16:9-HUD-veiligheidsgebied"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "De interface in een 16:9-gebied centreren bij zeer brede vensters; uit: de interface van OMSI 2 van rand tot rand"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "De interface in een 16:9-gebied centreren bij zeer brede vensters; uit: de interface van OMSI 2, vastgemaakt aan de vensterranden"
@@ -3864,4 +3866,6 @@
 "Door 9": "Deur 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Bevroren ramen"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Bij vriesweer vormt zich op de ramen van de bus een witte film waar anders regendruppels zouden zitten; een warme cabine en de ontdooier verwijderen die weer"
 "Flash high beams": "Flash high beams"
