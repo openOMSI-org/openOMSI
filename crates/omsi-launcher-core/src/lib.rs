@@ -5186,28 +5186,26 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&format!("disable_plugins={}\n", b("disable_plugins", true)));
     // voice chat (the game clamps again when it reads them)
-    {
-        let text_of = |k: &str, d: &str| {
-            v.get(k)
-                .and_then(|x| x.as_str())
-                .map(|x| x.replace(['\n', '\r'], " ").trim().to_string())
-                .unwrap_or_else(|| d.to_string())
-        };
-        text.push_str(&format!(
-            "voice_enabled={}\nvoice_mode={}\nvoice_mic_gain={}\nvoice_threshold_db={}\nvoice_input_device={}\nvoice_volume={}\nvoice_volume_nearby={}\nvoice_volume_radio={}\nvoice_range={}\nvoice_talker_list={}\nvoice_all_off={}\n",
-            b("voice_enabled", false),
-            if text_of("voice_mode", "ptt") == "open" { "open" } else { "ptt" },
-            f("voice_mic_gain", 1.0).clamp(0.0, 4.0),
-            n("voice_threshold_db", -45).clamp(-80, -10),
-            text_of("voice_input_device", ""),
-            f("voice_volume", 1.0).clamp(0.0, 2.0),
-            f("voice_volume_nearby", 1.0).clamp(0.0, 2.0),
-            f("voice_volume_radio", 1.0).clamp(0.0, 2.0),
-            n("voice_range", 75).clamp(5, 1000),
-            b("voice_talker_list", true),
-            b("voice_all_off", false),
-        ));
-    }
+    let text_of = |k: &str, d: &str| {
+        v.get(k)
+            .and_then(|x| x.as_str())
+            .map(|x| x.replace(['\n', '\r'], " ").trim().to_string())
+            .unwrap_or_else(|| d.to_string())
+    };
+    text.push_str(&format!(
+        "voice_enabled={}\nvoice_mode={}\nvoice_mic_gain={}\nvoice_threshold_db={}\nvoice_input_device={}\nvoice_volume={}\nvoice_volume_nearby={}\nvoice_volume_radio={}\nvoice_range={}\nvoice_talker_list={}\nvoice_all_off={}\n",
+        b("voice_enabled", false),
+        if text_of("voice_mode", "ptt") == "open" { "open" } else { "ptt" },
+        f("voice_mic_gain", 1.0).clamp(0.0, 4.0),
+        n("voice_threshold_db", -45).clamp(-80, -10),
+        text_of("voice_input_device", ""),
+        f("voice_volume", 1.0).clamp(0.0, 2.0),
+        f("voice_volume_nearby", 1.0).clamp(0.0, 2.0),
+        f("voice_volume_radio", 1.0).clamp(0.0, 2.0),
+        n("voice_range", 75).clamp(5, 1000),
+        b("voice_talker_list", true),
+        b("voice_all_off", false),
+    ));
     text.push_str(&format!(
         "pause_quick_actions={}\n",
         v.get("pause_quick_actions")
