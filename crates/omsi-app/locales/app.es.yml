@@ -4613,6 +4613,8 @@
 "Not set": "No definido"
 "AI horn patience": "Paciencia del claxon de la IA"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Cuánto tiempo esperan los conductores de la IA antes de tocar el claxon a un vehículo detenido delante y entre bocinazos posteriores; 100 % es el tiempo original"
+"No starred map": "Ningún mapa destacado"
+"Star a map to find it here.": "Marca un mapa con una estrella para encontrarlo aquí."
 "16:9 HUD safe area": "Área segura del HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Centrar la interfaz en un área 16:9 en ventanas muy anchas; desactivado: la interfaz de OMSI 2 de borde a borde"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Centrar la interfaz en un área 16:9 en ventanas muy anchas; desactivado: la interfaz de OMSI 2, anclada a los bordes de la ventana"
@@ -4650,4 +4652,6 @@
 "Door 9": "Puerta 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Ventanas escarchadas"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Con tiempo helado, los cristales del autobús desarrollan una película blanca donde estarían las gotas de lluvia; una cabina cálida y el descongelador la eliminan de nuevo"
 "Flash high beams": "Flash high beams"

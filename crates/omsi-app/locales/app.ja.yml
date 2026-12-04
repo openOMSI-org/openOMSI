@@ -3507,6 +3507,8 @@
 "Not set": "未設定"
 "AI horn patience": "AIのクラクションまでの忍耐"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "前方に停車している車両にクラクションを鳴らすまでの待ち時間と、その後の間隔です。100%が元のタイミングです"
+"No starred map": "スター付きのマップはありません"
+"Star a map to find it here.": "マップにスターを付けるとここに表示されます。"
 "16:9 HUD safe area": "16:9 HUD 安全領域"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "非常に広いウィンドウでは画面を 16:9 の領域内に中央配置します。オフ: OMSI 2 の画面を端から端まで表示"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "非常に広いウィンドウでは画面を 16:9 の領域内に中央配置します。オフ: OMSI 2 の画面をウィンドウの端に合わせて表示"
@@ -3544,4 +3546,6 @@
 "Door 9": "ドア9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "凍りついた窓"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "凍える天候では、雨粒がつくはずのバスの窓に白い膜ができます。暖かい車内とデフロスターで再び消えます"
 "Flash high beams": "Flash high beams"

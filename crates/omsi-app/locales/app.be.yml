@@ -3453,6 +3453,8 @@
 "Not set": "Не зададзена"
 "AI horn patience": "Цярпенне клаксона ІІ"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Як доўга кіроўцы ІІ чакаюць перад тым, як пасігналіць стаячаму перад імі аўтамабілю, і паміж паўторнымі сігналамі; 100% — звычайны час"
+"No starred map": "Няма адзначаных карт"
+"Star a map to find it here.": "Адзначце карту зоркай, каб знайсці яе тут."
 "16:9 HUD safe area": "Бяспечная зона HUD 16:9"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "Размяшчаць інтэрфейс у вобласці 16:9 у вельмі шырокіх вокнах; выключана: інтэрфейс OMSI 2 ва ўсю шырыню вокна"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "Размяшчаць інтэрфейс у вобласці 16:9 у вельмі шырокіх вокнах; выключана: інтэрфейс OMSI 2, прывязаны да краёў вокна"
@@ -3490,4 +3492,6 @@
 "Door 9": "Дзверы 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "Замарожаныя вокны"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Пры марозе на шыбах аўтобуса з'яўляецца белая плёнка там, дзе былі б кроплі дажджу; цёплы салон і абагравальнік зноў іх ачышчаюць"
 "Flash high beams": "Flash high beams"

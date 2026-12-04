@@ -3845,6 +3845,8 @@
 "Not set": "未设置"
 "AI horn patience": "AI 鸣笛耐心"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "AI 驾驶员在对前方静止车辆鸣笛前的等待时间，以及后续鸣笛的间隔；100% 为原始时间"
+"No starred map": "没有已加星标的地图"
+"Star a map to find it here.": "为地图加上星标即可在此处找到。"
 "16:9 HUD safe area": "16:9 HUD 安全区"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout": "在超宽窗口中把界面居中显示在 16:9 区域内；关闭：OMSI 2 的界面铺满整个窗口"
 "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges": "在超宽窗口中把界面居中显示在 16:9 区域内；关闭：OMSI 2 的界面贴靠窗口边缘"
@@ -3882,4 +3884,6 @@
 "Door 9": "车门 9"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.": "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows": "结霜的车窗"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "严寒天气下，车窗上原本会有雨滴的地方会结出一层白霜；温暖的驾驶室和除霜器会再次将其清除"
 "Flash high beams": "Flash high beams"

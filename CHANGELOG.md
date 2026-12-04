@@ -173,6 +173,9 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **Maps can be starred in the launcher**: the map picker has a star on each tile and a *Starred*
+  filter, using the same favourites list as buses, so the maps you drive most are one click away
+  ([#4116](https://github.com/openOMSI-org/openOMSI/issues/4116)).
 - **Continue is the main button when the map has a last situation**: when the selected map has a
   *Last situation* (the game left `laststn.osn` there), the yellow action is *Continue* instead of
   *Start*, so an unsaved timetable is not lost by starting fresh
