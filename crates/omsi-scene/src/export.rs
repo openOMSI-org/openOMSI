@@ -90,8 +90,7 @@ pub fn export_glb(
                 let tex_name = mat
                     .map(|m| m.texture.trim().to_string())
                     .unwrap_or_default();
-                let tex_name = subst
-                    .get(&tex_name.to_ascii_lowercase())
+                let tex_name = omsi_cfg::codepage::lookup_legacy_name(&tex_name, |key| subst.get(key))
                     .cloned()
                     .unwrap_or(tex_name);
                 // OMSI reads the diffuse alpha only as an alpha test ([matl_alpha] 1) or a
