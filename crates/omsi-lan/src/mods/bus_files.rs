@@ -283,8 +283,7 @@ fn add_textures(root: &Path, ty: &VehicleType, scheme: Option<usize>, out: &mut 
         }
     };
     let subst = |name: &str| {
-        subst
-            .get(&name.trim().to_ascii_lowercase())
+        omsi_cfg::codepage::lookup_legacy_name(name.trim(), |key| subst.get(key))
             .cloned()
             .unwrap_or_else(|| name.trim().to_string())
     };
