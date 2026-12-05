@@ -1077,6 +1077,8 @@ impl Renderer {
 pub(crate) const CLOUD_STEPS: u32 = 40;
 pub(crate) const CLOUD_STEPS_PRECIP: u32 = 56;
 pub(crate) const CLOUD_STEPS_LOW: u32 = 28;
+/// The window's trace: its four jittered rounds and the history smooth the coarser steps.
+pub(crate) const CLOUD_STEPS_WINDOW: u32 = 32;
 
 /// Face size of the enhanced sky cube (see `Probe::cube_view`): the reflections' sky and
 /// the mirrors', no longer the window's (whose clouds are traced per pixel).

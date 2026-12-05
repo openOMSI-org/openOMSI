@@ -589,7 +589,7 @@ impl Renderer {
             steps: if lighting.low_clouds {
                 CLOUD_STEPS_LOW
             } else {
-                CLOUD_STEPS
+                CLOUD_STEPS_WINDOW
             },
             fov: f.camera.fov_deg.to_radians(),
             dt: f.dt,
