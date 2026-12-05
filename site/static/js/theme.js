@@ -6,7 +6,7 @@
   d.classList.add("js");
   try {
     var t = localStorage.getItem("theme");
-    if (t === "light" || t === "dark") d.dataset.theme = t;
+    d.dataset.theme = t === "light" ? "light" : "dark";
     // "season-v2": a new key name turns the seasonal look back on for everyone after an update
     if (localStorage.getItem("season-v2") === "off") d.removeAttribute("data-season");
   } catch (e) {}

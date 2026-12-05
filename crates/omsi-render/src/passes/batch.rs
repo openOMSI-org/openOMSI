@@ -431,6 +431,7 @@ fn blended_items(
     scene: &Scene,
     keyed: Vec<(u8, f32, usize)>,
     exclude_texture: Option<TextureId>,
+    frost_on: bool,
     dirt_on: bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
@@ -454,7 +455,9 @@ fn blended_items(
             // original, whose blend takes it out whole; drawn anyway it ran the full
             // shading over the whole windscreen for nothing - a bus's cab view had
             // three or four such screen-sized layers.
-            if mat.alpha == AlphaMode::Blend
+            let keep_frost = frost_on && inst.ordered && mat.uniform.emissive[3] > 1.5;
+            if !keep_frost
+                && mat.alpha == AlphaMode::Blend
                 && inst
                     .slot_alpha
                     .get(*slot as usize)
@@ -532,7 +535,9 @@ impl Renderer {
     ) -> DrawPlan {
         let list = &mut draw_list;
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
-        let dirt_on = self.vehicle_dirt.list.borrow().iter().any(|v| v.any());
+        // (the rain's drops on the bodies ride in the same pipelines as the dirt)
+        let dirt_on =
+            self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
         let mut items: Vec<DrawItem> = Vec::new();
         let has_presurface = visible
             .iter()
@@ -648,6 +653,7 @@ impl Renderer {
                     scene,
                     keyed,
                     exclude_texture,
+                    f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt_on,
                     &mut items,
                     &mut cab_items,
