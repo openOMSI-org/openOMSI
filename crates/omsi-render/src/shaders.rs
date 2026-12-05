@@ -172,7 +172,9 @@ mod tests {
     fn a_light_mapped_surface_keeps_addsmooths_day_night_factor() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
         let lightmap = shader
-            .split_once("if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {")
+            .split_once(
+                "if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {",
+            )
             .expect("the enhanced shader must have a light-map branch")
             .1
             .split_once("    if (material.emissive.w < -1.5) {")
