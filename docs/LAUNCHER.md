@@ -537,6 +537,7 @@ the people stay the content's own.
 | --- | --- | --- |
 | Random traffic (`ai_unsched_factor`) | 25–200 % | 100 % |
 | AI reaction time (`ai_reaction`) | 25–200 % | 100 % |
+| AI horn patience (`ai_honk_factor`) | 25–400 % | 100 % |
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |

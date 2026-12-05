@@ -3470,6 +3470,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Un nome host o un indirizzo wss:// a cui un plugin può connettersi (vuoto: non impostato). Unito a websocket-hosts.txt nella cartella dei plugin."
 "WebSocket host allow-list updated": "Elenco degli host WebSocket autorizzati aggiornato"
 "Not set": "Non impostato"
+"AI horn patience": "Pazienza del clacson IA"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Quanto tempo aspettano i conducenti IA prima di suonare il clacson a un veicolo fermo davanti a loro e tra i colpi successivi; 100% è il valore originale"
 "No starred map": "Nessuna mappa preferita"
 "Star a map to find it here.": "Aggiungi una stella a una mappa per trovarla qui."
 "16:9 HUD safe area": "Area sicura HUD 16:9"
