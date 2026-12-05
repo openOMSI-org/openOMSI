@@ -13,6 +13,10 @@
   --text: light-dark(#0b1a20, #eef5f7);
   --text-2: light-dark(#30444c, #bfd0d6);
   --muted: light-dark(#647a83, #87a0a9);
+  /* winter has its own accent: frost white on dark, deep teal on light, instead of the orange */
+  --accent: var(--text);
+  --accent-text: var(--bg);
+  --accent-ink: var(--text);
   --accent-hover: light-dark(#22363e, #d3e3e8);
   --accent-soft: light-dark(rgba(20, 70, 90, 0.07), rgba(190, 225, 235, 0.08));
   --focus: light-dark(rgba(11, 26, 32, 0.55), rgba(230, 245, 250, 0.6));
@@ -56,8 +60,11 @@
   background: var(--bg); color: var(--text); overflow: hidden;
 }
 .greet::backdrop { background: rgba(0, 0, 0, 0.5); }
-.greet[open] { animation: greet-in .15s ease-out; }
+.greet[open], .greet[open]::backdrop { animation: greet-in .15s ease-out; }
+.greet.closing, .greet.closing::backdrop { animation: greet-out .15s ease-in forwards; }
+.greet.closing { pointer-events: none; }
 @keyframes greet-in { from { opacity: 0; } }
+@keyframes greet-out { to { opacity: 0; } }
 .greet-body { padding: 28px 28px 26px; }
 .greet-kicker { margin: 0 0 6px; color: var(--gold); font-weight: 600; font-size: 13.5px; letter-spacing: 0.02em; }
 .greet h2 { margin: 0 0 12px; font-size: 30px; line-height: 1.1; letter-spacing: -0.03em; }
@@ -71,7 +78,7 @@
   .greet h2 { font-size: 26px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .greet[open] { animation: none; }
+  .greet[open], .greet[open]::backdrop, .greet.closing, .greet.closing::backdrop { animation: none; }
 }
 @media print { .frost, .snow, .greet { display: none !important; } }
 /* the Christmas theme switched off in the appearance menu: nothing of the layer shows */
