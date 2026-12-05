@@ -17,8 +17,8 @@ struct Surface {
 // (the player's headlamps - marked so - share one map from between them along the road,
 // `passes::headlamp_shadow`; it is read once for the pair, `own_shadow`)
 var<private> own_shadow: f32;
-fn lamp_shadow_at(li: u32, p: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
-    let marks = light_marks(lights[li]);
+fn lamp_shadow_at(l: PointLight, p: vec3<f32>, n: vec3<f32>, to_light: vec3<f32>, dist: f32, thin: bool) -> f32 {
+    let marks = light_marks(l);
     let own = marks.x > 0.5;
     if (marks.z < 0.5) {
         return 1.0;
@@ -27,7 +27,7 @@ fn lamp_shadow_at(li: u32, p: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     if (own && own_shadow >= 0.0) {
         return own_shadow;
     }
-    let to_lamp = p - lights[li].pos.xyz;
+    let to_lamp = -to_light;
     // a lamp that shines every way has a block of six tiles, one a direction (+x -x +y -y +z -z,
     // lib.rs `CUBE_SLOTS`): the one the lit point lies in
     if (k >= 44u) {
@@ -40,9 +40,11 @@ fn lamp_shadow_at(li: u32, p: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
         }
         k = k + face;
     }
-    let d = length(to_lamp);
-    // (off the surface by a texel or so of the map there; a leaf card towards the lamp)
-    let off = select(n * (0.03 + 0.012 * d), normalize(lights[li].pos.xyz - p) * 0.3, thin);
+    // Reuse the light loop's distance; only foliage needs the direction-dependent offset.
+    var off = n * (0.03 + 0.012 * dist);
+    if (thin) {
+        off = normalize(to_light) * 0.3;
+    }
     let q = camera.lamp_view_proj[k] * vec4<f32>(p + off, 1.0);
     if (q.w <= 0.0) {
         return 1.0;
@@ -142,14 +144,13 @@ fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
 }
 
 // One tap of a saloon lamp's shadow tile at `p` (see `lamp_shadow_at`, which takes four).
-fn cabin_lamp_shadow(li: u32, p: vec3<f32>, n: vec3<f32>) -> f32 {
-    let marks = light_marks(lights[li]);
+fn cabin_lamp_shadow(l: PointLight, p: vec3<f32>, n: vec3<f32>, dist: f32) -> f32 {
+    let marks = light_marks(l);
     if (marks.z < 0.5) {
         return 1.0;
     }
     let k = u32(marks.z - 0.5);
-    let d = length(p - lights[li].pos.xyz);
-    let q = camera.lamp_view_proj[k] * vec4<f32>(p + n * (0.03 + 0.012 * d), 1.0);
+    let q = camera.lamp_view_proj[k] * vec4<f32>(p + n * (0.03 + 0.012 * dist), 1.0);
     if (q.w <= 0.0) {
         return 1.0;
     }
@@ -201,7 +202,7 @@ fn cabin_visibility(p: vec3<f32>, n: vec3<f32>) -> f32 {
         // for every lamp of every saloon pixel cost the main pass half a millisecond)
         var vis = 1.0;
         if (dist2 < CABIN_SHADOW_REACH * CABIN_SHADOW_REACH) {
-            vis = cabin_lamp_shadow(li, p, n);
+            vis = cabin_lamp_shadow(l, p, n, length(d));
         }
         seen_light = seen_light + share * vis;
     }
@@ -369,7 +370,13 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         }
         // the lamps' own shadow maps (the few lighting the view most, see `lamp_shadow_at`)
         if (shadows) {
-            irr = irr * lamp_shadow_at(li, p, n, thin);
+            let visibility = lamp_shadow_at(l, p, n, d, dist, thin);
+            // Ground bounce was accumulated above. A fully blocked direct light
+            // contributes no BRDF term, regardless of the material's roughness.
+            if (visibility == 0.0) {
+                continue;
+            }
+            irr = irr * visibility;
         }
         if (thin) {
             // a headlamp skims the grass: it lights the tips, not a crown's every side
