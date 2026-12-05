@@ -22,15 +22,18 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // in place, see fs_main)
     let buv = tex_address(in.uv - in.params.zw);
     let msk_lod = led_lod(buv, vec2<f32>(textureDimensions(t_trans)));
+    var trans_alpha = 1.0;
+    if (material.params.z > 0.5 && material.params.w > 0.5) {
+        trans_alpha = sample_transmap(buv).a;
+        if (material.emissive.w < -1.5 && enh.led.y < msk_lod) {
+            trans_alpha = textureSampleLevel(t_trans, s_diffuse, buv, enh.led.y).a;
+        }
+    }
     // Empty paint also needs no tiled diffuse or detail samples. Its brush mask
     // replaces diffuse alpha, so coverage can be checked before those reads.
     if (TERRAIN_PAINT && material.params.x > 1.5 && material.params.z > 0.5
         && material.params.w > 0.5 && enh.debug.x <= 0.5 && material.ambient.w <= 1.5) {
-        var coverage = sample_transmap(buv).a;
-        if (material.emissive.w < -1.5 && enh.led.y < msk_lod) {
-            coverage = textureSampleLevel(t_trans, s_diffuse, buv, enh.led.y).a;
-        }
-        coverage = smoothstep(0.32, 0.68, coverage);
+        let coverage = smoothstep(0.32, 0.68, trans_alpha);
         if (coverage * material.color.a * in.params.x == 0.0) {
             discard;
         }
@@ -72,11 +75,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (material.params.z > 0.5) {
         // (an LED panel's `\S:n` mask is taken the same way: the dots stay dots when the
         // panel is small, without the full-resolution shimmer)
-        var tm = sample_transmap(buv);
-        if (material.emissive.w < -1.5 && enh.led.y < msk_lod) {
-            tm = textureSampleLevel(t_trans, s_diffuse, buv, enh.led.y);
-        }
-        tex.a = select(1.0, tm.a, material.params.w > 0.5);
+        tex.a = trans_alpha;
         if (terrain && material.params.x > 1.5) {
             // Coverage belongs to the brush mask, not the angle-dependent diffuse mip.
             tex.a = smoothstep(0.32, 0.68, tex.a);
