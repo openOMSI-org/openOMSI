@@ -664,6 +664,14 @@ impl Renderer {
         order.extend(map_lamps);
         let mut road_light_end = 0u32;
         let mut replaced_cells: Vec<usize> = Vec::new();
+        // a full cell's weakest slot (the first of equals), kept so a light that does not
+        // beat it is turned away without a look through the cell
+        let mut weakest = vec![0u8; cells];
+        let weakest_of = |strength: &[f32], base: usize| {
+            (0..cap)
+                .min_by(|&a, &b| strength[base + a].total_cmp(&strength[base + b]))
+                .unwrap() as u8
+        };
         for (pos, &i) in order.iter().enumerate() {
             let l = &scene.lights[i];
             // Every light the grid reaches is in the list, the other path's too (a headlight
@@ -760,13 +768,15 @@ impl Renderer {
                         grid[base + n] = idx;
                         strength[base + n] = s;
                         counts[cell] += 1;
-                    } else if let Some(weakest) = (0..cap)
-                        .min_by(|&a, &b| strength[base + a].total_cmp(&strength[base + b]))
-                        .filter(|&k| strength[base + k] < s)
-                    {
+                        if n + 1 == cap {
+                            weakest[cell] = weakest_of(&strength, base);
+                        }
+                    } else if strength[base + weakest[cell] as usize] < s {
                         // a full cell keeps the lights that light it most, not the first ones
-                        grid[base + weakest] = idx;
-                        strength[base + weakest] = s;
+                        let k = weakest[cell] as usize;
+                        grid[base + k] = idx;
+                        strength[base + k] = s;
+                        weakest[cell] = weakest_of(&strength, base);
                         replaced_cells.push(cell);
                     } else if omsi_cfg::flags::OMSI_DEBUG_LIGHT_GRID.is_set() {
                         log::info!(
@@ -1119,21 +1129,23 @@ impl Renderer {
             for v in &mut bb[..3] {
                 *v += 1.0;
             }
-            (o, h, bb)
+            (o, (h as f32).to_radians().sin_cos(), bb)
         });
         let late = |c: &Corona| {
             cab.as_ref()
-                .is_some_and(|b| point_in_vehicle_box(c.position, b))
+                .is_some_and(|(o, sc, bb)| point_in_turned_box(c.position, *o, *sc, bb))
         };
-        let mut order: Vec<(bool, &Corona)> = scene
+        // (the sort key taken once: a rainy day lights some 4 000 of them)
+        let mut order: Vec<(u32, &Corona)> = scene
             .coronas
             .iter()
             .filter(|c| c.brightness > 0.001)
-            .map(|c| (late(c), c))
+            .map(|c| ((late(c) as u32) << 16 | c.texture as u32, c))
             .collect();
-        order.sort_by_key(|(l, c)| (*l, c.texture));
+        order.sort_by_key(|e| e.0);
         let mut runs: Vec<(u16, u32, u32, bool)> = Vec::new();
-        for (k, &(l, c)) in order.iter().enumerate() {
+        for (k, &(key, c)) in order.iter().enumerate() {
+            let l = key >> 16 != 0;
             match runs.last_mut() {
                 Some(r) if r.0 == c.texture && r.3 == l => r.2 += 1,
                 _ => runs.push((c.texture, k as u32, 1, l)),
@@ -1196,9 +1208,10 @@ impl Renderer {
         let bytes: &[u8] = bytemuck::cast_slice(&data);
         match &scene.corona_buf {
             Some(b) if b.size() as usize >= bytes.len() => {
-                if scene.corona_sent != bytes {
-                    self.queue.write_buffer(b, 0, bytes);
+                if bytemuck::cast_slice::<GpuCorona, u8>(&scene.corona_sent) == bytes {
+                    return;
                 }
+                self.queue.write_buffer(b, 0, bytes);
             }
             _ => {
                 let b = self.device.create_buffer(&wgpu::BufferDescriptor {
@@ -1218,8 +1231,7 @@ impl Renderer {
                 scene.corona_buf = Some(b);
             }
         }
-        scene.corona_sent.clear();
-        scene.corona_sent.extend_from_slice(bytes);
+        scene.corona_sent = data;
     }
 }
 

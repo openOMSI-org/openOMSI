@@ -6,10 +6,11 @@ import { PLATFORMS, REPO } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { u } from "./layout.mjs";
 import { OS_ICONS } from "./os-icons.mjs";
+import { UI_ICONS } from "./ui-icons.mjs";
 
-export const DL_ICON = `<svg class="dl-ico" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 2.5v8M4.5 7 8 10.5 11.5 7M3 13.5h10" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+export const DL_ICON = `<svg class="dl-ico" viewBox="0 0 512 512" width="16" height="16" aria-hidden="true" fill="currentColor"><path d="M210.731,386.603c24.986,25.002,65.508,25.015,90.51,0.029c0.01-0.01,0.019-0.019,0.029-0.029l68.501-68.501 c7.902-8.739,7.223-22.230-1.516-30.132c-8.137-7.357-20.527-7.344-28.649,0.03l-62.421,62.443l0.149-329.109 C277.333,9.551,267.782,0,256,0l0,0c-11.782,0-21.333,9.551-21.333,21.333l-0.192,328.704L172.395,288 c-8.336-8.330-21.846-8.325-30.176,0.011c-8.330,8.336-8.325,21.846,0.011,30.176L210.731,386.603z"/><path d="M490.667,341.333L490.667,341.333c-11.782,0-21.333,9.551-21.333,21.333V448c0,11.782-9.551,21.333-21.333,21.333H64 c-11.782,0-21.333-9.551-21.333-21.333v-85.333c0-11.782-9.551-21.333-21.333-21.333l0,0C9.551,341.333,0,350.885,0,362.667V448 c0,35.346,28.654,64,64,64h384c35.346,0,64-28.654,64-64v-85.333C512,350.885,502.449,341.333,490.667,341.333z"/></svg>`;
 
-export const mb = (n) => `${(n / 1048576).toFixed(0)} MB`;
+export const mb = (n) => (n < 1048576 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(0)} MB`);
 export const date = (s) => new Date(s).toLocaleDateString("en-US", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
 const ver = (tag) => tag.replace(/^v/, "");
 
@@ -78,30 +79,53 @@ export function downloadLine(rel, beta) {
 
 // ---- the release list: the newest 15 with their notes in the page, older ones on request
 export const NOTES_IN_PAGE = 15;
+// a release called "openOMSI 0.3.52" says nothing the version does not
+const relName = (r) => {
+  const n = (r.name || "").trim();
+  return n && n !== r.tag_name && n.replace(/^openOMSI\s+v?/i, "") !== ver(r.tag_name) ? n : "";
+};
+// the files of a release; static/js/dynamic.js draws the same for older releases it loads
+export const FILE_ICON = `<svg class="asset-ico" viewBox="0 0 512 512" width="13" height="13" aria-hidden="true" fill="currentColor"><path d="M320,170.667h139.52c-7.448-19.736-19.019-37.656-33.941-52.565l-74.325-74.368c-14.927-14.905-32.852-26.468-52.587-33.92v139.52C298.667,161.115,308.218,170.667,320,170.667z"/><path d="M468.821,213.333H320c-35.346,0-64-28.654-64-64V0.512C252.565,0.277,249.131,0,245.653,0h-96.32C90.452,0.071,42.737,47.786,42.667,106.667v298.667C42.737,464.214,90.452,511.93,149.333,512h213.333c58.881-0.07,106.596-47.786,106.667-106.667V223.68C469.333,220.203,469.056,216.768,468.821,213.333z"/></svg>`;
+export function releaseFiles(assets) {
+  if (!assets || !assets.length) return "";
+  return `<p class="rel-files-h">Files <span>${assets.length}</span></p><div class="assets">${assets.map((a) => `<a class="asset" href="${esc(a.browser_download_url)}">${FILE_ICON}<span>${esc(a.name)}</span><small>${mb(a.size)}</small></a>`).join("")}</div>`;
+}
 export function releaseList(gh, beta) {
   if (!gh) return `<p>The release list could not be read. <a href="https://github.com/${REPO}/releases">Releases on GitHub</a></p>`;
   const list = gh.releases.filter((r) => r.prerelease === beta).sort(byVersion);
   if (!list.length) return `<p class="muted">No ${beta ? "beta" : "stable"} release has been published yet.</p>`;
   const latest = beta ? list.findIndex((r) => newer(r.tag_name, gh.latest)) : list.findIndex((r) => r.tag_name === gh.latest);
+  const tools = `<div class="rel-tools js-only"><label class="rel-find"><svg class="rel-find-ico" viewBox="0 0 511.786 511.786" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M213.382,426.694c49.214,0.064,96.923-16.963,134.976-48.171l127.275,127.253c8.475,8.185,21.98,7.95,30.165-0.525c7.984-8.267,7.984-21.373,0-29.641L378.545,348.337c74.545-91.24,61.011-225.636-30.229-300.181S122.68-12.855,48.135,78.385S-12.876,304.02,78.364,378.566C116.472,409.701,164.172,426.704,213.382,426.694z"/></svg><input type="search" placeholder="Find a version, e.g. ${esc(ver(list[Math.min(3, list.length - 1)].tag_name))}" aria-label="Find a version" autocomplete="off" spellcheck="false" data-rel-find></label><span class="rel-count" data-rel-count>${list.length} ${list.length === 1 ? "release" : "releases"}</span></div>
+  <p class="rel-none muted" hidden>No version matches.</p>`;
   const items = list.map((r, i) => {
     const inPage = i < NOTES_IN_PAGE;
-    return `<details class="rel${i >= NOTES_IN_PAGE ? " rel-old" : ""}" data-tag="${esc(r.tag_name)}"${inPage ? ' data-done="1"' : ""}${i === latest ? " open" : ""}>
-      <summary><span class="rel-tag">${esc(ver(r.tag_name))}</span>${i === latest ? `<span class="label ok">${beta ? "Latest beta" : "Latest"}</span>` : ""}${r.prerelease ? `<span class="label warn">Pre-release</span>` : ""}
-      <span class="rel-name">${esc(r.name && r.name !== r.tag_name ? r.name : "")}</span><time datetime="${esc(r.published_at)}">${date(r.published_at)}</time></summary>
+    const top = i === latest;
+    const name = relName(r);
+    const actions = top ? `<div class="rel-actions"><a class="btn primary" href="${u(beta ? "download/beta/" : "download/")}">${DL_ICON}Download ${esc(ver(r.tag_name))}</a><a class="btn quiet" href="https://github.com/${REPO}/releases/tag/${esc(r.tag_name)}">View on GitHub</a></div>` : "";
+    return `<details class="rel${top ? " rel-top" : ""}${i >= NOTES_IN_PAGE ? " rel-old" : ""}" data-tag="${esc(r.tag_name)}" data-find="${esc(`${ver(r.tag_name)} ${name}`.toLowerCase())}"${inPage ? ' data-done="1"' : ""}${top ? " open" : ""}>
+      <summary><span class="rel-tag">${esc(ver(r.tag_name))}</span>${top ? `<span class="label ok">${beta ? "Latest beta" : "Latest"}</span>` : ""}${name ? `<span class="rel-name">${esc(name)}</span>` : ""}<time datetime="${esc(r.published_at)}">${date(r.published_at)}</time><svg class="rel-chev" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" fill="currentColor"><path d="M19.061,7.854a1.5,1.5,0,0,0-2.122,0l-4.586,4.585a.5.5,0,0,1-.707,0L7.061,7.854A1.5,1.5,0,0,0,4.939,9.975l4.586,4.586a3.5,3.5,0,0,0,4.95,0l4.586-4.586A1.5,1.5,0,0,0,19.061,7.854Z"/></svg></summary>
+      <div class="rel-in">${actions}
       <div class="rel-body gh" data-body>${inPage ? r.body_html || `<p class="muted">No notes.</p>` : `<p class="muted">Loading…</p>`}</div>
-      <div class="assets" data-assets>${inPage ? (r.assets || []).map((a) => `<a class="asset" href="${esc(a.browser_download_url)}">${esc(a.name)} <small>${mb(a.size)}</small></a>`).join("") : ""}</div></details>`;
+      <div class="rel-files" data-assets>${inPage ? releaseFiles(r.assets) : ""}</div></div></details>`;
   }).join("\n");
-  const more = list.length > NOTES_IN_PAGE ? `<button class="btn" id="rel-more" type="button">Older releases (${list.length - NOTES_IN_PAGE})</button>` : "";
-  return items + more;
+  const more = list.length > NOTES_IN_PAGE ? `<button class="btn" id="rel-more" type="button">Show older releases (${list.length - NOTES_IN_PAGE})</button>` : "";
+  return tools + items + more;
 }
 
 // ---- issues: open and closed in the page, the tabs and the filter only hide rows
+// (static/js/dynamic.js draws the same row for an issue that is newer than the build)
+export const issueState = (i) => (i.state === "open" ? { kind: "open", text: "Open" }
+  : i.state_reason === "not_planned" ? { kind: "dropped", text: "Closed as not planned" }
+  : i.state_reason === "duplicate" ? { kind: "dropped", text: "Closed as a duplicate" }
+  : { kind: "closed", text: "Closed" });
 export function issueRow(i) {
+  const st = issueState(i);
   const labels = (i.labels || []).map((l) => `<span class="label"${/^[0-9a-f]{6}$/i.test(l.color) ? ` data-c="${esc(l.color)}"` : ""}>${esc(l.name)}</span>`).join(" ");
   const q = [i.title, `#${i.number}`, ...(i.labels || []).map((l) => l.name)].join(" ").toLowerCase();
-  return `<a class="issue-row" data-state="${esc(i.state)}" data-q="${esc(q)}" data-updated="${esc(i.updated_at)}" href="${u(`issues/?n=${i.number}`)}"><span class="st ${esc(i.state)}" aria-label="${esc(i.state)}"></span>
-    <span><span class="issue-title">${esc(i.title)}</span>${labels}<span class="issue-meta">#${i.number} · ${esc(i.user?.login)} · updated ${date(i.updated_at)}</span></span>
-    <span class="issue-count">${i.comments ? `${i.comments} comment${i.comments > 1 ? "s" : ""}` : ""}</span></a>`;
+  const n = i.comments || 0;
+  return `<a class="issue-row" data-state="${esc(i.state)}" data-q="${esc(q)}" data-updated="${esc(i.updated_at)}" href="${u(`issues/?n=${i.number}`)}"><span class="st ${st.kind}" title="${st.text}">${UI_ICONS[st.kind]}<span class="vh">${st.text}: </span></span>
+    <span class="issue-main"><span class="issue-title">${esc(i.title)}</span>${labels ? ` <span class="issue-labels">${labels}</span>` : ""}<span class="issue-meta">#${i.number} opened by ${esc(i.user?.login)} · updated ${date(i.updated_at)}</span></span>
+    <span class="issue-count">${n ? `${UI_ICONS.comment}${n}<span class="vh"> comment${n > 1 ? "s" : ""}</span>` : ""}</span></a>`;
 }
 export function issueList(gh) {
   if (!gh?.issues) return `<p>The issue list could not be read. <a href="https://github.com/${REPO}/issues">Issues on GitHub</a></p>`;

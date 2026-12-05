@@ -38,7 +38,7 @@ pub(crate) fn build(
         "enhanced lighting",
         std::mem::size_of::<EnhancedUniform>() as u64,
     );
-    let sky_lut = device.create_texture(&wgpu::TextureDescriptor {
+    let sky_lut = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("sky table"),
         size: wgpu::Extent3d {
             width: SKY_TEX_W,
@@ -158,7 +158,7 @@ fn probe(
     lighting: &Lighting,
     sky: &SkyBase,
 ) -> Probe {
-    let tex = device.create_texture(&wgpu::TextureDescriptor {
+    let tex = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("reflection probe"),
         size: wgpu::Extent3d {
             width: PROBE_SIZE,
@@ -202,7 +202,7 @@ fn probe(
         })
         .collect();
     // level 0 is drawn from the sky and reads nothing: a black cube stands in
-    let dummy = device.create_texture(&wgpu::TextureDescriptor {
+    let dummy = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("probe placeholder"),
         size: wgpu::Extent3d {
             width: 1,
@@ -220,7 +220,7 @@ fn probe(
         dimension: Some(wgpu::TextureViewDimension::Cube),
         ..Default::default()
     });
-    let cube_tex = device.create_texture(&wgpu::TextureDescriptor {
+    let cube_tex = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("sky cube"),
         size: wgpu::Extent3d {
             width: SKY_CUBE_SIZE,

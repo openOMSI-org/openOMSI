@@ -194,6 +194,7 @@ impl Traffic {
         let settings = crate::settings::Settings::load();
         sim.timed_waits_only = settings.ai_wait_timed_stops_only;
         sim.reaction_factor = settings.ai_reaction;
+        sim.honk_factor = settings.ai_honk_factor;
         Ok(Traffic::with_sim(sim, root))
     }
 
