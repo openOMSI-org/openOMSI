@@ -515,7 +515,7 @@ impl Renderer {
         // takes the place of this one before any frame)
         let stand_in = || {
             self.device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some("shadow map released for a rebuild"),
                     size: wgpu::Extent3d {
                         width: 1,
@@ -671,7 +671,7 @@ impl Renderer {
                 .iter()
                 .map(|v| {
                     let w = pw;
-                    let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+                    let texture = self.device.tracked_texture(&wgpu::TextureDescriptor {
                         label: Some("triple screen panel"),
                         size: wgpu::Extent3d {
                             width: w,

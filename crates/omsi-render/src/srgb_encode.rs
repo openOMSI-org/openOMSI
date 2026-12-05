@@ -106,19 +106,22 @@ impl SrgbEncode {
     pub(crate) fn view(&self, device: &wgpu::Device, size: wgpu::Extent3d) -> wgpu::TextureView {
         let mut stand_in = self.stand_in.borrow_mut();
         if stand_in.as_ref().is_none_or(|(t, _, _)| t.size() != size) {
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some("sRGB stand-in"),
-                size,
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: self.format,
-                // (copied from as well: the glass behind the game's screens, see `SurfaceState::picture`)
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING
-                    | wgpu::TextureUsages::COPY_SRC,
-                view_formats: &[],
-            });
+            let texture = crate::TrackedTexture::tracked_texture(
+                device,
+                &wgpu::TextureDescriptor {
+                    label: Some("sRGB stand-in"),
+                    size,
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: self.format,
+                    // (copied from as well: the glass behind the game's screens, see `SurfaceState::picture`)
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING
+                        | wgpu::TextureUsages::COPY_SRC,
+                    view_formats: &[],
+                },
+            );
             let view = texture.create_view(&Default::default());
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("sRGB encode"),

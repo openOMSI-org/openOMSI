@@ -334,7 +334,7 @@ impl Renderer {
                     t.size == size || now.duration_since(t.used.get()).as_secs_f32() < 2.0
                 });
                 if sharpened && !cached.iter().any(|t| t.size == size) {
-                    let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+                    let texture = self.device.tracked_texture(&wgpu::TextureDescriptor {
                         label: Some("FSR1 EASU full-resolution intermediate"),
                         size: wgpu::Extent3d {
                             width: full_w,
