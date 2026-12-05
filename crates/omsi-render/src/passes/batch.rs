@@ -242,17 +242,26 @@ fn prepass_items(
     let (mut all, mut kept_sorted, mut safe_sorted) =
         ((Vec::new(), Vec::new()), None, (Vec::new(), Vec::new()));
     let (mut panes_sorted, mut cut_sorted) = (None, None);
+    if !any_cut && safe_items.is_empty() {
+        let (list, batches) = sort(&mut items);
+        return (list, batches, None, Vec::new(), None);
+    }
     in_scope(pool, |s| {
         if any_cut {
             let (k, out) = (&mut kept, &mut kept_sorted);
             s.spawn(move |_| *out = Some(sort(k)));
-            let (k, out) = (&mut pane_items, &mut panes_sorted);
-            s.spawn(move |_| *out = Some(sort(k)));
-            let (k, out) = (&mut cut_items, &mut cut_sorted);
-            s.spawn(move |_| *out = Some(sort(k)));
+            // No opaque draws behind panes: no mask pass or pane draw list is needed.
+            if !cut_items.is_empty() && !pane_items.is_empty() {
+                let (k, out) = (&mut pane_items, &mut panes_sorted);
+                s.spawn(move |_| *out = Some(sort(k)));
+                let (k, out) = (&mut cut_items, &mut cut_sorted);
+                s.spawn(move |_| *out = Some(sort(k)));
+            }
         }
-        let (k, out) = (&mut safe_items, &mut safe_sorted);
-        s.spawn(move |_| *out = sort(k));
+        if !safe_items.is_empty() {
+            let (k, out) = (&mut safe_items, &mut safe_sorted);
+            s.spawn(move |_| *out = sort(k));
+        }
         all = sort(&mut items);
     });
     let (mut list, batches) = all;
@@ -781,6 +790,9 @@ impl Renderer {
         visible: &[(usize, f32, bool)],
         blended: &[usize],
     ) -> Vec<(u8, f32, usize)> {
+        if blended.is_empty() {
+            return Vec::new();
+        }
         let (camera, lighting, ro, cam_rel) = (f.camera, f.lighting, f.ro, f.cam_rel);
         // Blended draws: objects far to near by the distance of their nearest blended
         // mesh (see `near_by_origin` below - not the single local origin all of an
@@ -798,10 +810,12 @@ impl Renderer {
         // were left, dark behind the tinted glass, exactly while the car was
         // half out of the picture.
         let mut holders: Vec<DVec3> = Vec::new();
-        for &(i, _, inside) in visible {
-            let inst = &scene.instances[i];
-            if inside && !inst.surface && !holders.contains(&inst.origin) {
-                holders.push(inst.origin);
+        if !self.blend_by_origin {
+            for &(i, _, inside) in visible {
+                let inst = &scene.instances[i];
+                if inside && !inst.surface && !holders.contains(&inst.origin) {
+                    holders.push(inst.origin);
+                }
             }
         }
         let player = lighting

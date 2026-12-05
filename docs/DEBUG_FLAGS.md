@@ -552,7 +552,8 @@ comparing the two.
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
 | `OMSI_NO_MSAA_PREPASS` | flag | No depth prepass with multisampling. |
 | `OMSI_NO_NAV_CULL` | flag | The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B). |
-| `OMSI_NO_OPAQUE_DEPTH_SORT` | flag | Keep the original material batch ordering instead of front-to-back sorting (A/B). |
+| `OMSI_NO_OPAQUE_DEPTH_SORT` | flag | Force original material batch ordering even when depth sorting is enabled. |
+| `OMSI_OPAQUE_DEPTH_SORT` | flag | Opt into front-to-back opaque batch ordering for controlled GPU-overdraw benchmarks. |
 | `OMSI_NO_OWN_VEHICLE_LAMP_BLOCK` | flag | Other vehicles' lamps light the player's vehicle inside and the street beyond it through its body again (A/B). |
 | `OMSI_NO_PBR` | flag | No PBR materials. |
 | `OMSI_NO_POLL_THREAD` | flag | No device poll thread. |

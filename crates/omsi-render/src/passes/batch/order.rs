@@ -11,7 +11,9 @@ pub(super) struct DepthBands(HashMap<u32, u32>);
 impl DepthBands {
     pub(super) fn new(scene: &Scene, visible: &[(usize, f32, bool)]) -> Self {
         let mut bands = HashMap::new();
-        if omsi_cfg::flags::OMSI_NO_OPAQUE_DEPTH_SORT.is_set() {
+        if !omsi_cfg::flags::OMSI_OPAQUE_DEPTH_SORT.is_set()
+            || omsi_cfg::flags::OMSI_NO_OPAQUE_DEPTH_SORT.is_set()
+        {
             return Self(bands);
         }
         for &(i, z, inside) in visible {
