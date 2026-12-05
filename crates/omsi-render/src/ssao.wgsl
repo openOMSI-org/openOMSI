@@ -56,7 +56,7 @@ fn lin(d: f32) -> f32 {
 }
 
 // A 4x4 ordered pattern rather than white noise: every 4x4 block of pixels holds the same
-// sixteen sample rotations, so the 6x6 blur that follows averages them out completely.
+// sixteen sample rotations, so the 4x4 blur that follows averages them out completely.
 // White noise per pixel left a grain that stood still on the screen while the world moved
 // under it - a faint film of static in front of the eyes.
 fn hash(v: vec2<f32>) -> f32 {
@@ -243,7 +243,7 @@ fn project(v: vec3<f32>) -> vec2<f32> {
     return vec2<f32>((ndc.x + 1.0) * 0.5 * p.params.z, (1.0 - ndc.y) * 0.5 * p.params.w);
 }
 
-// --- blur: 6x6 window over the raw AO, keeps edges by depth
+// --- blur: 4x4 window over the raw AO, keeps edges by depth
 @group(0) @binding(2) var t_ao: texture_2d<f32>;
 
 const TENT = array<f32, 36>(
@@ -262,15 +262,14 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let d0 = textureLoad(t_depth, px * 2, 0);
     let z0 = lin(d0);
     // Without bounced light (every pipeline but the Enhanced one, and the Enhanced with the
-    // bounce off) the blur is the plain 6x6 one: as cheap and as it always was.
+    // bounce off) the blur is the plain 4x4 one: as cheap and as it always was.
     if (p.wide.z <= 0.0) {
         var sum0 = 0.0;
         var wsum0 = 0.0;
-        // 6x6 window: covers every rotation of the 4x4 pattern at least once in each row and
-        // column, and the depth weight keeps the occlusion from bleeding across an edge (a
+        // 4x4 window: every rotation of the 4x4 pattern exactly once, and the depth weight keeps the occlusion from bleeding across an edge (a
         // relative tolerance: far surfaces are allowed a larger step)
-        for (var y = -3; y <= 2; y = y + 1) {
-            for (var x = -3; x <= 2; x = x + 1) {
+        for (var y = -2; y <= 1; y = y + 1) {
+            for (var x = -2; x <= 1; x = x + 1) {
                 let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
                 let z = lin(textureLoad(t_depth, c * 2, 0));
                 let tol0 = 0.3 + 0.02 * abs(z0);
@@ -286,15 +285,15 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     var gi_sum = vec3<f32>(0.0);
     var wsum = 0.0;
     var gsum = 0.0;
-    // With the bounce the same 6x6 window for both: the occlusion's weight falls off
+    // With the bounce the same 4x4 window for both: the occlusion's weight falls off
     // smoothly (a hard cut left the pattern standing wherever a slanting ground's steps from
     // pixel to pixel came near it); the bounced light, smooth by nature and noisier by its
     // few hits, takes a looser depth tolerance and a tent over the window, so one hit
     // leaves a soft spot, not a square.
     let tol = 0.3 + 0.04 * abs(z0);
     let gtol = 0.5 + 0.1 * abs(z0);
-    for (var y = -3; y <= 2; y = y + 1) {
-        for (var x = -3; x <= 2; x = x + 1) {
+    for (var y = -2; y <= 1; y = y + 1) {
+        for (var x = -2; x <= 1; x = x + 1) {
             let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
             let z = lin(textureLoad(t_depth, c * 2, 0));
             let dz = abs(z - z0);
