@@ -88,7 +88,10 @@ impl Renderer {
         // depth before cutouts/blends saved more hidden shading than the pass cost.
         let msaa_prepass = plan.msaa_prepass(self, f);
         let presurface_prefill = plan.presurface_prefill(self, f);
+        // GL replays commands through one context; splitting the render pass adds
+        // framebuffer transitions and attachment reloads without parallel GPU execution.
         let parts = if !cfg!(any(target_os = "macos", target_os = "ios"))
+            && !crate::gl_backend()
             && main_bundles.len() >= 2
             && f.env.main_split
         {
