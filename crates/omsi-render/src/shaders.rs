@@ -172,7 +172,7 @@ mod tests {
     fn a_light_mapped_surface_keeps_addsmooths_day_night_factor() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
         let lightmap = shader
-            .split_once("if (material.params2.x > 0.5 && !terrain && !glass) {")
+            .split_once("if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {")
             .expect("the enhanced shader must have a light-map branch")
             .1
             .split_once("    if (material.emissive.w < -1.5) {")
@@ -286,7 +286,7 @@ mod tests {
     #[test]
     fn wet_film_classification_excludes_glass_terrain_and_nodirt_slots() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
-        let guard = "if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {";
+        let guard = "if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {";
         let hits = shader
             .match_indices(guard)
             .map(|(i, _)| i)
