@@ -3,6 +3,8 @@
 
 use super::*;
 
+mod order;
+
 fn sort_blended_draws(keyed: &mut [(u8, f32, usize)], draw_order: impl Fn(usize) -> u64) {
     keyed.sort_unstable_by(|a, b| {
         a.0.cmp(&b.0)
@@ -226,9 +228,11 @@ fn prepass_items(
         }
     }
     // (the three lists sorted side by side, then joined in this order: the same list as one after another)
+    let bands = order::DepthBands::new(scene, visible);
     let sort = |items: &mut Vec<DrawItem>| {
         let (mut list, mut batches) = (Vec::new(), Vec::new());
         batch_items(scene, items, true, &mut list, &mut batches);
+        bands.reorder(&list, &mut batches, true);
         (list, batches)
     };
     let sort = &sort;
@@ -628,7 +632,19 @@ impl Renderer {
                     &mut blended,
                 );
                 main_draws[0] += items.len();
+                let opaque_from = main_batches.len();
                 batch_items(scene, &mut items, true, list, &mut main_batches);
+                if f.with_overlays
+                    && phase == RenderPhase::Normal
+                    && (!prepass_on
+                        || (!f.enhanced && (self.options.msaa > 1 || f.puddles_wanted)))
+                {
+                    order::DepthBands::new(scene, visible).reorder(
+                        list,
+                        &mut main_batches[opaque_from..],
+                        false,
+                    );
+                }
                 let blends_from = main_batches.len();
                 if late_blend(phase) {
                     late_visible.extend_from_slice(visible);
