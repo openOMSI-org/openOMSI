@@ -289,6 +289,10 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     if (x < 0 || y < 0 || x >= i32(side) || y >= i32(side)) {
         return sum;
     }
+    let base = (u32(y) * side + u32(x)) * CELL_CAP;
+    if (grid[base] == 0xffffffffu) {
+        return sum;
+    }
     let seen = select((1.0 - clamp(n.z, -1.0, 1.0)) * 0.5, 0.5, thin);
     let bounce_needed = reflect_ground || (map_lighting && camera.clouds.w < 2.5 && seen > 0.0);
     let a = max(sf.rough * sf.rough, 0.02);
@@ -301,7 +305,6 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     if (!(camera.inside_c.w < 1.5)) {
         receiver_local = fn_box_local(p);
     }
-    let base = (u32(y) * side + u32(x)) * CELL_CAP;
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
         if (li == 0xffffffffu) {
@@ -328,18 +331,23 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         }
         // inverse-square beyond the core with a soft knee at it, not flat within it; windowed to zero at
         // the range so the grid cut-off does not show
-        var core = l.extra.y;
-        if (core <= 0.0) {
-            core = range * 0.125;
-        }
         let q = dist2 / (range * range);
         let window = (1.0 - q * q) * (1.0 - q * q);
-        var e = core * core / sqrt(dist2 * dist2 + core * core * core * core) * window;
-        // (a lamp's picture of its beam: its colour that way, see `cookie_light`)
-        var tint = vec3<f32>(1.0);
+        var e: f32;
+        // Headlamps replace the point-source falloff completely.
         if (l.extra.z != 0.0) {
             e = headlamp_road(-ld, l.dir.xyz, l.extra.z > 0.0) / max(dist2, 0.3) * window;
-        } else if (l.dir.w > -1.5) {
+        } else {
+            var core = l.extra.y;
+            if (core <= 0.0) {
+                core = range * 0.125;
+            }
+            let core2 = core * core;
+            e = core2 / sqrt(dist2 * dist2 + core2 * core2) * window;
+        }
+        // (a lamp's picture of its beam: its colour that way, see `cookie_light`)
+        var tint = vec3<f32>(1.0);
+        if (l.extra.z == 0.0 && l.dir.w > -1.5) {
             let cd = dot(-ld, l.dir.xyz);
             if (light_marks(l).y > 0.5) {
                 tint = cookie_light(-ld, l);
@@ -347,7 +355,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             } else {
                 e = e * smoothstep(l.dir.w, l.extra.x, cd);
             }
-        } else if (l.dir.z < -0.5) {
+        } else if (l.extra.z == 0.0 && l.dir.z < -0.5) {
             // a lamp in a housing (a street lamp's head, a platform's light): its reflector
             // sends the light down and out, its housing keeps it from the sky - a few per
             // cent above its horizon, what the bowl and the pole scatter (the upward light
