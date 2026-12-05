@@ -186,7 +186,16 @@ impl WindowWipers {
                     }) {
                         continue;
                     }
-                    let base = scene.instances[instances[mesh]].materials[slot];
+                    // (a mesh left out by OMSI_HIDE_MESH / OMSI_ONLY_MESH keeps an empty
+                    // placeholder instance: there is no material to put a film on)
+                    let Some(base) = instances
+                        .get(mesh)
+                        .and_then(|&inst| scene.instances.get(inst))
+                        .and_then(|inst| inst.materials.get(slot))
+                        .copied()
+                    else {
+                        continue;
+                    };
                     // Keep custom transmaps and material variants under their script's control.
                     if scene.materials[base].transmap.is_some() {
                         continue;
