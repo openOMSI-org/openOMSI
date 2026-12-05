@@ -419,8 +419,10 @@ fn tex_address(uv: vec2<f32>) -> vec2<f32> {
 }
 
 fn reflection_mask(uv: vec2<f32>, diffuse_a: f32) -> f32 {
-    let mask = textureSampleBias(t_envmask, s_diffuse, uv, camera.lod.x).a;
-    return select(diffuse_a, mask, has_env_mask());
+    if (has_env_mask()) {
+        return textureSampleBias(t_envmask, s_diffuse, uv, camera.lod.x).a;
+    }
+    return diffuse_a;
 }
 
 // The D3DCOLOR Omsi.exe packs for its environment stage (0x7ff8ed): each channel the
