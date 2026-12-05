@@ -266,8 +266,8 @@ fn scene_clip(e: u32, wp: vec4<f32>, nw: vec3<f32>) -> vec4<f32> {
         // (surface objects, 1.25, a little more than the splines under them)
         // (a vehicle's shadow blob, 2: drawn without a depth test in the original, right
         // over the road it lies on - with the road's own pull alone the two fought for
-        // every pixel and the road mostly won; a few centimetres more bring it through the
-        // road and still leave it behind the body and the wheels standing on it)
+        // every pixel and the road mostly won. Keep the extra bias just above painted
+        // road markings; a larger fixed pull can bring the blob through a tyre.)
         // The share stops growing at 5 cm. The pull is a depth, not a place - the picture
         // does not move - but the pole of a traffic light that a mod's map tagged as a
         // surface is pulled with the road under it, and a share still growing at distance
@@ -280,8 +280,8 @@ fn scene_clip(e: u32, wp: vec4<f32>, nw: vec3<f32>) -> vec4<f32> {
         // the road and win the depth test against it - #1694)
         let decal = surf > 1.1 && surf < 1.35;
         let paint = surf > 1.35 && surf < 1.5;
-        let share = select(select(select(0.003, 0.004, decal), 0.0045, paint), 0.005, surf > 1.5);
-        let fixed = select(select(select(0.0, 0.01, decal), 0.015, paint), 0.05, surf > 1.5);
+        let share = select(select(select(0.003, 0.004, decal), 0.0045, paint), 0.0046, surf > 1.5);
+        let fixed = select(select(select(0.0, 0.01, decal), 0.015, paint), 0.018, surf > 1.5);
         // The cap on the share is for upright faces, the poles. A flat surface keeps its
         // share all the way: pulled by the same part of the way to the eye at every vertex
         // the road is still one plane, however long its triangles, and a marking on it keeps

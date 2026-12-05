@@ -13,48 +13,51 @@ fn shadow_caster_pos(e: u32, wp: vec4<f32>) -> vec4<f32> {
 @vertex
 fn vs_shadow(in: VsIn) -> ShadowOut {
     let e = draw_list[in.inst];
-    let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
-    var out: ShadowOut;
-    out.clip = camera.light_view_proj * wp;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    var out: ShadowOut;
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
     }
+    let m = model_matrix(e);
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    out.clip = camera.light_view_proj * wp;
+    out.uv = in.uv + pr.zw;
+    out.params = pr;
     return out;
 }
 
 @vertex
 fn vs_shadow_close(in: VsIn) -> ShadowOut {
     let e = draw_list[in.inst];
-    let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
-    var out: ShadowOut;
-    out.clip = camera.light_view_proj_close * wp;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    var out: ShadowOut;
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
     }
+    let m = model_matrix(e);
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    out.clip = camera.light_view_proj_close * wp;
+    out.uv = in.uv + pr.zw;
+    out.params = pr;
     return out;
 }
 
 @vertex
 fn vs_shadow_far(in: VsIn) -> ShadowOut {
     let e = draw_list[in.inst];
-    let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
-    var out: ShadowOut;
-    out.clip = camera.light_view_proj_far * wp;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    var out: ShadowOut;
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
     }
+    let m = model_matrix(e);
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    out.clip = camera.light_view_proj_far * wp;
+    out.uv = in.uv + pr.zw;
+    out.params = pr;
     return out;
 }
 
@@ -68,16 +71,17 @@ fn vs_shadow_lamp(in: VsIn) -> ShadowOut {
     let raw = draw_list[in.inst];
     let e = raw & ((1u << LAMP_ENTRY_BITS) - 1u);
     let k = raw >> LAMP_ENTRY_BITS;
-    let m = model_matrix(e);
-    let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
-    var out: ShadowOut;
-    out.clip = camera.lamp_view_proj[k] * wp;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    var out: ShadowOut;
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
     }
+    let m = model_matrix(e);
+    let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
+    out.clip = camera.lamp_view_proj[k] * wp;
+    out.uv = in.uv + pr.zw;
+    out.params = pr;
     return out;
 }
 
@@ -214,8 +218,10 @@ fn transmap_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32) {
     if (material.params.z < 0.5) {
         discard;
     }
-    let tm = sample_transmap_bias(tex_address(uv - params.zw), bias);
-    let a = select(1.0, tm.a, material.params.w > 0.5) * params.x;
+    var a = params.x;
+    if (material.params.w > 0.5) {
+        a = a * sample_transmap_bias(tex_address(uv - params.zw), bias).a;
+    }
     // Only what the colour pass will cover completely may hide what lies behind it: a
     // texel that is merely more opaque than not (the dimmer and anti-aliased dots of a
     // display's text layer, whose transmap is its script texture) wrote depth here, the
