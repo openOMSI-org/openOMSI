@@ -129,7 +129,7 @@ fn window_wetness(in: FsIn) -> f32 {
 // on a pane without a mask (`wipe_bounds.z` 0: a door, an opening window) the layer's own
 // wetness (`add_window_snow_material`).
 fn is_snow_pane() -> bool {
-    return material.wipe_bounds.w < 0.0;
+    return RICH && material.wipe_bounds.w < 0.0;
 }
 
 // Smooth value noise (0..1) from the cell hash: the corners' values blended with a

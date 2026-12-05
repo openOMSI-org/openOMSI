@@ -46,7 +46,7 @@ pub(crate) struct PrecipMap {
 
 impl PrecipMap {
     pub(crate) fn new(device: &wgpu::Device) -> PrecipMap {
-        let tex = device.create_texture(&wgpu::TextureDescriptor {
+        let tex = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("precipitation roof map"),
             size: wgpu::Extent3d {
                 width: PRECIP_TEXELS,
