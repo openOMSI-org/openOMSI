@@ -17,6 +17,10 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
     let x = i32(floor(f.x));
     let y = i32(floor(f.y));
     if (x >= 0 && y >= 0 && x < i32(side) && y < i32(side)) {
+        var receiver_local = vec3<f32>(0.0);
+        if (!(camera.inside_c.w < 1.5)) {
+            receiver_local = fn_box_local(p);
+        }
         let base = (u32(y) * side + u32(x)) * CELL_CAP;
         for (var j = 0u; j < CELL_CAP; j = j + 1u) {
             let li = grid[base + j];
@@ -41,7 +45,7 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
             if (l.pos.w <= 0.0 || dist2 >= l.pos.w * l.pos.w) {
                 continue;
             }
-            if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
+            if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, l.pos.xyz)) {
                 continue;
             }
             if (l.dir.w >= -1.5 && l.extra.z != 0.0) {

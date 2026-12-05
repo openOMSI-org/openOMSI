@@ -296,6 +296,10 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     let a2 = a * a;
     let view_root = smith_view(nv, a2);
     let diffuse = sf.albedo / PI * sf.kd;
+    var receiver_local = vec3<f32>(0.0);
+    if (!(camera.inside_c.w < 1.5)) {
+        receiver_local = fn_box_local(p);
+    }
     let base = (u32(y) * side + u32(x)) * CELL_CAP;
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
@@ -351,7 +355,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             // as the street.
             e = e * (0.05 + 0.95 * smoothstep(-0.1, 0.3, ld.z));
         }
-        if (e <= 0.0 || (!(l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz))) {
+        if (e <= 0.0 || (!(l.extra.z == 0.0 && l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, l.pos.xyz))) {
             continue;
         }
         var irr = l.color.rgb * tint * l.color.w * enh.lights.y * e;

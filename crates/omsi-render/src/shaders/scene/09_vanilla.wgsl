@@ -808,6 +808,10 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
     if (x < 0 || y < 0 || x >= i32(side) || y >= i32(side)) {
         return sum;
     }
+    var receiver_local = vec3<f32>(0.0);
+    if (!(camera.inside_c.w < 1.5)) {
+        receiver_local = fn_box_local(p);
+    }
     let base = (u32(y) * side + u32(x)) * CELL_CAP;
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
@@ -832,7 +836,7 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         if (nl <= 0.0) {
             continue;
         }
-        if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
+        if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, l.pos.xyz)) {
             continue;
         }
         var c = vec3<f32>(0.0);
@@ -845,7 +849,8 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
             let range = l.extra.z;
             let att = 1.0 / (0.2 + dist / range + 40.0 * dist * dist / (range * range));
             let rho = dot(-ld, l.dir.xyz);
-            let cone = pow(clamp((rho - l.dir.w) / (max(l.extra.x, l.dir.w + 1e-4) - l.dir.w), 0.0, 1.0), 2.0);
+            let cone_base = clamp((rho - l.dir.w) / (max(l.extra.x, l.dir.w + 1e-4) - l.dir.w), 0.0, 1.0);
+            let cone = cone_base * cone_base;
             c = l.color.rgb * l.color.w * att * cone * 0.3;
         } else {
             let r0 = l.pos.w * 0.125;

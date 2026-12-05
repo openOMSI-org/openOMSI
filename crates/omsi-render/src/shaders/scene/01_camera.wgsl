@@ -163,12 +163,20 @@ fn own_vehicle_blocks(p: vec3<f32>, l: vec3<f32>) -> bool {
     if (camera.inside_c.w < 1.5) {
         return false;
     }
+    return own_vehicle_blocks_local(fn_box_local(p), l);
+}
+
+// Light loops share the receiver's transform instead of rotating it for every lamp.
+fn own_vehicle_blocks_local(p_local: vec3<f32>, l: vec3<f32>) -> bool {
+    if (camera.inside_c.w < 1.5) {
+        return false;
+    }
     let a = fn_box_local(l);
-    let d = fn_box_local(p) - a;
     let h = camera.inside_b.yzw - vec3<f32>(0.15);
     if (all(abs(a) < h)) {
         return false;
     }
+    let d = p_local - a;
     var t0 = 0.0;
     var t1 = 1.0;
     for (var k = 0; k < 3; k = k + 1) {
