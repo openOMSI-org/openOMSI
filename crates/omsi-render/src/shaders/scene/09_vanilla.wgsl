@@ -191,8 +191,9 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     let tree_unlamped = camera.sky_color.w > 0.5 && material.params.y > 0.1 && material.params.y < 0.2;
     let map_lamps = select(1.0, 0.0, (material.params.y > 0.2 && material.params.y < 0.3) || lm_only || tree_unlamped);
     let unlit = material.params.y > 0.5;
+    let encoded_blend = mode > 1.5 && min(material.emissive.r, min(material.emissive.g, material.emissive.b)) > 0.99 && material.emissive.w < 1.5;
     var lamp_light = vec3<f32>(0.0);
-    if (!unlit || (material.params2.y > 0.0 && !pbr_lit)) {
+    if (!unlit || encoded_blend || (material.params2.y > 0.0 && !pbr_lit)) {
         lamp_light = point_lights(in.world, n, map_lamps);
     }
     let light_mapped = material.params2.x > 0.5 && material.extra.x < 0.5;
@@ -206,9 +207,9 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // Mirrors and self-lit displays replace this whole diffuse/specular result.
     // Keep their later emissive, envmap, weather, fog and finite fallback paths.
     var lit = tex.rgb * material.color.rgb;
+    // Encoded blend coverage also uses the original lighting, even for self-lit slots.
+    let light = diffuse + lamp_light + in.spot_diffuse + in.spot_ambient;
     if (!unlit) {
-        // The headlight is lit at the vertices: see `classic_spot`.
-        var light = diffuse + lamp_light + in.spot_diffuse + in.spot_ambient;
         // D3D lights the material's diffuse colour with the sun, the light from above and the
         // lamps, and its ambient colour with the ambient light (C) and the headlight's ambient
         // light. Omsi.exe makes every o3d slot's ambient white (0x7c62f8), so a white sign
@@ -496,7 +497,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (!RICH || !is_snow_pane()) {
         a = a * clamp(film_water, 0.0, 1.0);
     }
-    if (mode > 1.5 && min(material.emissive.r, min(material.emissive.g, material.emissive.b)) > 0.99 && material.emissive.w < 1.5) {
+    if (encoded_blend) {
         a = encoded_blend_alpha(rgb, a, light);
     }
     if (RICH && material.emissive.w > 0.5 && material.emissive.w < 1.5) {
