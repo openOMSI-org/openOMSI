@@ -28,9 +28,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     var trans_alpha = 1.0;
     if (material.params.z > 0.5 && material.params.w > 0.5) {
-        trans_alpha = sample_transmap(buv).a;
         if (led && enh.led.y < msk_lod) {
             trans_alpha = textureSampleLevel(t_trans, s_diffuse, buv, enh.led.y).a;
+        } else {
+            trans_alpha = sample_transmap(buv).a;
         }
     }
     // Empty paint also needs no tiled diffuse or detail samples. Its brush mask
@@ -62,12 +63,12 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (from_ground) {
         tex = vec4<f32>(textureLoad(t_ao, vec2<i32>(in.clip.xy), 0).rgb, 1.0);
     } else {
-        tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
-        if (is_snow_pane()) {
-            tex = glass_snow(in, film_water);
-        }
         if (led_pic) {
             tex = diffuse_border(textureSampleLevel(t_diffuse, s_diffuse, duv, enh.led.y), duv);
+        } else if (is_snow_pane()) {
+            tex = glass_snow(in, film_water);
+        } else {
+            tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
         }
     }
     // The terrain's bump is generated from this sample before the detail multiply; reusing it
