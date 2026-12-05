@@ -409,6 +409,7 @@ impl Humans {
                     }
                     let st = view.people.entry(id).or_default();
                     st.meshes = meshes;
+                    st.skin_ready.clear();
                     // (somebody who came before the avatars were loaded gets one later, see `pose`)
                     st.avatar_checked = (!view.avatars || avatars::pool().is_some())
                         && picked.is_none() == avatar.is_none();
@@ -751,10 +752,17 @@ pub(crate) struct PersonView {
     /// thirty waiting people every frame took 2 ms of the frame at a bus station).
     skin_bones: Option<[glam::Affine3A; omsi_sim::human::SLOTS]>,
     pose_changed: bool,
+    /// This pose is skinned on the GPU (`Renderer::pose_skinned_mesh`), not in `skins`.
+    gpu_pose: bool,
+    /// Per mesh: its rest vertices and weights are on the GPU (see `set_mesh_skin`).
+    skin_ready: Vec<bool>,
     /// How far a seated person is moved forward off the seat back (m, eased).
     seat_shift: f32,
     /// How far the pose asks the person to be moved (m): worked out when the pose changes.
     seat_want: f32,
+    /// Whether `seat_want` has been worked out for this seat (a seated body is skinned on
+    /// the CPU once; afterwards the GPU's pose keeps the shift).
+    seat_known: bool,
     /// Whether this person has ever been posed (an unposed model is the file's T-pose).
     skinned: bool,
     /// Frames since the last pose and where the person stood then (the
@@ -865,6 +873,7 @@ impl PeopleView {
             st.meshes = meshes;
             st.avatar = Some(a);
             st.skins.clear();
+            st.skin_ready.clear();
             st.skin_bones = None;
             st.skinned = false;
         }
@@ -976,10 +985,12 @@ impl PeopleView {
                 skin_bones,
                 pose_changed,
                 face,
+                gpu_pose,
+                seat_known,
                 ..
             } = &mut **st;
             *pose_changed = false;
-            if bones.iter().any(|b| !b.is_finite()) && !skins.is_empty() {
+            if bones.iter().any(|b| !b.is_finite()) && (!skins.is_empty() || *gpu_pose) {
                 // keep the last good mesh (the rest pose would be the file's T-pose)
                 return;
             }
@@ -987,11 +998,27 @@ impl PeopleView {
             // the face moves, or has just gone back to rest)
             if !face_now
                 && !(face_was && !near)
-                && skins.len() == ty.meshes.len()
+                && (*gpu_pose || skins.len() == ty.meshes.len())
                 && skin_bones
                     .as_ref()
                     .is_some_and(|b| b.iter().zip(&bones).all(|(a, c)| a.abs_diff_eq(*c, 1e-6)))
             {
+                return;
+            }
+            // Everybody but a seated body and a face close to the eye is skinned on the GPU:
+            // a seated person's pose hardly changes, and its skin's vertices decide how far
+            // forward the body sits; a face's morphs are made on the CPU.
+            let sitting = matches!(p.facts.activity, omsi_sim::human::Activity::Sit);
+            // (a seated body is skinned here once, to work out how far forward it sits)
+            if !sitting {
+                *seat_known = false;
+            }
+            let gpu =
+                !omsi_cfg::flags::OMSI_SKIN_CPU.is_set() && !face_now && (!sitting || *seat_known);
+            *gpu_pose = gpu;
+            if gpu {
+                *skin_bones = Some(bones);
+                *pose_changed = true;
                 return;
             }
             skins.resize_with(ty.meshes.len(), Default::default);
@@ -1026,22 +1053,71 @@ impl PeopleView {
             if go {
                 if st.pose_changed || !st.skinned {
                     let ty = st.avatar.as_ref().unwrap_or(&p.ty);
-                    // (the scan of the skin's vertices is for a new pose only)
-                    st.seat_want = match (p.facts.activity, st.skins.first()) {
-                        (omsi_sim::human::Activity::Sit, Some((pos, _))) => seat_back_shift(
-                            pos,
-                            ty.rig.hip[1].z,
-                            if st.avatar.is_some() {
-                                AVATAR_SEAT_DEPTH
-                            } else {
-                                CONTENT_SEAT_DEPTH
-                            },
-                        ),
-                        _ => 0.0,
-                    };
-                    for (k, (id, _)) in st.meshes.iter().enumerate() {
-                        if let (Some((pos, nrm)), Some(m)) = (st.skins.get(k), ty.meshes.get(k)) {
-                            renderer.update_mesh(scene, *id, pos, nrm, &m.data.uvs);
+                    // (the scan of the skin's vertices is for a new pose only, and a seated
+                    // body is skinned here the first time for it)
+                    if !st.gpu_pose {
+                        st.seat_want = match (p.facts.activity, st.skins.first()) {
+                            (omsi_sim::human::Activity::Sit, Some((pos, _))) => {
+                                st.seat_known = true;
+                                seat_back_shift(
+                                    pos,
+                                    ty.rig.hip[1].z,
+                                    if st.avatar.is_some() {
+                                        AVATAR_SEAT_DEPTH
+                                    } else {
+                                        CONTENT_SEAT_DEPTH
+                                    },
+                                )
+                            }
+                            _ => 0.0,
+                        };
+                    }
+                    if st.gpu_pose {
+                        let bones = st.skin_bones.expect("a GPU pose keeps its bones");
+                        let mut ok = true;
+                        st.skin_ready.resize(st.meshes.len(), false);
+                        for (k, (id, _)) in st.meshes.iter().enumerate() {
+                            let Some(m) = ty.meshes.get(k) else {
+                                continue;
+                            };
+                            if !st.skin_ready[k] {
+                                let skin: Vec<omsi_render::SkinVertex> = m
+                                    .skin
+                                    .iter()
+                                    .map(|i| omsi_render::SkinVertex {
+                                        bones: i.slot,
+                                        weights: i.weight,
+                                    })
+                                    .collect();
+                                st.skin_ready[k] =
+                                    renderer.set_mesh_skin(scene, *id, &m.data, &skin);
+                            }
+                            ok &= st.skin_ready[k]
+                                && renderer.pose_skinned_mesh(scene, *id, &bones);
+                            if !ok {
+                                break;
+                            }
+                        }
+                        if !ok {
+                            // a device or mesh the GPU cannot skin: skin it here as before
+                            st.gpu_pose = false;
+                            st.skins.resize_with(ty.meshes.len(), Default::default);
+                            for (k, (id, _)) in st.meshes.iter().enumerate() {
+                                let Some(m) = ty.meshes.get(k) else {
+                                    continue;
+                                };
+                                let (pos, nrm) = &mut st.skins[k];
+                                skin(m, &bones, pos, nrm);
+                                renderer.update_mesh(scene, *id, pos, nrm, &m.data.uvs);
+                            }
+                        }
+                    } else {
+                        for (k, (id, _)) in st.meshes.iter().enumerate() {
+                            if let (Some((pos, nrm)), Some(m)) =
+                                (st.skins.get(k), ty.meshes.get(k))
+                            {
+                                renderer.update_mesh(scene, *id, pos, nrm, &m.data.uvs);
+                            }
                         }
                     }
                 }

@@ -12,6 +12,9 @@ pub struct GpuMesh {
     pub(crate) base_vertex: i32,
     pub(crate) first_index: u32,
     pub(crate) vertex_offset: u64,
+    /// Where the mesh lies in its page's vertex buffer while `skin` draws it from its own
+    /// posed buffer (`vertex_offset` is 0 then).
+    pub(crate) skin_offset: u64,
     pub(crate) vertex_bytes: u64,
     pub(crate) index_bytes: u64,
     /// Which mesh this is (a page's range handed to another mesh is another): what the ray
@@ -33,6 +36,76 @@ pub struct GpuMesh {
     pub(crate) flats: Vec<crate::scene::overlay::Flat>,
     pub(crate) duplicate_surface_slots: Vec<usize>,
     pub(crate) depth_normals: Vec<Vec3>,
+    /// This mesh's rest vertices, bone weights and bones, when it is skinned on the GPU
+    /// (see `Renderer::set_mesh_skin`): its `vertex_buf` is then the posed copy.
+    pub(crate) skin: Option<SkinMesh>,
+}
+
+/// One vertex's bones and weights as the skinning compute pass reads them.
+#[derive(Debug, Clone, Copy)]
+pub struct SkinVertex {
+    pub bones: [u8; 4],
+    pub weights: [f32; 4],
+}
+
+/// Bone matrices a skinned mesh's palette buffer holds (`omsi_sim::human::SLOTS` is 17;
+/// the room is rounded up to a matrix boundary).
+const SKIN_BONES: usize = 32;
+
+/// What a mesh skinned on the GPU keeps (see `Renderer::set_mesh_skin`).
+#[allow(dead_code)]
+pub(crate) struct SkinMesh {
+    rest: wgpu::Buffer,
+    influences: wgpu::Buffer,
+    bones: wgpu::Buffer,
+    pose: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
+    /// Vertices the dispatch covers.
+    vertices: u32,
+    /// The sphere of the mesh's modelled pose: what every pose's bounds are built from
+    /// (never the pose before: an enclosing box's half diagonal is √3 of the sphere it
+    /// holds, so seeding from the last pose grew the radius by 1.73 a pose, into `inf`
+    /// and a `NaN` bound - people blinked in and out of the picture).
+    rest_center: Vec3,
+    rest_radius: f32,
+}
+
+/// The bounds of a mesh in `bones`' pose: each bone's copy of the rest sphere (`center`,
+/// `radius`, in the mesh's frame) boxed and taken as one sphere, or the rest sphere itself
+/// when the bones make no sense. It must always be fed the *rest* sphere: fed its own result
+/// the radius grows by √3 a pose (an enclosing box's half diagonal against the sphere it
+/// holds) - `inf` in a couple of seconds, then `NaN` from `inf - inf`, and the cull judged
+/// every skinned person by a `NaN` sphere (they blinked in and out of the picture).
+pub(crate) fn posed_bounds(center: Vec3, radius: f32, bones: &[glam::Affine3A]) -> (Vec3, f32) {
+    if !(radius > 0.0) {
+        return (center, radius.max(0.0));
+    }
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for b in bones {
+        let c = b.transform_point3(center);
+        let f = b.matrix3.to_cols_array();
+        let scale = ((f[0] * f[0] + f[3] * f[3] + f[6] * f[6])
+            .max(f[1] * f[1] + f[4] * f[4] + f[7] * f[7])
+            .max(f[2] * f[2] + f[5] * f[5] + f[8] * f[8]))
+        .sqrt();
+        let r = radius * scale;
+        lo = lo.min(c - r);
+        hi = hi.max(c + r);
+    }
+    if lo.x <= hi.x {
+        let centre = (lo + hi) * 0.5;
+        let r = (hi - centre).length();
+        if centre.is_finite() && r.is_finite() {
+            return (centre, r);
+        }
+    }
+    (center, radius)
+}
+
+/// The layout and pipeline of the skinning pass, made once per renderer.
+pub(crate) struct SkinPipelines {
+    pub(crate) layout: wgpu::BindGroupLayout,
+    pub(crate) pipeline: wgpu::ComputePipeline,
 }
 
 /// A buffer holding `contents` - what `create_buffer_init` makes, but written through the
@@ -271,10 +344,15 @@ impl MeshPage {
     }
 
     pub(crate) fn give(&mut self, m: &GpuMesh) {
+        let at = if m.skin.is_some() {
+            m.skin_offset
+        } else {
+            m.vertex_offset
+        };
         page_give(
             &mut self.vertex_free,
             &mut self.vertex_top,
-            m.vertex_offset,
+            at,
             m.vertex_bytes,
         );
         page_give(
@@ -314,6 +392,7 @@ impl MeshPage {
             base_vertex: (at.0 / std::mem::size_of::<Vertex>() as u64) as i32,
             first_index: (at.1 / 4) as u32,
             vertex_offset: at.0,
+            skin_offset: 0,
             vertex_bytes: vb.len() as u64,
             index_bytes: ib.len() as u64,
             generation: next_gen(),
@@ -326,6 +405,7 @@ impl MeshPage {
             flats,
             duplicate_surface_slots,
             depth_normals: crate::scene::depth_plane::normals(data),
+            skin: None,
         }
     }
 }
@@ -339,6 +419,7 @@ impl GpuMesh {
             base_vertex: 0,
             first_index: 0,
             vertex_offset: 0,
+            skin_offset: 0,
             vertex_bytes: 0,
             index_bytes: 0,
             generation: next_gen(),
@@ -351,6 +432,7 @@ impl GpuMesh {
             source: None,
             flats: Vec::new(),
             depth_normals: Vec::new(),
+            skin: None,
         }
     }
 }
@@ -528,8 +610,25 @@ impl Renderer {
             hi = hi.max(*p);
         }
         if !positions.is_empty() {
+            let (was_center, was_radius) = (m.bounds_center, m.bounds_radius);
             m.bounds_center = (lo + hi) * 0.5;
             m.bounds_radius = (hi - m.bounds_center).length();
+            // (a pose the simulation made nonsense of - an infinite bone: the mesh is broken
+            // anyway, but the cull must not be handed a `NaN` sphere)
+            if !(m.bounds_center.is_finite() && m.bounds_radius.is_finite()) {
+                if was_radius.is_finite() {
+                    let bad = positions.iter().filter(|p| !p.is_finite()).count();
+                    log::warn!(
+                        "mesh {id} (src {:?}): the posed vertices give bounds {:?} r {} ({bad} of {} not finite)",
+                        m.source,
+                        m.bounds_center,
+                        m.bounds_radius,
+                        positions.len(),
+                    );
+                }
+                m.bounds_center = was_center;
+                m.bounds_radius = was_radius;
+            }
             Self::mesh_bounds_changed(scene, id);
         }
         if had_depth_planes && !scene.dirty {
@@ -547,22 +646,303 @@ impl Renderer {
     /// creation failed validation and mapping it panicked (Windows, Vulkan).
     pub(crate) fn flush_pending_meshes(&self, scene: &Scene, _encoder: &mut wgpu::CommandEncoder) {
         let pending = std::mem::take(&mut *self.pending_meshes.borrow_mut());
+        if no_device(&self.device) {
+            self.pending_skin.borrow_mut().clear();
+            return;
+        }
+        if !pending.is_empty() {
+            if let Some(rt) = self.rt.as_ref() {
+                rt.meshes_changed(pending.iter().map(|(id, _)| *id));
+            }
+            for (id, b) in &pending {
+                let Some(m) = scene.meshes.get(*id) else {
+                    continue;
+                };
+                let len = (b.len() as u64) / 4 * 4;
+                if len == 0 || m.vertex_bytes < len {
+                    continue;
+                }
+                self.queue
+                    .write_buffer(&m.vertex_buf, m.vertex_offset, &b[..len as usize]);
+            }
+        }
+        self.encode_pending_skins(scene, _encoder);
+    }
+
+    fn skin_pipelines(&self) -> &SkinPipelines {
+        self.skin_pipelines.get_or_init(|| {
+            let module = self
+                .device
+                .create_shader_module(wgpu::ShaderModuleDescriptor {
+                    label: Some("skin"),
+                    source: wgpu::ShaderSource::Wgsl(crate::shaders::SKIN.into()),
+                });
+            let binding = |read_only| wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::COMPUTE,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Storage { read_only },
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            };
+            let mut entries: [wgpu::BindGroupLayoutEntry; 4] =
+                std::array::from_fn(|_| binding(true));
+            for (k, e) in entries.iter_mut().enumerate() {
+                e.binding = k as u32;
+                if k == 3 {
+                    e.ty = wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: false },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    };
+                }
+            }
+            let layout = self
+                .device
+                .create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                    label: Some("skin"),
+                    entries: &entries,
+                });
+            let pipeline_layout =
+                self.device
+                    .create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                        label: Some("skin"),
+                        bind_group_layouts: &[Some(&layout)],
+                        immediate_size: 0,
+                    });
+            let pipeline = self
+                .device
+                .create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                    label: Some("skin"),
+                    layout: Some(&pipeline_layout),
+                    module: &module,
+                    entry_point: Some("skin_vertices"),
+                    compilation_options: Default::default(),
+                    cache: None,
+                });
+            SkinPipelines { layout, pipeline }
+        })
+    }
+
+    /// Make a mesh skinnable on the GPU: `rest` is the mesh in its modelled pose and `skin`
+    /// the bones and weights of each of its vertices. The mesh's vertex buffer becomes a
+    /// copy of its own, which [`Self::pose_skinned_mesh`] writes; false when the mesh cannot
+    /// be skinned that way (an empty or mismatched mesh, a device that draws nothing).
+    pub fn set_mesh_skin(
+        &self,
+        scene: &mut Scene,
+        id: MeshId,
+        rest: &MeshData,
+        skin: &[SkinVertex],
+    ) -> bool {
+        // (OpenGL may lack compute shaders; the CPU path is the one it has always used)
+        if no_device(&self.device) || crate::gl_backend() {
+            return false;
+        }
+        let Some(m) = scene.meshes.get(id) else {
+            return false;
+        };
+        let verts = mesh_vertices(rest);
+        if verts.len() == 0
+            || skin.len() < verts.len()
+            || m.vertex_bytes < (verts.len() * std::mem::size_of::<Vertex>()) as u64
+        {
+            return false;
+        }
+        let pipelines = self.skin_pipelines();
+        let bytes: &[u8] = bytemuck::cast_slice(&verts);
+        let blas = mesh_blas_usage(self.device.features());
+        let usage = wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE | blas;
+        let rest_buf = buffer_init(&self.device, &self.queue, Some("skin rest"), bytes, usage);
+        let pose = buffer_init(
+            &self.device,
+            &self.queue,
+            Some("skin pose"),
+            bytes,
+            usage | wgpu::BufferUsages::COPY_SRC,
+        );
+        let mut influences = Vec::with_capacity(verts.len() * 8);
+        for inf in &skin[..verts.len()] {
+            for k in 0..4 {
+                influences.push(inf.bones[k] as u32);
+            }
+            for k in 0..4 {
+                influences.push(inf.weights[k].to_bits());
+            }
+        }
+        let inf_bytes: &[u8] = bytemuck::cast_slice(&influences);
+        let influences = buffer_init(
+            &self.device,
+            &self.queue,
+            Some("skin weights"),
+            inf_bytes,
+            wgpu::BufferUsages::STORAGE,
+        );
+        let bones = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("skin bones"),
+            size: (SKIN_BONES * std::mem::size_of::<[[f32; 4]; 4]>()) as u64,
+            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind_group = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("skin"),
+            layout: &pipelines.layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: rest_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: influences.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: bones.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: pose.as_entire_binding(),
+                },
+            ],
+        });
+        let m = &mut scene.meshes[id];
+        // (the pose's bounds are built from this sphere; the mesh's own bounds may already
+        // hold a pose - a reused mesh, a CPU fallback - and must not feed them)
+        let (rest_center, rest_radius) = mesh_bounds(rest);
+        if m.skin.is_none() {
+            m.skin_offset = m.vertex_offset;
+        }
+        m.skin = Some(SkinMesh {
+            rest: rest_buf,
+            influences,
+            bones,
+            pose: pose.clone(),
+            bind_group,
+            vertices: verts.len() as u32,
+            rest_center,
+            rest_radius,
+        });
+        m.vertex_buf = pose;
+        m.base_vertex = 0;
+        m.vertex_offset = 0;
+        true
+    }
+
+    /// The posed vertices as they lie on the GPU (a test's check of the skinning pass).
+    #[cfg(test)]
+    pub(crate) fn skinned_pose(&self, scene: &Scene, id: MeshId) -> Vec<f32> {
+        let Some(skin) = scene.meshes[id].skin.as_ref() else {
+            return Vec::new();
+        };
+        let size = skin.vertices as u64 * std::mem::size_of::<Vertex>() as u64;
+        let read = self.device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("skin readback"),
+            size,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = self.device.create_command_encoder(&Default::default());
+        enc.copy_buffer_to_buffer(&skin.pose, 0, &read, 0, size);
+        self.queue.submit([enc.finish()]);
+        read.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        self.device
+            .poll(wgpu::PollType::wait_indefinitely())
+            .unwrap();
+        let data = read.slice(..).get_mapped_range();
+        let out = bytemuck::cast_slice(&data).to_vec();
+        drop(data);
+        read.unmap();
+        out
+    }
+
+    /// Whether `mesh` is skinned on the GPU (`set_mesh_skin`).
+    pub fn mesh_skinned(&self, scene: &Scene, id: MeshId) -> bool {
+        scene.meshes.get(id).is_some_and(|m| m.skin.is_some())
+    }
+
+    /// Put the mesh in `bones`' pose (the transforms of `omsi_sim::human::skin`, in the
+    /// mesh's frame): its vertices are written on the GPU at the next picture. False when
+    /// the mesh is not skinned that way.
+    pub fn pose_skinned_mesh(
+        &self,
+        scene: &mut Scene,
+        id: MeshId,
+        bones: &[glam::Affine3A],
+    ) -> bool {
+        let Some(m) = scene.meshes.get_mut(id) else {
+            return false;
+        };
+        let Some(skin) = m.skin.as_ref() else {
+            return false;
+        };
+        if bones.is_empty() || bones.len() > SKIN_BONES {
+            return false;
+        }
+        let palette: Vec<[[f32; 4]; 4]> = bones
+            .iter()
+            .map(|b| {
+                glam::Mat4::from_cols(
+                    b.matrix3.x_axis.extend(0.0),
+                    b.matrix3.y_axis.extend(0.0),
+                    b.matrix3.z_axis.extend(0.0),
+                    b.translation.extend(1.0),
+                )
+                .to_cols_array_2d()
+            })
+            .collect();
+        self.queue
+            .write_buffer(&skin.bones, 0, bytemuck::cast_slice(&palette));
+        // the bound of the pose, from the rest sphere (see `posed_bounds`)
+        if skin.rest_radius > 0.0 {
+            let (centre, r) = posed_bounds(skin.rest_center, skin.rest_radius, bones);
+            m.bounds_center = centre;
+            m.bounds_radius = r;
+        }
+        m.pose = m.pose.wrapping_add(1);
+        let had_depth_planes = m.depth_normals.iter().any(|n| *n != Vec3::ZERO);
+        m.depth_normals.clear();
+        if skin.rest_radius > 0.0 {
+            Self::mesh_bounds_changed(scene, id);
+        }
+        if had_depth_planes && !scene.dirty {
+            for instance in 0..scene.uploaded_instances {
+                if scene.instances[instance].mesh == id {
+                    Self::mark_changed(scene, instance);
+                }
+            }
+        }
+        self.pending_skin.borrow_mut().push(id);
+        true
+    }
+
+    /// Dispatch the skinning of every mesh posed this frame, into `encoder` (before the
+    /// passes that draw them).
+    fn encode_pending_skins(&self, scene: &Scene, encoder: &mut wgpu::CommandEncoder) {
+        let pending = std::mem::take(&mut *self.pending_skin.borrow_mut());
         if pending.is_empty() || no_device(&self.device) {
             return;
         }
         if let Some(rt) = self.rt.as_ref() {
-            rt.meshes_changed(pending.iter().map(|(id, _)| *id));
+            rt.meshes_changed(pending.iter().copied());
         }
-        for (id, b) in &pending {
-            let Some(m) = scene.meshes.get(*id) else {
+        let pipelines = self.skin_pipelines();
+        let mut pass = encoder.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("skin"),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&pipelines.pipeline);
+        for id in pending {
+            let Some(m) = scene.meshes.get(id) else {
                 continue;
             };
-            let len = (b.len() as u64) / 4 * 4;
-            if len == 0 || m.vertex_bytes < len {
+            let Some(skin) = m.skin.as_ref() else {
                 continue;
-            }
-            self.queue
-                .write_buffer(&m.vertex_buf, m.vertex_offset, &b[..len as usize]);
+            };
+            pass.set_bind_group(0, &skin.bind_group, &[]);
+            pass.dispatch_workgroups(skin.vertices.div_ceil(64), 1, 1);
         }
     }
 
