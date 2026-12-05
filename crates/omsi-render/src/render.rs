@@ -1422,6 +1422,9 @@ pub(crate) struct ToneMapping {
     pub(crate) adapt_views: [wgpu::TextureView; 2],
     pub(crate) adapt_bg: [wgpu::BindGroup; 2],
     pub(crate) adapt_front: usize,
+    /// The tone map's table (`fs_tone_lut`) and its bind group, group 1 of the tone map.
+    pub(crate) lut_view: wgpu::TextureView,
+    pub(crate) lut_bg: wgpu::BindGroup,
     /// OMSI_DEBUG_EXPOSURE: the adapted metering read back now and then, and logged.
     pub(crate) exposure_log: Option<ExposureLog>,
     pub(crate) lamp_sight: Option<LampSight>,

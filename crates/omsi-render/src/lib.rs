@@ -113,6 +113,8 @@ struct PostPipelines {
     /// Straight into the target, or gamma-encoded for FXAA.
     tonemap: wgpu::RenderPipeline,
     tonemap_encoded: wgpu::RenderPipeline,
+    /// The tone map's table of colours for this frame's grade and exposure.
+    tone_lut: wgpu::RenderPipeline,
     fxaa: wgpu::RenderPipeline,
     /// The picture as absolute radiance at half size, for the next frame's bounced light.
     history: wgpu::RenderPipeline,

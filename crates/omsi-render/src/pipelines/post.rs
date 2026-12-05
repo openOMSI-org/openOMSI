@@ -11,7 +11,14 @@ pub(crate) struct Post {
     pub meter_view: wgpu::TextureView,
     pub adapt_views: [wgpu::TextureView; 2],
     pub adapt_bg: [wgpu::BindGroup; 2],
+    pub lut_view: wgpu::TextureView,
+    pub lut_bg: wgpu::BindGroup,
 }
+
+/// post.wgsl `LUT_N`, `LUT_COLS` and `LUT_ROWS`: the tone map's table, its slices in a grid
+/// (2304 texels in a row passed the 2048 some devices allow).
+const TONE_LUT_N: u32 = 48;
+const TONE_LUT_GRID: (u32, u32) = (8, 6);
 
 pub(crate) fn build(
     device: &wgpu::Device,
@@ -64,14 +71,59 @@ pub(crate) fn build(
         )
         .create(device)
     };
+    // (the tone map reads its table, `fs_tone_lut`'s, as group 1)
+    let lut_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("tone lut"),
+        entries: &[float_texture_entry(0)],
+    });
+    let tonemap_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("tone map"),
+        bind_group_layouts: &[Some(&post_layout), Some(&lut_layout)],
+        immediate_size: 0,
+    });
+    let tonemap_pipeline = |entry: &str, format: wgpu::TextureFormat| {
+        no_vertex_pipeline(
+            entry,
+            &tonemap_pl,
+            &post_shader,
+            entry,
+            &[target(format, None)],
+        )
+        .create(device)
+    };
+    let lut_view = device
+        .tracked_texture(&wgpu::TextureDescriptor {
+            label: Some("tone lut"),
+            size: wgpu::Extent3d {
+                width: TONE_LUT_N * TONE_LUT_GRID.0,
+                height: TONE_LUT_N * TONE_LUT_GRID.1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba16Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        })
+        .create_view(&Default::default());
+    let lut_bg = device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("tone lut"),
+        layout: &lut_layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::TextureView(&lut_view),
+        }],
+    });
     let post = PostPipelines {
         down_first: post_pipeline("fs_down_first", hdr_format),
         down: post_pipeline("fs_down", hdr_format),
         up: post_pipeline("fs_up", hdr_format),
         meter: post_pipeline("fs_meter", hdr_format),
         adapt: post_pipeline("fs_adapt", hdr_format),
-        tonemap: post_pipeline("fs_tonemap", format),
-        tonemap_encoded: post_pipeline("fs_tonemap_encoded", wgpu::TextureFormat::Rgba8Unorm),
+        tonemap: tonemap_pipeline("fs_tonemap", format),
+        tonemap_encoded: tonemap_pipeline("fs_tonemap_encoded", wgpu::TextureFormat::Rgba8Unorm),
+        tone_lut: post_pipeline("fs_tone_lut", wgpu::TextureFormat::Rgba16Float),
         fxaa: post_pipeline("fs_fxaa", format),
         history: post_pipeline("fs_history", wgpu::TextureFormat::Rgba16Float),
     };
@@ -139,5 +191,7 @@ pub(crate) fn build(
         meter_view,
         adapt_views,
         adapt_bg,
+        lut_view,
+        lut_bg,
     }
 }

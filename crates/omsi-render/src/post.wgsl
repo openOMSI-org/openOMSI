@@ -467,12 +467,58 @@ fn misted(uv: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
     return mix(c, sum / w, 0.5 * fog);
 }
 
-fn display_dither(seed: u32) -> f32 {
+fn display_hash(seed: u32) -> u32 {
     var bits = seed;
     bits = (bits ^ (bits >> 16u)) * 0x7feb352du;
     bits = (bits ^ (bits >> 15u)) * 0x846ca68bu;
-    bits ^= bits >> 16u;
-    return f32(bits >> 8u) / 16777216.0;
+    return bits ^ (bits >> 16u);
+}
+
+// The tone map's grade as a lookup table, drawn each frame by `fs_tone_lut`: everything
+// `graded` does to a pixel's colour (night vision, grade, exposure, curve, display grade)
+// depends on that colour alone, so it is drawn once for a grid of colours spaced in log2
+// and looked up per pixel: LUT_N slices of blue, LUT_COLS to a row.
+@group(1) @binding(0) var t_lut: texture_2d<f32>;
+const LUT_N: f32 = 48.0;
+const LUT_COLS: f32 = 8.0;
+const LUT_ROWS: f32 = 6.0;
+const LUT_LO: f32 = -14.0;
+const LUT_SPAN: f32 = 22.0;
+
+fn exposure_ev() -> f32 {
+    let metered = textureLoad(t_adapt, vec2<i32>(0, 0), 0).r;
+    let gap = p.b.z - metered;
+    return clamp(gap * select(p.c.x, p.e.x, gap > 0.0), -p.a.y, p.a.z) + p.b.w;
+}
+
+fn tone_of(x: vec3<f32>, ev: f32) -> vec3<f32> {
+    var c = x;
+    if (p.c.y > 0.0) {
+        c = night_vision(c, p.c.y, p.c.z);
+    }
+    c = tone_curve(grade_scene(c) * exp2(ev), max(p.d.w, 0.5));
+    return grade_display(to_srgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))));
+}
+
+@fragment
+fn fs_tone_lut(in: VsOut) -> @location(0) vec4<f32> {
+    let px = floor(in.clip.xy);
+    let tile = floor(px / LUT_N);
+    let rg = px - tile * LUT_N;
+    let u = vec3<f32>(rg, tile.y * LUT_COLS + tile.x) / (LUT_N - 1.0);
+    return vec4<f32>(tone_of(exp2(LUT_LO + u * LUT_SPAN), exposure_ev()), 1.0);
+}
+
+fn lut_at(rg: vec2<f32>, b: f32) -> vec3<f32> {
+    let tile = vec2<f32>(b - LUT_COLS * floor(b / LUT_COLS), floor(b / LUT_COLS));
+    let uv = (tile * LUT_N + rg + vec2<f32>(0.5)) / (vec2<f32>(LUT_COLS, LUT_ROWS) * LUT_N);
+    return textureSampleLevel(t_lut, s_lin, uv, 0.0).rgb;
+}
+
+fn lut_tone(x: vec3<f32>) -> vec3<f32> {
+    let u = clamp((log2(max(x, vec3<f32>(1e-30))) - LUT_LO) / LUT_SPAN, vec3<f32>(0.0), vec3<f32>(1.0)) * (LUT_N - 1.0);
+    let b0 = floor(u.b);
+    return mix(lut_at(u.rg, b0), lut_at(u.rg, min(b0 + 1.0, LUT_N - 1.0)), u.b - b0);
 }
 
 // The tone-mapped picture, encoded for the display (gamma), dithered.
@@ -480,30 +526,27 @@ fn graded(in: VsOut) -> vec3<f32> {
     let hdr = misted(in.uv, clean(textureSampleLevel(t_src, s_lin, in.uv, 0.0).rgb));
     let glow = clean(textureSampleLevel(t_base, s_lin, in.uv, 0.0).rgb);
     // the eye's scattered light of what is brighter than the screen, added
-    var c = hdr + glow * p.a.x;
-    let metered = textureLoad(t_adapt, vec2<i32>(0, 0), 0).r;
-    let gap = p.b.z - metered;
-    let ev = clamp(gap * select(p.c.x, p.e.x, gap > 0.0), -p.a.y, p.a.z) + p.b.w;
-    c = max(c, vec3<f32>(0.0));
-    if (p.c.y > 0.0) {
-        c = night_vision(c, p.c.y, p.c.z);
-    }
-    c = grade_scene(c);
+    var c = max(hdr + glow * p.a.x, vec3<f32>(0.0));
+    var e: vec3<f32>;
     if (p.d.x > 0.5) {
-        c = filmic_grade(c * exp2(ev));
+        if (p.c.y > 0.0) {
+            c = night_vision(c, p.c.y, p.c.z);
+        }
+        c = filmic_grade(grade_scene(c) * exp2(exposure_ev()));
         // the lens: the corners a little darker
         let q = in.uv * 2.0 - vec2<f32>(1.0);
         c = c * (1.0 - p.d.y * pow(clamp(dot(q, q) * 0.5, 0.0, 1.0), 1.6));
+        e = grade_display(to_srgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))));
     } else {
-        c = tone_curve(c * exp2(ev), max(p.d.w, 0.5));
+        e = lut_tone(c);
     }
-    var e = grade_display(to_srgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))));
     // triangular dither of one code value: no bands in the sky's gradient
     // Hash integer pixels so the dither has no repeating diagonal lattice.
     let pixel = vec2<u32>(in.clip.xy);
-    let seed = pixel.x * 0x8da6b343u ^ pixel.y * 0xd8163841u;
-    let n1 = display_dither(seed);
-    let n2 = display_dither(seed ^ 0x9e3779b9u);
+    // (one hash, its halves the two uniform draws)
+    let bits = display_hash(pixel.x * 0x8da6b343u ^ pixel.y * 0xd8163841u);
+    let n1 = f32(bits & 0xffffu) / 65536.0;
+    let n2 = f32(bits >> 16u) / 65536.0;
     e = e + vec3<f32>((n1 + n2 - 1.0) / 255.0);
     return e;
 }
