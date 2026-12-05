@@ -430,6 +430,22 @@ impl Renderer {
         } else {
             options
         };
+        // Rebuilding pipelines cannot add features to an already opened device.
+        let options = if options.ray_tracing
+            && !self
+                .device
+                .features()
+                .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
+        {
+            log::warn!("ray tracing requires a device opened with ray queries; restart to enable it");
+            RenderOptions {
+                ray_tracing: false,
+                rt_gi: false,
+                ..options
+            }
+        } else {
+            options
+        };
         if options == self.options {
             return false;
         }
