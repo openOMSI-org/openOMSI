@@ -588,31 +588,34 @@ async function mobileContinuePrimary() {
 export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
   const report = {};
   const clock = S.settings?.time_format;
-  for (const theme of themes) for (const time_format of theme === themes[0] ? ['24h', '12h'] : ['24h']) for (const layout of layouts) {
-    localStorage.setItem('theme', theme);
-    remember('launcher_layout', layout);
-    applyTheme();
-    set({ page: 'profile' });
-    await settle(100);
-    set({ page: 'drive' });
-    await settle(100);
-    set({ settings: { ...S.settings, time_format } });
-    await settle(800);
-    const where = `${innerWidth}x${innerHeight} ${theme}${time_format === '12h' ? ' 12-hour' : ''} ${layout}`;
-    const out = [];
-    if (check.includes('options') && theme === themes[0] && time_format === '24h') out.push(...(await options(where)));
-    if (check.includes('use')) {
-      const steps = [...document.querySelectorAll('.page-drive .drive-step')];
-      for (const step of steps.length ? steps : [null]) {
-        step?.click();
-        await settle(500);
-        const w = step ? `${where} (${label(step).replace(/^\d/, '')})` : where;
-        out.push(...scan(w), ...(await exercise(w)));
+  try {
+    for (const theme of themes) for (const time_format of theme === themes[0] ? ['24h', '12h'] : ['24h']) for (const layout of layouts) {
+      localStorage.setItem('theme', theme);
+      remember('launcher_layout', layout);
+      applyTheme();
+      set({ page: 'profile' });
+      await settle(100);
+      set({ page: 'drive' });
+      await settle(100);
+      set({ settings: { ...S.settings, time_format } });
+      await settle(800);
+      const where = `${innerWidth}x${innerHeight} ${theme}${time_format === '12h' ? ' 12-hour' : ''} ${layout}`;
+      const out = [];
+      if (check.includes('options') && theme === themes[0] && time_format === '24h') out.push(...(await options(where)));
+      if (check.includes('use')) {
+        const steps = [...document.querySelectorAll('.page-drive .drive-step')];
+        for (const step of steps.length ? steps : [null]) {
+          step?.click();
+          await settle(500);
+          const w = step ? `${where} (${label(step).replace(/^\d/, '')})` : where;
+          out.push(...scan(w), ...(await exercise(w)));
+        }
       }
+      report[where] = [...new Set(out)];
     }
-    report[where] = [...new Set(out)];
+  } finally {
+    set({ settings: { ...S.settings, time_format: clock } });
   }
-  set({ settings: { ...S.settings, time_format: clock } });
   report['duplicate tour numbers'] = await duplicateTourNumbers();
   report['duty date'] = await dateOutsideTheMapsYears();
   report['transport modes'] = transportModes();
