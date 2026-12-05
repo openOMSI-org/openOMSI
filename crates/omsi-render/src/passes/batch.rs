@@ -321,7 +321,10 @@ fn blended_items(
             let kind = if mat.alpha != AlphaMode::Blend && !mat.no_z_check {
                 // (a model drawn in order: its opaque and cut-out slots too)
                 kind_of(mat.alpha)
-            } else if (mat.no_z_write && !mat.writes_depth) || mat.no_z_check || surface_no_write {
+            } else if (mat.no_z_write && !mat.writes_depth)
+                || mat.no_z_check
+                || surface_no_write
+            {
                 PIPE_BLEND_NO_WRITE
             } else {
                 PIPE_BLEND
@@ -1239,7 +1242,8 @@ mod tests {
             renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![body]);
         let visible = [(first, 1.0, false), (later, 1.0, false)];
         let bands = super::order::DepthBands::new(&scene, &visible);
-        let (_, _, _, _, masked) = super::prepass_items(None, &scene, &visible, false, 1e9, &bands);
+        let (_, _, _, _, masked) =
+            super::prepass_items(None, &scene, &visible, false, 1e9, &bands);
         assert!(masked.is_none());
         for i in [first, later] {
             renderer.set_ordered(&mut scene, i, true);
