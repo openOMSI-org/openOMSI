@@ -38,6 +38,9 @@ pub(crate) const ENHANCED: &str = concat!(
     include_str!("shaders/enhanced/07_glass.wgsl"),
 );
 
+/// The compute pass that skins a human's mesh on the GPU (`render`).
+pub(crate) const SKIN: &str = include_str!("shaders/skin.wgsl");
+
 const SCENE_PARTS: [&str; 9] = [
     "shaders/scene/01_camera.wgsl",
     "shaders/scene/02_bindings.wgsl",
@@ -141,6 +144,18 @@ pub(crate) fn fsr1_raw_input(format: wgpu::TextureFormat) -> bool {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn skin_shader_parses_and_validates() {
+        let module =
+            naga::front::wgsl::parse_str(super::SKIN).expect("the skinning WGSL must parse");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("the skinning WGSL must validate");
+    }
+
     #[test]
     fn fsr1_shader_parses_and_validates() {
         // No GPU or OMSI installation required. Run even though FSR is off by default.
