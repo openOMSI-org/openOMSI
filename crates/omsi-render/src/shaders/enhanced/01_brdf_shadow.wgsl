@@ -53,7 +53,9 @@ fn wet_albedo(a: vec3<f32>) -> vec3<f32> {
 }
 
 fn f_schlick(f0: vec3<f32>, c: f32) -> vec3<f32> {
-    let f = pow(1.0 - clamp(c, 0.0, 1.0), 5.0);
+    let x = 1.0 - clamp(c, 0.0, 1.0);
+    let x2 = x * x;
+    let f = x2 * x2 * x;
     return f0 + (vec3<f32>(1.0) - f0) * f;
 }
 
@@ -63,7 +65,7 @@ fn dfg_ab(rough: f32, nv: f32) -> vec2<f32> {
     let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
     let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
     let r = c0 * rough + c1;
-    let a004 = min(r.x * r.x, pow(2.0, -9.28 * nv)) * r.x + r.y;
+    let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
     return vec2<f32>(-1.04, 1.04) * a004 + r.zw;
 }
 
