@@ -717,35 +717,41 @@ impl Renderer {
                     g.pos[3] = -marks;
                 }
             }
+            // Keep the same cell coverage and light ranking, but prepare the
+            // light's invariant data once, and the Y distance once per row.
+            let radius2 = l.radius * l.radius;
+            let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
+                let cy = (origin[1] + (y as f32 + 0.5) * LIGHT_CELL - p.y).abs()
+                    - LIGHT_CELL * 0.5;
+                let dy2 = cy.max(0.0).powi(2);
+                if dy2 >= radius2 && !squares {
+                    continue;
+                }
                 for x in (x0.max(0.0) as usize)..=(x1.min(side as f32 - 1.0) as usize) {
-                    let cell = y * side + x;
-                    let n = counts[cell] as usize;
                     // (its light at the cell's middle, or at its nearest point when the
                     // light stands in the cell)
                     let cx = (origin[0] + (x as f32 + 0.5) * LIGHT_CELL - p.x)
                         .abs()
                         .max(0.0)
                         - LIGHT_CELL * 0.5;
-                    let cy = (origin[1] + (y as f32 + 0.5) * LIGHT_CELL - p.y)
-                        .abs()
-                        .max(0.0)
-                        - LIGHT_CELL * 0.5;
-                    let d2 = cx.max(0.0).powi(2) + cy.max(0.0).powi(2);
-                    if d2 >= l.radius * l.radius && !squares {
+                    let d2 = cx.max(0.0).powi(2) + dy2;
+                    if d2 >= radius2 && !squares {
                         continue;
                     }
+                    let cell = y * side + x;
+                    let n = counts[cell] as usize;
                     // (a spot - a headlight - counts as strong: it is the player's or a car's
                     // own light, which Omsi.exe gives a light of its own; past half the cell,
                     // a junction full of traffic would leave its street lamps out)
                     let base = cell * LIGHT_CELL_CAP;
                     // A vehicle's light keeps its place ahead of the map's lamps: they cannot
                     // push it past the point where the classic shader stops for a road.
-                    let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
                     let s = if spot
                         && strength[base..base + n]
                             .iter()
                             .filter(|&&x| x == f32::MAX)
+                            .take(cap / 2)
                             .count()
                             < cap / 2
                     {
