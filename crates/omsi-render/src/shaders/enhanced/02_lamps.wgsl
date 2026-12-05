@@ -288,9 +288,14 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     if (x < 0 || y < 0 || x >= i32(side) || y >= i32(side)) {
         return sum;
     }
+    let seen = select((1.0 - clamp(n.z, -1.0, 1.0)) * 0.5, 0.5, thin);
+    let bounce_needed = reflect_ground || (map_lighting && camera.clouds.w < 2.5 && seen > 0.0);
     let a = max(sf.rough * sf.rough, 0.02);
     let a_film = max(film.y * film.y, 0.02);
     let nv = max(dot(n, v), 1e-4);
+    let a2 = a * a;
+    let view_root = smith_view(nv, a2);
+    let diffuse = sf.albedo / PI * sf.kd;
     let base = (u32(y) * side + u32(x)) * CELL_CAP;
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
@@ -310,6 +315,12 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         }
         let dist = sqrt(dist2);
         let ld = d / max(dist, 1e-3);
+        let nl = dot(n, ld);
+        let direct_needed = map_lighting && (thin || nl > 0.0);
+        let ground_needed = bounce_needed && ld.z > 0.0;
+        if (!direct_needed && !ground_needed) {
+            continue;
+        }
         // inverse-square beyond the core with a soft knee at it, not flat within it; windowed to zero at
         // the range so the grid cut-off does not show
         var core = l.extra.y;
@@ -344,11 +355,12 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             continue;
         }
         var irr = l.color.rgb * tint * l.color.w * enh.lights.y * e;
-        let nl = dot(n, ld);
-        ground_e = ground_e + irr * max(ld.z, 0.0);
+        if (ground_needed) {
+            ground_e = ground_e + irr * ld.z;
+        }
         // Ground bounce is unshadowed. A lamp behind an ordinary surface contributes
         // no direct light, so it must not sample its shadow map before being rejected.
-        if (!map_lighting || (!thin && nl <= 0.0)) {
+        if (!direct_needed) {
             continue;
         }
         // the lamps' own shadow maps (the few lighting the view most, see `lamp_shadow_at`)
@@ -367,7 +379,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             let h = normalize(ld + v);
             let nh = max(dot(n, h), 0.0);
             let fr = f_schlick(sf.f0, dot(v, h));
-            spec = d_ggx(nh, a) * v_smith(nv, nl, a) * fr;
+            spec = d_ggx(nh, a) * v_smith_prepared(nv, nl, a2, view_root) * fr;
             if (film.x > 0.0) {
                 // The road beam has a finite emitting area. Broaden its wet-road
                 // highlight so a point-source peak cannot wash out the asphalt.
@@ -376,7 +388,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             }
             spec = spec * sf.comp;
         }
-        sum = sum + irr * nl * (sf.albedo / PI * sf.kd + spec);
+        sum = sum + irr * nl * (diffuse + spec);
     }
     // What the lit ground throws back up: a diffuse reflector of the street's albedo (asphalt
     // and paving about 0.18, under water darker, fresh snow 0.75), seen by a surface over the
@@ -385,7 +397,6 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     // a facade or a bus's flank beside a lit street stood black.
     let snow = clamp(enh.weather.y, 0.0, 1.0);
     let rho = mix(0.18, 0.75, snow) * mix(1.0, 0.6, clamp(enh.weather.x, 0.0, 1.0) * (1.0 - snow));
-    let seen = select((1.0 - clamp(n.z, -1.0, 1.0)) * 0.5, 0.5, thin);
     // (the traced global illumination, `rt_gi`, brings this light back itself: the lamps
     // light its rays' hits on the ground)
     if (map_lighting && camera.clouds.w < 2.5) {

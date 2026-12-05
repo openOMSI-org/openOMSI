@@ -38,11 +38,19 @@ fn d_beckmann(nh: f32, a: f32) -> f32 {
 }
 
 // Height-correlated Smith visibility (G / (4 n.l n.v)).
-fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
-    let a2 = a * a;
-    let gv = nl * sqrt(nv * nv * (1.0 - a2) + a2);
+fn smith_view(nv: f32, a2: f32) -> f32 {
+    return sqrt(nv * nv * (1.0 - a2) + a2);
+}
+
+fn v_smith_prepared(nv: f32, nl: f32, a2: f32, view_root: f32) -> f32 {
+    let gv = nl * view_root;
     let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
     return 0.5 / max(gv + gl, 1e-5);
+}
+
+fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
+    let a2 = a * a;
+    return v_smith_prepared(nv, nl, a2, smith_view(nv, a2));
 }
 
 // A diffuse surface's albedo under a film of water (n = 1.33; Lekner and Dorf 1988): the
@@ -53,7 +61,9 @@ fn wet_albedo(a: vec3<f32>) -> vec3<f32> {
 }
 
 fn f_schlick(f0: vec3<f32>, c: f32) -> vec3<f32> {
-    let f = pow(1.0 - clamp(c, 0.0, 1.0), 5.0);
+    let x = 1.0 - clamp(c, 0.0, 1.0);
+    let x2 = x * x;
+    let f = x2 * x2 * x;
     return f0 + (vec3<f32>(1.0) - f0) * f;
 }
 
@@ -63,7 +73,7 @@ fn dfg_ab(rough: f32, nv: f32) -> vec2<f32> {
     let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
     let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
     let r = c0 * rough + c1;
-    let a004 = min(r.x * r.x, pow(2.0, -9.28 * nv)) * r.x + r.y;
+    let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
     return vec2<f32>(-1.04, 1.04) * a004 + r.zw;
 }
 

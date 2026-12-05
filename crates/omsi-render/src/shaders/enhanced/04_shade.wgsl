@@ -28,9 +28,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     var trans_alpha = 1.0;
     if (material.params.z > 0.5 && material.params.w > 0.5) {
-        trans_alpha = sample_transmap(buv).a;
         if (led && enh.led.y < msk_lod) {
             trans_alpha = textureSampleLevel(t_trans, s_diffuse, buv, enh.led.y).a;
+        } else {
+            trans_alpha = sample_transmap(buv).a;
         }
     }
     // Empty paint also needs no tiled diffuse or detail samples. Its brush mask
@@ -62,18 +63,18 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if (from_ground) {
         tex = vec4<f32>(textureLoad(t_ao, vec2<i32>(in.clip.xy), 0).rgb, 1.0);
     } else {
-        tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
-        if (is_snow_pane()) {
-            tex = glass_snow(in, film_water);
-        }
         if (led_pic) {
             tex = diffuse_border(textureSampleLevel(t_diffuse, s_diffuse, duv, enh.led.y), duv);
+        } else if (is_snow_pane()) {
+            tex = glass_snow(in, film_water);
+        } else {
+            tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
         }
     }
     // The terrain's bump is generated from this sample before the detail multiply; reusing it
     // keeps the option to two extra diffuse reads instead of three.
     var base_relief = 0.0;
-    if (terrain && camera.ground.x > 0.5 && !from_ground && !TERRAIN_PAINT && material.bump.y < 0.5 && pbr_normal_flag() <= 0.5) {
+    if (terrain && camera.ground.x > 0.5 && !from_ground && !TERRAIN_PAINT && material.bump.y < 0.5 && !(RICH && pbr_normal_flag() > 0.5)) {
         base_relief = relief_luma(tex.rgb);
     }
     let diffuse_a = tex.a;
@@ -650,8 +651,13 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // --- the sun
     let s = camera.sun_dir.xyz;
     let nl = dot(n, s);
+    let beam = sun_beam_share();
+    var cloud = 1.0;
+    if (enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999)) {
+        cloud = cloud_shadow_ratio(in.world);
+    }
     var direct = vec3<f32>(0.0);
-    if (enh.lights.w > 0.0 && max(enh.sun.r, enh.sun.g) > 1e-5) {
+    if (enh.lights.w > 0.0 && max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) {
         var shadow = 0.0;
         // (Enhanced+ without a traced shadow for the surface: the far map's as well, below -
         // one call of it for both cases: two, each inlined, made the scene shader too big for
@@ -678,7 +684,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             shadow = shadow * sun_shadow_far(in.world, n);
         }
         // (only the beam casts the shadow: what the clouds scatter of it is the sky's, below)
-        let e_sun = enh.sun.rgb * (shadow * cloud_shadow_ratio(in.world) * sun_beam_share());
+        let e_sun = enh.sun.rgb * (shadow * cloud * beam);
         if (thin) {
             // foliage: a crown of leaves facing every way, whose normals OMSI points up
             // only to light it evenly - lit by the sun from any side (the shadow map
@@ -768,9 +774,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let cab_e = vec3<f32>(dot(avg_e, vec3<f32>(0.2126, 0.7152, 0.0722))) * vec3<f32>(1.0, 0.98, 0.95);
     // (the sun the clouds scatter: shadowless, a light of the sky's kind)
     var sky_e = sh_irradiance(n);
-    let beam = sun_beam_share();
     if (beam < 0.999 && enh.lights.w > 0.0) {
-        sky_e = sky_e + sun_scattered(n, enh.sun.rgb * cloud_shadow_ratio(in.world) * (1.0 - beam));
+        sky_e = sky_e + sun_scattered(n, enh.sun.rgb * cloud * (1.0 - beam));
     }
     var e_amb = mix(sky_e, cab_e * CAB_AMBIENT, 0.6 * in_cab) * ao_bounce(ao, ambient_albedo)
         + flash_irradiance(n) * ao * (1.0 - 0.7 * in_cab);
@@ -886,7 +891,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         env = env * mix(vec3<f32>(1.0), ratio, band * mix(0.25, 1.0, sharpness) * outside_env * clear_air * enh.debug.z);
     }
     // what the SSAO darkens, it also keeps reflections out of
-    let spec_occ = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
+    var spec_occ = 1.0;
+    if (ao < 1.0) {
+        spec_occ = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
+    }
     // (a PBR set's roughness or metalness map says how it reflects: the probe, as for an envmap)
     let pbr_reflects = RICH && pbr_reflective() && !terrain;
     // (a wet road mirrors the sky probe as well; and what reflects nothing keeps the light
