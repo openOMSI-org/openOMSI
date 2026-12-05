@@ -105,6 +105,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
         "tyre_dust" => s.tyre_dust,
+        "notes_tickets_right" => s.notes_tickets_right,
         "window_frost" => s.window_frost,
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
@@ -125,6 +126,10 @@ pub(super) fn toggle_set_more(
         "tyre_dust" => {
             app.settings.tyre_dust = on;
             Some(("tyre_dust", bit))
+        }
+        "notes_tickets_right" => {
+            app.settings.notes_tickets_right = on;
+            Some(("notes_tickets_right", bit))
         }
         "window_frost" => {
             app.settings.window_frost = on;
