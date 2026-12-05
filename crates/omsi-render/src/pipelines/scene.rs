@@ -234,8 +234,7 @@ impl SceneBase {
 
     /// Whether the pipeline at `index` is compiled with its own shader: the one with the PBR
     /// code and the road dirt always; those without the PBR code (see `pipe_code`), with and
-    /// without the road dirt, only where `plain` (the entry point shades with 09_vanilla.wgsl
-    /// alone) and the kind shades (not the depth-only surface kind). The other slots share
+    /// without the road dirt, only where `plain` (the entry point supports material specialization) and the kind shades (not the depth-only surface kind). The other slots share
     /// their `twin_of`.
     pub(crate) fn compiled_at(index: usize, plain: bool) -> bool {
         let pipe = index as u8;

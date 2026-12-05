@@ -100,7 +100,10 @@ fn take(made: &mut impl Iterator<Item = Made>, plain: bool, msaa: u32) -> PassPi
 
 impl PassShaders<'_> {
     fn plain(&self) -> bool {
-        matches!(self.scene, "fs_main" | "fs_vanilla_reflections")
+        matches!(
+            self.scene,
+            "fs_main" | "fs_vanilla_reflections" | "fs_enhanced" | "fs_enhanced_color"
+        )
     }
 }
 
@@ -190,7 +193,7 @@ impl PassKit<'_> {
         );
         take(
             &mut compile_all(self.device, jobs).into_iter(),
-            false,
+            true,
             self.msaa,
         )
     }
@@ -260,7 +263,7 @@ impl PassKit<'_> {
         let mut made = compile_all(self.device, jobs).into_iter();
         let pass = take(&mut made, true, self.msaa);
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = enhanced.then(|| take(&mut made, false, self.msaa));
+        let hdr_pass = enhanced.then(|| take(&mut made, true, self.msaa));
         let hdr_eye_pass = None;
         let reflection_pass = reflections.then(|| take(&mut made, true, self.msaa));
         Passes {
