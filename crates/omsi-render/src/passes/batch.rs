@@ -150,6 +150,8 @@ fn prepass_items(
             && !inst.surface
             && !inst.presurface
             && z - Renderer::bounding_sphere(scene, inst).1 > reach;
+        let phase = effective_render_phase(inst);
+        let surface_phase = world_surface_phase(phase);
         let mut cut = inst.ordered
             && first_panes
                 .get(&origin_key(inst.origin))
@@ -170,13 +172,11 @@ fn prepass_items(
             // (0.2.46 left the whole model out: a bus with its glass listed early lost its
             // body from the depth that the ambient occlusion and the sun's glare read - no
             // contact shadow under it, the glare and the passengers through its roof.)
-            if inst.ordered && blend_writes_depth(mat) {
+            let writes_depth = blend_writes_depth(mat);
+            if inst.ordered && writes_depth {
                 cut = true;
             }
-            if any_ordered
-                && blend_writes_depth(mat)
-                && !(world_surface_phase(effective_render_phase(inst)) && !inst.presurface)
-            {
+            if any_ordered && writes_depth && (!surface_phase || inst.presurface) {
                 let biased = instance_depth_bias(inst, mat) as u8;
                 pane_items.push(DrawItem {
                     pipe: cull as u8 + 2 * biased,
@@ -190,7 +190,7 @@ fn prepass_items(
             // Ground blends compose before they may occlude later scenery.
             // The transmap body prepass is for ordinary meshes, not these
             // authored surface layers (including their terrain brush masks).
-            if kind == PIPE_BLEND && world_surface_phase(effective_render_phase(inst)) {
+            if kind == PIPE_BLEND && surface_phase {
                 continue;
             }
             if far && kind < PIPE_BLEND {
@@ -211,7 +211,7 @@ fn prepass_items(
                 // Ground must finish composing before its coverage can occlude later layers.
                 if !cut
                     && deferred
-                    && effective_render_phase(inst) as u8 >= RenderPhase::BeforeNormal as u8
+                    && phase as u8 >= RenderPhase::BeforeNormal as u8
                 {
                     safe_items.push(item);
                 }
@@ -251,7 +251,7 @@ fn prepass_items(
             let (k, out) = (&mut kept, &mut kept_sorted);
             s.spawn(move |_| *out = Some(sort(k)));
             // No opaque draws behind panes: no mask pass or pane draw list is needed.
-            if !cut_items.is_empty() && !pane_items.is_empty() {
+            if !cut_items.is_empty() {
                 let (k, out) = (&mut pane_items, &mut panes_sorted);
                 s.spawn(move |_| *out = Some(sort(k)));
                 let (k, out) = (&mut cut_items, &mut cut_sorted);
@@ -833,24 +833,8 @@ impl Renderer {
         // windows). Every blended mesh of the object is a candidate; the closest one's
         // distance, less its own bounding radius, stands for the whole object.
         //
-        // Scope, checked systematically while chasing a report of a car showing through
-        // a stopped bus's body from outside (never reproduced, before or after this
-        // commit): this order only ever decides how mutually-*blended* draws composite
-        // where they overlap on screen (a car's own window glass in front of a bus's
-        // window + interior, say) - it cannot be why an opaque wall would fail to hide
-        // something behind it. Every pipeline the main pass uses, opaque or blended,
-        // keeps depth *testing* on (`GreaterEqual`, see the pipeline table above); only
-        // depth *writing* differs. Opaque batches are always recorded before blended ones
-        // in the same pass (`main_draws[0]` first), so by the time any blended draw runs,
-        // the depth buffer already holds every opaque surface in front of it, blend order
-        // or not. Dumping the EN92's and the O530 Facelift's per-material alpha mode
-        // (`OMSI_ONLY_MESH`) found every body panel `AlphaMode::Opaque`, as OMSI requires
-        // (diffuse alpha is a reflection mask, not transparency, unless `[matl_alpha]` 1
-        // or 2 says otherwise); an A/B render (this commit vs its parent, same seed, a
-        // parked car centred behind a stopped EN92's midsection) came back pixel-identical
-        // at the car/bus silhouette - the only measured difference was in the bus's own
-        // overlapping window/dirt/interior layers, which is exactly this sort's stated
-        // job. If the reported artefact is real, its cause is still open and elsewhere.
+        // Only mutually blended draws change composition order here. Opaque depth
+        // remains authoritative; the EN92/O530 silhouette A/B was pixel-identical.
         let near_by_origin = if self.blend_by_origin {
             HashMap::new()
         } else {
