@@ -271,6 +271,7 @@ impl VehicleInstance {
             bank: 0.0,
             animators,
             cab_wheel_rotation: 0,
+            cab_wheel_preview: Default::default(),
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_props: vec![MeshProps::default(); n],
             physics,

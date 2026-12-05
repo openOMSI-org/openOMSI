@@ -291,7 +291,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
 crate::app::stage_ctx!(
     /// The player's bus into the scene: its part of the game.
     PlayerToSceneCx {
-        reads: [view, world, people, ui],
+        reads: [view, world, people, ui, clock],
         writes: [player, gfx, perf]
     }
 );
@@ -310,6 +310,10 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
         tv.update(r, scene, dt, &mut p.vehicle);
     }
     p.panto_fx.update(dt, &mut p.vehicle);
+    let wheel = (!*cx.clock.paused && cx.people.on_foot.is_none())
+        .then(|| p.active_physical_wheel())
+        .flatten();
+    p.vehicle.preview_cab_wheel(wheel, dt);
     let glass = p.sync_transforms(
         r,
         scene,

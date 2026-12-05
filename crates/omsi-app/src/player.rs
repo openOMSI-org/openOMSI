@@ -1323,6 +1323,20 @@ impl Player {
         true
     }
 
+    pub(crate) fn active_physical_wheel(&self) -> Option<(u64, f32)> {
+        if self
+            .plugin_hold
+            .as_ref()
+            .is_some_and(|(hold, _)| hold.steering.is_some())
+        {
+            return None;
+        }
+        self.analog
+            .steering
+            .filter(|s| analog_steers(*s, self.axes.steering))
+            .and(self.analog.physical_wheel)
+    }
+
     pub(crate) fn tick(
         &mut self,
         dt: f32,
@@ -1373,7 +1387,7 @@ impl Player {
             clutch: a.clutch.unwrap_or(self.axes.clutch).max(self.axes.clutch),
             // (a wheel at rest does not hold against the keys)
             steering: match a.steering {
-                Some(s) if s.abs() > 0.02 || self.axes.steering == 0.0 => s,
+                Some(s) if analog_steers(s, self.axes.steering) => s,
                 _ => self.axes.steering,
             },
         };
@@ -1890,3 +1904,7 @@ mod steering_view_tests;
 
 #[cfg(test)]
 mod momentary_trigger_tests;
+
+fn analog_steers(analog: f32, keyboard: f32) -> bool {
+    analog.abs() > 0.02 || keyboard == 0.0
+}

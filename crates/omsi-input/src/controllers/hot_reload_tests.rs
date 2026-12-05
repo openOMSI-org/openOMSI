@@ -332,14 +332,14 @@ fn hot_reload_preserves_axis_flags_button_metadata_and_per_device_ffb() {
 #[test]
 fn hot_reload_mixed_devices_keep_the_selected_steering_kind() {
     let mut out = Analog::default();
-    set_steering(&mut out, 0.75, false);
-    set_steering(&mut out, 0.0, true);
+    set_steering(&mut out, 0.75, false, None);
+    set_steering(&mut out, 0.0, true, None);
     assert_eq!(out.steering, Some(0.75));
     assert!(!out.stick);
-    set_steering(&mut out, -0.9, true);
+    set_steering(&mut out, -0.9, true, None);
     assert_eq!(out.steering, Some(-0.9));
     assert!(out.stick);
-    set_steering(&mut out, -0.9, false);
+    set_steering(&mut out, -0.9, false, None);
     assert!(out.stick); // identical readings keep the original source
 }
 
@@ -443,4 +443,26 @@ fn only_a_connected_force_feedback_wheel_set_up_to_steer_counts_as_the_wheel() {
         }],
         &[connected("Test wheel", false, true)]
     ));
+}
+
+#[test]
+fn explicit_wheel_axis_survives_cfg_round_trip_and_follows_the_steering_winner() {
+    let legacy = "[ctrl]\nWheel\n0\n";
+    assert!(parse_cfg(legacy)[0].wheel_axis.is_none());
+    let configured = parse_cfg(&format!("{legacy}[openOMSI.WheelAxis]\n2\n"));
+    assert_eq!(configured[0].wheel_axis, Some(2));
+    assert_eq!(parse_cfg(&cfg_text(&configured))[0].wheel_axis, Some(2));
+    let mut out = Analog::default();
+    set_steering(&mut out, 0.4, false, Some((1, 0.5)));
+    set_steering(&mut out, 0.3, false, Some((2, 0.9)));
+    assert_eq!(out.physical_wheel, Some((1, 0.5)));
+    set_steering(&mut out, -0.5, false, Some((2, -0.7)));
+    assert_eq!(out.physical_wheel, Some((2, -0.7)));
+    set_steering(&mut out, 0.8, true, None);
+    assert!(out.physical_wheel.is_none());
+    set_steering(&mut out, -0.9, false, Some((1, -0.95)));
+    set_steering(&mut out, 1.0, false, None);
+    assert!(out.physical_wheel.is_none());
+    let mut disconnected = Controllers::with_devices(no_hardware(), configured);
+    assert!(disconnected.poll().physical_wheel.is_none());
 }

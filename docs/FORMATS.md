@@ -848,6 +848,28 @@ door_0
 - OMSI evaluates rotations in its left-handed Direct3D frame. In a right-handed frame
   (x right, y forward, z up) every angle changes sign.
 
+For an openOMSI vehicle, add the standalone line `openomsi_cab_wheel` at column zero
+inside each `[newanim]` rotation that should follow the driver's physical wheel:
+
+```text
+[newanim]
+origin_from_mesh
+anim_rot
+Axle_Steering_0_L
+1450
+openomsi_cab_wheel
+```
+
+Keep the model's existing variable, origin and factor. The marked rotation uses the
+physical wheel's position only when its configured axis supplies steering. It returns
+to the scripted animation when the axis stops steering. The live position maps the full
+input range to the animation's axle-lock span, so use the marker
+on rotations authored with an axle angle in radians. Mark the rim and any separately
+animated parts that turn with it. Leave road wheels and other rotations as they are.
+Live tracking bypasses `delay` and `maxspeed` on these rotations. The extension affects
+rendering of the local player's vehicle. It does not write the script variable or change axle
+physics.
+
 ### Materials
 
 **`[matl] texture index`** starts a material slot. Commands after it change that slot.
@@ -1577,5 +1599,19 @@ as UTF-16 with a byte-order mark.
   mask: 1 the action gets the key's state every frame (throttle, brake, steering), 2 Shift,
   4 Ctrl. openOMSI adds 8 for Alt, which OMSI ignores.
 - `gamectrler.cfg`: `ctrl`, `axis`, `buttons`, `FFScale`.
+- To enable the physical-wheel preview for an explicitly marked model, add a section
+  `[openOMSI.WheelAxis]` to the corresponding `[ctrl]` device record, followed by its
+  zero-based steering axis slot (0–7) on the next line. The slot must already be bound to
+  steering on a non-gamepad device. Use its exact reported device name in the `[ctrl]`
+  record. Identical connected device names are treated as ambiguous. This declaration
+  is optional and does not change the
+  steering curve, dead zone, or force feedback configuration. For example, a device
+  whose first axis is bound to steering uses:
+
+  ```text
+  [openOMSI.WheelAxis]
+  0
+  ```
+
 - `options.cfg`: the `[performance_*]` keys and others. openOMSI imports what it uses; see
   [Launcher and settings](LAUNCHER.md).

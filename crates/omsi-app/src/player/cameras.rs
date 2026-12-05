@@ -482,7 +482,7 @@ pub(crate) fn sync_vehicle_transforms(
             scene,
             *inst,
             vehicle.position,
-            vehicle.mesh_local_transform(i),
+            vehicle.mesh_draw_transform(i),
         );
         let p = &vehicle.mesh_props[i];
         let def = &vehicle.ty.model.meshes[vehicle.ty.meshes[i].def_index];

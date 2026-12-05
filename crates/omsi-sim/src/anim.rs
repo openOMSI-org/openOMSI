@@ -115,13 +115,6 @@ impl MeshAnimator {
                 }
                 st.value = v;
             }
-            let local = match a.kind {
-                Some(AnimKind::Rot) => {
-                    Mat4::from_quat(Quat::from_rotation_x(-st.value.to_radians()))
-                }
-                Some(AnimKind::Trans) => Mat4::from_translation(Vec3::new(st.value, 0.0, 0.0)),
-                None => Mat4::IDENTITY,
-            };
             // The original multiplies its matrices the Direct3D way round (a row vector
             // times the matrix), so a mesh with several [newanim] blocks is transformed by
             // the first one first and the later ones act on the result; written with column
@@ -132,10 +125,19 @@ impl MeshAnimator {
             // rotations they are measured in (both are read in the original's left-handed
             // frame, so both change sign here) - with only one of them flipped the wiper
             // sweeps down into the bonnet instead of across the glass.
-            m = *origin * local * origin.inverse() * m;
+            m = animation_transform(a.kind, *origin, st.value) * m;
         }
         m
     }
+}
+
+pub(super) fn animation_transform(kind: Option<AnimKind>, origin: Mat4, angle: f32) -> Mat4 {
+    let local = match kind {
+        Some(AnimKind::Rot) => Mat4::from_quat(Quat::from_rotation_x(-angle.to_radians())),
+        Some(AnimKind::Trans) => Mat4::from_translation(Vec3::new(angle, 0.0, 0.0)),
+        None => Mat4::IDENTITY,
+    };
+    origin * local * origin.inverse()
 }
 
 /// `[animparent]`: a mesh hangs on the mesh whose `[mesh_ident]` it names and moves with
