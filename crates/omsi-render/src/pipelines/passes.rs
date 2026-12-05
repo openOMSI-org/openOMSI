@@ -59,39 +59,54 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
 
 /// GL compiles one pipeline at a time (ANGLE on WARP took 14 min instead of 2): the plain
 /// variants would nearly triple its startup, so there every slot takes the full shader.
-fn plain_variants(plain: bool) -> bool {
-    plain && !gl_backend()
+fn plain_variants() -> bool {
+    !gl_backend()
 }
 
-fn take_scene(made: &mut impl Iterator<Item = Made>, plain: bool) -> Vec<wgpu::RenderPipeline> {
-    let plain = plain_variants(plain);
+/// Whether slot `i` of `scene`'s set is compiled with its own shader (else it shares its twin).
+/// Apple's shader compiler service aborts in its backend on the enhanced shader's plain
+/// cut-out variant (M4 Pro, macOS 27: MCObjectStreamer::emitInstruction, XPC interrupted),
+/// and the renderer fell back to 1x MSAA without snowfall: there the cut-outs keep the full one,
+/// and the other plain slots without the road dirt share the plain one with it (it aborts on
+/// them too since the bodies' drops moved behind `DIRT`).
+fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
+    SceneBase::compiled_at(i, plain)
+        && !(cfg!(target_vendor = "apple")
+            && scene.starts_with("fs_enhanced")
+            && i & PIPE_PLAIN as usize != 0
+            && (pipe_kind(i as u8) == PIPE_ALPHA_TEST || i & PIPE_DIRT as usize == 0))
+}
+
+/// The rain films' set (`film`) takes the shader with only the film's code
+/// (`FILM`); a film is never plain (`MaterialUniform::is_rich`), so it has no plain slots.
+fn take_scene(
+    made: &mut impl Iterator<Item = Made>,
+    film: bool,
+    scene: &str,
+) -> Vec<wgpu::RenderPipeline> {
+    let plain = plain_variants() && !film;
     let own: Vec<Made> = (0..SceneBase::PIPELINES)
-        .map(|i| SceneBase::compiled_at(i, plain).then(|| one(made)))
+        .map(|i| own_shader(i, plain, scene).then(|| one(made)))
         .collect();
     (0..SceneBase::PIPELINES)
         .map(|i| {
             own[i]
                 .clone()
+                .or_else(|| own[i | PIPE_DIRT as usize].clone())
                 .unwrap_or_else(|| own[SceneBase::twin_of(i)].clone().expect("a twin"))
         })
         .collect()
 }
 
-fn take(made: &mut impl Iterator<Item = Made>, plain: bool) -> PassPipelines {
+fn take(made: &mut impl Iterator<Item = Made>, scene: &str) -> PassPipelines {
     PassPipelines {
-        pipelines: take_scene(made, plain),
-        rain_pipelines: take_scene(made, plain),
+        pipelines: take_scene(made, false, scene),
+        rain_pipelines: take_scene(made, true, scene),
         corona_pipeline: one(made),
         smoke_pipeline: one(made),
         snow_pipeline: made.next().flatten(),
         rain_fall_pipeline: made.next().flatten(),
         sky_pipeline: one(made),
-    }
-}
-
-impl PassShaders<'_> {
-    fn plain(&self) -> bool {
-        matches!(self.scene, "fs_main" | "fs_vanilla_reflections")
     }
 }
 
@@ -104,14 +119,16 @@ impl PassKit<'_> {
         jobs: &mut Vec<Job<'s, Made>>,
     ) {
         let device = self.device;
-        for samples in [self.msaa, 1] {
-            for i in (0..SceneBase::PIPELINES)
-                .filter(|&i| SceneBase::compiled_at(i, plain_variants(fs.plain())))
-            {
+        // (the second set draws the rain films, `encode_rain_film`)
+        for (film, samples) in [(false, self.msaa), (true, 1)] {
+            let plain = plain_variants() && !film;
+            // (GL keeps one shader for every slot, see `plain_variants`)
+            let film = film && plain_variants();
+            for i in (0..SceneBase::PIPELINES).filter(|&i| own_shader(i, plain, fs.scene)) {
                 jobs.push(Box::new(move || {
                     Some(
                         self.scene
-                            .pipeline_at_for(device, f, fs.scene, samples, i, surfaces),
+                            .pipeline_at_for(device, f, fs.scene, samples, i, surfaces, film),
                     )
                 }));
             }
@@ -176,7 +193,10 @@ impl PassKit<'_> {
             false,
             &mut jobs,
         );
-        take(&mut compile_all(self.device, jobs).into_iter(), false)
+        take(
+            &mut compile_all(self.device, jobs).into_iter(),
+            "fs_enhanced_color",
+        )
     }
 
     pub(crate) fn build(
@@ -241,11 +261,11 @@ impl PassKit<'_> {
             );
         }
         let mut made = compile_all(self.device, jobs).into_iter();
-        let pass = take(&mut made, true);
+        let pass = take(&mut made, "fs_main");
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = enhanced.then(|| take(&mut made, false));
+        let hdr_pass = enhanced.then(|| take(&mut made, "fs_enhanced"));
         let hdr_eye_pass = None;
-        let reflection_pass = reflections.then(|| take(&mut made, true));
+        let reflection_pass = reflections.then(|| take(&mut made, "fs_vanilla_reflections"));
         Passes {
             pass,
             hdr_pass,
@@ -292,5 +312,30 @@ impl EyePipelineKit {
         .build_eye();
         let prefill = super::scene::eye_prepass(device, &self.scene, self.msaa);
         (pass, prefill)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_apples_enhanced_plain_slots_share_a_compiled_one() {
+        let cut_out = (PIPE_ALPHA_TEST * 16 + PIPE_PLAIN) as usize;
+        assert_eq!(
+            own_shader(cut_out, true, "fs_enhanced"),
+            !cfg!(target_vendor = "apple")
+        );
+        assert!(own_shader(cut_out, true, "fs_main"));
+        assert_eq!(
+            own_shader(PIPE_PLAIN as usize, true, "fs_enhanced"),
+            !cfg!(target_vendor = "apple")
+        );
+        assert!(own_shader(
+            (PIPE_PLAIN | PIPE_DIRT) as usize,
+            true,
+            "fs_enhanced"
+        ));
+        assert!(own_shader(SceneBase::twin_of(cut_out), true, "fs_enhanced"));
     }
 }

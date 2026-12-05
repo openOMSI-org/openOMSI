@@ -71,7 +71,7 @@ fn make_atlas(
     device: &wgpu::Device,
     h: u32,
 ) -> (wgpu::Texture, wgpu::TextureView, wgpu::TextureView) {
-    let t = device.create_texture(&wgpu::TextureDescriptor {
+    let t = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("rt texture atlas"),
         size: wgpu::Extent3d {
             width: ATLAS_W,

@@ -1188,16 +1188,18 @@ fn the_note_kinds_go_round_the_file() {
         s.notes_script,
         s.notes_trip,
         s.notes_tickets,
-    ) = (false, true, false, true);
+        s.notes_tickets_right,
+    ) = (false, true, false, true, true);
     let back = Settings::from_text(&s.to_text());
     assert_eq!(
         (
             back.notes_driving,
             back.notes_script,
             back.notes_trip,
-            back.notes_tickets
+            back.notes_tickets,
+            back.notes_tickets_right
         ),
-        (false, true, false, true)
+        (false, true, false, true, true)
     );
 }
 
