@@ -561,7 +561,8 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
     let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab);
-    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001) {
+    let frost = glass_frost_at(in);
+    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
     }
     let has_picture = camera.flags.z < -0.5;
@@ -631,9 +632,18 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     let a = a_drop + a_under * (1.0 - a_drop);
     if (a <= 1e-4) {
+        if (frost > 0.001) {
+            let f = clamp(frost, 0.0, 1.0);
+            return vec4<f32>(min(glass_frost_color(f), vec3<f32>(1.5)), f);
+        }
         return vec4<f32>(0.0);
     }
     let col = (drop_col * a_drop + under * a_under * (1.0 - a_drop)) / a;
+    if (frost > 0.001) {
+        // Ice lies over the drops: a pale sheet on top, opaque where it closes over the pane.
+        let f = clamp(frost, 0.0, 1.0);
+        return vec4<f32>(min(mix(col, glass_frost_color(f), f), vec3<f32>(1.5)), a + f * (1.0 - a));
+    }
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }
 

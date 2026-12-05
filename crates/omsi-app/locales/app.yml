@@ -3721,6 +3721,10 @@ _version: 2
   en: "Softer"
 "Stronger":
   en: "Stronger"
+"Nightmap glow":
+  en: "Nightmap glow"
+"Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps":
+  en: "Enhanced graphics: how strongly nightmap-lit surfaces glow and blur in the main view; 0 keeps the original look, not LED glow or light maps"
 "Night brightness":
   en: "Night brightness"
 "Rain quality":
@@ -9280,6 +9284,24 @@ _version: 2
   en: "WebSocket host allow-list updated"
 "Not set":
   en: "Not set"
+"AI horn patience":
+  en: "AI horn patience"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
+  en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
+"No starred map":
+  en: "No starred map"
+"Star a map to find it here.":
+  en: "Star a map to find it here."
+"16:9 HUD safe area":
+  en: "16:9 HUD safe area"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout":
+  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout"
+"Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges":
+  en: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges"
+"3440 x 1440 (21:9)":
+  en: "3440 x 1440 (21:9)"
+"5120 x 1440 (32:9)":
+  en: "5120 x 1440 (32:9)"
 "Number plate...":
   en: "Number plate..."
 "Blank plate":
@@ -9343,3 +9365,9 @@ _version: 2
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.":
   en: "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
+"Frosted windows":
+  en: "Frosted windows"
+"In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again":
+  en: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"
+"Flash high beams":
+  en: "Flash high beams"

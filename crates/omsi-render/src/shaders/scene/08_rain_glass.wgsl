@@ -668,6 +668,50 @@ fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
     return vec4<f32>(col, alpha);
 }
 
+// The frost on a cold bus's pane, on the same film slots as the drops (`camera.glass`: how
+// much, and how far the defroster has cleared the windscreen). It grows from the frame and
+// the bottom of the glass into a patchy white sheet; the cabin's air decides how much there
+// is, so a warm bus or a dry winter's day keeps clear glass. Laid out in the metric pane
+// frame like the drops and the settled snow, it stays put as the body rolls or a door opens.
+fn glass_frost_at(in: FsIn) -> f32 {
+    let amount = camera.glass.x;
+    // The uniform amount may gate the derivatives; the pane test must come after them,
+    // or derivatives inside that varying branch would be undefined round the box's edge.
+    if (amount <= 0.001) {
+        return 0.0;
+    }
+    let b = pane_base_d(in.world, in.local, in.normal, true, dpdx(in.world), dpdy(in.world), dpdx(in.local), dpdy(in.local));
+    if (!b.ok || inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) < 0.5) {
+        return 0.0;
+    }
+    let an = abs(b.nl);
+    let roof = an.z > max(an.x, an.y) * 2.0;
+    let axis = select(select(1, 0, an.y >= an.x), 2, roof);
+    let q = pane_proj(b, axis).q;
+    let level = clamp((in.world.z - camera.inside_a.z - camera.inside_c.z) / max(camera.inside_b.w, 0.1), -1.0, 1.0);
+    let low = 1.0 - (level * 0.5 + 0.5);
+    let frost_patch = snow_noise(q * 9.0 + vec2<f32>(3.0, 11.0)) * 0.65
+        + snow_noise(q * 34.0 + vec2<f32>(17.0, 5.0)) * 0.35;
+    let grain = snow_noise(q * 260.0);
+    let grow = smoothstep(0.15, 0.85, amount);
+    let front = 1.0 - grow * 1.15;
+    let potential = 0.4 * frost_patch + 0.25 * low + 0.35 * grain;
+    var cover = smoothstep(front - 0.17, front + 0.17, potential) * (0.55 + 0.45 * amount);
+    // The windscreen's defroster melts the ice from the bottom up, as it does its water film.
+    let ahead = select(smoothstep(-0.12, 0.12, an.y - an.x), 0.0, roof) * select(0.0, 1.0, material.wipe_bounds.z != 0.0);
+    if (ahead > 0.0 && camera.glass.y > 0.001) {
+        let reach = clamp(camera.glass.y / 0.85, 0.0, 1.0) * 2.0 - 1.0;
+        cover = cover * (1.0 - ahead * (1.0 - smoothstep(reach - 0.12, reach + 0.12, level)));
+    }
+    return clamp(cover * amount, 0.0, 1.0);
+}
+
+// The pale blue-white of ice on glass: bluer while it is thin, nearly white where it closes
+// over the pane.
+fn glass_frost_color(amount: f32) -> vec3<f32> {
+    return mix(vec3<f32>(0.68, 0.76, 0.86), vec3<f32>(0.95, 0.98, 1.0), amount);
+}
+
 // The rain on a pane that has no film of its own to carry it (`glass_film`): the windows of
 // the traffic's cars and buses, seen from the street. OMSI gives only some buses a rain film,
 // and only the player's own wets it, so every other window stayed dry and clear in a downpour.

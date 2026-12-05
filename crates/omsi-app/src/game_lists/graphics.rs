@@ -165,6 +165,7 @@ fn restore_runtime_graphics(
     target.detail_textures = source.detail_textures.clone();
     target.ground_bump = source.ground_bump.clone();
     target.night_brightness = source.night_brightness.clone();
+    target.nightmap_glow = source.nightmap_glow;
     target.brightness = source.brightness;
     target.driving_motion_blur = source.driving_motion_blur;
     target.driving_motion_blur_intensity = source.driving_motion_blur_intensity;
@@ -183,6 +184,7 @@ fn restore_runtime_graphics(
     target.puddles = source.puddles.clone();
     target.windy_trees = source.windy_trees.clone();
     target.rain_lights = source.rain_lights;
+    target.window_frost = source.window_frost;
     target.detailed_trees = source.detailed_trees;
     target.road_snow = source.road_snow.clone();
     target.procedural_dirt = source.procedural_dirt;
