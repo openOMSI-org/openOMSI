@@ -47,8 +47,9 @@ fn covered(px: vec2<i32>, size: vec2<i32>, lamp_dist: f32, slack: f32) -> f32 {
     }
     let uv = (vec2<f32>(q) + 0.5) / vec2<f32>(size);
     let w = u.inv_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, d, 1.0);
-    let dist = length(w.xyz / w.w - u.eye.xyz);
-    return select(0.0, 1.0, dist < lamp_dist - slack);
+    let delta = w.xyz / w.w - u.eye.xyz;
+    let limit = max(lamp_dist - slack, 0.0);
+    return select(0.0, 1.0, dot(delta, delta) < limit * limit);
 }
 
 @fragment
@@ -78,9 +79,17 @@ fn fs_sight(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     // Never let the housing tolerance grow to several metres at long distances.
     let vehicle_lamp = (u32(c.extra.z + 0.5) & 16u) != 0u;
     let housing = clamp(max(c.size * 0.5, c.extra.y), 0.05, 0.35);
-    let slack = select(0.75 + min(0.03 * lamp_dist, 0.5), housing, vehicle_lamp);
-    // (the taps a little apart, wider on a large picture: some three pixels at 1280 across)
-    let s = max(2, size.x / 400);
+    let slack = select(clamp(max(c.size * 0.5, c.extra.y), 0.08, 0.75), housing, vehicle_lamp);
+    // Only sample around the actual emitter, not its enlarged screen-space glare.
+    // A distant subpixel lamp must not borrow visibility from a neighbouring window.
+    let row_x = vec3<f32>(u.view_proj[0].x, u.view_proj[1].x, u.view_proj[2].x);
+    let row_y = vec3<f32>(u.view_proj[0].y, u.view_proj[1].y, u.view_proj[2].y);
+    let radius = select(min(c.size, 1.5), min(c.size, 0.22), vehicle_lamp) * 0.5;
+    let footprint = min(length(row_x) * f32(size.x), length(row_y) * f32(size.y)) * radius / max(2.0 * clip.w, 0.001);
+    if (footprint < 1.0) {
+        return vec4<f32>(1.0 - covered(px, size, lamp_dist, slack), 0.0, 0.0, 1.0);
+    }
+    let s = min(max(2, size.x / 400), i32(floor(footprint)));
     var taps = array<vec2<i32>, 5>(vec2<i32>(0, 0), vec2<i32>(s, 0), vec2<i32>(-s, 0), vec2<i32>(0, s), vec2<i32>(0, -s));
     var hidden = 0.0;
     for (var k = 0; k < 5; k++) {
