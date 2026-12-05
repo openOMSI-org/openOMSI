@@ -3560,6 +3560,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Ім'я хоста або адреса wss://, до якої може підключатися плагін (порожньо: не задано). Об'єднується з websocket-hosts.txt у папці плагінів."
 "WebSocket host allow-list updated": "Список дозволених хостів WebSocket оновлено"
 "Not set": "Не задано"
+"AI horn patience": "Терпіння клаксона ШІ"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Скільки водії ШІ чекають перед тим, як посигналити машині, що стоїть попереду, та між повторними сигналами; 100% — початковий час"
 "No starred map": "Немає обраних мап"
 "Star a map to find it here.": "Позначте мапу зірочкою, щоб знайти її тут."
 "16:9 HUD safe area": "Безпечна зона HUD 16:9"

@@ -18,6 +18,10 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **AI traffic can be told how patient its drivers are before they honk**: the new
+  `ai_honk_factor` setting scales the 20–45 s a driver waits behind a vehicle that just stands,
+  and the 15–30 s between later honks; 100 % keeps today's timing
+  ([#3439](https://github.com/openOMSI-org/openOMSI/issues/3439)).
 - **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
   high beams on while its key or button is down and restores the previous state on release,
   without taking `F` or the player's `Alt+F` flashlight
