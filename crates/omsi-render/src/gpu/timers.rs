@@ -113,9 +113,11 @@ pub(crate) fn section_timer<'a>(
     timed: &mut Vec<&'static str>,
     label: &'static str,
 ) -> Option<(&'a wgpu::QuerySet, u32)> {
-    if !device
-        .features()
-        .contains(wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES)
+    if !omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
+        || !omsi_cfg::flags::OMSI_GPU_TIMERS_SECTIONS.is_set()
+        || !device
+            .features()
+            .contains(wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES)
     {
         return None;
     }
