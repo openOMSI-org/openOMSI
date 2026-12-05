@@ -36,7 +36,7 @@ fn enhanced_scene_compiles_with_optimized_fxc() {
         layout: None,
         vertex: wgpu::VertexState {
             module: &shader,
-            entry_point: Some("vs_main"),
+            entry_point: Some("vs_enhanced_main"),
             buffers: &buffers,
             compilation_options: Default::default(),
         },

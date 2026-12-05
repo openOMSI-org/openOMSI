@@ -63,6 +63,39 @@ fn unpack_scene_varyings(v: SceneInput) -> FsIn {
         v.ambient_spot_y.xyz, v.local_spot_z.xyz);
 }
 
+// Enhanced lighting is per fragment; omit the four unused classic-lighting vectors.
+struct EnhancedVertexOut {
+    @builtin(position) @invariant clip: vec4<f32>,
+    @location(0) world_env_x: vec4<f32>,
+    @location(1) normal_env_y: vec4<f32>,
+    @location(2) uv_wipe_xy: vec4<f32>,
+    @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) @interpolate(flat) params2: vec4<f32>,
+    @location(5) local_wipe_z: vec4<f32>,
+};
+struct EnhancedSceneInput {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world_env_x: vec4<f32>,
+    @location(1) normal_env_y: vec4<f32>,
+    @location(2) uv_wipe_xy: vec4<f32>,
+    @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) @interpolate(flat) params2: vec4<f32>,
+    @location(5) local_wipe_z: vec4<f32>,
+};
+
+fn pack_enhanced_varyings(v: FsIn) -> EnhancedVertexOut {
+    return EnhancedVertexOut(v.clip, vec4<f32>(v.world, v.env_uv.x),
+        vec4<f32>(v.normal, v.env_uv.y), vec4<f32>(v.uv, v.wipe_uv.xy),
+        v.params, v.params2, vec4<f32>(v.local, v.wipe_uv.z));
+}
+
+fn unpack_enhanced_varyings(v: EnhancedSceneInput) -> FsIn {
+    let zero = vec3<f32>(0.0);
+    return FsIn(v.clip, v.world_env_x.xyz, v.normal_env_y.xyz, v.uv_wipe_xy.xy,
+        v.params, v.params2, zero, zero, vec2<f32>(v.world_env_x.w, v.normal_env_y.w),
+        vec3<f32>(v.uv_wipe_xy.zw, v.local_wipe_z.w), zero, zero, v.local_wipe_z.xyz);
+}
+
 // Direct3D's D3DTSS_TCI_SPHEREMAP, by which Omsi.exe's environment stage reads the sphere
 // map of a [matl_envmap] (0x7ff670): at the vertex, from the reflection R in camera space
 // (x right, y up, z ahead), u = Rx/m + 0.5 and v = Ry/m + 0.5 with m = 2|R - (0, 0, 1)| -
@@ -405,8 +438,8 @@ fn vs_main(in: VsIn) -> VsOut {
 }
 
 @vertex
-fn vs_enhanced_main(in: VsIn) -> VsOut {
-    return pack_scene_varyings(scene_vertex(in, false));
+fn vs_enhanced_main(in: VsIn) -> EnhancedVertexOut {
+    return pack_enhanced_varyings(scene_vertex(in, false));
 }
 
 // What the depth-only passes (the depth prepass, the multisampled prefill) take from a

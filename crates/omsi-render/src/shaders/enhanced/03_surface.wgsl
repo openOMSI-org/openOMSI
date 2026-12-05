@@ -162,8 +162,8 @@ fn enhanced_surface(in: FsIn) -> EnhancedOut {
 }
 
 @fragment
-fn fs_enhanced(packed: SceneInput) -> EnhancedOut {
-    let in = unpack_scene_varyings(packed);
+fn fs_enhanced(packed: EnhancedSceneInput) -> EnhancedOut {
+    let in = unpack_enhanced_varyings(packed);
     return enhanced_surface(in);
 }
 
@@ -175,8 +175,8 @@ struct EnhancedColorOut {
 };
 
 @fragment
-fn fs_enhanced_color(packed: SceneInput) -> EnhancedColorOut {
-    let in = unpack_scene_varyings(packed);
+fn fs_enhanced_color(packed: EnhancedSceneInput) -> EnhancedColorOut {
+    let in = unpack_enhanced_varyings(packed);
     let surface = enhanced_surface(in);
     return EnhancedColorOut(surface.color, surface.mask);
 }
