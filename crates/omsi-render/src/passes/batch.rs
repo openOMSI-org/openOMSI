@@ -209,10 +209,7 @@ fn prepass_items(
                     entry: inst.base + *slot,
                 };
                 // Ground must finish composing before its coverage can occlude later layers.
-                if !cut
-                    && deferred
-                    && phase as u8 >= RenderPhase::BeforeNormal as u8
-                {
+                if !cut && deferred && phase as u8 >= RenderPhase::BeforeNormal as u8 {
                     safe_items.push(item);
                 }
                 if cut {
@@ -230,7 +227,7 @@ fn prepass_items(
             }
         }
     }
-    // (the three lists sorted side by side, then joined in this order: the same list as one after another)
+    // Sort independent depth lists in parallel, then join in order.
     let bands = order::DepthBands::new(scene, visible);
     let sort = |items: &mut Vec<DrawItem>| {
         let (mut list, mut batches) = (Vec::new(), Vec::new());
@@ -242,9 +239,14 @@ fn prepass_items(
     let (mut all, mut kept_sorted, mut safe_sorted) =
         ((Vec::new(), Vec::new()), None, (Vec::new(), Vec::new()));
     let (mut panes_sorted, mut cut_sorted) = (None, None);
-    if !any_cut && safe_items.is_empty() {
+    if !any_cut && (safe_items.is_empty() || safe_items.len() == items.len()) {
         let (list, batches) = sort(&mut items);
-        return (list, batches, None, Vec::new(), None);
+        let safe = if safe_items.is_empty() {
+            Vec::new()
+        } else {
+            batches.clone()
+        };
+        return (list, batches, None, safe, None);
     }
     in_scope(pool, |s| {
         if any_cut {
@@ -613,9 +615,6 @@ impl Renderer {
             // windows showed the sky's colour in its shape, white (Aachen, Grundorf: #2852).
             let late_blend =
                 |p: RenderPhase| matches!(p, RenderPhase::Normal | RenderPhase::AfterNormal);
-            // The combined late-phase visibility list is used only to identify
-            // objects containing the camera. Do not copy every visible mesh.
-            let mut late_visible: Vec<(usize, f32, bool)> = Vec::new();
             let mut late_blended: Vec<usize> = Vec::new();
             let mut blended: Vec<usize> = Vec::new();
             for phase in RenderPhase::DRAW_ORDER {
@@ -661,29 +660,24 @@ impl Renderer {
                 }
                 let blends_from = main_batches.len();
                 if late_blend(phase) {
-                    if !self.blend_by_origin {
-                        late_visible.extend(visible.iter().copied().filter(|&(i, _, inside)| {
-                            inside && !scene.instances[i].surface
-                        }));
-                    }
                     late_blended.append(&mut blended);
                     continue;
                 }
                 if phase == RenderPhase::AfterVehicles {
-                    if !self.blend_by_origin {
-                        late_visible.extend(visible.iter().copied().filter(|&(i, _, inside)| {
-                            inside && !scene.instances[i].surface
-                        }));
-                    }
                     late_blended.append(&mut blended);
                     std::mem::swap(&mut blended, &mut late_blended);
                 }
-                let visible = if phase == RenderPhase::AfterVehicles {
-                    &late_visible[..]
+                let phases: &[RenderPhase] = if phase == RenderPhase::AfterVehicles {
+                    &[
+                        RenderPhase::Normal,
+                        RenderPhase::AfterNormal,
+                        RenderPhase::AfterVehicles,
+                    ]
                 } else {
-                    &visible[..]
+                    std::slice::from_ref(&phase)
                 };
-                let keyed = self.blended_order(scene, f, visible, &blended);
+                let holders = phases.iter().flat_map(|p| &by_phase[*p as usize]);
+                let keyed = self.blended_order(scene, f, holders, &blended);
                 items.clear();
                 blended_items(
                     scene,
@@ -794,23 +788,18 @@ impl Renderer {
 
     /// The order a phase's blended draws are drawn in: (rank, distance, instance), far
     /// to near within a rank.
-    fn blended_order(
+    fn blended_order<'a>(
         &self,
         scene: &Scene,
         f: &FrameCtx,
-        visible: &[(usize, f32, bool)],
+        visible: impl Iterator<Item = &'a (usize, f32, bool)>,
         blended: &[usize],
     ) -> Vec<(u8, f32, usize)> {
         if blended.is_empty() {
             return Vec::new();
         }
         let (camera, lighting, ro, cam_rel) = (f.camera, f.lighting, f.ro, f.cam_rel);
-        // Blended draws: objects far to near by the distance of their nearest blended
-        // mesh (see `near_by_origin` below - not the single local origin all of an
-        // object's meshes share), and within an object in creation order - the
-        // model.cfg mesh order, which is what the original relies on (windows are
-        // listed last).
-        //
+        // Objects are sorted by their nearest blended mesh, then by model.cfg mesh order.
         // An object the camera is inside of (the bus seen from the driver's
         // seat) comes after everything outside it, and the player's own vehicle
         // last of all. By its origin alone the bus - whose origin is 4.6 m
