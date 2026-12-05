@@ -190,35 +190,12 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // a street lamp, where the lamp's 40 m core lit the crown up yellow-green)
     let tree_unlamped = camera.sky_color.w > 0.5 && material.params.y > 0.1 && material.params.y < 0.2;
     let map_lamps = select(1.0, 0.0, (material.params.y > 0.2 && material.params.y < 0.3) || lm_only || tree_unlamped);
-    let lamp_light = point_lights(in.world, n, map_lamps);
-    // The headlight is lit at the vertices: see `classic_spot`.
-    var light = diffuse + lamp_light + in.spot_diffuse + in.spot_ambient;
-    // D3D lights the material's diffuse colour with the sun, the light from above and the
-    // lamps, and its ambient colour with the ambient light (C) and the headlight's ambient
-    // light. Omsi.exe makes every o3d slot's ambient white (0x7c62f8), so a white sign
-    // texture on a green material shows white in the shade, not green.
-    let ambient_light = camera.ambient.xyz * ao + in.spot_ambient;
-    let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
+    let unlit = material.params.y > 0.5;
+    var lamp_light = vec3<f32>(0.0);
+    if (!unlit || (material.params2.y > 0.0 && !pbr_lit)) {
+        lamp_light = point_lights(in.world, n, map_lamps);
+    }
     let light_mapped = material.params2.x > 0.5 && material.extra.x < 0.5;
-    // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the
-    // diffuse light before modulating the texture, as the classic path does:
-    // overlapping lamps must not clip a coloured texture into a white patch.
-    // The light is OMSI's - the envir.cfg's sun, sky and ambient and its lamps - and those
-    // numbers are what Direct3D multiplies into the gamma-encoded texture: it is laid on the
-    // encoded texture here too, as in the classic picture below. Multiplied in linear light,
-    // a light L showed as L^(1/2.2): the night's 0.06 as 0.28, every night, dusk and shade
-    // in Vanilla+ several times as bright as in OMSI 2 (#300, #1612).
-    // Convert the albedo once; choose the lighting before decoding the product.
-    let encoded_albedo = srgb_encode(albedo);
-    var lit: vec3<f32>;
-    // The vanilla picture: Omsi.exe's texture stages multiply the gamma-encoded texture by
-    // the vertex light (clamped at 1); here the texture is sampled linear and the target
-    // encodes again, so multiplied here a light L showed as L^(1/2.2) - a night at 0.06
-    // looked like 0.28, a late dusk (#300). So the product is made on the encoded texture
-    // and decoded again, with the light map laid on encoded as well. (Through the sRGB curve
-    // itself: taken as a power of 2.2, t v^2.2, the curve's linear foot below 0.0031 put a
-    // night wall at a quarter of OMSI 2's - a texture of 0.66 under a light of 0.05 came out
-    // at 2 of 255 instead of 8.)
     let classic = camera.sky_color.w > 0.5;
     // (the terrain's night map is its tile light map: light, not a glow - see below)
     let terrain_map = material.params.y < 0.5
@@ -226,60 +203,88 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         && material.extra.w > 0.5
         && material.extra.w < 1.5;
     let terrain_night = classic && terrain_map;
-    if (classic && material.params.y < 0.5) {
-        var v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, in.params2.z), vec3<f32>(0.0), vec3<f32>(1.0));
-        if (light_mapped) {
+    // Mirrors and self-lit displays replace this whole diffuse/specular result.
+    // Keep their later emissive, envmap, weather, fog and finite fallback paths.
+    var lit = tex.rgb * material.color.rgb;
+    if (!unlit) {
+        // The headlight is lit at the vertices: see `classic_spot`.
+        var light = diffuse + lamp_light + in.spot_diffuse + in.spot_ambient;
+        // D3D lights the material's diffuse colour with the sun, the light from above and the
+        // lamps, and its ambient colour with the ambient light (C) and the headlight's ambient
+        // light. Omsi.exe makes every o3d slot's ambient white (0x7c62f8), so a white sign
+        // texture on a green material shows white in the shade, not green.
+        let ambient_light = camera.ambient.xyz * ao + in.spot_ambient;
+        let mat_light = material.color.rgb * (light - ambient_light) + material.ambient.rgb * ambient_light;
+        // The low-range Vanilla+ target has no exposure/tonemapping. Saturate the
+        // diffuse light before modulating the texture, as the classic path does:
+        // overlapping lamps must not clip a coloured texture into a white patch.
+        // The light is OMSI's - the envir.cfg's sun, sky and ambient and its lamps - and those
+        // numbers are what Direct3D multiplies into the gamma-encoded texture: it is laid on the
+        // encoded texture here too, as in the classic picture below. Multiplied in linear light,
+        // a light L showed as L^(1/2.2): the night's 0.06 as 0.28, every night, dusk and shade
+        // in Vanilla+ several times as bright as in OMSI 2 (#300, #1612).
+        // Convert the albedo once; choose the lighting before decoding the product.
+        let encoded_albedo = srgb_encode(albedo);
+        // The vanilla picture: Omsi.exe's texture stages multiply the gamma-encoded texture by
+        // the vertex light (clamped at 1); here the texture is sampled linear and the target
+        // encodes again, so multiplied here a light L showed as L^(1/2.2) - a night at 0.06
+        // looked like 0.28, a late dusk (#300). So the product is made on the encoded texture
+        // and decoded again, with the light map laid on encoded as well. (Through the sRGB curve
+        // itself: taken as a power of 2.2, t v^2.2, the curve's linear foot below 0.0031 put a
+        // night wall at a quarter of OMSI 2's - a texture of 0.66 under a light of 0.05 came out
+        // at 2 of 255 instead of 8.)
+        if (classic && material.params.y < 0.5) {
+            var v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, in.params2.z), vec3<f32>(0.0), vec3<f32>(1.0));
+            if (light_mapped) {
+                let lm = srgb_encode(textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb) * clamp(in.params2.x, 0.0, 1.0);
+                v = v + lm * (vec3<f32>(1.0) - v);
+            }
+            if (terrain_night) {
+                // the terrain's tile light map lights the ground as the lamps' own light: added
+                // to the vertex light before the texture is multiplied in. Laid over the lit
+                // ground instead, as a night map glows, its faint fringe (0.01, linear) put
+                // one beige veil over cobbles and grass alike, a whole car park the colour of
+                // sand where OMSI 2 shows it dark grey.
+                let nm = srgb_encode(night_sample.rgb);
+                v = min(v + nm * camera.sun_color.w * clamp(in.params2.y, 0.0, 1.0), vec3<f32>(1.0));
+            }
+            if (lm_only) {
+                // a road, a plate or a [LightMapMapping] object: the same tile light map, the
+                // same way as the ground beside it (Omsi.exe lights both from it alone - its
+                // `[maplight]`s only bake the map, 0x7903e0). Added after the texture in linear
+                // light instead, the pools that lay bright on the verges hardly showed on the
+                // asphalt between them: the street lamps lit everything but the road (#847).
+                let lm = srgb_encode(light_map_at(in.world));
+                v = min(v + lm * camera.sun_color.w, vec3<f32>(1.0));
+            }
+            lit = srgb_decode(encoded_albedo * v);
+        } else if (light_mapped) {
+            // [matl_lightmap], as Omsi.exe's texture stages have it (0x7fe4d3..0x7fe604): the
+            // light map is laid onto the vertex light with D3DTOP_ADDSMOOTH (light + map x (1 -
+            // light)) before the texture is multiplied in - a lit saloon glows at night and
+            // hardly shows in daylight. The vertex light is D3D's: the material's emissive and
+            // its colour times every light - the saloon lamps (`[interiorlight]`, D3D lights
+            // too, 0x5fa8f0) among them - clamped at 1. (Added once more after the map, the
+            // saloon lamps lit a cabin twice over, flat white where the map was full; and the
+            // material's colour took the map down with it.)
             let lm = srgb_encode(textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb) * clamp(in.params2.x, 0.0, 1.0);
-            v = v + lm * (vec3<f32>(1.0) - v);
+            let v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, in.params2.z), vec3<f32>(0.0), vec3<f32>(1.0));
+            lit = srgb_decode(encoded_albedo * (v + lm * (vec3<f32>(1.0) - v)));
+        } else {
+            lit = srgb_decode(encoded_albedo * clamp(mat_light, vec3<f32>(0.0), vec3<f32>(1.0)));
         }
-        if (terrain_night) {
-            // the terrain's tile light map lights the ground as the lamps' own light: added
-            // to the vertex light before the texture is multiplied in. Laid over the lit
-            // ground instead, as a night map glows, its faint fringe (0.01, linear) put
-            // one beige veil over cobbles and grass alike, a whole car park the colour of
-            // sand where OMSI 2 shows it dark grey.
-            let nm = srgb_encode(night_sample.rgb);
-            v = min(v + nm * camera.sun_color.w * clamp(in.params2.y, 0.0, 1.0), vec3<f32>(1.0));
+        // the D3D material's own highlight (specular colour and power of the o3d file or a
+        // [matl_allcolor]), lit at the vertices (see `vertex_specular`) and added after the
+        // texture as D3D's specular is; the sun's not in its shadow
+        // (a PBR surface has its own highlights, below, in place of the vertex specular)
+        let specular = select(in.spec_sun * shadow + in.spec_sky, vec3<f32>(0.0), pbr_lit) * dirt_shine;
+        if (classic) {
+            // D3D adds its vertex specular after the encoded texture stages. Adding
+            // it in linear light encoded it again at the target and washed out dusk.
+            lit = srgb_decode(min(srgb_encode(lit) + specular, vec3<f32>(1.0)));
+        } else {
+            lit = lit + specular;
         }
-        if (lm_only) {
-            // a road, a plate or a [LightMapMapping] object: the same tile light map, the
-            // same way as the ground beside it (Omsi.exe lights both from it alone - its
-            // `[maplight]`s only bake the map, 0x7903e0). Added after the texture in linear
-            // light instead, the pools that lay bright on the verges hardly showed on the
-            // asphalt between them: the street lamps lit everything but the road (#847).
-            let lm = srgb_encode(light_map_at(in.world));
-            v = min(v + lm * camera.sun_color.w, vec3<f32>(1.0));
-        }
-        lit = srgb_decode(encoded_albedo * v);
-    } else if (light_mapped) {
-        // [matl_lightmap], as Omsi.exe's texture stages have it (0x7fe4d3..0x7fe604): the
-        // light map is laid onto the vertex light with D3DTOP_ADDSMOOTH (light + map x (1 -
-        // light)) before the texture is multiplied in - a lit saloon glows at night and
-        // hardly shows in daylight. The vertex light is D3D's: the material's emissive and
-        // its colour times every light - the saloon lamps (`[interiorlight]`, D3D lights
-        // too, 0x5fa8f0) among them - clamped at 1. (Added once more after the map, the
-        // saloon lamps lit a cabin twice over, flat white where the map was full; and the
-        // material's colour took the map down with it.)
-        let lm = srgb_encode(textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb) * clamp(in.params2.x, 0.0, 1.0);
-        let v = clamp(material.emissive.rgb + mat_light + material.color.rgb * interior_lamps(in.world, n, in.params2.z), vec3<f32>(0.0), vec3<f32>(1.0));
-        lit = srgb_decode(encoded_albedo * (v + lm * (vec3<f32>(1.0) - v)));
-    } else {
-        lit = srgb_decode(encoded_albedo * clamp(mat_light, vec3<f32>(0.0), vec3<f32>(1.0)));
-    }
-    // the D3D material's own highlight (specular colour and power of the o3d file or a
-    // [matl_allcolor]), lit at the vertices (see `vertex_specular`) and added after the
-    // texture as D3D's specular is; the sun's not in its shadow
-    // (a PBR surface has its own highlights, below, in place of the vertex specular)
-    let specular = select(in.spec_sun * shadow + in.spec_sky, vec3<f32>(0.0), pbr_lit) * dirt_shine;
-    if (classic) {
-        // D3D adds its vertex specular after the encoded texture stages. Adding
-        // it in linear light encoded it again at the target and washed out dusk.
-        lit = srgb_decode(min(srgb_encode(lit) + specular, vec3<f32>(1.0)));
-    } else {
-        lit = lit + specular;
-    }
-    if (material.params.y > 0.5) {
-        lit = tex.rgb * material.color.rgb;
     }
     if ((!light_mapped && !classic) || material.params.y > 0.5) {
         lit = lit + tex.rgb * material.emissive.rgb;
@@ -688,6 +693,10 @@ struct PlainPbr {
 };
 
 fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
+    // Non-PBR, terrain and unlit slots never consume the PBR roughness.
+    if (!RICH || material.extra.x > 0.5 || material.params.y > 0.5) {
+        return PlainPbr(geo_n, 0.8, 0.0, 1.0, 0.0);
+    }
     // (the o3d material's Blinn-Phong power as GGX roughness where the PBR data gives none,
     // as Enhanced guesses it)
     var rough = 0.8;
@@ -695,11 +704,6 @@ fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
         rough = clamp(sqrt(sqrt(2.0 / (material.specular.w + 2.0))), 0.4, 0.9);
     }
     var o = PlainPbr(geo_n, rough, 0.0, 1.0, 0.0);
-    // (not the terrain, whose uv is tile space, nor a self-lit [matl_noz]-style surface that
-    // takes no light at all)
-    if (!RICH || material.extra.x > 0.5 || material.params.y > 0.5) {
-        return o;
-    }
     if (pbr_normal_flag() > 0.5) {
         var tn = textureSampleBias(t_pbr_normal, s_diffuse, duv, camera.lod.x).xyz * 2.0 - vec3<f32>(1.0);
         // (an OpenGL-style map, green up: `_gl` in its name)
