@@ -3470,6 +3470,8 @@
 "Fullscreen resolution": "Rozlišení celé obrazovky"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Vykresluje 3D pohled v této velikosti a zvětšuje jej na obrazovku bez změny rozlišení displeje; projeví se okamžitě"
 "At once": "Okamžitě"
+"AI horn patience": "Trpělivost klaksonu AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Jak dlouho řidiči AI čekají, než zatroubí na stojící vozidlo před sebou, a mezi dalšími zatroubeními; 100 % je původní časování"
 "No starred map": "Žádná označená mapa"
 "Star a map to find it here.": "Označte mapu hvězdičkou, abyste ji zde našli."
 "16:9 HUD safe area": "Bezpečná oblast HUD 16:9"

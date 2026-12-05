@@ -3162,6 +3162,8 @@
 "Fullscreen resolution": "Resolusyon ng buong screen"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Iguguhit ang 3D view sa laki na ito at iniangkop sa screen nang hindi binabago ang resolusyon ng display; agad na nailalapat"
 "At once": "Agad"
+"AI horn patience": "Pasensya sa busina ng AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Gaano katagal naghihintay ang mga driver ng AI bago bumusina sa sasakyang nakahinto sa harap nila, at sa pagitan ng mga kasunod na busina; 100% ang orihinal na oras"
 "No starred map": "Walang naka-star na mapa"
 "Star a map to find it here.": "Lagyan ng star ang isang mapa para makita ito rito."
 "16:9 HUD safe area": "Ligtas na lugar ng HUD 16:9"

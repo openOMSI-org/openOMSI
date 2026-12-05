@@ -3454,6 +3454,8 @@
 "Fullscreen resolution": "Раздзяленне поўнаэкраннага рэжыму"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Малюе 3D-выяву з гэтым памерам і маштабуе яе на экран, не змяняючы раздзяленне дысплея; прымяняецца адразу"
 "At once": "Адразу"
+"AI horn patience": "Цярпенне клаксона ІІ"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Як доўга кіроўцы ІІ чакаюць перад тым, як пасігналіць стаячаму перад імі аўтамабілю, і паміж паўторнымі сігналамі; 100% — звычайны час"
 "No starred map": "Няма адзначаных карт"
 "Star a map to find it here.": "Адзначце карту зоркай, каб знайсці яе тут."
 "16:9 HUD safe area": "Бяспечная зона HUD 16:9"
