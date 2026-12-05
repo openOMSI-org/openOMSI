@@ -120,8 +120,6 @@ fn fog_distance(world: vec3<f32>) -> f32 {
     if (camera.inside_c.w < 0.5) {
         return full;
     }
-    let sh = camera.inside_a.w;
-    let ch = camera.inside_b.x;
     let to_local = fn_box_local(camera.cam_pos.xyz);
     let p1 = fn_box_local(world);
     let d = p1 - to_local;
@@ -142,6 +140,9 @@ fn fog_distance(world: vec3<f32>) -> f32 {
             let b = (hk - o) / dk;
             t0 = max(t0, min(a, b));
             t1 = min(t1, max(a, b));
+            if (t1 <= t0) {
+                return full;
+            }
         }
     }
     if (t1 <= t0) {
@@ -183,6 +184,9 @@ fn own_vehicle_blocks(p: vec3<f32>, l: vec3<f32>) -> bool {
             let hi = (hk - o) / dk;
             t0 = max(t0, min(lo, hi));
             t1 = min(t1, max(lo, hi));
+            if (t1 <= t0) {
+                return false;
+            }
         }
     }
     return t1 > t0;
