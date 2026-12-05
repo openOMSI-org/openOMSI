@@ -412,7 +412,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (183462, 5188852622740365508));
+        assert_eq!((scene.len(), fnv1a(&scene)), (183506, 261754773628283975));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (161348, 3248333013608923582)
