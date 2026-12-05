@@ -99,10 +99,15 @@ fn fs_puddle_glass_depth(in: DepthIn) {
     if (inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5) {
         discard;
     }
-    var a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, tex_address(in.uv), camera.lod.x), in.uv).a;
+    // A declared transmap replaces diffuse coverage, and an absent map is opaque.
+    // These material flags are uniform for the draw; do not sample unused textures.
+    var a = 1.0;
     if (material.params.z > 0.5) {
-        let tm = sample_transmap(tex_address(in.uv - in.params.zw));
-        a = select(1.0, tm.a, material.params.w > 0.5);
+        if (material.params.w > 0.5) {
+            a = sample_transmap(tex_address(in.uv - in.params.zw)).a;
+        }
+    } else {
+        a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, tex_address(in.uv), camera.lod.x), in.uv).a;
     }
     if (a * material.color.a * in.params.x < 0.002) {
         discard;
@@ -169,10 +174,6 @@ fn fs_depth_cover(in: DepthIn) {
 // A cut-out's texel: kept where its alpha reaches the cutoff (`bias`: the mip bias its
 // pass reads the textures with, the colour pass's for the picture's depth).
 fn cutout_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32, fade: f32) {
-    var duv = tex_address(uv);
-    if (material.extra.x > 0.5) {
-        duv = uv * material.extra.z;
-    }
     // Use the light-pass footprint for cutout coverage. Forcing mip 0 here aliases dense
     // foliage and alpha layers into a checkerboard when the light projection moves by a
     // texel; the mip-aware sample keeps the caster coverage coherent with its resolution.
@@ -187,6 +188,10 @@ fn cutout_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32, fade: f32) {
             a = sample_transmap_bias(tex_address(uv - params.zw), bias).a;
         }
     } else if (material.params.x <= 1.5) {
+        var duv = tex_address(uv);
+        if (material.extra.x > 0.5) {
+            duv = uv * material.extra.z;
+        }
         a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, bias), duv).a;
     }
     if (a * fade < ALPHA_REF) {
