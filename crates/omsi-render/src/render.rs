@@ -1139,7 +1139,9 @@ impl Renderer {
             shadow_batches.iter().map(|b| b.len()).sum::<usize>() + plan.prepass_batches.len() > 64
                 || !main_parts.is_empty()
                 || (!cfg!(any(target_os = "macos", target_os = "ios")) && main_bundles.len() >= 2);
-        if big && !f.env.no_post_split {
+        // Keep post work in the existing command buffer on GL, where the
+        // backend replays the buffers serially through its context.
+        if big && !gl_backend() && !f.env.no_post_split {
             let rest = self
                 .device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
