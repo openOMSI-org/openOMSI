@@ -4612,6 +4612,8 @@
 "WebSocket host allow-list updated": "Lista de hosts permitidos de WebSocket actualizada"
 "Not set": "No definido"
 "Tyre dust": "Polvo de neumáticos"
+"AI horn patience": "Paciencia del claxon de la IA"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Cuánto tiempo esperan los conductores de la IA antes de tocar el claxon a un vehículo detenido delante y entre bocinazos posteriores; 100 % es el tiempo original"
 "No starred map": "Ningún mapa destacado"
 "Star a map to find it here.": "Marca un mapa con una estrella para encontrarlo aquí."
 "16:9 HUD safe area": "Área segura del HUD 16:9"

@@ -4643,6 +4643,8 @@
 "WebSocket host allow-list updated": "Список разрешённых хостов WebSocket обновлён"
 "Not set": "Не задано"
 "Tyre dust": "Пыль из-под колёс"
+"AI horn patience": "Терпение клаксона ИИ"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Сколько водители ИИ ждут перед тем, как посигналить стоящей впереди машине, и между повторными сигналами; 100% — исходное время"
 "No starred map": "Нет избранных карт"
 "Star a map to find it here.": "Отметьте карту звёздочкой, чтобы найти её здесь."
 "16:9 HUD safe area": "Безопасная зона HUD 16:9"
