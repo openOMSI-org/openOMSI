@@ -535,7 +535,9 @@ impl Renderer {
     ) -> DrawPlan {
         let list = &mut draw_list;
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
-        let dirt_on = self.vehicle_dirt.list.borrow().iter().any(|v| v.any());
+        // (the rain's drops on the bodies ride in the same pipelines as the dirt)
+        let dirt_on =
+            self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
         let mut items: Vec<DrawItem> = Vec::new();
         let has_presurface = visible
             .iter()

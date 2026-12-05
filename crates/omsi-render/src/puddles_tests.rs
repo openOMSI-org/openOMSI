@@ -185,7 +185,7 @@ fn refraction_source(r: &Renderer, enhanced: bool) -> Vec<f32> {
         .chunks_exact(2)
         .enumerate()
         .map(|(i, b)| {
-            half_to_f32(u16::from_le_bytes(b.try_into().unwrap()))
+            atmosphere::half_to_f32(u16::from_le_bytes(b.try_into().unwrap()))
                 / if i % 4 == 3 { 1.0 } else { pre }
         })
         .collect()

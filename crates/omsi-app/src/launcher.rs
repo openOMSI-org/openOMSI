@@ -188,7 +188,7 @@ mod tests {
         let low = options("Low");
         assert_eq!((low.msaa, low.render_scale, low.anisotropy), (1, 0.75, 2));
         let medium = options("Medium");
-        assert_eq!((medium.msaa, medium.render_scale), (4, 1.0));
+        assert_eq!((medium.msaa, medium.render_scale), (2, 1.0));
         let ultra = options("Ultra");
         assert_eq!(
             (
