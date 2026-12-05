@@ -155,6 +155,9 @@ impl ApplicationHandler for App {
                 self.input.window_focused = true;
                 if let Some(ctl) = self.input.controllers.as_mut() {
                     ctl.set_focus(true);
+                    // (kept while away in background mode, a force feedback wheel came
+                    // back with its own centring spring on: it is taken again)
+                    ctl.focus_returned();
                 }
                 self.input_back();
             }

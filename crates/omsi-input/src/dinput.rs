@@ -901,6 +901,44 @@ impl DirectInput {
         }
     }
 
+    /// The window is in front again after the devices were kept through its absence
+    /// (background mode: `set_focus` saw no change, so nothing was let go or taken again).
+    /// While another window was in front, Windows gave a force feedback wheel its own
+    /// centring spring back, and the effect playing did not notice: a G29 stayed stiff until
+    /// the game was restarted, where in foreground mode the return took it again and it was
+    /// light. Take the force feedback devices again the same way: centring off, the steering
+    /// force started again, the shaking started anew with its next amplitude.
+    pub fn focus_returned(&mut self) {
+        if !self.ff || !self.background || !self.focused {
+            return;
+        }
+        let mut taken = 0;
+        let mut reopen = Vec::new();
+        for d in self.devices.iter_mut().filter(|d| d.ff.is_some()) {
+            if !reacquire(&d.dev, true) {
+                log::warn!(
+                    "{}: DirectInput could not take the device again after the focus returned; reopening it",
+                    d.name
+                );
+                reopen.push((d.guid, d.name.clone()));
+                continue;
+            }
+            taken += 1;
+            d.ff_error_logged = false;
+            if let Some(e) = d.ff.as_ref() {
+                let _ = unsafe { e.Start(1, 0) };
+            }
+            // (taking the device stopped the shaking: its next amplitude starts it again)
+            d.vib_last = (0, 0);
+        }
+        if taken > 0 {
+            log::info!(
+                "game controllers: window regained focus; {taken} force feedback device(s) taken again, centring off"
+            );
+        }
+        self.reopen_devices(reopen);
+    }
+
     pub fn set_background(&mut self, on: bool) {
         let on = on || BACKGROUND.get() == Some(&(self.hwnd.0 as isize));
         if self.background == on {
