@@ -132,9 +132,12 @@ export function Notes({ kind, file }) {
   return html`<textarea class="input" rows="3" style="width:100%" placeholder=${t('Your own note, kept on this computer')} value=${text} onInput=${(e) => save(e.currentTarget.value)}></textarea>`;
 }
 
-/** HH:MM typed in 24 hours (the timetables' clock, whatever the system's locale says). */
+let timeLists = 0;
+
+/** HH:MM in the Time format setting (24 hours, or 12 with AM/PM); either is accepted when typed. */
 export function TimeInput({ minutes, onChange, disabled }) {
   const fmt = S.settings?.time_format;
+  const [list] = useState(() => `half-hours-${++timeLists}`);
   const show = (m) => clockTime(m, fmt);
   const [text, setText] = useState(show(minutes));
   useEffect(() => setText(show(minutes)), [minutes, fmt]);
@@ -157,7 +160,6 @@ export function TimeInput({ minutes, onChange, disabled }) {
     const step = (d < 0 ? 1 : -1) * (hours ? 60 : 1);
     onChange((((minutes + step) % 1440) + 1440) % 1440);
   };
-  const list = `half-hours-${fmt === '12h' ? '12h' : '24h'}`;
   return html`<input class="input num" value=${text} disabled=${disabled} maxlength="8" placeholder=${show(540)} list=${list} title=${t('The mouse wheel turns the hours (left) or the minutes (right)')} onWheel=${wheel} onInput=${(e) => setText(e.currentTarget.value)} onBlur=${commit} onKeyDown=${(e) => e.key === 'Enter' && e.currentTarget.blur()} />
     <datalist id=${list}>${Array.from({ length: 48 }, (_, i) => html`<option value=${show(i * 30)} />`)}</datalist>`;
 }
