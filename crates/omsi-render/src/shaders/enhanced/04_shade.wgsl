@@ -452,7 +452,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let wet_soaked = camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow;
     // (the lanes' wheel tracks: water stands in them, and they dry first - `rut_water`)
     var ruts = vec2<f32>(0.0);
-    if (wet_soaked > 0.0 && !terrain) {
+    if (wet_soaked > 0.0 && !terrain && distance(in.world.xy, camera.cam_pos.xy) < 90.0) {
         // (by the road's wetness as the weather has it, as the spray takes it - `rut_water` in
         // omsi-scene's puddles.rs - not scaled by the surface's [moisture]: a road that takes
         // in less water still has the water standing in its ruts in a downpour)
