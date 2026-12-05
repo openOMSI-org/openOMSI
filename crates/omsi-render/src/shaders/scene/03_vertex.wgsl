@@ -4,47 +4,64 @@ struct VsIn {
     @location(2) uv: vec2<f32>,
     @builtin(instance_index) inst: u32,
 };
-struct VsOut {
-    // invariant: the depth prepass and the main pass must compute the same depth to the
-    // last bit, the main pass tests against the depth the prepass left
-    @builtin(position) @invariant clip: vec4<f32>,
-    @location(0) world: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-    @location(3) @interpolate(flat) params: vec4<f32>,
-    @location(4) @interpolate(flat) params2: vec4<f32>,
-    // the D3D material's highlight, lit at the vertex as Omsi.exe's fixed function lights
-    // it: from the sun (light A) and from the light above (light B)
-    @location(5) spec_sun: vec3<f32>,
-    @location(6) spec_sky: vec3<f32>,
-    // where a [matl_envmap] reads its sphere map, made at the vertex (see `sphere_map_uv`)
-    @location(7) env_uv: vec2<f32>,
-    @location(8) wipe_uv: vec3<f32>,
-    // The classic headlight is lit at the vertices, as OMSI's fixed function light is.
-    @location(9) spot_diffuse: vec3<f32>,
-    @location(10) spot_ambient: vec3<f32>,
-    // the vertex as its mesh has it: a vehicle's snow lies on the vehicle, not on the
-    // world it drives through (road_snow.wgsl `vehicle_snow`)
-    @location(11) local: vec3<f32>,
-};
-// What the fragment shaders take: VsOut without the invariant on the position. The
-// invariant belongs to the vertex output; on a fragment input naga's GLSL writer turns it
-// into `invariant gl_FragCoord`, which desktop GL drivers and GLES reject.
+// Logical shading inputs. Keep the material helpers independent of the packed interface.
 struct FsIn {
-    @builtin(position) clip: vec4<f32>,
-    @location(0) world: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
+    clip: vec4<f32>,
+    world: vec3<f32>,
+    normal: vec3<f32>,
+    uv: vec2<f32>,
+    params: vec4<f32>,
+    params2: vec4<f32>,
+    spec_sun: vec3<f32>,
+    spec_sky: vec3<f32>,
+    env_uv: vec2<f32>,
+    wipe_uv: vec3<f32>,
+    spot_diffuse: vec3<f32>,
+    spot_ambient: vec3<f32>,
+    local: vec3<f32>,
+};
+// Nine full-width locations instead of twelve partly occupied ones. All float
+// components retain their precision and perspective interpolation; instance data stays flat.
+struct VsOut {
+    // Match the depth prepass exactly, including the position's invariant decoration.
+    @builtin(position) @invariant clip: vec4<f32>,
+    @location(0) world_sun_x: vec4<f32>,
+    @location(1) normal_sun_y: vec4<f32>,
+    @location(2) uv_env: vec4<f32>,
     @location(3) @interpolate(flat) params: vec4<f32>,
     @location(4) @interpolate(flat) params2: vec4<f32>,
-    @location(5) spec_sun: vec3<f32>,
-    @location(6) spec_sky: vec3<f32>,
-    @location(7) env_uv: vec2<f32>,
-    @location(8) wipe_uv: vec3<f32>,
-    @location(9) spot_diffuse: vec3<f32>,
-    @location(10) spot_ambient: vec3<f32>,
-    @location(11) local: vec3<f32>,
+    @location(5) sky_sun_z: vec4<f32>,
+    @location(6) wipe_spot_x: vec4<f32>,
+    @location(7) ambient_spot_y: vec4<f32>,
+    @location(8) local_spot_z: vec4<f32>,
 };
+// GLSL cannot put the vertex-only invariant decoration on gl_FragCoord.
+struct SceneInput {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world_sun_x: vec4<f32>,
+    @location(1) normal_sun_y: vec4<f32>,
+    @location(2) uv_env: vec4<f32>,
+    @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) @interpolate(flat) params2: vec4<f32>,
+    @location(5) sky_sun_z: vec4<f32>,
+    @location(6) wipe_spot_x: vec4<f32>,
+    @location(7) ambient_spot_y: vec4<f32>,
+    @location(8) local_spot_z: vec4<f32>,
+};
+
+fn pack_scene_varyings(v: FsIn) -> VsOut {
+    return VsOut(v.clip, vec4<f32>(v.world, v.spec_sun.x), vec4<f32>(v.normal, v.spec_sun.y),
+        vec4<f32>(v.uv, v.env_uv), v.params, v.params2, vec4<f32>(v.spec_sky, v.spec_sun.z),
+        vec4<f32>(v.wipe_uv, v.spot_diffuse.x), vec4<f32>(v.spot_ambient, v.spot_diffuse.y),
+        vec4<f32>(v.local, v.spot_diffuse.z));
+}
+
+fn unpack_scene_varyings(v: SceneInput) -> FsIn {
+    return FsIn(v.clip, v.world_sun_x.xyz, v.normal_sun_y.xyz, v.uv_env.xy, v.params, v.params2,
+        vec3<f32>(v.world_sun_x.w, v.normal_sun_y.w, v.sky_sun_z.w), v.sky_sun_z.xyz,
+        v.uv_env.zw, v.wipe_spot_x.xyz, vec3<f32>(v.wipe_spot_x.w, v.ambient_spot_y.w, v.local_spot_z.w),
+        v.ambient_spot_y.xyz, v.local_spot_z.xyz);
+}
 
 // Direct3D's D3DTSS_TCI_SPHEREMAP, by which Omsi.exe's environment stage reads the sphere
 // map of a [matl_envmap] (0x7ff670): at the vertex, from the reflection R in camera space
@@ -336,7 +353,7 @@ fn vs_main(in: VsIn) -> VsOut {
     let e = draw_list[in.inst];
     let m = model_matrix(e);
     let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
-    var out: VsOut;
+    var out: FsIn;
     let nw = (m * vec4<f32>(in.normal, 0.0)).xyz;
     out.clip = scene_clip(e, wp, nw);
     out.world = wp.xyz;
@@ -379,7 +396,7 @@ fn vs_main(in: VsIn) -> VsOut {
         // invisible: collapse the triangle
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
     }
-    return out;
+    return pack_scene_varyings(out);
 }
 
 // What the depth-only passes (the depth prepass, the multisampled prefill) take from a
@@ -438,7 +455,7 @@ struct VehicleReflection { plane: vec4<f32>, parts: array<VehicleBox, 4> };
 fn vs_puddle_vehicle(in: VsIn) -> VsOut {
     let e = draw_list[in.inst];
     let m = model_matrix(e);
-    var out: VsOut;
+    var out: FsIn;
     out.world = (m * vec4<f32>(in.pos, 1.0)).xyz;
     out.normal = safe_normal((m * vec4<f32>(in.normal, 0.0)).xyz);
     let pr = inst_params[e * 2u];
@@ -455,7 +472,7 @@ fn vs_puddle_vehicle(in: VsIn) -> VsOut {
     let reflected = out.world - 2.0 * plane.xyz * (dot(plane.xyz, out.world) - plane.w);
     out.clip = camera.view_proj * vec4<f32>(reflected, 1.0);
     if (out.params.y < 0.5) { out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0); }
-    return out;
+    return pack_scene_varyings(out);
 }
 
 // Close an open legacy underbody with one depth-tested face in the same reflected

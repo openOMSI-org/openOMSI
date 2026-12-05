@@ -16,7 +16,8 @@ fn water_ripple(p: vec2<f32>, t: f32) -> vec2<f32> {
 // Shade the complete local vehicle from the reflected eye. Main-camera ambient
 // occlusion is not applicable to this view beneath the road.
 @fragment
-fn fs_puddle_vehicle_vanilla(input: FsIn) -> @location(0) vec4<f32> {
+fn fs_puddle_vehicle_vanilla(packed: SceneInput) -> @location(0) vec4<f32> {
+    let input = unpack_scene_varyings(packed);
     // One reflected camera for the complete vehicle, including its transparent panes.
     let plane = vehicle_reflection.plane;
     let height = dot(plane.xyz, input.world) - plane.w;
@@ -27,7 +28,8 @@ fn fs_puddle_vehicle_vanilla(input: FsIn) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn fs_puddle_vehicle(input: FsIn) -> @location(0) vec4<f32> {
+fn fs_puddle_vehicle(packed: SceneInput) -> @location(0) vec4<f32> {
+    let input = unpack_scene_varyings(packed);
     // One reflected camera for the complete vehicle, including its transparent panes.
     let plane = vehicle_reflection.plane;
     let height = dot(plane.xyz, input.world) - plane.w;
