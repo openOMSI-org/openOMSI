@@ -6,8 +6,7 @@
 // the lit colours. The base writes it, the layers blend into it (the pipeline's blend: the
 // coverage over what is there; the alpha channel is left as the base wrote it).
 @fragment
-fn fs_ground(packed: SceneInput) -> @location(0) vec4<f32> {
-    let in = unpack_scene_varyings(packed);
+fn fs_ground(in: DepthIn) -> @location(0) vec4<f32> {
     let duv = in.uv * material.extra.z;
     let buv = tex_address(in.uv - in.params.zw);
     let mode = material.params.x;

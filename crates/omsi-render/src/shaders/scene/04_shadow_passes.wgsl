@@ -89,8 +89,7 @@ fn fs_shadow(in: ShadowIn) {
 // This writes a private hit-depth texture after colour compositing; ordinary depth and
 // AO still leave glass transparent. Reject absent/fully faded layers and texture holes.
 @fragment
-fn fs_puddle_glass_depth(packed: SceneInput) {
-    let in = unpack_scene_varyings(packed);
+fn fs_puddle_glass_depth(in: DepthIn) {
     // From the cabin we see the street through our own pane. Treating that pane as
     // an SSR hit terminates every ray at the window instead of the outside vehicle.
     if (inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5) {
@@ -195,8 +194,7 @@ fn cutout_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32, fade: f32) {
 // Once the surface phases are complete, only fully covered diffuse pixels occlude
 // later scenery. The transparent borders must not become invisible depth walls.
 @fragment
-fn fs_surface_depth(packed: SceneInput) -> @location(0) vec4<f32> {
-    let in = unpack_scene_varyings(packed);
+fn fs_surface_depth(in: DepthIn) -> @location(0) vec4<f32> {
     let a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, tex_address(in.uv), camera.lod.x), in.uv).a
         * material.color.a * in.params.x;
     if (a < 0.999) {

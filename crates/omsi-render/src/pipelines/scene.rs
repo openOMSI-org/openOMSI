@@ -169,10 +169,18 @@ impl SceneBase {
                 layout: Some(&self.layout),
                 vertex: wgpu::VertexState {
                     module: &self.shader,
-                    entry_point: Some("vs_main"),
+                    entry_point: Some(if fs == "fs_surface_depth" {
+                        "vs_depth"
+                    } else {
+                        "vs_main"
+                    }),
                     buffers: &[self.vertex_layout.clone()],
                     compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: self.trees,
+                        constants: if fs == "fs_surface_depth" {
+                            &[]
+                        } else {
+                            self.trees
+                        },
                         ..Default::default()
                     },
                 },
@@ -277,7 +285,8 @@ impl SceneBase {
                 layout: Some(&self.layout),
                 vertex: wgpu::VertexState {
                     module: &self.shader,
-                    entry_point: Some("vs_main"),
+                    // The albedo pass only needs position, UV and instance coverage.
+                    entry_point: Some("vs_depth"),
                     buffers: &[self.vertex_layout.clone()],
                     compilation_options: Default::default(),
                 },

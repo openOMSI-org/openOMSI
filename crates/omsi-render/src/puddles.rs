@@ -215,7 +215,7 @@ impl Pipelines {
                 layout: Some(&glass_layout),
                 vertex: wgpu::VertexState {
                     module: scene_shader,
-                    entry_point: Some("vs_main"),
+                    entry_point: Some("vs_depth"),
                     buffers: &[wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<Vertex>() as u64,
                         step_mode: wgpu::VertexStepMode::Vertex,
