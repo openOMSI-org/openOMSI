@@ -321,10 +321,7 @@ fn blended_items(
             let kind = if mat.alpha != AlphaMode::Blend && !mat.no_z_check {
                 // (a model drawn in order: its opaque and cut-out slots too)
                 kind_of(mat.alpha)
-            } else if (mat.no_z_write && !mat.writes_depth)
-                || mat.no_z_check
-                || surface_no_write
-            {
+            } else if (mat.no_z_write && !mat.writes_depth) || mat.no_z_check || surface_no_write {
                 PIPE_BLEND_NO_WRITE
             } else {
                 PIPE_BLEND
@@ -388,7 +385,9 @@ impl Renderer {
         // only if a pass actually needs them, once even with parallel planning.
         let depth_bands = std::sync::OnceLock::new();
         let bands = || depth_bands.get_or_init(|| order::DepthBands::new(scene, visible));
-        let prepass_job = || prepass_items(pool, scene, visible, deferred, f.prepass_reach, bands());
+        let prepass_job = || {
+            prepass_items(pool, scene, visible, deferred, f.prepass_reach, bands())
+        };
         // The main pass follows the authored world phases. Each phase keeps its
         // opaque/cutout draws followed by its blended draws, far to near. Transparent
         // ground layers never write depth while composing: an alpha-zero junction
@@ -476,11 +475,7 @@ impl Renderer {
                     && phase == RenderPhase::Normal
                     && (!prepass_on || (!f.enhanced && (self.options.msaa > 1 || f.puddles_wanted)))
                 {
-                    bands().reorder(
-                        list,
-                        &mut main_batches[opaque_from..],
-                        false,
-                    );
+                    bands().reorder(list, &mut main_batches[opaque_from..], false);
                 }
                 let blends_from = main_batches.len();
                 if late_blend(phase) {

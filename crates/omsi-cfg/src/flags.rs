@@ -421,7 +421,6 @@ flags! {
     OMSI_NO_MSAA_PREPASS: Bool, Switch, Frame, "off", "No depth prepass with multisampling.";
     OMSI_NO_NAV_CULL: Bool, Switch, Use, "off", "The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B).";
     OMSI_NO_OPAQUE_DEPTH_SORT: Bool, Switch, Frame, "off", "Force original material batch ordering even when depth sorting is enabled.";
-    OMSI_OPAQUE_DEPTH_SORT: Bool, Switch, Frame, "off", "Opt into front-to-back opaque batch ordering for controlled GPU-overdraw benchmarks.";
     OMSI_NO_OWN_VEHICLE_LAMP_BLOCK: Bool, Switch, Frame, "off", "Other vehicles' lamps light the player's vehicle inside and the street beyond it through its body again (A/B).";
     OMSI_NO_PBR: Bool, Switch, Use, "off", "No PBR materials.";
     OMSI_NO_PIPELINE_CACHE: Bool, Switch, Use, "off", "Compile every pipeline at each start (no ~/.openomsi/cache/pipelines-*.bin).";
@@ -456,6 +455,7 @@ flags! {
     OMSI_ONLY_MESH: Text, Test, Use, "-", "a|b: draw only the meshes whose file names contain one of the parts.";
     OMSI_ONLY_OBJECT: Text, Test, Use, "-", "Load only the objects whose file name contains this text.";
     OMSI_ONLY_SURFACES: Bool, Test, Frame, "off", "Draw only the surfaces.";
+    OMSI_OPAQUE_DEPTH_SORT: Bool, Switch, Frame, "off", "Opt into front-to-back opaque batch ordering for controlled GPU-overdraw benchmarks.";
     OMSI_OPENXR: Bool, Tuning, Use, "off", "Start in OpenXR (VR) mode.";
     OMSI_OPENXR_MIRROR_RATE: Num, Tuning, Use, "settings", "VR: mirror redraw rate (negative: every mirror each frame).";
     OMSI_OPENXR_SCALE: Num, Tuning, Use, "settings", "VR: render scale of the eyes.";
