@@ -348,7 +348,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // the pane mirrors as much as there and rises towards grazing as glass does; 4 to
         // 12 % at the normal, and three quarters of that, left the windows showing the
         // saloon where the vanilla picture shows the street.
-        let share = clamp(alpha * min(material.params2.y, 1.0), 0.0, 1.0) * camera.cam_pos.w;
+        // Keep material reflectance independent of the user reflection slider.
+        let share = clamp(alpha * min(material.params2.y, 1.0), 0.0, 1.0);
         f0 = vec3<f32>(clamp((share - 1.0 / 21.0) * 21.0 / 20.0, 0.04, select(0.9, 0.12, probe_only)));
     } else if (reflective_env) {
         // Paint reflects its few per cent through a smooth clear coat; much more than a few
@@ -631,7 +632,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     } else if (!thin && !glass) {
         rough = rough_aa(rough, n);
     }
-    let env_share = select(1.0, camera.cam_pos.w, reflective_env && !glass);
+    // Apply the user control once to probe, local bounce and traced reflections.
+    let env_share = select(1.0, camera.cam_pos.w, reflective_env || glass);
     var sf: Surface;
     // Translucent panes transmit light through their alpha blend. Lighting their full tint
     // as diffuse paint adds a grey veil, especially where a bus models both faces of the
@@ -1171,7 +1173,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let rl = dot(refl_rgb, vec3<f32>(0.2126, 0.7152, 0.0722));
         // (a pane passes most light: a reflection making it up to 60 % opaque laid a grey
         // veil over the destination display behind the windscreen and the saloon)
-        var a2 = clamp(alpha + (1.0 - alpha) * clamp(rl * 0.25 + fr.g, 0.0, 0.25) * (1.0 - 0.85 * own_pane) * cover, alpha, 1.0);
+        var a2 = clamp(alpha + (1.0 - alpha) * clamp(rl * 0.25 + fr.g * env_share, 0.0, 0.25) * (1.0 - 0.85 * own_pane) * cover, alpha, 1.0);
         var c = (rgb * alpha + refl_rgb) / max(a2, 1e-3);
         // the rain on a pane without a film of its own (`pane_rain`): the traffic's windows
         {
