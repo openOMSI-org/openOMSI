@@ -166,13 +166,16 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // its reflection takes the texture's; what the specular lobe reflects is not left for the
     // diffuse part (`spec_ms`), so nothing sends out more light than falls on it.
     let pbr_lit = RICH && pbr.lit > 0.5;
-    let f0 = mix(vec3<f32>(0.04), albedo * material.color.rgb, pbr.metal);
-    let v_eye = safe_normal(eye - in.world);
-    let pbr_nv = clamp(dot(n, v_eye), 1e-4, 1.0);
-    // (the derivatives taken here, in the material's uniform branch: `rough_aa`)
-    var pbr_rough = pbr.rough;
+    var f0 = vec3<f32>(0.0);
+    var v_eye = vec3<f32>(0.0);
+    var pbr_nv = 1.0;
+    var pbr_rough = 1.0;
     var pbr_ms = vec4<f32>(0.0);
+    // (the derivatives taken here, in the material's uniform branch: `rough_aa`)
     if (pbr_lit) {
+        f0 = mix(vec3<f32>(0.04), albedo * material.color.rgb, pbr.metal);
+        v_eye = safe_normal(eye - in.world);
+        pbr_nv = clamp(dot(n, v_eye), 1e-4, 1.0);
         pbr_rough = rough_aa(pbr.rough, n);
         pbr_ms = spec_ms(f0, pbr_rough, pbr_nv);
         albedo = albedo * (1.0 - pbr.metal) * (vec3<f32>(1.0) - pbr_ms.rgb);

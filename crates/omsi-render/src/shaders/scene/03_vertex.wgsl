@@ -59,9 +59,12 @@ struct FsIn {
 // (The headset: laid out by the bus's heading, level, not by each eye's view.)
 fn sphere_map_uv(world: vec3<f32>, n: vec3<f32>, eye: vec3<f32>) -> vec2<f32> {
     let r = reflect(normalize(world - eye), n);
-    let vr_env = camera.cam_up.w > 0.5;
-    let right = select(camera.cam_right.xyz, vec3<f32>(cos(camera.cam_right.w), -sin(camera.cam_right.w), 0.0), vr_env);
-    let up = select(camera.cam_up.xyz, vec3<f32>(0.0, 0.0, 1.0), vr_env);
+    var right = camera.cam_right.xyz;
+    var up = camera.cam_up.xyz;
+    if (camera.cam_up.w > 0.5) {
+        right = vec3<f32>(cos(camera.cam_right.w), -sin(camera.cam_right.w), 0.0);
+        up = vec3<f32>(0.0, 0.0, 1.0);
+    }
     let rc = vec3<f32>(dot(r, right), dot(r, up), dot(r, cross(up, right)));
     let m = 2.0 * length(rc - vec3<f32>(0.0, 0.0, 1.0));
     return rc.xy / max(m, 1e-6) + 0.5;

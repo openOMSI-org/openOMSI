@@ -170,22 +170,23 @@ fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let base = vec2<i32>(floor(frag * 0.5 - vec2<f32>(0.5)));
-    var best = base;
+    var best = vec4<f32>(0.0);
     var best_d = 1e9;
     for (var j = 0; j < 2; j = j + 1) {
         for (var i = 0; i < 2; i = i + 1) {
             let c = clamp(base + vec2<i32>(i, j), vec2<i32>(0), size - vec2<i32>(1));
-            let dz = abs(textureLoad(t_ao, c, 0).g - z);
+            let sample = textureLoad(t_ao, c, 0);
+            let dz = abs(sample.g - z);
             if (dz < best_d) {
                 best_d = dz;
-                best = c;
+                best = sample;
             }
         }
     }
     if (best_d > (0.04 + 0.015 * z) * 1.5) {
         return vec3<f32>(0.0);
     }
-    return bounce_unpack(textureLoad(t_ao, best, 0));
+    return bounce_unpack(best);
 }
 
 fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
@@ -240,9 +241,11 @@ fn light_map_at(p: vec3<f32>) -> vec3<f32> {
         return vec3<f32>(0.0);
     }
     let uv = vec2<f32>((p.x - lmap.x) / lmap.z, 1.0 - (p.y - lmap.y) / lmap.z);
-    let c = textureSampleLevel(t_lmap, s_ao, clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
     let inside = uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0;
-    return select(vec3<f32>(0.0), c, inside);
+    if (!inside) {
+        return vec3<f32>(0.0);
+    }
+    return textureSampleLevel(t_lmap, s_ao, uv, 0.0).rgb;
 }
 
 // A material lit at night by the tile light map (`[LightMapMapping]`, the splines): the
