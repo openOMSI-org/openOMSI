@@ -809,11 +809,15 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         if (map_k <= 0.0 && !(l.dir.w >= -1.5 || (l.dir.x > 0.5 && l.dir.w < -1.5))) {
             break;
         }
-        let d = l.pos.xyz - p;
-        let dist = length(d);
-        if (dist >= l.pos.w) {
+        if (l.color.w == 0.0) {
             continue;
         }
+        let d = l.pos.xyz - p;
+        let dist2 = dot(d, d);
+        if (l.pos.w <= 0.0 || dist2 >= l.pos.w * l.pos.w) {
+            continue;
+        }
+        let dist = sqrt(dist2);
         let ld = d / max(dist, 0.01);
         let nl = dot(n, ld);
         if (nl <= 0.0) {
