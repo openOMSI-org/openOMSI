@@ -136,14 +136,10 @@ mod tests {
         assert_eq!(super::bounded_video_memory(0, card), card);
         assert_eq!(super::bounded_video_memory(4_000_000_000, card), card);
         assert_eq!(super::bounded_video_memory(8_000_000_000, card), card);
-        assert_eq!(
-            super::bounded_video_memory(2_000_000_000, card),
-            2_000_000_000
-        );
-        assert_eq!(
-            super::bounded_video_memory(4_000_000_000, 0),
-            4_000_000_000
-        );
+        let lower = 2_000_000_000;
+        let unknown_card = 4_000_000_000;
+        assert_eq!(super::bounded_video_memory(lower, card), lower);
+        assert_eq!(super::bounded_video_memory(unknown_card, 0), unknown_card);
         assert_eq!(super::bounded_video_memory(0, 0), 0);
     }
 
