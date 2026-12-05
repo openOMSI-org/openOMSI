@@ -38,11 +38,19 @@ fn d_beckmann(nh: f32, a: f32) -> f32 {
 }
 
 // Height-correlated Smith visibility (G / (4 n.l n.v)).
-fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
-    let a2 = a * a;
-    let gv = nl * sqrt(nv * nv * (1.0 - a2) + a2);
+fn smith_view(nv: f32, a2: f32) -> f32 {
+    return sqrt(nv * nv * (1.0 - a2) + a2);
+}
+
+fn v_smith_prepared(nv: f32, nl: f32, a2: f32, view_root: f32) -> f32 {
+    let gv = nl * view_root;
     let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
     return 0.5 / max(gv + gl, 1e-5);
+}
+
+fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
+    let a2 = a * a;
+    return v_smith_prepared(nv, nl, a2, smith_view(nv, a2));
 }
 
 // A diffuse surface's albedo under a film of water (n = 1.33; Lekner and Dorf 1988): the

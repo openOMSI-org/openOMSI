@@ -291,6 +291,9 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     let a = max(sf.rough * sf.rough, 0.02);
     let a_film = max(film.y * film.y, 0.02);
     let nv = max(dot(n, v), 1e-4);
+    let a2 = a * a;
+    let view_root = smith_view(nv, a2);
+    let diffuse = sf.albedo / PI * sf.kd;
     let base = (u32(y) * side + u32(x)) * CELL_CAP;
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
@@ -367,7 +370,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             let h = normalize(ld + v);
             let nh = max(dot(n, h), 0.0);
             let fr = f_schlick(sf.f0, dot(v, h));
-            spec = d_ggx(nh, a) * v_smith(nv, nl, a) * fr;
+            spec = d_ggx(nh, a) * v_smith_prepared(nv, nl, a2, view_root) * fr;
             if (film.x > 0.0) {
                 // The road beam has a finite emitting area. Broaden its wet-road
                 // highlight so a point-source peak cannot wash out the asphalt.
@@ -376,7 +379,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             }
             spec = spec * sf.comp;
         }
-        sum = sum + irr * nl * (sf.albedo / PI * sf.kd + spec);
+        sum = sum + irr * nl * (diffuse + spec);
     }
     // What the lit ground throws back up: a diffuse reflector of the street's albedo (asphalt
     // and paving about 0.18, under water darker, fresh snow 0.75), seen by a surface over the
