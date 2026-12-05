@@ -119,9 +119,12 @@ fn vertex_specular(wp: vec3<f32>, n: vec3<f32>) -> array<vec3<f32>, 2> {
 // With no wind nothing moves.
 fn tree_sway(local: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
     let sw = material.sway;
+    if (sw.x < 0.5) {
+        return vec3<f32>(0.0);
+    }
     let wind = camera.tree_wind.xy;
     let speed = length(wind);
-    if (sw.x < 0.5 || speed < 0.05) {
+    if (speed < 0.05) {
         return vec3<f32>(0.0);
     }
     let h = clamp((local.z - sw.y) / max(sw.z - sw.y, 1e-4), 0.0, 1.0);
@@ -149,7 +152,8 @@ fn tree_sway(local: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
     let across = vec2<f32>(-along.y, along.x);
     // the lean under the gusting wind, and the tree's swing about it
     let give = 0.035 * height * sw.w;
-    let lean = give * pow(speed * gust / 20.0, 1.5);
+    let gust_load = pow(speed * gust / 20.0, 1.5);
+    let lean = give * gust_load;
     // (in strong wind the swing is of the order of the mean lean itself)
     let swing_size = 0.7 * give * pow(speed / 20.0, 1.5);
     let f0 = clamp(1.6 / sqrt(height), 0.2, 1.0);
@@ -167,7 +171,7 @@ fn tree_sway(local: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
     let bp = dot(lm, vec3<f32>(0.45, 0.35, 0.3) * (4.0 / crown)) + phase;
     let fb = clamp(2.2 * f0, 0.8, 2.0);
     let wb = 6.2831853 * fb * t + bp + 0.6 * sin(0.31 * t + bp);
-    let bough = 0.25 * give * pow(speed * gust / 20.0, 1.5) * h;
+    let bough = 0.25 * give * gust_load * h;
     d = d + vec3<f32>(along * sin(wb) + across * 0.5 * sin(1.17 * wb + 2.0), 0.25 * sin(0.9 * wb + 1.0)) * bough;
     // the bent crown keeps its length: it sinks as it leans
     let above = max((local.z - sw.y) * scale, 0.3);
@@ -330,10 +334,11 @@ fn vs_main(in: VsIn) -> VsOut {
     let m = model_matrix(e);
     let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
     var out: VsOut;
-    out.clip = scene_clip(e, wp, (m * vec4<f32>(in.normal, 0.0)).xyz);
+    let nw = (m * vec4<f32>(in.normal, 0.0)).xyz;
+    out.clip = scene_clip(e, wp, nw);
     out.world = wp.xyz;
     out.local = in.pos;
-    out.normal = safe_normal((m * vec4<f32>(in.normal, 0.0)).xyz);
+    out.normal = safe_normal(nw);
     if (detailed_trees() && (is_tree_card() || (material.sway.x > 0.5 && material.sway.z - material.sway.y > 2.5))) {
         out.normal = tree_crown_normal(in.pos, m, out.normal);
     }
@@ -344,20 +349,29 @@ fn vs_main(in: VsIn) -> VsOut {
     // The vehicle surface code keeps roads and scenery in the same box illuminated.
     out.spot_diffuse = vec3<f32>(0.0);
     out.spot_ambient = vec3<f32>(0.0);
-    let own_vehicle = inst_params[e * 2u + 1u].w < -500.0 && near_player_vehicle(wp.xyz) > 0.5;
-    if (!own_vehicle) {
-        let spot = classic_spot(wp.xyz, out.normal);
-        out.spot_diffuse = spot[0];
-        out.spot_ambient = spot[1];
+    let params2 = inst_params[e * 2u + 1u];
+    if (camera.spot[0].w > 0.0) {
+        let own_vehicle = params2.w < -500.0 && near_player_vehicle(wp.xyz) > 0.5;
+        if (!own_vehicle) {
+            let spot = classic_spot(wp.xyz, out.normal);
+            out.spot_diffuse = spot[0];
+            out.spot_ambient = spot[1];
+        }
     }
-    out.env_uv = sphere_map_uv(wp.xyz, out.normal, camera.cam_pos.xyz);
+    out.env_uv = vec2<f32>(0.5);
+    if (material.params2.y > 0.0) {
+        out.env_uv = sphere_map_uv(wp.xyz, out.normal, camera.cam_pos.xyz);
+    }
     let pr = inst_params[e * 2u];
     out.uv = in.uv + pr.zw;
     out.params = pr;
-    out.params2 = inst_params[e * 2u + 1u];
-    let side_pane = material.wipe_bounds.z < 0.0;
-    let pane = select(in.pos.xz, in.pos.yz, side_pane);
-    out.wipe_uv = vec3<f32>((pane - material.wipe_bounds.xy) * abs(material.wipe_bounds.zw), select(in.pos.y, in.pos.x, side_pane));
+    out.params2 = params2;
+    out.wipe_uv = vec3<f32>(0.0);
+    if (material.wipe_bounds.z != 0.0) {
+        let side_pane = material.wipe_bounds.z < 0.0;
+        let pane = select(in.pos.xz, in.pos.yz, side_pane);
+        out.wipe_uv = vec3<f32>((pane - material.wipe_bounds.xy) * abs(material.wipe_bounds.zw), select(in.pos.y, in.pos.x, side_pane));
+    }
     if (pr.y < 0.5) {
         // invisible: collapse the triangle
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);

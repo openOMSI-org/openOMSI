@@ -176,11 +176,14 @@ fn cutout_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32, fade: f32) {
     // paint/gloss value rather than coverage (vehicle bodies use values such as 0.03). Only
     // alpha-test materials use diffuse alpha as a cutout; blended bodies are solid unless a
     // real transmap supplies coverage.
-    var a = select(diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, bias), duv).a, 1.0, material.params.x > 1.5 && material.params.z < 0.5);
+    var a = 1.0;
     if (material.params.z > 0.5) {
         // (the transmap stays where it is: [texcoordtransX/Y] only moves the diffuse stage)
-        let tm = sample_transmap_bias(tex_address(uv - params.zw), bias);
-        a = select(1.0, tm.a, material.params.w > 0.5);
+        if (material.params.w > 0.5) {
+            a = sample_transmap_bias(tex_address(uv - params.zw), bias).a;
+        }
+    } else if (material.params.x <= 1.5) {
+        a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, bias), duv).a;
     }
     if (a * fade < ALPHA_REF) {
         discard;
