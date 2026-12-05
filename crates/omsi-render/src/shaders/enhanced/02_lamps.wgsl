@@ -266,10 +266,13 @@ var<private> lamp_ground: vec3<f32>;
 // `film`: a wet road's film of water - x how much of the surface it is (0: none), y how
 // rough it is, z the share of it that mirrors - with which the lamps are reflected as the
 // sky is (`refl_rough`, `wet_share` in fs_enhanced), not by the dry surface's own lobe.
-fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool, shadows: bool, film: vec3<f32>, back: bool) -> vec3<f32> {
+fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool, shadows: bool, film: vec3<f32>, back: bool, map_lighting: bool, reflect_ground: bool) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     lamp_ground = vec3<f32>(0.0);
     own_shadow = -1.0;
+    if (!map_lighting && !reflect_ground) {
+        return sum;
+    }
     // the lamps' light on the ground round the point (a horizontal surface's, unshadowed:
     // the ground the point looks down at is wider than its own shadow)
     var ground_e = vec3<f32>(0.0);
@@ -295,6 +298,9 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             break;
         }
         let l = lights[li];
+        if (l.color.w == 0.0) {
+            continue;
+        }
         let d = l.pos.xyz - p;
         let dist2 = dot(d, d);
         // (pos.w is 0 on a spot light, which the vanilla shader is to pass by)
@@ -342,7 +348,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         ground_e = ground_e + irr * max(ld.z, 0.0);
         // Ground bounce is unshadowed. A lamp behind an ordinary surface contributes
         // no direct light, so it must not sample its shadow map before being rejected.
-        if (!thin && nl <= 0.0) {
+        if (!map_lighting || (!thin && nl <= 0.0)) {
             continue;
         }
         // the lamps' own shadow maps (the few lighting the view most, see `lamp_shadow_at`)
@@ -382,7 +388,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     let seen = select((1.0 - clamp(n.z, -1.0, 1.0)) * 0.5, 0.5, thin);
     // (the traced global illumination, `rt_gi`, brings this light back itself: the lamps
     // light its rays' hits on the ground)
-    if (camera.clouds.w < 2.5) {
+    if (map_lighting && camera.clouds.w < 2.5) {
         sum = sum + ground_e * rho * seen * sf.albedo / PI;
     }
     lamp_ground = ground_e * rho / PI;

@@ -731,7 +731,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let screen_ao = camera.clouds.w > 0.5 && !capture;
 //DX     var bounce = vec3<f32>(0.0);
     if (screen_ao) {
-//VK         ao = ao_traced_at(in.clip.xy, in.world, surface_rt);
+//VK         if (!glass && mode <= 1.5) { ao = ao_traced_at(in.clip.xy, in.world, surface_rt); }
 //DX         let ag = ao_gi_at(in.clip.xy, in.world, surface_rt);
 //DX         ao = ag.x;
 //DX         bounce = ag.yzw;
@@ -810,7 +810,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     env = mix(surround, env, mix(open, 1.0, select(0.25, 0.5, reflective_env && !(glass && probe_only))));
     // the cabin reflects the cabin, not the sky - and so does the bus's own glass seen
     // from the driver's seat
-    let cab_view = max(in_cab, near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz));
+    let near_own_cab = near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz);
+    let cab_view = max(in_cab, near_own_cab);
     // From inside the player bus the pane is near the cabin, but it must still show the
     // outside sky/street. Using the opaque-surface cabin weight here made every window a
     // flat pale patch and hid the useful reflection while driving.
@@ -823,7 +824,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // behind it: it mirrors the cab, far darker than the street seen through it. Taken as
     // the sky, the doors (seen at a grazing angle from the driver's seat) went a milky
     // grey sheet in fog and snow, when the probe is bright all round.
-    let own_pane = select(0.0, near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz), glass);
+    let own_pane = select(0.0, near_own_cab, glass);
     if (reflective_env) {
         // OMSI's photographed environment gives the reflection its structure (trees,
         // houses, the street), the probe its light
@@ -964,7 +965,9 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     if ((terrain || material.params2.z > 0.0) && !is_water) {
         sf_lit.f0 = sf_lit.f0 * camera.lod.z;
     }
-    let lamps = lamp_light(in.world, n, v, sf_lit, thin, !capture, film, dot(geo_n, v) < 0.0 && !is_water) * select(1.0, 0.0, material.params.y > 0.2 && material.params.y < 0.3);
+    let map_lighting = !(material.params.y > 0.2 && material.params.y < 0.3);
+    let reflect_ground = (reflective_env || glass) && !traced;
+    let lamps = lamp_light(in.world, n, v, sf_lit, thin, !capture, film, dot(geo_n, v) < 0.0 && !is_water, map_lighting, reflect_ground);
     // [interiorlight]: OMSI adds its lamps' light to the lit meshes whatever the daylight,
     // so a switched-on saloon is brighter by day as well and only stands out more at night.
     // Taken as a lamp against the daylight exposure it vanished by day altogether.
@@ -984,10 +987,16 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     // (in the player's saloon: what its lamps' light meets on the way, see `cabin_visibility`)
     var cabin_vis = 1.0;
-    if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5) {
-        cabin_vis = cabin_visibility(in.world, n);
+    // A clear pane has zero diffuse albedo and no cabin light-map contribution.
+    // Displays still need the cabin visibility even if their lamp code is zero.
+    let display_lightmap = material.params2.x > 0.5 && !terrain && material.emissive.w < -0.5 && material.emissive.w >= -1.5;
+    var cabin_light = vec3<f32>(0.0);
+    if (!glass) {
+        if (in_cab > 0.5 && camera.lamp_atlas.w > 0.5 && (in.params2.z > 0.0 || display_lightmap)) {
+            cabin_vis = cabin_visibility(in.world, n);
+        }
+        cabin_light = interior_lamps_area(in.world, n, in.params2.z) * cabin_vis;
     }
-    let cabin_light = interior_lamps_area(in.world, n, in.params2.z) * cabin_vis;
     let cabin = sf_lit.albedo * cabin_light * mix(1.0, ao, 0.85);
     var rgb = (direct + ambient + lamps) * pre + cabin;
     // A material's own emissive colour ([matl_allcolor], an .x's emissive) is the texture at
@@ -1020,7 +1029,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             // (a window lit from inside shows some 80 cd/mÂ² - a room's 300 lux off its
             // walls and through a curtain - an illuminated sign more: over the dark street
             // round it, a little over the screen's white, so that it keeps its colour)
-            let lit = select(min(enh.exposure.z * 3.6, 1.2), mix(max(enh.exposure.z * 2.0, 0.8), 0.8, near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz) * (1.0 - outside)), switched);
+            let lit = select(min(enh.exposure.z * 3.6, 1.2), mix(max(enh.exposure.z * 2.0, 0.8), 0.8, near_own_cab * (1.0 - outside)), switched);
             emit = emit + nm * lit;
             // A night map lights a surface (a window, a sign), not an ordinary light map: mark
             // it for `post.wgsl`'s separate glow in the mask's g (0.50..0.89, the band the

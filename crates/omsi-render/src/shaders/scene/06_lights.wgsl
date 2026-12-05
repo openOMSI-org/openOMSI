@@ -33,12 +33,14 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
                 break;
             }
             // Reject out-of-range lights before taking a square root.
+            if (l.color.w == 0.0) {
+                continue;
+            }
             let d = l.pos.xyz - p;
             let dist2 = dot(d, d);
             if (l.pos.w <= 0.0 || dist2 >= l.pos.w * l.pos.w) {
                 continue;
             }
-            let dist = sqrt(dist2);
             if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
                 continue;
             }
@@ -57,14 +59,16 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
             // full intensity within 1/8 of the range, then inverse-square, cut off at the range;
             // the strength was set by eye while a street lamp was still counted about three
             // times (see above), so it is three times what it was, to keep the lamp pools
+            let dist = sqrt(dist2);
             let r0 = l.pos.w * 0.125;
             let att = min(1.0, (r0 * r0) / max(dist2, 0.01)) * clamp(1.0 - dist / l.pos.w, 0.0, 1.0) * 3.75;
-            let ndl = max(dot(n, d / max(dist, 0.01)), 0.15);
+            let ld = d / max(dist, 0.01);
+            let ndl = max(dot(n, ld), 0.15);
             var k = select(map_k, 1.0, l.dir.x > 0.5 && l.dir.w < -1.5);
             if (l.dir.w >= -1.5) {
                 // a spot (a vehicle's [spotlight], as Direct3D lights with it): full inside
                 // the inner cone, fading to nothing at the outer one; nothing behind it
-                let c = dot(-d / max(dist, 0.01), l.dir.xyz);
+                let c = dot(-ld, l.dir.xyz);
                 k = smoothstep(l.dir.w, max(l.extra.x, l.dir.w + 1e-3), c);
             }
             sum = sum + l.color.rgb * l.color.w * att * ndl * k;
