@@ -159,6 +159,7 @@ const graphics = {
       title: 'Display',
       rows: [
         { type: 'toggle', key: 'fullscreen', label: 'Fullscreen' },
+        { type: 'select', key: 'fullscreen_resolution', label: 'Fullscreen resolution', options: RESOLUTIONS, help: 'Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once', when: (s, p) => p === 'macos' },
         { type: 'select', key: 'resolution', label: 'Window size', options: RESOLUTIONS },
         { type: 'toggle', key: 'hud_safe_area', label: '16:9 HUD safe area', help: 'Centre the interface in a 16:9 area in very wide windows; off: OMSI 2\'s interface, anchored to the window edges', when: (s, p) => !mobile(s, p) },
         { type: 'toggle', key: 'vsync', label: 'V-sync' },
