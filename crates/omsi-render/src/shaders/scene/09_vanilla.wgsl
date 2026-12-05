@@ -450,8 +450,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // the slush in the ruts and the tracks: wet, grey, darker than the snow beside it
         lit = mix(lit, lit * 0.6 + white * 0.12, rs.y * snow_ok);
     }
-    let dist = distance(in.world, camera.cam_pos.xyz);
-    let f = 1.0 - exp(-fog_distance(in.world) * camera.fog.w);
+    var f = 0.0;
+    if (camera.fog.w > 0.0) {
+        f = 1.0 - exp(-fog_distance(in.world) * camera.fog.w);
+    }
     *puddle_weight *= 1.0 - clamp(f, 0.0, 1.0);
     var rgb = mix(lit, camera.fog.xyz, clamp(f, 0.0, 1.0));
     if (classic) {
@@ -464,6 +466,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // now - the enhanced path has its own fragment shader (enhanced.wgsl). The branch
         // stays because Metal's fast-math contracts the fog mix above differently without
         // it, and the vanilla picture is to stay what it was to the last code value.
+        let dist = distance(in.world, camera.cam_pos.xyz);
         let vdir = normalize(in.world - camera.cam_pos.xyz);
         let towards_sun = clamp(dot(vdir, camera.sun_dir.xyz), 0.0, 1.0);
         let k = (1.0 - exp(-dist * 0.00045)) * camera.flags.z * (0.55 + 0.45 * clamp(camera.sun_dir.w, 0.0, 1.0));
