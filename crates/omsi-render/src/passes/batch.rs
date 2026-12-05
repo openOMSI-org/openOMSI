@@ -231,14 +231,11 @@ fn prepass_items(
         }
     }
     // (the three lists sorted side by side, then joined in this order: the same list as one after another)
-    let bands = (!omsi_cfg::flags::OMSI_NO_OPAQUE_DEPTH_SORT.is_set())
-        .then(|| order::DepthBands::new(scene, visible));
+    let bands = order::DepthBands::new(scene, visible);
     let sort = |items: &mut Vec<DrawItem>| {
         let (mut list, mut batches) = (Vec::new(), Vec::new());
         batch_items(scene, items, true, &mut list, &mut batches);
-        if let Some(bands) = &bands {
-            bands.reorder(&list, &mut batches, true);
-        }
+        bands.reorder(&list, &mut batches, true);
         (list, batches)
     };
     let sort = &sort;
@@ -640,8 +637,7 @@ impl Renderer {
                 main_draws[0] += items.len();
                 let opaque_from = main_batches.len();
                 batch_items(scene, &mut items, true, list, &mut main_batches);
-                if !omsi_cfg::flags::OMSI_NO_OPAQUE_DEPTH_SORT.is_set()
-                    && f.with_overlays
+                if f.with_overlays
                     && phase == RenderPhase::Normal
                     && (!prepass_on || (!f.enhanced && (self.options.msaa > 1 || f.puddles_wanted)))
                 {

@@ -11,6 +11,9 @@ pub(super) struct DepthBands(HashMap<u32, u32>);
 impl DepthBands {
     pub(super) fn new(scene: &Scene, visible: &[(usize, f32, bool)]) -> Self {
         let mut bands = HashMap::new();
+        if omsi_cfg::flags::OMSI_NO_OPAQUE_DEPTH_SORT.is_set() {
+            return Self(bands);
+        }
         for &(i, z, inside) in visible {
             let inst = &scene.instances[i];
             if inst.ordered
@@ -45,9 +48,13 @@ impl DepthBands {
     pub(super) fn reorder(&self, list: &[u32], batches: &mut [Batch], depth_only: bool) {
         // Preserve material locality in the colour pass. Cross-material depth sorting
         // can increase bind-group changes and texture-cache churn.
-        for run in
-            batches.chunk_by_mut(|a, b| a.pipe == b.pipe && (depth_only || a.material == b.material))
-        {
+        if self.0.is_empty() {
+            return;
+        }
+        let same_run = |a: &Batch, b: &Batch| {
+            a.pipe == b.pipe && (depth_only || a.material == b.material)
+        };
+        for run in batches.chunk_by_mut(same_run) {
             let pipe = run[0].pipe;
             let opaque = if depth_only {
                 pipe < 2

@@ -58,8 +58,10 @@ impl Renderer {
                 });
                 let mut done = done.into_iter();
                 let (commands, main_secs, _) = done.next().expect("the picture's encoder");
-                let (shadow_commands, shadow_secs, _) = done.next().expect("the shadows' encoder");
-                let (prepass_commands, prepass_secs, _) = done.next().expect("the prepass's encoder");
+                let shadow = done.next().expect("the shadows' encoder");
+                let (shadow_commands, shadow_secs, _) = shadow;
+                let prepass = done.next().expect("the prepass's encoder");
+                let (prepass_commands, prepass_secs, _) = prepass;
                 let mut part_secs = 0.0;
                 let part_commands: Vec<wgpu::CommandBuffer> = done
                     .map(|(commands, secs, _)| {
