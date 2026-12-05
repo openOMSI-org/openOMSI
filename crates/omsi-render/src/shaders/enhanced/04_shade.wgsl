@@ -801,7 +801,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let refl_rough = select(rough, max(rough, mix(0.2, 0.16, puddle)), wet_only);
     let wet_share = select(1.0, mix(0.6, 0.7, puddle), wet_only);
     let lod = refl_rough * (enh.lights.x - 1.0);
-    var env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w;
+    var env = vec3<f32>(0.0);
+    if (!thin) {
+        env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w;
+    }
     // the probe holds only the sky: in a street the low sky is hidden behind houses and
     // trees, which reflect about as much light as a quarter-white wall (without this every
     // surface wore a milky sheen of the bright horizon, strongest against a low sun)
