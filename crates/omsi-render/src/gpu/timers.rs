@@ -37,7 +37,8 @@ pub(crate) struct GpuTimers {
     pub(crate) intervals: std::collections::BTreeMap<&'static str, (f64, u32)>,
 }
 
-pub(crate) const GPU_TIMER_PASSES: u32 = 16;
+// Complex frames include more than sixteen passes; do not silently lose their later timings.
+pub(crate) const GPU_TIMER_PASSES: u32 = 32;
 
 impl GpuTimers {
     pub(crate) fn for_views(device: &wgpu::Device, adaptive: bool) -> [Option<Self>; 4] {
