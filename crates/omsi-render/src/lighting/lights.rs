@@ -729,8 +729,8 @@ impl Renderer {
             let radius2 = l.radius * l.radius;
             let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
-                let cy = (origin[1] + (y as f32 + 0.5) * LIGHT_CELL - p.y).abs()
-                    - LIGHT_CELL * 0.5;
+                let row_y = origin[1] + (y as f32 + 0.5) * LIGHT_CELL;
+                let cy = (row_y - p.y).abs() - LIGHT_CELL * 0.5;
                 let dy2 = cy.max(0.0).powi(2);
                 if dy2 >= radius2 && !squares {
                     continue;

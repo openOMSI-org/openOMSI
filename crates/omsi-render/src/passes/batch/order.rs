@@ -52,7 +52,8 @@ impl DepthBands {
             return;
         }
         let same_run = |a: &Batch, b: &Batch| {
-            a.pipe == b.pipe && (depth_only || a.material == b.material)
+            let same_material = a.material == b.material;
+            a.pipe == b.pipe && (depth_only || same_material)
         };
         for run in batches.chunk_by_mut(same_run) {
             let pipe = run[0].pipe;
