@@ -534,7 +534,7 @@ pub(crate) fn weather_lighting(
     // Brightness is a graphics preference now, the same on every map and in every weather
     // (#2052). An old `br=` in a custom-weather string is still read and written for file
     // compatibility, but it no longer decides how the world is lit.
-    let k = brightness.clamp(0.0, 1.5);
+    let k = brightness.clamp(0.0, 2.0);
     lighting.brightness = k;
     // Enhanced applies brightness after metering, so auto exposure cannot undo it.
     if !lighting.enhanced {
