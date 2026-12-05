@@ -1392,13 +1392,16 @@ mod info_tests {
 
     #[test]
     fn the_distance_driven_is_written_in_kilometres() {
-        assert_eq!(distance_driven(0.0), "0.0 km");
-        assert_eq!(distance_driven(12_345.0), "12.3 km");
+        // the unit is translated: in English under the lock of the tests that switch language
+        crate::with_test_language("ENG", || {
+            assert_eq!(distance_driven(0.0), "0.0 km");
+            assert_eq!(distance_driven(12_345.0), "12.3 km");
+        });
     }
 
     #[test]
     fn the_odometer_reads_kilometres_and_tenths() {
-        assert_eq!(odometer_value(75_556.639), "75556.6 km");
+        crate::with_test_language("ENG", || assert_eq!(odometer_value(75_556.639), "75556.6 km"));
     }
 
     #[test]
