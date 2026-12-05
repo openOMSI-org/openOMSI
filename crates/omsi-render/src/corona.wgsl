@@ -309,7 +309,8 @@ fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
     }
     // the spot moved towards the viewer by its z offset, so that a lamp inside its housing
     // shows (without one: half its size, at most half a metre)
-    let pull = select(min(size * 0.5, 0.5), in.extra.y, in.extra.y >= 0.0);
+    // Glare enlarges the quad, not the physical lamp housing or its depth offset.
+    let pull = select(min(size / max(glare, 1.0) * 0.5, 0.5), in.extra.y, in.extra.y >= 0.0);
     let wp = in.pos + (right * c.x * stretch.x + upv * c.y * stretch.y) * size + select(view_dir * min(pull, dist * 0.9), vec3<f32>(0.0), streak);
     out.clip = camera.view_proj * vec4<f32>(wp, 1.0);
     // A lamp's glare quad (Enhanced, *Glow of lights*) is `GLARE_K` times its sprite and flat,

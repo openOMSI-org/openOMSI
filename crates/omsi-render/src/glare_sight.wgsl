@@ -39,7 +39,7 @@ fn vs_main(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
 // 1 where the depth at `px` lies nearer than the lamp, by more than its housing (a lamp's
 // light sits inside its lantern or its reflector, which the prepass draws: the slack keeps
 // a lamp from hiding behind its own glass), 0 where the lamp is in front or there is sky
-fn covered(px: vec2<i32>, size: vec2<i32>, lamp_dist: f32) -> f32 {
+fn covered(px: vec2<i32>, size: vec2<i32>, lamp_dist: f32, slack: f32) -> f32 {
     let q = clamp(px, vec2<i32>(0), size - vec2<i32>(1));
     let d = textureLoad(t_depth, q, 0);
     if (d <= 0.0) {
@@ -48,7 +48,7 @@ fn covered(px: vec2<i32>, size: vec2<i32>, lamp_dist: f32) -> f32 {
     let uv = (vec2<f32>(q) + 0.5) / vec2<f32>(size);
     let w = u.inv_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, d, 1.0);
     let dist = length(w.xyz / w.w - u.eye.xyz);
-    return select(0.0, 1.0, dist < lamp_dist - (0.75 + 0.03 * lamp_dist));
+    return select(0.0, 1.0, dist < lamp_dist - slack);
 }
 
 @fragment
@@ -58,6 +58,10 @@ fn fs_sight(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
         return vec4<f32>(1.0);
     }
     let c = coronas[i];
+    // Particles and beam/halo sprites never consume the lamp sight result.
+    if (c.dir.w < -1.5 || c.extra.w > 0.5) {
+        return vec4<f32>(1.0);
+    }
     let clip = u.view_proj * vec4<f32>(c.pos, 1.0);
     if (clip.w <= 0.0) {
         return vec4<f32>(0.0);
@@ -71,12 +75,16 @@ fn fs_sight(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
     let size = vec2<i32>(textureDimensions(t_depth));
     let px = vec2<i32>(vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5) * vec2<f32>(size));
     let lamp_dist = length(c.pos - u.eye.xyz);
+    // Never let the housing tolerance grow to several metres at long distances.
+    let vehicle_lamp = (u32(c.extra.z + 0.5) & 16u) != 0u;
+    let housing = clamp(max(c.size * 0.5, c.extra.y), 0.05, 0.35);
+    let slack = select(0.75 + min(0.03 * lamp_dist, 0.5), housing, vehicle_lamp);
     // (the taps a little apart, wider on a large picture: some three pixels at 1280 across)
     let s = max(2, size.x / 400);
     var taps = array<vec2<i32>, 5>(vec2<i32>(0, 0), vec2<i32>(s, 0), vec2<i32>(-s, 0), vec2<i32>(0, s), vec2<i32>(0, -s));
     var hidden = 0.0;
     for (var k = 0; k < 5; k++) {
-        hidden += covered(px + taps[k], size, lamp_dist);
+        hidden += covered(px + taps[k], size, lamp_dist, slack);
     }
     return vec4<f32>(1.0 - hidden / 5.0, 0.0, 0.0, 1.0);
 }
