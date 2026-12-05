@@ -348,8 +348,7 @@ fn tree_card_fade(world: vec3<f32>) -> f32 {
     return mix(1.0, smoothstep(0.3, 0.62, facing), upright);
 }
 
-@vertex
-fn vs_main(in: VsIn) -> VsOut {
+fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     let e = draw_list[in.inst];
     let m = model_matrix(e);
     let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
@@ -362,20 +361,21 @@ fn vs_main(in: VsIn) -> VsOut {
     if (detailed_trees() && (is_tree_card() || (material.sway.x > 0.5 && material.sway.z - material.sway.y > 2.5))) {
         out.normal = tree_crown_normal(in.pos, m, out.normal);
     }
-    let sp = vertex_specular(wp.xyz, out.normal);
-    out.spec_sun = sp[0];
-    out.spec_sky = sp[1];
-    // Ray blocking is disabled for exterior cameras; never light our own body or cabin.
-    // The vehicle surface code keeps roads and scenery in the same box illuminated.
-    out.spot_diffuse = vec3<f32>(0.0);
-    out.spot_ambient = vec3<f32>(0.0);
     let params2 = inst_params[e * 2u + 1u];
-    if (camera.spot[0].w > 0.0) {
-        let own_vehicle = params2.w < -500.0 && near_player_vehicle(wp.xyz) > 0.5;
-        if (!own_vehicle) {
-            let spot = classic_spot(wp.xyz, out.normal);
-            out.spot_diffuse = spot[0];
-            out.spot_ambient = spot[1];
+    // Only the classic fragment shader consumes the vertex-lit specular and headlamp terms.
+    // Enhanced computes both lighting contributions per fragment.
+    if (classic_lighting) {
+        let sp = vertex_specular(wp.xyz, out.normal);
+        out.spec_sun = sp[0];
+        out.spec_sky = sp[1];
+        // Never light our own body or cabin with its exterior headlamps.
+        if (camera.spot[0].w > 0.0) {
+            let own_vehicle = params2.w < -500.0 && near_player_vehicle(wp.xyz) > 0.5;
+            if (!own_vehicle) {
+                let spot = classic_spot(wp.xyz, out.normal);
+                out.spot_diffuse = spot[0];
+                out.spot_ambient = spot[1];
+            }
         }
     }
     out.env_uv = vec2<f32>(0.5);
@@ -396,7 +396,17 @@ fn vs_main(in: VsIn) -> VsOut {
         // invisible: collapse the triangle
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
     }
-    return pack_scene_varyings(out);
+    return out;
+}
+
+@vertex
+fn vs_main(in: VsIn) -> VsOut {
+    return pack_scene_varyings(scene_vertex(in, true));
+}
+
+@vertex
+fn vs_enhanced_main(in: VsIn) -> VsOut {
+    return pack_scene_varyings(scene_vertex(in, false));
 }
 
 // What the depth-only passes (the depth prepass, the multisampled prefill) take from a

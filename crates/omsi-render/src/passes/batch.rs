@@ -216,11 +216,14 @@ fn prepass_items(
                     safe_items.push(item);
                 }
                 if cut {
-                    any_cut = true;
+                    if !any_cut {
+                        kept.extend_from_slice(&items);
+                        any_cut = true;
+                    }
                     if pre_kind == 0 {
                         cut_items.push(item);
                     }
-                } else {
+                } else if any_cut {
                     kept.push(item);
                 }
                 items.push(item);

@@ -171,6 +171,8 @@ impl SceneBase {
                     module: &self.shader,
                     entry_point: Some(if fs == "fs_surface_depth" {
                         "vs_depth"
+                    } else if fs.starts_with("fs_enhanced") {
+                        "vs_enhanced_main"
                     } else {
                         "vs_main"
                     }),
