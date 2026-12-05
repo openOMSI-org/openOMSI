@@ -545,6 +545,10 @@ impl Renderer {
         let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
         let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
         let rejected = self.errors.rejected.get();
+        let pending_oom = self
+            .errors
+            .out_of_memory
+            .load(std::sync::atomic::Ordering::Relaxed);
         *self = Renderer {
             mesh_pages,
             temporal_kept: upscaler,
@@ -555,6 +559,11 @@ impl Renderer {
             ..built
         };
         self.errors.rejected.set(rejected);
+        if pending_oom {
+            self.errors
+                .out_of_memory
+                .store(true, std::sync::atomic::Ordering::Relaxed);
+        }
         scene.dirty = true;
         scene.model_buf = None;
         scene.params_buf = None;

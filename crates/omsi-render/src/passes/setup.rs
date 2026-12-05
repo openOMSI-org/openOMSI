@@ -127,10 +127,9 @@ impl Renderer {
         let refused = self
             .errors
             .refused_submits
-            .swap(0, std::sync::atomic::Ordering::Relaxed)
-            > 0;
+            .swap(0, std::sync::atomic::Ordering::Relaxed);
         let mut run = self.errors.rejected.get();
-        let verdict = run.frame(refused);
+        let verdict = run.frame_with_count(refused);
         self.errors.rejected.set(run);
         match verdict {
             crate::pipelines::errors::Rejected::Fine => {}
