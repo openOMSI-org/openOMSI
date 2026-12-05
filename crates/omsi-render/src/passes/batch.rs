@@ -636,8 +636,7 @@ impl Renderer {
                 batch_items(scene, &mut items, true, list, &mut main_batches);
                 if f.with_overlays
                     && phase == RenderPhase::Normal
-                    && (!prepass_on
-                        || (!f.enhanced && (self.options.msaa > 1 || f.puddles_wanted)))
+                    && (!prepass_on || (!f.enhanced && (self.options.msaa > 1 || f.puddles_wanted)))
                 {
                     order::DepthBands::new(scene, visible).reorder(
                         list,
