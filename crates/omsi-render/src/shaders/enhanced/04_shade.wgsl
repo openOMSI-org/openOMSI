@@ -1043,7 +1043,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             }
         }
     }
-    if (material.params2.x > 0.5 && !terrain && !glass) {
+    if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {
         // [matl_lightmap]: laid onto the light with ADDSMOOTH in Omsi.exe (see the vanilla
         // shader), so it adds what the surface's own light leaves: little by day, fully at
         // night, and less where the saloon lamps light the surface already. (As an emission
