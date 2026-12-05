@@ -437,7 +437,7 @@ impl Targets {
         let pipelines = r.puddles.as_ref().unwrap();
         let size = trace_size(w, h, low);
         let source_depth = r.targets.ao.as_ref().unwrap().depth_view.texture().clone();
-        let hit_depth = r.device.create_texture(&wgpu::TextureDescriptor {
+        let hit_depth = r.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("puddle hit depth including glass"),
             size: wgpu::Extent3d {
                 width: w,
@@ -457,7 +457,7 @@ impl Targets {
         let hit_depth_view = hit_depth.create_view(&Default::default());
         let target = |label, (width, height)| {
             r.device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width,
@@ -479,7 +479,7 @@ impl Targets {
         let vehicle_view = target("puddle player vehicle", size);
         let vehicle_depth = r
             .device
-            .create_texture(&wgpu::TextureDescriptor {
+            .tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("puddle player vehicle depth"),
                 size: wgpu::Extent3d {
                     width: size.0,

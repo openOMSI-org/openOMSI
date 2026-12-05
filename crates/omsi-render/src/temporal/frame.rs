@@ -162,7 +162,7 @@ fn hudless_target(
     (width, height): (u32, u32),
     format: wgpu::TextureFormat,
 ) -> (wgpu::Texture, wgpu::TextureView) {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("frame generation: the picture before the HUD"),
         size: wgpu::Extent3d {
             width,
@@ -403,7 +403,7 @@ impl Renderer {
                    (w, h): (u32, u32),
                    format: wgpu::TextureFormat,
                    usage: wgpu::TextureUsages| {
-            self.device.create_texture(&wgpu::TextureDescriptor {
+            self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width: w,
@@ -421,7 +421,7 @@ impl Renderer {
         let targets = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         // The resource is plain UNORM, drawn through an sRGB view: cards that cast fully typed formats
         // would make an sRGB resource sRGB-typed, and FSR would read linear numbers, too dark.
-        let color = self.device.create_texture(&wgpu::TextureDescriptor {
+        let color = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("temporal scene"),
             size: wgpu::Extent3d {
                 width: render.0,

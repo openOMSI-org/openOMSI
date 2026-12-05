@@ -84,7 +84,7 @@ impl Renderer {
             && self.started.elapsed().as_secs_f32() > 3.0
         {
             // test hook for the fallback below
-            let _ = self.device.create_texture(&wgpu::TextureDescriptor {
+            let _ = self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("invalid"),
                 size: wgpu::Extent3d {
                     width: 4,

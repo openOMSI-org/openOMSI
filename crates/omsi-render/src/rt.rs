@@ -555,7 +555,7 @@ impl RayTracer {
         });
         let spare = || {
             device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some("rt spare"),
                     size: wgpu::Extent3d {
                         width: 1,
@@ -667,7 +667,7 @@ impl RayTracer {
         }
         let mk = |label: &str| {
             device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width: w,

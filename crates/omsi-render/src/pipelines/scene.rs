@@ -63,7 +63,7 @@ impl SceneBase {
             label: Some("camera"),
             entries: &camera_entries,
         });
-        let lm_atlas = device.create_texture(&wgpu::TextureDescriptor {
+        let lm_atlas = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("light map atlas"),
             size: wgpu::Extent3d {
                 width: LM_ATLAS_TILES * LM_TILE_PX,

@@ -82,7 +82,7 @@ pub(crate) fn build(
     };
     let tiny = |label: &str| {
         device
-            .create_texture(&wgpu::TextureDescriptor {
+            .tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: one,
                 mip_level_count: 1,

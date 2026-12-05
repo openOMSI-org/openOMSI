@@ -162,7 +162,7 @@ impl CloudPass {
             .collect();
         let trace_bgs = rounds.iter().map(trace_group).collect();
         let texel = |label: &str, format: wgpu::TextureFormat, usage: wgpu::TextureUsages| {
-            device.create_texture(&wgpu::TextureDescriptor {
+            device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width: 1,
@@ -244,7 +244,7 @@ impl CloudPass {
                     h: u32,
                     format: wgpu::TextureFormat,
                     usage: wgpu::TextureUsages| {
-            device.create_texture(&wgpu::TextureDescriptor {
+            device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width: w.max(1),

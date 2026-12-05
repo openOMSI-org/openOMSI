@@ -118,6 +118,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_PROFILE` | flag | Log the time each stage of the frame takes, with a session summary at the end. |
 | `OMSI_PROFILE_GPU` | flag | Profile: wait for the GPU so its time shows as a stage of its own. |
 | `OMSI_PROFILE_JSON` | file | With `OMSI_PROFILE`: also write the session summary (after the 15 s warm-up) as JSON into this file. Compare runs with `scripts/compare-performance.py`. |
+| `OMSI_GPU_TEXTURES` | flag | Log every GPU texture the renderer makes (label, size, format, bytes): created, not net of frees. Sum them with `grep "gpu texture"`. |
 | `OMSI_GPU_TIMERS` | flag | Measure GPU time per pass with timestamp queries. |
 | `OMSI_GPU_TIMERS_RAW` | flag | With `OMSI_GPU_TIMERS`: the passes in the order the GPU finished them. |
 | `OMSI_BENCH` | number | Offscreen: draw the final picture this many more times and log the median CPU and GPU-wait time. |
