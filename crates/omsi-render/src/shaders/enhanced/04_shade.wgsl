@@ -21,11 +21,15 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // (without the [texcoordtransX/Y] offset: the transmap, night map and light map stay
     // in place, see fs_main)
     let buv = tex_address(in.uv - in.params.zw);
-    let msk_lod = led_lod(buv, vec2<f32>(textureDimensions(t_trans)));
+    let led = material.emissive.w < -1.5;
+    var msk_lod = 0.0;
+    if (led && material.params.z > 0.5 && material.params.w > 0.5) {
+        msk_lod = led_lod(buv, vec2<f32>(textureDimensions(t_trans)));
+    }
     var trans_alpha = 1.0;
     if (material.params.z > 0.5 && material.params.w > 0.5) {
         trans_alpha = sample_transmap(buv).a;
-        if (material.emissive.w < -1.5 && enh.led.y < msk_lod) {
+        if (led && enh.led.y < msk_lod) {
             trans_alpha = textureSampleLevel(t_trans, s_diffuse, buv, enh.led.y).a;
         }
     }
@@ -45,8 +49,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // non-uniform control flow, and which of the two samples runs is per draw. When the
     // setting does not bite, the plain (anisotropic) sample of the hardware is the better
     // one and stays.
-    let pic_lod = led_lod(duv, vec2<f32>(textureDimensions(t_diffuse)));
-    let led_pic = material.emissive.w < -1.5 && enh.led.y < pic_lod;
+    var led_pic = false;
+    if (led) {
+        led_pic = enh.led.y < led_lod(duv, vec2<f32>(textureDimensions(t_diffuse)));
+    }
     // The painted ground's albedo comes from the picture `fs_ground` laid (the base's and its
     // layers', the frame's `camera.lod.y`): the terrain's base is lit once for all of them.
     // (A condition of the draw alone, so the texture reads below stay in uniform control flow;
@@ -66,7 +72,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     // The terrain's bump is generated from this sample before the detail multiply; reusing it
     // keeps the option to two extra diffuse reads instead of three.
-    let base_relief = relief_luma(tex.rgb);
+    var base_relief = 0.0;
+    if (terrain && camera.ground.x > 0.5 && !from_ground && !TERRAIN_PAINT && material.bump.y < 0.5 && pbr_normal_flag() <= 0.5) {
+        base_relief = relief_luma(tex.rgb);
+    }
     let diffuse_a = tex.a;
     if (terrain && !from_ground && material.extra.y > 0.0) {
         let det = textureSampleBias(t_light, s_diffuse, in.uv * material.extra.y, camera.lod.x);
