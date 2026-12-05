@@ -234,12 +234,7 @@ impl Renderer {
         let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
-            && glass_picture_needed(
-                lighting.rain,
-                lighting.wetness,
-                glass_film,
-                enhanced_view,
-            )
+            && glass_picture_needed(lighting.rain, lighting.wetness, glass_film, enhanced_view)
             && !env.no_glass_picture;
         // The mirrors are drawn with the plain shading even in Enhanced: a mirror has no depth
         // prepass (sized for the window), so every layer of its picture runs the enhanced shader
