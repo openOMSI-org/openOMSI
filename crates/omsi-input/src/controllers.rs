@@ -420,6 +420,16 @@ impl Devices {
         let _ = focused;
     }
 
+    /// The window is in front again after the devices were kept through its absence
+    /// (background mode): take the force feedback wheels again, see
+    /// `DirectInput::focus_returned`.
+    pub fn focus_returned(&mut self) {
+        #[cfg(windows)]
+        if let Some(d) = self.di.as_mut() {
+            d.focus_returned();
+        }
+    }
+
     pub fn set_background(&mut self, on: bool) {
         #[cfg(windows)]
         {
@@ -1474,6 +1484,18 @@ impl Controllers {
             self.background = on;
             self.devices.set_background(on);
         }
+    }
+
+    /// The game's window is in front again. In foreground mode `set_focus` already let the
+    /// devices go and took them again; in background mode they were kept through the
+    /// absence, while a force feedback wheel got its own centring spring back - take the
+    /// wheels again here. True when they were asked to.
+    pub fn focus_returned(&mut self) -> bool {
+        if !self.background || !self.focused {
+            return false;
+        }
+        self.devices.focus_returned();
+        true
     }
 
     /// Update parsed per-axis dead zones only when the raw setting string changes.
@@ -2759,6 +2781,10 @@ mod unit_tests;
 
 #[cfg(test)]
 mod hot_reload_tests;
+
+#[cfg(test)]
+#[path = "controllers/focus_tests.rs"]
+mod focus_tests;
 
 #[cfg(test)]
 #[path = "controllers/dead_zone_tests.rs"]
