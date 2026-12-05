@@ -352,7 +352,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         let g = clamp(dot(lamp_light, vec3<f32>(1.0 / 3.0)) + dot(camera.sun_color.rgb, vec3<f32>(1.0 / 3.0)), 0.0, 1.0);
         var kk = vec3<f32>(0.0);
         if (has_transmap_declared() || has_env_mask()) {
-            let a = select(diffuse_a, textureSampleBias(t_envmask, s_diffuse, duv, camera.lod.x).a, has_env_mask());
+            var a = diffuse_a;
+            if (has_env_mask()) {
+                a = textureSampleBias(t_envmask, s_diffuse, duv, camera.lod.x).a;
+            }
             kk = vec3<f32>(a * g);
         } else {
             kk = omsi_texture_factor(material.params2.y, camera.ambient.rgb + vec3<f32>(g));
