@@ -3161,6 +3161,8 @@
 "WebSocket host allow-list updated": "อัปเดตรายการโฮสต์ WebSocket ที่อนุญาตแล้ว"
 "Not set": "ไม่ได้ตั้งค่า"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"AI horn patience": "ความอดทนในการบีบแตรของ AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "ระยะเวลาที่คนขับ AI รอก่อนบีบแตรใส่รถที่จอดอยู่ข้างหน้า และระยะห่างระหว่างการบีบแตรครั้งถัดไป 100% คือค่าเดิม"
 "No starred map": "ไม่มีแผนที่ที่ติดดาว"
 "Star a map to find it here.": "ติดดาวแผนที่เพื่อค้นหาได้ที่นี่"
 "16:9 HUD safe area": "พื้นที่ปลอดภัย HUD 16:9"

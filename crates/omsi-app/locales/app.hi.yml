@@ -3453,6 +3453,8 @@
 "WebSocket host allow-list updated": "वेबसॉकेट होस्ट अनुमति-सूची अपडेट की गई"
 "Not set": "सेट नहीं"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"AI horn patience": "AI हॉर्न धैर्य"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "सामने खड़े वाहन को हॉर्न बजाने से पहले और बाद के हॉर्न के बीच AI चालक कितनी देर प्रतीक्षा करते हैं; 100% मूल समय है"
 "No starred map": "कोई तारांकित मानचित्र नहीं"
 "Star a map to find it here.": "इसे यहाँ खोजने के लिए किसी मानचित्र को तारांकित करें।"
 "16:9 HUD safe area": "16:9 HUD सुरक्षित क्षेत्र"

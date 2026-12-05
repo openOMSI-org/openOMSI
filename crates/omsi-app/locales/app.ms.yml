@@ -3161,6 +3161,8 @@
 "WebSocket host allow-list updated": "Senarai hos WebSocket dibenarkan dikemas kini"
 "Not set": "Tidak ditetapkan"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"AI horn patience": "Kesabaran hon AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Berapa lama pemandu AI menunggu sebelum membunyikan hon kepada kenderaan yang berhenti di hadapan mereka, dan antara hon berikutnya; 100% ialah masa asal"
 "No starred map": "Tiada peta berbintang"
 "Star a map to find it here.": "Tandakan bintang pada peta untuk mencarinya di sini."
 "16:9 HUD safe area": "Kawasan selamat HUD 16:9"

@@ -3212,6 +3212,8 @@
 "WebSocket host allow-list updated": "WebSocket 호스트 허용 목록이 업데이트되었습니다"
 "Not set": "설정되지 않음"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"AI horn patience": "AI 경적 인내심"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "AI 운전자가 앞에 정차한 차량에 경적을 울리기 전 대기 시간과 이후 경적 사이의 간격입니다. 100%가 기본 설정입니다"
 "No starred map": "즐겨찾기한 맵이 없습니다"
 "Star a map to find it here.": "맵에 별표를 표시하면 여기에서 찾을 수 있습니다."
 "16:9 HUD safe area": "16:9 HUD 안전 영역"

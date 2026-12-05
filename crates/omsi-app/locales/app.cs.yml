@@ -3468,6 +3468,8 @@
 "WebSocket host allow-list updated": "Seznam povolených hostitelů WebSocket aktualizován"
 "Not set": "Nenastaveno"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"AI horn patience": "Trpělivost klaksonu AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Jak dlouho řidiči AI čekají, než zatroubí na stojící vozidlo před sebou, a mezi dalšími zatroubeními; 100 % je původní časování"
 "No starred map": "Žádná označená mapa"
 "Star a map to find it here.": "Označte mapu hvězdičkou, abyste ji zde našli."
 "16:9 HUD safe area": "Bezpečná oblast HUD 16:9"
