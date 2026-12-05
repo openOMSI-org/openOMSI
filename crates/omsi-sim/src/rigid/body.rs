@@ -1200,28 +1200,6 @@ impl RigidBody {
         (force, torque)
     }
 
-    /// After the substeps: a braked body stands truly still and never lies on its side.
-    fn settle(&mut self, drive_torque: f32, brake: &[f32]) {
-        // Asleep: with the brakes holding and no drive, the last few millimetres per
-        // second of horizontal drift are noise from the tyre model, not motion. Take them
-        // away so the bus stands truly still (the vertical velocity stays: the suspension
-        // may still be settling).
-        let braked: f32 = brake.iter().sum();
-        let horizontal = Vec3::new(self.velocity.x, self.velocity.y, 0.0).length();
-        if horizontal < 0.03 && drive_torque.abs() < 1.0 && braked > 0.02 * self.mass * 9.81 {
-            self.velocity.x = 0.0;
-            self.velocity.y = 0.0;
-            self.omega.z = 0.0;
-        }
-        // rotation keeps the body from tipping over completely (safety net for bad ground)
-        let up = self.orientation.mul_vec3(Vec3::Z);
-        if up.z < 0.3 {
-            let (heading, _, _) = self.heading_pitch_bank();
-            self.orientation = Quat::from_rotation_z((-heading).to_radians() as f32);
-            self.omega = Vec3::ZERO;
-        }
-    }
-
     /// Keep the body's `[boundingbox]` out of the obstacles and answer each hit with an
     /// impulse at the point of contact: the closing speed goes (a fifth of it comes back),
     /// sliding along the obstacle is braked by friction, and an off-centre blow turns the
