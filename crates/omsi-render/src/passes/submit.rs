@@ -59,8 +59,7 @@ impl Renderer {
                 let mut done = done.into_iter();
                 let (commands, main_secs, _) = done.next().expect("the picture's encoder");
                 let (shadow_commands, shadow_secs, _) = done.next().expect("the shadows' encoder");
-                let (prepass_commands, prepass_secs, _) =
-                    done.next().expect("the prepass's encoder");
+                let (prepass_commands, prepass_secs, _) = done.next().expect("the prepass's encoder");
                 let mut part_secs = 0.0;
                 let part_commands: Vec<wgpu::CommandBuffer> = done
                     .map(|(commands, secs, _)| {
@@ -74,14 +73,7 @@ impl Renderer {
                     prepass_commands,
                     part_commands,
                     commands,
-                    [
-                        shadow_secs,
-                        prepass_secs,
-                        main_secs,
-                        wait,
-                        0.0,
-                        part_secs,
-                    ],
+                    [shadow_secs, prepass_secs, main_secs, wait, 0.0, part_secs],
                 )
             } else if big {
                 std::thread::scope(|scope| {
@@ -143,14 +135,7 @@ impl Renderer {
                     prepass,
                     parts,
                     main,
-                    [
-                        shadow_secs,
-                        prepass_secs,
-                        main_secs,
-                        0.0,
-                        0.0,
-                        part_secs,
-                    ],
+                    [shadow_secs, prepass_secs, main_secs, 0.0, 0.0, part_secs],
                 )
             };
         if self.profiling {
