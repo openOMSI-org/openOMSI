@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { safeHtml } from "./github.mjs";
+import { discussion, safeHtml } from "./github.mjs";
 
 test("keeps the images of the notes", () => {
   assert.equal(
@@ -23,4 +23,13 @@ test("drops scripts, handlers and odd URLs", () => {
     const out = safeHtml(bad);
     assert.doesNotMatch(out, /<(script|iframe|a)\b|\son\w+\s*=\s*["'\w]|src="(?!https:)/i, `${bad} -> ${out}`);
   }
+});
+
+test("an issue's discussion is written only when every comment is there", () => {
+  const gh = { comments: { 1: [{ body: "a" }], 2: [{ body: "b" }] } };
+  assert.deepEqual(discussion(gh, { number: 1, comments: 1, body: "" }), [{ body: "a" }]);
+  assert.equal(discussion(gh, { number: 2, comments: 3, body: "" }), null);
+  assert.deepEqual(discussion(gh, { number: 3, comments: 0, body: "x" }), []);
+  assert.equal(discussion(gh, { number: 3, comments: 0 }), null); // (a cached copy from before the texts were kept)
+  assert.equal(discussion({}, { number: 1, comments: 1, body: "" }), null);
 });

@@ -9290,6 +9290,12 @@ _version: 2
   en: "Not set"
 "Tyre dust":
   en: "Tyre dust"
+"Fullscreen resolution":
+  en: "Fullscreen resolution"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once":
+  en: "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once"
+"At once":
+  en: "At once"
 "AI horn patience":
   en: "AI horn patience"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
