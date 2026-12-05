@@ -264,7 +264,17 @@ fn a_material_is_plain_only_without_pbr_inputs_or_glass() {
     }
     let mut depth_disabled_pane = u;
     depth_disabled_pane.bump[2] = 1.0;
+    assert!(!depth_disabled_pane.is_rich());
+    depth_disabled_pane.params[0] = 2.0;
+    assert!(!depth_disabled_pane.is_rich());
+    depth_disabled_pane.params2[1] = 1.0;
     assert!(depth_disabled_pane.is_rich());
+    let mut display = depth_disabled_pane;
+    display.flags[0] = 1.0;
+    assert!(!display.is_rich());
+    let mut terrain = depth_disabled_pane;
+    terrain.extra[0] = 1.0;
+    assert!(!terrain.is_rich());
     for width in [-1.0, 1.0] {
         let mut tracked_pane = u;
         tracked_pane.wipe_bounds[2] = width;

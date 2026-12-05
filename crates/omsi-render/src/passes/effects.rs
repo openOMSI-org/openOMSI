@@ -272,7 +272,7 @@ impl Renderer {
     ) {
         let (width, height, masked_frame) = (f.width, f.height, f.masked_frame);
         let scene_view = f.scene_view();
-        if f.glass_on {
+        if f.glass_on && !rain_batches.is_empty() {
             let hdr = masked_frame.then(|| &self.targets.hdr_targets[&(width, height)]);
             let view = hdr.map_or(scene_view, |h| {
                 h.puddles

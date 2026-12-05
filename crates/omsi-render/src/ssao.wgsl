@@ -50,8 +50,9 @@ fn view_pos(px: vec2<i32>) -> vec3<f32> {
 
 // view-space depth (negative, metres) of a raw depth value
 fn lin(d: f32) -> f32 {
-    let h = p.inv_proj * vec4<f32>(0.0, 0.0, d, 1.0);
-    return h.z / h.w;
+    // Only the two nonzero columns and the depth components contribute.
+    let h = p.inv_proj[2].zw * d + p.inv_proj[3].zw;
+    return h.x / h.y;
 }
 
 // A 4x4 ordered pattern rather than white noise: every 4x4 block of pixels holds the same

@@ -613,7 +613,11 @@ impl MaterialUniform {
         self.pbr.iter().any(|&f| f != 0.0)
             || self.base_color[3] != 0.0
             || self.emissive[3] > 0.5
-            || self.bump[2] > 0.5
+            || (self.params[0] > 1.5
+                && self.bump[2] > 0.5
+                && (self.params2[1] > 0.0 || self.params[2] > 0.5)
+                && self.extra[0] <= 0.5
+                && self.flags[0] < 0.5)
             || self.wipe_bounds[2] != 0.0
             || self.wipe_bounds[3] < 0.0
     }

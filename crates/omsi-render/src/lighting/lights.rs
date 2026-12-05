@@ -664,6 +664,13 @@ impl Renderer {
         order.extend(map_lamps);
         let mut road_light_end = 0u32;
         let mut replaced_cells: Vec<usize> = Vec::new();
+        // A rejected candidate must not scan the entire full cell again.
+        let mut weakest = vec![0u8; cells];
+        let weakest_of = |strength: &[f32], base: usize| {
+            (0..cap)
+                .min_by(|&a, &b| strength[base + a].total_cmp(&strength[base + b]))
+                .unwrap() as u8
+        };
         for (pos, &i) in order.iter().enumerate() {
             let l = &scene.lights[i];
             // Every light the grid reaches is in the list, the other path's too (a headlight
@@ -766,13 +773,15 @@ impl Renderer {
                         grid[base + n] = idx;
                         strength[base + n] = s;
                         counts[cell] += 1;
-                    } else if let Some(weakest) = (0..cap)
-                        .min_by(|&a, &b| strength[base + a].total_cmp(&strength[base + b]))
-                        .filter(|&k| strength[base + k] < s)
-                    {
-                        // a full cell keeps the lights that light it most, not the first ones
-                        grid[base + weakest] = idx;
-                        strength[base + weakest] = s;
+                        if n + 1 == cap {
+                            weakest[cell] = weakest_of(&strength, base);
+                        }
+                    } else if strength[base + weakest[cell] as usize] < s {
+                        // Keep the same light ranking and first-minimum tie breaking.
+                        let k = weakest[cell] as usize;
+                        grid[base + k] = idx;
+                        strength[base + k] = s;
+                        weakest[cell] = weakest_of(&strength, base);
                         replaced_cells.push(cell);
                     } else if omsi_cfg::flags::OMSI_DEBUG_LIGHT_GRID.is_set() {
                         log::info!(
