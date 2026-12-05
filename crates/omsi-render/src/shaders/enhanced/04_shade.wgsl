@@ -2,7 +2,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     *night_glow = 0.0;
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
-    if (material.emissive.w > 1.5) {
+    if (RICH && material.emissive.w > 1.5) {
         // a pane's film of water: drops laid out on the glass, each a lens that mirrors the
         // sky probe and shows the street upside down through itself, and the haze of the wet
         // glass between them (07_glass.wgsl `glass_film`)
@@ -241,7 +241,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // depth, its letters a `\S:n` transparency map: the EMT Citaro's Krueger matrix
     // (Mallorca) was taken for glass, which gives no light of its own, and its letters stayed
     // grey at night while its light map lit them in Vanilla+ (#2927).
-    let glass = !terrain && mode > 1.5 && (material.bump.z > 0.5 || material.emissive.w > 0.5) &&
+    let glass = RICH && !terrain && mode > 1.5 && (material.bump.z > 0.5 || material.emissive.w > 0.5) &&
         (has_env || material.params.z > 0.5 || material.emissive.w > 0.5) && material.flags.x < 0.5;
     // An envmap on opaque vehicle paint is legacy material data, not a request to make
     // the whole body behave like glass. Keep the diffuse/sun response, but use the
