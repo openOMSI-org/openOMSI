@@ -457,7 +457,12 @@ mod timer_tests {
     #[test]
     fn nested_intervals_do_not_change_the_frame_partition() {
         let (p, all) = partition(
-            &["main", "subpass: main prefill", "subpass: main draws", "upscale"],
+            &[
+                "main",
+                "subpass: main prefill",
+                "subpass: main draws",
+                "upscale",
+            ],
             &[100, 900, 150, 300, 310, 850, 920, 1000],
         );
         assert_eq!(p, vec![("main", 800), ("upscale", 100)]);
