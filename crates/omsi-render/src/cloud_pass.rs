@@ -80,6 +80,7 @@ pub(crate) struct CloudPass {
     trace_bgs: Vec<wgpu::BindGroup>,
     /// A depth texel for a frame without the prepass's depth (nothing is skipped).
     no_depth: wgpu::TextureView,
+    /// The trace's depth bind group and the view it reads (made again when that changes).
     depth_bg: Option<(wgpu::TextureView, wgpu::BindGroup)>,
     /// What the camera group reads before there are clouds: no cloud anywhere.
     placeholder: wgpu::TextureView,
@@ -165,7 +166,7 @@ impl CloudPass {
             .collect();
         let trace_bgs = rounds.iter().map(trace_group).collect();
         let texel = |label: &str, format: wgpu::TextureFormat, usage: wgpu::TextureUsages| {
-            device.create_texture(&wgpu::TextureDescriptor {
+            device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width: 1,
@@ -248,7 +249,7 @@ impl CloudPass {
                     h: u32,
                     format: wgpu::TextureFormat,
                     usage: wgpu::TextureUsages| {
-            device.create_texture(&wgpu::TextureDescriptor {
+            device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: wgpu::Extent3d {
                     width: w.max(1),
@@ -593,7 +594,7 @@ impl Renderer {
             steps: if lighting.low_clouds {
                 CLOUD_STEPS_LOW
             } else {
-                CLOUD_STEPS
+                CLOUD_STEPS_WINDOW
             },
             fov: f.camera.fov_deg.to_radians(),
             dt: f.dt,

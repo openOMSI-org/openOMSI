@@ -10,10 +10,13 @@ mod freetex_reload;
 /// irradiance and showed a pale rectangle (#4222).
 #[test]
 fn a_washed_pane_gets_a_glass_picture_without_rain() {
-    assert!(!glass_picture_needed(0.0, 0.0, false));
-    assert!(glass_picture_needed(0.002, 0.0, false));
-    assert!(glass_picture_needed(0.0, 0.03, false));
-    assert!(glass_picture_needed(0.0, 0.0, true));
+    assert!(!glass_picture_needed(0.0, 0.0, false, true));
+    assert!(glass_picture_needed(0.002, 0.0, false, true));
+    assert!(glass_picture_needed(0.0, 0.03, false, true));
+    assert!(glass_picture_needed(0.0, 0.0, true, true));
+    // (the classic pictures: only for a film shown, not for the rain or the wet road alone)
+    assert!(glass_picture_needed(0.0, 0.0, true, false));
+    assert!(!glass_picture_needed(0.8, 1.0, false, false));
 
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;

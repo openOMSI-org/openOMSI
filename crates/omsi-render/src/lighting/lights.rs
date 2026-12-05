@@ -1142,21 +1142,23 @@ impl Renderer {
             for v in &mut bb[..3] {
                 *v += 1.0;
             }
-            (o, h, bb)
+            (o, (h as f32).to_radians().sin_cos(), bb)
         });
         let late = |c: &Corona| {
             cab.as_ref()
-                .is_some_and(|b| point_in_vehicle_box(c.position, b))
+                .is_some_and(|(o, sc, bb)| point_in_turned_box(c.position, *o, *sc, bb))
         };
-        let mut order: Vec<(bool, &Corona)> = scene
+        // (the sort key taken once: a rainy day lights some 4 000 of them)
+        let mut order: Vec<(u32, &Corona)> = scene
             .coronas
             .iter()
             .filter(|c| c.brightness > 0.001)
-            .map(|c| (late(c), c))
+            .map(|c| ((late(c) as u32) << 16 | c.texture as u32, c))
             .collect();
-        order.sort_by_key(|(l, c)| (*l, c.texture));
+        order.sort_by_key(|e| e.0);
         let mut runs: Vec<(u16, u32, u32, bool)> = Vec::new();
-        for (k, &(l, c)) in order.iter().enumerate() {
+        for (k, &(key, c)) in order.iter().enumerate() {
+            let l = key >> 16 != 0;
             match runs.last_mut() {
                 Some(r) if r.0 == c.texture && r.3 == l => r.2 += 1,
                 _ => runs.push((c.texture, k as u32, 1, l)),
@@ -1219,9 +1221,10 @@ impl Renderer {
         let bytes: &[u8] = bytemuck::cast_slice(&data);
         match &scene.corona_buf {
             Some(b) if b.size() as usize >= bytes.len() => {
-                if scene.corona_sent != bytes {
-                    self.queue.write_buffer(b, 0, bytes);
+                if bytemuck::cast_slice::<GpuCorona, u8>(&scene.corona_sent) == bytes {
+                    return;
                 }
+                self.queue.write_buffer(b, 0, bytes);
             }
             _ => {
                 let b = self.device.create_buffer(&wgpu::BufferDescriptor {
@@ -1241,8 +1244,7 @@ impl Renderer {
                 scene.corona_buf = Some(b);
             }
         }
-        scene.corona_sent.clear();
-        scene.corona_sent.extend_from_slice(bytes);
+        scene.corona_sent = data;
     }
 }
 

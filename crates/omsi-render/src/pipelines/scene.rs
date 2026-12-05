@@ -63,7 +63,7 @@ impl SceneBase {
             label: Some("camera"),
             entries: &camera_entries,
         });
-        let lm_atlas = device.create_texture(&wgpu::TextureDescriptor {
+        let lm_atlas = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("light map atlas"),
             size: wgpu::Extent3d {
                 width: LM_ATLAS_TILES * LM_TILE_PX,
@@ -145,6 +145,7 @@ impl SceneBase {
         dirt: bool,
         samples: u32,
         surfaces: bool,
+        film: bool,
     ) -> wgpu::RenderPipeline {
         let use_alpha_to_coverage = alpha_to_coverage && samples > 1;
         let opaque = blend.is_none()
@@ -164,6 +165,7 @@ impl SceneBase {
         // HashMap order, so each extra one made ANGLE recompile identical programs (#4580)
         .chain((!pbr).then_some(("RICH", 0.0)))
         .chain((!dirt).then_some(("DIRT", 0.0)))
+        .chain(film.then_some(("FILM", 1.0)))
         .chain(opaque.then_some(("OPAQUE_SCENE", 1.0)))
         .chain(self.trees.iter().copied())
         .collect();
@@ -249,7 +251,8 @@ impl SceneBase {
 
     /// Whether the pipeline at `index` is compiled with its own shader: the one with the PBR
     /// code and the road dirt always; those without the PBR code (see `pipe_code`), with and
-    /// without the road dirt, only where `plain` (the entry point supports material specialization) and the kind shades (not the depth-only surface kind). The other slots share
+    /// without the road dirt, only where `plain` (not on GL, see `plain_variants`) and the
+    /// kind shades (not the depth-only surface kind). The other slots share
     /// their `twin_of`.
     pub(crate) fn compiled_at(index: usize, plain: bool) -> bool {
         let pipe = index as u8;
@@ -343,6 +346,7 @@ impl SceneBase {
         samples: u32,
         index: usize,
         surfaces: bool,
+        film: bool,
     ) -> wgpu::RenderPipeline {
         let kind = pipe_kind(index as u8);
         let (no_pbr, dirt, cull, surface) = (
@@ -372,6 +376,7 @@ impl SceneBase {
             dirt,
             samples,
             surfaces,
+            film,
         )
     }
 }

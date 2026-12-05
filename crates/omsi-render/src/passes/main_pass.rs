@@ -300,7 +300,7 @@ impl Renderer {
         {
             return;
         }
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("pane depth"),
             size: wgpu::Extent3d {
                 width,

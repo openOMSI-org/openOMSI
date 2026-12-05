@@ -43,13 +43,6 @@ fn rut_water(world: vec3<f32>, ruts: f32, wet: f32) -> vec2<f32> {
     return vec2<f32>(smoothstep(0.45, 0.55, level), ruts * (1.0 - smoothstep(0.6, 0.85, wet)));
 }
 
-// How far the rain is kept off the ground at `world` (0 open sky .. 1 under a roof). The
-// renderer has no texture unit left for it in the camera group (sixteen with the materials', see
-// `camera_layout_entries`), so the ground is out in the weather as before.
-fn roof_dry(world: vec3<f32>) -> f32 {
-    return 0.0;
-}
-
 /// The mip level a pixel's footprint asks for, in levels of the texture whose size is
 /// `texels` (the usual `log2` of the larger derivative, held at 0 and up). An LED panel is
 /// sampled with this, held at `enh.led.y` (`Lighting::led_mips`): 0 point-samples it, which
@@ -607,5 +600,5 @@ fn parallax_uv(uv: vec2<f32>, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec2<
 
 // The PBR set's normal map flag without the height map's mark (see omsi_texture::pbr).
 fn pbr_normal_flag() -> f32 {
-    return select(material.pbr.x, material.pbr.x - 4.0, material.pbr.x > 3.5);
+    return select(0.0, select(material.pbr.x, material.pbr.x - 4.0, material.pbr.x > 3.5), RICH);
 }

@@ -87,6 +87,10 @@ fn trace_cloud(in: FsIn) -> TraceOut {
     let frame = cloud_frame();
     let uv = (in.clip.xy + trace_jitter(frame)) / cview.size.xy;
     let d = cloud_view_dir(uv);
+    // (where the weather's fog leaves less than a hundredth of them, the dome shows its fog)
+    if (sky_air(d, camera.cam_pos.z - enh.fog.z).a < 0.01) {
+        return TraceOut(vec4<f32>(0.0, 0.0, 0.0, 1.0), 1e6);
+    }
     let ign = fract(52.9829189 * fract(dot(floor(in.clip.xy), vec2<f32>(0.06711056, 0.00583715))));
     // (moved on by the golden ratio once every four frames, not every frame: a resolved
     // pixel gets a fresh ray only in one frame of four, the four quarters in turn, and stepped

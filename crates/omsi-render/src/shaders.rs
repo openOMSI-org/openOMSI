@@ -231,7 +231,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (164533, 9545725457232792839)
+            (160362, 18113320747498877412)
         );
     }
 
@@ -406,6 +406,11 @@ mod tests {
     /// And no road dirt deep inside the body on what does not face out of it (#4536).
     /// And the RICH override: a material without PBR data or glass takes the plain shading.
     /// And the DIRT override: the plain shading leaves out the road dirt off a vehicle part.
+    /// And both overrides in the enhanced shading too, and the condensation's frame scan
+    /// only where it can move the film's front.
+    /// And the FILM override: the rain films' pipelines compile nothing but the film.
+    /// And without `roof_dry`, which only ever returned 0.
+    /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
     /// And classic puddle captures leave Enhanced-only textures out.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
@@ -415,10 +420,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (188515, 16258505622368857088));
+        assert_eq!((scene.len(), fnv1a(&scene)), (183228, 527439724156958790));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (164533, 9545725457232792839)
+            (160362, 18113320747498877412)
         );
     }
 }

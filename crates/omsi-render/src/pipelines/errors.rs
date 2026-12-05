@@ -215,7 +215,7 @@ pub(crate) fn install(
     #[cfg(feature = "test-hooks")]
     if omsi_cfg::flags::OMSI_FAKE_GPU_ERROR.var() == Some("build") && msaa > 1 {
         // test hook for the fallback in `new_with`: a sample count no device takes
-        let _ = device.create_texture(&wgpu::TextureDescriptor {
+        let _ = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("invalid"),
             size: wgpu::Extent3d {
                 width: 4,

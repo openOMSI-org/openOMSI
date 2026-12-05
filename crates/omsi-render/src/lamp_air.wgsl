@@ -98,6 +98,10 @@ const AIRLIGHT_CELLS: u32 = 16u;
 // per metre (a visibility of 15-40 km). A lamp then has a soft glow round it and a low beam
 // a faint cone, as in any night photograph, instead of a lit disc on a black ground.
 const GROUND_HAZE_GAIN: f32 = 8.0;
+// (pre-exposed radiance; the shafts take 0.004 as too little to see, fog_lamps.wgsl `sun_shafts`)
+const AIRLIGHT_UNSEEN: f32 = 5e-4;
+// (a beam whose bound stays under this shows its 16-step rings at a few per cent of it)
+const AIRLIGHT_RINGS: f32 = 0.02;
 
 // `droplets`: how much of the weather's extinction scatters like fog (see `FogLampUniform`).
 fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, droplets: f32) -> vec3<f32> {
@@ -169,6 +173,18 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                 }
                 // (inside its core a lamp is as bright as at the core's edge)
                 let hh = max(h, select(core * 0.7, 0.4, l.extra.z != 0.0));
+                let scatter = select(1.0, 0.25, downlight);
+                // a lamp's irradiance is core^2 / r^2 of its colour's (a headlamp's 1 / r^2)
+                let strength = select(core * core, 1.0, l.extra.z != 0.0);
+                // The most this lamp can add to this ray, pre-exposed: its phase integrates to
+                // about 1 over the angles the ray sees it under (2 with the sums' slack), a full
+                // beam's profile peaks at 7. Under that a pixel cannot show it: a lamp the
+                // daylight drowns (street lamps lit in a grey morning's rain) costs nothing.
+                let c_max = max(l.color.r, max(l.color.g, l.color.b));
+                let most = l.color.w * c_max * strength * select(1.0, 7.0, l.extra.z < 0.0) * 2.0 * s0 * scatter / hh * enh.lights.y * enh.exposure.x;
+                if (most < AIRLIGHT_UNSEEN) {
+                    continue;
+                }
                 let w = sqrt(range * range - h * h);
                 var ta = max(start, t0 - w);
                 var tb = min(end, t0 + w);
@@ -198,8 +214,9 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                     // light is, a metre or more apart: the pixels' staggered steps came
                     // out as a coarse checker in the fog round every headlamp.)
                     // A headlamp's narrow cutoff needs finer angular integration.
-                    // At a fixed phase, 16 samples turn that cutoff into rings.
-                    let steps = select(16u, 64u, l.extra.z != 0.0);
+                    // At a fixed phase, 16 samples turn that cutoff into rings - too faint
+                    // to see where the whole beam is (`AIRLIGHT_RINGS`).
+                    let steps = select(16u, 64u, l.extra.z != 0.0 && most >= AIRLIGHT_RINGS);
                     let pa = atan((ta - t0) / hh);
                     let dphi = (atan((tb - t0) / hh) - pa) / f32(steps);
                     let tile_k = beam_tile(li, l);
@@ -250,13 +267,10 @@ fn lamp_airlight(c: vec3<f32>, d: vec3<f32>, start: f32, len: f32, jitter: f32, 
                         acc = acc + gw[q] * beam * reach * fog_phase(-sin(phi));
                     }
                 }
-                // a lamp's irradiance is core^2 / r^2 of its colour's (a headlamp's 1 / r^2)
-                let strength = select(core * core, 1.0, l.extra.z != 0.0);
                 let xc = c + d * tc;
                 let sigma = s0 * exp(-enh.fog.y * max(xc.z - enh.fog.z, 0.0));
                 let dl = distance(xc, l.pos.xyz);
                 let atten = exp(-layer_depth(s0, enh.fog.y, c.z - enh.fog.z, xc.z - enh.fog.z, tc - start) - sigma * dl);
-                let scatter = select(1.0, 0.25, downlight);
                 sum = sum + l.color.rgb * (l.color.w * strength * acc * half / hh * sigma * atten * scatter);
             }
         }

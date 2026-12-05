@@ -2,7 +2,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     *night_glow = 0.0;
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
-    if (RICH && material.emissive.w > 1.5) {
+    if (FILM || (RICH && material.emissive.w > 1.5)) {
         // a pane's film of water: drops laid out on the glass, each a lens that mirrors the
         // sky probe and shows the street upside down through itself, and the haze of the wet
         // glass between them (07_glass.wgsl `glass_film`)
@@ -157,7 +157,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     var drops = VehicleDrops(vec3<f32>(0.0), vec3<f32>(0.0), 0.0, 0.0);
     // Derivatives must precede the per-fragment distance and coverage tests.
     // The weather switch and material classification are uniform for a draw.
-    if (!ALPHA_TEST && camera.shadow.w > 0.0) {
+    if (DIRT && !ALPHA_TEST && camera.shadow.w > 0.0) {
         drop_dw = mat2x3<f32>(dpdx(in.world), dpdy(in.world));
         let drop_dl = mat2x3<f32>(dpdx(in.local), dpdy(in.local));
         if (is_mirror) {
@@ -207,12 +207,9 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     let base_normal = safe_normal(in.normal);
     let outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
-    // where the rain reaches: out in the weather, and for what faces up not under a roof
-    // (`roof_dry`: the road under a bridge or in a depot stays dry)
-    var rain_reach = outside;
-    if (camera.shadow.w > 0.0 && outside > 0.0 && in.normal.z > 0.3) {
-        rain_reach = outside * (1.0 - roof_dry(in.world) * smoothstep(0.3, 0.7, base_normal.z));
-    }
+    // where the rain reaches: out in the weather (no roof mask: no texture unit left for one,
+    // see `camera_layout_entries`)
+    let rain_reach = outside;
     // the normal as the content gives it: never turned towards the viewer (Direct3D does
     // not either, and OMSI's foliage points every leaf's normal up so the whole crown is lit
     // evenly - turned round, the crown went dark above the horizon line)
@@ -474,7 +471,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let wet_soaked = camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow;
     // (the lanes' wheel tracks: water stands in them, and they dry first - `rut_water`)
     var ruts = vec2<f32>(0.0);
-    if (wet_soaked > 0.0 && !terrain) {
+    if (wet_soaked > 0.0 && !terrain && distance(in.world.xy, camera.cam_pos.xy) < 90.0) {
         // (by the road's wetness as the weather has it, as the spray takes it - `rut_water` in
         // omsi-scene's puddles.rs - not scaled by the surface's [moisture]: a road that takes
         // in less water still has the water standing in its ruts in a downpour)

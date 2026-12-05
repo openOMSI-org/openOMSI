@@ -168,7 +168,7 @@ fn create_texture_checked(
     }
     let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
     let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
-    let texture = device.create_texture(desc);
+    let texture = device.tracked_texture(desc);
     let invalid = pollster::block_on(validation.pop());
     let out_of_memory = pollster::block_on(memory.pop());
     if out_of_memory.is_some() {
@@ -229,7 +229,7 @@ fn smaller_upload(data: &omsi_texture::TextureData) -> Option<omsi_texture::Text
 /// A texture that could not be made, drawn as one plain grey texel (its slot counts no
 /// bytes; the next upload of that picture tries again).
 pub(crate) fn stand_in_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> GpuTexture {
-    let texture = device.create_texture(&wgpu::TextureDescriptor {
+    let texture = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("stand-in"),
         size: wgpu::Extent3d {
             width: 1,
@@ -1101,7 +1101,7 @@ impl Renderer {
             height: n,
             depth_or_array_layers: 1,
         };
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("upload check"),
             size,
             mip_level_count: 1,
@@ -1192,7 +1192,7 @@ impl Renderer {
             height,
             depth_or_array_layers: 1,
         };
-        let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+        let texture = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("render target"),
             size,
             mip_level_count: 1,

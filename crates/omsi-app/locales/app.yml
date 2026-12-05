@@ -9284,6 +9284,10 @@ _version: 2
   en: "WebSocket host allow-list updated"
 "Not set":
   en: "Not set"
+"AI horn patience":
+  en: "AI horn patience"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
+  en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
 "No starred map":
   en: "No starred map"
 "Star a map to find it here.":

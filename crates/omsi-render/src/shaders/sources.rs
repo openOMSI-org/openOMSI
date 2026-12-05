@@ -487,10 +487,10 @@ pub(crate) struct RainUniform {
 }
 
 /// The enhanced rain's and snow's far veil (rain.wgsl, snow.wgsl `veil_corner`): twelve
-/// panels a ring, one ring on the `rain_quality` setting's low, two on medium, three on
-/// high.
+/// panels a ring, one ring on the `rain_quality` setting's low, two above it (a third, at
+/// 78 m, cost a tenth of a millisecond of fragments for little to see).
 pub(crate) fn veil_panels(quality: u8) -> u32 {
-    12 * (quality.min(2) as u32 + 1)
+    12 * (quality.min(1) as u32 + 1)
 }
 
 /// How many drops each layer of rain.wgsl holds in a rain of strength `r` (0..1) at the

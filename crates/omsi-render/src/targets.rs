@@ -98,7 +98,7 @@ impl Renderer {
         }
         self.evict_targets();
         let raw_formats = [self.format.remove_srgb_suffix()];
-        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+        let tex = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("scaled scene"),
             size: wgpu::Extent3d {
                 width: w,
@@ -177,7 +177,7 @@ impl Renderer {
                 || v.texture().height() != height
                 || v.texture().format() != format
         }) {
-            let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+            let tex = self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("picture behind glass"),
                 size: wgpu::Extent3d {
                     width,
@@ -221,7 +221,7 @@ impl Renderer {
             (_, true) => {
                 let view = self
                     .device
-                    .create_texture(&wgpu::TextureDescriptor {
+                    .tracked_texture(&wgpu::TextureDescriptor {
                         label: Some("ground albedo"),
                         size: wgpu::Extent3d {
                             width: w,
@@ -258,7 +258,7 @@ impl Renderer {
             height: h,
             depth_or_array_layers: 1,
         };
-        let depth = self.device.create_texture(&wgpu::TextureDescriptor {
+        let depth = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("prepass depth"),
             size,
             mip_level_count: 1,
@@ -278,7 +278,7 @@ impl Renderer {
             depth_or_array_layers: 1,
         };
         let mk = |label: &str| {
-            self.device.create_texture(&wgpu::TextureDescriptor {
+            self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: half,
                 mip_level_count: 1,
@@ -308,7 +308,7 @@ impl Renderer {
         let hist = if bounce {
             mk("ssao history")
         } else {
-            self.device.create_texture(&wgpu::TextureDescriptor {
+            self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("ssao history (unused)"),
                 size: wgpu::Extent3d {
                     width: 1,
@@ -358,7 +358,7 @@ impl Renderer {
         let fog = self.lights.fog_lamps.as_ref().map(|fog| {
             let fog_view = self
                 .device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some("fog lamps"),
                     // (one row more: the sun's visibility, see fog_lamps.wgsl)
                     size: wgpu::Extent3d {
@@ -497,7 +497,7 @@ impl Renderer {
         };
         let make_color = || {
             self.device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some("msaa colour"),
                     size,
                     mip_level_count: 1,
@@ -515,7 +515,7 @@ impl Renderer {
             }
             return t.clone();
         }
-        let depth = self.device.create_texture(&wgpu::TextureDescriptor {
+        let depth = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("msaa depth"),
             size,
             mip_level_count: 1,
@@ -558,7 +558,7 @@ impl Renderer {
                     | wgpu::TextureUsages::COPY_SRC
             };
             self.device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width: tw.max(1),
@@ -701,7 +701,7 @@ impl Renderer {
                 return;
             }
         }
-        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+        let tex = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("depth"),
             size: wgpu::Extent3d {
                 width: w,
