@@ -115,6 +115,9 @@ impl World {
             let dirs = self.texture_dirs(&self.root, &st.dir);
             for t in &st.def.textures {
                 push(&t.file, &dirs, &mut names);
+                if !is_null_texture(&t.file) {
+                    push(&night_texture_name(&t.file), &dirs, &mut names);
+                }
             }
         }
         for (ot, tex, ..) in &p.trees {
@@ -786,6 +789,7 @@ impl World {
             self.poles.lock().retain(|k, _| !poles.contains(k));
             self.help_arrows.lock().remove(&key);
             self.parked_objects.lock().retain(|_, p| p.tile != key);
+            self.parked_held.lock().drop_tile(key);
             self.departed_objects
                 .lock()
                 .retain(|_, (p, _, _)| p.tile != key);

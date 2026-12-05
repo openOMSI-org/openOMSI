@@ -65,7 +65,7 @@ means the numeric keypad. A bus can use only some of them, and a mod bus may add
 | `R` / `N` | manual gearbox: reverse / neutral |
 | `Ctrl+Up` / `Ctrl+Down` | manual gearbox: gear up / down |
 | `[` / `/` | sequential gearbox: up / down (OMSI's `kw_s_plus` / `kw_s_minus`) |
-| `Num 0` | cruise control: holds the speed you drive at (above 5 km/h) by working the pedals; the brake switches it off, the throttle pressed further wins while held. Buses that use `Num 0` themselves keep it |
+| `Num 0` | cruise control: holds the speed you drive at (above 5 km/h) by working the pedals; the brake switches it off, the throttle pressed further wins while held. Buses that use `Num 0` themselves keep it. To use another key, set `cruise_control` in the launcher's Controls page (The game) |
 
 ### Lights and indicators
 
@@ -86,6 +86,10 @@ means the numeric keypad. A bus can use only some of them, and a mod bus may add
 Controls also offers **Indicator left (toggle)** and **Indicator right (toggle)**, unbound by
 default: one press turns that side on, the next turns it off, the other side switches over. They
 suit wheel buttons such as shift paddles. A script's own cancelling still works.
+
+Controls also offers **Flash high beams** (`headlight_flash`), unbound by default: hold it for a
+momentary full beam, let go to restore what the high beams were before. `F` still toggles the
+bus's high beam and `Alt+F` the player's flashlight.
 
 ### Doors and passengers
 

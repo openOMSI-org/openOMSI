@@ -238,7 +238,6 @@ never need one. A few that matter outside testing:
 | `OMSI_ROOT` | the OMSI 2 folder |
 | `OMSI_CONTENT` | another content folder |
 | `OMSI_CONTENT_ZIP` | archives read in place, separated like `PATH` |
-| `OMSI_MX=off` | start once without mX Graphics, when the game does not start with it |
 | `OMSI_NO_UPDATE=1` | no update checks |
 | `OMSI_NO_PRESENCE=1` | not counted on the website's "playing now" |
 

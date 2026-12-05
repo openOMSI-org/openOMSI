@@ -46,8 +46,19 @@ pub(crate) fn take_placed(
         let _ = f;
     }
     *view.view = "driver".into();
+    // Switching to another vehicle starts with its own cab/passenger camera state
+    // rather than inheriting the previous bus's head angle and zoom (#3922).
+    view.cam
+        .view_looks
+        .retain(|k, _| !k.starts_with("driver#") && !k.starts_with("pax#"));
+    view.cam
+        .cam_zooms
+        .retain(|k, _| !k.starts_with("driver#") && !k.starts_with("pax#"));
+    view.cam.view_zoom.remove("driver");
+    view.cam.view_zoom.remove("pax");
     crate::app_impl::sync_view_look(view.cam, view.view, player.player.as_ref());
     view.cam.look = (0.0, 0.0);
+    view.cam.look_smooth = (0.0, 0.0);
     if let (Some(cam), Some(p)) = (view.camera.as_ref(), player.player.as_ref()) {
         *view.camera = Some(p.camera("driver", cam));
     }
@@ -122,7 +133,6 @@ pub(crate) fn sit_at_the_wheel(
         view.cam.cam_blend.entering = true;
     }
     crate::app_impl::sync_view_look(view.cam, view.view, player.player.as_ref());
-    view.cam.look = (0.0, 0.0);
     // (the walking keys' help goes with the walking: it stood over the cab view)
     if ui
         .service_msg

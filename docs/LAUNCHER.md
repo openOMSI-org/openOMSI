@@ -42,7 +42,8 @@ the page is laid out:
 
 ### Map and duty
 
-- **Map**: search the installed maps, filtered by *All*, *OMSI 2* or *Mods*. The route map shows
+- **Map**: search the installed maps, filtered by *All*, *Starred*, *OMSI 2* or *Mods*. Star a map
+  with the button on its tile to keep it in the *Starred* list, as with a bus. The route map shows
   roads, stops and entry points.
 - **Timetable** or **Free drive**. With *Timetable*, choose a **Line** (filter by name) and a
   **Tour** of it. Only lines and tours that run on the chosen date are listed; *Show ended tours*
@@ -273,7 +274,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Graphics (`graphics`) | Vanilla (as OMSI 2), Vanilla+, Enhanced | Vanilla+ |
-| Real-Time Ray Tracing (`ray_tracing`) | Enhanced: traced shadows, occlusion, reflections; next start | off |
+| Real-Time Ray Tracing (`ray_tracing`) | Enhanced: traced sun shadows (when Sun shadows is on), occlusion, reflections; next start | off |
 | Ray-traced global illumination (`rt_gi`) | experimental, with Real-Time Ray Tracing: light bounced between surfaces | off |
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
@@ -288,10 +289,13 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Anisotropic (`anisotropy`) | texture filtering, Off to 16x | 8x |
 | Shadow map (`shadow_size`) | 256 to 4096 | 2048 |
 | Ambient occlusion (`ssao`) | not in Vanilla | on |
-| Sun shadows (`shadows`) | not in Vanilla | on |
+| Sun shadows (`shadows`) | all graphics modes: the sun's drawn or ray-traced shadows | on |
 | Shadows cast by (`shadow_casters`) | every solid mesh, or only `[shadow]` meshes as OMSI | every solid mesh |
 | Detail texturing up close (`detail_textures`) | fine grain on ground and roads | on |
+| Ground bump from texture (`ground_bump`) | Enhanced: fine relief on terrain with no normal map, read from its own texture; road splines need a supplied normal map | off |
+| Brightness (`brightness`) | every map and weather: the world's light, 0–150 % | 100 % |
 | Night brightness (`night_brightness`) | Enhanced: lifts the night, Off to +3 | Off |
+| Nightmap glow (`nightmap_glow`) | Enhanced: glow around nightmap-lit surfaces in the main view, Off to 4 | Off |
 | LED glow (`led_glow`) | Enhanced: LED destination dots' glow, Off to 15 | 6 |
 | LED mip strength (`led_mips`) | Enhanced: LED matrix sharpness vs. shimmer, 0 to 4 | 1.3 |
 | OMSI's shadow meshes (`shadow_blobs`) | the flat shadow under a vehicle | on |
@@ -308,6 +312,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
+| Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
 | Windy trees (`windy_trees`) | foliage sways in the wind | on |
 | Detailed trees (`detailed_trees`) | no streaky leaves close up, shaded crowns | on |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
@@ -318,12 +323,12 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Fullscreen (`fullscreen`) | | off |
-| Window size (`resolution`) | Automatic, or 1280 x 720 to 3840 x 2160 | Automatic |
+| Window size (`resolution`) | Automatic, or 1280 x 720 to 5120 x 1440 (including 3440 x 1440) | Automatic |
+| 16:9 HUD safe area (`hud_safe_area`) | desktop only: centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout | off |
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | off |
 | Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
-| Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (ANGLE), OpenGL, ANGLE; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
-| mX Graphics (Experimental) (`mx_graphics`) | runs the game on mX instead of wgpu; next start | off |
+| Graphics API (`graphics_api`) | Windows: Automatic, Vulkan, DirectX 12, DirectX 11 (through ANGLE), OpenGL; Linux/Android: Automatic, Vulkan, OpenGL; not on a Mac | Automatic |
 
 ### World and memory
 
@@ -551,6 +556,7 @@ OMSI's own options.
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
 | Realistic road physics (`realistic_road_physics`) | | off |
+| Realistic damage (`realistic_damage`) | dents, scratches, broken glass, an engine that runs worse and smokes; off is as in OMSI 2 | on |
 | Start at the real time (`use_real_time`) | | off |
 | Start on today's date (`use_real_date`) | | off |
 | Keep today's year (`use_real_year`) | even outside the map's years | off |
@@ -610,6 +616,9 @@ started from the command line.
 | Navigator as a widget (`nav_widget`) | drag it anywhere, size it at its corner | on |
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
 | Corner (`navigator_corner`) | top left, top right, bottom left, bottom right | bottom left |
+
+Bind *Show / hide the route arrows* on the **Controls** page to flip the dynamic arrows without
+opening the Alt menu.
 
 ### Updates, privacy and support
 

@@ -57,6 +57,7 @@ fn the_games_options_survive_a_save() {
         ("head_tracking", json!(true)),
         ("collision_objects", json!(false)),
         ("realistic_road_physics", json!(true)),
+        ("realistic_damage", json!(false)),
         ("driver_like_omsi", json!(true)),
         ("led_mips", json!(2.5)),
         ("led_glow", json!(11)),
@@ -108,6 +109,7 @@ fn the_games_options_survive_a_save() {
         "head_tracking",
         "collision_objects",
         "realistic_road_physics",
+        "realistic_damage",
         "driver_like_omsi",
         "led_mips",
         "led_glow",
@@ -555,7 +557,7 @@ fn vr_settings_round_trip() {
 
 #[test]
 fn triple_screen_settings_survive_launcher_save() {
-    let input = "triple_screen=1\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\n";
+    let input = "triple_screen=1\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\nhud_safe_area=1\n";
     let values = settings_from_text(Some(input));
     let loaded = settings_from_text(Some(&settings_to_text(&values, Some(input))));
     for key in [
@@ -567,6 +569,7 @@ fn triple_screen_settings_survive_launcher_save() {
         "triple_left_angle_deg",
         "triple_right_angle_deg",
         "triple_eye_height_mm",
+        "hud_safe_area",
     ] {
         assert_eq!(loaded[key], values[key], "{key}");
     }
@@ -577,11 +580,13 @@ fn triple_screen_settings_survive_launcher_save() {
     assert_eq!(invalid["triple_distance_mm"], 650.0);
     assert_eq!(invalid["triple_bezel_mm"], 0.0);
     assert_eq!(values["triple_hud_center"], true);
+    assert_eq!(values["hud_safe_area"], true);
     let values = settings_from_text(Some(
-        "triple_screen=1\ntriple_hud_center=0\ntriple_fov_deg=75\nfov=50\n",
+        "triple_screen=1\ntriple_hud_center=0\nhud_safe_area=0\ntriple_fov_deg=75\nfov=50\n",
     ));
     let loaded = settings_from_text(Some(&settings_to_text(&values, None)));
     assert_eq!(loaded["triple_hud_center"], false);
+    assert_eq!(loaded["hud_safe_area"], false);
     assert_eq!(loaded["triple_fov_deg"], 75.0);
     assert_eq!(loaded["fov"], 50.0);
 }

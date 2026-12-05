@@ -38,7 +38,7 @@ pub(super) fn lighting(
         cx.world.world.as_deref(),
         inside,
         cx.player.player.as_ref().map(|p| &p.vehicle),
-        cx.weather.cabin_air.appearance(),
+        &cx.weather.cabin_air,
         cx.common.settings,
         cx.clock.clock.run_time as f32,
         &*cx.weather.sky,
@@ -127,6 +127,26 @@ impl App {
             // the photo mode's pictures (the window shows the developed photo)
             if self.photo.is_some() {
                 self.photo_render(lighting);
+            }
+            // Driving motion blur follows the player bus's own speed, not the weather's.
+            // Set after the photo and screenshot renders, so those stay unchanged.
+            let blur_amount = if self.settings.driving_motion_blur
+                && self.photo.is_none()
+                && !self.paused
+                && matches!(self.view.as_str(), "driver" | "pax" | "outside")
+            {
+                self.player
+                    .as_ref()
+                    .map(|p| {
+                        (p.vehicle.physics.speed.abs() / 30.0).clamp(0.0, 1.0)
+                            * self.settings.driving_motion_blur_intensity
+                    })
+                    .unwrap_or(0.0)
+            } else {
+                0.0
+            };
+            if let Some(r) = self.renderer.as_mut() {
+                r.set_driving_motion_blur(blur_amount);
             }
             let (frame, view, shown_nothing) = self.frame_acquire(&mut reconfigure);
             let presented = frame.is_some();
@@ -414,6 +434,9 @@ impl App {
                 }
             }
         }
+        // The separate glow belongs to the window's own picture only. The mirrors, the headset
+        // and any pictures taken this frame were drawn with the frame's `main_view` flag off.
+        r.set_nightmap_glow(self.settings.nightmap_glow);
         if photo {
             // (the developed photo covers the window: the screens draw it)
         } else if !mirrored && self.settings.triple.enabled && !self.settings.vr_requested() {

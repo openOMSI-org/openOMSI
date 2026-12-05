@@ -1,4 +1,5 @@
-fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bool, eye: vec3<f32>) -> vec4<f32> {
+fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow: ptr<function, f32>, capture: bool, eye: vec3<f32>) -> vec4<f32> {
+    *night_glow = 0.0;
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
     if (material.emissive.w > 1.5) {
@@ -60,6 +61,9 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
             tex = diffuse_border(textureSampleLevel(t_diffuse, s_diffuse, duv, enh.led.y), duv);
         }
     }
+    // The terrain's bump is generated from this sample before the detail multiply; reusing it
+    // keeps the option to two extra diffuse reads instead of three.
+    let base_relief = relief_luma(tex.rgb);
     let diffuse_a = tex.a;
     if (terrain && !from_ground && material.extra.y > 0.0) {
         let det = textureSampleBias(t_light, s_diffuse, in.uv * material.extra.y, camera.lod.x);
@@ -156,10 +160,24 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
         // under the tone curve's knee (`display_level`), and `exposure.y` undoes the
         // metering (see ExposureLog in lib.rs)
         var t = tex.rgb * material.color.rgb;
-        // a mirror out in the rain: the drops on its glass bend its picture (`mirror_bend`)
-        if (is_mirror && drops.cover > 0.0) {
-            let bent = textureSampleGrad(t_diffuse, s_diffuse, mirror_bend(duv, drop_duv, drop_dw, drops), drop_duv[0], drop_duv[1]).rgb * material.color.rgb;
-            t = mix(t, bent * (1.0 - 0.45 * drops.rim), drops.cover);
+        // a mirror out in the rain: the drops on its glass bend its picture (`mirror_bend`),
+        // and the exterior wet film dims/beads across the mirror surface (#3780)
+        if (is_mirror) {
+            if (drops.cover > 0.0) {
+                let bent = textureSampleGrad(t_diffuse, s_diffuse, mirror_bend(duv, drop_duv, drop_dw, drops), drop_duv[0], drop_duv[1]).rgb * material.color.rgb;
+                t = mix(t, bent * (1.0 - 0.45 * drops.rim), drops.cover);
+            }
+            if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+                dirt_wet = 0.0;
+                let _dirt = road_dirt(in.world, safe_normal(in.normal), false);
+                if (dirt_wet > 0.0) {
+                    let drop_uv = vec2<f32>(in.world.x + in.world.y * 0.7, in.world.z + in.world.y * 0.3);
+                    let beads = vnoise_f(drop_uv, 28.0, vec2<f32>(4.1, 7.3)) * 0.6
+                        + vnoise_f(drop_uv, 64.0, vec2<f32>(1.9, 5.7)) * 0.4;
+                    let sheen = smoothstep(0.55, 0.8, beads);
+                    t = t * mix(1.0, mix(0.92, 0.80, sheen), dirt_wet * 0.6);
+                }
+            }
         }
         // A mirror (params.y 0.9) is no display: its picture is the street drawn a moment
         // ago, dark at night. Brightened like a display by the metering (up to 1.6 in the
@@ -377,7 +395,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
     // `foo_orm`: see omsi_texture::pbr): the normal map bends the normal, the packed map
     // gives the occlusion, roughness and metalness in place of the guesses above
     var pbr_ao = 1.0;
-    if (pbr_normal_flag() > 0.5 && !terrain) {
+    if (pbr_normal_flag() > 0.5 && (!terrain || (camera.ground.x > 0.5 && !from_ground))) {
         var tn = textureSampleBias(t_pbr_normal, s_diffuse, duv, camera.lod.x).xyz * 2.0 - vec3<f32>(1.0);
         // (an OpenGL-style map, green up: `_gl` in its name)
         if (pbr_normal_flag() > 1.5) {
@@ -388,6 +406,16 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
             tn = vec3<f32>(tn.xy * material.pbr_factor.z, tn.z);
         }
         n = perturb_normal(n, in.world, duv, tn);
+    } else if (terrain && camera.ground.x > 0.5 && !from_ground && !TERRAIN_PAINT && material.bump.y < 0.5) {
+        // No normal map beside the terrain's texture: read its fine relief out of the texture
+        // itself. One texel along each axis of the tiled picture is enough - the asset's own
+        // detail, not the larger shape of the road. A supplied map always takes precedence.
+        // The painted base (`from_ground`) is skipped: its albedo is a composite of layers.
+        let texel = 1.0 / vec2<f32>(textureDimensions(t_diffuse));
+        let h = base_relief;
+        let hx = relief_luma(textureSampleBias(t_diffuse, s_diffuse, duv + vec2<f32>(texel.x, 0.0), camera.lod.x).rgb);
+        let hy = relief_luma(textureSampleBias(t_diffuse, s_diffuse, duv + vec2<f32>(0.0, texel.y), camera.lod.x).rgb);
+        n = image_normal(n, in.world, duv, h, hx, hy, 2.5);
     }
     if (material.pbr.y + material.pbr.z + material.pbr.w > 0.5 && !terrain) {
         let orm = textureSampleBias(t_pbr_orm, s_diffuse, duv, camera.lod.x).rgb;
@@ -421,7 +449,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
     // (not under snow: a snowy road took the rain's gloss and the snow on it shone like
     // plastic in every headlight)
     let dry_snow = 1.0 - clamp(enh.weather.y, 0.0, 1.0);
-    let wet_soaked = camera.shadow.w * material.params2.z * rain_reach * dry_snow;
+    // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
+    // brush mask laid down the road; `[moisture]` paint keeps its former whole film.
+    let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
+    let wet_soaked = camera.shadow.w * material.params2.z * paint_cover * rain_reach * dry_snow;
     // (the lanes' wheel tracks: water stands in them, and they dry first - `rut_water`)
     var ruts = vec2<f32>(0.0);
     if (wet_soaked > 0.0 && !terrain) {
@@ -546,16 +577,29 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
     // matt where dry, glossy while wet; a pane dirtied loses its view through it
     // (not on a slot marked `[matl_nodirt]`: material.params2.w's bit 32)
     if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+        dirt_wet = 0.0;
         let dirt = road_dirt(in.world, n, glass);
         if (dirt.a > 0.0) {
             albedo = mix(albedo, dirt.rgb, dirt.a);
             ambient_albedo = mix(ambient_albedo, dirt.rgb, dirt.a);
-            rough = mix(rough, mix(0.9, 0.45, dirt_wet), dirt.a);
+            rough = mix(rough, clamp(dirt_rough, 0.2, 1.0), dirt.a);
             f0 = mix(f0, vec3<f32>(0.03), dirt.a);
             metal = metal * (1.0 - dirt.a);
             if (glass) {
                 alpha = mix(alpha, 1.0, dirt.a * 0.85);
             }
+        }
+        // Wet rain film and droplet beading over all exterior non-glass vehicle surfaces
+        // (paint, metal, mirrors, wheel rims; #3780).
+        if (dirt_wet > 0.0 && !glass) {
+            let drop_uv = vec2<f32>(in.world.x + in.world.y * 0.7, in.world.z + in.world.y * 0.3);
+            let beads = vnoise_f(drop_uv, 28.0, vec2<f32>(4.1, 7.3)) * 0.6
+                + vnoise_f(drop_uv, 64.0, vec2<f32>(1.9, 5.7)) * 0.4;
+            let wet_sheen = dirt_wet * smoothstep(-0.35, 0.25, n.z);
+            let wet_rough = mix(0.18, 0.06, smoothstep(0.55, 0.8, beads));
+            albedo = albedo * mix(1.0, 0.88, wet_sheen * (1.0 - metal) * 0.5);
+            ambient_albedo = ambient_albedo * mix(1.0, 0.88, wet_sheen * (1.0 - metal) * 0.5);
+            rough = mix(rough, min(rough, wet_rough), wet_sheen * 0.85);
         }
     }
     // specular antialiasing: where the normal turns quickly across a pixel (a low-poly
@@ -976,7 +1020,15 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, capture: bo
             // (a window lit from inside shows some 80 cd/mÂ² - a room's 300 lux off its
             // walls and through a curtain - an illuminated sign more: over the dark street
             // round it, a little over the screen's white, so that it keeps its colour)
-            emit = emit + nm * select(min(enh.exposure.z * 3.6, 1.2), mix(max(enh.exposure.z * 2.0, 0.8), 0.8, near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz) * (1.0 - outside)), switched);
+            let lit = select(min(enh.exposure.z * 3.6, 1.2), mix(max(enh.exposure.z * 2.0, 0.8), 0.8, near_player_vehicle(in.world) * inside_vehicle(camera.cam_pos.xyz) * (1.0 - outside)), switched);
+            emit = emit + nm * lit;
+            // A night map lights a surface (a window, a sign), not an ordinary light map: mark
+            // it for `post.wgsl`'s separate glow in the mask's g (0.50..0.89, the band the
+            // screens', LEDs' and puddles' codes leave free), with the brightness kept for the
+            // post pass to read back. It reads the marker only for the window's own view.
+            if (material.flags.x < 0.5 && !glass) {
+                *night_glow = clamp(dot(nm, vec3<f32>(0.299, 0.587, 0.114)) * lit * 1.5, 0.0, 1.0);
+            }
         }
     }
     if (material.params2.x > 0.5 && !terrain && !glass) {

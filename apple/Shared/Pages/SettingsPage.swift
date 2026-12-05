@@ -130,17 +130,20 @@ struct SettingsPage: View {
                 SettingSelect(label: "Render scale", key: "render_scale", options: Choices.renderScale)
             }
             SettingSelect(label: "Anisotropic", key: "anisotropy", options: [("1", "Off"), ("2", "2x"), ("4", "4x"), ("8", "8x"), ("16", "16x")])
+            SettingToggle(label: "Sun shadows", key: "shadows", fallback: true, help: "All graphics modes: the sun's shadows, drawn or ray-traced; independent of the quality preset")
             if !classic {
                 SettingSelect(label: "Shadow map", key: "shadow_size", options: Choices.shadowSize)
                 if !traced {
                     SettingToggle(label: "Ambient occlusion", key: "ssao", fallback: true)
-                    SettingToggle(label: "Sun shadows", key: "shadows", fallback: true)
                 }
                 SettingSelect(label: "Shadows cast by", key: "shadow_casters", options: [("all", "Every solid mesh"), ("omsi", "[shadow] meshes, as OMSI")])
                 SettingToggle(label: "Detail texturing up close", key: "detail_textures", fallback: true)
             }
+            SettingSlider(label: "Brightness", key: "brightness", range: 0 ... 1.5, step: 0.05, fallback: 1) { String(format: "%.0f %%", $0 * 100) }
             if enhanced {
+                SettingToggle(label: "Ground bump from texture", key: "ground_bump", fallback: false)
                 SettingSlider(label: "Night brightness", key: "night_brightness", range: 0 ... 3, step: 0.25, fallback: 0) { $0 < 0.01 ? off : String(format: "+%.2f", $0) }
+                SettingSlider(label: "Nightmap glow", key: "nightmap_glow", range: 0 ... 4, step: 0.25, fallback: 0) { $0 < 0.01 ? off : String(format: "%.2f", $0) }
                 SettingSlider(label: "LED glow", key: "led_glow", range: 0 ... 15, step: 1, fallback: 6) { $0 < 0.5 ? off : "\(Int($0))" }
                 SettingSlider(label: "LED mip strength", key: "led_mips", range: 0 ... 4, step: 0.05, fallback: 1.3) { $0 < 0.005 ? off : String(format: "%.2f", $0) }
             }
@@ -165,6 +168,7 @@ struct SettingsPage: View {
                 SettingSelect(label: enhanced ? "Real-Time Reflections" : "Puddles", key: "puddles", options: [("high", "High"), ("low", "Low"), ("off", "Off")])
             }
             SettingToggle(label: "Lights on in a downpour", key: "rain_lights", fallback: true, help: "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on")
+            SettingToggle(label: "Frosted windows", key: "window_frost", fallback: false, help: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again")
             SettingToggle(label: "Windy trees", key: "windy_trees", fallback: true)
             SettingToggle(label: "Detailed trees", key: "detailed_trees", fallback: true, help: "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time")
             if !classic {
@@ -179,13 +183,11 @@ struct SettingsPage: View {
         return Card("Display") {
             if !phone {
                 SettingToggle(label: "Fullscreen", key: "fullscreen")
-                SettingSelect(label: "Window size", key: "resolution", options: [("auto", "Automatic"), ("1280x720", "1280 x 720"), ("1280x800", "1280 x 800 (Steam Deck)"), ("1366x768", "1366 x 768"), ("1600x900", "1600 x 900"), ("1920x1080", "1920 x 1080"), ("1920x1200", "1920 x 1200"), ("2560x1440", "2560 x 1440"), ("3840x2160", "3840 x 2160")])
+                SettingSelect(label: "Window size", key: "resolution", options: [("auto", "Automatic"), ("1280x720", "1280 x 720"), ("1280x800", "1280 x 800 (Steam Deck)"), ("1366x768", "1366 x 768"), ("1600x900", "1600 x 900"), ("1920x1080", "1920 x 1080"), ("1920x1200", "1920 x 1200"), ("2560x1440", "2560 x 1440"), ("3440x1440", "3440 x 1440 (21:9)"), ("3840x2160", "3840 x 2160"), ("5120x1440", "5120 x 1440 (32:9)")])
+                SettingToggle(label: "16:9 HUD safe area", key: "hud_safe_area", help: "Centre the interface in a 16:9 area in very wide windows; off: OMSI 2's interface, anchored to the window edges")
                 SettingToggle(label: "V-sync", key: "vsync", fallback: true)
             }
             SettingToggle(label: "Simulation on its own thread", key: "sim_thread")
-            #if os(macOS)
-            SettingToggle(label: "mX Graphics (Experimental)", key: "mx_graphics", help: "Draws the game with mX, openOMSI's own graphics library, instead of wgpu (takes effect when the game starts the next time). Ray tracing and frame generation stay off with it; where mX cannot start, the game draws as before.")
-            #endif
             SettingSelect(label: "Frame limit", key: "max_fps", options: phone ? [("0", "Screen refresh rate"), ("30", "30 fps"), ("45", "45 fps"), ("60", "60 fps"), ("120", "120 fps (ProMotion)")] : Choices.maxFps)
             SectionTitle("World & memory").padding(.top, 8)
             SettingSelect(label: "View distance", key: "view_distance", options: Choices.viewDistance, heavy: { (Double($0) ?? 0) >= 2000 })

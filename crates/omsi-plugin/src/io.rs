@@ -354,6 +354,17 @@ pub trait PluginIo {
     fn traffic_remove(&mut self, _id: u64) -> bool {
         false
     }
+    /// Put an extra AI bus on trip `trip` (from 1 in the tour's order) of `line`/`tour` at
+    /// the trip's beginning, using the tour's vehicle from the ailists: its id, or why it
+    /// could not be put on the road.
+    fn traffic_spawn_on_trip(
+        &mut self,
+        _line: &str,
+        _tour: &str,
+        _trip: usize,
+    ) -> Result<u64, String> {
+        Err("AI traffic spawning unavailable".into())
+    }
     /// Remove every car that does not run to a timetable; how many went.
     fn traffic_clear(&mut self) -> Option<usize> {
         None
@@ -555,6 +566,108 @@ pub trait PluginIo {
         false
     }
 
+    // ---- the game's insides: every object, the bus's geometry (`scene.*`, `bus.mesh_*`)
+    /// The scenery objects within `r` m of x, y, with their files where the game knows them.
+    fn scene_objects(&self, x: f64, y: f64, r: f64) -> Vec<SceneObject> {
+        self.map_objects_near(x, y, r)
+            .into_iter()
+            .map(|(id, p)| SceneObject {
+                id,
+                file: None,
+                pos: [p[0], p[1], p[2]],
+                heading: p[3],
+                scripted: false,
+            })
+            .collect()
+    }
+    /// The player's bus's meshes, in the order of its model.
+    fn bus_meshes(&self) -> Vec<BusMesh> {
+        Vec::new()
+    }
+    /// The geometry of mesh `index` of the player's bus as drawn (its own frame, metres).
+    fn bus_mesh_get(&self, _index: usize) -> Option<MeshGeometry> {
+        None
+    }
+    /// Draw mesh `index` of the player's bus with this geometry instead (a copy of the bus's
+    /// own: other buses of the type keep theirs). Collision dents go on from it.
+    fn bus_mesh_set(&mut self, _index: usize, _g: MeshGeometry) -> Result<(), String> {
+        Err("this game cannot change a bus's meshes".into())
+    }
+    /// Mesh `index` as the model has it again.
+    fn bus_mesh_reset(&mut self, _index: usize) -> bool {
+        false
+    }
+
+    // ---- the bus's motion, service and controls (`bus.set_velocity`, `bus.service`, ...)
+    /// The bus's body moves at `velocity` (map frame, m/s; `add`: on top of how it moves)
+    /// and turns at `spin` (its own frame: pitch, roll, yaw rates, rad/s), from this step on.
+    fn bus_set_motion(
+        &mut self,
+        _velocity: Option<[f64; 3]>,
+        _add: bool,
+        _spin: Option<[f64; 3]>,
+    ) -> bool {
+        false
+    }
+    /// A workshop service at once: `refuel`, `wash` or `repair`; what the script reports
+    /// afterwards (the tank's content, the dirt left), or None when the bus has no such.
+    fn bus_service(&mut self, _what: &str) -> Option<f64> {
+        None
+    }
+    fn bus_set_dirt(&mut self, _dirt: f32) -> bool {
+        false
+    }
+    /// Pedals and steering held at these values (None: the driver's) for `seconds`.
+    fn bus_hold_controls(&mut self, _c: HeldControls) -> bool {
+        false
+    }
+    /// The player drives another bus (a vehicle file under the game folder), with that paint.
+    fn bus_change(&mut self, _file: &str, _paint: Option<&str>) -> Result<(), String> {
+        Err("this game cannot change the bus".into())
+    }
+    /// Puts scenery object `id` (any object a tile places) at `pos` turned to `heading`
+    /// (degrees), hides or shows it, or (`reset`) back as the map has it; on this game only,
+    /// until the tile is unloaded and loaded again with the edit kept for this run.
+    fn object_edit(
+        &mut self,
+        _id: i64,
+        _pos: Option<[f64; 3]>,
+        _heading: Option<f64>,
+        _hidden: Option<bool>,
+        _reset: bool,
+    ) -> bool {
+        false
+    }
+    /// Where a ray from `from` along `dir` first meets the ground (loaded tiles), within
+    /// `max` metres.
+    fn scene_raycast(&self, _from: [f64; 3], _dir: [f64; 3], _max: f64) -> Option<[f64; 3]> {
+        None
+    }
+    /// A person appears at `pos` facing `heading`, and walks to `to` if given (then stands);
+    /// its id (as `people.list` gives them).
+    fn people_spawn(
+        &mut self,
+        _pos: [f64; 3],
+        _heading: f64,
+        _to: Option<[f64; 3]>,
+    ) -> Option<i64> {
+        None
+    }
+    /// An AI car on the street lane nearest `pos`, of a traffic type whose file names `model`
+    /// (any without), at about `speed` km/h; its id (as `traffic.list` gives them).
+    fn traffic_spawn(
+        &mut self,
+        _pos: [f64; 3],
+        _model: Option<&str>,
+        _speed: Option<f32>,
+    ) -> Option<u64> {
+        None
+    }
+    /// The vehicles installed: (file under the game folder, name).
+    fn vehicle_files(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
     // --- time and weather ---------------------------------------------------------------
     fn clock(&self) -> Option<Clock> {
         None
@@ -682,6 +795,11 @@ pub trait PluginIo {
     // --- LAN ----------------------------------------------------------------------------
     /// This game in a LAN session: (host, own id, own name).
     fn lan(&self) -> Option<(bool, u32, String)> {
+        None
+    }
+    /// The host's name and world as announced on joining, with the live session clock in
+    /// [`LanSessionInfo::time`], or None outside a connected LAN session.
+    fn lan_session(&self) -> Option<LanSessionInfo> {
         None
     }
     fn lan_players(&self) -> Vec<LanPlayer> {
@@ -1064,6 +1182,51 @@ pub struct ObjectInfo {
 
 /// What a script puts on one mesh of an object: a move, a turn and a scale in the mesh's own
 /// frame (x right, y forward, z up, metres and degrees), about `pivot`.
+/// Pedals and steering a plugin holds (`bus.hold_controls`).
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct HeldControls {
+    pub throttle: Option<f32>,
+    pub brake: Option<f32>,
+    pub clutch: Option<f32>,
+    pub steering: Option<f32>,
+    /// How long, game seconds (0: let go now).
+    pub seconds: f32,
+}
+
+/// A scenery object placed on the map (`scene.objects`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SceneObject {
+    pub id: i64,
+    /// Its `.sco` file under the game folder, where known.
+    pub file: Option<String>,
+    pub pos: [f64; 3],
+    pub heading: f64,
+    /// It has a script or animation the game runs (its `object.var` and friends work).
+    pub scripted: bool,
+}
+
+/// One mesh of the player's bus (`bus.meshes`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct BusMesh {
+    pub index: usize,
+    /// Its `.o3d` file.
+    pub file: String,
+    pub vertices: usize,
+    pub triangles: usize,
+    /// A plugin changed its geometry.
+    pub changed: bool,
+}
+
+/// A mesh's geometry: positions, normals and texture coordinates per vertex, three indices
+/// per triangle.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct MeshGeometry {
+    pub positions: Vec<[f32; 3]>,
+    pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
+    pub indices: Vec<u32>,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct MeshTransform {
     pub pos: [f32; 3],
@@ -1198,6 +1361,60 @@ impl Default for Sound {
             at: None,
             on_bus: false,
             range: 5.0,
+        }
+    }
+}
+
+/// The host's name and world as it announced them to this player on joining, for
+/// [`PluginIo::lan_session`].
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LanSessionInfo {
+    pub host: String,
+    /// Map file relative to the game root.
+    pub map: String,
+    /// `YYYY-MM-DD` from the host's announcement.
+    pub date: String,
+    /// Seconds since midnight on the live session clock, the same on host and clients.
+    pub time: f64,
+    /// Weather file, empty for the map's default.
+    pub weather: String,
+    /// `spring`, `summer`, `autumn`, `winter`, or a phase such as `autumn-late`.
+    pub season: String,
+}
+
+impl LanSessionInfo {
+    /// Keep what a plugin reads short, single-line and finite: the words come from a
+    /// network packet, not from the plugin's own files.
+    pub fn new(
+        host: &str,
+        map: &str,
+        date: &str,
+        time: f64,
+        weather: &str,
+        season: &str,
+    ) -> LanSessionInfo {
+        fn text(s: &str, max: usize) -> String {
+            s.chars()
+                .map(|c| if c == '|' || c.is_control() { ' ' } else { c })
+                .collect::<String>()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+                .chars()
+                .take(max)
+                .collect()
+        }
+        LanSessionInfo {
+            host: text(host, 80),
+            map: text(map, 260),
+            date: text(date, 10),
+            time: if time.is_finite() {
+                time.rem_euclid(86_400.0)
+            } else {
+                0.0
+            },
+            weather: text(weather, 260),
+            season: text(season, 16),
         }
     }
 }

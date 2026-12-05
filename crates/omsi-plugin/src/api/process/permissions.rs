@@ -17,9 +17,21 @@ pub enum ProcessDecision {
     Deny = 3,
 }
 
+/// What a question of the game's permission window is about.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum PromptKind {
+    /// A native helper program (`process.start`).
+    #[default]
+    Process,
+    /// Full access to the computer and the game (`crate::native`): `file` is the plugin's
+    /// entry, `args` holds its code's fingerprint.
+    FullAccess,
+}
+
 #[derive(Clone, Debug)]
 pub struct ProcessPrompt {
     pub id: u64,
+    pub kind: PromptKind,
     pub plugin: String,
     pub entry: PathBuf,
     pub file: PathBuf,
@@ -62,6 +74,8 @@ pub struct ProcessPermissions {
     saved: Mutex<Saved>,
     denied: Mutex<BTreeSet<DenialKey>>,
     pending: Mutex<VecDeque<Pending>>,
+    /// Questions about full access, in the same window (answered by `crate::native`).
+    full: Mutex<VecDeque<(ProcessPrompt, Weak<AtomicU8>)>>,
     next: AtomicU64,
 }
 pub(super) enum Authorization {
@@ -75,6 +89,7 @@ impl ProcessPermissions {
             saved: Mutex::new(Saved::default()),
             denied: Mutex::new(BTreeSet::new()),
             pending: Mutex::new(VecDeque::new()),
+            full: Mutex::new(VecDeque::new()),
             next: AtomicU64::new(1),
         }
     }
@@ -86,11 +101,53 @@ impl ProcessPermissions {
                 .upgrade()
                 .is_some_and(|d| d.load(Ordering::Acquire) == 0)
         });
-        pending.front().map(|p| p.prompt.clone())
+        let mut full = self.full.try_lock().ok()?;
+        full.retain(|(_, d)| d.upgrade().is_some_and(|d| d.load(Ordering::Acquire) == 0));
+        // (the oldest question first, whichever kind)
+        match (pending.front(), full.front()) {
+            (Some(p), Some((f, _))) if f.id < p.prompt.id => Some(f.clone()),
+            (Some(p), _) => Some(p.prompt.clone()),
+            (None, Some((f, _))) => Some(f.clone()),
+            (None, None) => None,
+        }
+    }
+
+    /// Asks the player whether plugin `plugin` (its code starts in `entry`, its fingerprint
+    /// `fingerprint`) may have full access. The answer comes in the returned cell: 1 allow
+    /// once, 2 always allow, 3 deny (see `crate::native::settle`).
+    pub fn ask_full_access(
+        &self,
+        plugin: &str,
+        entry: &Path,
+        fingerprint: &str,
+    ) -> Result<Arc<AtomicU8>, String> {
+        let decision = Arc::new(AtomicU8::new(0));
+        let mut full = self.full.lock().unwrap_or_else(|e| e.into_inner());
+        full.retain(|(_, d)| d.upgrade().is_some_and(|d| d.load(Ordering::Acquire) == 0));
+        if full.len() >= 32 {
+            return Err("too many open full access questions (limit 32)".into());
+        }
+        full.push_back((
+            ProcessPrompt {
+                id: self.next.fetch_add(1, Ordering::Relaxed),
+                kind: PromptKind::FullAccess,
+                plugin: plugin.to_string(),
+                entry: entry.to_path_buf(),
+                file: entry.to_path_buf(),
+                args: vec![fingerprint.to_string()],
+                cwd: None,
+            },
+            Arc::downgrade(&decision),
+        ));
+        Ok(decision)
     }
     /// Cheap input-routing check; it never clones paths or command arguments.
     pub fn has_pending(&self) -> bool {
-        self.pending.try_lock().is_ok_and(|pending| {
+        let full = self.full.try_lock().is_ok_and(|full| {
+            full.iter()
+                .any(|(_, d)| d.upgrade().is_some_and(|d| d.load(Ordering::Acquire) == 0))
+        });
+        full || self.pending.try_lock().is_ok_and(|pending| {
             pending.iter().any(|p| {
                 p.decision
                     .upgrade()
@@ -100,6 +157,15 @@ impl ProcessPermissions {
     }
     /// A stale click cannot approve the next request. No files are accessed on this path.
     pub fn respond(&self, id: u64, choice: ProcessDecision) -> bool {
+        // (a full access question: its answer is the plugin's alone, never a helper's denial)
+        if let Ok(full) = self.full.try_lock()
+            && let Some((_, d)) = full.iter().find(|(p, _)| p.id == id)
+        {
+            return d.upgrade().is_some_and(|d| {
+                d.compare_exchange(0, choice as u8, Ordering::AcqRel, Ordering::Acquire)
+                    .is_ok()
+            });
+        }
         let Ok(pending) = self.pending.try_lock() else {
             return false;
         };
@@ -200,6 +266,7 @@ impl ProcessPermissions {
         pending.push_back(Pending {
             prompt: ProcessPrompt {
                 id: self.next.fetch_add(1, Ordering::Relaxed),
+                kind: PromptKind::Process,
                 plugin: request.plugin.clone(),
                 entry: grant.entry.clone(),
                 file,

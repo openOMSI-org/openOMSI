@@ -165,6 +165,27 @@
       "permission": "vehicle_write"
     },
     {
+      "name": "bus.change",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The player drives another bus: `file` a vehicle file under the game folder (`Vehicles/MAN_SD200/MAN_SD77.bus`, as `game.vehicles` lists them), in paint `paint` if given. It is loaded in the background and takes the current bus's place.",
+      "params": [
+        {
+          "name": "file",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "paint",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "vehicle_write"
+    },
+    {
       "name": "bus.controls",
       "group": "vehicle",
       "since": "0.2.22",
@@ -383,6 +404,27 @@
       "permission": null
     },
     {
+      "name": "bus.hold_controls",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "Holds the player's bus's pedals and steering for `seconds` (default 0.5; call it again each frame to keep driving): `{throttle, brake, clutch, steering}`, pedals 0 to 1, steering -1 (left) to 1 (right); a key left out stays the driver's. An autopilot, a driving school, a remote control. `bus.release_controls()` lets go.",
+      "params": [
+        {
+          "name": "controls",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
       "name": "bus.horn",
       "group": "vehicle",
       "since": "0.2.22",
@@ -443,6 +485,69 @@
       "permission": null
     },
     {
+      "name": "bus.mesh_get",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The geometry of mesh `index` of the player's bus as it is drawn now, in the bus's frame (x right, y forward, z up, metres): flat lists of 3, 3 and 2 numbers a vertex, three indices a triangle (from 0).",
+      "params": [
+        {
+          "name": "index",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "`{positions, normals, uvs, indices}` or nil",
+      "multi": false,
+      "permission": null
+    },
+    {
+      "name": "bus.mesh_reset",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "Mesh `index` of the player's bus as its model has it again (collision dents included).",
+      "params": [
+        {
+          "name": "index",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.mesh_set",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "Draws mesh `index` of the player's bus with other geometry: `{positions, normals, uvs, indices}` as `bus.mesh_get` gives it. With the same number of vertices and no `indices` only the vertices move (a dent, a bend, a door that warps); with `indices` the mesh is made anew. Missing normals are worked out, missing uvs kept. Only this bus changes, not others of its type; the change lasts until `bus.mesh_reset` or the player leaves the bus.",
+      "params": [
+        {
+          "name": "index",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "mesh",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.meshes",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The meshes of the player's bus in its model's order (`index` from 0, as `bus.mesh_get` takes it); `changed` when a plugin changed its geometry.",
+      "params": [],
+      "returns": "list of `{index, file, vertices, triangles, changed}`",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "bus.number",
       "group": "vehicle",
       "since": "0.2.22",
@@ -499,6 +604,32 @@
       "permission": "vehicle_write"
     },
     {
+      "name": "bus.push",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "Adds `{x, y, z}` m/s to the player's bus's speed in the map's frame at once: a shove, a gust, a ramp.",
+      "params": [
+        {
+          "name": "dv",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.release_controls",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "The driver has the pedals and the steering again.",
+      "params": [],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
       "name": "bus.retarder",
       "group": "vehicle",
       "since": "0.2.22",
@@ -529,6 +660,22 @@
       "permission": null
     },
     {
+      "name": "bus.service",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "A workshop service for the player's bus at once: `\"refuel\"` (fills the tank, or charges the battery, as its scripts do; gives the tank's content), `\"wash\"` (gives the dirt left) or `\"repair\"` (every damage; gives 1). `nil` when the bus has no such service.",
+      "params": [
+        {
+          "name": "what",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "number or nil",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
       "name": "bus.set_cruise",
       "group": "vehicle",
       "since": "0.3.55",
@@ -553,6 +700,22 @@
         {
           "name": "index",
           "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.set_dirt",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "How dirty the player's bus is, 0 (clean) to 1.",
+      "params": [
+        {
+          "name": "dirt",
+          "type": "number",
           "optional": false
         }
       ],
@@ -621,6 +784,27 @@
         }
       ],
       "returns": "integer",
+      "multi": false,
+      "permission": "vehicle_write"
+    },
+    {
+      "name": "bus.set_velocity",
+      "group": "vehicle",
+      "since": "unreleased",
+      "doc": "Sets how the player's bus moves from this step on: `velocity` `{x, y, z}` in m/s in the map's frame (x east, y north, z up), and with `spin` `{pitch, roll, yaw}` its turning in rad/s about its own axes. Launch it, stop it dead, make it jump. `false` when the bus has no such physics.",
+      "params": [
+        {
+          "name": "velocity",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "spin",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
       "multi": false,
       "permission": "vehicle_write"
     },
@@ -1719,6 +1903,185 @@
       "permission": null
     },
     {
+      "name": "fs.copy",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Copies a file, or a folder with everything in it.",
+      "params": [
+        {
+          "name": "from",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "fs.exists",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Whether anything is at `path`.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "fs.list",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "The entries of any folder, sorted by name.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "a list of `{name, path, dir, size, modified}`, or nil and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "fs.mkdir",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Makes a folder and the folders above it.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "fs.paths",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Where things are: the plugin's own folder, its data folder, the game's working folder, the home folder, the temporary folder and the game's program.",
+      "params": [],
+      "returns": "`{plugin, data, game, home, temp, exe}`",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "fs.read",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Reads any file of the computer. A relative path is from the plugin's own folder, `~/` the home folder. Binary files come back whole (a Lua string; `{\"$b64\": ...}` in JSON).",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "the file's content, or nil and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "fs.remove",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Deletes a file or an empty folder; with `recursive`, a folder and everything in it.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "recursive",
+          "type": "bool",
+          "optional": true
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "fs.rename",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Moves or renames a file or folder.",
+      "params": [
+        {
+          "name": "from",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "fs.stat",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "What is at `path` (times in seconds since 1970).",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "`{dir, file, size, modified, created, readonly, link}`, or nil and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "fs.write",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Writes (or with `append` adds to) any file of the computer; its folders are made.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "data",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "append",
+          "type": "bool",
+          "optional": true
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
       "name": "game.action",
       "group": "game",
       "since": "0.2.22",
@@ -1883,6 +2246,16 @@
       "permission": null
     },
     {
+      "name": "game.vehicles",
+      "group": "game",
+      "since": "unreleased",
+      "doc": "The vehicles installed, as the game's vehicle menu lists them (`file` for `bus.change`).",
+      "params": [],
+      "returns": "list of `{file, name}`",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "game.version",
       "group": "game",
       "since": "0.2.22",
@@ -1943,6 +2316,59 @@
       "returns": "table or nil",
       "multi": false,
       "permission": null
+    },
+    {
+      "name": "http.fetch",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "As `http.request`, but waits for the answer (the game waits too: keep it for loading, or short requests).",
+      "params": [
+        {
+          "name": "request",
+          "type": "any",
+          "optional": false
+        }
+      ],
+      "returns": "`{ok, status, url, headers, body}` or `{ok = false, error}`",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "http.poll",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "The answer of an `http.request` or `system.spawn` without a function. Once given, the handle is forgotten.",
+      "params": [
+        {
+          "name": "handle",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "the answer, or nil while it has not come",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "http.request",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "An HTTP(S) request on its own thread: `request` is a URL or `{url, method, headers, body, timeout}`. The answer `{ok, status, url, headers, body}` (or `{ok = false, error}`) comes to `on_done(answer)` in a later frame, or from `http.poll(handle)`.",
+      "params": [
+        {
+          "name": "request",
+          "type": "any",
+          "optional": false
+        },
+        {
+          "name": "on_done",
+          "type": "function",
+          "optional": true
+        }
+      ],
+      "returns": "a handle",
+      "multi": false,
+      "permission": "native"
     },
     {
       "name": "info",
@@ -2156,6 +2582,53 @@
       "returns": "true, or false and the reason",
       "multi": true,
       "permission": "lan"
+    },
+    {
+      "name": "lan.session",
+      "group": "lan",
+      "since": "0.2.22",
+      "doc": "The host's name and world as it announced them on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD` from that announcement; `time` is the live session clock in seconds since midnight, the same on the host and every client). Nothing outside a LAN session; the host alone supplies the session details, and plugins can only read them.",
+      "params": [],
+      "returns": "table or nil",
+      "multi": false,
+      "permission": "lan"
+    },
+    {
+      "name": "light.remove",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Takes light `id` of the plugin away.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "ui"
+    },
+    {
+      "name": "light.set",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Puts light `id` of the plugin into the world, or changes it: `{x, y, z, radius, color, intensity, direction, cone, inner, frame}` - a point light, or a spot light along `direction` with a cone of `cone` degrees (full strength within `inner`). `frame` `\"bus\"` measures the position (and direction) in the player's bus's frame, so the light moves with it. Up to 256 lights a plugin; they light the scene as the game's own lamps do.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "light",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
     },
     {
       "name": "log",
@@ -2469,6 +2942,63 @@
       "permission": null
     },
     {
+      "name": "mesh.clear",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Takes every mesh of the plugin away; how many there were.",
+      "params": [],
+      "returns": "integer",
+      "multi": false,
+      "permission": "ui"
+    },
+    {
+      "name": "mesh.list",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "The ids of the plugin's meshes.",
+      "params": [],
+      "returns": "list of strings",
+      "multi": false,
+      "permission": null
+    },
+    {
+      "name": "mesh.remove",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Takes mesh `id` of the plugin away.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "ui"
+    },
+    {
+      "name": "mesh.set",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `\"world\"` (map coordinates, the default) or `\"bus\"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`). At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "mesh",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
       "name": "mesh_point",
       "group": "vehicle",
       "since": "0.2.22",
@@ -2526,6 +3056,231 @@
       "permission": "ui"
     },
     {
+      "name": "net.close",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Closes a connection, server or socket.",
+      "params": [
+        {
+          "name": "handle",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "net.info",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "What a connection is (`tcp`, `listener`, `udp`, `websocket`) and does (`connecting`, `open`, `listening`, `closed`, `failed`), and its addresses.",
+      "params": [
+        {
+          "name": "handle",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "`{kind, state, local_host, local_port, peer_host, peer_port}` or nil",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "net.listen",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "A TCP server on `port` (0: any free one, see `net.info`), on every address unless `host` names one. Each connection that comes is an `accept` event with its own `handle`, which then has its own `data` and `closed` events.",
+      "params": [
+        {
+          "name": "port",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "on_event",
+          "type": "function",
+          "optional": true
+        },
+        {
+          "name": "host",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "returns": "a handle, or nil and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "net.lookup",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "The IP addresses of a host name (this waits for the answer).",
+      "params": [
+        {
+          "name": "host",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "a list of addresses, or nil and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "net.poll",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Takes the events of a connection that came since the last call, oldest first: `{type = \"open\"}`, `{type = \"data\", data, host, port}`, `{type = \"accept\", handle, host, port}` (the new connection's handle), `{type = \"closed\", reason}`. A connection with an `on_event` function gets them there instead, with `handle` (and, for `accept`, `listener`) naming where they came from.",
+      "params": [
+        {
+          "name": "handle",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "a list of events",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "net.send",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Sends `data` on a connection; a UDP socket sends one datagram to `host`:`port`.",
+      "params": [
+        {
+          "name": "handle",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "data",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "host",
+          "type": "string",
+          "optional": true
+        },
+        {
+          "name": "port",
+          "type": "integer",
+          "optional": true
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "net.tcp",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Opens a TCP connection to any host. It connects on its own thread: events (`open`, `data`, `closed`) come to `on_event(event)` in the next frames, or wait for `net.poll`. Send with `net.send`.",
+      "params": [
+        {
+          "name": "host",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "port",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "on_event",
+          "type": "function",
+          "optional": true
+        },
+        {
+          "name": "timeout",
+          "type": "number",
+          "optional": true
+        }
+      ],
+      "returns": "a handle",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "net.udp",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "A UDP socket bound to `port` (default any free one), able to send to and hear from any address, broadcast too. Each datagram is a `data` event with the sender's `host` and `port`.",
+      "params": [
+        {
+          "name": "port",
+          "type": "integer",
+          "optional": true
+        },
+        {
+          "name": "on_event",
+          "type": "function",
+          "optional": true
+        },
+        {
+          "name": "host",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "returns": "a handle, or nil and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "net.websocket",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "A two-way WebSocket connection to any `ws://` or `wss://` address, with extra request `headers` if given. Text messages are `data` events with a text, binary ones with bytes; `net.send` sends a text (or bytes, which go as a binary message).",
+      "params": [
+        {
+          "name": "url",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "on_event",
+          "type": "function",
+          "optional": true
+        },
+        {
+          "name": "headers",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "a handle",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "object.hide",
+      "group": "object",
+      "since": "unreleased",
+      "doc": "Hides scenery object `id` (`hidden` false: shows it again): a tree that blocks a view, a wall to drive through. On this game only, for this run.",
+      "params": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "hidden",
+          "type": "bool",
+          "optional": true
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "world_write"
+    },
+    {
       "name": "object.info",
       "group": "object",
       "since": "0.2.22",
@@ -2566,6 +3321,43 @@
       "returns": "list of strings",
       "multi": false,
       "permission": null
+    },
+    {
+      "name": "object.place",
+      "group": "object",
+      "since": "unreleased",
+      "doc": "Moves scenery object `id` - any object a tile of the map places, as `scene.objects` lists them - to `{x, y, z, heading}` (each optional: a missing one stays), live: build a road block, open a gate, rearrange a square. On this game only, for this run (the object editor's Ctrl+S saves its own edits, not a plugin's).",
+      "params": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "at",
+          "type": "table",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "world_write"
+    },
+    {
+      "name": "object.reset",
+      "group": "object",
+      "since": "unreleased",
+      "doc": "Scenery object `id` where and as the map has it again.",
+      "params": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "world_write"
     },
     {
       "name": "object.set_mesh",
@@ -2780,7 +3572,7 @@
       "name": "on",
       "group": "events",
       "since": "0.1.5",
-      "doc": "Adds a handler of an event (see the events); several may hear one event, in the order they were added.",
+      "doc": "Adds a handler of an event (see the events); several may hear one event, in the order they were added. `\"*\"` hears every event, with the event's name before its values: `omsi.on(\"*\", function(name, ...) end)`.",
       "params": [
         {
           "name": "event",
@@ -2986,6 +3778,27 @@
       "permission": "traffic_write"
     },
     {
+      "name": "people.spawn",
+      "group": "people",
+      "since": "unreleased",
+      "doc": "A person of the map's kinds appears at `{x, y, z, heading}` (on the walkway there) and, with `to` `{x, y, z}`, walks there and stands: a crowd at an event, a passenger at a stop, a pedestrian crossing. `nil` when the people are off or full.",
+      "params": [
+        {
+          "name": "at",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "to",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "the person's id, or nil",
+      "multi": false,
+      "permission": "traffic_write"
+    },
+    {
       "name": "people.stops",
       "group": "people",
       "since": "0.2.22",
@@ -3075,6 +3888,16 @@
       "permission": null
     },
     {
+      "name": "plugin.full_access",
+      "group": "plugin",
+      "since": "unreleased",
+      "doc": "Whether the plugin has full access, and what became of its question: `status` is empty (it did not ask), `granted`, `dev`, `asked`, `denied`, `refused` or `error`; `fingerprint` names the build of its code the player is asked about.",
+      "params": [],
+      "returns": "`{has, status, fingerprint}`",
+      "multi": false,
+      "permission": null
+    },
+    {
       "name": "plugin.list",
       "group": "plugin",
       "since": "0.2.22",
@@ -3117,6 +3940,16 @@
         }
       ],
       "returns": "text, or nil and the reason",
+      "multi": true,
+      "permission": null
+    },
+    {
+      "name": "plugin.request_full_access",
+      "group": "plugin",
+      "since": "unreleased",
+      "doc": "Asks the player for full access to the computer and the game (the `native` permission): the game asks in its own window, and the plugin starts again with full access once the player allows it. A plugin that knows it needs it can declare it instead, with a `--@full_access` line among its first lines (an `.oop`: the `native` permission). A vehicle's or a scenery object's script can never have it.",
+      "params": [],
+      "returns": "true, or false and why (`asked`, `denied`, `refused`, `not_allowed`)",
       "multi": true,
       "permission": null
     },
@@ -3369,6 +4202,58 @@
       "permission": "vehicle_write"
     },
     {
+      "name": "scene.objects",
+      "group": "object",
+      "since": "unreleased",
+      "doc": "Every scenery object placed within `radius` m (default 100, at most 2000) of x, y on the loaded tiles, with its `.sco` file where the game knows it. A plugin that may change the world (`world_write`, not a vehicle's or an object's script) reaches each one with `object.var`, `object.set_var`, `object.trigger`, `object.set_mesh` and `object.set_visible`; `scripted` says whether it has variables and animations to change.",
+      "params": [
+        {
+          "name": "x",
+          "type": "number",
+          "optional": false
+        },
+        {
+          "name": "y",
+          "type": "number",
+          "optional": false
+        },
+        {
+          "name": "radius",
+          "type": "number",
+          "optional": true
+        }
+      ],
+      "returns": "list of `{id, file, x, y, z, heading, scripted}`",
+      "multi": false,
+      "permission": null
+    },
+    {
+      "name": "scene.raycast",
+      "group": "map",
+      "since": "unreleased",
+      "doc": "Where a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets the ground of the loaded tiles, within `max` metres (default 400, at most 2000): what the camera looks at, where a thrown object lands, the ground under a point.",
+      "params": [
+        {
+          "name": "from",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "dir",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "optional": true
+        }
+      ],
+      "returns": "x, y, z or nothing",
+      "multi": true,
+      "permission": null
+    },
+    {
       "name": "send",
       "group": "network",
       "since": "0.2.21",
@@ -3591,6 +4476,220 @@
       "returns": "number or nil",
       "multi": false,
       "permission": null
+    },
+    {
+      "name": "system.env",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "All environment variables of the game.",
+      "params": [],
+      "returns": "table",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "system.exec",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Runs a command and waits for it: through the shell (`sh -c`, `cmd /C`), or with `options.args` the program itself with those arguments. Options: `args`, `shell`, `cwd`, `env` (a table of variables), `input` (its standard input).",
+      "params": [
+        {
+          "name": "command",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "options",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "`{ok, code, stdout, stderr}` or `{ok = false, error}`",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "system.getenv",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "An environment variable of the game.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "string or nil",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "system.info",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "The system the game runs on.",
+      "params": [],
+      "returns": "`{os, arch, family, pid, cpus, hostname}`",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "system.open",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Opens a file, folder or web address with the system's own program for it (the browser, the file manager).",
+      "params": [
+        {
+          "name": "target",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "native"
+    },
+    {
+      "name": "system.setenv",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Sets an environment variable of the game (nil removes it); programs it starts afterwards inherit it.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "value",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "returns": "true",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "system.sleep",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "Waits, and the game with it (at most 10 s). For a helper thread's pace, not the frame's.",
+      "params": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": false
+        }
+      ],
+      "returns": "nil",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "system.spawn",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "As `system.exec`, on its own thread: the result comes to `on_done(result)` in a later frame, or from `http.poll(handle)`. With `options.detach` the program is only started and left to run; the result is then `{ok, pid}` at once.",
+      "params": [
+        {
+          "name": "command",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "options",
+          "type": "table",
+          "optional": true
+        },
+        {
+          "name": "on_done",
+          "type": "function",
+          "optional": true
+        }
+      ],
+      "returns": "a handle",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "system.time",
+      "group": "system",
+      "since": "unreleased",
+      "doc": "The wall clock: seconds since 1970, to the microsecond (the game's `util.now` is the game's time).",
+      "params": [],
+      "returns": "number",
+      "multi": false,
+      "permission": "native"
+    },
+    {
+      "name": "texture.create",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Makes texture `id` of the plugin from pixels: `width` x `height` RGBA, a string of bytes (4 a pixel, row by row from the top) or a list of numbers 0-255; none: white. Draw text, dials or a live map into it and show it on a mesh. Up to 4096 pixels a side and 16 million pixels a plugin.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "height",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "name": "pixels",
+          "type": "string",
+          "optional": true
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
+      "name": "texture.load",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Makes texture `id` of the plugin from a picture file of its own folder (or its data folder: `data/...`): png, jpg, bmp, tga or dds. Its meshes draw with it by `texture = id`.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "file",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "true, or false and the reason",
+      "multi": true,
+      "permission": "ui"
+    },
+    {
+      "name": "texture.remove",
+      "group": "scene",
+      "since": "unreleased",
+      "doc": "Takes texture `id` of the plugin away (its meshes are drawn untextured).",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false
+        }
+      ],
+      "returns": "boolean",
+      "multi": false,
+      "permission": "ui"
     },
     {
       "name": "time",
@@ -3824,6 +4923,53 @@
       ],
       "returns": "boolean",
       "multi": false,
+      "permission": "traffic_write"
+    },
+    {
+      "name": "traffic.spawn",
+      "group": "traffic",
+      "since": "unreleased",
+      "doc": "An AI car appears on the street lane nearest `at` `{x, y, z}` and drives on as the traffic does: `options.model` picks one of the map's traffic types whose file names it (`\"Golf\"`, `Vehicles/Cars/Polizei`), any without; `options.speed` its speed at first, km/h. A traffic jam, a police escort, a car that cuts in. `nil` without a lane or traffic there.",
+      "params": [
+        {
+          "name": "at",
+          "type": "table",
+          "optional": false
+        },
+        {
+          "name": "options",
+          "type": "table",
+          "optional": true
+        }
+      ],
+      "returns": "the car's id, or nil",
+      "multi": false,
+      "permission": "traffic_write"
+    },
+    {
+      "name": "traffic.spawn_on_trip",
+      "group": "traffic",
+      "since": "0.2.22",
+      "doc": "Puts an extra AI bus on trip `trip` (from 1 in the order the tour leaves) of `line` and `tour`, at the trip's beginning: it follows the timetable's route, stops and traffic lights with the tour's vehicle from `ailists.cfg`. It does not take the tour's next trip; `traffic.remove(id)` takes it off. Returns `false` and the reason when the line, tour or trip is unknown, the tour has no vehicle, or there is no clear place on loaded lanes.",
+      "params": [
+        {
+          "name": "line",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "tour",
+          "type": "string",
+          "optional": false
+        },
+        {
+          "name": "trip",
+          "type": "integer",
+          "optional": false
+        }
+      ],
+      "returns": "vehicle id, or false and the reason",
+      "multi": true,
       "permission": "traffic_write"
     },
     {
@@ -4922,7 +6068,7 @@
       "name": "ws.open",
       "group": "network",
       "since": "0.2.22",
-      "doc": "Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in `websocket-hosts.txt` in the plugins folder; the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.",
+      "doc": "Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in the in-game options or in `websocket-hosts.txt` in the plugins folder (merged, up to 3 hosts); the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.",
       "params": [
         {
           "name": "url",

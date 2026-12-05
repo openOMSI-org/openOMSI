@@ -13,6 +13,26 @@ pub(crate) fn glass_picture_needed(rain: f32, wetness: f32, active_film: bool) -
 }
 
 impl Renderer {
+    fn frame_scene_target(
+        &mut self,
+        temporal_frame: bool,
+        scaled: bool,
+        width: u32,
+        height: u32,
+    ) -> Option<(wgpu::TextureView, wgpu::BindGroup)> {
+        if temporal_frame {
+            // (the picture goes into the upscaler's input, not into the render scale's target)
+            self.temporal
+                .as_ref()
+                .and_then(|d| d.targets.as_ref())
+                .map(|t| (t.color_view.clone(), t.color_bg.clone()))
+        } else if scaled {
+            Some(self.scale_target(width, height))
+        } else {
+            None
+        }
+    }
+
     /// The test hooks and the fallbacks after a GPU error. False: the device is gone and
     /// nothing is drawn.
     pub(crate) fn frame_hooks(
@@ -151,19 +171,18 @@ impl Renderer {
             exclude_texture,
             projection,
             second_eye,
+            main_view,
         } = a;
         // render origin: the camera position rounded to 100 m, kept while the camera stays near it
         if (camera.position - scene.render_origin).abs().max_element() > 200.0 {
             self.set_render_origin(scene, (camera.position / 100.0).floor() * 100.0);
         }
         let ro = scene.render_origin;
-        // The window's 3D picture may be drawn smaller and scaled up to it (render scale):
-        // from here on `width` and `height` are the size of the picture, `full_*` the
-        // window's (the HUD is drawn at that size). Mirrors keep their own size.
+        // The window's 3D picture may be drawn smaller (render scale): `width`/`height` are the
+        // picture's size, `full_*` the window's (HUD); mirrors keep their own size.
         let (full_w, full_h) = (width, height);
         // With temporal upscaling the window's picture (only it: no mirror, headset eye or
-        // texture) is drawn at the size the upscaler asks for, and the upscaler does what FXAA
-        // and the render scale would
+        // texture) is drawn at the upscaler's size; it does what FXAA and the render scale would
         let temporal_frame = with_overlays
             && projection.is_none()
             && self.temporal_window
@@ -201,28 +220,21 @@ impl Renderer {
             && self.options.msaa <= 1
             && !(lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced)
             && !env.no_fxaa;
+        let blur = self.driving_blur_amount(with_overlays && projection.is_none());
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
         let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
+        let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
-            && glass_picture_needed(lighting.rain, lighting.wetness, scene.has_film())
+            && glass_picture_needed(lighting.rain, lighting.wetness, glass_film)
             && !env.no_glass_picture;
         let scaled = (width, height) != (full_w, full_h)
             || vanilla_fxaa
             || (glass_on && !enhanced_view)
-            || temporal_frame;
-        let scene_target: Option<(wgpu::TextureView, wgpu::BindGroup)> = if temporal_frame {
-            // (the picture goes into the upscaler's input, not into the render scale's target)
-            self.temporal
-                .as_ref()
-                .and_then(|d| d.targets.as_ref())
-                .map(|t| (t.color_view.clone(), t.color_bg.clone()))
-        } else if scaled {
-            Some(self.scale_target(width, height))
-        } else {
-            None
-        };
+            || temporal_frame
+            || blur > 0.0;
+        let scene_target = self.frame_scene_target(temporal_frame, scaled, width, height);
         let aspect = self
             .texture_aspect
             .unwrap_or(width as f32 / height.max(1) as f32);
@@ -430,12 +442,14 @@ impl Renderer {
             exclude_texture,
             projection,
             second_eye,
+            main_view,
             ro,
             full_w,
             temporal_frame,
             width,
             height,
             vanilla_fxaa,
+            motion_blur: blur,
             glass_on,
             scaled,
             scene_target,
@@ -802,7 +816,9 @@ impl Renderer {
                 lighting.road_glare.clamp(0.0, 2.0),
                 lighting.air_temp.clamp(-40.0, 45.0),
             ],
+            glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
+            ground: ground_flag(lighting.enhanced, lighting.ground_bump),
         };
         self.queue
             .write_buffer(&self.camera_buf, 0, bytemuck::bytes_of(&cu));
@@ -884,11 +900,28 @@ impl Renderer {
                 .clamp(0.0, 1.0);
             self.tone.flash = self.tone.lightning.step(storm, f.dt);
         }
-        let probe_redraw = enhanced
-            && (lead_view || self.sky.sky_state.is_none())
-            && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        // (the enhanced uniform is written whole for the lead view, and the first frame)
+        let whole = enhanced && (lead_view || self.sky.sky_state.is_none());
+        let probe_redraw = whole && self.prepare_enhanced(lighting, cam_rel, ro, f.dt);
+        self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
     }
+}
+
+/// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
+/// panes, and how far its defroster has cleared the windscreen.
+fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
+    [
+        lighting.glass_frost.clamp(0.0, 1.0),
+        lighting.glass_defrost.clamp(0.0, 1.0),
+        0.0,
+        0.0,
+    ]
+}
+
+/// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option.
+fn ground_flag(enhanced: bool, bump: bool) -> [f32; 4] {
+    [(enhanced && bump) as u8 as f32, 0.0, 0.0, 0.0]
 }
 
 /// The camera uniform's `spot`: the player's `[spotlight]`, the one classic player spot

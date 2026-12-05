@@ -127,7 +127,6 @@ struct WeatherEditor: View {
     private func fields(_ v: CustomWeather) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 20, alignment: .top)], alignment: .leading, spacing: 8) {
             slider("Visibility", \.visibility_m, 50 ... 50000, 50, distance)
-            slider("Brightness", \.brightness, 0 ... 1.5, 0.05, percent)
             slider("Wind direction", \.wind_dir, 0 ... 355, 5) { "\(Int($0.rounded()))°" }
             slider("Wind speed", \.wind_speed, 0 ... 50, 0.5) { String(format: "%.1f m/s", $0) }
             slider("Temperature", \.temp_c, -40 ... 50, 1) { "\(Int($0.rounded())) °C" }

@@ -287,6 +287,28 @@ fn paving_of(texture: &str) -> Option<usize> {
     None
 }
 
+/// What a section of a spline's cross-section from `x0` to `x1` is by the lanes over it: road
+/// under a car lane, pavement under a footpath, neither elsewhere (a verge, a wall).
+fn paving_by_lanes(paths: &[omsi_scenery::PathDef], x0: f32, x1: f32) -> Option<usize> {
+    let (lo, hi) = (x0.min(x1), x0.max(x1));
+    let over = |kind: i32| {
+        paths.iter().filter(|p| p.kind == kind).any(|p| {
+            let half = (p.width * 0.5).max(0.5);
+            let mid = p.start[0];
+            // (most of the section under the lane, not a kerb's edge touching it)
+            let cover = (hi.min(mid + half) - lo.max(mid - half)).max(0.0);
+            cover > 0.5 * (hi - lo).min(2.0 * half)
+        })
+    };
+    if over(0) {
+        Some(layers::PAVE_ROAD)
+    } else if over(1) {
+        Some(layers::PAVE_FOOT)
+    } else {
+        None
+    }
+}
+
 fn water_name(texture: &str) -> bool {
     let n = stem(texture);
     let base = n.rsplit('/').next().unwrap_or(&n);
@@ -1731,9 +1753,13 @@ fn spline_of(
                 }
             })
         };
-        let Some(class) = class else { continue };
         for pair in profile.points.windows(2) {
             let (a, b) = (&pair[0], &pair[1]);
+            // (a texture whose name says nothing - the asphalt of a map made in Portuguese -
+            // is road where the spline's car lanes run and pavement under its footpaths, #3909)
+            let Some(class) = class.or_else(|| paving_by_lanes(&def.paths, a.x, b.x)) else {
+                continue;
+            };
             let (x0, x1) = (a.x.min(b.x) as f64, a.x.max(b.x) as f64);
             // (the whole profile pressed flat: only what has no width from above - a kerb's
             // face, a fence, a wall - and what stands high over the ground drop out)
@@ -1927,6 +1953,30 @@ impl crate::World {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_section_of_an_unknown_texture_is_paved_by_the_lanes_over_it() {
+        let lane = |kind: i32, x: f32, width: f32| omsi_scenery::PathDef {
+            kind,
+            start: [x, 0.0, 0.0],
+            width,
+            ..Default::default()
+        };
+        // two car lanes either side of the middle, footpaths beyond the kerbs
+        let paths = [
+            lane(0, -1.75, 3.5),
+            lane(0, 1.75, 3.5),
+            lane(1, -4.5, 1.5),
+            lane(1, 4.5, 1.5),
+        ];
+        assert_eq!(paving_by_lanes(&paths, -3.5, 3.5), Some(layers::PAVE_ROAD));
+        assert_eq!(paving_by_lanes(&paths, 0.0, 3.5), Some(layers::PAVE_ROAD));
+        assert_eq!(paving_by_lanes(&paths, 3.7, 5.5), Some(layers::PAVE_FOOT));
+        // a kerb's top that only touches the lane's edge, and the verge beyond everything
+        assert_eq!(paving_by_lanes(&paths, 3.45, 3.7), None);
+        assert_eq!(paving_by_lanes(&paths, 6.0, 9.0), None);
+        assert_eq!(paving_by_lanes(&[], -3.5, 3.5), None);
+    }
     use super::*;
 
     #[test]

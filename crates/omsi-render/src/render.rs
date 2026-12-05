@@ -4,6 +4,7 @@
 use crate::*;
 
 mod transient;
+mod xr_eye;
 
 /// One single-sampled full-screen pass.
 pub(crate) fn post_pass(
@@ -551,6 +552,7 @@ impl Renderer {
         built: Renderer,
         upscaler: Option<temporal::Runtime>,
     ) {
+        let nightmap_glow = self.nightmap_glow;
         let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
         let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
         let rejected = self.errors.rejected.get();
@@ -558,6 +560,7 @@ impl Renderer {
             mesh_pages,
             temporal_kept: upscaler,
             frame_generation,
+            nightmap_glow,
             upscaler_retry,
             upscaler_retried,
             ..built
@@ -572,6 +575,16 @@ impl Renderer {
         self.remake_sky_bind_group(scene);
     }
 
+    /// Strength of the soft glow around nightmap-lit surfaces (0 = off). Set by the game each
+    /// frame; the renderer's default keeps views that never set it unchanged.
+    pub fn set_nightmap_glow(&mut self, strength: f32) {
+        self.nightmap_glow = if strength.is_finite() {
+            strength.clamp(0.0, 4.0)
+        } else {
+            0.0
+        };
+    }
+
     /// Render the scene into `target` (which must have the renderer's format).
     pub fn render(
         &mut self,
@@ -582,12 +595,25 @@ impl Renderer {
         camera: &Camera,
         lighting: &Lighting,
     ) {
+        self.render_view(scene, target, width, height, camera, lighting, false);
+    }
+
+    fn render_view(
+        &mut self,
+        scene: &mut Scene,
+        target: &wgpu::TextureView,
+        width: u32,
+        height: u32,
+        camera: &Camera,
+        lighting: &Lighting,
+        main_view: bool,
+    ) {
         // (the triple screen's panels are not kept once it is turned off)
         if self.targets.triple_targets.take().is_some() {
             self.history.triple_culling = Default::default();
         }
         self.render_inner(
-            scene, target, width, height, camera, lighting, true, None, None, false,
+            scene, target, width, height, camera, lighting, true, None, None, false, main_view,
         );
     }
 
@@ -603,7 +629,7 @@ impl Renderer {
         lighting: &Lighting,
     ) {
         self.temporal_window = true;
-        self.render(scene, target, width, height, camera, lighting);
+        self.render_view(scene, target, width, height, camera, lighting, true);
         self.temporal_window = false;
     }
 
@@ -618,6 +644,20 @@ impl Renderer {
         camera: &Camera,
         lighting: &Lighting,
         rig: &TripleScreen,
+    ) {
+        self.render_triple_view(scene, target, width, height, camera, lighting, rig, true);
+    }
+
+    fn render_triple_view(
+        &mut self,
+        scene: &mut Scene,
+        target: &wgpu::TextureView,
+        width: u32,
+        height: u32,
+        camera: &Camera,
+        lighting: &Lighting,
+        rig: &TripleScreen,
+        main_view: bool,
     ) {
         if width < 3 || height == 0 || self.device_lost().is_some() {
             return;
@@ -648,7 +688,7 @@ impl Renderer {
                     });
                     let view = texture.create_view(&Default::default());
                     // (z: where the panel starts in the window, for `fs_panel`)
-                    let params = [w as f32, height as f32, v.viewport[0] as f32, 0.0];
+                    let params = crate::pipelines::upscale::panel_params(w, height, v.viewport[0]);
                     let buf = buffer_init(
                         &self.device,
                         &self.queue,
@@ -700,6 +740,7 @@ impl Renderer {
                 None,
                 Some(views[i].projection),
                 turn != 0,
+                main_view,
             );
             self.swap_triple_culling(i);
         }
@@ -755,49 +796,6 @@ impl Renderer {
         // Visibility and LOD hysteresis belong to one projection. A side panel
         // must not replace the previous centre view's history each frame.
         let history = &mut self.history.triple_culling[panel];
-        std::mem::swap(self.history.cull_drawn.get_mut(), &mut history.drawn);
-        std::mem::swap(self.history.object_sizes.get_mut(), &mut history.sizes);
-        std::mem::swap(
-            self.history.object_sizes_scratch.get_mut(),
-            &mut history.scratch,
-        );
-    }
-
-    /// Render one OpenXR view using the headset's asymmetric projection matrix.
-    /// The matrix uses the same reversed depth range as the desktop camera. The
-    /// second eye reuses the first eye's shadow atlas when both share an origin,
-    /// while each eye keeps its own visibility and LOD history between frames.
-    pub fn render_xr_eye(
-        &mut self,
-        scene: &mut Scene,
-        target: &wgpu::TextureView,
-        width: u32,
-        height: u32,
-        camera: &Camera,
-        lighting: &Lighting,
-        projection: Mat4,
-        second_eye: bool,
-    ) {
-        self.swap_xr_culling(second_eye as usize);
-        self.render_inner(
-            scene,
-            target,
-            width,
-            height,
-            camera,
-            lighting,
-            false,
-            None,
-            Some(projection),
-            second_eye,
-        );
-        self.swap_xr_culling(second_eye as usize);
-    }
-
-    fn swap_xr_culling(&mut self, eye: usize) {
-        // As with triple-screen panels, an eye must use its own previous view,
-        // and leave the desktop's history intact when returning from the draw.
-        let history = &mut self.history.xr_culling[eye];
         std::mem::swap(self.history.cull_drawn.get_mut(), &mut history.drawn);
         std::mem::swap(self.history.object_sizes.get_mut(), &mut history.sizes);
         std::mem::swap(
@@ -1040,6 +1038,7 @@ impl Renderer {
         exclude_texture: Option<TextureId>,
         projection: Option<Mat4>,
         second_eye: bool,
+        main_view: bool,
     ) {
         // the frame's switches from the environment, each read once
         let env = FrameEnv::read();
@@ -1072,6 +1071,7 @@ impl Renderer {
             exclude_texture,
             projection,
             second_eye,
+            main_view,
         };
         let f = self.begin_frame(scene, env, args, &mut clock);
         let sh = self.plan_shadow_cache(scene, &f);
@@ -1148,6 +1148,7 @@ impl Renderer {
         if plan.ground.active() {
             self.encode_ground(&mut enc.prepass, scene, &plan.ground, &mut timers);
         }
+        self.encode_glare_sight(&mut enc.prepass, scene, &f, vp_mat);
         if f.enhanced && f.lead_view && f.prepass_on && self.device_lost().is_none() {
             if let (Some(s), Some(ao)) = (self.tone.lamp_sight.as_mut(), self.targets.ao.as_ref()) {
                 s.encode(
@@ -1326,9 +1327,9 @@ impl Renderer {
         self.instant_exposure = true;
         let max_scene = self.options.max_scene.take();
         if let Some(rig) = rig {
-            self.render_triple(scene, &view, width, height, camera, lighting, rig);
+            self.render_triple_view(scene, &view, width, height, camera, lighting, rig, false);
         } else {
-            self.render(scene, &view, width, height, camera, lighting);
+            self.render_view(scene, &view, width, height, camera, lighting, false);
         }
         self.options.max_scene = max_scene;
         self.instant_exposure = false;
@@ -1424,6 +1425,8 @@ pub(crate) struct ToneMapping {
     /// OMSI_DEBUG_EXPOSURE: the adapted metering read back now and then, and logged.
     pub(crate) exposure_log: Option<ExposureLog>,
     pub(crate) lamp_sight: Option<LampSight>,
+    /// Enhanced, *Glow of lights*: how much of each lamp's corona is in sight, for its glare.
+    pub(crate) glare_sight: Option<GlareSight>,
     /// Enhanced lighting: its uniform, the sky table, the sampler both use, the reflection
     /// probe, the sky last computed and the exposure as it follows it.
     pub(crate) enh_buf: wgpu::Buffer,

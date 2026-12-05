@@ -64,7 +64,7 @@ pub struct CabinInputs {
     /// Which vehicle (its type's address) and where it is.
     pub vehicle: usize,
     pub position: glam::DVec3,
-    /// The vehicle's own cabin temperature, humidity when available, and front blower.
+    /// The vehicle's own cabin temperature and front blower.
     pub scripted: Option<ScriptedCabinAir>,
 }
 
@@ -90,6 +90,27 @@ pub fn saturation_on(t: f32) -> f32 {
     } else {
         saturation(t)
     }
+}
+
+/// How far the defroster has cleared the windscreen (0..1).
+pub fn defrost(cabin: &CabinAir) -> f32 {
+    (cabin.defrost / DEFROST_REACH).clamp(0.0, 1.0)
+}
+
+/// The frost on a cold bus's glass (0..1). The pane sits between the cabin and the street;
+/// below freezing its inner face takes the cabin's vapour down to ice saturation, so a cold
+/// and dark bus grows a white film while a warm one, or a dry winter's air, stays clear. The
+/// defroster is not applied here: the glass shader clears a windscreen patch, leaving the
+/// side and rear panes frosted.
+pub fn frost(cabin: &CabinAir, outside: f32) -> f32 {
+    let glass = cabin.temp * 0.35 + outside * 0.65;
+    if glass >= -0.5 {
+        return 0.0;
+    }
+    let cold = ((-glass - 0.5) / 7.0).clamp(0.0, 1.0);
+    let humid = ((cabin.vapour / saturation_ice(glass).max(0.1) - 1.0) / 0.6).clamp(0.0, 1.0);
+    let warm = ((cabin.temp - 9.0) / 9.0).clamp(0.0, 1.0);
+    (cold * humid * (1.0 - warm)).clamp(0.0, 1.0)
 }
 
 /// The dew point (°C) of air holding `vapour` g/m³: the temperature whose saturation it is.
@@ -241,12 +262,10 @@ impl CabinAir {
         // cabin as the falling snow's does)
         let wet = i.precip || i.outside < 2.0;
         let source = i.people as f32 * (BREATH + if wet { WET_COAT } else { 0.0 }) / 3600.0;
-        if let Some(humidity) = i.scripted.and_then(|air| air.humidity) {
-            self.vapour = humidity;
-        } else {
-            self.vapour += source / volume * dt;
-            self.vapour += (out_vapour - self.vapour) * (1.0 - (-dt * leave).exp());
-        }
+        // (the cabin's own balance also under a bus script that keeps its cabin air: see
+        // `ScriptedCabinAir` for why its humidity is not taken)
+        self.vapour += source / volume * dt;
+        self.vapour += (out_vapour - self.vapour) * (1.0 - (-dt * leave).exp());
         // No more than the air holds: the rest condenses on cold surfaces.
         self.vapour = self.vapour.min(saturation(self.temp));
         // the panes: windscreen, sides, rear (the airstream meets the windscreen head on,
@@ -454,7 +473,6 @@ mod tests {
             precip: false,
             scripted: Some(ScriptedCabinAir {
                 temperature: 7.0,
-                humidity: None,
                 front_air: None,
             }),
             ..inputs()
@@ -464,7 +482,6 @@ mod tests {
         c.film = [3.0; 3];
         i.scripted = Some(ScriptedCabinAir {
             temperature: 21.0,
-            humidity: None,
             front_air: Some(48.0),
         });
         for _ in 0..600 {
@@ -481,9 +498,9 @@ mod tests {
             outside: 1.0,
             dew_point: 1.0,
             speed: 0.0,
+            people: 70,
             scripted: Some(ScriptedCabinAir {
                 temperature: 10.0,
-                humidity: Some(8.0),
                 front_air: None,
             }),
             ..inputs()
@@ -501,19 +518,17 @@ mod tests {
         assert!(c.defrost > DEFROST_REACH * 0.9, "{c:?}");
     }
 
-    /// 17 degC in the cabin, 7 outside, the air as damp as the street's plus a few
-    /// passengers' breath (the bus's own gauges): the glass stays above the dew point, so
+    /// 17 degC in the cabin, 7 outside, eight aboard breathing into air as damp as the
+    /// street's: the glass stays above the cabin's dew point, so
     /// a light mist on it goes within some minutes (slower the colder the airstream
     /// makes the glass), and a clear pane stays clear.
     #[test]
     fn at_17_inside_and_7_outside_the_glass_clears() {
-        let street = saturation(6.0);
         for speed in [0.0, 5.0, 12.0] {
             let i = CabinInputs {
                 speed,
                 scripted: Some(ScriptedCabinAir {
                     temperature: 17.0,
-                    humidity: Some(street + 0.3),
                     front_air: None,
                 }),
                 people: 8,
@@ -530,16 +545,41 @@ mod tests {
         }
     }
 
+    /// A mild dry day (15 degC, dew point 5 degC), the bus's own script keeping the saloon
+    /// at 20 degC with 40 aboard and the doors shut: the glass stays well above the cabin's
+    /// dew point and nothing mists, standing or driving. (With the script's humidity taken
+    /// as the cabin's - `heizung.osc` climbs past saturation with the doors shut - every
+    /// pane misted within minutes.)
+    #[test]
+    fn a_mild_dry_day_leaves_the_glass_clear() {
+        for speed in [0.0, 8.0, 14.0] {
+            let c = run(
+                CabinInputs {
+                    outside: 15.0,
+                    dew_point: 5.0,
+                    speed,
+                    people: 40,
+                    precip: false,
+                    scripted: Some(ScriptedCabinAir {
+                        temperature: 20.0,
+                        front_air: None,
+                    }),
+                    ..inputs()
+                },
+                30.0,
+            );
+            assert!(c.film.iter().all(|f| *f < 0.1), "v{speed}: {c:?}");
+        }
+    }
+
     /// The same cabin with the bus's heating up (21 degC): it clears sooner than at 17.
     #[test]
     fn a_warmer_cabin_clears_sooner() {
-        let street = saturation(6.0);
         let after = |t: f32| {
             let i = CabinInputs {
                 speed: 8.0,
                 scripted: Some(ScriptedCabinAir {
                     temperature: t,
-                    humidity: Some(street + 1.2),
                     front_air: None,
                 }),
                 ..inputs()
@@ -560,8 +600,8 @@ mod tests {
         );
     }
 
-    /// -16 degC outside, the bus's own script keeping its saloon at 15 degC with some 3 g/m3
-    /// of the passengers' breath in it: at 30 km/h the cold glass frosts over within some
+    /// -16 degC outside, the bus's own script keeping its saloon at 15 degC with forty
+    /// aboard breathing in it: at 30 km/h the cold glass frosts over within some
     /// minutes (as ice: over water it took twice as long), standing still it stays clear.
     #[test]
     fn a_heated_bus_in_a_hard_frost_ices_its_windows_while_it_drives() {
@@ -569,10 +609,9 @@ mod tests {
             outside: -16.0,
             dew_point: -25.0,
             precip: false,
-            people: 15,
+            people: 40,
             scripted: Some(ScriptedCabinAir {
                 temperature: 15.0,
-                humidity: Some(3.0),
                 front_air: None,
             }),
             ..inputs()
@@ -587,6 +626,22 @@ mod tests {
         assert!(film_after(8.0) > MILKY, "{}", film_after(8.0));
         assert!(film_after(0.0) < 0.5, "{}", film_after(0.0));
         assert!(saturation_ice(-10.0) < saturation(-10.0) * 0.95);
+    }
+
+    /// The frost drawn on the glass: a cold, damp cabin grows it and a warm one stays clear;
+    /// the defroster only feeds the shader's windscreen patch, not this amount.
+    #[test]
+    fn frost_needs_cold_air_and_vapour_but_ignores_the_defroster() {
+        let mut c = CabinAir::new();
+        c.temp = -4.0;
+        c.vapour = saturation_ice(-14.0) * 1.8;
+        assert!(frost(&c, -14.0) > 0.3, "{c:?}");
+        c.temp = 20.0;
+        assert_eq!(frost(&c, -14.0), 0.0);
+        c.temp = -4.0;
+        c.defrost = DEFROST_REACH;
+        assert!(frost(&c, -14.0) > 0.3, "the shader clears the windscreen");
+        assert_eq!(defrost(&c), 1.0);
     }
 
     #[test]

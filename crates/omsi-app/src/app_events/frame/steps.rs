@@ -644,8 +644,9 @@ pub(crate) fn light_vehicles<'a>(
 
 /// The lighting a picture is drawn with: the weather's (`cloud_drift`, the roads' `wetness`;
 /// `OMSI_WETNESS` in its place), dressed for the bus the camera may be in (`inside`) and the
-/// player's (`driven`: the wind on its glass, `condensation` on it). `animation_time`: the
-/// simulation's seconds the renderer animates the scene by (the rain on the glass).
+/// player's (`driven`: the wind on its glass, `cabin_air`'s condensation and frost on it).
+/// `animation_time` is the simulation's seconds the renderer animates the scene by (the rain
+/// on the glass).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn picture_lighting(
     daylight: &omsi_sim::Daylight,
@@ -656,7 +657,7 @@ pub(crate) fn picture_lighting(
     world: Option<&World>,
     inside: Option<&omsi_sim::VehicleInstance>,
     driven: Option<&omsi_sim::VehicleInstance>,
-    condensation: [f32; 4],
+    cabin_air: &omsi_weather::condensation::CabinAir,
     settings: &crate::settings::Settings,
     animation_time: f32,
     sky: &crate::weather_setup::SkyState,
@@ -672,6 +673,7 @@ pub(crate) fn picture_lighting(
             wetness,
             snow_cover,
             settings.shadows,
+            settings.brightness,
             sky,
         ),
         None => lights::lighting_from(daylight, 50000.0),
@@ -690,7 +692,16 @@ pub(crate) fn picture_lighting(
         .unwrap_or_default()
         - weather.map(crate::rain::weather_wind).unwrap_or_default();
     lighting.animation_time = Some(animation_time);
-    lighting.condensation = condensation;
+    lighting.condensation = cabin_air.appearance();
+    // (the cabin's air against the street's cold decides how much ice grows on the panes;
+    // the defroster's reach is how far up the windscreen it has cleared)
+    let outside = weather.map_or(cabin_air.temp, |w| w.temp.0);
+    lighting.glass_frost = if settings.window_frost {
+        omsi_weather::condensation::frost(cabin_air, outside)
+    } else {
+        0.0
+    };
+    lighting.glass_defrost = omsi_weather::condensation::defrost(cabin_air);
     lighting.cabin_light = inside.map(|v| v.interior_light()).unwrap_or(0.0);
     // an LED panel's dots burn this much above their own colour (16 levels,
     // see `Settings::led_glow`); the panel's picture and its mask are held at
@@ -748,6 +759,7 @@ pub(crate) fn dress_lighting(
         .take(3)
         .collect();
     lighting.detail = settings.detail_textures;
+    lighting.ground_bump = settings.ground_bump;
     lighting.windy_trees = settings.windy_trees();
     if !settings.rain_lights {
         lighting.rain_lights = 0.0;

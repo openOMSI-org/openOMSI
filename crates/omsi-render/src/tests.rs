@@ -903,7 +903,8 @@ fn msaa_depth_prepass_preserves_layered_surfaces() {
     let base = renderer.add_terrain_material(&mut scene, None, None, None, 1.0, None, 1.0);
     let ground = quad(&renderer, &mut scene, 0.0, base);
     scene.instances[ground].render_phase = RenderPhase::Terrain;
-    let paint = renderer.add_terrain_layer_material(&mut scene, None, mask, None, 1.0, None, 1.0);
+    let paint =
+        renderer.add_terrain_layer_material(&mut scene, None, mask, None, 1.0, None, 1.0, false);
     let layer = quad(&renderer, &mut scene, 0.0, paint);
     scene.instances[layer].ground_layer = true;
     scene.instances[layer].render_phase = RenderPhase::Terrain;
@@ -1186,6 +1187,7 @@ fn terrain_paint_fast_path_preserves_composition() {
                 8.0,
                 None,
                 1.0,
+                false,
             );
             paint_materials.push(mat);
             let layer = quad(&renderer, &mut scene, [-6.0, 6.0, -6.0, 6.0], 0.0, mat);
@@ -1235,19 +1237,20 @@ fn terrain_paint_fast_path_preserves_composition() {
                 .unwrap();
             let pp = renderer.hdr_pass.as_mut().unwrap();
             let mut saved = Vec::new();
-            for variant in 0..4 {
-                let original = pp.pipelines[PIPE_BLEND_NO_WRITE as usize * 4 + variant].clone();
-                saved.push(std::mem::replace(
-                    &mut pp.pipelines[PIPE_TERRAIN_PAINT as usize * 4 + variant],
-                    original,
-                ));
+            for (no_pbr, dirt) in [(false, true), (true, false), (true, true)] {
+                for (cull, surface) in [(false, false), (false, true), (true, false), (true, true)]
+                {
+                    let slot = |kind| pipe_code(kind, no_pbr, dirt, cull, surface) as usize;
+                    let original = pp.pipelines[slot(PIPE_BLEND_NO_WRITE)].clone();
+                    let paint = slot(PIPE_TERRAIN_PAINT);
+                    saved.push((paint, std::mem::replace(&mut pp.pipelines[paint], original)));
+                }
             }
             let expected = renderer
                 .render_to_image(&mut scene, 64, 64, &camera, &lighting)
                 .unwrap();
-            for (variant, pipeline) in saved.into_iter().enumerate() {
-                renderer.hdr_pass.as_mut().unwrap().pipelines
-                    [PIPE_TERRAIN_PAINT as usize * 4 + variant] = pipeline;
+            for (slot, pipeline) in saved {
+                renderer.hdr_pass.as_mut().unwrap().pipelines[slot] = pipeline;
             }
             let delta = actual
                 .iter()
@@ -2142,7 +2145,9 @@ mod light_maps;
 mod long_road;
 mod more;
 mod night_coverage;
+mod own_light;
 mod pbr_maps;
+mod pipe_codes;
 mod prepass_reach;
 mod rebuild;
 mod snow_track_field;

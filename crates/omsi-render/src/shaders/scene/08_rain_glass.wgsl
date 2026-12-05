@@ -560,12 +560,27 @@ fn glass_blur(uv: vec2<f32>, lod: f32) -> vec3<f32> {
     let dims = vec2<f32>(textureDimensions(t_env));
     let o = exp2(lod) * 0.75 / dims;
     let c = clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999));
-    var s = textureSampleLevel(t_env, s_ao, c, lod).rgb * 2.0;
-    s = s + textureSampleLevel(t_env, s_ao, clamp(c + vec2<f32>(o.x, o.y * 0.5), vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
-    s = s + textureSampleLevel(t_env, s_ao, clamp(c + vec2<f32>(-o.x * 0.5, o.y), vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
-    s = s + textureSampleLevel(t_env, s_ao, clamp(c + vec2<f32>(-o.x, -o.y * 0.5), vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
-    s = s + textureSampleLevel(t_env, s_ao, clamp(c + vec2<f32>(o.x * 0.5, -o.y), vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
-    return s / 6.0;
+    var s = glass_tap(c, lod) * 2.0;
+    s = s + glass_tap(c + vec2<f32>(o.x, o.y * 0.5), lod);
+    s = s + glass_tap(c + vec2<f32>(-o.x * 0.5, o.y), lod);
+    s = s + glass_tap(c + vec2<f32>(-o.x, -o.y * 0.5), lod);
+    s = s + glass_tap(c + vec2<f32>(o.x * 0.5, -o.y), lod);
+    if (s.w <= 0.0) {
+        // (nothing finite round the point: the caller's `finite_or` takes its own colour)
+        return vec3<f32>(bitcast<f32>(0x7fc00000u));
+    }
+    return s.rgb / s.w;
+}
+
+// One read of the picture behind the glass for `glass_blur`: its colour and weight 1, or
+// weight 0 where the read is not a finite number. A NaN or an overflow of the half-float
+// picture (above 65504) in one texel made the whole blur non-finite, and the pane fell back
+// to its flat mist colour - drops and veil a uniform grey over the windscreen, in squares
+// as large as the blur level's texels. Tested on the bits (`all_finite`): Direct3D's and
+// Vulkan's compilers may fold `x == x` to true.
+fn glass_tap(uv: vec2<f32>, lod: f32) -> vec4<f32> {
+    let s = textureSampleLevel(t_env, s_ao, clamp(uv, vec2<f32>(0.001), vec2<f32>(0.999)), lod).rgb;
+    return select(vec4<f32>(0.0), vec4<f32>(clamp(s, vec3<f32>(0.0), vec3<f32>(60000.0)), 1.0), all_finite(s));
 }
 
 // The snow a pane holds while it snows (see enhanced/07_glass.wgsl `glass_snow`):
@@ -651,6 +666,50 @@ fn glass_snow_with(in: FsIn, cover: f32, defrost: f32, fz: f32) -> vec4<f32> {
     let alpha = clamp(solid + wet, 0.0, 0.97);
     let col = (white * solid + vec3<f32>(0.5, 0.55, 0.6) * wet) / max(solid + wet, 1e-4);
     return vec4<f32>(col, alpha);
+}
+
+// The frost on a cold bus's pane, on the same film slots as the drops (`camera.glass`: how
+// much, and how far the defroster has cleared the windscreen). It grows from the frame and
+// the bottom of the glass into a patchy white sheet; the cabin's air decides how much there
+// is, so a warm bus or a dry winter's day keeps clear glass. Laid out in the metric pane
+// frame like the drops and the settled snow, it stays put as the body rolls or a door opens.
+fn glass_frost_at(in: FsIn) -> f32 {
+    let amount = camera.glass.x;
+    // The uniform amount may gate the derivatives; the pane test must come after them,
+    // or derivatives inside that varying branch would be undefined round the box's edge.
+    if (amount <= 0.001) {
+        return 0.0;
+    }
+    let b = pane_base_d(in.world, in.local, in.normal, true, dpdx(in.world), dpdy(in.world), dpdx(in.local), dpdy(in.local));
+    if (!b.ok || inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) < 0.5) {
+        return 0.0;
+    }
+    let an = abs(b.nl);
+    let roof = an.z > max(an.x, an.y) * 2.0;
+    let axis = select(select(1, 0, an.y >= an.x), 2, roof);
+    let q = pane_proj(b, axis).q;
+    let level = clamp((in.world.z - camera.inside_a.z - camera.inside_c.z) / max(camera.inside_b.w, 0.1), -1.0, 1.0);
+    let low = 1.0 - (level * 0.5 + 0.5);
+    let frost_patch = snow_noise(q * 9.0 + vec2<f32>(3.0, 11.0)) * 0.65
+        + snow_noise(q * 34.0 + vec2<f32>(17.0, 5.0)) * 0.35;
+    let grain = snow_noise(q * 260.0);
+    let grow = smoothstep(0.15, 0.85, amount);
+    let front = 1.0 - grow * 1.15;
+    let potential = 0.4 * frost_patch + 0.25 * low + 0.35 * grain;
+    var cover = smoothstep(front - 0.17, front + 0.17, potential) * (0.55 + 0.45 * amount);
+    // The windscreen's defroster melts the ice from the bottom up, as it does its water film.
+    let ahead = select(smoothstep(-0.12, 0.12, an.y - an.x), 0.0, roof) * select(0.0, 1.0, material.wipe_bounds.z != 0.0);
+    if (ahead > 0.0 && camera.glass.y > 0.001) {
+        let reach = clamp(camera.glass.y / 0.85, 0.0, 1.0) * 2.0 - 1.0;
+        cover = cover * (1.0 - ahead * (1.0 - smoothstep(reach - 0.12, reach + 0.12, level)));
+    }
+    return clamp(cover * amount, 0.0, 1.0);
+}
+
+// The pale blue-white of ice on glass: bluer while it is thin, nearly white where it closes
+// over the pane.
+fn glass_frost_color(amount: f32) -> vec3<f32> {
+    return mix(vec3<f32>(0.68, 0.76, 0.86), vec3<f32>(0.95, 0.98, 1.0), amount);
 }
 
 // The rain on a pane that has no film of its own to carry it (`glass_film`): the windows of

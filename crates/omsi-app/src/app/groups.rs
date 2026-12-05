@@ -267,6 +267,8 @@ pub(crate) struct GfxState {
     pub(crate) route_arrows: crate::route_arrows::RouteArrows,
     /// The plugins' cables in the scene (`omsi.cable`).
     pub(crate) plugin_cables: omsi_scene::plugin_cables::PluginCables,
+    /// The plugins' own meshes in the world (`omsi.mesh`).
+    pub(crate) plugin_meshes: omsi_scene::plugin_meshes::PluginMeshes,
     /// Frames the window was hidden for (they are not drawn).
     pub(crate) hidden_frames: u32,
     /// Stand-in for the window's frame while the window is hidden (OMSI_RENDER_OCCLUDED).
@@ -345,6 +347,11 @@ pub(crate) struct InputState {
     /// Door trigger groups currently held by the Shift+number shortcut. Keeping the
     /// release until physical key-up prevents latched button states and door chatter.
     pub(crate) door_key_triggers: hashbrown::HashMap<KeyCode, Vec<String>>,
+    /// The key or mouse button held for the momentary high-beam flash (#2184). Its release
+    /// ends the flash even when the chord has changed since the press.
+    pub(crate) headlight_flash_scan: Option<i32>,
+    /// Whether a full-beam flash is held, by a key, a button or a controller (#2184).
+    pub(crate) headlight_flash_active: bool,
     pub(crate) mouse_look: bool,
     /// The left and right mouse buttons held.
     pub(crate) buttons_held: (bool, bool),
@@ -508,6 +515,8 @@ pub(crate) struct MenuState {
     /// (loaded at the start of the next frame, where the event loop can end this session)
     pub(crate) load_request: Option<std::path::PathBuf>,
     pub(crate) menu_edit_icao: bool,
+    /// The WebSocket host allow-list being edited in the game options (0..2).
+    pub(crate) menu_edit_ws_host: Option<usize>,
     /// The fleet number being edited in the vehicle page
     pub(crate) menu_edit_number: bool,
     /// The plate being edited in the vehicle page

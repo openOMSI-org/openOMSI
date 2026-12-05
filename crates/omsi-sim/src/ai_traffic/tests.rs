@@ -925,6 +925,20 @@ mod signal_entry_tests {
         assert_eq!(entry_light(&net, &way, 1), None);
         assert_eq!(entry_light(&net, &way, 2), Some((1, 0)));
     }
+
+    #[test]
+    fn a_second_light_of_the_same_object_needs_room_between_the_stop_lines() {
+        // two paths of one crossing object, both lit; the car came in through lane 0's.
+        let mut net = Network {
+            lanes: vec![lane(Some(10), Some((0, 0))), lane(Some(10), Some((0, 1)))],
+            ..Default::default()
+        };
+        net.prev = vec![Vec::new(), vec![0]];
+        // a stop-line stub: the second line 0.9 m past the first lies under the car
+        assert_eq!(entry_light(&net, &[(0, -5.0), (1, -4.1)], 1), None);
+        // a real lane to drive up in (a footpath's second line 20 m in): it holds
+        assert_eq!(entry_light(&net, &[(0, -5.0), (1, 15.0)], 1), Some((0, 1)));
+    }
 }
 
 #[cfg(test)]

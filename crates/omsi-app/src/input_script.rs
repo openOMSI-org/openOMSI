@@ -31,6 +31,32 @@ impl App {
         })
     }
 
+    /// The key or button held for the momentary high-beam flash was let go (#2184), whether
+    /// that came through the key path, a mouse side button or a general release of inputs.
+    fn release_headlight_flash(&mut self) {
+        self.input.headlight_flash_scan = None;
+        self.game_action_pressed("headlight_flash", false);
+    }
+
+    /// Whether a key press is the chord now bound to one of our own shortcuts (#930).
+    pub(crate) fn shortcut_hit(
+        &self,
+        id: &str,
+        code: KeyCode,
+        shift: bool,
+        ctrl: bool,
+        alt: bool,
+    ) -> bool {
+        if keys::is_modifier(code) {
+            return false;
+        }
+        keys::dik_code(code).is_some_and(|scan| {
+            self.settings
+                .shortcuts
+                .matches(id, scan, omsi_content::input::chord(shift, ctrl, alt))
+        })
+    }
+
     /// A key of the window, or of an `OMSI_INPUT` script.
     pub(crate) fn on_key(
         &mut self,
@@ -102,13 +128,24 @@ impl App {
             } else if !pressed {
                 self.input.keys.remove(&code);
             }
-            // Alt+Enter: full screen on and off
-            if pressed
-                && !repeat
-                && matches!(code, KeyCode::Enter | KeyCode::NumpadEnter)
-                && (self.input.keys.contains(&KeyCode::AltLeft)
-                    || self.input.keys.contains(&KeyCode::AltRight))
-            {
+            // Full screen on and off (Alt+Enter until the player moves it); the numpad's
+            // Enter is the same key as the main one for this shortcut.
+            let held = |a: KeyCode, b: KeyCode| {
+                self.input.keys.contains(&a) || self.input.keys.contains(&b)
+            };
+            let shift_now = held(KeyCode::ShiftLeft, KeyCode::ShiftRight);
+            let ctrl_now = held(KeyCode::ControlLeft, KeyCode::ControlRight);
+            let alt_now = held(KeyCode::AltLeft, KeyCode::AltRight);
+            let fullscreen = self.shortcut_hit("fullscreen", code, shift_now, ctrl_now, alt_now)
+                || (code == KeyCode::NumpadEnter
+                    && self.shortcut_hit(
+                        "fullscreen",
+                        KeyCode::Enter,
+                        shift_now,
+                        ctrl_now,
+                        alt_now,
+                    ));
+            if pressed && !repeat && fullscreen {
                 if self.gfx.spanned {
                     log::info!(
                         "triple screen: the window spans three monitors, Alt+Enter is left alone"
@@ -156,26 +193,33 @@ impl App {
             // `cockpit_tuertaster1`); never let go, the button stayed pressed and, once
             // the door release was on, the front door opened and closed for ever.
             if !pressed {
-                let released: Vec<Vec<String>> = if digit_of(code).is_some() {
-                    self.input
-                        .door_key_triggers
-                        .remove(&code)
-                        .into_iter()
-                        .collect()
-                } else if matches!(code, KeyCode::ShiftLeft | KeyCode::ShiftRight) {
-                    self.input
-                        .door_key_triggers
-                        .drain()
-                        .map(|(_, g)| g)
-                        .collect()
-                } else {
-                    Vec::new()
-                };
+                let released: Vec<Vec<String>> =
+                    if matches!(code, KeyCode::ShiftLeft | KeyCode::ShiftRight) {
+                        self.input
+                            .door_key_triggers
+                            .drain()
+                            .map(|(_, g)| g)
+                            .collect()
+                    } else {
+                        self.input
+                            .door_key_triggers
+                            .remove(&code)
+                            .into_iter()
+                            .collect()
+                    };
                 if let Some(p) = self.player.as_mut() {
                     for fired in &released {
                         p.door_key_off(fired);
                     }
                 }
+            }
+            if !pressed
+                && self.input.headlight_flash_scan.is_some_and(|scan| {
+                    keys::dik_code(code) == Some(scan)
+                        || keys::both_code(code).is_some_and(|both| both == scan)
+                })
+            {
+                self.release_headlight_flash();
             }
             if self.overlay_key(event_loop, code, pressed, repeat) {
                 return;
@@ -267,19 +311,18 @@ impl App {
                 || self.input.keys.contains(&KeyCode::ControlRight);
             let shift = self.input.keys.contains(&KeyCode::ShiftLeft)
                 || self.input.keys.contains(&KeyCode::ShiftRight);
-            if pressed
-                && !repeat
-                && code == KeyCode::KeyM
-                && ctrl
-                && !self.chord_bound(code, shift, ctrl, false)
-            {
+            let alt = self.input.keys.contains(&KeyCode::AltLeft)
+                || self.input.keys.contains(&KeyCode::AltRight);
+            let toggle = self.shortcut_hit("mirror_toggle", code, shift, ctrl, alt);
+            let edit = self.shortcut_hit("mirror_edit", code, shift, ctrl, alt);
+            if pressed && !repeat && (toggle || edit) && !self.chord_bound(code, shift, ctrl, alt) {
                 if let Some(p) = self.player.as_ref() {
-                    let msg = if shift {
+                    let msg = if edit {
                         self.gfx.mirror_hud.toggle_edit(p)
                     } else {
                         self.gfx.mirror_hud.toggle(p)
                     };
-                    self.service_msg = Some((msg, if shift { 6.0 } else { 3.0 }));
+                    self.service_msg = Some((msg, if edit { 6.0 } else { 3.0 }));
                 }
                 return true;
             }
@@ -492,25 +535,35 @@ impl App {
             return true;
         }
         // a tutorial's pages: Enter / Page Down on, Page Up back, Ctrl+T hides them
-        if let (true, Some(t)) = (pressed, self.menus.tutorial.as_mut()) {
-            let ctrl = self.input.keys.contains(&KeyCode::ControlLeft)
-                || self.input.keys.contains(&KeyCode::ControlRight);
-            match code {
-                KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::PageDown
-                    if !t.hidden && self.net.lan.is_none() =>
-                {
-                    t.next();
-                    return true;
+        if pressed {
+            let held = |a: KeyCode, b: KeyCode| {
+                self.input.keys.contains(&a) || self.input.keys.contains(&b)
+            };
+            let hide = self.shortcut_hit(
+                "tutorial_hide",
+                code,
+                held(KeyCode::ShiftLeft, KeyCode::ShiftRight),
+                held(KeyCode::ControlLeft, KeyCode::ControlRight),
+                held(KeyCode::AltLeft, KeyCode::AltRight),
+            );
+            if let Some(t) = self.menus.tutorial.as_mut() {
+                match code {
+                    KeyCode::Enter | KeyCode::NumpadEnter | KeyCode::PageDown
+                        if !t.hidden && self.net.lan.is_none() =>
+                    {
+                        t.next();
+                        return true;
+                    }
+                    KeyCode::PageUp if !t.hidden => {
+                        t.back();
+                        return true;
+                    }
+                    _ if hide => {
+                        t.hidden = !t.hidden;
+                        return true;
+                    }
+                    _ => {}
                 }
-                KeyCode::PageUp if !t.hidden => {
-                    t.back();
-                    return true;
-                }
-                KeyCode::KeyT if ctrl => {
-                    t.hidden = !t.hidden;
-                    return true;
-                }
-                _ => {}
             }
         }
         false
@@ -624,7 +677,10 @@ impl App {
                     return true;
                 }
                 if let Some(a) = action {
-                    if self.game_action(&a) && !vehicle_too {
+                    if a.eq_ignore_ascii_case("headlight_flash") {
+                        self.input.headlight_flash_scan = Some(scan);
+                    }
+                    if self.game_action_pressed(&a, true) && !vehicle_too {
                         return true;
                     }
                 }
@@ -634,7 +690,7 @@ impl App {
     }
 
     /// `on_key` for the built-in shortcuts (mouse steering, screenshot, pause, quicksave...);
-    /// true when the key was one.
+    /// their chords now come from the Controls page, with the old ones as defaults (#930).
     fn shortcut_key(
         &mut self,
         code: KeyCode,
@@ -645,45 +701,35 @@ impl App {
         shift_now: bool,
     ) -> bool {
         if pressed && !repeat {
+            macro_rules! bound {
+                ($id:expr) => {
+                    self.shortcut_hit($id, code, shift_now, ctrl, alt)
+                };
+            }
             match code {
-                // OMSI's `toggel_mouse_ctrl` (O): steering and pedals with the mouse
-                KeyCode::KeyO
-                    if !ctrl
-                        && !alt
-                        && !shift_now
-                        && self.input.key_left_free(code, "toggel_mouse_ctrl") =>
+                // OMSI's `toggel_mouse_ctrl` (O by default): steering and pedals with the mouse
+                _ if bound!("mouse_steering")
+                    && self.input.key_left_free(code, "toggel_mouse_ctrl") =>
                 {
                     self.game_action("toggel_mouse_ctrl");
                     return true;
                 }
                 // (J is free in OMSI 2's keyboard.cfg)
-                KeyCode::KeyJ
-                    if !ctrl
-                        && !alt
-                        && !shift_now
-                        && self.player.as_ref().is_some_and(|p| p.rail_bound)
-                        && self.input.key_left_free(code, "change_switch") =>
+                _ if bound!("change_switch")
+                    && self.player.as_ref().is_some_and(|p| p.rail_bound)
+                    && self.input.key_left_free(code, "change_switch") =>
                 {
                     self.game_action("change_switch");
                     return true;
                 }
                 // (a manual gearbox's Ctrl+Up / Ctrl+Down are the [game] keys `gear_up` and
                 // `gear_down` now, which can be moved: see `with_game_defaults`, #907)
-                // (Ctrl+Alt+arrows turn the mirror looked at, see the frame)
-                KeyCode::ArrowLeft
-                | KeyCode::ArrowRight
-                | KeyCode::ArrowUp
-                | KeyCode::ArrowDown
-                    if ctrl && alt =>
-                {
-                    return true;
-                }
-                // the interior cameras: Ctrl+Left/Right as well (the arrows drive) - unless
+                // the interior cameras: Ctrl+Left/Right by default (the arrows drive) - unless
                 // the player gave that combination to something else (#907)
-                KeyCode::ArrowLeft | KeyCode::ArrowRight
-                    if ctrl && !self.chord_bound(code, shift_now, ctrl, alt) =>
+                _ if (bound!("camera_prev") || bound!("camera_next"))
+                    && !self.chord_bound(code, shift_now, ctrl, alt) =>
                 {
-                    self.game_action(if code == KeyCode::ArrowLeft {
+                    self.game_action(if bound!("camera_prev") {
                         "view_interiorcam_minus"
                     } else {
                         "view_interiorcam_plus"
@@ -691,52 +737,47 @@ impl App {
                     return true;
                 }
                 // OMSI's `screenshot` (Ctrl+Shift+P: 25 / 6), and F12 as most games have it
-                KeyCode::KeyP if ctrl && shift_now => {
+                _ if bound!("screenshot") => {
                     self.take_screenshot();
                     return true;
                 }
-                // (F12 alone only where the bus has no key of its own on it: in OMSI's
-                // keyboard.cfg it is the pram/wheelchair button, which it took away)
-                // the photo mode: Ctrl+F12
-                KeyCode::F12 if ctrl => {
+                // the photo mode: Ctrl+F12 by default
+                _ if bound!("photo") => {
                     self.enter_photo();
                     return true;
                 }
-                KeyCode::F12
-                    if !self.player.as_ref().is_some_and(|p| {
-                        p.bindings.iter().any(|b| {
-                            b.scan_code == 88
-                                && b.chord() == 0
-                                && p.vehicle.ty.program.trigger(&b.action).is_some()
+                // F12 alone only where the bus has no key of its own on it: in OMSI's
+                // keyboard.cfg it is the pram/wheelchair button, which it took away
+                _ if bound!("screenshot_alt")
+                    && keys::dik_code(code).map_or(true, |scan| {
+                        !self.player.as_ref().is_some_and(|p| {
+                            p.bindings.iter().any(|b| {
+                                b.scan_code == scan
+                                    && b.chord() == 0
+                                    && p.vehicle.ty.program.trigger(&b.action).is_some()
+                            })
                         })
                     }) =>
                 {
                     self.take_screenshot();
                     return true;
                 }
-
                 // the duty's next stop given up (#1015), as the game menu's line ("H" for
                 // Haltestelle: Ctrl+Shift+N is the VR navigator's)
-                KeyCode::KeyH
-                    if ctrl
-                        && shift_now
-                        && !alt
-                        && self.session.duty.is_some()
-                        && !self.chord_bound(code, shift_now, ctrl, alt) =>
+                _ if bound!("skip_stop")
+                    && self.session.duty.is_some()
+                    && !self.chord_bound(code, shift_now, ctrl, alt) =>
                 {
                     self.skip_next_stop();
                     return true;
                 }
-                // (Ctrl+T, not Ctrl+R's pair, is OMSI's change_give)
-                KeyCode::KeyR
-                    if ctrl
-                        && !alt
-                        && !shift_now
-                        && self
-                            .player
-                            .as_ref()
-                            .is_some_and(|p| p.vehicle.trolley.is_some())
-                        && !self.chord_bound(code, shift_now, ctrl, alt) =>
+                // Ctrl+R by default, not Ctrl+R's pair (OMSI's change_give)
+                _ if bound!("trolley")
+                    && self
+                        .player
+                        .as_ref()
+                        .is_some_and(|p| p.vehicle.trolley.is_some())
+                    && !self.chord_bound(code, shift_now, ctrl, alt) =>
                 {
                     let msg = self
                         .player
@@ -746,56 +787,47 @@ impl App {
                     return true;
                 }
                 // the object editor (`crate::editor`)
-                KeyCode::KeyE
-                    if ctrl && shift_now && !self.chord_bound(code, shift_now, ctrl, alt) =>
-                {
+                _ if bound!("editor") && !self.chord_bound(code, shift_now, ctrl, alt) => {
                     self.toggle_editor();
                     return true;
                 }
                 // OMSI's `sim_pause`: fallback P only when keyboard.cfg has no `sim_pause` entry
-                KeyCode::KeyP
-                    if !ctrl
-                        && !alt
-                        && !shift_now
-                        && omsi_input::actions::is_pause_fallback(
-                            &self.input.game_keys,
-                            code,
-                            &self.input.own_keys,
-                        ) =>
+                _ if bound!("pause")
+                    && omsi_input::actions::is_pause_fallback(
+                        &self.input.game_keys,
+                        code,
+                        &self.input.own_keys,
+                    ) =>
                 {
                     self.toggle_pause();
                     return true;
                 }
-                // Alt+S: our own second quick save key, beside OMSI's `quicksave` (Ctrl+S in
+                // our own second quick save key, beside OMSI's `quicksave` (Ctrl+S in
                 // keyboard.cfg)
-                KeyCode::KeyS if alt && !ctrl => {
+                _ if bound!("quicksave") => {
                     self.quick_save();
                     return true;
                 }
-                // Num0: cruise control (#3976), unless the game's keys or this bus use Num0 alone
-                KeyCode::Numpad0
-                    if !alt
-                        && !ctrl
-                        && !shift_now
-                        && self.player.is_some()
-                        && !self.chord_bound(code, shift_now, ctrl, alt) =>
+                // cruise control (#3976) on its shortcut (Num0 by default), unless the player
+                // gave the action its own key in keyboard.cfg's [game] (#4344) or the game's
+                // keys or this bus use the same key
+                _ if bound!("cruise")
+                    && self.player.is_some()
+                    && !self.chord_bound(code, shift_now, ctrl, alt)
+                    && !self.input.game_keys.iter().any(|b| {
+                        b.action.eq_ignore_ascii_case("cruise_control") && b.scan_code != 0
+                    }) =>
                 {
                     self.game_action("cruise_control");
                     return true;
                 }
-                // Alt+F: the flashlight (F alone is the bus's high beam)
-                KeyCode::KeyF
-                    if alt
-                        && !ctrl
-                        && !shift_now
-                        && !self.chord_bound(code, shift_now, ctrl, alt) =>
-                {
+                // the flashlight (F alone is the bus's high beam by default)
+                _ if bound!("flashlight") && !self.chord_bound(code, shift_now, ctrl, alt) => {
                     self.toggle_flashlight();
                     return true;
                 }
-                // OMSI's `view_toggle_informationdisplay` (Ctrl+Y)
                 // OMSI's `view_toggle_informationdisplay` (Shift+Y: 21 / 2)
-                KeyCode::KeyY if shift_now && !ctrl => {
+                _ if bound!("info_bar") => {
                     self.set_info_bar(!self.menus.info_bar);
                     return true;
                 }
@@ -803,14 +835,12 @@ impl App {
                 // only where keyboard.cfg has no entry for it: an entry is the player's
                 // binding, handled above, and one with scan code 0 is unbound - Insert opened
                 // the timetable all the same (#1245)
-                KeyCode::Insert
-                    if !shift_now
-                        && !ctrl
-                        && !self
-                            .input
-                            .game_keys
-                            .iter()
-                            .any(|b| b.action.eq_ignore_ascii_case("view_set_schedule")) =>
+                _ if bound!("timetable")
+                    && !self
+                        .input
+                        .game_keys
+                        .iter()
+                        .any(|b| b.action.eq_ignore_ascii_case("view_set_schedule")) =>
                 {
                     self.menus.timetable = !self.menus.timetable;
                     return true;
@@ -824,67 +854,73 @@ impl App {
     /// `on_key` for the extra keys of the ready-made layouts and the camera / debug F-keys;
     /// true when the key was used up.
     fn layout_extra_key(&mut self, code: KeyCode, pressed: bool, repeat: bool) -> bool {
-        // the extra keys of the ready-made layouts (below): not with Custom controls, not on
-        // a key the player bound, not with a modifier held
-        let extras = self.args.drive_keys != "omsi"
-            && !keys::dik_code(code).is_some_and(|s| self.input.own_keys.contains(&s))
-            && !self.input.keys.iter().any(|k| {
-                matches!(
-                    k,
-                    KeyCode::ControlLeft
-                        | KeyCode::ControlRight
-                        | KeyCode::AltLeft
-                        | KeyCode::AltRight
-                        | KeyCode::ShiftLeft
-                        | KeyCode::ShiftRight
-                )
-            });
-        // the built-in Shift chords below (Shift+U, Shift+R, Shift+M, Shift+N, Shift+digit):
-        // Shift alone, and not where the player bound that chord to something (Ctrl+Shift+U
-        // on a door also switched the bus off, #2478)
         let held =
             |a: KeyCode, b: KeyCode| self.input.keys.contains(&a) || self.input.keys.contains(&b);
-        let shift_chord = shift_held_now(&self.input.keys)
-            && !held(KeyCode::ControlLeft, KeyCode::ControlRight)
-            && !held(KeyCode::AltLeft, KeyCode::AltRight)
-            && !self.chord_bound(code, true, false, false);
+        let shift = held(KeyCode::ShiftLeft, KeyCode::ShiftRight);
+        let ctrl = held(KeyCode::ControlLeft, KeyCode::ControlRight);
+        let alt = held(KeyCode::AltLeft, KeyCode::AltRight);
+        // The defaults of the ready-made layouts stay as they were; a shortcut the player
+        // has set on the Controls page works in every layout and with its own modifiers.
+        let extras = self.args.drive_keys != "omsi"
+            && !keys::dik_code(code).is_some_and(|s| self.input.own_keys.contains(&s))
+            && !shift
+            && !ctrl
+            && !alt;
         if pressed && !repeat {
-            // Z / X / C: indicator left / hazard / right, where the hand rests
+            macro_rules! bound {
+                ($id:expr) => {
+                    self.shortcut_hit($id, code, shift, ctrl, alt)
+                };
+            }
+            macro_rules! free {
+                () => {
+                    !self.chord_bound(code, shift, ctrl, alt)
+                };
+            }
+            // Z / X / C by default: indicator left / hazard / right, where the hand rests
             // (OMSI's own layout wants Shift and the numpad for them). Each is a
             // toggle: pressing the same key again turns it back off, tracked in
             // `blinker_key_state` since the scripts expose separate "set"/"off"
             // triggers for left/right rather than a toggle (hazard already has a
             // dedicated toggle trigger, `blinker_warn_toggle`).
-            if self.view != "free"
-                && extras
-                && matches!(code, KeyCode::KeyZ | KeyCode::KeyX | KeyCode::KeyC)
-            {
-                let want: u8 = match code {
-                    KeyCode::KeyZ => 1,
-                    KeyCode::KeyC => 2,
-                    _ => 3,
-                };
-                self.blinker(want);
-            }
-            // Shift + 1..9: open or close that physical door, front to back (see
-            // `door_trigger_groups`); plain digits are left alone (some buses put
-            // gears or numbered presets on them, `kw_s_1`/`automatic_1`).
-            if self.view != "free"
-                && shift_chord
-                && !keys::dik_code(code).is_some_and(|s| self.input.own_shift.contains(&s))
-            {
-                if let Some(n) = digit_of(code) {
-                    if let Some(p) = self.player.as_mut() {
-                        let fire = p.door_key(n);
-                        if !fire.is_empty() {
-                            self.input.door_key_triggers.insert(code, fire);
-                        }
+            if self.view != "free" {
+                for (id, want) in [
+                    ("indicator_left", 1u8),
+                    ("indicator_hazard", 3u8),
+                    ("indicator_right", 2u8),
+                ] {
+                    if bound!(id) && (extras || self.settings.shortcuts.changed(id)) {
+                        self.blinker(want);
+                        break;
                     }
                 }
             }
-            // I: every saloon light circuit of the bus at once (OMSI has a key for
-            // each: 7, 8, 9 - see Player::toggle_saloon_lights).
-            if self.view != "free" && !repeat && extras && code == KeyCode::KeyI {
+            // Shift + 1..9 by default: open or close that physical door, front to back
+            // (see `door_trigger_groups`); plain digits are left alone (some buses put
+            // gears or numbered presets on them, `kw_s_1`/`automatic_1`).
+            if self.view != "free"
+                && free!()
+                && !keys::dik_code(code).is_some_and(|s| self.input.own_shift.contains(&s))
+            {
+                for n in 1..=9 {
+                    let id = format!("door_{n}");
+                    if bound!(&id) {
+                        if let Some(p) = self.player.as_mut() {
+                            let fire = p.door_key(n);
+                            if !fire.is_empty() {
+                                self.input.door_key_triggers.insert(code, fire);
+                            }
+                        }
+                        break;
+                    }
+                }
+            }
+            // I by default: every saloon light circuit of the bus at once (OMSI has a
+            // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
+            if self.view != "free"
+                && bound!("saloon_lights")
+                && (extras || self.settings.shortcuts.changed("saloon_lights"))
+            {
                 if let Some(p) = self.player.as_mut() {
                     let msg = p.toggle_saloon_lights();
                     self.service_msg = Some((msg, 3.0));
@@ -893,21 +929,25 @@ impl App {
             // (F1-F4 where keyboard.cfg has no view keys; a key the player gave to
             // something else, or a view key moved elsewhere, leaves them alone, #701)
             match code {
-                KeyCode::F1 if self.input.key_left_free(code, "view_set_driver") => {
+                _ if bound!("view_driver") && self.input.key_left_free(code, "view_set_driver") => {
                     self.view = "driver".into()
                 }
-                KeyCode::F2 if self.input.key_left_free(code, "view_set_passenger") => {
+                _ if bound!("view_passenger")
+                    && self.input.key_left_free(code, "view_set_passenger") =>
+                {
                     self.view = "pax".into()
                 }
-                KeyCode::F3 if self.input.key_left_free(code, "view_set_outside") => {
+                _ if bound!("view_outside")
+                    && self.input.key_left_free(code, "view_set_outside") =>
+                {
                     self.view = "outside".into()
                 }
-                KeyCode::F4 if self.input.key_left_free(code, "view_set_map") => {
+                _ if bound!("view_free") && self.input.key_left_free(code, "view_set_map") => {
                     // the free camera starts where the current view is looking
                     self.view = "free".into();
                     self.cam.ego = false;
                 }
-                KeyCode::KeyU if shift_chord => {
+                _ if bound!("service") && free!() => {
                     // Shift+U: toggle a bus's service state by itself (start a shut
                     // bus, shut down a running one), and set its IBIS to the current
                     // duty as the driver would do while putting it into service.
@@ -926,7 +966,7 @@ impl App {
                     }
                 }
 
-                KeyCode::KeyP if shift_chord => {
+                _ if bound!("pantograph") && free!() => {
                     // Shift+P: a rail vehicle's pantograph up or down (the key a tram
                     // whose pantograph is a bus script's "door" has no other key for)
                     if let Some(p) = self.player.as_mut() {
@@ -938,25 +978,25 @@ impl App {
                         self.service_msg = Some((omsi_ui::i18n::tr(msg).into_owned(), 4.0));
                     }
                 }
-                KeyCode::KeyR if shift_chord => {
+                _ if bound!("radio_next") && free!() => {
                     // Shift+R: the next internet radio station (see radio.rs)
                     let msg = self.sound.radio.next_station();
                     self.service_msg = Some((msg, 4.0));
                 }
-                KeyCode::KeyM if shift_chord => {
+                _ if bound!("map") && free!() => {
                     // Shift+M: the city map (M alone is the starter)
                     if let Some(n) = self.menus.navigator.as_mut() {
                         n.toggle_map();
                     }
                 }
-                KeyCode::KeyN if shift_chord => {
+                _ if bound!("navigator_cycle") && free!() => {
                     // Shift+N: navigator → navigator with the schedule → off (N alone is
                     // the gearbox's neutral)
                     if self.cycle_navigator() {
                         return true;
                     }
                 }
-                KeyCode::F11 => {
+                _ if bound!("where_am_i") => {
                     // (Ctrl+F11; F11 alone is OMSI's pedestrian view)
                     // where am I: so a place that looks wrong can be named
                     if let Some(cam) = self.camera.as_ref() {
@@ -980,7 +1020,7 @@ impl App {
                         self.service_msg = Some((line, 12.0));
                     }
                 }
-                KeyCode::F9 => {
+                _ if bound!("career_summary") => {
                     // write the run into the driver's personnel file
                     let line = self.session.career.summary();
                     if self.session.career.path.is_some() {
@@ -1120,8 +1160,13 @@ impl App {
                 .find(|b| b.scan_code == scan && b.matches(m))
                 .map(|b| b.action.clone());
             if let Some(a) = action {
-                self.game_action(&a);
+                if a.eq_ignore_ascii_case("headlight_flash") {
+                    self.input.headlight_flash_scan = Some(scan);
+                }
+                self.game_action_pressed(&a, true);
             }
+        } else if self.input.headlight_flash_scan == Some(scan) {
+            self.release_headlight_flash();
         }
         if let Some(p) = self.player.as_mut() {
             p.key(scan, m, pressed);
@@ -1615,6 +1660,7 @@ impl App {
     /// vehicle keys of `Inputs/keyboard.cfg` (their `<trigger>_off` fires) and the
     /// Shift+number door buttons.
     pub(crate) fn release_vehicle_keys(&mut self) {
+        self.release_headlight_flash();
         if let Some(p) = self.player.as_mut() {
             let held: Vec<_> = p.held_keys.keys().copied().collect();
             for scan in held {

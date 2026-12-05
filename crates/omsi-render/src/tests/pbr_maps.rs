@@ -4,10 +4,18 @@ use super::*;
 
 /// A PBR normal map tilts the surface the way its channels say: red towards +u, and green
 /// towards +v for a Direct3D-style map (down the texture), towards -v for an OpenGL one.
-/// Checked by the light of a low sun from either side of the tilt.
+/// Checked by the light of a low sun from either side of the tilt, in every picture:
+/// Enhanced, Vanilla+ and Vanilla.
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn a_normal_map_tilts_the_surface_the_way_its_channels_say() {
+    for (enhanced, classic) in [(true, false), (false, false), (false, true)] {
+        normal_map_tilts(enhanced, classic);
+    }
+}
+
+fn normal_map_tilts(enhanced: bool, classic: bool) {
+    let mode = format!("enhanced {enhanced}, classic {classic}");
     let _neutral = crate::lighting::neutral_for_tests();
     let mut renderer = super::lamp_shadows::lamp_shadows_renderer();
     let mut scene = renderer.new_scene();
@@ -71,7 +79,8 @@ fn a_normal_map_tilts_the_surface_the_way_its_channels_say() {
         let m = renderer.add_material(&mut scene, Some(tex), AlphaMode::Opaque, [1.0; 4], false);
         let i = renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![m]);
         let lighting = Lighting {
-            enhanced: true,
+            enhanced,
+            classic,
             shadows: false,
             sun_dir: sun.normalize(),
             sun_intensity: 1.0,
@@ -102,7 +111,7 @@ fn a_normal_map_tilts_the_surface_the_way_its_channels_say() {
     );
     assert!(
         east > west + 3.0,
-        "red leans to +u (east): {east} with the sun in the east, {west} in the west"
+        "{mode}: red leans to +u (east): {east} with the sun in the east, {west} in the west"
     );
     // green high, Direct3D: the normal leans down the texture, +v = south
     let (south, north) = (
@@ -111,7 +120,7 @@ fn a_normal_map_tilts_the_surface_the_way_its_channels_say() {
     );
     assert!(
         south > north + 3.0,
-        "Direct3D green leans to +v (south): {south} south, {north} north"
+        "{mode}: Direct3D green leans to +v (south): {south} south, {north} north"
     );
     // and an OpenGL map the other way
     let (south_gl, north_gl) = (
@@ -120,6 +129,166 @@ fn a_normal_map_tilts_the_surface_the_way_its_channels_say() {
     );
     assert!(
         north_gl > south_gl + 3.0,
-        "OpenGL green leans to -v (north): {north_gl} north, {south_gl} south"
+        "{mode}: OpenGL green leans to -v (north): {north_gl} north, {south_gl} south"
     );
+}
+
+/// The middle pixel of a grey floor seen at 45 degrees with the sun in its mirror
+/// direction, its material given the PBR factors `pbr`, in the picture `enhanced`/`classic`.
+fn mirror_pixel(enhanced: bool, classic: bool, pbr: PbrFactors) -> f32 {
+    let _neutral = crate::lighting::neutral_for_tests();
+    let mut renderer = super::lamp_shadows::lamp_shadows_renderer();
+    let mut scene = renderer.new_scene();
+    let tex = renderer.add_texture(
+        &mut scene,
+        &omsi_texture::Image {
+            width: 4,
+            height: 4,
+            rgba: [140, 140, 140, 255].repeat(16),
+            has_alpha: false,
+        },
+        false,
+    );
+    let mat = renderer.add_material_extra(
+        &mut scene,
+        Some(tex),
+        AlphaMode::Opaque,
+        [1.0; 4],
+        false,
+        None,
+        None,
+        None,
+        None,
+        [0.0; 3],
+        MaterialExtra {
+            pbr,
+            ..Default::default()
+        },
+    );
+    let mesh = renderer.add_mesh(
+        &mut scene,
+        &MeshData {
+            positions: vec![
+                Vec3::new(-20.0, 20.0, 0.0),
+                Vec3::new(20.0, 20.0, 0.0),
+                Vec3::new(20.0, -20.0, 0.0),
+                Vec3::new(-20.0, -20.0, 0.0),
+            ],
+            normals: vec![Vec3::Z; 4],
+            uvs: vec![glam::Vec2::ZERO; 4],
+            ranges: vec![(0, 6, 0)],
+            indices: vec![0, 1, 2, 0, 2, 3],
+            one_sided: false,
+        },
+    );
+    renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![mat]);
+    // (the camera south of the middle looking north and down; the sun north, as high)
+    let lighting = Lighting {
+        enhanced,
+        classic,
+        shadows: false,
+        sun_dir: Vec3::new(0.0, 1.0, 1.0).normalize(),
+        sun_intensity: 1.0,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let camera = Camera {
+        position: DVec3::new(0.0, -6.0, 6.0),
+        yaw: 0.0,
+        pitch: -45.0,
+        roll: 0.0,
+        fov_deg: 30.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let rgba = renderer
+        .render_to_image(&mut scene, 32, 32, &camera, &lighting)
+        .unwrap();
+    let k = (16 * 32 + 16) * 4;
+    (rgba[k] as f32 + rgba[k + 1] as f32 + rgba[k + 2] as f32) / 3.0
+}
+
+/// `[matl_metallic]` and `[matl_roughness]` light the surface as a PBR one in Vanilla and
+/// Vanilla+ too: polished metal mirrors the sun, where the same floor without the factors
+/// and a matt one show only their diffuse light.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn pbr_factors_reflect_the_sun_in_the_plain_pictures() {
+    for classic in [false, true] {
+        let plain = mirror_pixel(false, classic, PbrFactors::default());
+        let polished = mirror_pixel(
+            false,
+            classic,
+            PbrFactors {
+                metallic: Some(1.0),
+                roughness: Some(0.15),
+                ..Default::default()
+            },
+        );
+        let matt = mirror_pixel(
+            false,
+            classic,
+            PbrFactors {
+                metallic: Some(0.0),
+                roughness: Some(1.0),
+                ..Default::default()
+            },
+        );
+        assert!(
+            polished > plain + 40.0,
+            "classic {classic}: polished metal {polished} against plain {plain}"
+        );
+        assert!(
+            (matt - plain).abs() < 25.0,
+            "classic {classic}: a matt dielectric {matt} stays near plain {plain}"
+        );
+    }
+}
+
+#[test]
+fn a_material_is_plain_only_without_pbr_inputs_or_glass() {
+    let mut u: MaterialUniform = bytemuck::Zeroable::zeroed();
+    assert!(!u.is_rich());
+    let (factor, base_color) = PbrFactors::default().uniform();
+    (u.pbr_factor, u.base_color) = (factor, base_color);
+    assert!(!u.is_rich());
+    for k in 0..4 {
+        let mut maps = u;
+        maps.pbr[k] = 1.0;
+        assert!(maps.is_rich(), "map flag {k}");
+    }
+    for glass in [1.0, 2.0] {
+        let mut pane = u;
+        pane.emissive[3] = glass;
+        assert!(pane.is_rich(), "pane {glass}");
+    }
+    let mut snow_pane = u;
+    snow_pane.wipe_bounds[3] = -1.0;
+    assert!(snow_pane.is_rich());
+    for factors in [
+        PbrFactors {
+            base_color: Some([1.0; 3]),
+            ..Default::default()
+        },
+        PbrFactors {
+            metallic: Some(0.0),
+            ..Default::default()
+        },
+        PbrFactors {
+            roughness: Some(1.0),
+            ..Default::default()
+        },
+        PbrFactors {
+            normal_strength: Some(1.0),
+            ..Default::default()
+        },
+        PbrFactors {
+            occlusion_strength: Some(1.0),
+            ..Default::default()
+        },
+    ] {
+        let mut set = u;
+        (set.pbr_factor, set.base_color) = factors.uniform();
+        assert!(set.is_rich(), "{factors:?}");
+    }
 }

@@ -12,7 +12,7 @@ button beside the date). The weather tiles:
 | Weather | What it is |
 | --- | --- |
 | **Natural weather** (default) | a physical weather model that develops through the day and the season |
-| **Custom weather** | visibility, brightness, wind, temperature, humidity, clouds, rain or snow and road state, set by hand |
+| **Custom weather** | visibility, wind, temperature, humidity, clouds, rain or snow and road state, set by hand; brightness is a Graphics setting |
 | **Current weather** | the METAR report of the airport nearest the map, fetched when the game starts |
 | **Weather cycle** | a new installed weather every 25–60 game minutes, as the month allows |
 | **Tomorrow.io** | live weather for the map's configured areas (see [Tomorrow.io](#tomorrowio-live-weather)) |
@@ -28,7 +28,7 @@ On a server the weather, time and date are the server's.
 Press **Custom weather**, or **Edit selected weather as custom** to start from the weather chosen.
 The editor sets:
 
-- visibility and brightness;
+- visibility (brightness is set under **Graphics** instead);
 - wind direction and speed;
 - temperature and humidity (it shows the dew point);
 - cloud cover;
@@ -106,6 +106,11 @@ The map's seasonal textures follow the phase:
 | late autumn | bare, some still with leaves |
 
 Each plant turns by its own number, the same every time and for every player in a session.
+
+**By date**, all plants change on the day `global.cfg` gives the season. Set
+`OMSI_VARIABLE_SEASONS` to spread those changes over the 15 days before and after each
+`[addseason]` date: every plant then has its own day in that range, fixed by its place on the
+map, while the map as a whole still shows the season of the date.
 
 From the command line: `--season autumn-late` (`--season autumn` is mid autumn). A `--date`
 already in the phase's month is kept.

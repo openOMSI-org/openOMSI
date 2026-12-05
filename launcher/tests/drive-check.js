@@ -1,9 +1,11 @@
 import { html, render } from '../ui/vendor/preact-htm.js';
 import { hostLaunchStaysOnDrive } from './drive-mode-check.js';
 import { Tours } from '../ui/js/pages/drive-duty.js';
-import { BusPicker } from '../ui/js/pages/bus-picker.js';
+import { BusPicker, favKey } from '../ui/js/pages/bus-picker.js';
+import { MapPicker } from '../ui/js/pages/map-picker.js';
+import { continueIsPrimary } from '../ui/js/pages/drive-classic.js';
 import { S, set, remember } from '../ui/js/store.js';
-import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
+import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, CHOICE_DEFAULTS, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
 
 const OPTIONS = {
   Map: () => one('.page-drive .map-row'),
@@ -473,6 +475,116 @@ async function serverOnlyBusPicker() {
   return issues;
 }
 
+/** A map's star must save into the same favourites list a bus's star uses, and the Starred
+ * filter must then show that map alone without changing the choice when it is starred. */
+async function mapPickerFavourites() {
+  const issues = [];
+  const saved = { maps: S.maps, favourites: S.favourites, choice: S.choice };
+  const host = document.createElement('div');
+  document.body.append(host);
+  const a = { file: 'maps/CI Test A', name: 'Test A', friendly: 'Test A', entry_points: [{}], transport: ['bus'], installed: false };
+  const b = { ...a, file: 'maps/CI Test B', name: 'Test B', friendly: 'Test B' };
+  let closed = 0;
+  try {
+    set({ maps: [a, b], favourites: [], choice: { ...S.choice, map: a.file, entry: 0, start_trip: null } });
+    render(html`<${MapPicker} onClose=${() => closed++} />`, host);
+    await settle();
+    const star = host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star');
+    if (!star) issues.push('map picker: a map tile has no star');
+    else {
+      star.click();
+      await settle();
+      if (!S.favourites.includes(favKey(b.file))) issues.push('map picker: starring a map did not save it');
+      if (!host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star.on'))
+        issues.push('map picker: the starred map is not marked on its tile');
+    }
+    const starred = [...host.querySelectorAll('.segmented button')].find((el) => el.textContent.trim() === 'Starred');
+    if (!starred) issues.push('map picker: no Starred filter');
+    else {
+      starred.click();
+      await settle();
+      const tiles = [...host.querySelectorAll('.tiles .tile-wrap .cap b')].map((el) => el.textContent.trim());
+      if (tiles.length !== 1 || tiles[0] !== 'Test B') issues.push(`map picker: Starred shows ${tiles.join(', ') || 'no maps'}`);
+      const tile = host.querySelector('.tiles .tile-wrap .tile');
+      if (!tile) issues.push('map picker: the starred map cannot be chosen');
+      else {
+        tile.click();
+        await settle();
+        if (S.choice.map !== b.file || closed !== 1) issues.push('map picker: choosing the starred map did not close the picker');
+      }
+    }
+  } catch (e) {
+    issues.push(`map picker: ${e.message}`);
+  } finally {
+    render(null, host);
+    host.remove();
+    set(saved);
+  }
+  return issues;
+}
+
+/** Render the phone's Drive page and check the primary action for each saved-situation state. */
+async function mobileContinuePrimary() {
+  const issues = [];
+  const { MobileApp } = await import('../ui/js/mobile/mobile.js');
+  const saved = { choice: S.choice, situations: S.situations, page: S.page, poll: S.poll, maps: S.maps, vehicles: S.vehicles, driveBeforeJoin: S.driveBeforeJoin };
+  const root = document.createElement('div');
+  document.body.append(root);
+  const phone = document.documentElement.classList.contains('phone');
+  document.documentElement.classList.add('phone');
+  root.style.height = '600px';
+  const slot = { name: 'Quicksave', file: 'q', saved: 1, slot: true };
+  const last = { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false };
+  const cases = [
+    { name: 'no saves', situations: [], primary: 'Start', rows: [] },
+    { name: 'slot-only save', situations: [slot], primary: 'Start', rows: ['Quicksave'] },
+    { name: 'Last situation', situations: [slot, last], primary: 'Continue', rows: ['Quicksave', 'Last situation'] },
+    { name: 'joined server', joined: true, situations: [last], primary: 'Join and drive', rows: [] },
+  ];
+  try {
+    for (const c of cases) {
+      set({
+        page: 'drive',
+        choice: { ...CHOICE_DEFAULTS, lan_mode: c.joined ? 'join' : 'off', lan_addr: c.joined ? 'example.test' : '', lan_server: c.joined ? { asked: true } : null, map: 'maps/Test/global.cfg', bus: 'vehicles/Test.bus', paint: '' },
+        situations: c.situations,
+        poll: { instances: [], jobs: [] },
+        maps: [], vehicles: [],
+      });
+      render(html`<${MobileApp} />`, root);
+      await settle(80);
+      const buttons = [...root.querySelectorAll('.m-go .m-start')];
+      const action = (re) => buttons.find((b) => re.test(b.textContent.replace(/\s+/g, ' ').trim()));
+      const cont = action(/^Continue$/);
+      const start = action(/^(Join and drive|Host and drive|Start driving|Start the duty)$/);
+      if (!start) issues.push(`mobile ${c.name}: no Start action is rendered`);
+      if (c.joined) {
+        if (cont) issues.push('mobile joined server: Continue must not be offered');
+      } else {
+        // Continue only exists when there is a saved situation to resume.
+        if (c.situations.length > 0 && !cont) issues.push(`mobile ${c.name}: no Continue action is rendered`);
+        if (c.primary === 'Continue' && !start) issues.push('mobile Last situation: Start must stay available with Continue');
+      }
+      const primary = buttons.find((b) => !b.classList.contains('secondary'));
+      const wanted = c.primary === 'Continue' ? cont : start;
+      if (!primary || primary !== wanted) issues.push(`mobile ${c.name}: ${c.primary} must be the primary action`);
+      if (c.name === 'no saves' && cont) issues.push('mobile no saves: Continue must not be offered');
+      const rows = [...root.querySelectorAll('.m-list .m-row-label')].map((x) => x.textContent.trim().split('\n')[0]);
+      for (const name of c.rows) if (!rows.includes(name)) issues.push(`mobile ${c.name}: save row ${name} is missing`);
+      render(null, root);
+      await settle(30);
+    }
+  } catch (e) {
+    issues.push(`mobile primary action check: ${e.message}`);
+  } finally {
+    render(null, root);
+    root.remove();
+    document.documentElement.classList.toggle('phone', phone);
+    root.style.height = '';
+    set(saved);
+  }
+  return issues;
+}
+
 export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
   const report = {};
   for (const theme of themes) for (const layout of layouts) {
@@ -500,7 +612,18 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
   report['duplicate tour numbers'] = await duplicateTourNumbers();
   report['duty date'] = await dateOutsideTheMapsYears();
   report['transport modes'] = transportModes();
+  const primaryCases = [
+    [[], false],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }], false],
+    [[{ name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+    [[{ name: 'Quicksave', file: 'q', saved: 1, slot: false }, { name: 'Last situation', file: 'laststn.osn', saved: 2, slot: false }], true],
+  ];
+  report['continue is primary for an active duty'] = primaryCases
+    .filter(([list, want]) => continueIsPrimary(list) !== want)
+    .map(([list]) => `unexpected primary state for ${list.map((x) => x.name).join(', ') || 'no saves'}`);
+  report['mobile continue and start'] = await mobileContinuePrimary();
   report['server-only bus picker'] = await serverOnlyBusPicker();
+  report['map picker favourites'] = await mapPickerFavourites();
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }
   return report;

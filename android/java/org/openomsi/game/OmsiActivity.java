@@ -2,8 +2,14 @@ package org.openomsi.game;
 
 import android.Manifest;
 import android.app.NativeActivity;
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.BroadcastReceiver;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.net.Uri;
@@ -13,7 +19,9 @@ import android.os.Environment;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
+import android.view.DisplayCutout;
 import android.view.View;
+import android.view.WindowInsets;
 import android.view.WindowManager;
 
 import java.io.File;
@@ -45,6 +53,17 @@ public class OmsiActivity extends NativeActivity {
     /** An APK waiting for the "Install unknown apps" permission. */
     private String pendingApk = null;
     private boolean askedInstallPermission = false;
+    /** What the camera cut-out takes of the window's edges, in pixels (left, top, right,
+     *  bottom): the window reaches under it (LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES), so
+     *  the controls and the menus keep out of it themselves (read by `safeInsets`). */
+    private static volatile int[] cutout = new int[4];
+    /** An APK waiting for the answer to "allow notifications" (see `installApk`). */
+    private String apkAfterNotifications = null;
+    /** Set while an update of ours is with the installer: the new app's `Updated` sees it. */
+    private static final String KEY_UPDATING = "updating";
+    /** The card the new app puts up, in the player's language (see `updateNotice`). */
+    private static final String KEY_NOTICE = "notice";
+    private static final int UPDATED_NOTICE = 1;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -55,8 +74,18 @@ public class OmsiActivity extends NativeActivity {
             WindowManager.LayoutParams lp = getWindow().getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             getWindow().setAttributes(lp);
+            // (told again when the phone is turned over: the cut-out moves to the other side)
+            getWindow().getDecorView().setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+                @Override
+                public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+                    readCutout(insets);
+                    return v.onApplyWindowInsets(insets);
+                }
+            });
         }
         immersive();
+        // (opened, by the card "Updated to ..." or by hand: the card has done its work)
+        cancelUpdatedNotice(this);
         askForStorage();
         // the launcher page over the window (the desktop launcher's, see LauncherBridge)
         LauncherBridge.attach(this);
@@ -98,6 +127,26 @@ public class OmsiActivity extends NativeActivity {
         if (hasFocus) {
             immersive();
         }
+    }
+
+    private static void readCutout(WindowInsets insets) {
+        if (Build.VERSION.SDK_INT < 28 || insets == null) {
+            return;
+        }
+        DisplayCutout c = insets.getDisplayCutout();
+        cutout = c == null ? new int[4] : new int[] {c.getSafeInsetLeft(), c.getSafeInsetTop(), c.getSafeInsetRight(), c.getSafeInsetBottom()};
+    }
+
+    /** The cut-out's insets (see `cutout`), 16 bits each: left in the lowest bits, then top,
+     *  right and bottom, as `platform::unpack_insets` reads them. One call for the four (from
+     *  the native side, any thread). */
+    public long safeInsets() {
+        int[] c = cutout;
+        return edge(c[0]) | edge(c[1]) << 16 | edge(c[2]) << 32 | edge(c[3]) << 48;
+    }
+
+    private static long edge(int px) {
+        return Math.max(0, Math.min(px, 0xffff)) & 0xffffL;
     }
 
     @SuppressWarnings("deprecation")
@@ -180,6 +229,12 @@ public class OmsiActivity extends NativeActivity {
         return installMessage;
     }
 
+    /** The text of the card the updated app puts up, `{version}` standing for its version
+     *  (called from the native side, in the player's language, before `installApk`). */
+    public void updateNotice(String text) {
+        getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().putString(KEY_NOTICE, text).apply();
+    }
+
     /** Install the update `path` (called from the native side, any thread). */
     public void installApk(final String path) {
         installStatus = 1;
@@ -187,9 +242,32 @@ public class OmsiActivity extends NativeActivity {
         runOnUiThread(new Runnable() {
             @Override
             public void run() {
+                // The updated app cannot bring itself up: Android ends this process to replace
+                // it, and the installer's answer may not start an activity from the
+                // background (it is sent without that right since the BAL fixes in
+                // PackageInstallerSession). What the new app may do is put up a card the player
+                // taps (`Updated`), which on Android 13 and later needs this permission.
+                if (Build.VERSION.SDK_INT >= 33
+                        && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        && apkAfterNotifications == null) {
+                    apkAfterNotifications = path;
+                    requestPermissions(new String[] {Manifest.permission.POST_NOTIFICATIONS}, 3);
+                    return;
+                }
                 startInstall(path);
             }
         });
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        if (code == 3 && apkAfterNotifications != null) {
+            // (allowed or not: the update goes on, without the card if refused)
+            String apk = apkAfterNotifications;
+            apkAfterNotifications = null;
+            startInstall(apk);
+        }
     }
 
     private void startInstall(String path) {
@@ -207,6 +285,7 @@ public class OmsiActivity extends NativeActivity {
             return;
         }
         PackageInstaller.Session session = null;
+        boolean committed = false;
         try {
             PackageInstaller pi = getPackageManager().getPackageInstaller();
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
@@ -231,10 +310,16 @@ public class OmsiActivity extends NativeActivity {
                 flags |= PendingIntent.FLAG_MUTABLE;
             }
             PendingIntent pending = PendingIntent.getActivity(this, 7, answer, flags);
+            getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().putBoolean(KEY_UPDATING, true).commit();
             session.commit(pending.getIntentSender());
+            committed = true;
             session.close();
             installStatus = 1;
         } catch (Exception e) {
+            if (!committed) {
+                // no update started: a later install of another kind gets no "Updated" card
+                getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().remove(KEY_UPDATING).remove("token").commit();
+            }
             if (session != null) {
                 session.abandon();
             }
@@ -272,7 +357,12 @@ public class OmsiActivity extends NativeActivity {
         }
         int status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE);
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().remove("token").apply();
+            SharedPreferences.Editor e = getSharedPreferences(INSTALL_PREFS, MODE_PRIVATE).edit().remove("token");
+            // (not updated: no card for the next install of another kind)
+            if (status != PackageInstaller.STATUS_SUCCESS) {
+                e.remove(KEY_UPDATING);
+            }
+            e.apply();
         }
         switch (status) {
             case PackageInstaller.STATUS_PENDING_USER_ACTION: {
@@ -318,6 +408,75 @@ public class OmsiActivity extends NativeActivity {
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             startActivity(i);
         } catch (Exception ignored) {
+        }
+    }
+
+    static void cancelUpdatedNotice(Context c) {
+        try {
+            NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) {
+                nm.cancel(UPDATED_NOTICE);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    /**
+     * The new app, just installed over the old one (`MY_PACKAGE_REPLACED`, which the system
+     * sends the replaced package itself). After an update of ours it starts the game again
+     * where Android lets it (before Android 10), and puts up a card "Updated to openOMSI
+     * x.y.z" that opens it with a tap: since Android 10 an app that is not on screen may not
+     * open its window by itself, and the update had ended the one the player was looking at.
+     */
+    public static final class Updated extends BroadcastReceiver {
+        @Override
+        public void onReceive(Context c, Intent intent) {
+            if (intent == null || !Intent.ACTION_MY_PACKAGE_REPLACED.equals(intent.getAction())) {
+                return;
+            }
+            SharedPreferences prefs = c.getSharedPreferences(INSTALL_PREFS, Context.MODE_PRIVATE);
+            if (!prefs.getBoolean(KEY_UPDATING, false)) {
+                // (installed some other way - a store, adb: nobody is waiting for it)
+                return;
+            }
+            String notice = prefs.getString(KEY_NOTICE, null);
+            prefs.edit().remove(KEY_UPDATING).apply();
+            Intent open = new Intent(c, OmsiActivity.class)
+                    .setAction(Intent.ACTION_MAIN)
+                    .addCategory(Intent.CATEGORY_LAUNCHER)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            if (Build.VERSION.SDK_INT < 29) {
+                try {
+                    c.startActivity(open);
+                    return;
+                } catch (Exception ignored) {
+                }
+            }
+            String version = "";
+            try {
+                version = c.getPackageManager().getPackageInfo(c.getPackageName(), 0).versionName;
+            } catch (Exception ignored) {
+            }
+            String text = (notice != null && notice.contains("{version}") ? notice : "Updated to openOMSI {version}").replace("{version}", version == null ? "" : version);
+            try {
+                NotificationManager nm = (NotificationManager) c.getSystemService(Context.NOTIFICATION_SERVICE);
+                if (nm == null) {
+                    return;
+                }
+                String channel = "updates";
+                nm.createNotificationChannel(new NotificationChannel(channel, "openOMSI", NotificationManager.IMPORTANCE_HIGH));
+                int flags = PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE;
+                PendingIntent tap = PendingIntent.getActivity(c, 8, open, flags);
+                Notification n = new Notification.Builder(c, channel)
+                        .setSmallIcon(c.getApplicationInfo().icon)
+                        .setContentTitle(text)
+                        .setContentIntent(tap)
+                        .setAutoCancel(true)
+                        .build();
+                nm.notify(UPDATED_NOTICE, n);
+            } catch (Exception ignored) {
+                // (no permission for cards: the player opens openOMSI from the home screen)
+            }
         }
     }
 }

@@ -53,6 +53,8 @@ pub(crate) enum ListKind {
     Tours(String, Option<(String, usize, usize)>),
     Drivers,
     Numbers,
+    /// The map's `registrations.txt`, including its blank plates (#1751).
+    Plates,
     Liveries,
     Streets,
     /// The vehicles placed in the world, to take the wheel of one of them (#2026).
@@ -599,6 +601,9 @@ impl App {
         let Some((game, index)) = self.menus.key_capture else {
             return;
         };
+        if shortcuts::capture(self, scan, chord, index) {
+            return;
+        }
         let mut cfg = keyboard_cfg(self);
         let list = if game {
             &mut cfg.game
@@ -692,7 +697,11 @@ fn keyboard_pages(app: &App) -> Vec<Page> {
             ));
         }
     }
-    vec![("Driving and bus", vehicle), ("Game and camera", game)]
+    vec![
+        ("Driving and bus", vehicle),
+        ("Game and camera", game),
+        ("App shortcuts", shortcuts::page(app)),
+    ]
 }
 
 pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
@@ -770,7 +779,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
             ];
         }
         ListKind::Keyboard(tab) => {
-            return keyboard_pages(app).swap_remove((*tab).min(1)).1;
+            return keyboard_pages(app).swap_remove((*tab).min(2)).1;
         }
         ListKind::Events => {
             let names = crate::describe::names(&app.args.root, &app.settings.language);
@@ -1181,6 +1190,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 out.push((tr("This bus has no list of fleet numbers"), "back".into()));
             }
         }
+        ListKind::Plates => out = plates::rows(app),
         ListKind::Liveries => out.extend(app.player.iter().flat_map(|p| {
             liveries::items(
                 p.vehicle.host.paint_scheme.flatten(),
@@ -1454,6 +1464,7 @@ pub(crate) fn menu_extras(
         }
         ListKind::Drivers => (MenuKind::List, head("Driver..."), None),
         ListKind::Numbers => (MenuKind::List, head("Fleet number..."), None),
+        ListKind::Plates => (MenuKind::List, head("Number plate..."), None),
         ListKind::Liveries => (MenuKind::List, head("Livery..."), None),
         ListKind::Streets => (MenuKind::List, head("Find a street..."), None),
         ListKind::SwitchTo => (MenuKind::List, head("Drive another vehicle..."), None),
@@ -1621,6 +1632,27 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                         app.start_icao_edit();
                     }
                 }
+                "ws_host_1_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(0) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(0);
+                    }
+                }
+                "ws_host_2_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(1) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(1);
+                    }
+                }
+                "ws_host_3_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(2) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(2);
+                    }
+                }
                 "time_edit" | "clock_ontime" | "clock_set" | "clock_shift" if step => {
                     clock_lines::clock_action(app, verb, arg)
                 }
@@ -1703,12 +1735,12 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
         }
         ListKind::Keyboard(_) => {
-            if !matches!(mv, Move::Next) {
+            if !matches!(mv, Move::Next | Move::Dec) {
                 return Some(kind.clone());
             }
             match verb {
-                "key_events" => Some(ListKind::Events),
-                "keybind" => {
+                "key_events" if matches!(mv, Move::Next) => Some(ListKind::Events),
+                "keybind" if matches!(mv, Move::Next) => {
                     let mut p = arg.split_whitespace();
                     let game = p.next() == Some("g");
                     if let Some(index) = p.next().and_then(|n| n.parse::<usize>().ok()) {
@@ -1716,6 +1748,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                     }
                     Some(kind.clone())
                 }
+                _ if shortcuts::run(app, verb, arg, mv) => Some(kind.clone()),
                 _ => Some(kind.clone()),
             }
         }
@@ -1914,21 +1947,19 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::Streets => show_street(app, arg),
         ListKind::Numbers => {
-            if let (Some((n, reg)), Some(p)) = (arg.split_once('\u{1}'), app.player.as_mut()) {
-                set_identity_to_player_vehicle(p, n, Some(reg));
-                app.service_msg = Some((
-                    omsi_ui::i18n::tr_fill("Fleet number {n}", &[("{n}", &n)]),
-                    3.0,
-                ));
-            }
+            plates::run_number(app, arg);
+            None
+        }
+        ListKind::Plates => {
+            plates::run_plate(app, action);
             None
         }
     }
 }
 
-/// Updates the fleet number and license plate of the player vehicle
-/// If `number` or `ident` is empty, leaves it unchanged; if `ident` is None, automatically
-/// generates a plate based on the number.
+/// Updates the fleet number and license plate of the player vehicle.
+/// An empty `number` leaves it unchanged; `ident` None generates one from the number, while
+/// Some("") writes an empty plate (#1751).
 pub(crate) fn set_identity_to_player_vehicle(
     p: &mut crate::player::Player,
     number: &str,
@@ -1940,14 +1971,12 @@ pub(crate) fn set_identity_to_player_vehicle(
             v.state.str_vars[i as usize] = number.to_string();
         }
     }
-    let ident = match ident {
-        Some(id) => id,
-        None => &v.ty.def.chosen_plate_of_number(&v.number()),
+    let plate = match ident {
+        Some(id) => id.to_string(),
+        None => v.ty.def.chosen_plate_of_number(&v.number()),
     };
-    if !ident.is_empty() {
-        if let Some(i) = v.ty.program.str_var("ident") {
-            v.state.str_vars[i as usize] = ident.to_string();
-        }
+    if let Some(i) = v.ty.program.str_var("ident") {
+        v.state.str_vars[i as usize] = plate;
     }
 }
 
@@ -1959,9 +1988,13 @@ mod graphics;
 mod liveries;
 mod menu_pages;
 mod options;
+#[cfg(test)]
+mod options_tests;
 pub(crate) mod place_names;
+mod plates;
 mod rows;
 mod saves;
+mod shortcuts;
 mod streets;
 pub(crate) use dropdowns::*;
 pub(crate) use duty::*;

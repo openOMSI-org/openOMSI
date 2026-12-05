@@ -66,12 +66,6 @@ pub(super) fn option_set_environment(
             });
             None
         }
-        "brightness" => {
-            let mut c = custom_state(app);
-            c.brightness = v;
-            app.set_custom_weather(c);
-            None
-        }
         "humidity" => {
             let mut c = custom_state(app);
             c.humidity = v;
@@ -90,6 +84,70 @@ pub(super) fn option_set_environment(
             app.edit_weather(|w| w.wind.0 = v);
             None
         }
+        "nightmap_glow" => {
+            app.settings.nightmap_glow = v.clamp(0.0, 4.0);
+            Some(("nightmap_glow", app.settings.nightmap_glow.to_string()))
+        }
+        "driving_motion_blur_intensity" => {
+            app.settings.driving_motion_blur_intensity = v.clamp(0.0, 1.0);
+            Some((
+                "driving_motion_blur_intensity",
+                app.settings.driving_motion_blur_intensity.to_string(),
+            ))
+        }
         _ => set_graphics_brightness(app, verb, v),
     }
+}
+
+/// Switches added after options.rs reached its size cap, read here from `toggle_now`'s last
+/// arm.
+pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
+    let s = &app.settings;
+    Some(match id {
+        "window_frost" => s.window_frost,
+        "hud_safe_area" => s.hud_safe_area,
+        "ground_bump" => s.ground_bump,
+        "driving_motion_blur" => s.driving_motion_blur,
+        _ => return None,
+    })
+}
+
+/// Switches added after options.rs reached its size cap, set here from `toggle_set`'s last
+/// step.
+pub(super) fn toggle_set_more(
+    app: &mut App,
+    id: &str,
+    on: bool,
+    bit: String,
+) -> Option<(&'static str, String)> {
+    match id {
+        "window_frost" => {
+            app.settings.window_frost = on;
+            Some(("window_frost", bit))
+        }
+        "hud_safe_area" => {
+            app.settings.hud_safe_area = on;
+            Some(("hud_safe_area", bit))
+        }
+        "ground_bump" => {
+            app.settings.ground_bump = on;
+            Some(("ground_bump", bit))
+        }
+        "driving_motion_blur" => {
+            app.settings.driving_motion_blur = on;
+            Some(("driving_motion_blur", bit))
+        }
+        _ => None,
+    }
+}
+
+/// Sliders added after options.rs reached its size cap, read here from `option_now`'s last arm
+/// (set in `option_set_environment` above).
+pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
+    let s = &app.settings;
+    Some(match verb {
+        "nightmap_glow" => s.nightmap_glow,
+        "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
+        _ => return None,
+    })
 }

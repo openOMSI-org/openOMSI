@@ -25,7 +25,7 @@ These rules hold for every function:
 
 ### Permissions
 
-A plain `.lua` plugin has every permission. Starting a native helper (`process`) also always needs the player's approval. A compiled `.oop` plugin has only the permissions it declares; calling a function that needs another one raises an error the plugin can catch. Reading the game needs no permission. See [Permissions and sandbox](PLUGINS.md#permissions-and-sandbox).
+A plain `.lua` plugin has every permission but `native`. Starting a native helper (`process`) also always needs the player's approval, and `native` (full access to the computer) only the player gives, in the game's own window or on the launcher's Plugins page, for one build of the plugin's code. A compiled `.oop` plugin has only the permissions it declares; calling a function that needs another one raises an error the plugin can catch. Reading the game needs no permission. See [Permissions and sandbox](PLUGINS.md#permissions-and-sandbox).
 
 | Permission | Allows |
 | --- | --- |
@@ -38,8 +38,9 @@ A plain `.lua` plugin has every permission. Starting a native helper (`process`)
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
 | `network_remote` | `omsi.ws` (read-only feeds to hosts the player allows) |
-| `lan` | sending in a LAN session |
+| `lan` | sending in a LAN session, reading the host's session details |
 | `process` | starting native helper programs |
+| `native` | full access to the computer: any file, network address and program, the whole Lua library, native plugins. The plugin asks; only the player gives it, for one build of its code |
 
 ### Lua-only parts
 
@@ -95,6 +96,16 @@ Parameters: `name` string; `down` bool, optional.
 omsi.bus.action("parking_brake_toggle")
 ```
 
+### omsi.bus.change
+
+`omsi.bus.change(file, [paint])` → true, or false and the reason
+
+The player drives another bus: `file` a vehicle file under the game folder (`Vehicles/MAN_SD200/MAN_SD77.bus`, as `game.vehicles` lists them), in paint `paint` if given. It is loaded in the background and takes the current bus's place.
+
+Parameters: `file` string; `paint` string, optional.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
 ### omsi.bus.controls
 
 `omsi.bus.controls()` → throttle, brake, clutch, steering
@@ -107,7 +118,7 @@ What the bus drives with now: the pedals (0 to 1) and the steering (-1 left to 1
 
 `omsi.bus.cruise()` → number or nil
 
-The speed the cruise control holds, km/h (`nil` while it is off). The player switches it with Num0.
+The speed the cruise control holds, km/h (`nil` while it is off). The player switches it with Num0 or a key of their own in the launcher's Controls page.
 
 *Since 0.3.55.*
 
@@ -272,6 +283,16 @@ The headlights: 0 off, 1 side lights, 2 dipped, 3 high beam.
 
 *Since 0.2.22.*
 
+### omsi.bus.hold_controls
+
+`omsi.bus.hold_controls(controls, [seconds])` → boolean
+
+Holds the player's bus's pedals and steering for `seconds` (default 0.5; call it again each frame to keep driving): `{throttle, brake, clutch, steering}`, pedals 0 to 1, steering -1 (left) to 1 (right); a key left out stays the driver's. An autopilot, a driving school, a remote control. `bus.release_controls()` lets go.
+
+Parameters: `controls` table; `seconds` number, optional.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
 ### omsi.bus.horn
 
 `omsi.bus.horn()` → boolean or nil
@@ -321,6 +342,44 @@ of the riders in its front section is included (see [Passenger weight](DRIVING.m
 
 *Since 0.2.22.*
 
+### omsi.bus.mesh_get
+
+`omsi.bus.mesh_get(index)` → `{positions, normals, uvs, indices}` or nil
+
+The geometry of mesh `index` of the player's bus as it is drawn now, in the bus's frame (x right, y forward, z up, metres): flat lists of 3, 3 and 2 numbers a vertex, three indices a triangle (from 0).
+
+Parameters: `index` integer.
+
+*Since unreleased.*
+
+### omsi.bus.mesh_reset
+
+`omsi.bus.mesh_reset(index)` → boolean
+
+Mesh `index` of the player's bus as its model has it again (collision dents included).
+
+Parameters: `index` integer.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
+### omsi.bus.mesh_set
+
+`omsi.bus.mesh_set(index, mesh)` → true, or false and the reason
+
+Draws mesh `index` of the player's bus with other geometry: `{positions, normals, uvs, indices}` as `bus.mesh_get` gives it. With the same number of vertices and no `indices` only the vertices move (a dent, a bend, a door that warps); with `indices` the mesh is made anew. Missing normals are worked out, missing uvs kept. Only this bus changes, not others of its type; the change lasts until `bus.mesh_reset` or the player leaves the bus.
+
+Parameters: `index` integer; `mesh` table.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
+### omsi.bus.meshes
+
+`omsi.bus.meshes()` → list of `{index, file, vertices, triangles, changed}`
+
+The meshes of the player's bus in its model's order (`index` from 0, as `bus.mesh_get` takes it); `changed` when a plugin changed its geometry.
+
+*Since unreleased.*
+
 ### omsi.bus.number
 
 `omsi.bus.number()` → string or nil
@@ -367,6 +426,24 @@ Parameters: `event` string.
 
 *Since 0.2.22. Permission: `vehicle_write`.*
 
+### omsi.bus.push
+
+`omsi.bus.push(dv)` → boolean
+
+Adds `{x, y, z}` m/s to the player's bus's speed in the map's frame at once: a shove, a gust, a ramp.
+
+Parameters: `dv` table.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
+### omsi.bus.release_controls
+
+`omsi.bus.release_controls()` → boolean
+
+The driver has the pedals and the steering again.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
 ### omsi.bus.retarder
 
 `omsi.bus.retarder()` → number or nil
@@ -391,6 +468,16 @@ Tickets sold this session and the money taken (the game knows no currency).
 
 *Since 0.2.22.*
 
+### omsi.bus.service
+
+`omsi.bus.service(what)` → number or nil
+
+A workshop service for the player's bus at once: `"refuel"` (fills the tank, or charges the battery, as its scripts do; gives the tank's content), `"wash"` (gives the dirt left) or `"repair"` (every damage; gives 1). `nil` when the bus has no such service.
+
+Parameters: `what` string.
+
+*Since unreleased. Permission: `vehicle_write`.*
+
 ### omsi.bus.set_cruise
 
 `omsi.bus.set_cruise([kmh])` → boolean
@@ -408,6 +495,16 @@ Shows destination `index` (from 1, as `destinations` lists them).
 Parameters: `index` integer.
 
 *Since 0.2.22. Permission: `vehicle_write`.*
+
+### omsi.bus.set_dirt
+
+`omsi.bus.set_dirt(dirt)` → boolean
+
+How dirty the player's bus is, 0 (clean) to 1.
+
+Parameters: `dirt` number.
+
+*Since unreleased. Permission: `vehicle_write`.*
 
 ### omsi.bus.set_indicator
 
@@ -452,6 +549,16 @@ Sets many script variables at once (a table name -> number); how many the bus ha
 Parameters: `values` table.
 
 *Since 0.2.22. Permission: `vehicle_write`.*
+
+### omsi.bus.set_velocity
+
+`omsi.bus.set_velocity(velocity, [spin])` → boolean
+
+Sets how the player's bus moves from this step on: `velocity` `{x, y, z}` in m/s in the map's frame (x east, y north, z up), and with `spin` `{pitch, roll, yaw}` its turning in rad/s about its own axes. Launch it, stop it dead, make it jump. `false` when the bus has no such physics.
+
+Parameters: `velocity` table; `spin` table, optional.
+
+*Since unreleased. Permission: `vehicle_write`.*
 
 ### omsi.bus.shift
 
@@ -1337,9 +1444,29 @@ Parameters: `tile_x` integer; `tile_y` integer; `local_x` number; `local_y` numb
 
 *Since 0.2.22.*
 
+### omsi.scene.raycast
+
+`omsi.scene.raycast(from, dir, [max])` → x, y, z or nothing
+
+Where a ray from `from` `{x, y, z}` along `dir` `{x, y, z}` first meets the ground of the loaded tiles, within `max` metres (default 400, at most 2000): what the camera looks at, where a thrown object lands, the ground under a point.
+
+Parameters: `from` table; `dir` table; `max` number, optional.
+
+*Since unreleased.*
+
 ## Scenery objects
 
 `omsi.object.*` is for scripts that a scenery object's `.sco` names with `[lua_script]` (see [Scripts of map objects](OBJECT_SCRIPTS.md)). They only work on objects that script drives; ids come from the `object_*` events or `object.list()`.
+
+### omsi.object.hide
+
+`omsi.object.hide(id, [hidden])` → boolean
+
+Hides scenery object `id` (`hidden` false: shows it again): a tree that blocks a view, a wall to drive through. On this game only, for this run.
+
+Parameters: `id` integer; `hidden` bool, optional.
+
+*Since unreleased. Permission: `world_write`.*
 
 ### omsi.object.info
 
@@ -1368,6 +1495,26 @@ The mesh files of an object, in the order the scripts number them from 1.
 Parameters: `id` integer.
 
 *Since 0.2.22.*
+
+### omsi.object.place
+
+`omsi.object.place(id, at)` → boolean
+
+Moves scenery object `id` - any object a tile of the map places, as `scene.objects` lists them - to `{x, y, z, heading}` (each optional: a missing one stays), live: build a road block, open a gate, rearrange a square. On this game only, for this run (the object editor's Ctrl+S saves its own edits, not a plugin's).
+
+Parameters: `id` integer; `at` table.
+
+*Since unreleased. Permission: `world_write`.*
+
+### omsi.object.reset
+
+`omsi.object.reset(id)` → boolean
+
+Scenery object `id` where and as the map has it again.
+
+Parameters: `id` integer.
+
+*Since unreleased. Permission: `world_write`.*
 
 ### omsi.object.set_mesh
 
@@ -1458,6 +1605,16 @@ A script variable of an object (those its `[varnamelist]` declares, and the buil
 Parameters: `id` integer; `name` string.
 
 *Since 0.2.22.*
+
+### omsi.scene.objects
+
+`omsi.scene.objects(x, y, [radius])` → list of `{id, file, x, y, z, heading, scripted}`
+
+Every scenery object placed within `radius` m (default 100, at most 2000) of x, y on the loaded tiles, with its `.sco` file where the game knows it. A plugin that may change the world (`world_write`, not a vehicle's or an object's script) reaches each one with `object.var`, `object.set_var`, `object.trigger`, `object.set_mesh` and `object.set_visible`; `scripted` says whether it has variables and animations to change.
+
+Parameters: `x` number; `y` number; `radius` number, optional.
+
+*Since unreleased.*
 
 ## AI traffic
 
@@ -1625,6 +1782,31 @@ Parameters: `cars` integer; `share` number, optional.
 omsi.traffic.set_density(50)
 ```
 
+### omsi.traffic.spawn
+
+`omsi.traffic.spawn(at, [options])` → the car's id, or nil
+
+An AI car appears on the street lane nearest `at` `{x, y, z}` and drives on as the traffic does: `options.model` picks one of the map's traffic types whose file names it (`"Golf"`, `Vehicles/Cars/Polizei`), any without; `options.speed` its speed at first, km/h. A traffic jam, a police escort, a car that cuts in. `nil` without a lane or traffic there.
+
+Parameters: `at` table; `options` table, optional.
+
+*Since unreleased. Permission: `traffic_write`.*
+
+### omsi.traffic.spawn_on_trip
+
+`omsi.traffic.spawn_on_trip(line, tour, trip)` → vehicle id, or false and the reason
+
+Puts an extra AI bus on trip `trip` (from 1 in the order the tour leaves) of `line` and `tour`, at the trip's beginning: it follows the timetable's route, stops and traffic lights with the tour's vehicle from `ailists.cfg`. It does not take the tour's next trip; `traffic.remove(id)` takes it off. Returns `false` and the reason when the line, tour or trip is unknown, the tour has no vehicle, or there is no clear place on loaded lanes.
+
+Parameters: `line` string; `tour` string; `trip` integer.
+
+*Since 0.2.22. Permission: `traffic_write`.*
+
+```lua
+local id, why = omsi.traffic.spawn_on_trip("59", "2", 3)
+if not id then print("no bus:", why) end
+```
+
 ## People
 
 `omsi.people.*` reads the pedestrians and passengers, and lets a plugin set a boarding passenger's ticket. See [Passengers' tickets](PLUGINS.md#passengers-tickets) for the full flow.
@@ -1692,6 +1874,16 @@ omsi.on("passenger_ticket", function(p)
   end
 end)
 ```
+
+### omsi.people.spawn
+
+`omsi.people.spawn(at, [to])` → the person's id, or nil
+
+A person of the map's kinds appears at `{x, y, z, heading}` (on the walkway there) and, with `to` `{x, y, z}`, walks there and stands: a crowd at an event, a passenger at a stop, a pedestrian crossing. `nil` when the people are off or full.
+
+Parameters: `at` table; `to` table, optional.
+
+*Since unreleased. Permission: `traffic_write`.*
 
 ### omsi.people.stops
 
@@ -2402,9 +2594,9 @@ Parameters: `panel` string; `element` string.
 
 *Since 0.2.22. Permission: `ui`.*
 
-## Cables
+## Cables and meshes
 
-`omsi.cable.*` draws thin tubes (cables, ropes, wires) in the 3D world, in map coordinates or attached to the bus. They need the `ui` permission.
+`omsi.cable.*` draws thin tubes (cables, ropes, wires) in the 3D world, in map coordinates or attached to the bus. `omsi.mesh.*` draws any triangles the plugin makes: markers, signs, whole models built in code, textured with the plugin's own pictures (`omsi.texture.*`). `omsi.light.*` puts point and spot lights into the world. They need the `ui` permission.
 
 ### omsi.cable.clear
 
@@ -2437,6 +2629,92 @@ Parameters: `id` string; `points` table; `options` table, optional.
 ```lua
 omsi.cable.set("tow", { 0, 6, 0.5,  0, 10, 0.4 }, { frame = "bus", radius = 0.01 })
 ```
+
+### omsi.light.remove
+
+`omsi.light.remove(id)` → boolean
+
+Takes light `id` of the plugin away.
+
+Parameters: `id` string.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.light.set
+
+`omsi.light.set(id, light)` → true, or false and the reason
+
+Puts light `id` of the plugin into the world, or changes it: `{x, y, z, radius, color, intensity, direction, cone, inner, frame}` - a point light, or a spot light along `direction` with a cone of `cone` degrees (full strength within `inner`). `frame` `"bus"` measures the position (and direction) in the player's bus's frame, so the light moves with it. Up to 256 lights a plugin; they light the scene as the game's own lamps do.
+
+Parameters: `id` string; `light` table.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.mesh.clear
+
+`omsi.mesh.clear()` → integer
+
+Takes every mesh of the plugin away; how many there were.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.mesh.list
+
+`omsi.mesh.list()` → list of strings
+
+The ids of the plugin's meshes.
+
+*Since unreleased.*
+
+### omsi.mesh.remove
+
+`omsi.mesh.remove(id)` → boolean
+
+Takes mesh `id` of the plugin away.
+
+Parameters: `id` string.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.mesh.set
+
+`omsi.mesh.set(id, mesh)` → true, or false and the reason
+
+Makes mesh `id` of the plugin in the world, or changes it: any triangles, lit and shaded as the scene round them. `mesh` is `{positions, indices, normals, uvs, color, frame, origin, rotation, two_sided}`: `positions` a flat list `{x1, y1, z1, x2, ...}` (or of `{x, y, z}`) in metres from `origin`, `indices` three a triangle (from 0), `normals` and `uvs` one per vertex or none (the normals are then worked out), `color` `{r, g, b[, a]}` 0 to 1, `frame` `"world"` (map coordinates, the default) or `"bus"` (the player's bus's frame: x right, y forward, z up, moving with it), `rotation` `{pitch, roll, heading}` in degrees, `texture` the id of one of the plugin's textures (`texture.load`, `texture.create`). At most 262144 vertices a mesh, 1048576 and 4096 meshes a plugin. Set it again to change it.
+
+Parameters: `id` string; `mesh` table.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.texture.create
+
+`omsi.texture.create(id, width, height, [pixels])` → true, or false and the reason
+
+Makes texture `id` of the plugin from pixels: `width` x `height` RGBA, a string of bytes (4 a pixel, row by row from the top) or a list of numbers 0-255; none: white. Draw text, dials or a live map into it and show it on a mesh. Up to 4096 pixels a side and 16 million pixels a plugin.
+
+Parameters: `id` string; `width` integer; `height` integer; `pixels` string, optional.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.texture.load
+
+`omsi.texture.load(id, file)` → true, or false and the reason
+
+Makes texture `id` of the plugin from a picture file of its own folder (or its data folder: `data/...`): png, jpg, bmp, tga or dds. Its meshes draw with it by `texture = id`.
+
+Parameters: `id` string; `file` string.
+
+*Since unreleased. Permission: `ui`.*
+
+### omsi.texture.remove
+
+`omsi.texture.remove(id)` → boolean
+
+Takes texture `id` of the plugin away (its meshes are drawn untextured).
+
+Parameters: `id` string.
+
+*Since unreleased. Permission: `ui`.*
 
 ## Events and timers
 
@@ -2591,6 +2869,14 @@ Parameters: `dir` string, optional.
 
 *Since 0.2.22.*
 
+### omsi.plugin.full_access
+
+`omsi.plugin.full_access()` → `{has, status, fingerprint}`
+
+Whether the plugin has full access, and what became of its question: `status` is empty (it did not ask), `granted`, `dev`, `asked`, `denied`, `refused` or `error`; `fingerprint` names the build of its code the player is asked about.
+
+*Since unreleased.*
+
 ### omsi.plugin.list
 
 `omsi.plugin.list()` → list of strings
@@ -2624,6 +2910,14 @@ A file of the plugin's own folder (a table of stops, a translation): read only, 
 Parameters: `path` string.
 
 *Since 0.2.22.*
+
+### omsi.plugin.request_full_access
+
+`omsi.plugin.request_full_access()` → true, or false and why (`asked`, `denied`, `refused`, `not_allowed`)
+
+Asks the player for full access to the computer and the game (the `native` permission): the game asks in its own window, and the plugin starts again with full access once the player allows it. A plugin that knows it needs it can declare it instead, with a `--@full_access` line among its first lines (an `.oop`: the `native` permission). A vehicle's or a scenery object's script can never have it.
+
+*Since unreleased.*
 
 ### omsi.plugin.send
 
@@ -2938,7 +3232,7 @@ end)
 
 ## Read-only WebSocket feeds
 
-`omsi.ws.*` listens to `wss://` feeds from hosts the player allowed in `websocket-hosts.txt` in the plugins folder. The connection runs on its own thread and nothing is sent to the server.
+`omsi.ws.*` listens to `wss://` feeds from hosts the player allowed in the in-game options or in `websocket-hosts.txt` in the plugins folder (merged, up to 3 hosts). The connection runs on its own thread and nothing is sent to the server.
 
 ### omsi.ws.close
 
@@ -2954,7 +3248,7 @@ Parameters: `slot` integer.
 
 `omsi.ws.open(url)` → the feed's slot (0-2), or an error
 
-Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in `websocket-hosts.txt` in the plugins folder; the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.
+Opens a read-only WebSocket feed to `url` in the first free slot. Only `wss://` addresses are opened, with no port of its own, no user name or password and no literal IP address, and only to a host the player allowed in the in-game options or in `websocket-hosts.txt` in the plugins folder (merged, up to 3 hosts); the plugin never sends anything, it only drains what the server pushes. A plugin holds 3 feeds at the same time.
 
 Parameters: `url` string.
 
@@ -3035,6 +3329,354 @@ Parameters: `to` integer; `text` string.
 ```lua
 omsi.lan.send(0, "hello")  -- this plugin on every other player's game
 ```
+
+### omsi.lan.session
+
+`omsi.lan.session()` → table or nil
+
+The host's name and world as it announced them on joining: `{host, map, date, time, weather, season}` (`date` is `YYYY-MM-DD` from that announcement; `time` is the live session clock in seconds since midnight, the same on the host and every client). Nothing outside a LAN session; the host alone supplies the session details, and plugins can only read them.
+
+*Since 0.2.22. Permission: `lan`.*
+
+## Full access
+
+`omsi.fs.*`, `omsi.net.*`, `omsi.http.*` and `omsi.system.*` reach the whole computer: any file, any network address, any program. They need the `native` permission: the plugin asks for it, and only the player gives it, in the game's own window or on the launcher's Plugins page, for one build of the plugin's code. See [Full access](PLUGINS.md#full-access). A plugin with full access also gets the whole Lua standard library (`io`, `os`, `debug`, C modules through `require` and `package.loadlib`) and has no time or memory limit.
+
+Calls that wait for the network or a program return a handle at once. What happens comes to the function given (`on_event`, `on_done`) in the plugin's next frames, or waits for `net.poll` and `http.poll`. `http.fetch` and `system.exec` wait for their answer, and the game waits with them.
+
+### omsi.fs.copy
+
+`omsi.fs.copy(from, to)` → true, or false and the reason
+
+Copies a file, or a folder with everything in it.
+
+Parameters: `from` string; `to` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.fs.exists
+
+`omsi.fs.exists(path)` → boolean
+
+Whether anything is at `path`.
+
+Parameters: `path` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.fs.list
+
+`omsi.fs.list(path)` → a list of `{name, path, dir, size, modified}`, or nil and the reason
+
+The entries of any folder, sorted by name.
+
+Parameters: `path` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.fs.mkdir
+
+`omsi.fs.mkdir(path)` → true, or false and the reason
+
+Makes a folder and the folders above it.
+
+Parameters: `path` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.fs.paths
+
+`omsi.fs.paths()` → `{plugin, data, game, home, temp, exe}`
+
+Where things are: the plugin's own folder, its data folder, the game's working folder, the home folder, the temporary folder and the game's program.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.fs.read
+
+`omsi.fs.read(path)` → the file's content, or nil and the reason
+
+Reads any file of the computer. A relative path is from the plugin's own folder, `~/` the home folder. Binary files come back whole (a Lua string; `{"$b64": ...}` in JSON).
+
+Parameters: `path` string.
+
+*Since unreleased. Permission: `native`.*
+
+```lua
+local text, why = omsi.fs.read("~/Documents/timetable.csv")
+```
+
+### omsi.fs.remove
+
+`omsi.fs.remove(path, [recursive])` → true, or false and the reason
+
+Deletes a file or an empty folder; with `recursive`, a folder and everything in it.
+
+Parameters: `path` string; `recursive` bool, optional.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.fs.rename
+
+`omsi.fs.rename(from, to)` → true, or false and the reason
+
+Moves or renames a file or folder.
+
+Parameters: `from` string; `to` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.fs.stat
+
+`omsi.fs.stat(path)` → `{dir, file, size, modified, created, readonly, link}`, or nil and the reason
+
+What is at `path` (times in seconds since 1970).
+
+Parameters: `path` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.fs.write
+
+`omsi.fs.write(path, data, [append])` → true, or false and the reason
+
+Writes (or with `append` adds to) any file of the computer; its folders are made.
+
+Parameters: `path` string; `data` string; `append` bool, optional.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.net.close
+
+`omsi.net.close(handle)` → boolean
+
+Closes a connection, server or socket.
+
+Parameters: `handle` integer.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.net.info
+
+`omsi.net.info(handle)` → `{kind, state, local_host, local_port, peer_host, peer_port}` or nil
+
+What a connection is (`tcp`, `listener`, `udp`, `websocket`) and does (`connecting`, `open`, `listening`, `closed`, `failed`), and its addresses.
+
+Parameters: `handle` integer.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.net.listen
+
+`omsi.net.listen(port, [on_event], [host])` → a handle, or nil and the reason
+
+A TCP server on `port` (0: any free one, see `net.info`), on every address unless `host` names one. Each connection that comes is an `accept` event with its own `handle`, which then has its own `data` and `closed` events.
+
+Parameters: `port` integer; `on_event` function, optional; `host` string, optional.
+
+*Since unreleased. Permission: `native`.*
+
+```lua
+omsi.net.listen(8080, function(e)
+  if e.type == "accept" then
+    omsi.net.send(e.handle, "HTTP/1.0 200 OK\r\n\r\n" .. omsi.json.encode({ speed = omsi.speed() }))
+    omsi.net.close(e.handle)
+  end
+end)
+```
+
+### omsi.net.lookup
+
+`omsi.net.lookup(host)` → a list of addresses, or nil and the reason
+
+The IP addresses of a host name (this waits for the answer).
+
+Parameters: `host` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.net.poll
+
+`omsi.net.poll(handle)` → a list of events
+
+Takes the events of a connection that came since the last call, oldest first: `{type = "open"}`, `{type = "data", data, host, port}`, `{type = "accept", handle, host, port}` (the new connection's handle), `{type = "closed", reason}`. A connection with an `on_event` function gets them there instead, with `handle` (and, for `accept`, `listener`) naming where they came from.
+
+Parameters: `handle` integer.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.net.send
+
+`omsi.net.send(handle, data, [host], [port])` → true, or false and the reason
+
+Sends `data` on a connection; a UDP socket sends one datagram to `host`:`port`.
+
+Parameters: `handle` integer; `data` string; `host` string, optional; `port` integer, optional.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.net.tcp
+
+`omsi.net.tcp(host, port, [on_event], [timeout])` → a handle
+
+Opens a TCP connection to any host. It connects on its own thread: events (`open`, `data`, `closed`) come to `on_event(event)` in the next frames, or wait for `net.poll`. Send with `net.send`.
+
+Parameters: `host` string; `port` integer; `on_event` function, optional; `timeout` number, optional.
+
+*Since unreleased. Permission: `native`.*
+
+```lua
+local h = omsi.net.tcp("127.0.0.1", 5000, function(e)
+  if e.type == "open" then omsi.net.send(e.handle, "hello\n") end
+  if e.type == "data" then omsi.log("got " .. e.data) end
+end)
+```
+
+### omsi.net.udp
+
+`omsi.net.udp([port], [on_event], [host])` → a handle, or nil and the reason
+
+A UDP socket bound to `port` (default any free one), able to send to and hear from any address, broadcast too. Each datagram is a `data` event with the sender's `host` and `port`.
+
+Parameters: `port` integer, optional; `on_event` function, optional; `host` string, optional.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.net.websocket
+
+`omsi.net.websocket(url, [on_event], [headers])` → a handle
+
+A two-way WebSocket connection to any `ws://` or `wss://` address, with extra request `headers` if given. Text messages are `data` events with a text, binary ones with bytes; `net.send` sends a text (or bytes, which go as a binary message).
+
+Parameters: `url` string; `on_event` function, optional; `headers` table, optional.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.http.fetch
+
+`omsi.http.fetch(request)` → `{ok, status, url, headers, body}` or `{ok = false, error}`
+
+As `http.request`, but waits for the answer (the game waits too: keep it for loading, or short requests).
+
+Parameters: `request` any.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.http.poll
+
+`omsi.http.poll(handle)` → the answer, or nil while it has not come
+
+The answer of an `http.request` or `system.spawn` without a function. Once given, the handle is forgotten.
+
+Parameters: `handle` integer.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.http.request
+
+`omsi.http.request(request, [on_done])` → a handle
+
+An HTTP(S) request on its own thread: `request` is a URL or `{url, method, headers, body, timeout}`. The answer `{ok, status, url, headers, body}` (or `{ok = false, error}`) comes to `on_done(answer)` in a later frame, or from `http.poll(handle)`.
+
+Parameters: `request` any; `on_done` function, optional.
+
+*Since unreleased. Permission: `native`.*
+
+```lua
+omsi.http.request({ url = "https://api.example.org/delays", method = "POST",
+  headers = { ["Content-Type"] = "application/json" },
+  body = omsi.json.encode({ delay = omsi.duty.delay() }) },
+  function(r) omsi.log(r.status, r.body) end)
+```
+
+### omsi.system.env
+
+`omsi.system.env()` → table
+
+All environment variables of the game.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.system.exec
+
+`omsi.system.exec(command, [options])` → `{ok, code, stdout, stderr}` or `{ok = false, error}`
+
+Runs a command and waits for it: through the shell (`sh -c`, `cmd /C`), or with `options.args` the program itself with those arguments. Options: `args`, `shell`, `cwd`, `env` (a table of variables), `input` (its standard input).
+
+Parameters: `command` string; `options` table, optional.
+
+*Since unreleased. Permission: `native`.*
+
+```lua
+local r = omsi.system.exec("git", { args = { "-C", omsi.fs.paths().plugin, "pull" } })
+omsi.log(r.code, r.stdout)
+```
+
+### omsi.system.getenv
+
+`omsi.system.getenv(name)` → string or nil
+
+An environment variable of the game.
+
+Parameters: `name` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.system.info
+
+`omsi.system.info()` → `{os, arch, family, pid, cpus, hostname}`
+
+The system the game runs on.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.system.open
+
+`omsi.system.open(target)` → true, or false and the reason
+
+Opens a file, folder or web address with the system's own program for it (the browser, the file manager).
+
+Parameters: `target` string.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.system.setenv
+
+`omsi.system.setenv(name, [value])` → true
+
+Sets an environment variable of the game (nil removes it); programs it starts afterwards inherit it.
+
+Parameters: `name` string; `value` string, optional.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.system.sleep
+
+`omsi.system.sleep(seconds)` → nil
+
+Waits, and the game with it (at most 10 s). For a helper thread's pace, not the frame's.
+
+Parameters: `seconds` number.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.system.spawn
+
+`omsi.system.spawn(command, [options], [on_done])` → a handle
+
+As `system.exec`, on its own thread: the result comes to `on_done(result)` in a later frame, or from `http.poll(handle)`. With `options.detach` the program is only started and left to run; the result is then `{ok, pid}` at once.
+
+Parameters: `command` string; `options` table, optional; `on_done` function, optional.
+
+*Since unreleased. Permission: `native`.*
+
+### omsi.system.time
+
+`omsi.system.time()` → number
+
+The wall clock: seconds since 1970, to the microsecond (the game's `util.now` is the game's time).
+
+*Since unreleased. Permission: `native`.*
 
 ## The game
 
@@ -3159,6 +3801,14 @@ The settings a plugin may read: `graphics` (`"vanilla"`, `"vanilla_plus"`, `"enh
 This session's counts, as the personnel file has them: `km`, `stops_served`, `stops_skipped`, `crashes`, `heavy_crashes`, `pedestrians`, `tickets`, `cash`, `passengers`, ...
 
 *Since 0.2.22.*
+
+### omsi.game.vehicles
+
+`omsi.game.vehicles()` → list of `{file, name}`
+
+The vehicles installed, as the game's vehicle menu lists them (`file` for `bus.change`).
+
+*Since unreleased.*
 
 ### omsi.game.version
 
@@ -3674,3 +4324,4 @@ end)
 - **`object_frame`**`(id, dt)`: A frame of an object this script drives, while it is in range; `dt` is the game seconds since the last frame of that object (at the rate of the `.sco`'s `[lua_rate]`, else every game frame). *Since 0.2.22.*
 - **`object_gone`**`(id)`: An object this script drives left its range or was unloaded with its tile; its state in the script can go. *Since 0.2.22.*
 - **`object_click`**`(id, event)`: The player clicked the `[mouseevent]` of a mesh of an object this script drives. *Since 0.2.22.*
+

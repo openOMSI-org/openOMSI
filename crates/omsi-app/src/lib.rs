@@ -296,10 +296,6 @@ use world_load::*;
 #[rustfmt::skip]
 pub fn run() -> Result<()> {
     omsi_cfg::migrate_legacy_data_dir();
-    // mX Graphics on: the game is mX's from here on, wgpu is not touched
-    if startup::mx_graphics() {
-        return openomsi_game_mx::run();
-    }
     view_sync::install_sim_decoder();
     startup::install_scene_settings();
     omsi_launcher_lib::adopt_own_inputs();
@@ -604,6 +600,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
         omsi_platform::diagnostics::game_started();
     }
     let settings = settings::Settings::load();
+    omsi_plugin::ws::set_setting_hosts(&[settings.ws_host_1.clone(), settings.ws_host_2.clone(), settings.ws_host_3.clone()]);
     applog::log_system(&settings);
     if args.drive_keys.eq_ignore_ascii_case("simple")
         && !settings.drive_keys.eq_ignore_ascii_case("simple")
@@ -770,6 +767,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             window_hidden: false,
             route_arrows: Default::default(),
             plugin_cables: Default::default(),
+            plugin_meshes: Default::default(),
             hidden_frames: 0,
             stand_in: None,
             sim_view: Default::default(),
@@ -879,6 +877,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             loading: Default::default(),
             menu_edit: None, load_request: None,
             menu_edit_icao: false,
+            menu_edit_ws_host: None,
             menu_edit_number: false,
             menu_edit_ident: false,
             menu_edit_search: false,
@@ -937,6 +936,8 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             input_away: false,
             keys: Default::default(),
             door_key_triggers: Default::default(),
+            headlight_flash_scan: None,
+            headlight_flash_active: false,
             mouse_look: false,
             buttons_held: (false, false),
             mmb_held: false,

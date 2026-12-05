@@ -38,6 +38,11 @@ pub(crate) struct Coronas {
     pub sampler: wgpu::Sampler,
     pub bind_group: wgpu::BindGroup,
     pub smoke_bind_group: wgpu::BindGroup,
+    /// Group 2 of the corona pipelines: how much of each lamp is in sight (`GlareSight`),
+    /// and the stand-in for a picture without that test (one texel: the shader keeps the
+    /// glare's depth test then).
+    pub sight_layout: wgpu::BindGroupLayout,
+    pub sight_none: wgpu::BindGroup,
     shader: wgpu::ShaderModule,
     pl: wgpu::PipelineLayout,
 }
@@ -124,21 +129,81 @@ impl Coronas {
                 source: wgpu::ShaderSource::Wgsl(corona_shader_source().into()),
             },
         );
+        let sight_layout = glare_sight_layout(device);
+        let none = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("glare sight (none)"),
+            size: wgpu::Extent3d {
+                width: 1,
+                height: 1,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::R8Unorm,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let sight_none = glare_sight_group(
+            device,
+            &sight_layout,
+            &none.create_view(&Default::default()),
+        );
         let corona_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("corona"),
-            bind_group_layouts: &[Some(&scene.camera_layout), Some(&scene.corona_layout)],
+            bind_group_layouts: &[
+                Some(&scene.camera_layout),
+                Some(&scene.corona_layout),
+                Some(&sight_layout),
+            ],
             immediate_size: 0,
         });
         let coronas = Coronas {
             sampler: corona_sampler,
             bind_group: corona_bind_group,
             smoke_bind_group,
+            sight_layout,
+            sight_none,
             shader: corona_shader,
             pl: corona_pl,
         };
         (coronas, corona_texture)
     }
+}
 
+/// The corona pipelines' group 2: the sight texture, read by the vertex shader.
+pub(crate) fn glare_sight_layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
+    device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("glare sight"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::VERTEX,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        }],
+    })
+}
+
+pub(crate) fn glare_sight_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    view: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("glare sight"),
+        layout,
+        entries: &[wgpu::BindGroupEntry {
+            binding: 0,
+            resource: wgpu::BindingResource::TextureView(view),
+        }],
+    })
+}
+
+impl Coronas {
     pub(crate) fn pipeline_for(
         &self,
         device: &wgpu::Device,

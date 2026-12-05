@@ -1204,7 +1204,14 @@ impl Renderer {
                 let b = self.device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("coronas"),
                     size: (bytes.len() * 2) as u64,
-                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    // (read as a storage buffer too, by the glare's sight test)
+                    usage: wgpu::BufferUsages::VERTEX
+                        | wgpu::BufferUsages::COPY_DST
+                        | if glare_sight_supported() {
+                            wgpu::BufferUsages::STORAGE
+                        } else {
+                            wgpu::BufferUsages::empty()
+                        },
                     mapped_at_creation: false,
                 });
                 self.queue.write_buffer(&b, 0, bytes);
@@ -1237,6 +1244,9 @@ pub(crate) struct LightRes {
     pub(crate) cookies: cookies::CookieAtlas,
     pub(crate) corona_layout: wgpu::BindGroupLayout,
     pub(crate) corona_sampler: wgpu::Sampler,
+    /// The corona pipelines' group 2 (`GlareSight`) and its one-texel stand-in.
+    pub(crate) glare_sight_layout: wgpu::BindGroupLayout,
+    pub(crate) glare_sight_none: wgpu::BindGroup,
     /// Enhanced: the lamps' light the fog scatters, added over the drawn picture (none on
     /// OpenGL and without storage buffers), its bind group layout and parameters.
     pub(crate) fog_lamps_pipeline: Option<[wgpu::RenderPipeline; 2]>,

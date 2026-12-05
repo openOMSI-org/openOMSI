@@ -28,7 +28,8 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
     let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab);
-    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001) {
+    let frost = glass_frost_at(in);
+    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
     }
     let pre = enh.exposure.x;
@@ -59,7 +60,15 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
         let o = vec2<f32>(dot(tilt, right), -dot(tilt, up)) * 0.3;
         var seen = behind;
         if (has_picture) {
-            var uv = clamp(uv0 - o, vec2<f32>(0.001), vec2<f32>(0.999));
+            // (no further across the screen than a few of the drop's own widths, as in the
+            // classic pictures, #4258: a drop's bent view went up to a seventh of the screen
+            // aside, onto the dashboard below the windscreen, and only the depth prepass's
+            // test below kept it off - which a slow card runs without, the frame rate
+            // governor having turned the ambient occlusion off: the drops came out black)
+            var shift = -o * dims;
+            let most = clamp(g.size_px * 6.0, 3.0, dims.y * 0.025);
+            shift = shift * min(1.0, most / max(length(shift), 1e-4));
+            var uv = clamp(uv0 + shift / dims, vec2<f32>(0.001), vec2<f32>(0.999));
             // (only what lies beyond the glass: where the bent way lands on the cab's own
             // dashboard or pillar, in front of the pane, the drop shows what is straight
             // behind it instead)
@@ -103,6 +112,10 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     var a = a_drop + a_under * (1.0 - a_drop);
     if (a <= 1e-4) {
+        if (frost > 0.001) {
+            let f = clamp(frost, 0.0, 1.0);
+            return vec4<f32>(glass_frost_color(f) * pre, f);
+        }
         return vec4<f32>(0.0);
     }
     let col = (drop_col * aer.a * a_drop + under * a_under * (1.0 - a_drop)) / a;
@@ -111,6 +124,12 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     // soft shadows, not sharp lenses.
     if (in_cab) {
         a = a * (1.0 - 0.5 * glass_condensation(in.world, g.out));
+    }
+    if (frost > 0.001) {
+        // Ice over the drops and the condensation: the same pale sheet, already metered for
+        // the enhanced picture, closing over the pane the thicker it grows.
+        let f = clamp(frost, 0.0, 1.0);
+        return vec4<f32>(mix(col, glass_frost_color(f) * pre, f), a + f * (1.0 - a));
     }
     return vec4<f32>(col, a);
 }

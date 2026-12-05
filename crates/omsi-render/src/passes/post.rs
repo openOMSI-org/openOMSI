@@ -83,7 +83,14 @@ impl Renderer {
                     [0.0, 0.0, 0.0, contrast]
                 }
             },
-            e: [shortfall_gain, 0.0, 0.0, 0.0],
+            // y: the nightmap glow is only on the window's own view. A mirror, an off-screen
+            // picture, a photo and a headset eye keep the old picture even with the setting on.
+            e: [
+                shortfall_gain,
+                if f.main_view { self.nightmap_glow } else { 0.0 },
+                0.0,
+                0.0,
+            ],
             f: grade[0],
             g: grade[1],
             h: grade[2],
@@ -243,6 +250,7 @@ impl Renderer {
         self.options.fsr1
             && (f.with_overlays || f.xr_view)
             && !f.vanilla_fxaa
+            && f.motion_blur <= 0.0
             && f.scene_target.is_some()
             && f.width < f.full_w
             && f.height < f.target.texture().height()
@@ -307,6 +315,10 @@ impl Renderer {
                     height as f32,
                     sharpen,
                     if f.vanilla_fxaa { 1.0 } else { 0.0 },
+                    f.motion_blur,
+                    0.0,
+                    0.0,
+                    0.0,
                 ]),
             );
             if fsr {
