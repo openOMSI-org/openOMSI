@@ -1428,3 +1428,14 @@ mod tests {
         assert_eq!(f16_bits(1e9), 0x7c00);
     }
 }
+
+pub(crate) fn half_to_f32(b: u16) -> f32 {
+    let sign = if b & 0x8000 != 0 { -1.0 } else { 1.0 };
+    let e = ((b >> 10) & 0x1f) as i32;
+    let m = (b & 0x3ff) as f32;
+    match e {
+        0 => sign * m / 1024.0 * 2f32.powi(-14),
+        31 => sign * f32::INFINITY,
+        _ => sign * (1.0 + m / 1024.0) * 2f32.powi(e - 15),
+    }
+}

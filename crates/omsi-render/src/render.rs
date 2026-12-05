@@ -88,7 +88,7 @@ impl ExposureLog {
             {
                 let view = self.buf.slice(0..8).get_mapped_range();
                 let bits = u16::from_le_bytes([view[0], view[1]]);
-                let metered = half_to_f32(bits);
+                let metered = atmosphere::half_to_f32(bits);
                 let (pre, m) = self.pending;
                 let gap = m[1] - metered;
                 let ev = (gap
@@ -147,17 +147,6 @@ impl ExposureLog {
         encoder.map_buffer_on_submit(&self.buf, wgpu::MapMode::Read, .., move |r| {
             ready.store(r.is_ok(), std::sync::atomic::Ordering::Relaxed)
         });
-    }
-}
-
-pub(crate) fn half_to_f32(b: u16) -> f32 {
-    let sign = if b & 0x8000 != 0 { -1.0 } else { 1.0 };
-    let e = ((b >> 10) & 0x1f) as i32;
-    let m = (b & 0x3ff) as f32;
-    match e {
-        0 => sign * m / 1024.0 * 2f32.powi(-14),
-        31 => sign * f32::INFINITY,
-        _ => sign * (1.0 + m / 1024.0) * 2f32.powi(e - 15),
     }
 }
 

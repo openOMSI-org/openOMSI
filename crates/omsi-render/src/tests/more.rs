@@ -1781,7 +1781,7 @@ fn metering_defaults_are_gentle() {
 fn half_floats_read_back() {
     for v in [0.0f32, 1.0, -2.5, 0.5, 1e-3, -3.46] {
         assert!(
-            (half_to_f32(atmosphere::f16_bits(v)) - v).abs() <= v.abs() * 1e-3 + 1e-6,
+            (atmosphere::half_to_f32(atmosphere::f16_bits(v)) - v).abs() <= v.abs() * 1e-3 + 1e-6,
             "{v}"
         );
     }
