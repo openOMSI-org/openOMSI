@@ -9,7 +9,7 @@
 #                                     already over its limit at REV is a warning (CI passes main)
 #
 # Rules (lines counted as in the file, comments and blank lines included):
-# * a file may have at most max(2000, its recorded size + 5 %) lines; a new file 2000;
+# * a file may have at most max(1500, its recorded size + 5 %) lines; a new file 1500;
 # * a function longer than 300 lines must be recorded (by crate and name, so moving it to
 #   another file of the crate keeps its allowance) and may grow at most 5 % past that;
 #   a new function, or one that was under 300, may not pass 300.
@@ -25,7 +25,7 @@ repo="$(git -C "$(dirname "$0")" rev-parse --show-toplevel)"
 exec python3 -I - "$repo" "$@" <<'PY'
 import os, re, subprocess, sys
 
-FILE_CAP, FN_CAP, GROWTH = 2000, 300, 1.05
+FILE_CAP, FN_CAP, GROWTH = 1500, 300, 1.05
 repo = sys.argv[1]
 args = sys.argv[2:]
 base_rev = None
@@ -187,7 +187,7 @@ def read_baseline():
 def write_baseline(files, fns, where):
     with open(baseline_path, "w", encoding="utf-8") as out:
         out.write("# Size ratchet of the Rust sources, checked by scripts/size-budget.sh (see there).\n")
-        out.write("# file <lines> <path>: files over 2000 lines may grow 5 % past this.\n")
+        out.write("# file <lines> <path>: files over 1500 lines may grow 5 % past this.\n")
         out.write("# fn <lines> <crate>::<name> <where>: functions over 300 lines may grow 5 % past this.\n")
         out.write("# Lower it with `scripts/size-budget.sh --update`; raise it only by hand, with a reason.\n")
         for path in sorted(files):

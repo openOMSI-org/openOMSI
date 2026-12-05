@@ -198,7 +198,7 @@ scripts/size-budget.sh --update   # after a split: lower the recorded sizes
 scripts/size-budget.sh --list     # every file with its longest function
 ```
 
-- A file may have at most 2000 lines, or its recorded size in `scripts/size-budget.txt` plus 5 %.
+- A file may have at most 1500 lines, or its recorded size in `scripts/size-budget.txt` plus 5 %.
 - A function over 300 lines must be recorded and may grow at most 5 %. A new function may not pass
   300 lines.
 - Functions are recorded by crate and name, so moving one to another file of its crate keeps its

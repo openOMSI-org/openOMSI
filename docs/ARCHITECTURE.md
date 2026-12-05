@@ -379,7 +379,7 @@ its meaning and its type. [Environment variables](DEBUG_FLAGS.md) lists them.
   for its line to be deleted, so it cannot come back.
 - `app-growth 300`: a pull request may add at most 300 net lines of Rust to `crates/omsi-app`,
   tests aside. A new subsystem gets a crate of its own.
-- `scripts/size-budget.sh` limits file and function length (2000 and 300 lines; recorded
+- `scripts/size-budget.sh` limits file and function length (1500 and 300 lines; recorded
   larger ones may not grow more than 5 %).
 
 Details: [Refactor checks](REFACTOR_CHECKS.md).
@@ -556,4 +556,4 @@ grep -rn 'thread_local!' crates/omsi-app/src
 ### Long functions and files
 
 `scripts/size-budget.sh` keeps them from growing. `scripts/size-budget.txt` lists those over the
-limits (2000 lines a file, 300 a function) with their recorded sizes. The baseline only goes down.
+limits (1500 lines a file, 300 a function) with their recorded sizes. The baseline only goes down.
