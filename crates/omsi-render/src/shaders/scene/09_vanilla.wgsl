@@ -93,7 +93,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         night_sample = sample_nightmap(nuv);
     }
     tex.a = night_coverage(tex.a, night_sample.a) * tree_card_fade(in.world);
-    let mode = material.params.x;
+    let mode = select(material.params.x, 0.0, OPAQUE_SCENE);
     // Mip-filtered alpha is the fraction of the pixel covered by leaves or fence wires.
     // Tighten the transition around the cutout edge before MSAA turns it into sample
     // coverage. The depth prepass leaves these draws out so its binary cutoff cannot hide

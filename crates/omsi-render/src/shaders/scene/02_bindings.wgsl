@@ -5,6 +5,9 @@
 // hidden surface removal as well - for everything it draws, and the heavy shading then
 // ran for every covered layer of the city, not once per pixel.
 override ALPHA_TEST: bool = true;
+// The existing opaque scene pipeline always receives AlphaMode::Opaque (mode 0).
+// Other entry points, captures and fallback pipelines retain the material's dynamic mode.
+override OPAQUE_SCENE: bool = false;
 // false: a material without PBR data or glass, shaded without those paths' registers.
 override RICH: bool = true;
 // false: no road dirt on vehicle parts (the draw has none to show).

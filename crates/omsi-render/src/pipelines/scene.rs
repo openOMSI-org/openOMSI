@@ -147,6 +147,10 @@ impl SceneBase {
         surfaces: bool,
     ) -> wgpu::RenderPipeline {
         let use_alpha_to_coverage = alpha_to_coverage && samples > 1;
+        let opaque = blend.is_none()
+            && !alpha_to_coverage
+            && fs != "fs_surface_depth"
+            && !crate::gl_backend();
         let constants: Vec<(&str, f64)> = [
             ("ALPHA_TEST", if alpha_to_coverage { 1.0 } else { 0.0 }),
             (
@@ -160,6 +164,7 @@ impl SceneBase {
         // HashMap order, so each extra one made ANGLE recompile identical programs (#4580)
         .chain((!pbr).then_some(("RICH", 0.0)))
         .chain((!dirt).then_some(("DIRT", 0.0)))
+        .chain(opaque.then_some(("OPAQUE_SCENE", 1.0)))
         .chain(self.trees.iter().copied())
         .collect();
         compile_pipeline(
