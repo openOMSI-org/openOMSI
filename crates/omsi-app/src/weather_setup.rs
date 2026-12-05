@@ -535,12 +535,10 @@ pub(crate) fn weather_lighting(
     // (#2052). An old `br=` in a custom-weather string is still read and written for file
     // compatibility, but it no longer decides how the world is lit.
     let k = brightness.clamp(0.0, 1.5);
-    lighting.sun_intensity *= k;
-    // (Enhanced: the automatic exposure takes the picture back up to the eye's level
-    // whatever the brightness, so there it only takes the sun away. The mirrors, drawn
-    // with the plain shading and graded by no exposure, went dark with the light instead -
-    // black at 0 % beside a window still in daylight, #1018.)
+    lighting.brightness = k;
+    // Enhanced applies brightness after metering, so auto exposure cannot undo it.
     if !lighting.enhanced {
+        lighting.sun_intensity *= k;
         lighting.secondary *= k;
         lighting.ambient *= k;
         lighting.sky_color *= k;

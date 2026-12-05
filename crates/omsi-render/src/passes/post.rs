@@ -88,7 +88,7 @@ impl Renderer {
             e: [
                 shortfall_gain,
                 if f.main_view { self.nightmap_glow } else { 0.0 },
-                0.0,
+                lighting.brightness.clamp(0.0, 2.0),
                 0.0,
             ],
             f: grade[0],
