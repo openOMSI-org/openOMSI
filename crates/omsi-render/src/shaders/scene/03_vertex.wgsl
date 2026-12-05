@@ -383,9 +383,15 @@ fn tree_card_fade(world: vec3<f32>) -> f32 {
 
 fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     let e = draw_list[in.inst];
+    let pr = inst_params[e * 2u];
+    var out: FsIn;
+    // Every vertex of a hidden slot is clipped; do not fetch its model or shade it.
+    if (pr.y < 0.5) {
+        out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
+    }
     let m = model_matrix(e);
     let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
-    var out: FsIn;
     let nw = (m * vec4<f32>(in.normal, 0.0)).xyz;
     out.clip = scene_clip(e, wp, nw);
     out.world = wp.xyz;
@@ -415,7 +421,6 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     if (material.params2.y > 0.0) {
         out.env_uv = sphere_map_uv(wp.xyz, out.normal, camera.cam_pos.xyz);
     }
-    let pr = inst_params[e * 2u];
     out.uv = in.uv + pr.zw;
     out.params = pr;
     out.params2 = params2;
@@ -424,10 +429,6 @@ fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
         let side_pane = material.wipe_bounds.z < 0.0;
         let pane = select(in.pos.xz, in.pos.yz, side_pane);
         out.wipe_uv = vec3<f32>((pane - material.wipe_bounds.xy) * abs(material.wipe_bounds.zw), select(in.pos.y, in.pos.x, side_pane));
-    }
-    if (pr.y < 0.5) {
-        // invisible: collapse the triangle
-        out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
     }
     return out;
 }
@@ -475,18 +476,20 @@ struct ShadowIn {
 @vertex
 fn vs_depth(in: VsIn) -> DepthOut {
     let e = draw_list[in.inst];
+    let pr = inst_params[e * 2u];
+    var out: DepthOut;
+    // Every vertex of a hidden slot is clipped; do not fetch its model or shade it.
+    if (pr.y < 0.5) {
+        out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
+    }
     let m = model_matrix(e);
     let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
-    var out: DepthOut;
     out.clip = scene_clip(e, wp, (m * vec4<f32>(in.normal, 0.0)).xyz);
     out.world = wp.xyz;
-    let pr = inst_params[e * 2u];
     out.uv = in.uv + pr.zw;
     out.params = pr;
     out.surf = inst_params[e * 2u + 1u].w;
-    if (pr.y < 0.5) {
-        out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
-    }
     return out;
 }
 
