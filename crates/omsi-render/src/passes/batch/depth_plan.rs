@@ -16,6 +16,7 @@ pub(super) fn prepass_items(
     visible: &[(usize, f32, bool)],
     deferred: bool,
     reach: f32,
+    bands: &order::DepthBands,
 ) -> PrepassPlan {
     let mut items: Vec<DrawItem> = Vec::new();
     let mut kept: Vec<DrawItem> = Vec::new();
@@ -110,7 +111,6 @@ pub(super) fn prepass_items(
         }
     }
     // Sort independent depth lists in parallel, then join in order.
-    let bands = order::DepthBands::new(scene, visible);
     let sort = |items: &mut Vec<DrawItem>| {
         let (mut list, mut batches) = (Vec::new(), Vec::new());
         batch_items(scene, items, true, &mut list, &mut batches);
