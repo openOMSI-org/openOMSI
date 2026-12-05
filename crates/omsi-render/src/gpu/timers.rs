@@ -38,7 +38,7 @@ pub(crate) struct GpuTimers {
 }
 
 // Complex frames include more than sixteen passes; do not silently lose their later timings.
-pub(crate) const GPU_TIMER_PASSES: u32 = 32;
+pub(crate) const GPU_TIMER_PASSES: u32 = 64;
 
 impl GpuTimers {
     pub(crate) fn for_views(device: &wgpu::Device, adaptive: bool) -> [Option<Self>; 4] {
@@ -103,6 +103,35 @@ pub(crate) fn pass_timer<'a>(
         beginning_of_pass_write_index: Some(i),
         end_of_pass_write_index: Some(i + 1),
     })
+}
+
+/// An interval inside a render pass. These measurements overlap the parent pass
+/// and are reported separately, never added to the frame partition.
+pub(crate) fn section_timer<'a>(
+    device: &wgpu::Device,
+    set: Option<&'a wgpu::QuerySet>,
+    timed: &mut Vec<&'static str>,
+    label: &'static str,
+) -> Option<(&'a wgpu::QuerySet, u32)> {
+    if !device
+        .features()
+        .contains(wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES)
+    {
+        return None;
+    }
+    debug_assert!(label.starts_with("subpass: "));
+    let writes = pass_timer(set, timed, label)?;
+    Some((writes.query_set, writes.beginning_of_pass_write_index?))
+}
+
+pub(crate) fn section_stamp(
+    pass: &mut wgpu::RenderPass<'_>,
+    timer: Option<(&wgpu::QuerySet, u32)>,
+    end: bool,
+) {
+    if let Some((set, start)) = timer {
+        pass.write_timestamp(set, start + u32::from(end));
+    }
 }
 
 pub(crate) struct DevicePoller {
@@ -301,7 +330,7 @@ fn partition(labels: &[&'static str], stamps: &[u64]) -> (Vec<(&'static str, u64
         .iter()
         .enumerate()
         .filter_map(|(k, label)| Some((*stamps.get(k * 2)?, *stamps.get(k * 2 + 1)?, *label)))
-        .filter(|(a, b, _)| *b >= *a && *b > 0)
+        .filter(|(a, b, label)| *b >= *a && *b > 0 && !label.starts_with("subpass: "))
         .collect();
     order.sort_by_key(|(_, b, _)| *b);
     let mut prev: Option<u64> = None;
@@ -423,6 +452,16 @@ mod timer_tests {
         // stamps never written (0) or backwards are left out; short stamp lists are not read past
         let (p, _) = partition(&["a", "b", "c"], &[10, 20, 0, 0, 30]);
         assert_eq!(p, vec![("a", 10)]);
+    }
+
+    #[test]
+    fn nested_intervals_do_not_change_the_frame_partition() {
+        let (p, all) = partition(
+            &["main", "subpass: main prefill", "subpass: main draws", "upscale"],
+            &[100, 900, 150, 300, 310, 850, 920, 1000],
+        );
+        assert_eq!(p, vec![("main", 800), ("upscale", 100)]);
+        assert_eq!(all, Some(900));
     }
 
     #[test]
