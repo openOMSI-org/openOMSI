@@ -421,6 +421,22 @@ impl Renderer {
         } else {
             options
         };
+        // Rebuilding pipelines cannot add features to an already opened device.
+        let options = if options.ray_tracing
+            && !self
+                .device
+                .features()
+                .contains(wgpu::Features::EXPERIMENTAL_RAY_QUERY)
+        {
+            log::warn!("ray tracing requires a device opened with ray queries; restart to enable it");
+            RenderOptions {
+                ray_tracing: false,
+                rt_gi: false,
+                ..options
+            }
+        } else {
+            options
+        };
         if options == self.options {
             return false;
         }
@@ -543,11 +559,13 @@ impl Renderer {
         built: Renderer,
         upscaler: Option<temporal::Runtime>,
     ) {
+        let adapter = self.adapter.clone();
         let nightmap_glow = self.nightmap_glow;
         let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
         let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
         let rejected = self.errors.rejected.get();
         *self = Renderer {
+            adapter,
             mesh_pages,
             temporal_kept: upscaler,
             frame_generation,

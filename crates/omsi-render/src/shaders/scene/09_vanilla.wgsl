@@ -168,9 +168,11 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     let pbr_nv = clamp(dot(n, v_eye), 1e-4, 1.0);
     // (the derivatives taken here, in the material's uniform branch: `rough_aa`)
     var pbr_rough = pbr.rough;
+    var pbr_ms = vec4<f32>(0.0);
     if (pbr_lit) {
         pbr_rough = rough_aa(pbr.rough, n);
-        albedo = albedo * (1.0 - pbr.metal) * (vec3<f32>(1.0) - spec_ms(f0, pbr_rough, pbr_nv).rgb);
+        pbr_ms = spec_ms(f0, pbr_rough, pbr_nv);
+        albedo = albedo * (1.0 - pbr.metal) * (vec3<f32>(1.0) - pbr_ms.rgb);
     }
     // ([nomaplighting]: params.y 0.25 - not lit by the map's lamps)
     // (a light-mapped road or plate takes the map's lamps only in Vanilla+: as OMSI 2 shows
@@ -304,7 +306,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // (`plain_pbr_specular`). It takes the place of the D3D highlight and the environment
         // stage below.
         // (the road dirt takes the shine off it as off the D3D highlight: `dirt_shine`)
-        lit = lit + plain_pbr_specular(in, n, geo_n, v_eye, f0, pbr_rough, pbr_nv, shadow, ao, map_lamps) * dirt_shine;
+        lit = lit + plain_pbr_specular(in, n, geo_n, v_eye, f0, pbr_rough, pbr_nv, pbr_ms, shadow, ao, map_lamps) * dirt_shine;
     }
     if (material.params2.y > 0.0 && !pbr_lit) {
         // [matl_envmap]: sphere map reflection, masked by the diffuse alpha like the original
@@ -734,10 +736,9 @@ fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
 // radiance is L decoded. The specular lobe is scaled by pi against the diffuse part's
 // `albedo x light` (no 1/pi in OMSI's), so a light reflects as much against the diffuse
 // picture beside it as in Enhanced.
-fn plain_pbr_specular(in: FsIn, n: vec3<f32>, geo_n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, rough: f32, nv: f32, shadow: f32, ao: f32, map_k: f32) -> vec3<f32> {
+fn plain_pbr_specular(in: FsIn, n: vec3<f32>, geo_n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, rough: f32, nv: f32, ms: vec4<f32>, shadow: f32, ao: f32, map_k: f32) -> vec3<f32> {
     let classic = camera.sky_color.w > 0.5;
     let a = max(rough * rough, 0.002);
-    let ms = spec_ms(f0, rough, nv);
     var s = vec3<f32>(0.0);
     // the sky (or the sphere map) through the split sum, occluded by the AO and by the horizon
     // of a normal map; rougher, the lobe sees more of the sky round the normal
