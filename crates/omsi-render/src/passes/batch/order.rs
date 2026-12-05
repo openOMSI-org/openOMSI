@@ -43,7 +43,11 @@ impl DepthBands {
     }
 
     pub(super) fn reorder(&self, list: &[u32], batches: &mut [Batch], depth_only: bool) {
-        for run in batches.chunk_by_mut(|a, b| a.pipe == b.pipe) {
+        // Preserve material locality in the colour pass. Cross-material depth sorting
+        // can increase bind-group changes and texture-cache churn.
+        for run in
+            batches.chunk_by_mut(|a, b| a.pipe == b.pipe && (depth_only || a.material == b.material))
+        {
             let pipe = run[0].pipe;
             let opaque = if depth_only {
                 pipe < 2
@@ -86,6 +90,17 @@ mod tests {
             material: 0,
             instances: i..i + 1,
         }
+    }
+
+    #[test]
+    fn opaque_colour_order_preserves_material_runs() {
+        let bands = DepthBands(HashMap::from([(0, 8), (1, 4), (2, 1), (3, 0)]));
+        let mut batches = [batch(0, 0), batch(0, 1), batch(0, 2), batch(0, 3)];
+        batches[2].material = 1;
+        batches[3].material = 1;
+        bands.reorder(&[0, 1, 2, 3], &mut batches, false);
+        let order = batches.map(|b| (b.material, b.mesh));
+        assert_eq!(order, [(0, 1), (0, 0), (1, 3), (1, 2)]);
     }
 
     #[test]
