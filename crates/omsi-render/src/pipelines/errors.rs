@@ -16,6 +16,9 @@ pub(crate) struct ErrorFlags {
 /// with one bad texture makes one or two (60 a second); a dead device makes hundreds a second.
 const INVALID_FLOOD: u64 = 1500;
 
+/// Every uncaptured GPU error of the process, for the session's record.
+pub(crate) static GPU_ERRORS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
 /// Frames in a row whose work the device turned away (`Queue::submit` refused it for an invalid
 /// resource) that make the renderer be built again, and, the next time, the device be taken for
 /// lost: about two seconds of nothing drawn. A bad texture spoils a frame or two; one of the
@@ -148,6 +151,7 @@ pub(crate) fn install(
                 note_out_of_memory();
             }
             let n = count.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            GPU_ERRORS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             let text = gpu_error_text(&e);
             if text.contains("Queue::submit") {
                 refused.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
