@@ -837,15 +837,15 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         // in from nowhere over the street seen through them. Height gives the photo's rows
         // (sky, the horizon's trees and houses, the ground), the compass direction a
         // gentle drift across it that stays put in the world.
-        let az = atan2(r.y, r.x);
-        var env_uv = vec2<f32>(0.5 + 0.3 * sin(az), 0.5 + 0.45 * clamp(r.z, -1.0, 1.0));
+        var env_uv = in.env_uv;
         // The paint reads the photo as Omsi.exe's environment stage lays it on: Direct3D's
         // sphere map of the reflection in the camera's frame (`sphere_map_uv`, 0x7ff670 sets
         // D3DTSS_TCI_SPHEREMAP and no texture matrix), so the picture on a body turns with
         // the camera's yaw and pitch as it does in OMSI. (A pane keeps the world's: through
         // it the street itself is seen, and the photo turning over it read as a smear.)
-        if (!glass) {
-            env_uv = in.env_uv;
+        if (glass) {
+            let az = atan2(r.y, r.x);
+            env_uv = vec2<f32>(0.5 + 0.3 * sin(az), 0.5 + 0.45 * clamp(r.z, -1.0, 1.0));
         }
         if (material.bump.y > 0.5) {
             env_uv = env_uv + bump_offset(duv);
