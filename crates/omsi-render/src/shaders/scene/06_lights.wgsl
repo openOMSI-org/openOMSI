@@ -32,11 +32,13 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
             if (map_k <= 0.0 && !(l.dir.w >= -1.5 || (l.dir.x > 0.5 && l.dir.w < -1.5))) {
                 break;
             }
+            // Reject out-of-range lights before taking a square root.
             let d = l.pos.xyz - p;
-            let dist = length(d);
-            if (dist >= l.pos.w) {
+            let dist2 = dot(d, d);
+            if (l.pos.w <= 0.0 || dist2 >= l.pos.w * l.pos.w) {
                 continue;
             }
+            let dist = sqrt(dist2);
             if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks(p, l.pos.xyz)) {
                 continue;
             }
@@ -56,7 +58,7 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
             // the strength was set by eye while a street lamp was still counted about three
             // times (see above), so it is three times what it was, to keep the lamp pools
             let r0 = l.pos.w * 0.125;
-            let att = min(1.0, (r0 * r0) / max(dist * dist, 0.01)) * clamp(1.0 - dist / l.pos.w, 0.0, 1.0) * 3.75;
+            let att = min(1.0, (r0 * r0) / max(dist2, 0.01)) * clamp(1.0 - dist / l.pos.w, 0.0, 1.0) * 3.75;
             let ndl = max(dot(n, d / max(dist, 0.01)), 0.15);
             var k = select(map_k, 1.0, l.dir.x > 0.5 && l.dir.w < -1.5);
             if (l.dir.w >= -1.5) {
@@ -89,10 +91,13 @@ fn interior_lamps(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     for (var i = 0u; i < count; i = i + 1u) {
         let l = lights[first + i];
+        if (l.color.w <= 0.0) {
+            continue;
+        }
         let r = l.extra.w;
         let d = l.pos.xyz - p;
         let dist2 = max(dot(d, d), 1e-4);
-        if (l.color.w <= 0.0 || dist2 >= r * r) {
+        if (dist2 >= r * r) {
             continue;
         }
         let core = max(l.extra.y, 0.01);
@@ -116,7 +121,8 @@ fn d3d_spot(p: vec3<f32>, n: vec3<f32>, source: vec3<f32>, dir: vec4<f32>, inner
     let dl = max(length(to_light), 0.01);
     let att = 1.0 / (0.2 + dl / range + 40.0 * dl * dl / (range * range));
     let rho = dot(-to_light / dl, dir.xyz);
-    let cone = pow(clamp((rho - dir.w) / (max(inner, dir.w + 1e-4) - dir.w), 0.0, 1.0), 2.0);
+    let cone_base = clamp((rho - dir.w) / (max(inner, dir.w + 1e-4) - dir.w), 0.0, 1.0);
+    let cone = cone_base * cone_base;
     let lit = color * att * cone;
     return array<vec3<f32>, 2>(lit * 0.3 * max(dot(n, to_light / dl), 0.0), lit * 0.1);
 }

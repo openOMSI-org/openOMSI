@@ -417,6 +417,11 @@ impl Renderer {
         self.evict_targets_unused_for(std::time::Duration::from_millis(250));
     }
 
+    /// Drop idle size-keyed targets under memory pressure without changing render options.
+    pub fn trim_idle_render_targets(&mut self) {
+        self.evict_targets_unused_for(std::time::Duration::from_secs(1));
+    }
+
     fn evict_targets_unused_for(&mut self, stale: std::time::Duration) {
         const KEEP: usize = 10;
         let now = std::time::Instant::now();

@@ -119,10 +119,13 @@ fn interior_lamps_area(p: vec3<f32>, n: vec3<f32>, code: f32) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     for (var i = 0u; i < count; i = i + 1u) {
         let l = lights[first + i];
+        if (l.color.w <= 0.0) {
+            continue;
+        }
         let r = l.extra.w;
         let d = l.pos.xyz - p;
         let dist2 = max(dot(d, d), 1e-4);
-        if (l.color.w <= 0.0 || dist2 >= r * r) {
+        if (dist2 >= r * r) {
             continue;
         }
         let core = max(l.extra.y, 0.01);
@@ -181,10 +184,13 @@ fn cabin_visibility(p: vec3<f32>, n: vec3<f32>) -> f32 {
         }
         let li = u32(at);
         let l = lights[li];
+        if (l.color.w <= 0.0) {
+            continue;
+        }
         let d = l.pos.xyz - p;
         let dist2 = max(dot(d, d), 1e-4);
         let ndl = cabin_wrap(dot(n, d * inverseSqrt(dist2)));
-        if (ndl <= 0.0 || l.color.w <= 0.0) {
+        if (ndl <= 0.0) {
             continue;
         }
         let core = max(l.extra.y, 0.01);
@@ -282,7 +288,6 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
     let a = max(sf.rough * sf.rough, 0.02);
     let a_film = max(film.y * film.y, 0.02);
     let nv = max(dot(n, v), 1e-4);
-    let facing = select(1.0, 0.0, back);
     let base = (u32(y) * side + u32(x)) * CELL_CAP;
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
@@ -350,17 +355,21 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
             sum = sum + irr * wrap * sf.albedo / PI;
             continue;
         }
-        let h = normalize(ld + v);
-        let nh = max(dot(n, h), 0.0);
-        let fr = f_schlick(sf.f0, dot(v, h));
-        var spec = d_ggx(nh, a) * v_smith(nv, nl, a) * fr;
-        if (film.x > 0.0) {
-            // The road beam has a finite emitting area. Broaden its wet-road
-            // highlight so a point-source peak cannot wash out the asphalt.
-            let a_wet = select(a_film, max(a_film, 0.09), l.extra.z != 0.0);
-            spec = mix(spec, d_beckmann(nh, a_wet) * v_smith(nv, nl, a_wet) * fr * film.z, film.x);
+        // Back-facing materials receive diffuse light but no specular highlight.
+        var spec = vec3<f32>(0.0);
+        if (!back) {
+            let h = normalize(ld + v);
+            let nh = max(dot(n, h), 0.0);
+            let fr = f_schlick(sf.f0, dot(v, h));
+            spec = d_ggx(nh, a) * v_smith(nv, nl, a) * fr;
+            if (film.x > 0.0) {
+                // The road beam has a finite emitting area. Broaden its wet-road
+                // highlight so a point-source peak cannot wash out the asphalt.
+                let a_wet = select(a_film, max(a_film, 0.09), l.extra.z != 0.0);
+                spec = mix(spec, d_beckmann(nh, a_wet) * v_smith(nv, nl, a_wet) * fr * film.z, film.x);
+            }
+            spec = spec * sf.comp;
         }
-        spec = spec * facing * sf.comp;
         sum = sum + irr * nl * (sf.albedo / PI * sf.kd + spec);
     }
     // What the lit ground throws back up: a diffuse reflector of the street's albedo (asphalt
