@@ -168,6 +168,8 @@ fn veil_corner(panel: u32, c: vec2<f32>) -> vec4<f32> {
     // (each panel a little wider than its twelfth, so that the chords close the ring; the
     // rings turned against each other, so their joins do not line up)
     let a = (f32(panel % 12u) + c.x * 1.04 - 0.02 + 0.37 * f32(ring)) * (6.2831853 / 12.0);
-    let z = camera.cam_pos.z + mix(-6.0, 26.0 + 0.4 * r, c.y);
+    // (only as high as the veils' alpha reaches, `height` in rain.wgsl and snow.wgsl: 3 m under
+    // the eye to 0.3 r over it - above and below that every fragment came out clear)
+    let z = camera.cam_pos.z + mix(-3.0, 0.3 * r, c.y);
     return vec4<f32>(camera.cam_pos.xy + vec2<f32>(cos(a), sin(a)) * r, z, r);
 }
