@@ -1,4 +1,4 @@
-use omsi_launcher_lib::optimise::{self, Action, Apply, Machine, Outcome, Step, Tuner};
+use omsi_launcher_lib::optimise::{self, Action, Apply, Insight, Machine, Outcome, Step, Tuner};
 
 const PROGRESS_S: f32 = 4.0;
 
@@ -8,6 +8,7 @@ pub(crate) struct Optimiser {
     looked_for_armed: bool,
     driving: bool,
     shown: f32,
+    pub(crate) log: crate::session_log::SessionLog,
 }
 
 impl Optimiser {
@@ -40,7 +41,7 @@ impl crate::App {
             return;
         }
         settings["graphics"] = serde_json::json!(crate::game_lists::session_mode(self));
-        let refresh = self.window.as_ref().and_then(|w| w.current_monitor()).and_then(|m| m.refresh_rate_millihertz()).map(|mhz| (mhz as f64 / 1000.0).round() as u32);
+        let refresh = self.refresh_hz();
         let target = optimise::target_for(asked, refresh);
         let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
         let machine = match omsi_render::ceiling() {
@@ -51,7 +52,9 @@ impl crate::App {
         if let Some(r) = self.renderer.as_ref() {
             r.set_dynamic_scale(1.0);
         }
-        self.perf.optimiser.tuner = Some(Tuner::new(settings, target, machine));
+        let insight = Insight::of(&optimise::history(), target, self.session_log_id());
+        log::info!("optimising: what the past sessions tell: {insight:?}");
+        self.perf.optimiser.tuner = Some(Tuner::new(settings, target, machine).with_history(insight));
         self.perf.optimiser.shown = 0.0;
         self.service_msg = Some(("Optimising for your PC: drive on as usual, it takes about a minute".into(), 6.0));
     }
@@ -68,7 +71,12 @@ impl crate::App {
         if !driving {
             return;
         }
-        let Some(tuner) = self.perf.optimiser.tuner.as_mut() else { return };
+        let at = self.situation_now();
+        let Some(tuner) = self.perf.optimiser.tuner.as_mut() else {
+            self.log_session_frame(raw_dt, wait);
+            return;
+        };
+        tuner.set_situation(at);
         let action = tuner.frame(raw_dt, wait);
         let progress = (tuner.measuring() || tuner.steps() > 0).then(|| tuner.last_fps()).flatten();
         if let (false, Some(r)) = (action == Action::Wait, tuner.last_reading()) {
@@ -88,6 +96,10 @@ impl crate::App {
             self.perf.optimiser.shown = 0.0;
             self.service_msg = Some((format!("Optimising for your PC: {} fps", fps.round() as u32), PROGRESS_S + 0.5));
         }
+    }
+
+    pub(crate) fn refresh_hz(&self) -> Option<u32> {
+        self.window.as_ref().and_then(|w| w.current_monitor()).and_then(|m| m.refresh_rate_millihertz()).map(|mhz| (mhz as f64 / 1000.0).round() as u32)
     }
 
     pub(crate) fn optimiser_holds_frame_rate(&self) -> bool {
@@ -128,6 +140,9 @@ impl crate::App {
         optimise::disarm();
         let (before, after) = (outcome.before_fps.round() as u32, outcome.after_fps.round() as u32);
         log::info!("optimised for this computer: {before} -> {after} fps ({} fps aimed at, {} changes{})", outcome.target, outcome.changes.len(), if outcome.restart { ", more from the next start" } else { "" });
+        for c in &outcome.changes {
+            log::info!("optimised: {} {} -> {} ({:?})", c.key, c.from, c.to, c.why);
+        }
         if let Err(e) = optimise::save_result(&outcome) {
             log::warn!("optimising: the result was not saved ({e:#})");
         }
@@ -147,7 +162,8 @@ impl crate::App {
     pub(crate) fn abort_optimiser(&mut self) {
         if self.perf.optimiser.tuner.take().is_some() {
             recover_cut_short();
-            self.perf.optimiser = Optimiser { looked_for_armed: true, ..Default::default() };
+            let log = std::mem::take(&mut self.perf.optimiser.log);
+            self.perf.optimiser = Optimiser { looked_for_armed: true, log, ..Default::default() };
         }
     }
 
