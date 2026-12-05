@@ -18,6 +18,7 @@
 use crate::gamepad_profile::{self, PadKind};
 use gilrs::{Axis, EventType, Gilrs};
 use std::path::Path;
+use std::time::{Duration, Instant};
 
 mod held;
 use held::HeldButtons;
@@ -420,14 +421,15 @@ impl Devices {
         let _ = focused;
     }
 
-    /// The window is in front again after the devices were kept through its absence
-    /// (background mode): take the force feedback wheels again, see
-    /// `DirectInput::focus_returned`.
-    pub fn focus_returned(&mut self) {
+    /// Take the force feedback wheels again around a change of window while they are kept
+    /// (background mode), see `DirectInput::take_again`. `change` names it for the log.
+    pub fn take_again(&mut self, change: &str) {
         #[cfg(windows)]
         if let Some(d) = self.di.as_mut() {
-            d.focus_returned();
+            d.take_again(change);
         }
+        #[cfg(not(windows))]
+        let _ = change;
     }
 
     pub fn set_background(&mut self, on: bool) {
@@ -1338,7 +1340,15 @@ fn gamepad_triggers(axes: &mut Vec<(usize, f32)>, left: f32, right: f32) {
     }
 }
 
+/// How long after the window left the front, with the controllers kept (background mode),
+/// the force feedback wheels are taken again. Nothing tells the game when Windows turns a
+/// wheel's own centring spring back on: once soon after the change, and once more later.
+const AWAY_RETAKES: [Duration; 2] = [Duration::from_millis(500), Duration::from_millis(2500)];
+
 pub struct Controllers {
+    /// When the window left the front in background mode, and how many of `AWAY_RETAKES`
+    /// have been done since.
+    away: Option<(Instant, usize)>,
     /// Each wheel's suspension travel, settled over a tenth of a second (see `wheel_bump`).
     settled: Vec<f32>,
     pub devices: Devices,
@@ -1491,10 +1501,41 @@ impl Controllers {
     /// absence, while a force feedback wheel got its own centring spring back - take the
     /// wheels again here. True when they were asked to.
     pub fn focus_returned(&mut self) -> bool {
+        self.away = None;
         if !self.background || !self.focused {
             return false;
         }
-        self.devices.focus_returned();
+        self.devices.take_again("regained");
+        true
+    }
+
+    /// The game's window has left the front. In background mode the devices are kept, but a
+    /// force feedback wheel gets its own centring spring back with another window in front:
+    /// `poll` takes the wheels again shortly after, see `AWAY_RETAKES`.
+    pub fn focus_left(&mut self) {
+        self.focus_left_at(Instant::now());
+    }
+
+    fn focus_left_at(&mut self, now: Instant) {
+        self.away = (self.background && self.focused).then_some((now, 0));
+    }
+
+    /// Whether the wheels are to be taken again at `now`, with the window away: once for
+    /// each of `AWAY_RETAKES` (those a long frame passed together count as one).
+    fn away_retake_due(&mut self, now: Instant) -> bool {
+        let Some((left, done)) = self.away else {
+            return false;
+        };
+        if !self.background || !self.focused {
+            self.away = None;
+            return false;
+        }
+        let gone = now.saturating_duration_since(left);
+        let passed = AWAY_RETAKES.iter().filter(|after| gone >= **after).count();
+        if passed <= done {
+            return false;
+        }
+        self.away = (passed < AWAY_RETAKES.len()).then_some((left, passed));
         true
     }
 
@@ -1541,6 +1582,7 @@ impl Controllers {
 
     fn with_devices(devices: Devices, cfg: Vec<DeviceCfg>) -> Controllers {
         Controllers {
+            away: None,
             settled: Vec::new(),
             devices,
             focused: true,
@@ -1658,6 +1700,9 @@ impl Controllers {
     pub fn poll(&mut self) -> Analog {
         let mut out = Analog::default();
         self.raw_buttons = self.devices.poll();
+        if self.away_retake_due(Instant::now()) {
+            self.devices.take_again("lost");
+        }
         if omsi_cfg::flags::OMSI_DEBUG_PAD.is_set() {
             for (name, n, down) in &self.raw_buttons {
                 log::info!(

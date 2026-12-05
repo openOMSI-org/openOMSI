@@ -1,5 +1,6 @@
 use super::hot_reload_tests::no_hardware;
 use super::*;
+use std::time::{Duration, Instant};
 
 /// In foreground mode the focus change itself lets the wheels go and takes them again
 /// (`set_focus`), so the return asks for nothing more.
@@ -31,4 +32,47 @@ fn focus_return_while_let_go_asks_for_nothing() {
     c.set_background(true);
     c.set_focus(false);
     assert!(!c.focus_returned());
+}
+
+/// With another window in front in background mode, the wheels are taken again shortly
+/// after, once for each of the delays.
+#[test]
+fn background_focus_loss_takes_the_wheels_again_shortly_after() {
+    let mut c = Controllers::with_devices(no_hardware(), Vec::new());
+    c.set_background(true);
+    c.set_focus(true);
+    let left = Instant::now();
+    c.focus_left_at(left);
+    let at = |ms| left + Duration::from_millis(ms);
+    assert!(!c.away_retake_due(at(100)));
+    assert!(c.away_retake_due(at(600)));
+    assert!(!c.away_retake_due(at(700)));
+    assert!(c.away_retake_due(at(2600)));
+    assert!(!c.away_retake_due(at(60_000)));
+}
+
+/// In foreground mode the wheels are let go with the focus: nothing is taken again.
+#[test]
+fn foreground_focus_loss_asks_for_nothing() {
+    let mut c = Controllers::with_devices(no_hardware(), Vec::new());
+    c.set_background(false);
+    c.set_focus(false);
+    let left = Instant::now();
+    c.focus_left_at(left);
+    assert!(!c.away_retake_due(left + Duration::from_secs(5)));
+}
+
+/// The window back in front, or background mode switched off meanwhile, ends the waiting.
+#[test]
+fn focus_return_or_the_setting_off_ends_the_waiting() {
+    let mut c = Controllers::with_devices(no_hardware(), Vec::new());
+    c.set_background(true);
+    c.set_focus(true);
+    let left = Instant::now();
+    c.focus_left_at(left);
+    c.focus_returned();
+    assert!(!c.away_retake_due(left + Duration::from_secs(5)));
+    c.focus_left_at(left);
+    c.set_background(false);
+    assert!(!c.away_retake_due(left + Duration::from_secs(5)));
 }
