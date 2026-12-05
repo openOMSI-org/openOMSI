@@ -592,6 +592,7 @@ table.table { width: 100%; border-collapse: collapse; }
 .lc-day, .bm-top, .cp-day { container-type: inline-size; }
 @container (max-width: 440px) {
   .day-compact { grid-template-columns: var(--dc-time) minmax(0, 1fr) auto; }
+  .day-compact.h12 { --dc-time: minmax(0, 1fr); }
   .dc-field.weather { grid-column: 1 / -1; grid-row: 2; }
 }
 @container (max-width: 340px) {
@@ -600,6 +601,7 @@ table.table { width: 100%; border-collapse: collapse; }
   .dc-pair.date { grid-area: d; }
   .dc-field.weather { grid-area: w; }
   .dc-more { grid-area: m; }
+  .day-compact.h12 { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t t" "d d" "w m"; }
 }
 @container (max-width: 260px) {
   .day-compact { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "t t" "d d" "w m"; }
