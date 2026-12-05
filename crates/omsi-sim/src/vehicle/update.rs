@@ -555,6 +555,8 @@ impl VehicleInstance {
         } else {
             self.vm.run_frame_ai(&p, &mut self.state, &mut self.host);
         }
+        // Apply the native poles after scripted AI poses, before updating animations.
+        self.step_ai_trolley(dt);
         self.clear_pax_requests();
         // (the scheme's [setvar]s after the scripts as well, and what another game pinned
         // after those: see `apply_scheme_vars_each_frame`)

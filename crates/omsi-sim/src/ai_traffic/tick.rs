@@ -1670,6 +1670,7 @@ impl TrafficSim {
         // had woken, taken its jobs and finished, which on a busy machine was milliseconds
         // for a step of a few tenths of a millisecond of work (see `omsi_cfg::par`).
         let net = &self.net;
+        let trolley_wires = self.trolley_wires.as_ref();
         let profile = omsi_cfg::flags::OMSI_PROFILE.is_set();
         let mut work: Vec<BodyWork> = self
             .cars
@@ -1677,6 +1678,9 @@ impl TrafficSim {
             .zip(frames.iter_mut())
             .filter_map(|(c, f)| {
                 let f = f.as_mut()?;
+                if let Some(wires) = trolley_wires.filter(|_| c.vehicle.supports_ai_trolley()) {
+                    c.vehicle.attach_wires(Some(wires.clone()));
+                }
                 Some((
                     &mut c.state,
                     &mut c.body,

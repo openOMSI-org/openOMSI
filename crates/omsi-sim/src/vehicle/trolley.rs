@@ -16,6 +16,8 @@ pub struct TrolleyGear {
     pub ropes: Vec<RopeCmd>,
     /// Put the poles on the wire by themselves for this many seconds (tests and demos).
     pub auto_raise_for: f32,
+    /// When a scripted AI vehicle can try to put its poles up again.
+    ai_raise_retry: f32,
     /// Take the poles down by themselves for this many seconds (the player's shortcut).
     pub auto_lower_for: f32,
     /// Wheel torque of this step when a modelled drive supplies it (Nm).
@@ -130,6 +132,7 @@ impl TrolleyGear {
             carrier: None,
             net: None,
             auto_raise_for: 0.0,
+            ai_raise_retry: 0.0,
             auto_lower_for: 0.0,
             ropes: vec![RopeCmd::Idle; def.poles.len()],
             torque: None,
@@ -386,8 +389,35 @@ impl VehicleInstance {
         a.map_or(0.5, |a| (a.wheel_diameter * 0.5).max(0.2))
     }
 
+    /// AI model animations can use the native pole rig supplied by the vehicle.
+    pub fn supports_ai_trolley(&self) -> bool {
+        self.trolley
+            .as_ref()
+            .is_some_and(|g| g.def.legacy.is_none())
+    }
+
+    pub(super) fn step_ai_trolley(&mut self, dt: f32) {
+        let Some(g) = self
+            .trolley
+            .as_mut()
+            .filter(|g| g.net.is_some() && g.def.legacy.is_none())
+        else {
+            return;
+        };
+        g.ai_raise_retry -= dt;
+        if g.ai_raise_retry <= 0.0 && g.auto_raise_for <= 0.0 {
+            g.ai_raise_retry = 0.5;
+            self.trolley_put_on(true);
+        }
+        self.step_trolley_gear(dt, true);
+    }
+
     /// Run the trolley gear one physics step, before the scripts' torque is read.
     pub(super) fn step_trolley(&mut self, dt: f32) {
+        self.step_trolley_gear(dt, false);
+    }
+
+    fn step_trolley_gear(&mut self, dt: f32, ai: bool) {
         if self.trolley.is_none() {
             return;
         }
@@ -489,7 +519,9 @@ impl VehicleInstance {
         }
         if let Some(g) = self.trolley.as_deref_mut() {
             for (p, id) in g.rig.poles.iter_mut().zip(&g.gear_ids) {
-                p.gear = id.map(|i| self.state.vars[i as usize] as f64);
+                p.gear = id
+                    .filter(|_| !ai)
+                    .map(|i| self.state.vars[i as usize] as f64);
             }
         }
         let mut rope_vars = [None; MAX_ROPES];
@@ -505,11 +537,15 @@ impl VehicleInstance {
                 vars[y as usize] = 0.0;
             }
         }
-        let script_force = (self.get(self.v_m_wheel) / self.driven_radius().max(0.1)).max(0.0);
+        let script_force = if ai {
+            0.0
+        } else {
+            (self.get(self.v_m_wheel) / self.driven_radius().max(0.1)).max(0.0)
+        };
         let radius = self.driven_radius();
         let c = self.physics.controls;
         let (speed, accel) = (self.physics.speed, self.physics.a_trans);
-        let has_drive = def.drive.is_some();
+        let has_drive = !ai && def.drive.is_some();
         let g = self.trolley.as_mut().unwrap();
         // the cab's switch: motorised poles go up (+) or down (-)
         let mut ropes = g.ropes.clone();
@@ -672,6 +708,9 @@ impl VehicleInstance {
                     }
                 }
             }
+        }
+        if ai {
+            ropes.fill(RopeCmd::Idle);
         }
         if g.auto_raise_for > 0.0 {
             g.auto_raise_for -= dt;
