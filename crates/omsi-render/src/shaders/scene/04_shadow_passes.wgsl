@@ -23,7 +23,7 @@ fn vs_shadow(in: VsIn) -> ShadowOut {
     let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
     out.clip = camera.light_view_proj * wp;
     out.uv = in.uv + pr.zw;
-    out.params = pr;
+    out.uv_shift = pr.zw;
     return out;
 }
 
@@ -40,7 +40,7 @@ fn vs_shadow_close(in: VsIn) -> ShadowOut {
     let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
     out.clip = camera.light_view_proj_close * wp;
     out.uv = in.uv + pr.zw;
-    out.params = pr;
+    out.uv_shift = pr.zw;
     return out;
 }
 
@@ -57,7 +57,7 @@ fn vs_shadow_far(in: VsIn) -> ShadowOut {
     let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
     out.clip = camera.light_view_proj_far * wp;
     out.uv = in.uv + pr.zw;
-    out.params = pr;
+    out.uv_shift = pr.zw;
     return out;
 }
 
@@ -81,7 +81,7 @@ fn vs_shadow_lamp(in: VsIn) -> ShadowOut {
     let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
     out.clip = camera.lamp_view_proj[k] * wp;
     out.uv = in.uv + pr.zw;
-    out.params = pr;
+    out.uv_shift = pr.zw;
     return out;
 }
 
@@ -112,7 +112,7 @@ fn fs_puddle_glass_depth(in: DepthIn) {
 // (the shadow and rain maps, drawn at their own size: their textures' mips as they are)
 @fragment
 fn fs_shadow_test(in: ShadowIn) {
-    cutout_coverage(in.uv, in.params, 0.0, 1.0);
+    cutout_coverage(in.uv, vec4<f32>(0.0, 0.0, in.uv_shift), 0.0, 1.0);
 }
 
 // the depth-only passes' (`vs_depth`) fragment shaders: plain, cut out, a transmap's
