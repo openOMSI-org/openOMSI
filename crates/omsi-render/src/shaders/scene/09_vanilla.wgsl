@@ -70,8 +70,10 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // is opaque, as D3D samples it: the WH UK AI cars' paint layer has a black 24-bit
         // `transmap_null.tga`, read as luminance the paint was invisible);
         // for terrain the map is the per-tile surface mask in tile space
-        let tm = sample_transmap(buv);
-        tex.a = select(1.0, tm.a, material.params.w > 0.5);
+        tex.a = 1.0;
+        if (material.params.w > 0.5) {
+            tex.a = sample_transmap(buv).a;
+        }
         if (material.extra.x > 0.5 && material.params.x > 1.5) {
             // A painted ground layer. The brush mask is coarse (0.6-3 m per texel) and
             // binary; the loader smooths it into a soft ramp around a smooth curve
