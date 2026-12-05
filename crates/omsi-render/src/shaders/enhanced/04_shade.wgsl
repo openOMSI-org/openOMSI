@@ -187,17 +187,18 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let c = display_level(t) * lift;
         return vec4<f32>(c * aer.a + aer.rgb * pre, alpha);
     }
-    let outside = weather_outside_n(in.world, safe_normal(in.normal), terrain, in.params2.w);
+    let base_normal = safe_normal(in.normal);
+    let outside = weather_outside_n(in.world, base_normal, terrain, in.params2.w);
     // where the rain reaches: out in the weather, and for what faces up not under a roof
     // (`roof_dry`: the road under a bridge or in a depot stays dry)
     var rain_reach = outside;
     if (camera.shadow.w > 0.0 && outside > 0.0 && in.normal.z > 0.3) {
-        rain_reach = outside * (1.0 - roof_dry(in.world) * smoothstep(0.3, 0.7, safe_normal(in.normal).z));
+        rain_reach = outside * (1.0 - roof_dry(in.world) * smoothstep(0.3, 0.7, base_normal.z));
     }
     // the normal as the content gives it: never turned towards the viewer (Direct3D does
     // not either, and OMSI's foliage points every leaf's normal up so the whole crown is lit
     // evenly - turned round, the crown went dark above the horizon line)
-    var n = safe_normal(in.normal);
+    var n = base_normal;
     // the map's water (`MaterialExtra::water`): small waves running over it ripple its
     // normal - fading with the distance, where they would only flicker - so that what it
     // mirrors breaks up as on a lake instead of standing in it as in a pane of glass (#841)
