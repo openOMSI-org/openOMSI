@@ -66,13 +66,15 @@ fn plain_variants() -> bool {
 /// Whether slot `i` of `scene`'s set is compiled with its own shader (else it shares its twin).
 /// Apple's shader compiler service aborts in its backend on the enhanced shader's plain
 /// cut-out variant (M4 Pro, macOS 27: MCObjectStreamer::emitInstruction, XPC interrupted),
-/// and the renderer fell back to 1x MSAA without snowfall: there the cut-outs keep the full one.
+/// and the renderer fell back to 1x MSAA without snowfall: there the cut-outs keep the full one,
+/// and the other plain slots without the road dirt share the plain one with it (it aborts on
+/// them too since the bodies' drops moved behind `DIRT`).
 fn own_shader(i: usize, plain: bool, scene: &str) -> bool {
     SceneBase::compiled_at(i, plain)
         && !(cfg!(target_vendor = "apple")
             && scene.starts_with("fs_enhanced")
-            && pipe_kind(i as u8) == PIPE_ALPHA_TEST
-            && i & PIPE_PLAIN as usize != 0)
+            && i & PIPE_PLAIN as usize != 0
+            && (pipe_kind(i as u8) == PIPE_ALPHA_TEST || i & PIPE_DIRT as usize == 0))
 }
 
 /// The rain films' set (`film`) takes the shader with only the film's code
@@ -90,6 +92,7 @@ fn take_scene(
         .map(|i| {
             own[i]
                 .clone()
+                .or_else(|| own[i | PIPE_DIRT as usize].clone())
                 .unwrap_or_else(|| own[SceneBase::twin_of(i)].clone().expect("a twin"))
         })
         .collect()
@@ -317,14 +320,22 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_apples_enhanced_plain_cut_outs_share_the_full_shader() {
+    fn only_apples_enhanced_plain_slots_share_a_compiled_one() {
         let cut_out = (PIPE_ALPHA_TEST * 16 + PIPE_PLAIN) as usize;
         assert_eq!(
             own_shader(cut_out, true, "fs_enhanced"),
             !cfg!(target_vendor = "apple")
         );
         assert!(own_shader(cut_out, true, "fs_main"));
-        assert!(own_shader(PIPE_PLAIN as usize, true, "fs_enhanced"));
+        assert_eq!(
+            own_shader(PIPE_PLAIN as usize, true, "fs_enhanced"),
+            !cfg!(target_vendor = "apple")
+        );
+        assert!(own_shader(
+            (PIPE_PLAIN | PIPE_DIRT) as usize,
+            true,
+            "fs_enhanced"
+        ));
         assert!(own_shader(SceneBase::twin_of(cut_out), true, "fs_enhanced"));
     }
 }
