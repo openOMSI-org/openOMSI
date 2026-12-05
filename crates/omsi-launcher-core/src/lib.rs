@@ -4335,7 +4335,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .parse::<f64>()
                         .ok()
                         .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(0.0, 1.5))
+                        .map(|x| x.clamp(0.0, 2.0))
                         .unwrap_or(1.0)
                 )
             }
@@ -5068,7 +5068,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("led_mips", 1.3).clamp(0.0, 4.0),
         f("night_brightness", 0.0).clamp(0.0, 3.0),
         f("nightmap_glow", 0.0).clamp(0.0, 4.0),
-        f("brightness", 1.0).clamp(0.0, 1.5),
+        f("brightness", 1.0).clamp(0.0, 2.0),
         f("ui_scale", 1.0).clamp(0.5, 2.0),
         b("ui_scale_window", true),
         f("chat_size", 1.0).clamp(0.5, 3.0),
