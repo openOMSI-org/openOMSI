@@ -295,6 +295,9 @@ fn precip_light(x: vec3<f32>, to_eye: vec3<f32>, snow: bool) -> vec3<f32> {
                     break;
                 }
                 let l = lights[li];
+                if (l.color.w == 0.0) {
+                    continue;
+                }
                 let dl = l.pos.xyz - x;
                 let dist2 = dot(dl, dl);
                 let range = l.extra.w;
@@ -322,8 +325,17 @@ fn precip_light(x: vec3<f32>, to_eye: vec3<f32>, snow: bool) -> vec3<f32> {
                 // it put the forward peak behind the drop, and the drops in a bus's own
                 // beams, seen from behind the lamps, shone a hundred times too bright as
                 // white streaks down the road ahead)
+                if (k <= 0.0) {
+                    continue;
+                }
                 let c = dot(-ld, to_eye);
-                let lobe = select(fog_phase(c), 0.7 * hg_phase(c, 0.3) + 0.3 / (4.0 * PI), snow) * 4.0 * PI;
+                var phase = 0.0;
+                if (snow) {
+                    phase = 0.7 * hg_phase(c, 0.3) + 0.3 / (4.0 * PI);
+                } else {
+                    phase = fog_phase(c);
+                }
+                let lobe = phase * 4.0 * PI;
                 e = e + l.color.rgb * l.color.w * enh.lights.y * k * lobe;
             }
         }

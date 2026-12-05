@@ -326,9 +326,14 @@ fn rain_drop(vid: u32, k: u32) -> RainOutE {
     let blur = sqrt(d * d + 0.0015 * 0.0015);
     let w = blur * px_per_m;
     let spread = clamp(6.0 * max(w, 1.0) / max(len, 1.0), 0.1, 1.0);
-    let cover = min(w, 1.0) * (d / blur) * spread * fade * near * rp.view.z * clamp(sqrt(d / 0.002), 0.5, 1.4);
-    let hw = max(0.5 * w, 0.4);
-    let pad = hw + 1.5;
+    // Short projected streaks must fade instead of accumulating as bright, round flakes.
+    let hw = clamp(0.5 * w, 0.35, 1.25);
+    let streak_share = min(1.0, len / max(2.0 * hw, 1.0));
+    let cover = min(w, 1.0) * (d / blur) * spread * fade * near * rp.view.z * clamp(sqrt(d / 0.002), 0.5, 1.4) * streak_share;
+    if (cover < 0.002) {
+        return out;
+    }
+    let pad = hw + 1.0;
     let clip = mix(ct, ch, c.y);
     let off = across * c.x * pad + dir * (c.y * 2.0 - 1.0) * pad;
     out.clip = vec4<f32>(clip.xy + off / half_px * clip.w, clip.zw);
@@ -411,7 +416,7 @@ fn drop_alpha(in: RainOutE) -> f32 {
     let hw = in.shape.x;
     let len = in.shape.y;
     // across: a soft line, as a lens draws a thin one - at least a pixel's blur
-    let s = max(hw * 0.85, 0.6);
+    let s = max(hw * 0.85, 0.45);
     let across = exp(-0.5 * in.uv.x * in.uv.x / (s * s));
     // along: the drop's way, its ends rounded as wide as the drop
     let e = hw + 0.7;
