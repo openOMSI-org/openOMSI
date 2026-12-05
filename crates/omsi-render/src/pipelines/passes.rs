@@ -42,13 +42,16 @@ pub(crate) struct Passes {
 /// Decide before making shader modules and cloud/probe resources, not only before the
 /// draw pipelines: WGSL validation still processes unused entry points, and the probe's
 /// unused pipelines would invoke the native shader compiler.
-pub(crate) fn leave_out_enhanced(options: &RenderOptions, adapter_name: &str) -> bool {
-    options.preview_only
-        || sixteen_texture_units()
-        || (options.no_enhanced
-            && (cfg!(target_os = "android")
-                || adapter_name.to_ascii_lowercase().contains("opengl")
-                || gl_backend()))
+pub(crate) fn leave_out_enhanced(options: &RenderOptions, _adapter_name: &str) -> bool {
+    options.preview_only || sixteen_texture_units() || options.no_enhanced
+}
+
+pub(crate) fn reflections_wanted(options: &RenderOptions) -> bool {
+    !options.preview_only
+        && options.reflections
+        && options.puddle_reflections
+        && !gl_backend()
+        && !sixteen_texture_units()
 }
 
 type Made = Option<wgpu::RenderPipeline>;
@@ -77,10 +80,16 @@ fn take_scene(made: &mut impl Iterator<Item = Made>, plain: bool) -> Vec<wgpu::R
         .collect()
 }
 
-fn take(made: &mut impl Iterator<Item = Made>, plain: bool) -> PassPipelines {
+fn take(made: &mut impl Iterator<Item = Made>, plain: bool, msaa: u32) -> PassPipelines {
+    let pipelines = take_scene(made, plain);
+    let rain_pipelines = if msaa == 1 {
+        pipelines.clone()
+    } else {
+        take_scene(made, plain)
+    };
     PassPipelines {
-        pipelines: take_scene(made, plain),
-        rain_pipelines: take_scene(made, plain),
+        pipelines,
+        rain_pipelines,
         corona_pipeline: one(made),
         smoke_pipeline: one(made),
         snow_pipeline: made.next().flatten(),
@@ -104,7 +113,10 @@ impl PassKit<'_> {
         jobs: &mut Vec<Job<'s, Made>>,
     ) {
         let device = self.device;
-        for samples in [self.msaa, 1] {
+        for samples in [self.msaa, 1]
+            .into_iter()
+            .take(if self.msaa == 1 { 1 } else { 2 })
+        {
             for i in (0..SceneBase::PIPELINES)
                 .filter(|&i| SceneBase::compiled_at(i, plain_variants(fs.plain())))
             {
@@ -176,17 +188,22 @@ impl PassKit<'_> {
             false,
             &mut jobs,
         );
-        take(&mut compile_all(self.device, jobs).into_iter(), false)
+        take(
+            &mut compile_all(self.device, jobs).into_iter(),
+            false,
+            self.msaa,
+        )
     }
 
     pub(crate) fn build(
         &self,
         format: wgpu::TextureFormat,
         hdr_format: wgpu::TextureFormat,
-        leave_out_enhanced: bool,
+        options: &RenderOptions,
     ) -> Passes {
+        let leave_out_enhanced = leave_out_enhanced(options, "");
         let enhanced = !leave_out_enhanced;
-        let reflections = enhanced && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
+        let reflections = reflections_wanted(options);
         let mut jobs: Vec<Job<Made>> = Vec::new();
         self.pass(
             format,
@@ -241,11 +258,11 @@ impl PassKit<'_> {
             );
         }
         let mut made = compile_all(self.device, jobs).into_iter();
-        let pass = take(&mut made, true);
+        let pass = take(&mut made, true, self.msaa);
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = enhanced.then(|| take(&mut made, false));
+        let hdr_pass = enhanced.then(|| take(&mut made, false, self.msaa));
         let hdr_eye_pass = None;
-        let reflection_pass = reflections.then(|| take(&mut made, true));
+        let reflection_pass = reflections.then(|| take(&mut made, true, self.msaa));
         Passes {
             pass,
             hdr_pass,

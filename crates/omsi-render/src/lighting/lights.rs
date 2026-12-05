@@ -794,7 +794,15 @@ impl Renderer {
             grid[base..base + n].sort_by_key(|&g| g >= road_light_end);
         }
         let tiles = if lamp_shadows && enhanced {
-            wants.tiles(scene, eye, own, &mut gpu_lights)
+            wants.tiles(
+                scene,
+                eye,
+                own,
+                &mut gpu_lights,
+                self.gpu_timers[1]
+                    .as_ref()
+                    .map_or(4, |t| t.shadow_budget.level()),
+            )
         } else {
             Vec::new()
         };
@@ -1249,9 +1257,7 @@ pub(crate) struct LightRes {
     pub(crate) glare_sight_none: wgpu::BindGroup,
     /// Enhanced: the lamps' light the fog scatters, added over the drawn picture (none on
     /// OpenGL and without storage buffers), its bind group layout and parameters.
-    pub(crate) fog_lamps_pipeline: Option<[wgpu::RenderPipeline; 2]>,
-    pub(crate) fog_lamps_layout: wgpu::BindGroupLayout,
-    pub(crate) fog_lamps_buf: wgpu::Buffer,
+    pub(crate) fog_lamps: Option<crate::pipelines::ssao::FogLamps>,
     /// Enhanced: the volumetric fog (`vol_fog`; none where its pipelines cannot be made).
     pub(crate) vol_fog: Option<crate::vol_fog::VolFog>,
     /// The tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and

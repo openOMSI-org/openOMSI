@@ -324,7 +324,7 @@ impl Renderer {
         let ao_on = with_overlays
             && self.rt.is_none()
             && self.options.ssao
-            && self.ssao_pipeline.is_some()
+            && self.plain_ssao_pipeline.is_some()
             && !env.no_ao;
         // the enhanced path's shading is costly: the depth prepass keeps it to the visible
         // surface (without multisampling, see `share_depth`)

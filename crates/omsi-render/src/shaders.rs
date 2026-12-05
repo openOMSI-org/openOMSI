@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (160671, 17269028410522980717)
+            (161189, 9160278385659123063)
         );
     }
 
@@ -404,6 +404,7 @@ mod tests {
     /// And no road dirt deep inside the body on what does not face out of it (#4536).
     /// And the RICH override: a material without PBR data or glass takes the plain shading.
     /// And the DIRT override: the plain shading leaves out the road dirt off a vehicle part.
+    /// And classic puddle captures leave Enhanced-only textures out.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -415,7 +416,7 @@ mod tests {
         assert_eq!((scene.len(), fnv1a(&scene)), (183059, 2562665972409684204));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (160445, 5481619398576432445)
+            (161189, 9160278385659123063)
         );
     }
 }

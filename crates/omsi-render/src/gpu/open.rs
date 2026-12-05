@@ -525,7 +525,7 @@ fn device_features(
     } else {
         wgpu::Features::empty()
     };
-    if omsi_cfg::flags::OMSI_GPU_TIMERS.is_set() {
+    if omsi_cfg::flags::OMSI_GPU_TIMERS.is_set() || !options.no_enhanced {
         required_features |= adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
     }
     // (FSR 3 on Vulkan picks its 16 bit shaders by what the card has, not what the device enabled)
@@ -920,12 +920,12 @@ impl Renderer {
         };
         let eye_pipeline_kit =
             (!leave_out_enhanced && options.ray_tracing).then(|| passes::EyePipelineKit::new(&kit));
-        let passes = kit.build(format, hdr_format, leave_out_enhanced);
+        let passes = kit.build(format, hdr_format, &options);
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
         let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
-        let ssao = ssao::ssao(&device, gl);
-        let fog_lamps = ssao::fog_lamps(&device, &scene.camera_layout, hdr_format, gl);
+        let ssao = ssao::ssao(&device, !gl && options.ssao, !leave_out_enhanced);
+        let fog_lamps = ssao::fog_lamps(&device, &scene, hdr_format, gl || leave_out_enhanced);
         let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced);
         // (the prepass with motion vectors: only when temporal upscaling is asked for)
         let temporal_pipes =
@@ -953,19 +953,21 @@ impl Renderer {
             fsr1: (options.fsr1 || crate::fsr1_enabled()) && upscale.fsr.is_some(),
             ..options
         };
-        let gpu_timers = std::array::from_fn(|_| GpuTimers::new(&device));
+        let gpu_timers = GpuTimers::for_views(&device, !leave_out_enhanced);
         // GLES cannot reliably read the depth buffer (the same limitation as SSAO).
-        let puddles = (!gl && !passes.leave_out_enhanced).then(|| {
+        let puddles = passes::reflections_wanted(&options).then(|| {
             puddles::Pipelines::new(
                 &device,
                 &scene.shader,
                 &scene.camera_layout,
                 &scene.material_layout,
+                !leave_out_enhanced,
             )
         });
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
         let cookie_atlas = cookies::CookieAtlas::new();
         Renderer {
+            mirror_visibility: mirror_occlusion::Visibility::new(&scene),
             targets: Targets {
                 scale_targets: HashMap::new(),
                 triple_targets: None,
@@ -1023,9 +1025,7 @@ impl Renderer {
                 snow_track: std::cell::RefCell::new(scene.snow_track),
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
-                fog_lamps_pipeline: fog_lamps.pipeline,
-                fog_lamps_layout: fog_lamps.layout,
-                fog_lamps_buf: fog_lamps.buf,
+                fog_lamps,
                 vol_fog: (!leave_out_enhanced)
                     .then(|| {
                         crate::vol_fog::VolFog::new(

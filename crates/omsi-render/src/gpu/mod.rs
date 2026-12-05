@@ -739,3 +739,6 @@ pub(crate) struct GpuErrors {
     /// The frames refused in a row (kept through a rebuild, see `Renderer::rebuild_in_place`).
     pub(crate) rejected: std::cell::Cell<crate::pipelines::errors::RejectedRun>,
 }
+
+mod shadow_budget;
+pub(crate) use shadow_budget::ShadowBudget;

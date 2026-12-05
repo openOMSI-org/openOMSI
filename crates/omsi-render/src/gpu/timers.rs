@@ -28,6 +28,7 @@ pub(crate) struct GpuTimers {
     /// The frame's passes are timed, their stamps not yet resolved (see `collect_gpu_timers`).
     pub(crate) unresolved: bool,
     pub(crate) waiting: bool,
+    pub(crate) shadow_budget: ShadowBudget,
     pub(crate) ready: Arc<std::sync::atomic::AtomicBool>,
     /// The readback's mapping failed: the timers start over rather than wait for it forever.
     pub(crate) failed: Arc<std::sync::atomic::AtomicBool>,
@@ -39,8 +40,12 @@ pub(crate) struct GpuTimers {
 pub(crate) const GPU_TIMER_PASSES: u32 = 16;
 
 impl GpuTimers {
-    pub(crate) fn new(device: &wgpu::Device) -> Option<GpuTimers> {
-        if !omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
+    pub(crate) fn for_views(device: &wgpu::Device, adaptive: bool) -> [Option<Self>; 4] {
+        std::array::from_fn(|i| Self::new(device, adaptive && i == 1))
+    }
+
+    pub(crate) fn new(device: &wgpu::Device, adaptive: bool) -> Option<GpuTimers> {
+        if (!adaptive && !omsi_cfg::flags::OMSI_GPU_TIMERS.is_set())
             || !device.features().contains(wgpu::Features::TIMESTAMP_QUERY)
         {
             return None;
@@ -71,6 +76,7 @@ impl GpuTimers {
             pending: Vec::new(),
             unresolved: false,
             waiting: false,
+            shadow_budget: ShadowBudget::default(),
             ready: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             failed: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             totals: Default::default(),
@@ -225,6 +231,7 @@ impl GpuTimers {
             return;
         }
         let n = t.pending.len() * 2;
+        let mut shadow_ms = None;
         {
             let view = t.read.slice(0..n as u64 * 8).get_mapped_range();
             let stamps: &[u64] = bytemuck::cast_slice(&view[..n * 8]);
@@ -261,6 +268,15 @@ impl GpuTimers {
                     e.1 += 1;
                 }
             }
+            // Measure the lamp pass itself, excluding solar shadows and queue gaps.
+            if all.is_some() {
+                shadow_ms = if let Some(k) = t.pending.iter().position(|l| *l == "lamp shadows") {
+                    let (a, b) = (stamps[k * 2], stamps[k * 2 + 1]);
+                    (a > 0 && b >= a).then(|| (b - a) as f64 * period * 1e-6)
+                } else {
+                    Some(0.0)
+                };
+            }
             if let Some(ticks) = all {
                 let e = t.totals.entry("(all passes)").or_default();
                 e.0 += ticks as f64 * period * 1e-9;
@@ -268,6 +284,9 @@ impl GpuTimers {
             }
         }
         t.read.unmap();
+        if let Some(ms) = shadow_ms {
+            t.shadow_budget.sample(ms);
+        }
         t.waiting = false;
     }
 }

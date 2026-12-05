@@ -262,6 +262,12 @@ pub fn adjusted(c: &omsi_vehicle::Camera, s: [f32; 3], dfov: f32) -> omsi_vehicl
     }
 }
 
+/// A fresh occlusion proof removes only a direct-view root. Forced camera screens
+/// and HUD panels keep updating independently of the mirror glass's visibility.
+pub fn mirror_root_visible(fixed: bool, panel: bool, in_view: bool, hidden: bool) -> bool {
+    fixed || panel || (in_view && !hidden)
+}
+
 #[cfg(test)]
 mod tests {
     use glam::{DVec3, Mat4};
@@ -380,5 +386,31 @@ mod tests {
             vec![3]
         );
         assert!(super::mirror_turn_plan(&[], &[], 0, holds).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod occluded_roots_tests {
+    use super::*;
+    #[test]
+    fn forced_panels_and_fixed_cameras_survive_hidden_glass() {
+        assert!(mirror_root_visible(true, false, false, true));
+        assert!(mirror_root_visible(false, true, false, true));
+        assert!(!mirror_root_visible(false, false, true, true));
+        assert!(mirror_root_visible(false, false, true, false));
+        assert!(!mirror_root_visible(false, false, false, false));
+    }
+    #[test]
+    fn hidden_direct_roots_are_still_drawn_as_dependencies() {
+        let roots: Vec<_> = (0..2)
+            .filter(|&i| mirror_root_visible(false, false, true, i == 1))
+            .collect();
+        let plan = mirror_draw_plan(&roots, &[], 2, |from, to| from == 0 && to == 1);
+        assert_eq!(roots, vec![0]);
+        assert_eq!(plan, vec![1, 0]);
+        assert_eq!(
+            mirror_turn_plan(&roots, &plan, 0, |from, to| from == 0 && to == 1),
+            vec![1, 0]
+        );
     }
 }

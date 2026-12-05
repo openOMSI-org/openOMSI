@@ -8,6 +8,7 @@ impl Renderer {
         static SERIAL: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
         Scene {
             serial: SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
+            visibility_revision: std::sync::atomic::AtomicU64::new(0),
             meshes: Vec::new(),
             textures: Vec::new(),
             glass_slot: None,
@@ -435,7 +436,12 @@ impl Renderer {
     /// Show an instance only in the mirrors (see [`Instance::mirror_only`]).
     pub fn set_mirror_only(&self, scene: &mut Scene, instance: usize, on: bool) {
         if let Some(i) = scene.instances.get_mut(instance) {
-            i.mirror_only = on;
+            if i.mirror_only != on {
+                scene
+                    .visibility_revision
+                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                i.mirror_only = on;
+            }
         }
     }
 
@@ -477,6 +483,7 @@ impl Renderer {
 
     /// Restrict an instance to a screen-size range (LOD levels).
     pub fn set_lod_range(&self, scene: &mut Scene, instance: usize, min: f32, max: f32) {
+        scene.invalidate_mirror_visibility();
         scene.instances[instance].lod = (min, max);
     }
 
@@ -496,6 +503,7 @@ impl Renderer {
         detail: f32,
         any_distance: bool,
     ) {
+        scene.invalidate_mirror_visibility();
         let i = &mut scene.instances[instance];
         i.object_radius = radius.max(0.0);
         i.detail = if detail > 0.0 { detail } else { 1.0 };
@@ -505,6 +513,7 @@ impl Renderer {
     /// Draw an instance only while the camera stands in `area` (world x0, y0, x1, y1 on the
     /// ground; None: wherever it is loaded).
     pub fn set_near_only(&self, scene: &mut Scene, instance: usize, area: Option<[f64; 4]>) {
+        scene.invalidate_mirror_visibility();
         scene.instances[instance].near_only = area;
     }
 
