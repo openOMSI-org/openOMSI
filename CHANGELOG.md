@@ -80,6 +80,18 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **A force feedback wheel is no longer stiff after another window was in front, with "Keep
+  driving in the background" on**: while the game's window was away, Windows gave the wheel its
+  own centring spring back, and the game, which keeps the wheel through the absence in that mode,
+  never switched it off again - a Logitech G29 stayed stiff until the game was restarted. When the
+  window comes back to the front the game now takes the wheel again as it does without the
+  setting: centring off, its steering force and shaking started again.
+- **A force feedback wheel is taken again while another window is in front, too, with "Keep
+  driving in the background" on**: Windows gives the wheel its own centring spring back when the
+  game's window loses the front, so the game now takes the wheel again shortly after that (after
+  half a second and after two and a half): centring off, its steering force and shaking started
+  again. A steering force stopped because the wheel had to be taken again after a failed read is
+  started again as well.
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI

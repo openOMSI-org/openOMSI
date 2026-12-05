@@ -901,6 +901,45 @@ impl DirectInput {
         }
     }
 
+    /// A change of window while the devices are kept (background mode: `set_focus` sees no
+    /// change, so nothing is let go or taken again). With another window in front, Windows
+    /// gives a force feedback wheel its own centring spring back, and the effect playing does
+    /// not notice: a G29 stayed stiff until the game was restarted, where in foreground mode
+    /// the return took it again and it was light. Take the force feedback devices again the
+    /// same way: centring off, the steering force started again, the shaking started anew
+    /// with its next amplitude. Asked for shortly after the window leaves the front and when
+    /// it returns; `change` ("lost" or "regained") names which for the log.
+    pub fn take_again(&mut self, change: &str) {
+        if !self.ff || !self.background || !self.focused {
+            return;
+        }
+        let mut taken = 0;
+        let mut reopen = Vec::new();
+        for d in self.devices.iter_mut().filter(|d| d.ff.is_some()) {
+            if !reacquire(&d.dev, true) {
+                log::warn!(
+                    "{}: DirectInput could not take the device again after the window {change} focus; reopening it",
+                    d.name
+                );
+                reopen.push((d.guid, d.name.clone()));
+                continue;
+            }
+            taken += 1;
+            d.ff_error_logged = false;
+            if let Some(e) = d.ff.as_ref() {
+                let _ = unsafe { e.Start(1, 0) };
+            }
+            // (taking the device stopped the shaking: its next amplitude starts it again)
+            d.vib_last = (0, 0);
+        }
+        if taken > 0 {
+            log::info!(
+                "game controllers: window {change} focus; {taken} force feedback device(s) taken again, centring off"
+            );
+        }
+        self.reopen_devices(reopen);
+    }
+
     pub fn set_background(&mut self, on: bool) {
         let on = on || BACKGROUND.get() == Some(&(self.hwnd.0 as isize));
         if self.background == on {
@@ -1353,7 +1392,14 @@ impl DirectInput {
                 d.vib_at = None;
             }
             let s = match result {
-                Ok(state) => state,
+                Ok(state) => {
+                    // (taking the device again after a failed read stopped its steering
+                    // force, which `set_force` only updates: it is started again)
+                    if let (true, Some(e)) = (attempted.get(), d.ff.as_ref()) {
+                        let _ = unsafe { e.Start(1, 0) };
+                    }
+                    state
+                }
                 Err(_) => {
                     // Release immediately, not after the stale-object threshold. No cached
                     // button, hat, axis or effect may remain active during recovery.
