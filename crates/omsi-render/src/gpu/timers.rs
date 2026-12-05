@@ -210,6 +210,9 @@ pub(crate) fn run_parts<T: Send>(
     parts: usize,
     f: impl Fn(usize) -> T + Sync,
 ) -> Vec<T> {
+    if parts <= 1 {
+        return vec![f(0)];
+    }
     let Some(pool) = pool else {
         return std::thread::scope(|s| {
             let f = &f;
@@ -360,29 +363,39 @@ impl Renderer {
     /// Take in the pass times of the last timed frame once its readback has arrived.
     pub(crate) fn collect_gpu_timers(&mut self) {
         let period = self.queue.get_timestamp_period() as f64;
+        let mut encoder = None;
         for t in self.gpu_timers.iter_mut().flatten() {
             t.collect(period);
-            // The last frame's stamps are read in a command buffer of their own, submitted
-            // after that frame's: resolved in the frame's own buffer, the end stamp of its
-            // last pass was often not written yet (Metal) and read as a stale number.
-            if t.unresolved {
-                t.unresolved = false;
-                let n = t.pending.len() as u32 * 2;
-                let mut enc = self
-                    .device
+            if !t.unresolved {
+                continue;
+            }
+            // Keep resolves in a submission after the timed frames (Metal needs this).
+            // All views can share that submission: their buffers and queries are distinct.
+            let enc = encoder.get_or_insert_with(|| {
+                self.device
                     .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                         label: Some("pass timers"),
-                    });
-                enc.resolve_query_set(&t.set, 0..n, &t.resolve, 0);
-                enc.copy_buffer_to_buffer(&t.resolve, 0, &t.read, 0, n as u64 * 8);
-                self.queue.submit([enc.finish()]);
-                let (ready, failed) = (t.ready.clone(), t.failed.clone());
-                t.read.map_async(wgpu::MapMode::Read, .., move |r| {
-                    let flag = if r.is_ok() { &ready } else { &failed };
-                    flag.store(true, std::sync::atomic::Ordering::Relaxed)
-                });
-                t.waiting = true;
+                    })
+            });
+            let n = t.pending.len() as u32 * 2;
+            enc.resolve_query_set(&t.set, 0..n, &t.resolve, 0);
+            enc.copy_buffer_to_buffer(&t.resolve, 0, &t.read, 0, n as u64 * 8);
+        }
+        let Some(encoder) = encoder else {
+            return;
+        };
+        self.queue.submit([encoder.finish()]);
+        for t in self.gpu_timers.iter_mut().flatten() {
+            if !t.unresolved {
+                continue;
             }
+            t.unresolved = false;
+            let (ready, failed) = (t.ready.clone(), t.failed.clone());
+            t.read.map_async(wgpu::MapMode::Read, .., move |r| {
+                let flag = if r.is_ok() { &ready } else { &failed };
+                flag.store(true, std::sync::atomic::Ordering::Relaxed)
+            });
+            t.waiting = true;
         }
     }
 
