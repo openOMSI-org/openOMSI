@@ -167,7 +167,7 @@ fn cell_hash(c: vec2<f32>) -> vec4<f32> {
 // wind. `c`: the corner (0..1 each way); returns the corner's place (render frame) in xyz
 // and its ring's radius in w.
 fn veil_corner(panel: u32, c: vec2<f32>) -> vec4<f32> {
-    var radii = array<f32, 3>(30.0, 48.0, 78.0);
+    var radii = array<f32, 3>(30.0, 60.0, 78.0);
     let ring = min(panel / 12u, 2u);
     let r = radii[ring];
     // (each panel a little wider than its twelfth, so that the chords close the ring; the

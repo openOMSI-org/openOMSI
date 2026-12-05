@@ -259,7 +259,7 @@ fn snow_veil(c: vec2<f32>, panel: u32) -> SnowOutE {
     // (the gusts' sweep at the corners, as the rain's veil has it)
     let g = precip_gust(v.xy + camera.world_origin.xy, sp.wind.w, sp.wind.xy, sp.ext.z);
     out.uv = vec2<f32>(clamp(1.0 + 0.6 * g.y, 0.7, 1.3), 0.0);
-    out.shape = vec4<f32>(pow(sp.fall.x, 1.2) * 0.11 * (0.8 + 0.2 * ring), -1.0, 0.0, 0.0);
+    out.shape = vec4<f32>(pow(sp.fall.x, 1.2) * 0.11 * select(0.8, 1.6, ring > 0.5), -1.0, 0.0, 0.0);
     out.pos = v.xyz;
     out.extra = vec4<f32>(1.0, v.w, ring, 0.0);
     return out;

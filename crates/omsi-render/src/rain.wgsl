@@ -404,7 +404,7 @@ fn rain_veil(vid: u32, panel: u32) -> RainOutE {
     out.uv = vec2<f32>(clamp(1.0 + 0.6 * g.y, 0.7, 1.3), 0.0);
     // (the rain's streaks are seen beyond the drops only in a fair rain, and as a veil in a
     // heavy one; the further rings stand for more rain behind them)
-    out.shape = vec4<f32>(0.0, 0.0, pow(rp.fall.x, 1.5) * 0.085 * (0.8 + 0.2 * ring), 2.0);
+    out.shape = vec4<f32>(0.0, 0.0, pow(rp.fall.x, 1.5) * 0.085 * select(0.8, 1.6, ring > 0.5), 2.0);
     out.pos = v.xyz;
     out.seed = vec4<f32>(0.0, v.w, ring, 0.0);
     return out;
