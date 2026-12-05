@@ -510,12 +510,15 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
 // (1 = 10 000 cd/m², `EmissionLight::scale`).
 fn own_light(buv: vec2<f32>, base: vec3<f32>, slot: f32) -> vec3<f32> {
     var c = vec3<f32>(0.0);
+    let bits = u32(material.emission.w + 0.5);
+    var light_sample = vec3<f32>(0.0);
+    if (material.glow.x > 0.0 || (material.emission.w > 0.5 && (bits & 2u) != 0u)) {
+        light_sample = textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb;
+    }
     if (material.glow.x > 0.0) {
-        let gm = textureSampleBias(t_light, s_diffuse, buv, camera.lod.x);
-        c = base * dot(gm.rgb, vec3<f32>(0.299, 0.587, 0.114)) * material.glow.x / 1.5;
+        c = base * dot(light_sample, vec3<f32>(0.299, 0.587, 0.114)) * material.glow.x / 1.5;
     }
     if (material.emission.w > 0.5) {
-        let bits = u32(material.emission.w + 0.5);
         var col = material.emission.rgb;
         var level = 1.0;
         if ((bits & 8u) != 0u) {
@@ -528,7 +531,7 @@ fn own_light(buv: vec2<f32>, base: vec3<f32>, slot: f32) -> vec3<f32> {
         }
         var map = base;
         if ((bits & 2u) != 0u) {
-            map = textureSampleBias(t_light, s_diffuse, buv, camera.lod.x).rgb;
+            map = light_sample;
         }
         let scale = material.glow.z * select(1.0, 50.0, (bits & 4u) != 0u);
         c = c + col * map * level * scale;
