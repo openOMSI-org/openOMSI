@@ -147,7 +147,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     let drop_duv = mat2x2<f32>(dpdx(duv), dpdy(duv));
     let is_mirror = material.params.y > 0.5 && material.params.y < 0.95;
     var drops = VehicleDrops(vec3<f32>(0.0), vec3<f32>(0.0), 0.0, 0.0);
-    if (!ALPHA_TEST && camera.shadow.w > 0.0 && dist < 30.0 && (is_mirror || in.params2.w < -500.0)) {
+    // (`DIRT` only: compiled into every pipeline, its registers slowed the whole city's shading)
+    if (DIRT && !ALPHA_TEST && camera.shadow.w > 0.0 && dist < 30.0 && (is_mirror || in.params2.w < -500.0)) {
         let dn = safe_normal(in.normal);
         let wet_v = clamp(camera.shadow.w * 1.3, 0.0, 1.0) * weather_outside_n(in.world, dn, false, in.params2.w)
             * (1.0 - clamp(enh.weather.y, 0.0, 1.0));

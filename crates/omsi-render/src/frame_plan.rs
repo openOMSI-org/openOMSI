@@ -385,7 +385,8 @@ pub(crate) fn pipe_kind(pipe: u8) -> u8 {
 }
 
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
-/// one only on a vehicle part while a body is dirty (the shader's own condition, from upload.rs).
+/// one only on a vehicle part while a body is dirty or the roads are wet (the drops on the
+/// bodies; the shader's own condition, from upload.rs).
 pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool {
     !plain || (vehicle_part && dirt_on)
 }
