@@ -613,8 +613,11 @@ impl Renderer {
             // windows showed the sky's colour in its shape, white (Aachen, Grundorf: #2852).
             let late_blend =
                 |p: RenderPhase| matches!(p, RenderPhase::Normal | RenderPhase::AfterNormal);
+            // The combined late-phase visibility list is used only to identify
+            // objects containing the camera. Do not copy every visible mesh.
             let mut late_visible: Vec<(usize, f32, bool)> = Vec::new();
             let mut late_blended: Vec<usize> = Vec::new();
+            let mut blended: Vec<usize> = Vec::new();
             for phase in RenderPhase::DRAW_ORDER {
                 if phase == RenderPhase::Terrain {
                     presurface_batch_end = main_batches.len();
@@ -633,7 +636,7 @@ impl Renderer {
                 }
                 let visible = &by_phase[phase as usize];
                 items.clear();
-                let mut blended: Vec<usize> = Vec::new();
+                blended.clear();
                 opaque_items_parts(
                     pool,
                     scene,
@@ -658,14 +661,22 @@ impl Renderer {
                 }
                 let blends_from = main_batches.len();
                 if late_blend(phase) {
-                    late_visible.extend_from_slice(visible);
+                    if !self.blend_by_origin {
+                        late_visible.extend(visible.iter().copied().filter(|&(i, _, inside)| {
+                            inside && !scene.instances[i].surface
+                        }));
+                    }
                     late_blended.append(&mut blended);
                     continue;
                 }
                 if phase == RenderPhase::AfterVehicles {
-                    late_visible.extend_from_slice(visible);
+                    if !self.blend_by_origin {
+                        late_visible.extend(visible.iter().copied().filter(|&(i, _, inside)| {
+                            inside && !scene.instances[i].surface
+                        }));
+                    }
                     late_blended.append(&mut blended);
-                    blended = std::mem::take(&mut late_blended);
+                    std::mem::swap(&mut blended, &mut late_blended);
                 }
                 let visible = if phase == RenderPhase::AfterVehicles {
                     &late_visible[..]
