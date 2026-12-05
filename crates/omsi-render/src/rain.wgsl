@@ -398,7 +398,10 @@ fn rain_veil(vid: u32, panel: u32) -> RainOutE {
         return out;
     }
     out.clip = camera.view_proj * vec4<f32>(v.xyz, 1.0);
-    out.uv = c;
+    // (the gusts' sweep at the corners, a wave 70 m long laid linearly over a panel: per
+    // fragment it was a fifth of the veil's cost)
+    let g = precip_gust(v.xy + camera.world_origin.xy, rp.wind.w, rp.wind.xy, rp.ext.z);
+    out.uv = vec2<f32>(clamp(1.0 + 0.6 * g.y, 0.7, 1.3), 0.0);
     // (the rain's streaks are seen beyond the drops only in a fair rain, and as a veil in a
     // heavy one; the further rings stand for more rain behind them)
     out.shape = vec4<f32>(0.0, 0.0, pow(rp.fall.x, 1.5) * 0.085 * (0.8 + 0.2 * ring), 2.0);
@@ -463,7 +466,7 @@ fn veil_rain_alpha(in: RainOutE) -> f32 {
     let d = in.pos - camera.cam_pos.xyz;
     let theta = atan2(d.y, d.x);
     let t = rp.wind.w;
-    let tang = vec2<f32>(-sin(theta), cos(theta));
+    let tang = vec2<f32>(-d.y, d.x) / max(length(d.xy), 1e-3);
     let fall = 7.0;
     // (the wind slants the streaks: so many metres sideways for each metre of fall)
     let slant = dot(rp.wind.xy, tang) / fall;
@@ -489,8 +492,7 @@ fn veil_rain_alpha(in: RainOutE) -> f32 {
     }
     // the gusts sweep through it as a little denser sheets (at the full swing of 0.3 to 1.9 they
     // stood in the sky as broad pale bands, sliding across it)
-    let g = precip_gust(in.pos.xy + camera.world_origin.xy, t, rp.wind.xy, rp.ext.z);
-    let sweep = clamp(1.0 + 0.6 * g.y, 0.7, 1.3);
+    let sweep = in.uv.x;
     // (thinned out towards the ground, where the panel meets it in a line, and above the
     // horizon: the veil is the far rain seen edgewise along the ground - looked up at, its
     // panels and their tops stood round the eye as a ring of grey sheets in the sky; what the

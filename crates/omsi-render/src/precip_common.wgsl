@@ -152,7 +152,12 @@ fn precip_sun(p: vec3<f32>) -> f32 {
 fn cell_hash(c: vec2<f32>) -> vec4<f32> {
     let w = c - 4096.0 * floor(c / 4096.0);
     let i = vec2<u32>(w);
-    return hash4(i.x * 4099u + i.y * 7919u + 17u);
+    // (one PCG round split into four bytes: the veils run this twice a fragment, and
+    // `hash4`'s three rounds were a good part of their cost)
+    let x = (i.x * 4099u + i.y * 7919u + 17u) * 747796405u + 2891336453u;
+    let s = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
+    let h = (s >> 22u) ^ s;
+    return (vec4<f32>((vec4<u32>(h) >> vec4<u32>(0u, 8u, 16u, 24u)) & vec4<u32>(255u)) + vec4<f32>(0.5)) / 256.0;
 }
 
 // The panels of a far veil of rain or snow (Enhanced): rings of upright panels round the
