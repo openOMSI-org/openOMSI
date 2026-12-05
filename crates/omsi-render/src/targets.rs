@@ -431,6 +431,24 @@ impl Renderer {
         self.evict_targets_unused_for(std::time::Duration::from_secs(1));
     }
 
+    /// Reclaim stale size-keyed allocations before shrinking scene textures under pressure.
+    pub fn trim_targets_for_budget(&mut self, scene: &Scene, limit: u64) {
+        use std::time::Duration;
+        if self.targets.evicted_at.elapsed() < Duration::from_secs(1)
+            || !self
+                .targets
+                .target_use
+                .values()
+                .any(|t| t.elapsed() >= Duration::from_secs(1))
+        {
+            return;
+        }
+        let memory = self.gpu_memory(scene);
+        let cap = memory.cap(limit);
+        let pressure = cap > 0 && memory.total() >= cap.saturating_sub(128 << 20);
+        self.evict_targets_unused_for(Duration::from_secs(if pressure { 1 } else { 5 }));
+    }
+
     fn evict_targets_unused_for(&mut self, stale: std::time::Duration) {
         const KEEP: usize = 10;
         let now = std::time::Instant::now();

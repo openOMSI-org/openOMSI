@@ -1475,7 +1475,7 @@ pub(crate) fn streaming(cx: StreamingCx) {
     let (Some(streamer), Some(w), Some(r), Some(scene)) = (
         cx.gfx.gfx.streamer.as_mut(),
         cx.world.world.as_ref(),
-        cx.gfx.renderer.as_ref(),
+        cx.gfx.renderer.as_mut(),
         cx.gfx.scene.as_mut(),
     ) else {
         return;
@@ -1487,6 +1487,7 @@ pub(crate) fn streaming(cx: StreamingCx) {
         scene,
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
+    r.trim_targets_for_budget(scene, video_memory_limit(&cx.common.settings));
     w.update_texture_budget(r, scene, &centers, false);
     if centers.is_empty() {
         return;
