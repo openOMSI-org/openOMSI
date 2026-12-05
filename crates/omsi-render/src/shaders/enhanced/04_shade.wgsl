@@ -72,7 +72,10 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     // The terrain's bump is generated from this sample before the detail multiply; reusing it
     // keeps the option to two extra diffuse reads instead of three.
-    let base_relief = relief_luma(tex.rgb);
+    var base_relief = 0.0;
+    if (terrain && camera.ground.x > 0.5 && !from_ground && !TERRAIN_PAINT && material.bump.y < 0.5 && pbr_normal_flag() <= 0.5) {
+        base_relief = relief_luma(tex.rgb);
+    }
     let diffuse_a = tex.a;
     if (terrain && !from_ground && material.extra.y > 0.0) {
         let det = textureSampleBias(t_light, s_diffuse, in.uv * material.extra.y, camera.lod.x);
