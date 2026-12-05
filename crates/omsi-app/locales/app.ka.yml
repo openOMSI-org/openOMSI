@@ -4613,6 +4613,8 @@
 "Not set": "არ არის დაყენებული"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
+"AI horn patience": "AI საყვირის მოთმინება"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "რამდენ ხანს იცდიან AI მძღოლები წინ გაჩერებული მანქანისთვის სიგნალის მიცემამდე და შემდეგ სიგნალებს შორის; 100% საწყისი დროა"
 "No starred map": "რჩეული რუკები არ არის"
 "Star a map to find it here.": "მონიშნეთ რუკა ვარსკვლავით, რომ აქ იპოვოთ."
 "16:9 HUD safe area": "16:9 HUD უსაფრთხო ზონა"

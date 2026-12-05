@@ -3826,6 +3826,8 @@
 "Not set": "Niet ingesteld"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
+"AI horn patience": "Toetergeduld van AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Hoe lang AI-bestuurders wachten voordat ze toeteren naar een stilstaand voertuig voor hen, en tussen latere signalen; 100% is de oorspronkelijke timing"
 "No starred map": "Geen favoriete kaart"
 "Star a map to find it here.": "Geef een kaart een ster om hem hier te vinden."
 "16:9 HUD safe area": "16:9-HUD-veiligheidsgebied"

@@ -3162,6 +3162,8 @@
 "Not set": "Tidak diatur"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
+"AI horn patience": "Kesabaran klakson AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Berapa lama pengemudi AI menunggu sebelum membunyikan klakson ke kendaraan yang berhenti di depannya, dan jeda antar klakson berikutnya; 100% adalah waktu asli"
 "No starred map": "Tidak ada peta berbintang"
 "Star a map to find it here.": "Beri bintang pada peta untuk menemukannya di sini."
 "16:9 HUD safe area": "Area aman HUD 16:9"

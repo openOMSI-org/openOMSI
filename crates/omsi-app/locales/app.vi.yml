@@ -3162,6 +3162,8 @@
 "Not set": "Chưa đặt"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
+"AI horn patience": "Độ kiên nhẫn bấm còi AI"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Thời gian tài xế AI chờ trước khi bấm còi xe đứng trước họ và giữa các lần bấm sau; 100% là thời gian gốc"
 "No starred map": "Không có bản đồ gắn sao"
 "Star a map to find it here.": "Gắn sao cho bản đồ để tìm thấy ở đây."
 "16:9 HUD safe area": "Vùng an toàn HUD 16:9"
