@@ -138,7 +138,7 @@ impl GlareSight {
             if room < rows {
                 return;
             }
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
+            let texture = device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("glare sight"),
                 size: wgpu::Extent3d {
                     width: GLARE_SIGHT_ROW,

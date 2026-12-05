@@ -116,7 +116,7 @@ is shown; anything else reads *Custom*.
 | Preset | Mode | Main changes |
 | --- | --- | --- |
 | **Low** | Vanilla | no MSAA, 75 % render scale, 512 shadows, sun shadows off, 128 mirrors (economical), 300 m view, few small objects, low rain, no puddles |
-| **Medium** | Vanilla+ | the defaults: 4x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
+| **Medium** | Vanilla+ | the defaults: 2x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
 | **High** | Enhanced | 2x MSAA, street lamps and vehicles cast shadows, low puddles |
 | **Extra** | Enhanced | 4x MSAA, 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
 | **Max** | Enhanced | 16x anisotropic, 4096 shadows, every light casts shadows, mirrors as the picture, 2000 m view and 1500 m objects, street light On |
