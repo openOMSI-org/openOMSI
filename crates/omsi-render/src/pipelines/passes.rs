@@ -91,7 +91,10 @@ fn take(made: &mut impl Iterator<Item = Made>, plain: bool) -> PassPipelines {
 
 impl PassShaders<'_> {
     fn plain(&self) -> bool {
-        matches!(self.scene, "fs_main" | "fs_vanilla_reflections")
+        matches!(
+            self.scene,
+            "fs_main" | "fs_vanilla_reflections" | "fs_enhanced" | "fs_enhanced_color"
+        )
     }
 }
 
@@ -176,7 +179,7 @@ impl PassKit<'_> {
             false,
             &mut jobs,
         );
-        take(&mut compile_all(self.device, jobs).into_iter(), false)
+        take(&mut compile_all(self.device, jobs).into_iter(), true)
     }
 
     pub(crate) fn build(
@@ -243,7 +246,7 @@ impl PassKit<'_> {
         let mut made = compile_all(self.device, jobs).into_iter();
         let pass = take(&mut made, true);
         let sky_mirror_pipeline = enhanced.then(|| one(&mut made));
-        let hdr_pass = enhanced.then(|| take(&mut made, false));
+        let hdr_pass = enhanced.then(|| take(&mut made, true));
         let hdr_eye_pass = None;
         let reflection_pass = reflections.then(|| take(&mut made, true));
         Passes {

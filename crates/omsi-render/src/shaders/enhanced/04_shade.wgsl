@@ -15,7 +15,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         duv = in.uv * material.extra.z;
     }
     // a height map (in the PBR set's ORM alpha, `foo_height`): parallax occlusion mapping
-    if (material.pbr.x > 3.5 && !terrain) {
+    if (RICH && material.pbr.x > 3.5 && !terrain) {
         duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
     }
     // (without the [texcoordtransX/Y] offset: the transmap, night map and light map stay
@@ -166,7 +166,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
                 let bent = textureSampleGrad(t_diffuse, s_diffuse, mirror_bend(duv, drop_duv, drop_dw, drops), drop_duv[0], drop_duv[1]).rgb * material.color.rgb;
                 t = mix(t, bent * (1.0 - 0.45 * drops.rim), drops.cover);
             }
-            if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+            if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
                 dirt_wet = 0.0;
                 let _dirt = road_dirt(in.world, safe_normal(in.normal), false);
                 if (dirt_wet > 0.0) {
@@ -286,7 +286,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     var ambient_albedo = select(tex.rgb * material.ambient.rgb, albedo, material.ambient.w < -0.5 || from_ground);
     // [matl_basecolor] (openOMSI, `PbrFactors`): the texture's colour times the factor, as
     // glTF's base colour factor - the whole colour of a slot without a texture
-    if (pbr_set(1u) && !from_ground) {
+    if (RICH && pbr_set(1u) && !from_ground) {
         albedo = albedo * material.base_color.rgb;
         ambient_albedo = ambient_albedo * material.base_color.rgb;
     }
@@ -395,7 +395,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // `foo_orm`: see omsi_texture::pbr): the normal map bends the normal, the packed map
     // gives the occlusion, roughness and metalness in place of the guesses above
     var pbr_ao = 1.0;
-    if (pbr_normal_flag() > 0.5 && (!terrain || (camera.ground.x > 0.5 && !from_ground))) {
+    if (RICH && pbr_normal_flag() > 0.5 && (!terrain || (camera.ground.x > 0.5 && !from_ground))) {
         var tn = textureSampleBias(t_pbr_normal, s_diffuse, duv, camera.lod.x).xyz * 2.0 - vec3<f32>(1.0);
         // (an OpenGL-style map, green up: `_gl` in its name)
         if (pbr_normal_flag() > 1.5) {
@@ -417,7 +417,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let hy = relief_luma(textureSampleBias(t_diffuse, s_diffuse, duv + vec2<f32>(0.0, texel.y), camera.lod.x).rgb);
         n = image_normal(n, in.world, duv, h, hx, hy, 2.5);
     }
-    if (material.pbr.y + material.pbr.z + material.pbr.w > 0.5 && !terrain) {
+    if (RICH && material.pbr.y + material.pbr.z + material.pbr.w > 0.5 && !terrain) {
         let orm = textureSampleBias(t_pbr_orm, s_diffuse, duv, camera.lod.x).rgb;
         if (material.pbr.y > 0.5) {
             pbr_ao = orm.r;
@@ -433,7 +433,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // The PBR factors (openOMSI `[matl_metallic]`, `[matl_roughness]`,
     // `[matl_occlusion_strength]`; `PbrFactors`), as glTF takes them: with a map the map
     // times the factor, without one the factor itself, in place of the guesses above.
-    if (material.base_color.w > 1.5 && !terrain) {
+    if (RICH && material.base_color.w > 1.5 && !terrain) {
         if (pbr_set(16u)) {
             pbr_ao = mix(1.0, pbr_ao, material.pbr_factor.w);
         }
@@ -576,7 +576,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // the road dirt on a vehicle's outside (#1386, `road_dirt`): over the paint and the glass,
     // matt where dry, glossy while wet; a pane dirtied loses its view through it
     // (not on a slot marked `[matl_nodirt]`: material.params2.w's bit 32)
-    if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
+    if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {
         dirt_wet = 0.0;
         let dirt = road_dirt(in.world, n, glass);
         if (dirt.a > 0.0) {
@@ -797,7 +797,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // A wet road, a wet pavement is no mirror: a soft, dim sheen of what stands round it, a
     // puddle a blurred picture of it (panes, envmapped paint and still water keep their own
     // smoothness). Its reflection is taken this rough, at this share.
-    let wet_only = !(reflective_env || glass || is_water || (pbr_reflective() && !terrain));
+    let wet_only = !(reflective_env || glass || is_water || (RICH && pbr_reflective() && !terrain));
     let refl_rough = select(rough, max(rough, mix(0.2, 0.16, puddle)), wet_only);
     let wet_share = select(1.0, mix(0.6, 0.7, puddle), wet_only);
     let lod = refl_rough * (enh.lights.x - 1.0);
@@ -879,7 +879,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     // what the SSAO darkens, it also keeps reflections out of
     let spec_occ = clamp(pow(nv + ao, exp2(-16.0 * rough - 1.0)) - 1.0 + ao, 0.0, 1.0);
     // (a PBR set's roughness or metalness map says how it reflects: the probe, as for an envmap)
-    let pbr_reflects = pbr_reflective() && !terrain;
+    let pbr_reflects = RICH && pbr_reflective() && !terrain;
     // (a wet road mirrors the sky probe as well; and what reflects nothing keeps the light
     // the Fresnel term took off its ambient above - at a grazing angle that term is near 1,
     // and the far road and ground went dark with no reflection in its place, #374)
