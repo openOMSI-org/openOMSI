@@ -104,3 +104,13 @@ Every effective override value is preserved and checked against the shader decla
 Other backends retain their existing overrides. The ANGLE startup regression records
 initialization duration and repeats the full normal set in a fresh process after saving
 the program-binary cache. No fixed time improvement is claimed before those results.
+
+### FXC isolated compiler result (16b56a3)
+
+All five standalone probes passed with `RICH=0`, including the unmodified dirt
+helper (about three seconds). The production renderer still overflows when
+compiling the next `RICH=true, DIRT=true` material set. This rules out claiming
+the mask traversal alone as the confirmed cause. The next probes keep the
+production RICH default and compare dirt disabled, unmodified, stubbed and two
+equivalent loop rewrites, each in an independent process. No production effects
+are disabled by these probes.

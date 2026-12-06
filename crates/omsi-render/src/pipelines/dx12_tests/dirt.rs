@@ -5,11 +5,13 @@ use super::*;
 #[ignore = "requires Windows DX12 WARP and optimized FXC"]
 fn fxc_dirt_control_flow_probe() {
     let case = std::env::var("FXC_DIRT_CASE").expect("FXC dirt probe case");
+    let rich = case.ends_with("-rich");
+    let operation = case.strip_suffix("-rich").unwrap_or(&case);
     let mut source = shaders::scene_shader_dx12(ArrayPath::Storage).replace("\r\n", "\n");
     let start = source.find("fn road_dirt_of(").expect("road dirt helper");
     let end = start + source[start..].find("\n}").expect("road dirt body") + 2;
     let original = &source[start..end];
-    let body = match case.as_str() {
+    let body = match operation {
         "without-dirt" | "full" => original.to_string(),
         "stub" => {
             let signature = original.split_once('{').unwrap().0;
@@ -21,7 +23,7 @@ fn fxc_dirt_control_flow_probe() {
                 "if (i >= count) {\n            break;",
             );
             assert_ne!(body, original, "ascending mask exit");
-            if case == "bounded" {
+            if operation == "bounded" {
                 body = body.replacen(
                     "    loop {",
                     "    for (var visited = 0; visited < count; visited = visited + 1) {",
@@ -59,16 +61,18 @@ fn fxc_dirt_control_flow_probe() {
         ("ALPHA_TEST", 0.0),
         ("ALPHA_TO_COVERAGE", 0.0),
         ("TERRAIN_PAINT", 0.0),
-        ("RICH", 0.0),
         ("OPAQUE_SCENE", 1.0),
     ];
-    if case == "without-dirt" {
+    if !rich {
+        constants.push(("RICH", 0.0));
+    }
+    if operation == "without-dirt" {
         constants.push(("DIRT", 0.0));
     }
     let started = std::time::Instant::now();
     eprintln!(
         "FXC dirt probe {case}: compiling fs_main, DIRT={}",
-        case != "without-dirt"
+        operation != "without-dirt"
     );
     let _pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("FXC classic dirt probe"),

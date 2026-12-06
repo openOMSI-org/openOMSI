@@ -14,7 +14,7 @@ command = ["cargo", "test", "--locked", "--lib", "-p", "omsi-render",
            "fxc_dirt_control_flow_probe", "--", "--ignored", "--nocapture", "--test-threads=1"]
 subprocess.run(command[:7] + ["--no-run"], cwd=repo, check=True)
 results = []
-for case in ["without-dirt", "full", "stub", "break", "bounded"]:
+for case in ["without-dirt-rich", "full-rich", "stub-rich", "break-rich", "bounded-rich"]:
     env = dict(os.environ, FXC_DIRT_CASE=case, RUST_MIN_STACK=str(32 << 20))
     env.pop("OMSI_SHADER_HOT", None)
     print(f"FXC dirt control flow: {case}", flush=True)
@@ -38,5 +38,5 @@ for case in ["without-dirt", "full", "stub", "break", "bounded"]:
     print(log_path.read_text(encoding="utf-8", errors="replace")[-2500:], flush=True)
 # Broken-original and candidate rewrites are diagnostic. Both controls must compile;
 # the production renderer's separate FXC pixel test remains a hard CI gate.
-if any(r["exit_code"] != 0 for r in results if r["case"] in {"without-dirt", "stub"}):
+if any(r["exit_code"] != 0 for r in results if r["case"] in {"without-dirt-rich", "stub-rich"}):
     sys.exit("FXC dirt isolation controls failed")

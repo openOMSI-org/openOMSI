@@ -16,7 +16,10 @@ fn compact_gl_overrides_keep_shader_declared_values() {
         let mut compact = original.clone();
         compact_gl_constants(&mut compact);
         for (name, expected) in original {
-            let value = compact.iter().find(|(key, _)| *key == name).map(|(_, v)| *v);
+            let value = compact
+                .iter()
+                .find(|(key, _)| *key == name)
+                .map(|(_, v)| *v);
             let actual = value.unwrap_or_else(|| {
                 let variable = module
                     .overrides
