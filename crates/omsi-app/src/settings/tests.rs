@@ -1287,6 +1287,7 @@ fn mouse_hold_is_read_and_written_back() {
         );
     }
     assert!(!Settings::from_text("mouse_hold=off\n").mouse_hold);
+}
 
 /// The MileZero volume starts at 80 % and is read within 0..1 (#milezero volume slider).
 #[test]
