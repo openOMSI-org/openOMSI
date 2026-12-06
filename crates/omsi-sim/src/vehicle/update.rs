@@ -257,6 +257,14 @@ impl VehicleInstance {
     pub fn update(&mut self, dt: f32) {
         self.host.clock.advance(dt);
         self.step_physics(dt);
+        let rot = self.body_rotation();
+        let (yaw, pitch, roll) = glam::Quat::from_mat4(&rot).to_euler(glam::EulerRot::ZXY);
+        self.host.vehicle_angles = [roll, pitch, yaw];
+        // The road under the tyres, not the body's pitch alone: braking dives the nose
+        // without changing the gradient. `particle_ground` is the plane the wheels stand on
+        // in the body frame (the driven vehicle's fitted contacts; an AI copy's rest plane,
+        // so no ground lookups and no allocation for every car on the map).
+        self.host.road_gradient = road_gradient(rot, self.particle_ground()[2]);
         self.update_ground_probe();
         self.run_collision_trigger();
         self.update_dirt(dt);
@@ -861,5 +869,43 @@ mod glass_rate_tests {
     fn dry_glass_dries_at_omsis_rate() {
         assert_eq!(super::glass_precip_rate(0.0), -0.05);
         assert!(super::glass_precip_rate(0.5) > 0.0);
+    }
+}
+
+/// The road's gradient along the body (rad, uphill positive) for the scripts'
+/// `GetRoadGradient*`: the slope `slope` of the wheels' contact plane along the body's length
+/// (body frame, `contact_plane()[2]`) turned into the world with the body's rotation `rot`.
+/// On a steady hill the body is pitched with the road and the plane is flat under it, so the
+/// body's pitch carries the slope; a nose dive under braking tilts the plane the other way
+/// and cancels out.
+pub(super) fn road_gradient(rot: Mat4, slope: f32) -> f32 {
+    let along = rot.transform_vector3(Vec3::new(0.0, 1.0, slope));
+    (along.z / along.length().max(1e-6)).clamp(-1.0, 1.0).asin()
+}
+
+#[cfg(test)]
+mod gradient_tests {
+    use super::*;
+
+    /// A body standing pitched on a steady 5 % hill, its wheels flat under it, reads the
+    /// hill (#4352): the gradient is in the world, not relative to the body.
+    #[test]
+    fn a_steady_hill_reads_its_gradient() {
+        let hill = 0.05f32.atan();
+        let rot = coupling::body_rotation(30.0, hill.to_degrees(), 0.0, false);
+        assert!((road_gradient(rot, 0.0) - hill).abs() < 1e-4);
+        assert!(((road_gradient(rot, 0.0).tan() * 100.0) - 5.0).abs() < 1e-2);
+    }
+
+    /// Braking dives the nose 2 degrees on level road: the contacts tilt the other way in
+    /// the body frame and the gradient stays 0. Reversed, the hill reads downhill.
+    #[test]
+    fn a_nose_dive_is_no_gradient() {
+        let dive = -2f32;
+        let rot = coupling::body_rotation(0.0, dive, 0.0, false);
+        let slope = (-dive).to_radians().tan();
+        assert!(road_gradient(rot, slope).abs() < 1e-4);
+        let up = coupling::body_rotation(0.0, 3.0, 0.0, true);
+        assert!(road_gradient(up, 0.0) < 0.0);
     }
 }
