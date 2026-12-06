@@ -1,6 +1,6 @@
 // The pages themselves, as plain template strings.
 
-import { DISCORD, PLATFORMS, REPO, SERVERS } from "./config.mjs";
+import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { pageShell, u } from "./layout.mjs";
 import { downloadLine, downloadTable, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
@@ -194,6 +194,48 @@ export function issuesPage(ctx) {
 }
 
 // ------------------------------------------------------------------------------------------------
+export function serversPage(ctx) {
+  const find = `<svg class="rel-find-ico" viewBox="0 0 511.786 511.786" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M213.382,426.694c49.214,0.064,96.923-16.963,134.976-48.171l127.275,127.253c8.475,8.185,21.98,7.95,30.165-0.525c7.984-8.267,7.984-21.373,0-29.641L378.545,348.337c74.545-91.24,61.011-225.636-30.229-300.181S122.68-12.855,48.135,78.385S-12.876,304.02,78.364,378.566C116.472,409.701,164.172,426.704,213.382,426.694z"/></svg>`;
+  const card = (s) => `<article class="srv" data-invite="${esc(s.invite)}" data-q="${esc([s.name, s.languages, s.maps].join(" ").toLowerCase())}">
+      <div class="srv-ico"><span>${esc([...s.name][0].toUpperCase())}</span></div>
+      <div class="srv-main">
+        <h2 class="srv-name"><span>${esc(s.name)}</span><span class="srv-vf" title="Verified">${UI_ICONS.verified}<span class="vh">Verified</span></span>${s.official ? `<span class="srv-tag">Official</span>` : ""}</h2>
+        <p class="srv-motd">${esc(s.about)}</p>
+        <p class="srv-meta"><span>${UI_ICONS.globe}${esc(s.languages)}</span>${s.maps ? `<span>${UI_ICONS.map}${esc(s.maps)}</span>` : ""}</p>
+      </div>
+      <div class="srv-side">
+        <p class="srv-count js-only"><span class="srv-on" aria-hidden="true"></span><b class="roll" data-n="online"><span></span></b> online <span class="srv-sep" aria-hidden="true">·</span> <span class="roll" data-n="members"><span></span></span> members</p>
+        <a class="btn srv-join" href="https://discord.gg/${esc(s.invite)}" rel="noopener">Join on Discord</a>
+      </div>
+    </article>`;
+  const body = `<main id="main" class="wrap page" data-page="servers">
+  <div class="srv-head">
+    <header class="page-head">
+      <h1>Servers</h1>
+      <p class="lead">Multiplayer servers run by the community. Every server on this list has been verified by the openOMSI moderators.</p>
+      <p class="actions"><a class="btn primary" href="${u("docs/server/")}">Host a server</a><a class="btn quiet" href="${u("download/#h-server")}">Server downloads</a></p>
+    </header>
+    <dl class="srv-stats">
+      <div class="js-only" id="st-online-box"><dt>Online on Discord</dt><dd><span class="roll" id="st-online"><span></span></span></dd></div>
+      <div><dt>Servers</dt><dd>${VERIFIED_SERVERS.length}</dd></div>
+    </dl>
+  </div>
+  <div class="srv-bar js-only">
+    <label class="rel-find">${find}<input id="sq" type="search" placeholder="Search by name, language or map" aria-label="Search the servers" autocomplete="off" spellcheck="false"></label>
+  </div>
+  <div id="srv-list" class="srv-list">
+    ${VERIFIED_SERVERS.map(card).join("\n    ")}
+  </div>
+  <p class="srv-note muted" id="srv-empty" hidden>No servers match the search.</p>
+</main>`;
+  return pageShell({
+    title: "Servers",
+    description: "Verified openOMSI multiplayer servers run by the community.",
+    path: "/servers/",
+    body, scripts: ["data.js", "dynamic.js"], assetVersion: ctx.v,
+  });
+}
+
 export function notFoundPage(ctx) {
   const body = `<main id="main" class="wrap page">
   <header class="page-head">
