@@ -1,81 +1,84 @@
-# DX12 scene regression: diagnostic status
+# DX12 scene regression: controlled A/B
 
-The fallback in `96a3852bc` is temporary and is **not a confirmed fix**. No hardware
-rendering result is implied by WGSL validation, HLSL generation or pipeline creation.
+## Evidence and current correction candidate
 
-## Review of the candidate
+The full shader restoration in `96a3852bc` was diagnostic. WARP/DXC pixel tests on
+`491dfe619` reproduced missing foreground geometry with the optimized shader while
+that restoration passed Vanilla, Vanilla+ and Enhanced. The optimized Vanilla image
+showed the blue object behind the expected red foreground object at pixel (24, 48).
+This is renderer readback evidence, not a hardware/map validation or performance result.
 
-The candidate changes scene shader selection only for DX12, retaining the same vertex
-buffer (32-byte stride, position/normal/UV), instance draw-list indirection, model buffer,
-material/camera bind groups and depth format/comparison. Its twelve vertex locations
-match the classic/enhanced fragment input aliases, including flat instance parameters.
-The main and depth vertices use the same `scene_clip` function and invariant position.
-The backend name suffix matches the name assembled in `gpu/open.rs`.
+The initial six-case matrix isolated `b2dd71f6d`, which moved the common vertex body
+into the struct-returning `scene_vertex` helper. Keeping the optimized packed interface
+and expanding only that body into the vertex entry points passed all three modes.
+Removing only the packing or the early visibility return still failed. The exact Naga/DXC
+internal defect is not established; the source-level trigger and effective workaround
+are demonstrated independently of a guess about compiler precision or instance handling.
 
-It reverts several independent changes together, so it cannot identify the culprit:
+The current DX12 correction generates those direct entry points from the single existing
+vertex source. Its body matches the passing `packed-direct` fixture byte-for-byte apart
+from the diagnostic label. It retains packing, enhanced lighting specialization,
+hidden-instance rejection and the other vertex optimizations. The duplicated 511-line
+fallback shader has been removed. Vulkan, Metal and GL still receive their existing
+source. No vertex layout, draw-list indirection, bind group or depth comparison changed.
 
-- `c9b96bb39`: packed classic interpolators;
-- `b2dd71f6d` / `077185b13`: enhanced vertex specialization/reduced interpolators;
-- `6910d9662`: hidden-instance early return in main and depth vertices;
-- conditional lighting/environment/wiper work and shared vertex helpers.
+## Reproduce using one executable
 
-The remaining shadow UV-only interface and non-vertex optimizations are not rolled back.
-A passing candidate still would not establish which of the reverted changes mattered.
-
-## One build, controlled shader A/Bs
-
-Download the Windows artifact for the tested head and the `dx12-shader-ab` artifact from
-its Release run. Alternatively generate directories from this checkout:
+Download `windows-x64` and `dx12-shader-ab` from the same tested Release run. The latter
+contains the shader directories, images, compiler logs and `results.json`. Alternatively:
 
 ```powershell
+# The old shader is fetched only as a diagnostic fixture, not built as another game.
+git fetch --no-tags --depth=1 https://github.com/isaacsa2/openOMSI.git 96a3852bcf1dbe5a7e2c77bddc8e45c8c1c97a6d
 python scripts/dx12-shader-ab.py --output target/dx12-ab
-$env:OMSI_SHADER_HOT = (Resolve-Path target/dx12-ab/candidate).Path
-# Launch the game normally, using DX12. Fully exit before changing variants.
+$env:OMSI_SHADER_HOT = (Resolve-Path target/dx12-ab/fixed).Path
+# Launch the game normally using DX12. Fully exit between variants.
 ```
 
-Keep the same executable, compiler/DLLs, driver, settings, map, vehicle, camera and weather.
-Record the adapter/backend, build SHA and the active variant with each screenshot/log.
-Start with candidate versus affected. Then use the isolating comparisons:
+Keep the executable, compiler/DLLs, driver, settings, map, vehicle, camera and weather
+identical. Record the adapter/backend, build SHA and variant with each screenshot/log.
 
 | Variant | Inter-stage interface | Visibility | Other vertex work |
 | --- | --- | --- | --- |
-| candidate | restored twelve locations | late | restored candidate |
-| affected | packed classic/reduced enhanced | early | optimized |
+| fixed | packed classic/reduced enhanced | early | optimized, common helper body expanded |
+| candidate | restored twelve locations | late | historical restoration from 96a3852bc |
+| affected | packed classic/reduced enhanced | early | optimized, logical clip undecorated |
 | packed-direct | packed classic/reduced enhanced | early | optimized, helper body inlined |
 | packed-late | packed classic/reduced enhanced | late | optimized |
 | unpacked | twelve locations | early | optimized |
 | unpacked-late | twelve locations | late | optimized |
 
-`affected` versus `unpacked` changes only the inter-stage ABI and its pack/unpack helpers.
-`affected` versus `packed-direct` inlines only the shared vertex helper, testing
-precise-position propagation across helper returns without changing the varying ABI.
-`affected` versus `packed-late` changes only the two visibility early returns.
-`unpacked` versus `unpacked-late` repeats the visibility test with the original ABI.
-`candidate` versus `unpacked-late` tests the remaining shared/conditional vertex work.
-These are diagnostic hypotheses, not claims that any variant is safe on real hardware.
-The script marks the source to avoid the candidate's exact-text substitution swallowing
-an affected-source override. It fails if the expected source fragments no longer match.
+`fixed` is the proven `packed-direct` source. Versus `affected`, it expands only the
+shared vertex helper without changing the arithmetic or varying interface. The other
+pairs isolate packing and visibility independently. Historical
+candidate source comes from Git history; there is no second maintained runtime shader.
+Each source is marked so production shader selection cannot silently rewrite a diagnostic
+case into another one. Generation fails if the expected fragments no longer match.
 
-Test Vanilla, Vanilla+ and Enhanced on the same affected map, including distant terrain,
-objects, overlapping surfaces and camera movement. Compare with a separate main build as
-an external visual reference; do not exchange shader directories between different builds.
-For a failed pair, retain screenshots/logs privately and isolate the remaining difference
-before choosing a production change. A synthetic WARP pass does not clear an AMD/NVIDIA
-driver-specific failure or prove performance parity.
-
-Remove the override after testing:
+Test all three modes on the affected map, including distant terrain, objects, overlapping
+surfaces and camera movement. Compare with a separate main executable as an external
+visual reference. Do not exchange shader directories between different builds. A WARP
+pass does not establish AMD/NVIDIA driver compatibility or performance parity.
 
 ```powershell
 Remove-Item Env:OMSI_SHADER_HOT -ErrorAction SilentlyContinue
 ```
 
-## CI evidence
+## CI contract
 
-Normal workspace tests now translate both scene paths to HLSL SM5.1/SM6.0/SM6.8 for every entry
-point, in addition to the existing WGSL/uniform/SPIR-V validation. The Windows job also
-explicitly runs optimized FXC pipeline creation and production-renderer WARP pixel tests
-for all six variants with both FXC and DXC, each in a fresh process. Pixel assertions exercise indexed meshes,
-instance indirection/batching, translations, textures and overlapping depth in all three
-modes. PNGs are uploaded even when an assertion fails. These scenes do not cover a full
-OMSI terrain/map, all materials, MSAA or hardware-specific behavior. Failed diagnostic
-variants must be investigated; the candidate is not declared fixed based on CI alone.
+Scene tests validate WGSL, uniform layout and SPIR-V and translate every entry point to
+HLSL SM5.1/6.0/6.8. Windows explicitly exercises optimized FXC pipeline creation and
+production-renderer WARP readback in Vanilla, Vanilla+ and Enhanced, each case/compiler
+in a fresh process. After the initial full isolation matrix, CI reruns four probes:
+fixed with FXC and DXC, restored candidate with DXC, and affected with DXC. All seven
+source directories remain available for hardware diagnosis without repeating every probe.
+
+Both compilers must pass the new fixed shader. The restored candidate must pass DXC;
+the affected DXC negative control must reproduce the pixel assertion. A fixed-shader failure stays a CI failure. PNGs and
+per-case compiler logs are retained even on failure. The first matrix also exposed FXC
+stack overflow on both restored and affected shaders; that is a separate failure, not
+proof of the cause of the graphical corruption.
+
+The synthetic scene covers indexed/instanced meshes, batching, translation, textures,
+hidden-instance indirection and overlapping depth. Full OMSI terrain/maps, MSAA,
+materials, actual GPU drivers and controlled performance measurements remain separate.

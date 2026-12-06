@@ -346,6 +346,8 @@ jobs:
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
 
+      - name: DX12 diagnostic baseline
+        run: git fetch --no-tags --depth=1 https://github.com/isaacsa2/openOMSI.git 96a3852bcf1dbe5a7e2c77bddc8e45c8c1c97a6d
       - name: DX12 diagnostic compiler
         env:
           GH_TOKEN: ${{ github.token }}

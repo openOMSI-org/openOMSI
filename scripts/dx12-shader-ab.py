@@ -6,6 +6,7 @@ Set OMSI_SHADER_HOT to one emitted absolute directory and restart the game.
 Use the SAME build, scene, camera, settings and compiler for each comparison.
 """
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -42,7 +43,10 @@ def late_visibility(text):
 
 def variants(src):
     packed = (src / "shaders/scene/03_vertex.wgsl").read_text(encoding="utf-8")
-    candidate = (src / "shaders/scene/03_vertex_dx12.wgsl").read_text(encoding="utf-8")
+    # Historical candidate is a diagnostic fixture, not a second maintained shader.
+    candidate = subprocess.check_output([
+        "git", "show", "96a3852bcf1dbe5a7e2c77bddc8e45c8c1c97a6d:crates/omsi-render/src/shaders/scene/03_vertex_dx12.wgsl"
+    ], cwd=src, text=True, encoding="utf-8")
     marker = "// Direct3D's D3DTSS_TCI_SPHEREMAP"
     # Replace only the inter-stage ABI. Keep current vertex arithmetic, early
     # visibility, lighting specialization and common helpers byte-for-byte.
@@ -66,7 +70,7 @@ fn pack_enhanced_varyings(v: FsIn) -> VsOut { return pack_scene_varyings(v); }
     for classic, pack in [("true", "pack_scene_varyings"), ("false", "pack_enhanced_varyings")]:
         replacement = body.replace("classic_lighting", classic).replace("return out;", f"return {pack}(out);")
         direct = replace_once(direct, f"    return {pack}(scene_vertex(in, {classic}));", replacement.strip("\n"))
-    return {"candidate": candidate, "affected": packed, "packed-direct": direct,
+    return {"fixed": direct, "candidate": candidate, "affected": packed, "packed-direct": direct,
             "packed-late": late_visibility(packed),
             "unpacked": unpacked, "unpacked-late": late_visibility(unpacked)}
 
@@ -82,6 +86,7 @@ def main():
     output = args.output.resolve()
     cases = variants(src)
     failed = []
+    results = []
     for name, vertex in cases.items():
         root = output / name
         root.mkdir(parents=True, exist_ok=True)
@@ -95,8 +100,15 @@ def main():
         (root / "shaders/scene/03_vertex.wgsl").write_text(vertex, encoding="utf-8")
         print(f"{name}: OMSI_SHADER_HOT={root}", flush=True)
         if args.test:
-            env = dict(os.environ, OMSI_SHADER_HOT=str(root), DX12_AB_IMAGES=str(root / "images"))
-            compilers = [("fxc", None)]
+            # The full first matrix isolated the helper boundary. Retain every
+            # source for hardware diagnosis; rerun only production and controls.
+            if name not in {"fixed", "candidate", "affected"}:
+                continue
+            if name != "fixed" and not args.dxc:
+                continue
+            env = dict(os.environ, OMSI_SHADER_HOT=str(root), RUST_MIN_STACK=str(32 << 20),
+                       RUST_LOG="omsi_render::pipelines::common=debug")
+            compilers = [("fxc", None)] if name == "fixed" else []
             if args.dxc:
                 compilers.append(("dxc", str(args.dxc.resolve())))
             for compiler, dxc in compilers:
@@ -105,9 +117,31 @@ def main():
                     env["DX12_AB_DXC"] = dxc
                 env["DX12_AB_IMAGES"] = str(root / "images" / compiler)
                 print(f"Pixel test: {name}, {compiler}", flush=True)
-                result = subprocess.run(["cargo", "test", "--locked", "--lib", "-p", "omsi-render", "dx12_scene_pixels",
-                                         "--", "--ignored", "--nocapture", "--test-threads=1"], cwd=repo, env=env)
-                if result.returncode:
+                log_dir = root / "images" / compiler
+                log_dir.mkdir(parents=True, exist_ok=True)
+                command = ["cargo", "test", "--locked", "--lib", "-p", "omsi-render", "dx12_scene_pixels",
+                           "--", "--ignored", "--nocapture", "--test-threads=1"]
+                process = subprocess.Popen(command, cwd=repo, env=env, stdout=subprocess.PIPE,
+                                           stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                lines = []
+                with (log_dir / "test.log").open("w", encoding="utf-8") as log:
+                    for line in process.stdout:
+                        print(line, end="", flush=True)
+                        log.write(line)
+                        log.flush()
+                        lines.append(line)
+                code = process.wait()
+                # Fixed shaders must pass both compilers. Historical controls are
+                # intentionally faulty; their failures must not make a fixed build red.
+                must_pass = name == "fixed" or (name == "candidate" and compiler == "dxc")
+                negative = name == "affected" and compiler == "dxc"
+                detected = code != 0 and "expected channel" in "".join(lines)
+                unexpected = (must_pass and code != 0) or (negative and not detected)
+                results.append(dict(variant=name, compiler=compiler, exit_code=code,
+                                    required_pass=must_pass, regression_control=negative,
+                                    regression_detected=detected, unexpected=unexpected))
+                (output / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+                if unexpected:
                     failed.append(f"{name}/{compiler}")
     if failed:
         raise SystemExit("WARP pixel failures: " + ", ".join(failed))

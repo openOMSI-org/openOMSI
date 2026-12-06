@@ -221,14 +221,43 @@ pub(crate) fn scene_shader_forms(gl: bool, amd_vulkan: bool, multisampled_shadin
     scene_shader_forms_with_scene(gl, amd_vulkan, multisampled_shading, shaders::scene_part())
 }
 
-/// Keep the established vertex ABI and direct position calculation on DX12 while
-/// investigating corruption on older AMD and NVIDIA drivers. Other backends retain
-/// the packed vertex path. Explicit shader hot overrides remain authoritative.
+/// Keep the optimized packed interface, but expand the common vertex helper on DX12.
+/// WARP/DXC A/B readback loses foreground geometry through the struct-returning
+/// helper and passes with its identical body in the entry points. Generate both
+/// bodies from the one source so the backend workaround cannot drift from it.
+fn dx12_vertex_entry_points(original: &str) -> String {
+    let original = original.replace("\r\n", "\n");
+    let signature = "fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {";
+    let start = original.find(signature).expect("shared scene vertex helper");
+    let end = original[start..]
+        .find("\n@vertex\nfn vs_main(")
+        .map(|end| start + end)
+        .expect("scene vertex entry points");
+    let body = original[start + signature.len()..end]
+        .trim_end()
+        .strip_suffix('}')
+        .expect("scene vertex helper body");
+    let mut out = format!("{}{}", &original[..start], &original[end..]);
+    for (classic, pack) in [
+        ("true", "pack_scene_varyings"),
+        ("false", "pack_enhanced_varyings"),
+    ] {
+        let body = body
+            .replace("classic_lighting", classic)
+            .replace("return out;", &format!("return {pack}(out);"));
+        let call = format!("    return {pack}(scene_vertex(in, {classic}));");
+        assert_eq!(out.matches(&call).count(), 1, "DX12 vertex entry point");
+        out = out.replacen(&call, body.trim_matches('\n'), 1);
+    }
+    out
+}
+
 pub(crate) fn scene_shader_dx12(path: ArrayPath) -> String {
     let scene = shaders::scene_part();
     let original = include_str!("../shaders/scene/03_vertex.wgsl");
-    let legacy = include_str!("../shaders/scene/03_vertex_dx12.wgsl");
-    let scene = scene.replacen(original, legacy, 1);
+    let direct = dx12_vertex_entry_points(original);
+    // An explicitly edited vertex hot override is already an intentional A/B.
+    let scene = scene.replacen(original, &direct, 1);
     arrays_as_textures(
         &scene_shader_forms_with_scene(
             false,

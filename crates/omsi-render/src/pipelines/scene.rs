@@ -37,11 +37,10 @@ impl SceneBase {
         detailed_trees: bool,
         dx12: bool,
     ) -> SceneBase {
-        // DX12 retains the established vertex interface while the reported
-        // corruption is being isolated.
+        // DX12 expands the shared vertex helper while retaining the packed interface.
         log::info!("renderer: compiling the scene shaders");
         let source = if dx12 {
-            log::info!("renderer: DX12 compatible scene vertex path");
+            log::info!("renderer: DX12 direct optimized scene vertex path");
             scene_shader_dx12(array_path())
         } else {
             scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))

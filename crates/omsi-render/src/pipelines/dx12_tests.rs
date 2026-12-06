@@ -58,6 +58,7 @@ fn enhanced_scene_compiles_with_optimized_fxc() {
 #[test]
 #[ignore = "requires Windows DX12 (hardware or WARP)"]
 fn dx12_scene_pixels() {
+    let _ = env_logger::try_init();
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::DX12;
     descriptor.flags = wgpu::InstanceFlags::empty(); // exercise optimized shader code
