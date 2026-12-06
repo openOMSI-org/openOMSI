@@ -43,6 +43,8 @@ pub struct Water {
     pub depth: f32,
     /// How wet the road is there (0 dry or no `[moisture]` road .. 1 wet through).
     pub wet: f32,
+    /// Dry dust on unpaved `[surface]` types (3 dirt, 4 grass, 5 gravel).
+    pub dust: f32,
 }
 
 /// The water at world (x, y): `wet_road` is the moisture-weighted wetness there (global
@@ -70,7 +72,23 @@ pub fn water_at(x: f64, y: f64, wet_road: f32) -> Water {
         puddle: smoothstep(t - 0.02, t + 0.02, pn).max(rut),
         depth: ((pn - t) / 0.15).max((level - 0.5) / 0.3).clamp(0.0, 1.0),
         wet: wet_road,
+        dust: 0.0,
     }
+}
+
+/// How much dry dust a tyre throws up on an OMSI `[surface]` id (3 dirt, 4 grass,
+/// 5 gravel) when the road is dry (`wetness < 0.15`).
+pub fn dry_dust_of(surface: Option<u8>, wetness: f32) -> f32 {
+    if wetness >= 0.15 {
+        return 0.0;
+    }
+    let base = match surface {
+        Some(3) => 1.0,
+        Some(5) => 0.7,
+        Some(4) => 0.45,
+        _ => 0.0,
+    };
+    base * (1.0 - wetness / 0.15).clamp(0.0, 1.0)
 }
 
 /// The water standing in a lane's wheel track at the pattern's point (px, py), `ruts` the
@@ -200,6 +218,15 @@ fn spray_look(graphics: crate::host::GraphicsKind) -> ([f32; 3], f32) {
         crate::host::GraphicsKind::VanillaPlus => (0.65, 0.42),
     };
     ([grey, grey * 1.02, grey * 1.06], opacity)
+}
+
+fn dust_look(graphics: crate::host::GraphicsKind) -> ([f32; 3], f32) {
+    let (base, opacity) = match graphics {
+        crate::host::GraphicsKind::Classic => (0.42, 0.24),
+        crate::host::GraphicsKind::Enhanced => (0.62, 0.9),
+        crate::host::GraphicsKind::VanillaPlus => (0.72, 0.38),
+    };
+    ([base, base * 0.87, base * 0.68], opacity)
 }
 
 /// How much more water a vehicle of this mass throws than a car: 1 up to 1.3 t, twice as
@@ -367,6 +394,8 @@ struct Puff {
     ground: f64,
     /// How quickly the air takes it along (1/s).
     drag: f32,
+    /// Dry dirt-road dust cloud rather than water spray.
+    dust: bool,
 }
 
 impl Puff {
@@ -587,16 +616,20 @@ impl Spray {
         let v = tyre.speed;
         // standing water, more of it deeper in; wet asphalt between the puddles gives nothing
         let puddle = water_spray(&w);
+        let is_dust = puddle <= 0.0 && w.dust > 0.0;
+        let source = if puddle > 0.0 { puddle } else { w.dust };
         // with the square of the speed: next to nothing at walking pace
         let sp = (v / REF_SPEED).powi(2).min(3.0) * smoothstep(1.5, 5.0, v);
-        let amount = puddle * sp * tyre.heavy;
+        let amount = source * sp * tyre.heavy;
         if amount <= 0.0 {
             state.debt = [0.0; 2];
             return;
         }
-        self.tyres_wet += 1;
-        if w.puddle > 0.05 {
-            self.tyres_in_puddle += 1;
+        if !is_dust {
+            self.tyres_wet += 1;
+            if w.puddle > 0.05 {
+                self.tyres_in_puddle += 1;
+            }
         }
         // fewer, bigger puffs far from the camera
         let lod = if dist < FULL_DETAIL {
@@ -607,13 +640,16 @@ impl Spray {
         let grow = 1.0 + (1.0 - lod) * 0.6;
         // the far tyres may only fill half the budget: the near ones always have room
         let limit = ((MAX_PUFFS as f64) * (1.0 - 0.5 * dist / SPAWN_RANGE)) as usize;
-        state.debt[0] += MIST_RATE * amount * lod * dt;
-        state.debt[1] += SHEET_RATE * puddle * sp * smoothstep(3.0, 6.0, v) * tyre.heavy * lod * dt;
+        state.debt[0] += MIST_RATE * if is_dust { 0.8 } else { 1.0 } * amount * lod * dt;
+        if !is_dust {
+            state.debt[1] +=
+                SHEET_RATE * puddle * sp * smoothstep(3.0, 6.0, v) * tyre.heavy * lod * dt;
+        }
         let (mut mist, mut sheet) = (state.debt[0].floor(), state.debt[1].floor());
         state.debt[0] -= mist;
         state.debt[1] -= sheet;
         // a tyre that hits a puddle hard throws a splash out to the side
-        let mut splash = if entered < 0.25 && w.puddle >= 0.5 && v > 7.0 {
+        let mut splash = if !is_dust && entered < 0.25 && w.puddle >= 0.5 && v > 7.0 {
             ((3.0 + 6.0 * ((v - 7.0) / 10.0).min(1.0)) * tyre.heavy * lod).round()
         } else {
             0.0
@@ -643,17 +679,23 @@ impl Spray {
                 pos,
                 vel,
                 age: 0.0,
-                life: 1.0 + 1.0 * r2[0] + 0.05 * v,
+                life: if is_dust {
+                    1.3 + 1.2 * r2[0] + 0.06 * v
+                } else {
+                    1.0 + 1.0 * r2[0] + 0.05 * v
+                },
                 size0,
                 size1: (0.55 + 0.45 * r2[2])
                     * (0.75 + 0.25 * fast)
                     * (0.85 + 0.15 * tyre.heavy)
-                    * grow,
+                    * grow
+                    * if is_dust { 1.25 } else { 1.0 },
                 // (the smoke picture is faint: a puff at its most covers a sixth of what is
                 // behind it, and the spray is the many of them together)
                 alpha: (0.7 + 0.3 * r2[3]) * (0.55 + 0.45 * (amount / tyre.heavy).min(1.0)),
                 ground: tyre.contact.z,
                 drag: 1.3,
+                dust: is_dust,
             });
         }
         while (sheet >= 1.0 || splash >= 1.0) && self.puffs.len() < limit {
@@ -692,6 +734,7 @@ impl Spray {
                 alpha: 0.6,
                 ground: tyre.contact.z,
                 drag: 0.6,
+                dust: false,
             });
         }
     }
@@ -712,7 +755,8 @@ impl Spray {
             .iter()
             .filter(|b| (b.origin - eye).length() < SPAWN_RANGE + 40.0)
             .collect();
-        let (color, strength) = spray_look(self.graphics);
+        let (spray_color, spray_strength) = spray_look(self.graphics);
+        let (dust_color, dust_strength) = dust_look(self.graphics);
         out.reserve(self.puffs.len());
         for p in &self.puffs {
             let mut size = p.size();
@@ -742,6 +786,11 @@ impl Spray {
             if alpha <= 0.012 {
                 continue;
             }
+            let (color, strength) = if p.dust {
+                (dust_color, dust_strength)
+            } else {
+                (spray_color, spray_strength)
+            };
             // (it keeps its own way of lying on the road, see `age`: no fade into the ground)
             out.push(SmokeParticle {
                 position: p.pos,
@@ -844,6 +893,7 @@ mod tests {
             puddle: 1.0,
             depth: 1.0,
             wet: 1.0,
+            dust: 0.0,
         }
     }
 
@@ -852,6 +902,7 @@ mod tests {
             puddle: 0.0,
             depth: 0.0,
             wet: 1.0,
+            dust: 0.0,
         }
     }
 
@@ -1211,5 +1262,59 @@ mod tests {
             &puddle,
         );
         assert!(s.tyres.is_empty());
+    }
+
+    #[test]
+    fn dry_dust_only_classifies_loose_surfaces() {
+        for (surface, strength) in [(3, 1.0), (4, 0.45), (5, 0.7)] {
+            assert_eq!(
+                dry_dust_of(Some(surface), 0.0),
+                strength,
+                "surface {surface} has its own dust strength"
+            );
+        }
+        assert_eq!(dry_dust_of(None, 0.0), 0.0, "no surface is not dusty");
+    }
+
+    #[test]
+    fn dry_dust_ignores_asphalt_and_snow() {
+        for surface in [0, 1, 2, 6, 7, 12] {
+            assert_eq!(
+                dry_dust_of(Some(surface), 0.0),
+                0.0,
+                "surface {surface} is not dusty"
+            );
+        }
+        assert_eq!(dry_dust_of(Some(3), 0.15), 0.0, "the wet edge");
+        assert!(dry_dust_of(Some(3), 0.14) > 0.0, "just before it");
+    }
+
+    #[test]
+    fn dry_dirt_surfaces_kick_up_a_dust_cloud() {
+        for id in [3, 4, 5] {
+            assert!(
+                dry_dust_of(Some(id), 0.0) > 0.0,
+                "surface {id} should be dusty"
+            );
+            assert_eq!(
+                dry_dust_of(Some(id), 0.2),
+                0.0,
+                "wet surface {id} makes no dust"
+            );
+        }
+        assert_eq!(dry_dust_of(Some(0), 0.0), 0.0);
+        let s = run(&[tyre(12.0)], 0.5, &|_, _, _| Water {
+            dust: 1.0,
+            ..Default::default()
+        });
+        assert!(!s.puffs.is_empty(), "dust puffs should spawn on dry dirt");
+        assert!(s.puffs.iter().all(|p| p.dust && p.kind == Kind::Mist));
+        let mut sprites = Vec::new();
+        s.sprites(DVec3::new(5.0, 0.0, 34.0), &mut sprites);
+        assert!(!sprites.is_empty());
+        assert!(
+            sprites[0].color[0] > sprites[0].color[2],
+            "dust should be warm/tan"
+        );
     }
 }

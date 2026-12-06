@@ -3162,6 +3162,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Nama hos atau alamat wss:// yang boleh disambung oleh plugin (kosong: tidak ditetapkan). Digabungkan dengan websocket-hosts.txt dalam folder plugin."
 "WebSocket host allow-list updated": "Senarai hos WebSocket dibenarkan dikemas kini"
 "Not set": "Tidak ditetapkan"
+"Tyre dust": "Debu tayar"
 "Fullscreen resolution": "Resolusi skrin penuh"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Melukis paparan 3D pada saiz ini dan menyesuaikannya ke skrin tanpa menukar resolusi paparan; digunakan serta-merta"
 "At once": "Serta-merta"

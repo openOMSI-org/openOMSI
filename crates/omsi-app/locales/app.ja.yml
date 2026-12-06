@@ -3507,6 +3507,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "プラグインが接続できるホスト名または wss:// アドレス（空欄：未設定）。プラグインフォルダーの websocket-hosts.txt と統合されます。"
 "WebSocket host allow-list updated": "WebSocket ホストの許可リストを更新しました"
 "Not set": "未設定"
+"Tyre dust": "タイヤのほこり"
 "Fullscreen resolution": "フルスクリーン解像度"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3Dビューをこのサイズで描画し、ディスプレイの解像度を変更せずに画面へ拡大します。すぐに適用されます"
 "At once": "すぐに適用"

@@ -4615,6 +4615,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Um nome de anfitrião ou endereço wss:// ao qual um plugin se pode ligar (vazio: não definido). Combinado com websocket-hosts.txt na pasta dos plugins."
 "WebSocket host allow-list updated": "Lista de anfitriões WebSocket autorizados atualizada"
 "Not set": "Não definido"
+"Tyre dust": "Pó dos pneus"
 "Fullscreen resolution": "Resolução em ecrã inteiro"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Desenha a vista 3D com este tamanho e ajusta-a ao ecrã sem alterar a resolução do monitor; aplicada imediatamente"
 "At once": "Imediatamente"

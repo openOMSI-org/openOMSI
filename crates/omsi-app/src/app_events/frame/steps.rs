@@ -4,6 +4,7 @@
 //! the window does (its clock goes on, the settings count); the parameters left say what
 //! only one of them has (a pause, LAN players, plugins).
 
+pub(crate) use super::surroundings::{any_dusty_tyre, offscreen_spray_work};
 use super::*;
 use crate::view_sync::people::PeopleView;
 use crate::view_sync::traffic::TrafficView;
@@ -573,7 +574,9 @@ pub(crate) fn duty_step(
 /// The tyres' spray (see `puddles`): what every vehicle's tyres throw up from the water on
 /// the road, `wetness` as wet as the picture draws it, the air moving with `wind`. At a
 /// lower `quality` (`rain::quality`) only the player's bus throws spray (1), or none (0):
-/// what is in the air settles all the same.
+/// what is in the air settles all the same. `tyre_dust` off (the setting, or snow on the
+/// road) turns the optional dry-dirt dust off altogether, including under a roof and on the
+/// frames after the rain.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn throw_spray(
     spray: &mut puddles::Spray,
@@ -586,6 +589,7 @@ pub(crate) fn throw_spray(
     world: &World,
     wetness: f32,
     quality: u8,
+    tyre_dust: bool,
 ) {
     let mut vehicles: Vec<(u64, &omsi_sim::VehicleInstance)> = Vec::new();
     if let Some(p) = player.filter(|_| quality > 0) {
@@ -616,11 +620,24 @@ pub(crate) fn throw_spray(
         );
     }
     spray.frame(dt, &vehicles, eye, wind, &|x, y, z| {
-        // (none under a bridge or a canopy: Enhanced draws the road dry there)
         if world.roofed_at(x, y, z) {
-            return puddles::Water::default();
+            return puddles::Water {
+                // (a roofed tyre can shed dust in the rain only when dust is enabled)
+                dust: if tyre_dust {
+                    puddles::dry_dust_of(world.surface_under(DVec3::new(x, y, z)), 0.0)
+                } else {
+                    0.0
+                },
+                ..Default::default()
+            };
         }
-        puddles::water_at(x, y, world.wet_road_at(x, y, wetness))
+        let mut w = puddles::water_at(x, y, world.wet_road_at(x, y, wetness));
+        // (only a dry surface can throw dust, so a wet frame needs no lookup, and a
+        // disabled setting leaves the water untouched even after the rain)
+        if tyre_dust && wetness < 0.15 {
+            w.dust = puddles::dry_dust_of(world.surface_under(DVec3::new(x, y, z)), wetness);
+        }
+        w
     });
 }
 
