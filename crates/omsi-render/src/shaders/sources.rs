@@ -275,11 +275,17 @@ fn dx12_classic_fragments(source: &str) -> String {
             body.replace("*puddle_weight", "unused")
         ),
     );
+    let weight_declaration = "var weight = 0.0;\n    let c = shade_vanilla";
+    assert_eq!(out.matches(weight_declaration).count(), 1);
+    out = out.replace(
+        weight_declaration,
+        "var dx12_puddle_weight = 0.0;\n    let c = shade_vanilla",
+    );
     let reflection = "    let c = shade_vanilla(in, &weight, camera.cam_pos.xyz);";
     let start = out.find(reflection).expect("classic reflection call");
     let end = start + out[start..].find("\n}").expect("reflection entry point");
-    let tail = &out[start + reflection.len()..end];
-    let reflected = body.replace("*puddle_weight", "weight");
+    let tail = out[start + reflection.len()..end].replace("weight", "dx12_puddle_weight");
+    let reflected = body.replace("*puddle_weight", "dx12_puddle_weight");
     // The only early return is the rain film, before any of the lighting loops.
     let early = "return glass_film_classic(in, film_water);";
     let final_return = "return vec4<f32>(rgb, a);";

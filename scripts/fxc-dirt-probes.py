@@ -7,6 +7,8 @@ import subprocess
 import sys
 import time
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
 repo = Path(__file__).resolve().parents[1]
 output = (repo / "target/dx12-ab/dirt-probes").resolve()
 output.mkdir(parents=True, exist_ok=True)
