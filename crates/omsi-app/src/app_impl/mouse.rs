@@ -1224,7 +1224,6 @@ mod reach_tests {
 }
 
 impl App {
-    /// A key pressed while a MileZero song request is being typed: true when it was taken.
     /// The MileZero volume set from the cursor's place `x` along the card's slider, in
     /// steps of a hundredth (kept when the slider is let go).
     fn milezero_volume_at(&mut self, x: f32) {
@@ -1235,6 +1234,7 @@ impl App {
         self.settings.milezero_volume = (k * 100.0).round() / 100.0;
     }
 
+    /// A key pressed while a MileZero song request is being typed: true when it was taken.
     pub(crate) fn milezero_typing(&mut self, event: &winit::event::KeyEvent) -> bool {
         use winit::keyboard::{Key, NamedKey};
         let mz = &mut self.sound.milezero;
