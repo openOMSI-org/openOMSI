@@ -37,7 +37,34 @@ impl App {
         self.menus.menu_drag = None;
     }
 
+    pub(super) fn toggle_game_menu(&mut self) {
+        if self.menus.game_menu.is_some() || self.menus.chooser.is_some() {
+            if self.menus.key_capture.is_some() {
+                self.cancel_key_capture();
+            }
+            if self.menus.game_menu.is_some() {
+                self.close_game_menu();
+                if self.menus.game_menu.is_some() {
+                    return;
+                }
+            }
+            self.menus.chooser = None;
+            self.menus.admin_list = None;
+            self.menus.list_kind = None;
+            self.menus.dropdown = None;
+        } else {
+            self.open_game_menu();
+        }
+    }
+
     pub(crate) fn close_game_menu(&mut self) {
+        if self.menus.game_menu.is_some()
+            && let Some(crate::game_lists::ListKind::Options(tab)) = self.menus.list_kind
+            && crate::game_lists::frame_limit_has_changed(self)
+        {
+            self.open_list(crate::game_lists::ListKind::GraphicsConfirm(tab));
+            return;
+        }
         self.shell.clear_bus_preview();
         self.shell.ui.dismiss_popups();
         self.shell.pause_online.management = None;

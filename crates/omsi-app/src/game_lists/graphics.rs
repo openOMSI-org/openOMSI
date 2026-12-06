@@ -26,6 +26,13 @@ pub(crate) fn is_graphics_setting(key: &str) -> bool {
         || matches!(key, "mirror_shadows" | "mirror_particles")
 }
 
+pub(crate) fn frame_limit_has_changed(app: &App) -> bool {
+    app.menus
+        .graphics_before
+        .as_ref()
+        .is_some_and(|before| before.runtime.max_fps != app.settings.max_fps)
+}
+
 /// Rebuild shader pipelines/targets once after confirmation, not for every slider step.
 /// Never replace the renderer mode or device-dependent texture formats during a drive.
 fn session_graphics_options(
@@ -237,6 +244,66 @@ pub(crate) fn tick_graphics_confirmation(app: &mut App) {
 mod graphics_confirm_tests {
     use super::*;
     use serde_json::json;
+
+    #[test]
+    fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
+        const CHILD: &str = "OPENOMSI_FRAME_LIMIT_TEST_CHILD";
+        const TEST: &str = "game_lists::graphics::graphics_confirm_tests::closing_settings_with_a_new_frame_limit_offers_apply_or_cancel";
+        if std::env::var_os(CHILD).is_none() {
+            let home =
+                std::env::temp_dir().join(format!("openomsi-frame-limit-{}", std::process::id()));
+            let output = std::process::Command::new(std::env::current_exe().unwrap())
+                .args(["--exact", TEST])
+                .env(CHILD, "1")
+                .env_remove("HOME")
+                .env("USERPROFILE", &home)
+                .output()
+                .unwrap();
+            let _ = std::fs::remove_dir_all(&home);
+            let stdout = String::from_utf8_lossy(&output.stdout);
+            assert!(
+                output.status.success() && stdout.contains("1 passed"),
+                "{stdout}{}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            return;
+        }
+
+        use clap::Parser;
+        let mut saved = omsi_launcher_lib::get_settings().unwrap();
+        saved["max_fps"] = json!(60);
+        omsi_launcher_lib::save_settings(&saved).unwrap();
+        let mut app =
+            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+        app.settings.max_fps = 60;
+        app.open_game_menu();
+        let options = ListKind::Options(0);
+        app.open_list(options.clone());
+        dropdown_apply(&mut app, "pick max_fps 45");
+        assert_eq!(app.settings.max_fps, 45);
+        assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 60);
+
+        app.close_game_menu();
+        let confirm = ListKind::GraphicsConfirm(0);
+        assert_eq!(app.menus.list_kind, Some(confirm.clone()));
+        assert!(app.menus.game_menu.is_some());
+        assert_eq!(
+            run(&mut app, &confirm, "graphics_cancel"),
+            Some(options.clone())
+        );
+        assert_eq!(app.settings.max_fps, 60);
+        assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 60);
+
+        app.open_list(options.clone());
+        dropdown_apply(&mut app, "pick max_fps 45");
+        assert!(app.game_action("open_menu"));
+        assert_eq!(app.menus.list_kind, Some(confirm.clone()));
+        assert_eq!(run(&mut app, &confirm, "graphics_confirm"), Some(options));
+        app.close_game_menu();
+        assert!(app.menus.game_menu.is_none());
+        assert_eq!(app.settings.max_fps, 45);
+        assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 45);
+    }
 
     #[test]
     fn cancellation_restores_graphics_without_undoing_gameplay_settings() {
