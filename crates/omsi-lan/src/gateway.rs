@@ -757,6 +757,29 @@ mod tests {
     }
 }
 
+/// The `…/tcp` address the host's mods connection goes through when its TCP port is out of
+/// reach: the WebSocket this game came in through; else the host's tunnel, when its server
+/// answers there; else the host's own web port (`host_web_gateway`). A quick tunnel whose
+/// host side is gone answers Cloudflare's 502 to every request (#4229: the mods' connection
+/// was reset and the other players' buses never came), so it is asked for the host's status
+/// first and passed over when that does not come. (Can wait a few seconds.)
+pub(crate) fn mods_tunnel(host: std::net::SocketAddr, session: u64) -> Option<String> {
+    let tcp = |base: String| format!("{}/tcp", base.strip_suffix("/ws").unwrap_or(&base));
+    if let Some(url) = joined_url() {
+        return Some(tcp(url));
+    }
+    let tunnel = omsi_net::bridge::lookup_tunnel(session).and_then(|u| omsi_net::ws::ws_url(&u));
+    if let Some(url) = tunnel {
+        let answers = omsi_net::ws::http_base(&url)
+            .is_some_and(|b| omsi_net::ws::reachable(&b, Duration::from_secs(5)));
+        if answers {
+            return Some(tcp(url));
+        }
+        log::warn!("LAN mods: the host's tunnel {url} does not answer; trying its web port");
+    }
+    host_web_gateway(host).map(tcp)
+}
+
 /// The WebSocket gateway of a host joined straight over UDP (by code or address), when its TCP
 /// port is out of reach: a dedicated server's web port on the same address (`web_port`, 27025 by
 /// default, or the UDP port + 10 as the defaults have them), if an openOMSI status answers there
