@@ -4,6 +4,9 @@ use super::*;
 pub(crate) use omsi_platform::memory::physical_memory;
 pub use omsi_platform::memory::release_free_memory;
 
+mod oom_policy;
+pub(crate) use oom_policy::texture_budget_after_oom;
+
 /// The textures' own budget in bytes: `OMSI_TEXTURE_MEMORY` (MB), else an eighth of the
 /// machine's memory (2 GB on a 16 GB Mac - Ahlheim's main station needs about 1.5). The
 /// setting is the video memory now, everything on the card (see [`video_memory_limit`]):

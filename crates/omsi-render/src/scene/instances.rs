@@ -572,6 +572,9 @@ impl Renderer {
     }
 
     pub(crate) fn mesh_bounds_changed(scene: &mut Scene, mesh: MeshId) {
+        // Both CPU vertex uploads and future GPU poses pass through this hook.
+        // Equal bounds do not imply equal depth coverage.
+        scene.invalidate_mirror_visibility();
         scene.bounds_meshes.resize(scene.meshes.len(), false);
         scene.bounds_meshes[mesh] = true;
         scene.bounds_dirty = true;
@@ -584,6 +587,7 @@ impl Renderer {
 
     /// Slot `mesh` holds another mesh now (freed, or recycled): no longer a reshaped one.
     pub(crate) fn mesh_slot_replaced(scene: &mut Scene, mesh: MeshId) {
+        scene.invalidate_mirror_visibility();
         scene.bounds_meshes.resize(scene.meshes.len(), false);
         scene.bounds_meshes[mesh] = true;
         scene.bounds_dirty = true;
