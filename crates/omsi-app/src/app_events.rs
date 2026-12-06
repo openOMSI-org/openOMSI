@@ -1401,7 +1401,9 @@ mod info_tests {
 
     #[test]
     fn the_odometer_reads_kilometres_and_tenths() {
-        crate::with_test_language("ENG", || assert_eq!(odometer_value(75_556.639), "75556.6 km"));
+        crate::with_test_language("ENG", || {
+            assert_eq!(odometer_value(75_556.639), "75556.6 km")
+        });
     }
 
     #[test]
