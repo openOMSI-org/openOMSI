@@ -1466,7 +1466,7 @@ impl DirectInput {
             return true;
         }
         if ffb_hz::enabled() {
-            ffb_hz::push_sample(f);
+            ffb_hz::push_sample(name, f);
             return true;
         }
         if self.last_force.elapsed() < Duration::from_millis(10) {
