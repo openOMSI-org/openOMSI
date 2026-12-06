@@ -1,8 +1,9 @@
 // What the site shows of GitHub (releases, their notes, the issue list) is read once, here, when the
 // site is built, and served from openomsi.org itself: a visitor's browser then neither waits for
 // GitHub nor runs into its request limit (60 an hour for a visitor without a token), and a bad
-// answer from GitHub (it does give out error pages) costs nothing. The page still asks GitHub once in
-// the background whether a newer release is out than the build knew (see static/js/dynamic.js).
+// answer from GitHub (it does give out error pages) costs nothing. That holds for the discussions of
+// the issues too: their comments are read here and written next to the pages. The page still asks
+// GitHub in the background whether something is newer than the build knew (see static/js/dynamic.js).
 //
 // The last good answer is kept in .cache/: a build that cannot reach GitHub uses it.
 
@@ -44,6 +45,22 @@ async function fetchRaw() {
     const list = await api(`${base}/issues?state=${state}&per_page=100&sort=updated`);
     issues[state] = list.filter((i) => !i.pull_request);
   }
+  // every comment of the repository, oldest first: a few pages instead of a request per issue
+  let comments = {};
+  try {
+    for (let page = 1; page <= 50; page++) {
+      const batch = await api(`${base}/issues/comments?sort=created&direction=asc&per_page=100&page=${page}`);
+      for (const c of batch) {
+        const n = Number(c.issue_url?.split("/").pop());
+        (comments[n] ||= []).push({ user: who(c.user), created_at: c.created_at, html_url: c.html_url, body: c.body || "" });
+      }
+      if (batch.length < 100) break;
+    }
+  } catch (e) {
+    console.warn(`  ! GitHub comments: ${e.message}; unchanged discussions are taken from the cached copy`);
+    comments = null;
+  }
+  const numbers = new Set([...issues.open, ...issues.closed].map((i) => i.number));
   return {
     fetched: new Date().toISOString(),
     latest: latest.tag_name,
@@ -55,17 +72,43 @@ async function fetchRaw() {
         assets: (r.assets || []).map((a) => ({ name: a.name, size: a.size, browser_download_url: a.browser_download_url })),
       })),
     issues: Object.fromEntries(Object.entries(issues).map(([k, list]) => [k, list.map((i) => ({
-      number: i.number, title: i.title, state: i.state, comments: i.comments, updated_at: i.updated_at, html_url: i.html_url,
-      user: { login: i.user?.login }, labels: (i.labels || []).map((l) => ({ name: l.name, color: l.color })),
+      number: i.number, title: i.title, state: i.state, state_reason: i.state_reason || null, comments: i.comments,
+      created_at: i.created_at, updated_at: i.updated_at, closed_at: i.closed_at || null, html_url: i.html_url,
+      user: who(i.user), labels: (i.labels || []).map((l) => ({ name: l.name, color: l.color })), body: i.body || "",
     }))])),
+    comments: comments && Object.fromEntries(Object.entries(comments).filter(([n]) => numbers.has(Number(n)))),
   };
 }
+// (a deleted account shows as "ghost", as on GitHub)
+const who = (u) => ({ login: u?.login || "ghost", avatar_url: u?.avatar_url || "" });
+
+// The comments did not come: an issue that has not changed since the cached copy keeps its discussion
+// from there, the others are left out and their pages ask GitHub.
+function keepComments(raw, cache) {
+  if (raw.comments) return;
+  let old = null;
+  try { old = JSON.parse(fs.readFileSync(cache, "utf8")); } catch {}
+  const before = new Map([...(old?.issues?.open || []), ...(old?.issues?.closed || [])].map((i) => [i.number, i.updated_at]));
+  raw.comments = {};
+  for (const i of [...raw.issues.open, ...raw.issues.closed]) {
+    const kept = old?.comments?.[i.number];
+    if (kept && before.get(i.number) === i.updated_at) raw.comments[i.number] = kept;
+  }
+}
+
+// An issue's discussion is complete when every comment GitHub counts is there; only then is it
+// written for the page (an incomplete one would look like the whole thread).
+export const discussion = (gh, i) => {
+  const list = gh.comments?.[i.number] || [];
+  return typeof i.body === "string" && list.length === i.comments ? list : null;
+};
 
 export async function loadGithub(cacheDir) {
   fs.mkdirSync(cacheDir, { recursive: true });
   const cache = path.join(cacheDir, "github.json");
   try {
     const raw = await fetchRaw();
+    keepComments(raw, cache);
     fs.writeFileSync(cache, JSON.stringify(raw));
     return raw;
   } catch (e) {

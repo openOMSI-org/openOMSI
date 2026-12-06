@@ -148,7 +148,6 @@
   // the theme can change at any time: repaint the flake in the new colour
   new MutationObserver(() => { if (raf) requestAnimationFrame(paint); })
     .observe(root, { attributes: true, attributeFilter: ["data-theme"] });
-  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (raf) paint(); });
 
   // the "Snow" switch in the appearance menu
   const sw = document.querySelector("[data-snow-toggle]");
@@ -181,17 +180,28 @@
   d.innerHTML = `  <div class="greet-body">
     <p class="greet-kicker">Season's greetings</p>
     <h2 id="greet-title">Happy holidays and a happy New Year!</h2>
-    <p>Thank you for driving with us this year, for every bug report, every test build you tried and every mod you made. openOMSI only got this far because of you.</p>
-    <p>We wish you a warm and quiet holiday, and a 2027 with many good routes. See you on the road!</p>
-    <p class="greet-sign">The whole openOMSI team</p>
+    <p>Thanks for driving with us this year. Your bug reports, test runs and mods are a big part of how openOMSI got this far.</p>
+    <p>Have a calm holiday, and see you on the road in 2027!</p>
+    <p class="greet-sign">The openOMSI team</p>
     <div class="greet-actions"><button class="btn primary" type="button" data-close>Thanks, you too!</button><a class="btn" href="${base}download/">Get the latest version</a></div>
   </div>`;
-  const close = () => { store.set(KEY, "1"); d.close(); };
+  // it fades out the way it faded in; Escape, the button, a click outside and the end of the season
+  let shutTimer = 0;
+  const gone = () => { clearTimeout(shutTimer); d.removeEventListener("animationend", onEnd); d.classList.remove("closing"); if (d.open) d.close(); };
+  const onEnd = (e) => { if (e.target === d && !e.pseudoElement) gone(); };
+  const shut = () => {
+    if (!d.open || d.classList.contains("closing")) return;
+    if (still.matches) { d.close(); return; }
+    d.classList.add("closing");
+    d.addEventListener("animationend", onEnd);
+    shutTimer = setTimeout(gone, 300); // in case animationend never comes (hidden tab)
+  };
+  const close = () => { store.set(KEY, "1"); shut(); };
   d.querySelector("[data-close]").addEventListener("click", close);
-  d.addEventListener("cancel", () => store.set(KEY, "1"));
+  d.addEventListener("cancel", (e) => { e.preventDefault(); close(); });
   d.addEventListener("click", (e) => { if (e.target === d) close(); });
   document.body.append(d);
   setTimeout(() => { if (festive && !over() && !d.open) d.showModal(); }, 600);
   // the season ends (or is switched off) while the greeting is open: it goes away without a trace
-  document.addEventListener("season", (e) => { if (!e.detail && d.open) d.close(); });
+  document.addEventListener("season", (e) => { if (!e.detail && d.open) shut(); });
 })();
