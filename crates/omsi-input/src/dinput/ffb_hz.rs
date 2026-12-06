@@ -9,7 +9,7 @@
 //! that created it, so the raw `IDirectInputEffect` never crosses threads. At registration
 //! the effect is marshalled with `CoMarshalInterThreadInterfaceInStream` (the supported
 //! cross-thread path); the stream crosses to the sender thread exactly once and is revived
-//! there with `CoGetInterfaceAndReleaseStream`, which hands out a COM proxy whose calls are
+//! there with `CoUnmarshalInterface`, which hands out a COM proxy whose calls are
 //! marshalled back to the owning apartment. Samples are tagged with the device name and
 //! only that device's effect is updated, so with two FFB devices connected, selecting one
 //! wheel no longer drives the other.
@@ -20,14 +20,14 @@ use std::time::{Duration, Instant};
 use windows::Win32::Devices::HumanInterfaceDevice::*;
 use windows::Win32::System::Com::{CoInitializeEx, IStream, COINIT_MULTITHREADED};
 use windows::Win32::System::Com::Marshal::{
-    CoGetInterfaceAndReleaseStream, CoMarshalInterThreadInterfaceInStream,
+    CoMarshalInterThreadInterfaceInStream, CoUnmarshalInterface,
 };
 use windows::core::{Interface, IUnknown};
 
 /// A marshalled effect stream. `IStream` is not `Send`, but a stream produced by
 /// `CoMarshalInterThreadInterfaceInStream` exists precisely to cross threads once: it is
 /// moved through `TX` before use and revived on the sender thread with
-/// `CoGetInterfaceAndReleaseStream`.
+/// `CoUnmarshalInterface`.
 struct SendStream(IStream);
 unsafe impl Send for SendStream {}
 
@@ -86,14 +86,13 @@ pub fn register(name: String, axis: u32, e: IDirectInputEffect) {
         let Ok(unk) = e.cast::<IUnknown>() else {
             return;
         };
-        let mut stream: Option<IStream> = None;
-        if CoMarshalInterThreadInterfaceInStream(&IDirectInputEffect::IID, Some(&unk), &mut stream)
-            .is_err()
-        {
-            log::warn!("{name}: force feedback effect could not be marshalled for the sender thread");
+        let Ok(stream) = CoMarshalInterThreadInterfaceInStream(&IDirectInputEffect::IID, Some(&unk))
+        else {
+            log::warn!(
+                "{name}: force feedback effect could not be marshalled for the sender thread"
+            );
             return;
-        }
-        let Some(stream) = stream else { return };
+        };
         {
             let mut g = reg().lock().unwrap_or_else(|e| e.into_inner());
             g.devices.retain(|(n, _)| n != &name);
@@ -165,17 +164,14 @@ fn spawn_once() {
                     let mut g = rx.lock().unwrap_or_else(|e| e.into_inner());
                     while let Ok((name, axis, s)) = g.try_recv() {
                         unsafe {
-                            let mut p: *mut core::ffi::c_void = std::ptr::null_mut();
-                            if CoGetInterfaceAndReleaseStream(
-                                Some(s.0),
-                                &IDirectInputEffect::IID,
-                                &mut p,
-                            )
-                            .is_ok()
-                                && !p.is_null()
-                            {
-                                proxies.retain(|(n, _, _)| n != &name);
-                                proxies.push((name, axis, IDirectInputEffect::from_raw(p)));
+                            // Drop of the SendStream releases the stream: same semantics
+                            // as CoUnmarshalInterface (unmarshal + release).
+                            match CoUnmarshalInterface::<_, IDirectInputEffect>(&s.0) {
+                                Ok(effect) => {
+                                    proxies.retain(|(n, _, _)| n != &name);
+                                    proxies.push((name, axis, effect));
+                                }
+                                Err(_) => {}
                             }
                         }
                     }
