@@ -67,7 +67,7 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
 /// their Cartesian product here keeps the renderer gate about pixels rather than WARP speed.
 fn plain_variants() -> bool {
     #[cfg(test)]
-    let reuse_rich = std::env::var_os("OMSI_TEST_REUSE_RICH_SCENE_VARIANTS").is_some();
+    let reuse_rich = omsi_cfg::flags::OMSI_TEST_REUSE_RICH_SCENE_VARIANTS.is_set();
     #[cfg(not(test))]
     let reuse_rich = false;
     !gl_backend() && !reuse_rich

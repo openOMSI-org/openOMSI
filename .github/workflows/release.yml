@@ -381,7 +381,8 @@ jobs:
           path: target/dx12-ab/dirt-probes
           if-no-files-found: ignore
       - name: DX12 optimized FXC and WARP pixel A/B
-        timeout-minutes: 30
+        # Includes the historical FXC and shared-rich DXC controls, each isolated.
+        timeout-minutes: 45
         run: |
           cargo test --locked --lib -p omsi-render shaders_validate_and_match_the_uniforms
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

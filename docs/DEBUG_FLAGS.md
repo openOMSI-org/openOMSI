@@ -503,6 +503,7 @@ Read only by `cargo test` and the examples, never by the game.
 | `OMSI_TEST_PACKAGE_MAP` | text | Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`). |
 | `OMSI_TEST_WINE_DIR` | text | Plugin demo test: folder holding omsi-plugin-host.exe for Wine. |
 | `OMSI_TEST_LEGACY_TROLLEY_DRIVE` | flag | Test only: set by the trolley test on the child process it starts to run itself with the realistic physics on. |
+| `OMSI_TEST_REUSE_RICH_SCENE_VARIANTS` | flag | Test only: share full-feature scene pipelines in the DX12 WARP pixel test; production builds ignore this flag. |
 | `OMSI_TOBII_RAW` | text | Tests: a file for the Tobii tracker's raw poses (record_the_tracker_here). |
 | `OMSI_TOBII_SECS` | number; default `8` | Tests: how long the Tobii tracker is recorded. |
 

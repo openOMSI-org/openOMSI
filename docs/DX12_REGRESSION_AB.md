@@ -74,9 +74,10 @@ Remove-Item Env:OMSI_SHADER_HOT -ErrorAction SilentlyContinue
 Scene tests validate WGSL, uniform layout and SPIR-V and translate every entry point to
 HLSL SM5.1/6.0/6.8. Windows explicitly exercises optimized FXC pipeline creation and
 production-renderer WARP readback in Vanilla, Vanilla+ and Enhanced, each case/compiler
-in a fresh process. After the initial full isolation matrix, CI reruns four probes:
-fixed with FXC and DXC, restored candidate with DXC, and affected with DXC. All seven
-source directories remain available for hardware diagnosis without repeating every probe.
+in a fresh process. CI reruns fixed with FXC and DXC, restored candidate with DXC,
+and affected with DXC. Two targeted controls additionally compare the restored
+vertex source with FXC and the fixed source with DXC using shared rich pipelines.
+Source directories remain available for hardware diagnosis without repeating every probe.
 
 Both compilers must pass the new fixed shader. The restored candidate must pass DXC;
 the affected DXC negative control must reproduce the pixel assertion. A fixed-shader failure stays a CI failure. PNGs and
@@ -153,6 +154,27 @@ as GL already does; this override exists only under `cfg(test)`. The companion
 native FXC probes remain hard gates and still compile the full-feature, plain and
 no-dirt sources separately. DXC continues to exercise the complete production
 matrix and the affected pixel control remains intentionally failing.
+
+### Completed full-renderer FXC result (4d5a27f)
+
+Run 47685199765 completed the shared-rich FXC renderer probe in 727.11 seconds:
+Vanilla and Vanilla+ passed, but Enhanced failed its red foreground assertion at
+(24, 48), reading [0, 1, 1]. This is a real pixel failure, not a watchdog timeout
+or another stack overflow. Fixed/DXC and restored/DXC still pass; affected/DXC
+still reproduces its intended missing-foreground failure. The production FXC gate
+remains mandatory and red until corrected.
+
+The next controls isolate whether the Enhanced result depends on sharing rich
+pipelines or the vertex source/compiler combination: shared-rich fixed/DXC must
+pass, while restored/FXC records a historical reference with the same sharing.
+No expectation of a passing historical FXC image is asserted before measurement.
+The 900-second per-FXC watchdog is unchanged; the enclosing step allows time for
+the two additional independent controls. No production shader is changed on the
+basis of the new failure alone.
+
+The same run exposed a missing registry/documentation entry for the test-only
+rich-sharing flag. Both are now added; this fixes the Windows/Linux workspace
+flag-contract failures without changing the production pipeline matrix.
 
 The Windows build and all ANGLE/WARP startup cases passed. Normal initialization
 was 26.74 seconds initially and 27.35 seconds in a fresh repeated process; basic
