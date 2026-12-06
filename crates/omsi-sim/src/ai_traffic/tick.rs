@@ -6,6 +6,27 @@ use super::*;
 /// Seconds a random car stands before it gives up and leaves out of sight (Omsi.exe: 200).
 pub const GIVE_UP_STOOD: f32 = 200.0;
 
+/// Seconds a timetable bus stands in the road before it gives up the same way (#4035: a bus
+/// stuck across its lane at an odd angle stood there for good and the traffic behind it with
+/// it). Longer than a car's: the timetable sends the bus again for its tour.
+pub const GIVE_UP_STOOD_BUS: f32 = 400.0;
+
+/// Whether a car that has stood `stood` s gives up and is taken off once out of sight. Never
+/// while a light holds it. A random car after `GIVE_UP_STOOD`. A timetable bus after
+/// `GIVE_UP_STOOD_BUS`, but not at the end of its trip (it waits for the timetable there) and
+/// not in line behind another bus or the player's (`in_line`: a queue at a stop or a
+/// terminus), so that the one holding the queue goes, not the queue.
+pub fn gives_up(stood: f32, bus: bool, trip_done: bool, in_line: bool, light_hold: bool) -> bool {
+    if light_hold {
+        return false;
+    }
+    if bus {
+        stood > GIVE_UP_STOOD_BUS && !trip_done && !in_line
+    } else {
+        stood > GIVE_UP_STOOD
+    }
+}
+
 /// Seconds a timetable bus waits where the route it has ends for the rest of its route
 /// (tiles bring it as they load) before it gives the trip up (see `Traffic::tick`).
 pub const ROUTE_WAIT_MAX: f32 = 40.0;
@@ -1395,6 +1416,10 @@ impl TrafficSim {
             .filter(|&j| j < self.cars.len())
             .map(|j| self.cars[j].id);
         let priority_warning = self.priority_warning(i, lead.map(|l| l.0));
+        // (behind the player's bus, a LAN player's or another bus: in line, see `gives_up`)
+        let in_line = lead
+            .and_then(|l| l.1)
+            .is_some_and(|j| j == usize::MAX || self.cars.get(j).is_some_and(|c| c.is_bus()));
         let car = &mut self.cars[i];
         car.lead_car = lead_id;
         if car.state.speed.abs() < 0.1 && !car.at_stop() {
@@ -1418,12 +1443,27 @@ impl TrafficSim {
         // inst+0x870 > 200); taken off after a minute, the cars waiting at a side road's
         // line for a gap in a busy main road were taken away one after the other (their
         // giving way flickers off for a step as the gap is weighed again), Grundorf.
-        if stood > GIVE_UP_STOOD && !car.is_bus() && !car.light_hold && !car.gone {
+        // (a train waits at a loop or a signal as long as it must: never taken off)
+        let bus = car.is_bus();
+        if !car.gone
+            && !car.is_rail()
+            && gives_up(stood, bus, car.trip_done(), in_line, car.light_hold)
+        {
             car.gone = true;
             if let Some(s) = self.stats.as_mut() {
                 s.window.gave_up += 1;
             }
-            if debug {
+            if bus {
+                log::info!(
+                    "t={:.1}: timetable bus {} stood for {:.0} s at ({:.0}, {:.0}) ({}): taken off once out of sight",
+                    self.time,
+                    car.id,
+                    stood,
+                    car.vehicle.position.x,
+                    car.vehicle.position.y,
+                    car.why.0
+                );
+            } else if debug {
                 log::info!(
                     "t={:.1}: car {} stood for {:.0} s: taken off once out of sight",
                     self.time,
