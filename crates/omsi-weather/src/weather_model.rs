@@ -74,7 +74,8 @@ pub struct WeatherModel {
     pub veil: f32,
     /// Fog (0 none .. 1 thick).
     pub fog: f32,
-    /// Rain or snow rate (0..1).
+    /// Rain or snow rate (0..1) - unscaled and scaled.
+    pub precip_unscaled: f32,
     pub precip: f32,
     /// Aerosol load relative to an ordinary day.
     pub aerosol: f32,
@@ -99,8 +100,11 @@ pub struct WeatherModel {
     /// Altocumulus (cover of the layer at 2-6 km): moist air at the middle levels
     /// ahead of a front, before the troposphere is saturated.
     pub alto: f32,
-    /// Optional: climate stats for computing the temperature for the given day
+    /// Optional: climate stats for computing the temperature and precipitation for the
+    /// given day
     pub climate_stats: Option<ClimateStats>,
+    /// Optional: cached daily precipitation values
+    pub climate_cache: Option<[f32; 366]>,
 }
 
 /// What the renderer takes from the model besides the `.owt` values.
@@ -131,6 +135,7 @@ pub struct ModelRun {
     lat_deg: f64,
     lon_deg: f64,
     climate_stats: Option<ClimateStats>,
+    climate_cache: Option<[f32; 366]>,
     /// The clock time (s of the day, day of the year) the model stands at.
     at: (i32, f64),
 }
@@ -147,9 +152,10 @@ impl ModelRun {
     pub fn start(
         clock: &omsi_sim::SimClock,
         climate_stats: &Option<ClimateStats>,
+        climate_cache: &Option<[f32; 366]>,
     ) -> (ModelRun, Weather) {
         let place = omsi_sim::daylight::place();
-        let model = WeatherModel::new(clock, &place, climate_stats);
+        let model = WeatherModel::new(clock, &place, climate_stats, climate_cache);
         let w = model.weather();
         log::info!(
             "weather: the physical model, {:.1} °C, {:.0} % humidity, cumulus {:.2}, deck {:.2}, veil {:.2}, fog {:.2}, rain {:.2}, visibility {:.0} m",
@@ -170,6 +176,7 @@ impl ModelRun {
                 lon_deg: place.lon_deg,
                 at: (clock.day_of_year, clock.time),
                 climate_stats: climate_stats.clone(),
+                climate_cache: climate_cache.clone(),
             },
             w,
         )
@@ -185,7 +192,7 @@ impl ModelRun {
         let moved =
             (place.lat_deg - s.lat_deg).abs() > 0.01 || (place.lon_deg - s.lon_deg).abs() > 0.01;
         if moved || clock.year != s.year || !(0.0..=86_400.0).contains(&elapsed) {
-            s.model = WeatherModel::new(clock, &place, &s.climate_stats);
+            s.model = WeatherModel::new(clock, &place, &s.climate_stats, &s.climate_cache);
             s.year = clock.year;
             s.lat_deg = place.lat_deg;
             s.lon_deg = place.lon_deg;
@@ -258,6 +265,10 @@ fn sun_at(year: i32, hours: f64, place: &omsi_sim::daylight::SunPlace) -> (f32, 
 }
 
 impl WeatherModel {
+    /// The model version, used in the cache. Should be updated if any logic
+    /// in the implementation is changed
+    pub const MODEL_VERSION: u64 = 1;
+
     /// The large-scale flow at model hour `h`: the pressure anomaly (hPa) and its tendency
     /// (hPa per day). Three travelling waves; winter's storms are deeper than summer's.
     fn synoptic(&self, h: f64, summer: f32) -> (f32, f32) {
@@ -292,42 +303,73 @@ impl WeatherModel {
     /// The climate's mean temperature (°C) for the day of the year at the latitude.
     fn climate_temp(&self, doy: f32) -> f32 {
         if let Some(stats) = &self.climate_stats {
-            let midpoints = if self.is_leap {
-                [
-                    16.5f32, 46.5, 76.5, 107.0, 137.5, 168.0, 198.5, 229.5, 260.0, 290.5, 321.0,
-                    351.5, 382.5,
-                ]
-            } else {
-                [
-                    16.5f32, 46.0, 75.5, 106.0, 136.5, 167.0, 197.5, 228.5, 259.0, 289.5, 320.0,
-                    350.5, 381.5,
-                ]
-            };
-            let days_in_year = if self.is_leap { 366.0 } else { 365.0 };
-            let doy = (doy - 1.0).rem_euclid(days_in_year) + 1.0;
-            let doy = if doy < midpoints[0] {
-                doy + days_in_year
-            } else {
-                doy
-            };
-            let interval = midpoints
-                .iter()
-                .position(|x| x >= &doy)
-                .map(|x| if x == 0 { 12 } else { x });
-            match interval {
-                Some(idx) if (1..=12).contains(&idx) => {
-                    let t = (doy - midpoints[idx - 1]) / (midpoints[idx] - midpoints[idx - 1]);
-                    let temp_diff = if idx == 12 {
-                        stats.temp[0] - stats.temp[11]
-                    } else {
-                        stats.temp[idx] - stats.temp[idx - 1]
-                    };
-                    stats.temp[idx - 1] + t * temp_diff
-                }
-                _ => unreachable!(),
-            }
+            self.interp_months(&stats.temp, doy)
         } else {
             self.default_climate_temp(doy)
+        }
+    }
+
+    /// The climate's mean precipitation (mm per day) for the day of the year at the
+    /// latitude: the monthly totals (mm) as daily rates, interpolated between the months'
+    /// midpoints as the temperatures are.
+    pub fn climate_precip(&self, doy: f32) -> f32 {
+        if let Some(stats) = &self.climate_stats {
+            // (each month's total divided by its own days, so a leap year's February
+            // shares its snow over 29 days rather than 28)
+            let month_days: [f32; 12] = if self.is_leap {
+                [
+                    31.0, 29.0, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0,
+                ]
+            } else {
+                [
+                    31.0, 28.0, 31.0, 30.0, 31.0, 30.0, 31.0, 31.0, 30.0, 31.0, 30.0, 31.0,
+                ]
+            };
+            let daily = std::array::from_fn(|i| stats.precip[i] / month_days[i]);
+            self.interp_months(&daily, doy)
+        } else {
+            self.default_climate_precip(doy)
+        }
+    }
+
+    /// Twelve monthly values interpolated linearly between the months' midpoints, the
+    /// year wrapped over its end (December eases into January).
+    fn interp_months(&self, values: &[f32; 12], doy: f32) -> f32 {
+        let midpoints = if self.is_leap {
+            [
+                16.5f32, 46.5, 76.5, 107.0, 137.5, 168.0, 198.5, 229.5, 260.0, 290.5, 321.0, 351.5,
+                382.5,
+            ]
+        } else {
+            [
+                16.5f32, 46.0, 75.5, 106.0, 136.5, 167.0, 197.5, 228.5, 259.0, 289.5, 320.0, 350.5,
+                381.5,
+            ]
+        };
+        let days_in_year = if self.is_leap { 366.0 } else { 365.0 };
+        let doy = (doy - 1.0).rem_euclid(days_in_year) + 1.0;
+        // (<= so the January midpoint itself lands on the December-to-January interval's
+        // far end, at January's value, instead of extrapolating far below it)
+        let doy = if doy <= midpoints[0] {
+            doy + days_in_year
+        } else {
+            doy
+        };
+        let interval = midpoints
+            .iter()
+            .position(|x| x >= &doy)
+            .map(|x| if x == 0 { 12 } else { x });
+        match interval {
+            Some(idx) if (1..=12).contains(&idx) => {
+                let t = (doy - midpoints[idx - 1]) / (midpoints[idx] - midpoints[idx - 1]);
+                let diff = if idx == 12 {
+                    values[0] - values[11]
+                } else {
+                    values[idx] - values[idx - 1]
+                };
+                values[idx - 1] + t * diff
+            }
+            _ => unreachable!(),
         }
     }
 
@@ -340,6 +382,63 @@ impl WeatherModel {
         mean + amp * (summer(doy, self.lat_deg) * 2.0 - 1.0)
     }
 
+    fn default_climate_precip(&self, doy: f32) -> f32 {
+        // (about 650 mm a year; in the mid-latitudes the cyclones bring most of it in
+        // winter, and the seasonal swing vanishes towards the equator)
+        let base = 650.0 / 365.0;
+        let amp = 0.3 * base * (self.lat_deg.abs() / 60.0).min(1.0);
+        base + amp * (1.0 - 2.0 * summer(doy, self.lat_deg))
+    }
+
+    /// What the model itself makes fall, day by day (mm/h): builds a model at the clock's
+    /// start for the map's place and the given climate stats, runs it twenty years forward
+    /// in hourly steps, and averages `precip_mm_h` over each day of the year (index 0-365
+    /// for DOY 1-366; the leap day is averaged over the leap years it falls in alone). The
+    /// climate file gives what the weather service measures; this gives what the model's
+    /// own synoptics, fronts and snow actually produce, which is what the eye will see.
+    /// The data are smoothed out to avoid "jagged" results.
+    pub fn mean_daily_precipitation(
+        clock: &omsi_sim::SimClock,
+        stats: &ClimateStats,
+    ) -> [f32; 366] {
+        let place = omsi_sim::daylight::place();
+        let mut m = WeatherModel::create(clock, &place, &Some(stats.clone()), &None, false);
+        let mut sums = [0.0f32; 366];
+        let mut counts = [0u32; 366];
+        let mut t = (clock.day_of_year - 1) as f64 * 24.0 + place.solar_hours(clock);
+        let total_hours: u64 = (clock.year..clock.year + 20)
+            .map(|y| 24 * omsi_sim::clock::days_in_year(y) as u64)
+            .sum();
+        let mut year = clock.year;
+        for _ in 0..total_hours {
+            m.step(year, &place, 1.0);
+            t += 1.0;
+            let len = omsi_sim::clock::days_in_year(year) as f64 * 24.0;
+            if t >= len {
+                year += 1;
+                t -= len;
+            }
+            let doy = (t - 0.5).div_euclid(24.0) as usize;
+            sums[doy] += m.precip_mm_h();
+            counts[doy] += 1;
+        }
+        for i in 0..366 {
+            if counts[i] > 0 {
+                sums[i] /= counts[i] as f32;
+                sums[i] *= 24.0;
+            }
+        }
+        let mut result = sums;
+        for i in 0..366 {
+            result[i] = 0.1 * sums[(i + 364) % 366]
+                + 0.2 * sums[(i + 365) % 366]
+                + 0.4 * sums[i]
+                + 0.2 * sums[(i + 1) % 366]
+                + 0.1 * sums[(i + 2) % 366];
+        }
+        result
+    }
+
     /// A model for the clock at `place`, spun up over the three weeks before it so that what
     /// it shows at the start already follows from the days before - the snow of last
     /// week's cold spell included.
@@ -347,11 +446,36 @@ impl WeatherModel {
         clock: &omsi_sim::SimClock,
         place: &omsi_sim::daylight::SunPlace,
         climate_stats: &Option<ClimateStats>,
+        climate_cache: &Option<[f32; 366]>,
+    ) -> WeatherModel {
+        Self::create(clock, place, climate_stats, climate_cache, true)
+    }
+
+    fn create(
+        clock: &omsi_sim::SimClock,
+        place: &omsi_sim::daylight::SunPlace,
+        climate_stats: &Option<ClimateStats>,
+        climate_cache: &Option<[f32; 366]>,
+        use_cache: bool,
     ) -> WeatherModel {
         let solar = place.solar_hours(clock);
         let hours = (clock.day_of_year - 1) as f64 * 24.0 + solar;
         let year_seed = (clock.year.rem_euclid(100_000) as u32).wrapping_mul(2_654_435_761);
         let is_leap = omsi_sim::clock::days_in_year(clock.year) == 366;
+        let climate_cache = if use_cache {
+            climate_stats
+                .iter()
+                .map(|s| {
+                    if let Some(c) = climate_cache {
+                        *c
+                    } else {
+                        WeatherModel::mean_daily_precipitation(clock, s)
+                    }
+                })
+                .next()
+        } else {
+            None
+        };
         let mut m = WeatherModel {
             hours: hours - SPIN_UP_HOURS,
             year_seed,
@@ -366,6 +490,7 @@ impl WeatherModel {
             deck: 0.3,
             veil: 0.0,
             fog: 0.0,
+            precip_unscaled: 0.0,
             precip: 0.0,
             aerosol: 1.0,
             ground_wet: 0.0,
@@ -376,11 +501,15 @@ impl WeatherModel {
             cu_depth: 800.0,
             alto: 0.0,
             climate_stats: climate_stats.clone(),
+            climate_cache,
         };
         let (doy, _) = sun_at(clock.year, m.hours, place);
         m.temp = m.climate_temp(doy);
         m.q = q_sat(m.temp) * 0.7;
-        while m.hours < hours {
+        // Spin-up steps are f32 while `hours` is f64, so the accumulated clock can
+        // settle a few ulp short of the target and never reach it exactly. Stop
+        // once the rest is below the model's own granularity (1e-6 h = 3.6 ms).
+        while hours - m.hours > 1e-6 {
             m.step(clock.year, place, (hours - m.hours).min(1.0) as f32);
         }
         m
@@ -389,7 +518,10 @@ impl WeatherModel {
     /// Carry the state forward by `dt` hours (steps of at most ten minutes).
     pub fn step(&mut self, year: i32, place: &omsi_sim::daylight::SunPlace, dt: f32) {
         let mut left = dt;
-        while left > 1e-6 {
+        // Any positive dt runs at least one sub-step: with a guard here, a dt below
+        // it would leave `hours` untouched and a caller looping on `hours` spins
+        // forever.
+        while left > 0.0 {
             let h = left.min(1.0 / 6.0);
             self.step_once(year, place, h);
             left -= h;
@@ -539,8 +671,16 @@ impl WeatherModel {
         let depth_target = (300.0 + 2300.0 * conv + 7000.0 * self.storm).min(9500.0);
         self.cu_depth += dt * (depth_target - self.cu_depth) / 1.0;
         self.cu_depth = self.cu_depth.clamp(250.0, 9500.0);
-        self.precip += dt * (target.max(0.7 * self.storm) - self.precip) / 0.5;
-        self.precip = self.precip.clamp(0.0, 1.0);
+        self.precip_unscaled += dt * (target.max(0.7 * self.storm) - self.precip_unscaled) / 0.5;
+        self.precip_unscaled = self.precip_unscaled.clamp(0.0, 1.0);
+        self.precip = self.precip_unscaled;
+        if let Some(c) = self.climate_cache {
+            let cache_precip = c[doy.clamp(1.0, 366.0) as usize - 1];
+            if cache_precip > 0.0 {
+                let scaling_factor = self.climate_precip(doy) / cache_precip;
+                self.scale_precip(scaling_factor);
+            }
+        }
         // (it falls as snow up to about 1.5 °C at the ground: the flakes melt on the way
         // down only in warmer air)
         let snowing = self.precip > 0.05 && self.temp < 1.5;
@@ -573,6 +713,24 @@ impl WeatherModel {
     /// Relative humidity at the ground (0..1).
     pub fn humidity(&self) -> f32 {
         (self.q / q_sat(self.temp)).clamp(0.0, 1.0)
+    }
+
+    /// The model's precipitation rate as a fall depth (mm/h): the inverse of the
+    /// saturating scale m / (m + 2.5) the rate follows (2.5 mm/h, the light/moderate
+    /// rain boundary, is where it stands at 0.5). The scale has no top rate, so the
+    /// inverse is taken at the rate capped just below 1 (at most ~250 mm/h).
+    pub fn precip_mm_h(&self) -> f32 {
+        let r = self.precip.clamp(0.0, 0.99);
+        2.5 * r / (1.0 - r)
+    }
+
+    /// Multiply the precipitation rate by `factor` in fall-depth space (mm/h) rather
+    /// than on the raw 0..1 one: undone to mm/h, scaled, and put back on the
+    /// saturating scale m / (m + 2.5) - so 0.375 (1.5 mm/h) at factor 5.0 becomes
+    /// 0.75 (7.5 mm/h), a factor of 1.0 changes nothing, and no factor reaches 1.
+    pub fn scale_precip(&mut self, factor: f32) {
+        let mm_h = self.precip_mm_h() * factor.max(0.0);
+        self.precip = mm_h / (mm_h + 2.5);
     }
 
     /// The cumulus base over the ground (m): the lifting condensation level, 125 m per
@@ -672,7 +830,7 @@ mod tests {
             time: 0.0,
             ..Default::default()
         };
-        let mut m = WeatherModel::new(&clock, &place(), &climate_stats);
+        let mut m = WeatherModel::new(&clock, &place(), &climate_stats, &None);
         for k in 0..(days * 24 * 2) {
             m.step(year, &place(), 0.5);
             f(&m, k as f64 * 0.5);
@@ -852,6 +1010,58 @@ mod tests {
             "the summer is too cold: {hot_afternoons} out of 90 days have more than 25°C"
         );
     }
+
+    #[test]
+    fn climate_precip_turns_the_monthly_totals_into_daily_rates() {
+        let stats = ClimateStats {
+            temp: [10.0; 12],
+            // each month's total is chosen so its mean daily rate is 2,2,3,3,4,4,5,5,4,3,2,1
+            precip: [
+                62.0, 56.0, 93.0, 90.0, 124.0, 120.0, 155.0, 155.0, 120.0, 93.0, 60.0, 31.0,
+            ],
+        };
+        let clock = omsi_sim::SimClock {
+            year: 2026,
+            day_of_year: 1,
+            time: 0.0,
+            ..Default::default()
+        };
+        let m = WeatherModel::new(&clock, &place(), &Some(stats.clone()), &None);
+        let midpoints = [
+            16.5f32, 46.0, 75.5, 106.0, 136.5, 167.0, 197.5, 228.5, 259.0, 289.5, 320.0, 350.5,
+        ];
+        let rates = [
+            2.0f32, 2.0, 3.0, 3.0, 4.0, 4.0, 5.0, 5.0, 4.0, 3.0, 2.0, 1.0,
+        ];
+        for (i, (&d, &r)) in midpoints.iter().zip(&rates).enumerate() {
+            let got = m.climate_precip(d);
+            assert!(
+                (got - r).abs() < 1e-3,
+                "month {}: {got} mm/day, expected {r}",
+                i + 1
+            );
+        }
+        // the first of January stands halfway between December's and January's rate
+        let got = m.climate_precip(1.0);
+        assert!(
+            (got - 1.5).abs() < 1e-3,
+            "the year's end does not wrap smoothly: {got} mm/day on day 1"
+        );
+        // in a leap year February's total is shared over 29 days
+        let clock = omsi_sim::SimClock {
+            year: 2024,
+            day_of_year: 1,
+            time: 0.0,
+            ..Default::default()
+        };
+        let m = WeatherModel::new(&clock, &place(), &Some(stats), &None);
+        let got = m.climate_precip(46.5);
+        assert!(
+            (got - 56.0 / 29.0).abs() < 1e-3,
+            "leap February: {got} mm/day, expected {}",
+            56.0 / 29.0
+        );
+    }
 }
 
 #[cfg(test)]
@@ -871,7 +1081,7 @@ mod run_tests {
     impl Before {
         fn start(&mut self, clock: &SimClock) -> Weather {
             let place = place();
-            let model = WeatherModel::new(clock, &place, &None);
+            let model = WeatherModel::new(clock, &place, &None, &None);
             let w = model.weather();
             self.current = Some(model.sky());
             self.session = Some((
@@ -895,7 +1105,7 @@ mod run_tests {
             let elapsed = (clock.day_of_year - s.4.0) as f64 * 86_400.0 + (clock.time - s.4.1);
             let moved = (place.lat_deg - s.2).abs() > 0.01 || (place.lon_deg - s.3).abs() > 0.01;
             if moved || clock.year != s.1 || !(0.0..=86_400.0).contains(&elapsed) {
-                s.0 = WeatherModel::new(clock, &place, &None);
+                s.0 = WeatherModel::new(clock, &place, &None, &None);
                 s.1 = clock.year;
                 s.2 = place.lat_deg;
                 s.3 = place.lon_deg;
@@ -945,7 +1155,7 @@ mod run_tests {
         };
         for session in 0..2 {
             let w_old = before.start(&clock);
-            let (r, w_new) = ModelRun::start(&clock, &None);
+            let (r, w_new) = ModelRun::start(&clock, &None, &None);
             assert_eq!(format!("{w_old:?}"), format!("{w_new:?}"));
             run = Some(r);
             assert_eq!(before.current, run.as_ref().map(|r| r.sky()));
@@ -989,16 +1199,40 @@ mod run_tests {
 mod report {
     use super::*;
 
-    /// `cargo test -p omsi-app weather_report -- --ignored --nocapture`: day by day.
+    /// `cargo test -p omsi-app default_weather_report -- --ignored --nocapture`: day by day.
     #[test]
     #[ignore]
-    fn weather_report() {
+    fn default_weather_report() {
         let place = omsi_sim::daylight::SunPlace::default();
-        for (doy0, label) in [
-            (1, "winter"),
-            (100, "spring"),
-            (180, "summer"),
-            (280, "autumn"),
+        weather_report(&place, &None);
+    }
+
+    #[test]
+    #[ignore]
+    fn continental_weather_report() {
+        let place = omsi_sim::daylight::SunPlace {
+            lat_deg: 56.8584,
+            lon_deg: 35.9006,
+            timezone: 3.0,
+            dst: vec![],
+        };
+        let stats = ClimateStats {
+            temp: [
+                -7.0, -6.7, -1.6, 6.0, 12.6, 16.6, 19.0, 16.8, 11.2, 5.1, -1.1, -5.0,
+            ],
+            precip: [
+                44.0, 38.0, 34.0, 34.0, 64.0, 77.0, 76.0, 75.0, 58.0, 67.0, 50.0, 44.0,
+            ],
+        };
+        weather_report(&place, &Some(stats));
+    }
+
+    fn weather_report(place: &omsi_sim::daylight::SunPlace, climate_stats: &Option<ClimateStats>) {
+        for (doy0, label, days) in [
+            (1, "winter (Jan)", 31),
+            (92, "spring (Apr)", 30),
+            (182, "summer (Jul)", 31),
+            (274, "autumn (Oct)", 31),
         ] {
             println!("== {label}");
             let clock = omsi_sim::SimClock {
@@ -1007,11 +1241,14 @@ mod report {
                 time: 0.0,
                 ..Default::default()
             };
-            let mut m = WeatherModel::new(&clock, &place, &None);
-            let mut stats = [0.0f32; 6];
+            let climate_cache = climate_stats
+                .clone()
+                .map(|s| WeatherModel::mean_daily_precipitation(&clock, &s));
+            let mut m = WeatherModel::new(&clock, place, climate_stats, &climate_cache);
+            let mut stats = [0.0f32; 7];
             let mut snow_days = 0;
-            for day in 0..30 {
-                let mut line = format!("d{day:2}");
+            for day in 1..days + 1 {
+                let mut line = format!("d{day:02} ");
                 for hour in 0..24 {
                     m.step(2026, &place, 1.0);
                     if hour == 14 {
@@ -1045,6 +1282,7 @@ mod report {
                     stats[1] += (m.deck > 0.85) as i32 as f32;
                     stats[2] += (m.fog > 0.4) as i32 as f32;
                     stats[3 + 0] += 0.0;
+                    stats[6] += m.precip_mm_h();
                     if hour == 12 && m.snow_cover > 0.5 {
                         snow_days += 1;
                     }
@@ -1066,11 +1304,29 @@ mod report {
                 let _ = &w;
             }
             println!(
-                "rain {:.0}% grey {:.0}% fog {:.0}% snow-covered days {snow_days}",
+                "rain {:.0}% grey {:.0}% fog {:.0}% snow-covered days {snow_days} precip {:.1} mm",
                 stats[0] / 7.2,
                 stats[1] / 7.2,
-                stats[2] / 7.2
+                stats[2] / 7.2,
+                stats[6]
             );
+        }
+    }
+
+    #[test]
+    #[ignore]
+    fn precip_cache_performance() {
+        for _ in 0..10 {
+            let clock = omsi_sim::SimClock::default();
+            let stats = ClimateStats {
+                temp: [
+                    -12.0, -10.0, -1.0, 6.0, 14.0, 17.0, 21.0, 18.0, 13.0, 5.0, -2.0, -8.0,
+                ],
+                precip: [
+                    43.0, 32.0, 26.0, 38.0, 51.0, 70.0, 81.0, 74.0, 55.0, 49.0, 43.0, 48.0,
+                ],
+            };
+            let _ = WeatherModel::mean_daily_precipitation(&clock, &stats);
         }
     }
 }
