@@ -1312,3 +1312,70 @@ fn a_bus_whose_stop_lies_at_its_lane_end_neither_stands_nor_jumps() {
         c.state.lane
     );
 }
+
+/// A car rolling up to a bus serving its stop on a road of two lanes one way moves over
+/// to the lane beside while still rolling, also from close behind it at speed (as one
+/// coming out of a junction there), with no hard brake behind the bus: by the time its
+/// front is level with the bus's rear it is well clear of the bus's side (#4266).
+#[test]
+fn a_car_rolling_up_to_a_bus_at_its_stop_moves_over_clear_of_it_without_a_hard_brake() {
+    let f = Fixture::new();
+    for (start, speed) in [
+        (150.0f32, 10.0f32),
+        (250.0, 10.0),
+        (255.0, 12.0),
+        (258.0, 10.0),
+        (262.0, 9.0),
+        (265.0, 8.0),
+    ] {
+        let lanes = vec![street(0.0, 0.0, 0.0, 500.0), street(-3.5, 0.0, 0.0, 500.0)];
+        let mut t = traffic(&f, net_of(lanes, &[(1, 0)]));
+        let serving = add_car(&mut t, &f, 0, 300.0, 0xb05, Some(0.0));
+        {
+            let day = t.day_time;
+            let c = car_mut(&mut t, serving);
+            let mut service = bus_service::BusService::new(Vec::new());
+            service.phase = Phase::Waiting;
+            service.leave_at = day + 600.0;
+            c.bus = Some(Box::new(service));
+        }
+        let me = add_car(&mut t, &f, 0, start, 0xb06, Some(speed));
+        // (as one that has driven up to here: a car just placed may not change lanes yet)
+        car_mut(&mut t, me).state.change_cooldown = 0.0;
+        let (mut hardest, mut level, mut past) = (0.0f32, None, false);
+        for _ in 0..(60.0 / DT) as usize {
+            t.tick(DT, None);
+            let c = car(&t, me).expect("on the road");
+            let b = car(&t, serving).expect("the bus is there");
+            hardest = hardest.min(c.state.acc);
+            assert!(
+                any_overlap(&t, 0.0).is_none(),
+                "from {start} m at {speed} m/s it touched the bus (lane {}, s {:.1})",
+                c.state.lane,
+                c.state.s
+            );
+            // (the gap between the two bodies' sides as its front comes level with the rear)
+            if level.is_none() && c.state.s + c.state.front >= b.state.s - b.state.rear {
+                let apart = (c.vehicle.position.x - b.vehicle.position.x).abs();
+                level = Some(apart - (c.half_width + b.half_width) as f64);
+            }
+            if c.state.s > 320.0 {
+                past = true;
+                break;
+            }
+        }
+        assert!(
+            past,
+            "from {start} m at {speed} m/s it never got past the bus"
+        );
+        assert!(
+            hardest >= super::stats::HARD_BRAKE,
+            "from {start} m at {speed} m/s it braked at {hardest:.1} m/s² behind the bus"
+        );
+        let side_gap = level.expect("it came level with the bus");
+        assert!(
+            side_gap > 1.0,
+            "from {start} m at {speed} m/s it came level with the bus {side_gap:.2} m off its side"
+        );
+    }
+}
