@@ -28,6 +28,16 @@ pub(crate) const GROUND_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 3] =
     wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
 
+/// GL's program key includes the override map's iteration order. Defaults need no
+/// entry at all: fewer entries avoid recompiling equivalent ANGLE programs.
+fn compact_gl_constants(constants: &mut Vec<(&str, f64)>) {
+    constants.retain(|(name, value)| match *name {
+        "ALPHA_TEST" => *value != 1.0,
+        "ALPHA_TO_COVERAGE" | "TERRAIN_PAINT" => *value != 0.0,
+        _ => true,
+    });
+}
+
 impl SceneBase {
     /// `omit_enhanced`: the camera group without the enhanced path's textures (see
     /// `camera_layout_entries`).
@@ -155,7 +165,7 @@ impl SceneBase {
             && !alpha_to_coverage
             && fs != "fs_surface_depth"
             && !crate::gl_backend();
-        let constants: Vec<(&str, f64)> = [
+        let mut constants: Vec<(&str, f64)> = [
             ("ALPHA_TEST", if alpha_to_coverage { 1.0 } else { 0.0 }),
             (
                 "ALPHA_TO_COVERAGE",
@@ -172,6 +182,9 @@ impl SceneBase {
         .chain(opaque.then_some(("OPAQUE_SCENE", 1.0)))
         .chain(self.trees.iter().copied())
         .collect();
+        if crate::gl_backend() {
+            compact_gl_constants(&mut constants);
+        }
         compile_pipeline(
             device,
             &wgpu::RenderPipelineDescriptor {
@@ -649,3 +662,7 @@ fn depth_pipeline(
         },
     )
 }
+
+#[cfg(test)]
+#[path = "scene_constants_tests.rs"]
+mod tests;

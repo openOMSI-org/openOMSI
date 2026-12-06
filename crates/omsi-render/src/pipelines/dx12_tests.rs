@@ -1,6 +1,8 @@
 //! Exercise FXC's optimizer, which WGSL validation and HLSL generation cannot test.
 use crate::*;
 
+mod dirt;
+
 #[test]
 #[ignore = "requires a DX12 adapter and the Windows FXC compiler"]
 fn enhanced_scene_compiles_with_optimized_fxc() {

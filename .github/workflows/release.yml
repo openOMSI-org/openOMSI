@@ -342,6 +342,20 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Collect renderer formatting diagnostics
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force target/dx12-format | Out-Null
+          rustfmt --check --color never --edition 2024 crates/omsi-render/src/shaders/sources.rs crates/omsi-render/src/pipelines/scene.rs crates/omsi-render/src/pipelines/dx12_tests.rs crates/omsi-render/tests/angle_startup.rs > target/dx12-format/formatting.txt
+          # This is a diagnostic artifact; PR checks independently enforce formatting.
+          exit 0
+      - name: Renderer formatting diagnostics
+        uses: actions/upload-artifact@v7
+        with:
+          name: dx12-formatting
+          path: target/dx12-format
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
@@ -356,6 +370,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $zip = Get-ChildItem dx12-test-dxc/*.zip | Where-Object { $_.Name -notmatch "linux|pdb" } | Select-Object -First 1
           Expand-Archive $zip.FullName -DestinationPath dx12-test-dxc/x
+      - name: FXC dirt control flow isolation
+        timeout-minutes: 15
+        run: python scripts/fxc-dirt-probes.py
       - name: DX12 optimized FXC and WARP pixel A/B
         timeout-minutes: 30
         run: |

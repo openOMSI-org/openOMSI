@@ -87,3 +87,20 @@ proof of the cause of the graphical corruption.
 The synthetic scene covers indexed/instanced meshes, batching, translation, textures,
 hidden-instance indirection and overlapping depth. Full OMSI terrain/maps, MSAA,
 materials, actual GPU drivers and controlled performance measurements remain separate.
+
+## FXC and ANGLE compilation follow-up
+
+The full FXC renderer log narrows the stack overflow further: classic opaque pipelines
+with `RICH=0, DIRT=0` complete; the next otherwise identical dirt-enabled pipelines
+abort. `fxc-dirt-probes.py` compiles one pipeline per isolated process, comparing the
+original function, a diagnostic zero-return stub, an ascending-mask early exit and a
+uniform-bounded traversal. The stub is never used by production rendering. Candidate
+control-flow rewrites are evaluated before selecting a production change.
+
+ANGLE now omits explicit overrides equal to the WGSL-declared defaults for alpha test,
+sample coverage and terrain painting. The GLES program key hashes override-map iteration
+order, so redundant keys can split equivalent programs into several cache entries.
+Every effective override value is preserved and checked against the shader declarations.
+Other backends retain their existing overrides. The ANGLE startup regression records
+initialization duration and repeats the full normal set in a fresh process after saving
+the program-binary cache. No fixed time improvement is claimed before those results.
