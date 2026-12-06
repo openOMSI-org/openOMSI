@@ -160,7 +160,7 @@ impl Renderer {
         if rt.refl.as_ref().is_none_or(|r| r.0 != half) {
             let mk = |label: &str| {
                 self.device
-                    .create_texture(&wgpu::TextureDescriptor {
+                    .tracked_texture(&wgpu::TextureDescriptor {
                         label: Some(label),
                         size: wgpu::Extent3d {
                             width: half.0,

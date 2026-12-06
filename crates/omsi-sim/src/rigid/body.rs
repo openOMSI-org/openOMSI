@@ -767,11 +767,14 @@ impl RigidBody {
                     .mul_vec3(c.r)
                     .cross(rot.inverse().mul_vec3(f_world));
             }
-            // Driving and braking pitch the body about a lever longer than the centre of
-            // gravity's height over the road: Omsi.exe takes the tyres' forces at the hubs,
-            // their radius more (0x7e46a5: (drive - brake) x d/2 besides [schwerpunkt] x
-            // the pull), and not while the bus stands with its brakes holding (0x7e4660).
-            if self.velocity.dot(body_fwd).abs() > 0.2 {
+            // Driving and braking pitch the body by the tyres' pull at their patches, a lever
+            // of the centre of gravity's height over the road. Omsi.exe adds the wheels'
+            // drive and brake torques on top (0x7e46a5: (drive - brake) x d/2 besides
+            // [schwerpunkt] x the pull, 0x7e4702), the lever a radius longer, and not while
+            // the bus stands with its brakes holding (0x7e4660); OMSI 2's model keeps that.
+            // The realistic model does not: those torques act between the wheel and the
+            // body and pitch the whole bus no further.
+            if !self.realistic && self.velocity.dot(body_fwd).abs() > 0.2 {
                 let r = self.wheels.iter().map(|w| w.radius).sum::<f32>()
                     / self.wheels.len().max(1) as f32;
                 torque.x += long_sum * r;

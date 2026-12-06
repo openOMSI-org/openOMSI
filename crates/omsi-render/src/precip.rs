@@ -336,20 +336,23 @@ impl FlakeAtlas {
     pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> FlakeAtlas {
         let levels = flake_atlas();
         let (w, h) = (FLAKE_COLS * FLAKE_CELL, FLAKE_ROWS * FLAKE_CELL);
-        let tex = device.create_texture(&wgpu::TextureDescriptor {
-            label: Some("snow flake atlas"),
-            size: wgpu::Extent3d {
-                width: w,
-                height: h,
-                depth_or_array_layers: 1,
+        let tex = crate::TrackedTexture::tracked_texture(
+            device,
+            &wgpu::TextureDescriptor {
+                label: Some("snow flake atlas"),
+                size: wgpu::Extent3d {
+                    width: w,
+                    height: h,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: FLAKE_LEVELS,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rg8Unorm,
+                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                view_formats: &[],
             },
-            mip_level_count: FLAKE_LEVELS,
-            sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rg8Unorm,
-            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-            view_formats: &[],
-        });
+        );
         for (m, data) in levels.iter().enumerate() {
             let (lw, lh) = (w >> m, h >> m);
             queue.write_texture(

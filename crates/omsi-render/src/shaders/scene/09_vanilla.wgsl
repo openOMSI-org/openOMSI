@@ -31,7 +31,7 @@ fn fs_vanilla_reflections(in: FsIn) -> EnhancedOut {
 fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) -> vec4<f32> {
     // (the pane's water, read once for the uses below)
     let film_water = window_wetness(in);
-    if (RICH && material.emissive.w > 1.5) {
+    if (FILM || (RICH && material.emissive.w > 1.5)) {
         // a pane's film of water: drops, not the sliding texture (`glass_film_classic`)
         return glass_film_classic(in, film_water);
     }
