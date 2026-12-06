@@ -254,21 +254,70 @@ fn dx12_vertex_entry_points(original: &str) -> String {
     out
 }
 
+/// FXC overflows while optimizing the rich classic helper call, even with any
+/// individual effect removed. Its identical body in the fragment entry point
+/// compiles with every effect enabled. Keep one maintained shading implementation.
+fn dx12_classic_fragments(source: &str) -> String {
+    let source = source.replace("\r\n", "\n");
+    let signature = concat!(
+        "fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, ",
+        "eye: vec3<f32>) -> vec4<f32> {"
+    );
+    let start = source.find(signature).expect("classic shading helper");
+    let end = start + source[start..].find("\n}").expect("classic shading body");
+    let body = &source[start + signature.len()..end];
+    let main = "    return shade_vanilla(in, &unused, camera.cam_pos.xyz);";
+    assert_eq!(source.matches(main).count(), 1);
+    let mut out = source.replace(
+        main,
+        &format!(
+            "    let eye = camera.cam_pos.xyz;{}",
+            body.replace("*puddle_weight", "unused")
+        ),
+    );
+    let reflection = "    let c = shade_vanilla(in, &weight, camera.cam_pos.xyz);";
+    let start = out.find(reflection).expect("classic reflection call");
+    let end = start + out[start..].find("\n}").expect("reflection entry point");
+    let tail = &out[start + reflection.len()..end];
+    let reflected = body.replace("*puddle_weight", "weight");
+    // The only early return is the rain film, before any of the lighting loops.
+    let early = "return glass_film_classic(in, film_water);";
+    let final_return = "return vec4<f32>(rgb, a);";
+    assert_eq!(reflected.matches("return ").count(), 2);
+    assert_eq!(reflected.matches(early).count(), 1);
+    assert_eq!(reflected.matches(final_return).count(), 1);
+    let reflected = reflected
+        .replace(
+            early,
+            &format!("let c = glass_film_classic(in, film_water);{tail}"),
+        )
+        .replace(final_return, &format!("let c = vec4<f32>(rgb, a);{tail}"));
+    let replacement = format!("    let eye = camera.cam_pos.xyz;{reflected}");
+    out.replace_range(start..end, &replacement);
+    let capture = "return shade_vanilla(input, &unused_vanilla, eye);";
+    assert_eq!(out.matches(capture).count(), 2);
+    out.replace(
+        capture,
+        &format!(
+            "let in = input;{}",
+            body.replace("*puddle_weight", "unused_vanilla")
+        ),
+    )
+}
+
 pub(crate) fn scene_shader_dx12(path: ArrayPath) -> String {
     let scene = shaders::scene_part();
     let original = include_str!("../shaders/scene/03_vertex.wgsl");
     let direct = dx12_vertex_entry_points(original);
     // An explicitly edited vertex hot override is already an intentional A/B.
     let scene = scene.replacen(original, &direct, 1);
-    arrays_as_textures(
-        &scene_shader_forms_with_scene(
-            false,
-            false,
-            MULTISAMPLED_SHADING.load(std::sync::atomic::Ordering::Relaxed),
-            &scene,
-        ),
-        path,
-    )
+    let source = scene_shader_forms_with_scene(
+        false,
+        false,
+        MULTISAMPLED_SHADING.load(std::sync::atomic::Ordering::Relaxed),
+        &scene,
+    );
+    arrays_as_textures(&dx12_classic_fragments(&source), path)
 }
 
 fn scene_shader_forms_with_scene(

@@ -12,7 +12,7 @@ fn fxc_dirt_control_flow_probe() {
     let end = start + source[start..].find("\n}").expect("road dirt body") + 2;
     let original = &source[start..end];
     let body = match operation {
-        "without-dirt" | "full" | "without-parallax" | "without-film" | "without-snow"
+        "original" | "without-dirt" | "full" | "without-parallax" | "without-film" | "without-snow"
         | "without-pbr" | "without-spec" | "inline-fragment" => original.to_string(),
         "stub" => {
             let signature = original.split_once('{').unwrap().0;
@@ -50,14 +50,13 @@ fn fxc_dirt_control_flow_probe() {
         "without-spec" => {
             stub_function(&mut source, "plain_pbr_specular", "return vec3<f32>(0.0);")
         }
-        "inline-fragment" => {
-            let start = source.find("fn shade_vanilla(").unwrap();
+        "original" => {
+            let original = include_str!("../../shaders/scene/09_vanilla.wgsl");
+            let original = original.replace("\r\n", "\n");
+            let original = original.split_once("\n}").unwrap().0;
+            let start = source.find("@fragment\nfn fs_main(").unwrap();
             let end = start + source[start..].find("\n}").unwrap();
-            let body = source[start..end].split_once('{').unwrap().1;
-            let body = body.replace("*puddle_weight", "unused");
-            let call = "    return shade_vanilla(in, &unused, camera.cam_pos.xyz);";
-            assert_eq!(source.matches(call).count(), 1);
-            source = source.replace(call, &format!("    let eye = camera.cam_pos.xyz;{body}"));
+            source.replace_range(start..end, original);
         }
         _ => {}
     }

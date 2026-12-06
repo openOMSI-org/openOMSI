@@ -123,3 +123,14 @@ and parallel compilation are therefore not necessary to trigger the crash. The
 next isolated probes remove parallax, glass film, glass snow, PBR sampling and PBR
 specular one at a time, plus a fragment-helper expansion, to identify the relevant
 shader operation. These diagnostic removals never enter production.
+
+### FXC helper-boundary result (e59566e)
+
+Removing parallax, film, snow, PBR sampling or PBR specular individually still
+overflows. Expanding the unchanged `shade_vanilla` body directly into `fs_main`
+passes optimized FXC with RICH and DIRT enabled (25.19 seconds for the native
+pipeline). This isolates a helper-call/lowering trigger, not a specific internal
+FXC optimizer routine. The production candidate expands the classic fragment
+entry points from their single maintained source, preserving all effects and
+puddle output weights. GL/ANGLE and the other backends retain their shader forms.
+Full-renderer FXC pixels and DXC parity must still pass before declaring this fixed.
