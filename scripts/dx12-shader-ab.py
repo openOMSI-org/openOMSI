@@ -8,6 +8,7 @@ Use the SAME build, scene, camera, settings and compiler for each comparison.
 import argparse
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -109,6 +110,24 @@ def main():
             end = surface.index("\n}", start)
             body = surface[start:end]
             surface = replace_once(surface, "    return enhanced_surface(in);", body.strip("\n"))
+            # The outer-only expansion still fails. Expand the inner colour helper
+            # as well, preserving all six early/final exits and their MRT packing.
+            main_start = surface.index("fn fs_enhanced(")
+            main_end = surface.index("\n}", main_start)
+            main = surface[main_start:main_end]
+            call = "    let c = shade_enhanced(in, &puddle_weight, &night_glow, false, camera.cam_pos.xyz);"
+            before, tail = main.split(call)
+            before = before.replace("puddle_weight", "dx12_puddle_weight").replace("night_glow", "dx12_night_glow")
+            tail = tail.replace("puddle_weight", "dx12_puddle_weight").replace("night_glow", "dx12_night_glow")
+            tail = re.sub(r"\bc\b", "dx12_result", tail)
+            shade = (root / "shaders/enhanced/04_shade.wgsl").read_text(encoding="utf-8")
+            shade = shade[shade.index("{") + 1:shade.rindex("}")]
+            shade = shade.replace("*puddle_weight", "dx12_puddle_weight").replace("*night_glow", "dx12_night_glow")
+            shade, count = re.subn(r"\breturn ([^;]+);", lambda m: "{ let dx12_result = " + m[1] + ";" + tail + "\n}", shade)
+            if count != 6:
+                raise ValueError("Expected six Enhanced shading exits")
+            replacement = before + "\n    let capture = false;\n    let eye = camera.cam_pos.xyz;" + shade
+            surface = surface[:main_start] + replacement + surface[main_end:]
             path.write_text(surface, encoding="utf-8")
         print(f"{name}: OMSI_SHADER_HOT={root}", flush=True)
         if args.test:
@@ -121,7 +140,7 @@ def main():
             env = dict(os.environ, OMSI_SHADER_HOT=str(root), RUST_MIN_STACK=str(32 << 20),
                        RUST_LOG="omsi_render::pipelines::common=debug")
             compilers = []
-            if args.dxc and name != "enhanced-direct":
+            if args.dxc:
                 compilers.append(("dxc", str(args.dxc.resolve())))
             if name in {"fixed", "enhanced-direct"}:
                 compilers.append(("fxc", None))
@@ -172,7 +191,7 @@ def main():
                 watchdog.cancel()
                 # Fixed shaders must pass both compilers. Historical controls are
                 # intentionally faulty; their failures must not make a fixed build red.
-                must_pass = name == "fixed" or (name == "candidate" and compiler == "dxc")
+                must_pass = name == "fixed" or (name in {"candidate", "enhanced-direct"} and compiler == "dxc")
                 negative = name == "affected" and compiler == "dxc"
                 detected = code != 0 and "expected channel" in "".join(lines)
                 unexpected = (must_pass and code != 0) or (negative and not detected)

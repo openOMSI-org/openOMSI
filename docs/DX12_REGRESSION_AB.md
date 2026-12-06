@@ -180,6 +180,12 @@ Restoring the old vertex source alone therefore does not resolve this FXC result
 These completed controls are replaced by the narrower `enhanced-direct` FXC probe:
 only the struct-returning `enhanced_surface` body is expanded into `fs_enhanced`,
 generated from the same source. The fixed FXC production gate still must pass.
+Run 47700168993 completed the outer-helper probe: Enhanced/FXC still failed,
+but the foreground changed from [0, 1, 1] to [255, 254, 230]. Expanding only
+`enhanced_surface` is therefore insufficient. The next `enhanced-direct` fixture
+also expands `shade_enhanced` and replaces its two output pointers with local
+variables. Each of its six returns retains the original MRT packing. DXC must
+validate and render this fixture too, and FXC records the targeted comparison.
 No production shader change is selected until that diagnostic has pixel evidence.
 
 The same run exposed a missing registry/documentation entry for the test-only
