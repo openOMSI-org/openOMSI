@@ -877,7 +877,19 @@ impl App {
                                 t.set_lan_seed(lan::population_seed(lan));
                             }
                             if self.args.traffic > 0 {
-                                t.precache_random(&w, &renderer, &mut scene);
+                                let centers: Vec<glam::DVec3> = self
+                                    .player
+                                    .as_ref()
+                                    .map(|p| p.vehicle.position)
+                                    .into_iter()
+                                    .collect();
+                                t.precache_random(
+                                    &w,
+                                    &renderer,
+                                    &mut scene,
+                                    &centers,
+                                    &mut self.perf.texture_cut_at,
+                                );
                             }
                             t.day_time = parse_time(&self.args.time);
                             self.gfx.sim_view.traffic = Default::default();
@@ -908,6 +920,7 @@ impl App {
                             self.session.traffic.as_mut(),
                             parse_time(&self.args.time),
                             &centers,
+                            &mut self.perf.texture_cut_at,
                         );
                         crate::perf_report::log_load_memory(
                             "the timetable's vehicles",
