@@ -12,8 +12,10 @@ fn fxc_dirt_control_flow_probe() {
     let end = start + source[start..].find("\n}").expect("road dirt body") + 2;
     let original = &source[start..end];
     let body = match operation {
-        "original" | "without-dirt" | "full" | "without-parallax" | "without-film" | "without-snow"
-        | "without-pbr" | "without-spec" | "inline-fragment" => original.to_string(),
+        "original" | "without-dirt" | "full" | "without-parallax" | "without-film"
+        | "without-snow" | "without-pbr" | "without-spec" | "inline-fragment" => {
+            original.to_string()
+        }
         "stub" => {
             let signature = original.split_once('{').unwrap().0;
             format!("{signature}{{ return vec4<f32>(0.0); }}")
