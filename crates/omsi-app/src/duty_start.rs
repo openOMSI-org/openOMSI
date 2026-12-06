@@ -115,6 +115,7 @@ pub(crate) fn place_on_duty(args: &mut Args) {
             continue;
         }
         // per stop: the route lanes up to it (the way in must not skip it)
+        let mut cursor = (0, 0.0);
         for (j, stop) in trip.stops.iter().enumerate().take(4) {
             let Some(p) = stop.position else { continue };
             let Some((li, stop_s)) = stop_on_route(
@@ -122,9 +123,11 @@ pub(crate) fn place_on_duty(args: &mut Args) {
                 &route,
                 p,
                 world.data.peek().stop_side(stop.object_id) as u8,
+                cursor,
             ) else {
                 continue;
             };
+            cursor = (li, stop_s);
             let manual_entry = (!args.auto_entry).then(|| {
                 args.entry
                     .min(world.global.entry_points.len().saturating_sub(1))
@@ -197,8 +200,9 @@ fn stop_on_route(
     route: &[usize],
     stop: DVec3,
     side: u8,
+    cursor: (usize, f32),
 ) -> Option<(usize, f32)> {
-    net.project_stop_on_route_side(route, stop, Some(25.0), 0, side)
+    net.first_stop_on_route(route, stop, 25.0, cursor, side)
         .map(|(index, s, _)| (index, s))
 }
 
@@ -248,37 +252,7 @@ fn entry_distance(
     from: DVec3,
     heading: f64,
 ) -> Option<f64> {
-    let last = targets.len().checked_sub(1)?;
-    let length = |lane: usize| f64::from(net.lanes[lane].length());
-    let remaining = |join: usize, s: f32| {
-        targets[join..last]
-            .iter()
-            .map(|&lane| length(lane))
-            .sum::<f64>()
-            + f64::from(stop_s - s)
-    };
-    // A correctly aligned entry already on the route only needs its remaining length.
-    for (i, &id) in targets.iter().enumerate() {
-        let lane = &net.lanes[id];
-        if let Some((s, distance)) = lane.nearest_point(from)
-            && distance < 6.0
-            && (i != last || s <= stop_s + 1.0)
-            && omsi_sim::crowd::angle_diff(heading, f64::from(lane.at(s).1)).abs() < 70.0
-        {
-            return Some(remaining(i, s).max(0.0));
-        }
-    }
-
-    // The returned path ends before the route lane, so include the route up to the stop.
-    let (path, join) = navigator::way_back(net, from, heading, targets, 40_000.0)?;
-    let start = path.first().copied().unwrap_or(targets[join]);
-    let (start_s, _) = net.lanes[start].nearest_point(from)?;
-    if path.is_empty() {
-        return (join != last || start_s <= stop_s + 1.0)
-            .then(|| remaining(join, start_s).max(0.0));
-    }
-    let approach = path.iter().map(|&lane| length(lane)).sum::<f64>() - f64::from(start_s);
-    Some(approach + remaining(join, 0.0))
+    omsi_sim::traffic::way::duty_entry_distance(net, from, heading, targets, stop_s)
 }
 
 /// Adjust the new session's cabin once after script initialization, on any trip.
@@ -350,9 +324,18 @@ mod entry_tests {
         net.link(1.5);
         let stop = point(50.0, 10.0);
         let route = [0, 1, 2];
-        assert_eq!(stop_on_route(&net, &route, stop, 0), Some((2, 50.0)));
-        assert_eq!(stop_on_route(&net, &route, stop, 1), Some((0, 50.0)));
-        assert_eq!(stop_on_route(&net, &[0], stop, 0), Some((0, 50.0)));
+        assert_eq!(
+            stop_on_route(&net, &route, stop, 0, (0, 0.0)),
+            Some((2, 50.0))
+        );
+        assert_eq!(
+            stop_on_route(&net, &route, stop, 1, (0, 0.0)),
+            Some((0, 50.0))
+        );
+        assert_eq!(
+            stop_on_route(&net, &[0], stop, 0, (0, 0.0)),
+            Some((0, 50.0))
+        );
 
         let entries = [
             (0, String::new(), point(55.0, 0.0), 90.0),
@@ -398,6 +381,112 @@ mod entry_tests {
         assert_eq!(choose(Some(0)), Some((0, 78.0)));
         assert_eq!(choose(Some(3)), None);
         assert_eq!(costs, [Some(78.0), Some(20.0), Some(30.0), None]);
+    }
+
+    #[test]
+    fn loop_stops_follow_route_order_and_progress_on_the_same_lane() {
+        let net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[
+                    (100.0, 0.0),
+                    (110.0, 0.0),
+                    (110.0, 40.0),
+                    (-10.0, 40.0),
+                    (-10.0, -3.0),
+                    (0.0, -3.0),
+                ]),
+                lane(&[(0.0, -3.0), (100.0, -3.0)]),
+            ],
+            ..Default::default()
+        };
+        let route = [0, 1, 2];
+        let stop = point(50.0, -5.0);
+        assert_eq!(
+            stop_on_route(&net, &route, stop, 0, (0, 0.0)),
+            Some((0, 50.0))
+        );
+        assert_eq!(
+            stop_on_route(&net, &route, stop, 0, (0, 70.0)),
+            Some((2, 50.0)),
+        );
+        assert_eq!(
+            stop_on_route(&net, &route, point(75.0, -5.0), 0, (0, 70.0)),
+            Some((0, 75.0)),
+        );
+    }
+
+    #[test]
+    fn entry_with_inconsistent_heading_still_uses_nearby_route() {
+        let mut net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[(100.0, 8.0), (0.0, 8.0)]),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        assert_eq!(
+            entry_distance(&net, &[0], 70.0, point(50.0, 0.0), 270.0),
+            Some(20.0)
+        );
+        assert_eq!(
+            entry_distance(&net, &[0], 70.0, point(50.0, 0.0), 180.0),
+            Some(20.0)
+        );
+        // A genuine oncoming entry is on the other lane and has no path to the stop.
+        assert_eq!(
+            entry_distance(&net, &[0], 70.0, point(50.0, 8.0), 270.0),
+            None
+        );
+    }
+
+    #[test]
+    fn lateral_approach_counts_distance_on_the_actual_start_lane() {
+        let mut net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[(30.0, 10.0), (110.0, 10.0)]),
+                lane(&[(110.0, 10.0), (160.0, 10.0)]),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        net.lanes[0].right = Some(1);
+        let distance = entry_distance(&net, &[2], 20.0, point(60.0, 0.0), 90.0).unwrap();
+        assert!((distance - 80.0).abs() < 0.001, "distance was {distance}");
+    }
+
+    #[test]
+    fn entry_past_stop_can_return_via_a_directed_loop() {
+        let mut net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[
+                    (100.0, 0.0),
+                    (110.0, 0.0),
+                    (110.0, 40.0),
+                    (-10.0, 40.0),
+                    (-10.0, 0.0),
+                    (0.0, 0.0),
+                ]),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        assert_eq!(
+            entry_distance(&net, &[0], 30.0, point(80.0, 9.0), 90.0),
+            Some(270.0)
+        );
+        assert_eq!(
+            entry_distance(&net, &[0], 30.0, point(80.0, 5.0), 270.0),
+            Some(270.0)
+        );
+        net.lanes[1].next.clear();
+        assert_eq!(
+            entry_distance(&net, &[0], 30.0, point(80.0, 9.0), 90.0),
+            None
+        );
     }
 
     #[test]
