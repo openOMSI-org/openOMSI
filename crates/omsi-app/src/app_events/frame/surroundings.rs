@@ -178,9 +178,13 @@ fn tyre_spray(
     (wetness, snowy, rain_quality, dt): (f32, bool, u8, f32),
 ) {
     let (player, traffic, remotes) = vehicles;
-    let work = spray_work(settings.tyre_dust, snowy, wetness, !spray.is_empty(), || {
-        any_dusty_tyre(w, player, traffic, remotes, rain_quality)
-    });
+    let work = spray_work(
+        settings.tyre_dust,
+        snowy,
+        wetness,
+        !spray.is_empty(),
+        || any_dusty_tyre(w, player, traffic, remotes, rain_quality),
+    );
     let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) else {
         return;
     };
