@@ -54,6 +54,26 @@ export function homeDownload(gh) {
   };
 }
 
+// ---- the Download button in the top bar: a menu with the build for the visitor's system (CSS picks
+// it, see theme.js), Windows for everyone, and the pages with every file and the release notes
+export function headerDownload(gh) {
+  const rel = latestStable(gh);
+  if (!rel) return "";
+  const v = ver(rel.tag_name);
+  const gets = [];
+  for (const p of PLATFORMS) {
+    const a = asset(rel, p).main;
+    if (!a) continue;
+    gets.push(`<a class="dlm-get" data-for="${esc(p.os)}" href="${esc(a.browser_download_url)}" title="${esc(a.name)}">${OS_ICONS[p.name] || ""}<span><b>${esc(p.name)} ${esc(p.arch)}</b><small><span class="dlm-you">Your system · </span>${mb(a.size)}</small></span></a>`);
+  }
+  if (!gets.length) return "";
+  return `<p class="dlm-head"><b>openOMSI ${esc(v)}</b><span>${date(rel.published_at)}</span></p>
+        <div class="dlm-gets">${gets.join("")}</div>
+        <div class="dlm-sep"></div>
+        <a class="dlm-link" href="${u("download/")}"><b>All downloads</b><small>Every system, the beta and the server</small></a>
+        <a class="dlm-link" href="${u("releases/")}"><b>Releases</b><small>What changed in each version</small></a>`;
+}
+
 // ---- download page: a table with one column per system, its builds one under another
 export function downloadTable(rel, list, ids = "") {
   const cols = [];
