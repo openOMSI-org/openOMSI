@@ -75,8 +75,8 @@ Scene tests validate WGSL, uniform layout and SPIR-V and translate every entry p
 HLSL SM5.1/6.0/6.8. Windows explicitly exercises optimized FXC pipeline creation and
 production-renderer WARP readback in Vanilla, Vanilla+ and Enhanced, each case/compiler
 in a fresh process. CI reruns fixed with FXC and DXC, restored candidate with DXC,
-and affected with DXC. Two targeted controls additionally compare the restored
-vertex source with FXC and the fixed source with DXC using shared rich pipelines.
+and affected with DXC. An additional FXC diagnostic expands `enhanced_surface`
+into `fs_enhanced`, retaining the exact shading body and both output attachments.
 Source directories remain available for hardware diagnosis without repeating every probe.
 
 Both compilers must pass the new fixed shader. The restored candidate must pass DXC;
@@ -171,6 +171,16 @@ No expectation of a passing historical FXC image is asserted before measurement.
 The 900-second per-FXC watchdog is unchanged; the enclosing step allows time for
 the two additional independent controls. No production shader is changed on the
 basis of the new failure alone.
+
+### Enhanced FXC controls (4dd866c)
+
+Run 47694745333 confirms that shared-rich fixed/DXC passes all modes while both
+fixed/FXC and restored-vertex/FXC fail the pixel assertion without timing out.
+Restoring the old vertex source alone therefore does not resolve this FXC result.
+These completed controls are replaced by the narrower `enhanced-direct` FXC probe:
+only the struct-returning `enhanced_surface` body is expanded into `fs_enhanced`,
+generated from the same source. The fixed FXC production gate still must pass.
+No production shader change is selected until that diagnostic has pixel evidence.
 
 The same run exposed a missing registry/documentation entry for the test-only
 rich-sharing flag. Both are now added; this fixes the Windows/Linux workspace

@@ -71,7 +71,7 @@ fn pack_enhanced_varyings(v: FsIn) -> VsOut { return pack_scene_varyings(v); }
     for classic, pack in [("true", "pack_scene_varyings"), ("false", "pack_enhanced_varyings")]:
         replacement = body.replace("classic_lighting", classic).replace("return out;", f"return {pack}(out);")
         direct = replace_once(direct, f"    return {pack}(scene_vertex(in, {classic}));", replacement.strip("\n"))
-    return {"fixed": direct, "candidate": candidate, "affected": packed, "rich-control": direct, "packed-direct": direct,
+    return {"fixed": direct, "candidate": candidate, "affected": packed, "enhanced-direct": direct, "packed-direct": direct,
             "packed-late": late_visibility(packed),
             "unpacked": unpacked, "unpacked-late": late_visibility(unpacked)}
 
@@ -99,27 +99,38 @@ def main():
         # the 'affected' hot override would silently become the candidate again.
         vertex = replace_once(vertex, "struct VsIn {", f"struct VsIn {{ // DX12_AB={name}")
         (root / "shaders/scene/03_vertex.wgsl").write_text(vertex, encoding="utf-8")
+        if name == "enhanced-direct":
+            # Isolate the remaining struct-return boundary on FXC. Keep the shading
+            # arithmetic and both MRT outputs identical, with no effect removed.
+            path = root / "shaders/enhanced/03_surface.wgsl"
+            surface = path.read_text(encoding="utf-8")
+            signature = "fn enhanced_surface(in: FsIn) -> EnhancedOut {"
+            start = surface.index(signature) + len(signature)
+            end = surface.index("\n}", start)
+            body = surface[start:end]
+            surface = replace_once(surface, "    return enhanced_surface(in);", body.strip("\n"))
+            path.write_text(surface, encoding="utf-8")
         print(f"{name}: OMSI_SHADER_HOT={root}", flush=True)
         if args.test:
             # The full first matrix isolated the helper boundary. Retain every
             # source for hardware diagnosis; rerun only production and controls.
-            if name not in {"fixed", "candidate", "affected", "rich-control"}:
+            if name not in {"fixed", "candidate", "affected", "enhanced-direct"}:
                 continue
             if name != "fixed" and not args.dxc:
                 continue
             env = dict(os.environ, OMSI_SHADER_HOT=str(root), RUST_MIN_STACK=str(32 << 20),
                        RUST_LOG="omsi_render::pipelines::common=debug")
             compilers = []
-            if args.dxc:
+            if args.dxc and name != "enhanced-direct":
                 compilers.append(("dxc", str(args.dxc.resolve())))
-            if name in {"fixed", "candidate"}:
+            if name in {"fixed", "enhanced-direct"}:
                 compilers.append(("fxc", None))
             for compiler, dxc in compilers:
                 env.pop("DX12_AB_DXC", None)
                 env.pop("OMSI_TEST_REUSE_RICH_SCENE_VARIANTS", None)
                 if dxc:
                     env["DX12_AB_DXC"] = dxc
-                if compiler == "fxc" or name == "rich-control":
+                if compiler == "fxc":
                     # WARP's legacy compiler takes minutes for each member of the
                     # specialization matrix. Companion native FXC probes compile the rich,
                     # plain and no-dirt sources separately; this full-renderer gate can
@@ -161,15 +172,15 @@ def main():
                 watchdog.cancel()
                 # Fixed shaders must pass both compilers. Historical controls are
                 # intentionally faulty; their failures must not make a fixed build red.
-                must_pass = name == "fixed" or (name in {"candidate", "rich-control"} and compiler == "dxc")
+                must_pass = name == "fixed" or (name == "candidate" and compiler == "dxc")
                 negative = name == "affected" and compiler == "dxc"
                 detected = code != 0 and "expected channel" in "".join(lines)
                 unexpected = (must_pass and code != 0) or (negative and not detected)
                 expectation = ("must reproduce the pixel failure" if negative else
-                               "must pass" if must_pass else "diagnostic historical FXC reference")
+                               "must pass" if must_pass else "diagnostic Enhanced helper expansion")
                 print(f"{name}/{compiler}: exit={code}, {expectation}, unexpected={unexpected}", flush=True)
                 results.append(dict(variant=name, compiler=compiler, exit_code=code, timeout=timed_out.is_set(),
-                                    shared_rich=compiler == "fxc" or name == "rich-control",
+                                    shared_rich=compiler == "fxc",
                                     required_pass=must_pass, regression_control=negative,
                                     regression_detected=detected, unexpected=unexpected))
                 (output / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
