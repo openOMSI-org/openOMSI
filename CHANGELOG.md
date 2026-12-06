@@ -89,8 +89,8 @@ describe historical releases and do not apply to current builds.
 - **A standing bus with its brakes on sways back into level once instead of leaning and creeping
   back over seconds**: when the bus kneels and rises at a stop or is jolted, its body swings past
   level and settles as it does with the brakes off and as in Omsi.exe, whose standing state keeps
-  the body's roll and pitch. Holding a braked bus still now takes only the drift of the ground
-  under it, and not while the body sways on its springs.
+  the body's roll and pitch. A braked bus is now held by its tyres alone, so it no longer keeps
+  swaying faintly at a stop, and with its wheels straight it does not creep.
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI

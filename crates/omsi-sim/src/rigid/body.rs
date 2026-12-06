@@ -795,7 +795,7 @@ impl RigidBody {
             self.orientation = (dq * rot).normalize();
         }
         self.accel_body = accel_sum / substeps as f32;
-        self.settle(drive_torque, brake);
+        self.keep_upright();
     }
 
     /// What the air does to the body this substep (world force, body-frame torque) and where the
