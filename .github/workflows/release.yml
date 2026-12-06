@@ -348,6 +348,20 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: line-tables-only
         run: cargo test --locked --workspace --no-fail-fast
 
+      - name: DX12 optimized FXC and WARP pixel A/B
+        timeout-minutes: 20
+        run: |
+          cargo test --locked -p omsi-render enhanced_scene_compiles_with_optimized_fxc -- --ignored --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/dx12-shader-ab.py --output target/dx12-ab --test
+      - name: DX12 diagnostic shaders and pixel evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dx12-shader-ab
+          path: target/dx12-ab
+          if-no-files-found: ignore
+
   macos:
     needs: version
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'macos' }}
