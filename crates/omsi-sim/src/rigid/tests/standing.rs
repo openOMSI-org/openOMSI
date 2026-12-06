@@ -116,3 +116,58 @@ fn a_braked_bus_does_not_creep_down_a_grade() {
         assert!(moved < 0.001, "realistic {realistic}: crept {moved} m");
     }
 }
+
+/// A braked bus on a 6 % grade that kneels: its door side's springs let go by half over 3 s
+/// (as a kneeling script lowers `Axle_Springfactor`), a slow roll of a few degrees all the
+/// while, so the settling leaves the bus to its tyres for the whole kneel; then it stands
+/// knelt. It does not creep down the grade, while kneeling or after, in either road model:
+/// the tyres give elastically as the load moves across (0.12 mm kneeling and 0.03 mm in
+/// the half minute after in OMSI 2's model, 0.07 and 0.02 mm in the realistic one), and then
+/// hold. (Measured along the road, so that the body sinking towards it does not count.)
+#[test]
+fn a_braked_bus_kneeling_on_a_grade_does_not_creep() {
+    for realistic in [false, true] {
+        let mut rb = RigidBody::from_definition(&bus(), &[]);
+        rb.realistic = realistic;
+        rb.place(DVec3::new(0.0, 50.0, 4.0), 0.0);
+        let g = ramp(0.06);
+        let brake = 20_000.0;
+        let brakes = vec![brake; rb.wheels.len()];
+        run(&mut rb, 5.0, 0.0, brake, &g);
+        let along = DVec3::new(0.0, 1.0, 0.06).normalize();
+        let at = rb.position;
+        let (_, _, level) = rb.heading_pitch_bank();
+        let mut slowest = f32::MAX;
+        let kneel = 180;
+        for i in 1..=kneel {
+            let f = 1.0 - 0.5 * i as f32 / kneel as f32;
+            for w in rb.wheels.iter_mut().filter(|w| w.attach.x > 0.0) {
+                w.spring_factor = f;
+            }
+            rb.step(1.0 / 60.0, 0.0, &brakes, 0.0, &g);
+            // (after the first half second, while the roll gets going)
+            if i > 30 {
+                slowest = slowest.min(rb.omega.y.abs());
+            }
+        }
+        let knelt = (rb.heading_pitch_bank().2 - level).abs();
+        // the bus rolled the whole time, so the settling stayed off, and it knelt
+        assert!(
+            slowest > settle::SWAYING && knelt > 1.5,
+            "realistic {realistic}: knelt {knelt} deg, roll rate down to {slowest} rad/s"
+        );
+        let kneeling = (rb.position - at).dot(along);
+        // the tyres settle under their new loads, and then the bus stands
+        let after = rb.position;
+        run(&mut rb, 30.0, 0.0, brake, &g);
+        let settling = (rb.position - after).dot(along);
+        let settled = rb.position;
+        run(&mut rb, 30.0, 0.0, brake, &g);
+        let standing = (rb.position - settled).dot(along);
+        assert!(
+            kneeling.abs() < 0.0005 && settling.abs() < 0.0001 && standing.abs() < 1e-6,
+            "realistic {realistic}: crept {kneeling} m kneeling, {settling} m in the 30 s \
+             after, {standing} m in the 30 s after those"
+        );
+    }
+}
