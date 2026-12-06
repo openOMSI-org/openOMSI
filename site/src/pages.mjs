@@ -251,7 +251,7 @@ export function serversPage(ctx) {
         <li><b>Send an email</b><span>Write to <a href="${mail}">${VERIFY_EMAIL}</a> with the server's IP address and port, the invite to its Discord, its main language, your Discord username and an email to reach you.</span></li>
         <li><b>Confirm on Discord</b><span>The reply brings a code. Post it in the server owners' chat on the openOMSI Discord, and the server goes on this list.</span></li>
       </ol>
-      <p class="actions"><a class="btn primary" href="${mail}">Write the email</a><a class="btn quiet" href="${DISCORD}" rel="noopener">openOMSI Discord</a></p>
+      <p class="actions"><a class="btn primary" href="${DISCORD}" rel="noopener">openOMSI Discord</a></p>
     </div>
   </section>
 </main>`;
