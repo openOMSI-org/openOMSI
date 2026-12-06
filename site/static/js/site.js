@@ -75,7 +75,7 @@
     const end = Date.parse(root.dataset.seasonEnd || "");
     if (season && end && Date.now() >= end) {
       // the season is over: its switches leave the menu
-      $$(".ap-sep, .ap-switch:not(.ap-night)", apPop).forEach((el) => { el.hidden = true; });
+      $$(".ap-sep, .ap-season", apPop).forEach((el) => { el.hidden = true; });
     } else if (season) {
       // "available for another N days and N hours", fresh every time the tip is shown
       const left = $("[data-season-left]", apPop);
@@ -109,7 +109,7 @@
         let fold = null;
         const done = () => { fold = null; snowRow.style.overflow = ""; };
         document.addEventListener("season", (e) => {
-          const show = !!e.detail && !season.closest(".ap-switch").hidden;
+          const show = !!e.detail && !season.closest(".ap-season").hidden;
           const from = snowRow.hidden ? flat : box(getComputedStyle(snowRow));
           fold?.cancel();
           done();
@@ -156,7 +156,7 @@
       clearTimeout(timer);
       const was = "season" in root.dataset;
       delete root.dataset.season;
-      $$(".ap-sep, .ap-switch").forEach((el) => { el.hidden = true; });
+      $$(".ap-sep, .ap-season").forEach((el) => { el.hidden = true; });
       if (was) document.dispatchEvent(new CustomEvent("season", { detail: false }));
     };
     const check = () => {
