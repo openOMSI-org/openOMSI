@@ -989,7 +989,6 @@ impl Player {
                         && b.matches(modifiers)
                         && b.modifier & omsi_content::input::KEY_HOLD != 0
                 })
-                .filter(|b| omsi_sim::engine_action(&b.action).is_none())
                 .map(|b| b.action.clone())
                 .collect();
             self.held_repeat.press(scan, repeat);
@@ -1009,12 +1008,28 @@ impl Player {
         self.from_keyboard = true;
         for name in names {
             if let Some(a) = omsi_sim::engine_action(&name) {
-                self.axes.set(a, pressed);
+                self.engine_key(a, pressed);
             } else {
                 self.action(&name, pressed);
             }
         }
         self.from_keyboard = false;
+    }
+
+    /// A throttle, brake, clutch or steering key: it works the pedal or the wheel, and the
+    /// script's trigger of the same name runs too, as in Omsi.exe - a tram's controller
+    /// notched by the throttle and `steering_neutral` keys (Rathgeber M5.65, #4616).
+    pub(crate) fn engine_key(&mut self, a: omsi_sim::EngineAction, pressed: bool) {
+        // (a driving key let go that was never down here - pressed under Shift as another
+        // key - has no `_off` to give)
+        let was_down = self.axes.held(a);
+        self.axes.set(a, pressed);
+        let name = a.name();
+        if pressed {
+            self.vehicle.trigger(name);
+        } else if was_down {
+            self.vehicle.trigger(&format!("{name}_off"));
+        }
     }
 
     /// Start the whole bus by itself (Shift+U): everything a driver does to put it into
@@ -1898,6 +1913,9 @@ mod steering_view_tests;
 
 #[cfg(test)]
 mod momentary_trigger_tests;
+
+#[cfg(test)]
+mod engine_key_tests;
 
 fn analog_steers(analog: f32, keyboard: f32) -> bool {
     analog.abs() > 0.02 || keyboard == 0.0
