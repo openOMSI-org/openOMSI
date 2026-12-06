@@ -12,7 +12,8 @@ fn fxc_dirt_control_flow_probe() {
     let end = start + source[start..].find("\n}").expect("road dirt body") + 2;
     let original = &source[start..end];
     let body = match operation {
-        "without-dirt" | "full" => original.to_string(),
+        "without-dirt" | "full" | "without-parallax" | "without-film" | "without-snow"
+        | "without-pbr" | "without-spec" | "inline-fragment" => original.to_string(),
         "stub" => {
             let signature = original.split_once('{').unwrap().0;
             format!("{signature}{{ return vec4<f32>(0.0); }}")
@@ -35,6 +36,31 @@ fn fxc_dirt_control_flow_probe() {
         _ => panic!("unknown dirt probe: {case}"),
     };
     source.replace_range(start..end, &body);
+    match operation {
+        "without-parallax" => stub_function(&mut source, "parallax_uv", "return uv;"),
+        "without-film" => {
+            stub_function(&mut source, "glass_film_classic", "return vec4<f32>(0.0);")
+        }
+        "without-snow" => stub_function(&mut source, "glass_snow_with", "return vec4<f32>(0.0);"),
+        "without-pbr" => stub_function(
+            &mut source,
+            "plain_pbr",
+            "return PlainPbr(geo_n, 0.8, 0.0, 1.0, 0.0);",
+        ),
+        "without-spec" => {
+            stub_function(&mut source, "plain_pbr_specular", "return vec3<f32>(0.0);")
+        }
+        "inline-fragment" => {
+            let start = source.find("fn shade_vanilla(").unwrap();
+            let end = start + source[start..].find("\n}").unwrap();
+            let body = source[start..end].split_once('{').unwrap().1;
+            let body = body.replace("*puddle_weight", "unused");
+            let call = "    return shade_vanilla(in, &unused, camera.cam_pos.xyz);";
+            assert_eq!(source.matches(call).count(), 1);
+            source = source.replace(call, &format!("    let eye = camera.cam_pos.xyz;{body}"));
+        }
+        _ => {}
+    }
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::DX12;
     descriptor.flags = wgpu::InstanceFlags::empty();
@@ -103,4 +129,13 @@ fn fxc_dirt_control_flow_probe() {
         cache: None,
     });
     eprintln!("FXC dirt probe {case}: compiled in {:?}", started.elapsed());
+}
+
+/// Diagnostic substitutions only; no production shader is modified by these probes.
+fn stub_function(source: &mut String, name: &str, body: &str) {
+    let start = source.find(&format!("fn {name}(")).expect("probe helper");
+    let end = start + source[start..].find("\n}").expect("probe body") + 2;
+    let signature = source[start..end].split_once('{').unwrap().0;
+    let replacement = format!("{signature}{{ {body} }}");
+    source.replace_range(start..end, &replacement);
 }

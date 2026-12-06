@@ -91,8 +91,8 @@ materials, actual GPU drivers and controlled performance measurements remain sep
 ## FXC and ANGLE compilation follow-up
 
 The full FXC renderer log narrows the stack overflow further: classic opaque pipelines
-with `RICH=0, DIRT=0` complete; the next otherwise identical dirt-enabled pipelines
-abort. `fxc-dirt-probes.py` compiles one pipeline per isolated process, comparing the
+with `RICH=0, DIRT=0` complete; the next `RICH=true, DIRT=true` pipelines
+abort. Both flags change at this boundary; it does not isolate dirt alone. `fxc-dirt-probes.py` compiles one pipeline per isolated process, comparing the
 original function, a diagnostic zero-return stub, an ascending-mask early exit and a
 uniform-bounded traversal. The stub is never used by production rendering. Candidate
 control-flow rewrites are evaluated before selecting a production change.
@@ -114,3 +114,12 @@ the mask traversal alone as the confirmed cause. The next probes keep the
 production RICH default and compare dirt disabled, unmodified, stubbed and two
 equivalent loop rewrites, each in an independent process. No production effects
 are disabled by these probes.
+
+### FXC RICH result (1332220)
+
+Every RICH=true isolated case overflows, including dirt disabled and the zero-return
+dirt stub. All corresponding RICH=false probes passed previously. Dirt traversal
+and parallel compilation are therefore not necessary to trigger the crash. The
+next isolated probes remove parallax, glass film, glass snow, PBR sampling and PBR
+specular one at a time, plus a fragment-helper expansion, to identify the relevant
+shader operation. These diagnostic removals never enter production.

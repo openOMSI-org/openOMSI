@@ -373,6 +373,13 @@ jobs:
       - name: FXC dirt control flow isolation
         timeout-minutes: 15
         run: python scripts/fxc-dirt-probes.py
+      - name: Isolated FXC compiler evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fxc-isolation
+          path: target/dx12-ab/dirt-probes
+          if-no-files-found: ignore
       - name: DX12 optimized FXC and WARP pixel A/B
         timeout-minutes: 30
         run: |
