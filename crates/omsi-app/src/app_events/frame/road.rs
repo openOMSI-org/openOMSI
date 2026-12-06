@@ -173,6 +173,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             .map(|r| (r.lane, r.along));
         // (OMSI_SIM_THREAD: the step itself is made on the sim thread while the picture is
         // drawn, see `sim_thread`; here the rest of it, on the traffic the last one left)
+        crate::trolley_net::Source::prepare_ai(t, w);
         let step_dt = if !*cx.clock.paused && cx.traffic.pipeline.takes_traffic(t) {
             t.scripts_due = true;
             cx.traffic.pipeline.owe_traffic(
