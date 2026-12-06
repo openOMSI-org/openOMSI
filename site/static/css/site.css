@@ -635,12 +635,9 @@ html[data-os="android"] .dl-cell[data-os="android"] .dl-main:hover { background:
 .srv-add { margin-top: 56px; }
 .srv-steps { display: grid; gap: 26px; margin: 0 0 32px; padding: 0; list-style: none; counter-reset: step; }
 .srv-steps > li { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 16px; counter-increment: step; }
-.srv-steps > li > * { grid-column: 2; }
-.srv-steps > li::before { content: counter(step); grid-row: 1 / span 3; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); font-size: 15px; font-weight: 600; }
+.srv-steps > li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); font-size: 15px; font-weight: 600; }
 .srv-steps > li > b { display: block; padding-top: 6px; font-size: 16.5px; font-weight: 600; line-height: 1.4; }
 .srv-steps > li > span { display: block; max-width: 640px; margin-top: 4px; color: var(--text-2); font-size: 15px; line-height: 1.55; }
-.srv-fields { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 20px; color: var(--text-2); font-size: 15px; line-height: 1.5; }
-.srv-fields li::marker { color: var(--muted); }
 .srv-after { max-width: 640px; margin: 0 0 24px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
 @media (max-width: 900px) { .srv-head { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {

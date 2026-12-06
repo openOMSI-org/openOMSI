@@ -1,6 +1,6 @@
 // The pages themselves, as plain template strings.
 
-import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS, VERIFY_EMAIL } from "./config.mjs";
+import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS, VERIFY_CHANNEL } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { pageShell, u } from "./layout.mjs";
 import { downloadLine, downloadTable, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
@@ -218,10 +218,6 @@ export function serversPage(ctx) {
   for (const s of VERIFIED_SERVERS) for (const c of s.languages) spoken.set(c, (spoken.get(c) || 0) + 1);
   const langs = [...spoken].sort((a, b) => b[1] - a[1] || lang(a[0]).name.localeCompare(lang(b[0]).name))
     .map(([c]) => `<button type="button" class="srv-lang" data-lang="${esc(c)}" aria-pressed="false">${lang(c).flag}${esc(lang(c).name)}</button>`).join("");
-  // the email a server owner sends to apply, with the fields #verify-you-server asks for
-  const mail = `mailto:${VERIFY_EMAIL}?subject=${encodeURIComponent("openOMSI server verification")}&body=${encodeURIComponent([
-    "Server IP address (static IP:27015):", "Link to the Discord community:", "Primary language of the server:",
-    "Discord username (for the Public Server Owner role):", "Contact email:", ""].join("\r\n"))}`;
   const body = `<main id="main" class="wrap page" data-page="servers">
   <div class="srv-head">
     <header class="page-head">
@@ -250,18 +246,11 @@ export function serversPage(ctx) {
     <div>
       <ol class="srv-steps">
         <li><b>Prepare the server</b><span>It needs a dedicated static IP address. For the check, run it with the default server.cfg and the default Berlin-Spandau map, so the moderators can see that it exists and can be joined from different countries. Dynamic IP addresses and tunnelling services can't be verified.</span></li>
-        <li><b>Send an email</b><span>Write to <a href="${mail}">${VERIFY_EMAIL}</a>. All of these are required:</span>
-          <ul class="srv-fields">
-            <li>The server's static IP address with port 27015</li>
-            <li>The link to your Discord community</li>
-            <li>The primary language of the server</li>
-            <li>Your Discord username, for the Public Server Owner role</li>
-            <li>Your contact email</li>
-          </ul></li>
-        <li><b>Post the code</b><span>Once the server is verified, a confirmation email brings a verification code. Post it in the Public Server Owners chat on the openOMSI Discord: the server gets the Active status and players can see it.</span></li>
+        <li><b>Apply on Discord</b><span>Applications go through the openOMSI Discord. Follow the steps in <a href="${VERIFY_CHANNEL}" rel="noopener">#verify-you-server</a>.</span></li>
+        <li><b>Post the code</b><span>Once the server is verified, you get a verification code. Post it in the Public Server Owners chat: the server gets the Active status and players can see it.</span></li>
       </ol>
       <p class="srv-after">After that you can set the server up as you like, with any map. A verified server has to follow the verified server rules.</p>
-      <p class="actions"><a class="btn primary" href="${mail}">Write the email</a><a class="btn quiet" href="${DISCORD}" rel="noopener">openOMSI Discord</a></p>
+      <p class="actions"><a class="btn primary" href="${DISCORD}" rel="noopener">Join the openOMSI Discord</a></p>
     </div>
   </section>
 </main>`;
