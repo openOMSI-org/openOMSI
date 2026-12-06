@@ -904,7 +904,12 @@ impl Renderer {
                 "renderer: the enhanced graphics take more textures than OpenGL has units for on {adapter_name}; drawing vanilla+"
             );
         }
-        let scene = scene::SceneBase::new(&device, leave_out_enhanced, options.detailed_trees);
+        let scene = scene::SceneBase::new(
+            &device,
+            leave_out_enhanced,
+            options.detailed_trees,
+            adapter_name.ends_with(" (Dx12)"),
+        );
         let hdr_format = wgpu::TextureFormat::Rgba16Float;
         let (shadows, options) = build_shadow_maps(&device, &scene, options, leave_out_enhanced);
         let defaults = defaults::build(&device, &queue, options.anisotropy);

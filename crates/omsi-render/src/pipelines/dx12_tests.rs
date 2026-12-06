@@ -17,7 +17,7 @@ fn enhanced_scene_compiles_with_optimized_fxc() {
     let shader = device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some("enhanced FXC regression"),
         source: wgpu::ShaderSource::Wgsl(
-            shaders::scene_shader_for(false, ArrayPath::Storage).into(),
+            shaders::scene_shader_dx12(ArrayPath::Storage).into(),
         ),
     });
     let attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];

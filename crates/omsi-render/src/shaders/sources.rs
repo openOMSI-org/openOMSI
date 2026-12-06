@@ -218,9 +218,37 @@ pub(crate) fn scene_shader_text(gl: bool) -> String {
 }
 
 pub(crate) fn scene_shader_forms(gl: bool, amd_vulkan: bool, multisampled_shading: bool) -> String {
+    scene_shader_forms_with_scene(gl, amd_vulkan, multisampled_shading, shaders::scene_part())
+}
+
+/// Keep the established vertex ABI and direct position calculation on DX12 while
+/// investigating corruption on older AMD and NVIDIA drivers. Other backends retain
+/// the packed vertex path. Explicit shader hot overrides remain authoritative.
+pub(crate) fn scene_shader_dx12(path: ArrayPath) -> String {
+    let scene = shaders::scene_part();
+    let original = include_str!("../shaders/scene/03_vertex.wgsl");
+    let legacy = include_str!("../shaders/scene/03_vertex_dx12.wgsl");
+    let scene = scene.replacen(original, legacy, 1);
+    arrays_as_textures(
+        &scene_shader_forms_with_scene(
+            false,
+            false,
+            MULTISAMPLED_SHADING.load(std::sync::atomic::Ordering::Relaxed),
+            &scene,
+        ),
+        path,
+    )
+}
+
+fn scene_shader_forms_with_scene(
+    gl: bool,
+    amd_vulkan: bool,
+    multisampled_shading: bool,
+    scene: &str,
+) -> String {
     let src = [
         crate::shaders::hot_wgsl(include_str!("../colour.wgsl"), "colour.wgsl"),
-        shaders::scene_part(),
+        scene,
         if road_snow_supported_on(
             gl,
             omsi_cfg::flags::OMSI_GL_TEXTURE_UNITS.is_set(),

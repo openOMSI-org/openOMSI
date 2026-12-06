@@ -1041,6 +1041,7 @@ fn shaders_validate_and_match_the_uniforms() {
     use wgpu::naga;
     let modules = [
         ("scene", scene_shader_source(false)),
+        ("scene DX12", scene_shader_dx12(ArrayPath::Storage)),
         ("scene opaque", scene_shader_source(false)),
         ("scene terrain paint", scene_shader_source(false)),
         ("scene film", scene_shader_source(false)),

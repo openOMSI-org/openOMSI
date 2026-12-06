@@ -35,18 +35,22 @@ impl SceneBase {
         device: &wgpu::Device,
         omit_enhanced: bool,
         detailed_trees: bool,
+        dx12: bool,
     ) -> SceneBase {
-        // One module for both paths: the enhanced fragment shader shares the vertex shader,
-        // which the depth prepass relies on to the last bit (see `VsOut::clip`).
+        // DX12 retains the established vertex interface while the reported
+        // corruption is being isolated.
         log::info!("renderer: compiling the scene shaders");
+        let source = if dx12 {
+            log::info!("renderer: DX12 compatible scene vertex path");
+            scene_shader_dx12(array_path())
+        } else {
+            scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
+        };
         let shader = compile_shader(
             device,
             wgpu::ShaderModuleDescriptor {
                 label: Some("omsi"),
-                source: wgpu::ShaderSource::Wgsl(
-                    scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
-                        .into(),
-                ),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
             },
         );
         let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
