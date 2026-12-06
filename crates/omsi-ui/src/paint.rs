@@ -172,6 +172,57 @@ pub fn rounded_outline(r: Rect, radius: f32) -> Vec<Vec2> {
     out
 }
 
+/// Segments a quarter circle of `rad_px` physical pixels needs for its chords to keep within
+/// a quarter of a pixel of the arc. (Counted in the painter's units, a 12-point corner on a
+/// 3x phone screen got the 7 chords of a 12-pixel one and showed its facets.)
+fn quarter_segments(rad_px: f32) -> usize {
+    if rad_px <= 0.5 {
+        return 1;
+    }
+    let step = 2.0 * (1.0 - 0.25 / rad_px).clamp(-1.0, 1.0).acos();
+    ((std::f32::consts::FRAC_PI_2 / step.max(1e-3)).ceil() as usize).clamp(2, 32)
+}
+
+/// The rounded box `r` (corner `radius`) moved out by `d` (in by a negative `d`): every
+/// offset of one box has the same corner centres and the same number of points, `n` + 1 a
+/// corner, so two of them make a band. Where `d` eats a corner's radius the corner is a
+/// point, the inset box's.
+fn offset_outline(r: Rect, radius: f32, d: f32, n: usize) -> Vec<Vec2> {
+    let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
+    let corners = [
+        (Vec2::new(r.right() - rad, r.y + rad), -90.0f32),
+        (Vec2::new(r.right() - rad, r.bottom() - rad), 0.0),
+        (Vec2::new(r.x + rad, r.bottom() - rad), 90.0),
+        (Vec2::new(r.x + rad, r.y + rad), 180.0),
+    ];
+    let mut out = Vec::with_capacity(4 * (n + 1));
+    for (c, a0) in corners {
+        let reach = rad + d;
+        if reach >= 0.0 {
+            for k in 0..=n {
+                let a = (a0 + 90.0 * k as f32 / n as f32).to_radians();
+                out.push(c + Vec2::new(a.cos(), a.sin()) * reach);
+            }
+        } else {
+            // (the corner's diagonal: the box's sides moved in by -d meet there)
+            let a = (a0 + 45.0).to_radians();
+            let p = c + Vec2::new(a.cos(), a.sin()) * reach * std::f32::consts::SQRT_2;
+            out.extend(std::iter::repeat_n(p, n + 1));
+        }
+    }
+    out
+}
+
+/// A circle's outline of radius `r` (at least 0), `n` points.
+fn circle_outline(center: Vec2, r: f32, n: usize) -> Vec<Vec2> {
+    (0..n)
+        .map(|k| {
+            let a = std::f32::consts::TAU * k as f32 / n as f32;
+            center + Vec2::new(a.cos(), a.sin()) * r.max(0.0)
+        })
+        .collect()
+}
+
 pub struct Painter {
     pub verts: Vec<Vertex>,
     /// Physical pixels per unit (a Retina window draws in points at 2): text and icons are
@@ -319,23 +370,72 @@ impl Painter {
         self.tri(a, c, d, left, right, left);
     }
 
-    pub fn rounded(&mut self, r: Rect, radius: f32, c: Color) {
-        let o = rounded_outline(r, radius);
-        let m = r.center();
-        for k in 0..o.len() {
-            self.tri(m, o[k], o[(k + 1) % o.len()], c, c, c);
+    /// Half a physical pixel in the painter's units: how far a shape's edge fades out on
+    /// either side of it. The game's interface is drawn without multisampling (over the
+    /// game's picture, which a multisampled target would clear), so a polygon's edge alone
+    /// was a hard staircase - jagged round corners, circles and rings, worst on a phone's
+    /// dense screen where the steps of a 3x display were drawn at point size.
+    fn feather(&self) -> f32 {
+        0.5 / self.scale
+    }
+
+    /// A convex shape filled `col` inside `inner`, fading to nothing at `outer` (the same
+    /// points moved out by a pixel), fanned from `m`.
+    fn fill_feathered(
+        &mut self,
+        m: Vec2,
+        inner: &[Vec2],
+        outer: &[Vec2],
+        col: impl Fn(Vec2) -> Color,
+    ) {
+        let n = inner.len().min(outer.len());
+        let cm = col(m);
+        for k in 0..n {
+            let j = (k + 1) % n;
+            self.tri(m, inner[k], inner[j], cm, col(inner[k]), col(inner[j]));
         }
+        for k in 0..n {
+            let j = (k + 1) % n;
+            let (ci, cj) = (col(inner[k]), col(inner[j]));
+            let (ok, oj) = (col(outer[k]).alpha(0.0), col(outer[j]).alpha(0.0));
+            self.tri(inner[k], outer[k], outer[j], ci, ok, oj);
+            self.tri(inner[k], outer[j], inner[j], ci, oj, cj);
+        }
+    }
+
+    /// The points per corner of a rounded box with corners of `rad` units, at this
+    /// painter's pixel density.
+    fn corner_points(&self, r: Rect, radius: f32) -> usize {
+        let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
+        quarter_segments((rad + self.feather()) * self.scale)
+    }
+
+    pub fn rounded(&mut self, r: Rect, radius: f32, c: Color) {
+        self.rounded_with(r, radius, |_| c);
     }
 
     /// A rounded box shaded from `top` to `bottom`.
     pub fn rounded_gradient(&mut self, r: Rect, radius: f32, top: Color, bottom: Color) {
-        let o = rounded_outline(r, radius);
-        let m = r.center();
         let col = |p: Vec2| top.mix(bottom, ((p.y - r.y) / r.h.max(1.0)).clamp(0.0, 1.0));
-        for k in 0..o.len() {
-            let (a, b) = (o[k], o[(k + 1) % o.len()]);
-            self.tri(m, a, b, col(m), col(a), col(b));
+        self.rounded_with(r, radius, col);
+    }
+
+    fn rounded_with(&mut self, r: Rect, radius: f32, col: impl Fn(Vec2) -> Color) {
+        let h = self.feather();
+        let m = r.center();
+        if r.w <= 4.0 * h || r.h <= 4.0 * h {
+            // (a hairline: no room for a fade inside it)
+            let o = rounded_outline(r, radius);
+            for k in 0..o.len() {
+                let (a, b) = (o[k], o[(k + 1) % o.len()]);
+                self.tri(m, a, b, col(m), col(a), col(b));
+            }
+            return;
         }
+        let n = self.corner_points(r, radius);
+        let inner = offset_outline(r, radius, -h, n);
+        let outer = offset_outline(r, radius, h, n);
+        self.fill_feathered(m, &inner, &outer, col);
     }
 
     /// The band between two outlines of the same number of points.
@@ -348,17 +448,25 @@ impl Painter {
         }
     }
 
-    /// A rounded frame `t` pixels wide inside `r`.
+    /// A rounded frame `t` pixels wide inside `r`, both its edges faded over a pixel. Its
+    /// inner edge is the outer one moved in by `t` (the same corner centres), so the frame is
+    /// as wide round the corners as along the sides.
     pub fn rounded_border(&mut self, r: Rect, radius: f32, t: f32, c: Color) {
-        let outer = rounded_outline(r, radius);
-        let inner = rounded_outline(r.inset(t), (radius - t).max(0.0));
-        if outer.len() == inner.len() {
-            self.band(&inner, &outer, c, c);
+        let h = self.feather();
+        let n = self.corner_points(r, radius);
+        let at = |d: f32| offset_outline(r, radius, d, n);
+        if t >= 2.0 * h {
+            let (out0, out1, in1, in0) = (at(h), at(-h), at(h - t), at(-h - t));
+            self.band(&out1, &out0, c, c.alpha(0.0));
+            self.band(&in1, &out1, c, c);
+            self.band(&in0, &in1, c.alpha(0.0), c);
         } else {
-            // the inner corners are too small to be round: the outer one's points, pulled in
-            let m = r.center();
-            let inner: Vec<Vec2> = outer.iter().map(|p| *p + (m - *p).signum() * t).collect();
-            self.band(&inner, &outer, c, c);
+            // (thinner than a pixel: a pixel-wide line as strong as the part it covers)
+            let k = (t / (2.0 * h)).max(0.0);
+            let mid = -t * 0.5;
+            let (out0, line, in0) = (at(mid + h), at(mid), at(mid - h));
+            self.band(&line, &out0, c.alpha(k), c.alpha(0.0));
+            self.band(&in0, &line, c.alpha(0.0), c.alpha(k));
         }
     }
 
@@ -381,47 +489,81 @@ impl Painter {
     }
 
     pub fn circle(&mut self, center: Vec2, radius: f32, c: Color) {
-        let n = ((radius * 0.9) as usize).clamp(12, 72);
-        for k in 0..n {
-            let a0 = std::f32::consts::TAU * k as f32 / n as f32;
-            let a1 = std::f32::consts::TAU * (k + 1) as f32 / n as f32;
-            self.tri(
-                center,
-                center + Vec2::new(a0.cos(), a0.sin()) * radius,
-                center + Vec2::new(a1.cos(), a1.sin()) * radius,
-                c,
-                c,
-                c,
-            );
-        }
+        let h = self.feather();
+        let n = (4 * quarter_segments((radius + h) * self.scale)).clamp(12, 128);
+        let inner = circle_outline(center, radius - h, n);
+        let outer = circle_outline(center, radius + h, n);
+        self.fill_feathered(center, &inner, &outer, |_| c);
     }
 
     /// A ring between `r0` and `r1`, from angle `a0` to `a1` (radians, 0 = right,
-    /// clockwise on screen) - a full circle for 0..TAU.
+    /// clockwise on screen) - a full circle for 0..TAU. Its round edges fade over a pixel.
     pub fn arc(&mut self, center: Vec2, r0: f32, r1: f32, a0: f32, a1: f32, c: Color) {
-        let n = (((a1 - a0).abs() * r1 * 0.35) as usize).clamp(6, 96);
+        let h = self.feather();
+        let per_quarter = quarter_segments((r1 + h) * self.scale) as f32;
+        let n = (((a1 - a0).abs() / std::f32::consts::FRAC_PI_2 * per_quarter).ceil() as usize)
+            .clamp(6, 256);
+        // the rings from the inside out, and how strong each is
+        let (lo, hi) = (r0.min(r1), r0.max(r1));
+        let rings: Vec<(f32, f32)> = if hi - lo >= 2.0 * h {
+            vec![(lo - h, 0.0), (lo + h, 1.0), (hi - h, 1.0), (hi + h, 0.0)]
+        } else {
+            let mid = (lo + hi) * 0.5;
+            let k = ((hi - lo) / (2.0 * h)).max(0.0);
+            vec![(mid - h, 0.0), (mid, k), (mid + h, 0.0)]
+        };
         for k in 0..n {
             let t0 = a0 + (a1 - a0) * k as f32 / n as f32;
             let t1 = a0 + (a1 - a0) * (k + 1) as f32 / n as f32;
             let (d0, d1) = (Vec2::new(t0.cos(), t0.sin()), Vec2::new(t1.cos(), t1.sin()));
-            let (i0, o0, i1, o1) = (
-                center + d0 * r0,
-                center + d0 * r1,
-                center + d1 * r0,
-                center + d1 * r1,
-            );
-            self.tri(i0, o0, o1, c, c, c);
-            self.tri(i0, o1, i1, c, c, c);
+            for w in rings.windows(2) {
+                let ((ri, ki), (ro, ko)) = (w[0], w[1]);
+                let (ri, ro) = (ri.max(0.0), ro.max(0.0));
+                let (ci, co) = (c.alpha(ki), c.alpha(ko));
+                let (i0, o0, i1, o1) = (
+                    center + d0 * ri,
+                    center + d0 * ro,
+                    center + d1 * ri,
+                    center + d1 * ro,
+                );
+                self.tri(i0, o0, o1, ci, co, co);
+                self.tri(i0, o1, i1, ci, co, ci);
+            }
         }
     }
 
-    /// A line `w` pixels wide with round ends.
+    /// A line `w` pixels wide with round ends (one shape, its edge faded over a pixel).
     pub fn line(&mut self, a: Vec2, b: Vec2, w: f32, c: Color) {
-        let d = (b - a).normalize_or_zero();
-        let n = Vec2::new(-d.y, d.x) * w * 0.5;
-        self.convex(&[a + n, b + n, b - n, a - n], c);
-        self.circle(a, w * 0.5, c);
-        self.circle(b, w * 0.5, c);
+        // (no width covers nothing: the fade alone would leave a pixel-wide fringe)
+        if w <= 0.0 {
+            return;
+        }
+        let h = self.feather();
+        let d = (b - a).try_normalize().unwrap_or(Vec2::X);
+        let nrm = Vec2::new(-d.y, d.x);
+        let r = w * 0.5;
+        let m = quarter_segments((r + h) * self.scale) * 2;
+        let outline = |rr: f32| -> Vec<Vec2> {
+            let mut pts = Vec::with_capacity(2 * (m + 1));
+            for (end, sign) in [(b, 1.0f32), (a, -1.0)] {
+                for k in 0..=m {
+                    let t = std::f32::consts::PI * k as f32 / m as f32;
+                    pts.push(end + (nrm * t.cos() - d * t.sin()) * -sign * rr);
+                }
+            }
+            pts
+        };
+        let mid = (a + b) * 0.5;
+        if w >= 2.0 * h {
+            let (inner, outer) = (outline(r - h), outline(r + h));
+            self.fill_feathered(mid, &inner, &outer, |_| c);
+        } else {
+            // (thinner than a pixel: a pixel-wide line as strong as the part it covers, as
+            // `rounded_border` draws its hairline, not a full-strength one that adds weight)
+            let k = w / (2.0 * h);
+            let (inner, outer) = (outline(0.0), outline(h));
+            self.fill_feathered(mid, &inner, &outer, |_| c.alpha(k));
+        }
     }
 
     /// A sprite of the atlas with its top left at `at`, tinted `c`.
@@ -894,6 +1036,129 @@ mod tests {
             .filter(|v| v.mode[0] == 1.0 && v.ext != [0.0, 0.0])
             .collect();
         assert!(r.iter().any(|v| v.ext[1] > 0.5) && r.iter().any(|v| v.ext[1] < -0.5));
+    }
+
+    #[test]
+    fn rounded_edges_fade_over_one_physical_pixel() {
+        // a 3x screen: the fade is a third of a point wide, centred on the edge
+        let mut p = Painter::with_scale(3.0);
+        let r = Rect::new(10.0, 20.0, 100.0, 40.0);
+        p.rounded(r, 12.0, Color::WHITE);
+        let h = 0.5 / 3.0;
+        let (clear, solid): (Vec<&Vertex>, Vec<&Vertex>) =
+            p.verts.iter().partition(|v| v.color[3] == 0.0);
+        assert!(!clear.is_empty() && solid.iter().all(|v| v.color[3] == 1.0));
+        let max_x = |vs: &[&Vertex]| vs.iter().map(|v| v.pos[0]).fold(f32::MIN, f32::max);
+        let min_y = |vs: &[&Vertex]| vs.iter().map(|v| v.pos[1]).fold(f32::MAX, f32::min);
+        assert!((max_x(&clear) - (r.right() + h)).abs() < 1e-4);
+        assert!((max_x(&solid) - (r.right() - h)).abs() < 1e-4);
+        assert!((min_y(&clear) - (r.y - h)).abs() < 1e-4);
+        // every faded point is a pixel further out than its solid one, round the corners too
+        let c = Vec2::new(r.right() - 12.0, r.y + 12.0);
+        for v in &clear {
+            let q = Vec2::new(v.pos[0], v.pos[1]);
+            if q.x > c.x && q.y < c.y {
+                assert!(((q - c).length() - (12.0 + h)).abs() < 1e-3);
+            }
+        }
+        assert_eq!(p.verts.len() % 3, 0);
+    }
+
+    #[test]
+    fn a_dense_screen_gets_rounder_corners() {
+        let r = Rect::new(0.0, 0.0, 100.0, 40.0);
+        let mut one = Painter::with_scale(1.0);
+        one.rounded(r, 12.0, Color::WHITE);
+        let mut three = Painter::with_scale(3.0);
+        three.rounded(r, 12.0, Color::WHITE);
+        assert!(three.verts.len() > one.verts.len());
+        // the chords of a 36-pixel corner keep within a quarter pixel of the arc
+        let n = quarter_segments(36.0);
+        let sagitta = 36.0 * (1.0 - (std::f32::consts::FRAC_PI_4 / n as f32).cos());
+        assert!(sagitta <= 0.25 + 1e-4, "{n} segments: {sagitta}");
+    }
+
+    #[test]
+    fn a_border_keeps_its_width_and_a_hairline_its_weight() {
+        let r = Rect::new(0.0, 0.0, 100.0, 40.0);
+        let mut p = Painter::with_scale(2.0);
+        p.rounded_border(r, 8.0, 1.0, Color::WHITE);
+        // a point wide at 2x: two pixels, solid between the fades
+        assert!(p.verts.iter().any(|v| v.color[3] == 1.0));
+        assert!(
+            p.verts
+                .iter()
+                .all(|v| v.pos[0] >= -0.25 - 1e-4 && v.pos[0] <= 100.25 + 1e-4)
+        );
+        let inner_most = p
+            .verts
+            .iter()
+            .filter(|v| (v.pos[1] - 20.0).abs() <= 12.0 + 1e-4 && v.pos[0] < 50.0)
+            .map(|v| v.pos[0])
+            .fold(f32::MIN, f32::max);
+        assert!((inner_most - 1.25).abs() < 1e-4, "{inner_most}");
+        // half a pixel wide: a pixel's line at half strength
+        let mut thin = Painter::with_scale(1.0);
+        thin.rounded_border(r, 8.0, 0.5, Color::WHITE);
+        let strongest = thin.verts.iter().map(|v| v.color[3]).fold(0.0, f32::max);
+        assert!((strongest - 0.5).abs() < 1e-4);
+    }
+
+    #[test]
+    fn circles_and_lines_fade_at_their_edge() {
+        let mut p = Painter::with_scale(2.0);
+        p.circle(Vec2::new(50.0, 50.0), 10.0, Color::WHITE);
+        let far = p
+            .verts
+            .iter()
+            .map(|v| (Vec2::new(v.pos[0], v.pos[1]) - Vec2::splat(50.0)).length())
+            .fold(0.0, f32::max);
+        assert!((far - 10.25).abs() < 1e-3);
+        let mut l = Painter::with_scale(1.0);
+        l.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 4.0, Color::WHITE);
+        assert!(l.verts.iter().any(|v| v.color[3] == 0.0));
+        let reach = l.verts.iter().map(|v| v.pos[0]).fold(f32::MIN, f32::max);
+        assert!((reach - 12.5).abs() < 1e-3);
+        assert_eq!(l.verts.len() % 3, 0);
+    }
+
+    #[test]
+    fn a_line_without_width_draws_nothing() {
+        for scale in [1.0, 2.0, 3.0] {
+            let mut p = Painter::with_scale(scale);
+            p.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 0.0, Color::WHITE);
+            p.line(Vec2::ZERO, Vec2::new(10.0, 5.0), -1.0, Color::WHITE);
+            assert!(p.verts.is_empty(), "{scale}x");
+        }
+    }
+
+    #[test]
+    fn a_subpixel_line_scales_its_coverage() {
+        let strongest = |p: &Painter| p.verts.iter().map(|v| v.color[3]).fold(0.0, f32::max);
+        let reach = |p: &Painter| p.verts.iter().map(|v| v.pos[1].abs()).fold(0.0, f32::max);
+        // half a pixel wide: a pixel's line at half strength, no wider than that pixel
+        let mut half = Painter::with_scale(1.0);
+        half.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 0.5, Color::WHITE);
+        assert!((strongest(&half) - 0.5).abs() < 1e-4);
+        assert!((reach(&half) - 0.5).abs() < 1e-4);
+        // a quarter pixel on a 2x screen (0.125 points): a quarter strength
+        let mut quarter = Painter::with_scale(2.0);
+        quarter.line(
+            Vec2::ZERO,
+            Vec2::new(10.0, 0.0),
+            0.125,
+            Color::WHITE.alpha(0.8),
+        );
+        assert!((strongest(&quarter) - 0.2).abs() < 1e-4);
+        assert!((reach(&quarter) - 0.25).abs() < 1e-4);
+        assert_eq!(quarter.verts.len() % 3, 0);
+        // thinner lines are weaker, and a full pixel is solid again
+        let mut tenth = Painter::with_scale(1.0);
+        tenth.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 0.1, Color::WHITE);
+        assert!(strongest(&tenth) < strongest(&half));
+        let mut pixel = Painter::with_scale(1.0);
+        pixel.line(Vec2::ZERO, Vec2::new(10.0, 0.0), 1.0, Color::WHITE);
+        assert_eq!(strongest(&pixel), 1.0);
     }
 
     #[test]
