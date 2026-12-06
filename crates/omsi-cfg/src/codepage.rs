@@ -366,6 +366,28 @@ pub fn name_variants(name: &str) -> Vec<String> {
     out
 }
 
+/// Look up a name in an ASCII-case-insensitive table, trying legacy code page
+/// spellings only when the ordinary lookup fails. Conflicting alternate matches
+/// are ambiguous: keep the original name rather than picking a random replacement.
+pub fn lookup_legacy_name<'a, T: PartialEq + 'a>(
+    name: &str,
+    mut get: impl FnMut(&str) -> Option<&'a T>,
+) -> Option<&'a T> {
+    if let Some(value) = get(&name.to_ascii_lowercase()) {
+        return Some(value);
+    }
+    let mut found = None;
+    for variant in name_variants(name) {
+        if let Some(value) = get(&variant.to_ascii_lowercase()) {
+            if found.is_some_and(|previous| previous != value) {
+                return None;
+            }
+            found = Some(value);
+        }
+    }
+    found
+}
+
 /// The same character in the other code pages content is written in: a font made on a
 /// Russian machine lists `Л` as the byte 0xCB, which reads as `Ë` in 1252, and a text read
 /// in the other code page must still find its letters in it.
@@ -410,6 +432,44 @@ mod tests {
 
     fn cp1252(s: &str) -> Vec<u8> {
         encoding_rs::WINDOWS_1252.encode(s).0.into_owned()
+    }
+
+    #[test]
+    fn ctc_lookup_matches_a_russian_texture_read_as_1252() {
+        let name = "кузов.png";
+        let bytes = cp1251(name);
+        let decoder = encoding_rs::WINDOWS_1252;
+        let misread = decoder.decode_without_bom_handling(&bytes).0;
+        let mut replacements = std::collections::HashMap::new();
+        replacements.insert(name.to_string(), "repaint.dds");
+        replacements.insert("body.bmp".to_string(), "body_repaint.dds");
+        let found = lookup_legacy_name(&misread, |key| replacements.get(key));
+        assert_eq!(found, Some(&"repaint.dds"));
+        let found = lookup_legacy_name("BODY.BMP", |key| replacements.get(key));
+        assert_eq!(found, Some(&"body_repaint.dds"));
+        let found = lookup_legacy_name("missing.bmp", |key| replacements.get(key));
+        assert_eq!(found, None);
+        // A literal match must take precedence over a legacy spelling.
+        replacements.insert(misread.to_ascii_lowercase(), "literal.dds");
+        let found = lookup_legacy_name(&misread, |key| replacements.get(key));
+        assert_eq!(found, Some(&"literal.dds"));
+    }
+
+    #[test]
+    fn ctc_lookup_rejects_conflicting_legacy_spellings() {
+        let name = "êóçîâ.png";
+        let variants = name_variants(name);
+        let mut keys = variants
+            .iter()
+            .map(|variant| variant.to_ascii_lowercase())
+            .filter(|variant| variant != name);
+        let first = keys.next().unwrap();
+        let second = keys.find(|key| key != &first).unwrap();
+        let mut replacements = std::collections::HashMap::new();
+        replacements.insert(first, "one.dds");
+        replacements.insert(second, "two.dds");
+        let found = lookup_legacy_name(name, |key| replacements.get(key));
+        assert_eq!(found, None);
     }
 
     #[test]

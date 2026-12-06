@@ -1090,8 +1090,7 @@ impl World {
         let def = &vt.model.meshes[vm.def_index];
         // [CTCTexture] slots swapped by the paint scheme
         let subst = |name: &str| -> String {
-            subst
-                .get(&name.to_ascii_lowercase())
+            omsi_cfg::codepage::lookup_legacy_name(name, |key| subst.get(key))
                 .cloned()
                 .unwrap_or_else(|| name.to_string())
         };
