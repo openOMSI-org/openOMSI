@@ -94,6 +94,39 @@
         try { localStorage.setItem("season-v2", season.checked ? "on" : "off"); } catch {}
         document.dispatchEvent(new CustomEvent("season", { detail: season.checked }));
       }));
+
+      // "Snow" only means something with the Christmas theme: its row folds away when the theme goes
+      // and unfolds when it comes back. A change halfway through goes on from where the row is.
+      const snowRow = $("[data-snow-toggle]", apPop)?.closest(".ap-switch");
+      if (snowRow) {
+        snowRow.hidden = !season.checked;
+        const less = matchMedia("(prefers-reduced-motion: reduce)");
+        const box = (cs) => ({ height: cs.height, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, opacity: cs.opacity });
+        const flat = { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: "0" };
+        let fold = null;
+        const done = () => { fold = null; snowRow.style.overflow = ""; };
+        document.addEventListener("season", (e) => {
+          const show = !!e.detail && !season.closest(".ap-switch").hidden;
+          const from = snowRow.hidden ? flat : box(getComputedStyle(snowRow));
+          fold?.cancel();
+          done();
+          snowRow.hidden = false;
+          const to = show ? box(getComputedStyle(snowRow)) : flat;
+          if (!isOpen() || less.matches || document.hidden || from.height === to.height) { snowRow.hidden = !show; return; }
+          snowRow.style.overflow = "hidden";
+          const mine = fold = snowRow.animate([from, to], show
+            ? { duration: 320, easing: "cubic-bezier(.2, .85, .25, 1)" }
+            : { duration: 220, easing: "cubic-bezier(.4, 0, .9, .6)", fill: "forwards" });
+          // the end also comes on a timer, for a tab that went to the background halfway
+          const end = () => {
+            if (fold !== mine) return;
+            if (!show) { snowRow.hidden = true; mine.cancel(); }
+            done();
+          };
+          mine.finished.then(end, () => {});
+          setTimeout(end, (show ? 320 : 220) + 60);
+        });
+      }
     }
   }
 
