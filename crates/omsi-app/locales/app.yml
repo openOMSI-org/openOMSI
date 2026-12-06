@@ -5905,6 +5905,26 @@ _version: 2
   en: "Waiting for your next drive"
 "Optimise on my next drive":
   en: "Optimise on my next drive"
+"Dry weather":
+  en: "Dry weather"
+"Fog":
+  en: "Fog"
+"measured: {before} → {after} fps":
+  en: "measured: {before} → {after} fps"
+"{fps} fps ({situation})":
+  en: "{fps} fps ({situation})"
+"{n}x MSAA failed on this PC":
+  en: "{n}x MSAA failed on this PC"
+"the graphics card had errors on this PC":
+  en: "the graphics card had errors on this PC"
+"{fps} fps for {target} aimed at":
+  en: "{fps} fps for {target} aimed at"
+"room to spare: {fps} fps":
+  en: "room to spare: {fps} fps"
+"no more frames than the screen shows":
+  en: "no more frames than the screen shows"
+"The game ran slowly: {fps} fps ({situation}) for {target} aimed at. Optimise the graphics for your PC?":
+  en: "The game ran slowly: {fps} fps ({situation}) for {target} aimed at. Optimise the graphics for your PC?"
 "Last optimisation: {before} → {after} fps":
   en: "Last optimisation: {before} → {after} fps"
 "Nothing needed changing":

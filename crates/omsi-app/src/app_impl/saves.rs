@@ -8,6 +8,7 @@ impl App {
     /// and the frames the loop still runs before it stops count no more time).
     pub(crate) fn finish_session(&mut self) {
         crate::game_lists::flush_settings(true);
+        self.write_session_log(true);
         self.exiting = true;
         // Free-drive diagnostics also need the GPU summary when the player quits
         // normally. The existing timed-run report alone required --exit-after.

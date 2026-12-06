@@ -186,6 +186,7 @@ mod trolley_mouse;
 pub(crate) mod trolley_net;
 #[rustfmt::skip]
 mod optimiser;
+mod session_log;
 #[rustfmt::skip]
 use omsi_scene::route_arrows;
 #[rustfmt::skip]
