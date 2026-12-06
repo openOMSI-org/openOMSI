@@ -98,7 +98,9 @@ impl App {
             .as_ref()
             .is_some_and(|p| p.vehicle.ty.program.manual_gearbox())
             && !self.settings.auto_clutch;
-        let on_foot_hud = self.settings.touch_on_foot_hud_enabled()
+        // (Android only: the walking layout stays as it was everywhere else)
+        let on_foot_hud = cfg!(target_os = "android")
+            && self.settings.touch_on_foot_hud
             && self.player.is_some()
             && self.session.on_foot.is_some()
             && self.view == "foot";

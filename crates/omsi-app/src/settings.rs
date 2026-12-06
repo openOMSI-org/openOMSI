@@ -153,8 +153,7 @@ pub struct Settings {
     /// The share at the foot of a screen pedal where a resting finger presses nothing
     /// (0 .. 0.4): a thumb laid on the pedal is not yet a brake.
     pub touch_pedal_deadzone: f32,
-    /// Keep the vehicle's touch HUD beside the walking controls in On-Foot mode (Android only).
-    /// Off by default; the walking layout is unchanged everywhere else.
+    /// The vehicle's touch HUD beside the walking controls in On-Foot mode (Android only, off by default).
     pub touch_on_foot_hud: bool,
     /// Anti-aliasing of the enhanced picture after tone mapping: `fxaa` (default) or `off`.
     pub post_aa: String,
@@ -741,10 +740,6 @@ impl Settings {
     pub fn is_light_theme(&self) -> bool {
         self.ui_theme == "light"
     }
-    /// Android-only: whether the vehicle's touch controls stay up while walking.
-    pub(crate) fn touch_on_foot_hud_enabled(&self) -> bool {
-        cfg!(target_os = "android") && self.touch_on_foot_hud
-    }
     pub(crate) fn phone() -> Self {
         Self { msaa: 2, anisotropy: 4, ssao: false, shadow_size: 1024, mirror_size: 128, max_fps: 60, max_obj_dist: 900.0, pax_density: 0.7, navigator_corner: "top-center".into(), ..Self::desktop() }
     }
@@ -1148,8 +1143,7 @@ impl Settings {
                 "shortcuts" => s.shortcuts = omsi_input::shortcuts::Bindings::parse(v),
                 "touch_pedal_length" => s.touch_pedal_length = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.8, 1.6)).unwrap_or(s.touch_pedal_length),
                 "touch_pedal_deadzone" => s.touch_pedal_deadzone = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 0.4)).unwrap_or(s.touch_pedal_deadzone),
-                "touch_door_mode" => s.touch_door_mode = if v.eq_ignore_ascii_case("direct") { "direct" } else { "standard" }.into(),
-                "touch_on_foot_hud" => s.touch_on_foot_hud = b(v),
+                "touch_door_mode" => s.touch_door_mode = if v.eq_ignore_ascii_case("direct") { "direct" } else { "standard" }.into(), "touch_on_foot_hud" => s.touch_on_foot_hud = b(v),
                 _ => {}
             }
         }
@@ -1304,8 +1298,7 @@ impl Settings {
         text.push_str(&format!("sim_thread={}\n", self.sim_thread as u8));
         text.push_str(&format!("vehicle_smoke={}\n", self.vehicle_smoke));
         text.push_str(&format!("touch_door_mode={}\n", self.touch_door_mode));
-        text.push_str(&format!("touch_pedal_length={}\ntouch_pedal_deadzone={}\n", self.touch_pedal_length, self.touch_pedal_deadzone));
-        text.push_str(&format!("touch_on_foot_hud={}\n", self.touch_on_foot_hud as u8));
+        text.push_str(&format!("touch_pedal_length={}\ntouch_pedal_deadzone={}\ntouch_on_foot_hud={}\n", self.touch_pedal_length, self.touch_pedal_deadzone, self.touch_on_foot_hud as u8));
         text.push_str(&format!("right_stick_look={}\n", self.right_stick_look as u8));
         text.push_str(&format!("ctrl_background={}\n", self.ctrl_background as u8));
         text.push_str(&format!("ctrl_deadzone={}\n", self.ctrl_deadzone));
