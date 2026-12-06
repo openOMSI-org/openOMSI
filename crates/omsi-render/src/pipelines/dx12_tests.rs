@@ -61,7 +61,10 @@ fn dx12_scene_pixels() {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::DX12;
     descriptor.flags = wgpu::InstanceFlags::empty(); // exercise optimized shader code
-    descriptor.backend_options.dx12.shader_compiler = wgpu::Dx12Compiler::Fxc;
+    descriptor.backend_options.dx12.shader_compiler = match std::env::var("OMSI_DX12_TEST_DXC") {
+        Ok(dxc_path) => wgpu::Dx12Compiler::DynamicDxc { dxc_path },
+        Err(_) => wgpu::Dx12Compiler::Fxc,
+    };
     let instance = wgpu::Instance::new(descriptor);
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         force_fallback_adapter: true, // reproducible WARP on hosted Windows runners

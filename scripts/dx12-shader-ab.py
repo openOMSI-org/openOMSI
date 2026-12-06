@@ -56,7 +56,17 @@ fn pack_enhanced_varyings(v: FsIn) -> VsOut { return pack_scene_varyings(v); }
 
 """
     unpacked = header + bridge + packed[packed.index(marker):]
-    return {"candidate": candidate, "affected": packed,
+    # Keep packed varyings and arithmetic; inline only the common vertex helper.
+    # This isolates helper-return/precise-position lowering from the varying ABI.
+    signature = "fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {"
+    a = packed.index(signature)
+    b = packed.index("\n@vertex\nfn vs_main(", a)
+    body = packed[a + len(signature):b].rsplit("}", 1)[0]
+    direct = packed[:a] + packed[b:]
+    for classic, pack in [("true", "pack_scene_varyings"), ("false", "pack_enhanced_varyings")]:
+        replacement = body.replace("classic_lighting", classic).replace("return out;", f"return {pack}(out);")
+        direct = replace_once(direct, f"    return {pack}(scene_vertex(in, {classic}));", replacement.strip("\n"))
+    return {"candidate": candidate, "affected": packed, "packed-direct": direct,
             "packed-late": late_visibility(packed),
             "unpacked": unpacked, "unpacked-late": late_visibility(unpacked)}
 
@@ -65,6 +75,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--test", action="store_true", help="Run isolated WARP pixel tests (Windows only)")
+    parser.add_argument("--dxc", type=Path, help="Also test DXC using this dxcompiler.dll")
     args = parser.parse_args()
     repo = Path(__file__).resolve().parents[1]
     src = repo / "crates/omsi-render/src"
@@ -85,10 +96,19 @@ def main():
         print(f"{name}: OMSI_SHADER_HOT={root}", flush=True)
         if args.test:
             env = dict(os.environ, OMSI_SHADER_HOT=str(root), OMSI_DX12_TEST_IMAGES=str(root / "images"))
-            result = subprocess.run(["cargo", "test", "--locked", "-p", "omsi-render", "dx12_scene_pixels",
-                                     "--", "--ignored", "--nocapture", "--test-threads=1"], cwd=repo, env=env)
-            if result.returncode:
-                failed.append(name)
+            compilers = [("fxc", None)]
+            if args.dxc:
+                compilers.append(("dxc", str(args.dxc.resolve())))
+            for compiler, dxc in compilers:
+                env.pop("OMSI_DX12_TEST_DXC", None)
+                if dxc:
+                    env["OMSI_DX12_TEST_DXC"] = dxc
+                env["OMSI_DX12_TEST_IMAGES"] = str(root / "images" / compiler)
+                print(f"Pixel test: {name}, {compiler}", flush=True)
+                result = subprocess.run(["cargo", "test", "--locked", "-p", "omsi-render", "dx12_scene_pixels",
+                                         "--", "--ignored", "--nocapture", "--test-threads=1"], cwd=repo, env=env)
+                if result.returncode:
+                    failed.append(f"{name}/{compiler}")
     if failed:
         raise SystemExit("WARP pixel failures: " + ", ".join(failed))
 

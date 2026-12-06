@@ -348,12 +348,20 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: line-tables-only
         run: cargo test --locked --workspace --no-fail-fast
 
+      - name: DX12 diagnostic compiler
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R microsoft/DirectXShaderCompiler --pattern "dxc_*.zip" -D dx12-test-dxc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Get-ChildItem dx12-test-dxc/*.zip | Where-Object { $_.Name -notmatch "linux|pdb" } | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath dx12-test-dxc/x
       - name: DX12 optimized FXC and WARP pixel A/B
-        timeout-minutes: 20
+        timeout-minutes: 30
         run: |
           cargo test --locked -p omsi-render enhanced_scene_compiles_with_optimized_fxc -- --ignored --nocapture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python scripts/dx12-shader-ab.py --output target/dx12-ab --test
+          python scripts/dx12-shader-ab.py --output target/dx12-ab --test --dxc dx12-test-dxc/x/bin/x64/dxcompiler.dll
       - name: DX12 diagnostic shaders and pixel evidence
         if: always()
         uses: actions/upload-artifact@v7

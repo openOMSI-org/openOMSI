@@ -41,11 +41,14 @@ Start with candidate versus affected. Then use the isolating comparisons:
 | --- | --- | --- | --- |
 | candidate | restored twelve locations | late | restored candidate |
 | affected | packed classic/reduced enhanced | early | optimized |
+| packed-direct | packed classic/reduced enhanced | early | optimized, helper body inlined |
 | packed-late | packed classic/reduced enhanced | late | optimized |
 | unpacked | twelve locations | early | optimized |
 | unpacked-late | twelve locations | late | optimized |
 
 `affected` versus `unpacked` changes only the inter-stage ABI and its pack/unpack helpers.
+`affected` versus `packed-direct` inlines only the shared vertex helper, testing
+precise-position propagation across helper returns without changing the varying ABI.
 `affected` versus `packed-late` changes only the two visibility early returns.
 `unpacked` versus `unpacked-late` repeats the visibility test with the original ABI.
 `candidate` versus `unpacked-late` tests the remaining shared/conditional vertex work.
@@ -68,10 +71,10 @@ Remove-Item Env:OMSI_SHADER_HOT -ErrorAction SilentlyContinue
 
 ## CI evidence
 
-Normal workspace tests now translate both scene paths to HLSL SM5.1/SM6.0 for every entry
+Normal workspace tests now translate both scene paths to HLSL SM5.1/SM6.0/SM6.8 for every entry
 point, in addition to the existing WGSL/uniform/SPIR-V validation. The Windows job also
 explicitly runs optimized FXC pipeline creation and production-renderer WARP pixel tests
-for all five variants, each in a fresh process. Pixel assertions exercise indexed meshes,
+for all six variants with both FXC and DXC, each in a fresh process. Pixel assertions exercise indexed meshes,
 instance indirection/batching, translations, textures and overlapping depth in all three
 modes. PNGs are uploaded even when an assertion fails. These scenes do not cover a full
 OMSI terrain/map, all materials, MSAA or hardware-specific behavior. Failed diagnostic

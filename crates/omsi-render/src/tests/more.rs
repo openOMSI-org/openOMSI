@@ -1176,6 +1176,7 @@ fn shaders_validate_and_match_the_uniforms() {
             for model in [
                 naga::back::hlsl::ShaderModel::V5_1,
                 naga::back::hlsl::ShaderModel::V6_0,
+                naga::back::hlsl::ShaderModel::V6_8,
             ] {
                 for entry in &module.entry_points {
                     let options = naga::back::hlsl::Options {
@@ -1188,9 +1189,7 @@ fn shaders_validate_and_match_the_uniforms() {
                     let mut output = String::new();
                     naga::back::hlsl::Writer::new(&mut output, &options, &pipeline)
                         .write(&module, &info, None)
-                        .unwrap_or_else(|e| {
-                            panic!("{name}/{} {model:?}: HLSL: {e:?}", entry.name)
-                        });
+                        .unwrap_or_else(|e| panic!("{name}/{} {model:?}: HLSL: {e:?}", entry.name));
                 }
             }
         }
