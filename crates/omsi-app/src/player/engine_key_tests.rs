@@ -94,3 +94,45 @@ fn letting_go_of_every_key_gives_the_off_of_those_held() {
     p.release_engine_keys();
     assert_eq!(p.vehicle.var("offs"), Some(1.0));
 }
+
+#[test]
+fn a_second_press_of_a_key_already_down_is_not_told_twice() {
+    // the arrow key and Num8 together, or a remote sending its press again
+    let mut p = notching_player();
+    p.engine_key(omsi_sim::EngineAction::Throttle, true);
+    p.key(72, 0, true);
+    assert_eq!(p.vehicle.var("notch"), Some(1.0));
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    assert_eq!(
+        p.vehicle.var("notch"),
+        Some(2.0),
+        "one press, then once a frame"
+    );
+}
+
+/// Stock `Inputs/keyboard.cfg` gives every pedal and wheel key the held flag (`brake` 80,
+/// `steering_left` 75, ... all with 1): their triggers are told every frame as the
+/// throttle's is.
+#[test]
+fn the_brake_and_steering_keys_of_the_stock_file_are_told_every_frame() {
+    let vehicle = crate::schedule::tests::script_test_vehicle(
+        "{trigger:brake}\n(L.L.brakes) 1 + (S.L.brakes)\n{end}\n\
+         {trigger:steering_left}\n(L.L.lefts) 1 + (S.L.lefts)\n{end}\n",
+        "brakes\nlefts\n",
+        "",
+    );
+    let kb = |action: &str, scan_code: i32| omsi_content::KeyBinding {
+        action: action.into(),
+        scan_code,
+        modifier: omsi_content::input::KEY_HOLD,
+    };
+    let mut p = crate::spawn::test_player(vehicle, vec![kb("brake", 80), kb("steering_left", 75)]);
+    p.key(80, 0, true);
+    p.key(75, 0, true);
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    assert_eq!(p.vehicle.var("brakes"), Some(2.0));
+    assert_eq!(p.vehicle.var("lefts"), Some(2.0));
+    assert!(p.axes.brake_key && p.axes.left_key);
+}

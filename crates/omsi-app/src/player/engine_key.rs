@@ -27,14 +27,25 @@ impl Player {
         // key - has no `_off` to give)
         let was_down = self.axes.held(a);
         self.axes.set(a, pressed);
-        self.engine_repeat.0.retain(|(b, _)| *b != a);
         let name = a.name();
+        if pressed && was_down {
+            // a second press of a key already down (the arrow key and Num8 together, a
+            // remote sending its press again) is not a new press: its trigger is not told
+            // twice, it only joins the frame's repeat if it is a held one
+            if repeat && !self.engine_repeat.0.iter().any(|(b, _)| *b == a) {
+                self.engine_repeat.0.push((a, false));
+            }
+            return;
+        }
+        self.engine_repeat.0.retain(|(b, _)| *b != a);
         if pressed {
             if repeat {
                 self.engine_repeat.0.push((a, true));
             }
             self.vehicle.trigger(name);
         } else if was_down {
+            // (the first of two keys let go lets go of the pedal too: the script hears it
+            // as the axes do)
             self.vehicle.trigger(&format!("{name}_off"));
         }
     }
