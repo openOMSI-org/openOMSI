@@ -872,6 +872,10 @@ impl Settings {
     }
 
     pub fn from_text(text: &str) -> Settings {
+        Self::from_text_for_platform(text, cfg!(any(target_os = "android", target_os = "ios")))
+    }
+
+    fn from_text_for_platform(text: &str, mobile: bool) -> Settings {
         let mut s = Settings::default();
         let mut version = 0u32;
         let mut graphics: Option<String> = None;
@@ -966,10 +970,14 @@ impl Settings {
                 "min_obj_size" | "performance_minobjsize" => s.min_obj_size = v.parse::<f32>().map(|x| x.clamp(0.0, 0.2)).unwrap_or(s.min_obj_size),
                 "max_obj_dist" | "performance_maxobjdist" => s.max_obj_dist = if v.eq_ignore_ascii_case("off") { 0.0 } else if v.eq_ignore_ascii_case("auto") { -1.0 } else { v.parse::<f32>().map(|x| x.max(0.0)).unwrap_or(s.max_obj_dist) },
                 "max_fps" | "maxfps" => {
-                    s.max_fps = v.parse::<f32>().map(|x| x.max(0.0) as u32).unwrap_or(s.max_fps);
-                    // a phone given the PC OMSI's 30 by the settings import: 60
-                    if cfg!(any(target_os = "android", target_os = "ios")) && s.max_fps == 30 {
-                        s.max_fps = 60;
+                    if let Ok(value) = v.parse::<f32>() {
+                        let fps = value.max(0.0) as u32;
+                        // Only the legacy PC setting gets the mobile default.
+                        s.max_fps = if mobile && k == "maxfps" && fps == 30 {
+                            60
+                        } else {
+                            fps
+                        };
                     }
                 }
                 "chat" => s.chat = b(v),
