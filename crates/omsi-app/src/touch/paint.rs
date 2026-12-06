@@ -133,22 +133,29 @@ impl App {
         t.buttons = b;
     }
 
-    /// Paint the controls into `painter` (physical pixels).
+    /// Paint the controls into `painter` (physical pixels). While nothing they are painted
+    /// from changed, the last frame's picture is kept (see `Painted`).
     pub(super) fn touch_paint(&mut self) {
         let speed = self
             .player
             .as_ref()
             .map(|p| p.vehicle.physics.velocity_kmh().abs());
+        let speed = speed.map(|v| crate::units::Units::now().speed_text(v));
         let lock_angle = touch_lock_angle(&self.settings);
         // (the buttons' backgrounds follow the interface's opacity; their icons stay solid)
         let panel_bg = PANEL_BG.alpha(crate::ui::backdrop(self.settings.ui_opacity));
         let (w, h) = self.input.touch.size;
         let t = &mut self.input.touch;
         let u = t.u;
+        let now = t.look(lock_angle, panel_bg, speed.clone());
+        if t.kept(&now) {
+            return;
+        }
         let fonts = t.fonts.get_or_insert_with(Fonts::new);
         let pt = &mut t.painter;
         pt.clear();
         t.atlas.begin_frame();
+        let generation = t.atlas.generation;
         let atlas = &mut t.atlas;
         // the wheel, the stick and the pedals
         let driving = !t.buttons.is_empty()
@@ -240,9 +247,8 @@ impl App {
                     DIM,
                 );
             }
-            if let Some(v) = speed {
+            if let Some(s) = speed {
                 let at = Vec2::new(w * 0.5, h - 22.0 * u);
-                let s = crate::units::Units::now().speed_text(v);
                 let tw = fonts.width(&s, 20.0 * u, Weight::Bold);
                 pt.rounded(
                     Rect::new(
@@ -315,19 +321,8 @@ impl App {
             }
         }
         // the buttons
-        let held: Vec<Btn> = t
-            .fingers
-            .iter()
-            .filter_map(|f| {
-                if let Role::Button(_, b) = f.role {
-                    Some(b)
-                } else {
-                    None
-                }
-            })
-            .collect();
         for b in t.buttons.iter() {
-            let pressed = held.contains(&b.btn);
+            let pressed = now.held.contains(&b.btn);
             let bg = if b.on {
                 PANEL_ON
             } else if pressed {
@@ -431,5 +426,85 @@ impl App {
                 TEXT.alpha(a),
             );
         }
+        t.remember(now, generation);
     }
+}
+
+impl Touch {
+    /// What the controls are painted from this frame (`Look`).
+    pub(super) fn look(&self, lock_angle: f32, panel_bg: Color, speed: Option<String>) -> Look {
+        let held = self
+            .fingers
+            .iter()
+            .filter_map(|f| match f.role {
+                Role::Button(_, b) => Some(b),
+                _ => None,
+            })
+            .collect();
+        Look {
+            size: (self.size.0, self.size.1, self.u, lock_angle),
+            panel_bg,
+            speed,
+            language: omsi_ui::i18n::language(),
+            pedals: [self.steer, self.throttle, self.brake, self.clutch],
+            flags: [self.steering, self.tilt, self.panel, self.hidden],
+            wheel: (self.wheel_c, self.wheel_r),
+            rects: [self.throttle_r, self.brake_r, self.clutch_r],
+            stick: (self.stick_c, self.stick_r, self.stick_at),
+            held,
+        }
+    }
+
+    /// Keep what was just painted from `now`, unless it is to be painted anew next frame: a
+    /// note fades out frame by frame, and an atlas that ran full in the middle of the painting
+    /// (its `generation` moved on) lost the pictures drawn before and grows at the next.
+    fn remember(&mut self, now: Look, generation: u64) {
+        if self.note.is_none() && self.atlas.generation == generation {
+            self.painted = Some(Painted {
+                look: now,
+                buttons: self.buttons.clone(),
+                len: self.painter.verts.len(),
+            });
+        }
+    }
+
+    /// The controls painted last are kept when `now` is what they were painted from (only
+    /// the cursor, painted after them, is taken away); else they are to be painted anew.
+    pub(super) fn kept(&mut self, now: &Look) -> bool {
+        match &self.painted {
+            Some(p) if self.note.is_none() && p.look == *now && p.buttons == self.buttons => {
+                self.painter.verts.truncate(p.len);
+                true
+            }
+            _ => {
+                self.painted = None;
+                false
+            }
+        }
+    }
+}
+
+/// What the controls were painted from: the screen, the style, the wheel, the pedals, the
+/// stick and the fingers on the buttons. The controls mostly stand still, and painting them
+/// anew every frame cost about 0.2 ms (the vehicle's beside the walking ones, #1519); while
+/// this and the buttons stay the same, the last frame's picture is drawn again.
+#[derive(PartialEq)]
+pub(super) struct Look {
+    size: (f32, f32, f32, f32),
+    panel_bg: Color,
+    speed: Option<String>,
+    language: String,
+    pedals: [f32; 4],
+    flags: [bool; 4],
+    wheel: (Vec2, f32),
+    rects: [Rect; 3],
+    stick: (Vec2, f32, Option<(Vec2, Vec2)>),
+    held: Vec<Btn>,
+}
+
+pub(super) struct Painted {
+    pub(super) look: Look,
+    pub(super) buttons: Vec<Button>,
+    /// The painter's length with the controls (the software cursor is painted after them).
+    pub(super) len: usize,
 }

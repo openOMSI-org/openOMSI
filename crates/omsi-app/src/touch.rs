@@ -125,7 +125,7 @@ fn direct_door_buttons<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<usiz
 }
 
 /// A control on the screen this frame.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Button {
     btn: Btn,
     rect: Rect,
@@ -218,6 +218,8 @@ pub struct Touch {
     fonts: Option<Fonts>,
     atlas: Atlas,
     painter: Painter,
+    /// What `painter` holds was painted from (`paint::Painted`).
+    painted: Option<paint::Painted>,
     /// The gear button pressed last (the gearbox's variables differ from bus to bus).
     gear: Option<&'static str>,
     /// A word about what a button did (bottom middle), and how long it stays.
@@ -269,6 +271,7 @@ impl Touch {
             fonts: None,
             atlas: Atlas::new(1024),
             painter: Painter::new(),
+            painted: None,
             note: None,
             gear: None,
             info_room: None,
@@ -1207,6 +1210,7 @@ impl App {
             // (no controls to paint, but the cursor of this frame still goes into the painter,
             // which is cleared once a frame either way)
             self.input.touch.painter.clear();
+            self.input.touch.painted = None;
         }
         if let Some((kind, at, scale)) = self.input.touch.cursor {
             omsi_ui::cursor::paint(&mut self.input.touch.painter, kind, at, scale);
