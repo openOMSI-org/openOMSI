@@ -10,6 +10,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+- **New openOMSI logos**: the new wordmark and round logomark in the app icon (Windows, macOS, iPhone and iPad, Linux), the installers, the launcher, the game's loading screen and the website.
 ### Renderer integration
 
 The mX integration is temporarily removed from the game. wgpu is the only integrated
