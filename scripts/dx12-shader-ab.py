@@ -137,7 +137,10 @@ def main():
                         else:
                             process.kill()
 
-                watchdog = threading.Timer(300, stop_hung_compiler)
+                # The optimized FXC source compiles more slowly than DXC on WARP;
+                # retain a finite watchdog without cutting off progressing variants.
+                timeout_seconds = 900 if compiler == "fxc" else 300
+                watchdog = threading.Timer(timeout_seconds, stop_hung_compiler)
                 watchdog.daemon = True
                 watchdog.start()
                 lines = []

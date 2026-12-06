@@ -134,3 +134,23 @@ FXC optimizer routine. The production candidate expands the classic fragment
 entry points from their single maintained source, preserving all effects and
 puddle output weights. GL/ANGLE and the other backends retain their shader forms.
 Full-renderer FXC pixels and DXC parity must still pass before declaring this fixed.
+
+### Current render/build validation (cdf7207)
+
+Run 47679345474 produced the Windows x64 test artifact. WARP/DXC passed Vanilla,
+Vanilla+ and Enhanced; decoded full-frame pixels are identical to the historical
+vertex reference in all three modes. The affected control still fails its pixel
+assertion. Optimized FXC reproduces the original helper overflow in an isolated
+process and passes the expanded full-feature candidate (21.92 seconds). Its full
+renderer advanced into Enhanced pipelines without overflow, then the old
+300-second harness watchdog stopped it. This is not a completed FXC pixel pass.
+The FXC watchdog is now 900 seconds; DXC retains 300 seconds and all pass/fail
+requirements remain enforced.
+
+The Windows build and all ANGLE/WARP startup cases passed. Normal initialization
+was 26.74 seconds initially and 27.35 seconds in a fresh repeated process; basic
+initialization was 10.84 seconds. These synthetic CI timings are not a before/after
+comparison and do not establish a speedup on the user's hardware. Repetition did
+not show persistent-cache acceleration on WARP. R7 240 and GTX 1650 validation
+remains pending. The shader expansion also passed local WGSL parsing/validation
+through a prebuilt wgpu binding, without a local game build.
