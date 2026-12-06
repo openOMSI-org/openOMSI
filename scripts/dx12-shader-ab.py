@@ -95,17 +95,17 @@ def main():
         (root / "shaders/scene/03_vertex.wgsl").write_text(vertex, encoding="utf-8")
         print(f"{name}: OMSI_SHADER_HOT={root}", flush=True)
         if args.test:
-            env = dict(os.environ, OMSI_SHADER_HOT=str(root), OMSI_DX12_TEST_IMAGES=str(root / "images"))
+            env = dict(os.environ, OMSI_SHADER_HOT=str(root), DX12_AB_IMAGES=str(root / "images"))
             compilers = [("fxc", None)]
             if args.dxc:
                 compilers.append(("dxc", str(args.dxc.resolve())))
             for compiler, dxc in compilers:
-                env.pop("OMSI_DX12_TEST_DXC", None)
+                env.pop("DX12_AB_DXC", None)
                 if dxc:
-                    env["OMSI_DX12_TEST_DXC"] = dxc
-                env["OMSI_DX12_TEST_IMAGES"] = str(root / "images" / compiler)
+                    env["DX12_AB_DXC"] = dxc
+                env["DX12_AB_IMAGES"] = str(root / "images" / compiler)
                 print(f"Pixel test: {name}, {compiler}", flush=True)
-                result = subprocess.run(["cargo", "test", "--locked", "-p", "omsi-render", "dx12_scene_pixels",
+                result = subprocess.run(["cargo", "test", "--locked", "--lib", "-p", "omsi-render", "dx12_scene_pixels",
                                          "--", "--ignored", "--nocapture", "--test-threads=1"], cwd=repo, env=env)
                 if result.returncode:
                     failed.append(f"{name}/{compiler}")

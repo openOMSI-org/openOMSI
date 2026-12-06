@@ -61,7 +61,7 @@ fn dx12_scene_pixels() {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::DX12;
     descriptor.flags = wgpu::InstanceFlags::empty(); // exercise optimized shader code
-    descriptor.backend_options.dx12.shader_compiler = match std::env::var("OMSI_DX12_TEST_DXC") {
+    descriptor.backend_options.dx12.shader_compiler = match std::env::var("DX12_AB_DXC") {
         Ok(dxc_path) => wgpu::Dx12Compiler::DynamicDxc { dxc_path },
         Err(_) => wgpu::Dx12Compiler::Fxc,
     };
@@ -188,7 +188,7 @@ fn dx12_scene_pixels() {
         let rgba = renderer
             .render_to_image(&mut scene, 96, 96, &camera, &lighting)
             .expect("pixel readback");
-        if let Ok(dir) = std::env::var("OMSI_DX12_TEST_IMAGES") {
+        if let Ok(dir) = std::env::var("DX12_AB_IMAGES") {
             std::fs::create_dir_all(&dir).unwrap();
             image::save_buffer(
                 std::path::Path::new(&dir).join(format!("{name}.png")),

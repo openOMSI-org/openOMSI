@@ -337,16 +337,14 @@ jobs:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'windows' }}
     timeout-minutes: 90
     runs-on: windows-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Workspace regression tests
-        env:
-          CARGO_PROFILE_DEV_DEBUG: line-tables-only
-        run: cargo test --locked --workspace --no-fail-fast
 
       - name: DX12 diagnostic compiler
         env:
@@ -359,7 +357,9 @@ jobs:
       - name: DX12 optimized FXC and WARP pixel A/B
         timeout-minutes: 30
         run: |
-          cargo test --locked -p omsi-render enhanced_scene_compiles_with_optimized_fxc -- --ignored --nocapture
+          cargo test --locked --lib -p omsi-render shaders_validate_and_match_the_uniforms
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked --lib -p omsi-render enhanced_scene_compiles_with_optimized_fxc -- --ignored --nocapture
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python scripts/dx12-shader-ab.py --output target/dx12-ab --test --dxc dx12-test-dxc/x/bin/x64/dxcompiler.dll
       - name: DX12 diagnostic shaders and pixel evidence
@@ -369,6 +369,9 @@ jobs:
           name: dx12-shader-ab
           path: target/dx12-ab
           if-no-files-found: ignore
+      - name: Workspace regression tests
+        if: ${{ !cancelled() }}
+        run: cargo test --locked --workspace --no-fail-fast
 
   macos:
     needs: version
