@@ -80,6 +80,12 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **Realistic road physics: a braking bus no longer dips too far**: the
+  tyres' pull already pitches the body about the centre of gravity's height over the road; the
+  wheels' drive and brake torques were added on top, as Omsi.exe does, and a braking bus dipped
+  as if its centre of gravity stood a wheel's radius higher: about half as much again as its
+  springs carry, up to three quarters, and as much too far back when it pulls away. With
+  Realistic road physics off the pitch stays OMSI 2's.
 - **An audio device that drops out for a moment no longer floods the log, and the sound
   comes back**: an error the device repeats is written once with a count every few seconds
   instead of thousands of times a second, a burst of them opens the output again, and while
