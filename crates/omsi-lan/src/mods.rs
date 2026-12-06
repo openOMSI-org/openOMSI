@@ -1726,6 +1726,7 @@ mod tests {
                         &std::sync::atomic::AtomicBool::new(false),
                         &Mutex::new(Default::default()),
                         &std::env::temp_dir(),
+                        false,
                     )
                 });
             }

@@ -183,6 +183,7 @@ fn an_upload_that_broke_off_goes_on_where_it_stopped() {
                         &std::sync::atomic::AtomicBool::new(false),
                         &Mutex::new(Default::default()),
                         &std::env::temp_dir(),
+                        false,
                     )
                 });
             }
@@ -308,6 +309,7 @@ fn a_file_the_bus_has_twice_never_ends_the_upload() {
                         &std::sync::atomic::AtomicBool::new(false),
                         &Mutex::new(Default::default()),
                         &std::env::temp_dir(),
+                        false,
                     )
                 });
             }
@@ -430,6 +432,7 @@ fn two_versions_of_a_bus_are_kept_side_by_side_by_their_content() {
                         &std::sync::atomic::AtomicBool::new(false),
                         &Mutex::new(Default::default()),
                         &std::env::temp_dir(),
+                        false,
                     )
                 });
             }
