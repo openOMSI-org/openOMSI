@@ -398,14 +398,62 @@
       now.animate([{ opacity: 0, transform: "translateY(0.7em)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: delay + 70, easing: OPEN, fill: "backwards" });
     };
 
+    // ---- the search and the language filter: the cards that go fade out, then the list closes up
+    // around them and the ones that come back fade in where they belong
+    const langs = $$(".srv-lang"), items = [...cards, empty];
+    let lang = "", turn = 0;
     const apply = () => {
       const q = input.value.trim().toLowerCase();
-      let shown = 0;
-      for (const el of cards) { el.hidden = !!q && !el.dataset.q.includes(q); if (!el.hidden) shown++; }
-      empty.hidden = shown > 0;
+      const want = new Set(cards.filter((el) => (!q || el.dataset.q.includes(q)) && (!lang || el.dataset.langs.split(" ").includes(lang))));
+      if (!want.size) want.add(empty);
+      const my = ++turn;
+      // a fade from the last change goes on from wherever it got to: back in, or on out
+      for (const el of items) {
+        if (!el.__fade) continue;
+        const from = +getComputedStyle(el).opacity;
+        el.__fade.cancel();
+        el.__fade = null;
+        if (want.has(el)) el.animate([{ opacity: from }, { opacity: 1 }], { duration: 240, easing: OPEN });
+        else el.__from = from;
+      }
+      const going = items.filter((el) => !el.hidden && !want.has(el));
+      const settle = () => {
+        if (my !== turn) return;
+        const was = new Map(cards.filter((el) => !el.hidden).map((el) => [el, el.getBoundingClientRect().top]));
+        const h = box.offsetHeight;
+        const came = items.filter((el) => el.hidden && want.has(el));
+        box.__size?.cancel();
+        for (const el of items) {
+          el.hidden = !want.has(el);
+          el.__fade?.cancel(); el.__move?.cancel();
+          el.__fade = el.__move = el.__from = null;
+        }
+        if (still.matches) return;
+        const nh = box.offsetHeight;
+        if (nh !== h) box.__size = box.animate([{ height: h + "px" }, { height: nh + "px" }], { duration: 380, easing: OPEN });
+        for (const [el, top] of was) {
+          const d = el.hidden ? 0 : top - el.getBoundingClientRect().top;
+          if (d) el.__move = el.animate([{ transform: "translateY(" + d + "px)" }, { transform: "none" }], { duration: 380, easing: OPEN });
+        }
+        for (const el of came) el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: OPEN });
+      };
+      if (still.matches || !going.length) { settle(); return; }
+      for (const el of going) {
+        el.__fade = el.animate([{ opacity: el.__from ?? 1 }, { opacity: 0 }], { duration: 160, easing: SHUT, fill: "forwards" });
+        el.__from = null;
+      }
+      Promise.all(going.map((el) => el.__fade.finished)).then(settle, () => {});
     };
     input.addEventListener("input", apply);
     input.addEventListener("keydown", (e) => { if (e.key === "Escape" && input.value) { e.stopPropagation(); input.value = ""; apply(); } });
+    for (const b of langs) {
+      b.addEventListener("click", () => {
+        if (b.dataset.lang === lang) return;
+        lang = b.dataset.lang;
+        for (const x of langs) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }
+        apply();
+      });
+    }
 
     // ---- the counts come from each server's Discord invite
     const count = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
@@ -443,10 +491,11 @@
       if (sorted.every((el, i) => box.children[i] === el)) return;
       const top = new Map(cards.map((el) => [el, el.getBoundingClientRect().top]));
       box.append(...sorted);
+      for (const el of cards) { el.__move?.cancel(); el.__move = null; }
       if (still.matches) return;
       for (const el of cards) {
         const d = top.get(el) - el.getBoundingClientRect().top;
-        if (d && !el.hidden) el.animate([{ transform: "translateY(" + d + "px)" }, { transform: "none" }], { duration: 460, easing: OPEN });
+        if (d && !el.hidden) el.__move = el.animate([{ transform: "translateY(" + d + "px)" }, { transform: "none" }], { duration: 460, easing: OPEN });
       }
     };
 
