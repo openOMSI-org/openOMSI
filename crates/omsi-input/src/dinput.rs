@@ -16,6 +16,7 @@ use std::cell::{Cell, RefCell};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, mpsc};
 use std::time::{Duration, Instant};
+mod ffb_hz;
 use windows::Win32::Devices::HumanInterfaceDevice::*;
 use windows::Win32::Foundation::{HANDLE, HINSTANCE, HWND, LPARAM, LRESULT, WPARAM};
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
@@ -856,6 +857,7 @@ impl DirectInput {
             return;
         }
         self.focused = focused;
+        ffb_hz::set_focused(focused);
         log::info!(
             "game controllers: window {} focus; {} DirectInput device(s)",
             if focused { "regained" } else { "lost" },
@@ -1172,6 +1174,9 @@ impl DirectInput {
                                 log::warn!("{name}: force feedback effect could not start ({err})");
                             }
                         }
+                        if let Some(e) = e.as_ref() {
+                            ffb_hz::register(name.to_string(), axes[0], e.clone());
+                        }
                         ff = e;
                     }
                     Err(err) => log::warn!(
@@ -1458,6 +1463,10 @@ impl DirectInput {
             return false;
         }
         if !self.focused {
+            return true;
+        }
+        if ffb_hz::enabled() {
+            ffb_hz::push_sample(name, f);
             return true;
         }
         if self.last_force.elapsed() < Duration::from_millis(10) {

@@ -396,6 +396,8 @@ pub struct FfTune {
     pub min_force: f32,
     /// Seconds 0..0.05: a one-pole low-pass on the steering part only.
     pub smoothing: f32,
+    /// Add-on Supric model (ffb_supric.rs), 0..2. 0 = off (bit-for-bit the stock force).
+    pub supric: f32,
 }
 
 impl Default for FfTune {
@@ -406,23 +408,25 @@ impl Default for FfTune {
             parking: 1.0,
             min_force: 0.0,
             smoothing: 0.0,
+            supric: 0.0,
         }
     }
 }
 
 impl FfTune {
     /// Each value's range, in the order of the file's lines.
-    pub const RANGES: [(f32, f32); 5] =
-        [(0.0, 2.0), (0.0, 3.0), (0.0, 2.0), (0.0, 0.2), (0.0, 0.05)];
+    pub const RANGES: [(f32, f32); 6] =
+        [(0.0, 2.0), (0.0, 3.0), (0.0, 2.0), (0.0, 0.2), (0.0, 0.05), (0.0, 2.0)];
 
     /// The values in the order the file keeps them.
-    pub fn values(&self) -> [f32; 5] {
+    pub fn values(&self) -> [f32; 6] {
         [
             self.centring,
             self.damping,
             self.parking,
             self.min_force,
             self.smoothing,
+            self.supric,
         ]
     }
 
@@ -430,7 +434,7 @@ impl FfTune {
     /// at all, or missing, is the default).
     pub fn from_values(values: &[f32]) -> FfTune {
         let d = FfTune::default().values();
-        let v: [f32; 5] = std::array::from_fn(|i| {
+        let v: [f32; 6] = std::array::from_fn(|i| {
             let (lo, hi) = FfTune::RANGES[i];
             // (+ 0.0: a -0 is written "-0.000", which is no default to the file)
             values
@@ -445,6 +449,7 @@ impl FfTune {
             parking: v[2],
             min_force: v[3],
             smoothing: v[4],
+            supric: v[5],
         }
     }
 
@@ -575,6 +580,12 @@ pub(super) fn tuned_wheel_force(
     if tune.min_force > 0.0 {
         let k = (steering.abs() / 0.02).clamp(0.0, 1.0);
         steering += tune.min_force * steering.signum() * k * k * (3.0 - 2.0 * k);
+    }
+    // The Supric model (ffb_supric.rs) as an extra term, off at 0 so the force stays
+    // bit-for-bit the stock one.
+    if tune.supric > 0.0 {
+        let sup = super::ffb_supric::supric_force(f, x, x0, dt, rolling) * tune.supric;
+        steering += sup / (1.0 + 0.15 * sup.abs());
     }
     // A wheel that buzzes on a force changing at the frame rate is handed the steering part
     // through a low-pass of its own; the vibrations stay sharp, since they are the point.

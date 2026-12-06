@@ -579,6 +579,8 @@
 "How heavy the wheel is to turn while the bus stands or crawls; it eases as the bus rolls.": "버스가 서 있거나 아주 천천히 움직일 때 핸들을 돌리는 무게입니다. 버스가 굴러가면 가벼워집니다."
 "Lifts the smallest forces above the point where your wheel starts to feel them; useful on belt and gear wheels with a dead centre, leave at 0 on direct drive.": "가장 작은 힘을 핸들이 느끼기 시작하는 지점 위로 끌어올립니다. 중앙에 데드존이 있는 벨트식·기어식 핸들에 유용하며, 다이렉트 드라이브에서는 0으로 두세요."
 "Softens sudden steps in the steering force that can feel grainy on strong wheels at low frame rates; higher values add a little delay.": "낮은 프레임 레이트에서 강한 핸들에 거칠게 느껴질 수 있는 조향 힘의 급격한 변화를 부드럽게 합니다. 값을 높이면 약간의 지연이 생깁니다."
+"Supric model": "Supric model"
+"Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel.": "Extra column stiffness and damping that grow with speed, on top of the stock steering forces; 0 keeps the stock feel."
 "Overall strength of the steering forces on this wheel; lower it on a strong direct-drive base, raise it on a weak wheel.": "이 핸들에 가해지는 조향 힘의 전체 세기입니다. 강한 다이렉트 드라이브 베이스에서는 낮추고, 약한 핸들에서는 높이세요."
 "Overall strength of shakes, kerb jolts and the road and engine tremble on this wheel.": "이 핸들에 전해지는 흔들림, 연석 충격, 노면과 엔진 떨림의 전체 세기입니다."
 "Off: the game sends the wheel no forces; any resistance left comes from the wheel's own driver software (for example the centre spring in Logitech G HUB)": "끄기: 게임이 핸들에 힘을 보내지 않습니다. 남아 있는 저항은 핸들 자체의 드라이버 소프트웨어에서 나옵니다(예: Logitech G HUB의 센터 스프링)"

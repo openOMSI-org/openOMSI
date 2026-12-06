@@ -27,7 +27,7 @@ libc.workspace = true
 # Windows: the game controllers through DirectInput, as OMSI reads them (see `dinput`), and
 # TrackIR / FreeTrack (see `headtrack`)
 [target.'cfg(windows)'.dependencies]
-windows = { workspace = true, features = ["Win32_Devices_HumanInterfaceDevice", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Memory", "Win32_UI_WindowsAndMessaging"] }
+windows = { workspace = true, features = ["Win32_Devices_HumanInterfaceDevice", "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Com", "Win32_System_LibraryLoader", "Win32_System_Registry", "Win32_System_Memory", "Win32_UI_WindowsAndMessaging"] }
 
 # macOS: the axes of wheels and pedals straight from their HID elements (see `mac_hid`), and
 # Xbox-type controllers through the GameController framework (see `mac_game_controller`):
