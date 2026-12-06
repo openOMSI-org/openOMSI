@@ -318,13 +318,11 @@ fn blended_items(
             // the whole bus (the steering wheel in front of the counter, the body over
             // the shadow), so it is drawn with the surfaces' depth bias instead: on
             // top of its base, behind whatever really stands in front of it.
+            let no_write = (mat.no_z_write && !mat.writes_depth) || mat.no_z_check;
             let kind = if mat.alpha != AlphaMode::Blend && !mat.no_z_check {
                 // (a model drawn in order: its opaque and cut-out slots too)
                 kind_of(mat.alpha)
-            } else if (mat.no_z_write && !mat.writes_depth)
-                || mat.no_z_check
-                || surface_no_write
-            {
+            } else if no_write || surface_no_write {
                 PIPE_BLEND_NO_WRITE
             } else {
                 PIPE_BLEND
@@ -391,7 +389,10 @@ impl Renderer {
         let depth_bands = std::sync::OnceLock::new();
         let bands = || depth_bands.get_or_init(|| order::DepthBands::new(scene, visible));
         let reach = f.prepass_reach;
-        let prepass_job = || prepass_items(pool, scene, visible, deferred, reach, bands());
+        let prepass_job = || {
+            let depth = bands();
+            prepass_items(pool, scene, visible, deferred, reach, depth)
+        };
         // The main pass follows the authored world phases. Each phase keeps its
         // opaque/cutout draws followed by its blended draws, far to near. Transparent
         // ground layers never write depth while composing: an alpha-zero junction
