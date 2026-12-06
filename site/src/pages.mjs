@@ -1,6 +1,6 @@
 // The pages themselves, as plain template strings.
 
-import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS, VERIFY_EMAIL } from "./config.mjs";
+import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { pageShell, u } from "./layout.mjs";
 import { downloadLine, downloadTable, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
@@ -218,8 +218,6 @@ export function serversPage(ctx) {
   for (const s of VERIFIED_SERVERS) for (const c of s.languages) spoken.set(c, (spoken.get(c) || 0) + 1);
   const langs = [...spoken].sort((a, b) => b[1] - a[1] || lang(a[0]).name.localeCompare(lang(b[0]).name))
     .map(([c]) => `<button type="button" class="srv-lang" data-lang="${esc(c)}" aria-pressed="false">${lang(c).flag}${esc(lang(c).name)}</button>`).join("");
-  const mail = `mailto:${VERIFY_EMAIL}?subject=${encodeURIComponent("Server verification")}&body=${encodeURIComponent(
-    "Server IP address and port (static IP:27015):\r\nDiscord community:\r\nPrimary language of the server:\r\nMy Discord username:\r\nContact email:\r\n")}`;
   const body = `<main id="main" class="wrap page" data-page="servers">
   <div class="srv-head">
     <header class="page-head">
@@ -248,8 +246,8 @@ export function serversPage(ctx) {
     <div>
       <ol class="srv-steps">
         <li><b>Prepare the server</b><span>It needs a static IP address. Run it with the default server.cfg and the Berlin-Spandau map for the check. Dynamic addresses and tunnels can't be verified. Once it's verified, you can change the map and the settings.</span></li>
-        <li><b>Send an email</b><span>Write to <a href="${mail}">${VERIFY_EMAIL}</a> with the server's IP address and port, the invite to its Discord, its main language, your Discord username and an email to reach you.</span></li>
-        <li><b>Confirm on Discord</b><span>The reply brings a code. Post it in the server owners' chat on the openOMSI Discord, and the server goes on this list.</span></li>
+        <li><b>Apply on Discord</b><span>The #verify-you-server channel on the openOMSI Discord explains how to apply and what to send.</span></li>
+        <li><b>Confirm on Discord</b><span>After the check you get a code. Post it in the server owners' chat on the openOMSI Discord, and the server goes on this list.</span></li>
       </ol>
       <p class="actions"><a class="btn primary" href="${DISCORD}" rel="noopener">openOMSI Discord</a></p>
     </div>

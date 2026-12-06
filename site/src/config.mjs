@@ -4,8 +4,6 @@
 export const REPO = "openOMSI-org/openOMSI";
 export const PRESENCE = "https://presence.openomsi.org";
 export const DISCORD = "https://discord.gg/openomsi";
-// where server owners apply for the verified list (the steps are in #verify-you-server on the Discord)
-export const VERIFY_EMAIL = "openomsi@bk.ru";
 export const SITE_URL = "https://openomsi.org";
 
 // A document is split into one page per `##` chapter when it is longer than this (bytes).
