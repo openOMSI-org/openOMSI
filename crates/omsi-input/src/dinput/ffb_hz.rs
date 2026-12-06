@@ -18,9 +18,9 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 use windows::Win32::Devices::HumanInterfaceDevice::*;
-use windows::Win32::System::Com::{
-    CoGetInterfaceAndReleaseStream, CoInitializeEx, CoMarshalInterThreadInterfaceInStream,
-    IStream, COINIT_MULTITHREADED,
+use windows::Win32::System::Com::{CoInitializeEx, IStream, COINIT_MULTITHREADED};
+use windows::Win32::System::Com::Marshal::{
+    CoGetInterfaceAndReleaseStream, CoMarshalInterThreadInterfaceInStream,
 };
 use windows::core::{Interface, IUnknown};
 
