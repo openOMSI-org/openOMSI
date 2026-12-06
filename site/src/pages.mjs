@@ -204,7 +204,7 @@ export function serversPage(ctx) {
   const card = (s) => `<article class="srv" data-invite="${esc(s.invite)}" data-langs="${esc(s.languages.join(" "))}" data-q="${esc([s.name, ...s.languages.map((c) => lang(c).name), s.maps].join(" ").toLowerCase())}">
       <div class="srv-ico"><span>${esc([...s.name][0].toUpperCase())}</span></div>
       <div class="srv-main">
-        <h2 class="srv-name"><span>${esc(s.name)}</span><span class="srv-vf" title="Verified">${UI_ICONS.verified}<span class="vh">Verified</span></span>${s.official ? `<span class="srv-tag">Official</span>` : ""}</h2>
+        <h2 class="srv-name"><span>${esc(s.name)}</span><span class="srv-vf" tabindex="0">${UI_ICONS.verified}<span class="vh">Verified</span><span class="srv-tip" aria-hidden="true"><b>Verified server</b>The openOMSI moderators checked that it exists and can be joined from different countries.</span></span>${s.official ? `<span class="srv-tag">Official</span>` : ""}</h2>
         <p class="srv-motd">${esc(s.about)}</p>
         <p class="srv-meta">${s.languages.map((c) => `<span>${lang(c).flag}${esc(lang(c).name)}</span>`).join("")}${s.maps ? `<span>${UI_ICONS.map}${esc(s.maps)}</span>` : ""}</p>
       </div>

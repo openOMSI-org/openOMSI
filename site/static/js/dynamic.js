@@ -455,6 +455,19 @@
       });
     }
 
+    // the tip under a Verified badge stays inside the list: it moves sideways near an edge
+    for (const vf of $$(".srv-vf", box)) {
+      const fit = () => {
+        const tip = $(".srv-tip", vf);
+        tip.style.removeProperty("--tip-x");
+        const r = tip.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = 12;
+        const dx = Math.min(0, b.right - pad - r.right) || Math.max(0, b.left + pad - r.left);
+        if (dx) tip.style.setProperty("--tip-x", dx + "px");
+      };
+      vf.addEventListener("pointerenter", fit);
+      vf.addEventListener("focus", fit);
+    }
+
     // ---- the counts come from each server's Discord invite
     const count = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
     const ask = async (el) => {

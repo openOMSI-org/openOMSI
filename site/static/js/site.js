@@ -11,6 +11,9 @@
   // way Telegram does it). Browsers without view transitions, or a visitor who asked for less
   // motion, get the new look at once.
   let shift = null; // the change of look that runs now: only it may end the .theming state
+  // while the circle spreads, the browser sends every click to <html> (the page is a picture then):
+  // such a click is not a click outside a menu, and must not close it
+  const inShift = (e) => e.target === root && root.classList.contains("theming");
   const reveal = (from, change) => {
     if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) { change(); return; }
     const r = (from.closest("label") || from).getBoundingClientRect();
@@ -52,7 +55,7 @@
       setOpen(!isOpen());
     });
     // in the capture phase, so a button that stops its click (the appearance menu) still closes this one
-    document.addEventListener("click", (e) => { if (isOpen() && !dlBtn.contains(e.target) && !dlPop.contains(e.target)) setOpen(false); }, true);
+    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !dlBtn.contains(e.target) && !dlPop.contains(e.target)) setOpen(false); }, true);
     dlPop.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
     addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); dlBtn.focus(); } });
   }
@@ -66,7 +69,7 @@
       apBtn.setAttribute("aria-expanded", String(open));
     };
     apBtn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!isOpen()); });
-    document.addEventListener("click", (e) => { if (isOpen() && !apPop.contains(e.target)) setOpen(false); });
+    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !apPop.contains(e.target)) setOpen(false); });
     addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); apBtn.focus(); } });
     const season = $("[data-season-toggle]", apPop);
     const end = Date.parse(root.dataset.seasonEnd || "");

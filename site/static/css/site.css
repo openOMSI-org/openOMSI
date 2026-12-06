@@ -606,7 +606,17 @@ html[data-os="android"] .dl-cell[data-os="android"] .dl-main:hover { background:
 .srv-main { min-width: 0; }
 .srv-name { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
 .srv-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.srv-vf { display: inline-flex; flex: none; color: var(--accent); }
+.srv-vf { position: relative; display: inline-flex; flex: none; color: var(--accent); cursor: help; }
+.srv-vf:focus-visible { outline-offset: 3px; border-radius: 50%; }
+/* what "verified" means: drops down from the badge and rolls back up the same way */
+.srv-tip {
+  position: absolute; top: calc(100% + 8px); left: 50%; z-index: 2; width: 240px; margin-left: -120px; padding: 10px 12px;
+  background: var(--accent); color: var(--accent-text); border-radius: 12px; font-size: 13px; font-weight: 450; line-height: 1.45; letter-spacing: 0;
+  translate: var(--tip-x, 0) 0; visibility: hidden; pointer-events: none; clip-path: inset(0 0 100% 0 round 12px);
+  transition: clip-path .16s cubic-bezier(.4, 0, .9, .6), visibility 0s .16s;
+}
+.srv-tip b { display: block; margin-bottom: 2px; font-size: 13.5px; font-weight: 600; }
+.srv-vf:hover .srv-tip, .srv-vf:focus-visible .srv-tip { visibility: visible; clip-path: inset(0 0 0 0 round 12px); transition: clip-path .24s cubic-bezier(.2, .85, .25, 1), visibility 0s; }
 .vf-ico { width: 16px; height: 16px; }
 .srv-tag { flex: none; margin-left: 2px; padding: 1px 8px; border-radius: 999px; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 12px; font-weight: 600; letter-spacing: 0; }
 .srv-motd { margin: 4px 0 0; color: var(--text-2); font-size: 14.5px; overflow-wrap: anywhere; }
@@ -1071,4 +1081,5 @@ html { scrollbar-color: var(--line-strong) var(--bg); }
 
 /* ---- night mode and the seasonal look switch with a circle from the switch, as in Telegram ---- */
 :root.theming::view-transition-old(root), :root.theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-:root.theming *, :root.theming *::before, :root.theming *::after { transition: none !important; }
+/* the page jumps to its new colours under the circle; the open menu keeps its own motion */
+:root.theming :not(.appearance-pop, .appearance-pop *), :root.theming :not(.appearance-pop *)::before, :root.theming :not(.appearance-pop *)::after { transition: none !important; }
