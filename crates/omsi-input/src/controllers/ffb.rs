@@ -396,7 +396,8 @@ pub struct FfTune {
     pub min_force: f32,
     /// Seconds 0..0.05: a one-pole low-pass on the steering part only.
     pub smoothing: f32,
-    /// Add-on Supric model (ffb_supric.rs), 0..2. 0 = off (bit-for-bit the stock force).
+    /// The v9 steering chain (ffb_supric.rs): 0..1 blends it over the stock return
+    /// torque (above 1 stays at 1). 0 = off (bit-for-bit the stock force).
     pub supric: f32,
 }
 
@@ -569,23 +570,40 @@ pub(super) fn tuned_wheel_force(
         * 0.46
         * (std::f32::consts::TAU * f.wheel_bump_age * 6.5).cos();
     let tune = tune.clamped();
-    let mut steering = ((spring + road_align) * tune.centring * lock_assist * assist
-        + drag * tune.parking)
-        * moving_steering_gain
-        + damping * tune.damping;
+    // The v9 model (ffb_supric.rs) replaces the position spring with a steering chain:
+    // a tyre whose slip relaxes into the load the lateral acceleration asks of it, then
+    // its aligning torque (which falls past the grip limit, as no spring can), a
+    // hydraulic assist that keeps the small loads for the driver's hands and lifts the
+    // large ones, and on the wheel itself a Stribeck friction, damping and a soft stop
+    // in the last 2 % of the course. The road's grip (street_cond) lowers the limit, so
+    // a wet or snowy road lightens the wheel sooner. `supric` 0..1 blends it over the
+    // stock return torque (above 1 stays at 1); at 0 the stock branch is what runs,
+    // bit for bit as before. The chain carries its own friction and damping: the stock
+    // drag and damping are scaled by `1 - supric` so they are not counted twice.
+    let mut steering = if tune.supric > 0.0 {
+        let v9 = super::ffb_supric::supric_force(f, x, x0, dt, rolling) * tune.centring;
+        let w = tune.supric.min(1.0);
+        let stock = (spring + road_align) * tune.centring * lock_assist * assist;
+        (stock * (1.0 - w) + v9 * w + drag * tune.parking * (1.0 - w))
+            * moving_steering_gain
+            + damping * tune.damping * (1.0 - w)
+    } else {
+        ((spring + road_align) * tune.centring * lock_assist * assist + drag * tune.parking)
+            * moving_steering_gain
+            + damping * tune.damping
+    };
     // A belt- or gear-driven wheel loses the first few per cent of its force in its own
     // friction, so the last degrees of a return and the light pull of a gentle curve never
-    // reach the hands. Lift every force past that by `min_force`, eased in over the first
-    // 2 % so that a wheel held still at the centre is told nothing and does not chatter.
+    // reach the hands. Lift every force past that by `min_force`, eased in over a force
+    // window: the stock's first 2 % of force, widened under the v9 model (0.1 at the full
+    // blend), whose near-flat curve near the centre would otherwise turn the stock's
+    // quick lift into a step of position - the very staircase the model is here to remove.
+    // It is kept at full strength at every blend: it compensates the wheel's own hardware
+    // (the G29's belt), which the chain's software column friction does not replace.
     if tune.min_force > 0.0 {
-        let k = (steering.abs() / 0.02).clamp(0.0, 1.0);
+        let window = 0.02 + tune.supric.min(1.0) * 0.08;
+        let k = (steering.abs() / window).clamp(0.0, 1.0);
         steering += tune.min_force * steering.signum() * k * k * (3.0 - 2.0 * k);
-    }
-    // The Supric model (ffb_supric.rs) as an extra term, off at 0 so the force stays
-    // bit-for-bit the stock one.
-    if tune.supric > 0.0 {
-        let sup = super::ffb_supric::supric_force(f, x, x0, dt, rolling) * tune.supric;
-        steering += sup / (1.0 + 0.15 * sup.abs());
     }
     // A wheel that buzzes on a force changing at the frame rate is handed the steering part
     // through a low-pass of its own; the vibrations stay sharp, since they are the point.
