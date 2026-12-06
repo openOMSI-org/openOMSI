@@ -290,7 +290,12 @@ fn collect(args: &ModSource) -> (Manifest, Vec<PathBuf>) {
     );
     // Map sharing must not include vehicle files when bus sharing is disabled.
     if args.no_share_buses {
-        list.retain(|(path, _)| !path.replace('\\', "/").to_ascii_lowercase().starts_with("vehicles/"));
+        list.retain(|(path, _)| {
+            !path
+                .replace('\\', "/")
+                .to_ascii_lowercase()
+                .starts_with("vehicles/")
+        });
     }
     // (streamed by two private workers, with hashes remembered by size and time: thousands of
     // files - put on a server through a slow shared folder - is read once, not at each start)

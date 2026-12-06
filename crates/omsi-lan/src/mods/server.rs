@@ -138,9 +138,15 @@ fn serve_with_accept(
                 let spawned = std::thread::Builder::new()
                     .name("lan-mods-conn".into())
                     .spawn(move || {
-                        if let Err(e) =
-                            handle(stream, &key, &ready, &state.stopped, &fleet_cache, &root, no_share_buses)
-                        {
+                        if let Err(e) = handle(
+                            stream,
+                            &key,
+                            &ready,
+                            &state.stopped,
+                            &fleet_cache,
+                            &root,
+                            no_share_buses,
+                        ) {
                             log::info!("LAN mods: connection from {peer} ended: {e}");
                         }
                         state

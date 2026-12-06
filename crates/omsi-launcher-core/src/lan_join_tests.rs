@@ -80,8 +80,15 @@ fn host_content_sharing_switches_are_independent() {
         let args = duty_args_for_root(&host, Path::new("test-omsi")).unwrap();
         assert_eq!(args.iter().any(|a| a == "--no-share-maps"), maps);
         assert_eq!(args.iter().any(|a| a == "--no-share-buses"), buses);
-        let solo = Duty { lan: Some("off".into()), ..host };
+        let solo = Duty {
+            lan: Some("off".into()),
+            ..host
+        };
         let args = duty_args_for_root(&solo, Path::new("test-omsi")).unwrap();
-        assert!(!args.iter().any(|a| a == "--no-share-maps" || a == "--no-share-buses"));
+        assert!(
+            !args
+                .iter()
+                .any(|a| a == "--no-share-maps" || a == "--no-share-buses")
+        );
     }
 }

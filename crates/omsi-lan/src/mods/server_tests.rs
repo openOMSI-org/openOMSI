@@ -149,3 +149,33 @@ fn selected_bus_request_is_rejected_without_an_authorized_fleet() {
     drop(client);
     drop(server);
 }
+
+#[test]
+fn disabled_host_sharing_keeps_map_identity_but_offers_no_content() {
+    let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let address = listener.local_addr().unwrap();
+    let key = Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
+    let session = key.session();
+    let source = ModSource {
+        root: std::env::temp_dir().join("openomsi-no-test-content"),
+        map: "maps/Test/global.cfg".into(),
+        bus: Some("Vehicles/Test/test.bus".into()),
+        no_share_maps: true,
+        no_share_buses: true,
+        ..Default::default()
+    };
+    let server = serve(listener, key, &source).expect("local test server starts");
+    let mut client = open_waiting(address, session, Duration::from_secs(10))
+        .expect("client establishes an authenticated channel");
+    let manifest = request_mod_manifest(&mut client, "LIST").unwrap();
+    assert_eq!(manifest.map, "maps/Test/global.cfg");
+    assert!(manifest.bus.is_empty());
+    assert!(manifest.entries.is_empty());
+
+    let bus = server_fleet::hex_text("Vehicles/Test/test.bus");
+    let error = request_mod_manifest(&mut client, &format!("LISTBUS {bus} -"))
+        .expect_err("disabled bus sharing must refuse selected packages");
+    assert!(error.contains(failure::says::NO_SUCH_BUS));
+    drop(client);
+    drop(server);
+}
