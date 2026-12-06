@@ -27,7 +27,7 @@ const groups = {
   ],
   sound: [
     ['volume', 'Volume', 'volume vol_* doppler ambient pax_voices'],
-    ['radio', 'Radio stations', 'radio_* @radio'],
+    ['radio', 'Radio stations', 'milezero* radio_* @radio'],
     ['voice', 'Voice chat in multiplayer', '#Voice_chat_in_multiplayer voice_*'],
   ],
   gameplay: [

@@ -23,7 +23,7 @@ describe historical releases and do not apply to current builds.
   be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same
   slider is in the game's Sound options, and the MileZero card has its own: hover over the card
   and drag it, or click anywhere along it; the volume is kept for the next game. Before, the
-  stream always played at full loudness. The Radio page of the documentation now covers MileZero.
+  stream always played at full loudness. The Radio page of the documentation now opens with MileZero.
 - **AI traffic can be told how patient its drivers are before they honk**: the new
   `ai_honk_factor` setting scales the 20–45 s a driver waits behind a vehicle that just stands,
   and the 15–30 s between later honks; 100 % keeps today's timing
