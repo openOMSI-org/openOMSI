@@ -116,8 +116,8 @@ The following alphabetical list recognizes GitHub user accounts with at least tw
 
 We also thank contributors with a single contribution, contributors whose work is not associated with a GitHub account, and community members whose work is not captured by commit statistics.
 
-- **Sobol (Sobol3D)** — technical feedback and optimization ideas, including glass and lighting behaviour, shadow costs from multiple light sources, skipping rendering of hidden mirrors, and exploring lower update frequencies for distant vehicles.
-- **Crisco (OmniLine)** — inspiration for visual quality and performance improvements through observation of OmniLine's presentation and behaviour.
+- **Sobol (Sobol3D)** — for sharing ideas and suggestions.
+- **Crisco (OmniLine)** — for inspiring ideas and approaches to solving problems through playing OmniLine.
 
 These acknowledgements recognize technical feedback and inspiration, separately from commit-based contributor recognition.
 
