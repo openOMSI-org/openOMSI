@@ -4308,6 +4308,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Un nom d'host o una adreça wss:// a la qual pot connectar un complement (buit: no definit). Es combina amb websocket-hosts.txt a la carpeta de complements."
 "WebSocket host allow-list updated": "Llista de permissos d'hosts WebSocket actualitzada"
 "Not set": "No definit"
+"Cab camera left": "Cab camera left"
+"Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Resolució de pantalla completa"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Dibuixa la vista 3D amb aquesta mida i l'escala a la pantalla sense canviar la resolució de la pantalla; s'aplica immediatament"
 "At once": "Immediatament"

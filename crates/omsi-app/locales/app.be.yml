@@ -3453,6 +3453,8 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Імя хоста або адраса wss://, да якога можа падключыцца плагін (пуста — не зададзена). Аб'ядноўваецца з websocket-hosts.txt у папцы плагінаў."
 "WebSocket host allow-list updated": "Спіс дазволеных хоста WebSocket абноўлены"
 "Not set": "Не зададзена"
+"Cab camera left": "Cab camera left"
+"Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Раздзяленне поўнаэкраннага рэжыму"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Малюе 3D-выяву з гэтым памерам і маштабуе яе на экран, не змяняючы раздзяленне дысплея; прымяняецца адразу"
 "At once": "Адразу"

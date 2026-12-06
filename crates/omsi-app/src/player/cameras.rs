@@ -266,6 +266,18 @@ impl Player {
         )
     }
 
+    /// The choice the cab panel's left or right arrow takes, and None when the bus has only
+    /// the standard view (#571).
+    pub(crate) fn next_cab_camera(&self, right: bool) -> Option<usize> {
+        cab_camera_choice(
+            self.vehicle.ty.def.camera_std,
+            self.vehicle.ty.def.cameras_driver.len(),
+            self.cam_choice.0,
+            self.driver_camera_count(),
+            right,
+        )
+    }
+
     /// The driver camera chosen past the front's own: the coupled part it is on and the
     /// camera (None while one of the front's is chosen).
     pub(crate) fn trailer_driver_camera(
@@ -565,9 +577,35 @@ fn driver_camera_slot(std: usize, front: usize, choice: usize, total: usize) -> 
     (std % front.max(1) + choice) % total.max(1)
 }
 
+/// The choice the cab panel's left and right arrows take (#571): camera 2 to the left (or the
+/// next one when that is the standard view), the front part's last camera to the right, and
+/// back to the standard view when the same arrow is pressed again. Both stay among the front
+/// part's own cameras, never a coupled part's: a front with only the standard view has nowhere
+/// to go.
+fn cab_camera_choice(
+    std: usize,
+    front: usize,
+    current: usize,
+    count: usize,
+    right: bool,
+) -> Option<usize> {
+    let front = front.min(count);
+    let std_slot = std % front.max(1);
+    let mut sides = (0..front).filter(|&slot| slot != std_slot);
+    let slot = if right {
+        sides.next_back()
+    } else {
+        // camera 2 or the one after it, else the first (the standard view is camera 2)
+        let after = sides.clone().find(|&slot| slot >= 1);
+        after.or_else(|| sides.next())
+    }?;
+    let target = (slot + count - std_slot) % count;
+    Some(if current == target { 0 } else { target })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::driver_camera_slot;
+    use super::{cab_camera_choice, driver_camera_slot};
 
     /// An articulated bus with eleven cameras in front, the standard one the second, and one
     /// in the rear section (as the Urbino IV's). The key to the left of the standard camera takes the front's
@@ -582,5 +620,59 @@ mod tests {
         // a bus on its own as before: counted round its own cameras
         assert_eq!(driver_camera_slot(3, 5, 4, 5), 2);
         assert_eq!(driver_camera_slot(0, 0, 0, 0), 0);
+    }
+
+    /// The cab panel's arrows jump to the side cameras and back, without walking through
+    /// every camera in between (#571).
+    #[test]
+    fn the_cab_panel_arrows_toggle_the_front_and_the_side_cameras() {
+        let choice = |current, count, right| cab_camera_choice(0, count, current, count, right);
+        assert_eq!(choice(0, 10, false), Some(1), "left: camera 2");
+        assert_eq!(choice(1, 10, false), Some(0), "left again: front");
+        assert_eq!(choice(0, 10, true), Some(9), "right: camera 10");
+        assert_eq!(choice(9, 10, true), Some(0), "right again: front");
+        assert_eq!(choice(4, 10, false), Some(1), "from another camera");
+        assert_eq!(choice(0, 1, true), None, "a single camera has no side view");
+    }
+
+    #[test]
+    fn cab_camera_choice_accounts_for_nonzero_camera_std() {
+        // Bus with camera_std = 1 and five front cameras: the standard view is slot 1,
+        // the front's last is slot 4 (choice 3), and the next camera to the left is slot 2.
+        let right_choice = cab_camera_choice(1, 5, 0, 5, true).unwrap();
+        assert_eq!(driver_camera_slot(1, 5, right_choice, 5), 4);
+        assert_eq!(cab_camera_choice(1, 5, right_choice, 5, true), Some(0));
+
+        let left_choice = cab_camera_choice(1, 5, 2, 5, false).unwrap();
+        assert_eq!(
+            driver_camera_slot(1, 5, left_choice, 5),
+            2,
+            "past the standard camera, not the standard camera itself"
+        );
+        assert_eq!(cab_camera_choice(1, 5, left_choice, 5, false), Some(0));
+
+        // An articulated bus: the rear section's camera is not the right arrow's target.
+        let articulated_right = cab_camera_choice(1, 11, 0, 12, true).unwrap();
+        assert_eq!(driver_camera_slot(1, 11, articulated_right, 12), 10);
+        assert_eq!(
+            cab_camera_choice(1, 11, 0, 12, false),
+            Some(1),
+            "left steps past the standard camera"
+        );
+    }
+
+    /// Two front cameras, the standard one the second, and one on the trailer: both arrows
+    /// take the front's first camera, neither the trailer's nor the standard view.
+    #[test]
+    fn cab_panel_arrows_stay_on_the_front_with_two_front_cameras() {
+        for right in [false, true] {
+            let choice = cab_camera_choice(1, 2, 0, 3, right).unwrap();
+            assert_eq!(driver_camera_slot(1, 2, choice, 3), 0, "right: {right}");
+            assert_eq!(cab_camera_choice(1, 2, choice, 3, right), Some(0));
+        }
+        // only the standard view in front: the trailer's camera is not a side view
+        assert_eq!(cab_camera_choice(0, 1, 0, 2, false), None);
+        assert_eq!(cab_camera_choice(0, 1, 0, 2, true), None);
+        assert_eq!(cab_camera_choice(0, 0, 0, 0, true), None);
     }
 }
