@@ -57,6 +57,7 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
+| `OMSI_FFB_HZ` | number; default `0` (off) | Windows: send the steering constant force from a thread of its own at this many Hz (interpolated between frame samples) instead of once per frame. Experimental. |
 | `OMSI_OPENXR` | flag | Start in OpenXR (VR) mode. |
 | `OMSI_OPENXR_SCALE` | number; default: the setting | VR: render scale of the eyes. |
 | `OMSI_OPENXR_MIRROR_RATE` | number; default: the setting | VR: how often the mirrors are redrawn. Negative: every mirror every frame. |
@@ -320,6 +321,7 @@ frame by frame.
 | `OMSI_TRACE_AI` | text | CSV: every AI car's pose, steering and speed every frame. |
 | `OMSI_TRACE_AI_BUSES` | flag | With `OMSI_TRACE_AI`: the timetable buses only. |
 | `OMSI_TRACE_FFB` | text | CSV: the force feedback frame by frame (Windows): the wheel's position and the force sent. |
+| `OMSI_TRACE_FFB_SEND` | text | CSV: every force actually sent by the `OMSI_FFB_HZ` thread (t,force_sent), to measure the real send cadence. |
 | `OMSI_TRACE_LOOK` | text | CSV: the mouse look frame by frame and event by event - the cursor, the head's turn and the camera drawn. |
 | `OMSI_TRACE_PAX` | text | File: trace the passengers. |
 | `OMSI_TRACE_REMOTE` | text | LAN CSV: where each other player's bus is drawn every frame. |

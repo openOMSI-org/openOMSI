@@ -306,6 +306,7 @@ flags! {
     OMSI_ENHANCED_PLUS: Bool, Tuning, Use, "settings", "Enhanced+ (ray traced) graphics for this run.";
     OMSI_ENV_PHOTO: Num, Debug, Use, "1", "0 leaves the environment photo out of the debug views.";
     OMSI_FAKE_GPU_ERROR: Text, Test, Frame, "-", "Fault injection: open, open-panic, pipeline, lost-build, build, lost, frame, mesh - the GPU error to simulate. Only in builds with omsi-render's `test-hooks` feature (on by default).";
+    OMSI_FFB_HZ: Num, Switch, Once, "0", "Send the steering constant force from a thread of its own at this many Hz, interpolating between the last two frame samples; 0 = off, once per frame as before (Windows, experimental: the DirectInput effect is updated from another thread).";
     OMSI_FG_SHOW: Text, Debug, Use, "-", "Frame generation: generated or drawn - the window shows only that kind of frame, to look at it alone.";
     OMSI_FIXED_SCALE: Bool, Switch, Use, "off", "Keep the render scale fixed (no dynamic resolution).";
     OMSI_FLASHLIGHT: Bool, Test, Use, "off", "Offscreen: the player's flashlight is on (in the window it is Alt+F).";
@@ -539,6 +540,7 @@ flags! {
     OMSI_TRACE_AI: Text, Debug, Use, "-", "CSV: every AI car's pose, steering and speed every frame.";
     OMSI_TRACE_AI_BUSES: Bool, Debug, Use, "off", "With OMSI_TRACE_AI: the timetable buses only.";
     OMSI_TRACE_FFB: Text, Debug, Use, "-", "CSV: the force feedback frame by frame (Windows): the wheel's position and the force sent.";
+    OMSI_TRACE_FFB_SEND: Text, Debug, Once, "-", "CSV: every force actually sent by the OMSI_FFB_HZ thread (t,force_sent), to measure the real send cadence.";
     OMSI_TRACE_LOOK: Text, Debug, Use, "-", "CSV: the mouse look frame by frame and event by event - the cursor, the head's turn and the camera drawn.";
     OMSI_TRACE_PAX: Text, Debug, Use, "-", "File: trace the passengers.";
     OMSI_TRACE_REMOTE: Text, Debug, Use, "-", "LAN CSV: where each other player's bus is drawn every frame.";
