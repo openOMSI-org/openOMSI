@@ -38,6 +38,25 @@
     }));
   }
 
+  // ---- the Download button opens its menu; a click anywhere else, a link in it or Escape closes it
+  const dlBtn = $("[data-dl-open]"), dlPop = $("#dl-pop");
+  if (dlBtn && dlPop) {
+    const isOpen = () => dlPop.classList.contains("open");
+    const setOpen = (open) => {
+      dlPop.classList.toggle("open", open);
+      dlBtn.setAttribute("aria-expanded", String(open));
+    };
+    dlBtn.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window: the download page, as before
+      e.preventDefault();
+      setOpen(!isOpen());
+    });
+    // in the capture phase, so a button that stops its click (the appearance menu) still closes this one
+    document.addEventListener("click", (e) => { if (isOpen() && !dlBtn.contains(e.target) && !dlPop.contains(e.target)) setOpen(false); }, true);
+    dlPop.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); dlBtn.focus(); } });
+  }
+
   // ---- the appearance menu in the top bar: theme, and the seasonal look with its snow
   const apBtn = $("[data-appearance-open]"), apPop = $("#appearance");
   if (apBtn && apPop) {

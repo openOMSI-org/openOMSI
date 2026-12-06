@@ -14,11 +14,12 @@ import { MOVED_DOCS, REPO, MOVED_PAGES, PLATFORMS, SERVERS, SEASON, SITE_URL, LE
 import { loadDocs } from "./src/docs.mjs";
 import { discussion, loadGithub, safeHtml } from "./src/github.mjs";
 import { createMarkdown } from "./src/md.mjs";
-import { u } from "./src/layout.mjs";
+import { setDownloadMenu, u } from "./src/layout.mjs";
+import { headerDownload } from "./src/releases.mjs";
 import { OS_ICONS } from "./src/os-icons.mjs";
 import { UI_ICONS } from "./src/ui-icons.mjs";
 import {
-  docPage, docsIndexPage, downloadPage, homePage, issuesPage, notFoundPage, privacyPage, releasesPage,
+  docPage, docsIndexPage, downloadPage, homePage, issuesPage, notFoundPage, privacyPage, releasesPage, serversPage,
 } from "./src/pages.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -99,6 +100,7 @@ if (gh) {
   write("assets/data/github.json", JSON.stringify({ generated: gh.fetched, latest: gh.latest, releases, issues }));
   // the pages are written with all of it in place: nothing is waited for when a page opens
   ctx.gh = { generated: gh.fetched, latest: gh.latest, releases: full, issues };
+  setDownloadMenu(headerDownload(ctx.gh));
 }
 
 // ---- pages
@@ -113,6 +115,7 @@ emit("/download/beta/", downloadPage(true, ctx), { sitemap: false });
 emit("/releases/", releasesPage(false, ctx));
 emit("/releases/beta/", releasesPage(true, ctx), { sitemap: false });
 emit("/issues/", issuesPage(ctx));
+emit("/servers/", serversPage(ctx));
 emit("/docs/", docsIndexPage(groups, ctx));
 for (const p of order) emit(p.url, docPage(p, ctx));
 

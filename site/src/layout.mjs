@@ -7,6 +7,7 @@ import { DISCORD, REPO, SEASON, SEASON_END, SITE_URL } from "./config.mjs";
 const SEASON_UNTIL = SEASON_END ? new Date(SEASON_END).toLocaleDateString("en-US", { month: "long", day: "numeric", timeZone: "UTC" }) : "";
 import { esc } from "./md.mjs";
 import { OS_ICONS } from "./os-icons.mjs";
+import { UI_ICONS } from "./ui-icons.mjs";
 
 export const BASE = (process.env.SITE_BASE || "/").replace(/\/?$/, "/");
 export const u = (p) => BASE + String(p).replace(/^\//, "");
@@ -21,7 +22,7 @@ export function pageShell({ title, description, path: pagePath, body, bodyClass 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://presence.openomsi.org; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' https: data:; connect-src 'self' https://api.github.com https://raw.githubusercontent.com https://presence.openomsi.org https://discord.com; object-src 'none'; base-uri 'self'; form-action 'none'">
 <title>${esc(full)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${esc(canonical)}">
@@ -77,6 +78,11 @@ const NAV = [
     { href: "releases/beta/", label: "Beta releases", text: "Builds for testing" },
     { href: `https://github.com/${REPO}/releases`, label: "On GitHub", text: "Every file and checksum" },
   ] },
+  { href: "servers/", label: "Servers", match: "/servers/", menu: [
+    { href: "servers/", label: "Server list", text: "Verified community servers" },
+    { href: "docs/server/", label: "Host a server", text: "Run your own session" },
+    { href: "download/#h-server", label: "Server downloads", text: "Windows and Linux" },
+  ] },
   { href: "issues/", label: "Issues", match: "/issues/", menu: [
     { href: "issues/", label: "All issues", text: "Bug reports and feature requests" },
     { href: `https://github.com/${REPO}/issues/new/choose`, label: "Report a bug", text: "Needs a GitHub account" },
@@ -85,6 +91,11 @@ const NAV = [
 ];
 const navHref = (h) => (h === "DISCORD" ? DISCORD : /^https?:/.test(h) ? h : u(h));
 const navDrop = (n) => `<div class="nav-drop"><div class="nav-drop-in${n.menu.length > 6 ? " two" : ""}">${n.menu.map((m) => `<a href="${esc(navHref(m.href))}">${m.icon ? OS_ICONS[m.icon] : ""}<span><b>${esc(m.label)}</b><small>${esc(m.text)}</small></span></a>`).join("")}</div></div>`;
+
+// the menu of the Download button, set by build.mjs once it knows the latest release; without one
+// the button is a plain link to the download page
+let dlMenu = "";
+export const setDownloadMenu = (html) => { dlMenu = html || ""; };
 
 function header(pagePath = "/") {
   const links = NAV.map((n) => `<div class="nav-item"><a class="nav-top" href="${u(n.href)}"${pagePath.startsWith(n.match) ? ' aria-current="page"' : ""}>${n.label}</a>${navDrop(n)}</div>`).join("");
@@ -103,7 +114,12 @@ function header(pagePath = "/") {
         <div class="ap-switch"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="currentColor"><path d="M22.761,13.971l-2.445.646a2.7,2.7,0,0,0-.984.491L16.738,13.6a5.042,5.042,0,0,0,0-3.2l2.594-1.509a2.7,2.7,0,0,0,.984.491s2.617.679,2.7.679A1,1,0,0,0,23.272,8.1l-2.444-.647a.715.715,0,0,1-.508-.873l.647-2.444a1,1,0,1,0-1.934-.512l-.646,2.444a2.7,2.7,0,0,0-.061,1.1l-2.6,1.51A5,5,0,0,0,13,7.1v-3a2.707,2.707,0,0,0,.919-.6l1.788-1.788A1,1,0,0,0,14.293.293L12.505,2.081a.718.718,0,0,1-1.010,0L9.707.293A1,1,0,0,0,8.293,1.707L10.081,3.5A2.707,2.707,0,0,0,11,4.1v3A5,5,0,0,0,8.270,8.674l-2.6-1.510a2.7,2.7,0,0,0-.061-1.1L4.967,3.620a1,1,0,1,0-1.934.512L3.680,6.576a.715.715,0,0,1-.508.873L.728,8.1a1,1,0,0,0,.254,1.966c.085,0,2.7-.679,2.7-.679a2.7,2.7,0,0,0,.984-.491L7.262,10.4a5.042,5.042,0,0,0,0,3.2L4.668,15.108a2.7,2.7,0,0,0-.984-.491l-2.445-.646A1,1,0,0,0,.728,15.9l2.444.647a.715.715,0,0,1,.508.873l-.647,2.444a1,1,0,1,0,1.934.512l.646-2.444a2.7,2.7,0,0,0,.061-1.1l2.6-1.510A5,5,0,0,0,11,16.9v3a2.707,2.707,0,0,0-.919.6L8.293,22.293a1,1,0,0,0,1.414,1.414L11.5,21.919a.718.718,0,0,1,1.010,0l1.788,1.788a1,1,0,0,0,1.414-1.414l-1.788-1.788A2.707,2.707,0,0,0,13,19.9v-3a5,5,0,0,0,2.730-1.573l2.6,1.510a2.7,2.7,0,0,0,.061,1.1l.646,2.444a1,1,0,0,0,1.934-.512l-.647-2.444a.715.715,0,0,1,.508-.873l2.444-.647a1,1,0,1,0-.511-1.933Z"/></svg><span id="ap-snow">Snow</span><span class="ap-help"><button type="button" aria-label="About snow" aria-describedby="tip-snow"><svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M12,0A12,12,0,1,0,24,12,12.013,12.013,0,0,0,12,0Zm0,20a1,1,0,1,1,1-1A1,1,0,0,1,12,20Zm1.93-7.494A1.982,1.982,0,0,0,13,14.257V15a1,1,0,0,1-2,0v-.743a3.954,3.954,0,0,1,1.964-3.5,2,2,0,0,0,1-2.125,2.024,2.024,0,0,0-1.6-1.595A2,2,0,0,0,10,9,1,1,0,0,1,8,9a4,4,0,1,1,5.930,3.505Z"/></svg></button><span class="ap-tip" role="tooltip" id="tip-snow">Turns the falling snow on the site on or off.</span></span><label class="ap-toggle"><input type="checkbox" role="switch" aria-labelledby="ap-snow" data-snow-toggle><i aria-hidden="true"></i></label></div>` : ""}
       </div>
     </div>
-    <a class="top-cta" href="${u("download/")}">Download</a>
+    <div class="dl-menu">
+      <a class="top-cta" href="${u("download/")}"${dlMenu ? ' data-dl-open aria-haspopup="true" aria-expanded="false" aria-controls="dl-pop"' : ""}>Download${dlMenu ? UI_ICONS.back.replace('class="back-ico"', 'class="chev-ico"') : ""}</a>
+      ${dlMenu ? `<div class="dl-pop" id="dl-pop">
+        ${dlMenu}
+      </div>` : ""}
+    </div>
     <button class="menu-btn" type="button" data-menu-toggle aria-expanded="false" aria-controls="site-menu" aria-label="Menu"><span aria-hidden="true"></span></button>
   </div>
   <nav class="site-menu" id="site-menu" aria-label="Site">
@@ -126,6 +142,7 @@ function footer() {
         <ul>
           <li><a href="${u("download/")}">Download</a></li>
           <li><a href="${u("releases/")}">Releases</a></li>
+          <li><a href="${u("servers/")}">Servers</a></li>
           <li><a href="${u("issues/")}">Issues</a></li>
           <li><a href="https://github.com/${REPO}">Source code</a></li>
         </ul>
