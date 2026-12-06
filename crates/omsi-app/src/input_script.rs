@@ -1074,14 +1074,14 @@ impl App {
             let bus_keys = self.view != "free" || self.input.camera_keys_off;
             if bus_keys && !repeat && !shift_held && !(ctrl_alt_held && pressed) {
                 if let Some(a) = fallback_action(code, wasd) {
-                    p.axes.set(a, pressed);
+                    p.engine_key(a, pressed);
                 }
             } else if !pressed {
                 // a driving key let go always lets go: released while Shift was held (or
                 // in the free view) it stayed "pressed", and the wheel went on turning to
                 // full lock until that key was pressed again (#1040, #1050, #1053)
                 if let Some(a) = fallback_action(code, wasd) {
-                    p.axes.set(a, false);
+                    p.engine_key(a, false);
                 }
             }
         }
