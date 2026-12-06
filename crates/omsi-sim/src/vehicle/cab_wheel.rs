@@ -7,8 +7,8 @@
 //! wheel, its hub and the buttons on it keep turning together) so that the largest of them
 //! turns the wheel as far as the setting says from lock to lock.
 
-mod preview;
-pub(super) use preview::CabWheelPreview;
+#[cfg(test)]
+mod tracking_tests;
 
 use super::VehicleInstance;
 use omsi_model::{AnimKind, Animation};
