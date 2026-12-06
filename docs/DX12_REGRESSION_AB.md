@@ -8,6 +8,11 @@ that restoration passed Vanilla, Vanilla+ and Enhanced. The optimized Vanilla im
 showed the blue object behind the expected red foreground object at pixel (24, 48).
 This is renderer readback evidence, not a hardware/map validation or performance result.
 
+Evidence: [initial WARP run](https://github.com/openOMSI-org/openOMSI/actions/runs/47669103485),
+artifact `dx12-shader-ab`. Restored and packed-direct full-frame pixels are identical
+in all three modes. Affected, packed-late, unpacked and unpacked-late failed the Vanilla
+foreground assertion; their later modes were not run after that assertion failed.
+
 The initial six-case matrix isolated `b2dd71f6d`, which moved the common vertex body
 into the struct-returning `scene_vertex` helper. Keeping the optimized packed interface
 and expanding only that body into the vertex entry points passed all three modes.

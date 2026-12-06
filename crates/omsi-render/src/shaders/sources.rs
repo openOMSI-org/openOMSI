@@ -238,10 +238,7 @@ fn dx12_vertex_entry_points(original: &str) -> String {
         .strip_suffix('}')
         .expect("scene vertex helper body");
     let mut out = format!("{}{}", &original[..start], &original[end..]);
-    for (classic, pack) in [
-        ("true", "pack_scene_varyings"),
-        ("false", "pack_enhanced_varyings"),
-    ] {
+    for (classic, pack) in [("true", "pack_scene_varyings"), ("false", "pack_enhanced_varyings")] {
         let body = body
             .replace("classic_lighting", classic)
             .replace("return out;", &format!("return {pack}(out);"));

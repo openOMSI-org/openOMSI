@@ -11,6 +11,7 @@ import os
 from pathlib import Path
 import shutil
 import subprocess
+import threading
 
 
 def replace_once(text, old, new):
@@ -108,9 +109,11 @@ def main():
                 continue
             env = dict(os.environ, OMSI_SHADER_HOT=str(root), RUST_MIN_STACK=str(32 << 20),
                        RUST_LOG="omsi_render::pipelines::common=debug")
-            compilers = [("fxc", None)] if name == "fixed" else []
+            compilers = []
             if args.dxc:
                 compilers.append(("dxc", str(args.dxc.resolve())))
+            if name == "fixed":
+                compilers.append(("fxc", None))
             for compiler, dxc in compilers:
                 env.pop("DX12_AB_DXC", None)
                 if dxc:
@@ -123,6 +126,20 @@ def main():
                            "--", "--ignored", "--nocapture", "--test-threads=1"]
                 process = subprocess.Popen(command, cwd=repo, env=env, stdout=subprocess.PIPE,
                                            stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+                timed_out = threading.Event()
+
+                def stop_hung_compiler():
+                    if process.poll() is None:
+                        timed_out.set()
+                        if os.name == "nt":
+                            subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"],
+                                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                        else:
+                            process.kill()
+
+                watchdog = threading.Timer(300, stop_hung_compiler)
+                watchdog.daemon = True
+                watchdog.start()
                 lines = []
                 with (log_dir / "test.log").open("w", encoding="utf-8") as log:
                     for line in process.stdout:
@@ -131,13 +148,16 @@ def main():
                         log.flush()
                         lines.append(line)
                 code = process.wait()
+                watchdog.cancel()
                 # Fixed shaders must pass both compilers. Historical controls are
                 # intentionally faulty; their failures must not make a fixed build red.
                 must_pass = name == "fixed" or (name == "candidate" and compiler == "dxc")
                 negative = name == "affected" and compiler == "dxc"
                 detected = code != 0 and "expected channel" in "".join(lines)
                 unexpected = (must_pass and code != 0) or (negative and not detected)
-                results.append(dict(variant=name, compiler=compiler, exit_code=code,
+                expectation = "must reproduce the pixel failure" if negative else "must pass"
+                print(f"{name}/{compiler}: exit={code}, {expectation}, unexpected={unexpected}", flush=True)
+                results.append(dict(variant=name, compiler=compiler, exit_code=code, timeout=timed_out.is_set(),
                                     required_pass=must_pass, regression_control=negative,
                                     regression_detected=detected, unexpected=unexpected))
                 (output / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
