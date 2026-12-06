@@ -53,3 +53,44 @@ fn a_driving_key_let_go_that_was_never_down_gives_no_off() {
     p.engine_key(omsi_sim::EngineAction::Throttle, false);
     assert_eq!(p.vehicle.var("offs"), Some(0.0));
 }
+
+#[test]
+fn the_games_own_driving_key_is_told_every_frame_as_a_held_one() {
+    // the arrow keys, a controller's button, the touch pedals: no keyboard.cfg entry
+    let mut p = notching_player();
+    p.engine_key(omsi_sim::EngineAction::Throttle, true);
+    assert_eq!(p.vehicle.var("notch"), Some(1.0));
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    assert_eq!(p.vehicle.var("notch"), Some(1.0));
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    assert_eq!(p.vehicle.var("notch"), Some(2.0));
+    p.engine_key(omsi_sim::EngineAction::Throttle, false);
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    assert_eq!(p.vehicle.var("notch"), Some(2.0), "let go, no more");
+}
+
+#[test]
+fn a_keyboard_cfg_key_without_the_held_flag_is_told_once() {
+    let mut p = notching_player();
+    p.bindings[0].modifier = 0;
+    p.key(72, 0, true);
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    assert_eq!(p.vehicle.var("notch"), Some(1.0));
+    assert!(p.axes.throttle_key, "the pedal is still worked");
+}
+
+#[test]
+fn letting_go_of_every_key_gives_the_off_of_those_held() {
+    let mut p = notching_player();
+    p.engine_key(omsi_sim::EngineAction::Throttle, true);
+    p.release_engine_keys();
+    assert_eq!(p.vehicle.var("offs"), Some(1.0));
+    assert!(!p.axes.throttle_key);
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    assert_eq!(p.vehicle.var("notch"), Some(1.0), "no longer told");
+    // and once only
+    p.release_engine_keys();
+    assert_eq!(p.vehicle.var("offs"), Some(1.0));
+}
