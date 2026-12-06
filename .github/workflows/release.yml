@@ -337,15 +337,66 @@ jobs:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'windows' }}
     timeout-minutes: 90
     runs-on: windows-latest
+    env:
+      CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
       - uses: actions/checkout@v7
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - name: Collect renderer formatting diagnostics
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force target/dx12-format | Out-Null
+          rustfmt --check --color never --edition 2024 crates/omsi-render/src/shaders/sources.rs crates/omsi-render/src/pipelines/scene.rs crates/omsi-render/src/pipelines/dx12_tests.rs crates/omsi-render/tests/angle_startup.rs > target/dx12-format/formatting.txt
+          # This is a diagnostic artifact; PR checks independently enforce formatting.
+          exit 0
+      - name: Renderer formatting diagnostics
+        uses: actions/upload-artifact@v7
+        with:
+          name: dx12-formatting
+          path: target/dx12-format
       - uses: Swatinem/rust-cache@v2
         with:
           save-if: ${{ github.ref == 'refs/heads/main' }}
-      - name: Workspace regression tests
+
+      - name: DX12 diagnostic baseline
+        run: git fetch --no-tags --depth=1 https://github.com/isaacsa2/openOMSI.git 96a3852bcf1dbe5a7e2c77bddc8e45c8c1c97a6d
+      - name: DX12 diagnostic compiler
         env:
-          CARGO_PROFILE_DEV_DEBUG: line-tables-only
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download -R microsoft/DirectXShaderCompiler --pattern "dxc_*.zip" -D dx12-test-dxc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $zip = Get-ChildItem dx12-test-dxc/*.zip | Where-Object { $_.Name -notmatch "linux|pdb" } | Select-Object -First 1
+          Expand-Archive $zip.FullName -DestinationPath dx12-test-dxc/x
+      - name: FXC dirt control flow isolation
+        timeout-minutes: 15
+        run: python scripts/fxc-dirt-probes.py
+      - name: Isolated FXC compiler evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: fxc-isolation
+          path: target/dx12-ab/dirt-probes
+          if-no-files-found: ignore
+      - name: DX12 optimized FXC and WARP pixel A/B
+        timeout-minutes: 30
+        run: |
+          cargo test --locked --lib -p omsi-render shaders_validate_and_match_the_uniforms
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          cargo test --locked --lib -p omsi-render enhanced_scene_compiles_with_optimized_fxc -- --ignored --nocapture
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python scripts/dx12-shader-ab.py --output target/dx12-ab --test --dxc dx12-test-dxc/x/bin/x64/dxcompiler.dll
+      - name: DX12 diagnostic shaders and pixel evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dx12-shader-ab
+          path: target/dx12-ab
+          if-no-files-found: ignore
+      - name: Workspace regression tests
+        if: ${{ !cancelled() }}
         run: cargo test --locked --workspace --no-fail-fast
 
   macos:

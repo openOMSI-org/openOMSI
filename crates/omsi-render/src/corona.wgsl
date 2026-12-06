@@ -309,7 +309,14 @@ fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
     }
     // the spot moved towards the viewer by its z offset, so that a lamp inside its housing
     // shows (without one: half its size, at most half a metre)
-    let pull = select(min(size * 0.5, 0.5), in.extra.y, in.extra.y >= 0.0);
+    // Glare enlarges the quad, not the physical lamp housing or its depth offset.
+    var pull = select(min(size / max(glare, 1.0) * 0.5, 0.5), in.extra.y, in.extra.y >= 0.0);
+    if (enhanced && !streak && !flake) {
+        // The minimum pixel size is for visibility, not an offset in world space.
+        // Large legacy z offsets must not move a light through an unrelated vehicle.
+        let housing = select(clamp(own * 0.5, 0.08, 0.75), clamp(own * 0.5, 0.05, 0.35), compact);
+        pull = min(pull, housing);
+    }
     let wp = in.pos + (right * c.x * stretch.x + upv * c.y * stretch.y) * size + select(view_dir * min(pull, dist * 0.9), vec3<f32>(0.0), streak);
     out.clip = camera.view_proj * vec4<f32>(wp, 1.0);
     // A lamp's glare quad (Enhanced, *Glow of lights*) is `GLARE_K` times its sprite and flat,
@@ -329,7 +336,7 @@ fn corona_vertex(in: CoronaIn, glare: f32, enhanced: bool) -> CoronaOut {
             // (in front of all but the nearest centimetres: the reversed depth's near end)
             out.clip.z = out.clip.w * 0.99999;
         } else {
-            let push = min(size / glare, dist * 0.9);
+            let push = min(min(own, 0.5), dist * 0.9);
             let nearer = camera.view_proj * vec4<f32>(wp + view_dir * push, 1.0);
             out.clip.z = nearer.z / nearer.w * out.clip.w;
         }

@@ -52,20 +52,19 @@ impl App {
             .perf
             .texture_cut_at
             .is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(2));
-        if self
-            .renderer
-            .as_ref()
-            .is_some_and(|r| r.take_out_of_memory())
-            && !settling
+        // Do not consume another OOM notification during the settling interval.
+        if !settling
+            && self
+                .renderer
+                .as_ref()
+                .is_some_and(|r| r.take_out_of_memory())
         {
+            if let Some(r) = self.renderer.as_mut() {
+                r.trim_idle_render_targets();
+            }
             if let Some(w) = self.world.as_ref() {
                 self.perf.texture_cut_at = Some(Instant::now());
-                let now = w.texture_budget_bytes();
-                let less = if now == 0 {
-                    600_000_000
-                } else {
-                    (now * 3 / 5).max(300_000_000)
-                };
+                let less = crate::memory::texture_budget_after_oom(w.texture_budget_bytes());
                 w.set_texture_budget(less);
                 log::warn!(
                     "the graphics card ran out of memory: textures kept to {:.0} MB from now on",

@@ -664,8 +664,7 @@ impl Renderer {
         order.extend(map_lamps);
         let mut road_light_end = 0u32;
         let mut replaced_cells: Vec<usize> = Vec::new();
-        // a full cell's weakest slot (the first of equals), kept so a light that does not
-        // beat it is turned away without a look through the cell
+        // A rejected candidate must not scan the entire full cell again.
         let mut weakest = vec![0u8; cells];
         let weakest_of = |strength: &[f32], base: usize| {
             (0..cap)
@@ -725,35 +724,41 @@ impl Renderer {
                     g.pos[3] = -marks;
                 }
             }
+            // Keep the same cell coverage and light ranking, but prepare the
+            // light's invariant data once, and the Y distance once per row.
+            let radius2 = l.radius * l.radius;
+            let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
+                let row_y = origin[1] + (y as f32 + 0.5) * LIGHT_CELL;
+                let cy = (row_y - p.y).abs() - LIGHT_CELL * 0.5;
+                let dy2 = cy.max(0.0).powi(2);
+                if dy2 >= radius2 && !squares {
+                    continue;
+                }
                 for x in (x0.max(0.0) as usize)..=(x1.min(side as f32 - 1.0) as usize) {
-                    let cell = y * side + x;
-                    let n = counts[cell] as usize;
                     // (its light at the cell's middle, or at its nearest point when the
                     // light stands in the cell)
                     let cx = (origin[0] + (x as f32 + 0.5) * LIGHT_CELL - p.x)
                         .abs()
                         .max(0.0)
                         - LIGHT_CELL * 0.5;
-                    let cy = (origin[1] + (y as f32 + 0.5) * LIGHT_CELL - p.y)
-                        .abs()
-                        .max(0.0)
-                        - LIGHT_CELL * 0.5;
-                    let d2 = cx.max(0.0).powi(2) + cy.max(0.0).powi(2);
-                    if d2 >= l.radius * l.radius && !squares {
+                    let d2 = cx.max(0.0).powi(2) + dy2;
+                    if d2 >= radius2 && !squares {
                         continue;
                     }
+                    let cell = y * side + x;
+                    let n = counts[cell] as usize;
                     // (a spot - a headlight - counts as strong: it is the player's or a car's
                     // own light, which Omsi.exe gives a light of its own; past half the cell,
                     // a junction full of traffic would leave its street lamps out)
                     let base = cell * LIGHT_CELL_CAP;
                     // A vehicle's light keeps its place ahead of the map's lamps: they cannot
                     // push it past the point where the classic shader stops for a road.
-                    let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
                     let s = if spot
                         && strength[base..base + n]
                             .iter()
                             .filter(|&&x| x == f32::MAX)
+                            .take(cap / 2)
                             .count()
                             < cap / 2
                     {
@@ -772,7 +777,7 @@ impl Renderer {
                             weakest[cell] = weakest_of(&strength, base);
                         }
                     } else if strength[base + weakest[cell] as usize] < s {
-                        // a full cell keeps the lights that light it most, not the first ones
+                        // Keep the same light ranking and first-minimum tie breaking.
                         let k = weakest[cell] as usize;
                         grid[base + k] = idx;
                         strength[base + k] = s;
@@ -804,7 +809,15 @@ impl Renderer {
             grid[base..base + n].sort_by_key(|&g| g >= road_light_end);
         }
         let tiles = if lamp_shadows && enhanced {
-            wants.tiles(scene, eye, own, &mut gpu_lights)
+            wants.tiles(
+                scene,
+                eye,
+                own,
+                &mut gpu_lights,
+                self.gpu_timers[1]
+                    .as_ref()
+                    .map_or(4, |t| t.shadow_budget.level()),
+            )
         } else {
             Vec::new()
         };
@@ -1261,9 +1274,7 @@ pub(crate) struct LightRes {
     pub(crate) glare_sight_none: wgpu::BindGroup,
     /// Enhanced: the lamps' light the fog scatters, added over the drawn picture (none on
     /// OpenGL and without storage buffers), its bind group layout and parameters.
-    pub(crate) fog_lamps_pipeline: Option<[wgpu::RenderPipeline; 2]>,
-    pub(crate) fog_lamps_layout: wgpu::BindGroupLayout,
-    pub(crate) fog_lamps_buf: wgpu::Buffer,
+    pub(crate) fog_lamps: Option<crate::pipelines::ssao::FogLamps>,
     /// Enhanced: the volumetric fog (`vol_fog`; none where its pipelines cannot be made).
     pub(crate) vol_fog: Option<crate::vol_fog::VolFog>,
     /// The tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and

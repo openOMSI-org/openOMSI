@@ -4,47 +4,97 @@ struct VsIn {
     @location(2) uv: vec2<f32>,
     @builtin(instance_index) inst: u32,
 };
-struct VsOut {
-    // invariant: the depth prepass and the main pass must compute the same depth to the
-    // last bit, the main pass tests against the depth the prepass left
-    @builtin(position) @invariant clip: vec4<f32>,
-    @location(0) world: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
-    @location(3) @interpolate(flat) params: vec4<f32>,
-    @location(4) @interpolate(flat) params2: vec4<f32>,
-    // the D3D material's highlight, lit at the vertex as Omsi.exe's fixed function lights
-    // it: from the sun (light A) and from the light above (light B)
-    @location(5) spec_sun: vec3<f32>,
-    @location(6) spec_sky: vec3<f32>,
-    // where a [matl_envmap] reads its sphere map, made at the vertex (see `sphere_map_uv`)
-    @location(7) env_uv: vec2<f32>,
-    @location(8) wipe_uv: vec3<f32>,
-    // The classic headlight is lit at the vertices, as OMSI's fixed function light is.
-    @location(9) spot_diffuse: vec3<f32>,
-    @location(10) spot_ambient: vec3<f32>,
-    // the vertex as its mesh has it: a vehicle's snow lies on the vehicle, not on the
-    // world it drives through (road_snow.wgsl `vehicle_snow`)
-    @location(11) local: vec3<f32>,
-};
-// What the fragment shaders take: VsOut without the invariant on the position. The
-// invariant belongs to the vertex output; on a fragment input naga's GLSL writer turns it
-// into `invariant gl_FragCoord`, which desktop GL drivers and GLES reject.
+// Logical shading inputs. Keep the material helpers independent of the packed interface.
 struct FsIn {
-    @builtin(position) clip: vec4<f32>,
-    @location(0) world: vec3<f32>,
-    @location(1) normal: vec3<f32>,
-    @location(2) uv: vec2<f32>,
+    clip: vec4<f32>,
+    world: vec3<f32>,
+    normal: vec3<f32>,
+    uv: vec2<f32>,
+    params: vec4<f32>,
+    params2: vec4<f32>,
+    spec_sun: vec3<f32>,
+    spec_sky: vec3<f32>,
+    env_uv: vec2<f32>,
+    wipe_uv: vec3<f32>,
+    spot_diffuse: vec3<f32>,
+    spot_ambient: vec3<f32>,
+    local: vec3<f32>,
+};
+// Nine full-width locations instead of twelve partly occupied ones. All float
+// components retain their precision and perspective interpolation; instance data stays flat.
+struct VsOut {
+    // Match the depth prepass exactly, including the position's invariant decoration.
+    @builtin(position) @invariant clip: vec4<f32>,
+    @location(0) world_sun_x: vec4<f32>,
+    @location(1) normal_sun_y: vec4<f32>,
+    @location(2) uv_env: vec4<f32>,
     @location(3) @interpolate(flat) params: vec4<f32>,
     @location(4) @interpolate(flat) params2: vec4<f32>,
-    @location(5) spec_sun: vec3<f32>,
-    @location(6) spec_sky: vec3<f32>,
-    @location(7) env_uv: vec2<f32>,
-    @location(8) wipe_uv: vec3<f32>,
-    @location(9) spot_diffuse: vec3<f32>,
-    @location(10) spot_ambient: vec3<f32>,
-    @location(11) local: vec3<f32>,
+    @location(5) sky_sun_z: vec4<f32>,
+    @location(6) wipe_spot_x: vec4<f32>,
+    @location(7) ambient_spot_y: vec4<f32>,
+    @location(8) local_spot_z: vec4<f32>,
 };
+// GLSL cannot put the vertex-only invariant decoration on gl_FragCoord.
+struct SceneInput {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world_sun_x: vec4<f32>,
+    @location(1) normal_sun_y: vec4<f32>,
+    @location(2) uv_env: vec4<f32>,
+    @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) @interpolate(flat) params2: vec4<f32>,
+    @location(5) sky_sun_z: vec4<f32>,
+    @location(6) wipe_spot_x: vec4<f32>,
+    @location(7) ambient_spot_y: vec4<f32>,
+    @location(8) local_spot_z: vec4<f32>,
+};
+
+fn pack_scene_varyings(v: FsIn) -> VsOut {
+    return VsOut(v.clip, vec4<f32>(v.world, v.spec_sun.x), vec4<f32>(v.normal, v.spec_sun.y),
+        vec4<f32>(v.uv, v.env_uv), v.params, v.params2, vec4<f32>(v.spec_sky, v.spec_sun.z),
+        vec4<f32>(v.wipe_uv, v.spot_diffuse.x), vec4<f32>(v.spot_ambient, v.spot_diffuse.y),
+        vec4<f32>(v.local, v.spot_diffuse.z));
+}
+
+fn unpack_scene_varyings(v: SceneInput) -> FsIn {
+    return FsIn(v.clip, v.world_sun_x.xyz, v.normal_sun_y.xyz, v.uv_env.xy, v.params, v.params2,
+        vec3<f32>(v.world_sun_x.w, v.normal_sun_y.w, v.sky_sun_z.w), v.sky_sun_z.xyz,
+        v.uv_env.zw, v.wipe_spot_x.xyz, vec3<f32>(v.wipe_spot_x.w, v.ambient_spot_y.w, v.local_spot_z.w),
+        v.ambient_spot_y.xyz, v.local_spot_z.xyz);
+}
+
+// Enhanced lighting is per fragment; omit the four unused classic-lighting vectors.
+struct EnhancedVertexOut {
+    @builtin(position) @invariant clip: vec4<f32>,
+    @location(0) world_env_x: vec4<f32>,
+    @location(1) normal_env_y: vec4<f32>,
+    @location(2) uv_wipe_xy: vec4<f32>,
+    @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) @interpolate(flat) params2: vec4<f32>,
+    @location(5) local_wipe_z: vec4<f32>,
+};
+struct EnhancedSceneInput {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world_env_x: vec4<f32>,
+    @location(1) normal_env_y: vec4<f32>,
+    @location(2) uv_wipe_xy: vec4<f32>,
+    @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) @interpolate(flat) params2: vec4<f32>,
+    @location(5) local_wipe_z: vec4<f32>,
+};
+
+fn pack_enhanced_varyings(v: FsIn) -> EnhancedVertexOut {
+    return EnhancedVertexOut(v.clip, vec4<f32>(v.world, v.env_uv.x),
+        vec4<f32>(v.normal, v.env_uv.y), vec4<f32>(v.uv, v.wipe_uv.xy),
+        v.params, v.params2, vec4<f32>(v.local, v.wipe_uv.z));
+}
+
+fn unpack_enhanced_varyings(v: EnhancedSceneInput) -> FsIn {
+    let zero = vec3<f32>(0.0);
+    return FsIn(v.clip, v.world_env_x.xyz, v.normal_env_y.xyz, v.uv_wipe_xy.xy,
+        v.params, v.params2, zero, zero, vec2<f32>(v.world_env_x.w, v.normal_env_y.w),
+        vec3<f32>(v.uv_wipe_xy.zw, v.local_wipe_z.w), zero, zero, v.local_wipe_z.xyz);
+}
 
 // Direct3D's D3DTSS_TCI_SPHEREMAP, by which Omsi.exe's environment stage reads the sphere
 // map of a [matl_envmap] (0x7ff670): at the vertex, from the reflection R in camera space
@@ -59,9 +109,12 @@ struct FsIn {
 // (The headset: laid out by the bus's heading, level, not by each eye's view.)
 fn sphere_map_uv(world: vec3<f32>, n: vec3<f32>, eye: vec3<f32>) -> vec2<f32> {
     let r = reflect(normalize(world - eye), n);
-    let vr_env = camera.cam_up.w > 0.5;
-    let right = select(camera.cam_right.xyz, vec3<f32>(cos(camera.cam_right.w), -sin(camera.cam_right.w), 0.0), vr_env);
-    let up = select(camera.cam_up.xyz, vec3<f32>(0.0, 0.0, 1.0), vr_env);
+    var right = camera.cam_right.xyz;
+    var up = camera.cam_up.xyz;
+    if (camera.cam_up.w > 0.5) {
+        right = vec3<f32>(cos(camera.cam_right.w), -sin(camera.cam_right.w), 0.0);
+        up = vec3<f32>(0.0, 0.0, 1.0);
+    }
     let rc = vec3<f32>(dot(r, right), dot(r, up), dot(r, cross(up, right)));
     let m = 2.0 * length(rc - vec3<f32>(0.0, 0.0, 1.0));
     return rc.xy / max(m, 1e-6) + 0.5;
@@ -119,9 +172,12 @@ fn vertex_specular(wp: vec3<f32>, n: vec3<f32>) -> array<vec3<f32>, 2> {
 // With no wind nothing moves.
 fn tree_sway(local: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
     let sw = material.sway;
+    if (sw.x < 0.5) {
+        return vec3<f32>(0.0);
+    }
     let wind = camera.tree_wind.xy;
     let speed = length(wind);
-    if (sw.x < 0.5 || speed < 0.05) {
+    if (speed < 0.05) {
         return vec3<f32>(0.0);
     }
     let h = clamp((local.z - sw.y) / max(sw.z - sw.y, 1e-4), 0.0, 1.0);
@@ -149,7 +205,8 @@ fn tree_sway(local: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
     let across = vec2<f32>(-along.y, along.x);
     // the lean under the gusting wind, and the tree's swing about it
     let give = 0.035 * height * sw.w;
-    let lean = give * pow(speed * gust / 20.0, 1.5);
+    let gust_load = pow(speed * gust / 20.0, 1.5);
+    let lean = give * gust_load;
     // (in strong wind the swing is of the order of the mean lean itself)
     let swing_size = 0.7 * give * pow(speed / 20.0, 1.5);
     let f0 = clamp(1.6 / sqrt(height), 0.2, 1.0);
@@ -167,7 +224,7 @@ fn tree_sway(local: vec3<f32>, m: mat4x4<f32>) -> vec3<f32> {
     let bp = dot(lm, vec3<f32>(0.45, 0.35, 0.3) * (4.0 / crown)) + phase;
     let fb = clamp(2.2 * f0, 0.8, 2.0);
     let wb = 6.2831853 * fb * t + bp + 0.6 * sin(0.31 * t + bp);
-    let bough = 0.25 * give * pow(speed * gust / 20.0, 1.5) * h;
+    let bough = 0.25 * give * gust_load * h;
     d = d + vec3<f32>(along * sin(wb) + across * 0.5 * sin(1.17 * wb + 2.0), 0.25 * sin(0.9 * wb + 1.0)) * bough;
     // the bent crown keeps its length: it sinks as it leans
     let above = max((local.z - sw.y) * scale, 0.3);
@@ -209,8 +266,8 @@ fn scene_clip(e: u32, wp: vec4<f32>, nw: vec3<f32>) -> vec4<f32> {
         // (surface objects, 1.25, a little more than the splines under them)
         // (a vehicle's shadow blob, 2: drawn without a depth test in the original, right
         // over the road it lies on - with the road's own pull alone the two fought for
-        // every pixel and the road mostly won; a few centimetres more bring it through the
-        // road and still leave it behind the body and the wheels standing on it)
+        // every pixel and the road mostly won. Keep the extra bias just above painted
+        // road markings; a larger fixed pull can bring the blob through a tyre.)
         // The share stops growing at 5 cm. The pull is a depth, not a place - the picture
         // does not move - but the pole of a traffic light that a mod's map tagged as a
         // surface is pulled with the road under it, and a share still growing at distance
@@ -223,8 +280,8 @@ fn scene_clip(e: u32, wp: vec4<f32>, nw: vec3<f32>) -> vec4<f32> {
         // the road and win the depth test against it - #1694)
         let decal = surf > 1.1 && surf < 1.35;
         let paint = surf > 1.35 && surf < 1.5;
-        let share = select(select(select(0.003, 0.004, decal), 0.0045, paint), 0.005, surf > 1.5);
-        let fixed = select(select(select(0.0, 0.01, decal), 0.015, paint), 0.05, surf > 1.5);
+        let share = select(select(select(0.003, 0.004, decal), 0.0045, paint), 0.0046, surf > 1.5);
+        let fixed = select(select(select(0.0, 0.01, decal), 0.015, paint), 0.018, surf > 1.5);
         // The cap on the share is for upright faces, the poles. A flat surface keeps its
         // share all the way: pulled by the same part of the way to the eye at every vertex
         // the road is still one plane, however long its triangles, and a marking on it keeps
@@ -324,45 +381,66 @@ fn tree_card_fade(world: vec3<f32>) -> f32 {
     return mix(1.0, smoothstep(0.3, 0.62, facing), upright);
 }
 
-@vertex
-fn vs_main(in: VsIn) -> VsOut {
+fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {
     let e = draw_list[in.inst];
+    let pr = inst_params[e * 2u];
+    var out: FsIn;
+    // Every vertex of a hidden slot is clipped; do not fetch its model or shade it.
+    if (pr.y < 0.5) {
+        out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
+    }
     let m = model_matrix(e);
     let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
-    var out: VsOut;
-    out.clip = scene_clip(e, wp, (m * vec4<f32>(in.normal, 0.0)).xyz);
+    let nw = (m * vec4<f32>(in.normal, 0.0)).xyz;
+    out.clip = scene_clip(e, wp, nw);
     out.world = wp.xyz;
     out.local = in.pos;
-    out.normal = safe_normal((m * vec4<f32>(in.normal, 0.0)).xyz);
+    out.normal = safe_normal(nw);
     if (detailed_trees() && (is_tree_card() || (material.sway.x > 0.5 && material.sway.z - material.sway.y > 2.5))) {
         out.normal = tree_crown_normal(in.pos, m, out.normal);
     }
-    let sp = vertex_specular(wp.xyz, out.normal);
-    out.spec_sun = sp[0];
-    out.spec_sky = sp[1];
-    // Ray blocking is disabled for exterior cameras; never light our own body or cabin.
-    // The vehicle surface code keeps roads and scenery in the same box illuminated.
-    out.spot_diffuse = vec3<f32>(0.0);
-    out.spot_ambient = vec3<f32>(0.0);
-    let own_vehicle = inst_params[e * 2u + 1u].w < -500.0 && near_player_vehicle(wp.xyz) > 0.5;
-    if (!own_vehicle) {
-        let spot = classic_spot(wp.xyz, out.normal);
-        out.spot_diffuse = spot[0];
-        out.spot_ambient = spot[1];
+    let params2 = inst_params[e * 2u + 1u];
+    // Only the classic fragment shader consumes the vertex-lit specular and headlamp terms.
+    // Enhanced computes both lighting contributions per fragment.
+    if (classic_lighting) {
+        let sp = vertex_specular(wp.xyz, out.normal);
+        out.spec_sun = sp[0];
+        out.spec_sky = sp[1];
+        // Never light our own body or cabin with its exterior headlamps.
+        if (camera.spot[0].w > 0.0) {
+            let own_vehicle = params2.w < -500.0 && near_player_vehicle(wp.xyz) > 0.5;
+            if (!own_vehicle) {
+                let spot = classic_spot(wp.xyz, out.normal);
+                out.spot_diffuse = spot[0];
+                out.spot_ambient = spot[1];
+            }
+        }
     }
-    out.env_uv = sphere_map_uv(wp.xyz, out.normal, camera.cam_pos.xyz);
-    let pr = inst_params[e * 2u];
+    out.env_uv = vec2<f32>(0.5);
+    if (material.params2.y > 0.0) {
+        out.env_uv = sphere_map_uv(wp.xyz, out.normal, camera.cam_pos.xyz);
+    }
     out.uv = in.uv + pr.zw;
     out.params = pr;
-    out.params2 = inst_params[e * 2u + 1u];
-    let side_pane = material.wipe_bounds.z < 0.0;
-    let pane = select(in.pos.xz, in.pos.yz, side_pane);
-    out.wipe_uv = vec3<f32>((pane - material.wipe_bounds.xy) * abs(material.wipe_bounds.zw), select(in.pos.y, in.pos.x, side_pane));
-    if (pr.y < 0.5) {
-        // invisible: collapse the triangle
-        out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+    out.params2 = params2;
+    out.wipe_uv = vec3<f32>(0.0);
+    if (material.wipe_bounds.z != 0.0) {
+        let side_pane = material.wipe_bounds.z < 0.0;
+        let pane = select(in.pos.xz, in.pos.yz, side_pane);
+        out.wipe_uv = vec3<f32>((pane - material.wipe_bounds.xy) * abs(material.wipe_bounds.zw), select(in.pos.y, in.pos.x, side_pane));
     }
     return out;
+}
+
+@vertex
+fn vs_main(in: VsIn) -> VsOut {
+    return pack_scene_varyings(scene_vertex(in, true));
+}
+
+@vertex
+fn vs_enhanced_main(in: VsIn) -> EnhancedVertexOut {
+    return pack_enhanced_varyings(scene_vertex(in, false));
 }
 
 // What the depth-only passes (the depth prepass, the multisampled prefill) take from a
@@ -387,29 +465,31 @@ struct DepthIn {
 struct ShadowOut {
     @builtin(position) @invariant clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
-    @location(1) @interpolate(flat) params: vec4<f32>,
+    @location(1) @interpolate(flat) uv_shift: vec2<f32>,
 };
 struct ShadowIn {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
-    @location(1) @interpolate(flat) params: vec4<f32>,
+    @location(1) @interpolate(flat) uv_shift: vec2<f32>,
 };
 
 @vertex
 fn vs_depth(in: VsIn) -> DepthOut {
     let e = draw_list[in.inst];
+    let pr = inst_params[e * 2u];
+    var out: DepthOut;
+    // Every vertex of a hidden slot is clipped; do not fetch its model or shade it.
+    if (pr.y < 0.5) {
+        out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
+    }
     let m = model_matrix(e);
     let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
-    var out: DepthOut;
     out.clip = scene_clip(e, wp, (m * vec4<f32>(in.normal, 0.0)).xyz);
     out.world = wp.xyz;
-    let pr = inst_params[e * 2u];
     out.uv = in.uv + pr.zw;
     out.params = pr;
     out.surf = inst_params[e * 2u + 1u].w;
-    if (pr.y < 0.5) {
-        out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
-    }
     return out;
 }
 
@@ -421,7 +501,7 @@ struct VehicleReflection { plane: vec4<f32>, parts: array<VehicleBox, 4> };
 fn vs_puddle_vehicle(in: VsIn) -> VsOut {
     let e = draw_list[in.inst];
     let m = model_matrix(e);
-    var out: VsOut;
+    var out: FsIn;
     out.world = (m * vec4<f32>(in.pos, 1.0)).xyz;
     out.normal = safe_normal((m * vec4<f32>(in.normal, 0.0)).xyz);
     let pr = inst_params[e * 2u];
@@ -438,7 +518,7 @@ fn vs_puddle_vehicle(in: VsIn) -> VsOut {
     let reflected = out.world - 2.0 * plane.xyz * (dot(plane.xyz, out.world) - plane.w);
     out.clip = camera.view_proj * vec4<f32>(reflected, 1.0);
     if (out.params.y < 0.5) { out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0); }
-    return out;
+    return pack_scene_varyings(out);
 }
 
 // Close an open legacy underbody with one depth-tested face in the same reflected

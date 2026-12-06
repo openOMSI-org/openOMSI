@@ -96,7 +96,7 @@ fn finite_or(v: vec3<f32>, fallback: vec3<f32>) -> vec3<f32> {
 const WIPE_MASK_SIZE: i32 = 128;
 
 fn window_wetness(in: FsIn) -> f32 {
-    if (material.wipe_bounds.z != 0.0) {
+    if (RICH && material.wipe_bounds.z != 0.0) {
         // The mask packs the pane depth into R/G (high and low byte) and the wetness into
         // B (the pane's unwiped wetness) and A (the local wetness). A filtered sample mixes
         // the depth bytes of neighbouring texels into a depth that belongs to neither, so

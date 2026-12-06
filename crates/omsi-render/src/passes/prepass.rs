@@ -284,21 +284,18 @@ impl Renderer {
             {
                 for (m, faces) in probe.faces.iter().enumerate() {
                     for (half, bg) in probe.bind_groups[m].iter().enumerate() {
-                        let attachments: Vec<Option<wgpu::RenderPassColorAttachment>> = faces
-                            [half * 3..half * 3 + 3]
-                            .iter()
-                            .map(|v| {
-                                Some(wgpu::RenderPassColorAttachment {
-                                    view: v,
-                                    depth_slice: None,
-                                    resolve_target: None,
-                                    ops: wgpu::Operations {
-                                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                                        store: wgpu::StoreOp::Store,
-                                    },
-                                })
+                        // Each probe pass always writes exactly three cube faces.
+                        let attachments = std::array::from_fn::<_, 3, _>(|i| {
+                            Some(wgpu::RenderPassColorAttachment {
+                                view: &faces[half * 3 + i],
+                                depth_slice: None,
+                                resolve_target: None,
+                                ops: wgpu::Operations {
+                                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                    store: wgpu::StoreOp::Store,
+                                },
                             })
-                            .collect();
+                        });
                         let mut pass =
                             prepass_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                                 label: Some("reflection probe"),
