@@ -225,3 +225,86 @@ fn a_braked_standing_bus_comes_to_rest() {
         }
     }
 }
+
+/// Setts as a cobble texture's `.surf` map lays them under a flat road face (such as
+/// `str_kopfgr01.bmp.surf`): a red value per texel of a few centimetres, spread over most of
+/// the range (43 to 255 there), filtered between four texels, the ground moved by 0.02 ×
+/// (2·red − 1) m as `HeightMap::lift` reads it. `seed` picks the pattern.
+fn setts(seed: u64) -> impl Fn(f64, f64, f64) -> GroundProbe {
+    // (128 texels over a tile 4 m across and 5 m along)
+    let (dx, dy) = (4.0 / 128.0, 5.0 / 128.0);
+    move |x, y, top| {
+        let red = |i: i64, j: i64| {
+            let mut h = (i as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15)
+                ^ (j as u64).wrapping_mul(0xC2B2_AE3D_27D4_EB4F)
+                ^ seed;
+            h ^= h >> 31;
+            h = h.wrapping_mul(0xBF58_476D_1CE4_E5B9);
+            h ^= h >> 29;
+            0.17 + 0.83 * ((h >> 11) as f64 / (1u64 << 53) as f64)
+        };
+        let (u, v) = (x / dx, y / dy);
+        let (i, j) = (u.floor() as i64, v.floor() as i64);
+        let (fu, fv) = (u - u.floor(), v - v.floor());
+        let r = (red(i, j) * (1.0 - fu) + red(i + 1, j) * fu) * (1.0 - fv)
+            + (red(i, j + 1) * (1.0 - fu) + red(i + 1, j + 1) * fu) * fv;
+        let z = 0.02 * (2.0 * r - 1.0);
+        if z <= top {
+            GroundProbe {
+                below: Some(z),
+                above: None,
+            }
+        } else {
+            GroundProbe {
+                below: None,
+                above: Some(z),
+            }
+        }
+    }
+}
+
+/// A braked bus that kneels on setts comes to rest: the ground under each strut changes by
+/// millimetres from one texel to the next, and the point it is read at moves sideways with
+/// the roll, but the sway the kneel starts still dies out - below 0.0001 rad/s within 10 s
+/// of the kneel (7 / 8 s for the test bus / the SD200 in the realistic model, 5 s in OMSI 2's)
+/// and at rest from 20 s on (rates of 0.4 µrad/s and less, the tyres easing under it). In
+/// both road models, for the test bus and the SD200, on three patterns of stones.
+#[test]
+fn a_braked_bus_kneeling_on_setts_comes_to_rest() {
+    for realistic in [false, true] {
+        for (name, def) in [("test bus", bus()), ("SD200", sd200())] {
+            for seed in [1, 2, 3] {
+                let mut rb = RigidBody::from_definition(&def, &[]);
+                rb.realistic = realistic;
+                rb.place(DVec3::ZERO, 0.0);
+                let g = setts(seed);
+                let brakes = vec![20_000.0; rb.wheels.len()];
+                run(&mut rb, 6.0, 0.0, 20_000.0, &g);
+                let kneel = 180;
+                for i in 1..=kneel {
+                    let f = 1.0 - 0.5 * i as f32 / kneel as f32;
+                    for w in rb.wheels.iter_mut().filter(|w| w.attach.x > 0.0) {
+                        w.spring_factor = f;
+                    }
+                    rb.step(1.0 / 60.0, 0.0, &brakes, 0.0, &g);
+                }
+                let (mut swaying, mut late) = (0.0f32, 0.0f32);
+                for i in 0..30 * 60 {
+                    rb.step(1.0 / 60.0, 0.0, &brakes, 0.0, &g);
+                    let rate = rb.omega.x.abs().max(rb.omega.y.abs());
+                    if i >= 10 * 60 {
+                        swaying = swaying.max(rate);
+                    }
+                    if i >= 20 * 60 {
+                        late = late.max(rate);
+                    }
+                }
+                assert!(
+                    swaying < 1e-4 && late < 2e-6,
+                    "realistic {realistic}, {name}, setts {seed}: swaying at {swaying} rad/s \
+                     10 s after the kneel, {late} rad/s from 20 s on"
+                );
+            }
+        }
+    }
+}
