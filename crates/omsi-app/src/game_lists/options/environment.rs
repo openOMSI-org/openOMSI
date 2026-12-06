@@ -104,6 +104,9 @@ pub(super) fn option_set_environment(
 pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
+        "notes_tickets_right" => s.notes_tickets_right,
+        "window_frost" => s.window_frost,
+        "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
         "driving_motion_blur" => s.driving_motion_blur,
         _ => return None,
@@ -119,6 +122,18 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "notes_tickets_right" => {
+            app.settings.notes_tickets_right = on;
+            Some(("notes_tickets_right", bit))
+        }
+        "window_frost" => {
+            app.settings.window_frost = on;
+            Some(("window_frost", bit))
+        }
+        "hud_safe_area" => {
+            app.settings.hud_safe_area = on;
+            Some(("hud_safe_area", bit))
+        }
         "ground_bump" => {
             app.settings.ground_bump = on;
             Some(("ground_bump", bit))

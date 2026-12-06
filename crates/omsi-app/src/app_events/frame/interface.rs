@@ -46,6 +46,19 @@ impl App {
         tags
     }
 
+    /// Where the notifications stand: over the navigator, or under it in a top corner;
+    /// the MileZero card comes between them and it.
+    fn frame_notice_anchor(rect: Option<[f32; 4]>, h: f32, mz_gap: f32) -> Option<[f32; 4]> {
+        rect.map(|mut a| {
+            if a[1] > h * 0.5 {
+                a[1] -= mz_gap
+            } else {
+                a[3] += mz_gap
+            }
+            a
+        })
+    }
+
     /// The interface over the picture. The VR navigator's display (for the headset's
     /// picture).
     pub(super) fn frame_ui(&mut self, dt: f32) -> Option<crate::vr_navigator::Display> {
@@ -89,7 +102,7 @@ impl App {
             self.frame_navigator(dt, [0.0, 0.0, 1.0, 1.0], vr_active, true, vr_nav_display);
             return vr_nav_display;
         }
-        let (notes, tooltip) = self.frame_notes(dt, mirror_help);
+        let (notes, ticket_notes, tooltip) = self.frame_notes(dt, mirror_help);
         let __t = Instant::now();
         // (the frame's overlays start empty; the notes are the interface's, in
         // Inter - OMSI's bitmap font HUD is the start menu's and the offscreen
@@ -156,6 +169,7 @@ impl App {
             vr_active,
             plugin_focus,
             &notes,
+            &ticket_notes,
             tooltip,
             menu_lines,
             menu_tabs,
@@ -178,9 +192,17 @@ impl App {
 
     /// What the game tells the driver (why the bus is not moving, the trip's end, the
     /// messages, the LAN and the passengers), turned into notifications when it starts
-    /// (`ui::NoteWatch`); the editors' keys, for the top left corner while one is on; and
-    /// the tooltip of the switch under the cursor.
-    fn frame_notes(&mut self, dt: f32, mirror_help: Vec<String>) -> (Vec<String>, Option<String>) {
+    /// (`ui::NoteWatch`); the editors' keys, for the top left corner while one is on; the
+    /// ticket note for the right panel (when asked for); and the tooltip under the cursor.
+    fn frame_notes(
+        &mut self,
+        dt: f32,
+        mirror_help: Vec<String>,
+    ) -> (
+        Vec<String>,
+        Vec<(String, crate::ui::NoticeKind)>,
+        Option<String>,
+    ) {
         use crate::ui::{NoticeKind, note_key};
         // (key, text, kind): the key names the condition, whose text may carry a value
         let mut said: Vec<(String, String, NoticeKind)> = Vec::new();
@@ -302,28 +324,29 @@ impl App {
                 }
             }
         }
+        // (on the right the ticket note stays put for a head-tracked driver, instead of
+        // becoming a notice that comes and goes on the left)
+        let mut ticket_notes: Vec<(String, crate::ui::NoticeKind)> = Vec::new();
         if let Some(h) = self
             .session
             .humans
             .as_ref()
             .filter(|_| self.settings.notes_tickets)
         {
-            if let Some(hint) = h.hint() {
-                say(hint.clone(), hint, NoticeKind::Action);
-            } else if let Some((name, value)) = &h.request {
-                let t = omsi_ui::tr("Passenger wants: {name}  {value:.2}")
-                    .replace("{name}", name)
-                    .replace("{value:.2}", &format!("{value:.2}"));
-                say(t.clone(), t, NoticeKind::Action);
-            }
-            if let Some((paid, value)) = h.paid {
-                let t = format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0));
-                say(t.clone(), t, NoticeKind::Info);
-            }
-            if let Some(owed) = h.change_due {
-                let t = omsi_ui::tr("Change due: {owed:.2}")
-                    .replace("{owed:.2}", &format!("{owed:.2}"));
-                say(t.clone(), t, NoticeKind::Action);
+            let lines = ticket_note_lines(
+                h.hint().as_deref(),
+                h.request
+                    .as_ref()
+                    .map(|(name, value)| (name.as_str(), *value)),
+                h.paid,
+                h.change_due,
+            );
+            if self.settings.notes_tickets_right {
+                ticket_notes.extend(lines);
+            } else {
+                for (text, kind) in lines {
+                    say(text.clone(), text, kind);
+                }
             }
         }
         // (the cursor no longer works the cab: how to have it back)
@@ -338,6 +361,7 @@ impl App {
         // server's, the plugins' and the update check's notifications still come)
         if !self.settings.notes {
             said.clear();
+            ticket_notes.clear();
         }
         self.menus
             .note_watch
@@ -359,7 +383,7 @@ impl App {
             n.left -= dt;
         }
         self.menus.notices.retain(|n| n.left > 0.0);
-        (lines, tooltip)
+        (lines, ticket_notes, tooltip)
     }
 
     /// The loading screen after the world is there: its bar runs to the end, then it fades
@@ -658,6 +682,7 @@ impl App {
         vr_active: bool,
         plugin_focus: bool,
         notes: &[String],
+        ticket_notes: &[(String, crate::ui::NoticeKind)],
         tooltip: Option<String>,
         menu_lines: Vec<crate::app_impl::MenuLine>,
         menu_tabs: Option<(Vec<String>, usize)>,
@@ -666,8 +691,9 @@ impl App {
             .iter()
             .map(|(id, label, _)| (*id, label.as_ref()))
             .collect();
-        // (the steering cross: before the renderer and the scene are borrowed)
+        // (the steering cross and the notice anchor: before the renderer and the scene are borrowed)
         let steer_cross = self.steer_cross_point();
+        let notice_rect = self.menus.navigator.as_ref().and_then(|n| n.screen_rect());
         self.refresh_perf_overlay();
         // (the pause menu is the launcher toolkit's, `frame_shell`, unless a headset shows it)
         let shell_menu = self.shell_takes_mouse();
@@ -845,6 +871,11 @@ impl App {
                 } else {
                     &[]
                 },
+                ticket_notes: if !map_open && self.menus.game_menu.is_none() {
+                    ticket_notes
+                } else {
+                    &[]
+                },
                 fps: self.settings.show_fps.then(|| {
                     omsi_ui::performance::corner(
                         self.perf.fps,
@@ -936,26 +967,44 @@ impl App {
                 chat_size: self.settings.chat_size,
                 tags,
                 notices: &self.menus.notices,
-                notice_anchor: self
-                    .menus
-                    .navigator
-                    .as_ref()
-                    .and_then(|n| n.screen_rect())
-                    .map(|mut a| {
-                        // (the MileZero card stands between the navigator and the notices)
-                        if a[1] > h * 0.5 {
-                            a[1] -= mz_gap
-                        } else {
-                            a[3] += mz_gap
-                        }
-                        a
-                    }),
+                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap),
                 milezero: mz_view.as_ref(),
-                nav_rect: self.menus.navigator.as_ref().and_then(|n| n.screen_rect()),
+                nav_rect: notice_rect,
             };
             ui.draw_at(r, scene, &frame, dt, hud[0]);
         }
     }
+}
+
+/// The passenger's ticket information, in the order it is asked for, paid and owed. A hint
+/// stands in for the request: OMSI shows one or the other at the cash desk.
+fn ticket_note_lines(
+    hint: Option<&str>,
+    request: Option<(&str, f32)>,
+    paid: Option<(f32, f32)>,
+    change_due: Option<f32>,
+) -> Vec<(String, crate::ui::NoticeKind)> {
+    use crate::ui::NoticeKind;
+    let mut lines = Vec::new();
+    if let Some(hint) = hint {
+        lines.push((hint.to_string(), NoticeKind::Action));
+    } else if let Some((name, value)) = request {
+        let t = omsi_ui::tr("Passenger wants: {name}  {value:.2}")
+            .replace("{name}", name)
+            .replace("{value:.2}", &format!("{value:.2}"));
+        lines.push((t, NoticeKind::Action));
+    }
+    if let Some((paid, value)) = paid {
+        lines.push((
+            format!("paid: {paid:.2}  (change {:.2})", (paid - value).max(0.0)),
+            NoticeKind::Info,
+        ));
+    }
+    if let Some(owed) = change_due {
+        let t = omsi_ui::tr("Change due: {owed:.2}").replace("{owed:.2}", &format!("{owed:.2}"));
+        lines.push((t, NoticeKind::Action));
+    }
+    lines
 }
 
 /// How long (seconds of play) a `$msg` of the player's bus scripts stays a note after the
@@ -1016,5 +1065,23 @@ mod tests {
             Success
         );
         assert_eq!(super::message_kind("Fleet number 2412"), Info);
+    }
+
+    #[test]
+    fn the_ticket_note_keeps_the_request_and_the_change() {
+        use crate::ui::NoticeKind::*;
+        let lines =
+            super::ticket_note_lines(None, Some(("Single", 2.5)), Some((5.0, 2.5)), Some(2.5));
+        assert_eq!(lines.len(), 3);
+        assert!(lines[0].0.contains("Single") && lines[0].0.contains("2.50"));
+        assert_eq!(lines[0].1, Action);
+        assert_eq!(lines[1].0, "paid: 5.00  (change 2.50)");
+        assert_eq!(lines[1].1, Info);
+        assert!(lines[2].0.contains("2.50"));
+        assert_eq!(lines[2].1, Action);
+        // a hint takes the place of the request, but the money still goes on the panel
+        let hinted = super::ticket_note_lines(Some("Scan the ticket"), None, None, None);
+        assert_eq!(hinted, vec![("Scan the ticket".to_string(), Action)]);
+        assert!(super::ticket_note_lines(None, None, None, None).is_empty());
     }
 }

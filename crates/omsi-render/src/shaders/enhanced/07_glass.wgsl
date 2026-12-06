@@ -28,7 +28,8 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
     let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab);
-    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001) {
+    let frost = glass_frost_at(in);
+    if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
     }
     let pre = enh.exposure.x;
@@ -111,6 +112,10 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     let under = (behind * a_veil + mix(mist_col, behind, 0.9) * a_mist * (1.0 - a_veil)) / max(a_under, 1e-4);
     var a = a_drop + a_under * (1.0 - a_drop);
     if (a <= 1e-4) {
+        if (frost > 0.001) {
+            let f = clamp(frost, 0.0, 1.0);
+            return vec4<f32>(glass_frost_color(f) * pre, f);
+        }
         return vec4<f32>(0.0);
     }
     let col = (drop_col * aer.a * a_drop + under * a_under * (1.0 - a_drop)) / a;
@@ -119,6 +124,12 @@ fn glass_film(in: FsIn, water: f32) -> vec4<f32> {
     // soft shadows, not sharp lenses.
     if (in_cab) {
         a = a * (1.0 - 0.5 * glass_condensation(in.world, g.out));
+    }
+    if (frost > 0.001) {
+        // Ice over the drops and the condensation: the same pale sheet, already metered for
+        // the enhanced picture, closing over the pane the thicker it grows.
+        let f = clamp(frost, 0.0, 1.0);
+        return vec4<f32>(mix(col, glass_frost_color(f) * pre, f), a + f * (1.0 - a));
     }
     return vec4<f32>(col, a);
 }
@@ -236,8 +247,6 @@ fn glass_condensation(world: vec3<f32>, n: vec3<f32>) -> f32 {
     let s = vec2<f32>(dot(l, cross(up, nl)), dot(l, up));
     let fz = clamp(l.z / max(h.z, 0.1), -1.0, 1.0);
     let low = 1.0 - clamp(fz * 0.5 + 0.5, 0.0, 1.0);
-    let edge_seen = glass_frame_near(world, n);
-    let edge = select(edge_seen, 0.15 + 0.3 * low, edge_seen < 0.0);
     let n1 = snow_noise(s * 3.0 + vec2<f32>(11.0, 3.0));
     let n2 = snow_noise(s * 9.0 + vec2<f32>(3.0, 17.0));
     let patchy = n1 * 0.7 + n2 * 0.3;
@@ -245,8 +254,15 @@ fn glass_condensation(world: vec3<f32>, n: vec3<f32>) -> f32 {
     // breaking its line, over the whole pane at a depth of two; a soft front, the film
     // thinning out over a few centimetres)
     let grow = 1.0 - exp(-depth * 1.3);
-    let potential = 0.45 * edge + 0.15 * low + 0.45 * patchy;
     let front_line = 1.0 - grow * 1.3;
+    let rest = 0.15 * low + 0.45 * patchy;
+    // (the frame's 48 depth reads only where its edge, 0..1, can still move the front)
+    var edge = 0.0;
+    if (rest < front_line + 0.18 && rest + 0.45 > front_line - 0.18) {
+        let edge_seen = glass_frame_near(world, n);
+        edge = select(edge_seen, 0.15 + 0.3 * low, edge_seen < 0.0);
+    }
+    let potential = 0.45 * edge + rest;
     let covered = smoothstep(front_line - 0.18, front_line + 0.18, potential);
     var amount = covered * (1.0 - exp(-depth * (0.9 + 0.5 * patchy)));
     // the fine grain of the droplets themselves

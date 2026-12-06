@@ -3236,7 +3236,7 @@ pub fn graphics_presets() -> [(&'static str, Value); 6] {
         "enhanced",
         "enhanced",
     ];
-    let msaa = [1, 4, 2, 4, 4, 4];
+    let msaa = [1, 2, 2, 4, 4, 4];
     let scale = ["0.75", "auto", "auto", "auto", "auto", "auto"];
     let anisotropy = [2, 8, 8, 8, 16, 16];
     let shadow = [512, 2048, 2048, 2048, 4096, 4096];
@@ -3543,6 +3543,7 @@ fn display_defaults(v: &mut Value) {
     v["triple_screen"] = json!(false);
     v["triple_span"] = json!(true);
     v["triple_hud_center"] = json!(true);
+    v["hud_safe_area"] = json!(false);
     v["triple_fov_deg"] = json!(0.0);
     v["triple_width_mm"] = json!(600);
     v["triple_distance_mm"] = json!(650);
@@ -3571,7 +3572,7 @@ fn display_defaults(v: &mut Value) {
 }
 
 pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
-    let mut v = json!({ "msaa": 4, "anisotropy": 8, "ssao": true, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
+    let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
     v["rear_door_boarding"] = json!(false);
     // (#2037: five speakers for the [3d] sounds - set apart, the `json!` above is already as
     // deep as the macro may go)
@@ -3619,6 +3620,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["launcher_rest"] = json!(true);
     // the window's size in pixels, "auto" to fit the screen (#904)
     v["resolution"] = json!("auto");
+    // macOS: the picture's own size in fullscreen, scaled up to the display
+    v["fullscreen_resolution"] = json!("auto");
     // the game's information bar along the top, as the last session left it (#1164)
     v["info_bar"] = json!(false);
     v["perf_overlay"] = json!("off");
@@ -3663,6 +3666,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("maintenance", json!(0)),
         ("ai_unsched_factor", json!(100)),
         ("ai_reaction", json!(100)),
+        ("ai_honk_factor", json!(100)),
         ("standing_chance", json!(5)),
         ("ai_max_scheduled", json!(0)),
         ("ai_max_parked", json!(0)),
@@ -3757,6 +3761,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("notes_script", json!(true)),
         ("notes_trip", json!(true)),
         ("notes_tickets", json!(true)),
+        ("notes_tickets_right", json!(false)),
         ("mouse_steering", json!(false)),
         ("mouse_right_off", json!(false)),
         ("mouse_smooth", json!(true)),
@@ -4013,6 +4018,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "triple_screen"
             | "triple_span"
             | "triple_hud_center"
+            | "hud_safe_area"
             | "vr"
             | "vr_desktop_mirror"
             | "fullscreen"
@@ -4043,8 +4049,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "driver_like_omsi"
             | "alt_view"
             | "precision_zoom" => v[&k] = json!(b(val)),
-            "maintenance" | "ai_unsched_factor" | "ai_reaction" | "ai_max_scheduled"
-            | "standing_chance" => {
+            "maintenance" | "ai_unsched_factor" | "ai_reaction" | "ai_honk_factor"
+            | "ai_max_scheduled" | "standing_chance" => {
                 v[&k] = json!(
                     val.trim_end_matches('%')
                         .parse::<f64>()
@@ -4184,6 +4190,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             }
             "voice_enabled" | "voice_talker_list" | "voice_all_off" => v[&k] = json!(b(val)),
             "resolution" | "window_size" => v["resolution"] = json!(resolution_text(val)),
+            "fullscreen_resolution" => v["fullscreen_resolution"] = json!(resolution_text(val)),
             "graphics_api" => {
                 v[&k] = json!(match val.to_ascii_lowercase().as_str() {
                     "vulkan" => "vulkan",
@@ -4520,6 +4527,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "notes_script"
             | "notes_trip"
             | "notes_tickets"
+            | "notes_tickets_right"
             | "machine_translation"
             | "update_check"
             | "update_auto"
@@ -4558,6 +4566,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "mirror_hud" => v[&k] = json!(val.trim().parse::<u8>().map(|x| x.min(7)).unwrap_or(0)),
             "windy_trees"
             | "rain_lights"
+            | "window_frost"
             | "detailed_trees"
             | "road_snow"
             | "procedural_dirt"
@@ -4847,8 +4856,25 @@ fn weather_effects_text(v: &Value) -> String {
     )
 }
 
+/// One `key=WxH` line of `settings.cfg`, `auto` when unset.
+fn resolution_setting_line(v: &Value, key: &str) -> String {
+    format!(
+        "{key}={}\n",
+        resolution_text(v.get(key).and_then(|x| x.as_str()).unwrap_or("auto"))
+    )
+}
+
 /// The `settings.cfg` text for the page's values `v`; the lines of the `old` file that the
 /// page does not manage (keys of newer games, hand-written switches) are kept.
+/// The `pax_voices` setting as written: `all` unless it is `tickets` or `off`.
+fn pax_voices(v: &Value) -> &'static str {
+    match v.get("pax_voices").and_then(|x| x.as_str()) {
+        Some("tickets") => "tickets",
+        Some("off") => "off",
+        _ => "all",
+    }
+}
+
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     // a number, also as the string a select gives
@@ -4874,7 +4900,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     );
     let text = format!(
         "# openOMSI settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
-        n("msaa", 4),
+        n("msaa", 2),
         n("anisotropy", 8),
         b("ssao", true),
         b("shadows", true),
@@ -4953,10 +4979,11 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
-        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nrealistic_road_physics={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
+        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nrealistic_road_physics={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
         n("maintenance", 0).clamp(0, 4),
         n("ai_unsched_factor", 100).clamp(0, 300),
         n("ai_reaction", 100).clamp(25, 200),
+        n("ai_honk_factor", 100).clamp(25, 400),
         n("ai_max_scheduled", 0).max(0),
         n("ai_max_parked", 0).max(-1),
         n("ai_max_humans", 200).max(1),
@@ -4976,16 +5003,8 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("precision_zoom", false),
     );
     let text = format!(
-        "{text}nav_dynamic_arrows={dynamic_arrows}\nnav_map_arrows={map_arrows}\npax_voices={}\nnav_ai={}\nnav_ai_cars={}\nnav_surface={}\nnav_3d={}\nnav_classic_2d={}\nnav_widget={}\nnav_size={}\nget_up={}\ntime_speed={}\nmachine_translation={}\nshadow_casters={}\nshadow_blobs={}\nlamp_shadows={}\nctrl_deadzone={}\nupdate_check={}\nupdate_auto={}\nupdate_notify={}\npresence={}\nhardware_id={}\nreflections={}\nmouse_sens={}\nmouse_pedal_strength={}\ngraphics_api={}\nctrl_off={}\nsteering_linear={}\nold_steering={}\nred_steer_spd={}\nff_invert={}\nwheel_range={}\nwheel_lock={}\ncab_wheel_rotation={}\nfov={}\ncamera_collision={}\npedal_throttle={}\npedal_brake={}\nseat_x={}\nseat_y={}\nseat_z={}\nseat_pitch_deg={}\nsteer_look={}\nhead_tracking={}\nhead_tracking_yaw_sens={}\nhead_tracking_pitch_sens={}\nhead_tracking_roll_sens={}\nhead_tracking_x_sens={}\nhead_tracking_y_sens={}\nhead_tracking_z_sens={}\nhead_tracking_invert_yaw={}\nhead_tracking_invert_pitch={}\nhead_tracking_invert_roll={}\nhead_tracking_invert_x={}\nhead_tracking_invert_y={}\nhead_tracking_invert_z={}\nff_enabled={}\nbrake_hold={}\nauto_clutch={}\nmomentary_gears={}\nauto_shift={}\nled_glow={}\nled_mips={}\nnight_brightness={}\nnightmap_glow={}\nbrightness={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nnotes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nmouse_steering={}\nmouse_right_off={}\nmouse_smooth={}\nmouse_hold={}\nblinker_cancel={}\nff_road_vib={}\nff_impact_vib={}\nff_engine_vib={}\nff_fade={}\n",
-        match v
-            .get("pax_voices")
-            .and_then(|x| x.as_str())
-            .unwrap_or("all")
-        {
-            "tickets" => "tickets",
-            "off" => "off",
-            _ => "all",
-        },
+        "{text}nav_dynamic_arrows={dynamic_arrows}\nnav_map_arrows={map_arrows}\npax_voices={}\nnav_ai={}\nnav_ai_cars={}\nnav_surface={}\nnav_3d={}\nnav_classic_2d={}\nnav_widget={}\nnav_size={}\nget_up={}\ntime_speed={}\nmachine_translation={}\nshadow_casters={}\nshadow_blobs={}\nlamp_shadows={}\nctrl_deadzone={}\nupdate_check={}\nupdate_auto={}\nupdate_notify={}\npresence={}\nhardware_id={}\nreflections={}\nmouse_sens={}\nmouse_pedal_strength={}\ngraphics_api={}\nctrl_off={}\nsteering_linear={}\nold_steering={}\nred_steer_spd={}\nff_invert={}\nwheel_range={}\nwheel_lock={}\ncab_wheel_rotation={}\nfov={}\ncamera_collision={}\npedal_throttle={}\npedal_brake={}\nseat_x={}\nseat_y={}\nseat_z={}\nseat_pitch_deg={}\nsteer_look={}\nhead_tracking={}\nhead_tracking_yaw_sens={}\nhead_tracking_pitch_sens={}\nhead_tracking_roll_sens={}\nhead_tracking_x_sens={}\nhead_tracking_y_sens={}\nhead_tracking_z_sens={}\nhead_tracking_invert_yaw={}\nhead_tracking_invert_pitch={}\nhead_tracking_invert_roll={}\nhead_tracking_invert_x={}\nhead_tracking_invert_y={}\nhead_tracking_invert_z={}\nff_enabled={}\nbrake_hold={}\nauto_clutch={}\nmomentary_gears={}\nauto_shift={}\nled_glow={}\nled_mips={}\nnight_brightness={}\nnightmap_glow={}\nbrightness={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nnotes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nnotes_tickets_right={}\nmouse_steering={}\nmouse_right_off={}\nmouse_smooth={}\nmouse_hold={}\nblinker_cancel={}\nff_road_vib={}\nff_impact_vib={}\nff_engine_vib={}\nff_fade={}\n",
+        pax_voices(v),
         b("nav_ai", true),
         b("nav_ai_cars", true),
         b("nav_surface", true),
@@ -5090,6 +5109,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("notes_script", true),
         b("notes_trip", true),
         b("notes_tickets", true),
+        b("notes_tickets_right", false),
         b("mouse_steering", false),
         b("mouse_right_off", false),
         b("mouse_smooth", true),
@@ -5247,14 +5267,8 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("touch_pedal_length", 1.0).clamp(0.8, 1.6),
         f("touch_pedal_deadzone", 0.15).clamp(0.0, 0.4)
     ));
-    text.push_str(&format!(
-        "resolution={}\n",
-        resolution_text(
-            v.get("resolution")
-                .and_then(|x| x.as_str())
-                .unwrap_or("auto")
-        )
-    ));
+    text.push_str(&resolution_setting_line(v, "resolution"));
+    text.push_str(&resolution_setting_line(v, "fullscreen_resolution"));
     text.push_str(&format!(
         "gpu_texture_compression={}\n",
         b("gpu_texture_compression", true)
@@ -5338,8 +5352,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     let triple_fov = f("triple_fov_deg", 0.0);
     text.push_str(&format!(
-        "triple_hud_center={}\ntriple_fov_deg={}\n",
+        "triple_hud_center={}\nhud_safe_area={}\ntriple_fov_deg={}\n",
         b("triple_hud_center", true),
+        b("hud_safe_area", false),
         if triple_fov < 20.0 {
             0.0
         } else {
@@ -5374,6 +5389,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&format!("windy_trees={}\n", b("windy_trees", true)));
     text.push_str(&format!("rain_lights={}\n", b("rain_lights", true)));
+    text.push_str(&format!("window_frost={}\n", b("window_frost", false)));
     text.push_str(&format!("detailed_trees={}\n", b("detailed_trees", true)));
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));

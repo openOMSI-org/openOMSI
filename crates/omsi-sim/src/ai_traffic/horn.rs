@@ -93,6 +93,16 @@ pub fn repeat(seed: u64, honk_factor: f32, n: u32) -> f32 {
     (15.0 + 15.0 * random::draw(seed, 100 + n as u64)) * honk_factor
 }
 
+/// Combine a driver's own factor with the player's global one. A bad value from an older
+/// settings file leaves the drawn behaviour alone; 1.0 is the original timing.
+pub fn scale_honk(driver: f32, setting: f32) -> f32 {
+    if setting.is_finite() && setting > 0.0 {
+        driver * setting
+    } else {
+        driver
+    }
+}
+
 impl TrafficSim {
     /// Why the vehicle car `i` stands behind, if it stands for nothing lawful: the car it
     /// follows (or the player's vehicle, `stats::WAITS_ON_PLAYER`) when the queue ahead
@@ -165,7 +175,7 @@ impl TrafficSim {
                 _ => None,
             };
             let st = &c.state;
-            let honk_factor: f32 = st.honk_factor;
+            let honk_factor = scale_honk(st.honk_factor, self.honk_factor);
             let sharp = ahead
                 .is_some_and(|(gap, v, acc)| sharp_stop(st.speed, st.decel, st.acc, gap, v, acc));
             let stuck = self.stuck_behind(i, player_standing);

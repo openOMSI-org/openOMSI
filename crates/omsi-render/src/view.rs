@@ -193,6 +193,11 @@ pub struct Lighting {
     /// light they scatter is 1 - e^-depth): windscreen, side windows, rear window, and how
     /// far the defroster has cleared the windscreen (0..1; enhanced path).
     pub condensation: [f32; 4],
+    /// Frost on the player's bus's panes in freezing weather (0..1): the same film slots the
+    /// rain drops use, cleared as the cabin warms and the defroster blows.
+    pub glass_frost: f32,
+    /// How far the defroster has cleared the windscreen (0..1), for the frost's clear patch.
+    pub glass_defrost: f32,
     /// The pitch and roll of `inside` as sin, cos, sin, cos (its `body_rotation`'s): the
     /// condensation is laid on its panes in the bus's own frame, so it stays on the glass on
     /// a hill (#3958). Level: `[0, 1, 0, 1]`.
@@ -310,6 +315,8 @@ impl Default for Lighting {
             snowfall: 0.0,
             wind: Vec3::ZERO,
             condensation: [0.0; 4],
+            glass_frost: 0.0,
+            glass_defrost: 0.0,
             pane_tilt: [0.0, 1.0, 0.0, 1.0],
             cabin_light: 0.0,
             lamp_shadows: false,
