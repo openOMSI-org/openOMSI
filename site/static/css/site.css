@@ -1048,8 +1048,18 @@ html { scrollbar-color: var(--line-strong) var(--bg); }
 }
 .appearance-pop.open { visibility: visible; clip-path: inset(-30px -30px -60px -30px round var(--radius)); transition: clip-path .32s cubic-bezier(.2, .85, .25, 1), visibility 0s; }
 .ap-sep { height: 1px; margin: 8px 4px; background: var(--line); }
+/* the seasonal switches sit on a thin layer of frost; it melts away with the Christmas theme */
+.ap-season { position: relative; isolation: isolate; }
+.ap-season::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 12px;
+  background: light-dark(#5f7f9c, #d6e7f5); opacity: 0;
+  -webkit-mask: url("../img/frost.webp") center / cover no-repeat; mask: url("../img/frost.webp") center / cover no-repeat;
+  transition: opacity .4s cubic-bezier(.4, 0, .9, .6);
+}
+:root[data-season] .ap-season::before { opacity: .38; transition: opacity .6s cubic-bezier(.2, .85, .25, 1); }
+:root[data-season][data-theme="light"] .ap-season::before { opacity: .3; }
 .ap-switch { display: flex; align-items: center; gap: 8px; padding: 10px; color: var(--text); font-size: 14.5px; font-weight: 500; }
-.ap-switch[hidden], .ap-sep[hidden] { display: none; }
+.ap-switch[hidden], .ap-sep[hidden], .ap-season[hidden] { display: none; }
 .ap-switch > svg { flex: none; margin-right: 2px; color: var(--muted); }
 .ap-toggle { position: relative; display: flex; margin-left: auto; cursor: pointer; }
 .ap-toggle:hover i { background: var(--line-strong); }
