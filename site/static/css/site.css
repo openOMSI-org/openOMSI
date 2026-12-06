@@ -620,12 +620,35 @@ html[data-os="android"] .dl-cell[data-os="android"] .dl-main:hover { background:
 .srv-join { justify-content: center; min-height: 38px; padding: 0 16px; background: var(--surface-2); font-size: 14px; }
 .srv:hover .srv-join, .srv-join:hover { background: var(--surface-3); }
 .srv-note { margin: 8px 4px 24px; }
+.flag { flex: none; width: 21px; height: 14px; clip-path: inset(0 round 3px); }
+.srv-meta .flag { width: 18px; height: 12px; clip-path: inset(0 round 2px); }
+/* the language filter: one pill per language, the chosen one filled */
+.srv-langs { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 8px; }
+.srv-lang {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 15px; border: 0; border-radius: 999px;
+  background: var(--surface); color: var(--text-2); font: 500 14px/1 var(--font); white-space: nowrap; cursor: pointer;
+  transition: background-color .2s cubic-bezier(.2, .85, .25, 1), color .2s cubic-bezier(.2, .85, .25, 1);
+}
+.srv-lang:hover { background: var(--surface-2); color: var(--text); }
+.srv-lang.on, .srv-lang.on:hover { background: var(--accent); color: var(--accent-text); }
+/* how a server gets on the list */
+.srv-add { margin-top: 56px; }
+.srv-steps { display: grid; gap: 26px; margin: 0 0 32px; padding: 0; list-style: none; counter-reset: step; }
+.srv-steps li { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 16px; counter-increment: step; }
+.srv-steps li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); font-size: 15px; font-weight: 600; }
+.srv-steps b { display: block; padding-top: 6px; font-size: 16.5px; font-weight: 600; line-height: 1.4; }
+.srv-steps span { display: block; max-width: 640px; margin-top: 4px; color: var(--text-2); font-size: 15px; line-height: 1.55; }
 @media (max-width: 900px) { .srv-head { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .srv { grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 18px; }
   .srv-ico { align-self: start; width: 40px; height: 40px; border-radius: 10px; font-size: 17px; }
   .srv-side { grid-column: 1 / -1; justify-items: start; }
+  /* the pills scroll sideways instead of stacking up in rows */
+  .srv-langs { flex: 0 0 calc(100% + 48px); flex-wrap: nowrap; margin: -4px -24px; padding: 4px 24px; overflow-x: auto; scrollbar-width: none; }
+  .srv-langs::-webkit-scrollbar { display: none; }
+  .srv-add { margin-top: 40px; }
 }
+@media (max-width: 640px) { .srv-langs { flex-basis: calc(100% + 32px); margin: -4px -16px; padding: 4px 16px; } }
 
 /* ---- search ------------------------------------------------------------------------------- */
 .search { width: min(700px, calc(100vw - 24px)); max-height: min(580px, 80vh); margin: 12vh auto auto; padding: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 24px; }
