@@ -85,6 +85,12 @@ pub(crate) struct Args {
     /// LAN play: host a session on this UDP port (27015 when the value is 0).
     #[arg(long)]
     pub(crate) lan_host: Option<u16>,
+    /// Do not share the hosted map and its dependencies with joining players.
+    #[arg(long)]
+    pub(crate) no_share_maps: bool,
+    /// Do not exchange vehicle content in a player-hosted session.
+    #[arg(long)]
+    pub(crate) no_share_buses: bool,
     /// LAN play: join the host at ip[:port], or `auto` to find one on the local network.
     #[arg(long)]
     pub(crate) lan_join: Option<String>,

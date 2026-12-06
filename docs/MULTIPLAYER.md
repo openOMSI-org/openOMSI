@@ -228,6 +228,10 @@ To see how much space multiplayer downloads take, or to clear them, open **Troub
 
 A server can suggest plugins of the openOMSI plugin catalog. When you select it in the launcher, the launcher shows those you do not have, as the catalog describes them, and you may install them or go on without. They come from the catalog, never from the server, and run in the sandbox; a server can never give a plugin full access to your computer. See [Suggested plugins](SERVER.md#suggested-plugins).
 
+### Hosted content sharing
+
+When inviting friends, the launcher offers separate **Share maps** and **Share buses** switches. Both are on by default. Turn off map sharing to require players to install the map and its dependencies locally. Turn off bus sharing to stop exchanging player vehicles and to exclude vehicle files from the shared map manifest; players must install the vehicles (including map AI vehicles) locally. These settings apply to the next hosted session, not to dedicated servers. The equivalent command-line switches are `--no-share-maps` and `--no-share-buses`.
+
 ### Other players' buses
 
 A server with `accept_uploads = 1` (the default) takes the bus of a player who joins with one it lacks, and passes it on to everybody.

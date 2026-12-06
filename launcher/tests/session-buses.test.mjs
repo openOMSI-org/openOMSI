@@ -39,3 +39,16 @@ test('duty omits session_buses when lan_mode is off or join or empty', async () 
   };
   assert.equal((await duty()).session_buses, null);
 });
+
+test('host sharing choices are independent and only affect hosting', async () => {
+  for (const maps of [false, true]) for (const buses of [false, true]) {
+    S.choice = { ...CHOICE_DEFAULTS, lan_mode: 'host', no_share_maps: maps, no_share_buses: buses };
+    const d = await duty();
+    assert.equal(d.no_share_maps, maps);
+    assert.equal(d.no_share_buses, buses);
+    S.choice = { ...S.choice, lan_mode: 'off' };
+    const solo = await duty();
+    assert.equal(solo.no_share_maps, false);
+    assert.equal(solo.no_share_buses, false);
+  }
+});

@@ -54,6 +54,16 @@ export function DriveMode() {
         placeholder=${t('every bus')} title=${t('The buses your players may drive, separated by ; : their folders such as MAN_SD200, or a bus file such as Vehicles/MAN_SD200/MAN_SD77.bus. A player who drives another bus is sent away and told the list. Empty: every bus.')}
         onInput=${(e) => choose({ session_buses: e.currentTarget.value })} />
     </div>`}
+    ${mode === 'host' && html`<div class="row wrap">
+      <label title=${t('Players must install the map themselves when sharing is disabled.')}>
+        <input type="checkbox" checked=${!s.choice.no_share_maps}
+          onChange=${(e) => choose({ no_share_maps: !e.currentTarget.checked })} /> ${t('Share maps')}
+      </label>
+      <label title=${t('Players must install vehicles themselves when sharing is disabled.')}>
+        <input type="checkbox" checked=${!s.choice.no_share_buses}
+          onChange=${(e) => choose({ no_share_buses: !e.currentTarget.checked })} /> ${t('Share buses')}
+      </label>
+    </div>`}
     ${(mode === 'host' || session) && html`<${Notice} icon="users">${t("As the host, your game receives your players' driver names, network addresses, chat and voice. You are responsible for what you keep of it, such as logs and bans.")}</${Notice}>`}
     ${mode !== 'join' && session?.code && html`<div class="drive-session">
       <div class="drive-session-info"><span class="small">${t('Running hosted session')}</span>

@@ -64,3 +64,24 @@ fn a_hosted_session_passes_its_buses_to_the_game() {
     let args = duty_args_for_root(&joining, Path::new("test-omsi")).unwrap();
     assert!(!args.iter().any(|a| a == "--session-buses"));
 }
+
+#[test]
+fn host_content_sharing_switches_are_independent() {
+    for (maps, buses) in [(false, false), (true, false), (false, true), (true, true)] {
+        let host = Duty {
+            map: "maps/x/global.cfg".into(),
+            bus: "Vehicles/x.bus".into(),
+            time: "09:00".into(),
+            lan: Some("host".into()),
+            no_share_maps: maps,
+            no_share_buses: buses,
+            ..Default::default()
+        };
+        let args = duty_args_for_root(&host, Path::new("test-omsi")).unwrap();
+        assert_eq!(args.iter().any(|a| a == "--no-share-maps"), maps);
+        assert_eq!(args.iter().any(|a| a == "--no-share-buses"), buses);
+        let solo = Duty { lan: Some("off".into()), ..host };
+        let args = duty_args_for_root(&solo, Path::new("test-omsi")).unwrap();
+        assert!(!args.iter().any(|a| a == "--no-share-maps" || a == "--no-share-buses"));
+    }
+}

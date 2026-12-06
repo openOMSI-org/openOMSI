@@ -274,18 +274,24 @@ pub struct ModSource {
     pub map: String,
     pub bus: Option<String>,
     pub weather: Option<String>,
+    pub no_share_maps: bool,
+    pub no_share_buses: bool,
 }
 
 /// The files the host's session uses that are not stock content, with where each is read
 /// from (a folder or a mounted archive).
 fn collect(args: &ModSource) -> (Manifest, Vec<PathBuf>) {
     let t0 = Instant::now();
-    let (list, _) = session_files(
+    let (mut list, _) = session_files(
         &args.map,
-        args.bus.as_deref(),
+        args.bus.as_deref().filter(|_| !args.no_share_buses),
         args.weather.as_deref(),
         Some(&args.root),
     );
+    // Map sharing must not include vehicle files when bus sharing is disabled.
+    if args.no_share_buses {
+        list.retain(|(path, _)| !path.replace('\\', "/").to_ascii_lowercase().starts_with("vehicles/"));
+    }
     // (streamed by two private workers, with hashes remembered by size and time: thousands of
     // files - put on a server through a slow shared folder - is read once, not at each start)
     let entries = upload::hashed(&list);
@@ -304,7 +310,11 @@ fn collect(args: &ModSource) -> (Manifest, Vec<PathBuf>) {
     (
         Manifest {
             map: args.map.replace('\\', "/"),
-            bus: args.bus.clone().unwrap_or_default().replace('\\', "/"),
+            bus: if args.no_share_buses {
+                String::new()
+            } else {
+                args.bus.clone().unwrap_or_default().replace('\\', "/")
+            },
             entries,
         },
         sources,
@@ -673,6 +683,7 @@ fn handle(
     stopped: &std::sync::atomic::AtomicBool,
     fleet_cache: &server_fleet::Cache,
     root: &Path,
+    no_share_buses: bool,
 ) -> std::io::Result<()> {
     let session = key.session();
     stream.set_read_timeout(Some(Duration::from_secs(120)))?;
@@ -739,6 +750,9 @@ fn handle(
                 let body = serde_json::to_vec(&active.0).unwrap_or_default();
                 writeln!(out, "OK {}", body.len())?;
                 out.write_all(&body)?;
+            }
+            ["LISTBUS", ..] | ["FLEETINFO", ..] | ["HOF", ..] if no_share_buses => {
+                writeln!(out, "ERR {}", failure::says::NO_SUCH_BUS)?;
             }
             ["LISTBUS", bus_hex, paint_hex] => {
                 let Some((bus, paint)) =
@@ -840,6 +854,14 @@ fn handle(
             // a player's bus for the session, and the others' by their content (`upload`,
             // `vehicles`): read and checked once (`upload::requests`), then answered
             words => match upload::Request::parse(words) {
+                Some(Ok(upload::Request::Manifest(_))) if no_share_buses => {
+                    writeln!(out, "ERR {}", failure::says::NO_SUCH_BUS)?;
+                }
+                Some(Ok(upload::Request::Blob(_) | upload::Request::Piece { .. }))
+                    if no_share_buses =>
+                {
+                    writeln!(out, "ERR {}", failure::says::NO_SUCH_FILE)?;
+                }
                 Some(Ok(request)) => buses.serve(request, &mut input, &mut out)?,
                 Some(Err(upload::Rejected::Answer(words))) => writeln!(out, "ERR {words}")?,
                 Some(Err(upload::Rejected::End(why))) => return Err(std::io::Error::other(why)),

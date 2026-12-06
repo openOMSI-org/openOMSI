@@ -112,7 +112,7 @@ pub(super) fn tick(
             &mine.paint,
             crate::mods::upload::own_files(&args.root, player),
         );
-    } else if !args.server {
+    } else if !args.server && !args.no_share_buses {
         crate::mods::upload::keep_own(
             &args.root,
             &mine.bus,

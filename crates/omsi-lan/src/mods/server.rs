@@ -62,11 +62,13 @@ fn serve_with_accept(
     // Fleet manifests are immutable for this session and shared by all request handlers.
     let fleet_cache: Arc<server_fleet::Cache> = Arc::new(Mutex::new(HashMap::new()));
     let fleet_root = args.root.clone();
+    let no_share_buses = args.no_share_buses;
+    let share_maps = !args.no_share_maps && SHARE_MAPS.load(Ordering::Relaxed);
     upload::open();
     {
         let (ready, state, args) = (ready.clone(), state.clone(), args.clone());
         std::thread::Builder::new().name("lan-mods-list".into()).spawn(move || {
-            let manifest = if SHARE_MAPS.load(Ordering::Relaxed) {
+            let manifest = if share_maps {
                 collect(&args)
             } else {
                 log::info!("LAN mods: the map is not passed on (share_maps = 0): players need {} installed", args.map);
@@ -137,7 +139,7 @@ fn serve_with_accept(
                     .name("lan-mods-conn".into())
                     .spawn(move || {
                         if let Err(e) =
-                            handle(stream, &key, &ready, &state.stopped, &fleet_cache, &root)
+                            handle(stream, &key, &ready, &state.stopped, &fleet_cache, &root, no_share_buses)
                         {
                             log::info!("LAN mods: connection from {peer} ended: {e}");
                         }

@@ -255,6 +255,8 @@ fn mod_source(args: &LanConfig) -> crate::mods::ModSource {
         map: args.map.clone(),
         bus: args.bus.clone(),
         weather: args.weather.clone(),
+        no_share_maps: !args.server && args.no_share_maps,
+        no_share_buses: !args.server && args.no_share_buses,
     }
 }
 
@@ -265,7 +267,9 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
             // does, and keeps its own for them: `mods::upload::keep_own`; a server takes them
             // as its server.cfg says)
             if !args.server {
-                crate::mods::upload::accept(crate::mods::upload::a_hosting_game_takes_uploads());
+                crate::mods::upload::accept(
+                    !args.no_share_buses && crate::mods::upload::a_hosting_game_takes_uploads(),
+                );
             }
             if let (Some(listener), Some(key)) = (lan.take_mods_listener(), lan.host_key()) {
                 return crate::mods::serve(listener, key, &mod_source(args));

@@ -227,6 +227,8 @@ pub struct Choice {
     pub lan_ws_fallback: Option<String>,
     #[serde(default)]
     pub session_buses: String,
+    pub no_share_maps: bool,
+    pub no_share_buses: bool,
     /// 2: `entry` may be -1 (automatic); older files had a fixed entry point there.
     pub version: u32,
 }
@@ -263,6 +265,8 @@ impl Default for Choice {
             lan_addr: String::new(),
             lan_ws_fallback: None,
             session_buses: String::new(),
+            no_share_maps: false,
+            no_share_buses: false,
             version: 2,
         }
     }
@@ -942,6 +946,8 @@ impl State {
             session_buses: Some(c.session_buses.clone())
                 .filter(|b| c.lan_mode == "host" && !b.trim().is_empty())
                 .map(|b| b.trim().to_string()),
+            no_share_maps: c.lan_mode == "host" && c.no_share_maps,
+            no_share_buses: c.lan_mode == "host" && c.no_share_buses,
             lan_name: None,
             season: Some(c.season.clone()).filter(|s| s != "auto").map(|s| {
                 super::season::launcher_choice(&s, &c.phase)
