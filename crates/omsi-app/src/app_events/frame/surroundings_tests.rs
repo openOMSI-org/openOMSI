@@ -123,3 +123,30 @@ fn snow_stops_new_dust_even_while_the_spray_pass_runs() {
     assert_eq!(spray_work(true, false, 0.0, false, dusty), Some(true), "dry dirt");
     assert_eq!(spray_work(false, false, 0.3, false, dusty), Some(false), "dust off");
 }
+
+/// The offscreen run starts dust off a completely dry dirt road (no wetness, no sprites
+/// yet), stops new dust in a snow transition like the window, and a dedicated server never
+/// runs the pass nor asks for the tyres' surfaces (#1620).
+#[test]
+fn offscreen_spray_follows_the_window_dust_policy() {
+    let dusty = || true;
+    let work = |server, snowy, wetness, active| {
+        offscreen_spray_work(server, true, snowy, wetness, active, dusty)
+    };
+    assert_eq!(work(false, false, 0.0, false), Some(true), "dry start");
+    assert_eq!(
+        offscreen_spray_work(false, true, false, 0.0, false, || false),
+        None,
+        "dry paved road"
+    );
+    assert_eq!(work(false, true, 0.3, false), Some(false), "snow, wet");
+    assert_eq!(work(false, true, 0.0, true), Some(false), "snow, fading");
+    assert_eq!(work(false, true, 0.0, false), None, "snow, nothing to do");
+    let asked = std::cell::Cell::new(false);
+    let on_server = offscreen_spray_work(true, true, false, 0.3, true, || {
+        asked.set(true);
+        true
+    });
+    assert_eq!(on_server, None, "server");
+    assert!(!asked.get(), "a server never looks under the tyres");
+}

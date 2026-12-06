@@ -381,8 +381,7 @@ pub struct Settings {
     /// `medium` (the glass 15 times a second, the player's spray only, half the streaks) or
     /// `low` (OMSI 2's own texture rain on the glass, no spray, a quarter of the streaks).
     pub rain_quality: String,
-    /// Dry tyre dust on dirt, grass and gravel: off by default, as in OMSI 2 (needs a
-    /// spray quality above Low).
+    /// Dry tyre dust on dirt, grass and gravel: off by default as in OMSI 2 (spray above Low).
     pub tyre_dust: bool,
     /// Vehicle [smoke] sprites: all (default), player, or off; scenery remains untouched.
     pub vehicle_smoke: String,
@@ -1332,8 +1331,7 @@ impl Settings {
         text.push_str(&format!("street_light={}\n", self.street_light));
         text.push_str(&format!("rt_gi={}\n", self.rt_gi as u8));
         text.push_str(&format!("ray_tracing={}\nlight_shadows={}\ncloud_shadows={}\nlight_glow={}\nvolumetric_fog={}\n", self.ray_tracing_on as u8, self.light_shadows, self.cloud_shadows as u8, self.light_glow as u8, self.volumetric_fog as u8));
-        text.push_str(&format!("rain_quality={}\n", self.rain_quality));
-        text.push_str(&format!("tyre_dust={}\n", self.tyre_dust as u8));
+        text.push_str(&format!("rain_quality={}\ntyre_dust={}\n", self.rain_quality, self.tyre_dust as u8));
         text.push_str(&format!("puddles={}\n", self.puddles));
         text.push_str(&format!("gpu_texture_compression={}\n", self.gpu_texture_compression as u8));
         text.push_str(&format!("passenger_animation={}\n", self.passenger_animation));

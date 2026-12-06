@@ -105,7 +105,7 @@ fn any_dusty_tyre_in<'a>(
             && (traffic.into_iter().any(|v| under(v)) || remotes.into_iter().any(|v| under(v))))
 }
 
-fn any_dusty_tyre(
+pub(crate) fn any_dusty_tyre(
     world: &omsi_scene::World,
     player: Option<&Player>,
     traffic: Option<&traffic::Traffic>,
@@ -144,6 +144,22 @@ fn spray_work(
     let dust = tyre_dust && !snowy;
     let dry_dirt = dust && wetness < 0.15 && dusty();
     spray_due(wetness, dry_dirt, active).then_some(dust)
+}
+
+/// `spray_work` for the offscreen run's spray pass, with the window's dry-dirt and snow policy:
+/// a dry dirt road starts dust there too, snow stops new dust. A dedicated server never runs
+/// the pass (its 64x36 picture is never looked at) and never asks for the tyres' surfaces.
+pub(crate) fn offscreen_spray_work(
+    server: bool,
+    tyre_dust: bool,
+    snowy: bool,
+    wetness: f32,
+    active: bool,
+    dusty: impl FnOnce() -> bool,
+) -> Option<bool> {
+    (!server)
+        .then(|| spray_work(tyre_dust, snowy, wetness, active, dusty))
+        .flatten()
 }
 
 /// The tyres' spray, and with `tyre_dust` on their dust off a dry dirt road (#1620), into

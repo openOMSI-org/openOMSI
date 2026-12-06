@@ -7,6 +7,7 @@
 use super::*;
 use crate::view_sync::people::PeopleView;
 use crate::view_sync::traffic::TrafficView;
+pub(crate) use super::surroundings::{any_dusty_tyre, offscreen_spray_work};
 use omsi_sim::people::model::SaleEvent;
 
 /// The vehicles the AI traffic must see besides its own: the other LAN players' buses, the

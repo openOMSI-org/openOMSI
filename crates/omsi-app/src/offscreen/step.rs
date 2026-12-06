@@ -1257,17 +1257,31 @@ impl Offscreen<'_> {
         // for its detail: the followed car's, else the player's bus): the puddles and the wet
         // asphalt the renderer draws (none under snow, OMSI_WETNESS as the picture takes it).
         // A dedicated server's picture (a 64x36 offscreen one) is never looked at: no spray
-        // to throw for every AI car in the rain
+        // to throw for every AI car in the rain. Dry dirt and snow as in the window (#1620)
         let spray_wet = puddles::road_wetness(*wetness, weather.snow);
         let snowing = weather.snow || weather.snow_on_road || precip_of(weather).0 == 2;
         omsi_sim::particles::set_road_water(
             (!snowing).then(|| puddles::road_water_hook(world, spray_wet)),
         );
         let server = crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed);
-        if !server
-            && (spray_wet > 0.0 || !spray.is_empty())
-            && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()
-        {
+        let rain_quality = world.settings.rain_quality();
+        let work = steps::offscreen_spray_work(
+            server,
+            settings.tyre_dust,
+            snowing,
+            spray_wet,
+            !spray.is_empty(),
+            || {
+                steps::any_dusty_tyre(
+                    world,
+                    player.as_ref(),
+                    traffic.as_ref(),
+                    remotes_off,
+                    rain_quality,
+                )
+            },
+        );
+        if let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) {
             let eye = traffic
                 .as_ref()
                 .and_then(|t| follow_id(args, Some(t)).and_then(|id| follow_camera(Some(t), id)))
@@ -1287,8 +1301,8 @@ impl Offscreen<'_> {
                 steps::spray_wind(weather),
                 world,
                 spray_wet,
-                world.settings.rain_quality(),
-                settings.tyre_dust,
+                rain_quality,
+                dust,
             );
         }
         *wetness = crate::weather_setup::road_wetness(precip_of(weather).1, dt as f64, *wetness);
