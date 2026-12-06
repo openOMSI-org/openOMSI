@@ -1666,7 +1666,7 @@ impl App {
             for scan in held {
                 p.key(scan, 0, false);
             }
-            p.axes.release_all();
+            p.release_engine_keys();
             for fired in self
                 .input
                 .door_key_triggers

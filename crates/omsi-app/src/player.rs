@@ -6,6 +6,7 @@ use omsi_input::auto_shift::GateMemory;
 mod cameras;
 pub(crate) mod cruise;
 mod doors;
+mod engine_key;
 mod gears;
 mod high_beam;
 mod ibis;
@@ -239,6 +240,8 @@ pub(crate) struct Player {
     pub(crate) held_keys: hashbrown::HashMap<i32, Vec<String>>,
     /// The held ones of them that are told every frame (see [`HeldRepeat`]).
     pub(crate) held_repeat: HeldRepeat,
+    /// The held pedal and wheel keys told every frame (see [`engine_key::EngineRepeat`]).
+    pub(crate) engine_repeat: engine_key::EngineRepeat,
     /// Where the driver's head is thrown by the bus's accelerations (vehicle frame, m):
     /// OMSI's `[driverview_moving]`.
     pub(crate) head: Vec3,
@@ -973,6 +976,9 @@ impl Player {
 
     /// Handle a key: engine actions change the axes, everything else fires script triggers.
     pub(crate) fn key(&mut self, scan: i32, modifiers: i32, pressed: bool) {
+        // (the held keyboard.cfg entries among them: a pedal or wheel one is told every
+        // frame by `engine_key`, the others by `held_repeat`)
+        let mut held = Vec::new();
         let names: Vec<String> = if pressed {
             let n: Vec<String> = self
                 .bindings
@@ -981,7 +987,7 @@ impl Player {
                 .map(|b| b.action.clone())
                 .collect();
             self.held_keys.insert(scan, n.clone());
-            let repeat = self
+            let repeat: Vec<String> = self
                 .bindings
                 .iter()
                 .filter(|b| {
@@ -991,7 +997,11 @@ impl Player {
                 })
                 .map(|b| b.action.clone())
                 .collect();
-            self.held_repeat.press(scan, repeat);
+            let (engine, other) = repeat
+                .into_iter()
+                .partition(|n| omsi_sim::engine_action(n).is_some());
+            held = engine;
+            self.held_repeat.press(scan, other);
             n
         } else {
             self.held_repeat.release(scan);
@@ -1008,28 +1018,12 @@ impl Player {
         self.from_keyboard = true;
         for name in names {
             if let Some(a) = omsi_sim::engine_action(&name) {
-                self.engine_key(a, pressed);
+                self.engine_key_held(a, pressed, held.contains(&name));
             } else {
                 self.action(&name, pressed);
             }
         }
         self.from_keyboard = false;
-    }
-
-    /// A throttle, brake, clutch or steering key: it works the pedal or the wheel, and the
-    /// script's trigger of the same name runs too, as in Omsi.exe - a tram's controller
-    /// notched by the throttle and `steering_neutral` keys (Rathgeber M5.65, #4616).
-    pub(crate) fn engine_key(&mut self, a: omsi_sim::EngineAction, pressed: bool) {
-        // (a driving key let go that was never down here - pressed under Shift as another
-        // key - has no `_off` to give)
-        let was_down = self.axes.held(a);
-        self.axes.set(a, pressed);
-        let name = a.name();
-        if pressed {
-            self.vehicle.trigger(name);
-        } else if was_down {
-            self.vehicle.trigger(&format!("{name}_off"));
-        }
     }
 
     /// Start the whole bus by itself (Shift+U): everything a driver does to put it into
@@ -1355,6 +1349,7 @@ impl Player {
                 self.vehicle.trigger(&name);
             }
         }
+        self.repeat_engine_keys();
         self.axes.speed_kmh = self.vehicle.physics.velocity_kmh();
         self.axes.lock_curvature = self.vehicle.ty.def.inv_min_turn_radius;
         self.axes.update(dt);

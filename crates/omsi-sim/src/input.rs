@@ -18,6 +18,16 @@ pub enum EngineAction {
 }
 
 impl EngineAction {
+    pub const ALL: [EngineAction; 7] = [
+        EngineAction::Throttle,
+        EngineAction::ThrottleAmplify,
+        EngineAction::Brake,
+        EngineAction::Clutch,
+        EngineAction::SteeringLeft,
+        EngineAction::SteeringRight,
+        EngineAction::SteeringNeutral,
+    ];
+
     /// The action's name in `Inputs/keyboard.cfg`, which is also the script trigger it fires.
     pub fn name(self) -> &'static str {
         match self {
