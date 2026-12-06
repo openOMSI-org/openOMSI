@@ -116,8 +116,15 @@ def main():
                 compilers.append(("fxc", None))
             for compiler, dxc in compilers:
                 env.pop("DX12_AB_DXC", None)
+                env.pop("OMSI_TEST_REUSE_RICH_SCENE_VARIANTS", None)
                 if dxc:
                     env["DX12_AB_DXC"] = dxc
+                else:
+                    # WARP's legacy compiler takes minutes for each member of the
+                    # specialization matrix. Companion native FXC probes compile the rich,
+                    # plain and no-dirt sources separately; this full-renderer gate can
+                    # therefore share the rich pipelines and remain a pixel/readback test.
+                    env["OMSI_TEST_REUSE_RICH_SCENE_VARIANTS"] = "1"
                 env["DX12_AB_IMAGES"] = str(root / "images" / compiler)
                 print(f"Pixel test: {name}, {compiler}", flush=True)
                 log_dir = root / "images" / compiler

@@ -62,8 +62,15 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
 
 /// GL compiles one pipeline at a time (ANGLE on WARP took 14 min instead of 2): the plain
 /// variants would nearly triple its startup, so there every slot takes the full shader.
+/// The DX12 A/B can request the same sharing for its FXC/WARP pixel readback. The isolated
+/// native FXC tests still compile the rich, plain and no-dirt sources independently; avoiding
+/// their Cartesian product here keeps the renderer gate about pixels rather than WARP speed.
 fn plain_variants() -> bool {
-    !gl_backend()
+    #[cfg(test)]
+    let reuse_rich = std::env::var_os("OMSI_TEST_REUSE_RICH_SCENE_VARIANTS").is_some();
+    #[cfg(not(test))]
+    let reuse_rich = false;
+    !gl_backend() && !reuse_rich
 }
 
 /// Whether slot `i` of `scene`'s set is compiled with its own shader (else it shares its twin).
