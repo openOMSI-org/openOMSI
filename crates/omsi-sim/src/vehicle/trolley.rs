@@ -567,9 +567,17 @@ impl VehicleInstance {
             return;
         };
         g.ai_raise_retry -= dt;
+        // Retry at intervals while detached. The reach check keeps the poles down
+        // until there is wire close enough again.
         if g.ai_raise_retry <= 0.0 && g.auto_raise_for <= 0.0 {
             g.ai_raise_retry = 0.5;
-            self.trolley_put_on(true);
+            if g.rig
+                .poles
+                .iter()
+                .any(|p| p.mode != omsi_trolley::PoleMode::OnWire)
+            {
+                self.trolley_put_on(true);
+            }
         }
         self.step_trolley_gear(dt, true);
     }
