@@ -390,9 +390,8 @@ impl Renderer {
         // only if a pass actually needs them, once even with parallel planning.
         let depth_bands = std::sync::OnceLock::new();
         let bands = || depth_bands.get_or_init(|| order::DepthBands::new(scene, visible));
-        let prepass_job = || {
-            prepass_items(pool, scene, visible, deferred, f.prepass_reach, bands())
-        };
+        let reach = f.prepass_reach;
+        let prepass_job = || prepass_items(pool, scene, visible, deferred, reach, bands());
         // The main pass follows the authored world phases. Each phase keeps its
         // opaque/cutout draws followed by its blended draws, far to near. Transparent
         // ground layers never write depth while composing: an alpha-zero junction
@@ -1047,7 +1046,7 @@ fn same_resources(scene: &Scene, batches: &[Batch], kept: &[BatchResources]) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::sort_blended_draws;
+    use super::{prepass_items, sort_blended_draws};
     use crate::{AlphaMode, MeshData, RenderOptions, Renderer};
     use glam::{DVec3, Mat4, Vec3};
 
@@ -1242,15 +1241,14 @@ mod tests {
             renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![body]);
         let visible = [(first, 1.0, false), (later, 1.0, false)];
         let bands = super::order::DepthBands::new(&scene, &visible);
-        let (_, _, _, _, masked) =
-            super::prepass_items(None, &scene, &visible, false, 1e9, &bands);
+        let (_, _, _, _, masked) = prepass_items(None, &scene, &visible, false, 1e9, &bands);
         assert!(masked.is_none());
         for i in [first, later] {
             renderer.set_ordered(&mut scene, i, true);
         }
         let bands = super::order::DepthBands::new(&scene, &visible);
-        let (_, all, prefill, _, masked) =
-            super::prepass_items(None, &scene, &visible, false, 1e9, &bands);
+        let plan = prepass_items(None, &scene, &visible, false, 1e9, &bands);
+        let (_, all, prefill, _, masked) = plan;
         let (panes, cut) = masked.expect("masked prefill");
         assert_eq!(
             (all.len(), prefill.map(|p| p.len()), panes.len(), cut.len()),
@@ -1318,8 +1316,8 @@ mod tests {
         );
         let bands = super::order::DepthBands::new(&scene, &visible);
         assert!(
-            super::prepass_items(None, &scene, &visible, true, 1e9, &bands)
-                == super::prepass_items(Some(&pool), &scene, &visible, true, 1e9, &bands)
+            prepass_items(None, &scene, &visible, true, 1e9, &bands)
+                == prepass_items(Some(&pool), &scene, &visible, true, 1e9, &bands)
         );
     }
 }
