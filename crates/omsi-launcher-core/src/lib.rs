@@ -3613,6 +3613,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["launcher_rest"] = json!(true);
     // the window's size in pixels, "auto" to fit the screen (#904)
     v["resolution"] = json!("auto");
+    // macOS: the picture's own size in fullscreen, scaled up to the display
+    v["fullscreen_resolution"] = json!("auto");
     // the game's information bar along the top, as the last session left it (#1164)
     v["info_bar"] = json!(false);
     v["perf_overlay"] = json!("off");
@@ -4172,6 +4174,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             }
             "voice_enabled" | "voice_talker_list" | "voice_all_off" => v[&k] = json!(b(val)),
             "resolution" | "window_size" => v["resolution"] = json!(resolution_text(val)),
+            "fullscreen_resolution" => v["fullscreen_resolution"] = json!(resolution_text(val)),
             "graphics_api" => {
                 v[&k] = json!(match val.to_ascii_lowercase().as_str() {
                     "vulkan" => "vulkan",
@@ -4836,6 +4839,14 @@ fn weather_effects_text(v: &Value) -> String {
     )
 }
 
+/// One `key=WxH` line of `settings.cfg`, `auto` when unset.
+fn resolution_setting_line(v: &Value, key: &str) -> String {
+    format!(
+        "{key}={}\n",
+        resolution_text(v.get(key).and_then(|x| x.as_str()).unwrap_or("auto"))
+    )
+}
+
 /// The `settings.cfg` text for the page's values `v`; the lines of the `old` file that the
 /// page does not manage (keys of newer games, hand-written switches) are kept.
 /// The `pax_voices` setting as written: `all` unless it is `tickets` or `off`.
@@ -5239,14 +5250,8 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("touch_pedal_length", 1.0).clamp(0.8, 1.6),
         f("touch_pedal_deadzone", 0.15).clamp(0.0, 0.4)
     ));
-    text.push_str(&format!(
-        "resolution={}\n",
-        resolution_text(
-            v.get("resolution")
-                .and_then(|x| x.as_str())
-                .unwrap_or("auto")
-        )
-    ));
+    text.push_str(&resolution_setting_line(v, "resolution"));
+    text.push_str(&resolution_setting_line(v, "fullscreen_resolution"));
     text.push_str(&format!(
         "gpu_texture_compression={}\n",
         b("gpu_texture_compression", true)
