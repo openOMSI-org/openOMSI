@@ -21,7 +21,7 @@ async fn work<F: FnOnce() -> Answer + Send + 'static>(f: F) -> Answer {
 }
 
 pub fn handler() -> impl Fn(tauri::ipc::Invoke) -> bool + Send + Sync + 'static {
-    tauri::generate_handler![call, call_bytes, graphics_profile_import, graphics_profile_export, pick_folder, pick_file, pick_mod, pick_hofs, open_path, open_url, update_relaunch, selftest_done, fit_zoom, nvidia_dlss_status, nvidia_dlss_install]
+    tauri::generate_handler![call, call_bytes, graphics_profile_import, graphics_profile_export, pick_folder, pick_file, pick_mod, pick_hofs, open_path, open_url, update_relaunch, selftest_done, page_ready, page_error, fit_zoom, nvidia_dlss_status, nvidia_dlss_install]
 }
 
 /// Read-only DLSS runtime presence and NVIDIA RTX adapter status.
@@ -203,6 +203,23 @@ fn update_relaunch(app: AppHandle) -> Answer {
     std::process::Command::new(&program).current_dir(&place.dir).spawn().map_err(err)?;
     app.exit(0);
     Ok(json!(true))
+}
+
+/// The page drew its first frame (`ui/js/app.js`): the launcher's watch for a window that
+/// stays empty (`watch_first_frame`, #2713) is satisfied.
+#[tauri::command]
+fn page_ready() {
+    if !crate::PAGE_READY.swap(true, std::sync::atomic::Ordering::Relaxed) {
+        core::log_to_file("webview: the page drew its first frame");
+    }
+}
+
+/// An error in the page (`ui/js/page-guard.js`), into launcher.log: a script this web view
+/// cannot run leaves an empty window, and the log then says which (#2713).
+#[tauri::command]
+fn page_error(what: String) {
+    let what: String = what.chars().take(500).collect();
+    core::log_to_file(&format!("webview: page error: {what}"));
 }
 
 /// The page's self-check is over: its report on stdout, and the program ends (failed checks:
