@@ -1202,12 +1202,13 @@ impl App {
     /// A key pressed while a MileZero song request is being typed: true when it was taken.
     pub(crate) fn milezero_typing(&mut self, event: &winit::event::KeyEvent) -> bool {
         use winit::keyboard::{Key, NamedKey};
+        let driver = self.session.career.driver.as_ref().map(|d| d.name.clone());
         let mz = &mut self.sound.milezero;
         if event.state != ElementState::Pressed || mz.typing.is_none() {
             return false;
         }
         match &event.logical_key {
-            Key::Named(NamedKey::Enter) => mz.submit(),
+            Key::Named(NamedKey::Enter) => mz.submit(driver.as_deref()),
             Key::Named(NamedKey::Escape) => mz.typing = None,
             Key::Named(NamedKey::Backspace) => {
                 if let Some(t) = mz.typing.as_mut() {
