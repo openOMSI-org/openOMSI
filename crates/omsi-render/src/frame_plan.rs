@@ -567,6 +567,10 @@ pub(crate) struct ShadowRes {
     pub(crate) shadow_close_cache: std::cell::Cell<(Mat4, DVec3, Vec3)>,
     /// Shadow atlas matrices from the first OpenXR eye, reused by the second eye.
     pub(crate) xr_shadow_cache: std::cell::Cell<Option<(DVec3, Vec3, Mat4, Mat4, Mat4)>>,
+    /// The near cascade's moving casters were drawn into their layer (`MOVING_LAYER`) by the
+    /// window's last frame that drew the shadows: the shaders read that layer as well (the
+    /// camera uniform's `shadow.x` is 2), the mirrors and the second eye with the window's.
+    pub(crate) moving_drawn: std::cell::Cell<bool>,
     /// Depth-only pipeline that fills its viewport with the far depth: clears a lamp's tile
     /// when the others are kept from the frames before.
     pub(crate) shadow_clear_pipeline: wgpu::RenderPipeline,

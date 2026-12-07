@@ -1215,6 +1215,7 @@ fn shadow_resources(
         shadow_near_cache: std::cell::Cell::new((Mat4::IDENTITY, 0, DVec3::ZERO, Vec3::ZERO)),
         shadow_close_cache: std::cell::Cell::new((Mat4::IDENTITY, DVec3::ZERO, Vec3::ZERO)),
         xr_shadow_cache: std::cell::Cell::new(None),
+        moving_drawn: std::cell::Cell::new(false),
         shadow_clear_pipeline: shadows.clear_pipeline,
         lamp_tiles: Default::default(),
         cabin_motion: Default::default(),

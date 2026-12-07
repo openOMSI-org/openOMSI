@@ -322,6 +322,18 @@ impl Renderer {
             draw_shadows && redraw_far,
             draw_shadows,
         ];
+        // The near cascade's moving casters - the vehicles and the people - are gathered every
+        // frame into a layer of their own (`MOVING_LIST`, `MOVING_LAYER`), drawn with the near
+        // cascade's matrix of the frame (kept or new), and left out of the near map itself: kept
+        // every other frame, it drew a car 32-140 m away where it had been a frame before, and
+        // its shadow stepped against it (23 cm a step at 50 km/h and 60 frames). The houses and
+        // trees keep the near map's half rate; what moves is a few cheap meshes.
+        // (which ones is a lasting property of the instance - a vehicle's part, a mesh that is
+        // posed - not whether it moved this frame: one that passed from one map to the other
+        // as it stopped and started would be in neither, or in both, for a frame)
+        let moving_reach = draw_shadows;
+        // (the blocks the near box is tried for: every frame for the moving casters)
+        let reach = [moving_reach || active[0], active[1], active[2]];
         let boxes = [
             (SHADOW_RANGE, light_view_proj, 0.4f32),
             (SHADOW_RANGE_FAR, light_view_proj_far, 6.0),
@@ -384,13 +396,19 @@ impl Renderer {
                 // most frames only the close cascade (30 m round the camera) is drawn, and
                 // most of a city's instances lie outside it - looking up the materials of
                 // every one of them first was most of this planning's time.
+                let moving = inst.vehicle_part() || m.pose > 0;
                 let lamp_hit = caster
                     && !lamp_shadows.is_empty()
                     && !(m.bounds_radius > 0.0 && m.bounds_radius < 0.1)
                     && lamp_reach(c, r);
                 let mut hits = [false; 3];
                 for (cascade, &(range, lvp, min_radius)) in boxes.iter().enumerate() {
-                    if !active[cascade] {
+                    let on = if cascade == 0 && moving {
+                        moving_reach
+                    } else {
+                        active[cascade]
+                    };
+                    if !on {
                         continue;
                     }
                     if m.bounds_radius > 0.0 && m.bounds_radius < min_radius {
@@ -566,7 +584,12 @@ impl Renderer {
                         };
                         // (after the remap: a traced-opaque one is drawn as the opaque it is)
                         let (material, look) = depth_only_material(kind, mat_id, look);
-                        out[cascade].push(DrawItem {
+                        let list = if cascade == 0 && moving {
+                            MOVING_LIST
+                        } else {
+                            cascade
+                        };
+                        out[list].push(DrawItem {
                             pipe: kind,
                             mesh: inst.mesh as u32,
                             range: ri,
@@ -578,7 +601,7 @@ impl Renderer {
                 }
             }
         };
-        if active.iter().any(|a| *a) || !lamp_shadows.is_empty() || precip_box.is_some() {
+        if reach.iter().any(|a| *a) || !lamp_shadows.is_empty() || precip_box.is_some() {
             let n = scene.instances.len();
             let parts = instance_parts(self.encoding_pool.as_ref(), n);
             let chunk = n.div_ceil(parts).div_ceil(CULL_BLOCK) * CULL_BLOCK;
@@ -595,7 +618,7 @@ impl Renderer {
                         || boxes.iter().enumerate().any(|(k, &(range, lvp, _))| {
                             let lc = lvp.project_point3(c);
                             let rr = r / range;
-                            active[k] && lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
+                            reach[k] && lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
                         })
                 })
             };

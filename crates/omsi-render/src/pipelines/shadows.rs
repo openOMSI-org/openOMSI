@@ -7,7 +7,8 @@ use crate::*;
 pub(crate) struct Shadows {
     pub size: u32,
     /// The sun's shadow map array as the shaders read it (`t_shadow`): layer 0 the near
-    /// cascade, 1 the close one, `LAMP_LAYER` the lamps' tiles (when there are any).
+    /// cascade, 1 the close one, `MOVING_LAYER` the near cascade's moving casters,
+    /// `LAMP_LAYER` the lamps' tiles (when there are any).
     pub view: wgpu::TextureView,
     /// Its layers one by one, as the passes draw into them.
     pub layers: Vec<wgpu::TextureView>,

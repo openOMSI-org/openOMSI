@@ -93,7 +93,8 @@ fn pixel_ray(at: vec2<f32>) -> vec4<f32> {
 }
 
 // The sun's shadow maps (shader.wgsl's bindings and constants).
-// (layers: the near cascade, the close one, the lamps' tiles)
+// (layers: the near cascade, the close one, the near cascade's moving casters - read while
+// `camera.shadow.x` is 2 - and the lamps' tiles)
 @group(0) @binding(5) var t_shadow: texture_depth_2d_array;
 @group(0) @binding(6) var s_shadow: sampler_comparison;
 @group(0) @binding(7) var t_shadow_far: texture_depth_2d;
@@ -115,7 +116,12 @@ fn sun_reaches(x: vec3<f32>) -> f32 {
     let lp = camera.light_view_proj * vec4<f32>(x, 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
     if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) < 0.48 && lp.z >= 0.0 && lp.z <= 1.0) {
-        return textureSampleCompareLevel(t_shadow, s_shadow, uv, 0, lp.z - 0.15 / SHAFT_DEPTH_RANGE);
+        let zr = lp.z - 0.15 / SHAFT_DEPTH_RANGE;
+        var lit = textureSampleCompareLevel(t_shadow, s_shadow, uv, 0, zr);
+        if (camera.shadow.x > 1.5) {
+            lit = lit * textureSampleCompareLevel(t_shadow, s_shadow, uv, 2, zr);
+        }
+        return lit;
     }
     let fp2 = camera.light_view_proj_far * vec4<f32>(x, 1.0);
     let fuv = vec2<f32>(fp2.x * 0.5 + 0.5, 0.5 - fp2.y * 0.5);

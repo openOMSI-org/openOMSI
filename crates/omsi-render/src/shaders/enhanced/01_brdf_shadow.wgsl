@@ -260,7 +260,12 @@ fn sun_shadow_hard(world: vec3<f32>, n: vec3<f32>) -> f32 {
     let lp = camera.light_view_proj * vec4<f32>(world + shadow_push_near(n, ndl), 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
     if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) < 0.48 && lp.z >= 0.0 && lp.z <= 1.0) {
-        return textureSampleCompareLevel(t_shadow, s_shadow, uv, SHADOW_LAYER_NEAR, lp.z - SHADOW_BIAS_NEAR / SHADOW_DEPTH_RANGE);
+        let zr = lp.z - SHADOW_BIAS_NEAR / SHADOW_DEPTH_RANGE;
+        var lit = textureSampleCompareLevel(t_shadow, s_shadow, uv, SHADOW_LAYER_NEAR, zr);
+        if (shadow_moving_drawn()) {
+            lit = lit * textureSampleCompareLevel(t_shadow, s_shadow, uv, SHADOW_LAYER_MOVING, zr);
+        }
+        return lit;
     }
     return 1.0;
 }

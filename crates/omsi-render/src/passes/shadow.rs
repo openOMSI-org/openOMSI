@@ -204,9 +204,9 @@ pub(crate) fn lamp_tile_key(sums: &LampSigs, k: usize, view_proj: Mat4) -> u64 {
 }
 
 impl Renderer {
-    /// The near cascade (when it is redrawn), the close one (every frame) and the far cascade
-    /// (when it is redrawn), each into its own layer or texture: a pass clears and stores
-    /// only the map it draws, and a kept map is not touched at all.
+    /// The near cascade (when it is redrawn), its moving casters and the close one (every
+    /// frame) and the far cascade (when it is redrawn), each into its own layer or texture: a
+    /// pass clears and stores only the map it draws, and a kept map is not touched at all.
     pub(crate) fn encode_shadow_maps(
         &self,
         shadow_encoder: &mut wgpu::CommandEncoder,
@@ -224,6 +224,16 @@ impl Renderer {
         let mut maps: Vec<(&'static str, usize, usize, &wgpu::TextureView, f32)> = Vec::new();
         if sh.redraw_near {
             maps.push(("shadow near", 0, 0, &self.shadows.shadow_layers[0], sz));
+        }
+        // (the vehicles and the people of the near cascade, with its pipelines - its matrix and
+        // bias - every frame; none: the layer is left as it is and not read, `moving_drawn`)
+        if let Some(moving) = self
+            .shadows
+            .shadow_layers
+            .get(MOVING_LAYER as usize)
+            .filter(|_| !shadow_batches[MOVING_LIST].is_empty())
+        {
+            maps.push(("shadow near moving", MOVING_LIST, 0, moving, sz));
         }
         if let Some(close) = self.shadows.shadow_layers.get(1) {
             maps.push(("shadow close", 2, 4, close, csz));

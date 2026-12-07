@@ -297,9 +297,13 @@ pub(crate) struct LampAtlas {
     pub(crate) tiles: usize,
 }
 
+/// The layer of the sun's shadow map array that holds the moving casters of the near cascade
+/// (the vehicles and the people, drawn every frame with the near cascade's matrix while the
+/// rest of it is kept every other frame, see `shadow_plan`).
+pub(crate) const MOVING_LAYER: u32 = 2;
 /// The layer of the sun's shadow map array that holds the lamps' tiles (0 the near cascade,
-/// 1 the close one).
-pub(crate) const LAMP_LAYER: u32 = 2;
+/// 1 the close one, 2 the near cascade's moving casters).
+pub(crate) const LAMP_LAYER: u32 = 3;
 
 impl LampAtlas {
     /// The layout for shadow maps of `shadow_size` texels a side. The tiles are an eighth of
@@ -357,8 +361,8 @@ impl LampAtlas {
         self.tiles >= LAMP_SHADOWS
     }
 
-    /// The layers of the sun's shadow map array: the near and the close cascade, and the
-    /// lamps' tiles when there are any.
+    /// The layers of the sun's shadow map array: the near and the close cascade, the near
+    /// cascade's moving casters, and the lamps' tiles when there are any.
     pub(crate) fn layers(&self) -> u32 {
         if self.rows > 0 {
             LAMP_LAYER + 1

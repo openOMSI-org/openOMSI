@@ -34,6 +34,6 @@ fn beam_reaches(k: u32, x: vec3<f32>) -> f32 {
     let at = (vec2<f32>(f32(k % cols) * tile, f32(k / cols) * tile) + tx) / dims;
     // (a little more off the occluder than a surface takes: the air has no surface to
     // acne, and the lamp's own housing must not shade its beam)
-    // (layer 2: the lamps' tiles, scene shader's `SHADOW_LAYER_LAMPS`)
-    return textureSampleCompareLevel(t_shadow, s_shadow, at, 2, ndc.z - 0.0002);
+    // (layer 3: the lamps' tiles, scene shader's `SHADOW_LAYER_LAMPS`)
+    return textureSampleCompareLevel(t_shadow, s_shadow, at, 3, ndc.z - 0.0002);
 }
