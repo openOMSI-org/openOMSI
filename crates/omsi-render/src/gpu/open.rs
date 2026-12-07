@@ -220,6 +220,18 @@ impl Renderer {
             .max(256);
         device_selection::select_array_path(&adapter, &limits, &info);
         log::info!(
+            "GPU capabilities: type {:?}, driver {} ({}), subgroup {}..{}, shader-f16 {}, BC {}, ETC2 {}, ASTC {}",
+            info.device_type,
+            info.driver,
+            info.driver_info,
+            info.subgroup_min_size,
+            info.subgroup_max_size,
+            adapter.features().contains(wgpu::Features::SHADER_F16),
+            adapter.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+            adapter.features().contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2),
+            adapter.features().contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC),
+        );
+        log::info!(
             "opening graphics device: {} ({:?}, vendor {:#06x}, device {:#06x}), features {:?}, max buffer {} MB, max storage binding {} MB",
             info.name,
             info.backend,

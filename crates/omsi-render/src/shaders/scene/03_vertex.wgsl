@@ -129,7 +129,7 @@ fn sphere_map_uv(world: vec3<f32>, n: vec3<f32>, eye: vec3<f32>) -> vec2<f32> {
 // sun in its middle that the original, lighting only at the corners, never shows.
 fn vertex_specular(wp: vec3<f32>, n: vec3<f32>) -> array<vec3<f32>, 2> {
     var out = array<vec3<f32>, 2>(vec3<f32>(0.0), vec3<f32>(0.0));
-    if (material.specular.w <= 0.0 || material.params.y >= 0.5) {
+    if (material.specular.w <= 0.0 || material.params.y >= 0.5 || all(material.specular.rgb == vec3<f32>(0.0))) {
         return out;
     }
     let v = normalize(camera.cam_pos.xyz - wp);
