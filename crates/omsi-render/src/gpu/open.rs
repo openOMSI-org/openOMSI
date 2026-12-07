@@ -219,28 +219,8 @@ impl Renderer {
             .min(limits.max_texture_dimension_2d / 2)
             .max(256);
         device_selection::select_array_path(&adapter, &limits, &info);
-        log::info!(
-            "GPU capabilities: type {:?}, driver {} ({}), subgroup {}..{}, shader-f16 {}, BC {}, ETC2 {}, ASTC {}",
-            info.device_type,
-            info.driver,
-            info.driver_info,
-            info.subgroup_min_size,
-            info.subgroup_max_size,
-            adapter.features().contains(wgpu::Features::SHADER_F16),
-            adapter.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
-            adapter.features().contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2),
-            adapter.features().contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC),
-        );
-        log::info!(
-            "opening graphics device: {} ({:?}, vendor {:#06x}, device {:#06x}), features {:?}, max buffer {} MB, max storage binding {} MB",
-            info.name,
-            info.backend,
-            info.vendor,
-            info.device,
-            required_features,
-            limits.max_buffer_size / 1_000_000,
-            limits.max_storage_buffer_binding_size as u64 / 1_000_000
-        );
+        log_adapter_capabilities(&adapter, &info);
+        log_opening_device(&info, required_features, &limits);
         let desc = wgpu::DeviceDescriptor {
             label: Some("omsi"),
             required_features,
@@ -391,6 +371,39 @@ impl Renderer {
             name,
         })
     }
+}
+
+fn log_adapter_capabilities(adapter: &wgpu::Adapter, info: &wgpu::AdapterInfo) {
+    let features = adapter.features();
+    log::info!(
+        "GPU capabilities: type {:?}, driver {} ({}), subgroup {}..{}, shader-f16 {}, BC {}, ETC2 {}, ASTC {}",
+        info.device_type,
+        info.driver,
+        info.driver_info,
+        info.subgroup_min_size,
+        info.subgroup_max_size,
+        features.contains(wgpu::Features::SHADER_F16),
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2),
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC),
+    );
+}
+
+fn log_opening_device(
+    info: &wgpu::AdapterInfo,
+    required_features: wgpu::Features,
+    limits: &wgpu::Limits,
+) {
+    log::info!(
+        "opening graphics device: {} ({:?}, vendor {:#06x}, device {:#06x}), features {:?}, max buffer {} MB, max storage binding {} MB",
+        info.name,
+        info.backend,
+        info.vendor,
+        info.device,
+        required_features,
+        limits.max_buffer_size / 1_000_000,
+        limits.max_storage_buffer_binding_size as u64 / 1_000_000
+    );
 }
 
 fn log_device_options(
