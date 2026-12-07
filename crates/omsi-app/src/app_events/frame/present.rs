@@ -19,7 +19,11 @@ pub(super) fn lighting(
 ) -> omsi_render::Lighting {
     if let Some(w) = cx.weather.weather.as_ref() {
         // (on the game's clock: still while paused, faster with the time sped up)
-        let secs = if *cx.clock.paused { 0.0 } else { dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32 };
+        let secs = if *cx.clock.paused {
+            0.0
+        } else {
+            dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
+        };
         let (kind, rate) = precip_of(w);
         // the snow cover that thaws in these seconds (as the snow on the ground thaws, see
         // `omsi_scene::rain::snow_cover`) leaves its water on the road
@@ -30,7 +34,9 @@ pub(super) fn lighting(
         // (once every ten seconds of the game's time)
         static LOGGED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
         let tens = (cx.clock.clock.time / 10.0).floor() as i64;
-        if omsi_cfg::flags::OMSI_DEBUG_RAIN.is_set() && LOGGED.swap(tens, std::sync::atomic::Ordering::Relaxed) != tens {
+        if omsi_cfg::flags::OMSI_DEBUG_RAIN.is_set()
+            && LOGGED.swap(tens, std::sync::atomic::Ordering::Relaxed) != tens
+        {
             log::info!(
                 "road wetness {:.3} (rain {rate:.2}, melt {melt:.4}; dries in {:.0} s: {:.1} °C, {:.1} g/m³, wind {:.1} m/s, sun {:.2})",
                 *cx.weather.wetness,

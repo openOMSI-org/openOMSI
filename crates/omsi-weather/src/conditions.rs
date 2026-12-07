@@ -98,7 +98,12 @@ impl DryingAir {
     pub fn of(w: &Weather, sun_altitude_deg: f32) -> DryingAir {
         let clear = 1.0 - omsi_content::weather_choice::cover_of(w);
         let sun = sun_altitude_deg.to_radians().sin().max(0.0) * clear;
-        DryingAir { temp: w.temp.0, abs_hum: w.temp.1, wind: w.wind.1.max(0.0), sun }
+        DryingAir {
+            temp: w.temp.0,
+            abs_hum: w.temp.1,
+            wind: w.wind.1.max(0.0),
+            sun,
+        }
     }
 
     /// How much of its wetness a road loses in a second (1 = soaked to dry), as water
@@ -110,7 +115,8 @@ impl DryingAir {
             return 0.0;
         }
         let deficit = (saturation_density(self.temp) - self.abs_hum).max(MIN_DEFICIT);
-        (deficit + SUN_DRYING * self.sun.clamp(0.0, 1.0)) * (1.0 + WIND_DRYING * self.wind) / DRYING_SCALE
+        (deficit + SUN_DRYING * self.sun.clamp(0.0, 1.0)) * (1.0 + WIND_DRYING * self.wind)
+            / DRYING_SCALE
     }
 }
 
@@ -255,7 +261,12 @@ mod drying_tests {
 
     /// The air at `temp` °C and `rh` relative humidity (0..1).
     fn air(temp: f32, rh: f32, wind: f32, sun: f32) -> DryingAir {
-        DryingAir { temp, abs_hum: rh * saturation_density(temp), wind, sun }
+        DryingAir {
+            temp,
+            abs_hum: rh * saturation_density(temp),
+            wind,
+            sun,
+        }
     }
 
     #[test]
@@ -271,9 +282,18 @@ mod drying_tests {
         let night = dries_in(air(8.0, 0.9, 1.0, 0.0));
         assert!(night > 3.0 * 3600.0, "a damp night: {night} s");
         let middling = air(15.0, 0.6, 3.0, 0.5);
-        assert!(air(15.0, 0.6, 3.0, 1.0).drying_rate() > middling.drying_rate(), "more sun");
-        assert!(air(15.0, 0.6, 8.0, 0.5).drying_rate() > middling.drying_rate(), "more wind");
-        assert!(air(15.0, 0.3, 3.0, 0.5).drying_rate() > middling.drying_rate(), "drier air");
+        assert!(
+            air(15.0, 0.6, 3.0, 1.0).drying_rate() > middling.drying_rate(),
+            "more sun"
+        );
+        assert!(
+            air(15.0, 0.6, 8.0, 0.5).drying_rate() > middling.drying_rate(),
+            "more wind"
+        );
+        assert!(
+            air(15.0, 0.3, 3.0, 0.5).drying_rate() > middling.drying_rate(),
+            "drier air"
+        );
         // even saturated air dries a road in the end
         assert!(air(10.0, 1.0, 0.0, 0.0).drying_rate() > 0.0);
     }
