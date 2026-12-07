@@ -266,8 +266,11 @@ pub(super) fn define(app: &App, d: &mut DevTools) {
     s.set("Build", "Version", omsi_platform::VERSION);
     s.set("Build", "Commit and date", omsi_platform::BUILD);
     s.set("System", "Name", crate::applog::os_version());
-    if let Some(r) = app.renderer.as_ref() {
-        let a = r.adapter_info();
+    let adapter = omsi_render::ADAPTER_INFO
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone();
+    if let Some(a) = adapter {
         s.set("GPU", "Adapter", a.name.clone());
         s.set("GPU", "Backend", format!("{:?}", a.backend));
         s.set("GPU", "Type", format!("{:?}", a.device_type));
@@ -686,12 +689,17 @@ pub(super) fn status(app: &App) -> Vec<(&'static str, &'static str, String)> {
         out.push(("Vehicle", "Mirrors", p.mirror_shifts.len().to_string()));
     }
     if let (Some(r), Some(s)) = (app.renderer.as_ref(), app.gfx.surface.as_ref()) {
-        let a = r.adapter_info();
-        out.push((
-            "Graphics",
-            "Adapter",
-            format!("{} ({:?})", a.name, a.backend),
-        ));
+        let adapter = omsi_render::ADAPTER_INFO
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(a) = adapter {
+            out.push((
+                "Graphics",
+                "Adapter",
+                format!("{} ({:?})", a.name, a.backend),
+            ));
+        }
         out.push((
             "Graphics",
             "Picture",

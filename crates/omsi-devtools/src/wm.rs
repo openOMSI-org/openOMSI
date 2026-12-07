@@ -624,7 +624,7 @@ impl Wm {
         ui.p().shadow(r, 6.0, 12.0, Color::rgba(0, 0, 0, 0.4));
         ui.p().rounded(r, 6.0, th().surface_3);
         let mut y = r.y + 4.0;
-        let mut pick = |ui: &mut Ui, label: &str, checked: bool, y: &mut f32| -> bool {
+        let pick = |ui: &mut Ui, label: &str, checked: bool, y: &mut f32| -> bool {
             let row = Rect::new(r.x + 4.0, *y, r.w - 8.0, 22.0);
             *y += 22.0;
             let (h, _, c) = ui.interact(id_of(&format!("wm-m-{label}")), row);

@@ -5,7 +5,6 @@
 use std::path::PathBuf;
 
 /// Version of the settings file (`version=`); files without it are version 1.
-#[cfg(test)]
 #[rustfmt::skip]
 pub const SETTINGS_VERSION: u32 = 5;
 
@@ -1240,10 +1239,10 @@ impl Settings {
         }
     }
 
-    /// The settings as the file holds them. The game only ever reads the file - the
-    /// launcher's settings page writes it - so this is here for the round-trip test that
-    /// every key read is written back.
-    #[cfg(test)]
+    /// The settings as the file holds them. The game does not write the file (the launcher's
+    /// settings page and `game_lists::remember_setting` do); the developer tools list and
+    /// change the settings through it, and the round-trip test checks that every key read
+    /// is written back.
     pub fn to_text(&self) -> String {
         let mut text = format!(
             "# openOMSI settings\nversion={}\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nshadow_blobs={}\nlamp_shadows={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nvr={}\nvr_scale={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\npost_aa={}\nrender_scale={}\nlanguage={}\ntexture_compression={}\nvideo_memory={}\nauto_clutch={}\nmomentary_gears={}\nmin_obj_size={}\nmax_obj_dist={}\nmax_fps={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\nmirror_hud={}\nmirror_refresh={}\ndoppler={}\naudio_surround={}\ndriver={}\ndriverview_smooth={}\n",
