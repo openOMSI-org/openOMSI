@@ -125,7 +125,7 @@ fn direct_door_buttons<'a>(names: impl IntoIterator<Item = &'a str>) -> Vec<usiz
 }
 
 /// A control on the screen this frame.
-#[derive(Clone)]
+#[derive(Clone, PartialEq)]
 struct Button {
     btn: Btn,
     rect: Rect,
@@ -218,6 +218,8 @@ pub struct Touch {
     fonts: Option<Fonts>,
     atlas: Atlas,
     painter: Painter,
+    /// What `painter` holds was painted from (`paint::Painted`).
+    painted: Option<paint::Painted>,
     /// The gear button pressed last (the gearbox's variables differ from bus to bus).
     gear: Option<&'static str>,
     /// A word about what a button did (bottom middle), and how long it stays.
@@ -269,6 +271,7 @@ impl Touch {
             fonts: None,
             atlas: Atlas::new(1024),
             painter: Painter::new(),
+            painted: None,
             note: None,
             gear: None,
             info_room: None,
@@ -414,6 +417,9 @@ impl App {
             || self.menus.chooser.is_some()
             || self.menus.navigator.as_ref().is_some_and(|n| n.map_open());
         let t = &self.input.touch;
+        // (with the combined On-Foot layout the stick is out as well; a vehicle control
+        // is one that has a layout, not one that happens to be the only layout shown)
+        let vehicle = !t.hidden && t.throttle_r.w > 0.0;
         let role = if let Some(k) = t.button_at(p) {
             Role::Button(k, t.buttons[k].btn)
         } else if let Some(ph) = self.photo.as_ref() {
@@ -436,27 +442,24 @@ impl App {
         } else if t.stick_r > 0.0 && p.distance(t.stick_c) <= t.stick_r * 1.3 {
             Role::Stick
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.throttle_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Throttle
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.brake_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Brake
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
             && t.clutch_r.w > 0.0
             && t.clutch_r.pad(6.0 * t.u, 6.0 * t.u).contains(p)
         {
             Role::Clutch
         } else if self.player.is_some()
-            && t.stick_r == 0.0
-            && !t.hidden
+            && vehicle
+            && t.wheel_r > 0.0
             && !t.tilt
             && p.distance(t.wheel_c) <= t.wheel_r * 1.15
         {
@@ -1207,6 +1210,7 @@ impl App {
             // (no controls to paint, but the cursor of this frame still goes into the painter,
             // which is cleared once a frame either way)
             self.input.touch.painter.clear();
+            self.input.touch.painted = None;
         }
         if let Some((kind, at, scale)) = self.input.touch.cursor {
             omsi_ui::cursor::paint(&mut self.input.touch.painter, kind, at, scale);
