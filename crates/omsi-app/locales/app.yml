@@ -6615,6 +6615,12 @@ _version: 2
   en: "{} · auto quality"
 "Type a song and press Enter (Esc cancels)":
   en: "Type a song and press Enter (Esc cancels)"
+"Type a song: Enter sends, Tab: name on or off":
+  en: "Type a song: Enter sends, Tab: name on or off"
+"as {}":
+  en: "as {}"
+"anonymous":
+  en: "anonymous"
 "Sending the request ...":
   en: "Sending the request ..."
 "Request sent":

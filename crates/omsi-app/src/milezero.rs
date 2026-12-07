@@ -59,6 +59,9 @@ pub(crate) struct Milezero {
     polling: bool,
     /// The player pressed play (it is always paused when the game starts).
     pub want_play: bool,
+    /// Requests go without the driver's name (Tab in the request box; kept until the game
+    /// is closed).
+    pub anonymous: bool,
     playing: Option<Playing>,
     /// The stream level the connection settled on, and how long a better one is not tried.
     level: usize,
@@ -75,6 +78,7 @@ impl Default for Milezero {
             stop: Arc::new(AtomicBool::new(false)),
             polling: false,
             want_play: false,
+            anonymous: false,
             playing: None,
             level: 0,
             up_after: UP_AFTER,
@@ -220,7 +224,7 @@ impl Milezero {
     /// Sends the typed request (a song, an artist ... as the station reads it), signed with
     /// the driver's name when there is one (`Richie (openOMSI)`), else just `openOMSI`.
     pub fn submit(&mut self, driver: Option<&str>) {
-        let username = requester(driver);
+        let username = requester(driver.filter(|_| !self.anonymous));
         let Some(text) = self
             .typing
             .take()

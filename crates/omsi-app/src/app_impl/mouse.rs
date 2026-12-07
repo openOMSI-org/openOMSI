@@ -1210,6 +1210,8 @@ impl App {
         match &event.logical_key {
             Key::Named(NamedKey::Enter) => mz.submit(driver.as_deref()),
             Key::Named(NamedKey::Escape) => mz.typing = None,
+            // with or without the driver's name, as the box shows before it is sent
+            Key::Named(NamedKey::Tab) => mz.anonymous = !mz.anonymous,
             Key::Named(NamedKey::Backspace) => {
                 if let Some(t) = mz.typing.as_mut() {
                     t.pop();

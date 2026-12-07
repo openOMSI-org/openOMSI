@@ -31,6 +31,9 @@ pub struct MzView {
     /// The request being typed.
     pub typing: Option<String>,
     pub status: Option<String>,
+    /// How a request will be signed, shown in the box while it is typed: the driver's name,
+    /// or `None` when it goes anonymously.
+    pub sender: Option<String>,
     /// The mouse is over the card (or a request is being typed).
     pub hover: bool,
     /// The shared game UI theme's light look.
@@ -239,9 +242,22 @@ impl Ui {
                 let ly = y0 + 124.0 * s;
                 let chip = [x0 + pad, ly - 3.0 * s, xr, ly + 19.0 * s];
                 self.text.rounded(r, scene, chip, 8.0 * s, key_bg);
-                let shown = if v.typing.is_some() && text.len() <= 1 { omsi_ui::tr("Type a song and press Enter (Esc cancels)").into_owned() } else { text };
-                let c = if v.typing.is_some() && shown.starts_with("Type a song") { grey } else { c };
-                self.mz_label(r, scene, xr - 6.0 * s, &shown, 12.0 * s, c, 1.0, x0 + pad + 8.0 * s, ly);
+                let empty = v.typing.is_some() && text.len() <= 1;
+                let shown = if empty { omsi_ui::tr("Type a song: Enter sends, Tab: name on or off").into_owned() } else { text };
+                let c = if empty { grey } else { c };
+                // while typing, how it will be signed, at the box's right end (#4664: the
+                // player sees the name before it leaves, and Tab sends it anonymously)
+                let mut text_end = xr - 6.0 * s;
+                if v.typing.is_some() && !empty {
+                    let tag = match &v.sender {
+                        Some(n) => omsi_ui::tr("as {}").replacen("{}", &n.chars().take(14).collect::<String>(), 1),
+                        None => omsi_ui::tr("anonymous").into_owned(),
+                    };
+                    let tw = self.text.width_raw(&tag, 11.0 * s);
+                    self.mz_label(r, scene, xr + 200.0, &tag, 11.0 * s, grey, 1.0, xr - 8.0 * s - tw, ly + 1.0 * s);
+                    text_end = xr - 16.0 * s - tw;
+                }
+                self.mz_label(r, scene, text_end, &shown, 12.0 * s, c, 1.0, x0 + pad + 8.0 * s, ly);
             }
         }
     }

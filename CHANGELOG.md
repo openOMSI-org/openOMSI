@@ -22,7 +22,7 @@ describe historical releases and do not apply to current builds.
   `ai_honk_factor` setting scales the 20–45 s a driver waits behind a vehicle that just stands,
   and the 15–30 s between later honks; 100 % keeps today's timing
   ([#3439](https://github.com/openOMSI-org/openOMSI/issues/3439)).
-- **MileZero song requests carry the driver's name**: a request from the MileZero card reaches the studio as the driver who sent it, for example `Richie (openOMSI)`, instead of just `openOMSI`.
+- **MileZero song requests carry the driver's name**: a request from the MileZero card reaches the studio as the driver who sent it, for example `Richie (openOMSI)`, instead of just `openOMSI`. The request box shows the name before it is sent, and Tab sends it anonymously.
 - **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
   high beams on while its key or button is down and restores the previous state on release,
   without taking `F` or the player's `Alt+F` flashlight
