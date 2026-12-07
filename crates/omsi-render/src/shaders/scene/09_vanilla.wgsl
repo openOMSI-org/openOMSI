@@ -838,9 +838,7 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         return sum;
     }
     var receiver_local = vec3<f32>(0.0);
-    if (!(camera.inside_c.w < 1.5)) {
-        receiver_local = fn_box_local(p);
-    }
+    var receiver_ready = camera.inside_c.w < 1.5;
     let base = (u32(y) * side + u32(x)) * CELL_CAP;
     for (var j = 0u; j < CELL_CAP; j = j + 1u) {
         let li = grid[base + j];
@@ -865,8 +863,14 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
         if (nl <= 0.0) {
             continue;
         }
-        if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, l.pos.xyz)) {
-            continue;
+        if (!(l.dir.w < -1.5 && l.dir.z < -0.5)) {
+            if (!receiver_ready) {
+                receiver_local = fn_box_local(p);
+                receiver_ready = true;
+            }
+            if (own_vehicle_blocks_local(receiver_local, l.pos.xyz)) {
+                continue;
+            }
         }
         var c = vec3<f32>(0.0);
         if (l.dir.w >= -1.5 && l.extra.z != 0.0) {

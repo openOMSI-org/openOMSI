@@ -17,11 +17,11 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
     let x = i32(floor(f.x));
     let y = i32(floor(f.y));
     if (x >= 0 && y >= 0 && x < i32(side) && y < i32(side)) {
-        var receiver_local = vec3<f32>(0.0);
-        if (!(camera.inside_c.w < 1.5)) {
-            receiver_local = fn_box_local(p);
-        }
         let base = (u32(y) * side + u32(x)) * CELL_CAP;
+        // Only compute the receiver's vehicle-space position when a light
+        // survives range rejection and actually needs vehicle occlusion.
+        var receiver_local = vec3<f32>(0.0);
+        var receiver_ready = camera.inside_c.w < 1.5;
         for (var j = 0u; j < CELL_CAP; j = j + 1u) {
             let li = grid[base + j];
             if (li == 0xffffffffu) {
@@ -45,8 +45,14 @@ fn point_lights(p: vec3<f32>, n: vec3<f32>, map_k: f32) -> vec3<f32> {
             if (l.pos.w <= 0.0 || dist2 >= l.pos.w * l.pos.w) {
                 continue;
             }
-            if (!(l.dir.w < -1.5 && l.dir.z < -0.5) && own_vehicle_blocks_local(receiver_local, l.pos.xyz)) {
-                continue;
+            if (!(l.dir.w < -1.5 && l.dir.z < -0.5)) {
+                if (!receiver_ready) {
+                    receiver_local = fn_box_local(p);
+                    receiver_ready = true;
+                }
+                if (own_vehicle_blocks_local(receiver_local, l.pos.xyz)) {
+                    continue;
+                }
             }
             if (l.dir.w >= -1.5 && l.extra.z != 0.0) {
                 // a Direct3D spot of the classic picture (lights.rs `push_classic_spot`): a

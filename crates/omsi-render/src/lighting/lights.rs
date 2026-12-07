@@ -825,8 +825,16 @@ impl Renderer {
         self.lights.cookies.append(&mut gpu_lights);
         scene.grid_counts = counts;
         scene.grid_strength = strength;
+        // An empty grid contributes no light. Interior lamps use separate
+        // indices, and all grid shaders already treat a zero cell size as off.
+        // Still clear and upload the buffers normally to keep reactivation safe.
+        let cell_size = if scene.grid_filled.is_empty() {
+            0.0
+        } else {
+            LIGHT_CELL
+        };
         self.send_lights(scene, gpu_lights, grid);
-        ([origin[0], origin[1], LIGHT_CELL, side as f32], tiles)
+        ([origin[0], origin[1], cell_size, side as f32], tiles)
     }
 
     /// Send the frame's lights and their grid to the GPU: only what differs from what the
