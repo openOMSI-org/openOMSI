@@ -236,7 +236,7 @@ impl VolFog {
         };
         let make = |label: &str, format: wgpu::TextureFormat| {
             device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: half,
                     mip_level_count: 1,
@@ -638,7 +638,7 @@ fn noise_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureVie
         height: NOISE_SIZE,
         depth_or_array_layers: NOISE_SIZE,
     };
-    let tex = device.create_texture(&wgpu::TextureDescriptor {
+    let tex = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("volumetric fog noise"),
         size,
         mip_level_count: 1,

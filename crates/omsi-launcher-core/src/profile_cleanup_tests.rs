@@ -112,7 +112,7 @@ fn the_presets_rise_in_steps() {
 #[test]
 fn low_then_back_to_vanilla_plus_sets_then_restores_the_shadows() {
     let low = &graphics_presets()[0].1;
-    for k in ["ssao", "detail_textures"] {
+    for k in ["ssao", "detail_textures", "ground_bump"] {
         assert!(low.get(k).is_none(), "{k}");
     }
     assert_eq!(low["shadows"], json!(false));
@@ -128,9 +128,16 @@ fn low_then_back_to_vanilla_plus_sets_then_restores_the_shadows() {
             &saved["shadows"],
             &saved["ssao"],
             &saved["detail_textures"],
+            &saved["ground_bump"],
             &saved["video_memory"]
         ),
-        (&json!(false), &json!(true), &json!(true), &json!(3000))
+        (
+            &json!(false),
+            &json!(true),
+            &json!(true),
+            &json!(false),
+            &json!(3000)
+        )
     );
     let mut back = saved.clone();
     apply_graphics_profile(&graphics_presets()[1].1, &mut back);
@@ -211,7 +218,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             &desktop["max_obj_dist"],
             &desktop["navigator_corner"]
         ),
-        (&json!(4), &json!("auto"), &json!("bottom-left"))
+        (&json!(2), &json!("auto"), &json!("bottom-left"))
     );
     let file = settings_from_text_on(Some("msaa=8\nmax_obj_dist=1500\n"), true);
     assert_eq!(
@@ -243,6 +250,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
         "shadow_blobs",
         "brightness",
         "night_brightness",
+        "nightmap_glow",
         "gpu_texture_compression",
     ] {
         assert!(GRAPHICS_PROFILE_KEYS.contains(&k), "{k}");
@@ -252,6 +260,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
         ("shadow_blobs", json!(false)),
         ("brightness", json!(0.7)),
         ("night_brightness", json!(1.5)),
+        ("nightmap_glow", json!(2.0)),
         ("gpu_texture_compression", json!(false)),
         ("graphics", json!("enhanced")),
         ("language", json!("PTB")),
@@ -270,6 +279,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
             &saved["shadow_blobs"],
             &saved["brightness"],
             &saved["night_brightness"],
+            &saved["nightmap_glow"],
             &saved["gpu_texture_compression"],
             &saved["graphics"]
         ),
@@ -277,6 +287,7 @@ fn a_graphics_profile_holds_the_whole_graphics_tab() {
             &json!(false),
             &json!(0.7),
             &json!(1.5),
+            &json!(2.0),
             &json!(false),
             &json!("enhanced")
         )

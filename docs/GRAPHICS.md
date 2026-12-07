@@ -116,7 +116,7 @@ is shown; anything else reads *Custom*.
 | Preset | Mode | Main changes |
 | --- | --- | --- |
 | **Low** | Vanilla | no MSAA, 75 % render scale, 512 shadows, sun shadows off, 128 mirrors (economical), 300 m view, few small objects, low rain, no puddles |
-| **Medium** | Vanilla+ | the defaults: 4x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
+| **Medium** | Vanilla+ | the defaults: 2x MSAA, 8x anisotropic, 2048 shadows, 256 mirrors |
 | **High** | Enhanced | 2x MSAA, street lamps and vehicles cast shadows, low puddles |
 | **Extra** | Enhanced | 4x MSAA, 512 mirrors, cloud shadows, glow of lights, street light Auto, full puddles |
 | **Max** | Enhanced | 16x anisotropic, 4096 shadows, every light casts shadows, mirrors as the picture, 2000 m view and 1500 m objects, street light On |
@@ -173,6 +173,10 @@ turns it off when the graphics card is the limit.
 - **Traffic headlight brightness** (`traffic_headlights`, 0–200 %): other vehicles' headlamp
   glow and beams on the road, in every mode. Your bus and street lamps are not changed.
 - **Night brightness** (`night_brightness`): lifts the night in Enhanced.
+- **Nightmap glow** (`nightmap_glow`, Off to 4): soft glow and blur around surfaces lit by a
+  night map in the main view of Enhanced, like an exterior display, but not a light map or an
+  LED panel's own glow. Off by default; mirrors, photos, off-screen pictures and headset eyes
+  keep their original look.
 - **LED glow** (`led_glow`, 0–15): how bright an LED destination matrix's dots burn, with a halo.
 - **LED mip strength** (`led_mips`, 0–4): how sharp an LED matrix stays. 0 gives the sharpest
   dots and the worst shimmer; 4 is calm; 1.3 keeps the dots a couple of pixels across.

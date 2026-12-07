@@ -10,13 +10,16 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import { fileURLToPath } from "node:url";
-import { MOVED_DOCS, REPO, MOVED_PAGES, PLATFORMS, SERVERS, SITE_URL, LEGACY_ROUTES } from "./src/config.mjs";
+import { MOVED_DOCS, REPO, MOVED_PAGES, PLATFORMS, SERVERS, SEASON, SITE_URL, LEGACY_ROUTES } from "./src/config.mjs";
 import { loadDocs } from "./src/docs.mjs";
-import { loadGithub, safeHtml } from "./src/github.mjs";
+import { discussion, loadGithub, safeHtml } from "./src/github.mjs";
 import { createMarkdown } from "./src/md.mjs";
-import { u } from "./src/layout.mjs";
+import { setDownloadMenu, u } from "./src/layout.mjs";
+import { headerDownload } from "./src/releases.mjs";
+import { OS_ICONS } from "./src/os-icons.mjs";
+import { UI_ICONS } from "./src/ui-icons.mjs";
 import {
-  docPage, docsIndexPage, downloadPage, homePage, issuesPage, notFoundPage, privacyPage, releasesPage,
+  docPage, docsIndexPage, downloadPage, homePage, issuesPage, notFoundPage, privacyPage, releasesPage, serversPage,
 } from "./src/pages.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -41,11 +44,11 @@ copyDir(path.join(root, "assets/logos"), "assets/logos");
 fs.copyFileSync(path.join(root, "assets/icons/app/openomsi-256.png"), path.join(out, "assets/icon.png"));
 fs.copyFileSync(path.join(root, "assets/icons/app/openomsi.svg"), path.join(out, "assets/icon.svg"));
 const hash = crypto.createHash("sha1");
-for (const f of ["css/site.css", "js/site.js", "js/dynamic.js", "js/theme.js", "js/nav.js"]) hash.update(fs.readFileSync(path.join(here, "static", f)));
+for (const f of ["css/site.css", "js/site.js", "js/dynamic.js", "js/theme.js", "js/nav.js", ...(SEASON ? [`css/${SEASON}.css`, `js/${SEASON}.js`] : [])]) hash.update(fs.readFileSync(path.join(here, "static", f)));
 const v = hash.digest("hex").slice(0, 8);
 
 // ---- the builds, for the scripts of the download list
-write("assets/js/data.js", `// (generated from site/src/config.mjs)\nwindow.OMSI = ${JSON.stringify({ PLATFORMS, SERVERS })};\n`);
+write("assets/js/data.js", `// (generated from site/src/config.mjs)\nwindow.OMSI = ${JSON.stringify({ PLATFORMS, SERVERS, OS_ICONS, UI: UI_ICONS })};\n`);
 
 console.log("Reading the documentation…");
 const { docs, groups, order } = loadDocs({ docsDir: path.join(root, "docs") });
@@ -69,18 +72,35 @@ if (gh) {
     },
   });
   notes.set({ linkify: true });
-  notes.renderer.rules.html_block = notes.renderer.rules.html_inline = (t, i) => safeHtml(t[i].content);
+  // (HTML comments are notes to the writer, the issue templates are full of them: GitHub hides them too)
+  notes.renderer.rules.html_block = notes.renderer.rules.html_inline = (t, i) => safeHtml(t[i].content.replace(/<!--[\s\S]*?(?:-->|$)/g, ""));
+  const render = (text) => notes.render(text, { doc: null });
   const full = [];
   const releases = gh.releases.map((r) => {
-    const body_html = notes.render(r.body, { doc: null });
+    const body_html = render(r.body);
     write(`assets/data/releases/${r.tag_name}.json`, JSON.stringify({ html_url: r.html_url, assets: r.assets, body_html }));
     const { body, assets, ...meta } = r;
     full.push({ ...meta, assets, body_html });
     return meta;
   });
-  write("assets/data/github.json", JSON.stringify({ generated: gh.fetched, latest: gh.latest, releases, issues: gh.issues }));
+  // each issue's discussion in a file of its own, read when its page opens; the list keeps no texts
+  const issues = {};
+  for (const [state, list] of Object.entries(gh.issues)) {
+    issues[state] = list.map(({ body, ...i }) => {
+      const comments = discussion(gh, { ...i, body });
+      if (comments) {
+        write(`assets/data/issues/${i.number}.json`, JSON.stringify({
+          ...i, body_html: render(body),
+          comments: comments.map((c) => ({ user: c.user, created_at: c.created_at, html_url: c.html_url, body_html: render(c.body) })),
+        }));
+      }
+      return i;
+    });
+  }
+  write("assets/data/github.json", JSON.stringify({ generated: gh.fetched, latest: gh.latest, releases, issues }));
   // the pages are written with all of it in place: nothing is waited for when a page opens
-  ctx.gh = { generated: gh.fetched, latest: gh.latest, releases: full, issues: gh.issues };
+  ctx.gh = { generated: gh.fetched, latest: gh.latest, releases: full, issues };
+  setDownloadMenu(headerDownload(ctx.gh));
 }
 
 // ---- pages
@@ -95,6 +115,7 @@ emit("/download/beta/", downloadPage(true, ctx), { sitemap: false });
 emit("/releases/", releasesPage(false, ctx));
 emit("/releases/beta/", releasesPage(true, ctx), { sitemap: false });
 emit("/issues/", issuesPage(ctx));
+emit("/servers/", serversPage(ctx));
 emit("/docs/", docsIndexPage(groups, ctx));
 for (const p of order) emit(p.url, docPage(p, ctx));
 

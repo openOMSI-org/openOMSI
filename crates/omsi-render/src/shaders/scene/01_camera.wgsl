@@ -45,8 +45,13 @@ struct Camera {
     cabin_lamps: array<vec4<f32>, 4>,
     // x: the textures' mip bias (FSR 1: negative, see `CameraUniform::lod`)
     lod: vec4<f32>,           // x mip bias, y ground-prepass flag, z road sunlight glare, w air temperature (degC)
+    // x frost on the player's bus's panes, y how far its defroster has cleared the windscreen
+    glass: vec4<f32>,
     // the classic picture's headlight (`CameraUniform::spot`, see `classic_spot`)
     spot: array<vec4<f32>, 4>,
+    // x: the `ground_bump` graphics option - fine relief from the surface texture where no
+    // normal map is supplied (Enhanced only)
+    ground: vec4<f32>,
 };
 
 // 1 when the point lies inside the player's vehicle (its [boundingbox], shrunk a little so

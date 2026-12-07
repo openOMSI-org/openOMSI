@@ -16,7 +16,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 
 /// The project's presence service (`services/presence/`, deployed with wrangler).
-pub const SERVICE: &str = "https://openomsi.savvabestbrother.workers.dev";
+pub const SERVICE: &str = "https://presence.openomsi.org";
 /// How often a running game says it is still there (the service forgets one after 25 min).
 /// (Every three minutes, a few hundred players used up the free plan's 100 000 requests a
 /// day by the evening, and the counter answered nobody until midnight UTC.)

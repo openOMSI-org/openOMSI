@@ -38,7 +38,7 @@ pub(super) fn lighting(
         cx.world.world.as_deref(),
         inside,
         cx.player.player.as_ref().map(|p| &p.vehicle),
-        cx.weather.cabin_air.appearance(),
+        &cx.weather.cabin_air,
         cx.common.settings,
         cx.clock.clock.run_time as f32,
         &*cx.weather.sky,
@@ -434,6 +434,9 @@ impl App {
                 }
             }
         }
+        // The separate glow belongs to the window's own picture only. The mirrors, the headset
+        // and any pictures taken this frame were drawn with the frame's `main_view` flag off.
+        r.set_nightmap_glow(self.settings.nightmap_glow);
         if photo {
             // (the developed photo covers the window: the screens draw it)
         } else if !mirrored && self.settings.triple.enabled && !self.settings.vr_requested() {
