@@ -45,3 +45,11 @@ benchmarks.
   are core in GLES 3.0.
 - No visual feature removed; the debug overlays and tool UI are not touched (another session
   works on them).
+
+## Status
+
+- Stage 1: 84c1ec1. Stage 2: 92c6086 (bias), 55cfba2 (vanilla seam). Stage 3: b844e9f.
+- None of it has been built or run yet: the data volume had about 3-4 GB free, below the
+  6 GB the shared build script needs. Before anything else: `cargo check -p omsi-render`,
+  `cargo test -p omsi-render` (shader parsing, atlas tests), then offscreen frames with
+  `--enhanced` and without, at noon and with a low sun, and at night for the lamp tiles.
