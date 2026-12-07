@@ -132,14 +132,21 @@ fn vertex_specular(wp: vec3<f32>, n: vec3<f32>) -> array<vec3<f32>, 2> {
     if (material.specular.w <= 0.0 || material.params.y >= 0.5 || all(material.specular.rgb == vec3<f32>(0.0))) {
         return out;
     }
+    let l = camera.sun_dir.xyz;
+    // A light that contributes exactly zero cannot change the highlight. Avoid
+    // its half-vector and power calculation, and the viewer vector if both are off.
+    let sun = dot(n, l) > 0.0 && camera.sun_dir.w != 0.0 && any(camera.sun_color.rgb != vec3<f32>(0.0));
+    let sky = n.z > 0.0 && any(camera.sky_color.rgb != vec3<f32>(0.0));
+    if (!sun && !sky) {
+        return out;
+    }
     let v = normalize(camera.cam_pos.xyz - wp);
     let p = material.specular.w;
-    let l = camera.sun_dir.xyz;
-    if (dot(n, l) > 0.0) {
+    if (sun) {
         out[0] = camera.sun_color.rgb * camera.sun_dir.w * pow(max(dot(n, normalize(v + l)), 0.0), p);
     }
     let up = vec3<f32>(0.0, 0.0, 1.0);
-    if (n.z > 0.0) {
+    if (sky) {
         out[1] = camera.sky_color.rgb * pow(max(dot(n, normalize(v + up)), 0.0), p);
     }
     let total = out[0] + out[1];

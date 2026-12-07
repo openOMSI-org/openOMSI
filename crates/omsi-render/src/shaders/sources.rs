@@ -10,7 +10,70 @@ use crate::*;
 /// is what `s_tile`'s clamp to edge gives; reading `t_trans`/`t_night` through both
 /// samplers fails the whole module ("Conflicting samplers").
 pub(crate) fn scene_shader_source(gl: bool) -> String {
-    scene_shader_for(gl, array_path())
+    let source = scene_shader_for(gl, array_path());
+    if !gl
+        && AMD_VULKAN.load(std::sync::atomic::Ordering::Relaxed)
+        && omsi_cfg::flags::OMSI_CLASSIC_UNPACKED_VARYINGS.is_set()
+    {
+        log::info!("renderer: AMD Vulkan classic unpacked varying diagnostic");
+        classic_unpacked_varyings(source)
+    } else {
+        source
+    }
+}
+
+/// Diagnostic: the same full-precision classic inputs, without packing unrelated
+/// values into one location. Keep Enhanced's smaller interface untouched.
+fn classic_unpacked_varyings(source: String) -> String {
+    let Some(start) = source.find("struct VsOut {") else {
+        return source;
+    };
+    let Some(end) = source[start..].find("struct EnhancedVertexOut {") else {
+        return source;
+    };
+    let mut source = source;
+    source.replace_range(
+        start..start + end,
+        r#"struct VsOut {
+    @builtin(position) @invariant clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) @interpolate(flat) params2: vec4<f32>,
+    @location(5) spec_sun: vec3<f32>,
+    @location(6) spec_sky: vec3<f32>,
+    @location(7) env_uv: vec2<f32>,
+    @location(8) wipe_uv: vec3<f32>,
+    @location(9) spot_diffuse: vec3<f32>,
+    @location(10) spot_ambient: vec3<f32>,
+    @location(11) local: vec3<f32>,
+};
+struct SceneInput {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) @interpolate(flat) params: vec4<f32>,
+    @location(4) @interpolate(flat) params2: vec4<f32>,
+    @location(5) spec_sun: vec3<f32>,
+    @location(6) spec_sky: vec3<f32>,
+    @location(7) env_uv: vec2<f32>,
+    @location(8) wipe_uv: vec3<f32>,
+    @location(9) spot_diffuse: vec3<f32>,
+    @location(10) spot_ambient: vec3<f32>,
+    @location(11) local: vec3<f32>,
+};
+fn pack_scene_varyings(v: FsIn) -> VsOut {
+    return VsOut(v.clip, v.world, v.normal, v.uv, v.params, v.params2, v.spec_sun, v.spec_sky, v.env_uv, v.wipe_uv, v.spot_diffuse, v.spot_ambient, v.local);
+}
+fn unpack_scene_varyings(v: SceneInput) -> FsIn {
+    return FsIn(v.clip, v.world, v.normal, v.uv, v.params, v.params2, v.spec_sun, v.spec_sky, v.env_uv, v.wipe_uv, v.spot_diffuse, v.spot_ambient, v.local);
+}
+
+"#,
+    );
+    source
 }
 
 pub(crate) fn scene_shader_for(gl: bool, path: ArrayPath) -> String {
@@ -701,6 +764,24 @@ pub(crate) fn corona_shader_source() -> String {
 
 #[cfg(test)]
 mod tree_detail_tests {
+    #[test]
+    fn classic_unpacked_interface_validates_without_changing_enhanced() {
+        let source = super::scene_shader_for(false, crate::ArrayPath::Storage);
+        let alternate = super::classic_unpacked_varyings(source.clone());
+        assert_ne!(source, alternate);
+        assert_eq!(
+            source.split_once("struct EnhancedVertexOut {").unwrap().1,
+            alternate.split_once("struct EnhancedVertexOut {").unwrap().1,
+        );
+        let module = wgpu::naga::front::wgsl::parse_str(&alternate).expect("classic interface");
+        wgpu::naga::valid::Validator::new(
+            wgpu::naga::valid::ValidationFlags::all(),
+            wgpu::naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("unpacked classic shader must validate");
+    }
+
     #[test]
     fn opengl_leaves_the_tree_detail_out_with_either_line_end() {
         for src in [

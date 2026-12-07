@@ -83,7 +83,8 @@ pub(crate) fn batch_items(
             instances: start..list.len() as u32,
         });
     };
-    if sort {
+    // A one-item or empty run needs no key allocation or sorting.
+    if sort && items.len() > 1 {
         let bits = |n: u32| u32::BITS - n.leading_zeros();
         let (mut look, mut mesh, mut range) = (0, 0, 0);
         for d in items.iter() {
