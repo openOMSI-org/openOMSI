@@ -44,7 +44,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     // a PBR set's height map (in its ORM map's alpha, `foo_height`): parallax occlusion
     // mapping, as Enhanced has it (`parallax_uv`)
-    if (RICH && material.pbr.x > 3.5 && material.extra.x < 0.5) {
+    if (RICH && camera.sky_color.w < 0.5 && material.pbr.x > 3.5 && material.extra.x < 0.5) {
         duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
     }
     var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
@@ -675,7 +675,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }
 
-// --- PBR in the plain pictures (Vanilla and Vanilla+): a PBR set beside the diffuse texture
+// --- PBR in Vanilla+ (Vanilla bypasses this lighting model): a PBR set beside the diffuse texture
 // (`foo_nn.png`, `foo_orm.png` and the rest, see omsi_texture::pbr) and the material's PBR
 // factors (`[matl_metallic]`, `[matl_roughness]`, ..., `PbrFactors`), read as Enhanced reads
 // them (enhanced/04_shade.wgsl). A material with none of them is drawn exactly as before:
@@ -694,8 +694,10 @@ struct PlainPbr {
 };
 
 fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
-    // Non-PBR, terrain and unlit slots never consume the PBR roughness.
-    if (!RICH || material.extra.x > 0.5 || material.params.y > 0.5) {
+    // Vanilla is the fixed-function compatibility picture. Only Vanilla+ consumes
+    // PBR normals, ORM and factors; keep the authored diffuse colour and legacy
+    // specular/environment stages. The shared rich glass pipeline follows this too.
+    if (!RICH || camera.sky_color.w > 0.5 || material.extra.x > 0.5 || material.params.y > 0.5) {
         return PlainPbr(geo_n, 0.8, 0.0, 1.0, 0.0);
     }
     // (the o3d material's Blinn-Phong power as GGX roughness where the PBR data gives none,

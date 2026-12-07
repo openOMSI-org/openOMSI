@@ -4,8 +4,8 @@ use super::*;
 
 /// A PBR normal map tilts the surface the way its channels say: red towards +u, and green
 /// towards +v for a Direct3D-style map (down the texture), towards -v for an OpenGL one.
-/// Checked by the light of a low sun from either side of the tilt, in every picture:
-/// Enhanced, Vanilla+ and Vanilla.
+/// Checked by the light of a low sun from either side of the tilt in Enhanced and
+/// Vanilla+. Vanilla ignores the PBR normal map.
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn a_normal_map_tilts_the_surface_the_way_its_channels_say() {
@@ -104,6 +104,17 @@ fn normal_map_tilts(enhanced: bool, classic: bool) {
         (rgba[k] as f32 + rgba[k + 1] as f32 + rgba[k + 2] as f32) / 3.0
     };
     let _ = grey;
+    if classic {
+        let sun = Vec3::new(0.9, 0.0, 0.45);
+        let a = lit([230, 128, 200], false, sun);
+        let b = lit([25, 128, 200], false, sun);
+        let c = lit([128, 230, 200], true, sun);
+        assert!(
+            (a - b).abs() <= 1.0 && (a - c).abs() <= 1.0,
+            "Vanilla ignores PBR normal maps: {a}, {b}, {c}"
+        );
+        return;
+    }
     // red high: the normal leans east
     let (east, west) = (
         lit([230, 128, 200], false, Vec3::new(0.9, 0.0, 0.45)),
@@ -208,9 +219,8 @@ fn mirror_pixel(enhanced: bool, classic: bool, pbr: PbrFactors) -> f32 {
     (rgba[k] as f32 + rgba[k + 1] as f32 + rgba[k + 2] as f32) / 3.0
 }
 
-/// `[matl_metallic]` and `[matl_roughness]` light the surface as a PBR one in Vanilla and
-/// Vanilla+ too: polished metal mirrors the sun, where the same floor without the factors
-/// and a matt one show only their diffuse light.
+/// Vanilla+ reflects the sun using PBR factors; Vanilla ignores the factors and
+/// retains its ordinary material lighting.
 #[test]
 #[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn pbr_factors_reflect_the_sun_in_the_plain_pictures() {
@@ -234,6 +244,13 @@ fn pbr_factors_reflect_the_sun_in_the_plain_pictures() {
                 ..Default::default()
             },
         );
+        if classic {
+            assert!(
+                (polished - plain).abs() <= 1.0 && (matt - plain).abs() <= 1.0,
+                "Vanilla ignores PBR factors: plain {plain}, polished {polished}, matt {matt}"
+            );
+            continue;
+        }
         assert!(
             polished > plain + 40.0,
             "classic {classic}: polished metal {polished} against plain {plain}"
@@ -252,15 +269,24 @@ fn a_material_is_plain_only_without_pbr_inputs_or_glass() {
     let (factor, base_color) = PbrFactors::default().uniform();
     (u.pbr_factor, u.base_color) = (factor, base_color);
     assert!(!u.is_rich());
+    assert!(!u.is_rich_in(true));
     for k in 0..4 {
         let mut maps = u;
         maps.pbr[k] = 1.0;
         assert!(maps.is_rich(), "map flag {k}");
+        assert!(!maps.is_rich_in(true), "Vanilla ignores map flag {k}");
     }
+    let mut factors = u;
+    factors.base_color[3] = 2.0 + 4.0 + 8.0 + 16.0;
+    assert!(factors.is_rich());
+    assert!(!factors.is_rich_in(true));
+    factors.base_color[3] += 1.0;
+    assert!(factors.is_rich_in(true), "keep the diffuse base-colour factor");
     for glass in [1.0, 2.0] {
         let mut pane = u;
         pane.emissive[3] = glass;
         assert!(pane.is_rich(), "pane {glass}");
+        assert!(pane.is_rich_in(true), "Vanilla keeps pane {glass}");
     }
     let mut depth_disabled_pane = u;
     depth_disabled_pane.bump[2] = 1.0;
