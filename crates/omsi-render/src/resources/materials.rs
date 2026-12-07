@@ -527,7 +527,11 @@ impl Renderer {
         material: MaterialId,
     ) {
         if let Some(m) = scene.instances[instance].materials.get_mut(slot) {
+            let changed = *m != material;
             *m = material;
+            if changed {
+                scene.invalidate_mirror_visibility();
+            }
             scene.update_active_film(instance);
         }
     }

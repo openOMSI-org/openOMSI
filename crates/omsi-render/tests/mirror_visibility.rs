@@ -80,6 +80,7 @@ fn warp_mirrors_require_fresh_complete_geometry_proofs() {
     assert!(r.clear_texture(&s, tex, wgpu::Color::RED));
     let mirror = r.add_material(&mut s, Some(tex), AlphaMode::Opaque, [1.0; 4], true);
     let wall_mat = r.add_material(&mut s, None, AlphaMode::Opaque, [0.2, 0.7, 0.2, 1.0], true);
+    let clear_mat = r.add_material(&mut s, None, AlphaMode::Blend, [1.0, 1.0, 1.0, 0.0], true);
     let mesh = r.add_mesh(&mut s, &quad(0.0, 6.0, 0.8));
     r.add_instance(&mut s, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![mirror]);
     let wall_mesh = r.add_mesh(&mut s, &quad(0.0, 4.0, 1.2));
@@ -122,6 +123,14 @@ fn warp_mirrors_require_fresh_complete_geometry_proofs() {
     );
     assert!(hidden_frames > 0, "fully covered mirror was never culled");
     assert!(refresh, "periodic refresh must render normally");
+
+    // Switching to an existing material does not upload instance transforms.
+    // A previously hidden mirror must still become visible immediately.
+    r.set_material(&mut s, wall, 0, clear_mat);
+    for _ in 0..4 {
+        assert!(frame(&mut r, &mut s, &[tex], &camera, true).0.is_empty());
+    }
+    r.set_material(&mut s, wall, 0, wall_mat);
 
     // A spatially scaled scene must use its raster depth and rounded aspect.
     // The 0.61 scale deliberately produces a different aspect than 96x64.

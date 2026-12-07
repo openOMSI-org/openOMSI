@@ -611,6 +611,7 @@ pub fn sync_vehicle_textures(
     // this frame. Keep those uploads eager until all parts are synchronized.
     let defer_private = vehicle.trailers.is_empty() && !render.shared_script;
     let _ = vehicle.update_text_textures();
+    let mut rebound = Vec::new();
     // A deferred image remains pending even if the string did not change again.
     for (i, text) in vehicle.text_textures.iter_mut().enumerate() {
         if text.pending.is_none() {
@@ -625,19 +626,17 @@ pub fn sync_vehicle_textures(
         }
         if let Some(img) = text.pending.take() {
             let d = &text.def;
-            renderer.update_texture_mips(
-                scene,
-                *tex,
-                &Image {
-                    width: d.width.max(1) as u32,
-                    height: d.height.max(1) as u32,
-                    rgba: img,
-                    has_alpha: true,
-                },
-            );
+            let img = Image {
+                width: d.width.max(1) as u32,
+                height: d.height.max(1) as u32,
+                rgba: img,
+                has_alpha: true,
+            };
+            if renderer.update_texture_mips(scene, *tex, &img) {
+                rebound.push(*tex);
+            }
         }
     }
-    let mut rebound = Vec::new();
     for (i, st) in vehicle.host.script_textures.iter_mut().enumerate() {
         // (far away what the scripts redraw goes up every half second: `displays_far`)
         if !render.displays_far {

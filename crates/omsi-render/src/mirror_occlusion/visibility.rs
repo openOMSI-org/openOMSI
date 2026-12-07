@@ -114,6 +114,12 @@ fn context_key(
     for m in &scene.materials {
         bytemuck::bytes_of(&m.uniform).hash(&mut h);
         m.texture.hash(&mut h);
+        m.transmap.hash(&mut h);
+        m.nightmap.hash(&mut h);
+        m.lightmap.hash(&mut h);
+        m.env_mask.hash(&mut h);
+        m.envmap.map(|(id, factor)| (id, factor.to_bits())).hash(&mut h);
+        m.bump.map(|(id, factor)| (id, factor.to_bits())).hash(&mut h);
         std::mem::discriminant(&m.alpha).hash(&mut h);
         m.unlit.hash(&mut h);
         m.no_z_write.hash(&mut h);

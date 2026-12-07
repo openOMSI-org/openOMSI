@@ -1428,6 +1428,7 @@ impl Renderer {
         {
             return self.replace_texture(scene, id, data);
         }
+        self.invalidate_texture_visibility(scene, id);
         let (bw, bh) = format.block_dimensions();
         let block = format.block_copy_size(None).unwrap_or(4);
         for (level, bytes) in data.levels.iter().enumerate() {
