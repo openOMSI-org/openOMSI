@@ -123,6 +123,22 @@ fn warp_mirrors_require_fresh_complete_geometry_proofs() {
     assert!(hidden_frames > 0, "fully covered mirror was never culled");
     assert!(refresh, "periodic refresh must render normally");
 
+    // A spatially scaled scene must use its raster depth and rounded aspect.
+    // The 0.61 scale deliberately produces a different aspect than 96x64.
+    r.options.render_scale = 0.61;
+    r.options.fsr1 = true;
+    assert_ne!(r.scene_size(96, 64), (96, 64));
+    let (_, scaled_baseline) = frame(&mut r, &mut s, &[tex], &camera, false);
+    let mut scaled_hidden = 0;
+    for _ in 0..16 {
+        let (hidden, pixels) = frame(&mut r, &mut s, &[tex], &camera, true);
+        scaled_hidden += usize::from(hidden.contains(&tex));
+        assert_eq!(pixels, scaled_baseline, "FSR query changes the picture");
+    }
+    assert!(scaled_hidden > 0, "scaled mirror was never culled");
+    r.options.fsr1 = false;
+    r.options.render_scale = 0.0;
+
     // A changed camera must reject a delayed result before drawing the new view.
     let moved = Camera { yaw: 2.0, ..camera };
     assert!(frame(&mut r, &mut s, &[tex], &moved, true).0.is_empty());

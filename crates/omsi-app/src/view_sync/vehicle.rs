@@ -548,6 +548,44 @@ pub(crate) fn sync_interior_lamps(
     }
 }
 
+/// Defer only privately owned vehicle textures with no current visible user.
+/// Unknown/shared usages fail open, including mirrors, overlays and PBR maps.
+fn private_texture_can_wait(
+    scene: &Scene,
+    render: &VehicleRender,
+    tex: omsi_render::TextureId,
+) -> bool {
+    let uses = |i: usize| {
+        scene.instances.get(i).is_none_or(|inst| {
+            inst.visible
+                && inst.materials.iter().any(|&m| {
+                    scene.materials.get(m).is_none_or(|m| m.uses_texture(tex))
+                })
+        })
+    };
+    // The usual visible display needs only this small vehicle-local scan.
+    if render.instances.iter().chain(&render.far).copied().any(uses)
+        || scene.overlays.iter().any(|(id, _)| *id == tex)
+        || scene.pbr_maps.iter().any(|(&id, maps)| {
+            id == tex || maps.normal == Some(tex) || maps.orm == Some(tex)
+        })
+    {
+        return false;
+    }
+    // Do not defer a texture that other vehicles or future material switches
+    // could sample. Private ownership must be established, not assumed.
+    let mut owned = false;
+    for (id, mat) in scene.materials.iter().enumerate() {
+        if mat.uses_texture(tex) {
+            if !render.own_materials.contains(&id) {
+                return false;
+            }
+            owned = true;
+        }
+    }
+    owned && !(0..scene.instances.len()).any(uses)
+}
+
 pub fn sync_vehicle_textures(
     renderer: &Renderer,
     scene: &mut Scene,
@@ -565,12 +603,24 @@ pub fn sync_vehicle_textures(
         |li| interior_lamp_on(&vehicle.ty, li, |n| vehicle.var(n)),
         render,
     );
-    for i in vehicle.update_text_textures() {
-        if let (Some(Some(tex)), Some(img)) = (
-            render.text_textures.get(i),
-            vehicle.text_textures[i].pending.take(),
-        ) {
-            let d = &vehicle.text_textures[i].def;
+    // Coupled vehicles may share a texture whose material is switched later in
+    // this frame. Keep those uploads eager until all parts are synchronized.
+    let defer_private = vehicle.trailers.is_empty() && !render.shared_script;
+    let _ = vehicle.update_text_textures();
+    // A deferred image remains pending even if the string did not change again.
+    for (i, text) in vehicle.text_textures.iter_mut().enumerate() {
+        if text.pending.is_none() {
+            continue;
+        }
+        let Some(Some(tex)) = render.text_textures.get(i) else {
+            text.pending = None;
+            continue;
+        };
+        if defer_private && private_texture_can_wait(scene, render, *tex) {
+            continue;
+        }
+        if let Some(img) = text.pending.take() {
+            let d = &text.def;
             renderer.update_texture_mips(
                 scene,
                 *tex,
@@ -588,7 +638,10 @@ pub fn sync_vehicle_textures(
         // (far away what the scripts redraw goes up every half second: `displays_far`)
         if !render.displays_far {
             if let Some(Some(tex)) = render.script_textures.get(i) {
-                if *budget == 0 {
+                if *budget == 0
+                    || !st.has_pending_upload()
+                    || (defer_private && private_texture_can_wait(scene, render, *tex))
+                {
                     continue;
                 }
                 *budget = budget.saturating_sub(upload_script_texture(

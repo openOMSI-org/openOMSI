@@ -155,9 +155,9 @@ impl Renderer {
         enabled: bool,
         lighting: &Lighting,
     ) {
-        // Zero means automatic scale. At small/native viewports it still draws
-        // at full resolution and is eligible, just like an explicit 1.0.
-        let native_size = self.scene_size(width, height) == (width, height);
+        // Queries read the actual raster depth, not the upscaled output.
+        // Spatial FSR and ordinary scaling do not change that visibility proof.
+        let scene_size = self.scaled_size(width, height);
         let v = &mut self.mirror_visibility;
         v.frame = v.frame.wrapping_add(1);
         v.active = enabled
@@ -168,13 +168,12 @@ impl Renderer {
                 wgpu::Backend::Dx12 | wgpu::Backend::Vulkan | wgpu::Backend::Metal
             )
             && self.options.temporal.is_none()
-            && !self.options.fsr1
-            && native_size;
+            && self.texture_aspect.is_none();
         if !v.active {
             v.stable_key = None;
         }
         v.cull_key = cull_context_key(&self.options, lighting);
-        v.size = (width, height);
+        v.size = scene_size;
         v.requested.clear();
         v.recording = false;
     }
@@ -202,7 +201,17 @@ impl Renderer {
         {
             return Vec::new();
         }
-        let key = context_key(scene, camera, aspect, v.size, &v.requested, v.cull_key);
+        // The projection in begin_frame uses the internal raster aspect.
+        // Rounding at fractional scale can differ from the output aspect.
+        let raster_aspect = v.size.0 as f32 / v.size.1.max(1) as f32;
+        let key = context_key(
+            scene,
+            camera,
+            raster_aspect,
+            v.size,
+            &v.requested,
+            v.cull_key,
+        );
         if self.device.poll(wgpu::PollType::Poll).is_err() {
             return Vec::new();
         }
@@ -244,6 +253,7 @@ impl Renderer {
             || !ordinary
             || f.xr_view
             || f.temporal_frame
+            || self.texture_aspect.is_some()
             || v.requested.is_empty()
             || v.size != (f.width, f.height)
         {
