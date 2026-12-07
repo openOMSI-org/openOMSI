@@ -20,6 +20,9 @@ pub struct DeviceCfg {
     pub ff_tune: Option<FfTune>,
     /// Motor polarity for this device; None uses the existing global setting.
     pub ff_invert: Option<bool>,
+    /// (edited build) `[openOMSI.FFOnly]`: the device only takes the forces - its axes and
+    /// buttons are not read - of whatever steers (a vJoy feeding the game from this wheel).
+    pub ff_only: bool,
     /// `[openOMSI.Latching]`: the buttons (from 0) that are latching switches - a turn signal
     /// lever, a lit hazard button - and switch back when they come out.
     pub latching: Vec<usize>,
@@ -200,6 +203,12 @@ pub fn parse_cfg(text: &str) -> Vec<DeviceCfg> {
                 }
                 i += 1 + given.len();
             }
+            "[openOMSI.FFOnly]" => {
+                if let Some(d) = out.last_mut() {
+                    d.ff_only = lines.get(i + 1).is_some_and(|v| v.trim() == "1");
+                }
+                i += 2;
+            }
             "[openOMSI.FFInvert]" => {
                 if let Some(d) = out.last_mut() {
                     d.ff_invert = lines.get(i + 1).and_then(|v| match *v {
@@ -259,6 +268,9 @@ pub fn cfg_text(devices: &[DeviceCfg]) -> String {
         if let Some(invert) = d.ff_invert {
             t.push_str(&format!("[openOMSI.FFInvert]\r\n{}\r\n\r\n", invert as u8));
         }
+        if d.ff_only {
+            t.push_str("[openOMSI.FFOnly]\r\n1\r\n\r\n");
+        }
         if !d.latching.is_empty() {
             let numbers: Vec<String> = d.latching.iter().map(|b| (b + 1).to_string()).collect();
             t.push_str(&format!(
@@ -275,4 +287,29 @@ pub fn cfg_text(devices: &[DeviceCfg]) -> String {
         }
     }
     t
+}
+
+#[cfg(test)]
+mod ff_only_tests {
+    use super::*;
+
+    #[test]
+    fn a_device_for_force_feedback_only_is_read_back_so() {
+        let devices = vec![
+            DeviceCfg {
+                name: "vJoy Device".into(),
+                ..Default::default()
+            },
+            DeviceCfg {
+                name: "PXN-V9".into(),
+                ff_only: true,
+                ..Default::default()
+            },
+        ];
+        let back = parse_cfg(&cfg_text(&devices));
+        assert_eq!(back.len(), 2);
+        assert!(!back[0].ff_only);
+        assert!(back[1].ff_only);
+        assert_eq!(back[1].name, "PXN-V9");
+    }
 }

@@ -46,7 +46,7 @@ export function buttonName(n) {
   return t('Button {n}', { n: n + 1 });
 }
 
-export const newDevice = (name) => ({ name, second: '0', axes: Array.from({ length: 8 }, () => [-1, false, 0]), buttons: [], ff_scale: null, ff_invert: null, ff_tune: null, latching: [], more: [] });
+export const newDevice = (name) => ({ name, second: '0', axes: Array.from({ length: 8 }, () => [-1, false, 0]), buttons: [], ff_scale: null, ff_invert: null, ff_only: false, ff_tune: null, latching: [], more: [] });
 // a wheel's force feedback tuning: multipliers of the self-centring, the damping and the parking
 // resistance, the minimum force (a share of full force) and the smoothing (seconds); none saved
 // (null) is these
@@ -748,6 +748,13 @@ function FeedbackCard({ d, live, axis, change, onTest }) {
           <${Button} small icon="play" label="Test the direction" disabled=${!live || axis < 0} onClick=${onTest} />
           <${Toggle} checked=${d.ff_invert ?? !!S.settings?.ff_invert} onChange=${(v) => change((c) => (c.ff_invert = v))} />
         </div>
+      </div>
+      <div class="setting-row">
+        <div>
+          <div class="name">${t('Force feedback only')}</div>
+          <div class="hint">${t("This device's buttons and axes are not read: it only takes the forces of whatever steers (for vJoy: steer with vJoy, feel it on this wheel)")}</div>
+        </div>
+        <${Toggle} checked=${!!d.ff_only} onChange=${(v) => change((c) => (c.ff_only = v))} />
       </div>
     </div>
   </${Card}>`;

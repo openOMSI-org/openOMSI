@@ -1622,7 +1622,10 @@ impl Controllers {
             let Some(action) = gamepad_profile::default_action(button) else {
                 continue;
             };
-            if self.off(&name) || !find_connected(&connected, &name).is_some_and(|c| c.gamepad) {
+            if self.off(&name)
+                || find_device_cfg(&self.cfg, &name).is_some_and(|d| d.ff_only)
+                || !find_connected(&connected, &name).is_some_and(|c| c.gamepad)
+            {
                 continue;
             }
             if !preset_applies(find_device_cfg(&self.cfg, &name), number) {
@@ -1657,7 +1660,11 @@ impl Controllers {
                 let live = self.enabled && !self.off(name);
                 self.held.while_editing(&self.cfg, name, *n, *down, live);
             }
-            if self.editing || !self.enabled || self.off(name) {
+            if self.editing
+                || !self.enabled
+                || self.off(name)
+                || find_device_cfg(&self.cfg, name).is_some_and(|d| d.ff_only)
+            {
                 self.held.saw(name, *n);
                 continue;
             }
@@ -1677,12 +1684,22 @@ impl Controllers {
         // gives what none of them does - a pad lying beside a set-up wheel held the steering
         // at its own centre, whichever the system listed first
         let off = self.disabled.clone();
+        // (edited build) a device set up for force feedback only is not read: it takes the
+        // forces of whatever steers (the one with its effect made)
+        let ff_only = self
+            .devices
+            .connected()
+            .into_iter()
+            .filter(|c| !off.iter().any(|d| names_match(d, &c.name)))
+            .find(|c| c.ff && find_device_cfg(&self.cfg, &c.name).is_some_and(|d| d.ff_only))
+            .map(|c| c.name);
         let mut pads: Vec<(Option<&DeviceCfg>, Connected)> = self
             .devices
             .connected()
             .into_iter()
             .filter(|c| !off.iter().any(|d| names_match(d, &c.name)))
             .map(|c| (find_device_cfg(&self.cfg, &c.name), c))
+            .filter(|(cfg, _)| !cfg.is_some_and(|d| d.ff_only))
             .collect();
         pads.sort_by_key(|(cfg, c)| (cfg.is_none(), cfg.is_none() && !c.ff_capable));
         // (the PlayStation pads nobody set up: read below, with the gamepads)
@@ -1853,6 +1870,11 @@ impl Controllers {
             #[cfg(windows)]
             &xbox_di,
         );
+        let steer = match (ff_only, steer) {
+            (Some(target), Some((_, v, _))) => Some((target, v, true)),
+            (Some(target), None) => out.steering.map(|v| (target, v, true)),
+            (None, steer) => steer,
+        };
         let before = self
             .steer
             .as_ref()

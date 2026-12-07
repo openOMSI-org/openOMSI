@@ -238,6 +238,7 @@ fn device_json(d: &DeviceCfg) -> Value {
         "ff_scale": d.ff_scale.map(|(a, b)| [round3(a), round3(b)]),
         "ff_tune": d.ff_tune.map(|t| TUNE_KEYS.iter().zip(t.values()).map(|(k, v)| (k.to_string(), json!(round3(v)))).collect::<serde_json::Map<_, _>>()),
         "ff_invert": d.ff_invert,
+        "ff_only": d.ff_only,
         "latching": d.latching,
         "more": d.more,
     })
@@ -308,6 +309,7 @@ fn device_from(v: &Value) -> Result<DeviceCfg, String> {
         }))
     });
     d.ff_invert = v.get("ff_invert").and_then(Value::as_bool);
+    d.ff_only = v.get("ff_only").and_then(Value::as_bool).unwrap_or(false);
     d.latching = v
         .get("latching")
         .and_then(Value::as_array)
