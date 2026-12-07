@@ -555,8 +555,9 @@ fn private_texture_can_wait(
     render: &VehicleRender,
     tex: omsi_render::TextureId,
 ) -> bool {
-    let uses_material = |&m: &usize| {
-        scene.materials.get(m).is_none_or(|m| m.uses_texture(tex))
+    let uses_material = |&m: &usize| match scene.materials.get(m) {
+        Some(mat) => mat.uses_texture(tex),
+        None => true,
     };
     let uses = |i: usize| {
         let Some(inst) = scene.instances.get(i) else {
@@ -569,10 +570,10 @@ fn private_texture_can_wait(
         .pbr_maps
         .iter()
         .any(|(&id, maps)| id == tex || maps.normal == Some(tex) || maps.orm == Some(tex));
-    if render.instances.iter().chain(&render.far).copied().any(uses)
-        || scene.overlays.iter().any(|(id, _)| *id == tex)
-        || used_by_pbr
-    {
+    let visible_here = render.instances.iter().copied().any(uses);
+    let visible_far = render.far.iter().copied().any(uses);
+    let overlay = scene.overlays.iter().any(|(id, _)| *id == tex);
+    if visible_here || visible_far || overlay || used_by_pbr {
         return false;
     }
     // Do not defer a texture that other vehicles or future material switches

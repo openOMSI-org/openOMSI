@@ -730,14 +730,14 @@ mod tree_detail_tests {
         let source = super::scene_shader_for(false, crate::ArrayPath::Storage);
         let alternate = super::classic_unpacked_varyings(source.clone());
         assert_ne!(source, alternate);
-        assert_eq!(
-            source.split_once("struct EnhancedVertexOut {").unwrap().1,
-            alternate.split_once("struct EnhancedVertexOut {").unwrap().1,
-        );
-        let module = wgpu::naga::front::wgsl::parse_str(&alternate).expect("classic interface");
-        wgpu::naga::valid::Validator::new(
-            wgpu::naga::valid::ValidationFlags::all(),
-            wgpu::naga::valid::Capabilities::all(),
+        let marker = "struct EnhancedVertexOut {";
+        let original_tail = source.split_once(marker).unwrap().1;
+        let alternate_tail = alternate.split_once(marker).unwrap().1;
+        assert_eq!(original_tail, alternate_tail);
+        let module = naga::front::wgsl::parse_str(&alternate).expect("classic interface");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
         )
         .validate(&module)
         .expect("unpacked classic shader must validate");
