@@ -364,19 +364,19 @@ fn requester(driver: Option<&str>) -> String {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
     /// A request goes as the driver, with openOMSI after the name, or as openOMSI alone.
     #[test]
     fn a_request_is_signed_with_the_driver() {
-        assert_eq!(super::requester(Some("Richie")), "Richie (openOMSI)");
-        assert_eq!(super::requester(Some("  ")), "openOMSI");
-        assert_eq!(super::requester(None), "openOMSI");
+        assert_eq!(requester(Some("Richie")), "Richie (openOMSI)");
+        assert_eq!(requester(Some("  ")), "openOMSI");
+        assert_eq!(requester(None), "openOMSI");
         assert_eq!(
-            super::requester(Some(&"x".repeat(60))).chars().count(),
+            requester(Some(&"x".repeat(60))).chars().count(),
             40 + " (openOMSI)".len()
         );
     }
-
-    use super::*;
 
     /// A quick off and on leaves the first poller stopped (its own token) and the second running.
     #[test]
