@@ -6,9 +6,14 @@ use crate::*;
 
 pub(crate) struct Shadows {
     pub size: u32,
+    /// The sun's shadow map array as the shaders read it (`t_shadow`): layer 0 the near
+    /// cascade, 1 the close one, `MOVING_LAYER` the near cascade's moving casters,
+    /// `LAMP_LAYER` the lamps' tiles (when there are any).
     pub view: wgpu::TextureView,
+    /// Its layers one by one, as the passes draw into them.
+    pub layers: Vec<wgpu::TextureView>,
     pub view_far: wgpu::TextureView,
-    /// Where the lamps' tiles lie under the far cascade.
+    /// Where the lamps' tiles lie in their layer.
     pub lamp_atlas: LampAtlas,
     pub sampler: wgpu::Sampler,
     pub clear_pipeline: wgpu::RenderPipeline,
@@ -30,13 +35,13 @@ pub(crate) fn build(
     lamps: bool,
     cube: bool,
 ) -> Shadows {
-    let depth_map = |label: &str, width: u32, height: u32| {
+    let depth_map = |label: &str, side: u32, layers: u32| {
         device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
-                width,
-                height,
-                depth_or_array_layers: 1,
+                width: side,
+                height: side,
+                depth_or_array_layers: layers,
             },
             mip_level_count: 1,
             sample_count: 1,
@@ -49,21 +54,19 @@ pub(crate) fn build(
     let mut size = shadow_size;
     let (lamp_atlas, shadow_tex, shadow_tex_far) = loop {
         // (the lamps' tiles are left out where their pipelines are: see `basic_pipelines`)
-        let lamp_atlas = LampAtlas::new(
-            size,
-            lamps && !basic_pipelines(),
-            device.limits().max_texture_dimension_2d,
-            cube,
-        );
+        let lamp_atlas = LampAtlas::new(size, lamps && !basic_pipelines(), cube);
         // (the smallest size is made outside the scope: a card with no room even for it fails
         // the renderer's build in the caller's scope - see `build_with_fallbacks` - instead of
         // drawing every frame with invalid shadow maps)
         let smaller = smaller_shadow_size(size);
         let scope = smaller.map(|_| device.push_error_scope(wgpu::ErrorFilter::OutOfMemory));
-        // near cascade on the left, close cascade on the right
-        let near = depth_map("shadow map", size * 2, size);
-        // (and the lamps' tiles under it, see `LampAtlas`)
-        let far = depth_map("shadow map far", size, lamp_atlas.height());
+        // The near cascade, the close one and the lamps' tiles, each a layer of its own: a
+        // render pass loads and stores its whole attachment (on a tiled GPU the viewport does
+        // not narrow that), and as one atlas texture the near cascade and the lamps' tiles
+        // went through memory every frame for the close cascade's sake (128 MB each way at
+        // the 4096 setting), and the whole far map for every redrawn lamp tile.
+        let near = depth_map("shadow map", size, lamp_atlas.layers());
+        let far = depth_map("shadow map far", size, 1);
         match (scope.map(|scope| pollster::block_on(scope.pop())), smaller) {
             (Some(Some(_)), Some(smaller)) => {
                 log::warn!(
@@ -76,10 +79,25 @@ pub(crate) fn build(
     };
     if lamp_atlas.rows == 0 && lamps && !basic_pipelines() {
         log::warn!(
-            "renderer: no room for the lamps' shadow tiles under a far shadow map of {size} texels: the lamps cast no shadows"
+            "renderer: no room for the lamps' shadow tiles in a shadow map of {size} texels: the lamps cast no shadows"
         );
     }
-    let shadow_view = shadow_tex.create_view(&Default::default());
+    let shadow_view = shadow_tex.create_view(&wgpu::TextureViewDescriptor {
+        label: Some("shadow map layers"),
+        dimension: Some(wgpu::TextureViewDimension::D2Array),
+        ..Default::default()
+    });
+    let layers = (0..lamp_atlas.layers())
+        .map(|layer| {
+            shadow_tex.create_view(&wgpu::TextureViewDescriptor {
+                label: Some("shadow map layer"),
+                dimension: Some(wgpu::TextureViewDimension::D2),
+                base_array_layer: layer,
+                array_layer_count: Some(1),
+                ..Default::default()
+            })
+        })
+        .collect();
     let shadow_view_far = shadow_tex_far.create_view(&Default::default());
     let shadow_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
         address_mode_u: wgpu::AddressMode::ClampToEdge,
@@ -122,9 +140,17 @@ pub(crate) fn build(
                     depth_write_enabled: Some(true),
                     depth_compare: Some(wgpu::CompareFunction::LessEqual),
                     stencil: Default::default(),
+                    // The sun's cascades take a small slope bias only: their lookup has a
+                    // receiver plane, a normal offset and a bias in metres against acne
+                    // (`shaders/scene/05_sun_shadow.wgsl`), and the 3.0 of before pushed a
+                    // caster's level faces back by 3 texels x cot(the sun's height) on top of
+                    // that - at a 30 degree sun 0.7 m in the near cascade and 3.5 m in the far
+                    // one, so shadows started off the foot of walls and wheels and a car's roof
+                    // cast none in the far cascade. The lamps' tiles (perspective, looked up
+                    // without a receiver plane) keep theirs.
                     bias: wgpu::DepthBiasState {
                         constant: 4,
-                        slope_scale: 3.0,
+                        slope_scale: if cascade < 3 { 1.0 } else { 3.0 },
                         clamp: 0.0,
                     },
                 }),
@@ -163,6 +189,7 @@ pub(crate) fn build(
     Shadows {
         size,
         view: shadow_view,
+        layers,
         view_far: shadow_view_far,
         lamp_atlas,
         sampler: shadow_sampler,

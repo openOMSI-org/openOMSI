@@ -521,6 +521,7 @@ impl Renderer {
                 .create_view(&Default::default())
         };
         self.shadows.shadow_view = stand_in();
+        self.shadows.shadow_layers = vec![stand_in()];
         self.shadows.shadow_view_far = stand_in();
         self.rt = None;
         self.tone.probe = None;
@@ -1071,6 +1072,19 @@ impl Renderer {
         clock.stage(self, "setup", "mirror.setup");
         let mut shadow_list: Vec<u32> = Vec::new();
         let mut shadow_batches = self.plan_shadow_casters(scene, &f, &sh, &mut shadow_list);
+        if sh.draw_shadows {
+            // (the uniform was written before the casters were gathered: put it right when
+            // the near cascade's moving casters have come or gone, see `MOVING_LAYER`)
+            let moving = !shadow_batches[MOVING_LIST].is_empty();
+            if moving != self.shadows.moving_drawn.replace(moving) {
+                let flag = if moving { 2.0f32 } else { 1.0 };
+                self.queue.write_buffer(
+                    &self.camera_buf,
+                    std::mem::offset_of!(CameraUniform, shadow) as u64,
+                    bytemuck::bytes_of(&flag),
+                );
+            }
+        }
         clock.stage(self, "shadow items", "mirror.shadow items");
         let visible = self.cull_view(scene, &f, &mut clock);
         let mut plan = self.batch_draws(scene, &f, &visible, Vec::new());

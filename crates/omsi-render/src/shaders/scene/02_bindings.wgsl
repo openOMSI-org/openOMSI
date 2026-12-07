@@ -14,7 +14,14 @@ override FILM: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;
-@group(0) @binding(5) var t_shadow: texture_depth_2d;
+// The sun's shadow maps, a layer each: the near cascade, the close one (from the top left of
+// its layer, `camera.post.w` of it), the near cascade's moving casters (drawn every frame with
+// its matrix; read while `camera.shadow.x` is 2) and the lamps' tiles (`LampAtlas`; Enhanced only).
+@group(0) @binding(5) var t_shadow: texture_depth_2d_array;
+const SHADOW_LAYER_NEAR: i32 = 0;
+const SHADOW_LAYER_CLOSE: i32 = 1;
+const SHADOW_LAYER_MOVING: i32 = 2;
+const SHADOW_LAYER_LAMPS: i32 = 3;
 @group(0) @binding(6) var s_shadow: sampler_comparison;
 @group(0) @binding(7) var t_shadow_far: texture_depth_2d;
 @group(0) @binding(8) var t_ao: texture_2d<f32>;

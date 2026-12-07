@@ -279,10 +279,11 @@ pub struct Renderer {
     encoding_pool: Option<rayon::ThreadPool>,
     _device_poller: Option<DevicePoller>,
     /// Vertex data of changed meshes (skinned people, the driver) waiting for the next
-    /// picture: (mesh, bytes). Written with one staging buffer and a copy each at the start
-    /// of the frame - a `write_buffer` per mesh made wgpu create a staging buffer for every
-    /// one of them, forty a frame with a crowd at a stop.
+    /// picture: (mesh, bytes), written at the start of the frame (`flush_pending_meshes`).
     pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<u8>)>>,
+    /// The byte buffers of meshes written in earlier frames, filled again by `update_mesh`:
+    /// the people at a stop are posed anew every frame.
+    spare_mesh_bytes: std::cell::RefCell<Vec<Vec<u8>>>,
     /// What a freed mesh and a freed material hold (see `free_mesh`), made once.
     freed: std::cell::OnceCell<Freed>,
     /// Enhanced+: the ray tracer (on a device with ray queries, see `RenderOptions::ray_tracing`).

@@ -50,9 +50,8 @@ const SHADOW_TENT: f32 = 2.0;
 // many texels apart, a tent as much wider, without reading more.
 // `uv`: the receiver in the cascade's own 0..1; `size`: the cascade's texels a side;
 // `origin`: where its first texel lies in the texture; `slope`: its receiver plane (per uv).
-// The shadow maps' size, texels a side, from the uniforms (`camera.shadow.y` is a texel): the
-// near map an atlas of two cascades side by side, the far one taller by the lamps' tiles under
-// it (`camera.lamp_atlas.z` is its texture's height). (Asked of the textures with
+// The shadow maps' size, texels a side, from the uniforms (`camera.shadow.y` is a texel): every
+// layer of the near map's array and the far map are squares of that side. (Asked of the textures with
 // textureDimensions in every inlined use of the sun's shadow, they brought Apple's M4 shader
 // compiler down on every scene pipeline.)
 fn shadow_map_size() -> f32 {
@@ -75,8 +74,23 @@ fn shadow_tent_weights(t0: vec2<f32>, p: vec2<f32>, r: f32) -> vec4<f32> {
     return vec4<f32>(w0.x * w1.y, w1.x * w1.y, w1.x * w0.y, w0.x * w0.y);
 }
 
-fn shadow_tent_near(uv: vec2<f32>, size: f32, origin: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {
-    let dims = vec2<f32>(2.0, 1.0) * shadow_map_size();
+// A gather of four comparisons in a layer of the near map's array (one place for the GLES 3.0
+// rewrite into single compares, `compares_without_gather`).
+fn shadow_gather_layer(a: vec2<f32>, dims: vec2<f32>, layer: i32, zr: f32) -> vec4<f32> {
+    return textureGatherCompare(t_shadow, s_shadow, a, layer, zr);
+}
+
+// The near cascade's moving casters lie in a layer of their own, drawn every frame with its
+// matrix (`camera.shadow.x` 2 while there are any, see `MOVING_LAYER`): the near map is kept
+// every other frame, and a car in it was drawn where it had been a frame before.
+fn shadow_moving_drawn() -> bool {
+    return camera.shadow.x > 1.5;
+}
+
+// `moving`: the moving casters' layer is read with it, texel by texel (lit only where both
+// are: the comparison against the nearer of the two depths), under the same tent.
+fn shadow_tent_near(uv: vec2<f32>, size: f32, layer: i32, moving: bool, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {
+    let dims = vec2<f32>(shadow_map_size());
     let pl = shadow_tent_place(uv, size, widen);
     let k = max(1.0, floor(widen + 0.5));
     let r = SHADOW_TENT * k;
@@ -84,17 +98,21 @@ fn shadow_tent_near(uv: vec2<f32>, size: f32, origin: vec2<f32>, z: f32, slope: 
     var wsum = 0.0;
     for (var q = 0; q < 4; q = q + 1) {
         let t0 = pl.zw + vec2<f32>(f32(q & 1), f32(q >> 1u)) * 2.0 * k;
-        let a = (origin + t0 + vec2<f32>(1.0)) / dims;
+        let a = (t0 + vec2<f32>(1.0)) / dims;
         let zr = z + dot(slope, (t0 + vec2<f32>(0.5) - pl.xy) / size) - bias;
         let w = shadow_tent_weights(t0, pl.xy, r);
-        sum = sum + dot(textureGatherCompare(t_shadow, s_shadow, a, zr), w);
+        var lit = shadow_gather_layer(a, dims, layer, zr);
+        if (moving) {
+            lit = lit * shadow_gather_layer(a, dims, SHADOW_LAYER_MOVING, zr);
+        }
+        sum = sum + dot(lit, w);
         wsum = wsum + w.x + w.y + w.z + w.w;
     }
     return sum / max(wsum, 1e-6);
 }
 
 fn shadow_tent_far(uv: vec2<f32>, size: f32, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {
-    let dims = vec2<f32>(shadow_map_size(), camera.lamp_atlas.z);
+    let dims = vec2<f32>(shadow_map_size());
     let pl = shadow_tent_place(uv, size, widen);
     let k = max(1.0, floor(widen + 0.5));
     let r = SHADOW_TENT * k;
@@ -111,20 +129,20 @@ fn shadow_tent_far(uv: vec2<f32>, size: f32, z: f32, slope: vec2<f32>, widen: f3
     return sum / max(wsum, 1e-6);
 }
 
-// The near map is an atlas two cascades wide: the near cascade in its left half, the close
-// one (`camera.light_view_proj_close`) from the top left of its right half, drawn no bigger
-// than 2048 texels (`SHADOW_CLOSE_MAX` in lib.rs). `widen`: how much wider than the
-// cascade's own the filter is (Enhanced: a veil of high cloud enlarging the sun).
+// The near map's array: the near cascade in its first layer (its moving casters in the
+// third), the close one (`camera.light_view_proj_close`) from the top left of the second,
+// drawn no bigger than 2048 texels (`SHADOW_CLOSE_MAX` in lib.rs). `widen`: how much wider than the cascade's own the
+// filter is (Enhanced: a veil of high cloud enlarging the sun).
 fn shadow_pcf_near(uv: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32) -> f32 {
     let size = shadow_map_size();
-    return shadow_tent_near(uv, size, vec2<f32>(0.0), z, slope, widen, SHADOW_BIAS_NEAR / SHADOW_DEPTH_RANGE);
+    return shadow_tent_near(uv, size, SHADOW_LAYER_NEAR, shadow_moving_drawn(), z, slope, widen, SHADOW_BIAS_NEAR / SHADOW_DEPTH_RANGE);
 }
 
 fn shadow_pcf_close(uv: vec2<f32>, z: f32, slope: vec2<f32>) -> f32 {
-    // (camera.post.w: the close map's size over the near map's)
-    let half = shadow_map_size();
-    let size = half * select(1.0, camera.post.w, camera.post.w > 0.0);
-    return shadow_tent_near(uv, size, vec2<f32>(half, 0.0), z, slope, 1.0, SHADOW_BIAS_CLOSE / SHADOW_DEPTH_RANGE);
+    // (camera.post.w: the close map's size over its layer's)
+    let size = shadow_map_size() * select(1.0, camera.post.w, camera.post.w > 0.0);
+    // (the close cascade is drawn whole every frame: its own moving casters are in it)
+    return shadow_tent_near(uv, size, SHADOW_LAYER_CLOSE, false, z, slope, 1.0, SHADOW_BIAS_CLOSE / SHADOW_DEPTH_RANGE);
 }
 
 fn shadow_push_close(n: vec3<f32>, ndl: f32) -> vec3<f32> {
@@ -153,8 +171,7 @@ fn shadow_close(world: vec3<f32>, n: vec3<f32>, ndl: f32, thin: bool) -> vec2<f3
     return vec2<f32>(shadow_pcf_close(uv, lp.z, slope), w);
 }
 
-// The far map takes the top of its texture (its texels are the texture's first rows); the
-// lamps' tiles lie under it (`LampAtlas` in lights.rs).
+// The far map, a texture of its own.
 fn shadow_pcf_far(uv: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32) -> f32 {
     let size = shadow_map_size();
     return shadow_tent_far(uv, size, z, slope, widen, SHADOW_BIAS_FAR / SHADOW_DEPTH_RANGE);
@@ -186,17 +203,33 @@ fn sun_shadow(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     let near_lp = camera.light_view_proj * vec4<f32>(world + shadow_push_near(n, ndl), 1.0);
     let near_uv = vec2<f32>(near_lp.x * 0.5 + 0.5, 0.5 - near_lp.y * 0.5);
     let inside = max(abs(near_uv.x - 0.5), abs(near_uv.y - 0.5));
-    if (inside < 0.48 && near_lp.z >= 0.0 && near_lp.z <= 1.0) {
-        let nv = shadow_pcf_near(near_uv, near_lp.z, select(shadow_receiver_slope(camera.light_view_proj, n), vec2<f32>(0.0), thin), 1.0);
-        return mix(nv, close.x, close.y);
+    let near_valid = inside < 0.48 && near_lp.z >= 0.0 && near_lp.z <= 1.0;
+    // The near cascade gives way to the far one by the distance from the camera, as in the
+    // Enhanced picture (`sun_shadow_soft`): switched at the edge of the near map's square,
+    // with five times its texels and other biases beyond, the shadows changed at once along
+    // a square round the camera that moved with it.
+    let radial = distance(world, camera.cam_pos.xyz);
+    let near_weight = select(
+        0.0,
+        1.0 - smoothstep(camera.shadow.z * 0.62, camera.shadow.z * 0.92, radial),
+        near_valid,
+    );
+    var near_value = 1.0;
+    if (near_weight > 0.001) {
+        near_value = shadow_pcf_near(near_uv, near_lp.z, select(shadow_receiver_slope(camera.light_view_proj, n), vec2<f32>(0.0), thin), 1.0);
+    }
+    near_value = mix(near_value, close.x, close.y);
+    if (near_weight >= 0.999) {
+        return near_value;
     }
     let lp = camera.light_view_proj_far * vec4<f32>(world + shadow_push_far(n, ndl), 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || lp.z < 0.0 || lp.z > 1.0) {
-        return 1.0;
+    var far_value = 1.0;
+    if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0 && lp.z >= 0.0 && lp.z <= 1.0) {
+        let sum = shadow_pcf_far(uv, lp.z, select(shadow_receiver_slope(camera.light_view_proj_far, n), vec2<f32>(0.0), thin), 1.0);
+        let edge = clamp((0.5 - max(abs(uv.x - 0.5), abs(uv.y - 0.5))) * 12.0, 0.0, 1.0);
+        far_value = mix(1.0, sum, edge);
     }
-    let sum = shadow_pcf_far(uv, lp.z, select(shadow_receiver_slope(camera.light_view_proj_far, n), vec2<f32>(0.0), thin), 1.0);
-    let edge = clamp((0.5 - max(abs(uv.x - 0.5), abs(uv.y - 0.5))) * 12.0, 0.0, 1.0);
-    return mix(1.0, sum, edge);
+    return mix(far_value, near_value, near_weight);
 }
 

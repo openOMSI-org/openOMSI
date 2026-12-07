@@ -204,8 +204,9 @@ pub(crate) fn lamp_tile_key(sums: &LampSigs, k: usize, view_proj: Mat4) -> u64 {
 }
 
 impl Renderer {
-    /// The near cascade (with the close one beside it in the atlas) and the far cascade,
-    /// each when it is redrawn this frame.
+    /// The near cascade (when it is redrawn), its moving casters and the close one (every
+    /// frame) and the far cascade (when it is redrawn), each into its own layer or texture: a
+    /// pass clears and stores only the map it draws, and a kept map is not touched at all.
     pub(crate) fn encode_shadow_maps(
         &self,
         shadow_encoder: &mut wgpu::CommandEncoder,
@@ -214,90 +215,59 @@ impl Renderer {
         shadow_batches: &[Vec<Batch>; SHADOW_LISTS],
         timers: &mut PassTimers,
     ) {
-        let (draw_shadows, redraw_near, redraw_far) =
-            (sh.draw_shadows, sh.redraw_near, sh.redraw_far);
-        for cascade in [0usize, 1] {
-            if !draw_shadows || (cascade == 1 && !redraw_far) {
-                continue;
-            }
-            let view = if cascade == 0 {
-                &self.shadows.shadow_view
-            } else {
-                &self.shadows.shadow_view_far
-            };
-            let keep_near = cascade == 0 && !redraw_near;
-            // (the far map keeps the street lamps' tiles under it when they are kept)
-            let keep_lamps = cascade == 1
-                && self
-                    .shadows
-                    .lamp_tiles
-                    .get()
-                    .drawn
-                    .iter()
-                    .any(|d| d.is_some());
+        if !sh.draw_shadows {
+            return;
+        }
+        let sz = self.options.shadow_size as f32;
+        let csz = self.options.shadow_size.min(SHADOW_CLOSE_MAX) as f32;
+        // (cascade, the batches' list, the first of its two pipelines, the map, its side)
+        let mut maps: Vec<(&'static str, usize, usize, &wgpu::TextureView, f32)> = Vec::new();
+        if sh.redraw_near {
+            maps.push(("shadow near", 0, 0, &self.shadows.shadow_layers[0], sz));
+        }
+        // (the vehicles and the people of the near cascade, with its pipelines - its matrix and
+        // bias - every frame; none: the layer is left as it is and not read, `moving_drawn`)
+        if let Some(moving) = self
+            .shadows
+            .shadow_layers
+            .get(MOVING_LAYER as usize)
+            .filter(|_| !shadow_batches[MOVING_LIST].is_empty())
+        {
+            maps.push(("shadow near moving", MOVING_LIST, 0, moving, sz));
+        }
+        if let Some(close) = self.shadows.shadow_layers.get(1) {
+            maps.push(("shadow close", 2, 4, close, csz));
+        }
+        if sh.redraw_far {
+            maps.push(("shadow far", 1, 2, &self.shadows.shadow_view_far, sz));
+        }
+        for (label, list, first, view, side) in maps {
             let mut pass = shadow_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("shadow"),
+                label: Some(label),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view,
                     depth_ops: Some(wgpu::Operations {
-                        load: if keep_near || keep_lamps {
-                            wgpu::LoadOp::Load
-                        } else {
-                            wgpu::LoadOp::Clear(1.0)
-                        },
+                        load: wgpu::LoadOp::Clear(1.0),
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
                 }),
-                timestamp_writes: pass_timer(
-                    timers.set.as_ref(),
-                    &mut timers.timed,
-                    if cascade == 0 {
-                        "shadow near"
-                    } else {
-                        "shadow far"
-                    },
-                ),
+                timestamp_writes: pass_timer(timers.set.as_ref(), &mut timers.timed, label),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
             pass.set_bind_group(0, scene.shadow_bind_group.as_ref().unwrap(), &[]);
-            if cascade == 0 {
-                // the atlas: near cascade on the left half, close cascade on the right
-                let sz = self.options.shadow_size as f32;
-                pass.set_viewport(0.0, 0.0, sz, sz, 0.0, 1.0);
-                encode_batches(&mut pass, scene, &shadow_batches[0], |pipe| {
-                    &self.shadows.shadow_pipelines[pipe as usize]
-                });
-                let csz = self.options.shadow_size.min(SHADOW_CLOSE_MAX) as f32;
-                pass.set_viewport(sz, 0.0, csz, csz, 0.0, 1.0);
-                if keep_near {
-                    // (the near half is last frame's: only the close part is cleared)
-                    pass.set_pipeline(&self.shadows.shadow_clear_pipeline);
-                    pass.draw(0..3, 0..1);
-                    pass.set_bind_group(0, scene.shadow_bind_group.as_ref().unwrap(), &[]);
-                }
-                encode_batches(&mut pass, scene, &shadow_batches[2], |pipe| {
-                    &self.shadows.shadow_pipelines[4 + pipe as usize]
-                });
-            } else {
-                let sz = self.options.shadow_size as f32;
-                pass.set_viewport(0.0, 0.0, sz, sz, 0.0, 1.0);
-                if keep_lamps {
-                    pass.set_pipeline(&self.shadows.shadow_clear_pipeline);
-                    pass.draw(0..3, 0..1);
-                    pass.set_bind_group(0, scene.shadow_bind_group.as_ref().unwrap(), &[]);
-                }
-                encode_batches(&mut pass, scene, &shadow_batches[cascade], |pipe| {
-                    &self.shadows.shadow_pipelines[cascade * 2 + pipe as usize]
-                });
-            }
+            // (the close cascade takes the top left of its layer, see `SHADOW_CLOSE_MAX`)
+            pass.set_viewport(0.0, 0.0, side, side, 0.0, 1.0);
+            encode_batches(&mut pass, scene, &shadow_batches[list], |pipe| {
+                &self.shadows.shadow_pipelines[first + pipe as usize]
+            });
         }
     }
 
-    // the lamps' maps: tiles under the far map (`LampAtlas`), each cleared and drawn when
-    // what it shows has changed (see `LampTiles`)
+    // the lamps' maps: tiles in their layer of the sun's shadow map array (`LampAtlas`), each
+    // cleared and drawn when what it shows has changed (see `LampTiles`)
     pub(crate) fn encode_lamp_shadows(
         &self,
         shadow_encoder: &mut wgpu::CommandEncoder,
@@ -368,12 +338,13 @@ impl Renderer {
                 .entry("lamp shadow tiles drawn")
                 .or_default() += redraw.iter().filter(|r| **r).count() as f64;
         }
-        if redraw.iter().any(|r| *r) {
+        let layer = self.shadows.shadow_layers.get(LAMP_LAYER as usize);
+        if let Some(layer) = layer.filter(|_| redraw.iter().any(|r| *r)) {
             let mut pass = shadow_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("lamp shadows"),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.shadows.shadow_view_far,
+                    view: layer,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Load,
                         store: wgpu::StoreOp::Store,

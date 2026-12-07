@@ -633,7 +633,7 @@ impl Renderer {
                 // (z: the roads are kept clear of the snow, `Lighting::roads_clear`)
                 if lighting.roads_clear { 1.0 } else { 0.0 },
                 // (the sun's height on the screen is read by no shader any more: the close
-                // shadow map's share of its half of the atlas)
+                // shadow map's share of its layer)
                 self.options.shadow_size.min(SHADOW_CLOSE_MAX) as f32
                     / self.options.shadow_size.max(1) as f32,
             ],
@@ -723,7 +723,13 @@ impl Renderer {
             light_view_proj: sh.light_view_proj.to_cols_array_2d(),
             light_view_proj_far: sh.light_view_proj_far.to_cols_array_2d(),
             shadow: [
-                if shadows { 1.0 } else { 0.0 },
+                // (2: the near cascade's moving casters lie in their layer, see `MOVING_LAYER`;
+                // a frame that draws the shadows sets it again once its casters are known)
+                match (shadows, self.shadows.moving_drawn.get()) {
+                    (false, _) => 0.0,
+                    (true, false) => 1.0,
+                    (true, true) => 2.0,
+                },
                 1.0 / self.options.shadow_size as f32,
                 SHADOW_RANGE,
                 lighting.wetness.clamp(0.0, 1.0),

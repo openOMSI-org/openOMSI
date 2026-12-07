@@ -55,13 +55,14 @@ fn stub_body(src: &str, head: &str, body: &str) -> String {
 /// its centre, where the comparison sampler's filter takes that texel alone.
 pub(crate) fn compares_without_gather(src: &str) -> String {
     let mut out = src.to_string();
-    for t in ["t_shadow", "t_shadow_far"] {
+    // (the near map is an array, read with the layer named)
+    for (t, layer) in [("t_shadow", "layer, "), ("t_shadow_far", "")] {
         let at = |x: f32, y: f32| {
             format!(
-                "textureSampleCompareLevel({t}, s_shadow, a + vec2<f32>({x:?}, {y:?}) / dims, zr)"
+                "textureSampleCompareLevel({t}, s_shadow, a + vec2<f32>({x:?}, {y:?}) / dims, {layer}zr)"
             )
         };
-        let gather = format!("textureGatherCompare({t}, s_shadow, a, zr)");
+        let gather = format!("textureGatherCompare({t}, s_shadow, a, {layer}zr)");
         assert!(out.contains(&gather), "scene shader: {gather} not found");
         // (in the gather's order: (0, 1), (1, 1), (1, 0), (0, 0) of the quad around `a`)
         let four = format!(
