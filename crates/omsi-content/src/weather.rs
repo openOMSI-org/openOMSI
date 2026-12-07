@@ -28,6 +28,9 @@ pub struct Weather {
     /// cumulus in a sky that no weather was chosen for. Omsi.exe's daylight (the street
     /// lamps, `Envir_Brightness`) sees the clear sky the weather is.
     pub decorative_clouds: bool,
+    /// A thunderstorm the report names, 0..1 (`None`: the weather says nothing about one,
+    /// as an `.owt` file never does).
+    pub storm: Option<f32>,
 }
 
 impl Weather {
@@ -124,6 +127,7 @@ pub fn from_metar(station: &str, text: &str) -> Weather {
     };
     let mut cover_rank = 0;
     let mut precip: Option<(f32, f32)> = None;
+    let mut storm: Option<f32> = None;
     for tok in text.split_whitespace() {
         let t = tok.trim_end_matches('=');
         // what follows is a forecast or remarks, not the weather now
@@ -217,6 +221,24 @@ pub fn from_metar(station: &str, text: &str) -> Weather {
             Some('+') => (230.0, &t[1..]),
             _ => (150.0, t),
         };
+        let (near, after_vc) = match rest.strip_prefix("VC") {
+            Some(r) => (true, r), // "VCTS"
+            None => (false, rest), // "TSRA"
+        };
+        if after_vc.starts_with("TS") {
+            let s = if near {
+                0.25
+            } else if strength < 100.0 {
+                0.4
+            } else if strength > 200.0 {
+                0.9
+            } else {
+                0.65
+            };
+            if storm.map_or(true, |old| s > old) {
+                storm = Some(s);
+            }
+        }
         let rest = rest
             .trim_start_matches("VC")
             .trim_start_matches("SH")
@@ -254,6 +276,8 @@ pub fn from_metar(station: &str, text: &str) -> Weather {
         }
         w.ground_wet = [if k == 1.0 { 80.0 } else { 20.0 }, 255.0, 115.0];
     }
+    // a METAR always names thunder when there is any: without it, there is none
+    w.storm = Some(storm.unwrap_or(0.0));
     w
 }
 
