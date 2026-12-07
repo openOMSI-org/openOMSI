@@ -144,8 +144,10 @@ impl App {
             self.touch_layout_walking(&mut b, w, h, pad, u, free);
             if on_foot_hud {
                 // (the walking controls keep the bottom row; the vehicle's sit above them,
-                // smaller so that the two rows fit a phone held across as well)
-                self.touch_layout_driving(&mut b, w, h - 150.0 * u, pad, r, u * 0.7);
+                // smaller so that the two rows fit a phone held across as well; only what
+                // drives it - the wheel, the pedals and the gears - as each control drawn
+                // costs every frame)
+                self.touch_layout_wheel_and_pedals(&mut b, w, h - 150.0 * u, pad, u * 0.7);
             }
         }
         if free && self.input.touch.panel && !driving {
@@ -384,6 +386,23 @@ impl App {
         r: f32,
         u: f32,
     ) {
+        let gy = self.touch_layout_wheel_and_pedals(b, w, h, pad, u);
+        self.touch_layout_doors_and_signals(b, h, pad, u, gy);
+        if self.input.touch.panel {
+            self.touch_layout_cab_panel(b, w, h, pad, r, u);
+        }
+    }
+
+    /// The wheel (bottom left), the pedals (bottom right) and the gears above them; the top
+    /// of the gears is returned.
+    fn touch_layout_wheel_and_pedals(
+        &mut self,
+        b: &mut Vec<Button>,
+        w: f32,
+        h: f32,
+        pad: f32,
+        u: f32,
+    ) -> f32 {
         let (manual, gears) = {
             let p = self.player.as_ref().unwrap();
             touch_gears(p)
@@ -410,11 +429,7 @@ impl App {
             80.0 * u,
             bh,
         );
-        let gy = self.touch_layout_gears(b, h, pad, u, manual, gears);
-        self.touch_layout_doors_and_signals(b, h, pad, u, gy);
-        if self.input.touch.panel {
-            self.touch_layout_cab_panel(b, w, h, pad, r, u);
-        }
+        self.touch_layout_gears(b, h, pad, u, manual, gears)
     }
 
     #[allow(clippy::too_many_arguments)]
