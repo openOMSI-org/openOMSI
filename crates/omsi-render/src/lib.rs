@@ -391,6 +391,9 @@ pub struct RenderOptions {
     /// they are built where the texture layout supports them. Native desktop backends
     /// keep them available for switching modes in-game.
     pub no_enhanced: bool,
+    /// Fixed Vanilla session: omit PBR maps and specialize the classic shading module.
+    /// Changing this requires reloading scene materials as well as pipelines.
+    pub classic_only: bool,
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
@@ -453,6 +456,7 @@ impl Default for RenderOptions {
             shadow_blobs: true,
             reflections: true,
             no_enhanced: false,
+            classic_only: false,
             preview_only: false,
             ray_tracing: false,
             rt_gi: false,

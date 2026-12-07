@@ -1,3 +1,7 @@
+// Fixed Vanilla sessions specialize this constant before creating the shader module.
+// Keep the default for shared renderers and Vanilla+.
+const CLASSIC_PBR_ENABLED: bool = true;
+
 @fragment
 fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
     let in = unpack_scene_varyings(packed);
@@ -44,7 +48,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     }
     // a PBR set's height map (in its ORM map's alpha, `foo_height`): parallax occlusion
     // mapping, as Enhanced has it (`parallax_uv`)
-    if (RICH && camera.sky_color.w < 0.5 && material.pbr.x > 3.5 && material.extra.x < 0.5) {
+    if (CLASSIC_PBR_ENABLED && RICH && camera.sky_color.w < 0.5 && material.pbr.x > 3.5 && material.extra.x < 0.5) {
         duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
     }
     var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
@@ -167,7 +171,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // The PBR surface (a roughness or metalness map or factor): metal has no diffuse colour,
     // its reflection takes the texture's; what the specular lobe reflects is not left for the
     // diffuse part (`spec_ms`), so nothing sends out more light than falls on it.
-    let pbr_lit = RICH && pbr.lit > 0.5;
+    let pbr_lit = CLASSIC_PBR_ENABLED && RICH && pbr.lit > 0.5;
     var f0 = vec3<f32>(0.0);
     var v_eye = vec3<f32>(0.0);
     var pbr_nv = 1.0;
@@ -705,22 +709,28 @@ fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
     // Vanilla is the fixed-function compatibility picture. Only Vanilla+ consumes
     // PBR normals, ORM and factors; keep the authored diffuse colour and legacy
     // specular/environment stages. The shared rich glass pipeline follows this too.
-    if (!RICH || camera.sky_color.w > 0.5 || material.extra.x > 0.5 || material.params.y > 0.5) {
+    if (!CLASSIC_PBR_ENABLED || !RICH || camera.sky_color.w > 0.5 || material.extra.x > 0.5 || material.params.y > 0.5) {
         return PlainPbr(geo_n, 0.8, 0.0, 1.0, 0.0);
     }
     // Guess roughness only when a reflective material will consume that guess.
     // A roughness map replaces it, and an explicit factor without a map does too.
     let reflective = pbr_reflective();
+    let normal_flag = pbr_normal_flag();
+    // Rich glass/base-colour-only materials still need their other effects, but not PBR.
+    // No normal, occlusion or reflective input means the neutral shading result.
+    if (!reflective && normal_flag <= 0.5 && material.pbr.y <= 0.5) {
+        return PlainPbr(geo_n, 0.8, 0.0, 1.0, 0.0);
+    }
     var rough = 0.8;
     if (reflective && material.pbr.z <= 0.5 && !pbr_set(4u)
         && material.specular.w > 0.0 && dot(material.specular.rgb, vec3<f32>(1.0)) > 0.05) {
         rough = clamp(sqrt(sqrt(2.0 / (material.specular.w + 2.0))), 0.4, 0.9);
     }
     var o = PlainPbr(geo_n, rough, 0.0, 1.0, 0.0);
-    if (pbr_normal_flag() > 0.5) {
+    if (normal_flag > 0.5) {
         var tn = textureSampleBias(t_pbr_normal, s_diffuse, duv, camera.lod.x).xyz * 2.0 - vec3<f32>(1.0);
         // (an OpenGL-style map, green up: `_gl` in its name)
-        if (pbr_normal_flag() > 1.5) {
+        if (normal_flag > 1.5) {
             tn.y = -tn.y;
         }
         // ([matl_normal_strength]: the map's slopes scaled, 0 flat)

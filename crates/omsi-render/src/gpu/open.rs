@@ -909,6 +909,7 @@ impl Renderer {
             leave_out_enhanced,
             options.detailed_trees,
             adapter_name.ends_with(" (Dx12)"),
+            options.classic_only,
         );
         let hdr_format = wgpu::TextureFormat::Rgba16Float;
         let (shadows, options) = build_shadow_maps(&device, &scene, options, leave_out_enhanced);

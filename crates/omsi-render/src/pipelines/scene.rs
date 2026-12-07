@@ -46,6 +46,7 @@ impl SceneBase {
         omit_enhanced: bool,
         detailed_trees: bool,
         dx12: bool,
+        classic_only: bool,
     ) -> SceneBase {
         // DX12 expands the shared vertex helper while retaining the packed interface.
         log::info!("renderer: compiling the scene shaders");
@@ -54,6 +55,14 @@ impl SceneBase {
             scene_shader_dx12(array_path())
         } else {
             scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
+        };
+        let source = if classic_only {
+            source.replace(
+                "const CLASSIC_PBR_ENABLED: bool = true;",
+                "const CLASSIC_PBR_ENABLED: bool = false;",
+            )
+        } else {
+            source
         };
         let shader = compile_shader(
             device,

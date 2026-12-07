@@ -750,6 +750,12 @@ impl Renderer {
         }
     }
 
+    /// Whether this session needs PBR texture maps. Legacy bump, diffuse and
+    /// environment textures do not use this gate.
+    pub fn pbr_maps_enabled(&self) -> bool {
+        !self.options.classic_only && !omsi_cfg::flags::OMSI_NO_PBR.is_set()
+    }
+
     /// The PBR set found beside diffuse texture `diffuse` (`omsi_texture::pbr`): its maps up
     /// (as data, not colours) and known to the materials made with that texture from now on.
     pub fn add_pbr_maps(
@@ -758,6 +764,9 @@ impl Renderer {
         diffuse: TextureId,
         set: &omsi_texture::pbr::PbrImages,
     ) {
+        if !self.pbr_maps_enabled() {
+            return;
+        }
         // stored so that the sRGB textures give back the bytes as they are: a normal map's
         // 128 read as 0.22 through the sRGB curve bent every normal
         // All PBR images use the same byte conversion. Cache the exact table

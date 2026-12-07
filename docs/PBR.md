@@ -247,7 +247,9 @@ sharp one, each as strong as its Fresnel term says.
 Vanilla+ draws PBR content with the metal/roughness model, inside OMSI 2's lighting.
 Vanilla ignores this lighting model, including PBR normal/height maps and ORM; its base-colour
 factor is retained as ordinary diffuse colour, and legacy envmap, bump and specular stay intact.
-The renderer keeps shared material data available for switching graphics modes. A material without PBR maps or factors is drawn exactly as before, so stock content
+A fixed Vanilla gameplay session skips discovery, decoding and upload of PBR maps;
+restart in Vanilla+ or Enhanced to use them. The legacy bump and environment textures
+and diffuse base-colour factors remain available. A material without PBR maps or factors is drawn exactly as before, so stock content
 keeps the OMSI 2 look.
 
 - **Normal map:** bends the normal for the sun, the light from above, the map's lamps and the
