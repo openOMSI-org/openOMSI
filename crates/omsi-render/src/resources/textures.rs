@@ -760,8 +760,11 @@ impl Renderer {
     ) {
         // stored so that the sRGB textures give back the bytes as they are: a normal map's
         // 128 read as 0.22 through the sRGB curve bent every normal
-        let lut: Vec<u8> = (0..256)
-            .map(|v| {
+        // All PBR images use the same byte conversion. Cache the exact table
+        // once rather than evaluate 256 transfer functions for each material set.
+        static LUT: std::sync::OnceLock<[u8; 256]> = std::sync::OnceLock::new();
+        let lut = LUT.get_or_init(|| {
+            std::array::from_fn(|v| {
                 let l = v as f32 / 255.0;
                 let s = if l <= 0.003_130_8 {
                     l * 12.92
@@ -770,7 +773,7 @@ impl Renderer {
                 };
                 (s * 255.0 + 0.5).clamp(0.0, 255.0) as u8
             })
-            .collect();
+        });
         let mut up = |img: &omsi_texture::Image| {
             let data = omsi_texture::Image {
                 width: img.width,
