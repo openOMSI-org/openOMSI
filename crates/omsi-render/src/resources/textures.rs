@@ -1065,7 +1065,7 @@ impl Renderer {
 
     /// False when `id` is no texture that can be drawn into.
     pub fn clear_texture(&self, scene: &Scene, id: TextureId, color: wgpu::Color) -> bool {
-        scene.invalidate_texture_visibility(id);
+        self.invalidate_texture_visibility(scene, id);
         // A view of a whole mip chain is no colour attachment.
         let Some(t) = scene.textures.get(id).filter(|t| {
             t.texture
@@ -1233,7 +1233,7 @@ impl Renderer {
         aspect: f32,
     ) {
         if !self.mirror_visibility.requested_texture(id) {
-            scene.invalidate_texture_visibility(id);
+            self.invalidate_texture_visibility(scene, id);
         }
         let Some(t) = scene.textures.get(id) else {
             return;
@@ -1259,7 +1259,7 @@ impl Renderer {
 
     /// Replace the pixels of a texture (same size as when created, no mipmaps regenerated).
     pub fn update_texture(&self, scene: &Scene, id: TextureId, img: &omsi_texture::Image) {
-        scene.invalidate_texture_visibility(id);
+        self.invalidate_texture_visibility(scene, id);
         let Some(gt) = scene.textures.get(id) else {
             return;
         };
@@ -1302,7 +1302,7 @@ impl Renderer {
         img: &omsi_texture::Image,
         [x, y, w, h]: [u32; 4],
     ) {
-        scene.invalidate_texture_visibility(id);
+        self.invalidate_texture_visibility(scene, id);
         let Some(gt) = scene.textures.get(id) else {
             return;
         };
@@ -1344,7 +1344,7 @@ impl Renderer {
         id: TextureId,
         img: &omsi_texture::Image,
     ) -> bool {
-        scene.invalidate_texture_visibility(id);
+        self.invalidate_texture_visibility(scene, id);
         let Some(old) = scene.textures.get(id) else {
             return false;
         };

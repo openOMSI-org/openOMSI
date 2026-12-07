@@ -56,13 +56,6 @@ impl Scene {
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     }
 
-    pub(crate) fn invalidate_texture_visibility(&self, id: TextureId) {
-        // UI-only texture writes do not affect any main-view depth.
-        if self.materials.iter().any(|m| m.uses_texture(id)) {
-            self.invalidate_mirror_visibility();
-        }
-    }
-
     pub(crate) fn visibility_pending(&self) -> bool {
         self.dirty
             || !self.changed.is_empty()
@@ -144,6 +137,15 @@ fn cull_context_key(options: &RenderOptions, lighting: &Lighting) -> u64 {
 }
 
 impl Renderer {
+    pub(crate) fn invalidate_texture_visibility(&self, scene: &Scene, id: TextureId) {
+        // With mirror queries disabled, conservatively advance the epoch without
+        // scanning the scene's materials on every texture upload. Old readbacks
+        // must still become stale if queries are enabled again.
+        if !self.mirror_visibility.active || scene.materials.iter().any(|m| m.uses_texture(id)) {
+            scene.invalidate_mirror_visibility();
+        }
+    }
+
     /// Opt in for one ordinary desktop frame. Other callers keep the original behavior.
     /// VR/triple views need visibility from every eye/screen and must pass `false`.
     pub fn begin_mirror_visibility_frame(
