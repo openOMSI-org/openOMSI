@@ -219,6 +219,7 @@ pub struct DevTools {
     size: Vec2,
     /// Text for the system's clipboard (the game puts it there).
     pub clipboard: Option<String>,
+    slow_t: f32,
 }
 
 impl DevTools {
@@ -252,6 +253,7 @@ impl DevTools {
             last_click: None,
             size: Vec2::new(1280.0, 720.0),
             clipboard: None,
+            slow_t: 0.0,
         };
         d.vars.load(&d.dir.join("vars.cfg"));
         d.define_own();
@@ -438,15 +440,23 @@ impl DevTools {
             KeyCode::KeyV if cmd => Some(Key::Paste),
             _ => None,
         };
+        if key == Some(Key::Escape) {
+            // (Escape: the field lets the keyboard go)
+            self.layer.ui.focus = None;
+            self.typing = false;
+            return true;
+        }
         match key {
             Some(k) => i.keys.push(k),
-            None => {
-                if let Some(t) = text.filter(|t| t.chars().any(|c| !c.is_control())) {
-                    if !cmd {
-                        i.text.push_str(t);
+            None if cmd => {}
+            None => match text.filter(|t| t.chars().any(|c| !c.is_control())) {
+                Some(t) => i.text.push_str(t),
+                None => {
+                    if let Some(c) = key_char(code, self.shift) {
+                        i.text.push(c);
                     }
                 }
-            }
+            },
         }
         true
     }
@@ -483,6 +493,23 @@ impl DevTools {
     /// A window opened (`open <id>`).
     pub fn open(&mut self, id: &str) -> bool {
         self.wm.open(id)
+    }
+
+    /// True twice a second (`dt` added up): when the game hands over what is slow to ask.
+    pub fn slow_tick(&mut self, dt: f32) -> bool {
+        self.slow_t += dt;
+        if self.slow_t < 0.5 {
+            return false;
+        }
+        self.slow_t = 0.0;
+        true
+    }
+
+    /// A widget that shows the game's facts ([`World::status`]) is open.
+    pub fn shows_status(&self) -> bool {
+        ["vehicle", "world", "render", "device"]
+            .iter()
+            .any(|id| self.wm.is_open(id))
     }
 
     // --- the frame --------------------------------------------------------------------
@@ -643,8 +670,49 @@ impl DevTools {
     }
 }
 
+/// What a key types into a text field when the system gives no text with it (an input
+/// script's keys): the letters, digits and the signs of numbers and names.
+fn key_char(code: KeyCode, shift: bool) -> Option<char> {
+    let s = format!("{code:?}");
+    let c = if let Some(l) = s.strip_prefix("Key") {
+        l.chars()
+            .next()
+            .map(|c| if shift { c } else { c.to_ascii_lowercase() })
+    } else if let Some(d) = s.strip_prefix("Digit").or_else(|| s.strip_prefix("Numpad")) {
+        d.chars().next().filter(|c| c.is_ascii_digit())
+    } else {
+        match code {
+            KeyCode::Minus | KeyCode::NumpadSubtract => Some(if shift { '_' } else { '-' }),
+            KeyCode::Period | KeyCode::NumpadDecimal => Some('.'),
+            KeyCode::Comma => Some(','),
+            KeyCode::Equal => Some(if shift { '+' } else { '=' }),
+            KeyCode::Semicolon => Some(';'),
+            KeyCode::Slash => Some('/'),
+            KeyCode::Space => Some(' '),
+            _ => None,
+        }
+    };
+    c.filter(|c| !c.is_control())
+}
+
 impl Default for DevTools {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn keys_without_text_type_names_and_numbers() {
+        assert_eq!(key_char(KeyCode::KeyA, false), Some('a'));
+        assert_eq!(key_char(KeyCode::KeyA, true), Some('A'));
+        assert_eq!(key_char(KeyCode::Digit7, false), Some('7'));
+        assert_eq!(key_char(KeyCode::Numpad3, false), Some('3'));
+        assert_eq!(key_char(KeyCode::Minus, true), Some('_'));
+        assert_eq!(key_char(KeyCode::Period, false), Some('.'));
+        assert_eq!(key_char(KeyCode::F5, false), None);
     }
 }

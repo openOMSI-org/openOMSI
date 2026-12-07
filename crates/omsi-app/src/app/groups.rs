@@ -193,7 +193,6 @@ pub(crate) struct PerfState {
     pub(crate) frame_stages: Vec<f32>,
     /// OMSI_PROFILE: the session's summary has been written (`App::log_profile_summary`).
     pub(crate) profile_written: bool,
-    pub(crate) overlay: crate::perf_overlay::PerfOverlay,
     pub(crate) texture_cut_at: Option<Instant>,
     pub(crate) optimiser: crate::optimiser::Optimiser,
 }
@@ -228,7 +227,6 @@ impl PerfState {
             profile_written: false,
             frame_times: Vec::new(),
             frame_stages: Vec::new(),
-            overlay: crate::perf_overlay::new(),
             texture_cut_at: None,
             optimiser: Default::default(),
         }

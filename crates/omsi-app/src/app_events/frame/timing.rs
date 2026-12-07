@@ -119,18 +119,7 @@ impl App {
             .renderer
             .as_mut()
             .map_or((0, 0), |r| std::mem::take(&mut r.frame_draws));
-        if self.settings.perf_overlay_on() {
-            self.perf.overlay.sample(
-                raw_dt,
-                self.perf
-                    .profile
-                    .iter()
-                    .map(|(key, value)| (key.name(), value)),
-                draws,
-            );
-        } else if self.perf.overlay.started() {
-            self.perf.overlay.reset();
-        }
+        self.devtools_sample(raw_dt, draws);
         let profiling = omsi_cfg::flags::OMSI_PROFILE.is_set();
         if profiling
             && self.perf.profile_mark.is_some()

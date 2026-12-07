@@ -7,6 +7,7 @@ impl App {
     /// The cursor moved, and the switch under it is named at once (touch input and
     /// `OMSI_INPUT` scripts read `hover` right after).
     pub(crate) fn on_cursor(&mut self, x: f32, y: f32) {
+        self.devtools_pointer(x, y);
         // (while the mouse steers its movement goes to the steering point first)
         let Some((x, y)) = self.steer_cursor_event(x, y) else {
             return;
@@ -64,6 +65,9 @@ impl App {
     /// the view in the bus), or with OMSI's `[altView]` turns the view; the middle button
     /// turns it in any case. Where there is nothing to zoom it turns the view.
     pub(crate) fn on_right(&mut self, pressed: bool) {
+        if self.devtools_right(pressed) {
+            return;
+        }
         if let Some(ph) = self.photo.as_mut() {
             ph.looking = pressed;
             self.sync_look_hold();
@@ -157,6 +161,7 @@ impl App {
     }
 
     pub(crate) fn on_mouse_moved(&mut self, x: f32, y: f32) {
+        self.devtools_pointer(x, y);
         // (while the mouse steers its movement goes to the steering point first)
         let Some((x, y)) = self.steer_cursor_event(x, y) else {
             return;

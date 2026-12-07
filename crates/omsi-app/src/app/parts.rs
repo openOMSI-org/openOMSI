@@ -128,7 +128,7 @@ pub(crate) struct UiPart<'p> {
     pub(crate) ui: &'p mut Option<ui::Ui>,
     pub(crate) photo: &'p mut Option<crate::photo::Photo>,
     pub(crate) photo_settings: &'p mut Option<crate::photo::Settings>,
-    pub(crate) devtools: &'p mut Option<Box<crate::devtools::DevTools>>,
+    pub(crate) devtools: &'p mut Option<Box<omsi_devtools::DevTools>>,
     pub(crate) service_msg: &'p mut Option<(String, f32)>,
 }
 

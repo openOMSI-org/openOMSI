@@ -181,6 +181,11 @@ impl App {
         }
         // the loading screen fading over the first pictures, over all of the interface
         self.frame_loading_fade();
+        // the developer tools (drawn over everything in `present`), also for the performance
+        // readout the settings ask for
+        if self.devtools.is_some() || self.settings.perf_overlay_on() {
+            self.frame_devtools(dt);
+        }
         // the pause menu, drawn with the launcher's toolkit over all of it
         self.frame_shell(dt);
         self.perf.profile.add(
@@ -694,7 +699,6 @@ impl App {
         // (the steering cross and the notice anchor: before the renderer and the scene are borrowed)
         let steer_cross = self.steer_cross_point();
         let notice_rect = self.menus.navigator.as_ref().and_then(|n| n.screen_rect());
-        self.refresh_perf_overlay();
         // (the pause menu is the launcher toolkit's, `frame_shell`, unless a headset shows it)
         let shell_menu = self.shell_takes_mouse();
         let tags = if self.renderer.is_some()
@@ -882,16 +886,6 @@ impl App {
                         r.upscaler_in_use(s.config.width, s.config.height),
                     )
                 }),
-                perf: self
-                    .settings
-                    .perf_overlay_on()
-                    .then_some(&self.perf.overlay),
-                perf_detailed: self.settings.perf_overlay == "detailed",
-                perf_touch: self
-                    .input
-                    .touch
-                    .enabled
-                    .then(|| self.input.touch.top_gap.map(|g| g[2])),
                 paused: self.paused,
                 menu: match chooser_sel {
                     _ if shell_menu => None,

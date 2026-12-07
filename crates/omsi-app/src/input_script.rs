@@ -1388,7 +1388,7 @@ impl App {
                         self.placing_click();
                     } else if self.menus.game_menu.is_some()
                         || self.shell_takes_mouse()
-                        || (self.devtools.is_some() && self.shell.over_ui)
+                        || self.devtools_wants_mouse()
                     {
                         // (on the menu as the window's button: its lines, its arrows)
                         if press {

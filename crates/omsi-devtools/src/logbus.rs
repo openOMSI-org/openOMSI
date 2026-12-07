@@ -285,17 +285,37 @@ pub fn set_capture(level: &str) {
         "trace" => 5,
         _ => 3,
     };
-    CAPTURE.store(n, std::sync::atomic::Ordering::Relaxed);
+    let was = CAPTURE.swap(n, std::sync::atomic::Ordering::Relaxed);
+    if was != n {
+        // (the `log` crate passes nothing more detailed than its max level to the logger)
+        let base = BASE.load(std::sync::atomic::Ordering::Relaxed);
+        log::set_max_level(level_filter(base.max(n)));
+    }
+}
+
+/// The level the game's logger writes to its own file (the `log` crate's max level is kept
+/// at the more detailed of this and [`capture`]).
+static BASE: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(3);
+
+pub fn set_base_level(l: log::LevelFilter) {
+    BASE.store(l as usize, std::sync::atomic::Ordering::Relaxed);
+    let n = CAPTURE.load(std::sync::atomic::Ordering::Relaxed);
+    log::set_max_level(level_filter((l as usize).max(n)));
+}
+
+fn level_filter(n: usize) -> log::LevelFilter {
+    match n {
+        0 => log::LevelFilter::Off,
+        1 => log::LevelFilter::Error,
+        2 => log::LevelFilter::Warn,
+        3 => log::LevelFilter::Info,
+        4 => log::LevelFilter::Debug,
+        _ => log::LevelFilter::Trace,
+    }
 }
 
 /// The level the console keeps, for the game's logger (which passes records at least this
 /// detailed to [`record`] even where `game.log` leaves them out).
 pub fn capture() -> log::LevelFilter {
-    match CAPTURE.load(std::sync::atomic::Ordering::Relaxed) {
-        1 => log::LevelFilter::Error,
-        2 => log::LevelFilter::Warn,
-        4 => log::LevelFilter::Debug,
-        5 => log::LevelFilter::Trace,
-        _ => log::LevelFilter::Info,
-    }
+    level_filter(CAPTURE.load(std::sync::atomic::Ordering::Relaxed))
 }

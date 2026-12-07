@@ -616,6 +616,7 @@ impl ApplicationHandler for App {
         // (OMSI_PROFILE: the summary when the player closes the game, not only after --exit-after)
         self.log_profile_summary();
         crate::game_lists::flush_settings(true);
+        self.save_devtools();
         self.abort_optimiser();
         self.finish_session();
         // (with the pipelines made since the start: puddles, Enhanced+)
@@ -656,6 +657,10 @@ impl App {
     }
 
     fn wheel_now(&mut self, amount: f32) {
+        // the developer tools under the mouse scroll (over the pause menu as well)
+        if self.devtools_wheel(amount) {
+            return;
+        }
         // the photo mode: the lens zooms, or its panel scrolls under the mouse
         if self.photo_on() {
             if self.shell.over_ui {
@@ -667,9 +672,6 @@ impl App {
         }
         if self.xr.vr_nav_edit.is_some() {
             self.vr_nav_scroll(amount);
-            return;
-        }
-        if self.devtools_wheel(amount) {
             return;
         }
         // over a mirror panel the wheel resizes it (Shift: wider or narrower)
@@ -807,6 +809,11 @@ impl App {
             edit.moving = pressed;
             return;
         }
+        // the developer tools take the clicks on their bar and windows (over the pause menu
+        // as well)
+        if self.devtools_click(pressed) {
+            return;
+        }
         // the pause menu (and the photo mode) of the launcher's toolkit take the clicks
         if self.shell_takes_mouse() {
             if pressed {
@@ -844,10 +851,6 @@ impl App {
                 self.photo_request(crate::photo::Request::FocusAt(x, y));
             }
             self.sync_look_hold();
-            return;
-        }
-        // the developer tools' panel takes the clicks on it
-        if self.devtools_click(pressed) {
             return;
         }
         // a mirror panel is dragged with the left button (a release always ends a drag)

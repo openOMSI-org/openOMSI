@@ -118,6 +118,7 @@ pub struct Perf {
     pub stages: BTreeMap<&'static str, Track>,
     pub gpu: BTreeMap<String, Track>,
     gpu_prev: BTreeMap<String, (f64, u32)>,
+    stage_prev: BTreeMap<&'static str, f64>,
     /// The game's counters by name (tiles, AI cars, texture memory ...).
     pub counters: BTreeMap<String, Track>,
     /// Resident memory of the process (MB), and of the whole program at most.
@@ -142,6 +143,7 @@ impl Default for Perf {
             stages: BTreeMap::new(),
             gpu: BTreeMap::new(),
             gpu_prev: BTreeMap::new(),
+            stage_prev: BTreeMap::new(),
             counters: BTreeMap::new(),
             rss: VecDeque::with_capacity(SLOW),
             rss_peak: 0.0,
@@ -229,6 +231,23 @@ impl Perf {
             self.sample_process();
         }
         self.write_record(&f);
+    }
+
+    /// The game's profile as it adds up (seconds so far, by key): each key's seconds since
+    /// the last call, for [`Sample::stages`] (nothing the first time).
+    pub fn stage_deltas(
+        &mut self,
+        totals: impl IntoIterator<Item = (&'static str, f64)>,
+    ) -> Vec<(&'static str, f64)> {
+        let first = self.stage_prev.is_empty();
+        let mut out = Vec::new();
+        for (k, total) in totals {
+            let prev = self.stage_prev.insert(k, total).unwrap_or(total);
+            if !first {
+                out.push((k, (total - prev).max(0.0)));
+            }
+        }
+        out
     }
 
     /// The game's counters (once in a while is enough).
@@ -506,6 +525,14 @@ mod tests {
         assert!((s.p50 - 16.0).abs() < 0.01 && s.max > 199.0);
         assert_eq!(p.stutters.len(), 1);
         assert_eq!(p.stutters[0].part, OTHER);
+    }
+
+    #[test]
+    fn the_profile_is_taken_as_it_adds_up() {
+        let mut p = Perf::default();
+        assert!(p.stage_deltas([("render", 1.0)]).is_empty());
+        let d = p.stage_deltas([("render", 1.25)]);
+        assert_eq!(d, vec![("render", 0.25)]);
     }
 
     #[test]
