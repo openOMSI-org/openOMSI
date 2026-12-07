@@ -21,6 +21,7 @@ fn adaptive_modes_defer_enhanced_resources_and_keep_plain_ao() {
         ))
         .unwrap();
         assert!(renderer.hdr_pass.is_none());
+        assert!(renderer.tone.post.is_none());
         assert_eq!(renderer.reflection_pass.is_some(), reflections);
         assert_eq!(renderer.puddles.is_some(), reflections);
         assert!(renderer.tone.probe.is_none());

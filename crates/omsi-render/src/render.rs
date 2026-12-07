@@ -1375,7 +1375,7 @@ impl Renderer {
 
 /// The enhanced picture's post pass and exposure: pipelines, metering, the eye's adaptation, the lighting uniform and probe.
 pub(crate) struct ToneMapping {
-    pub(crate) post: PostPipelines,
+    pub(crate) post: Option<PostPipelines>,
     pub(crate) post_layout: wgpu::BindGroupLayout,
     pub(crate) post_buf: wgpu::Buffer,
     pub(crate) post_sampler: wgpu::Sampler,

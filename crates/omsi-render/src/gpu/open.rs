@@ -971,7 +971,13 @@ impl Renderer {
         let ground_pipelines = (!gl && !leave_out_enhanced && !sixteen_texture_units())
             .then(|| std::array::from_fn(|i| scene.ground_pipeline_at(&device, i)));
         let mip = mip::build(&device);
-        let post = post::build(&device, format, hdr_format, &defaults.white_texture);
+        let post = post::build(
+            &device,
+            format,
+            hdr_format,
+            &defaults.white_texture,
+            !leave_out_enhanced,
+        );
         let enhanced = enhanced::build(
             &device,
             &queue,
