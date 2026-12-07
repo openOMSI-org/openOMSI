@@ -365,10 +365,6 @@ const sound = {
         { type: 'toggle', key: 'ambient', label: 'Ambience (places, weather, nature, town)' },
         vol('vol_ambient', 'Ambience volume', 0.8),
         { type: 'select', key: 'pax_voices', label: 'Passenger voices', options: [['all', 'Greetings and tickets'], ['tickets', 'Only the ticket asked for'], ['off', 'Silent']] },
-        // the bus radio's own sound (all off at first)
-        vol('radio_speaker', 'Radio: small speaker', 0),
-        vol('radio_hiss', 'Radio: FM hiss', 0),
-        vol('radio_dropouts', 'Radio: signal dropouts', 0),
         // voice chat in multiplayer (off until switched on; the microphone is used with a talk key held)
         { type: 'section', title: 'Voice chat in multiplayer' },
         { type: 'toggle', key: 'voice_enabled', label: 'Voice chat', help: 'Hold a talk key to speak: Nearby (V) is heard by players close to you, Radio (B) by everybody in the session. The keys are in Controls. The system asks for the microphone the first time. Nothing is recorded or stored; the microphone is used only while a talk key is held (or always, in the open mode).' },
@@ -386,6 +382,15 @@ const sound = {
     {
       title: 'Radio stations',
       rows: [
+        // MileZero: the station's own card over the navigator, with its own volume
+        { type: 'toggle', key: 'milezero', label: 'MileZero integration', help: 'The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection' },
+        vol('milezero_volume', 'MileZero volume', 0.8, (s) => !!s.milezero),
+        // everything else: the bus's own radio with the player's own stations
+        { type: 'section', title: 'Not your thing? Play your own stations' },
+        // the bus radio's own sound (all off at first)
+        vol('radio_speaker', 'Radio: small speaker', 0),
+        vol('radio_hiss', 'Radio: FM hiss', 0),
+        vol('radio_dropouts', 'Radio: signal dropouts', 0),
         { type: 'note', text: "A radio's station button n plays the n-th station, a cassette player the first; Shift+R steps through them. An address is an MP3, AAC or Ogg stream or an .m3u/.pls playlist." },
         { type: 'custom', id: 'radio' },
       ],
