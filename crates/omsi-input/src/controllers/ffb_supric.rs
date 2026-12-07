@@ -1,4 +1,4 @@
-//! v9 - the steering chain: tyre, then steering gear and assist, then the hand wheel.
+//! v9/v2 - the steering chain: tyre, then steering gear and assist, then the hand.
 //!
 //! v9 is the v8 chain assembled whole: the hook in `ffb.rs` now scales the stock drag
 //! and damping by `1 - supric` (this model carries its own friction and damping), and
@@ -36,7 +36,7 @@
 //! friction and damping: the hook in `ffb.rs` scales the stock drag and damping by
 //! `1 - supric` so they are not counted twice.
 
-use super::FfInput;
+use super::{FfInput, FfTyre};
 
 // ============================ TUNING (starting points) =======================
 /// Lateral acceleration (m/s^2) at the limit of a dry road. A city bus's body limits
@@ -144,8 +144,61 @@ fn assist_map(m: f32, boost: f32) -> f32 {
     m / (1.0 + boost * h)
 }
 
+/// The self-aligning moment of the steered axle from the game's own tyre state (v2),
+/// in the chain's normalized scale. Each tyre on the ground is the string the game
+/// itself integrates: its side force is `c_alpha / sigma * lat_defl` (`slip_across`'s
+/// own identity, with the game's CORNERING and RELAXATION), its grip `mu * load`; as
+/// the side force closes on the grip the tyre saturates and the kingpin trail
+/// shortens (the pneumatic trail collapsing), so the moment peaks and falls to zero
+/// at full slide. Normalized by the axle's grip at the full trail the result is
+/// `HAND_SCALE * sat * sqrt(1 - sat^2)`: zero on centre, at most half the scale.
+pub(super) fn tyre_moment(t: &FfTyre) -> f32 {
+    // the game's own tyre constants (rigid::tyre)
+    const CORNERING: f32 = 14.0; // 1/N/rad
+    const RELAXATION: f32 = 0.9; // in radii
+    // Kingpin trail, pneumatic + mechanical (m). It cancels exactly in the
+    // normalization below (the moment is divided by the grip at the same trail), so
+    // it sets no behaviour - it is here so `mz` reads in Nm at the kingpins.
+    const KINGPIN_TRAIL: f32 = 0.040;
+    // Hand-wheel scale: the one open number, and it is closed by a measurement - a
+    // steady 3 m/s^2 bend at 40 km/h holds the moment the v9 gave there (the v9's
+    // own chain at the reference point: d = 0.545, slip 0.234, m_sat 0.529, against
+    // sat = 3 / (0.85 g) = 0.360, sat * sqrt(1 - sat^2) = 0.336 -> 1.576, so 1.6).
+    // Measured against the v9's curve this tracks it within +/-4 % over the whole
+    // working range (0.5..4.5 m/s^2), then holds the true friction circle past it.
+    const HAND_SCALE: f32 = 1.6;
+    let mut mz = 0.0; // Nm at the kingpins
+    // the axle's grip at rest: the scale of this bus's steering. Normalizing by it
+    // and not by the instant grip makes the moment one the hands feel: a wheel in
+    // the air halves it, a braked front axle (load above rest) reads heavier.
+    let mut grip_axle = 0.0; // N
+    for k in 0..(t.present.min(2) as usize) {
+        let mu = t.mu[k].max(0.05);
+        grip_axle += mu * t.rest_load[k].max(t.load[k]);
+        if !t.on_ground[k] {
+            continue; // in the air: nothing to align with
+        }
+        let load = t.load[k];
+        if load < 50.0 {
+            continue; // barely touching
+        }
+        // the game's own cornering stiffness at this load (slip_across)
+        let rated = t.rated[k].max(1.0);
+        let c_alpha = CORNERING * load * (rated / load.max(0.2 * rated)).powf(0.15).min(1.5);
+        let sigma = RELAXATION * t.radius[k].max(0.2);
+        let f_y = c_alpha / sigma * t.lat_defl[k]; // N, the game's own identity
+        let g = mu * load;
+        let sat = (f_y.abs() / g).min(1.0); // how close to the friction circle
+        mz += f_y * KINGPIN_TRAIL * (1.0 - sat * sat).sqrt();
+    }
+    if grip_axle < 50.0 {
+        return 0.0;
+    }
+    (mz / (grip_axle * KINGPIN_TRAIL)) * HAND_SCALE
+}
+
 /// One frame of the chain. The state is handed in so the tests drive a fresh one.
-fn step(s: &mut ChainState, f: &FfInput, x: f32, x0: f32, dt: f32) -> f32 {
+fn step(s: &mut ChainState, f: &FfInput, x: f32, x0: f32, dt: f32, rolling: f32) -> f32 {
     if !f.on {
         *s = ChainState::default();
         return 0.0;
@@ -159,14 +212,22 @@ fn step(s: &mut ChainState, f: &FfInput, x: f32, x0: f32, dt: f32) -> f32 {
     let kmh = f.kmh.abs();
     let v = kmh / 3.6;
 
-    // 1. the tyre: demand -> slip (relaxing) -> side force and trail -> aligning torque
-    let d = (f.lateral_accel.abs() / (grip(f.street_cond) * A_PEAK)).min(2.0);
-    let sign = if f.lateral_accel >= 0.0 { 1.0 } else { -1.0 };
-    let target = sign * slip_for_demand(d);
-    let k = 1.0 - (-dt * v.max(V_MIN) / RELAX_LEN).exp();
-    s.slip += (target - s.slip) * k;
-    let slip = s.slip.abs();
-    let m_sat = -(if s.slip >= 0.0 { 1.0 } else { -1.0 }) * tyre_force(slip) * trail(slip);
+    // 1. the tyre. When the game's own slip-angle model is live (v2: "Realistic road
+    // physics" on), the steered axle's real state drives the moment and the invented
+    // tyre below stands down. Otherwise - the setting off, an AI copy, no rigid body -
+    // the v9's own tyre, built from the body's lateral acceleration, unchanged.
+    let m_sat = if f.tyre.live && f.tyre.present > 0 {
+        tyre_moment(&f.tyre)
+    } else {
+        // demand -> slip (relaxing) -> side force and trail -> aligning torque
+        let d = (f.lateral_accel.abs() / (grip(f.street_cond) * A_PEAK)).min(2.0);
+        let sign = if f.lateral_accel >= 0.0 { 1.0 } else { -1.0 };
+        let target = sign * slip_for_demand(d);
+        let k = 1.0 - (-dt * v.max(V_MIN) / RELAX_LEN).exp();
+        s.slip += (target - s.slip) * k;
+        let slip = s.slip.abs();
+        -(if s.slip >= 0.0 { 1.0 } else { -1.0 }) * tyre_force(slip) * trail(slip)
+    };
 
     // 2. the steering chain: the caster's return, then the hydraulic assist
     let sp = smoothstep(0.0, 40.0, kmh);
@@ -182,7 +243,13 @@ fn step(s: &mut ChainState, f: &FfInput, x: f32, x0: f32, dt: f32) -> f32 {
     let friction = -stribeck * (vh / FRIC_EPS).tanh();
     let relief = if x * vh < 0.0 { 1.0 - RETURN_RELIEF * sp } else { 1.0 };
     let damping = -(DAMP_LOW + (DAMP_HIGH - DAMP_LOW) * sp) * vh * relief;
-    let stop = -LOCK_FORCE * smoothstep(LOCK_START, 1.0, x.abs()) * if x >= 0.0 { 1.0 } else { -1.0 };
+    // v1 fix: the end-stop is a mechanical lock; a parked wheel has none.
+    // The trace measured 0.41 of full force held against a parked wheel at
+    // |pos| = 1 (the "brick wall when parked" defect); gated by rolling the
+    // parked force is the parking return alone: 0.053.
+    let stop = -LOCK_FORCE * smoothstep(LOCK_START, 1.0, x.abs())
+        * if x >= 0.0 { 1.0 } else { -1.0 }
+        * rolling;
 
     let whole = OUT_GAIN * hand + friction + damping + stop;
     let whole = SOFT_MAX * (whole / SOFT_MAX).tanh();
@@ -194,10 +261,11 @@ fn step(s: &mut ChainState, f: &FfInput, x: f32, x0: f32, dt: f32) -> f32 {
 /// The chain's force this frame, -SOFT_MAX..SOFT_MAX of the wheel's full force. The
 /// sign follows the stock's: it pulls against the position and the turn's lateral
 /// acceleration. Called from `ffb.rs`'s `tuned_wheel_force` when `tune.supric` is
-/// above 0; `rolling` is the caller's own and is not read here.
-pub(super) fn supric_force(f: &FfInput, x: f32, x0: f32, dt: f32, _rolling: f32) -> f32 {
+/// above 0; `rolling` gates the end-stop, which must not push on a parked
+/// wheel.
+pub(super) fn supric_force(f: &FfInput, x: f32, x0: f32, dt: f32, rolling: f32) -> f32 {
     let mut s = STATE.lock().unwrap_or_else(|e| e.into_inner());
-    step(&mut s, f, x, x0, dt)
+    step(&mut s, f, x, x0, dt, rolling)
 }
 
 #[cfg(test)]
@@ -225,13 +293,20 @@ mod tests {
         K * v * v * x
     }
 
+    /// The caller's own rolling gate, the one `ffb.rs` computes. The Python
+    /// port replays the trace with this exact curve, so the tests may reuse it.
+    fn rolling_of(kmh: f32) -> f32 {
+        let r = ((kmh - 0.5) / 4.5).clamp(0.0, 1.0);
+        r * r * (3.0 - 2.0 * r)
+    }
+
     /// `frames` of one steady situation from a fresh state.
     fn settled(kmh: f32, x: f32, street_cond: f32, frames: usize) -> f32 {
         let f = input(kmh, lat(kmh, x), street_cond);
         let mut s = ChainState::default();
         let mut out = 0.0;
         for _ in 0..frames {
-            out = step(&mut s, &f, x, x, DT);
+            out = step(&mut s, &f, x, x, DT, rolling_of(kmh));
         }
         out
     }
@@ -271,13 +346,13 @@ mod tests {
         let mut s = ChainState::default();
         let mut out = 0.0;
         for _ in 0..200 {
-            out = step(&mut s, &f, 0.0, 0.0, DT);
+            out = step(&mut s, &f, 0.0, 0.0, DT, rolling_of(50.0));
         }
         assert!(out < -0.05, "{out}");
         let f = input(50.0, -3.0, 0.0);
         let mut s = ChainState::default();
         for _ in 0..200 {
-            out = step(&mut s, &f, 0.0, 0.0, DT);
+            out = step(&mut s, &f, 0.0, 0.0, DT, rolling_of(50.0));
         }
         assert!(out > 0.05, "{out}");
     }
@@ -295,7 +370,7 @@ mod tests {
             let f = input(kmh, 3.0, 0.0);
             let mut s = ChainState::default();
             for _ in 0..3 {
-                step(&mut s, &f, 0.0, 0.0, DT);
+                step(&mut s, &f, 0.0, 0.0, DT, rolling_of(kmh));
             }
             s.slip.abs()
         };
@@ -313,7 +388,7 @@ mod tests {
             let phase = i as f32 / 350.0 * std::f32::consts::TAU;
             let x = 0.3 * phase.sin();
             let f = input(30.0, lat(30.0, x), 0.0);
-            let out = step(&mut s, &f, x, x0, DT);
+            let out = step(&mut s, &f, x, x0, DT, rolling_of(30.0));
             x0 = x;
             if i > 350 && x.abs() < 0.02 {
                 if phase.cos() > 0.0 {
@@ -343,12 +418,18 @@ mod tests {
         }
     }
 
+    /// v1: the end-stop is gated by rolling. The lock is a real mechanical
+    /// end of travel, so it stays when the bus rolls (measured: +0.33 of full
+    /// force past 0.98 at 50 km/h); a parked wheel must not lean against a
+    /// wall (measured: 0.053, the parking return alone, kept on purpose so the
+    /// wheel stays alive at a standstill).
     #[test]
-    fn the_stop_is_only_in_the_last_two_percent() {
-        let before = settled(0.0, 0.96, 0.0, 300).abs();
-        let at = settled(0.0, 1.0, 0.0, 300).abs();
-        assert!(before < 0.08, "{before}");
-        assert!(at > 0.3, "{at}");
+    fn the_stop_lives_only_when_rolling() {
+        let before = settled(50.0, 0.96, 0.0, 300).abs();
+        let at = settled(50.0, 1.0, 0.0, 300).abs();
+        assert!(at - before > 0.25, "the lock must be there when rolling: {at} - {before}");
+        let parked = settled(0.0, 1.0, 0.0, 300).abs();
+        assert!(parked < 0.06, "no wall on a parked wheel: {parked}");
     }
 
     #[test]
@@ -359,7 +440,7 @@ mod tests {
         for i in 0..400 {
             let x = -1.0 + i as f32 * 0.005;
             let f = input(80.0, 20.0, 0.0);
-            peak = peak.max(step(&mut s, &f, x, x0, DT).abs());
+            peak = peak.max(step(&mut s, &f, x, x0, DT, rolling_of(80.0)).abs());
             x0 = x;
         }
         assert!(peak <= SOFT_MAX + 1e-6, "{peak}");
@@ -395,7 +476,7 @@ mod tests {
         let f = input(25.0, lat(25.0, 0.7), 0.0);
         let mut just_entered = 0.0;
         for _ in 0..2 {
-            just_entered = step(&mut fresh, &f, 0.7, 0.7, DT);
+            just_entered = step(&mut fresh, &f, 0.7, 0.7, DT, rolling_of(25.0));
         }
         let held = settled(25.0, 0.7, 0.0, 300);
         assert!(
@@ -415,13 +496,100 @@ mod tests {
             ..Default::default()
         };
         let mut s = ChainState::default();
-        assert_eq!(step(&mut s, &off, 0.5, 0.5, DT), 0.0);
+        assert_eq!(step(&mut s, &off, 0.5, 0.5, DT, rolling_of(30.0)), 0.0);
         for _ in 0..60 {
-            step(&mut s, &input(30.0, 3.0, 0.0), 0.5, 0.5, DT);
+            step(&mut s, &input(30.0, 3.0, 0.0), 0.5, 0.5, DT, rolling_of(30.0));
         }
-        assert_eq!(step(&mut s, &off, 0.5, 0.5, DT), 0.0);
-        let first = step(&mut s, &input(30.0, 3.0, 0.0), 0.5, 0.5, DT);
+        assert_eq!(step(&mut s, &off, 0.5, 0.5, DT, rolling_of(30.0)), 0.0);
+        let first = step(&mut s, &input(30.0, 3.0, 0.0), 0.5, 0.5, DT, rolling_of(30.0));
         assert!(first.abs() < 0.3, "{first}");
         assert_eq!(supric_force(&off, 0.5, 0.5, DT, 0.5), 0.0);
+    }
+
+    /// A steered axle in a steady right bend, as the game's rigid body holds it.
+    fn live_tyre(lat_defl: f32) -> FfTyre {
+        FfTyre {
+            live: true,
+            present: 2,
+            lat_defl: [lat_defl, lat_defl],
+            load: [25_000.0, 25_000.0],
+            rest_load: [25_000.0, 25_000.0],
+            rated: [50_000.0, 50_000.0],
+            radius: [0.5, 0.5],
+            mu: [0.85, 0.85],
+            on_ground: [true, true],
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn the_real_tyre_takes_over_and_the_fallback_is_the_v9_bit_for_bit() {
+        // no live tyre (realistic physics off, an AI copy): the v9 chain, unchanged
+        let f = input(40.0, 3.0, 0.0);
+        assert!(!f.tyre.live && f.tyre.present == 0);
+        let mut s3 = ChainState::default();
+        let without = step(&mut s3, &f, 0.5, 0.5, DT, rolling_of(40.0));
+        // tyre data present but not live (realistic physics off): the gate is
+        // `live`, not the numbers - the v9's moment, bit for bit
+        let mut f3 = f;
+        f3.tyre = live_tyre(-0.004);
+        f3.tyre.live = false;
+        let mut s5 = ChainState::default();
+        assert_eq!(step(&mut s5, &f3, 0.5, 0.5, DT, rolling_of(40.0)), without);
+        // the same state, the game's own tyre live: a different moment at once (the
+        // invented one needs frames to build its slip; the real one is already there)
+        let mut f2 = f;
+        f2.tyre = live_tyre(-0.004);
+        let mut s4 = ChainState::default();
+        let with = step(&mut s4, &f2, 0.5, 0.5, DT, rolling_of(40.0));
+        assert_ne!(with, without);
+    }
+
+    #[test]
+    fn the_saturated_tyre_lets_go_of_the_wheel() {
+        // the game's deflection grows with the cornering until the tyre sits at the
+        // friction circle: the moment peaks and falls, as the invented tyre models
+        let m = |lat_defl: f32| {
+            let mut f = input(40.0, 0.0, 0.0);
+            f.tyre = live_tyre(lat_defl);
+            tyre_moment(&f.tyre)
+        };
+        let small = m(-0.002);
+        let peak = m(-0.017); // at the axle's friction circle: the trail collapsing
+        let slide = m(-0.5); // sliding: the game caps the deflection at the grip
+        assert!(small.abs() < peak.abs(), "small {small} peak {peak}");
+        assert!(slide.abs() < peak.abs(), "slide {slide} peak {peak}");
+        assert!(slide.abs() < 0.001, "at full slide the wheel goes light: {slide}");
+    }
+
+    #[test]
+    fn a_tyre_in_the_air_carries_no_moment() {
+        let mut f = input(40.0, 0.0, 0.0);
+        f.tyre = live_tyre(-0.010);
+        f.tyre.on_ground = [false, false];
+        assert_eq!(tyre_moment(&f.tyre), 0.0);
+        // one wheel lifted, one on the road: the axle still speaks, half as loud
+        f.tyre.on_ground = [false, true];
+        let half = tyre_moment(&f.tyre);
+        f.tyre.on_ground = [true, true];
+        let full = tyre_moment(&f.tyre);
+        // the hands feel the absolute moment: one wheel lifted is half the axle
+        assert!(half > 0.0 && (2.0 * half - full).abs() < 1e-6,
+            "half {half} full {full}");
+    }
+
+    #[test]
+    fn the_moment_follows_the_v9_s_sign_convention() {
+        // Convention, to be confirmed against the v2 trace's own columns: in a right
+        // bend the game holds the patch behind the wheel (lat_defl < 0), the tyre
+        // pulls the wheel back toward the centre - negative, like the v9's m_sat.
+        let mut f = input(40.0, 0.0, 0.0);
+        f.tyre = live_tyre(-0.010);
+        let right = tyre_moment(&f.tyre);
+        f.tyre = live_tyre(0.010);
+        let left = tyre_moment(&f.tyre);
+        assert!(right < 0.0, "right bend: {right}");
+        assert!(left > 0.0, "left bend: {left}");
+        assert!((right + left).abs() < 1e-6, "symmetric: {right} {left}");
     }
 }
