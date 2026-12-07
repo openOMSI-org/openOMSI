@@ -222,7 +222,7 @@ pub fn from_metar(station: &str, text: &str) -> Weather {
             _ => (150.0, t),
         };
         let (near, after_vc) = match rest.strip_prefix("VC") {
-            Some(r) => (true, r), // "VCTS"
+            Some(r) => (true, r),  // "VCTS"
             None => (false, rest), // "TSRA"
         };
         if after_vc.starts_with("TS") {
@@ -361,5 +361,64 @@ mod metar_tests {
             "EDDT 241250Z 30012G25KT 1200 +SN VV008 M02/M03 Q1005",
         );
         assert!(s.snow && s.precip[0] == 2.0 && s.fog.0 == 1200.0);
+    }
+
+    /// Thunder in a report is a storm, whatever the clouds: real reports of 7 December 2026.
+    #[test]
+    fn thunderstorms() {
+        let near = |storm: Option<f32>, want: f32| storm.is_some_and(|s| (s - want).abs() < 0.01);
+        // TS on its own: thunder heard, no rain at the station (the case the old guess
+        // could never see); VCSH, showers nearby, is no thunder
+        let sbbr = super::from_metar(
+            "SBBR",
+            "SBBR 071900Z 21006KT 130V250 9999 2500NE TS VCSH BKN030 FEW035CB BKN070 24/19 Q1016",
+        );
+        assert!(near(sbbr.storm, 0.65), "{:?}", sbbr.storm);
+        assert_eq!(sbbr.precip[0], 0.0);
+        // +TSRA: a heavy one, with rain
+        let ycin = super::from_metar(
+            "YCIN",
+            "YCIN 071900Z AUTO 01009KT 6000 +TSRA SCT026 BKN047 BKN070 25/23 Q1012",
+        );
+        assert!(near(ycin.storm, 0.9), "{:?}", ycin.storm);
+        assert_eq!(ycin.precip[0], 1.0);
+        // -TSRA: a light one
+        let light = super::from_metar(
+            "EDDT",
+            "EDDT 241250Z 23008KT 8000 -TSRA BKN030CB 18/15 Q1009",
+        );
+        assert!(near(light.storm, 0.4), "{:?}", light.storm);
+        // VCTS: a storm in the vicinity, weak; the LTG after RMK is never read
+        let kcrg = super::from_metar(
+            "KCRG",
+            "KCRG 071853Z AUTO 23013G20KT 10SM VCTS SCT030 SCT034 29/22 A2992 RMK AO2 LTG DSNT W AND NW SLP133 T02890222",
+        );
+        assert!(near(kcrg.storm, 0.25), "{:?}", kcrg.storm);
+        assert_eq!(kcrg.precip[0], 0.0);
+        // BECMG ... TSRA is a forecast: only the TS before it counts
+        let seqm = super::from_metar(
+            "SEQM",
+            "SEQM 071900Z COR 35010KT 320V020 9999 TS VCSH BKN030CB SCT100 23/12 Q1023 BECMG AT1950 TSRA RMK A3022",
+        );
+        assert!(near(seqm.storm, 0.65), "{:?}", seqm.storm);
+        // two groups: the strongest holds, whichever comes first
+        let both = super::from_metar(
+            "EDDT",
+            "EDDT 241250Z 23008KT 3000 +TSRA VCTS BKN020CB 21/18 Q1004",
+        );
+        assert!(near(both.storm, 0.9), "{:?}", both.storm);
+        // and a report without thunder says there is none (not "unknown")
+        let berlin = super::from_metar(
+            "EDDT",
+            "EDDT 241250Z 23008KT 4000 -RA BKN012 OVC030 14/12 Q0997",
+        );
+        assert_eq!(berlin.storm, Some(0.0));
+    }
+
+    /// A preset weather cannot say whether there is a storm: the game guesses one from its clouds.
+    #[test]
+    fn an_owt_weather_names_no_storm() {
+        let cfg = omsi_cfg::CfgFile::from_str("x.owt", "[precip]\r\n1\r\n200\r\n");
+        assert_eq!(super::Weather::parse(&cfg).storm, None);
     }
 }
