@@ -1235,13 +1235,13 @@ impl App {
     }
 
     /// The MileZero volume set from the cursor's place `x` along the card's slider, in
-    /// steps of a hundredth (kept when the slider is let go).
+    /// the options' steps of 5 % (kept when the slider is let go).
     fn milezero_volume_at(&mut self, x: f32) {
         let Some(t) = self.ui.as_ref().and_then(|u| u.mz.volume) else {
             return;
         };
         let k = ((x - t[0]) / (t[2] - t[0]).max(1.0)).clamp(0.0, 1.0);
-        self.settings.milezero_volume = (k * 100.0).round() / 100.0;
+        self.settings.milezero_volume = (k * 20.0).round() / 20.0;
     }
 
     /// A key pressed while a MileZero song request is being typed: true when it was taken.
