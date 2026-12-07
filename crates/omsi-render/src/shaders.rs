@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (160362, 18113320747498877412)
+            (160471, 17677308625478167772)
         );
     }
 
@@ -409,6 +409,9 @@ mod tests {
     /// And the FILM override: the rain films' pipelines compile nothing but the film.
     /// And without `roof_dry`, which only ever returned 0.
     /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
+    /// And the sun's shadow maps as layers of one array (the near cascade, the close one, the
+    /// near cascade's moving casters, the lamps' tiles), the vanilla picture's radial blend of
+    /// the near and far cascades.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -417,10 +420,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (183228, 527439724156958790));
+        assert_eq!((scene.len(), fnv1a(&scene)), (185273, 15703980162108557101));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (160362, 18113320747498877412)
+            (160471, 17677308625478167772)
         );
     }
 }
