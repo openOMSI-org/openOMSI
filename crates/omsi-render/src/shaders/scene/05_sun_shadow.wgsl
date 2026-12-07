@@ -183,17 +183,33 @@ fn sun_shadow(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     let near_lp = camera.light_view_proj * vec4<f32>(world + shadow_push_near(n, ndl), 1.0);
     let near_uv = vec2<f32>(near_lp.x * 0.5 + 0.5, 0.5 - near_lp.y * 0.5);
     let inside = max(abs(near_uv.x - 0.5), abs(near_uv.y - 0.5));
-    if (inside < 0.48 && near_lp.z >= 0.0 && near_lp.z <= 1.0) {
-        let nv = shadow_pcf_near(near_uv, near_lp.z, select(shadow_receiver_slope(camera.light_view_proj, n), vec2<f32>(0.0), thin), 1.0);
-        return mix(nv, close.x, close.y);
+    let near_valid = inside < 0.48 && near_lp.z >= 0.0 && near_lp.z <= 1.0;
+    // The near cascade gives way to the far one by the distance from the camera, as in the
+    // Enhanced picture (`sun_shadow_soft`): switched at the edge of the near map's square,
+    // with five times its texels and other biases beyond, the shadows changed at once along
+    // a square round the camera that moved with it.
+    let radial = distance(world, camera.cam_pos.xyz);
+    let near_weight = select(
+        0.0,
+        1.0 - smoothstep(camera.shadow.z * 0.62, camera.shadow.z * 0.92, radial),
+        near_valid,
+    );
+    var near_value = 1.0;
+    if (near_weight > 0.001) {
+        near_value = shadow_pcf_near(near_uv, near_lp.z, select(shadow_receiver_slope(camera.light_view_proj, n), vec2<f32>(0.0), thin), 1.0);
+    }
+    near_value = mix(near_value, close.x, close.y);
+    if (near_weight >= 0.999) {
+        return near_value;
     }
     let lp = camera.light_view_proj_far * vec4<f32>(world + shadow_push_far(n, ndl), 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
-    if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || lp.z < 0.0 || lp.z > 1.0) {
-        return 1.0;
+    var far_value = 1.0;
+    if (uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0 && lp.z >= 0.0 && lp.z <= 1.0) {
+        let sum = shadow_pcf_far(uv, lp.z, select(shadow_receiver_slope(camera.light_view_proj_far, n), vec2<f32>(0.0), thin), 1.0);
+        let edge = clamp((0.5 - max(abs(uv.x - 0.5), abs(uv.y - 0.5))) * 12.0, 0.0, 1.0);
+        far_value = mix(1.0, sum, edge);
     }
-    let sum = shadow_pcf_far(uv, lp.z, select(shadow_receiver_slope(camera.light_view_proj_far, n), vec2<f32>(0.0), thin), 1.0);
-    let edge = clamp((0.5 - max(abs(uv.x - 0.5), abs(uv.y - 0.5))) * 12.0, 0.0, 1.0);
-    return mix(1.0, sum, edge);
+    return mix(far_value, near_value, near_weight);
 }
 
