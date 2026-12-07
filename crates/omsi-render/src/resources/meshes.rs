@@ -496,30 +496,36 @@ impl Renderer {
         normals: &[Vec3],
         uvs: &[glam::Vec2],
     ) {
-        let verts: Vec<Vertex> = positions
-            .iter()
-            .zip(normals)
-            .zip(uvs)
-            .map(|((p, n), uv)| Vertex {
-                pos: p.to_array(),
-                normal: n.to_array(),
-                uv: uv.to_array(),
-            })
-            .collect();
-        let bytes: &[u8] = bytemuck::cast_slice(&verts);
+        let count = positions.len().min(normals.len()).min(uvs.len());
         let m = &mut scene.meshes[id];
-        if (m.vertex_bytes as usize) < bytes.len() {
+        if (m.vertex_bytes as usize) < count * std::mem::size_of::<Vertex>() {
             return;
         }
         m.pose = m.pose.wrapping_add(1);
         let had_depth_planes = m.depth_normals.iter().any(|normal| *normal != Vec3::ZERO);
         m.depth_normals.clear();
         {
-            // (a newer pose of the same mesh replaces one still waiting)
+            // (a newer pose of the same mesh replaces one still waiting; the vertices go
+            // straight into a buffer of an earlier frame's, not into a vector of vertices
+            // copied once more)
             let mut pending = self.pending_meshes.borrow_mut();
-            match pending.iter_mut().find(|(mid, _)| *mid == id) {
-                Some(e) => e.1 = bytes.to_vec(),
-                None => pending.push((id, bytes.to_vec())),
+            let at = match pending.iter().position(|(mid, _)| *mid == id) {
+                Some(at) => at,
+                None => {
+                    let spare = self.spare_mesh_bytes.borrow_mut().pop().unwrap_or_default();
+                    pending.push((id, spare));
+                    pending.len() - 1
+                }
+            };
+            let bytes = &mut pending[at].1;
+            bytes.clear();
+            bytes.reserve(count * std::mem::size_of::<Vertex>());
+            for ((p, n), uv) in positions.iter().zip(normals).zip(uvs) {
+                bytes.extend_from_slice(bytemuck::bytes_of(&Vertex {
+                    pos: p.to_array(),
+                    normal: n.to_array(),
+                    uv: uv.to_array(),
+                }));
             }
         }
         let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
@@ -547,7 +553,11 @@ impl Renderer {
     /// creation failed validation and mapping it panicked (Windows, Vulkan).
     pub(crate) fn flush_pending_meshes(&self, scene: &Scene, _encoder: &mut wgpu::CommandEncoder) {
         let pending = std::mem::take(&mut *self.pending_meshes.borrow_mut());
-        if pending.is_empty() || no_device(&self.device) {
+        if pending.is_empty() {
+            return;
+        }
+        if no_device(&self.device) {
+            self.keep_mesh_bytes(pending);
             return;
         }
         if let Some(rt) = self.rt.as_ref() {
@@ -563,6 +573,20 @@ impl Renderer {
             }
             self.queue
                 .write_buffer(&m.vertex_buf, m.vertex_offset, &b[..len as usize]);
+        }
+        self.keep_mesh_bytes(pending);
+    }
+
+    /// The written meshes' byte buffers kept for the next frame's (as many as were in use),
+    /// and the list itself.
+    fn keep_mesh_bytes(&self, mut pending: Vec<(MeshId, Vec<u8>)>) {
+        let mut spare = self.spare_mesh_bytes.borrow_mut();
+        spare.extend(pending.drain(..).map(|(_, b)| b));
+        // (a crowd gone: not every buffer it ever used)
+        spare.truncate(256);
+        let mut list = self.pending_meshes.borrow_mut();
+        if list.is_empty() {
+            *list = pending;
         }
     }
 

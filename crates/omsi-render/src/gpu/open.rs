@@ -1169,6 +1169,7 @@ impl Renderer {
                     .ok()
             },
             pending_meshes: Default::default(),
+            spare_mesh_bytes: Default::default(),
             freed: std::cell::OnceCell::new(),
             rt,
             mesh_pages: false,
