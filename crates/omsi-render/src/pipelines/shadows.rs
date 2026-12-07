@@ -139,9 +139,17 @@ pub(crate) fn build(
                     depth_write_enabled: Some(true),
                     depth_compare: Some(wgpu::CompareFunction::LessEqual),
                     stencil: Default::default(),
+                    // The sun's cascades take a small slope bias only: their lookup has a
+                    // receiver plane, a normal offset and a bias in metres against acne
+                    // (`shaders/scene/05_sun_shadow.wgsl`), and the 3.0 of before pushed a
+                    // caster's level faces back by 3 texels x cot(the sun's height) on top of
+                    // that - at a 30 degree sun 0.7 m in the near cascade and 3.5 m in the far
+                    // one, so shadows started off the foot of walls and wheels and a car's roof
+                    // cast none in the far cascade. The lamps' tiles (perspective, looked up
+                    // without a receiver plane) keep theirs.
                     bias: wgpu::DepthBiasState {
                         constant: 4,
-                        slope_scale: 3.0,
+                        slope_scale: if cascade < 3 { 1.0 } else { 3.0 },
                         clamp: 0.0,
                     },
                 }),
