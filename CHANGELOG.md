@@ -18,6 +18,10 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **AI traffic can be told how patient its drivers are before they honk**: the new
+  `ai_honk_factor` setting scales the 20–45 s a driver waits behind a vehicle that just stands,
+  and the 15–30 s between later honks; 100 % keeps today's timing
+  ([#3439](https://github.com/openOMSI-org/openOMSI/issues/3439)).
 - **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
   high beams on while its key or button is down and restores the previous state on release,
   without taking `F` or the player's `Alt+F` flashlight
@@ -38,6 +42,10 @@ describe historical releases and do not apply to current builds.
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **Ticket and change notes can sit on the right** (off by default): instead of a notice that
+  comes and goes on the left, the passenger's request, payment and change stay in one panel at
+  the right edge, for drivers using head tracking on maps with the ticket machine on that side
+  ([#2273](https://github.com/openOMSI-org/openOMSI/issues/2273)).
 - **Ultrawide window sizes are offered**: 3440 x 1440 (21:9) and 5120 x 1440 (32:9) join the
   Display settings. The 3D view keeps the window's own aspect and the HUD stays edge to edge,
   as in OMSI 2; the new desktop-only `hud_safe_area` option centres it in a 16:9 area
@@ -72,6 +80,12 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **Realistic road physics: a braking bus no longer dips too far**: the
+  tyres' pull already pitches the body about the centre of gravity's height over the road; the
+  wheels' drive and brake torques were added on top, as Omsi.exe does, and a braking bus dipped
+  as if its centre of gravity stood a wheel's radius higher: about half as much again as its
+  springs carry, up to three quarters, and as much too far back when it pulls away. With
+  Realistic road physics off the pitch stays OMSI 2's.
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI

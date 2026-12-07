@@ -68,6 +68,10 @@ fn puddle_ripple(pattern_xy: vec2<f32>, time: f32, rain: f32, coverage: f32) -> 
 // stir (the roughness) and the reflection keeps still.
 fn puddle_ripple_seen(pattern_xy: vec2<f32>, time: f32, rain: f32, coverage: f32, fp: f32) -> vec3<f32> {
     let fade = 1.0 - smoothstep(0.012, 0.035, fp);
+    // (past the fade their stir is a few thousandths of roughness: not worth the three lattices)
+    if (fade <= 0.0) {
+        return vec3<f32>(0.0);
+    }
     let r = puddle_ripple(pattern_xy, time, rain, coverage);
     return vec3<f32>(r.xy * fade, r.z);
 }

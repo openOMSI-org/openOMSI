@@ -4643,6 +4643,8 @@ _version: 2
   en: "Notes: the end of a trip"
 "Notes: tickets and change":
   en: "Notes: tickets and change"
+"Notes: tickets and change on the right":
+  en: "Notes: tickets and change on the right"
 "The handbrake, the engine, a door: what keeps the bus standing":
   en: "The handbrake, the engine, a door: what keeps the bus standing"
 "What the bus's scripts write on the screen, the announcements among them":
@@ -4651,6 +4653,8 @@ _version: 2
   en: "The trip's end and the next one"
 "What a passenger asks for, what they paid and the change due":
   en: "What a passenger asks for, what they paid and the change due"
+"Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)":
+  en: "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too":
   en: "Cars on the map too"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars":
@@ -9284,6 +9288,16 @@ _version: 2
   en: "WebSocket host allow-list updated"
 "Not set":
   en: "Not set"
+"Fullscreen resolution":
+  en: "Fullscreen resolution"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once":
+  en: "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once"
+"At once":
+  en: "At once"
+"AI horn patience":
+  en: "AI horn patience"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
+  en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
 "No starred map":
   en: "No starred map"
 "Star a map to find it here.":

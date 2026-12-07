@@ -130,7 +130,7 @@ impl Coronas {
             },
         );
         let sight_layout = glare_sight_layout(device);
-        let none = device.create_texture(&wgpu::TextureDescriptor {
+        let none = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("glare sight (none)"),
             size: wgpu::Extent3d {
                 width: 1,

@@ -7,24 +7,58 @@
   const $$ = (s, el = document) => [...el.querySelectorAll(s)];
   const esc = (t) => String(t).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
 
-  // ---- theme: light or dark. Until the visitor picks one the system's choice is used.
-  const sysDark = matchMedia("(prefers-color-scheme: dark)");
-  const showTheme = () => {
-    const eff = root.dataset.theme || (sysDark.matches ? "dark" : "light");
-    $$("[data-theme-set]").forEach((b) => {
-      b.setAttribute("aria-pressed", String(b.dataset.themeSet === eff));
-      if (root.dataset.theme === b.dataset.themeSet) b.title = "Click again to follow your system's theme"; else b.removeAttribute("title");
+  // ---- a change of look spreads over the page as a circle from the switch that made it (the
+  // way Telegram does it). Browsers without view transitions, or a visitor who asked for less
+  // motion, get the new look at once.
+  let shift = null; // the change of look that runs now: only it may end the .theming state
+  // while the circle spreads, the browser sends every click to <html> (the page is a picture then):
+  // such a click is not a click outside a menu, and must not close it
+  const inShift = (e) => e.target === root && root.classList.contains("theming");
+  const reveal = (from, change) => {
+    if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) { change(); return; }
+    const r = (from.closest("label") || from).getBoundingClientRect();
+    const x = r.left + r.width / 2, y = r.top + r.height / 2;
+    const far = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.classList.add("theming");
+    const t = document.startViewTransition(change);
+    shift = t;
+    t.ready.then(() => root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${far}px at ${x}px ${y}px)`] },
+      { duration: 520, easing: "cubic-bezier(.2, .85, .25, 1)", pseudoElement: "::view-transition-new(root)" },
+    ), () => {});
+    const tidy = () => { if (shift === t) root.classList.remove("theming"); };
+    t.finished.then(tidy, tidy);
+  };
+
+  // ---- night mode: on by default whatever the system says; the switch in the settings turns it off
+  const night = $("[data-night-toggle]");
+  if (night) {
+    night.checked = root.dataset.theme !== "light";
+    night.addEventListener("change", () => reveal(night, () => {
+      root.dataset.theme = night.checked ? "dark" : "light";
+      try { if (night.checked) localStorage.removeItem("theme"); else localStorage.setItem("theme", "light"); } catch {}
+      document.dispatchEvent(new CustomEvent("theme"));
+    }));
+  }
+
+  // ---- the Download button opens its menu; a click anywhere else, a link in it or Escape closes it
+  const dlBtn = $("[data-dl-open]"), dlPop = $("#dl-pop");
+  if (dlBtn && dlPop) {
+    const isOpen = () => dlPop.classList.contains("open");
+    const setOpen = (open) => {
+      dlPop.classList.toggle("open", open);
+      dlBtn.setAttribute("aria-expanded", String(open));
+    };
+    dlBtn.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window: the download page, as before
+      e.preventDefault();
+      setOpen(!isOpen());
     });
-  };
-  const setTheme = (t) => {
-    if (t) root.dataset.theme = t; else delete root.dataset.theme;
-    try { if (t) localStorage.setItem("theme", t); else localStorage.removeItem("theme"); } catch {}
-    showTheme();
-  };
-  // clicking the theme that was picked before once more forgets the choice: the system decides again
-  $$("[data-theme-set]").forEach((b) => b.addEventListener("click", () => setTheme(root.dataset.theme === b.dataset.themeSet ? "" : b.dataset.themeSet)));
-  sysDark.addEventListener("change", showTheme);
-  showTheme();
+    // in the capture phase, so a button that stops its click (the appearance menu) still closes this one
+    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !dlBtn.contains(e.target) && !dlPop.contains(e.target)) setOpen(false); }, true);
+    dlPop.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); dlBtn.focus(); } });
+  }
 
   // ---- the appearance menu in the top bar: theme, and the seasonal look with its snow
   const apBtn = $("[data-appearance-open]"), apPop = $("#appearance");
@@ -35,13 +69,13 @@
       apBtn.setAttribute("aria-expanded", String(open));
     };
     apBtn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!isOpen()); });
-    document.addEventListener("click", (e) => { if (isOpen() && !apPop.contains(e.target)) setOpen(false); });
+    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !apPop.contains(e.target)) setOpen(false); });
     addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); apBtn.focus(); } });
     const season = $("[data-season-toggle]", apPop);
     const end = Date.parse(root.dataset.seasonEnd || "");
     if (season && end && Date.now() >= end) {
       // the season is over: its switches leave the menu
-      $$(".ap-sep, .ap-switch", apPop).forEach((el) => { el.hidden = true; });
+      $$(".ap-sep, .ap-season", apPop).forEach((el) => { el.hidden = true; });
     } else if (season) {
       // "available for another N days and N hours", fresh every time the tip is shown
       const left = $("[data-season-left]", apPop);
@@ -58,20 +92,57 @@
       $$(".ap-help", apPop).forEach((el) => { el.addEventListener("pointerenter", count); el.addEventListener("focusin", count); });
       const name = season.dataset.seasonName;
       season.checked = root.dataset.season === name;
-      season.addEventListener("change", () => {
+      season.addEventListener("change", () => reveal(season, () => {
         if (season.checked) root.dataset.season = name; else delete root.dataset.season;
         try { localStorage.setItem("season-v2", season.checked ? "on" : "off"); } catch {}
         document.dispatchEvent(new CustomEvent("season", { detail: season.checked }));
-      });
+      }));
+
+      // "Snow" only means something with the Christmas theme: its row folds away when the theme goes
+      // and unfolds when it comes back. A change halfway through goes on from where the row is.
+      const snowRow = $("[data-snow-toggle]", apPop)?.closest(".ap-switch");
+      if (snowRow) {
+        snowRow.hidden = !season.checked;
+        const less = matchMedia("(prefers-reduced-motion: reduce)");
+        const box = (cs) => ({ height: cs.height, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, opacity: cs.opacity });
+        const flat = { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: "0" };
+        let fold = null;
+        const done = () => { fold = null; snowRow.style.overflow = ""; };
+        document.addEventListener("season", (e) => {
+          const show = !!e.detail && !season.closest(".ap-season").hidden;
+          const from = snowRow.hidden ? flat : box(getComputedStyle(snowRow));
+          fold?.cancel();
+          done();
+          snowRow.hidden = false;
+          const to = show ? box(getComputedStyle(snowRow)) : flat;
+          if (!isOpen() || less.matches || document.hidden || from.height === to.height) { snowRow.hidden = !show; return; }
+          snowRow.style.overflow = "hidden";
+          const mine = fold = snowRow.animate([from, to], show
+            ? { duration: 320, easing: "cubic-bezier(.2, .85, .25, 1)" }
+            : { duration: 220, easing: "cubic-bezier(.4, 0, .9, .6)", fill: "forwards" });
+          // the end also comes on a timer, for a tab that went to the background halfway
+          const end = () => {
+            if (fold !== mine) return;
+            if (!show) { snowRow.hidden = true; mine.cancel(); }
+            done();
+          };
+          mine.finished.then(end, () => {});
+          setTimeout(end, (show ? 320 : 220) + 60);
+        });
+      }
     }
   }
 
   // ---- the browser bar takes the page's colour, with or without the seasonal look
   const barColour = () => $$('meta[name="theme-color"][data-base]').forEach((m) => {
-    m.content = "season" in root.dataset ? m.dataset.seasonColor : m.dataset.base;
+    const light = root.dataset.theme === "light";
+    m.content = "season" in root.dataset
+      ? (light ? m.dataset.seasonColorLight : m.dataset.seasonColor)
+      : (light ? m.dataset.baseLight : m.dataset.base);
   });
   barColour();
   document.addEventListener("season", barColour);
+  document.addEventListener("theme", barColour);
 
   // ---- the seasonal look ends at SEASON_END (UTC) on the dot, also on a page that is already open.
   // Timers can be late (sleep, a tab in the background), so the time is checked again whenever the
@@ -85,7 +156,7 @@
       clearTimeout(timer);
       const was = "season" in root.dataset;
       delete root.dataset.season;
-      $$(".ap-sep, .ap-switch").forEach((el) => { el.hidden = true; });
+      $$(".ap-sep, .ap-season").forEach((el) => { el.hidden = true; });
       if (was) document.dispatchEvent(new CustomEvent("season", { detail: false }));
     };
     const check = () => {
@@ -114,7 +185,6 @@
   // ---- docs menu on a narrow screen
   const toggle = $("[data-nav-toggle]");
   if (toggle) {
-    toggle.hidden = false;
     const setNav = (open) => {
       document.body.classList.toggle("nav-open", open);
       toggle.setAttribute("aria-expanded", String(open));
@@ -128,7 +198,6 @@
   // ---- docs menu: filter the pages by title
   const navFilter = $("[data-nav-filter]");
   if (navFilter) {
-    navFilter.parentElement.hidden = false;
     const groups = $$("#docs-nav .nav-group");
     const wasOpen = groups.map((g) => g.open);
     const none = $("#docs-nav .nav-none");
@@ -143,6 +212,7 @@
           if (hit) hits++;
         }
         g.hidden = q && !hits;
+        g.getAnimations().forEach((a) => a.cancel()); // (a group rolling up or down stops where the filter puts it)
         g.open = q ? hits > 0 : wasOpen[i];
         if (hits) any = true;
       });
@@ -153,6 +223,43 @@
       if (e.key === "Escape" && navFilter.value) { e.stopPropagation(); navFilter.value = ""; navFilter.dispatchEvent(new Event("input")); }
     });
   }
+
+  // ---- every <details> unrolls from its summary and rolls back up into it, with the curves of the
+  // menus. The height is animated, so what follows moves along; while it rolls up the element is
+  // still open and carries .shut, which turns its arrow back at once.
+  const still = matchMedia("(prefers-reduced-motion: reduce)");
+  const done = (d) => { d.classList.remove("shut"); d.style.overflow = ""; };
+  document.addEventListener("click", (e) => {
+    const sum = e.target.closest("summary");
+    const d = sum?.parentElement;
+    if (!d || d.tagName !== "DETAILS" || sum !== d.querySelector(":scope > summary")) return;
+    if (e.defaultPrevented || e.target.closest("a") || still.matches) return;
+    e.preventDefault();
+    const shutting = d.classList.contains("shut");
+    const from = d.offsetHeight;
+    d.getAnimations().forEach((a) => a.cancel());
+    d.style.overflow = "hidden";
+    const closing = d.open && !shutting;
+    let to;
+    if (closing) {
+      const cs = getComputedStyle(d);
+      to = sum.offsetHeight + parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth);
+      d.classList.add("shut");
+    } else {
+      d.classList.remove("shut");
+      d.open = true;
+      to = d.offsetHeight;
+    }
+    const anim = d.animate([{ height: `${from}px` }, { height: `${to}px` }], closing
+      ? { duration: 200, easing: "cubic-bezier(.4, 0, .9, .6)" }
+      : { duration: 320, easing: "cubic-bezier(.2, .85, .25, 1)" });
+    // only the latest run of an element tidies up: a click in the middle cancels the one before
+    d.rolling = anim;
+    anim.finished.then(
+      () => { if (d.rolling !== anim) return; if (closing) d.open = false; done(d); },
+      () => { if (d.rolling === anim) done(d); },
+    );
+  });
 
   // ---- copy buttons on code
   $$("figure.code").forEach((fig) => {
@@ -211,9 +318,21 @@
   if (!dlg || typeof dlg.showModal !== "function") return;
   const input = $("#search-input"), box = $("#search-results");
   let index = null, loading = null, sel = 0, shown = [];
-  $$("[data-search-open]").forEach((b) => { b.hidden = false; b.addEventListener("click", open); });
-  $(".search-close", dlg).addEventListener("click", (e) => { e.preventDefault(); dlg.close(); });
-  dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+  $$("[data-search-open]").forEach((b) => b.addEventListener("click", open));
+  // closing plays the roll-up first; Escape, the close button and a click outside all come here
+  let closeTimer = 0;
+  const finish = () => { clearTimeout(closeTimer); dlg.removeEventListener("animationend", onEnd); dlg.classList.remove("closing"); if (dlg.open) dlg.close(); };
+  const onEnd = (e) => { if (e.target === dlg && !e.pseudoElement) finish(); };
+  const shut = () => {
+    if (!dlg.open || dlg.classList.contains("closing")) return;
+    if (still.matches) { dlg.close(); return; }
+    dlg.classList.add("closing");
+    dlg.addEventListener("animationend", onEnd);
+    closeTimer = setTimeout(finish, 400); // in case animationend never comes (hidden tab)
+  };
+  dlg.addEventListener("cancel", (e) => { e.preventDefault(); shut(); });
+  $(".search-close", dlg).addEventListener("click", (e) => { e.preventDefault(); shut(); });
+  dlg.addEventListener("click", (e) => { if (e.target === dlg) shut(); });
   document.addEventListener("keydown", (e) => {
     const typing = /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable;
     if ((e.key === "/" && !typing && !e.metaKey && !e.ctrlKey) || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k")) { e.preventDefault(); open(); }
@@ -233,7 +352,11 @@
     }
     return loading;
   }
-  function open() { dlg.showModal(); input.select(); draw([]); load().then(run); }
+  function open() {
+    if (dlg.classList.contains("closing")) finish();
+    if (dlg.open) { input.focus(); return; }
+    dlg.showModal(); input.select(); draw([]); load().then(run);
+  }
   function run() {
     const terms = input.value.toLowerCase().split(/\s+/).filter(Boolean);
     if (!index || !terms.length) { shown = []; draw(shown, terms); return; }
@@ -274,7 +397,7 @@
   }
   function draw(list, terms = []) {
     if (!input.value.trim()) { box.innerHTML = SUGGEST; shown = []; return; }
-    if (!list.length) { box.innerHTML = `<div class="sr-empty">${index ? "Nothing found." : "Loading the index…"}</div>`; return; }
+    if (!list.length) { box.innerHTML = `<div class="sr-empty">${index ? "No results." : "Loading the index…"}</div>`; return; }
     box.innerHTML = list.map((r, i) => `<a class="sr" role="option" href="${base}${r.url.replace(/^\//, "")}" aria-selected="${i === sel}"><b>${hl(r.head || r.page || r.doc, terms)}</b><small>${esc([r.doc, r.page && r.head ? r.page : ""].filter(Boolean).join(" › "))}</small><p>${hl(snippet(r, terms), terms)}</p></a>`).join("");
   }
   function move(d) {
