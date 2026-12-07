@@ -1,7 +1,7 @@
 //! The game's developer tools.
 //!
-//! Hidden until asked for: holding Shift with the mouse at the top edge of the window
-//! brings down a menu bar (`dev.topbar_pin 1` keeps it). Its menus open widgets - windows
+//! Hidden until asked for: Ctrl+Shift+D (`bar toggle`, the variable `dev.bar`) shows a menu
+//! bar and the open windows, and hides them again. Its menus open widgets - windows
 //! that move, resize, collapse, close, can be seen through and joined into tabs, and whose
 //! layout is kept between runs - and switch things on and off.
 //!
@@ -273,10 +273,10 @@ impl DevTools {
     fn define_own(&mut self) {
         let v = &mut self.vars;
         v.bool_var(
-            "dev.topbar_pin",
+            "dev.bar",
             false,
-            ARCHIVE,
-            "Keep the developer menu bar shown.",
+            0,
+            "The developer tools shown: the menu bar and the open windows (Ctrl+Shift+D).",
         );
         v.define(
             "dev.ui_scale",
@@ -288,13 +288,6 @@ impl DevTools {
             "1",
             ARCHIVE,
             "Size of the developer tools on top of the screen's own scale.",
-        );
-        v.define(
-            "dev.reveal_px",
-            Kind::Int { min: 1, max: 60 },
-            "6",
-            ARCHIVE,
-            "How close to the top edge (points) the mouse brings the bar down while Shift is held.",
         );
         v.define(
             "log.capture",
@@ -364,7 +357,8 @@ impl DevTools {
 
     /// Whether a text field of the tools has the keyboard.
     pub fn wants_keyboard(&self) -> bool {
-        self.typing
+        // (hidden tools let the keyboard go at once, not a frame later)
+        self.typing && self.vars.on("dev.bar")
     }
 
     /// A mouse button (`left`: else the right one); true when it was the tools'.
@@ -414,7 +408,7 @@ impl DevTools {
 
     /// A key; `text` what the keyboard layout made of it. True when it was the tools'.
     pub fn key(&mut self, code: KeyCode, pressed: bool, text: Option<&str>) -> bool {
-        if !self.typing {
+        if !self.wants_keyboard() {
             return false;
         }
         if !pressed {
@@ -507,9 +501,10 @@ impl DevTools {
 
     /// A widget that shows the game's facts ([`World::status`]) is open.
     pub fn shows_status(&self) -> bool {
-        ["vehicle", "world", "render", "device"]
-            .iter()
-            .any(|id| self.wm.is_open(id))
+        self.vars.on("dev.bar")
+            && ["vehicle", "world", "render", "device"]
+                .iter()
+                .any(|id| self.wm.is_open(id))
     }
 
     // --- the frame --------------------------------------------------------------------
@@ -529,15 +524,18 @@ impl DevTools {
         self.size = ui_size;
         let mouse = self.layer.ui.input.mouse;
         // the bar: shown, kept or hidden
-        let pin = self.vars.on("dev.topbar_pin");
-        let reveal = self.vars.float("dev.reveal_px") as f32;
-        self.bar.update(mouse, self.shift, pin, reveal, dt);
+        let shown = self.vars.on("dev.bar");
+        self.bar.update(shown, dt);
+        if !shown {
+            // (hidden, a text field of theirs lets the keyboard go)
+            self.layer.ui.focus = None;
+        }
         self.wm.top = if self.bar.shown() {
             topbar::HEIGHT
         } else {
             0.0
         };
-        let any_window = self.wm.wins.iter().any(|w| w.open);
+        let any_window = shown && self.wm.wins.iter().any(|w| w.open);
         let overlays =
             widgets::overlays::any(&self.vars) || self.vars.get("perf.hud") != Some("off");
         if !self.bar.shown() && !any_window && !overlays {
@@ -569,9 +567,11 @@ impl DevTools {
             run: Vec::new(),
             clipboard: None,
         };
-        self.wm.draw(ui, !bar_mouse, &mut |ui, id, r| {
-            widgets::draw(ui, &mut ctx, id, r)
-        });
+        if shown {
+            self.wm.draw(ui, !bar_mouse, &mut |ui, id, r| {
+                widgets::draw(ui, &mut ctx, id, r)
+            });
+        }
         let (mut run, clip) = (std::mem::take(&mut ctx.run), ctx.clipboard.take());
         drop(ctx);
         if clip.is_some() {
@@ -585,7 +585,7 @@ impl DevTools {
             recording: self.perf.recording().is_some(),
         };
         run.extend(self.bar.draw(ui, &self.vars, &self.wm, &status));
-        self.over = bar_mouse || self.wm.takes_mouse(mouse) || ui.over_ui;
+        self.over = bar_mouse || (shown && self.wm.takes_mouse(mouse)) || ui.over_ui;
         self.typing = ui.focus.is_some();
         if let Some(c) = ui.clipboard_out.take() {
             self.clipboard = Some(c);
@@ -704,6 +704,36 @@ impl Default for DevTools {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_shortcut_shows_and_hides_the_tools_and_an_opened_widget_shows_them() {
+        let mut d = DevTools::new();
+        let mut w = World {
+            camera: None,
+            bus: None,
+            traffic: None,
+            people: None,
+            status: Vec::new(),
+        };
+        assert!(!d.vars.on("dev.bar"), "hidden at the start");
+        commands::exec(&mut d, &mut w, "bar toggle");
+        assert!(d.vars.on("dev.bar"));
+        commands::exec(&mut d, &mut w, "bar toggle");
+        assert!(!d.vars.on("dev.bar"));
+        commands::exec(&mut d, &mut w, "open log");
+        assert!(d.vars.on("dev.bar") && d.wm.is_open("log"));
+        d.typing = true;
+        assert!(d.wants_keyboard() && d.key(KeyCode::KeyD, true, Some("d")));
+        commands::exec(&mut d, &mut w, "bar hide");
+        assert!(
+            !d.vars.on("dev.bar") && d.wm.is_open("log"),
+            "the window comes back later"
+        );
+        assert!(
+            !d.wants_keyboard() && !d.key(KeyCode::KeyD, true, Some("d")),
+            "a hidden text field takes no keys"
+        );
+    }
 
     #[test]
     fn keys_without_text_type_names_and_numbers() {

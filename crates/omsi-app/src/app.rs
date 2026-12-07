@@ -103,8 +103,8 @@ pub(crate) struct App {
     pub(crate) photo: Option<crate::photo::Photo>,
     /// The photo mode's settings, kept from one photo to the next in the session.
     pub(crate) photo_settings: Option<crate::photo::Settings>,
-    /// The developer tools, made when first needed (Ctrl+Shift+D, Shift at the top edge, the
-    /// performance details setting).
+    /// The developer tools, made when first needed (Ctrl+Shift+D, or the performance details
+    /// setting).
     pub(crate) devtools: Option<Box<omsi_devtools::DevTools>>,
     /// The simulation's fixed step (see `app_events/frame/ticked.rs`).
     pub(crate) fixed_tick: omsi_sim::tick::SimTicks,

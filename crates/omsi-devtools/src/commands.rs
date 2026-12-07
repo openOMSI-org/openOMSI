@@ -146,9 +146,9 @@ pub fn define(v: &mut Vars) {
     c(
         v,
         "bar",
-        "pin|unpin|toggle",
-        Complete::Options(vec!["pin".into(), "unpin".into(), "toggle".into()]),
-        "Keep the menu bar shown or not.",
+        "show|hide|toggle",
+        Complete::Options(vec!["show".into(), "hide".into(), "toggle".into()]),
+        "Show or hide the tools: the menu bar and the open windows (Ctrl+Shift+D).",
     );
     c(
         v,
@@ -386,9 +386,16 @@ fn builtin(d: &mut DevTools, world: &mut World, name: &str, args: &[String], res
                 match name {
                     "open" => {
                         d.wm.open(a0);
+                        // (a widget opened is shown, with the bar)
+                        let _ = d.vars.set("dev.bar", "1");
                     }
                     "close" => d.wm.close(a0),
-                    _ => d.wm.toggle(a0),
+                    _ => {
+                        d.wm.toggle(a0);
+                        if d.wm.is_open(a0) {
+                            let _ = d.vars.set("dev.bar", "1");
+                        }
+                    }
                 }
             }
         }
@@ -455,12 +462,12 @@ fn builtin(d: &mut DevTools, world: &mut World, name: &str, args: &[String], res
             _ => say(&d.sys.text()),
         },
         "bar" => {
-            let pin = match a0 {
-                "pin" => true,
-                "unpin" => false,
-                _ => !d.vars.on("dev.topbar_pin"),
+            let show = match a0 {
+                "show" => true,
+                "hide" => false,
+                _ => !d.vars.on("dev.bar"),
             };
-            let _ = d.vars.set("dev.topbar_pin", if pin { "1" } else { "0" });
+            let _ = d.vars.set("dev.bar", if show { "1" } else { "0" });
         }
         n if n.starts_with("bus.") => crate::widgets::modding::command(d, world, n, args, rest),
         "ai.select" | "ai.list" => {

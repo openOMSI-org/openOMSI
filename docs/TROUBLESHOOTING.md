@@ -28,7 +28,7 @@ check your content, and how to report a bug.
    **Restore my previous settings** brings them back.
 3. To see where the time goes, switch on **Settings → General → Frame rate in the corner** and
    **Performance details** (*Compact* or *Detailed*). The developer tools' Performance menu
-   (Shift at the top edge of the window) has each stage, each GPU pass, the memory and a
+   (Ctrl+Shift+D) has each stage, each GPU pass, the memory and a
    frame record to CSV: see [Developer tools](devtools/README.md).
 
 The options that cost most are Real-Time Ray Tracing, *Every light* shadows, 8x anti-aliasing,

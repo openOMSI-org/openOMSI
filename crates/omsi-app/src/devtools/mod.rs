@@ -34,18 +34,12 @@ impl App {
         self.devtools.as_deref_mut().expect("made above")
     }
 
-    /// `on_key` for the tools: the devtools shortcut (Ctrl+Shift+D) keeps the bar shown or
-    /// hides it, and the keys of a text field of theirs go there. True when the key was
+    /// `on_key` for the tools: the devtools shortcut (Ctrl+Shift+D) shows them or hides
+    /// them, and the keys of a text field of theirs go there. True when the key was
     /// theirs.
     pub(crate) fn devtools_key(&mut self, code: KeyCode, pressed: bool, repeat: bool) -> bool {
-        let (shift, ctrl, alt, _) = self.devtools_modifiers();
-        // (not where the player bound the devtools shortcut to something, #2478)
-        if pressed
-            && !repeat
-            && self.shortcut_hit("devtools", code, shift, ctrl, alt)
-            && !self.chord_bound(code, shift, ctrl, alt)
-        {
-            self.devtools_mut().run("bar toggle");
+        self.devtools_hold_modifier(code, pressed);
+        if pressed && self.devtools_shortcut(code, repeat) {
             return true;
         }
         // (an input script's keys come without text: the tools make it of the key)
@@ -56,14 +50,24 @@ impl App {
 
     /// A key pressed while a text field of the tools has the keyboard: it types there (`text`:
     /// what the keyboard layout made of it) and goes nowhere else.
-    pub(crate) fn devtools_typing(&mut self, code: KeyCode, text: Option<&str>) -> bool {
+    pub(crate) fn devtools_typing(
+        &mut self,
+        code: KeyCode,
+        text: Option<&str>,
+        repeat: bool,
+    ) -> bool {
         let (_, ctrl, _, cmd) = self.devtools_modifiers();
+        if !self.devtools.as_deref().is_some_and(|d| d.wants_keyboard()) {
+            return false;
+        }
+        self.devtools_hold_modifier(code, true);
+        // the shortcut hides the tools from their own text field as well (it would type a "d")
+        if self.devtools_shortcut(code, repeat) {
+            return true;
+        }
         let Some(d) = self.devtools.as_deref_mut() else {
             return false;
         };
-        if !d.wants_keyboard() {
-            return false;
-        }
         if code == KeyCode::KeyV && (ctrl || cmd) {
             if let Some(t) = paste_text() {
                 d.paste(t);
@@ -72,19 +76,41 @@ impl App {
         d.key(code, true, text)
     }
 
-    /// The cursor moved (physical pixels). With Shift held at the window's top edge the
-    /// tools are made, if they were not yet, so that their bar can come down.
-    pub(crate) fn devtools_pointer(&mut self, x: f32, y: f32) {
-        if self.devtools.is_none() {
-            let scale = self
-                .window
-                .as_ref()
-                .map_or(1.0, |w| w.scale_factor() as f32);
-            if y > 6.0 * scale || !self.devtools_modifiers().0 {
-                return;
-            }
+    /// A modifier the tools' text field takes is still known as held, as the VR navigator's
+    /// editor does it: the shortcut and the game's chords look at `input.keys`, and without
+    /// it Ctrl+Shift+D typed a "d" into the console.
+    fn devtools_hold_modifier(&mut self, code: KeyCode, pressed: bool) {
+        if !omsi_input::keys::is_modifier(code) {
+            return;
         }
-        self.devtools_mut().pointer(x, y);
+        if pressed {
+            self.input.keys.insert(code);
+        } else {
+            self.input.keys.remove(&code);
+        }
+    }
+
+    /// A press of the devtools shortcut (Ctrl+Shift+D) shows the tools or hides them; a
+    /// held key's repeats do nothing. True when the key was the shortcut.
+    fn devtools_shortcut(&mut self, code: KeyCode, repeat: bool) -> bool {
+        let (shift, ctrl, alt, _) = self.devtools_modifiers();
+        // (not where the player bound the devtools shortcut to something, #2478)
+        if !self.shortcut_hit("devtools", code, shift, ctrl, alt)
+            || self.chord_bound(code, shift, ctrl, alt)
+        {
+            return false;
+        }
+        if !repeat {
+            self.devtools_mut().run("bar toggle");
+        }
+        true
+    }
+
+    /// The cursor moved (physical pixels).
+    pub(crate) fn devtools_pointer(&mut self, x: f32, y: f32) {
+        if let Some(d) = self.devtools.as_deref_mut() {
+            d.pointer(x, y);
+        }
     }
 
     /// The left button: the tools' when pressed over the bar or a window (or let go after

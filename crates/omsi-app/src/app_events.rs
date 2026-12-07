@@ -219,7 +219,7 @@ impl ApplicationHandler for App {
                         if self
                             .integrations
                             .plugin_typing_key(code, event.text.as_deref())
-                            || self.devtools_typing(code, event.text.as_deref())
+                            || self.devtools_typing(code, event.text.as_deref(), event.repeat)
                             || self.settings_search_key(code, event.text.as_deref())
                         {
                             return;

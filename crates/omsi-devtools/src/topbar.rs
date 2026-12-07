@@ -1,7 +1,7 @@
-//! The menu bar along the top: hidden until the mouse goes to the top edge with Shift held
-//! (or `dev.topbar_pin`), as a full-screen program's menu bar on a Mac comes down. Its
-//! menus open the widgets, switch the variables and run commands; on its right are the
-//! frame rate, the log's errors and warnings, and the console.
+//! The menu bar along the top: shown with the tools (`dev.bar`, Ctrl+Shift+D), sliding
+//! down from the top edge. Its menus open the widgets, switch the variables and run
+//! commands; on its right are the frame rate, the log's errors and warnings, and the
+//! console.
 
 use glam::Vec2;
 use omsi_ui::kit::{Ui, id_of};
@@ -15,8 +15,6 @@ use crate::wm::Wm;
 pub const HEIGHT: f32 = 26.0;
 const ROW: f32 = 24.0;
 const MENU_W: f32 = 250.0;
-/// Seconds the bar stays after the mouse left it.
-const LINGER: f32 = 0.4;
 
 pub enum Item {
     /// Open a widget (by id).
@@ -47,7 +45,7 @@ pub const MENUS: &[Menu] = &[
             Run("toggle pause", "Pause or resume"),
             Run("close all", "Close all widgets"),
             Run("layout reset", "Reset the window layout"),
-            Var("dev.topbar_pin", "Keep this bar shown"),
+            Run("bar hide", "Hide the tools (Ctrl+Shift+D)"),
         ],
     },
     Menu {
@@ -129,7 +127,6 @@ pub struct TopBar {
     visible: bool,
     /// How far down it is (0 hidden .. 1 shown).
     slide: f32,
-    linger: f32,
     open: Option<usize>,
     /// Where each menu's title was drawn.
     titles: Vec<Rect>,
@@ -145,24 +142,11 @@ fn menu_rect(at: f32, n: usize, seps: usize) -> Rect {
 }
 
 impl TopBar {
-    /// Shown or hidden for this frame.
-    pub fn update(&mut self, mouse: Vec2, shift: bool, pin: bool, reveal: f32, dt: f32) {
-        let menu_over = self.open.is_some_and(|k| {
-            let m = &MENUS[k];
-            let seps = m.items.iter().filter(|i| matches!(i, Sep)).count();
-            let at = self.titles.get(k).map_or(0.0, |r| r.x);
-            menu_rect(at, m.items.len(), seps).contains(mouse)
-        });
-        let keep = self.visible && (mouse.y <= HEIGHT + 2.0 || self.open.is_some() || menu_over);
-        if pin || (shift && mouse.y <= reveal && mouse.y >= 0.0) || keep {
-            self.visible = true;
-            self.linger = LINGER;
-        } else if self.visible {
-            self.linger -= dt;
-            if self.linger <= 0.0 {
-                self.visible = false;
-                self.open = None;
-            }
+    /// Shown or hidden for this frame (hidden, its menu closes).
+    pub fn update(&mut self, shown: bool, dt: f32) {
+        self.visible = shown;
+        if !shown {
+            self.open = None;
         }
         let to = if self.visible { 1.0 } else { 0.0 };
         let k = 1.0 - (-dt / 0.06).exp();

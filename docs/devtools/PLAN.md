@@ -74,9 +74,9 @@ writes the buffer; `log record on` tees new records to a file.
   screens in `present.rs`, so it works over the game, the pause menu and the photo mode.
 * Input: the app forwards pointer, buttons, wheel, keys and text first to devtools; devtools
   takes them only when the pointer is over a widget or the bar, or a text field has focus.
-* Top bar: hidden by default. Shown while Shift is held and the pointer is within 6 px of the
-  top edge; stays while the pointer is over it or a menu is open; `dev.topbar_pin 1` (or the
-  devtools shortcut, Ctrl+Shift+D) keeps it shown. Touch screens: the shortcut command
+* Top bar: hidden by default. The devtools shortcut (Ctrl+Shift+D, `bar toggle`, the variable
+  `dev.bar`) shows it with the open windows and hides both again; nothing has to be held.
+  (First planned as Shift with the pointer at the top edge; changed on review.) Touch screens: the shortcut command
   `devtools` from the pause menu's quick actions is left for later.
 
 ### Window manager

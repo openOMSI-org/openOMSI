@@ -6,11 +6,10 @@ input) is `crates/omsi-app/src/devtools`. The design is in [PLAN.md](PLAN.md).
 
 ## Opening them
 
-- Hold Shift and move the mouse to the top edge of the window: the menu bar comes down, as a
-  full-screen program's menu bar does on a Mac. It goes up again a moment after the mouse
-  leaves it. `dev.topbar_pin 1` (Game > Keep this bar shown) keeps it down.
-- The devtools shortcut (Ctrl+Shift+D, see the keyboard settings) keeps the bar shown or
-  hides it.
+- Press the devtools shortcut (Ctrl+Shift+D, see the keyboard settings): the menu bar slides
+  down from the top edge with the windows that were open. Press it again and the bar and the
+  windows go away (they come back as they were). Game > Hide the tools does the same, and
+  `open <widget>` in the console shows them as well.
 - The "Performance details" setting turns on the corner readout (`perf.hud`) without the bar.
 - An input script can run console lines: `devtools <line>` (see `OMSI_INPUT`).
 
@@ -24,7 +23,7 @@ written, and the console button.
 
 | Menu | What is in it |
 |------|---------------|
-| Game | Console, Log, Time and weather, All settings; pause, close all widgets, reset the layout, keep the bar shown |
+| Game | Console, Log, Time and weather, All settings; pause, close all widgets, reset the layout, hide the tools |
 | Performance | Performance, CPU stages, GPU passes, Memory and counters; the corner readout, frame record (CSV), reset, print, GPU timers |
 | Graphics | Graphics settings, Render debug, Device simulation; the term view (`r.view`), no shadow maps, no back-face culling |
 | Vehicle | Vehicle, Script variables, Bus overlays, Mirrors, Bus files |
@@ -100,7 +99,7 @@ runs); Escape lets the keyboard go back to the game. Several commands go on one 
 | `log save [file]`, `log record [file]`, `log stop`, `log level <level>` | The log |
 | `perf record [file]`, `perf stop`, `perf reset`, `perf print`, `perf pause` | The performance tracker; `record` writes every frame to CSV |
 | `sys print|copy` | The system information |
-| `bar pin|unpin|toggle` | The menu bar |
+| `bar show|hide|toggle` | Show or hide the tools: the bar and the open windows (Ctrl+Shift+D) |
 | `bus.watch`, `bus.unwatch`, `bus.set`, `bus.hold`, `bus.release`, `bus.vars` | Script variables of the player's bus (`$name`: a string variable) |
 | `bus.mirror <n> <dx>,<dy>,<dz>,<dyaw>,<dpitch>,<dfov>`, `bus.mirror_block <n>` | Mirrors |
 | `bus.overlay <name>|all|none`, `bus.auto_reload [on|off]` | Bus overlays and the hot reload |
@@ -129,7 +128,7 @@ console. Variables marked as kept are written to `vars.cfg`.
 | `perf.hud` | The corner readout: off, compact, detailed (the "Performance details" setting sets it too) |
 | `perf.gpu_timers` | Time the GPU passes (the device asks for timestamp queries at the next start) |
 | `log.capture` | The most detailed level the console keeps (game.log keeps its own) |
-| `dev.topbar_pin`, `dev.ui_scale`, `dev.reveal_px` | The bar kept down, the tools' size, how close to the edge the mouse must come |
+| `dev.bar`, `dev.ui_scale` | The tools shown (the bar and the open windows), the tools' size |
 | `env.OMSI_*` | The environment flags, read-only |
 
 The graphics API is the setting `s.graphics_api`; it takes effect at the next start.

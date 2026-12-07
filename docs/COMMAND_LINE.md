@@ -183,9 +183,9 @@ Its commands: `config`, `maps`, `vehicles`, `weather`, `lines`, `ibis`, `profile
 
 ## Developer tools
 
-A menu bar, windows and a console over the running game; the game goes on under them. Hold
-**Shift** and move the mouse to the top edge of the window and the bar comes down; **Ctrl+Shift+D**
-keeps it shown or hides it. Until first opened they cost nothing. The whole set (menus,
+A menu bar, windows and a console over the running game; the game goes on under them.
+**Ctrl+Shift+D** shows them and hides them again (the open windows come back as they were).
+Until first opened they cost nothing. The whole set (menus,
 widgets, console commands, variables) is in [Developer tools](devtools/README.md).
 
 For those who build vehicles, the Vehicle menu has:
