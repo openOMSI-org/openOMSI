@@ -37,6 +37,7 @@ impl Renderer {
             smoke_sent: Vec::new(),
             corona_runs: Vec::new(),
             draw_buf: None,
+            draw_sent: Vec::new(),
             camera_bind_group: None,
             ground_camera_bind_group: None,
             shadow_bind_group: None,

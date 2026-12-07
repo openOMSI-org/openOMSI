@@ -556,7 +556,8 @@ impl Renderer {
     /// Upload the frame's draw list, growing its buffer (and the bind groups that hold it)
     /// when it no longer fits.
     pub(crate) fn upload_draw_list(&self, scene: &mut Scene, list: &[u32]) {
-        let bytes: &[u8] = bytemuck::cast_slice(if list.is_empty() { &[0u32] } else { list });
+        let list = if list.is_empty() { &[0u32][..] } else { list };
+        let bytes: &[u8] = bytemuck::cast_slice(list);
         let fits = scene
             .draw_buf
             .as_ref()
@@ -573,8 +574,15 @@ impl Renderer {
             // (made again too when the snow track field has been made in place of its token)
             self.rebuild_camera_bind_group(scene);
         }
-        if let Some(b) = &scene.draw_buf {
+        // A draw list is read-only on the GPU. Compare exact values, not a hash;
+        // growing/replacing the buffer always forces an upload. Other views update
+        // the same cache, so a mirror cannot leave stale main-view indices.
+        if (!fits || scene.draw_sent != list)
+            && let Some(b) = &scene.draw_buf
+        {
             b.write(&self.queue, 0, bytes);
+            scene.draw_sent.clear();
+            scene.draw_sent.extend_from_slice(list);
         }
     }
 }

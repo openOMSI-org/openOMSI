@@ -267,6 +267,8 @@ pub struct Scene {
     pub(crate) corona_sent: Vec<crate::lighting::GpuCorona>,
     /// The frame's draw list (see `Batch`), shared by the shadow, prepass and main passes.
     pub(crate) draw_buf: Option<GpuArray>,
+    /// Last uploaded draw indices, including mirror and other auxiliary views.
+    pub(crate) draw_sent: Vec<u32>,
     pub(crate) camera_bind_group: Option<wgpu::BindGroup>,
     /// Which snow track field `camera_bind_group` binds (see `LightRes::snow_track_made`).
     pub(crate) snow_track_seen: u32,
