@@ -633,7 +633,7 @@ impl Renderer {
                 // (z: the roads are kept clear of the snow, `Lighting::roads_clear`)
                 if lighting.roads_clear { 1.0 } else { 0.0 },
                 // (the sun's height on the screen is read by no shader any more: the close
-                // shadow map's share of its half of the atlas)
+                // shadow map's share of its layer)
                 self.options.shadow_size.min(SHADOW_CLOSE_MAX) as f32
                     / self.options.shadow_size.max(1) as f32,
             ],

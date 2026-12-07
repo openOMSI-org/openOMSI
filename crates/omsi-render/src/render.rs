@@ -521,6 +521,7 @@ impl Renderer {
                 .create_view(&Default::default())
         };
         self.shadows.shadow_view = stand_in();
+        self.shadows.shadow_layers = vec![stand_in()];
         self.shadows.shadow_view_far = stand_in();
         self.rt = None;
         self.tone.probe = None;

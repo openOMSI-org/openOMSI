@@ -93,7 +93,8 @@ fn pixel_ray(at: vec2<f32>) -> vec4<f32> {
 }
 
 // The sun's shadow maps (shader.wgsl's bindings and constants).
-@group(0) @binding(5) var t_shadow: texture_depth_2d;
+// (layers: the near cascade, the close one, the lamps' tiles)
+@group(0) @binding(5) var t_shadow: texture_depth_2d_array;
 @group(0) @binding(6) var s_shadow: sampler_comparison;
 @group(0) @binding(7) var t_shadow_far: texture_depth_2d;
 const SHAFT_DEPTH_RANGE: f32 = 2199.0;
@@ -114,15 +115,14 @@ fn sun_reaches(x: vec3<f32>) -> f32 {
     let lp = camera.light_view_proj * vec4<f32>(x, 1.0);
     let uv = vec2<f32>(lp.x * 0.5 + 0.5, 0.5 - lp.y * 0.5);
     if (max(abs(uv.x - 0.5), abs(uv.y - 0.5)) < 0.48 && lp.z >= 0.0 && lp.z <= 1.0) {
-        return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(uv.x * 0.5, uv.y), lp.z - 0.15 / SHAFT_DEPTH_RANGE);
+        return textureSampleCompareLevel(t_shadow, s_shadow, uv, 0, lp.z - 0.15 / SHAFT_DEPTH_RANGE);
     }
     let fp2 = camera.light_view_proj_far * vec4<f32>(x, 1.0);
     let fuv = vec2<f32>(fp2.x * 0.5 + 0.5, 0.5 - fp2.y * 0.5);
     if (fuv.x < 0.0 || fuv.x > 1.0 || fuv.y < 0.0 || fuv.y > 1.0 || fp2.z < 0.0 || fp2.z > 1.0) {
         return 1.0;
     }
-    // (the far map takes the top of its texture, see shader.wgsl `shadow_pcf_far`)
-    return textureSampleCompareLevel(t_shadow_far, s_shadow, vec2<f32>(fuv.x, fuv.y * (1.0 / (camera.shadow.y * camera.lamp_atlas.z))), fp2.z - 0.6 / SHAFT_DEPTH_RANGE);
+    return textureSampleCompareLevel(t_shadow_far, s_shadow, fuv, fp2.z - 0.6 / SHAFT_DEPTH_RANGE);
 }
 
 fn sun_reaches_close(x: vec3<f32>) -> f32 {
@@ -132,7 +132,7 @@ fn sun_reaches_close(x: vec3<f32>) -> f32 {
         return sun_reaches(x);
     }
     let s = select(1.0, camera.post.w, camera.post.w > 0.0);
-    return textureSampleCompareLevel(t_shadow, s_shadow, vec2<f32>(0.5 + uv.x * s * 0.5, uv.y * s), lp.z - 0.05 / SHAFT_DEPTH_RANGE);
+    return textureSampleCompareLevel(t_shadow, s_shadow, uv * s, 1, lp.z - 0.05 / SHAFT_DEPTH_RANGE);
 }
 
 // Shafts of sunlight - crepuscular rays: the air between the camera and what it sees

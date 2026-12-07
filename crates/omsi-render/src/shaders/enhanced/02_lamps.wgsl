@@ -53,15 +53,15 @@ fn lamp_shadow_at(li: u32, p: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     }
 
     let tuv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-    // (the far map's texture: its width, its height with the tiles under it; the tile's
-    // texels in the atlas's terms, kept a texel off its edges)
-    let dims = vec2<f32>(1.0 / camera.shadow.y, camera.lamp_atlas.z);
+    // (the tiles' layer of the shadow map array, a square; the tile's texels in the layer's
+    // terms, kept a texel off its edges)
+    let dims = vec2<f32>(camera.lamp_atlas.z);
     let tile = camera.lamp_atlas.x;
     let cols = camera.lamp_atlas.y;
     // Keep the entire PCF footprint in this tile (1.25 texel offset plus
     // the comparison sampler's half-texel reach).
     let tx = clamp(tuv * tile, vec2<f32>(1.75), vec2<f32>(tile - 1.75));
-    let base = vec2<f32>(f32(k % u32(cols)) * tile, dims.x + f32(k / u32(cols)) * tile) + tx;
+    let base = vec2<f32>(f32(k % u32(cols)) * tile, f32(k / u32(cols)) * tile) + tx;
     // (nine taps; a saloon's lamp - tiles 28 on - four: its tile's texels are three centimetres
     // and every pixel of a saloon takes a handful of lamps)
     // (two loops of fixed bounds: one bounded by the tile's kind was not unrolled)
@@ -73,7 +73,7 @@ fn lamp_shadow_at(li: u32, p: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
         for (var y = 0; y <= 1; y = y + 1) {
             for (var x = 0; x <= 1; x = x + 1) {
                 let a = (base + (vec2<f32>(f32(x), f32(y)) - vec2<f32>(0.5)) * 1.25) / dims;
-                sum = sum + textureSampleCompareLevel(t_shadow_far, s_shadow, a, zr);
+                sum = sum + textureSampleCompareLevel(t_shadow, s_shadow, a, SHADOW_LAYER_LAMPS, zr);
             }
         }
         taps = 4.0;
@@ -81,7 +81,7 @@ fn lamp_shadow_at(li: u32, p: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
         for (var y = -1; y <= 1; y = y + 1) {
             for (var x = -1; x <= 1; x = x + 1) {
                 let a = (base + vec2<f32>(f32(x), f32(y)) * 1.25) / dims;
-                sum = sum + textureSampleCompareLevel(t_shadow_far, s_shadow, a, zr);
+                sum = sum + textureSampleCompareLevel(t_shadow, s_shadow, a, SHADOW_LAYER_LAMPS, zr);
             }
         }
     }
@@ -155,12 +155,12 @@ fn cabin_lamp_shadow(li: u32, p: vec3<f32>, n: vec3<f32>) -> f32 {
         return 1.0;
     }
     let tuv = vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5);
-    let dims = vec2<f32>(1.0 / camera.shadow.y, camera.lamp_atlas.z);
+    let dims = vec2<f32>(camera.lamp_atlas.z);
     let tile = camera.lamp_atlas.x;
     let cols = camera.lamp_atlas.y;
     let tx = clamp(tuv * tile, vec2<f32>(1.0), vec2<f32>(tile - 1.0));
-    let base = vec2<f32>(f32(k % u32(cols)) * tile, dims.x + f32(k / u32(cols)) * tile) + tx;
-    return textureSampleCompareLevel(t_shadow_far, s_shadow, base / dims, ndc.z - 0.00002);
+    let base = vec2<f32>(f32(k % u32(cols)) * tile, f32(k / u32(cols)) * tile) + tx;
+    return textureSampleCompareLevel(t_shadow, s_shadow, base / dims, SHADOW_LAYER_LAMPS, ndc.z - 0.00002);
 }
 
 // How much of the player's saloon lamps' light reaches a point past what stands in it, 1 where

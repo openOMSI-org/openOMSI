@@ -281,9 +281,11 @@ pub(crate) const LAMP_SHADOW_FOV: f32 = 150.0;
 /// The biggest side of a lamp's tile (texels).
 pub(crate) const LAMP_TILE_MAX: u32 = 512;
 
-/// How the lamps' tiles lie in the far shadow map's texture: the far cascade takes its top
-/// `shadow_size` rows, and the tiles (`LAMP_SHADOWS` of them, `cols` to a row) the rows under
-/// it. The shaders read the layout from the camera uniform (`lamp_atlas`).
+/// How the lamps' tiles lie in their layer of the sun's shadow map array (`t_shadow` layer
+/// `LAMP_LAYER`, a square of `shadow_size` texels): the tiles (`LAMP_SHADOWS` of them, `cols`
+/// to a row) from its top left. The shaders read the layout from the camera uniform
+/// (`lamp_atlas`). (They used to lie under the far cascade in its texture, which made every
+/// redrawn lamp tile load and store the whole far map with them.)
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) struct LampAtlas {
     pub(crate) shadow_size: u32,
@@ -295,16 +297,18 @@ pub(crate) struct LampAtlas {
     pub(crate) tiles: usize,
 }
 
+/// The layer of the sun's shadow map array that holds the lamps' tiles (0 the near cascade,
+/// 1 the close one).
+pub(crate) const LAMP_LAYER: u32 = 2;
+
 impl LampAtlas {
-    /// The layout for a far map `shadow_size` texels wide, in a texture of `max_dim` texels a
-    /// side at most. The tiles are an eighth of the far map's width (so that eight lie in a row and
-    /// the fifty-six of them take seven rows: the texture is 1.875 times as high as wide, not 9
-    /// times, which 512-texel tiles made of it at 2048), at most `LAMP_TILE_MAX`; where the
-    /// texture would be too high they are made smaller, down to 64 texels, and left out when
-    /// even those do not fit. `lamps` false - the plain pictures, which do not look the lamps'
-    /// shadows up, and a phone's pipelines - leaves them out too: Vanilla and Vanilla+ keep the
-    /// far map's own 1.25 times its width.
-    pub(crate) fn new(shadow_size: u32, lamps: bool, max_dim: u32, cube: bool) -> LampAtlas {
+    /// The layout for shadow maps of `shadow_size` texels a side. The tiles are an eighth of
+    /// that (so that eight lie in a row and the fifty-six of them take seven rows of the
+    /// layer), at most `LAMP_TILE_MAX`; where they would not fit in the layer they are made
+    /// smaller, down to 32 texels, and left out when even those do not fit. `lamps` false - the
+    /// plain pictures, which do not look the lamps' shadows up, and a phone's pipelines -
+    /// leaves them out too (and with them the layer).
+    pub(crate) fn new(shadow_size: u32, lamps: bool, cube: bool) -> LampAtlas {
         // (the cube maps' tiles come last: an atlas made without them is six rows, not seven)
         let tiles = if cube { LAMP_SHADOWS } else { CUBE_SLOTS.start };
         let layout = |tile: u32| {
@@ -327,25 +331,25 @@ impl LampAtlas {
         if !lamps {
             return none;
         }
-        let mut atlas = layout((shadow_size / 8).clamp(64, LAMP_TILE_MAX));
-        while atlas.height() > max_dim && atlas.tile > 64 {
+        let mut atlas = layout((shadow_size / 8).clamp(32, LAMP_TILE_MAX));
+        while atlas.height() > shadow_size && atlas.tile > 32 {
             atlas = layout(atlas.tile / 2);
         }
-        if atlas.height() > max_dim {
+        if atlas.height() > shadow_size {
             return none;
         }
         atlas
     }
 
-    /// The texture's height (texels): the far map and the tiles under it.
+    /// The texels the tiles' rows take from the top of their layer.
     pub(crate) fn height(&self) -> u32 {
-        self.shadow_size + self.rows * self.tile
+        self.rows * self.tile
     }
 
-    /// The first texel (x, y) of tile `slot`.
+    /// The first texel (x, y) of tile `slot` in the lamps' layer.
     pub(crate) fn origin(&self, slot: usize) -> (u32, u32) {
         let (col, row) = (slot as u32 % self.cols, slot as u32 / self.cols);
-        (col * self.tile, self.shadow_size + row * self.tile)
+        (col * self.tile, row * self.tile)
     }
 
     /// Whether the cube maps' tiles are in it (what `light_shadows` Every light needs).
@@ -353,13 +357,23 @@ impl LampAtlas {
         self.tiles >= LAMP_SHADOWS
     }
 
+    /// The layers of the sun's shadow map array: the near and the close cascade, and the
+    /// lamps' tiles when there are any.
+    pub(crate) fn layers(&self) -> u32 {
+        if self.rows > 0 {
+            LAMP_LAYER + 1
+        } else {
+            LAMP_LAYER
+        }
+    }
+
     /// What the camera uniform's `lamp_atlas` holds: a tile's side, tiles to a row, the
-    /// texture's height and how many tiles there are.
+    /// layer's side and how many tiles there are.
     pub(crate) fn uniform(&self) -> [f32; 4] {
         [
             self.tile as f32,
             self.cols as f32,
-            self.height() as f32,
+            self.shadow_size as f32,
             if self.rows > 0 {
                 self.tiles as f32
             } else {
@@ -1346,49 +1360,45 @@ mod road_snow_gate_tests {
 mod atlas_tests {
     use super::*;
 
-    /// The tiles are an eighth of the far map's width, fifty-six of them in seven rows, and take
-    /// no more of the texture than 1.875 times the far map's width in all.
+    /// The tiles are an eighth of the shadow map's side, fifty-six of them in seven rows, and
+    /// lie inside their layer.
     #[test]
     fn the_lamp_tiles_take_seven_rows_of_an_eighth() {
         for (size, tile) in [(1024, 128), (2048, 256), (4096, 512), (8192, 512)] {
-            let a = LampAtlas::new(size, true, 16384, true);
+            let a = LampAtlas::new(size, true, true);
             assert_eq!((a.tile, a.cols), (tile, size / tile), "{size}");
             assert_eq!(a.rows, if size == 8192 { 4 } else { 7 }, "{size}");
             let last = a.origin(LAMP_SHADOWS - 1);
             assert!(
-                last.0 + a.tile <= size && last.1 + a.tile <= a.height(),
-                "{size}: the last tile lies in the texture"
+                last.0 + a.tile <= size && last.1 + a.tile <= a.height() && a.height() <= size,
+                "{size}: the last tile lies in the layer"
             );
+            assert_eq!(a.layers(), LAMP_LAYER + 1);
         }
-        let a = LampAtlas::new(2048, true, 16384, true);
-        assert_eq!(a.height(), 2048 + 7 * 256);
-        assert_eq!(a.uniform(), [256.0, 8.0, 3840.0, LAMP_SHADOWS as f32]);
-        // without the cube maps' tiles - light_shadows off or street - it is the six rows of before
-        let a = LampAtlas::new(2048, true, 16384, false);
-        assert_eq!(
-            (a.rows, a.height(), a.has_cubes()),
-            (6, 2048 + 6 * 256, false)
-        );
-        assert_eq!(a.uniform(), [256.0, 8.0, 3584.0, CUBE_SLOTS.start as f32]);
+        let a = LampAtlas::new(2048, true, true);
+        assert_eq!(a.height(), 7 * 256);
+        assert_eq!(a.uniform(), [256.0, 8.0, 2048.0, LAMP_SHADOWS as f32]);
+        // without the cube maps' tiles - light_shadows off or street - it is six rows
+        let a = LampAtlas::new(2048, true, false);
+        assert_eq!((a.rows, a.height(), a.has_cubes()), (6, 6 * 256, false));
+        assert_eq!(a.uniform(), [256.0, 8.0, 2048.0, CUBE_SLOTS.start as f32]);
     }
 
-    /// Vanilla and Vanilla+ have no tiles (the far map keeps its own height), a texture too low
-    /// for them gets smaller tiles, and one too low for the smallest none.
+    /// Vanilla and Vanilla+ have no tiles (nor their layer), and the smallest maps get
+    /// smaller tiles that still fit.
     #[test]
-    fn the_atlas_fits_the_texture_or_leaves_the_tiles_out() {
-        let plain = LampAtlas::new(2048, false, 16384, true);
+    fn the_atlas_fits_the_layer_or_leaves_the_tiles_out() {
+        let plain = LampAtlas::new(2048, false, true);
         assert_eq!(
-            (plain.rows, plain.height(), plain.uniform()[3]),
-            (0, 2048, 0.0)
+            (plain.rows, plain.uniform()[3], plain.layers()),
+            (0, 0.0, LAMP_LAYER)
         );
-        let low = LampAtlas::new(2048, true, 2600, true);
-        assert!(
-            low.rows > 0 && low.height() <= 2600 && low.tile < 256,
-            "{low:?}"
-        );
-        let none = LampAtlas::new(2048, true, 2048, true);
-        assert_eq!((none.rows, none.uniform()[3]), (0, 0.0));
-        // a device that reads 4096 texels at most: the far map is 2048 wide there (see `open`)
-        assert!(LampAtlas::new(2048, true, 4096, true).height() <= 4096);
+        for size in [256, 512] {
+            let low = LampAtlas::new(size, true, true);
+            assert!(
+                low.rows > 0 && low.height() <= size && low.tile <= size / 8,
+                "{low:?}"
+            );
+        }
     }
 }
