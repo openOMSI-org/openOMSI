@@ -59,6 +59,8 @@ pub struct Wm {
     hover_frame: Option<String>,
     /// Where the bar ends (windows keep below it when placed).
     pub top: f32,
+    /// Windows opened since the last frame: placed wholly on the screen when drawn.
+    fresh: Vec<String>,
 }
 
 /// One frame on the screen: a window, or the tabs of a group.
@@ -126,6 +128,7 @@ impl Wm {
                 }
             }
         }
+        self.fresh.push(id.to_string());
         self.dirty = true;
         true
     }
@@ -342,6 +345,26 @@ impl Wm {
         self.drag.is_some() || self.menu.is_some() || self.frame_at(p).is_some()
     }
 
+    /// The open windows on a smaller screen than they were placed on: none bigger than the
+    /// screen, and one just opened wholly on it, below the bar.
+    fn fit(&mut self, size: Vec2) {
+        let fresh = std::mem::take(&mut self.fresh);
+        let top = self.top.max(0.0);
+        let mut changed = false;
+        for w in self.wins.iter_mut().filter(|w| w.open) {
+            let was = w.rect;
+            let r = &mut w.rect;
+            r.w = r.w.min((size.x - 8.0).max(MIN.x));
+            r.h = r.h.min((size.y - top - 8.0).max(MIN.y));
+            if fresh.contains(&w.id) {
+                r.x = r.x.clamp(0.0, (size.x - r.w).max(0.0));
+                r.y = r.y.clamp(top, (size.y - r.h).max(top));
+            }
+            changed |= *r != was;
+        }
+        self.dirty |= changed;
+    }
+
     /// Draw the open windows, bottom first; `content` draws a window's inside. `mouse_ok`:
     /// the mouse is the windows' (not over the bar or its menus).
     pub fn draw(
@@ -352,6 +375,7 @@ impl Wm {
     ) {
         let real = ui.input.mouse;
         let size = ui.size;
+        self.fit(size);
         self.hover_frame = if mouse_ok { self.frame_at(real) } else { None };
         if ui.input.pressed && mouse_ok {
             if let Some(f) = self.hover_frame.clone() {
@@ -791,6 +815,23 @@ mod tests {
             w.register(id, id, Vec2::new(300.0, 200.0));
         }
         w
+    }
+
+    #[test]
+    fn a_window_opened_on_a_small_screen_fits_on_it() {
+        let mut w = wm();
+        w.top = 26.0;
+        w.get_mut("c").unwrap().rect = Rect::new(400.0, 300.0, 700.0, 600.0);
+        w.open("c");
+        w.fit(Vec2::new(844.0, 390.0));
+        let r = w.get("c").unwrap().rect;
+        assert!(r.w <= 836.0 && r.h <= 390.0 - 26.0 - 8.0, "{r:?}");
+        assert!(r.x >= 0.0 && r.right() <= 844.0, "{r:?}");
+        assert!(r.y >= 26.0 && r.bottom() <= 390.0, "{r:?}");
+        // (one moved later is left where it was put)
+        w.get_mut("c").unwrap().rect.y = 380.0;
+        w.fit(Vec2::new(844.0, 390.0));
+        assert_eq!(w.get("c").unwrap().rect.y, 380.0);
     }
 
     #[test]

@@ -345,20 +345,24 @@ pub(super) fn publish(app: &mut App) {
     v.publish("time.speed", &omsi_devtools::vars::fmt_float(speed));
     v.publish("pause", if paused { "1" } else { "0" });
     if let Some(w) = weather {
-        let f = |x: f32| omsi_devtools::vars::fmt_float(x as f64);
-        v.publish("weather.visibility", &f(w.visibility_m));
+        // (as many decimals as the value needs: the weather's own floats carry noise)
+        let f = |x: f32, decimals: i32| {
+            let k = 10f64.powi(decimals);
+            omsi_devtools::vars::fmt_float((x as f64 * k).round() / k)
+        };
+        v.publish("weather.visibility", &f(w.visibility_m, 0));
         v.publish("weather.clouds", &w.clouds);
-        v.publish("weather.cloud_base", &f(w.cloud_base_m));
+        v.publish("weather.cloud_base", &f(w.cloud_base_m, 0));
         v.publish(
             "weather.precip",
             ["none", "rain", "snow"][w.precip_kind.clamp(0, 2) as usize],
         );
-        v.publish("weather.precip_rate", &f(w.precip_rate));
-        v.publish("weather.temp", &f(w.temperature));
-        v.publish("weather.pressure", &f(w.pressure));
-        v.publish("weather.wind", &f(w.wind_ms));
-        v.publish("weather.wind_dir", &f(w.wind_dir));
-        v.publish("weather.wetness", &f(w.wetness));
+        v.publish("weather.precip_rate", &f(w.precip_rate, 2));
+        v.publish("weather.temp", &f(w.temperature, 1));
+        v.publish("weather.pressure", &f(w.pressure, 0));
+        v.publish("weather.wind", &f(w.wind_ms, 1));
+        v.publish("weather.wind_dir", &f(w.wind_dir, 0));
+        v.publish("weather.wetness", &f(w.wetness, 2));
         v.publish("weather.snow", if w.snow_cover { "1" } else { "0" });
         v.publish("weather.snow_road", if w.snow_on_road { "1" } else { "0" });
     }
