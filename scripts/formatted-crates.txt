@@ -1,1 +1,2 @@
 omsi-admin
+omsi-devtools

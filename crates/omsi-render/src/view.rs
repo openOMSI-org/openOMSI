@@ -281,14 +281,14 @@ impl Lighting {
             && self.sun_dir.normalize_or_zero().z < -0.1
             && self.moon_dir.normalize_or_zero().z > 0.1
             && self.moon_illum > 0.25
-            && !omsi_cfg::flags::OMSI_NO_SHADOWS.is_set()
+            && !crate::debug::no_shadows()
     }
 
     pub fn casts_sun_shadows(&self) -> bool {
         self.shadows
             && self.sun_dir.normalize_or_zero().z > -0.02
             && self.sun_intensity > 0.05
-            && !omsi_cfg::flags::OMSI_NO_SHADOWS.is_set()
+            && !crate::debug::no_shadows()
     }
 }
 

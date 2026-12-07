@@ -525,7 +525,7 @@ fn device_features(
     } else {
         wgpu::Features::empty()
     };
-    if omsi_cfg::flags::OMSI_GPU_TIMERS.is_set() {
+    if crate::debug::gpu_timers() {
         required_features |= adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
     }
     // (FSR 3 on Vulkan picks its 16 bit shaders by what the card has, not what the device enabled)

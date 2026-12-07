@@ -239,6 +239,9 @@ pub struct Ui {
     /// The game's picture behind the screens, blurred (a texture of the layers): what a glass
     /// theme's panels show through them. None: they are only see-through.
     pub backdrop: Option<usize>,
+    /// How opaque the layers made from now on are drawn (1: as painted): a whole window
+    /// of the developer tools seen through.
+    pub opacity: f32,
     tooltip: Option<(String, Vec2)>,
     sliders: Vec<Rect>,
     /// (tests) Where each clickable widget was this frame, by id.
@@ -275,6 +278,7 @@ impl Ui {
             over_ui: false,
             flat: false,
             backdrop: None,
+            opacity: 1.0,
             tooltip: None,
             sliders: Vec::new(),
             #[cfg(any(test, feature = "test-support"))]
@@ -286,6 +290,7 @@ impl Ui {
     pub fn begin(&mut self, size: Vec2, scale: f32, dt: f32) {
         self.size = size;
         self.scale = scale;
+        self.opacity = 1.0;
         self.dt = dt.clamp(0.0, 0.1);
         self.time += self.dt;
         self.atlas.begin_frame();
@@ -359,7 +364,7 @@ impl Ui {
             viewport: [0.0, 0.0, self.size.x, self.size.y],
             clip: [clip.x * s, clip.y * s, clip.right() * s, clip.bottom() * s],
             radius: radius * s,
-            opacity: 1.0,
+            opacity: self.opacity,
             px_scale: 0.0,
             depth: false,
             shadow: false,
@@ -1612,6 +1617,13 @@ impl Ui {
         );
     }
 
+    /// The caret of text field `name` goes to the end of its text (its text was replaced).
+    pub fn caret_to_end(&mut self, name: &str) {
+        let id = id_of(name);
+        self.caret.remove(&id);
+        self.selection.remove(&id);
+    }
+
     /// Scroll the list `name` to show a row at `y..y+h` of its content (a newly chosen row).
     pub fn scroll_to(&mut self, name: &str, y: f32, h: f32, view_h: f32) {
         let id = id_of(name);
@@ -1659,6 +1671,7 @@ impl Ui {
     /// Draw the popups and tooltip over everything and hand the layers over.
     pub fn finish(&mut self) -> (Vec<Layer>, Vec<Vertex>, Vec<(std::ops::Range<u32>, usize)>) {
         self.clip_stack.clear();
+        self.opacity = 1.0;
         self.push_layer(Rect::new(0.0, 0.0, self.size.x, self.size.y), 0.0);
         self.draw_popup();
         self.draw_date_popup();
