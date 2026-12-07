@@ -142,6 +142,34 @@ pub(crate) fn fsr1_raw_input(format: wgpu::TextureFormat) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn classic_encoded_diffuse_elides_roundtrip_within_subpixel_precision() {
+        fn encode(c: f32) -> f32 {
+            let c = c.max(0.0);
+            if c <= 0.0031308 {
+                c * 12.92
+            } else {
+                1.055 * c.powf(1.0 / 2.4) - 0.055
+            }
+        }
+        fn decode(c: f32) -> f32 {
+            let c = c.max(0.0);
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        for i in 0..=16384 {
+            let diffuse = i as f32 / 4096.0 - 0.5;
+            for specular in [0.0, 0.001, 0.02, 0.1, 0.5, 1.0] {
+                let previous = decode((encode(decode(diffuse)) + specular).min(1.0));
+                let current = decode((diffuse.max(0.0) + specular).min(1.0));
+                assert!((previous - current).abs() < 0.000002);
+            }
+        }
+    }
+
+    #[test]
     fn fsr1_shader_parses_and_validates() {
         // No GPU or OMSI installation required. Run even though FSR is off by default.
         // Both variants: an sRGB window (gamma 2.0 in and out) and one that is not.
@@ -420,7 +448,7 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (191089, 7675497431808338209));
+        assert_eq!((scene.len(), fnv1a(&scene)), (191303, 8046678725682661713));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
             (164307, 17151275333772547628)
