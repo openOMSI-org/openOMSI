@@ -538,11 +538,7 @@ impl App {
         }
         // the MileZero card's volume slider let go: the volume is kept for the next game
         if !pressed && self.sound.milezero.dragging {
-            self.sound.milezero.dragging = false;
-            crate::game_lists::remember_setting(
-                "milezero_volume",
-                &self.settings.milezero_volume.to_string(),
-            );
+            self.milezero_drag_end();
             return;
         }
         // the MileZero card: its buttons, and a press on it goes no further
@@ -1224,6 +1220,20 @@ mod reach_tests {
 }
 
 impl App {
+    /// The MileZero card's volume slider let go, where the button came up, or the focus or
+    /// the cursor left the window (a button let go outside it never reaches us, and the
+    /// knob would otherwise follow the cursor back in): the volume is kept for the next game.
+    pub(crate) fn milezero_drag_end(&mut self) {
+        if !self.sound.milezero.dragging {
+            return;
+        }
+        self.sound.milezero.dragging = false;
+        crate::game_lists::remember_setting(
+            "milezero_volume",
+            &self.settings.milezero_volume.to_string(),
+        );
+    }
+
     /// The MileZero volume set from the cursor's place `x` along the card's slider, in
     /// steps of a hundredth (kept when the slider is let go).
     fn milezero_volume_at(&mut self, x: f32) {
