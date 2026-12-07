@@ -32,7 +32,8 @@ fn classic_unpacked_varyings(source: String) -> String {
         return source;
     };
     let mut source = source;
-    source.replace_range(start..start + end, include_str!("classic_unpacked_varyings.wgsl"));
+    let unpacked = include_str!("classic_unpacked_varyings.wgsl");
+    source.replace_range(start..start + end, unpacked);
     source
 }
 

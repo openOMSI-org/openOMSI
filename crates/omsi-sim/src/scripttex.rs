@@ -413,7 +413,6 @@ mod tests {
         assert!(!t.has_pending_upload());
     }
 
-
     #[test]
     fn ordinary_uploads_do_not_retain_a_network_snapshot() {
         let mut t = ScriptTexture::new(2, 2);

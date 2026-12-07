@@ -555,20 +555,23 @@ fn private_texture_can_wait(
     render: &VehicleRender,
     tex: omsi_render::TextureId,
 ) -> bool {
+    let uses_material = |&m: &usize| {
+        scene.materials.get(m).is_none_or(|m| m.uses_texture(tex))
+    };
     let uses = |i: usize| {
-        scene.instances.get(i).is_none_or(|inst| {
-            inst.visible
-                && inst.materials.iter().any(|&m| {
-                    scene.materials.get(m).is_none_or(|m| m.uses_texture(tex))
-                })
-        })
+        let Some(inst) = scene.instances.get(i) else {
+            return true;
+        };
+        inst.visible && inst.materials.iter().any(uses_material)
     };
     // The usual visible display needs only this small vehicle-local scan.
+    let used_by_pbr = scene
+        .pbr_maps
+        .iter()
+        .any(|(&id, maps)| id == tex || maps.normal == Some(tex) || maps.orm == Some(tex));
     if render.instances.iter().chain(&render.far).copied().any(uses)
         || scene.overlays.iter().any(|(id, _)| *id == tex)
-        || scene.pbr_maps.iter().any(|(&id, maps)| {
-            id == tex || maps.normal == Some(tex) || maps.orm == Some(tex)
-        })
+        || used_by_pbr
     {
         return false;
     }
