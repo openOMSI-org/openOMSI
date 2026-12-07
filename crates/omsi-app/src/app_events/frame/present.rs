@@ -24,11 +24,10 @@ pub(super) fn lighting(
         } else {
             dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
         };
-        let (kind, rate) = precip_of(w);
-        // the snow cover that thaws in these seconds (as the snow on the ground thaws, see
-        // `omsi_scene::rain::snow_cover`) leaves its water on the road
-        let cover = cx.weather.rain.snow_cover();
-        let melt = cover - omsi_scene::rain::snow_cover(kind, rate, w.temp.0, secs, cover);
+        let rate = precip_of(w).1;
+        // the snow cover that thawed since the last frame leaves its water on the road: the
+        // cover `Rain::tick` advanced, so the road's water matches the snow that is drawn
+        let melt = cx.weather.rain.take_melted();
         let air = DryingAir::of(w, daylight.altitude_deg);
         *cx.weather.wetness = road_wetness(rate, secs as f64, *cx.weather.wetness, &air, melt);
         // (once every ten seconds of the game's time)
