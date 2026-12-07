@@ -3587,9 +3587,11 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["touch_pedal_length"] = json!(1.0);
     v["touch_pedal_deadzone"] = json!(0.15);
     // (the game's menus switch these: saved through this page's writer, unknown they were dropped)
-    for k in ["full_tank", "trip_summary"] {
+    for k in ["full_tank", "trip_summary", "g_meter", "eco_meter"] {
         v[k] = json!(true);
     }
+    // (edited build) potholes in the roads, 0 - 100 %
+    v["potholes"] = json!(0.0);
     display_defaults(&mut v);
     // Only fresh installs opt in; existing settings files retain enabled plugins.
     v["disable_plugins"] = json!(text.is_none());
@@ -4476,7 +4478,18 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .unwrap_or(100.0)
                 )
             }
-            "full_tank" | "trip_summary" => v[&k] = json!(b(val)),
+            "full_tank" | "trip_summary" | "g_meter" | "eco_meter" => v[&k] = json!(b(val)),
+            "potholes" => {
+                v[&k] = json!(
+                    val.trim_end_matches('%')
+                        .trim()
+                        .parse::<f64>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .map(|x| x.clamp(0.0, 100.0))
+                        .unwrap_or(0.0)
+                )
+            }
             "nav_ai"
             | "nav_ai_cars"
             | "nav_surface"
@@ -5389,6 +5402,13 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         "trip_summary={}\nfull_tank={}\n",
         b("trip_summary", true),
         b("full_tank", true)
+    ));
+    // (edited build) the comfort and eco meters and the potholes
+    text.push_str(&format!(
+        "g_meter={}\neco_meter={}\npotholes={}\n",
+        b("g_meter", true),
+        b("eco_meter", true),
+        f("potholes", 0.0).clamp(0.0, 100.0).round()
     ));
     text.push_str(&format!("ibis_auto_stop={}\n", b("ibis_auto_stop", false)));
     text.push_str(&format!("pax_bad_driving={}\n", b("pax_bad_driving", true)));

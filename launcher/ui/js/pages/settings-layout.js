@@ -33,11 +33,11 @@ const groups = {
   gameplay: [
     ['passengers', 'Passengers', 'boarding standing_chance passenger_* character_models exact_fare pax_* auto_announce'],
     ['traffic', 'Traffic', '#Traffic ai_*'],
-    ['simulation', 'Simulation', 'maintenance collision_* realistic_road_physics realistic_damage use_real_* time_* metar_sync get_up full_tank trip_summary'],
+    ['simulation', 'Simulation', 'maintenance collision_* realistic_road_physics realistic_damage potholes use_real_* time_* metar_sync get_up full_tank trip_summary'],
   ],
   general: [
     ['appearance', 'Interface', '@theme @launcher_layout @launcher_size language machine_translation launcher_rest ui_* tooltips'],
-    ['hud', 'Information on screen', 'show_fps perf_overlay notes* chat* name_tags photo_mode'],
+    ['hud', 'Information on screen', 'show_fps eco_meter g_meter perf_overlay notes* chat* name_tags photo_mode'],
     ['online', 'Online', 'discord_* disable_plugins presence hardware_id'],
     ['navigator', 'Navigator', '#Navigator navigator nav_* @corner'],
     ['updates', 'Updates', 'update_* @version'],

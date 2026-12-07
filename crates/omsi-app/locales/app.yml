@@ -9229,3 +9229,17 @@ _version: 2
   en: "Realistic damage"
 "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2":
   en: "Dents round a blow, scratches where the vehicle slid along, windscreens that crack in a web and side windows that crumble and fall out, an engine that runs worse and smokes once hit; off, vehicles take no damage, as in OMSI 2"
+"Potholes":
+  en: "Potholes"
+"Small dips in the road surface that the wheels drop into; 0% none, 1% a few, 100% many. The road itself stays level between them":
+  en: "Small dips in the road surface that the wheels drop into; 0% none, 1% a few, 100% many. The road itself stays level between them"
+"Eco driving meter":
+  en: "Eco driving meter"
+"A card at the bottom: your eco score (0-100), the engine speed with its red zone, and lamps for coasting, hard starts, hard braking and idling":
+  en: "A card at the bottom: your eco score (0-100), the engine speed with its red zone, and lamps for coasting, hard starts, hard braking and idling"
+"Ride comfort meter":
+  en: "Ride comfort meter"
+"A circle at the bottom: its dot moves the way the passengers are pulled when you pull away, brake or take a bend too hard":
+  en: "A circle at the bottom: its dot moves the way the passengers are pulled when you pull away, brake or take a bend too hard"
+"Controls profile":
+  en: "Controls profile"
