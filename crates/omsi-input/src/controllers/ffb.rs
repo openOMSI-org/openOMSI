@@ -12,7 +12,7 @@ pub struct FfInput {
     /// Driving (from the driver's seat): the forces are on; else the wheel is let go.
     pub on: bool,
     pub kmh: f32,
-    /// Sideways acceleration in the bus frame (m/s², right positive).
+    /// Sideways acceleration in the bus frame (m/s^2, right positive).
     pub lateral_accel: f32,
     /// Short jolt from wheel suspension travel or an impact, 0..1.
     pub wheel_bump: f32,
@@ -34,7 +34,96 @@ pub struct FfInput {
     /// The trembling of the tarmac and the engine, worked out here from the four above
     /// (see `Micro`); the caller leaves it at 0.
     pub micro: f32,
+    /// The steered axle's tyres as the rigid body sees them (v2): the game's own
+    /// slip-angle state, for the wheel to render instead of the invented tyre.
+    pub tyre: FfTyre,
     pub dt: f32,
+}
+
+/// What the steered axle's tyres are doing this frame, taken from the game's own rigid
+/// body (v2). The game integrates every tyre's contact patch (`lat_defl`) in its
+/// slip-angle model (`rigid::slip_across`): the patch lags behind the wheel and the
+/// tyre pulls back with `C.alpha / sigma x lat_defl` - that force IS the side force the
+/// steering feels, capped by the friction ellipse, gone when the wheel locks or spins.
+/// OMSI's original variables never say any of this; the rigid body always does, when
+/// the "Realistic road physics" setting is on (else it plays OMSI 2's follow-the-wheels
+/// body and `realistic` is false: the caller leaves this at `Default` and the steering
+/// chain keeps its own invented tyre, the v9's).
+#[derive(Debug, Clone, Copy, Default)]
+pub struct FfTyre {
+    /// Whether the numbers are the live game state at all (no rigid body, an AI copy,
+    /// realistic road physics off: all zeros and this false - the chain's fallback).
+    pub live: bool,
+    /// How many of the pairs below are filled: 0, 1 or 2 steered wheels (left, right).
+    pub present: u8,
+    /// Each steered wheel's own steering angle this step (rad, positive right): the
+    /// Ackermann angle the game gave that wheel, not the hand wheel's position.
+    pub steer: [f32; 2],
+    /// How far the contact patch lags behind the wheel across (m, positive right): the
+    /// game's own tyre state, whose spring force is the real side force.
+    pub lat_defl: [f32; 2],
+    /// Load on the tyre this step and at rest (N), and what the tyre is built for
+    /// (`max_force`, N): the load transfer the wheel feels, and the saturation.
+    pub load: [f32; 2],
+    pub rest_load: [f32; 2],
+    pub rated: [f32; 2],
+    /// The wheel's radius (m).
+    pub radius: [f32; 2],
+    /// The road's own grip factor under the wheel: `mu_scale` x the body's friction.
+    pub mu: [f32; 2],
+    /// A wheel in the air carries nothing and steers freely.
+    pub on_ground: [bool; 2],
+    /// Spinning or locked: the friction ellipse has already taken the side's share, and
+    /// the deflection the game holds shows it.
+    pub slipping: [bool; 2],
+    pub locked: [bool; 2],
+    /// The body's yaw rate (rad/s, body frame).
+    pub yaw_rate: f32,
+    /// The curvature the steering asks for this step (1/m, positive right).
+    pub kappa: f32,
+}
+
+/// The steered axle nearest the front out of the rigid body, as `FfTyre`. The front is
+/// where the driver's hands are: the steered wheel with the largest `attach.y` (the
+/// hub's forward offset), then every steered wheel of that axle, left then right.
+pub fn tyre_state(body: Option<&omsi_sim::rigid::RigidBody>) -> FfTyre {
+    let Some(body) = body else { return FfTyre::default() };
+    let mut front: Option<usize> = None;
+    for (i, w) in body.wheels.iter().enumerate() {
+        if !w.steered {
+            continue;
+        }
+        if front.is_none_or(|f| w.attach.y > body.wheels[f].attach.y) {
+            front = Some(i);
+        }
+    }
+    let Some(first) = front else { return FfTyre::default() };
+    let axle = body.wheel_axle[first];
+    let mut t = FfTyre {
+        yaw_rate: body.omega.z,
+        kappa: body.kappa,
+        ..Default::default()
+    };
+    let mut k = 0;
+    for (i, w) in body.wheels.iter().enumerate() {
+        if body.wheel_axle[i] != axle || !w.steered || k >= 2 {
+            continue;
+        }
+        t.steer[k] = w.steer;
+        t.lat_defl[k] = w.lat_defl;
+        t.load[k] = w.load.max(0.0);
+        t.rest_load[k] = w.rest_load.max(0.0);
+        t.rated[k] = w.max_force.max(1.0);
+        t.radius[k] = w.radius.max(0.2);
+        t.mu[k] = w.mu_scale * body.friction;
+        t.on_ground[k] = w.on_ground;
+        t.slipping[k] = w.slipping;
+        t.locked[k] = w.locked;
+        k += 1;
+    }
+    t.present = k as u8;
+    t.live = body.realistic && k > 0;
+    t
 }
 
 pub(super) fn surface_rumble(surface: Option<u8>) -> f32 {
