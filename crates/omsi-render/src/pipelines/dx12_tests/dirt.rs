@@ -55,8 +55,12 @@ fn fxc_dirt_control_flow_probe() {
         "original" => {
             let original = include_str!("../../shaders/scene/09_vanilla.wgsl");
             let original = original.replace("\r\n", "\n");
+            // The source file also contains the module-level PBR constant.
+            // Restore only the entry point; otherwise the probe duplicates it.
+            let marker = "@fragment\nfn fs_main(";
+            let original = &original[original.find(marker).unwrap()..];
             let original = original.split_once("\n}").unwrap().0;
-            let start = source.find("@fragment\nfn fs_main(").unwrap();
+            let start = source.find(marker).unwrap();
             let end = start + source[start..].find("\n}").unwrap();
             source.replace_range(start..end, original);
         }
