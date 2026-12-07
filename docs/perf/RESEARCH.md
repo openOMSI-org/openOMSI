@@ -114,10 +114,16 @@ Severity: H high, M medium, L low. Risk is the risk of the fix.
   with the map), but a car driving 32-140 m from the camera has its shadow drawn where it was
   one frame earlier, every other frame: at 50 km/h and 60 fps that is 23 cm, so the shadow
   steps relative to the car.
-- Not changed now: the alternative is drawing the near cascade every frame (the reason it was
-  halved was its cost). Possible later: re-draw the near cascade on keep frames only when a
-  moving caster lies in it and outside the close box; or keep a static near layer and draw
-  dynamic casters into a copy.
+- Fix (596a79f): the moving casters - vehicle parts and posed meshes (people) - are left
+  out of the near map and drawn every frame into a layer of their own (`MOVING_LAYER`) with
+  the near cascade's current matrix. The shaders multiply the two layers' compares texel by
+  texel under the same tent filter, and read the second layer only while it holds something
+  (`camera.shadow.x` = 2). Redrawing the whole near cascade every frame was the rejected
+  alternative: it would double the costliest shadow pass for a few cheap meshes.
+- Cost: one more S x S depth layer of memory; a clear and store of it per frame while a
+  moving caster is in the near box; four more gathers per pixel in the near range.
+- Left: the far cascade (beyond about 130 m, every 4th frame) still lags; a car there covers
+  a few of its 0.7 m texels.
 
 ### 7. [L, quality] The near cascade is centred on the camera
 

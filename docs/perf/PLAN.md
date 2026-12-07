@@ -8,7 +8,8 @@ benchmarks.
 ## Stage 1: shadow map memory traffic (findings 1, 2, 3)
 
 1. Sun shadow maps as one depth texture array (`t_shadow`, binding 5):
-   layer 0 near cascade, layer 1 close cascade, layer 2 the lamp tiles (Enhanced only).
+   layer 0 near cascade, layer 1 close cascade, layer 2 the lamp tiles (Enhanced only; layer 3
+   since stage 4).
    The far cascade stays its own `S x S` texture (`t_shadow_far`, binding 7).
    - Passes: near layer cleared and drawn only on its redraw frames; close layer cleared and
      drawn every frame; far texture cleared on its redraw frames (no load); lamp pass loads
@@ -30,10 +31,17 @@ benchmarks.
 
 4. `update_mesh`: one byte buffer per update, reusing the pending entry's allocation.
 
+## Stage 4: moving casters (finding 6)
+
+5. Vehicles and people out of the near map, into a layer of the array drawn every frame with
+   the near matrix (`MOVING_LAYER` 2, lamp tiles move to layer 3); the near lookups multiply
+   both layers' compares under the same tent while the layer holds something.
+
 ## Later, needs a decision or measurements
 
-- Moving casters in the kept near cascade (finding 6): redraw policy.
-- Near cascade shifted forward along the view (finding 7), after the redraw policy.
+- Near cascade shifted forward along the view (finding 7): now possible, since the moving
+  casters no longer depend on the near cascade's redraw policy (finding 6 is done), but the
+  box would move as the camera turns and force near redraws while turning.
 - Vertex-cache reordering of index buffers at load time (finding 9).
 - Per-pass GPU cost of the Enhanced post chain, clouds, puddles and ray tracing, with
   `OMSI_GPU_TIMERS` once measurements are allowed.
@@ -49,7 +57,10 @@ benchmarks.
 ## Status
 
 - Stage 1: 84c1ec1. Stage 2: 92c6086 (bias), 55cfba2 (vanilla seam). Stage 3: b844e9f.
+  Stage 4: 596a79f.
 - None of it has been built or run yet: the data volume had about 3-4 GB free, below the
   6 GB the shared build script needs. Before anything else: `cargo check -p omsi-render`,
   `cargo test -p omsi-render` (shader parsing, atlas tests), then offscreen frames with
-  `--enhanced` and without, at noon and with a low sun, and at night for the lamp tiles.
+  `--enhanced` and without, at noon and with a low sun, and at night for the lamp tiles. For
+  stage 4: a frame with traffic 40-130 m away (the car's shadow under the car, no ghost at its
+  previous place, same softness as a house's shadow).
