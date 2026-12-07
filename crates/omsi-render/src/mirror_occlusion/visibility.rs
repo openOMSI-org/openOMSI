@@ -26,7 +26,10 @@ impl Visibility {
     pub(crate) fn requested_texture(&self, scene: &Scene, id: TextureId) -> bool {
         // Rendering RGB into an opaque mirror cannot change depth coverage.
         // Do not exempt shared alpha maps or an old request from another view.
-        self.active && self.requested.contains(&id) && opaque_mirror_texture(scene, id)
+        self.active
+            && self.readback.is_some()
+            && self.requested.contains(&id)
+            && opaque_mirror_texture(scene, id)
     }
 
     pub(crate) fn new(scene: &pipelines::scene::SceneBase) -> Self {
@@ -139,7 +142,10 @@ fn cull_context_key(options: &RenderOptions, lighting: &Lighting) -> u64 {
 }
 
 fn opaque_mirror_texture(scene: &Scene, id: TextureId) -> bool {
-    scene.materials.iter().filter(|m| m.uses_texture(id)).all(|m| {
+    let safe = scene.materials.iter().all(|m| {
+        if !m.uses_texture(id) {
+            return true;
+        }
         m.texture == Some(id)
             && m.alpha == AlphaMode::Opaque
             && m.unlit
@@ -149,11 +155,16 @@ fn opaque_mirror_texture(scene: &Scene, id: TextureId) -> bool {
             && m.uniform.emissive[3] <= 0.5
             && m.uniform.wipe_bounds[2] == 0.0
             && m.uniform.wipe_bounds[3] >= 0.0
-    }) && !scene.overlays.iter().any(|o| o.0 == id)
+    });
+    safe && !scene.overlays.iter().any(|o| o.0 == id)
 }
 
 fn uncertain_depth(pipe: u8) -> bool {
     matches!(pipe_kind(pipe), PIPE_BLEND | PIPE_SURFACE_DEPTH)
+}
+
+fn opaque_unbiased(pipe: u8) -> bool {
+    pipe & 1 == 0 && pipe_kind(pipe) == PIPE_OPAQUE
 }
 
 impl Renderer {
@@ -329,7 +340,7 @@ impl Renderer {
                 .chain(&plan.cab_batches)
                 .filter(|b| scene.materials[b.material as usize].uses_texture(id))
                 .collect();
-            if draws.iter().any(|b| b.pipe & 1 != 0 || pipe_kind(b.pipe) != PIPE_OPAQUE) {
+            if draws.iter().any(|b| !opaque_unbiased(b.pipe)) {
                 continue;
             }
             // A culled/unknown usage cannot certify the whole texture. Requiring
@@ -503,6 +514,9 @@ mod tests {
         assert!(!uncertain_depth(PIPE_OPAQUE * 16));
         assert!(!uncertain_depth(PIPE_ALPHA_TEST * 16));
         assert!(!uncertain_depth(PIPE_BLEND_NO_WRITE * 16));
+        assert!(opaque_unbiased(PIPE_OPAQUE * 16 + PIPE_PLAIN));
+        assert!(!opaque_unbiased(PIPE_OPAQUE * 16 + 1));
+        assert!(!opaque_unbiased(PIPE_ALPHA_TEST * 16));
     }
     #[test]
     fn depth_visibility_changes_reject_the_previous_context() {

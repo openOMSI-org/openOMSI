@@ -467,6 +467,9 @@ mod timer_tests {
         // stamps never written (0) or backwards are left out; short stamp lists are not read past
         let (p, _) = partition(&["a", "b", "c"], &[10, 20, 0, 0, 30]);
         assert_eq!(p, vec![("a", 10)]);
+        let (p, all) = partition(&["a", "b"], &[0, 30, 40, 50]);
+        assert_eq!(p, vec![("b", 10)]);
+        assert_eq!(all, Some(10));
     }
 
     #[test]
