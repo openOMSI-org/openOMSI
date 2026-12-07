@@ -22,9 +22,9 @@ pub(crate) fn scene_shader_source(gl: bool) -> String {
     }
 }
 
-/// Diagnostic: the same full-precision classic inputs, without packing unrelated
+/// Restore the original full-precision classic interface without packing unrelated
 /// values into one location. Keep Enhanced's smaller interface untouched.
-fn classic_unpacked_varyings(source: String) -> String {
+pub(crate) fn classic_unpacked_varyings(source: String) -> String {
     let Some(start) = source.find("struct VsOut {") else {
         return source;
     };

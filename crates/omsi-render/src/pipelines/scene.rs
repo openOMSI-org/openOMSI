@@ -45,14 +45,21 @@ impl SceneBase {
         device: &wgpu::Device,
         omit_enhanced: bool,
         detailed_trees: bool,
-        dx12: bool,
+        adapter_name: &str,
         classic_only: bool,
     ) -> SceneBase {
         // DX12 expands the shared vertex helper while retaining the packed interface.
         log::info!("renderer: compiling the scene shaders");
-        let source = if dx12 {
+        let source = if adapter_name.ends_with(" (Dx12)") {
             log::info!("renderer: DX12 direct optimized scene vertex path");
             scene_shader_dx12(array_path())
+        } else if adapter_name.ends_with(" (Vulkan)")
+            && device.limits().max_inter_stage_shader_variables >= 12
+        {
+            // Packing unrelated classic varyings is a suspected Vulkan regression.
+            // Restore the previous interface; retain the optimized Enhanced path.
+            log::info!("renderer: Vulkan original classic varying interface");
+            classic_unpacked_varyings(scene_shader_for(false, array_path()))
         } else {
             scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
         };

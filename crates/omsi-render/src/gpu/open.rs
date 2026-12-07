@@ -933,7 +933,7 @@ impl Renderer {
             &device,
             leave_out_enhanced,
             options.detailed_trees,
-            adapter_name.ends_with(" (Dx12)"),
+            &adapter_name,
             options.classic_only,
         );
         let hdr_format = wgpu::TextureFormat::Rgba16Float;
