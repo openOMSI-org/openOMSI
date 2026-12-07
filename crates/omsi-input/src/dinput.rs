@@ -73,7 +73,9 @@ pub fn trace_ffb(f: &crate::controllers::FfInput, x: f32, x0: f32, inverted: boo
         *g = std::fs::File::create(&path).ok().map(|mut file| {
             let _ = writeln!(
                 file,
-                "t,dt,kmh,pos,pos_before,inverted,force_sent,lateral,bump,micro"
+                "t,dt,kmh,pos,pos_before,inverted,force_sent,lateral,bump,micro,\
+tyre_live,steer_l,steer_r,latdefl_l,latdefl_r,load_l,load_r,mu_l,mu_r,\
+on_l,on_r,slip_l,slip_r,lock_l,lock_r,yaw,kappa"
             );
             (file, std::time::Instant::now())
         });
@@ -81,7 +83,8 @@ pub fn trace_ffb(f: &crate::controllers::FfInput, x: f32, x0: f32, inverted: boo
     if let Some((file, t0)) = g.as_mut() {
         let _ = writeln!(
             file,
-            "{:.3},{:.4},{:.2},{:.4},{:.4},{},{:.4},{:.3},{:.3},{:.3}",
+            "{:.3},{:.4},{:.2},{:.4},{:.4},{},{:.4},{:.3},{:.3},{:.3},\
+{},{:.4},{:.4},{:.5},{:.5},{:.0},{:.0},{:.3},{:.3},{},{},{},{},{},{},{:.4},{:.5}",
             t0.elapsed().as_secs_f32(),
             f.dt,
             f.kmh,
@@ -91,7 +94,24 @@ pub fn trace_ffb(f: &crate::controllers::FfInput, x: f32, x0: f32, inverted: boo
             force,
             f.lateral_accel,
             f.wheel_bump,
-            f.micro
+            f.micro,
+            f.tyre.live as u8,
+            f.tyre.steer[0],
+            f.tyre.steer[1],
+            f.tyre.lat_defl[0],
+            f.tyre.lat_defl[1],
+            f.tyre.load[0],
+            f.tyre.load[1],
+            f.tyre.mu[0],
+            f.tyre.mu[1],
+            f.tyre.on_ground[0] as u8,
+            f.tyre.on_ground[1] as u8,
+            f.tyre.slipping[0] as u8,
+            f.tyre.slipping[1] as u8,
+            f.tyre.locked[0] as u8,
+            f.tyre.locked[1] as u8,
+            f.tyre.yaw_rate,
+            f.tyre.kappa
         );
     }
 }
@@ -1520,7 +1540,7 @@ impl DirectInput {
     }
 
     /// The shaking on the wheel of device `name`: `amp` 0..1 of the full force, `period` as
-    /// `FF_Vib_Period` (OMSI hands DirectInput Round(period × 10000) µs). Returns whether
+    /// `FF_Vib_Period` (OMSI hands DirectInput Round(period x 10000) us). Returns whether
     /// the device plays it as an effect of its own.
     pub fn set_vibration(&mut self, name: &str, amp: f32, period: f32) -> bool {
         let found = self
