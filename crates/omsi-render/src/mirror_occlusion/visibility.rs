@@ -23,8 +23,10 @@ pub(crate) struct Visibility {
 }
 
 impl Visibility {
-    pub(crate) fn requested_texture(&self, id: TextureId) -> bool {
-        self.requested.contains(&id)
+    pub(crate) fn requested_texture(&self, scene: &Scene, id: TextureId) -> bool {
+        // Rendering RGB into an opaque mirror cannot change depth coverage.
+        // Do not exempt shared alpha maps or an old request from another view.
+        self.active && self.requested.contains(&id) && opaque_mirror_texture(scene, id)
     }
 
     pub(crate) fn new(scene: &pipelines::scene::SceneBase) -> Self {
@@ -136,12 +138,31 @@ fn cull_context_key(options: &RenderOptions, lighting: &Lighting) -> u64 {
     h.finish()
 }
 
+fn opaque_mirror_texture(scene: &Scene, id: TextureId) -> bool {
+    scene.materials.iter().filter(|m| m.uses_texture(id)).all(|m| {
+        m.texture == Some(id)
+            && m.alpha == AlphaMode::Opaque
+            && m.unlit
+            && !m.no_z_check
+            && m.z_bias == 0
+            && m.transmap.is_none()
+            && m.uniform.emissive[3] <= 0.5
+            && m.uniform.wipe_bounds[2] == 0.0
+            && m.uniform.wipe_bounds[3] >= 0.0
+    }) && !scene.overlays.iter().any(|o| o.0 == id)
+}
+
+fn uncertain_depth(pipe: u8) -> bool {
+    matches!(pipe_kind(pipe), PIPE_BLEND | PIPE_SURFACE_DEPTH)
+}
+
 impl Renderer {
     pub(crate) fn invalidate_texture_visibility(&self, scene: &Scene, id: TextureId) {
-        // With mirror queries disabled, conservatively advance the epoch without
-        // scanning the scene's materials on every texture upload. Old readbacks
-        // must still become stale if queries are enabled again.
-        if !self.mirror_visibility.active || scene.materials.iter().any(|m| m.uses_texture(id)) {
+        // 'active' is false between main views, even with a readback pending.
+        // UI-only writes must not invalidate proofs during that interval.
+        if self.mirror_visibility.readback.is_some()
+            && scene.materials.iter().any(|m| m.uses_texture(id))
+        {
             scene.invalidate_mirror_visibility();
         }
     }
@@ -282,15 +303,19 @@ impl Renderer {
         {
             return Vec::new();
         }
+        // Final depth written by a translucent layer is not proof that a
+        // previously drawn mirror is invisible through that layer.
+        if plan
+            .main_batches
+            .iter()
+            .chain(&plan.cab_batches)
+            .any(|b| uncertain_depth(b.pipe))
+        {
+            return Vec::new();
+        }
         let mut batches = Vec::new();
         for &id in &v.requested {
-            let safe = scene
-                .materials
-                .iter()
-                .filter(|m| m.uses_texture(id))
-                .all(|m| m.texture == Some(id) && m.unlit && !m.no_z_check && m.z_bias == 0);
-            if !safe
-                || scene.overlays.iter().any(|o| o.0 == id)
+            if !opaque_mirror_texture(scene, id)
                 || plan
                     .rain_batches
                     .iter()
@@ -304,7 +329,7 @@ impl Renderer {
                 .chain(&plan.cab_batches)
                 .filter(|b| scene.materials[b.material as usize].uses_texture(id))
                 .collect();
-            if draws.iter().any(|b| b.pipe & 1 != 0) {
+            if draws.iter().any(|b| b.pipe & 1 != 0 || pipe_kind(b.pipe) != PIPE_OPAQUE) {
                 continue;
             }
             // A culled/unknown usage cannot certify the whole texture. Requiring
@@ -470,6 +495,15 @@ impl Renderer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn translucent_depth_is_not_a_visibility_proof() {
+        assert!(uncertain_depth(PIPE_BLEND * 16));
+        assert!(uncertain_depth(PIPE_SURFACE_DEPTH * 16));
+        assert!(!uncertain_depth(PIPE_OPAQUE * 16));
+        assert!(!uncertain_depth(PIPE_ALPHA_TEST * 16));
+        assert!(!uncertain_depth(PIPE_BLEND_NO_WRITE * 16));
+    }
     #[test]
     fn depth_visibility_changes_reject_the_previous_context() {
         let options = RenderOptions::default();

@@ -1232,7 +1232,7 @@ impl Renderer {
         lighting: &Lighting,
         aspect: f32,
     ) {
-        if !self.mirror_visibility.requested_texture(id) {
+        if !self.mirror_visibility.requested_texture(scene, id) {
             self.invalidate_texture_visibility(scene, id);
         }
         let Some(t) = scene.textures.get(id) else {

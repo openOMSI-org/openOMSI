@@ -1012,7 +1012,12 @@ impl Renderer {
             view: timer_view,
             set: self.gpu_timers[timer_view]
                 .as_ref()
-                .filter(|t| !t.waiting && !t.unresolved)
+                .filter(|t| {
+                    !t.waiting
+                        && !t.unresolved
+                        && (omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
+                            || (lighting.enhanced && lighting.lamp_shadows))
+                })
                 .map(|t| t.set.clone()),
             timed: Vec::new(),
         };

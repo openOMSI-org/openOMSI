@@ -335,7 +335,7 @@ fn partition(labels: &[&'static str], stamps: &[u64]) -> (Vec<(&'static str, u64
         .iter()
         .enumerate()
         .filter_map(|(k, label)| Some((*stamps.get(k * 2)?, *stamps.get(k * 2 + 1)?, *label)))
-        .filter(|(a, b, label)| *b >= *a && *b > 0 && !label.starts_with("subpass: "))
+        .filter(|(a, b, label)| *a > 0 && *b >= *a && !label.starts_with("subpass: "))
         .collect();
     order.sort_by_key(|(_, b, _)| *b);
     let mut prev: Option<u64> = None;
