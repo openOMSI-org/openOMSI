@@ -145,6 +145,12 @@ Severity: H high, M medium, L low. Risk is the risk of the fix.
   many exporters; an unoptimised order re-runs the vertex shader for shared vertices. On
   Apple's GPUs the effect is smaller than on desktop GPUs. Candidate for a later stage
   (a Forsyth-style reorder at load time, per material range, on the loader threads).
+- Not done blind: the triangle order inside a range is visible. A blended range (glass,
+  dirt, text layers) composites in that order, and coplanar triangles of one range resolve
+  by it under the `GreaterEqual` test, as Omsi.exe's LESSEQUAL draws them; some code also
+  addresses triangles by index (`omsi-geometry/src/damage.rs`, pane UVs). A reorder has to
+  be limited to opaque ranges, known only once `model.cfg` has set the alpha modes, and
+  checked on content.
 
 ## Checked and found reasonable
 
