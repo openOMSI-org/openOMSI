@@ -606,7 +606,17 @@ html[data-os="android"] .dl-cell[data-os="android"] .dl-main:hover { background:
 .srv-main { min-width: 0; }
 .srv-name { display: flex; align-items: center; gap: 7px; margin: 0; font-size: 17px; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
 .srv-name > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.srv-vf { display: inline-flex; flex: none; color: var(--accent); }
+.srv-vf { position: relative; display: inline-flex; flex: none; color: var(--accent); cursor: help; }
+.srv-vf:focus-visible { outline-offset: 3px; border-radius: 50%; }
+/* what "verified" means: drops down from the badge and rolls back up the same way */
+.srv-tip {
+  position: absolute; top: calc(100% + 8px); left: 50%; z-index: 2; width: 240px; margin-left: -120px; padding: 10px 12px;
+  background: var(--accent); color: var(--accent-text); border-radius: 12px; font-size: 13px; font-weight: 450; line-height: 1.45; letter-spacing: 0;
+  translate: var(--tip-x, 0) 0; visibility: hidden; pointer-events: none; clip-path: inset(0 0 100% 0 round 12px);
+  transition: clip-path .16s cubic-bezier(.4, 0, .9, .6), visibility 0s .16s;
+}
+.srv-tip b { display: block; margin-bottom: 2px; font-size: 13.5px; font-weight: 600; }
+.srv-vf:hover .srv-tip, .srv-vf:focus-visible .srv-tip { visibility: visible; clip-path: inset(0 0 0 0 round 12px); transition: clip-path .24s cubic-bezier(.2, .85, .25, 1), visibility 0s; }
 .vf-ico { width: 16px; height: 16px; }
 .srv-tag { flex: none; margin-left: 2px; padding: 1px 8px; border-radius: 999px; color: var(--accent-ink); background: color-mix(in srgb, var(--accent) 14%, transparent); font-size: 12px; font-weight: 600; letter-spacing: 0; }
 .srv-motd { margin: 4px 0 0; color: var(--text-2); font-size: 14.5px; overflow-wrap: anywhere; }
@@ -620,12 +630,36 @@ html[data-os="android"] .dl-cell[data-os="android"] .dl-main:hover { background:
 .srv-join { justify-content: center; min-height: 38px; padding: 0 16px; background: var(--surface-2); font-size: 14px; }
 .srv:hover .srv-join, .srv-join:hover { background: var(--surface-3); }
 .srv-note { margin: 8px 4px 24px; }
+.flag { flex: none; width: 21px; height: 14px; clip-path: inset(0 round 3px); }
+.srv-meta .flag { width: 18px; height: 12px; clip-path: inset(0 round 2px); }
+/* the language filter: one pill per language, the chosen one filled */
+.srv-langs { display: flex; flex-wrap: wrap; flex-basis: 100%; gap: 8px; }
+.srv-lang {
+  display: inline-flex; align-items: center; gap: 8px; height: 36px; padding: 0 15px; border: 0; border-radius: 999px;
+  background: var(--surface); color: var(--text-2); font: 500 14px/1 var(--font); white-space: nowrap; cursor: pointer;
+  transition: background-color .2s cubic-bezier(.2, .85, .25, 1), color .2s cubic-bezier(.2, .85, .25, 1);
+}
+.srv-lang:hover { background: var(--surface-2); color: var(--text); }
+.srv-lang.on, .srv-lang.on:hover { background: var(--accent); color: var(--accent-text); }
+/* how a server gets on the list */
+.srv-add { margin-top: 56px; }
+.srv-steps { display: grid; gap: 26px; margin: 0 0 32px; padding: 0; list-style: none; counter-reset: step; }
+.srv-steps > li { display: grid; grid-template-columns: 36px minmax(0, 1fr); column-gap: 16px; counter-increment: step; }
+.srv-steps > li::before { content: counter(step); grid-row: span 2; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--surface); font-size: 15px; font-weight: 600; }
+.srv-steps > li > b { display: block; padding-top: 6px; font-size: 16.5px; font-weight: 600; line-height: 1.4; }
+.srv-steps > li > span { display: block; max-width: 640px; margin-top: 4px; color: var(--text-2); font-size: 15px; line-height: 1.55; }
+.srv-after { max-width: 640px; margin: 0 0 24px; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
 @media (max-width: 900px) { .srv-head { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 760px) {
   .srv { grid-template-columns: 40px minmax(0, 1fr); gap: 14px; padding: 18px; }
   .srv-ico { align-self: start; width: 40px; height: 40px; border-radius: 10px; font-size: 17px; }
   .srv-side { grid-column: 1 / -1; justify-items: start; }
+  /* the pills scroll sideways instead of stacking up in rows */
+  .srv-langs { flex: 0 0 calc(100% + 48px); flex-wrap: nowrap; margin: -4px -24px; padding: 4px 24px; overflow-x: auto; scrollbar-width: none; }
+  .srv-langs::-webkit-scrollbar { display: none; }
+  .srv-add { margin-top: 40px; }
 }
+@media (max-width: 640px) { .srv-langs { flex-basis: calc(100% + 32px); margin: -4px -16px; padding: 4px 16px; } }
 
 /* ---- search ------------------------------------------------------------------------------- */
 .search { width: min(700px, calc(100vw - 24px)); max-height: min(580px, 80vh); margin: 12vh auto auto; padding: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 24px; }
@@ -1014,8 +1048,18 @@ html { scrollbar-color: var(--line-strong) var(--bg); }
 }
 .appearance-pop.open { visibility: visible; clip-path: inset(-30px -30px -60px -30px round var(--radius)); transition: clip-path .32s cubic-bezier(.2, .85, .25, 1), visibility 0s; }
 .ap-sep { height: 1px; margin: 8px 4px; background: var(--line); }
+/* the seasonal switches sit on a thin layer of frost; it melts away with the Christmas theme */
+.ap-season { position: relative; isolation: isolate; }
+.ap-season::before {
+  content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 12px;
+  background: light-dark(#5f7f9c, #d6e7f5); opacity: 0;
+  -webkit-mask: url("../img/frost.webp") center / cover no-repeat; mask: url("../img/frost.webp") center / cover no-repeat;
+  transition: opacity .4s cubic-bezier(.4, 0, .9, .6);
+}
+:root[data-season] .ap-season::before { opacity: .38; transition: opacity .6s cubic-bezier(.2, .85, .25, 1); }
+:root[data-season][data-theme="light"] .ap-season::before { opacity: .3; }
 .ap-switch { display: flex; align-items: center; gap: 8px; padding: 10px; color: var(--text); font-size: 14.5px; font-weight: 500; }
-.ap-switch[hidden], .ap-sep[hidden] { display: none; }
+.ap-switch[hidden], .ap-sep[hidden], .ap-season[hidden] { display: none; }
 .ap-switch > svg { flex: none; margin-right: 2px; color: var(--muted); }
 .ap-toggle { position: relative; display: flex; margin-left: auto; cursor: pointer; }
 .ap-toggle:hover i { background: var(--line-strong); }
@@ -1047,4 +1091,5 @@ html { scrollbar-color: var(--line-strong) var(--bg); }
 
 /* ---- night mode and the seasonal look switch with a circle from the switch, as in Telegram ---- */
 :root.theming::view-transition-old(root), :root.theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
-:root.theming *, :root.theming *::before, :root.theming *::after { transition: none !important; }
+/* the page jumps to its new colours under the circle; the open menu keeps its own motion */
+:root.theming :not(.appearance-pop, .appearance-pop *), :root.theming :not(.appearance-pop *)::before, :root.theming :not(.appearance-pop *)::after { transition: none !important; }

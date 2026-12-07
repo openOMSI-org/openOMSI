@@ -81,9 +81,11 @@ itself after failed starts. If the game runs in safe mode, try in turn:
   acceleration, then the game once more with a fresh web view profile.
 - **Linux**: it needs WebKitGTK 4.1 (see [Linux and Steam Deck](#linux-and-steam-deck)). The game
   says so in a desktop dialog and in the terminal. A window that opens but stays empty (#2713):
-  the launcher turns WebKitGTK's DMA-BUF renderer off by default; start it with
-  `OPENOMSI_WEBVIEW_SAFE=1` to turn accelerated compositing off too
-  (`WEBKIT_DISABLE_DMABUF_RENDERER=0` brings the DMA-BUF renderer back).
+  the launcher turns WebKitGTK's DMA-BUF renderer off by default, and when its page has drawn
+  nothing 7 s after the start it starts once more with accelerated compositing off too (the
+  same as starting it with `OPENOMSI_WEBVIEW_SAFE=1`). Errors of the page itself go into
+  `launcher.log` (`webview: page error: ...`). `WEBKIT_DISABLE_DMABUF_RENDERER=0` brings the
+  DMA-BUF renderer back.
 
 When nothing helps, the game says why, names the launcher's log (`launcher.log`, see
 [Logs](#logs)) and offers to start with its own menu instead (the same as `openomsi --menu`), so
