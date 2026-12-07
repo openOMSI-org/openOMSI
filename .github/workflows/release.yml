@@ -337,6 +337,22 @@ jobs:
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'windows' }}
     timeout-minutes: 90
     runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - name: Workspace regression tests
+        env:
+          CARGO_PROFILE_DEV_DEBUG: line-tables-only
+        run: cargo test --locked --workspace --no-fail-fast
+
+  # Opt-in investigation only. The normal Windows suite must not wait for shader A/B.
+  dx12-diagnostics:
+    if: ${{ github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:dx12-diagnostics') }}
+    timeout-minutes: 90
+    runs-on: windows-latest
     env:
       CARGO_PROFILE_DEV_DEBUG: line-tables-only
     steps:
@@ -396,9 +412,6 @@ jobs:
           name: dx12-shader-ab
           path: target/dx12-ab
           if-no-files-found: ignore
-      - name: Workspace regression tests
-        if: ${{ !cancelled() }}
-        run: cargo test --locked --workspace --no-fail-fast
 
   macos:
     needs: version
