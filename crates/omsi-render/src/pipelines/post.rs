@@ -124,7 +124,10 @@ pub(crate) fn build(
             meter: post_pipeline("fs_meter", hdr_format),
             adapt: post_pipeline("fs_adapt", hdr_format),
             tonemap: tonemap_pipeline("fs_tonemap", format),
-            tonemap_encoded: tonemap_pipeline("fs_tonemap_encoded", wgpu::TextureFormat::Rgba8Unorm),
+            tonemap_encoded: tonemap_pipeline(
+                "fs_tonemap_encoded",
+                wgpu::TextureFormat::Rgba8Unorm,
+            ),
             tone_lut: post_pipeline("fs_tone_lut", wgpu::TextureFormat::Rgba16Float),
             fxaa: post_pipeline("fs_fxaa", format),
             history: post_pipeline("fs_history", wgpu::TextureFormat::Rgba16Float),

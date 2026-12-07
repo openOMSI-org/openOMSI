@@ -13,7 +13,7 @@ impl Renderer {
         puddles_on: bool,
         timers: &mut PassTimers,
     ) {
-        let post = self.tone.post.as_ref().expect("Enhanced post pipelines");
+        let post_pipelines = self.tone.post.as_ref().expect("Enhanced post");
         let (width, height, lighting, dt) = (f.width, f.height, f.lighting, f.dt);
         let (with_overlays, lead_view, rt_frame) = (f.with_overlays, f.lead_view, f.rt_frame);
         let scene_view = f.scene_view();
@@ -117,7 +117,7 @@ impl Renderer {
                         encoder,
                         &ao.hist_view,
                         None,
-                        &post.history,
+                        &post_pipelines.history,
                         puddles.map(|p| &p.down_bg).unwrap_or(&h.down_bg[0]),
                     );
                 }
@@ -128,9 +128,9 @@ impl Renderer {
                     &h.down[i],
                     None,
                     if i == 0 {
-                        &post.down_first
+                        &post_pipelines.down_first
                     } else {
-                        &post.down
+                        &post_pipelines.down
                     },
                     if i == 0 {
                         puddles.map(|p| &p.down_bg).unwrap_or(&h.down_bg[i])
@@ -147,7 +147,7 @@ impl Renderer {
                     encoder,
                     &self.tone.meter_view,
                     None,
-                    &post.meter,
+                    &post_pipelines.meter,
                     &h.meter_bg,
                 );
                 let front = self.tone.adapt_front;
@@ -155,7 +155,7 @@ impl Renderer {
                     encoder,
                     &self.tone.adapt_views[1 - front],
                     None,
-                    &post.adapt,
+                    &post_pipelines.adapt,
                     &self.tone.adapt_bg[front],
                 );
                 self.tone.adapt_front = 1 - front;
@@ -183,7 +183,7 @@ impl Renderer {
                 } else {
                     None
                 };
-                post_pass(encoder, &h.up[i], timer, &post.up, &h.up_bg[i]);
+                post_pass(encoder, &h.up[i], timer, &post_pipelines.up, &h.up_bg[i]);
             }
             let final_view = if fxaa { &h.ldr } else { scene_view };
             let tonemap_bg =
@@ -192,7 +192,7 @@ impl Renderer {
                 encoder,
                 &self.tone.lut_view,
                 None,
-                &post.tone_lut,
+                &post_pipelines.tone_lut,
                 tonemap_bg,
             );
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -212,9 +212,9 @@ impl Renderer {
                 multiview_mask: None,
             });
             pass.set_pipeline(if fxaa {
-                &post.tonemap_encoded
+                &post_pipelines.tonemap_encoded
             } else {
-                &post.tonemap
+                &post_pipelines.tonemap
             });
             pass.set_bind_group(0, tonemap_bg, &[]);
             pass.set_bind_group(1, &self.tone.lut_bg, &[]);
@@ -237,7 +237,7 @@ impl Renderer {
                     occlusion_query_set: None,
                     multiview_mask: None,
                 });
-                pass.set_pipeline(&post.fxaa);
+                pass.set_pipeline(&post_pipelines.fxaa);
                 pass.set_bind_group(0, &h.fxaa_bg, &[]);
                 pass.draw(0..3, 0..1);
             }
