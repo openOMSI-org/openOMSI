@@ -35,7 +35,7 @@ ${noindex ? '<meta name="robots" content="noindex">\n' : ""}<meta property="og:t
 <link rel="icon" type="image/svg+xml" href="${u("assets/icon.svg")}">
 <link rel="apple-touch-icon" href="${u("assets/icon.png")}">
 <meta name="color-scheme" content="dark">
-<meta name="theme-color" content="${SEASON === "winter" ? "#0a1216" : "#050505"}" data-base="#050505" data-season-color="#0a1216" data-base-light="#ffffff" data-season-color-light="#f8fbfc">
+<meta name="theme-color" content="${SEASON === "winter" ? "#07110c" : "#050505"}" data-base="#050505" data-season-color="#07110c" data-base-light="#ffffff" data-season-color-light="#fbf8f1">
 <link rel="preload" href="${u("assets/fonts/Inter-latin.woff2")}" as="font" type="font/woff2" crossorigin>
 <script src="${u("assets/js/theme.js")}${v}"></script>
 <link rel="stylesheet" href="${u("assets/css/site.css")}${v}">
