@@ -936,6 +936,10 @@ impl App {
                                         // the IBIS keeps its saved trip; with --autostart
                                         // the duty's next trips are typed into it again
                                         p.duty_typed = self.args.autostart;
+                                        // the journey's log as it was saved (#4638)
+                                        self.session.journey =
+                                            crate::situation::situation_file(&self.args)
+                                                .and_then(|f| crate::journey::saved_beside(&f));
                                     }
                                     Some(d)
                                 }
