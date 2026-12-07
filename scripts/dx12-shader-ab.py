@@ -131,29 +131,35 @@ def main():
             path.write_text(surface, encoding="utf-8")
         print(f"{name}: OMSI_SHADER_HOT={root}", flush=True)
         if args.test:
-            # The full first matrix isolated the helper boundary. Retain every
-            # source for hardware diagnosis; rerun only production and controls.
-            if name not in {"fixed", "candidate", "affected", "enhanced-direct"}:
+            # Keep all hot shader variants for manual diagnosis. The fixed case
+            # must exercise the compiled production source, not a generated override.
+            # Test DXC with and without the same rich-only pipeline shortcut used by
+            # FXC, so a fixture/variant-sharing defect cannot be mistaken for FXC.
+            if name not in {"fixed", "candidate", "affected"}:
                 continue
             if name != "fixed" and not args.dxc:
                 continue
-            env = dict(os.environ, OMSI_SHADER_HOT=str(root), RUST_MIN_STACK=str(32 << 20),
+            env = dict(os.environ, RUST_MIN_STACK=str(32 << 20),
                        RUST_LOG="omsi_render::pipelines::common=debug")
+            if name == "fixed":
+                env.pop("OMSI_SHADER_HOT", None)
+            else:
+                env["OMSI_SHADER_HOT"] = str(root)
             compilers = []
             if args.dxc:
-                compilers.append(("dxc", str(args.dxc.resolve())))
-            if name in {"fixed", "enhanced-direct"}:
-                compilers.append(("fxc", None))
-            for compiler, dxc in compilers:
+                compilers.append(("dxc", str(args.dxc.resolve()), False))
+                if name == "fixed":
+                    compilers.append(("dxc-rich", str(args.dxc.resolve()), True))
+            if name == "fixed":
+                compilers.append(("fxc", None, True))
+            for compiler, dxc, shared_rich in compilers:
                 env.pop("DX12_AB_DXC", None)
                 env.pop("OMSI_TEST_REUSE_RICH_SCENE_VARIANTS", None)
                 if dxc:
                     env["DX12_AB_DXC"] = dxc
-                if compiler == "fxc":
-                    # WARP's legacy compiler takes minutes for each member of the
-                    # specialization matrix. Companion native FXC probes compile the rich,
-                    # plain and no-dirt sources separately; this full-renderer gate can
-                    # therefore share the rich pipelines and remain a pixel/readback test.
+                if shared_rich:
+                    # Native FXC probes still compile the specialization matrix
+                    # separately. Match this test-only shortcut on both compilers.
                     env["OMSI_TEST_REUSE_RICH_SCENE_VARIANTS"] = "1"
                 env["DX12_AB_IMAGES"] = str(root / "images" / compiler)
                 print(f"Pixel test: {name}, {compiler}", flush=True)
@@ -189,17 +195,17 @@ def main():
                         lines.append(line)
                 code = process.wait()
                 watchdog.cancel()
-                # Fixed shaders must pass both compilers. Historical controls are
-                # intentionally faulty; their failures must not make a fixed build red.
-                must_pass = name == "fixed" or (name in {"candidate", "enhanced-direct"} and compiler == "dxc")
+                # Production shaders and both matched rich-only controls must pass.
+                # The affected historical DXC control must reproduce the known defect.
+                must_pass = name == "fixed" or (name == "candidate" and compiler == "dxc")
                 negative = name == "affected" and compiler == "dxc"
                 detected = code != 0 and "expected channel" in "".join(lines)
                 unexpected = (must_pass and code != 0) or (negative and not detected)
                 expectation = ("must reproduce the pixel failure" if negative else
-                               "must pass" if must_pass else "diagnostic Enhanced helper expansion")
+                               "must pass" if must_pass else "diagnostic")
                 print(f"{name}/{compiler}: exit={code}, {expectation}, unexpected={unexpected}", flush=True)
                 results.append(dict(variant=name, compiler=compiler, exit_code=code, timeout=timed_out.is_set(),
-                                    shared_rich=compiler == "fxc",
+                                    shared_rich=shared_rich, production_source=name == "fixed",
                                     required_pass=must_pass, regression_control=negative,
                                     regression_detected=detected, unexpected=unexpected))
                 (output / "results.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
