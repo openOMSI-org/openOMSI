@@ -1,11 +1,12 @@
 // The pages themselves, as plain template strings.
 
-import { DISCORD, PLATFORMS, REPO, SERVERS } from "./config.mjs";
+import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS, VERIFY_CHANNEL } from "./config.mjs";
 import { esc } from "./md.mjs";
 import { pageShell, u } from "./layout.mjs";
 import { downloadLine, downloadTable, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
 import { OS_ICONS } from "./os-icons.mjs";
 import { UI_ICONS } from "./ui-icons.mjs";
+import { LANGUAGES } from "./flags.mjs";
 
 const NEEDS_OMSI = `<b>You need OMSI&nbsp;2 installed first.</b> openOMSI has no game content of its own. It uses the maps,
 vehicles and files of your OMSI&nbsp;2 install and won't start without it. Nothing in your OMSI&nbsp;2 folder is ever changed.`;
@@ -194,6 +195,73 @@ export function issuesPage(ctx) {
 }
 
 // ------------------------------------------------------------------------------------------------
+export function serversPage(ctx) {
+  const find = `<svg class="rel-find-ico" viewBox="0 0 511.786 511.786" width="15" height="15" aria-hidden="true" fill="currentColor"><path d="M213.382,426.694c49.214,0.064,96.923-16.963,134.976-48.171l127.275,127.253c8.475,8.185,21.98,7.95,30.165-0.525c7.984-8.267,7.984-21.373,0-29.641L378.545,348.337c74.545-91.24,61.011-225.636-30.229-300.181S122.68-12.855,48.135,78.385S-12.876,304.02,78.364,378.566C116.472,409.701,164.172,426.704,213.382,426.694z"/></svg>`;
+  const lang = (c) => {
+    if (!LANGUAGES[c]) throw new Error(`servers: unknown language "${c}", add it to src/flags.mjs`);
+    return LANGUAGES[c];
+  };
+  const card = (s) => `<article class="srv" data-invite="${esc(s.invite)}" data-langs="${esc(s.languages.join(" "))}" data-q="${esc([s.name, ...s.languages.map((c) => lang(c).name), s.maps].join(" ").toLowerCase())}">
+      <div class="srv-ico"><span>${esc([...s.name][0].toUpperCase())}</span></div>
+      <div class="srv-main">
+        <h2 class="srv-name"><span>${esc(s.name)}</span><span class="srv-vf" tabindex="0">${UI_ICONS.verified}<span class="vh">Verified</span><span class="srv-tip" aria-hidden="true"><b>Verified server</b>The openOMSI moderators checked that it exists and can be joined from different countries.</span></span>${s.official ? `<span class="srv-tag">Official</span>` : ""}</h2>
+        <p class="srv-motd">${esc(s.about)}</p>
+        <p class="srv-meta">${s.languages.map((c) => `<span>${lang(c).flag}${esc(lang(c).name)}</span>`).join("")}${s.maps ? `<span>${UI_ICONS.map}${esc(s.maps)}</span>` : ""}</p>
+      </div>
+      <div class="srv-side">
+        <p class="srv-count js-only"><span class="srv-on" aria-hidden="true"></span><b class="roll" data-n="online"><span></span></b> online <span class="srv-sep" aria-hidden="true">·</span> <span class="roll" data-n="members"><span></span></span> members</p>
+        <a class="btn srv-join" href="https://discord.gg/${esc(s.invite)}" rel="noopener">Join on Discord</a>
+      </div>
+    </article>`;
+  // the filter offers the languages the servers speak, the most common first
+  const spoken = new Map();
+  for (const s of VERIFIED_SERVERS) for (const c of s.languages) spoken.set(c, (spoken.get(c) || 0) + 1);
+  const langs = [...spoken].sort((a, b) => b[1] - a[1] || lang(a[0]).name.localeCompare(lang(b[0]).name))
+    .map(([c]) => `<button type="button" class="srv-lang" data-lang="${esc(c)}" aria-pressed="false">${lang(c).flag}${esc(lang(c).name)}</button>`).join("");
+  const body = `<main id="main" class="wrap page" data-page="servers">
+  <div class="srv-head">
+    <header class="page-head">
+      <h1>Servers</h1>
+      <p class="lead">Multiplayer servers run by the community. Every server on this list has been verified by the openOMSI moderators.</p>
+      <p class="actions"><a class="btn primary" href="${u("docs/server/")}">Host a server</a><a class="btn quiet" href="${u("download/#h-server")}">Server downloads</a></p>
+    </header>
+    <dl class="srv-stats">
+      <div class="js-only" id="st-online-box"><dt>Online on Discord</dt><dd><span class="roll" id="st-online"><span></span></span></dd></div>
+      <div><dt>Servers</dt><dd>${VERIFIED_SERVERS.length}</dd></div>
+    </dl>
+  </div>
+  <div class="srv-bar js-only">
+    <label class="rel-find">${find}<input id="sq" type="search" placeholder="Search by name, language or map" aria-label="Search the servers" autocomplete="off" spellcheck="false"></label>
+    <div class="srv-langs" role="group" aria-label="Language"><button type="button" class="srv-lang on" data-lang="" aria-pressed="true">All</button>${langs}</div>
+  </div>
+  <div id="srv-list" class="srv-list">
+    ${VERIFIED_SERVERS.map(card).join("\n    ")}
+  </div>
+  <p class="srv-note muted" id="srv-empty" hidden>No servers match the search.</p>
+  <section class="band srv-add" aria-labelledby="add-server">
+    <div class="band-head">
+      <h2 id="add-server">Add your server</h2>
+      <p>Verification links the server to your account and puts it on the official list. It usually takes less than a day, a week at most.</p>
+    </div>
+    <div>
+      <ol class="srv-steps">
+        <li><b>Prepare the server</b><span>It needs a dedicated static IP address. For the check, run it with the default server.cfg and the default Berlin-Spandau map, so the moderators can see that it exists and can be joined from different countries. Dynamic IP addresses and tunnelling services can't be verified.</span></li>
+        <li><b>Apply on Discord</b><span>Applications go through the openOMSI Discord. Follow the steps in <a href="${VERIFY_CHANNEL}" rel="noopener">#verify-you-server</a>.</span></li>
+        <li><b>Post the code</b><span>Once the server is verified, you get a verification code. Post it in the Public Server Owners chat: the server gets the Active status and players can see it.</span></li>
+      </ol>
+      <p class="srv-after">After that you can set the server up as you like, with any map. A verified server has to follow the verified server rules.</p>
+      <p class="actions"><a class="btn primary" href="${DISCORD}" rel="noopener">Join the openOMSI Discord</a></p>
+    </div>
+  </section>
+</main>`;
+  return pageShell({
+    title: "Servers",
+    description: "Verified openOMSI multiplayer servers run by the community.",
+    path: "/servers/",
+    body, scripts: ["data.js", "dynamic.js"], assetVersion: ctx.v,
+  });
+}
+
 export function notFoundPage(ctx) {
   const body = `<main id="main" class="wrap page">
   <header class="page-head">

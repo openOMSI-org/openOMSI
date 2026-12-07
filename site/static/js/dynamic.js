@@ -373,6 +373,165 @@
     }
   }
 
+  // ---- servers: the verified servers (src/config.mjs VERIFIED_SERVERS) are already on the page;
+  // their online and member counts come from each one's Discord invite, asked again every minute.
+  function servers() {
+    const box = $("#srv-list"), empty = $("#srv-empty"), input = $("#sq");
+    const total = $("#st-online"), totalBox = $("#st-online-box");
+    if (!box || !input) return;
+    const cards = $$(".srv", box);
+
+    // a changed number rolls over: the old one leaves upwards, the new one comes up from below
+    const roll = (el, text, delay = 0) => {
+      if (el.__t === text) return;
+      el.__t = text;
+      const now = document.createElement("span");
+      now.textContent = text;
+      if (still.matches) { el.replaceChildren(now); return; }
+      for (const was of el.children) {
+        if (was.__gone) continue;
+        was.__gone = true;
+        was.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(-0.7em)" }], { duration: 200, delay, easing: SHUT, fill: "forwards" })
+          .finished.then(() => was.remove(), () => was.remove());
+      }
+      el.append(now);
+      now.animate([{ opacity: 0, transform: "translateY(0.7em)" }, { opacity: 1, transform: "none" }], { duration: 340, delay: delay + 70, easing: OPEN, fill: "backwards" });
+    };
+
+    // ---- the search and the language filter: the cards that go fade out, then the list closes up
+    // around them and the ones that come back fade in where they belong
+    const langs = $$(".srv-lang"), items = [...cards, empty];
+    let lang = "", turn = 0;
+    const apply = () => {
+      const q = input.value.trim().toLowerCase();
+      const want = new Set(cards.filter((el) => (!q || el.dataset.q.includes(q)) && (!lang || el.dataset.langs.split(" ").includes(lang))));
+      if (!want.size) want.add(empty);
+      const my = ++turn;
+      // a fade from the last change goes on from wherever it got to: back in, or on out
+      for (const el of items) {
+        if (!el.__fade) continue;
+        const from = +getComputedStyle(el).opacity;
+        el.__fade.cancel();
+        el.__fade = null;
+        if (want.has(el)) el.animate([{ opacity: from }, { opacity: 1 }], { duration: 240, easing: OPEN });
+        else el.__from = from;
+      }
+      const going = items.filter((el) => !el.hidden && !want.has(el));
+      const settle = () => {
+        if (my !== turn) return;
+        const was = new Map(cards.filter((el) => !el.hidden).map((el) => [el, el.getBoundingClientRect().top]));
+        const h = box.offsetHeight;
+        const came = items.filter((el) => el.hidden && want.has(el));
+        box.__size?.cancel();
+        for (const el of items) {
+          el.hidden = !want.has(el);
+          el.__fade?.cancel(); el.__move?.cancel();
+          el.__fade = el.__move = el.__from = null;
+        }
+        if (still.matches) return;
+        const nh = box.offsetHeight;
+        if (nh !== h) box.__size = box.animate([{ height: h + "px" }, { height: nh + "px" }], { duration: 380, easing: OPEN });
+        for (const [el, top] of was) {
+          const d = el.hidden ? 0 : top - el.getBoundingClientRect().top;
+          if (d) el.__move = el.animate([{ transform: "translateY(" + d + "px)" }, { transform: "none" }], { duration: 380, easing: OPEN });
+        }
+        for (const el of came) el.animate([{ opacity: 0, transform: "translateY(8px)" }, { opacity: 1, transform: "none" }], { duration: 320, easing: OPEN });
+      };
+      if (still.matches || !going.length) { settle(); return; }
+      for (const el of going) {
+        el.__fade = el.animate([{ opacity: el.__from ?? 1 }, { opacity: 0 }], { duration: 160, easing: SHUT, fill: "forwards" });
+        el.__from = null;
+      }
+      Promise.all(going.map((el) => el.__fade.finished)).then(settle, () => {});
+    };
+    input.addEventListener("input", apply);
+    input.addEventListener("keydown", (e) => { if (e.key === "Escape" && input.value) { e.stopPropagation(); input.value = ""; apply(); } });
+    for (const b of langs) {
+      b.addEventListener("click", () => {
+        if (b.dataset.lang === lang) return;
+        lang = b.dataset.lang;
+        for (const x of langs) { x.classList.toggle("on", x === b); x.setAttribute("aria-pressed", String(x === b)); }
+        apply();
+      });
+    }
+
+    // the tip under a Verified badge stays inside the list: it moves sideways near an edge
+    for (const vf of $$(".srv-vf", box)) {
+      const fit = () => {
+        const tip = $(".srv-tip", vf);
+        tip.style.removeProperty("--tip-x");
+        const r = tip.getBoundingClientRect(), b = box.getBoundingClientRect(), pad = 12;
+        const dx = Math.min(0, b.right - pad - r.right) || Math.max(0, b.left + pad - r.left);
+        if (dx) tip.style.setProperty("--tip-x", dx + "px");
+      };
+      vf.addEventListener("pointerenter", fit);
+      vf.addEventListener("focus", fit);
+    }
+
+    // ---- the counts come from each server's Discord invite
+    const count = (v) => (Number.isFinite(v) && v >= 0 ? Math.floor(v) : null);
+    const ask = async (el) => {
+      const r = await fetch("https://discord.com/api/v10/invites/" + encodeURIComponent(el.dataset.invite) + "?with_counts=true", { cache: "no-store" });
+      if (!r.ok) throw new Error(String(r.status));
+      const j = await r.json();
+      return { online: count(j.approximate_presence_count), members: count(j.approximate_member_count), guild: String(j.guild?.id || ""), icon: String(j.guild?.icon || "") };
+    };
+    const show = (el, x, i) => {
+      if (x.online === null || x.members === null) return;
+      el.__online = x.online;
+      roll($('[data-n="online"]', el), x.online.toLocaleString("en"), i * 50);
+      roll($('[data-n="members"]', el), x.members.toLocaleString("en"), i * 50);
+      $(".srv-count", el).classList.add("in");
+      // the server's own icon, once it has loaded; the letter stays until then
+      if (!/^\d{5,25}$/.test(x.guild) || !/^(a_)?[0-9a-f]{32}$/.test(x.icon)) return;
+      const src = "https://cdn.discordapp.com/icons/" + x.guild + "/" + x.icon + ".png?size=96";
+      const ico = $(".srv-ico", el);
+      if (ico.__src === src) return;
+      ico.__src = src;
+      const img = new Image(48, 48);
+      img.alt = "";
+      img.decoding = "async";
+      img.onload = () => {
+        if (ico.__src !== src) return;
+        ico.replaceChildren(img);
+        if (!still.matches) img.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 300, easing: OPEN });
+      };
+      img.src = src;
+    };
+    // the busiest server goes first; the cards slide to their new places
+    const order = () => {
+      const sorted = [...cards].sort((a, b) => (b.__online ?? -1) - (a.__online ?? -1));
+      if (sorted.every((el, i) => box.children[i] === el)) return;
+      const top = new Map(cards.map((el) => [el, el.getBoundingClientRect().top]));
+      box.append(...sorted);
+      for (const el of cards) { el.__move?.cancel(); el.__move = null; }
+      if (still.matches) return;
+      for (const el of cards) {
+        const d = top.get(el) - el.getBoundingClientRect().top;
+        if (d && !el.hidden) el.__move = el.animate([{ transform: "translateY(" + d + "px)" }, { transform: "none" }], { duration: 460, easing: OPEN });
+      }
+    };
+
+    // ---- once now, then every minute while the page is in view; an answer that fails keeps the last one
+    let last = 0, busy = false;
+    const load = async () => {
+      if (busy) return;
+      busy = true; last = Date.now();
+      const got = await Promise.allSettled(cards.map(ask));
+      got.forEach((g, i) => { if (g.status === "fulfilled") show(cards[i], g.value, i); });
+      const known = cards.filter((el) => el.__online != null);
+      if (known.length) {
+        roll(total, known.reduce((t, el) => t + el.__online, 0).toLocaleString("en"));
+        totalBox.classList.add("in");
+      }
+      order();
+      busy = false;
+    };
+    load();
+    setInterval(() => { if (!document.hidden) load(); }, 60000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && Date.now() - last > 30000) load(); });
+  }
+
   const main = document.querySelector("main");
   const page = main?.dataset.page;
   const beta = main?.dataset.channel === "beta";
@@ -380,4 +539,5 @@
   else if (page === "download") download(beta);
   else if (page === "releases") releases();
   else if (page === "issues") issues();
+  else if (page === "servers") servers();
 })();

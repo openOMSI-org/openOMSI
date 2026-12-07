@@ -4,6 +4,8 @@
 export const REPO = "openOMSI-org/openOMSI";
 export const PRESENCE = "https://presence.openomsi.org";
 export const DISCORD = "https://discord.gg/openomsi";
+// where server owners apply for the verified list: #verify-you-server on the openOMSI Discord
+export const VERIFY_CHANNEL = "https://discord.com/channels/1268281866734276729/1559990865718677615";
 export const SITE_URL = "https://openomsi.org";
 
 // A document is split into one page per `##` chapter when it is longer than this (bytes).
@@ -162,6 +164,22 @@ export const PLATFORMS = [
   { key: "linux-arm64", name: "Linux", arch: "ARM64", note: "Vulkan or OpenGL, WebKitGTK 4.1", os: "linux-arm" },
   { key: "android-arm64", ext: "apk", name: "Android", arch: "arm64", note: "Android 8.0 or newer, Vulkan 1.1", os: "android" },
 ];
+// The verified servers, as #verified-servers-list on the openOMSI Discord lists them. Each one is a
+// community with its own Discord; the servers page asks Discord for the invite's live counts and icon.
+// languages: codes from LANGUAGES in flags.mjs, the main one first.
+export const VERIFIED_SERVERS = [
+  { invite: "4MnPFcd2DE", name: "depart.cloud", languages: ["en", "de"],
+    maps: "Westcountry, Berlin-Spandau, Yorkshire Counties, Adstow, Lincolnshire, Hohenkirchen",
+    about: "A network of openOMSI servers that keeps your driving stats on its website, with a leaderboard you can follow in the game." },
+  { invite: "QmKXEG5Tnj", name: "OMSINET", languages: ["en", "de"], maps: "Hamburg",
+    about: "A German multiplayer project with dedicated servers, real timetables, synchronised AI traffic, passengers, real time and weather." },
+  { invite: "EDdA9GqGXQ", name: "openOMSI CIS", official: true, languages: ["ru", "uk", "be", "kk"],
+    maps: "Chistogorsk Region, Novobobruysk, Chuguev",
+    about: "The official openOMSI server for the CIS. Freeroam and light roleplay, with the traffic rules kept." },
+  { invite: "VSsppqrPWS", name: "openOMSI Brasil", official: true, languages: ["pt"], maps: "",
+    about: "The official Brazilian openOMSI server and community." },
+];
+
 export const SERVERS = [
   { key: "server-windows-x64", name: "Windows", arch: "x64", note: "no window" },
   { key: "server-windows-arm64", name: "Windows", arch: "ARM64", note: "no window" },

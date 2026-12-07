@@ -11,6 +11,9 @@
   // way Telegram does it). Browsers without view transitions, or a visitor who asked for less
   // motion, get the new look at once.
   let shift = null; // the change of look that runs now: only it may end the .theming state
+  // while the circle spreads, the browser sends every click to <html> (the page is a picture then):
+  // such a click is not a click outside a menu, and must not close it
+  const inShift = (e) => e.target === root && root.classList.contains("theming");
   const reveal = (from, change) => {
     if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches || document.hidden) { change(); return; }
     const r = (from.closest("label") || from).getBoundingClientRect();
@@ -38,6 +41,25 @@
     }));
   }
 
+  // ---- the Download button opens its menu; a click anywhere else, a link in it or Escape closes it
+  const dlBtn = $("[data-dl-open]"), dlPop = $("#dl-pop");
+  if (dlBtn && dlPop) {
+    const isOpen = () => dlPop.classList.contains("open");
+    const setOpen = (open) => {
+      dlPop.classList.toggle("open", open);
+      dlBtn.setAttribute("aria-expanded", String(open));
+    };
+    dlBtn.addEventListener("click", (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window: the download page, as before
+      e.preventDefault();
+      setOpen(!isOpen());
+    });
+    // in the capture phase, so a button that stops its click (the appearance menu) still closes this one
+    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !dlBtn.contains(e.target) && !dlPop.contains(e.target)) setOpen(false); }, true);
+    dlPop.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); dlBtn.focus(); } });
+  }
+
   // ---- the appearance menu in the top bar: theme, and the seasonal look with its snow
   const apBtn = $("[data-appearance-open]"), apPop = $("#appearance");
   if (apBtn && apPop) {
@@ -47,13 +69,13 @@
       apBtn.setAttribute("aria-expanded", String(open));
     };
     apBtn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!isOpen()); });
-    document.addEventListener("click", (e) => { if (isOpen() && !apPop.contains(e.target)) setOpen(false); });
+    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !apPop.contains(e.target)) setOpen(false); });
     addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); apBtn.focus(); } });
     const season = $("[data-season-toggle]", apPop);
     const end = Date.parse(root.dataset.seasonEnd || "");
     if (season && end && Date.now() >= end) {
       // the season is over: its switches leave the menu
-      $$(".ap-sep, .ap-switch:not(.ap-night)", apPop).forEach((el) => { el.hidden = true; });
+      $$(".ap-sep, .ap-season", apPop).forEach((el) => { el.hidden = true; });
     } else if (season) {
       // "available for another N days and N hours", fresh every time the tip is shown
       const left = $("[data-season-left]", apPop);
@@ -75,6 +97,39 @@
         try { localStorage.setItem("season-v2", season.checked ? "on" : "off"); } catch {}
         document.dispatchEvent(new CustomEvent("season", { detail: season.checked }));
       }));
+
+      // "Snow" only means something with the Christmas theme: its row folds away when the theme goes
+      // and unfolds when it comes back. A change halfway through goes on from where the row is.
+      const snowRow = $("[data-snow-toggle]", apPop)?.closest(".ap-switch");
+      if (snowRow) {
+        snowRow.hidden = !season.checked;
+        const less = matchMedia("(prefers-reduced-motion: reduce)");
+        const box = (cs) => ({ height: cs.height, paddingTop: cs.paddingTop, paddingBottom: cs.paddingBottom, opacity: cs.opacity });
+        const flat = { height: "0px", paddingTop: "0px", paddingBottom: "0px", opacity: "0" };
+        let fold = null;
+        const done = () => { fold = null; snowRow.style.overflow = ""; };
+        document.addEventListener("season", (e) => {
+          const show = !!e.detail && !season.closest(".ap-season").hidden;
+          const from = snowRow.hidden ? flat : box(getComputedStyle(snowRow));
+          fold?.cancel();
+          done();
+          snowRow.hidden = false;
+          const to = show ? box(getComputedStyle(snowRow)) : flat;
+          if (!isOpen() || less.matches || document.hidden || from.height === to.height) { snowRow.hidden = !show; return; }
+          snowRow.style.overflow = "hidden";
+          const mine = fold = snowRow.animate([from, to], show
+            ? { duration: 320, easing: "cubic-bezier(.2, .85, .25, 1)" }
+            : { duration: 220, easing: "cubic-bezier(.4, 0, .9, .6)", fill: "forwards" });
+          // the end also comes on a timer, for a tab that went to the background halfway
+          const end = () => {
+            if (fold !== mine) return;
+            if (!show) { snowRow.hidden = true; mine.cancel(); }
+            done();
+          };
+          mine.finished.then(end, () => {});
+          setTimeout(end, (show ? 320 : 220) + 60);
+        });
+      }
     }
   }
 
@@ -101,7 +156,7 @@
       clearTimeout(timer);
       const was = "season" in root.dataset;
       delete root.dataset.season;
-      $$(".ap-sep, .ap-switch").forEach((el) => { el.hidden = true; });
+      $$(".ap-sep, .ap-season").forEach((el) => { el.hidden = true; });
       if (was) document.dispatchEvent(new CustomEvent("season", { detail: false }));
     };
     const check = () => {
