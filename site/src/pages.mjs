@@ -2,6 +2,7 @@
 
 import { DISCORD, PLATFORMS, REPO, SERVERS, VERIFIED_SERVERS, VERIFY_CHANNEL } from "./config.mjs";
 import { esc } from "./md.mjs";
+import { COMMUNITY_INVITE } from "./config.mjs";
 import { pageShell, u } from "./layout.mjs";
 import { downloadLine, downloadTable, homeDownload, issueList, latestBeta, latestStable, releaseList } from "./releases.mjs";
 import { OS_ICONS } from "./os-icons.mjs";
@@ -229,6 +230,19 @@ export function serversPage(ctx) {
       <div class="js-only" id="st-online-box"><dt>Online on Discord</dt><dd><span class="roll" id="st-online"><span></span></span></dd></div>
       <div><dt>Servers</dt><dd>${VERIFIED_SERVERS.length}</dd></div>
     </dl>
+  </div>
+  <div class="srv-list srv-feature">
+    <article class="srv" data-invite="${esc(COMMUNITY_INVITE)}">
+      <div class="srv-ico"><span>o</span></div>
+      <div class="srv-main">
+        <h2 class="srv-name"><span>openOMSI</span><span class="srv-tag">Official community</span></h2>
+        <p class="srv-motd">The official openOMSI Discord: news, help, and where servers are verified.</p>
+      </div>
+      <div class="srv-side">
+        <p class="srv-count js-only"><span class="srv-on" aria-hidden="true"></span><b class="roll" data-n="online"><span></span></b> online <span class="srv-sep" aria-hidden="true">·</span> <span class="roll" data-n="members"><span></span></span> members</p>
+        <a class="btn srv-join" href="https://discord.gg/${esc(COMMUNITY_INVITE)}" rel="noopener">Join on Discord</a>
+      </div>
+    </article>
   </div>
   <div class="srv-bar js-only">
     <label class="rel-find">${find}<input id="sq" type="search" placeholder="Search by name, language or map" aria-label="Search the servers" autocomplete="off" spellcheck="false"></label>
