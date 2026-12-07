@@ -224,6 +224,38 @@ pub(crate) fn apply_holds(d: Option<&DevTools>, v: &mut omsi_sim::VehicleInstanc
     }
 }
 
+/// The tools as this frame drew them, alone over a clear picture (RGBA, the colours already
+/// weighed by their alpha): for an input script's `shot`.
+pub(crate) fn picture(
+    d: &mut DevTools,
+    r: &omsi_render::Renderer,
+    w: u32,
+    h: u32,
+) -> Option<Vec<u8>> {
+    if !d.showing() {
+        return None;
+    }
+    let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+    let tex = r.device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("developer tools shot"),
+        size: wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format,
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+        view_formats: &[],
+    });
+    let view = tex.create_view(&Default::default());
+    d.render(&r.device, &r.queue, format, &view, w, h);
+    let enc = r.device.create_command_encoder(&Default::default());
+    Some(crate::shell::read_back(r, enc, &tex, w, h))
+}
+
 /// Text onto the system's clipboard; false where there is none.
 fn copy_text(text: &str) -> bool {
     #[cfg(not(any(target_os = "android", target_os = "ios")))]

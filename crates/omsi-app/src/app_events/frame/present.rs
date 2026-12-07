@@ -227,6 +227,12 @@ impl App {
                     {
                         crate::touch::composite(&mut px, &over);
                     }
+                    // (and the developer tools over all of it)
+                    if let Some(over) = self.devtools.as_deref_mut().and_then(|d| {
+                        crate::devtools::picture(d, r, s.config.width, s.config.height)
+                    }) {
+                        crate::touch::composite(&mut px, &over);
+                    }
                 }
                 image::save_buffer(
                     &path,
