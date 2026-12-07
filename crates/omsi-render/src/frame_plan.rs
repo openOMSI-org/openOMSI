@@ -233,12 +233,21 @@ pub(crate) fn state_changes(chunks: &[&[Batch]]) -> (usize, usize) {
 /// order would save in bind groups and cost in pipeline switches. A run ends where the
 /// pipeline code goes down (the next sorted call) or a blended batch comes.
 pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
-    let mut reordered: Vec<Batch> = Vec::with_capacity(batches.len());
+    // The estimate only reads pipe and material. Reuse one compact scratch run
+    // rather than clone every batch and allocate a second full draw list.
+    let mut run = Vec::new();
+    let (mut pipes, mut binds) = (0, 0);
+    let (mut prev_pipe, mut prev_material) = (u8::MAX, u32::MAX);
+    let mut count = |pipe: u8, material: u32| {
+        pipes += (pipe != prev_pipe) as usize;
+        binds += (material != prev_material) as usize;
+        (prev_pipe, prev_material) = (pipe, material);
+    };
     let mut k = 0;
     while k < batches.len() {
         let sortable = |b: &Batch| pipe_kind(b.pipe) <= PIPE_ALPHA_TEST;
         if !sortable(&batches[k]) {
-            reordered.push(batches[k].clone());
+            count(batches[k].pipe, batches[k].material);
             k += 1;
             continue;
         }
@@ -247,11 +256,14 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
         while k < batches.len() && sortable(&batches[k]) && batches[k].pipe >= batches[k - 1].pipe {
             k += 1;
         }
-        let mut run = batches[start..k].to_vec();
-        run.sort_by_key(|b| (pipe_kind(b.pipe), b.material, b.pipe));
-        reordered.extend(run);
+        run.clear();
+        run.extend(batches[start..k].iter().map(|b| (b.material, b.pipe)));
+        run.sort_unstable_by_key(|&(material, pipe)| (pipe_kind(pipe), material, pipe));
+        for &(material, pipe) in &run {
+            count(pipe, material);
+        }
     }
-    state_changes(&[&reordered])
+    (pipes, binds)
 }
 
 /// Main pass pipeline kinds (`pipe_code`): opaque, alpha-tested, blended, blended

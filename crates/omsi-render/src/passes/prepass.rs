@@ -16,43 +16,47 @@ impl Renderer {
         let (camera, aspect, width, height, ao_on) =
             (f.camera, f.aspect, f.width, f.height, f.ao_on);
         if f.prepass_on {
-            let proj = f.projection.unwrap_or_else(|| {
-                Mat4::perspective_rh(
-                    camera.fov_deg.to_radians(),
-                    aspect,
-                    camera.depth_far(),
-                    camera.near,
-                )
-            });
-            let u = SsaoUniform {
-                inv_proj: proj.inverse().to_cols_array_2d(),
-                params: [
-                    1.0,
-                    1.4,
-                    width.div_ceil(2) as f32,
-                    height.div_ceil(2) as f32,
-                ],
-                shift: [proj.z_axis.x, proj.z_axis.y, 0.0, 0.0],
-                wide: if f.enhanced_frame {
-                    occlusion_tuning(self.street_light())
-                } else {
-                    [0.0; 4]
-                },
-                // (the window's own view only: another eye or panel is not where it was)
-                reproj: self.tone.bounce_reproj.0,
-                history: [
-                    if f.lead_view {
-                        self.tone.bounce_reproj.1
+            // Depth-only, temporal and Enhanced views do not always run SSAO.
+            // Its uniform is read only by the SSAO/blur passes below.
+            if ao_on {
+                let proj = f.projection.unwrap_or_else(|| {
+                    Mat4::perspective_rh(
+                        camera.fov_deg.to_radians(),
+                        aspect,
+                        camera.depth_far(),
+                        camera.near,
+                    )
+                });
+                let u = SsaoUniform {
+                    inv_proj: proj.inverse().to_cols_array_2d(),
+                    params: [
+                        1.0,
+                        1.4,
+                        width.div_ceil(2) as f32,
+                        height.div_ceil(2) as f32,
+                    ],
+                    shift: [proj.z_axis.x, proj.z_axis.y, 0.0, 0.0],
+                    wide: if f.enhanced_frame {
+                        occlusion_tuning(self.street_light())
                     } else {
-                        0.0
+                        [0.0; 4]
                     },
-                    0.0,
-                    0.0,
-                    0.0,
-                ],
-            };
-            self.queue
-                .write_buffer(&self.ao_buf, 0, bytemuck::bytes_of(&u));
+                    // (the window's own view only: another eye or panel is not where it was)
+                    reproj: self.tone.bounce_reproj.0,
+                    history: [
+                        if f.lead_view {
+                            self.tone.bounce_reproj.1
+                        } else {
+                            0.0
+                        },
+                        0.0,
+                        0.0,
+                        0.0,
+                    ],
+                };
+                self.queue
+                    .write_buffer(&self.ao_buf, 0, bytemuck::bytes_of(&u));
+            }
             let ao = self.targets.ao.as_ref().unwrap();
             // temporal upscaling: the same depth, and each pixel's motion written beside it
             let motion = if f.temporal_frame {
