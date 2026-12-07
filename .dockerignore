@@ -3,7 +3,6 @@ target/
 dist/
 .git/
 android/
-site/
 **/*.png
 !assets/**/*.png
 !crates/**/*.png
