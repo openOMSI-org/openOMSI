@@ -118,8 +118,10 @@ fn context_key(
         m.nightmap.hash(&mut h);
         m.lightmap.hash(&mut h);
         m.env_mask.hash(&mut h);
-        m.envmap.map(|(id, factor)| (id, factor.to_bits())).hash(&mut h);
-        m.bump.map(|(id, factor)| (id, factor.to_bits())).hash(&mut h);
+        let envmap = m.envmap.map(|(id, factor)| (id, factor.to_bits()));
+        envmap.hash(&mut h);
+        let bump = m.bump.map(|(id, factor)| (id, factor.to_bits()));
+        bump.hash(&mut h);
         std::mem::discriminant(&m.alpha).hash(&mut h);
         m.unlit.hash(&mut h);
         m.no_z_write.hash(&mut h);
