@@ -180,6 +180,13 @@ export const VERIFIED_SERVERS = [
     about: "The official Brazilian openOMSI server and community." },
 ];
 
+// The radio partner shown on the servers page: MileZero is built into the game (Settings, Sound,
+// Radio stations) and plays beside the navigator.
+export const RADIO_PARTNER = {
+  name: "MileZero", url: "https://milezero.live", invite: "R6BReB2qkW",
+  about: "The radio station for simulator drivers, built into openOMSI. Switch it on in Settings, Sound, Radio stations and it plays beside the navigator in every bus, with song requests from the cab.",
+};
+
 export const SERVERS = [
   { key: "server-windows-x64", name: "Windows", arch: "x64", note: "no window" },
   { key: "server-windows-arm64", name: "Windows", arch: "ARM64", note: "no window" },

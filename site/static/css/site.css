@@ -628,6 +628,7 @@ html[data-os="android"] .dl-cell[data-os="android"] .dl-main:hover { background:
 .srv-count b { color: var(--text); font-weight: 600; }
 .srv-on { width: 7px; height: 7px; margin-right: 3px; border-radius: 50%; background: #3ba55d; }
 .srv-join { justify-content: center; min-height: 38px; padding: 0 16px; background: var(--surface-2); font-size: 14px; }
+.srv-btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin: 0; }
 .srv:hover .srv-join, .srv-join:hover { background: var(--surface-3); }
 .srv-note { margin: 8px 4px 24px; }
 .flag { flex: none; width: 21px; height: 14px; clip-path: inset(0 round 3px); }
