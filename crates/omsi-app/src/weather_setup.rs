@@ -61,6 +61,22 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
                         "writing openomsi_climate_cache.cfg: cannot write the version {v}: {e}"
                     )
                 });
+                let _ = writeln!(f, "[map_location]").map_err(|e| {
+                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+                });
+                let place = omsi_sim::daylight::place();
+                let _ = writeln!(f, "{}", place.lat_deg as f32).map_err(|e| {
+                    log::warn!(
+                        "writing openomsi_climate_cache.cfg: cannot write the latitude {}: {e}",
+                        place.lat_deg as f32
+                    )
+                });
+                let _ = writeln!(f, "{}", place.lon_deg as f32).map_err(|e| {
+                    log::warn!(
+                        "writing openomsi_climate_cache.cfg: cannot write the longitude {}: {e}",
+                        place.lon_deg as f32
+                    )
+                });
                 let _ = writeln!(f, "[climate_cfg_timestamp]").map_err(|e| {
                     log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
                 });

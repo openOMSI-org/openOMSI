@@ -92,6 +92,7 @@ impl ClimateStats {
             .as_millis();
         let mut timestamp_in_file = u128::MAX;
         let mut version_in_file = 0;
+        let (mut lat_in_file, mut lon_in_file) = (0.0f32, 0.0f32);
         Path::new(map).parent().map(|dir| {
             let rel = dir.strip_prefix(root).unwrap_or(&dir);
             const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
@@ -115,6 +116,19 @@ impl ClimateStats {
                     "climate_cfg_timestamp" => {
                         timestamp_in_file = r.i64() as u128;
                     }
+                    "map_location" => {
+                        if let Some(coords) = Self::read_monthly_values(&mut r, "openomsi_climate_cache.cfg: map location") {
+                            let coords: Option<&[f32;2]> = coords.as_array().or_else(|| {log::warn!("openomsi_climate_cache.cfg: map_location expected 2 values, {} given", coords.len()); None });
+                            if let Some(c) = coords {
+                                lat_in_file = c[0];
+                                lon_in_file = c[1];
+                            } else {
+                                return None
+                            }
+                        } else {
+                            log::warn!("openomsi_climate_cache.cfg: cache corrupted, wrong map_location section");
+                        }
+                    }
                     "model_version" => {
                         version_in_file = r.i64() as u64;
                     }
@@ -123,7 +137,12 @@ impl ClimateStats {
                     }
                 }
             }
-            if timestamp_in_file != timestamp || version_in_file != WeatherModel::MODEL_VERSION {
+            let map_place = omsi_sim::daylight::place();
+            let same_place = (map_place.lat_deg - lat_in_file as f64).abs() < 1e-4 && (map_place.lon_deg - lon_in_file as f64).abs() < 1e-4;
+            if !same_place || timestamp_in_file != timestamp || version_in_file != WeatherModel::MODEL_VERSION {
+                if !same_place { log::warn!("openomsi_climate_cache.cfg: invalidating cache since it was taken for a different location: ({}, {}) != ({}, {})", lat_in_file, lon_in_file, map_place.lat_deg as f32, map_place.lon_deg as f32); }
+                if timestamp_in_file != timestamp { log::warn!("openomsi_climate_cache.cfg: invalidating cache since it was taken for a different climate.cfg: {} != {}", timestamp_in_file, timestamp); }
+                if version_in_file != WeatherModel::MODEL_VERSION { log::warn!("openomsi_climate_cache.cfg: invalidating cache since it was taken for a different weather model version: {} != {}", version_in_file, WeatherModel::MODEL_VERSION); }
                 None
             }
             else if let Some(c) = precip_cache {
