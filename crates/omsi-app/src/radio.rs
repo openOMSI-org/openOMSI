@@ -46,3 +46,13 @@ pub(crate) fn option_rows(
         ),
     ]
 }
+
+/// The MileZero volume from the options' slider (0..1, to the hundredth), and the setting
+/// line it is kept as.
+pub(crate) fn set_milezero_volume(
+    s: &mut crate::settings::Settings,
+    v: f32,
+) -> (&'static str, String) {
+    s.milezero_volume = ((v * 100.0).round() / 100.0).clamp(0.0, 1.0);
+    ("milezero_volume", s.milezero_volume.to_string())
+}

@@ -389,10 +389,7 @@ pub(super) fn option_set(
             app.settings.vol_ambient = (v * 100.0).round() / 100.0;
             Some(("vol_ambient", app.settings.vol_ambient.to_string()))
         }
-        "milezero_volume" => {
-            app.settings.milezero_volume = ((v * 100.0).round() / 100.0).clamp(0.0, 1.0);
-            Some(("milezero_volume", app.settings.milezero_volume.to_string()))
-        }
+        "milezero_volume" => Some(crate::radio::set_milezero_volume(&mut app.settings, v)),
         "radio_speaker" | "radio_hiss" | "radio_dropouts" => Some(crate::radio::set_fx_setting(
             &mut app.settings.radio_fx,
             verb,

@@ -265,8 +265,7 @@ pub struct Settings {
     pub nav_widget: bool,
     /// The MileZero radio card over the navigator (`milezero`).
     pub milezero: bool,
-    /// How loud the MileZero stream plays (`milezero_volume`, 0..1), set in the launcher's
-    /// radio settings, the game's options or the card's own slider.
+    /// How loud the MileZero stream plays (`milezero_volume`, 0..1).
     pub milezero_volume: f32,
     /// The navigator's size against the usual one (0.6 - 2).
     pub nav_size: f32,
