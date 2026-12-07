@@ -281,7 +281,10 @@ fn a_material_is_plain_only_without_pbr_inputs_or_glass() {
     assert!(factors.is_rich());
     assert!(!factors.is_rich_in(true));
     factors.base_color[3] += 1.0;
-    assert!(factors.is_rich_in(true), "keep the diffuse base-colour factor");
+    assert!(
+        factors.is_rich_in(true),
+        "keep the diffuse base-colour factor"
+    );
     for glass in [1.0, 2.0] {
         let mut pane = u;
         pane.emissive[3] = glass;

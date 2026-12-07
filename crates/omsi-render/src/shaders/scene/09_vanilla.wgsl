@@ -332,7 +332,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
         // (through `s_ao`, as `glass_blur` reads this texture: OpenGL takes one sampler
         // for a texture in a shader)
         let env = textureSample(t_env, s_ao, env_uv);
-        if (material.params.x < 1.5) {
+        if (material.params.x < 1.5 && camera.shadow.w > 0.0) {
             // rain: a painted body goes darker and glossier when it is wet, so the bus
             // stands out against a grey street instead of fading into it
             let env_night = select(1.0 - 0.85 * clamp(camera.sun_color.w, 0.0, 1.0), 1.0, camera.sky_color.w > 0.5);
@@ -400,7 +400,17 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // wet road: a surface whose texture carries [moisture] darkens under rain and starts
     // to mirror the sky, strongest where you look along it (the Fresnel sheen that makes a
     // wet street read as wet)
-    let outside = weather_outside_n(in.world, n, material.extra.x > 0.5, in.params2.w);
+    // Dynamic road and vehicle snow can remain after the weather clears.
+    // Do not skip those surfaces just because the current snowfall is zero.
+    let carriageway = material.extra.x < 0.5 && material.params2.z > 0.0 && road_snow_dynamic();
+    let vehicle = vehicle_snow_kept(in.params2.w);
+    let snow_allowed = !(in.params2.w > 1.5 || classic || material.ambient.w > 0.5);
+    let wet_active = camera.shadow.w > 0.0 && material.params2.z > 0.0 && camera.ambient.w < 1.0;
+    let snow_active = snow_allowed && (camera.ambient.w > 0.0 || carriageway || vehicle);
+    var outside = 0.0;
+    if (wet_active || snow_active) {
+        outside = weather_outside_n(in.world, n, material.extra.x > 0.5, in.params2.w);
+    }
     // A painted layer that opted in with `[wet]` (extra.x 1.5) wets only where its
     // brush mask laid down the road; `[moisture]` paint and roads keep the whole film.
     let paint_cover = select(1.0, tex.a, material.extra.x > 1.25 && mode > 1.5);
@@ -428,17 +438,15 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     // (nor on a texture that is the season's snow picture: the map's own WinterSnow
     // textures show the snow as OMSI 2 does, and whitened over, the snowy grass and the
     // grey road went one flat white, the lane markings left standing in it, #879)
-    let snow_ok = outside * select(1.0, 0.0, in.params2.w > 1.5 || camera.sky_color.w > 0.5 || material.ambient.w > 0.5);
+    let snow_ok = outside * select(0.0, 1.0, snow_allowed);
     // a carriageway (a [moisture] texture that is not the terrain) under snow that builds
     // up: its own cover, the ruts of the lanes and the tyres' tracks (road_snow.wgsl)
-    let carriageway = material.extra.x < 0.5 && material.params2.z > 0.0 && road_snow_dynamic();
     var rs = vec3<f32>(0.0);
     if (carriageway && snow_ok > 0.0) {
         rs = road_snow(in.world);
     }
     // a vehicle's part: the snow its own roof has gathered, where that is kept (another
     // player's bus keeps the weather's)
-    let vehicle = vehicle_snow_kept(in.params2.w);
     var on_vehicle = 0.0;
     if (vehicle && snow_ok > 0.0) {
         on_vehicle = vehicle_snow(in.params2.w, in.local);
@@ -700,10 +708,12 @@ fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
     if (!RICH || camera.sky_color.w > 0.5 || material.extra.x > 0.5 || material.params.y > 0.5) {
         return PlainPbr(geo_n, 0.8, 0.0, 1.0, 0.0);
     }
-    // (the o3d material's Blinn-Phong power as GGX roughness where the PBR data gives none,
-    // as Enhanced guesses it)
+    // Guess roughness only when a reflective material will consume that guess.
+    // A roughness map replaces it, and an explicit factor without a map does too.
+    let reflective = pbr_reflective();
     var rough = 0.8;
-    if (material.specular.w > 0.0 && dot(material.specular.rgb, vec3<f32>(1.0)) > 0.05) {
+    if (reflective && material.pbr.z <= 0.5 && !pbr_set(4u)
+        && material.specular.w > 0.0 && dot(material.specular.rgb, vec3<f32>(1.0)) > 0.05) {
         rough = clamp(sqrt(sqrt(2.0 / (material.specular.w + 2.0))), 0.4, 0.9);
     }
     var o = PlainPbr(geo_n, rough, 0.0, 1.0, 0.0);
@@ -746,7 +756,7 @@ fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
     }
     o.rough = clamp(o.rough, 0.03, 1.0);
     o.metal = clamp(o.metal, 0.0, 1.0);
-    o.lit = select(0.0, 1.0, pbr_reflective());
+    o.lit = select(0.0, 1.0, reflective);
     return o;
 }
 
@@ -759,6 +769,9 @@ fn plain_pbr(in: FsIn, duv: vec2<f32>, geo_n: vec3<f32>) -> PlainPbr {
 fn plain_pbr_specular(in: FsIn, n: vec3<f32>, geo_n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, rough: f32, nv: f32, ms: vec4<f32>, shadow: f32, ao: f32, map_k: f32) -> vec3<f32> {
     let classic = camera.sky_color.w > 0.5;
     let a = max(rough * rough, 0.002);
+    // The view-dependent Smith root is invariant over the sun and all local lights.
+    let a2 = a * a;
+    let view_root = smith_view(nv, a2);
     var s = vec3<f32>(0.0);
     // the sky (or the sphere map) through the split sum, occluded by the AO and by the horizon
     // of a normal map; rougher, the lobe sees more of the sky round the normal
@@ -788,17 +801,17 @@ fn plain_pbr_specular(in: FsIn, n: vec3<f32>, geo_n: vec3<f32>, v: vec3<f32>, f0
     let nl = dot(n, l);
     if (nl > 0.0 && camera.sun_dir.w > 0.0) {
         let h = safe_normal(l + v);
-        let lobe = PI * d_ggx(max(dot(n, h), 0.0), a) * v_smith(nv, nl, a) * nl * ms.w;
+        let lobe = PI * d_ggx(max(dot(n, h), 0.0), a) * v_smith_prepared(nv, nl, a2, view_root) * nl * ms.w;
         s = s + srgb_decode(camera.sun_color.rgb * camera.sun_dir.w) * shadow * f_schlick(f0, max(dot(l, h), 0.0)) * lobe;
     }
     // the map's lamps and the vehicles' lights
-    s = s + plain_lamp_specular(in.world, n, v, f0, a, nv, map_k) * ms.w;
+    s = s + plain_lamp_specular(in.world, n, v, f0, a, nv, a2, view_root, map_k) * ms.w;
     return finite_or(s, vec3<f32>(0.0));
 }
 
 // The highlights of the lights `point_lights` sums at `p` on a PBR surface: the same lights,
 // the same fall-off and cones, each reflected by its GGX lobe.
-fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, a: f32, nv: f32, map_k: f32) -> vec3<f32> {
+fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, a: f32, nv: f32, a2: f32, view_root: f32, map_k: f32) -> vec3<f32> {
     var sum = vec3<f32>(0.0);
     let cell = camera.light_grid.z;
     let side = u32(camera.light_grid.w);
@@ -866,7 +879,7 @@ fn plain_lamp_specular(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, 
             c = l.color.rgb * l.color.w * att * k;
         }
         let h = safe_normal(ld + v);
-        let lobe = PI * d_ggx(max(dot(n, h), 0.0), a) * v_smith(nv, nl, a) * nl;
+        let lobe = PI * d_ggx(max(dot(n, h), 0.0), a) * v_smith_prepared(nv, nl, a2, view_root) * nl;
         sum = sum + srgb_decode(c) * f_schlick(f0, max(dot(ld, h), 0.0)) * lobe;
     }
     return sum;

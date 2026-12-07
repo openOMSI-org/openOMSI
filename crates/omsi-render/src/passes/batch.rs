@@ -243,7 +243,15 @@ fn opaque_items_parts(
         _ => 1,
     };
     if parts <= 1 {
-        return opaque_items(scene, visible, exclude_texture, dirt_on, classic, items, blended);
+        return opaque_items(
+            scene,
+            visible,
+            exclude_texture,
+            dirt_on,
+            classic,
+            items,
+            blended,
+        );
     }
     let chunk = visible.len().div_ceil(parts);
     for (i, b) in run_parts(pool, parts, |k| {
@@ -843,10 +851,15 @@ impl Renderer {
                 tris(main_batches) + tris(cab) + tris(rain) + ground_tris;
             *c.entry("cab batches").or_default() += cab.len() as f64;
             *c.entry("rain batches").or_default() += rain.len() as f64;
-            *c.entry("color rich batches planned").or_default() +=
-                color_batches.clone().filter(|b| b.pipe & PIPE_PLAIN == 0).count() as f64;
-            *c.entry("color plain batches planned").or_default() +=
-                color_batches.filter(|b| b.pipe & PIPE_PLAIN != 0).count() as f64;
+            let (rich, plain) = color_batches.fold((0, 0), |(rich, plain), b| {
+                if b.pipe & PIPE_PLAIN == 0 {
+                    (rich + 1, plain)
+                } else {
+                    (rich, plain + 1)
+                }
+            });
+            *c.entry("color rich batches planned").or_default() += rich as f64;
+            *c.entry("color plain batches planned").or_default() += plain as f64;
             *c.entry("ktris prepass").or_default() += tris(prepass_batches);
             *c.entry("ktris shadow near").or_default() += tris(&shadow_batches[0]);
             *c.entry("ktris shadow far").or_default() += tris(&shadow_batches[1]);
@@ -1339,7 +1352,14 @@ mod tests {
         let (mut a, mut ab, mut b, mut bb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
         super::opaque_items(&scene, &visible, None, false, false, &mut a, &mut ab);
         super::opaque_items_parts(
-            Some(&pool), &scene, &visible, None, false, false, &mut b, &mut bb,
+            Some(&pool),
+            &scene,
+            &visible,
+            None,
+            false,
+            false,
+            &mut b,
+            &mut bb,
         );
         assert_eq!(
             (a.iter().map(key).collect::<Vec<_>>(), ab),
