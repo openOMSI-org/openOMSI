@@ -30,6 +30,47 @@
     t.finished.then(tidy, tidy);
   };
 
+  // ---- on a phone (and a touch screen up to a small tablet, as in site.css) the menus are sheets
+  // that slide up from the bottom. Dragged down far or fast enough, a sheet closes; let go early and
+  // it slides back. A drag never counts as a tap on what it started on.
+  const phone = matchMedia("(max-width: 640px), (pointer: coarse) and (max-width: 960px)");
+  const swipe = (sheet, close) => {
+    let id = null, y0 = 0, t0 = 0, dy = 0, dragged = false;
+    sheet.addEventListener("pointerdown", (e) => {
+      dragged = false;
+      if (!phone.matches || !e.isPrimary || e.button || (sheet.scrollTop > 0 && !e.target.closest(".sheet-grip"))) return;
+      id = e.pointerId; y0 = e.clientY; t0 = e.timeStamp; dy = 0;
+    });
+    sheet.addEventListener("pointermove", (e) => {
+      if (e.pointerId !== id) return;
+      dy = Math.max(0, e.clientY - y0);
+      if (!dragged && dy > 6) {
+        dragged = true;
+        try { sheet.setPointerCapture(id); } catch {}
+        sheet.style.transition = "none";
+      }
+      if (dragged) sheet.style.transform = `translateY(${dy}px)`;
+    });
+    const end = (e) => {
+      if (e.pointerId !== id) return;
+      id = null;
+      if (!dragged) return;
+      // back to the stylesheet: from where the finger left it, the sheet slides home or away
+      sheet.style.transition = "";
+      sheet.style.transform = "";
+      const fast = dy / Math.max(1, e.timeStamp - t0) > 0.6;
+      if (e.type === "pointerup" && (dy > Math.min(120, sheet.offsetHeight / 3) || (fast && dy > 24))) close();
+    };
+    sheet.addEventListener("pointerup", end);
+    sheet.addEventListener("pointercancel", end);
+    sheet.addEventListener("click", (e) => { if (dragged) { dragged = false; e.preventDefault(); e.stopPropagation(); } }, true);
+    // a sheet taller than the screen (a phone held sideways) scrolls under a finger; then only its
+    // grip drags it
+    const fit = () => { sheet.style.touchAction = sheet.scrollHeight > sheet.clientHeight ? "pan-y" : ""; };
+    new MutationObserver(fit).observe(sheet, { attributes: true, attributeFilter: ["class"] });
+    addEventListener("resize", fit);
+  };
+
   // ---- night mode: on by default whatever the system says; the switch in the settings turns it off
   const night = $("[data-night-toggle]");
   if (night) {
@@ -41,23 +82,27 @@
     }));
   }
 
-  // ---- the Download button opens its menu; a click anywhere else, a link in it or Escape closes it
-  const dlBtn = $("[data-dl-open]"), dlPop = $("#dl-pop");
-  if (dlBtn && dlPop) {
+  // ---- the Download button (and on a phone the Download tab) opens its menu; a click anywhere else,
+  // a link in it or Escape closes it
+  const dlBtns = $$("[data-dl-open]"), dlPop = $("#dl-pop");
+  if (dlBtns.length && dlPop) {
+    let opener = dlBtns[0];
     const isOpen = () => dlPop.classList.contains("open");
     const setOpen = (open) => {
       dlPop.classList.toggle("open", open);
-      dlBtn.setAttribute("aria-expanded", String(open));
+      dlBtns.forEach((b) => b.setAttribute("aria-expanded", String(open)));
     };
-    dlBtn.addEventListener("click", (e) => {
+    dlBtns.forEach((b) => b.addEventListener("click", (e) => {
       if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey || e.button) return; // a new tab or window: the download page, as before
       e.preventDefault();
+      opener = b;
       setOpen(!isOpen());
-    });
+    }));
     // in the capture phase, so a button that stops its click (the appearance menu) still closes this one
-    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !dlBtn.contains(e.target) && !dlPop.contains(e.target)) setOpen(false); }, true);
+    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !dlBtns.some((b) => b.contains(e.target)) && !dlPop.contains(e.target)) setOpen(false); }, true);
     dlPop.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
-    addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); dlBtn.focus(); } });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); opener.focus(); } });
+    swipe(dlPop, () => setOpen(false));
   }
 
   // ---- the appearance menu in the top bar: theme, and the seasonal look with its snow
@@ -71,6 +116,7 @@
     apBtn.addEventListener("click", (e) => { e.stopPropagation(); setOpen(!isOpen()); });
     document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !apPop.contains(e.target)) setOpen(false); });
     addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); apBtn.focus(); } });
+    swipe(apPop, () => setOpen(false));
     const season = $("[data-season-toggle]", apPop);
     const end = Date.parse(root.dataset.seasonEnd || "");
     if (season && end && Date.now() >= end) {
@@ -170,16 +216,21 @@
     addEventListener("pageshow", check);
   }
 
-  // ---- the site menu on a phone
-  const menuBtn = $("[data-menu-toggle]");
-  if (menuBtn) {
-    const setMenu = (open) => {
-      document.body.classList.toggle("menu-open", open);
-      menuBtn.setAttribute("aria-expanded", String(open));
+  // ---- More in the tab bar: the sections without a tab of their own, as a sheet. It only exists
+  // with the tab bar, so it closes when the window grows past a phone.
+  const moreBtn = $("[data-more-open]"), more = $("#more-sheet");
+  if (moreBtn && more) {
+    const isOpen = () => more.classList.contains("open");
+    const setOpen = (open) => {
+      more.classList.toggle("open", open);
+      moreBtn.setAttribute("aria-expanded", String(open));
     };
-    menuBtn.addEventListener("click", () => setMenu(!document.body.classList.contains("menu-open")));
-    addEventListener("keydown", (e) => { if (e.key === "Escape") setMenu(false); });
-    $$("#site-menu a").forEach((a) => a.addEventListener("click", () => setMenu(false)));
+    moreBtn.addEventListener("click", () => setOpen(!isOpen()));
+    document.addEventListener("click", (e) => { if (isOpen() && !inShift(e) && !moreBtn.contains(e.target) && !more.contains(e.target)) setOpen(false); }, true);
+    more.addEventListener("click", (e) => { if (e.target.closest("a")) setOpen(false); });
+    addEventListener("keydown", (e) => { if (e.key === "Escape" && isOpen()) { setOpen(false); moreBtn.focus(); } });
+    phone.addEventListener("change", () => { if (!phone.matches) setOpen(false); });
+    swipe(more, () => setOpen(false));
   }
 
   // ---- docs menu on a narrow screen

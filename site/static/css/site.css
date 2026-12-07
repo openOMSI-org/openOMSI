@@ -272,6 +272,10 @@ ul.tight { padding-left: 1.2em; } ul.tight li { margin: 0.6em 0; }
 .footer li { margin: 9px 0; }
 .footer a { color: var(--text); text-decoration: none; font-size: 15px; }
 .footer a:hover { text-decoration: underline; }
+/* GitHub and Discord carry their marks */
+.brand-mark { display: block; flex: none; }
+.footer a.with-mark { display: inline-flex; align-items: center; gap: 8px; }
+.dlm-link.with-mark { flex-direction: row; align-items: center; gap: 12px; }
 .footer-base { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 32px; margin-top: 64px; padding-top: 24px; border-top: 1px solid var(--line); }
 .footer-base p { margin: 0; max-width: 70ch; color: var(--muted); font-size: 13.5px; }
 .footer-base a { font-size: inherit; color: var(--text-2); text-decoration: underline; }
@@ -702,14 +706,8 @@ html[data-os="android"] .dl-cell[data-os="android"] .dl-main:hover { background:
 .chapter-cards .doc-card b { font-size: 19px; }
 
 /* ---- the phone menus (hidden on wide screens) ---------------------------------------------- */
-.menu-btn { display: none; place-items: center; width: 40px; height: 40px; margin-left: 2px; border: 0; background: none; border-radius: var(--radius-sm); cursor: pointer; color: var(--text); }
-.menu-btn span, .menu-btn span::before, .menu-btn span::after, .burger, .burger::before, .burger::after { display: block; width: 18px; height: 2px; border-radius: 1px; background: currentColor; position: relative; content: ""; }
-.menu-btn span::before, .burger::before { position: absolute; top: -6px; } .menu-btn span::after, .burger::after { position: absolute; top: 6px; }
-.menu-btn span, .menu-btn span::before, .menu-btn span::after { transition: top .2s cubic-bezier(.2, .85, .25, 1), transform .2s cubic-bezier(.2, .85, .25, 1), background-color .2s; }
-.menu-open .menu-btn span { background: transparent; }
-.menu-open .menu-btn span::before { top: 0; transform: rotate(45deg); background: var(--text); }
-.menu-open .menu-btn span::after { top: 0; transform: rotate(-45deg); background: var(--text); }
-.site-menu { display: none; }
+.burger, .burger::before, .burger::after { display: block; width: 18px; height: 2px; border-radius: 1px; background: currentColor; position: relative; content: ""; }
+.burger::before { position: absolute; top: -6px; } .burger::after { position: absolute; top: 6px; }
 .docs-bar { display: none; }
 .nav-head, .nav-scrim { display: none; }
 .btn.wide { white-space: normal; text-align: center; line-height: 1.25; padding-top: 8px; padding-bottom: 8px; }
@@ -875,17 +873,6 @@ html[data-os="android"] .dl-cell[data-os="android"] .yours { display: inline-blo
   .wrap { padding: 0 16px; }
   .topbar-in { padding: 0 8px 0 12px; }
   .topnav { display: none; }
-  .menu-btn { display: inline-grid; }
-  .site-menu {
-    position: absolute; left: 0; right: 0; top: var(--topbar-h); z-index: 40; height: calc(100dvh - var(--topbar-h));
-    display: flex; flex-direction: column; padding: 12px 16px 24px; background: var(--bg); overflow-y: auto;
-    visibility: hidden; clip-path: inset(0 0 100% 0); transition: clip-path .22s cubic-bezier(.4, 0, .9, .6), visibility 0s .22s;
-  }
-  .menu-open .site-menu { visibility: visible; clip-path: inset(0); transition: clip-path .34s cubic-bezier(.2, .85, .25, 1), visibility 0s; }
-  .site-menu a { padding: 14px 4px; color: var(--text); font-size: 24px; font-weight: 550; letter-spacing: -0.03em; text-decoration: none; }
-  .site-menu a + a { border-top: 1px solid var(--line); }
-  .site-menu a[aria-current="page"] { color: var(--muted); }
-  .dl-menu { display: none; }
 
   .page { padding-top: 48px; padding-bottom: 64px; }
   .page-head { margin-bottom: 32px; }
@@ -948,7 +935,7 @@ html[data-os="android"] .dl-cell[data-os="android"] .yours { display: inline-blo
 }
 
 @media print {
-  .topbar, .docs-nav, .docs-toc, .footer, .prevnext, .nav-toggle, .copy, .search, .toc-m, .doc-foot { display: none !important; }
+  .topbar, .tabbar, .docs-nav, .docs-toc, .footer, .prevnext, .nav-toggle, .copy, .search, .toc-m, .doc-foot { display: none !important; }
   :root { color-scheme: light; }
   body { background: #fff; color: #000; font-size: 11pt; }
   .docs-layout { display: block; padding: 0; }
@@ -1036,6 +1023,11 @@ html { scrollbar-color: var(--line-strong) var(--bg); }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--muted); }
 ::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
 ::-webkit-scrollbar-corner { background: transparent; }
+/* a phone, or a window as narrow as one, scrolls without bars, as apps do */
+@media (max-width: 640px) {
+  * { scrollbar-width: none; }
+  ::-webkit-scrollbar { display: none; }
+}
 
 /* ---- appearance menu: theme, and the seasonal look ------------------------------------------ */
 .appearance { position: relative; }
@@ -1093,3 +1085,99 @@ html { scrollbar-color: var(--line-strong) var(--bg); }
 :root.theming::view-transition-old(root), :root.theming::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 /* the page jumps to its new colours under the circle; the open menu keeps its own motion */
 :root.theming :not(.appearance-pop, .appearance-pop *), :root.theming :not(.appearance-pop *)::before, :root.theming :not(.appearance-pop *)::after { transition: none !important; }
+
+/* ---- a phone, a window as narrow as one, or a touch screen up to a small tablet (an unfolded
+   iPhone Duo is about 890 px wide, and folding it must not change how the site is driven): the
+   sections move to a tab bar at the bottom, as in Telegram, and the menus of the top bar and More slide up from the bottom as sheets. A sheet and
+   its scrim live in the bar that opens it; that bar comes above the other one while a sheet is up,
+   and stays there until the sheet has slid away. -------------------------------------------- */
+.tabbar, .more-sheet, .sheet-grip, .sheet-scrim { display: none; }
+/* the page reaches under the notch of a phone held sideways (viewport-fit=cover, for the tab bar):
+   its content stays clear of it */
+body { padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
+@media (max-width: 640px), (pointer: coarse) and (max-width: 960px) {
+  /* --tabbar-end: how far the floating bar reaches up from the bottom edge, gap under it included */
+  :root { --topbar-h: 56px; --tabbar-h: 62px; --tabbar-gap: max(10px, env(safe-area-inset-bottom)); --tabbar-end: calc(var(--tabbar-h) + var(--tabbar-gap)); }
+  html { scroll-padding-bottom: calc(var(--tabbar-end) + 12px); }
+  body { padding-bottom: calc(var(--tabbar-end) + 12px); }
+  .topbar-in { padding: 0 8px 0 16px; }
+  .topnav { display: none; }
+  .dl-menu { display: contents; }
+  .top-cta { display: none; }
+  /* a sidebar of the docs ends above the bar */
+  .docs-nav, .docs-toc { padding-bottom: calc(var(--tabbar-end) + 24px); }
+
+  /* a pill that floats over the page, with a pill of its own under the tab of the page */
+  .tabbar {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; z-index: 30;
+    left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right)); bottom: var(--tabbar-gap);
+    max-width: 480px; height: var(--tabbar-h); margin: 0 auto; padding: 0 5px;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 28px rgba(0, 0, 0, .22);
+  }
+  .tab {
+    position: relative; isolation: isolate; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: 0; padding: 0;
+    border: 0; background: none; color: var(--muted); font: 550 11px/1.2 var(--font); text-decoration: none; cursor: pointer;
+    transition: color .2s;
+  }
+  .tab > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tab-ico { display: grid; place-items: center; height: 28px; }
+  .tab-ico svg { width: 21px; height: 21px; transition: transform .26s cubic-bezier(.2, .85, .25, 1); }
+  .tab:active .tab-ico svg { transform: scale(.84); transition-duration: .12s; }
+  .tab-pill { position: absolute; inset: 5px 1px; z-index: -1; border-radius: 999px; background: var(--accent-soft); }
+  .tab[aria-expanded="true"] { color: var(--text); }
+  .tab[aria-current="page"], .tab.here { color: var(--accent-ink); }
+  .tab:focus-visible { outline-offset: -5px; border-radius: 999px; }
+
+  /* a sheet on its way down lets taps through to what is under it, and so does its scrim */
+  .appearance-pop, .dl-pop, .more-sheet {
+    display: block; position: fixed; top: auto; left: 0; right: 0; bottom: 0; z-index: 4; width: auto; max-height: calc(100dvh - 40px);
+    padding: 0 max(12px, env(safe-area-inset-right)) calc(12px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+    background: var(--bg); border: 0; border-top: 1px solid var(--line); border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    box-shadow: 0 -12px 40px rgba(0, 0, 0, .18); overscroll-behavior: contain; touch-action: none; -webkit-user-select: none; user-select: none;
+    visibility: hidden; pointer-events: none; clip-path: none; transform: translateY(calc(100% + 40px));
+    transition: transform .24s cubic-bezier(.4, 0, .9, .6), visibility 0s .24s;
+  }
+  /* on a wide screen a sheet keeps to the middle */
+  @media (min-width: 600px) { .appearance-pop, .dl-pop, .more-sheet { max-width: 560px; margin: 0 auto; } }
+  .appearance-pop.open, .dl-pop.open, .more-sheet.open {
+    visibility: visible; pointer-events: auto; clip-path: none; transform: none;
+    transition: transform .38s cubic-bezier(.2, .85, .25, 1), visibility 0s;
+  }
+  /* the appearance sheet stays unclipped for the tips of its switches; the others are lists */
+  .dl-pop, .more-sheet { overflow-y: auto; }
+  /* the grip is the whole strip at the top: it stays in place while a long sheet scrolls, and it
+     always drags, also where the rest of the sheet scrolls under a finger */
+  .sheet-grip { display: block; position: sticky; top: 0; z-index: 1; height: 24px; margin: 0 -12px 2px; border-radius: var(--radius-lg) var(--radius-lg) 0 0; background: var(--bg); touch-action: none; }
+  .sheet-grip::after { content: ""; position: absolute; top: 10px; left: 50%; width: 36px; height: 4px; margin-left: -18px; border-radius: 2px; background: var(--line-strong); }
+  .more-sheet .dlm-link[aria-current="page"] b { color: var(--accent-ink); }
+
+  .sheet-scrim {
+    display: block; position: fixed; inset: 0; z-index: 3; background: rgba(0, 0, 0, .45); touch-action: none;
+    opacity: 0; visibility: hidden; pointer-events: none; transition: opacity .24s, visibility 0s .24s;
+  }
+  .topbar, .tabbar { transition: z-index 0s .24s; }
+  .topbar:has(.appearance-pop.open, .dl-pop.open), .tabbar:has(.more-sheet.open) { z-index: 60; transition: z-index 0s; }
+  .topbar:has(.appearance-pop.open, .dl-pop.open) > .sheet-scrim, .tabbar:has(.more-sheet.open) > .sheet-scrim {
+    opacity: 1; visibility: visible; pointer-events: auto; transition: opacity .32s, visibility 0s;
+  }
+  html:has(.appearance-pop.open, .dl-pop.open, .more-sheet.open) { overflow: hidden; }
+}
+@media (max-width: 640px) and (hover: hover), (pointer: coarse) and (max-width: 960px) and (hover: hover) {
+  .tab:not([aria-current], .here):hover { color: var(--text); }
+}
+
+/* from one page to the next the page fades over, the bars stay where they are and the pill slides
+   to the tab of the new page */
+@media (max-width: 640px) and (prefers-reduced-motion: no-preference), (pointer: coarse) and (max-width: 960px) and (prefers-reduced-motion: no-preference) {
+  @view-transition { navigation: auto; }
+  .topbar { view-transition-name: topbar; }
+  .tabbar { view-transition-name: tabbar; }
+  .tab-pill { view-transition-name: tab-pill; }
+  ::view-transition-group(tab-pill) { animation-duration: .38s; animation-timing-function: cubic-bezier(.2, .85, .25, 1); }
+  ::view-transition-old(root) { animation: page-out .16s cubic-bezier(.4, 0, .9, .6) both; }
+  ::view-transition-new(root) { animation: page-in .3s cubic-bezier(.2, .85, .25, 1) both; }
+}
+@keyframes page-out { to { opacity: 0; } }
+@keyframes page-in { from { opacity: 0; transform: translateY(10px); } }
+/* the change of look is a circle over the whole page, bars included */
+:root.theming .topbar, :root.theming .tabbar, :root.theming .tab-pill { view-transition-name: none; }
