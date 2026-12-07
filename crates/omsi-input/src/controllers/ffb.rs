@@ -659,23 +659,27 @@ pub(super) fn tuned_wheel_force(
         * 0.46
         * (std::f32::consts::TAU * f.wheel_bump_age * 6.5).cos();
     let tune = tune.clamped();
-    // The v9 model (ffb_supric.rs) replaces the position spring with a steering chain:
-    // a tyre whose slip relaxes into the load the lateral acceleration asks of it, then
-    // its aligning torque (which falls past the grip limit, as no spring can), a
-    // hydraulic assist that keeps the small loads for the driver's hands and lifts the
-    // large ones, and on the wheel itself a Stribeck friction, damping and a soft stop
-    // in the last 2 % of the course. The road's grip (street_cond) lowers the limit, so
-    // a wet or snowy road lightens the wheel sooner. `supric` 0..1 blends it over the
-    // stock return torque (above 1 stays at 1); at 0 the stock branch is what runs,
-    // bit for bit as before. The chain carries its own friction and damping: the stock
-    // drag and damping are scaled by `1 - supric` so they are not counted twice.
+    // The real tyre (v3, ffb_supric.rs): the game's own front-axle state, when
+    // it is live ("Realistic road physics"), modulates the stock return torque
+    // instead of replacing it. The best sims build the steering force out of the
+    // front tyres' self-aligning moment, and its key message is that the wheel
+    // LIGHTENS as the tyre closes on its friction circle (the pneumatic trail
+    // collapsing), heavier under load transfer, loose with a wheel locked or in
+    // the air. `tyre_gain` carries that onto the stock force as a strictly
+    // positive multiplier in 0.55..1.40: the force keeps the stock's sign and
+    // its dissipation, so the wheel cannot run away from it - the v9 chain,
+    // which replaced the stock force and its signs wholesale, could and did.
+    // `supric` 0..1 blends the modulation (above 1 stays at 1); at 0, or when
+    // the tyre state is not live, the stock branch runs, bit for bit. The
+    // stock drag and damping stay at full strength at every blend: the wheel
+    // keeps its dissipation always.
     let mut steering = if tune.supric > 0.0 {
-        let v9 = super::ffb_supric::supric_force(f, x, x0, dt, rolling) * tune.centring;
+        let k = super::ffb_supric::tyre_gain(f, dt);
         let w = tune.supric.min(1.0);
-        let stock = (spring + road_align) * tune.centring * lock_assist * assist;
-        (stock * (1.0 - w) + v9 * w + drag * tune.parking * (1.0 - w))
+        let k = 1.0 + (k - 1.0) * w;
+        ((spring + road_align) * k * tune.centring * lock_assist * assist + drag * tune.parking)
             * moving_steering_gain
-            + damping * tune.damping * (1.0 - w)
+            + damping * tune.damping
     } else {
         ((spring + road_align) * tune.centring * lock_assist * assist + drag * tune.parking)
             * moving_steering_gain
