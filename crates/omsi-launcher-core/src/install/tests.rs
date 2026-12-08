@@ -1204,3 +1204,62 @@ fn a_switch_that_fails_on_a_replaced_file_leaves_the_mod_as_it_was() {
     assert_eq!(size("Fonts/c.oft"), None);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A mod another one replaced files of, deleted while one of those files cannot move back
+/// (a locked file): nothing is deleted, and both mods stay as they were (#2247 review).
+#[test]
+fn a_delete_that_fails_on_a_replaced_file_leaves_both_mods_as_they_were() {
+    use crate::mods::{self, replaced};
+    let dir = tmp("replaced-delete-fails");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            (
+                "Base",
+                &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+            ),
+            (
+                "Over",
+                &[("Over/Fonts/a.oft", 20), ("Over/Fonts/b.oft", 20)],
+            ),
+        ],
+    );
+    let (base, over) = (mod_id(&content, "Base"), mod_id(&content, "Over"));
+    let size = |rel: &str| std::fs::metadata(content.join(rel)).map(|m| m.len()).ok();
+    let sizes = || (size("Fonts/a.oft"), size("Fonts/b.oft"));
+    // (the last of Over's versions to come back into place refuses: the first has moved)
+    let m = mods::list(&content).into_iter().find(|m| m.id == over);
+    let last = m.unwrap().replaced.last().cloned().unwrap();
+    let kept = content
+        .join("Mods")
+        .join(replaced::REPLACED)
+        .join(&over)
+        .join(&last);
+    replaced::REFUSE.with(|r| *r.borrow_mut() = Some((kept, content.join(&last))));
+    assert!(mods::remove(&content, &base).is_err());
+    replaced::REFUSE.with(|r| *r.borrow_mut() = None);
+    assert!(
+        mods::list(&content)
+            .iter()
+            .any(|m| m.id == base && m.enabled)
+    );
+    assert_eq!(sizes(), (Some(20), Some(20)), "Over's versions in place");
+    let aside: Vec<_> = std::fs::read_dir(content.join("Mods").join(replaced::REPLACED))
+        .unwrap()
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| n.starts_with('.'))
+        .collect();
+    assert!(aside.is_empty(), "{aside:?}");
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(sizes(), (Some(10), Some(10)), "Base's files are all there");
+    mods::set_enabled(&content, &over, true).unwrap();
+    mods::remove(&content, &base).unwrap();
+    assert_eq!(sizes(), (Some(20), Some(20)));
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(sizes(), (None, None), "Base's files went with it");
+    let _ = std::fs::remove_dir_all(&dir);
+}

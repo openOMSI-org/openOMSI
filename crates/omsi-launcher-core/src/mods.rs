@@ -734,40 +734,45 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     for (from, to) in &back {
         move_path(from, to)?;
     }
-    unmount(content, &m.paths);
-    for p in m.paths.iter().filter(|p| !plan.kept.contains(p)) {
+    let going: Vec<&String> = m.paths.iter().filter(|p| !plan.kept.contains(p)).collect();
+    for p in &going {
         install::check_installed_rel(p)?;
-        // (a switched-off mod's folder is the one under Mods/disabled: a folder of the same
-        // name in the content folder then is another mod's, installed while it was off)
-        let places = if !m.enabled && here(&off.join(p)) {
-            vec![off.join(p)]
-        } else {
-            vec![content.join(p), off.join(p)]
-        };
-        for at in places {
-            if at.is_dir() {
-                std::fs::remove_dir_all(&at).map_err(|e| {
-                    anyhow::anyhow!(trf(
-                        "deleting {path}: {e}",
-                        &[("path", &at.display()), ("e", &e)]
-                    ))
-                })?;
-            } else if at.exists() {
-                std::fs::remove_file(&at).map_err(|e| {
-                    anyhow::anyhow!(trf(
-                        "deleting {path}: {e}",
-                        &[("path", &at.display()), ("e", &e)]
-                    ))
-                })?;
+    }
+    unmount(content, &m.paths);
+    // (its paths go aside first, and are deleted once nothing else can fail: a file of
+    // another mod that cannot move back, a locked one, puts everything back as it was
+    // rather than leaving that mod's files half moved with this one's gone, #2247 review)
+    let trash = replaced::trash_dir(content, &m.id);
+    let mut j = replaced::Journal::default();
+    let gone = (|| -> anyhow::Result<()> {
+        for p in &going {
+            // (a switched-off mod's folder is the one under Mods/disabled: a folder of the
+            // same name in the content folder then is another mod's, installed while it
+            // was off)
+            if !(!m.enabled && here(&off.join(p))) {
+                j.shift(&content.join(p), &trash.join("on").join(p))?;
             }
+            j.shift(&off.join(p), &trash.join("off").join(p))?;
         }
+        if let Some(held) = &held {
+            replaced::after(held, &mut j)?;
+        }
+        replaced::forget(content, &m, &trash, &mut j)
+    })();
+    if let Err(e) = gone {
+        j.undo();
+        if let Some(held) = held {
+            replaced::undo(held);
+        }
+        let _ = std::fs::remove_dir_all(&trash);
+        return Err(anyhow::anyhow!(trf(
+            "deleting {path}: {e}",
+            &[("path", &m.name), ("e", &format!("{e:#}"))]
+        )));
     }
+    let _ = std::fs::remove_dir_all(&trash);
     let _ = std::fs::remove_dir_all(&off);
-    if let Some(held) = held {
-        // (nothing to undo: the mod's folders are deleted already)
-        replaced::after(&held, &mut replaced::Journal::default())?;
-    }
-    replaced::forget(content, &m)?;
+    replaced::forgotten(content, &m);
     // (an inbox install's leftovers: gone with it, so it is not taken for a new install)
     let installed = content.join("Mods").join("installed").join(&m.name);
     let _ = std::fs::remove_dir_all(&installed);

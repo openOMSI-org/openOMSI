@@ -97,6 +97,14 @@ fn shift(from: &Path, to: &Path) -> anyhow::Result<()> {
     if from.symlink_metadata().is_err() {
         return Ok(());
     }
+    #[cfg(test)]
+    if REFUSE.with(|r| r.borrow().as_ref() == Some(&(from.to_path_buf(), to.to_path_buf()))) {
+        anyhow::bail!(
+            "moving {} to {}: refused by the test",
+            from.display(),
+            to.display()
+        );
+    }
     if let Some(d) = to.parent() {
         std::fs::create_dir_all(d)?;
     }
@@ -107,6 +115,22 @@ fn shift(from: &Path, to: &Path) -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!("moving {} to {}: {e}", from.display(), to.display()))
 }
 
+#[cfg(test)]
+thread_local! {
+    /// The one move (from, to) a test makes fail, as a locked file would.
+    pub(crate) static REFUSE: std::cell::RefCell<Option<(PathBuf, PathBuf)>> =
+        const { std::cell::RefCell::new(None) };
+}
+
+/// Where the paths of a mod being deleted wait until nothing else can fail, in `Mods/replaced`
+/// (which the game never mounts).
+pub(super) fn trash_dir(content: &Path, id: &str) -> PathBuf {
+    content
+        .join("Mods")
+        .join(REPLACED)
+        .join(format!(".deleting-{id}"))
+}
+
 /// The moves of a switch of a mod, in order, so that a failure half-way can undo them:
 /// a mod is either on or off, never half (#2247 review).
 #[derive(Default)]
@@ -114,7 +138,7 @@ pub(super) struct Journal(Vec<(PathBuf, PathBuf)>);
 
 impl Journal {
     /// `shift`, noted when something moved.
-    fn shift(&mut self, from: &Path, to: &Path) -> anyhow::Result<()> {
+    pub(super) fn shift(&mut self, from: &Path, to: &Path) -> anyhow::Result<()> {
         let moves = from.symlink_metadata().is_ok();
         shift(from, to)?;
         if moves {
@@ -136,6 +160,8 @@ impl Journal {
     /// Every move noted goes back, the last first.
     pub(super) fn undo(self) {
         for (from, to) in self.0.into_iter().rev() {
+            // (a folder a later move made on the way to its files, empty again)
+            let _ = std::fs::remove_dir(&from);
             if let Err(e) = shift(&to, &from) {
                 crate::log_to_file(&format!("mods: a switch could not be undone: {e:#}"));
             }
@@ -215,20 +241,25 @@ pub(super) fn switch(content: &Path, m: &Mod, on: bool, j: &mut Journal) -> anyh
     Ok(())
 }
 
-/// The mod `m` deleted: switched on, the originals take the places of its versions; its
-/// folder of originals goes.
-pub(super) fn forget(content: &Path, m: &Mod) -> anyhow::Result<()> {
+/// The mod `m` being deleted: switched on, the originals take the places of its versions,
+/// which go to `trash`. Its folder of originals goes once the delete cannot fail any more
+/// (`forgotten`).
+pub(super) fn forget(content: &Path, m: &Mod, trash: &Path, j: &mut Journal) -> anyhow::Result<()> {
     if m.enabled {
         for rel in &m.replaced {
             let here = content.join(rel);
             if here.is_file() {
-                std::fs::remove_file(&here)?;
+                j.shift(&here, &trash.join("versions").join(rel))?;
             }
-            shift(&replaced_dir(content, &m.id).join(rel), &here)?;
+            j.shift(&replaced_dir(content, &m.id).join(rel), &here)?;
         }
     }
-    let _ = std::fs::remove_dir_all(replaced_dir(content, &m.id));
     Ok(())
+}
+
+/// The mod `m` deleted for good: its folder of originals goes.
+pub(super) fn forgotten(content: &Path, m: &Mod) {
+    let _ = std::fs::remove_dir_all(replaced_dir(content, &m.id));
 }
 
 /// The files of the paths `moving` (the mod `k`'s, about to leave the content folder or to
