@@ -3500,3 +3500,8 @@
 "Frosted windows": "Мұздалған терезелер"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Аязды ауа райында автобус терезелерінде жаңбыр тамшылары болатын жерде ақ қабыршақ пайда болады; жылы салон және жылытқыш оны қайтадан кетіреді"
 "Flash high beams": "Flash high beams"
+"Every date (the map)": "Әр күн (карта)"
+"Scenario {name}": "{name} сценарийі"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Көліктер мен депо өзгерістері тек {name} сценарийі жүріп тұрғанда күшінде; желі ережелері әр күнге қолданылады. Көрсетілген тізімдер {date} күнгі."
+"The scenario has the lists of the map again.": "Сценарийде қайтадан картаның тізімдері."
+"The scenario {name} does not run on this date": "{name} сценарийі бұл күні жүрмейді"

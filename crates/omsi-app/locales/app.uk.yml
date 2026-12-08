@@ -3608,3 +3608,8 @@
 "Frosted windows": "Замерзлі вікна"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "У морозну погоду на шибках автобуса з'являється біла плівка там, де були б краплі дощу; теплий салон і розморожувач знову її прибирають"
 "Flash high beams": "Flash high beams"
+"Every date (the map)": "Кожна дата (мапа)"
+"Scenario {name}": "Сценарій {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Зміни машин і депо діють, лише поки триває сценарій {name}; правила ліній діють у будь-яку дату. Показано списки на {date}."
+"The scenario has the lists of the map again.": "Сценарій знову має списки мапи."
+"The scenario {name} does not run on this date": "Сценарій {name} не діє цієї дати"
