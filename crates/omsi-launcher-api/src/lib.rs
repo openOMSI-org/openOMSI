@@ -166,7 +166,10 @@ fn folders_save(settings: String, content: String) -> Answer {
         settings: pick(&settings),
         content: pick(&content),
     };
-    for d in [&f.settings, &f.content].into_iter().flatten() {
+    // (a relative path is the program folder's, as the next start reads the file: the folder
+    // checked and made here is the one that will be used; the file keeps it relative)
+    for p in [&f.settings, &f.content].into_iter().flatten() {
+        let d = &omsi_cfg::folders::resolve(p).map_err(err)?;
         std::fs::create_dir_all(d).map_err(err)?;
         if !omsi_cfg::is_writable(d) {
             return Err(core::i18n::trf(

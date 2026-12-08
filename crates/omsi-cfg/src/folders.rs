@@ -40,7 +40,7 @@ impl Folders {
             if value.is_empty() {
                 continue;
             }
-            let path = base.join(value);
+            let path = resolve_in(Path::new(value), base);
             match key.trim().to_ascii_lowercase().as_str() {
                 "settings" => f.settings = Some(path),
                 "content" => f.content = Some(path),
@@ -62,6 +62,19 @@ impl Folders {
         }
         out
     }
+}
+
+/// A folder as the file names it: a relative one is the program folder's, as [`Folders::parse`]
+/// reads it at the next start (not the current working directory's).
+pub fn resolve(p: &Path) -> std::io::Result<PathBuf> {
+    Ok(resolve_in(
+        p,
+        &program_dir().ok_or_else(|| std::io::Error::other("no program folder"))?,
+    ))
+}
+
+fn resolve_in(p: &Path, program: &Path) -> PathBuf {
+    program.join(p)
 }
 
 /// The folder the program is in (beside the bundle when it sits inside a macOS .app).
@@ -157,6 +170,20 @@ mod tests {
         );
         assert_eq!(f.settings, Some(base.join("settings")));
         assert_eq!(f.content, Some(PathBuf::from("/data/content")));
+    }
+
+    #[test]
+    fn a_saved_folder_is_checked_where_the_next_start_reads_it() {
+        let base = Path::new("/games/openOMSI");
+        let typed = Path::new("settings");
+        let read = Folders::parse("settings = settings\n", base)
+            .settings
+            .unwrap();
+        assert_eq!(resolve_in(typed, base), read);
+        assert_eq!(
+            resolve_in(Path::new("/data/s"), base),
+            PathBuf::from("/data/s")
+        );
     }
 
     #[test]
