@@ -57,7 +57,10 @@ The list is kept in `crates/omsi-cfg/src/flags.rs`. A test there fails when the 
 | `OMSI_BACKEND` | `vulkan`, `dx12`, `metal`, `gl`, `angle` (Windows: also `dx11`, `d3d11`); default: the setting | The graphics API tried first. The launcher and Android set it at runtime. |
 | `OMSI_PRESENT_MODE` | `fifo`, `fifo_relaxed`, `mailbox`, `immediate` or `auto`; default `auto` | How frames reach the screen. `fifo` is vsync. A mode the screen does not support falls back to `auto`. |
 | `OMSI_FSR1` | `1`, `true` or `on`; unset: off | Experimental FSR 1 spatial upscaling (EASU + RCAS) for scaled window views. Needs a restart. |
+| `OMSI_FFB_BRAIN` | `1`, `true` or `on`; unset, `0`, `off` or `false`: off | Windows, experimental: hand the force feedback to an external brain program - every frame the game writes its FFB state to a file and sends the force the brain writes back to the wheel, falling back to its own force when the file of the brain is stale. |
+| `OMSI_FFB_FORCE` | path; default `openomsi-ffb.force` in the temp dir | Windows, with `OMSI_FFB_BRAIN`: the file the brain writes the force to send into. Stale, torn or absent files fall back to the force of the game. |
 | `OMSI_FFB_HZ` | number; default `0` (off) | Windows: send the steering constant force from a thread of its own at this many Hz (interpolated between frame samples) instead of once per frame. Experimental. |
+| `OMSI_FFB_STATE` | path; default `openomsi-ffb.state` in the temp dir | Windows, with `OMSI_FFB_BRAIN`: the file the game writes its FFB state into, every frame. |
 | `OMSI_OPENXR` | flag | Start in OpenXR (VR) mode. |
 | `OMSI_OPENXR_SCALE` | number; default: the setting | VR: render scale of the eyes. |
 | `OMSI_OPENXR_MIRROR_RATE` | number; default: the setting | VR: how often the mirrors are redrawn. Negative: every mirror every frame. |
