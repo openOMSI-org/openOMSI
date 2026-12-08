@@ -953,3 +953,89 @@ fn deleting_the_replaced_mod_keeps_the_replacing_version() {
     assert!(!a.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// Install the zips `(name, files)` one after the other into a new content folder.
+fn install_all(dir: &Path, content: &Path, mods: &[(&str, &[(&str, usize)])]) {
+    for (name, files) in mods {
+        let zip = dir.join(format!("{name}.zip"));
+        write_zip(&zip, files);
+        let p = run_blocking(
+            content.to_path_buf(),
+            None,
+            zip,
+            InstallMode::Extract,
+            None,
+            false,
+        );
+        assert_eq!(p.state, "done", "{p:?}");
+    }
+}
+
+fn mod_id(content: &Path, name: &str) -> String {
+    crate::mods::list(content)
+        .into_iter()
+        .find(|m| m.name == name)
+        .unwrap_or_else(|| panic!("{name} is not listed"))
+        .id
+}
+
+/// A mod made only of files that replace another mod's is still noted and listed: switched
+/// off or deleted, it gives the originals back (#2247 review).
+#[test]
+fn a_mod_that_only_replaces_files_is_noted_and_gives_them_back() {
+    use crate::mods;
+    let dir = tmp("replaced-only");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            ("Base", &[("Base/Fonts/a.oft", 10)]),
+            ("Over", &[("Over/Fonts/a.oft", 20)]),
+        ],
+    );
+    let a = content.join("Fonts/a.oft");
+    let size = || std::fs::metadata(&a).map(|m| m.len()).ok();
+    let over = mod_id(&content, "Over");
+    assert_eq!(size(), Some(20));
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(size(), Some(10), "the original is back");
+    mods::set_enabled(&content, &over, true).unwrap();
+    assert_eq!(size(), Some(20));
+    mods::remove(&content, &over).unwrap();
+    assert_eq!(size(), Some(10), "deleted: the original is back");
+    let installing = content.join("Mods").join(mods::replaced::REPLACED);
+    let left: Vec<_> = std::fs::read_dir(&installing)
+        .map(|d| d.flatten().map(|e| e.file_name()).collect())
+        .unwrap_or_default();
+    assert!(left.is_empty(), "nothing left aside: {left:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A replacing mod installed again while it is switched off keeps the original it put aside
+/// again, and gives it back when it is deleted (#2247 review).
+#[test]
+fn a_replacing_mod_installed_again_while_off_keeps_the_original() {
+    use crate::mods;
+    let dir = tmp("replaced-reinstall");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let over: &[(&str, usize)] = &[("Over/Fonts/a.oft", 20), ("Over/Fonts/c.oft", 20)];
+    install_all(
+        &dir,
+        &content,
+        &[("Base", &[("Base/Fonts/a.oft", 10)]), ("Over", over)],
+    );
+    let a = content.join("Fonts/a.oft");
+    let size = || std::fs::metadata(&a).map(|m| m.len()).ok();
+    mods::set_enabled(&content, &mod_id(&content, "Over"), false).unwrap();
+    assert_eq!(size(), Some(10));
+    install_all(&dir, &content, &[("Over", over)]);
+    assert_eq!(size(), Some(20));
+    // (deleted rather than switched off: a mod installed again while off still has its old
+    // folders in Mods/disabled, in the way of switching it off - not a replaced file's matter)
+    mods::remove(&content, &mod_id(&content, "Over")).unwrap();
+    assert_eq!(size(), Some(10), "the original survived the second install");
+    let _ = std::fs::remove_dir_all(&dir);
+}

@@ -104,8 +104,8 @@ fn prune(file: &Path, stop: &Path) {
     }
 }
 
-/// After the install of `name` noted it: the files it replaced, put aside in `backup`, wait
-/// in its own folder from now on. A file it replaced in its own paths, or one it had replaced
+/// After the install of `name`: the files it replaced, put aside in `backup`, wait in its own
+/// folder from now on. A file it replaced in its own paths, or one whose original it keeps
 /// already (installed again), was its own and is not kept.
 pub(crate) fn keep(content: &Path, name: &str, backup: &Path) {
     let found = files(backup);
@@ -114,24 +114,22 @@ pub(crate) fn keep(content: &Path, name: &str, backup: &Path) {
         return;
     }
     let mut r = load(content);
-    let Some(k) = r.mods.iter().position(|m| eq(&m.name, name)) else {
-        crate::log_to_file(&format!(
-            "mods: {name} has no note; the {} file(s) it replaced are in {}",
-            found.len(),
-            backup.display()
-        ));
-        return;
-    };
+    // (an install that only replaced files made no folder, so `record` noted nothing)
+    let k = super::note_of(&mut r, name);
     let id = r.mods[k].id.clone();
     for rel in found {
         let m = &r.mods[k];
         let own = m.paths.iter().any(|p| under(&rel, p));
         let had = m.replaced.iter().any(|x| eq(x, &rel));
         let to = replaced_dir(content, &id).join(&rel);
-        if own || had || shift(&backup.join(&rel), &to).is_err() {
+        // (noted but not kept: it was given back when the mod was switched off, and this
+        // install put it aside again)
+        if own || (had && to.exists()) || shift(&backup.join(&rel), &to).is_err() {
             continue;
         }
-        r.mods[k].replaced.push(rel);
+        if !had {
+            r.mods[k].replaced.push(rel);
+        }
     }
     let _ = std::fs::remove_dir_all(backup);
     if let Err(e) = save(content, &r) {

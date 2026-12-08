@@ -131,6 +131,35 @@ fn kind_of(paths: &[String]) -> Kind {
     }
 }
 
+/// The note of the install `name`, switched on and dated now; a new one when there is none.
+fn note_of(r: &mut Registry, name: &str) -> usize {
+    let k = match r
+        .mods
+        .iter()
+        .position(|m| m.name.eq_ignore_ascii_case(name))
+    {
+        Some(k) => k,
+        None => {
+            let id = new_id(r, name);
+            r.mods.push(Mod {
+                id,
+                name: name.to_string(),
+                paths: Vec::new(),
+                enabled: true,
+                installed: 0,
+                bytes: 0,
+                kind: Kind::Other,
+                noted: true,
+                replaced: Vec::new(),
+            });
+            r.mods.len() - 1
+        }
+    };
+    r.mods[k].enabled = true;
+    r.mods[k].installed = install::now_secs();
+    k
+}
+
 /// Note an install: `name` put `paths` (the folders it made, or its archive) into the content
 /// folder. An earlier note of the same name gains them (installed again).
 pub fn record(content: &Path, name: &str, paths: &[String]) {
@@ -138,33 +167,11 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
         return;
     }
     let mut r = load(content);
-    match r
-        .mods
-        .iter_mut()
-        .find(|m| m.name.eq_ignore_ascii_case(name))
-    {
-        Some(m) => {
-            for p in paths {
-                if !m.paths.iter().any(|x| x.eq_ignore_ascii_case(p)) {
-                    m.paths.push(p.clone());
-                }
-            }
-            m.enabled = true;
-            m.installed = install::now_secs();
-        }
-        None => {
-            let id = new_id(&r, name);
-            r.mods.push(Mod {
-                id,
-                name: name.to_string(),
-                paths: paths.to_vec(),
-                enabled: true,
-                installed: install::now_secs(),
-                bytes: 0,
-                kind: Kind::Other,
-                noted: true,
-                replaced: Vec::new(),
-            });
+    let k = note_of(&mut r, name);
+    let m = &mut r.mods[k];
+    for p in paths {
+        if !m.paths.iter().any(|x| x.eq_ignore_ascii_case(p)) {
+            m.paths.push(p.clone());
         }
     }
     if let Err(e) = save(content, &r) {
@@ -241,9 +248,11 @@ pub fn list(content: &Path) -> Vec<Mod> {
     import_records(content, &mut r);
     // (a note whose folders are gone everywhere - deleted by hand - goes too)
     let before = r.mods.len();
+    // (a mod that only replaced files of others has no folder: its versions of them count)
     r.mods.retain(|m| {
         m.paths
             .iter()
+            .chain(&m.replaced)
             .any(|p| content.join(p).exists() || disabled_dir(content, &m.id).join(p).exists())
     });
     if r.mods.len() != before {
