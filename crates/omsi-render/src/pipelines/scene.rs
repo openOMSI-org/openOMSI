@@ -38,10 +38,14 @@ fn compact_gl_constants(constants: &mut Vec<(&str, f64)>) {
     });
 }
 
-/// Keep the same lighting terms, but avoid selected per-pixel early-outs on wide-wave GPUs.
-/// The optimized source remains available for controlled A/B runs.
-fn conservative_scene_branches(mut source: String) -> String {
-    for (from, to) in [
+/// The enhanced lamp and sky terms without their per-pixel early-outs, for A/B runs
+/// (`OMSI_SCENE_BRANCH_MODE=conservative`). The image is the same: what an early-out skipped
+/// now adds zero. It does more work wherever a branch was taken (a light grid cell without
+/// lamps, a lamp lighting nothing, night, thin foliage), so it is never chosen by itself.
+/// Returns the source and how many of its patterns were found.
+fn conservative_scene_branches(mut source: String) -> (String, usize) {
+    let mut applied = 0;
+    let patterns = [
         (
             r#"    if (grid[base] == 0xffffffffu) {
         return sum;
@@ -83,15 +87,17 @@ fn conservative_scene_branches(mut source: String) -> String {
     }"#,
             r#"    var env = select(vec3<f32>(0.0), textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w, !thin);"#,
         ),
-    ] {
+    ];
+    for (from, to) in patterns {
         if source.contains(from) {
             source = source.replace(from, to);
-        } else {
-            log::debug!("renderer: conservative shader pattern unavailable");
+            applied += 1;
         }
     }
-    source
+    (source, applied)
 }
+
+const CONSERVATIVE_PATTERNS: usize = 6;
 
 impl SceneBase {
     /// `omit_enhanced`: the camera group without the enhanced path's textures (see
@@ -118,19 +124,24 @@ impl SceneBase {
         } else {
             scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
         };
-        let info = device.adapter_info();
-        let conservative = match omsi_cfg::flags::OMSI_SCENE_BRANCH_MODE.var() {
-            Some("conservative") => true,
-            Some("optimized") => false,
-            _ => {
-                info.vendor == 0x1002
-                    && info.subgroup_min_size == 32
-                    && matches!(info.backend, wgpu::Backend::Vulkan | wgpu::Backend::Dx12)
+        // No architecture picks the conservative form by itself: it has not been measured
+        // faster anywhere, and it does more work in the common case.
+        let conservative = matches!(
+            omsi_cfg::flags::OMSI_SCENE_BRANCH_MODE.var(),
+            Some("conservative")
+        ) && !crate::gl_backend();
+        let source = if conservative {
+            let (source, applied) = conservative_scene_branches(source);
+            if applied == CONSERVATIVE_PATTERNS {
+                log::info!(
+                    "renderer: conservative enhanced scene branches (OMSI_SCENE_BRANCH_MODE)"
+                );
+            } else {
+                log::warn!(
+                    "renderer: conservative enhanced scene branches: {applied} of {CONSERVATIVE_PATTERNS} found, the A/B comparison is not clean"
+                );
             }
-        };
-        let source = if conservative && !crate::gl_backend() {
-            log::info!("renderer: conservative enhanced scene branches");
-            conservative_scene_branches(source)
+            source
         } else {
             source
         };

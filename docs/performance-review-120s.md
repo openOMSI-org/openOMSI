@@ -17,4 +17,14 @@ Repeat with DX12 (Windows), each graphics mode, and 2560x1440 on RX 7900 XT if r
 Use `--runs 1` for a first pass. For GPU pass diagnostics, run a separate renderer matrix with `--gpu-timers`; it enables explicit timers on both builds and omits the automatic-timer isolation case.
 For texture pressure, choose an appropriate texture budget and optionally `--video-mb`. The default scripted drive is the repository's existing simple bench-window route, which may hit scenery; it is a smoke test, not a complete long-drive streaming test. For meaningful streaming coverage, provide a repeatable route via `--input`, suitable map/entry, or supplement with a longer real drive. The same script, content, and budget must be used in both builds.
 
-Results: per-run profile JSON, full log (including available memory diagnostics), environment/argument metadata, and Markdown table. The runner rejects backend fallback, mismatched profile settings, and incomplete runs. It does not invent VRAM statistics not present in the game logs. Inspect logs for memory pressure and take matching screenshots separately. Close background programs and keep FSR, mirrors, shadows and all other settings identical. Do not use hosted software-rendering CI as evidence of physical GPU performance.
+Results, per run: the profile JSON, the full log, the arguments and environment, and in `report.md` and `results.json`:
+
+- the GPU and backend (the adapter as the game names it), OS, graphics mode, window and scene size, MSAA, SSAO, shadows, mirrors and reflections, and each case's version and build (the commit tested);
+- frames, average FPS, frame time p50, p95 and p99, and the worst frame, over the 120 measured seconds;
+- memory from the game's last status line, written once a minute (so after about two minutes): textures and meshes as the game counts them, and the process RAM where the platform reports it. This is not the driver's total VRAM;
+- VRAM failures: lines of the log with "Out of Memory", "ran out of memory" or "device lost". For the texture suite a run under real pressure shows them for main; compare them with the candidate's;
+- a summary of each case's mean over the runs, with FPS and p99 against main.
+
+Draw calls and triangles are not recorded: profile schema 1 has no field for them, and the tool reports them as n/a rather than estimating them.
+
+The runner rejects backend fallback, mismatched profile settings and incomplete runs. Close background programs and keep FSR, mirrors, shadows and all other settings identical. Take matching screenshots separately. Hosted CI renders in software: do not use it as evidence of physical GPU performance.
