@@ -1485,6 +1485,10 @@ impl DirectInput {
         if !self.focused {
             return true;
         }
+        // FFB v4: while the external brain's force file is fresh, its value is
+        // the force the wheel feels; stale, torn or absent, this one goes out
+        // unchanged, bit for bit - killing the brain returns the v3 feel live.
+        let f = crate::controllers::ffb_shm::brain_force(f);
         if ffb_hz::enabled() {
             ffb_hz::push_sample(name, f);
             return true;
