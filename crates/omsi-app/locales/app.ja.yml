@@ -3555,3 +3555,7 @@
 "Frosted windows": "凍りついた窓"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "凍える天候では、雨粒がつくはずのバスの窓に白い膜ができます。暖かい車内とデフロスターで再び消えます"
 "Flash high beams": "Flash high beams"
+"Shadow distance": "影の距離"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "車、木、小さな物が影を落とす距離：標準 140 m、遠い・最も遠い は最大 700 m（遠くは粗く、少し重くなります）"
+"Far": "遠い"
+"Farthest": "最も遠い"
