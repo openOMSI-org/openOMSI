@@ -71,6 +71,7 @@ impl App {
             );
             if r.phone_steers {
                 a.steering = Some(d.steering);
+                a.physical_wheel = None;
             }
             a.stick = false;
             a.throttle = Some(a.throttle.unwrap_or(0.0).max(d.throttle));

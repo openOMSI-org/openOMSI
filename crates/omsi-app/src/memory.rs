@@ -1,8 +1,8 @@
 //! What the machine has and gives back: physical memory, the texture budget, and returning freed memory to the system.
 
 use super::*;
-pub(crate) use omsi_platform::memory::physical_memory;
 pub use omsi_platform::memory::release_free_memory;
+pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
 
 /// The textures' own budget in bytes: `OMSI_TEXTURE_MEMORY` (MB), else an eighth of the
 /// machine's memory (2 GB on a 16 GB Mac - Ahlheim's main station needs about 1.5). The
@@ -126,7 +126,8 @@ pub(crate) fn out_of_memory_cut(
     Some(if budget == 0 {
         600_000_000
     } else {
-        (budget * 3 / 5).max(300_000_000)
+        let reduced = budget / 5 * 3 + budget % 5 * 3 / 5;
+        reduced.max(300_000_000).min(budget)
     })
 }
 
@@ -137,14 +138,13 @@ pub(crate) fn react_to_out_of_memory(
     renderer: &omsi_render::Renderer,
     cut_at: &mut Option<std::time::Instant>,
 ) -> bool {
-    if !renderer.take_out_of_memory() {
+    let now = std::time::Instant::now();
+    if cut_at.is_some_and(|t| now.saturating_duration_since(t) < OUT_OF_MEMORY_SETTLE)
+        || !renderer.take_out_of_memory()
+    {
         return false;
     }
-    let Some(less) = out_of_memory_cut(
-        world.texture_budget_bytes(),
-        cut_at,
-        std::time::Instant::now(),
-    ) else {
+    let Some(less) = out_of_memory_cut(world.texture_budget_bytes(), cut_at, now) else {
         return false;
     };
     world.set_texture_budget(less);
@@ -205,6 +205,16 @@ mod tests {
             Some(889_200_000)
         );
         assert_eq!(cut_at, Some(t0));
+        let mut low = None;
+        assert_eq!(
+            super::out_of_memory_cut(250_000_000, &mut low, t0),
+            Some(250_000_000)
+        );
+        let mut huge = None;
+        assert_eq!(
+            super::out_of_memory_cut(u64::MAX, &mut huge, t0),
+            Some(u64::MAX / 5 * 3)
+        );
         let soon = t0 + Duration::from_millis(1500);
         assert_eq!(
             super::out_of_memory_cut(889_200_000, &mut cut_at, soon),
