@@ -3452,6 +3452,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Плагдин қосыла алатын хост атауы немесе wss:// мекенжайы (бос: орнатылмаған). Плагдиндер қалтасындағы websocket-hosts.txtпен біріктіріледі."
 "WebSocket host allow-list updated": "WebSocket хосттарының рұқсат тізімі жаңартылды"
 "Not set": "Орнатылмаған"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Tyre dust": "Дөңгелек шаңы"
 "Fullscreen resolution": "Толық экран ажыратымдылығы"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3D көріністі осы өлшемде салып, дисплей ажыратымдылығын өзгертпей экранға масштабтайды; дереу қолданылады"

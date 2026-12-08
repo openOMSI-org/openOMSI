@@ -126,6 +126,14 @@ impl VehicleInstance {
 
     /// Animations and per-mesh material properties after the scripts ran.
     pub(super) fn update_visuals(&mut self, dt: f32) {
+        self.update_visuals_with_physical_wheel(dt, None);
+    }
+
+    pub(super) fn update_visuals_with_physical_wheel(
+        &mut self,
+        dt: f32,
+        wheel: Option<(u64, f32)>,
+    ) {
         // coupled vehicles come first, because they write the joint's angles this vehicle's
         // plates and bellows turn with (a frame late, the joint lagged behind the rear section)
         if !std::mem::take(&mut self.trailers_stepped) {
@@ -140,8 +148,9 @@ impl VehicleInstance {
                 std::mem::replace(&mut self.state.vars[id as usize], v),
             )
         });
+        let wheel = self.cab_wheel.step(wheel, self.physics.max_steer_deg, dt);
         for (i, a) in self.animators.iter_mut().enumerate() {
-            self.mesh_transforms[i] = a.update(dt, &self.state.vars);
+            self.mesh_transforms[i] = a.update_with_physical_wheel(dt, &self.state.vars, wheel);
         }
         if let Some((id, v)) = raw {
             self.state.vars[id] = v;

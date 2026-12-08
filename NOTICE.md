@@ -21,7 +21,7 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | AMD FSR 1 WGSL ports | [wgpu MIT notice](crates/omsi-render/src/fsr1-LICENSE.txt) |
 | AMD FidelityFX integration | [Source notices](crates/omsi-render/src/temporal/fidelityfx.rs), [frame generation](crates/omsi-render/src/temporal/framegen.rs), [SDK decision record](docs/UPSCALER_THIRD_PARTY_LICENSING.md) |
 | NVIDIA Streamline integration | [Source notice](crates/omsi-render/src/temporal/streamline.rs), [frame generation](crates/omsi-render/src/temporal/dlssg.rs), [runtime scope](docs/NVIDIA_DLL_LICENSE_SCOPE.md) |
-| Inter fonts | [Game](assets/fonts/Inter-LICENSE.txt), [Apple](apple/Resources/Fonts/Inter-LICENSE.txt), [launcher](launcher/ui/fonts/Inter-LICENSE.txt), [website](site/static/fonts/Inter-LICENSE.txt) |
+| Inter fonts | [Game](assets/fonts/Inter-LICENSE.txt), [Apple](apple/Resources/Fonts/Inter-LICENSE.txt), [launcher](launcher/ui/fonts/Inter-LICENSE.txt), [website](https://github.com/openOMSI-org/openOMSI-Website/blob/main/static/fonts/Inter-LICENSE.txt) |
 | Google Material Symbols | [Apache-2.0 notice](assets/icons/material/LICENSE.txt) |
 | Patched GLib | [License](launcher/patches/glib/LICENSE), [copyright](launcher/patches/glib/COPYRIGHT), [patch provenance](launcher/patches/README.md) |
 | HTM | [Apache-2.0 license](launcher/ui/vendor/htm-LICENSE.txt) |

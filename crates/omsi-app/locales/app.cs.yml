@@ -3469,6 +3469,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Název hostitele nebo adresa wss://, ke které se může plugin připojit (prázdné = nenastaveno). Sloučí se s websocket-hosts.txt ve složce pluginů."
 "WebSocket host allow-list updated": "Seznam povolených hostitelů WebSocket aktualizován"
 "Not set": "Nenastaveno"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Tyre dust": "Prach z pneumatik"
 "Fullscreen resolution": "Rozlišení celé obrazovky"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Vykresluje 3D pohled v této velikosti a zvětšuje jej na obrazovku bez změny rozlišení displeje; projeví se okamžitě"

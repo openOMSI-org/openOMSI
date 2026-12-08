@@ -9288,6 +9288,8 @@ _version: 2
   en: "WebSocket host allow-list updated"
 "Not set":
   en: "Not set"
+"Keep vehicle controls while walking":
+  en: "Keep vehicle controls while walking"
 "Tyre dust":
   en: "Tyre dust"
 "Fullscreen resolution":

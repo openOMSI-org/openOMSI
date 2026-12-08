@@ -436,7 +436,8 @@ impl AudioEngine {
                 d.name = now;
                 d.playing = true;
             }
-            // (no device right now: tried again when the watcher sees one)
+            // (no device right now: the device thread tries again, less and less often, and
+            // when the system's default output changes)
             None => {
                 d.name.clear();
                 d.playing = false;

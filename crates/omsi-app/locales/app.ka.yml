@@ -4613,6 +4613,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "ჰოსტის სახელი ან wss:// მისამართი, რომელთანაც პლაგინს შეუძლია დაკავშირება (ცარიელი: არ არის დაყენებული). ერწყმის პლაგინების საქაღალდეში არსებულ websocket-hosts.txt-ს."
 "WebSocket host allow-list updated": "WebSocket ჰოსტების დაშვებულების სია განახლდა"
 "Not set": "არ არის დაყენებული"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Tyre dust": "საბურავის მტვერი"
 "Fullscreen resolution": "სრული ეკრანის გარჩევადობა"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3D ხედს ამ ზომით ხატავს და ეკრანზე ასკალებს დისპლეის გარჩევადობის შეცვლის გარეშე; გამოიყენება დაუყოვნებლივ"

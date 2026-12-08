@@ -841,7 +841,7 @@ mod flash_action_tests {
         app.player
             .as_mut()
             .unwrap()
-            .tick(1.0 / 60.0, None, true, false, 0.0);
+            .tick(1.0 / 60.0, None, true, false, 0.0, true);
         assert_eq!(app.player.as_ref().unwrap().vehicle.var("beam"), Some(0.0));
     }
 }
