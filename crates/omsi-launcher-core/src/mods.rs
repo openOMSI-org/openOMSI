@@ -237,7 +237,7 @@ fn size_of(p: &Path) -> u64 {
     }
 }
 
-fn disabled_dir(content: &Path, id: &str) -> PathBuf {
+pub(crate) fn disabled_dir(content: &Path, id: &str) -> PathBuf {
     content.join("Mods").join(DISABLED).join(id)
 }
 
@@ -566,8 +566,18 @@ fn set_enabled_in(content: &Path, id: &str, on: bool, roots: &[PathBuf]) -> anyh
         }
         moved.push((from, to));
     }
-    replaced::after(held)?;
-    replaced::switch(content, &m, on)?;
+    // (the replaced files follow; if one cannot, all of it goes back as it was)
+    let mut j = replaced::Journal::default();
+    if let Err(e) =
+        replaced::after(&held, &mut j).and_then(|()| replaced::switch(content, &m, on, &mut j))
+    {
+        j.undo();
+        for (a, b) in moved.into_iter().rev() {
+            let _ = std::fs::rename(&b, &a);
+        }
+        replaced::undo(held);
+        return Err(e);
+    }
     if on {
         for p in m.paths.iter().filter(|p| {
             p.to_ascii_lowercase()
@@ -754,7 +764,8 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     }
     let _ = std::fs::remove_dir_all(&off);
     if let Some(held) = held {
-        replaced::after(held)?;
+        // (nothing to undo: the mod's folders are deleted already)
+        replaced::after(&held, &mut replaced::Journal::default())?;
     }
     replaced::forget(content, &m)?;
     // (an inbox install's leftovers: gone with it, so it is not taken for a new install)

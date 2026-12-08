@@ -1079,3 +1079,128 @@ fn a_replacing_mod_installed_again_while_on_keeps_the_original() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The folders of `Mods/replaced` an install left: none once it ended.
+fn installs_aside(content: &Path) -> Vec<std::ffi::OsString> {
+    std::fs::read_dir(content.join("Mods").join(crate::mods::replaced::REPLACED))
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name())
+                .filter(|n| n.to_string_lossy().starts_with(".install-"))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// An install that fails after it replaced a file gives the original back, rather than
+/// leaving it in a folder nothing reads (#2247 review).
+#[test]
+fn a_failed_install_gives_back_the_files_it_replaced() {
+    let dir = tmp("replaced-failed");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[(
+            "Base",
+            &[("Base/Fonts/a.oft", 10), ("Base/Texture/b/x.dds", 10)],
+        )],
+    );
+    // (Fonts comes first; then a file where Base has the folder Texture/b stops it)
+    let zip = dir.join("Over.zip");
+    write_zip(&zip, &[("Over/Fonts/a.oft", 20), ("Over/Texture/b", 20)]);
+    let p = run_blocking(
+        content.clone(),
+        None,
+        zip,
+        InstallMode::Extract,
+        None,
+        false,
+    );
+    assert_eq!(p.state, "failed", "{p:?}");
+    let a = content.join("Fonts/a.oft");
+    assert_eq!(
+        std::fs::metadata(&a).unwrap().len(),
+        10,
+        "the original is back"
+    );
+    assert!(content.join("Texture/b/x.dds").exists());
+    assert!(installs_aside(&content).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The originals an install of a launcher that is gone left aside go back when the next
+/// launcher cleans up; one of a running install stays (#2247 review).
+#[test]
+fn originals_left_by_an_interrupted_install_go_back() {
+    let dir = tmp("replaced-stale");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let fonts = content.join("Fonts");
+    std::fs::create_dir_all(&fonts).unwrap();
+    std::fs::write(fonts.join("a.oft"), [0u8; 20]).unwrap();
+    std::fs::write(fonts.join("b.oft"), [0u8; 20]).unwrap();
+    let aside = content.join("Mods").join(crate::mods::replaced::REPLACED);
+    let gone = aside.join(".install-0-1");
+    std::fs::create_dir_all(gone.join("Fonts")).unwrap();
+    std::fs::write(gone.join("Fonts/a.oft"), [0u8; 10]).unwrap();
+    // (this launcher's, of an install that is not running: left as well)
+    let ours = aside.join(format!(".install-{}-999999", std::process::id()));
+    std::fs::create_dir_all(ours.join("fonts")).unwrap();
+    std::fs::write(ours.join("fonts/B.OFT"), [0u8; 10]).unwrap();
+    let out = cleanup_stale(&dir.join("data"), Some(&content));
+    assert_eq!(out.len(), 2, "{out:?}");
+    assert_eq!(std::fs::metadata(fonts.join("a.oft")).unwrap().len(), 10);
+    assert_eq!(std::fs::metadata(fonts.join("b.oft")).unwrap().len(), 10);
+    assert!(installs_aside(&content).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A replaced file that cannot follow its mod being switched off leaves the mod on, as it
+/// was, rather than half moved: the replaced files moved before it go back (#2247 review).
+#[test]
+fn a_switch_that_fails_on_a_replaced_file_leaves_the_mod_as_it_was() {
+    use crate::mods;
+    let dir = tmp("replaced-switch-fails");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            (
+                "Base",
+                &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+            ),
+            (
+                "Over",
+                &[
+                    ("Over/Fonts/a.oft", 20),
+                    ("Over/Fonts/b.oft", 20),
+                    ("Over/Fonts/c.oft", 20),
+                ],
+            ),
+        ],
+    );
+    let over = mod_id(&content, "Over");
+    let size = |rel: &str| std::fs::metadata(content.join(rel)).map(|m| m.len()).ok();
+    // (a folder where its version of the last replaced file would go: the first one has
+    // moved by then)
+    let m = mods::list(&content).into_iter().find(|m| m.id == over);
+    let last = m.unwrap().replaced.last().cloned().unwrap();
+    let block = mods::disabled_dir(&content, &over).join(&last);
+    std::fs::create_dir_all(block.join("x")).unwrap();
+    assert!(mods::set_enabled(&content, &over, false).is_err());
+    let m = mods::list(&content).into_iter().find(|m| m.id == over);
+    assert!(m.unwrap().enabled, "still on");
+    for rel in ["Fonts/a.oft", "Fonts/b.oft", "Fonts/c.oft"] {
+        assert_eq!(size(rel), Some(20), "{rel} is its version again");
+    }
+    std::fs::remove_dir_all(mods::disabled_dir(&content, &over)).unwrap();
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(size("Fonts/a.oft"), Some(10), "the originals were kept");
+    assert_eq!(size("Fonts/b.oft"), Some(10));
+    assert_eq!(size("Fonts/c.oft"), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}

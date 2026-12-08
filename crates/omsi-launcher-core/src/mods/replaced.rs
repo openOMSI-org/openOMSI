@@ -20,12 +20,39 @@ fn replaced_dir(content: &Path, id: &str) -> PathBuf {
     content.join("Mods").join(REPLACED).join(id)
 }
 
-/// Where the install `job` puts the files it replaces until it is noted.
+/// The start of the name of an install's folder of originals, `.install-<pid>-<job>`.
+pub(crate) const INSTALLING: &str = ".install-";
+
+/// Where the install `job` puts the files it replaces until it is noted. Named after the
+/// launcher process as well as the job: job numbers start again at each launch, and a new
+/// install must never take the originals another run left behind (#2247 review).
 pub(crate) fn install_dir(content: &Path, job: u64) -> PathBuf {
     content
         .join("Mods")
         .join(REPLACED)
-        .join(format!(".install-{job}"))
+        .join(format!("{INSTALLING}{}-{job}", std::process::id()))
+}
+
+/// The originals an install put aside in `backup` go back into their places, `place(rel)`,
+/// over the versions it put there: an install that failed, or one a launcher left
+/// unfinished. What cannot move stays in `backup`, to be tried again. Returns how many
+/// files went back.
+pub(crate) fn give_back(backup: &Path, place: impl Fn(&str) -> PathBuf) -> usize {
+    let mut back = 0;
+    let mut left = 0;
+    for rel in files(backup) {
+        match shift(&backup.join(&rel), &place(&rel)) {
+            Ok(()) => back += 1,
+            Err(e) => {
+                left += 1;
+                crate::log_to_file(&format!("mods: an original stays aside: {e:#}"));
+            }
+        }
+    }
+    if left == 0 {
+        let _ = std::fs::remove_dir_all(backup);
+    }
+    back
 }
 
 fn eq(a: &str, b: &str) -> bool {
@@ -80,14 +107,45 @@ fn shift(from: &Path, to: &Path) -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!("moving {} to {}: {e}", from.display(), to.display()))
 }
 
+/// The moves of a switch of a mod, in order, so that a failure half-way can undo them:
+/// a mod is either on or off, never half (#2247 review).
+#[derive(Default)]
+pub(super) struct Journal(Vec<(PathBuf, PathBuf)>);
+
+impl Journal {
+    /// `shift`, noted when something moved.
+    fn shift(&mut self, from: &Path, to: &Path) -> anyhow::Result<()> {
+        let moves = from.symlink_metadata().is_ok();
+        shift(from, to)?;
+        if moves {
+            self.0.push((from.to_path_buf(), to.to_path_buf()));
+        }
+        Ok(())
+    }
+
+    /// Exchange the files `a` and `b`.
+    fn swap(&mut self, a: &Path, b: &Path) -> anyhow::Result<()> {
+        let mut tmp = b.as_os_str().to_owned();
+        tmp.push(".swap");
+        let tmp = PathBuf::from(tmp);
+        self.shift(b, &tmp)?;
+        self.shift(a, b)?;
+        self.shift(&tmp, a)
+    }
+
+    /// Every move noted goes back, the last first.
+    pub(super) fn undo(self) {
+        for (from, to) in self.0.into_iter().rev() {
+            if let Err(e) = shift(&to, &from) {
+                crate::log_to_file(&format!("mods: a switch could not be undone: {e:#}"));
+            }
+        }
+    }
+}
+
 /// Exchange the files `a` and `b`.
 fn swap(a: &Path, b: &Path) -> anyhow::Result<()> {
-    let mut tmp = b.as_os_str().to_owned();
-    tmp.push(".swap");
-    let tmp = PathBuf::from(tmp);
-    shift(b, &tmp)?;
-    shift(a, b)?;
-    shift(&tmp, a)
+    Journal::default().swap(a, b)
 }
 
 /// The folders between `file` and `stop` that are empty once `file` is gone.
@@ -139,16 +197,16 @@ pub(crate) fn keep(content: &Path, name: &str, backup: &Path) {
 
 /// The mod `m` switched off (its versions to `Mods/disabled/<id>`) or on (back, the files
 /// in their places put aside again), after its own paths moved.
-pub(super) fn switch(content: &Path, m: &Mod, on: bool) -> anyhow::Result<()> {
+pub(super) fn switch(content: &Path, m: &Mod, on: bool, j: &mut Journal) -> anyhow::Result<()> {
     let (off, kept) = (disabled_dir(content, &m.id), replaced_dir(content, &m.id));
     for rel in &m.replaced {
         let here = content.join(rel);
         if on {
-            shift(&here, &kept.join(rel))?;
-            shift(&off.join(rel), &here)?;
+            j.shift(&here, &kept.join(rel))?;
+            j.shift(&off.join(rel), &here)?;
         } else {
-            shift(&here, &off.join(rel))?;
-            shift(&kept.join(rel), &here)?;
+            j.shift(&here, &off.join(rel))?;
+            j.shift(&kept.join(rel), &here)?;
         }
     }
     if !on {
@@ -236,13 +294,13 @@ pub(super) fn before(
 
 /// After the paths moved: the other mods' versions are in the content folder again, and the
 /// originals that came back wait where those mods keep them.
-pub(super) fn after(held: Held) -> anyhow::Result<()> {
+pub(super) fn after(held: &Held, j: &mut Journal) -> anyhow::Result<()> {
     let Held(files, on) = held;
     for (here, kept) in files {
-        if on {
-            swap(&here, &kept)?;
+        if *on {
+            j.swap(here, kept)?;
         } else {
-            shift(&kept, &here)?;
+            j.shift(kept, here)?;
         }
     }
     Ok(())
