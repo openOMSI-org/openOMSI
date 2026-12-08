@@ -43,13 +43,6 @@ fn rut_water(world: vec3<f32>, ruts: f32, wet: f32) -> vec2<f32> {
     return vec2<f32>(smoothstep(0.45, 0.55, level), ruts * (1.0 - smoothstep(0.6, 0.85, wet)));
 }
 
-// How far the rain is kept off the ground at `world` (0 open sky .. 1 under a roof). The
-// renderer has no texture unit left for it in the camera group (sixteen with the materials', see
-// `camera_layout_entries`), so the ground is out in the weather as before.
-fn roof_dry(world: vec3<f32>) -> f32 {
-    return 0.0;
-}
-
 /// The mip level a pixel's footprint asks for, in levels of the texture whose size is
 /// `texels` (the usual `log2` of the larger derivative, held at 0 and up). An LED panel is
 /// sampled with this, held at `enh.led.y` (`Lighting::led_mips`): 0 point-samples it, which
@@ -129,7 +122,8 @@ fn enhanced_surface(in: FsIn) -> EnhancedOut {
     rt_gbuf = vec4<f32>(0.0);
     rt_aux = vec4<f32>(0.0);
     var puddle_weight = vec2<f32>(0.0);
-    let c = shade_enhanced(in, &puddle_weight, false, camera.cam_pos.xyz);
+    var night_glow = 0.0;
+    let c = shade_enhanced(in, &puddle_weight, &night_glow, false, camera.cam_pos.xyz);
     let screen = material.flags.x > 0.5;
     // an LED panel's dots stay in the glow's source (`post.wgsl`), the other screens'
     // letters stay out of it
@@ -150,7 +144,11 @@ fn enhanced_surface(in: FsIn) -> EnhancedOut {
     // a misted pane's coverage is at least half its share, see `shade_enhanced`)
     let mist = select(0.0, glass_fog * MIST_MASK / max(coverage, 1e-3), glass_fog > 0.001);
     let screen_code = select(0.25, 1.0, led > 0.5);
-    out.mask = vec4<f32>(select(min(mist, 0.49), 1.0, screen), select(max(led, puddle_weight.y * 0.49), screen_code, screen), puddle_weight.x, coverage);
+    // A night map's glow rides in the mask's g: 0.50..0.89 survives an Rgba8Unorm target and
+    // is free (other screens carry g 0.25 or 1, LEDs 1, puddles at most 0.49). The offset keeps
+    // the brightness for post.wgsl to read back; zero leaves the other mask codes untouched.
+    let night_mark = select(0.0, 0.5 + night_glow * 0.39, enh.led.w > 0.001 && night_glow > 0.001);
+    out.mask = vec4<f32>(select(min(mist, 0.49), 1.0, screen), select(max(max(led, puddle_weight.y * 0.49), night_mark), screen_code, screen), puddle_weight.x, coverage);
     //RT out.gbuf = rt_gbuf;
     //RT out.aux = rt_aux;
     return out;
@@ -600,5 +598,5 @@ fn parallax_uv(uv: vec2<f32>, p: vec3<f32>, n: vec3<f32>, v: vec3<f32>) -> vec2<
 
 // The PBR set's normal map flag without the height map's mark (see omsi_texture::pbr).
 fn pbr_normal_flag() -> f32 {
-    return select(material.pbr.x, material.pbr.x - 4.0, material.pbr.x > 3.5);
+    return select(0.0, select(material.pbr.x, material.pbr.x - 4.0, material.pbr.x > 3.5), RICH);
 }

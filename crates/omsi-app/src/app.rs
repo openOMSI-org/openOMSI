@@ -307,9 +307,9 @@ impl App {
             &mut self.gfx.instance,
             &window,
             omsi_render::RenderOptions {
-                max_scene: crate::settings::fullscreen_scene_cap(
-                    self.settings.fullscreen,
+                max_scene: self.settings.fullscreen_scene_cap(
                     self.gfx.spanned,
+                    self.args.size == crate::cli::DEFAULT_SIZE,
                     resolution,
                 ),
                 ..self.args.session_settings.render_options(&self.settings)
@@ -936,6 +936,10 @@ impl App {
                                         // the IBIS keeps its saved trip; with --autostart
                                         // the duty's next trips are typed into it again
                                         p.duty_typed = self.args.autostart;
+                                        // the journey's log as it was saved (#4638)
+                                        self.session.journey =
+                                            crate::situation::situation_file(&self.args)
+                                                .and_then(|f| crate::journey::saved_beside(&f));
                                     }
                                     Some(d)
                                 }

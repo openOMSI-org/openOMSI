@@ -225,13 +225,42 @@ impl App {
         } else {
             String::new()
         };
+        let ram = ram_status();
         log::info!(
-            "status: {fps:.0} fps (worst frame {worst:.0} fps), {}, view {}, game time {:02}:{:02}, {traffic} AI vehicles{}{gpu}{texture_faults}",
+            "status: {fps:.0} fps (worst frame {worst:.0} fps), {}, view {}, game time {:02}:{:02}, {traffic} AI vehicles{}{gpu}{ram}{texture_faults}",
             bus.or(cam).unwrap_or_default(),
             self.view,
             (time / 3600.0) as i64 % 24,
             (time / 60.0) as i64 % 60,
             if self.paused { ", paused" } else { "" }
         );
+    }
+}
+
+/// The status line's memory: what the game holds in RAM (Linux) and what the system has
+/// left. With less than a twentieth of the machine's memory (at least 512 MB) left, a
+/// warning says so every minute: a game that ran a PC out of memory left no trace of which
+/// part of it grew (#4601).
+fn ram_status() -> String {
+    let mb = |b: u64| b / 1_000_000;
+    let game = crate::memory::process_memory();
+    let free = crate::memory::available_memory();
+    let low = free
+        .zip(crate::memory::physical_memory())
+        .filter(|(f, t)| *f < (t / 20).max(512_000_000));
+    if let Some((free, total)) = low {
+        log::warn!(
+            "memory: {} MB of {} MB left{}",
+            mb(free),
+            mb(total),
+            game.map(|g| format!(", the game holds {} MB", mb(g)))
+                .unwrap_or_default()
+        );
+    }
+    match (game, free) {
+        (Some(g), Some(f)) => format!(", RAM: game {} MB, {} MB free", mb(g), mb(f)),
+        (None, Some(f)) => format!(", RAM: {} MB free", mb(f)),
+        (Some(g), None) => format!(", RAM: game {} MB", mb(g)),
+        (None, None) => String::new(),
     }
 }

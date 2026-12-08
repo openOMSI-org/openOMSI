@@ -7,6 +7,7 @@ mod cameras;
 pub(crate) mod cruise;
 mod doors;
 mod gears;
+mod high_beam;
 mod ibis;
 mod mouse;
 #[cfg(test)]
@@ -220,6 +221,9 @@ pub(crate) struct Player {
     /// Releases held until the next real frame, so the frame script runs with a positive
     /// `Timegap` before the `_off` clears the flag (#3800, #3905).
     pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
+    /// A flash press ignored because the high beam was already on: its release must not
+    /// undo the bus's own high beam (#2184).
+    pub(crate) high_beam_flash_skipped: bool,
     /// Parts at the end of the train coupled by hand (they can be uncoupled; an articulated
     /// bus's own rear section cannot).
     pub(crate) hand_coupled: usize,
@@ -405,6 +409,8 @@ pub(crate) enum QueuedTriggerRelease {
     Action(String),
     /// A door key that fired several triggers: their `_off` triggers wait for the frame.
     Door(Vec<String>),
+    /// The momentary high-beam flash: a tap is undone only after the frame saw it (#2184).
+    HighBeamFlash,
 }
 
 impl Player {
@@ -512,6 +518,9 @@ impl Player {
                             .filter(|n| !n.eq_ignore_ascii_case(&key))
                             .collect();
                         (!names.is_empty()).then_some(QueuedTriggerRelease::Door(names))
+                    }
+                    QueuedTriggerRelease::HighBeamFlash => {
+                        Some(QueuedTriggerRelease::HighBeamFlash)
                     }
                 })
                 .collect();
@@ -1321,6 +1330,7 @@ impl Player {
         inside: bool,
         listener_follows_bus: bool,
         traction: f32,
+        allow_physical_wheel: bool,
     ) {
         self.tick_startup(dt);
         self.tick_auto_drag(dt);
@@ -1358,22 +1368,29 @@ impl Player {
         if a.steering.is_some_and(|s| s.abs() > 0.02) {
             self.axes.steering = 0.0;
         }
+        // Use the same input arbitration for the controls and the cab animation.
+        let analog_steering = a.steering.filter(|s| analog_steers(*s, self.axes.steering));
+        let mut wheel = if allow_physical_wheel {
+            analog_steering.and(a.physical_wheel)
+        } else {
+            None
+        };
         let mut controls = omsi_sim::Controls {
             throttle,
             brake,
             clutch: a.clutch.unwrap_or(self.axes.clutch).max(self.axes.clutch),
             // (a wheel at rest does not hold against the keys)
-            steering: match a.steering {
-                Some(s) if s.abs() > 0.02 || self.axes.steering == 0.0 => s,
-                _ => self.axes.steering,
-            },
+            steering: analog_steering.unwrap_or(self.axes.steering),
         };
         // (a plugin that holds them: an autopilot, a driving school)
         if let Some((h, left)) = self.plugin_hold.as_mut() {
             controls.throttle = h.throttle.unwrap_or(controls.throttle);
             controls.brake = h.brake.unwrap_or(controls.brake);
             controls.clutch = h.clutch.unwrap_or(controls.clutch);
-            controls.steering = h.steering.unwrap_or(controls.steering);
+            if let Some(steering) = h.steering {
+                controls.steering = steering;
+                wheel = None;
+            }
             *left -= dt;
             if *left <= 0.0 {
                 self.plugin_hold = None;
@@ -1384,7 +1401,7 @@ impl Player {
             self.vehicle.var("lights_sw_blinker"),
             self.vehicle.host.trigger_mark(),
         );
-        self.vehicle.update(dt);
+        self.vehicle.update_with_physical_wheel(dt, wheel);
         self.settle_click();
         // The frame has now seen any flag a key pressed this frame set, with a real Timegap.
         self.pending_trigger_frames.clear();
@@ -1398,6 +1415,7 @@ impl Player {
                         self.fire_queued_trigger_off(&name);
                     }
                 }
+                QueuedTriggerRelease::HighBeamFlash => self.high_beam_flash(false),
             };
         }
         if let Some(keep) = kept_indicator(
@@ -1880,3 +1898,7 @@ mod steering_view_tests;
 
 #[cfg(test)]
 mod momentary_trigger_tests;
+
+fn analog_steers(analog: f32, keyboard: f32) -> bool {
+    analog.abs() > 0.02 || keyboard == 0.0
+}

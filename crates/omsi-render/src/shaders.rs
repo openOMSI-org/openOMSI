@@ -229,7 +229,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (158813, 7741495540308384378)
+            (160362, 18113320747498877412)
         );
     }
 
@@ -286,7 +286,7 @@ mod tests {
     #[test]
     fn wet_film_classification_excludes_glass_terrain_and_nodirt_slots() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
-        let guard = "if (enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {";
+        let guard = "if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {";
         let hits = shader
             .match_indices(guard)
             .map(|(i, _)| i)
@@ -404,6 +404,11 @@ mod tests {
     /// And no road dirt deep inside the body on what does not face out of it (#4536).
     /// And the RICH override: a material without PBR data or glass takes the plain shading.
     /// And the DIRT override: the plain shading leaves out the road dirt off a vehicle part.
+    /// And both overrides in the enhanced shading too, and the condensation's frame scan
+    /// only where it can move the film's front.
+    /// And the FILM override: the rain films' pipelines compile nothing but the film.
+    /// And without `roof_dry`, which only ever returned 0.
+    /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -412,10 +417,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (179631, 17534969338474288866));
+        assert_eq!((scene.len(), fnv1a(&scene)), (183685, 16072566522660298880));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (158813, 7741495540308384378)
+            (160362, 18113320747498877412)
         );
     }
 }

@@ -42,7 +42,8 @@ the page is laid out:
 
 ### Map and duty
 
-- **Map**: search the installed maps, filtered by *All*, *OMSI 2* or *Mods*. The route map shows
+- **Map**: search the installed maps, filtered by *All*, *Starred*, *OMSI 2* or *Mods*. Star a map
+  with the button on its tile to keep it in the *Starred* list, as with a bus. The route map shows
   roads, stops and entry points.
 - **Timetable** or **Free drive**. With *Timetable*, choose a **Line** (filter by name) and a
   **Tour** of it. Only lines and tours that run on the chosen date are listed; *Show ended tours*
@@ -277,7 +278,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Ray-traced global illumination (`rt_gi`) | experimental, with Real-Time Ray Tracing: light bounced between surfaces | off |
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
-| Anti-aliasing (`msaa`) | Off, 2x, 4x, 8x MSAA | 4x |
+| Anti-aliasing (`msaa`) | Off, 2x, 4x, 8x MSAA | 2x |
 | Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 3 / MetalFX where available | Standard |
 | NVIDIA DLSS runtime | Windows with RTX: installs NVIDIA's DLLs after you accept their terms | |
 | Upscaling quality (`upscale_quality`) | DLSS / FSR 3 / MetalFX: Native to Ultra performance | Quality |
@@ -294,6 +295,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Ground bump from texture (`ground_bump`) | Enhanced: fine relief on terrain with no normal map, read from its own texture; road splines need a supplied normal map | off |
 | Brightness (`brightness`) | every map and weather: the world's light, 0–150 % | 100 % |
 | Night brightness (`night_brightness`) | Enhanced: lifts the night, Off to +3 | Off |
+| Nightmap glow (`nightmap_glow`) | Enhanced: glow around nightmap-lit surfaces in the main view, Off to 4 | Off |
 | LED glow (`led_glow`) | Enhanced: LED destination dots' glow, Off to 15 | 6 |
 | LED mip strength (`led_mips`) | Enhanced: LED matrix sharpness vs. shimmer, 0 to 4 | 1.3 |
 | OMSI's shadow meshes (`shadow_blobs`) | the flat shadow under a vehicle | on |
@@ -310,6 +312,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
+| Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
 | Windy trees (`windy_trees`) | foliage sways in the wind | on |
 | Detailed trees (`detailed_trees`) | no streaky leaves close up, shaded crowns | on |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
@@ -320,7 +323,8 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Fullscreen (`fullscreen`) | | off |
-| Window size (`resolution`) | Automatic, or 1280 x 720 to 3840 x 2160 | Automatic |
+| Window size (`resolution`) | Automatic, or 1280 x 720 to 5120 x 1440 (including 3440 x 1440) | Automatic |
+| 16:9 HUD safe area (`hud_safe_area`) | desktop only: centre the interface in a 16:9 area in very wide windows; off: OMSI 2's edge-to-edge layout | off |
 | V-sync (`vsync`) | | on |
 | Simulation on its own thread (`sim_thread`) | | off |
 | Frame limit (`max_fps`) | screen refresh rate, 30 to 144 fps, Unlimited | screen refresh rate |
@@ -533,6 +537,7 @@ the people stay the content's own.
 | --- | --- | --- |
 | Random traffic (`ai_unsched_factor`) | 25–200 % | 100 % |
 | AI reaction time (`ai_reaction`) | 25–200 % | 100 % |
+| AI horn patience (`ai_honk_factor`) | 25–400 % | 100 % |
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |

@@ -39,11 +39,16 @@ impl World {
     /// A worker can finish after the budget has changed. Keep the resident image and
     /// retry later rather than repeatedly allocating the same or a smaller image.
     pub(super) fn defer_texture_restore(&self, path: &Path) {
-        if let Some(e) = self.gpu.lock().textures.get_mut(path) {
+        let retry = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let mut gpu = self.gpu.lock();
+        if let Some(e) = gpu.textures.get_mut(path) {
             e.near_restore = false;
             if e.dropped > 0 {
-                e.retry_after = Some(std::time::Instant::now() + std::time::Duration::from_secs(5));
+                e.retry_after = Some(retry);
             }
+        }
+        if let Some(e) = gpu.vehicle_restores.get_mut(path) {
+            e.retry_after = retry;
         }
     }
 }
@@ -132,7 +137,51 @@ pub(super) fn reserved_restore_bytes(gpu: &GpuCache, pending: &hashbrown::HashSe
         .iter()
         .filter(|(p, _)| pending.contains(*p) || gpu.wants_restore.contains(*p))
         .map(|(_, e)| texture_restore_cost(e))
-        .sum()
+        .chain(
+            gpu.vehicle_restores.iter()
+                .filter(|(p, _)| pending.contains(*p) || gpu.wants_restore.contains(*p))
+                .map(|(_, e)| e.bytes),
+        )
+        .fold(0u64, u64::saturating_add)
+}
+
+/// Vehicle textures share the scenery restore queue and its worker limit. Admit only
+/// under the conservative restore margins; player pictures win among vehicle candidates.
+pub(super) fn queue_vehicle_restores(
+    gpu: &mut GpuCache,
+    scene: &Scene,
+    pending: &hashbrown::HashSet<PathBuf>,
+    player: &hashbrown::HashSet<PathBuf>,
+    (mut card_room, mut texture_room): (u64, u64),
+    now: std::time::Instant,
+) -> (usize, bool) {
+    let mut candidates: Vec<_> = gpu.vehicle_restores.iter().collect();
+    candidates.sort_unstable_by(|(a, _), (b, _)| {
+        player.contains(*b).cmp(&player.contains(*a)).then_with(|| a.cmp(b))
+    });
+    let mut queued = 0;
+    let mut blocked = false;
+    for (path, e) in candidates {
+        if pending.contains(path) || gpu.wants_restore.contains(path) {
+            continue;
+        }
+        if queued >= 8 || e.retry_after > now {
+            blocked = true;
+            continue;
+        }
+        let before = scene.texture_bytes_of(e.id);
+        let peak = e.bytes.min(before.saturating_mul(4).saturating_add(4096));
+        let growth = peak.saturating_sub(before);
+        if peak > card_room || growth > texture_room {
+            blocked = true;
+            continue;
+        }
+        card_room -= peak;
+        texture_room -= growth;
+        gpu.wants_restore.push(path.clone());
+        queued += 1;
+    }
+    (queued, blocked)
 }
 
 /// A texture shrunk while its tiles were far that is near now comes back whole at once, room

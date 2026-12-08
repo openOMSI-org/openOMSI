@@ -974,6 +974,8 @@ impl Renderer {
                 0.0,
                 if lighting.low_clouds {
                     CLOUD_STEPS_LOW
+                } else if lighting.rain > 0.0 || lighting.snowfall > 0.0 {
+                    CLOUD_STEPS_PRECIP
                 } else {
                     CLOUD_STEPS
                 } as f32,
@@ -985,7 +987,7 @@ impl Renderer {
                 lighting.led_glow,
                 lighting.led_mips,
                 if self.options.light_glow { 1.0 } else { 0.0 },
-                0.0,
+                self.nightmap_glow,
             ],
             moon: lighting
                 .moon_dir
@@ -1072,8 +1074,11 @@ impl Renderer {
 
 /// Steps of the window's clouds' march through their layer (clouds_ss.wgsl
 /// `fs_cloud_trace`), and with the low cloud quality (`Lighting::low_clouds`).
-pub(crate) const CLOUD_STEPS: u32 = 56;
+pub(crate) const CLOUD_STEPS: u32 = 40;
+pub(crate) const CLOUD_STEPS_PRECIP: u32 = 56;
 pub(crate) const CLOUD_STEPS_LOW: u32 = 28;
+/// The window's trace: its four jittered rounds and the history smooth the coarser steps.
+pub(crate) const CLOUD_STEPS_WINDOW: u32 = 32;
 
 /// Face size of the enhanced sky cube (see `Probe::cube_view`): the reflections' sky and
 /// the mirrors', no longer the window's (whose clouds are traced per pixel).

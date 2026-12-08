@@ -796,3 +796,64 @@ fn blocked_near_restores_recheck_small_changes_in_card_room() {
     );
     assert_eq!(world.gpu.lock().wants_restore, [path]);
 }
+
+#[test]
+fn temporary_half_size_upload_is_retried_when_the_full_source_does_not_fit() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (path, id) = scenery(&world, &renderer, &mut scene, "temporary.png", (0, 0));
+    assert!(renderer.drop_top_levels(&mut scene, id, 1));
+    world.gpu.lock().textures.insert(
+        path.clone(),
+        TexEntry::uploaded(id, &data(512), &scene),
+    );
+    let centers = [DVec3::new(150.0, 150.0, 0.0)];
+    world.set_texture_budget(2_000_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    world.upgrades_done.lock().push((path.clone(), Arc::new(data(1024)), None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    assert_eq!(scene.texture_size_of(id), Some((512, 512)));
+    {
+        let mut gpu = world.gpu.lock();
+        let e = gpu.textures.get_mut(&path).unwrap();
+        assert_eq!(e.dropped, 1);
+        assert!(e.retry_after.is_some());
+        e.retry_after = Some(std::time::Instant::now());
+    }
+    world.set_texture_budget(100_000_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert_eq!(std::mem::take(&mut world.gpu.lock().wants_restore), vec![path.clone()]);
+    world.upgrades_done.lock().push((path.clone(), Arc::new(data(1024)), None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    assert_eq!(scene.texture_size_of(id), Some((1024, 1024)));
+    assert_eq!(world.gpu.lock().textures[&path].dropped, 0);
+}
+
+#[test]
+fn reduced_vehicle_texture_recovers_without_respawning() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let path = world.root.join("vehicle.png");
+    let original = Arc::new(data(2048));
+    let id = renderer.add_texture_data(&mut scene, &original);
+    world.vehicle_textures.lock().insert(path.clone(), (id, 1));
+    let centers = [DVec3::new(150.0, 150.0, 0.0)];
+    world.set_texture_budget(8_000_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert_eq!(scene.texture_size_of(id), Some((1024, 1024)));
+    {
+        let mut gpu = world.gpu.lock();
+        let e = gpu.vehicle_restores.get_mut(&path).unwrap();
+        assert_eq!(e.size, (2048, 2048));
+        e.retry_after = std::time::Instant::now();
+    }
+    world.set_texture_budget(100_000_000);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert_eq!(std::mem::take(&mut world.gpu.lock().wants_restore), vec![path.clone()]);
+    world.upgrades_done.lock().push((path.clone(), original, None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    assert_eq!(scene.texture_size_of(id), Some((2048, 2048)));
+    assert!(!world.gpu.lock().vehicle_restores.contains_key(&path));
+}

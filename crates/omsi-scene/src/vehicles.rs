@@ -275,6 +275,7 @@ impl World {
                             self.freetex_reloads.forget(e.0);
                             own_textures.push(e.0);
                             shared.remove(p);
+                            gpu.forget_vehicle_restore(p);
                         }
                     }
                 }
@@ -296,6 +297,7 @@ impl World {
                             self.freetex_reloads.forget(e.0);
                             own_textures.push(e.0);
                             shared.remove(&p);
+                            gpu.forget_vehicle_restore(&p);
                         }
                     }
                 }
@@ -432,6 +434,8 @@ impl World {
         // the scenery's do: an articulated bus of big PNG and TGA textures put up whole as
         // RGBA took gigabytes for a moment, and a card with 3 GB lost its device while the
         // bus was loading, every start again, #921)
+        let full_size = (img.width, img.height);
+        let full_bytes = img.gpu_bytes();
         let img = if worth {
             Arc::new(omsi_texture::gpu::halved_for_now(
                 Arc::try_unwrap(img).unwrap_or_else(|a| (*a).clone()),
@@ -446,6 +450,11 @@ impl World {
             let id = gpu.add_data(renderer, scene, &img);
             if worth {
                 gpu.wants_upgrade.push(path.clone());
+                if scene.texture_size_of(id) != Some(full_size)
+                    || scene.texture_bytes_of(id) == 0
+                {
+                    gpu.track_vehicle_restore(&path, id, full_size, full_bytes);
+                }
             }
             id
         };

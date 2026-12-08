@@ -976,6 +976,7 @@ impl World {
             };
             self.upgrades_pending.lock().remove(&path);
             if !self.freetex_reloads.accepts(&path, stamp) {
+                self.defer_texture_restore(&path);
                 continue;
             }
             // the texture is still up under that name (it may have gone meanwhile)
@@ -993,12 +994,28 @@ impl World {
                 continue;
             };
             if data.levels.is_empty() {
-                // nothing better to be had (an upgrade that stays RGBA)
+                // A failed decode must not leave a known degraded texture in flight forever.
+                self.defer_texture_restore(&path);
                 continue;
             }
+            let tracked_vehicle = {
+                let mut gpu = self.gpu.lock();
+                if vid.is_none() {
+                    if let Some(e) = gpu.textures.get_mut(&path) {
+                        // Record the full source even if admission fails: the first upload
+                        // may only have contained the temporary half-sized image.
+                        e.record_upload(&data, scene);
+                    }
+                }
+                gpu.vehicle_restores.get(&path).is_some_and(|e| e.id == id)
+            };
             let card = renderer.gpu_memory(scene);
             let before = scene.texture_bytes_of(id);
-            let allowed = if near {
+            let allowed = if tracked_vehicle {
+                card_restore_room(video_limit, card).min(before.saturating_add(
+                    texture_restore_room(self.texture_budget_bytes(), usage, video_limit, card),
+                ))
+            } else if near {
                 let room = card_near_room(video_limit, card);
                 if squeezed {
                     // (and what the far scenery can still give: see `texture_budget_pass`)
@@ -1016,11 +1033,11 @@ impl World {
                     card,
                 )))
             };
-            let upload = if self.player_textures.lock().contains(&path) {
+            let upload = if !tracked_vehicle && self.player_textures.lock().contains(&path) {
                 data.clone()
             } else {
                 let Some(upload) = fit_upgrade(&data, allowed).filter(|upload| {
-                    vid.is_some()
+                    (vid.is_some() && !tracked_vehicle)
                         || before == 0
                         || scene
                             .texture_size_of(id)
@@ -1041,10 +1058,26 @@ impl World {
             if self.freetex_reloads.snapshot(id).is_some() {
                 self.freetex_reloads.remember(id, data.clone());
             }
-            if let Some(e) = self.gpu.lock().textures.get_mut(&path) {
-                e.record_upload(&data, scene);
-                e.retry_after = (e.dropped > 0)
-                    .then(|| std::time::Instant::now() + std::time::Duration::from_secs(5));
+            {
+                let mut gpu = self.gpu.lock();
+                if vid.is_none() {
+                    if let Some(e) = gpu.textures.get_mut(&path) {
+                        e.record_upload(&data, scene);
+                        e.retry_after = (e.dropped > 0)
+                            .then(|| std::time::Instant::now() + std::time::Duration::from_secs(5));
+                    }
+                } else if let Some(e) = gpu.vehicle_restores.get_mut(&path) {
+                    // A file may have changed since the original resident image was made.
+                    e.size = (e.size.0.min(data.width), e.size.1.min(data.height));
+                    e.bytes = data.gpu_bytes();
+                    if scene.texture_bytes_of(id) > 0
+                        && scene.texture_size_of(id).is_some_and(|(w, h)| w >= e.size.0 && h >= e.size.1)
+                    {
+                        gpu.vehicle_restores.remove(&path);
+                    } else {
+                        e.retry_after = std::time::Instant::now() + std::time::Duration::from_secs(5);
+                    }
+                }
             }
             if replaced {
                 swapped.push(id);
@@ -1183,7 +1216,19 @@ impl World {
         let states = self.tile_state.lock();
         let mut gpu = self.gpu.lock();
         let last = memo.checked;
-        let (scenery_bytes, any_dropped, retry_due) = texture_budget_snapshot(&gpu, t0, last);
+        let (scenery_bytes, mut any_dropped, mut retry_due) = texture_budget_snapshot(&gpu, t0, last);
+        {
+            let vehicles = self.vehicle_textures.lock();
+            gpu.vehicle_restores.retain(|p, e| {
+                vehicles.get(p).is_some_and(|(id, _)| *id == e.id)
+                    && (scene.texture_bytes_of(e.id) == 0
+                        || scene.texture_size_of(e.id).is_some_and(|(w, h)| w < e.size.0 || h < e.size.1))
+            });
+        }
+        any_dropped |= !gpu.vehicle_restores.is_empty();
+        retry_due |= gpu.vehicle_restores.values().any(|e| {
+            e.retry_after <= t0 && last.is_none_or(|c| e.retry_after > c)
+        });
         // Count all scene textures, not just pictures belonging to tiles or vehicles.
         let texture_usage =
             scenery_bytes + vehicle_bytes + texture_overdraft(renderer.texture_bytes(scene));
@@ -1308,15 +1353,15 @@ impl World {
             }
             // Distant vehicles' textures can shrink after scenery textures.
             if over > 0 && shrunk.len() < 96 && !cut_short {
-                let mut own: Vec<(TextureId, u64)> = self
+                let mut own: Vec<(PathBuf, TextureId, u64)> = self
                     .vehicle_textures
                     .lock()
                     .iter()
                     .filter(|(p, _)| !player.contains(*p))
-                    .map(|(_, (t, _))| (*t, scene.texture_bytes_of(*t)))
+                    .map(|(p, (t, _))| (p.clone(), *t, scene.texture_bytes_of(*t)))
                     .collect();
-                own.sort_by(|a, b| b.1.cmp(&a.1));
-                for (id, before) in own {
+                own.sort_by(|a, b| b.2.cmp(&a.2));
+                for (path, id, before) in own {
                     if over == 0 || shrunk.len() >= max_shrinks {
                         break;
                     }
@@ -1331,6 +1376,7 @@ impl World {
                         continue;
                     }
                     if renderer.drop_top_levels_in(&mut drops, scene, id, 1) {
+                        gpu.track_vehicle_restore(&path, id, (w, h), before);
                         over =
                             over.saturating_sub(before.saturating_sub(scene.texture_bytes_of(id)));
                         shrunk.push(id);
@@ -1338,18 +1384,18 @@ impl World {
                 }
             }
             if over > card_part && shrunk.len() < 96 && !cut_short {
-                let mut emergency: Vec<(TextureId, Option<PathBuf>)> = entries
+                let mut emergency: Vec<(TextureId, PathBuf, bool)> = entries
                     .iter()
-                    .filter_map(|(_, p)| gpu.textures.get(p).map(|e| (e.id, Some(p.clone()))))
+                    .filter_map(|(_, p)| gpu.textures.get(p).map(|e| (e.id, p.clone(), true)))
                     .collect();
                 emergency.extend(
                     self.vehicle_textures
                         .lock()
                         .iter()
                         .filter(|(p, _)| !player.contains(*p))
-                        .map(|(_, (id, _))| (*id, None)),
+                        .map(|(p, (id, _))| (*id, p.clone(), false)),
                 );
-                for (id, path) in emergency {
+                for (id, path, scenery) in emergency {
                     if over <= card_part || shrunk.len() >= max_shrinks {
                         break;
                     }
@@ -1361,15 +1407,19 @@ impl World {
                         continue;
                     };
                     let before = scene.texture_bytes_of(id);
-                    let floor = if path.is_some() { 256 } else { 1024 };
+                    let floor = if scenery { 256 } else { 1024 };
                     let n = budget_level_drop(w.max(h), levels, floor, before, over - card_part);
                     if n > 0 && renderer.drop_top_levels_in(&mut drops, scene, id, n) {
                         let after = scene.texture_bytes_of(id);
                         over = over.saturating_sub(before.saturating_sub(after));
-                        if let Some(e) = path.as_ref().and_then(|p| gpu.textures.get_mut(p)) {
-                            e.bytes = after;
-                            e.dropped += n;
-                            e.squeezed = true;
+                        if scenery {
+                            if let Some(e) = gpu.textures.get_mut(&path) {
+                                e.bytes = after;
+                                e.dropped += n;
+                                e.squeezed = true;
+                            }
+                        } else {
+                            gpu.track_vehicle_restore(&path, id, (w, h), before);
                         }
                         shrunk.push(id);
                     }
@@ -1402,6 +1452,22 @@ impl World {
                 room -= needed;
                 gpu.wants_restore.push(p.clone());
                 restoring += 1;
+            }
+            let reserved = reserved_restore_bytes(&gpu, &pending);
+            let (queued, vehicle_blocked) = queue_vehicle_restores(
+                &mut gpu,
+                scene,
+                &pending,
+                &player,
+                (
+                    card_restore_room(video_limit, card).saturating_sub(reserved),
+                    texture_room(limit, texture_usage).saturating_sub(reserved),
+                ),
+                t0,
+            );
+            restoring += queued;
+            if vehicle_blocked && memo.near_retry_at.is_none() {
+                memo.near_retry_at = Some(t0 + std::time::Duration::from_secs(5));
             }
         }
         drop(pending);

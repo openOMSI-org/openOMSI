@@ -18,6 +18,14 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **AI traffic can be told how patient its drivers are before they honk**: the new
+  `ai_honk_factor` setting scales the 20–45 s a driver waits behind a vehicle that just stands,
+  and the 15–30 s between later honks; 100 % keeps today's timing
+  ([#3439](https://github.com/openOMSI-org/openOMSI/issues/3439)).
+- **A configurable momentary full-beam flash**: the unbound `headlight_flash` action holds the
+  high beams on while its key or button is down and restores the previous state on release,
+  without taking `F` or the player's `Alt+F` flashlight
+  ([#2184](https://github.com/openOMSI-org/openOMSI/issues/2184)).
 - **Opt-in rain reflections for pathless roads and painted asphalt**: `[wet]` in a `.sli` or a texture sidecar gives a sealed surface the same wet sheen and puddles as a pathed road; a paint layer's brush mask weights the film where it opted in, while existing `[moisture]` paint keeps its former film and soil, grass and gravel stay matte
   ([#4323](https://github.com/openOMSI-org/openOMSI/issues/4323)).
 - **Realistic damage**: a vehicle that runs into something now crumples round the blow
@@ -34,6 +42,14 @@ describe historical releases and do not apply to current builds.
   again. The old `br=` in custom weather is still read and written, but no longer changes the
   light
   ([#2052](https://github.com/openOMSI-org/openOMSI/issues/2052)).
+- **Ticket and change notes can sit on the right** (off by default): instead of a notice that
+  comes and goes on the left, the passenger's request, payment and change stay in one panel at
+  the right edge, for drivers using head tracking on maps with the ticket machine on that side
+  ([#2273](https://github.com/openOMSI-org/openOMSI/issues/2273)).
+- **Ultrawide window sizes are offered**: 3440 x 1440 (21:9) and 5120 x 1440 (32:9) join the
+  Display settings. The 3D view keeps the window's own aspect and the HUD stays edge to edge,
+  as in OMSI 2; the new desktop-only `hud_safe_area` option centres it in a 16:9 area
+  ([#3322](https://github.com/openOMSI-org/openOMSI/issues/3322)).
 - **An optional Inno Setup build for Windows**: maintainers can now make the per-user installer
   with Inno Setup as well as NSIS, from the same release folder and without extra binary assets;
   it creates the Start menu and desktop shortcuts, updates an older install in place, and leaves
@@ -64,12 +80,25 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
-- **Roads and buildings near the bus no longer stay blurred for the rest of a drive**: a texture
-  that had to drop to 256 px because the texture budget was full (often while the map was still
-  loading) only came back when the textures took less than 85 % of the budget. A budget kept
-  full by the far tiles never got there, so the road and houses in front of the bus stayed
-  blurred while far scenery kept its full detail. Now far textures shrink to make room for
-  them ([#4002](https://github.com/openOMSI-org/openOMSI/issues/4002)).
+- **Realistic road physics: a braking bus no longer dips too far**: the
+  tyres' pull already pitches the body about the centre of gravity's height over the road; the
+  wheels' drive and brake torques were added on top, as Omsi.exe does, and a braking bus dipped
+  as if its centre of gravity stood a wheel's radius higher: about half as much again as its
+  springs carry, up to three quarters, and as much too far back when it pulls away. With
+  Realistic road physics off the pitch stays OMSI 2's.
+- **A standing bus with its brakes on sways back into level once instead of leaning and creeping
+  back over seconds**: when the bus kneels and rises at a stop or is jolted, its body swings past
+  level and settles as it does with the brakes off and as in Omsi.exe, whose standing state keeps
+  the body's roll and pitch. A braked bus is now held by its tyres alone, so it no longer keeps
+  swaying faintly at a stop, and with its wheels straight it does not creep.
+- **An audio device that drops out for a moment no longer floods the log, and the sound
+  comes back**: an error the device repeats is written once with a count every few seconds
+  instead of thousands of times a second, a burst of them opens the output again, and while
+  the device is not back yet it is tried again, less and less often
+  ([#4598](https://github.com/openOMSI-org/openOMSI/issues/4598)).
+- **Roads and buildings near the bus no longer stay blurred for the rest of a drive**: nearby
+  scenery can regain detail from far textures, temporary uploads are retried, and reduced
+  vehicle textures can regain resolution when memory permits ([#4002](https://github.com/openOMSI-org/openOMSI/issues/4002)).
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI
@@ -167,6 +196,9 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **Maps can be starred in the launcher**: the map picker has a star on each tile and a *Starred*
+  filter, using the same favourites list as buses, so the maps you drive most are one click away
+  ([#4116](https://github.com/openOMSI-org/openOMSI/issues/4116)).
 - **Continue is the main button when the map has a last situation**: when the selected map has a
   *Last situation* (the game left `laststn.osn` there), the yellow action is *Continue* instead of
   *Start*, so an unsaved timetable is not lost by starting fresh

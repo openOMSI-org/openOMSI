@@ -195,6 +195,7 @@ impl App {
             }
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
+            "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),
             "get_up" => {
@@ -504,6 +505,40 @@ impl App {
         true
     }
 
+    /// A plugin or VR binding has no held state: tap the flash unless a key already
+    /// holds it (#2184).
+    fn tap_headlight_flash(&mut self) {
+        if !self.input.headlight_flash_active {
+            self.game_action_pressed("headlight_flash", true);
+            self.game_action_pressed("headlight_flash", false);
+        }
+    }
+
+    /// A global action with a held state: the momentary full-beam flash (#2184). The bus's
+    /// own momentary handling defers a tapped release until the frame has seen the press.
+    /// A one-shot `game_action` call is turned into a press and release above; physical
+    /// devices call this with their held state.
+    pub(crate) fn game_action_pressed(&mut self, name: &str, pressed: bool) -> bool {
+        if name.eq_ignore_ascii_case("headlight_flash") {
+            if pressed {
+                if self.input.headlight_flash_active {
+                    return true;
+                }
+                if let Some(p) = self.player.as_mut() {
+                    self.input.headlight_flash_active = true;
+                    p.high_beam_flash(true);
+                }
+            } else if self.input.headlight_flash_active {
+                self.input.headlight_flash_active = false;
+                if let Some(p) = self.player.as_mut() {
+                    p.high_beam_flash(false);
+                }
+            }
+            return true;
+        }
+        pressed && self.game_action(name)
+    }
+
     pub(crate) fn shift_gear(&mut self, up: bool) -> bool {
         let names: &[&str] = if up {
             &[
@@ -771,5 +806,42 @@ mod camera_notice_tests {
                 assert_eq!(omsi_ui::tr(source), expected);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod flash_action_tests {
+    #[test]
+    fn a_game_action_taps_the_flash_and_leaves_no_held_high_beam() {
+        let mut app = crate::assemble_app(
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
+            Default::default(),
+        );
+        let vehicle = crate::schedule::tests::script_test_vehicle(
+            "{trigger:kw_fernlicht_toggle}\n1 (S.L.beam)\n{end}\n\
+             {trigger:kw_fernlicht_toggle_off}\n0 (S.L.beam)\n{end}\n",
+            "beam\n",
+            "",
+        );
+        app.player = Some(crate::spawn::test_player(vehicle, vec![]));
+
+        assert!(app.game_action("headlight_flash"));
+        assert!(
+            !app.input.headlight_flash_active,
+            "a one-shot action must not leave the flash held"
+        );
+        let player = app.player.as_ref().unwrap();
+        assert_eq!(player.vehicle.var("beam"), Some(1.0));
+        assert_eq!(
+            player.queued_trigger_releases.len(),
+            1,
+            "the release waits for the next real frame"
+        );
+
+        app.player
+            .as_mut()
+            .unwrap()
+            .tick(1.0 / 60.0, None, true, false, 0.0, true);
+        assert_eq!(app.player.as_ref().unwrap().vehicle.var("beam"), Some(0.0));
     }
 }

@@ -18,7 +18,34 @@ pub(super) fn lighting(
     daylight: omsi_sim::Daylight,
 ) -> omsi_render::Lighting {
     if let Some(w) = cx.weather.weather.as_ref() {
-        *cx.weather.wetness = road_wetness(precip_of(w).1, dt as f64, *cx.weather.wetness);
+        // (on the game's clock: still while paused, faster with the time sped up)
+        let secs = if *cx.clock.paused {
+            0.0
+        } else {
+            dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
+        };
+        let rate = precip_of(w).1;
+        // the snow cover that thawed since the last frame leaves its water on the road: the
+        // cover `Rain::tick` advanced, so the road's water matches the snow that is drawn
+        let melt = cx.weather.rain.take_melted();
+        let air = DryingAir::of(w, daylight.altitude_deg);
+        *cx.weather.wetness = road_wetness(rate, secs as f64, *cx.weather.wetness, &air, melt);
+        // (once every ten seconds of the game's time)
+        static LOGGED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
+        let tens = (cx.clock.clock.time / 10.0).floor() as i64;
+        if omsi_cfg::flags::OMSI_DEBUG_RAIN.is_set()
+            && LOGGED.swap(tens, std::sync::atomic::Ordering::Relaxed) != tens
+        {
+            log::info!(
+                "road wetness {:.3} (rain {rate:.2}, melt {melt:.4}; dries in {:.0} s: {:.1} °C, {:.1} g/m³, wind {:.1} m/s, sun {:.2})",
+                *cx.weather.wetness,
+                1.0 / air.drying_rate().max(1e-9),
+                air.temp,
+                air.abs_hum,
+                air.wind,
+                air.sun
+            );
+        }
     }
     let inside = match cx
         .net
@@ -38,7 +65,7 @@ pub(super) fn lighting(
         cx.world.world.as_deref(),
         inside,
         cx.player.player.as_ref().map(|p| &p.vehicle),
-        cx.weather.cabin_air.appearance(),
+        &cx.weather.cabin_air,
         cx.common.settings,
         cx.clock.clock.run_time as f32,
         &*cx.weather.sky,
@@ -434,6 +461,9 @@ impl App {
                 }
             }
         }
+        // The separate glow belongs to the window's own picture only. The mirrors, the headset
+        // and any pictures taken this frame were drawn with the frame's `main_view` flag off.
+        r.set_nightmap_glow(self.settings.nightmap_glow);
         if photo {
             // (the developed photo covers the window: the screens draw it)
         } else if !mirrored && self.settings.triple.enabled && !self.settings.vr_requested() {

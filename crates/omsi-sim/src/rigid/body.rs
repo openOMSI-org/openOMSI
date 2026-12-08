@@ -767,11 +767,14 @@ impl RigidBody {
                     .mul_vec3(c.r)
                     .cross(rot.inverse().mul_vec3(f_world));
             }
-            // Driving and braking pitch the body about a lever longer than the centre of
-            // gravity's height over the road: Omsi.exe takes the tyres' forces at the hubs,
-            // their radius more (0x7e46a5: (drive - brake) x d/2 besides [schwerpunkt] x
-            // the pull), and not while the bus stands with its brakes holding (0x7e4660).
-            if self.velocity.dot(body_fwd).abs() > 0.2 {
+            // Driving and braking pitch the body by the tyres' pull at their patches, a lever
+            // of the centre of gravity's height over the road. Omsi.exe adds the wheels'
+            // drive and brake torques on top (0x7e46a5: (drive - brake) x d/2 besides
+            // [schwerpunkt] x the pull, 0x7e4702), the lever a radius longer, and not while
+            // the bus stands with its brakes holding (0x7e4660); OMSI 2's model keeps that.
+            // The realistic model does not: those torques act between the wheel and the
+            // body and pitch the whole bus no further.
+            if !self.realistic && self.velocity.dot(body_fwd).abs() > 0.2 {
                 let r = self.wheels.iter().map(|w| w.radius).sum::<f32>()
                     / self.wheels.len().max(1) as f32;
                 torque.x += long_sum * r;
@@ -792,7 +795,7 @@ impl RigidBody {
             self.orientation = (dq * rot).normalize();
         }
         self.accel_body = accel_sum / substeps as f32;
-        self.settle(drive_torque, brake);
+        self.keep_upright();
     }
 
     /// What the air does to the body this substep (world force, body-frame torque) and where the
@@ -1195,28 +1198,6 @@ impl RigidBody {
             torque += inv.mul_vec3(c.r).cross(inv.mul_vec3(f_world));
         }
         (force, torque)
-    }
-
-    /// After the substeps: a braked body stands truly still and never lies on its side.
-    fn settle(&mut self, drive_torque: f32, brake: &[f32]) {
-        // Asleep: with the brakes holding and no drive, the last few millimetres per
-        // second of horizontal drift are noise from the tyre model, not motion. Take them
-        // away so the bus stands truly still (the vertical velocity stays: the suspension
-        // may still be settling).
-        let braked: f32 = brake.iter().sum();
-        let horizontal = Vec3::new(self.velocity.x, self.velocity.y, 0.0).length();
-        if horizontal < 0.03 && drive_torque.abs() < 1.0 && braked > 0.02 * self.mass * 9.81 {
-            self.velocity.x = 0.0;
-            self.velocity.y = 0.0;
-            self.omega.z = 0.0;
-        }
-        // rotation keeps the body from tipping over completely (safety net for bad ground)
-        let up = self.orientation.mul_vec3(Vec3::Z);
-        if up.z < 0.3 {
-            let (heading, _, _) = self.heading_pitch_bank();
-            self.orientation = Quat::from_rotation_z((-heading).to_radians() as f32);
-            self.omega = Vec3::ZERO;
-        }
     }
 
     /// Keep the body's `[boundingbox]` out of the obstacles and answer each hit with an

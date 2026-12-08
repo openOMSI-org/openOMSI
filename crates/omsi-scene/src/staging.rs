@@ -1228,6 +1228,14 @@ pub struct TileGpu {
     pub texts: Vec<String>,
 }
 
+/// Original resident size of a vehicle texture reduced by the budget or temporary upload.
+pub(super) struct VehicleRestore {
+    pub(super) id: TextureId,
+    pub(super) size: (u32, u32),
+    pub(super) bytes: u64,
+    pub(super) retry_after: std::time::Instant,
+}
+
 pub(super) struct TexEntry {
     pub(super) id: TextureId,
     pub(super) alpha: bool,

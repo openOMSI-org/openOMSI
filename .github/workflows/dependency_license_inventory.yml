@@ -24,7 +24,6 @@ jobs:
           mkdir -p license-inventory
           cargo metadata --locked --format-version 1 > license-inventory/game.json
           cargo metadata --locked --format-version 1 --manifest-path launcher/src-tauri/Cargo.toml > license-inventory/launcher.json
-          cp site/package-lock.json license-inventory/site.json
       - name: Report declared licenses
         run: |
           python3 - <<'PY'
