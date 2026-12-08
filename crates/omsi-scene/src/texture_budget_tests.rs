@@ -731,7 +731,7 @@ fn emergency_squeezed_near_texture_needs_budget_for_an_intermediate_mip() {
             format: omsi_texture::PixelFormat::Rgba8,
             dropped: 2,
             retry_after: None,
-            restore_failures: 0,
+            tries: Default::default(),
             squeezed: true,
             near_restore: false,
         },
@@ -882,26 +882,49 @@ fn reduced_vehicle_texture_recovers_without_respawning() {
     assert!(!world.gpu.lock().vehicle_restores.contains_key(&path));
 }
 
+/// A restore that fails is parked after `MAX_RESTORE_FAILURES` failures in a row; one that
+/// only waits for room backs off the same way but is never parked for it, so a card under
+/// steady pressure does not give up the detail of what it will have room for later.
 #[test]
-fn restore_failures_back_off_and_park_after_five_attempts() {
+fn failures_park_a_restore_and_waiting_for_room_does_not() {
     let (_fixture, world) = Fixture::world();
     let renderer = renderer();
     let mut scene = renderer.new_scene();
-    let (path, id) = scenery(&world, &renderer, &mut scene, "retry-limit.png", (0, 0));
-    assert!(renderer.drop_top_levels(&mut scene, id, 1));
-    world
-        .gpu
-        .lock()
-        .textures
-        .get_mut(&path)
-        .unwrap()
-        .record_upload(&data(1024), &scene);
+    let reduced = |name: &str, scene: &mut Scene| {
+        let (path, id) = scenery(&world, &renderer, scene, name, (0, 0));
+        assert!(renderer.drop_top_levels(scene, id, 1));
+        world
+            .gpu
+            .lock()
+            .textures
+            .get_mut(&path)
+            .unwrap()
+            .record_upload(&data(1024), scene);
+        path
+    };
+    let failing = reduced("retry-limit.png", &mut scene);
+    let waiting = reduced("no-room.png", &mut scene);
+    let rooms = (1 << 30, 1 << 30);
     for count in 1..=MAX_RESTORE_FAILURES {
-        world.defer_texture_restore(&path);
+        world.defer_texture_restore(&failing, RestoreMiss::Failed, rooms);
         let gpu = world.gpu.lock();
-        let entry = &gpu.textures[&path];
-        assert_eq!(entry.restore_failures, count);
-        assert_eq!(entry.retry_after.is_some(), count < MAX_RESTORE_FAILURES);
+        let e = &gpu.textures[&failing];
+        assert_eq!(e.tries.failures, count);
+        assert_eq!(e.retry_after.is_some(), count < MAX_RESTORE_FAILURES);
+        assert_eq!(e.tries.parked(), count == MAX_RESTORE_FAILURES);
+    }
+    for _ in 0..3 * MAX_RESTORE_FAILURES {
+        world.defer_texture_restore(&waiting, RestoreMiss::Wait, rooms);
+    }
+    {
+        let gpu = world.gpu.lock();
+        let e = &gpu.textures[&waiting];
+        assert!(!e.tries.parked());
+        let wait = e.retry_after.unwrap() - std::time::Instant::now();
+        assert!(
+            wait <= restore_backoff(u8::MAX) && wait > restore_backoff(4),
+            "{wait:?}"
+        );
     }
     let waits: Vec<u64> = (1..=6).map(|n| restore_backoff(n).as_secs()).collect();
     assert_eq!(waits, [5, 10, 20, 40, 60, 60]);
@@ -910,7 +933,7 @@ fn restore_failures_back_off_and_park_after_five_attempts() {
         queue_near_restores(
             &mut gpu,
             &hashbrown::HashSet::new(),
-            &[(0.0, path)],
+            &[(0.0, failing)],
             150.0,
             (u64::MAX, u64::MAX),
             std::time::Instant::now(),
@@ -966,54 +989,118 @@ fn releasing_a_vehicle_texture_removes_its_queued_restore() {
 }
 
 #[test]
-fn a_parked_restore_comes_back_when_room_grows() {
+fn a_parked_restore_comes_back_when_room_grows_from_where_it_parked() {
+    let mib = |n: u64| n << 20;
+    let mut tries = RestoreTries::default();
+    for _ in 0..MAX_RESTORE_FAILURES {
+        tries.missed(RestoreMiss::Failed, (mib(100), mib(100)));
+    }
+    assert!(tries.parked());
+    assert_eq!(tries.parked_at, (mib(100), mib(100)));
+    // less than a step over where it parked, either room: still parked
+    assert!(!tries.unpark((mib(100) + ROOM_STEP - 1, mib(40))));
+    assert!(!tries.unpark((mib(10), mib(100) + ROOM_STEP - 1)));
+    // a step in the texture budget's room is enough
+    assert!(tries.unpark((mib(10), mib(100) + ROOM_STEP)));
+    assert!(!tries.parked() && tries.failures == 0 && tries.waits == 0);
+    for _ in 0..MAX_RESTORE_FAILURES {
+        tries.missed(RestoreMiss::Failed, (u64::MAX, mib(100)));
+    }
+    assert!(!tries.unpark((u64::MAX, mib(100))));
+    assert!(tries.unpark((u64::MAX, mib(100) + ROOM_STEP)));
     let mut gpu = GpuCache::default();
     let path = PathBuf::from("parked.png");
     gpu.track_vehicle_restore(&path, 0, (2048, 2048), 20_000_000);
-    gpu.vehicle_restores
-        .get_mut(&path)
-        .unwrap()
-        .restore_failures = MAX_RESTORE_FAILURES;
     let now = std::time::Instant::now();
-    let mut parked_at = None;
-    let mib = |n: u64| n << 20;
-    assert!(!unpark_restores(
-        &mut gpu,
-        &mut parked_at,
-        (mib(100), mib(100)),
-        now
-    ));
-    assert_eq!(parked_at, Some((mib(100), mib(100))));
-    // room falls further, then recovers by less than a step over the lowest: still parked
-    assert!(!unpark_restores(
-        &mut gpu,
-        &mut parked_at,
-        (mib(40), mib(90)),
-        now
-    ));
-    assert!(!unpark_restores(
-        &mut gpu,
-        &mut parked_at,
-        (mib(60), mib(100)),
-        now
-    ));
-    assert_eq!(
-        gpu.vehicle_restores[&path].restore_failures,
-        MAX_RESTORE_FAILURES
+    let e = gpu.vehicle_restores.get_mut(&path).unwrap();
+    for _ in 0..MAX_RESTORE_FAILURES {
+        e.tries.missed(RestoreMiss::Failed, (mib(100), mib(100)));
+    }
+    assert!(
+        !unpark_restores(&mut gpu, false, (u64::MAX, u64::MAX), now),
+        "none known parked"
     );
-    // a step over the lowest card room: a fresh schedule, due now
+    assert!(!unpark_restores(&mut gpu, true, (mib(100), mib(100)), now));
     assert!(unpark_restores(
         &mut gpu,
-        &mut parked_at,
-        (mib(80), mib(100)),
+        true,
+        (mib(100) + ROOM_STEP, 0),
         now
     ));
     let e = &gpu.vehicle_restores[&path];
-    assert_eq!((e.restore_failures, e.retry_after <= now), (0, true));
-    assert_eq!(parked_at, None);
-    // nothing parked: nothing remembered
-    assert!(!unpark_restores(&mut gpu, &mut parked_at, (0, 0), now));
-    assert_eq!(parked_at, None);
+    assert!(!e.tries.parked() && e.retry_after <= now);
+}
+
+/// Through the whole budget pass, as the game runs it once a second (`BudgetPass::Timed`):
+/// a parked near texture is passed by while nothing changes, stays parked when the room
+/// grows by less than a step, and is queued again once the texture budget's room has grown
+/// by a step - whatever the early exits of the pass and its "unchanged" memo do.
+#[test]
+fn a_parked_restore_comes_back_through_the_timed_budget_pass() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (path, id) = scenery(&world, &renderer, &mut scene, "parked-near.png", (0, 0));
+    assert!(renderer.drop_top_levels(&mut scene, id, 1));
+    world
+        .gpu
+        .lock()
+        .textures
+        .get_mut(&path)
+        .unwrap()
+        .record_upload(&data(1024), &scene);
+    let centers = [DVec3::new(150.0, 150.0, 0.0)];
+    let budget = 8_000_000;
+    world.set_texture_budget(budget);
+    let timed = |scene: &mut Scene| {
+        // (the timed pass looks once a second: as if a second had gone by)
+        world.budget_checked.lock().checked = None;
+        world.update_texture_budget(&renderer, scene, &centers, false);
+    };
+    let texture_room_now = |scene: &Scene| {
+        let usage = world
+            .gpu
+            .lock()
+            .textures
+            .values()
+            .map(|e| e.bytes)
+            .sum::<u64>()
+            + texture_overdraft(renderer.texture_bytes(scene));
+        texture_room(world.texture_budget_bytes(), usage)
+    };
+    {
+        let card = card_restore_room(
+            world
+                .video_memory_limit
+                .load(std::sync::atomic::Ordering::Relaxed),
+            renderer.gpu_memory(&scene),
+        );
+        let rooms = (card, texture_room_now(&scene));
+        let mut gpu = world.gpu.lock();
+        let e = gpu.textures.get_mut(&path).unwrap();
+        for _ in 0..MAX_RESTORE_FAILURES {
+            let now = std::time::Instant::now();
+            e.retry_after = e.tries.missed(RestoreMiss::Failed, rooms).map(|d| now + d);
+        }
+        assert!(e.tries.parked() && e.retry_after.is_none());
+    }
+    let queued = |world: &World| world.gpu.lock().wants_restore.contains(&path);
+    timed(&mut scene);
+    timed(&mut scene);
+    assert!(!queued(&world), "parked: nothing changed");
+    assert!(world.gpu.lock().textures[&path].tries.parked());
+    world.set_texture_budget(budget + ROOM_STEP / 2);
+    timed(&mut scene);
+    assert!(!queued(&world), "half a step: still parked");
+    assert!(world.gpu.lock().textures[&path].tries.parked());
+    // (the room is 85 % of the budget: two steps of budget are more than one of room)
+    world.set_texture_budget(budget + 2 * ROOM_STEP);
+    timed(&mut scene);
+    assert!(
+        !world.gpu.lock().textures[&path].tries.parked(),
+        "a step: unparked"
+    );
+    assert!(queued(&world), "and queued in the same pass");
 }
 
 #[test]
@@ -1047,7 +1134,11 @@ fn a_vehicle_texture_halved_at_load_waits_for_its_upgrade_not_a_restore() {
         )
     };
     assert_eq!(queue(&mut gpu, &none), (0, false));
-    assert!(awaiting_upgrade(&gpu, &none, &path));
+    assert!(awaiting_upgrade(
+        &queued_upgrades(&gpu.wants_upgrade),
+        &none,
+        &path
+    ));
     gpu.wants_upgrade.clear();
     let mut pending = hashbrown::HashSet::new();
     pending.insert(path.clone());

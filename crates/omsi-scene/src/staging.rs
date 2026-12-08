@@ -1228,13 +1228,87 @@ pub struct TileGpu {
     pub texts: Vec<String>,
 }
 
+/// Retries wait 5, 10, 20, 40 and then 60 s. After `MAX_RESTORE_FAILURES` failures in a row
+/// (a decode that gave nothing, a texture the card would not take) a restore is parked until
+/// room comes back (`RestoreTries::unpark`). Waiting for room is not a failure: it backs off
+/// the same way but is never parked for it.
+pub(super) const MAX_RESTORE_FAILURES: u8 = 5;
+
+pub(super) fn restore_backoff(attempts: u8) -> std::time::Duration {
+    let exp = u32::from(attempts.saturating_sub(1).min(4));
+    std::time::Duration::from_secs((5u64 << exp).min(60))
+}
+
+/// Room growth that counts as a change of conditions: the budget pass looks again only
+/// when the card's room has grown by this much (`BudgetMemo::unchanged`), so a smaller
+/// threshold here would never be reached.
+pub(super) const ROOM_STEP: u64 = 64 << 20;
+
+/// Why a restore did not land.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(super) enum RestoreMiss {
+    /// No room for it, or the file is being reloaded: try again later.
+    Wait,
+    /// The decode gave nothing, or the card would not take the picture.
+    Failed,
+}
+
+/// The retry state of a texture waiting to get back its detail.
+#[derive(Clone, Copy, Default, Debug)]
+pub(super) struct RestoreTries {
+    pub(super) failures: u8,
+    pub(super) waits: u8,
+    /// The rooms (card, texture budget) when it was parked.
+    pub(super) parked_at: (u64, u64),
+}
+
+impl RestoreTries {
+    pub(super) fn parked(&self) -> bool {
+        self.failures >= MAX_RESTORE_FAILURES
+    }
+
+    /// The wait before the next attempt, or None once parked.
+    pub(super) fn missed(
+        &mut self,
+        miss: RestoreMiss,
+        rooms: (u64, u64),
+    ) -> Option<std::time::Duration> {
+        match miss {
+            RestoreMiss::Wait => self.waits = self.waits.saturating_add(1),
+            RestoreMiss::Failed => self.failures = self.failures.saturating_add(1),
+        }
+        if self.parked() {
+            self.parked_at = rooms;
+            return None;
+        }
+        Some(restore_backoff(self.failures.max(self.waits)))
+    }
+
+    pub(super) fn landed(&mut self) {
+        *self = RestoreTries::default();
+    }
+
+    /// A fresh schedule once either room has grown by a step since it was parked. An
+    /// unbounded room (`u64::MAX`: no budget, no card limit) never grows; a restore parked
+    /// with both unbounded failed for want of nothing but a picture, and waits for its tile
+    /// or vehicle to be loaded again.
+    pub(super) fn unpark(&mut self, rooms: (u64, u64)) -> bool {
+        let grew = |now: u64, then: u64| then.checked_add(ROOM_STEP).is_some_and(|t| now >= t);
+        if self.parked() && (grew(rooms.0, self.parked_at.0) || grew(rooms.1, self.parked_at.1)) {
+            *self = RestoreTries::default();
+            return true;
+        }
+        false
+    }
+}
+
 /// Original resident size of a vehicle texture reduced by the budget or temporary upload.
 pub(super) struct VehicleRestore {
     pub(super) id: TextureId,
     pub(super) size: (u32, u32),
     pub(super) bytes: u64,
     pub(super) retry_after: std::time::Instant,
-    pub(super) restore_failures: u8,
+    pub(super) tries: RestoreTries,
 }
 
 pub(super) struct TexEntry {
@@ -1250,7 +1324,7 @@ pub(super) struct TexEntry {
     /// Finest mip levels let go while the textures are over their budget.
     pub(super) dropped: u32,
     pub(super) retry_after: Option<std::time::Instant>,
-    pub(super) restore_failures: u8,
+    pub(super) tries: RestoreTries,
     pub(super) squeezed: bool,
     pub(super) near_restore: bool,
 }
@@ -1267,7 +1341,7 @@ impl TexEntry {
             format: data.format,
             dropped: 0,
             retry_after: None,
-            restore_failures: 0,
+            tries: Default::default(),
             squeezed: false,
             near_restore: false,
         };

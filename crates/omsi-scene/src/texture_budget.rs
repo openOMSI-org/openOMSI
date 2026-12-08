@@ -35,63 +35,31 @@ pub(super) fn texture_upgrade_worthwhile(
         && (upload.width > width || upload.height > height || upload.gpu_bytes() < before)
 }
 
-/// Retries wait 5, 10, 20, 40 and then 60 s. A restore is parked once the wait has reached
-/// that ceiling; `unpark_restores` gives it a fresh schedule when room comes back.
-pub(super) const MAX_RESTORE_FAILURES: u8 = 5;
-
-pub(super) fn restore_backoff(failures: u8) -> std::time::Duration {
-    let exp = u32::from(failures.saturating_sub(1).min(4));
-    std::time::Duration::from_secs((5u64 << exp).min(60))
-}
-
-/// Room growth that counts as a change of conditions for parked restores, as the budget
-/// pass ignores smaller variations of the card's figures.
-const UNPARK_STEP: u64 = 32 << 20;
-
-/// Parked restores (see `MAX_RESTORE_FAILURES`) are retried once the card's restore room
-/// or the texture budget's room has grown by a step over the lowest seen since they parked.
+/// Parked restores whose room has come back. `any_parked` comes from the pass's own look
+/// at the textures, so nothing is scanned again when none is parked.
 pub(super) fn unpark_restores(
     gpu: &mut GpuCache,
-    parked_at: &mut Option<(u64, u64)>,
+    any_parked: bool,
     rooms: (u64, u64),
     now: std::time::Instant,
 ) -> bool {
-    let parked = |n: u8| n >= MAX_RESTORE_FAILURES;
-    if !gpu.textures.values().any(|e| parked(e.restore_failures))
-        && !gpu
-            .vehicle_restores
-            .values()
-            .any(|e| parked(e.restore_failures))
-    {
-        *parked_at = None;
+    if !any_parked {
         return false;
     }
-    let Some(low) = *parked_at else {
-        *parked_at = Some(rooms);
-        return false;
-    };
-    if rooms.0 < low.0.saturating_add(UNPARK_STEP) && rooms.1 < low.1.saturating_add(UNPARK_STEP) {
-        *parked_at = Some((low.0.min(rooms.0), low.1.min(rooms.1)));
-        return false;
+    let mut any = false;
+    for e in gpu.textures.values_mut() {
+        if e.tries.unpark(rooms) {
+            e.retry_after = None;
+            any = true;
+        }
     }
-    for e in gpu
-        .textures
-        .values_mut()
-        .filter(|e| parked(e.restore_failures))
-    {
-        e.restore_failures = 0;
-        e.retry_after = None;
+    for e in gpu.vehicle_restores.values_mut() {
+        if e.tries.unpark(rooms) {
+            e.retry_after = now;
+            any = true;
+        }
     }
-    for e in gpu
-        .vehicle_restores
-        .values_mut()
-        .filter(|e| parked(e.restore_failures))
-    {
-        e.restore_failures = 0;
-        e.retry_after = now;
-    }
-    *parked_at = None;
-    true
+    any
 }
 
 /// Texture upgrades uploaded in one frame: a thirty-second of the texture budget, so a card
@@ -109,30 +77,36 @@ pub(super) fn upgrade_upload_cap(budget: u64) -> u64 {
 /// A vehicle texture halved at load is brought back by its compressed upgrade, not by a
 /// restore of its own.
 pub(super) fn awaiting_upgrade(
-    gpu: &GpuCache,
+    upgrades: &hashbrown::HashSet<&Path>,
     pending: &hashbrown::HashSet<PathBuf>,
     path: &Path,
 ) -> bool {
-    pending.contains(path) || gpu.wants_upgrade.iter().any(|p| p == path)
+    pending.contains(path) || upgrades.contains(path)
+}
+
+/// The upgrade queue as a set, built once per pass: it holds every texture halved at load.
+pub(super) fn queued_upgrades(wants_upgrade: &[PathBuf]) -> hashbrown::HashSet<&Path> {
+    wants_upgrade.iter().map(PathBuf::as_path).collect()
 }
 
 impl World {
     /// A worker can finish after the budget has changed. Keep the resident image and
     /// retry later rather than repeatedly allocating the same or a smaller image.
-    pub(super) fn defer_texture_restore(&self, path: &Path) {
+    pub(super) fn defer_texture_restore(&self, path: &Path, miss: RestoreMiss, rooms: (u64, u64)) {
         let now = std::time::Instant::now();
         let mut gpu = self.gpu.lock();
         if let Some(e) = gpu.textures.get_mut(path) {
             e.near_restore = false;
             if e.dropped > 0 {
-                e.restore_failures = e.restore_failures.saturating_add(1);
-                e.retry_after = (e.restore_failures < MAX_RESTORE_FAILURES)
-                    .then(|| now + restore_backoff(e.restore_failures));
+                e.retry_after = e.tries.missed(miss, rooms).map(|d| now + d);
             }
         }
         if let Some(e) = gpu.vehicle_restores.get_mut(path) {
-            e.restore_failures = e.restore_failures.saturating_add(1);
-            e.retry_after = now + restore_backoff(e.restore_failures);
+            // (parked: `queue_vehicle_restores` passes it by; the time is never reached first)
+            e.retry_after = now
+                + e.tries
+                    .missed(miss, rooms)
+                    .unwrap_or(restore_backoff(u8::MAX));
         }
     }
 }
@@ -250,13 +224,14 @@ pub(super) fn queue_vehicle_restores(
             .cmp(&player.contains(*a))
             .then_with(|| a.cmp(b))
     });
+    let upgrades = queued_upgrades(&gpu.wants_upgrade);
     let mut queued = 0;
     let mut blocked = false;
     for (path, e) in candidates {
-        if gpu.wants_restore.contains(path) || awaiting_upgrade(gpu, pending, path) {
+        if e.tries.parked() || e.retry_after > now {
             continue;
         }
-        if e.restore_failures >= MAX_RESTORE_FAILURES || e.retry_after > now {
+        if gpu.wants_restore.contains(path) || awaiting_upgrade(&upgrades, pending, path) {
             continue;
         }
         if queued >= 8 {
@@ -299,10 +274,7 @@ pub(super) fn queue_near_restores(
         let Some(e) = gpu.textures.get_mut(p) else {
             continue;
         };
-        if e.dropped == 0
-            || e.restore_failures >= MAX_RESTORE_FAILURES
-            || e.retry_after.is_some_and(|t| t > t0)
-        {
+        if e.dropped == 0 || e.tries.parked() || e.retry_after.is_some_and(|t| t > t0) {
             continue;
         }
         let needed = texture_restore_cost(e);
@@ -334,10 +306,7 @@ pub(super) fn queue_near_restores(
             .filter(|(d, p)| *d < near && !pending.contains(p) && !gpu.wants_restore.contains(p))
             .filter_map(|(d, p)| {
                 let e = gpu.textures.get(p)?;
-                if e.dropped == 0
-                    || e.restore_failures >= MAX_RESTORE_FAILURES
-                    || e.retry_after.is_some_and(|t| t > t0)
-                {
+                if e.dropped == 0 || e.tries.parked() || e.retry_after.is_some_and(|t| t > t0) {
                     return None;
                 }
                 // One additional mip roughly quadruples the stored area. Use a
@@ -588,18 +557,25 @@ pub(super) fn texture_budget_entries(
 }
 
 /// Count cached pictures, dropped levels and due retries without allocating a new list.
+/// The scenery textures' bytes, whether any is reduced, whether a retry has come due since
+/// the last look, and whether any restore is parked: one walk over them.
 pub(super) fn texture_budget_snapshot(
     gpu: &GpuCache,
     t0: std::time::Instant,
     last: Option<std::time::Instant>,
-) -> (u64, bool, bool) {
+) -> (u64, bool, bool, bool) {
     gpu.textures
         .values()
-        .fold((0u64, false, false), |(b, d, r), e| {
+        .fold((0u64, false, false, false), |(b, d, r, p), e| {
             let due = e
                 .retry_after
                 .is_some_and(|t| t <= t0 && last.is_none_or(|c| t > c));
-            (b + e.bytes, d || e.dropped > 0, r || due)
+            (
+                b + e.bytes,
+                d || e.dropped > 0,
+                r || due,
+                p || e.tries.parked(),
+            )
         })
 }
 

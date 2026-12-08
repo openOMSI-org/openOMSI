@@ -204,7 +204,7 @@ impl GpuCache {
                 size,
                 bytes,
                 retry_after: std::time::Instant::now(),
-                restore_failures: 0,
+                tries: Default::default(),
             });
         if e.id != id {
             *e = VehicleRestore {
@@ -212,7 +212,7 @@ impl GpuCache {
                 size,
                 bytes,
                 retry_after: std::time::Instant::now(),
-                restore_failures: 0,
+                tries: Default::default(),
             };
         }
         e.retry_after = std::time::Instant::now() + std::time::Duration::from_secs(5);

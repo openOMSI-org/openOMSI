@@ -987,8 +987,13 @@ impl World {
                 break;
             };
             self.upgrades_pending.lock().remove(&path);
+            let card = renderer.gpu_memory(scene);
+            let rooms = (
+                card_restore_room(video_limit, card),
+                texture_room(self.texture_budget_bytes(), usage),
+            );
             if !self.freetex_reloads.accepts(&path, stamp) {
-                self.defer_texture_restore(&path);
+                self.defer_texture_restore(&path, RestoreMiss::Wait, rooms);
                 continue;
             }
             // the texture is still up under that name (it may have gone meanwhile)
@@ -1007,7 +1012,7 @@ impl World {
             };
             if data.levels.is_empty() {
                 // A failed decode must not leave a known degraded texture in flight forever.
-                self.defer_texture_restore(&path);
+                self.defer_texture_restore(&path, RestoreMiss::Failed, rooms);
                 continue;
             }
             let tracked_vehicle = {
@@ -1039,7 +1044,6 @@ impl World {
                 }
                 gpu.vehicle_restores.get(&path).is_some_and(|e| e.id == id)
             };
-            let card = renderer.gpu_memory(scene);
             let before = scene.texture_bytes_of(id);
             let player_texture = vid.is_some() && self.player_textures.lock().contains(&path);
             let allowed = if player_texture {
@@ -1078,7 +1082,7 @@ impl World {
                             .texture_size_of(id)
                             .is_none_or(|size| texture_upgrade_worthwhile(size, before, upload))
                 }) else {
-                    self.defer_texture_restore(&path);
+                    self.defer_texture_restore(&path, RestoreMiss::Wait, rooms);
                     continue;
                 };
                 upload
@@ -1099,17 +1103,18 @@ impl World {
                 if vid.is_none() {
                     if let Some(e) = gpu.textures.get_mut(&path) {
                         e.record_upload(&data, scene);
+                        let now = std::time::Instant::now();
                         if replaced {
-                            e.restore_failures = 0;
-                        } else if e.dropped > 0 {
-                            e.restore_failures = e.restore_failures.saturating_add(1);
+                            e.tries.landed();
                         }
-                        if e.dropped > 0 && e.restore_failures < MAX_RESTORE_FAILURES {
-                            let delay = restore_backoff(e.restore_failures);
-                            e.retry_after = Some(std::time::Instant::now() + delay);
+                        e.retry_after = if e.dropped == 0 {
+                            None
+                        } else if replaced {
+                            // (a part of the detail came back: the rest when there is room)
+                            Some(now + restore_backoff(1))
                         } else {
-                            e.retry_after = None;
-                        }
+                            e.tries.missed(RestoreMiss::Failed, rooms).map(|d| now + d)
+                        };
                     }
                 } else if let Some(e) = gpu.vehicle_restores.get_mut(&path) {
                     // A file may have changed since the original resident image was made.
@@ -1122,13 +1127,15 @@ impl World {
                     {
                         gpu.vehicle_restores.remove(&path);
                     } else {
-                        if replaced {
-                            e.restore_failures = 0;
+                        let wait = if replaced {
+                            e.tries.landed();
+                            Some(restore_backoff(1))
                         } else {
-                            e.restore_failures = e.restore_failures.saturating_add(1);
-                        }
+                            e.tries.missed(RestoreMiss::Failed, rooms)
+                        };
+                        // (parked: passed by until `unpark_restores`)
                         e.retry_after =
-                            std::time::Instant::now() + restore_backoff(e.restore_failures);
+                            std::time::Instant::now() + wait.unwrap_or(restore_backoff(u8::MAX));
                     }
                 }
             }
@@ -1271,7 +1278,7 @@ impl World {
         let mut gpu = self.gpu.lock();
         let pending = self.upgrades_pending.lock();
         let last = memo.checked;
-        let (scenery_bytes, mut any_dropped, mut retry_due) =
+        let (scenery_bytes, mut any_dropped, mut retry_due, mut any_parked) =
             texture_budget_snapshot(&gpu, t0, last);
         if !gpu.vehicle_restores.is_empty() {
             let vehicles = self.vehicle_textures.lock();
@@ -1283,14 +1290,18 @@ impl World {
                             .is_some_and(|(w, h)| w < e.size.0 || h < e.size.1))
             });
         }
-        for (p, e) in &gpu.vehicle_restores {
-            if awaiting_upgrade(&gpu, &pending, p) {
-                continue;
+        {
+            let upgrades = queued_upgrades(&gpu.wants_upgrade);
+            for (p, e) in &gpu.vehicle_restores {
+                if awaiting_upgrade(&upgrades, &pending, p) {
+                    continue;
+                }
+                any_dropped = true;
+                any_parked |= e.tries.parked();
+                retry_due |= !e.tries.parked()
+                    && e.retry_after <= t0
+                    && last.is_none_or(|c| e.retry_after > c);
             }
-            any_dropped = true;
-            retry_due |= e.restore_failures < MAX_RESTORE_FAILURES
-                && e.retry_after <= t0
-                && last.is_none_or(|c| e.retry_after > c);
         }
         // Count all scene textures, not just pictures belonging to tiles or vehicles.
         let texture_usage =
@@ -1344,7 +1355,7 @@ impl World {
             std::time::Instant::now() + budget_pass_duration(pass == BudgetPass::Now, urgent);
         if unpark_restores(
             &mut gpu,
-            &mut memo.parked_rooms,
+            any_parked,
             (
                 card_restore_room(video_limit, card),
                 texture_room(limit, texture_usage),
@@ -1515,10 +1526,7 @@ impl World {
                 let Some(e) = gpu.textures.get_mut(p) else {
                     continue;
                 };
-                if e.dropped == 0
-                    || e.restore_failures >= MAX_RESTORE_FAILURES
-                    || e.retry_after.is_some_and(|t| t > t0)
-                {
+                if e.dropped == 0 || e.tries.parked() || e.retry_after.is_some_and(|t| t > t0) {
                     continue;
                 }
                 let needed = texture_restore_cost(e);
@@ -1915,8 +1923,6 @@ pub(super) struct BudgetMemo {
     /// at this time even if nothing else changed, as the room may have come back.
     pub(super) near_retry_at: Option<std::time::Instant>,
     restore_scan_backoff: u8,
-    /// The lowest rooms (card, texture budget) seen since a restore was parked.
-    parked_rooms: Option<(u64, u64)>,
 }
 
 impl BudgetMemo {
@@ -1934,7 +1940,7 @@ impl BudgetMemo {
         self.idle
             && self.generation == generation
             && self.limit == limit
-            && room <= self.room.saturating_add(64 << 20)
+            && room <= self.room.saturating_add(ROOM_STEP)
             && usage <= self.usage.max(limit)
             && usage + limit / 100 >= self.usage
             && self.centers.len() == centers.len()
