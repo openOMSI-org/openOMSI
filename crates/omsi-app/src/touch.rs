@@ -1187,6 +1187,7 @@ impl App {
             let a = &mut p.analog;
             if active {
                 a.steering = Some(steer);
+                a.physical_wheel = None;
             }
             if thr > 0.0 {
                 a.throttle = Some(a.throttle.unwrap_or(0.0).max(thr));

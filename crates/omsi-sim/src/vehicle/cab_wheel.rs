@@ -7,6 +7,9 @@
 //! wheel, its hub and the buttons on it keep turning together) so that the largest of them
 //! turns the wheel as far as the setting says from lock to lock.
 
+#[cfg(test)]
+mod tracking_tests;
+
 use super::VehicleInstance;
 use omsi_model::{AnimKind, Animation};
 
@@ -167,11 +170,16 @@ mod tests {
 
     /// A bus whose cab wheel (and the horn button on it) turns with `Axle_Steering_0_L` by
     /// 1450 and whose road wheel turns by the angle itself.
-    fn bus() -> VehicleInstance {
+    pub(super) fn bus(marked: bool) -> VehicleInstance {
         let seed = crate::timetable_run::tests::script_test_vehicle("", "Axle_Steering_0_L\n", "");
         let mut ty = (*seed.ty).clone();
         let cfg = "[mesh]\nlenkrad.o3d\n[newanim]\nanim_rot\nAxle_Steering_0_L\n1450\n\n[mesh]\nhupe.o3d\n[newanim]\nanim_rot\nAxle_Steering_0_L\n-1450\n\n[mesh]\nrad.o3d\n[newanim]\nanim_rot\nAxle_Steering_0_L\n57.29578\n";
-        ty.model = omsi_model::Model::parse(&omsi_cfg::CfgFile::from_str("model.cfg", cfg));
+        let cfg = if marked {
+            cfg.replacen("1450\n", "1450\nopenomsi_cab_wheel\n", 1)
+        } else {
+            cfg.to_owned()
+        };
+        ty.model = omsi_model::Model::parse(&omsi_cfg::CfgFile::from_str("model.cfg", &cfg));
         ty.meshes = (0..ty.model.meshes.len())
             .map(|def_index| super::super::VehicleMesh {
                 def_index,
@@ -194,7 +202,7 @@ mod tests {
 
     #[test]
     fn the_players_wheel_turns_as_far_as_the_setting_and_back() {
-        let mut v = bus();
+        let mut v = bus(false);
         let factor = |v: &VehicleInstance, i: usize| v.animators[i].anims[0].0.factor;
         let lock = v.physics.max_steer_deg.to_radians();
         assert_eq!(v.cab_wheel_rotation(), 0);
@@ -218,7 +226,7 @@ mod tests {
 
     #[test]
     fn a_model_read_again_keeps_the_setting() {
-        let mut v = bus();
+        let mut v = bus(false);
         v.set_cab_wheel_rotation(1080);
         let model = v.ty.model.clone();
         v.reload_model(model).unwrap();
