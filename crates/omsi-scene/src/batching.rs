@@ -196,12 +196,15 @@ impl GpuCache {
         size: (u32, u32),
         bytes: u64,
     ) {
-        let e = self.vehicle_restores.entry(path.to_path_buf()).or_insert(VehicleRestore {
-            id,
-            size,
-            bytes,
-            retry_after: std::time::Instant::now(),
-        });
+        let e = self
+            .vehicle_restores
+            .entry(path.to_path_buf())
+            .or_insert(VehicleRestore {
+                id,
+                size,
+                bytes,
+                retry_after: std::time::Instant::now(),
+            });
         if e.id != id {
             *e = VehicleRestore {
                 id,
@@ -607,8 +610,6 @@ impl GpuCache {
         if e.users == 0 {
             let id = e.id;
             self.textures.remove(path);
-            self.wants_restore.retain(|p| p != path);
-            self.wants_upgrade.retain(|p| p != path);
             renderer.free_texture(scene, id);
             self.free_textures.push(id);
         }

@@ -811,7 +811,10 @@ fn temporary_half_size_upload_is_retried_when_the_full_source_does_not_fit() {
     let centers = [DVec3::new(150.0, 150.0, 0.0)];
     world.set_texture_budget(2_000_000);
     world.update_texture_budget(&renderer, &mut scene, &centers, true);
-    world.upgrades_done.lock().push((path.clone(), Arc::new(data(1024)), None));
+    world
+        .upgrades_done
+        .lock()
+        .push((path.clone(), Arc::new(data(1024)), None));
     world.apply_texture_upgrades(&renderer, &mut scene, None);
     assert_eq!(scene.texture_size_of(id), Some((512, 512)));
     {
@@ -823,8 +826,14 @@ fn temporary_half_size_upload_is_retried_when_the_full_source_does_not_fit() {
     }
     world.set_texture_budget(100_000_000);
     world.update_texture_budget(&renderer, &mut scene, &centers, true);
-    assert_eq!(std::mem::take(&mut world.gpu.lock().wants_restore), vec![path.clone()]);
-    world.upgrades_done.lock().push((path.clone(), Arc::new(data(1024)), None));
+    assert_eq!(
+        std::mem::take(&mut world.gpu.lock().wants_restore),
+        vec![path.clone()]
+    );
+    world
+        .upgrades_done
+        .lock()
+        .push((path.clone(), Arc::new(data(1024)), None));
     world.apply_texture_upgrades(&renderer, &mut scene, None);
     assert_eq!(scene.texture_size_of(id), Some((1024, 1024)));
     assert_eq!(world.gpu.lock().textures[&path].dropped, 0);
@@ -851,9 +860,60 @@ fn reduced_vehicle_texture_recovers_without_respawning() {
     }
     world.set_texture_budget(100_000_000);
     world.update_texture_budget(&renderer, &mut scene, &centers, true);
-    assert_eq!(std::mem::take(&mut world.gpu.lock().wants_restore), vec![path.clone()]);
-    world.upgrades_done.lock().push((path.clone(), original, None));
+    assert_eq!(
+        std::mem::take(&mut world.gpu.lock().wants_restore),
+        vec![path.clone()]
+    );
+    world
+        .upgrades_done
+        .lock()
+        .push((path.clone(), original, None));
     world.apply_texture_upgrades(&renderer, &mut scene, None);
     assert_eq!(scene.texture_size_of(id), Some((2048, 2048)));
     assert!(!world.gpu.lock().vehicle_restores.contains_key(&path));
+}
+
+#[test]
+fn failed_restore_decode_clears_in_flight_state_and_keeps_retry() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (path, id) = scenery(&world, &renderer, &mut scene, "retry.png", (0, 0));
+    assert!(renderer.drop_top_levels(&mut scene, id, 1));
+    {
+        let mut gpu = world.gpu.lock();
+        let e = gpu.textures.get_mut(&path).unwrap();
+        e.record_upload(&data(1024), &scene);
+        e.near_restore = true;
+    }
+    world.upgrades_pending.lock().insert(path.clone());
+    world.upgrades_done.lock().push((
+        path.clone(),
+        Arc::new(TextureData {
+            width: 0,
+            height: 0,
+            format: omsi_texture::PixelFormat::Rgba8,
+            levels: Vec::new(),
+            has_alpha: false,
+            gpu_mips: false,
+        }),
+        None,
+    ));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    assert!(!world.upgrades_pending.lock().contains(&path));
+    let gpu = world.gpu.lock();
+    assert!(!gpu.textures[&path].near_restore);
+    assert!(gpu.textures[&path].retry_after.is_some());
+    assert_eq!(scene.texture_size_of(id), Some((512, 512)));
+}
+
+#[test]
+fn releasing_a_vehicle_texture_removes_its_queued_restore() {
+    let mut gpu = GpuCache::default();
+    let path = PathBuf::from("vehicle.png");
+    gpu.track_vehicle_restore(&path, 0, (2048, 2048), 20_000_000);
+    gpu.wants_restore.push(path.clone());
+    gpu.forget_vehicle_restore(&path);
+    assert!(!gpu.vehicle_restores.contains_key(&path));
+    assert!(gpu.wants_restore.is_empty());
 }

@@ -1007,6 +1007,24 @@ impl World {
                         e.record_upload(&data, scene);
                     }
                 }
+                if vid.is_some()
+                    && (scene.texture_bytes_of(id) == 0
+                        || scene
+                            .texture_size_of(id)
+                            .is_some_and(|(w, h)| w < data.width || h < data.height))
+                    && gpu.vehicle_restores.get(&path).is_none_or(|e| e.id != id)
+                {
+                    gpu.track_vehicle_restore(
+                        &path,
+                        id,
+                        (data.width, data.height),
+                        data.gpu_bytes(),
+                    );
+                }
+                if let Some(e) = gpu.vehicle_restores.get_mut(&path).filter(|e| e.id == id) {
+                    e.size = (e.size.0.min(data.width), e.size.1.min(data.height));
+                    e.bytes = data.gpu_bytes();
+                }
                 gpu.vehicle_restores.get(&path).is_some_and(|e| e.id == id)
             };
             let card = renderer.gpu_memory(scene);
@@ -1071,11 +1089,14 @@ impl World {
                     e.size = (e.size.0.min(data.width), e.size.1.min(data.height));
                     e.bytes = data.gpu_bytes();
                     if scene.texture_bytes_of(id) > 0
-                        && scene.texture_size_of(id).is_some_and(|(w, h)| w >= e.size.0 && h >= e.size.1)
+                        && scene
+                            .texture_size_of(id)
+                            .is_some_and(|(w, h)| w >= e.size.0 && h >= e.size.1)
                     {
                         gpu.vehicle_restores.remove(&path);
                     } else {
-                        e.retry_after = std::time::Instant::now() + std::time::Duration::from_secs(5);
+                        e.retry_after =
+                            std::time::Instant::now() + std::time::Duration::from_secs(5);
                     }
                 }
             }
@@ -1091,6 +1112,7 @@ impl World {
         // picture: uncompressed, or with fewer levels).
         let mut memo = self.budget_checked.lock();
         memo.far_room = memo.far_room.min(far_room);
+        memo.in_use = usage;
         if memo.rebind.is_empty() && n > 0 {
             memo.rebind_since = Some(std::time::Instant::now());
         }
@@ -1216,19 +1238,23 @@ impl World {
         let states = self.tile_state.lock();
         let mut gpu = self.gpu.lock();
         let last = memo.checked;
-        let (scenery_bytes, mut any_dropped, mut retry_due) = texture_budget_snapshot(&gpu, t0, last);
-        {
+        let (scenery_bytes, mut any_dropped, mut retry_due) =
+            texture_budget_snapshot(&gpu, t0, last);
+        if !gpu.vehicle_restores.is_empty() {
             let vehicles = self.vehicle_textures.lock();
             gpu.vehicle_restores.retain(|p, e| {
                 vehicles.get(p).is_some_and(|(id, _)| *id == e.id)
                     && (scene.texture_bytes_of(e.id) == 0
-                        || scene.texture_size_of(e.id).is_some_and(|(w, h)| w < e.size.0 || h < e.size.1))
+                        || scene
+                            .texture_size_of(e.id)
+                            .is_some_and(|(w, h)| w < e.size.0 || h < e.size.1))
             });
         }
         any_dropped |= !gpu.vehicle_restores.is_empty();
-        retry_due |= gpu.vehicle_restores.values().any(|e| {
-            e.retry_after <= t0 && last.is_none_or(|c| e.retry_after > c)
-        });
+        retry_due |= gpu
+            .vehicle_restores
+            .values()
+            .any(|e| e.retry_after <= t0 && last.is_none_or(|c| e.retry_after > c));
         // Count all scene textures, not just pictures belonging to tiles or vehicles.
         let texture_usage =
             scenery_bytes + vehicle_bytes + texture_overdraft(renderer.texture_bytes(scene));

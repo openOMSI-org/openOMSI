@@ -138,7 +138,8 @@ pub(super) fn reserved_restore_bytes(gpu: &GpuCache, pending: &hashbrown::HashSe
         .filter(|(p, _)| pending.contains(*p) || gpu.wants_restore.contains(*p))
         .map(|(_, e)| texture_restore_cost(e))
         .chain(
-            gpu.vehicle_restores.iter()
+            gpu.vehicle_restores
+                .iter()
                 .filter(|(p, _)| pending.contains(*p) || gpu.wants_restore.contains(*p))
                 .map(|(_, e)| e.bytes),
         )
@@ -155,9 +156,15 @@ pub(super) fn queue_vehicle_restores(
     (mut card_room, mut texture_room): (u64, u64),
     now: std::time::Instant,
 ) -> (usize, bool) {
+    if gpu.vehicle_restores.is_empty() {
+        return (0, false);
+    }
     let mut candidates: Vec<_> = gpu.vehicle_restores.iter().collect();
     candidates.sort_unstable_by(|(a, _), (b, _)| {
-        player.contains(*b).cmp(&player.contains(*a)).then_with(|| a.cmp(b))
+        player
+            .contains(*b)
+            .cmp(&player.contains(*a))
+            .then_with(|| a.cmp(b))
     });
     let mut queued = 0;
     let mut blocked = false;
