@@ -4661,3 +4661,8 @@
 "Frosted windows": "Замрзнути прозори"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "По хладном времену на стаклима аутобуса ствара се бели филм тамо где би биле капље кише; топла кабина и одмрзивач га поново уклањају"
 "Flash high beams": "Flash high beams"
+"Every date (the map)": "Svaki datum (mapa)"
+"Scenario {name}": "Scenario {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Izmene automobila i garaža važe samo dok traje scenario {name}; pravila linija važe na svaki datum. Prikazane liste su za {date}."
+"The scenario has the lists of the map again.": "Scenario ponovo ima liste mape."
+"The scenario {name} does not run on this date": "Scenario {name} ne važi na ovaj datum"
