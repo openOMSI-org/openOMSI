@@ -1016,7 +1016,10 @@ impl Renderer {
                     !t.waiting
                         && !t.unresolved
                         && (omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
-                            || (lighting.enhanced && lighting.lamp_shadows))
+                            || (lighting.enhanced
+                                && lighting.lamp_shadows
+                                && !omsi_cfg::flags::OMSI_NO_ADAPTIVE_GPU_TIMERS.is_set()
+                                && pictures[timer_view] % 8 == 0))
                 })
                 .map(|t| t.set.clone()),
             timed: Vec::new(),

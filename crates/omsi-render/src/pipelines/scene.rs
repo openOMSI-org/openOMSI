@@ -38,6 +38,61 @@ fn compact_gl_constants(constants: &mut Vec<(&str, f64)>) {
     });
 }
 
+/// Keep the same lighting terms, but avoid selected per-pixel early-outs on wide-wave GPUs.
+/// The optimized source remains available for controlled A/B runs.
+fn conservative_scene_branches(mut source: String) -> String {
+    for (from, to) in [
+        (
+            r#"    if (grid[base] == 0xffffffffu) {
+        return sum;
+    }
+    let seen ="#,
+            r#"    let seen ="#,
+        ),
+        (
+            r#"        if (!direct_needed && !ground_needed) {
+            continue;
+        }
+        // inverse-square"#,
+            r#"        // inverse-square"#,
+        ),
+        (
+            r#"        if (ground_needed) {
+            ground_e = ground_e + irr * ld.z;
+        }"#,
+            r#"        ground_e = ground_e + select(vec3<f32>(0.0), irr * ld.z, ground_needed);"#,
+        ),
+        (
+            r#"            if (visibility == 0.0) {
+                continue;
+            }
+            irr = irr * visibility;"#,
+            r#"            irr = irr * visibility;"#,
+        ),
+        (
+            r#"    var cloud = 1.0;
+    if (enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999)) {
+        cloud = cloud_shadow_ratio(in.world);
+    }"#,
+            r#"    let cloud = select(1.0, cloud_shadow_ratio(in.world), enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999));"#,
+        ),
+        (
+            r#"    var env = vec3<f32>(0.0);
+    if (!thin) {
+        env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w;
+    }"#,
+            r#"    var env = select(vec3<f32>(0.0), textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w, !thin);"#,
+        ),
+    ] {
+        if source.contains(from) {
+            source = source.replace(from, to);
+        } else {
+            log::debug!("renderer: conservative shader pattern unavailable");
+        }
+    }
+    source
+}
+
 impl SceneBase {
     /// `omit_enhanced`: the camera group without the enhanced path's textures (see
     /// `camera_layout_entries`).
@@ -62,6 +117,22 @@ impl SceneBase {
             classic_unpacked_varyings(scene_shader_for(false, array_path()))
         } else {
             scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
+        };
+        let info = device.adapter_info();
+        let conservative = match omsi_cfg::flags::OMSI_SCENE_BRANCH_MODE.var() {
+            Some("conservative") => true,
+            Some("optimized") => false,
+            _ => {
+                info.vendor == 0x1002
+                    && info.subgroup_min_size == 32
+                    && matches!(info.backend, wgpu::Backend::Vulkan | wgpu::Backend::Dx12)
+            }
+        };
+        let source = if conservative && !crate::gl_backend() {
+            log::info!("renderer: conservative enhanced scene branches");
+            conservative_scene_branches(source)
+        } else {
+            source
         };
         let source = if classic_only {
             source.replace(

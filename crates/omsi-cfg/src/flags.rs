@@ -244,6 +244,7 @@ flags! {
     OMSI_DEBUG_LIGHT_GRID: Bool, Debug, Use, "off", "Log lights left out of a full light-grid cell.";
     OMSI_DEBUG_MESHES: Text, Debug, Use, "off", "Log per material slot which part of its texture a mesh shows (display texts).";
     OMSI_DEBUG_MIRRORS: Bool, Debug, Use, "off", "Log each mirror's eye, angles and field of view.";
+    OMSI_NO_MIRROR_OCCLUSION: Bool, Debug, Use, "off", "Render all requested mirrors without GPU visibility queries for A/B profiling.";
     OMSI_DEBUG_MISSING: Bool, Debug, Use, "off", "Log where missing textures were looked for.";
     OMSI_DEBUG_NAN: Bool, Debug, Once, "off", "Warn at every write of a NaN or infinity into a script variable.";
     OMSI_DEBUG_NAV: Bool, Debug, Use, "off", "Log navigation details (e.g. stops whose tiles are not loaded).";
@@ -327,6 +328,7 @@ flags! {
     OMSI_GPU_LIMITS: Text, Test, Use, "-", "default or downlevel: request only the WebGPU default (or downlevel) limits. Set by the small_chip test.";
     OMSI_GPU_TEXTURES: Bool, Debug, Use, "off", "Log every GPU texture the renderer makes (label, size, format, bytes) - created, not net of frees.";
     OMSI_GPU_TIMERS: Bool, Debug, Use, "off", "Measure GPU time per pass with timestamp queries.";
+    OMSI_NO_ADAPTIVE_GPU_TIMERS: Bool, Debug, Use, "off", "Disable automatic shadow-budget GPU timing (explicit profiling still works).";
     OMSI_GPU_TIMERS_RAW: Bool, Debug, Use, "off", "With OMSI_GPU_TIMERS: the passes in the order the GPU finished them.";
     OMSI_GPU_TIMERS_SECTIONS: Bool, Debug, Use, "off", "With OMSI_GPU_TIMERS: time Main Pass sections (may perturb GPU scheduling).";
     OMSI_GRADE: Text, Tuning, Once, "on", "0: Enhanced draws without its colour grade (white balance, saturation, the shadows' lift by the sun's height and the weather), for comparisons.";
@@ -505,6 +507,7 @@ flags! {
     OMSI_RUNNER_CHANCE: Num, Tuning, Use, "0.05", "Chance a late passenger runs for a bus standing at a stop (0: never, 1: every bus).";
     OMSI_SAFE_GPU: Num, Setup, Use, "0", "Restarts after a lost graphics device: lighter on the card each time. Set at runtime on Android and by the restart.";
     OMSI_SAFE_MODE: Bool, Setup, Use, "off", "Safe mode, set by the start guard after failed starts: the basic render pipelines and no plugins.";
+    OMSI_SCENE_BRANCH_MODE: Text, Debug, Use, "auto", "Enhanced shader branch strategy: auto, conservative, or optimized for A/B profiling.";
     OMSI_SCENE_DIGEST: Bool, Test, Use, "off", "Log a hash of the renderer's scene (its instances in order, their places, materials and parameters) before each offscreen picture: two runs whose renderers saw the same calls log the same digests.";
     OMSI_SCREEN_AT: Text, Setup, Once, "-", "x,y: the screen (a point on the desktop, pixels) the game window opens on; the launcher sets it to where it stands.";
     OMSI_SEED: Num, Test, Use, "random", "Seed of the scripts' random numbers (repeat a session).";

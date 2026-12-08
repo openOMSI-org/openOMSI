@@ -36,3 +36,13 @@ fn compact_gl_overrides_keep_shader_declared_values() {
         }
     }
 }
+
+#[test]
+fn conservative_scene_branches_parse() {
+    let source = scene_shader_for(false, ArrayPath::Storage);
+    let conservative = conservative_scene_branches(source.clone());
+    assert_ne!(source, conservative);
+    assert!(conservative.contains("let cloud = select(1.0, cloud_shadow_ratio"));
+    assert!(conservative.contains("ground_e = ground_e + select"));
+    wgpu::naga::front::wgsl::parse_str(&conservative).expect("conservative scene source");
+}
