@@ -610,6 +610,8 @@ These are read outside the game's Rust code, so the list in `flags.rs` does not 
 | `OMSI_APPLE_ORIENT` | `landscape` or `portrait` | iPhone/iPad: turn the screen that way, to check either layout on a Simulator. |
 | `OPENOMSI_LAUNCHER_SELFTEST` | `1` | Desktop launcher: the window stays hidden, the page checks itself (commands, pictures, font, every page), prints a report and the program exits. `0` or empty is off. |
 | `OPENOMSI_WEBVIEW_FRESH` | flag | Windows launcher: set the WebView2 profile aside and start with a fresh one. The game sets it when the launcher window could not open. |
+| `OPENOMSI_WEBVIEW_SAFE` | flag | Linux launcher: turn WebKit's accelerated compositing off too. The launcher starts itself again with it when its page drew nothing 7 s after the start. |
+| `OPENOMSI_WEBVIEW_RETRY` | flag | Set by the launcher on that second start: when its page stays empty too, it hands the failure to the game program, which offers its own menu. |
 | `OPENOMSI_NO_WEBVIEW` | flag | Windows: the desktop launcher could not open for lack of WebView2. The built-in launcher then offers to install it. Set by the game. |
 | `OPENOMSI_BIN` | path | The game program the launcher starts. Set by the game when it opens the launcher. |
 | `OPENOMSI_CONTAINER` | path | iPhone/iPad: the app's container folder. Set by the app at start. |

@@ -28,6 +28,14 @@ fn rt_at(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     if (camera.clouds.w < 1.5) {
         return vec4<f32>(1.0, 0.0, -1.0, 0.0);
     }
+    return rt_lookup(frag, world);
+}
+
+// `rt_at` for a caller that has already found the traced lighting on (camera.clouds.w > 1.5).
+// `ao_at` tested it and `rt_at` tested it again the other way round: FXC (DirectX 12 without
+// DXC) then recursed without end in its optimizer on the vanilla scene shader and the game
+// died at its start, `renderer pipelines N has overflowed its stack`.
+fn rt_lookup(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let tol = 0.03 + 0.01 * z;
@@ -192,7 +200,7 @@ fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
 
 fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     if (camera.clouds.w > 1.5) {
-        let t = rt_at(frag, world);
+        let t = rt_lookup(frag, world);
         return select(t.x, 1.0, t.w < 0.5);
     }
     return ao_upsampled(frag, world);

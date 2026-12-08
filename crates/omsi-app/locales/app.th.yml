@@ -3162,6 +3162,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "ชื่อโฮสต์หรือที่อยู่ wss:// ที่ปลั๊กอินสามารถเชื่อมต่อได้ (เว้นว่าง: ไม่ได้ตั้งค่า) รวมกับ websocket-hosts.txt ในโฟลเดอร์ปลั๊กอิน"
 "WebSocket host allow-list updated": "อัปเดตรายการโฮสต์ WebSocket ที่อนุญาตแล้ว"
 "Not set": "ไม่ได้ตั้งค่า"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Fullscreen resolution": "ความละเอียดแบบเต็มหน้าจอ"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "วาดมุมมอง 3D ด้วยขนาดนี้และปรับขนาดให้พอดีกับหน้าจอโดยไม่เปลี่ยนความละเอียดของจอ ใช้ทันที"
 "At once": "ทันที"

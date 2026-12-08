@@ -309,6 +309,7 @@ impl App {
             *mb = crate::player::mouse_pedal(*mb, pedal_b, k);
             *fade = (*fade - dt).max(0.0);
             analog.steering = Some(*steer);
+            analog.physical_wheel = None;
             // OMSI_TRACE_STEER=<csv>: the mouse steering frame by frame
             if let Some(path) = omsi_cfg::flags::OMSI_TRACE_STEER.os() {
                 use std::io::Write;
@@ -362,6 +363,7 @@ impl App {
             // background the same, its throttle let go (`App::input_lost`): the
             // cursor wandering over other windows steered and drove the bus.
             analog.steering = Some(self.input.mouse_steer.0);
+            analog.physical_wheel = None;
             if self.settings.mouse_pedals {
                 analog.throttle = Some(self.input.mouse_pedals.0);
                 analog.brake = Some(self.input.mouse_pedals.1);

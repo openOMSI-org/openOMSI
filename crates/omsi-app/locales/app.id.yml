@@ -3162,6 +3162,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Nama host atau alamat wss:// yang boleh dihubungkan oleh plugin (kosong: tidak diatur). Digabungkan dengan websocket-hosts.txt di folder plugin."
 "WebSocket host allow-list updated": "Daftar izin host WebSocket diperbarui"
 "Not set": "Tidak diatur"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Fullscreen resolution": "Resolusi layar penuh"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Menggambar tampilan 3D dengan ukuran ini dan menskalakannya ke layar tanpa mengubah resolusi tampilan; diterapkan seketika"
 "At once": "Seketika"

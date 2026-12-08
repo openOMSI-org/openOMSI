@@ -147,13 +147,15 @@ fn open_window(
 
 /// The web view cannot show the launcher: said in the log, then the launcher ends with
 /// `code`. Started by the game (`OPENOMSI_BIN`), the game reads the code and tells the
-/// player; started on its own, it starts the game program with the reason, which does the
-/// same (and offers the game's own menu) - nobody is left with a program that ended silently.
+/// player; started on its own, or as the second try of `watch_first_frame` (whose game no
+/// longer waits for it), it starts the game program with the reason, which does the same (and
+/// offers the game's own menu) - nobody is left with a program that ended silently.
 fn webview_failed(code: i32, why: &str) -> ! {
     use omsi_launcher_lib::launcher_exit::FAILED_ENV;
     omsi_launcher_lib::log_to_file(&format!("the launcher's window could not open: {why}"));
     eprintln!("the launcher's window could not open: {why}");
-    if std::env::var_os("OPENOMSI_BIN").is_none() && std::env::var_os(FAILED_ENV).is_none() {
+    let game_waits = std::env::var_os("OPENOMSI_BIN").is_some() && !env_on(RETRY_ENV);
+    if !game_waits && std::env::var_os(FAILED_ENV).is_none() {
         if let Some(game) = game_program() {
             omsi_launcher_lib::log_to_file(&format!("handing over to {}", game.display()));
             let _ = std::process::Command::new(&game)
@@ -192,9 +194,68 @@ fn webkit_defaults() {
         }
     };
     set("WEBKIT_DISABLE_DMABUF_RENDERER");
-    if std::env::var_os("OPENOMSI_WEBVIEW_SAFE").is_some_and(|v| !v.is_empty() && v != "0") {
+    if env_on("OPENOMSI_WEBVIEW_SAFE") {
         set("WEBKIT_DISABLE_COMPOSITING_MODE");
     }
+}
+
+/// The page drew its first frame (`page_ready`, from `ui/js/app.js`).
+pub(crate) static PAGE_READY: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// How long the page has to draw its first frame. The game waits 10 s for the launcher to fail
+/// (`omsi-guard`'s `start_app_launcher`), so a launcher that gives up before then still has the
+/// game offer its own menu.
+const FIRST_FRAME_WAIT: std::time::Duration = std::time::Duration::from_secs(7);
+
+/// Set on the second launcher started by `watch_first_frame`.
+const RETRY_ENV: &str = "OPENOMSI_WEBVIEW_RETRY";
+
+fn env_on(k: &str) -> bool {
+    std::env::var_os(k).is_some_and(|v| !v.is_empty() && v != "0")
+}
+
+/// Linux: a window whose page never draws stays an empty frame (#2713, on Zorin OS since the
+/// first release with this launcher). `FIRST_FRAME_WAIT` after the start without the page's
+/// first frame, the launcher starts once more with WebKit's accelerated compositing off
+/// (`OPENOMSI_WEBVIEW_SAFE`) and ends. When that one does not draw either, it ends as a web view
+/// that failed, and the game offers its own menu instead of a window that never fills.
+fn watch_first_frame() {
+    if !cfg!(target_os = "linux") || selftest() {
+        return;
+    }
+    std::thread::spawn(|| {
+        std::thread::sleep(FIRST_FRAME_WAIT);
+        if PAGE_READY.load(std::sync::atomic::Ordering::Relaxed) {
+            return;
+        }
+        let secs = FIRST_FRAME_WAIT.as_secs();
+        if env_on("OPENOMSI_WEBVIEW_SAFE") {
+            webview_failed(
+                omsi_launcher_lib::launcher_exit::WEBVIEW_FAILED,
+                &format!(
+                    "its page drew nothing in {secs} s, with accelerated compositing off as well"
+                ),
+            );
+        }
+        omsi_launcher_lib::log_to_file(&format!(
+            "webview: the page drew nothing in {secs} s; starting once more with accelerated compositing off"
+        ));
+        let again = std::env::current_exe().and_then(|exe| {
+            std::process::Command::new(exe)
+                .args(std::env::args_os().skip(1))
+                .env("OPENOMSI_WEBVIEW_SAFE", "1")
+                .env(RETRY_ENV, "1")
+                .spawn()
+        });
+        match again {
+            Ok(_) => std::process::exit(0),
+            Err(e) => webview_failed(
+                omsi_launcher_lib::launcher_exit::WEBVIEW_FAILED,
+                &format!("its page drew nothing in {secs} s, and it could not start again: {e}"),
+            ),
+        }
+    });
 }
 
 /// What a report needs to tell why the window stayed away, into the log once per start.
@@ -346,6 +407,7 @@ fn main() {
                 let _ = window.set_icon(icon);
             }
             remember_screen(&window.as_ref().window());
+            watch_first_frame();
             commands::start_watch(app.handle().clone());
             if !selftest() {
                 discord::start();
