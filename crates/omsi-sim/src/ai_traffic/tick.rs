@@ -8,14 +8,16 @@ pub const GIVE_UP_STOOD: f32 = 200.0;
 
 /// Seconds a timetable bus stands in the road before it gives up the same way (#4035: a bus
 /// stuck across its lane at an odd angle stood there for good and the traffic behind it with
-/// it). Longer than a car's: the timetable sends the bus again for its tour.
-pub const GIVE_UP_STOOD_BUS: f32 = 400.0;
+/// it). Its waits at stops, termini, lights and in a queue do not count (`gives_up`), so a
+/// minute and a half in the road is stuck; the timetable sends the bus again for its tour.
+pub const GIVE_UP_STOOD_BUS: f32 = 90.0;
 
 /// Whether a car that has stood `stood` s gives up and is taken off once out of sight. Never
 /// while a light holds it. A random car after `GIVE_UP_STOOD`. A timetable bus after
 /// `GIVE_UP_STOOD_BUS`, but not at the end of its trip (it waits for the timetable there) and
-/// not in line behind another bus or the player's (`in_line`: a queue at a stop or a
-/// terminus), so that the one holding the queue goes, not the queue.
+/// not in line behind another vehicle or the player's (`in_line`: a queue at a stop, a
+/// terminus or in a jam), so that the one holding the queue goes, not the queue. (Its time
+/// at a stop does not count: see `drive_car`.)
 pub fn gives_up(stood: f32, bus: bool, trip_done: bool, in_line: bool, light_hold: bool) -> bool {
     if light_hold {
         return false;
@@ -1416,10 +1418,11 @@ impl TrafficSim {
             .filter(|&j| j < self.cars.len())
             .map(|j| self.cars[j].id);
         let priority_warning = self.priority_warning(i, lead.map(|l| l.0));
-        // (behind the player's bus, a LAN player's or another bus: in line, see `gives_up`)
+        // (behind the player's bus, a LAN player's or another vehicle of the traffic: in
+        // line, see `gives_up`; a parked car ahead is no queue)
         let in_line = lead
             .and_then(|l| l.1)
-            .is_some_and(|j| j == usize::MAX || self.cars.get(j).is_some_and(|c| c.is_bus()));
+            .is_some_and(|j| j == usize::MAX || j < self.cars.len());
         let car = &mut self.cars[i];
         car.lead_car = lead_id;
         if car.state.speed.abs() < 0.1 && !car.at_stop() {

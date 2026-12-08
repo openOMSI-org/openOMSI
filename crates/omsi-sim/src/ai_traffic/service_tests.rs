@@ -734,8 +734,8 @@ fn a_holder_kept_short_of_its_point_serves_from_there_after_a_long_wait() {
 
 const SERVE_HERE_LONG_TEST: f32 = 2.5;
 
-/// A timetable bus stuck in the road gives up after `GIVE_UP_STOOD_BUS`, the one holding a
-/// queue rather than the queue; a car after `GIVE_UP_STOOD`; nobody at a red light (#4035).
+/// A timetable bus stuck in the road gives up after `GIVE_UP_STOOD_BUS` (90 s), the one
+/// holding a queue rather than the queue; a car after `GIVE_UP_STOOD`; nobody at a red light (#4035).
 #[test]
 fn a_stuck_timetable_bus_gives_up_but_not_in_line_or_at_its_trip_end() {
     let long = GIVE_UP_STOOD_BUS + 1.0;
@@ -744,13 +744,17 @@ fn a_stuck_timetable_bus_gives_up_but_not_in_line_or_at_its_trip_end() {
         "stuck in the road"
     );
     assert!(
-        !gives_up(GIVE_UP_STOOD + 1.0, true, false, false, false),
-        "a bus waits longer than a car"
+        !gives_up(GIVE_UP_STOOD_BUS - 1.0, true, false, false, false),
+        "not before its time"
+    );
+    assert!(
+        !gives_up(long, false, false, false, false),
+        "a car stands longer than a bus"
     );
     assert!(!gives_up(long, true, true, false, false), "end of its trip");
     assert!(
         !gives_up(long, true, false, true, false),
-        "in line behind a bus"
+        "in line behind another vehicle"
     );
     assert!(!gives_up(long, true, false, false, true), "at a red light");
     assert!(
