@@ -98,7 +98,11 @@ fn shift(from: &Path, to: &Path) -> anyhow::Result<()> {
         return Ok(());
     }
     #[cfg(test)]
-    if REFUSE.with(|r| r.borrow().as_ref() == Some(&(from.to_path_buf(), to.to_path_buf()))) {
+    if REFUSE.with(|r| {
+        r.borrow()
+            .iter()
+            .any(|(a, b)| a.as_path() == from && b.as_path() == to)
+    }) {
         anyhow::bail!(
             "moving {} to {}: refused by the test",
             from.display(),
@@ -117,9 +121,9 @@ fn shift(from: &Path, to: &Path) -> anyhow::Result<()> {
 
 #[cfg(test)]
 thread_local! {
-    /// The one move (from, to) a test makes fail, as a locked file would.
-    pub(crate) static REFUSE: std::cell::RefCell<Option<(PathBuf, PathBuf)>> =
-        const { std::cell::RefCell::new(None) };
+    /// The moves (from, to) a test makes fail, as a locked file would.
+    pub(crate) static REFUSE: std::cell::RefCell<Vec<(PathBuf, PathBuf)>> =
+        const { std::cell::RefCell::new(Vec::new()) };
 }
 
 /// Where the paths of a mod being deleted wait until nothing else can fail, in `Mods/replaced`
@@ -157,15 +161,19 @@ impl Journal {
         self.shift(&tmp, a)
     }
 
-    /// Every move noted goes back, the last first.
-    pub(super) fn undo(self) {
+    /// Every move noted goes back, the last first. False when one could not: what it moved
+    /// is still where it went.
+    pub(super) fn undo(self) -> bool {
+        let mut whole = true;
         for (from, to) in self.0.into_iter().rev() {
             // (a folder a later move made on the way to its files, empty again)
             let _ = std::fs::remove_dir(&from);
             if let Err(e) = shift(&to, &from) {
                 crate::log_to_file(&format!("mods: a switch could not be undone: {e:#}"));
+                whole = false;
             }
         }
+        whole
     }
 }
 

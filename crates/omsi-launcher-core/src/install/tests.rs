@@ -1238,9 +1238,9 @@ fn a_delete_that_fails_on_a_replaced_file_leaves_both_mods_as_they_were() {
         .join(replaced::REPLACED)
         .join(&over)
         .join(&last);
-    replaced::REFUSE.with(|r| *r.borrow_mut() = Some((kept, content.join(&last))));
+    replaced::REFUSE.with(|r| *r.borrow_mut() = vec![(kept, content.join(&last))]);
     assert!(mods::remove(&content, &base).is_err());
-    replaced::REFUSE.with(|r| *r.borrow_mut() = None);
+    replaced::REFUSE.with(|r| r.borrow_mut().clear());
     assert!(
         mods::list(&content)
             .iter()
@@ -1261,5 +1261,66 @@ fn a_delete_that_fails_on_a_replaced_file_leaves_both_mods_as_they_were() {
     assert_eq!(sizes(), (Some(20), Some(20)));
     mods::set_enabled(&content, &over, false).unwrap();
     assert_eq!(sizes(), (None, None), "Base's files went with it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A delete that fails, then cannot put one of the mod's files back (locked as well): that
+/// file is kept where it waited, not deleted with the folder it waited in (#4686 review).
+#[test]
+fn a_delete_that_cannot_be_undone_keeps_what_did_not_go_back() {
+    use crate::mods::{self, replaced};
+    let dir = tmp("replaced-delete-undo-fails");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            (
+                "Base",
+                &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+            ),
+            (
+                "Over",
+                &[("Over/Fonts/a.oft", 20), ("Over/Fonts/b.oft", 20)],
+            ),
+        ],
+    );
+    let (base, over) = (mod_id(&content, "Base"), mod_id(&content, "Over"));
+    let list = mods::list(&content);
+    let first = list.iter().find(|m| m.id == base).unwrap().paths[0].clone();
+    let last = list
+        .iter()
+        .find(|m| m.id == over)
+        .unwrap()
+        .replaced
+        .last()
+        .cloned()
+        .unwrap();
+    let kept = content
+        .join("Mods")
+        .join(replaced::REPLACED)
+        .join(&over)
+        .join(&last);
+    let trash = content
+        .join("Mods")
+        .join(replaced::REPLACED)
+        .join(format!(".deleting-{base}"));
+    let aside = trash.join("on").join(&first);
+    replaced::REFUSE.with(|r| {
+        *r.borrow_mut() = vec![
+            (kept, content.join(&last)),
+            (aside.clone(), content.join(&first)),
+        ]
+    });
+    let e = mods::remove(&content, &base).unwrap_err();
+    replaced::REFUSE.with(|r| r.borrow_mut().clear());
+    assert!(format!("{e:#}").contains(".deleting-"), "{e:#}");
+    assert_eq!(
+        std::fs::metadata(&aside).map(|m| m.len()).ok(),
+        Some(10),
+        "Base's {first} is kept aside, not deleted"
+    );
+    assert!(mods::list(&content).iter().any(|m| m.id == base));
     let _ = std::fs::remove_dir_all(&dir);
 }

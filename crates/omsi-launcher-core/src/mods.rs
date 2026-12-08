@@ -497,19 +497,26 @@ fn move_path(from: &Path, to: &Path) -> anyhow::Result<()> {
 }
 
 /// The archives among `paths` no longer read by the lists (switched off or removed).
-fn unmount(content: &Path, paths: &[String]) {
+/// The archives of `paths` unmounted: the ones that were mounted.
+fn unmount(content: &Path, paths: &[String]) -> Vec<PathBuf> {
+    let mut was = Vec::new();
     for p in paths.iter().filter(|p| {
         p.to_ascii_lowercase()
             .starts_with(&format!("{}/", ARCHIVES.to_ascii_lowercase()))
     }) {
         let zip = content.join(p);
-        for root in omsi_cfg::content_roots()
+        let roots: Vec<PathBuf> = omsi_cfg::content_roots()
             .into_iter()
             .filter(|r| r.starts_with(&zip))
-        {
-            omsi_cfg::remove_content_root(&root);
+            .collect();
+        for root in &roots {
+            omsi_cfg::remove_content_root(root);
+        }
+        if !roots.is_empty() {
+            was.push(zip);
         }
     }
+    was
 }
 
 /// Switch the mod `id` off (its folders into `Mods/disabled/<id>`) or on (back again).
@@ -535,7 +542,7 @@ fn set_enabled_in(content: &Path, id: &str, on: bool, roots: &[PathBuf]) -> anyh
     let off = disabled_dir(content, &m.id);
     let mut moved: Vec<(PathBuf, PathBuf)> = Vec::new();
     if !on {
-        unmount(content, &m.paths);
+        let _ = unmount(content, &m.paths);
     }
     let moving: Vec<String> = m
         .paths
@@ -738,7 +745,7 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     for p in &going {
         install::check_installed_rel(p)?;
     }
-    unmount(content, &m.paths);
+    let unmounted = unmount(content, &m.paths);
     // (its paths go aside first, and are deleted once nothing else can fail: a file of
     // another mod that cannot move back, a locked one, puts everything back as it was
     // rather than leaving that mod's files half moved with this one's gone, #2247 review)
@@ -760,14 +767,26 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
         replaced::forget(content, &m, &trash, &mut j)
     })();
     if let Err(e) = gone {
-        j.undo();
+        let whole = j.undo();
         if let Some(held) = held {
             replaced::undo(held);
         }
-        let _ = std::fs::remove_dir_all(&trash);
+        // (the mod stays, so do its archives)
+        for zip in unmounted.iter().filter(|z| z.is_file()) {
+            crate::mount_archive(zip);
+        }
+        let mut e = format!("{e:#}");
+        if whole {
+            let _ = std::fs::remove_dir_all(&trash);
+        } else {
+            // (what could not go back is only there: deleting it would lose it)
+            let at = format!("what could not be put back is in {}", trash.display());
+            crate::log_to_file(&format!("mods: deleting {}: {at}", m.name));
+            e = format!("{e}; {at}");
+        }
         return Err(anyhow::anyhow!(trf(
             "deleting {path}: {e}",
-            &[("path", &m.name), ("e", &format!("{e:#}"))]
+            &[("path", &m.name), ("e", &e)]
         )));
     }
     let _ = std::fs::remove_dir_all(&trash);
