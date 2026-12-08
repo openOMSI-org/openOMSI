@@ -438,6 +438,14 @@ The navigator's options (corner, size, widget, 2D, 3D buildings, arrows, AI vehi
 **Settings → General → Navigator** (see [Launcher and settings](LAUNCHER.md#general-settings)). A map can
 bring water, green land and rail for the navigator, see [Map packages](MAP_PACKAGE.md).
 
+### On another monitor
+
+The navigator's map and the timetable can have a window of their own on a second monitor:
+in the game menu open **Remote cockpit**, switch it on and press **Open on another monitor**. A
+browser window opens with the map (route, next turn, speed) and the stops with their times; drag
+it to the other monitor and press F11 for full screen. It is the remote cockpit's page in a
+layout of its own, so it works the same from a tablet beside the screen.
+
 ## HUD and notes
 
 The HUD shows the time, speed, line, next stop and delay, what the workshop just did, and the
