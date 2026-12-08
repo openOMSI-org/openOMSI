@@ -272,6 +272,7 @@ impl ScheduleSim {
             s,
             stops,
             served,
+            hop_seen: false,
         }
     }
 }
@@ -312,4 +313,7 @@ pub struct Placing {
     pub s: f32,
     pub stops: Vec<(usize, f32, f32, f64, i64, f32)>,
     pub served: Vec<bool>,
+    /// The tour's bus would be seen jumping to the next trip's start across a stand
+    /// (`hop_target`): the game says so, as only it knows what hides it (#3955).
+    pub hop_seen: bool,
 }

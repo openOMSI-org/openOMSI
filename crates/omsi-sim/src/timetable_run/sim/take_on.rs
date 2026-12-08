@@ -3,6 +3,7 @@
 //! first (that moves its renders); the rest is the timetable's.
 
 use super::*;
+use glam::DVec3;
 
 impl ScheduleSim {
     /// The tour's bus `ci` (in `traffic`), at the end of its previous trip, takes departure `i`
@@ -27,6 +28,7 @@ impl ScheduleSim {
             section,
             mut stops,
             served,
+            hop_seen,
             ..
         } = p;
         let (ty, rail) = (
@@ -61,7 +63,18 @@ impl ScheduleSim {
                     // begins, with no road between (London's termini): the bus stands its
                     // layover at the trip's start. Let go, it drove off and vanished, and
                     // another bus came out a minute before the departure (#3955).
-                    None if let Some(t) = hop_start(traffic, ci, &section, rail) => {
+                    // (in sight of a player, it waits for them to look away rather than jump
+                    // across the stand before their eyes; still seen at the departure, it
+                    // goes as before)
+                    None if hop_seen
+                        && day_time < departure
+                        && hop_target(traffic, ci, &section, rail).is_some() =>
+                    {
+                        self.tour_hold
+                            .insert(traffic.cars[ci].id, day_time + HOP_RETRY);
+                        return Placed::Early;
+                    }
+                    None if let Some(t) = hop_start(traffic, ci, &section, rail, hop_seen) => {
                         s0 = 0.0;
                         (Vec::new(), t)
                     }
@@ -197,21 +210,45 @@ impl ScheduleSim {
 /// a stand's other side, not another part of the map.
 const HOP_REACH: f64 = 60.0;
 
-/// The tour's bus `ci` (no rail vehicle), with no way onto the next trip's `section`, put
-/// standing at the start of the nearest of its first lanes when that is within `HOP_REACH`
-/// of it and free: which of the lanes.
-fn hop_start(traffic: &mut TrafficSim, ci: usize, section: &[usize], rail: bool) -> Option<usize> {
+/// How long (s) a tour's bus whose jump would be seen waits before it looks again.
+const HOP_RETRY: f64 = 2.0;
+
+/// Where the tour's bus `ci` (no rail vehicle) would be put if it has no way onto the next
+/// trip's `section`: the start of the nearest of its first lanes, when that is within
+/// `HOP_REACH` of it - which of the lanes, and the point. The game asks it to tell whether a
+/// player would see the jump (`Placing::hop_seen`).
+pub fn hop_target(
+    traffic: &TrafficSim,
+    ci: usize,
+    section: &[usize],
+    rail: bool,
+) -> Option<(usize, DVec3)> {
     if rail {
         return None;
     }
     let at = traffic.cars[ci].vehicle.position;
-    let (t, d) = section
+    section
         .iter()
         .take(TOUR_ENTRY_LANES)
         .enumerate()
-        .map(|(t, &l)| (t, (traffic.net.lanes[l].start() - at).truncate().length()))
-        .min_by(|a, b| a.1.total_cmp(&b.1))?;
-    (d < HOP_REACH && traffic.hop(ci, section[t], 0.0)).then_some(t)
+        .map(|(t, &l)| (t, traffic.net.lanes[l].start()))
+        .map(|(t, p)| (t, p, (p - at).truncate().length()))
+        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .filter(|&(.., d)| d < HOP_REACH)
+        .map(|(t, p, _)| (t, p))
+}
+
+/// The tour's bus `ci`, with no way onto the next trip's `section`, put standing at its
+/// `hop_target` when nobody sees it go there and the place is free: which of the lanes.
+fn hop_start(
+    traffic: &mut TrafficSim,
+    ci: usize,
+    section: &[usize],
+    rail: bool,
+    seen: bool,
+) -> Option<usize> {
+    let (t, _) = hop_target(traffic, ci, section, rail).filter(|_| !seen)?;
+    traffic.hop(ci, section[t], 0.0).then_some(t)
 }
 
 #[cfg(test)]
@@ -305,6 +342,7 @@ mod tests {
                 (0, 1400.0, 0.0, DEPART + 600.0, 43, 0.0),
             ],
             served: vec![false, false],
+            hop_seen: false,
         }
     }
 
@@ -478,6 +516,40 @@ mod tests {
         traffic.player = Some((start, 180.0, 6.0, 1.3, 0.0));
         assert!(matches!(
             sim.take_trip_on(1, ci, placing_back(2.0), &mut traffic, DEPART - 300.0),
+            Placed::Drop
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 0);
+    }
+
+    /// A jump a player would see waits: the bus stands where it is and looks again a little
+    /// later, until nobody sees it; still seen at the departure, it is let go as before
+    /// (#3955 review).
+    #[test]
+    fn a_tour_bus_whose_jump_would_be_seen_waits_for_nobody_to_look() {
+        let f = Fixture::new();
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        let seen = || Placing {
+            hop_seen: true,
+            ..placing_back(2.0)
+        };
+        let t = DEPART - 300.0;
+        assert!(matches!(
+            sim.take_trip_on(1, ci, seen(), &mut traffic, t),
+            Placed::Early
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 0, "it has not moved");
+        assert!(sim.tour_held(id, t + 1.0) && !sim.tour_held(id, t + 3.0));
+        assert!(matches!(
+            sim.take_trip_on(1, ci, placing_back(2.0), &mut traffic, t + 3.0),
+            Placed::Spawned
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 1, "unseen, it is put there");
+
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        assert!(matches!(
+            sim.take_trip_on(1, ci, seen(), &mut traffic, DEPART + 1.0),
             Placed::Drop
         ));
         assert_eq!(traffic.cars[ci].state.lane, 0);
