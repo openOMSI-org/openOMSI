@@ -29,14 +29,14 @@ fn the_throttle_key_reaches_the_scripts_trigger_and_still_works_the_pedal() {
     assert!(p.axes.throttle_key, "the pedal is still worked");
     // held, as every held key of keyboard.cfg, it is told again each frame after the
     // one of its press
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("notch"), Some(1.0));
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("notch"), Some(2.0));
     p.key(72, 0, false);
     assert_eq!(p.vehicle.var("offs"), Some(1.0));
     assert!(!p.axes.throttle_key);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("notch"), Some(2.0), "let go, no more");
 
     p.key(76, 0, true);
@@ -60,12 +60,12 @@ fn the_games_own_driving_key_is_told_every_frame_as_a_held_one() {
     let mut p = notching_player();
     p.engine_key(omsi_sim::EngineAction::Throttle, true);
     assert_eq!(p.vehicle.var("notch"), Some(1.0));
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("notch"), Some(1.0));
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("notch"), Some(2.0));
     p.engine_key(omsi_sim::EngineAction::Throttle, false);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("notch"), Some(2.0), "let go, no more");
 }
 
@@ -74,8 +74,8 @@ fn a_keyboard_cfg_key_without_the_held_flag_is_told_once() {
     let mut p = notching_player();
     p.bindings[0].modifier = 0;
     p.key(72, 0, true);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("notch"), Some(1.0));
     assert!(p.axes.throttle_key, "the pedal is still worked");
 }
@@ -87,8 +87,8 @@ fn letting_go_of_every_key_gives_the_off_of_those_held() {
     p.release_engine_keys();
     assert_eq!(p.vehicle.var("offs"), Some(1.0));
     assert!(!p.axes.throttle_key);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("notch"), Some(1.0), "no longer told");
     // and once only
     p.release_engine_keys();
@@ -102,8 +102,8 @@ fn a_second_press_of_a_key_already_down_is_not_told_twice() {
     p.engine_key(omsi_sim::EngineAction::Throttle, true);
     p.key(72, 0, true);
     assert_eq!(p.vehicle.var("notch"), Some(1.0));
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(
         p.vehicle.var("notch"),
         Some(2.0),
@@ -130,8 +130,8 @@ fn the_brake_and_steering_keys_of_the_stock_file_are_told_every_frame() {
     let mut p = crate::spawn::test_player(vehicle, vec![kb("brake", 80), kb("steering_left", 75)]);
     p.key(80, 0, true);
     p.key(75, 0, true);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("brakes"), Some(2.0));
     assert_eq!(p.vehicle.var("lefts"), Some(2.0));
     assert!(p.axes.brake_key && p.axes.left_key);
