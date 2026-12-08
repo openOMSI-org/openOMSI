@@ -17,6 +17,10 @@ const keyOf = (map, date, layer = '') => (layer ? `${map}|${date}|${layer}` : `$
  * replace them: the lists stay those of the date they were read on, the one a save compares with). */
 export const shouldRead = (a, map, date, layer = '') => !!map && a.loaded !== keyOf(map, date, layer) && a.loading !== keyOf(map, date, layer) && !a.busy && !dirty(a);
 
+/** The layer to read for `map` on `date`: the scenario chosen stays chosen on the same map and date;
+ * on another map or date (the Drive page's date changed) the map's, since the scenario may not run then. */
+export const layerFor = (a, map, date) => (map === a.map && date === a.date ? a.layer || '' : '');
+
 /** `io`: `call(cmd, args)`, `get()` the page's state, `up(patch)` to change it, `toast(text, kind)`
  * and `t(text)`. */
 export function listsModel({ call, get, up, toast, t }) {

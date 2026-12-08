@@ -11,7 +11,7 @@ import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Dialog, Empty, Notice, Search, Segmented, Select, Slider, Spinner, Tag, useConfirm } from '../ui.js';
 import { BusPreview } from '../preview.js';
-import { listsModel, dirty, shouldRead } from './ai-lists-model.js';
+import { listsModel, dirty, shouldRead, layerFor } from './ai-lists-model.js';
 
 const ai = () => S.ai;
 const up = (patch) => set({ ai: { ...S.ai, ...patch } });
@@ -367,8 +367,7 @@ export function AiListsPage() {
   const want = a.map && maps.some((m) => m.file === a.map) ? a.map : maps.find((m) => m.file === s.choice?.map)?.file || maps[0]?.file;
   const [ask, confirm] = useConfirm();
   useEffect(() => {
-    // (a scenario chosen stays chosen on the same map and date; on another one, the map)
-    const layer = want === a.map && date === a.date ? a.layer || '' : '';
+    const layer = layerFor(a, want, date);
     if (shouldRead(S.ai, want, date, layer)) {
       S.ai.date = date;
       read(want, date, layer);
