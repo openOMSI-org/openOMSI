@@ -214,7 +214,7 @@ fn glass_frame_near(world: vec3<f32>, n: vec3<f32>) -> f32 {
 // gathers into drops that trickle down and leave clear tracks; on the windscreen the
 // defroster's warm air clears it from the bottom up.
 fn glass_condensation(world: vec3<f32>, n: vec3<f32>) -> f32 {
-    if (camera.inside_c.w < 0.5) {
+    if (!WEATHER_GLASS || camera.inside_c.w < 0.5) {
         return 0.0;
     }
     let l = pane_local(world);

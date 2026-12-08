@@ -721,7 +721,7 @@ fn pane_rain(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>) -> GlassWater {
     // (none under a snow cover, as the bodies' drops: `camera.ambient.w`, Enhanced's
     // `enh.weather.y`; a uniform test, so the whole draw leaves `glass_water` out)
     let wet = clamp(camera.shadow.w * 1.3, 0.0, 1.0) * (1.0 - clamp(camera.ambient.w, 0.0, 1.0));
-    if (wet <= 0.01) {
+    if (!WEATHER_GLASS || wet <= 0.01) {
         return GlassWater(vec3<f32>(0.0, 0.0, 1.0), 0.0, vec3<f32>(0.0, 0.0, 1.0), 0.0, 0.0, 0.0, 0.0);
     }
     let own = near_player_vehicle(world) > 0.5;

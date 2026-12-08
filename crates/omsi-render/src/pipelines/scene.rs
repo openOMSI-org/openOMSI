@@ -146,6 +146,7 @@ impl SceneBase {
         samples: u32,
         surfaces: bool,
         film: bool,
+        weather_glass: bool,
     ) -> wgpu::RenderPipeline {
         let use_alpha_to_coverage = alpha_to_coverage && samples > 1;
         let constants: Vec<(&str, f64)> = [
@@ -162,6 +163,12 @@ impl SceneBase {
         .chain((!pbr).then_some(("RICH", 0.0)))
         .chain((!dirt).then_some(("DIRT", 0.0)))
         .chain(film.then_some(("FILM", 1.0)))
+        // (not on GL: its opaque and blended pipelines share one program there, see above)
+        .chain(
+            (blend.is_none() && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
+                .then_some(("GLASS", 0.0)),
+        )
+        .chain((!weather_glass).then_some(("WEATHER_GLASS", 0.0)))
         .chain(self.trees.iter().copied())
         .collect();
         compile_pipeline(
@@ -333,9 +340,10 @@ impl SceneBase {
         film: bool,
     ) -> wgpu::RenderPipeline {
         let kind = pipe_kind(index as u8);
+        let dry = dry_glass_slot(index as u8);
         let (no_pbr, dirt, cull, surface) = (
             index & PIPE_PLAIN as usize != 0,
-            index & PIPE_DIRT as usize != 0,
+            index & PIPE_DIRT as usize != 0 || dry,
             index & 2 != 0,
             index & 1 != 0,
         );
@@ -361,6 +369,7 @@ impl SceneBase {
             samples,
             surfaces,
             film,
+            !dry,
         )
     }
 }

@@ -64,3 +64,44 @@ fn only_plain_draws_off_a_vehicle_or_without_dirt_leave_out_the_dirt() {
         assert_eq!(dirt_draw(plain, vehicle, on), dirt);
     }
 }
+
+#[test]
+fn only_rich_blended_draws_take_the_dry_panes_slot_and_only_while_dry() {
+    assert!(panes_dry(0.0, [0.0; 4]));
+    assert!(!panes_dry(0.01, [0.0; 4]));
+    assert!(!panes_dry(0.0, [0.0, 0.002, 0.0, 0.0]));
+    let item = |pipe| DrawItem {
+        pipe,
+        mesh: 0,
+        range: 0,
+        material: 0,
+        look: 0,
+        entry: 0,
+    };
+    let rich_blend = pipe_code(PIPE_BLEND, false, true, true, false);
+    let plain_blend = pipe_code(PIPE_BLEND, true, true, true, false);
+    let rich_opaque = pipe_code(PIPE_OPAQUE, false, true, true, false);
+    let mut items = [item(rich_blend), item(plain_blend), item(rich_opaque)];
+    dry_glass(&mut items, false);
+    assert_eq!(
+        items.map(|i| i.pipe),
+        [rich_blend, plain_blend, rich_opaque]
+    );
+    dry_glass(&mut items, true);
+    assert_eq!(
+        items.map(|i| i.pipe),
+        [rich_blend & !PIPE_DIRT, plain_blend, rich_opaque]
+    );
+    assert!(dry_glass_slot(items[0].pipe));
+    // a slot `pipe_code` never gives
+    for kind in 0..PIPE_KINDS {
+        for no_pbr in [false, true] {
+            for dirt in [true, false] {
+                if (no_pbr && kind == PIPE_SURFACE_DEPTH) || (!dirt && !no_pbr) {
+                    continue;
+                }
+                assert!(!dry_glass_slot(pipe_code(kind, no_pbr, dirt, true, true)));
+            }
+        }
+    }
+}
