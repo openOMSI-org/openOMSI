@@ -79,6 +79,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             cx.player.player.as_ref(),
             &r.options,
         );
+        steps::traffic_day(t, w, &*cx.clock.clock);
         let daylight = omsi_sim::Daylight::compute(&*cx.clock.clock, cx.weather.envir.as_ref());
         steps::set_ai_environment(
             t,
