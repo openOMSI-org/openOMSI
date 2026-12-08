@@ -86,6 +86,12 @@ describe historical releases and do not apply to current builds.
   as if its centre of gravity stood a wheel's radius higher: about half as much again as its
   springs carry, up to three quarters, and as much too far back when it pulls away. With
   Realistic road physics off the pitch stays OMSI 2's.
+- **A graphics card with little memory no longer loses its device while a map loads**: the
+  random traffic's vehicles are kept within the texture budget as they are loaded, as the
+  timetable's were, and a card that runs out of memory during the loading gets fewer textures
+  at once instead of at the first frame, when its device was already lost (a 3 GB card on The
+  Adstow Project)
+  ([#4011](https://github.com/openOMSI-org/openOMSI/issues/4011)).
 - **An audio device that drops out for a moment no longer floods the log, and the sound
   comes back**: an error the device repeats is written once with a count every few seconds
   instead of thousands of times a second, a burst of them opens the output again, and while

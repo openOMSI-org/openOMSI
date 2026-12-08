@@ -48,28 +48,9 @@ impl App {
         // summary, the personnel file and the LAN goodbye are not lost
         // the card ran out of memory: fewer textures (the finest levels of the far
         // ones go), before the driver gives the device up
-        let settling = self
-            .perf
-            .texture_cut_at
-            .is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(2));
-        // Do not consume another OOM notification during the settling interval.
-        if !settling
-            && self
-                .renderer
-                .as_ref()
-                .is_some_and(|r| r.take_out_of_memory())
-        {
-            if let Some(r) = self.renderer.as_mut() {
+        if let (Some(r), Some(w)) = (self.renderer.as_mut(), self.world.as_ref()) {
+            if crate::memory::react_to_out_of_memory(w, r, &mut self.perf.texture_cut_at) {
                 r.trim_idle_render_targets();
-            }
-            if let Some(w) = self.world.as_ref() {
-                self.perf.texture_cut_at = Some(Instant::now());
-                let less = crate::memory::texture_budget_after_oom(w.texture_budget_bytes());
-                w.set_texture_budget(less);
-                log::warn!(
-                    "the graphics card ran out of memory: textures kept to {:.0} MB from now on",
-                    less as f64 / 1e6
-                );
             }
         }
         if let Some(why) = self.renderer.as_ref().and_then(|r| r.device_lost()) {
