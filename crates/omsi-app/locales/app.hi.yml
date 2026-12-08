@@ -3502,3 +3502,8 @@
 "Frosted windows": "फ्रॉस्ट वाली खिड़कियाँ"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "ठिठुरती ठंड में बस के शीशों पर वहीं सफ़ेद परत बन जाती है जहाँ बूंदें होतीं; गर्म केबिन और डिफ्रॉस्टर इसे फिर साफ़ कर देते हैं"
 "Flash high beams": "Flash high beams"
+"Every date (the map)": "हर तारीख (मैप)"
+"Scenario {name}": "परिदृश्य {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "कारों और डिपो के बदलाव केवल तब तक लागू हैं जब तक परिदृश्य {name} चलता है; लाइन नियम हर तारीख पर लागू हैं। दिखाई गई सूचियाँ {date} की हैं।"
+"The scenario has the lists of the map again.": "परिदृश्य में फिर से मैप की सूचियाँ हैं।"
+"The scenario {name} does not run on this date": "परिदृश्य {name} इस तारीख पर नहीं चलता"

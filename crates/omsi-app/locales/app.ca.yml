@@ -4356,3 +4356,8 @@
 "Frosted windows": "Finestres gelades"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Amb fred intens, els vidres de l'autobús desenvolupen una pel·lícula blanca on hi haurien les gotes de pluja; una cabina calenta i el descongelador la tornen a netejar"
 "Flash high beams": "Flash high beams"
+"Every date (the map)": "Cada data (el mapa)"
+"Scenario {name}": "Escenari {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Els canvis als cotxes i a les cotxeres només valen mentre funciona l'escenari {name}; les regles de línia valen cada data. Les llistes que es mostren són les del {date}."
+"The scenario has the lists of the map again.": "L'escenari torna a tenir les llistes del mapa."
+"The scenario {name} does not run on this date": "L'escenari {name} no funciona en aquesta data"

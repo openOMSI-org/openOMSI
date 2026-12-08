@@ -11,7 +11,7 @@ import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Dialog, Empty, Notice, Search, Segmented, Select, Slider, Spinner, Tag, useConfirm } from '../ui.js';
 import { BusPreview } from '../preview.js';
-import { listsModel, dirty, shouldRead } from './ai-lists-model.js';
+import { listsModel, dirty, shouldRead, layerFor } from './ai-lists-model.js';
 
 const ai = () => S.ai;
 const up = (patch) => set({ ai: { ...S.ai, ...patch } });
@@ -367,11 +367,12 @@ export function AiListsPage() {
   const want = a.map && maps.some((m) => m.file === a.map) ? a.map : maps.find((m) => m.file === s.choice?.map)?.file || maps[0]?.file;
   const [ask, confirm] = useConfirm();
   useEffect(() => {
-    if (shouldRead(S.ai, want, date)) {
+    const layer = layerFor(a, want, date);
+    if (shouldRead(S.ai, want, date, layer)) {
       S.ai.date = date;
-      read(want, date);
+      read(want, date, layer);
     }
-  }, [want, date, a.loaded, a.busy, dirty(a)]);
+  }, [want, date, a.layer, a.loaded, a.busy, dirty(a)]);
   useEffect(() => {
     // (a vehicle installed since the last visit shows up: the library is read again, the old one shown meanwhile)
     readLibrary(!!ai().lib);
@@ -383,7 +384,8 @@ export function AiListsPage() {
   return html`<div class=${'ail' + (a.busy ? ' busy' : '')} inert=${a.busy || undefined}>
     <p class="dim">${t("Choose which AI cars and buses a map's traffic is made of, and which buses run on which line. You choose from the vehicles you have installed; nothing new is added, and the map's own lists stay as they are.")}</p>
     <div class="ail-bar">
-      <div style="min-width:240px;flex:1;max-width:420px"><${Select} value=${want} raw options=${maps.map((m) => [m.file, m.name])} onChange=${(f) => !changed && !a.busy && up({ map: f, loaded: null })} disabled=${changed || a.busy} /></div>
+      <div style="min-width:240px;flex:1;max-width:420px"><${Select} value=${want} raw options=${maps.map((m) => [m.file, m.name])} onChange=${(f) => !changed && !a.busy && up({ map: f, layer: '', loaded: null })} disabled=${changed || a.busy} /></div>
+      ${d?.chrono?.length > 0 && html`<div style="min-width:200px"><${Select} value=${a.layer || ''} raw options=${[['', t('Every date (the map)')], ...d.chrono.map((c) => [c, t('Scenario {name}', { name: c })])]} onChange=${(layer) => !changed && !a.busy && up({ layer })} disabled=${changed || a.busy} /></div>`}
       <${Segmented} value=${a.tab} onChange=${(tab) => up({ tab })} options=${[['traffic', 'Traffic'], ['depot', 'Depot buses'], ['lines', 'Lines']]} />
       <div class="grow"></div>
       ${d?.edited && html`<${Tag}>${t('This map has your changes')}</${Tag}>`}
@@ -391,7 +393,9 @@ export function AiListsPage() {
     </div>
     ${a.error && html`<${Notice} kind="danger">${a.error}</${Notice}>`}
     ${!d && !a.error && html`<div class="row muted" style="padding:16px"><${Spinner} /> ${t('Reading the lists…')}</div>`}
-    ${d && html`<${Notice}>${t('Changes hold on every date of this map. The lists shown are those of {date}.', { date: d.date })}</${Notice}>`}
+    ${d && html`<${Notice}>${d.layer
+      ? t('Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.', { name: d.layer, date: d.date })
+      : t('Changes hold on every date of this map. The lists shown are those of {date}.', { date: d.date })}</${Notice}>`}
     ${d && a.tab === 'traffic' && html`<${TrafficTab} />`}
     ${d && a.tab === 'depot' && html`<${DepotTab} />`}
     ${d && a.tab === 'lines' && html`<${LinesTab} />`}
