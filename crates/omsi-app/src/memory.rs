@@ -1,8 +1,8 @@
 //! What the machine has and gives back: physical memory, the texture budget, and returning freed memory to the system.
 
 use super::*;
-pub(crate) use omsi_platform::memory::physical_memory;
 pub use omsi_platform::memory::release_free_memory;
+pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
 
 mod oom_policy;
 pub(crate) use oom_policy::texture_budget_after_oom;

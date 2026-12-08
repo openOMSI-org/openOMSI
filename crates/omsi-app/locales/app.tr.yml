@@ -3467,6 +3467,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Bir eklentinin bağlanabileceği sunucu adı veya wss:// adresi (boş: ayarlanmadı). Eklentiler klasöründeki websocket-hosts.txt ile birleştirilir."
 "WebSocket host allow-list updated": "WebSocket sunucu izin listesi güncellendi"
 "Not set": "Ayarlanmadı"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Fullscreen resolution": "Tam ekran çözünürlüğü"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "3D görünümü bu boyutta çizer ve ekran çözünürlüğünü değiştirmeden ekrana sığdırır; hemen uygulanır"
 "At once": "Hemen"

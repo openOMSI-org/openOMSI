@@ -86,6 +86,11 @@ describe historical releases and do not apply to current builds.
   as if its centre of gravity stood a wheel's radius higher: about half as much again as its
   springs carry, up to three quarters, and as much too far back when it pulls away. With
   Realistic road physics off the pitch stays OMSI 2's.
+- **An audio device that drops out for a moment no longer floods the log, and the sound
+  comes back**: an error the device repeats is written once with a count every few seconds
+  instead of thousands of times a second, a burst of them opens the output again, and while
+  the device is not back yet it is tried again, less and less often
+  ([#4598](https://github.com/openOMSI-org/openOMSI/issues/4598)).
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI
