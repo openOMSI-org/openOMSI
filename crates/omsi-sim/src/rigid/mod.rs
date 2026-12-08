@@ -24,10 +24,12 @@ use crate::collision::Obb;
 use glam::{DVec2, DVec3, Quat, Vec2, Vec3};
 use omsi_vehicle::Vehicle;
 
+mod anchor;
 mod body;
 pub mod load;
 pub mod realism;
 mod settle;
+mod stand;
 #[cfg(test)]
 mod tests;
 mod tyre;
@@ -237,6 +239,9 @@ pub struct RigidWheel {
     /// How far the contact patch lags behind the wheel across (m, positive to the right): the
     /// tyre's lateral deflection, which the slip-angle model turns into a side force.
     pub lat_defl: f32,
+    /// The point of the road a braked standing tyre's patch sticks to (world), if it does,
+    /// and the body's point that stood on it then (body frame, from the centre of gravity).
+    pub anchor: Option<(DVec3, Vec3)>,
 }
 
 fn sign(x: f32) -> f32 {
@@ -432,6 +437,9 @@ struct Contact {
     drive: f32,
     /// What the brake (and the rolling resistance) can hold.
     brake: f32,
+    /// The brake is on (not only the rolling resistance): a standing tyre sticks to the road
+    /// (`anchor`), a standing body is held (`stand`).
+    braked: bool,
     grip: f32,
     /// Friction coefficient of this tyre on this road.
     mu: f32,
@@ -488,9 +496,10 @@ pub struct CoupledPart {
     pub driven_wheels: usize,
     pub radius: f32,
     pub driven_load: f32,
-    /// What its brakes and its rolling resistance hold (N), and the static load on all its
-    /// wheels (N).
+    /// What its brakes and its rolling resistance hold (N), of that its rolling resistance
+    /// alone (N), and the static load on all its wheels (N).
     pub brake: f32,
+    pub rolling: f32,
     pub load: f32,
     /// The weight it hangs on the coupling (N), pressing the body down there.
     pub joint_load: f32,

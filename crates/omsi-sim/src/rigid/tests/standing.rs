@@ -61,8 +61,8 @@ fn a_braked_standing_bus_sways_back_as_an_unbraked_one() {
 }
 
 /// A braked bus at rest stands truly still: nudged (2 cm/s sideways and along, as a
-/// passenger's push or the tyre model's own rounding might), its tyres take the speed away
-/// within moments, and from then on it does not move, in either road model.
+/// passenger's push or the tyre model's own rounding might), the speed is gone within
+/// moments, and from then on it does not move, in either road model.
 #[test]
 fn a_braked_bus_at_rest_stands_still_after_a_nudge() {
     for realistic in [false, true] {
@@ -80,9 +80,11 @@ fn a_braked_bus_at_rest_stands_still_after_a_nudge() {
         let heading = rb.heading_pitch_bank().0;
         run(&mut rb, 30.0, 0.0, 20_000.0, &g);
         let then = (rb.position - stopped).truncate().length();
-        let turned = (rb.heading_pitch_bank().0 - heading).abs();
-        // (2.5 / 16 um in the 2 s of the nudge, then 2.5 / 13 um in half a minute: the tyres
-        // easing under it; OMSI 2's model / the realistic one)
+        // (headings either side of north: 359.99... and 0.0)
+        let turned =
+            ((rb.heading_pitch_bank().0 - heading + 540.0).rem_euclid(360.0) - 180.0).abs();
+        // (0.6 / 68 µm in the 2 s of the nudge, then 0.6 / 16 µm in half a minute: OMSI 2's
+        // model holding the body as a whole / the realistic one's tyres easing under it)
         assert!(
             moved < 1e-4 && then < 5e-5 && turned < 1e-4,
             "realistic {realistic}: moved {moved} m, then {then} m, turned {turned} deg"
@@ -109,12 +111,33 @@ fn a_braked_bus_does_not_creep_down_a_grade() {
     }
 }
 
+/// Where the body's points over its tyres' patches are, on average (world).
+fn over_the_tyres(rb: &RigidBody) -> DVec3 {
+    let n = rb.wheels.len() as f64;
+    rb.wheels
+        .iter()
+        .map(|w| {
+            let down = Vec3::Z * (w.radius + w.compression);
+            rb.position + rb.orientation.mul_vec3(w.attach - rb.cog - down).as_dvec3()
+        })
+        .sum::<DVec3>()
+        / n
+}
+
 /// A braked bus on a 6 % grade that kneels: its door side's springs let go by half over 3 s
 /// (as a kneeling script lowers `Axle_Springfactor`), a slow roll of a few degrees all the
-/// while, the bus held by its tyres alone; then it stands knelt. It does not creep down the grade, while kneeling or after, in either road model:
-/// the tyres give elastically as the load moves across (0.12 mm kneeling and 0.03 mm in
-/// the half minute after in OMSI 2's model, 0.07 and 0.02 mm in the realistic one), and then
-/// hold. (Measured along the road, so that the body sinking towards it does not count.)
+/// while; then it stands knelt. It does not creep down the grade, while kneeling or after, in
+/// either road model, beyond a fraction of a millimetre as the load moves across, and then
+/// holds: 0.27 mm kneeling and 0.04 mm in the half minute after in OMSI 2's model (which holds
+/// the ground under the centre of gravity, at the mean height of the tyres' patches, and the
+/// kneel moves that height), 0.31 and 0.04 mm in the realistic one (its tyres giving as
+/// springs).
+///
+/// Measured over the tyres, along the road. Not at the centre of gravity: the kneel pitches
+/// the body a little too, and with its tyres standing where they stand its centre of gravity,
+/// high over them, swings along the road by that pitch times its height without the bus
+/// moving at all. (The holds that took away speed alone held the centre of gravity instead,
+/// and the tyres walked 1.07 mm under it.)
 #[test]
 fn a_braked_bus_kneeling_on_a_grade_does_not_creep() {
     for realistic in [false, true] {
@@ -126,7 +149,7 @@ fn a_braked_bus_kneeling_on_a_grade_does_not_creep() {
         let brakes = vec![brake; rb.wheels.len()];
         run(&mut rb, 5.0, 0.0, brake, &g);
         let along = DVec3::new(0.0, 1.0, 0.06).normalize();
-        let at = rb.position;
+        let at = over_the_tyres(&rb);
         let (_, _, level) = rb.heading_pitch_bank();
         let mut slowest = f32::MAX;
         let kneel = 180;
@@ -147,14 +170,14 @@ fn a_braked_bus_kneeling_on_a_grade_does_not_creep() {
             slowest > 0.0005 && knelt > 1.5,
             "realistic {realistic}: knelt {knelt} deg, roll rate down to {slowest} rad/s"
         );
-        let kneeling = (rb.position - at).dot(along);
+        let kneeling = (over_the_tyres(&rb) - at).dot(along);
         // the tyres settle under their new loads, and then the bus stands
-        let after = rb.position;
+        let after = over_the_tyres(&rb);
         run(&mut rb, 30.0, 0.0, brake, &g);
-        let settling = (rb.position - after).dot(along);
-        let settled = rb.position;
+        let settling = (over_the_tyres(&rb) - after).dot(along);
+        let settled = over_the_tyres(&rb);
         run(&mut rb, 30.0, 0.0, brake, &g);
-        let standing = (rb.position - settled).dot(along);
+        let standing = (over_the_tyres(&rb) - settled).dot(along);
         assert!(
             kneeling.abs() < 0.0005 && settling.abs() < 0.0001 && standing.abs() < 1e-6,
             "realistic {realistic}: crept {kneeling} m kneeling, {settling} m in the 30 s \
@@ -165,7 +188,7 @@ fn a_braked_bus_kneeling_on_a_grade_does_not_creep() {
 
 /// The SD200's file values (`MAN_SD77.bus`): a body lighter in pitch and roll than the test
 /// bus's, on larger wheels.
-fn sd200() -> Vehicle {
+pub(super) fn sd200() -> Vehicle {
     let axle = |long: f32, spring: f32, max_force: f32, driven: bool| Axle {
         long,
         max_width: 2.4,
@@ -190,6 +213,61 @@ fn sd200() -> Vehicle {
         ],
         bounding_box: Some([2.5, 11.46, 3.76, 0.0, -0.01, 2.29]),
         ..Default::default()
+    }
+}
+
+/// The NG272's front section, from its file values (`MAN_GN92_main.bus`); its rear section
+/// hangs on it as `ng272_rear`. Its stock scripts kneel it, as the NL202's do.
+pub(super) fn ng272() -> Vehicle {
+    let axle = |long: f32, max_width: f32, min_width: f32, spring: f32, max_force: f32| Axle {
+        long,
+        max_width,
+        min_width,
+        wheel_diameter: 0.94,
+        spring,
+        max_force,
+        damper: 20.0,
+        driven: false,
+        inertia_inv: 0.0,
+    };
+    Vehicle {
+        mass: 8.0,
+        moment_of_inertia: [500.0, 200.0, 500.0],
+        cog_height: 1.2,
+        rolling_resistance: 900.0,
+        rot_pnt_long: -2.7,
+        inv_min_turn_radius: 0.13,
+        axles: vec![
+            axle(3.238, 2.25, 1.76, 240.0, 90.0),
+            axle(-2.637, 2.4, 1.2, 280.0, 116.0),
+        ],
+        bounding_box: Some([2.5, 11.37, 3.76, 0.0, -0.05, 2.28]),
+        ..Default::default()
+    }
+}
+
+/// The NG272's rear section as the front section feels it at its coupling, from its file
+/// values (`MAN_GN92_trail.bus`: 7.2 t, its one axle driven, 0.387 m behind its centre of
+/// gravity and 4.556 m behind the joint) as the game hangs it on: its weight on the joint
+/// is the share of it ahead of its axle (`trailer::joint_load`: 6.0 kN), the rest on its axle.
+/// `brake`: what its axle's brake holds (N), on top of its rolling resistance.
+pub(super) fn ng272_rear(brake: f32) -> CoupledPart {
+    let weight = 7200.0 * 9.81;
+    let joint = weight * 0.387 / 4.556;
+    CoupledPart {
+        point: Vec3::new(0.0, -4.331, 0.315),
+        dir: Vec3::Y,
+        mass: 7200.0,
+        driven_wheels: 2,
+        radius: 0.47,
+        driven_load: weight - joint,
+        brake: brake + 500.0,
+        rolling: 500.0,
+        load: weight - joint,
+        joint_load: joint,
+        spin: 0.0,
+        slipping: false,
+        inertia_inv: DEFAULT_INERTIA_INV,
     }
 }
 
@@ -266,16 +344,21 @@ fn setts(seed: u64) -> impl Fn(f64, f64, f64) -> GroundProbe {
 /// A braked bus that kneels on setts comes to rest: the ground under each strut changes by
 /// millimetres from one texel to the next, and the point it is read at moves sideways with
 /// the roll, but the sway the kneel starts still dies out - below 0.0001 rad/s within 10 s
-/// of the kneel (7 / 8 s for the test bus / the SD200 in the realistic model, 5 s in OMSI 2's)
-/// and at rest from 20 s on (rates of 0.4 µrad/s and less, the tyres easing under it). In
-/// both road models, for the test bus and the SD200, on three patterns of stones.
+/// of the kneel (6.6-6.7 s for the test bus, 6.0-6.1 s for the NG272, in either road model) and
+/// at rest from 20 s on (rates of 0.3 µrad/s and less). In both
+/// road models, for the test bus (the NL202's file values) and the NG272 (its front section with
+/// the rear section hung on it), both of which kneel in their stock scripts, on three patterns
+/// of stones.
 #[test]
 fn a_braked_bus_kneeling_on_setts_comes_to_rest() {
     for realistic in [false, true] {
-        for (name, def) in [("test bus", bus()), ("SD200", sd200())] {
+        for (name, def, rear) in [("test bus", bus(), false), ("NG272", ng272(), true)] {
             for seed in [1, 2, 3] {
                 let mut rb = RigidBody::from_definition(&def, &[]);
                 rb.realistic = realistic;
+                if rear {
+                    rb.coupled = vec![ng272_rear(20_000.0)];
+                }
                 rb.place(DVec3::ZERO, 0.0);
                 let g = setts(seed);
                 let brakes = vec![20_000.0; rb.wheels.len()];
