@@ -414,13 +414,10 @@ fn player_textures_keep_full_detail_while_ai_keeps_1024_floor() {
     assert_eq!(scene.texture_size_of(ai), Some((1024, 1024)));
     assert!(renderer.drop_top_levels(&mut scene, player, 1));
     let picture = Arc::new(picture);
-    world
-        .upgrades_done
-        .lock()
-        .extend([
-            (path.clone(), picture.clone(), None),
-            (ai_path, picture.clone(), None),
-        ]);
+    world.upgrades_done.lock().extend([
+        (path.clone(), picture.clone(), None),
+        (ai_path, picture.clone(), None),
+    ]);
     world.apply_texture_upgrades(&renderer, &mut scene, None);
     assert_eq!(scene.texture_size_of(player), Some((2048, 2048)));
     assert_eq!(scene.texture_size_of(ai), Some((1024, 1024)));

@@ -450,8 +450,7 @@ impl World {
             let id = gpu.add_data(renderer, scene, &img);
             if worth {
                 gpu.wants_upgrade.push(path.clone());
-                if scene.texture_size_of(id) != Some(full_size) || scene.texture_bytes_of(id) == 0
-                {
+                if scene.texture_size_of(id) != Some(full_size) || scene.texture_bytes_of(id) == 0 {
                     gpu.track_vehicle_restore(&path, id, full_size, full_bytes);
                 }
             }
