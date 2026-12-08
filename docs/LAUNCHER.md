@@ -659,6 +659,12 @@ and depots are made of, and which buses run on which line.
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.
 
+On a map with scenarios in its `Chrono` folder, a list beside the map chooses what is edited:
+*Every date (the map)*, or one of the scenarios that run on the date chosen on the Drive page.
+A scenario's changes to the cars and depots hold only while it runs (they go into its folder
+below the map's `Chrono` in the content folder, as `ailists_#user.cfg`); line rules hold on every
+date. Reset with a scenario chosen deletes only that scenario's changes.
+
 ## Settings only in the file
 
 These keys of `settings.cfg` have no row on the Settings page. Some are switched in the game's
