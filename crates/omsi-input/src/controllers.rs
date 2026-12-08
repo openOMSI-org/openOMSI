@@ -23,6 +23,7 @@ mod held;
 use held::HeldButtons;
 mod ffb;
 mod ffb_supric;
+pub(crate) mod ffb_shm;
 #[cfg(windows)]
 use ffb::VIB_SHARE;
 #[cfg(test)]
