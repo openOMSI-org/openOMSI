@@ -417,10 +417,20 @@ fn player_textures_keep_full_detail_while_ai_keeps_1024_floor() {
     world
         .upgrades_done
         .lock()
-        .extend([(path, picture.clone(), None), (ai_path, picture, None)]);
+        .extend([
+            (path.clone(), picture.clone(), None),
+            (ai_path, picture.clone(), None),
+        ]);
     world.apply_texture_upgrades(&renderer, &mut scene, None);
     assert_eq!(scene.texture_size_of(player), Some((2048, 2048)));
     assert_eq!(scene.texture_size_of(ai), Some((1024, 1024)));
+
+    // Full player detail must not bypass the actual card allocation limit.
+    assert!(renderer.drop_top_levels(&mut scene, player, 1));
+    world.set_video_memory_limit(renderer.gpu_memory(&scene).total() + 1);
+    world.upgrades_done.lock().push((path, picture, None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    assert_eq!(scene.texture_size_of(player), Some((1024, 1024)));
 }
 
 fn video_limit_with_room_for(renderer: &Renderer, scene: &Scene, bytes: u64) -> u64 {
@@ -804,10 +814,11 @@ fn temporary_half_size_upload_is_retried_when_the_full_source_does_not_fit() {
     let mut scene = renderer.new_scene();
     let (path, id) = scenery(&world, &renderer, &mut scene, "temporary.png", (0, 0));
     assert!(renderer.drop_top_levels(&mut scene, id, 1));
-    world.gpu.lock().textures.insert(
-        path.clone(),
-        TexEntry::uploaded(id, &data(512), &scene),
-    );
+    world
+        .gpu
+        .lock()
+        .textures
+        .insert(path.clone(), TexEntry::uploaded(id, &data(512), &scene));
     let centers = [DVec3::new(150.0, 150.0, 0.0)];
     world.set_texture_budget(2_000_000);
     world.update_texture_budget(&renderer, &mut scene, &centers, true);

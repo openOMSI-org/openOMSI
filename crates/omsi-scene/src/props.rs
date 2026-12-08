@@ -1029,7 +1029,12 @@ impl World {
             };
             let card = renderer.gpu_memory(scene);
             let before = scene.texture_bytes_of(id);
-            let allowed = if tracked_vehicle {
+            let player_texture = vid.is_some() && self.player_textures.lock().contains(&path);
+            let allowed = if player_texture {
+                // Player textures are exempt from the soft texture budget, not the
+                // card's hard allocation bound (the old image is still resident).
+                card_near_room(video_limit, card)
+            } else if tracked_vehicle {
                 card_restore_room(video_limit, card).min(before.saturating_add(
                     texture_restore_room(self.texture_budget_bytes(), usage, video_limit, card),
                 ))
@@ -1051,7 +1056,7 @@ impl World {
                     card,
                 )))
             };
-            let upload = if !tracked_vehicle && self.player_textures.lock().contains(&path) {
+            let upload = if player_texture && data.gpu_bytes() <= allowed {
                 data.clone()
             } else {
                 let Some(upload) = fit_upgrade(&data, allowed).filter(|upload| {
