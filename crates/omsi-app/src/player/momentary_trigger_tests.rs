@@ -70,7 +70,7 @@ fn a_high_beam_flash_tapped_within_one_frame_reaches_the_next_real_frame() {
         "the `_off` waits until the real frame has seen the press"
     );
 
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("beam_target"), Some(1.0));
     assert!(p.vehicle.var("gap_seen").is_some_and(|v| v > 0.0));
     assert_eq!(p.vehicle.var("beam"), Some(0.0), "the queued `_off` fired");
@@ -80,7 +80,7 @@ fn a_high_beam_flash_tapped_within_one_frame_reaches_the_next_real_frame() {
 fn a_high_beam_flash_held_over_a_frame_releases_at_once() {
     let mut p = high_beam_player();
     p.high_beam_flash(true);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     let gap = p.vehicle.var("gap_seen").unwrap();
     assert!(gap > 0.0);
     assert_eq!(p.vehicle.var("beam_target"), Some(1.0));
@@ -104,7 +104,7 @@ fn a_high_beam_flash_on_a_plain_toggle_bus_restores_the_old_state() {
         Some(1.0),
         "a tap waits for its frame"
     );
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("beam_target"), Some(1.0));
     assert_eq!(
         p.vehicle.var("beam"),
@@ -113,7 +113,7 @@ fn a_high_beam_flash_on_a_plain_toggle_bus_restores_the_old_state() {
     );
 
     p.high_beam_flash(true);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     p.high_beam_flash(false);
     assert_eq!(
         p.vehicle.var("beam"),
@@ -135,7 +135,7 @@ fn a_high_beam_flash_does_not_undo_an_already_on_plain_toggle_high_beam() {
         Some(1.0),
         "the ignored press must have no ignored release"
     );
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(
         p.vehicle.var("beam"),
         Some(1.0),
@@ -161,7 +161,7 @@ fn a_door_trigger_tapped_within_one_frame_reaches_the_next_real_frame() {
         "the `_off` waits until the real frame has seen the press (#3905)"
     );
 
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("door_target"), Some(1.0));
     assert!(
         p.vehicle.var("gap_seen").is_some_and(|v| v > 0.0),
@@ -178,7 +178,7 @@ fn a_door_trigger_tapped_within_one_frame_reaches_the_next_real_frame() {
 fn a_door_trigger_held_over_a_frame_gets_no_extra_frame_on_release() {
     let mut p = door_button_player();
     p.action("bus_doorfront0", true);
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     let gap = p.vehicle.var("gap_seen").unwrap();
     assert!(gap > 0.0);
     assert_eq!(p.vehicle.var("door_target"), Some(1.0));
@@ -203,7 +203,7 @@ fn several_door_triggers_tapped_together_all_wait_for_the_next_frame() {
     assert_eq!(p.vehicle.var("button0"), Some(1.0));
     assert_eq!(p.vehicle.var("button1"), Some(1.0));
 
-    p.tick(1.0 / 60.0, None, true, false, 0.0);
+    p.tick(1.0 / 60.0, None, true, false, 0.0, true);
     assert_eq!(p.vehicle.var("door0_target"), Some(1.0));
     assert_eq!(p.vehicle.var("door1_target"), Some(1.0));
     assert!(p.vehicle.var("gap_seen").is_some_and(|v| v > 0.0));

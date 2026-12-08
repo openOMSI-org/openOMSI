@@ -67,16 +67,37 @@ fn run(
     // The default device's name the watcher saw last (from the first stream on; no stream
     // at the start, no watching).
     let mut watched: Option<String> = None;
+    let mut retry = Retry::default();
     let mut next_look = Instant::now() + Duration::from_secs(2);
     loop {
         match open.recv_timeout(next_look.saturating_duration_since(Instant::now())) {
             Ok(()) => {
                 // (the old stream first: some drivers give a device to one stream at a time)
                 stream = None;
-                let name = open_default(shared, mixer, reopen).map(|(s, name)| {
-                    stream = Some(s);
-                    name
-                });
+                let name = match open_default(shared, mixer, reopen) {
+                    Ok((s, name)) => {
+                        let failed = retry.opened();
+                        if failed > 0 {
+                            log::info!("audio: output back after {failed} failed attempts");
+                        }
+                        stream = Some(s);
+                        Some(name)
+                    }
+                    Err(why) => {
+                        // (at the start, no device: nothing played, nothing to try again)
+                        let write = if watched.is_some() {
+                            retry.failed(Instant::now())
+                        } else {
+                            true
+                        };
+                        if write {
+                            log::warn!("audio: {why}");
+                        } else {
+                            log::debug!("audio: {why}");
+                        }
+                        None
+                    }
+                };
                 if watched.is_none() {
                     if let Some(n) = &name {
                         watched = Some(n.clone());
@@ -87,6 +108,10 @@ fn run(
             }
             Err(mpsc::RecvTimeoutError::Timeout) => {
                 next_look = Instant::now() + Duration::from_secs(2);
+                // (the device went away and opening failed: tried again, less and less often)
+                if retry.due(Instant::now()) {
+                    reopen.store(true, Ordering::Relaxed);
+                }
                 if let Some(current) = watched.as_mut() {
                     let name = cpal::default_host()
                         .default_output_device()
@@ -105,30 +130,26 @@ fn run(
 }
 
 /// A stream on the system's default output device, mixing from `mixer`, with the device's
-/// name.
+/// name; why there is none (written by the caller, which knows whether it is news).
 fn open_default(
     shared: &Arc<Shared>,
     mixer: &Arc<MixerCell>,
     reopen: &Arc<AtomicBool>,
-) -> Option<(cpal::Stream, String)> {
+) -> Result<(cpal::Stream, String), String> {
     let host = cpal::default_host();
     let Some(dev) = host.default_output_device() else {
-        log::warn!("audio: no output device");
-        return None;
+        return Err("no output device".into());
     };
     let name = dev.name().unwrap_or_default();
-    let cfg = match dev.default_output_config() {
-        Ok(c) => c,
-        Err(e) => {
-            log::warn!("audio: no output config on {name}: {e}");
-            return None;
-        }
-    };
+    let cfg = dev
+        .default_output_config()
+        .map_err(|e| format!("no output config on {name}: {e}"))?;
     let (rate, ch) = (cfg.sample_rate().0, cfg.channels().max(1) as usize);
     shared.sample_rate.store(rate, Ordering::Relaxed);
     shared.channels.store(ch, Ordering::Relaxed);
     let cell = mixer.clone();
     let lost = reopen.clone();
+    let mut errors = StreamErrors::new(Instant::now());
     // (the echo's delay lines for this device's format, made here: the callback allocates
     // nothing; the mixer's old ones are let go of with the stream)
     let mut spare = Reverb::ready(rate, ch);
@@ -144,11 +165,21 @@ fn open_default(
             }
         },
         move |e| {
-            // (a lost device only: a driver's hiccups are not worth a new stream)
-            if matches!(e, cpal::StreamError::DeviceNotAvailable) {
+            let step = errors.on(
+                Instant::now(),
+                matches!(e, cpal::StreamError::DeviceNotAvailable),
+            );
+            if step.lost {
                 lost.store(true, Ordering::Relaxed);
             }
-            log::warn!("audio stream error: {e}");
+            match step.log {
+                Some(0) => log::warn!("audio stream error: {e}"),
+                Some(n) => log::warn!("audio stream error: {e} ({n} more not written)"),
+                None => {}
+            }
+            if step.burst {
+                log::warn!("audio: the stream keeps failing, opening it again");
+            }
         },
         None,
     );
@@ -162,11 +193,216 @@ fn open_default(
                 rate,
                 cfg.channels()
             );
-            Some((s, name))
+            Ok((s, name))
         }
-        Err(e) => {
-            log::warn!("audio: cannot open stream on {name}: {e}");
-            None
+        Err(e) => Err(format!("cannot open stream on {name}: {e}")),
+    }
+}
+
+/// The first try again this long after opening failed...
+const RETRY_FIRST: Duration = Duration::from_secs(2);
+/// ...each one twice as long after the one before, up to this.
+const RETRY_MOST: Duration = Duration::from_secs(30);
+
+/// Opening the output again after the device that played went away and opening failed (it
+/// was not back yet, #4598): nothing else would ask while the system's default output keeps
+/// its name. Tried again after [`RETRY_FIRST`], then less and less often up to
+/// [`RETRY_MOST`]; only the first failure is written.
+#[derive(Default)]
+struct Retry {
+    /// Failed openings one after another.
+    failures: u32,
+    /// When to try again; `None`: nothing to try.
+    at: Option<Instant>,
+}
+
+impl Retry {
+    /// Opening failed at `now`: whether to write why (the first failure only).
+    fn failed(&mut self, now: Instant) -> bool {
+        let wait = RETRY_FIRST
+            .saturating_mul(1 << self.failures.min(16))
+            .min(RETRY_MOST);
+        self.failures = self.failures.saturating_add(1);
+        self.at = Some(now + wait);
+        self.failures == 1
+    }
+
+    /// A stream plays: how many openings had failed before it.
+    fn opened(&mut self) -> u32 {
+        self.at = None;
+        std::mem::take(&mut self.failures)
+    }
+
+    /// Whether to try again at `now` (once per failure).
+    fn due(&mut self, now: Instant) -> bool {
+        if self.at.is_some_and(|t| now >= t) {
+            self.at = None;
+            return true;
+        }
+        false
+    }
+}
+
+/// Errors written at most this often, the ones in between counted.
+const LOG_EVERY: Duration = Duration::from_secs(5);
+/// Errors this close together are one burst...
+const BURST_GAP: Duration = Duration::from_secs(1);
+/// ...and a burst of this many is a stream that will not play again by itself.
+const BURST_LOST: u32 = 50;
+
+/// One stream's errors as they come. A driver can fail on every poll once its device went
+/// away for a moment (ALSA's `poll()` returning POLLERR): the error callback then runs
+/// thousands of times a second and the stream stays silent for good (#4598). The first
+/// error is written, the ones after it only counted and written with the next one after
+/// [`LOG_EVERY`]; a burst of them asks for a new stream, as a lost device does. A few
+/// errors here and there (a driver's hiccups) are not worth a new stream.
+struct StreamErrors {
+    /// When an error was written last, `None` before the first.
+    written: Option<Instant>,
+    /// Errors since that one, not written.
+    unwritten: u32,
+    /// The last error, and how many came one after another without a [`BURST_GAP`].
+    last: Instant,
+    burst: u32,
+    /// The burst already asked for a new stream.
+    burst_told: bool,
+}
+
+/// What to do about one error.
+#[derive(Debug, PartialEq)]
+struct ErrorStep {
+    /// Write it, with how many were not written since the last one; `None`: count it only.
+    log: Option<u32>,
+    /// Ask for a new stream.
+    lost: bool,
+    /// It is the error that made the burst ask for one.
+    burst: bool,
+}
+
+impl StreamErrors {
+    fn new(now: Instant) -> StreamErrors {
+        StreamErrors {
+            written: None,
+            unwritten: 0,
+            last: now,
+            burst: 0,
+            burst_told: false,
+        }
+    }
+
+    /// An error at `now`; `device_gone`: the device is no longer there.
+    fn on(&mut self, now: Instant, device_gone: bool) -> ErrorStep {
+        if now.saturating_duration_since(self.last) > BURST_GAP {
+            self.burst = 0;
+        }
+        self.last = now;
+        self.burst = self.burst.saturating_add(1);
+        let burst = !self.burst_told && self.burst >= BURST_LOST;
+        self.burst_told |= burst;
+        let log = match self.written {
+            Some(t) if now.saturating_duration_since(t) < LOG_EVERY => {
+                self.unwritten = self.unwritten.saturating_add(1);
+                None
+            }
+            _ => {
+                self.written = Some(now);
+                Some(std::mem::take(&mut self.unwritten))
+            }
+        };
+        ErrorStep {
+            log,
+            lost: device_gone || burst,
+            burst,
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A driver failing on every poll for two seconds, 20 000 times a second, as in #4598:
+    /// one line, the count with the next one five seconds on, and one request for a new
+    /// stream.
+    #[test]
+    fn a_flood_of_errors_is_counted_and_asks_for_a_new_stream_once() {
+        let t0 = Instant::now();
+        let mut e = StreamErrors::new(t0);
+        let mut lines = Vec::new();
+        let mut lost = 0;
+        for i in 0..40_000u32 {
+            let s = e.on(t0 + Duration::from_micros(50 * u64::from(i)), false);
+            lines.extend(s.log);
+            lost += u32::from(s.lost);
+            assert_eq!(s.lost, s.burst);
+        }
+        assert_eq!(lines, vec![0]);
+        assert_eq!(lost, 1);
+        let s = e.on(t0 + Duration::from_secs(6), false);
+        assert_eq!(s.log, Some(39_999));
+        assert!(!s.lost);
+    }
+
+    /// Errors a few seconds apart are a driver's hiccups: each written, no new stream.
+    #[test]
+    fn errors_now_and_then_are_written_and_keep_the_stream() {
+        let t0 = Instant::now();
+        let mut e = StreamErrors::new(t0);
+        for i in 1..=200u64 {
+            let s = e.on(t0 + Duration::from_secs(6 * i), false);
+            assert_eq!(s.log, Some(0));
+            assert!(!s.lost);
+        }
+    }
+
+    /// A short burst, under the threshold, ends with a pause and starts counting again.
+    #[test]
+    fn short_bursts_apart_do_not_add_up() {
+        let t0 = Instant::now();
+        let mut e = StreamErrors::new(t0);
+        for b in 0..10u64 {
+            for i in 0..u64::from(BURST_LOST - 1) {
+                let at = t0 + Duration::from_secs(3 * b) + Duration::from_millis(i);
+                assert!(!e.on(at, false).lost);
+            }
+        }
+    }
+
+    /// The device not back yet: tried again after 2, 4, 8, 16 s, then every 30 s, each
+    /// failure written only the first time; once it plays, a new failure starts over.
+    #[test]
+    fn opening_is_tried_again_less_and_less_often() {
+        let t0 = Instant::now();
+        let mut r = Retry::default();
+        assert!(!r.due(t0 + Duration::from_secs(3600)));
+        let mut now = t0;
+        let mut waits = Vec::new();
+        for i in 0..7 {
+            assert_eq!(r.failed(now), i == 0);
+            let mut t = now;
+            while !r.due(t) {
+                t += Duration::from_secs(1);
+            }
+            assert!(!r.due(t));
+            waits.push((t - now).as_secs());
+            now = t;
+        }
+        assert_eq!(waits, vec![2, 4, 8, 16, 30, 30, 30]);
+        assert_eq!(r.opened(), 7);
+        assert!(!r.due(now + Duration::from_secs(3600)));
+        assert!(r.failed(now));
+        assert!(r.due(now + RETRY_FIRST));
+    }
+
+    /// A lost device asks for a new stream every time it is told, as before.
+    #[test]
+    fn a_lost_device_always_asks_for_a_new_stream() {
+        let t0 = Instant::now();
+        let mut e = StreamErrors::new(t0);
+        for i in 0..3u64 {
+            let s = e.on(t0 + Duration::from_millis(i), true);
+            assert!(s.lost);
+            assert!(!s.burst);
         }
     }
 }

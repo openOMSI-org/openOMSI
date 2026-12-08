@@ -1,6 +1,14 @@
 use super::Settings;
 
 #[test]
+fn selected_frame_limit_round_trips_into_game_settings() {
+    let mut ui = omsi_launcher_lib::settings_from_text(None);
+    ui["max_fps"] = serde_json::json!(30);
+    let saved = omsi_launcher_lib::settings_to_text(&ui, None);
+    assert_eq!(Settings::from_text_for_platform(&saved, true).max_fps, 30);
+}
+
+#[test]
 fn fsr1_menu_settings_round_trip_into_renderer() {
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     assert_eq!(ui["upscaler"], "default");
@@ -130,6 +138,27 @@ fn mobile_door_mode_defaults_and_round_trips() {
     assert_eq!(
         omsi_launcher_lib::settings_from_text(Some(&saved))["touch_door_mode"],
         "direct"
+    );
+}
+
+#[test]
+fn on_foot_touch_hud_defaults_off_and_round_trips() {
+    assert!(!Settings::default().touch_on_foot_hud);
+    assert!(Settings::from_text("touch_on_foot_hud=1\n").touch_on_foot_hud);
+    assert!(!Settings::from_text("touch_on_foot_hud=nonsense\n").touch_on_foot_hud);
+    let on = Settings {
+        touch_on_foot_hud: true,
+        ..Default::default()
+    };
+    assert!(Settings::from_text(&on.to_text()).touch_on_foot_hud);
+    let mut launcher = omsi_launcher_lib::settings_from_text(None);
+    assert_eq!(launcher["touch_on_foot_hud"], false);
+    launcher["touch_on_foot_hud"] = serde_json::json!(true);
+    let saved = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert!(Settings::from_text(&saved).touch_on_foot_hud);
+    assert_eq!(
+        omsi_launcher_lib::settings_from_text(Some(&saved))["touch_on_foot_hud"],
+        true
     );
 }
 
