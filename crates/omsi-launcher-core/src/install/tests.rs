@@ -1039,3 +1039,43 @@ fn a_replacing_mod_installed_again_while_off_keeps_the_original() {
     assert_eq!(size(), Some(10), "the original survived the second install");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A replacing mod installed again while it is switched on keeps the original, not its own
+/// previous version: the second install puts that version aside in its own install folder,
+/// which is dropped (#2247 review).
+#[test]
+fn a_replacing_mod_installed_again_while_on_keeps_the_original() {
+    use crate::mods;
+    let dir = tmp("replaced-reinstall-on");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            ("Base", &[("Base/Fonts/a.oft", 10)]),
+            ("Over", &[("Over/Fonts/a.oft", 20)]),
+        ],
+    );
+    let a = content.join("Fonts/a.oft");
+    let size = || std::fs::metadata(&a).map(|m| m.len()).ok();
+    // (a new version of the mod: its file differs from the first one's)
+    install_all(&dir, &content, &[("Over", &[("Over/Fonts/a.oft", 30)])]);
+    assert_eq!(size(), Some(30));
+    let over = mod_id(&content, "Over");
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(
+        size(),
+        Some(10),
+        "switched off: the original, not the first version"
+    );
+    mods::set_enabled(&content, &over, true).unwrap();
+    assert_eq!(size(), Some(30));
+    mods::remove(&content, &over).unwrap();
+    assert_eq!(
+        size(),
+        Some(10),
+        "deleted: the original, not the first version"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
