@@ -1,6 +1,14 @@
 use super::Settings;
 
 #[test]
+fn selected_frame_limit_round_trips_into_game_settings() {
+    let mut ui = omsi_launcher_lib::settings_from_text(None);
+    ui["max_fps"] = serde_json::json!(30);
+    let saved = omsi_launcher_lib::settings_to_text(&ui, None);
+    assert_eq!(Settings::from_text_for_platform(&saved, true).max_fps, 30);
+}
+
+#[test]
 fn fsr1_menu_settings_round_trip_into_renderer() {
     let mut ui = omsi_launcher_lib::settings_from_text(None);
     assert_eq!(ui["upscaler"], "default");
