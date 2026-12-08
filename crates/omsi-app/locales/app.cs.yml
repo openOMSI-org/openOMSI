@@ -3469,6 +3469,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Název hostitele nebo adresa wss://, ke které se může plugin připojit (prázdné = nenastaveno). Sloučí se s websocket-hosts.txt ve složce pluginů."
 "WebSocket host allow-list updated": "Seznam povolených hostitelů WebSocket aktualizován"
 "Not set": "Nenastaveno"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Rozlišení celé obrazovky"

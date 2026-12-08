@@ -46,7 +46,7 @@ impl App {
 crate::app::stage_ctx!(
     /// The player's bus's step: its part of the game.
     PlayerStepCx {
-        reads: [sound, menus],
+        reads: [sound, menus, people],
         writes: [
             player,
             gfx,
@@ -139,6 +139,7 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
             cx.view.cam.in_cab,
             !matches!(cx.view.view.as_str(), "free" | "foot"),
             cx.common.settings.vol_traction,
+            cx.people.on_foot.is_none(),
         );
         crate::devtools::apply_holds(cx.ui.devtools.as_deref(), &mut p.vehicle);
         if let Some(n) = p.cruise_note.take() {

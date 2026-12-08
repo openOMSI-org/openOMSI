@@ -3845,6 +3845,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "插件可以连接的主机名或 wss:// 地址（留空：未设置）。与插件文件夹中的 websocket-hosts.txt 合并。"
 "WebSocket host allow-list updated": "WebSocket 主机允许列表已更新"
 "Not set": "未设置"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "全屏分辨率"

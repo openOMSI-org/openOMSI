@@ -4060,6 +4060,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Ett värdnamn eller en wss://-adress som ett tillägg får ansluta till (tomt: ej angivet). Slås ihop med websocket-hosts.txt i tilläggsmappen."
 "WebSocket host allow-list updated": "Listan över tillåtna WebSocket-värdar har uppdaterats"
 "Not set": "Ej angivet"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Upplösning för helskärm"

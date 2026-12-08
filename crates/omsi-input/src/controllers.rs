@@ -94,6 +94,8 @@ impl Func {
 #[derive(Debug, Clone, Copy, Default)]
 pub struct Analog {
     pub steering: Option<f32>,
+    /// Identity and raw position of the explicitly marked axis that won steering.
+    pub physical_wheel: Option<(u64, f32)>,
     /// The steering is a gamepad's stick (not a wheel): see `gamepad_steering`.
     pub stick: bool,
     pub throttle: Option<f32>,
@@ -1307,10 +1309,11 @@ fn takes_feedback(steer: &Option<(String, f32, bool)>, ff: bool) -> bool {
 /// are assigned, the explicit layout takes complete ownership of them.
 /// Keep the steering's device kind with the value that actually won arbitration.
 /// A centred gamepad beside a wheel must not give the wheel gamepad smoothing.
-fn set_steering(out: &mut Analog, value: f32, stick: bool) {
+fn set_steering(out: &mut Analog, value: f32, stick: bool, wheel: Option<(u64, f32)>) {
     if out.steering.is_none_or(|old| value.abs() > old.abs()) {
         out.steering = Some(value);
         out.stick = stick;
+        out.physical_wheel = wheel.filter(|_| !stick);
     }
 }
 
@@ -1708,6 +1711,18 @@ impl Controllers {
         let mut steering_taken = pads
             .iter()
             .any(|(cfg, c)| !c.gamepad && c.ff_capable && cfg.is_some_and(DeviceCfg::steers));
+        let ambiguous_wheels: Vec<_> = pads
+            .iter()
+            .filter(|(cfg, device)| {
+                cfg.is_some_and(|cfg| cfg.wheel_axis.is_some())
+                    && pads
+                        .iter()
+                        .filter(|(_, other)| other.name.eq_ignore_ascii_case(&device.name))
+                        .count()
+                        > 1
+            })
+            .map(|(_, device)| device.name.to_ascii_lowercase())
+            .collect();
         for (cfg, c) in pads {
             if let Some((k, v)) = c.axes.iter().find(|(_, v)| v.abs() > 0.5) {
                 let key = format!("axis:{}", c.name);
@@ -1736,7 +1751,19 @@ impl Controllers {
                                 self.zones.of(Func::Steering, dz),
                                 self.steer_gain,
                             );
-                            set_steering(&mut out, steering, c.gamepad);
+                            let wheel = (!c.gamepad
+                                && d.wheel_axis == Some(k)
+                                && d.name.eq_ignore_ascii_case(&c.name)
+                                && !ambiguous_wheels
+                                    .iter()
+                                    .any(|name| name.eq_ignore_ascii_case(&c.name)))
+                            .then(|| {
+                                use std::hash::{DefaultHasher, Hash, Hasher};
+                                let mut id = DefaultHasher::new();
+                                (&c.name, c.hardware_id, k).hash(&mut id);
+                                (id.finish(), position)
+                            });
+                            set_steering(&mut out, steering, c.gamepad, wheel);
                             if !c.gamepad && takes_feedback(&steer, c.ff) {
                                 steer = Some((c.name.clone(), position, c.ff));
                             }
@@ -1853,6 +1880,9 @@ impl Controllers {
             #[cfg(windows)]
             &xbox_di,
         );
+        if out.stick {
+            out.physical_wheel = None;
+        }
         let before = self
             .steer
             .as_ref()

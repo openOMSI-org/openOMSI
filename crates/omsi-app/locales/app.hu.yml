@@ -3455,6 +3455,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Egy gazdagépnév vagy wss:// cím, amelyhez a bővítmény csatlakozhat (üres: nincs beállítva). Egyesítve a bővítmények mappájában lévő websocket-hosts.txt fájllal."
 "WebSocket host allow-list updated": "WebSocket engedélyezett gazdagépek listája frissítve"
 "Not set": "Nincs beállítva"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Teljes képernyős felbontás"

@@ -216,8 +216,9 @@ See [Troubleshooting](TROUBLESHOOTING.md) for what players can do themselves.
 
 ## The website
 
-`.github/workflows/pages.yml` builds `site/` from the Markdown files in `docs/` and publishes
-it to GitHub Pages (https://openomsi.org/) whenever they change on `main`.
+The website (https://openomsi.org/) lives in its own repository, [openOMSI-Website](https://github.com/openOMSI-org/openOMSI-Website).
+It is built from the Markdown files in `docs/` here. `.github/workflows/website.yml` asks it to
+rebuild when `docs/` or the logos change on `main`, and on every release event.
 
 - A documentation change is one edit in `docs/`. The build splits long documents into
   chapters, makes the menu, the search index and the links, and fails on a broken link.

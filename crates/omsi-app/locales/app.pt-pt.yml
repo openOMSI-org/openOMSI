@@ -4615,6 +4615,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Um nome de anfitrião ou endereço wss:// ao qual um plugin se pode ligar (vazio: não definido). Combinado com websocket-hosts.txt na pasta dos plugins."
 "WebSocket host allow-list updated": "Lista de anfitriões WebSocket autorizados atualizada"
 "Not set": "Não definido"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Resolução em ecrã inteiro"

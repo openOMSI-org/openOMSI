@@ -4613,6 +4613,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "ჰოსტის სახელი ან wss:// მისამართი, რომელთანაც პლაგინს შეუძლია დაკავშირება (ცარიელი: არ არის დაყენებული). ერწყმის პლაგინების საქაღალდეში არსებულ websocket-hosts.txt-ს."
 "WebSocket host allow-list updated": "WebSocket ჰოსტების დაშვებულების სია განახლდა"
 "Not set": "არ არის დაყენებული"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "სრული ეკრანის გარჩევადობა"

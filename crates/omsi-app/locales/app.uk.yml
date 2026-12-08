@@ -3560,6 +3560,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Ім'я хоста або адреса wss://, до якої може підключатися плагін (порожньо: не задано). Об'єднується з websocket-hosts.txt у папці плагінів."
 "WebSocket host allow-list updated": "Список дозволених хостів WebSocket оновлено"
 "Not set": "Не задано"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Роздільна здатність повноекранного режиму"

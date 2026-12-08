@@ -3213,6 +3213,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "플러그인이 연결할 수 있는 호스트 이름 또는 wss:// 주소(비어 있음: 설정되지 않음). 플러그인 폴더의 websocket-hosts.txt와 병합됩니다."
 "WebSocket host allow-list updated": "WebSocket 호스트 허용 목록이 업데이트되었습니다"
 "Not set": "설정되지 않음"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "전체 화면 해상도"

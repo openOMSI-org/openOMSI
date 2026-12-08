@@ -3161,6 +3161,7 @@
 "A host name or wss:// address a plugin may connect to (empty: not set). Merged with websocket-hosts.txt in the plugins folder.": "Isang pangalan ng host o wss:// address na maaaring kumonekta ang plugin (blangko: hindi naitakda). Pinagsama sa websocket-hosts.txt sa folder ng mga plugin."
 "WebSocket host allow-list updated": "Na-update ang listahan ng pinapahintulutang host ng WebSocket"
 "Not set": "Hindi naitakda"
+"Keep vehicle controls while walking": "Keep vehicle controls while walking"
 "Cab camera left": "Cab camera left"
 "Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Resolusyon ng buong screen"
