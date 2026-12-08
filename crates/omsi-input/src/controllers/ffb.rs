@@ -713,8 +713,14 @@ pub(super) fn tuned_wheel_force(
         steering + curb
     };
     let micro = f.micro.clamp(-1.0, 1.0);
-    (steer * k_springs.clamp(0.0, 2.0) + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
-        .clamp(-1.0, 1.0)
+    let force = (steer * k_springs.clamp(0.0, 2.0)
+        + (shake + bump + micro) * k_effects.clamp(0.0, 2.0))
+        .clamp(-1.0, 1.0);
+    // FFB v4: with `OMSI_FFB_BRAIN` the external program owns the force. The
+    // game still computes and hands on this value - as its own intent, into
+    // the state file - and the brain's file decides what the wheel feels.
+    super::ffb_shm::export(f, x, x0, force);
+    force
 }
 
 #[cfg(test)]
