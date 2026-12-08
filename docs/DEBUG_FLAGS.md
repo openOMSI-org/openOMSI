@@ -122,6 +122,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_GPU_TIMERS` | flag | Measure GPU time per pass with timestamp queries. |
 | `OMSI_GPU_TIMERS_RAW` | flag | With `OMSI_GPU_TIMERS`: the passes in the order the GPU finished them. |
 | `OMSI_GPU_TIMERS_SECTIONS` | flag | With `OMSI_GPU_TIMERS`: time Main Pass sections (may perturb GPU scheduling). |
+| `OMSI_NO_ADAPTIVE_GPU_TIMERS` | flag | Disable automatic shadow-budget GPU timing (explicit profiling still works). |
 | `OMSI_BENCH` | number | Offscreen: draw the final picture this many more times and log the median CPU and GPU-wait time. |
 | `OMSI_BENCH_FRAMES` | flag | With `OMSI_BENCH`: log every bench frame's times, not only the medians. |
 | `OMSI_BENCH_STEREO` | flag | With `OMSI_BENCH`: benchmark a still stereo pair without a headset. `--size` is per eye; 100 degree vertical field of view, 64 mm eye distance. |
@@ -552,6 +553,7 @@ comparing the two.
 | `OMSI_NO_LAMP_SIGHT` | flag | Enhanced by night: every lamp near the line of sight dazzles, hidden or not. |
 | `OMSI_NO_LIGHT_MAP` | flag | No night light maps on the tiles (A/B). |
 | `OMSI_NO_MATERIAL_SPLINE_BATCHING` | flag | No batching of splines by material. |
+| `OMSI_NO_MIRROR_OCCLUSION` | flag | Render all requested mirrors without GPU visibility queries for A/B profiling. |
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
 | `OMSI_NO_MSAA_PREPASS` | flag | No depth prepass with multisampling. |
 | `OMSI_NO_NAV_CULL` | flag | The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B). |
@@ -577,6 +579,7 @@ comparing the two.
 | `OMSI_NO_SPRAY` | flag | No tyre spray. |
 | `OMSI_REPAIR_BODY_DEPTH` | flag | The old guess for [matl_alpha] 2 vehicle bodies (A/B). |
 | `OMSI_RT_REFL_FULL` | flag | Trace reflections at full size (half size by default). |
+| `OMSI_SCENE_BRANCH_MODE` | `conservative`, else the optimized branches | Enhanced scene shader branch strategy for A/B profiling (never on OpenGL). |
 | `OMSI_SERIAL_PIPELINES` | flag | Compile the renderer's pipelines one after the other on one thread, as before (A/B). |
 | `OMSI_SHADOW_FAR_EVERY_FRAME` | flag | Redraw the far shadow map every frame. |
 | `OMSI_SHADOW_NEAR_EVERY_FRAME` | flag | Redraw the near shadow map every frame. |

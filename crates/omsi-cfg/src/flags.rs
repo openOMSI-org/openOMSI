@@ -244,7 +244,6 @@ flags! {
     OMSI_DEBUG_LIGHT_GRID: Bool, Debug, Use, "off", "Log lights left out of a full light-grid cell.";
     OMSI_DEBUG_MESHES: Text, Debug, Use, "off", "Log per material slot which part of its texture a mesh shows (display texts).";
     OMSI_DEBUG_MIRRORS: Bool, Debug, Use, "off", "Log each mirror's eye, angles and field of view.";
-    OMSI_NO_MIRROR_OCCLUSION: Bool, Debug, Use, "off", "Render all requested mirrors without GPU visibility queries for A/B profiling.";
     OMSI_DEBUG_MISSING: Bool, Debug, Use, "off", "Log where missing textures were looked for.";
     OMSI_DEBUG_NAN: Bool, Debug, Once, "off", "Warn at every write of a NaN or infinity into a script variable.";
     OMSI_DEBUG_NAV: Bool, Debug, Use, "off", "Log navigation details (e.g. stops whose tiles are not loaded).";
@@ -328,7 +327,6 @@ flags! {
     OMSI_GPU_LIMITS: Text, Test, Use, "-", "default or downlevel: request only the WebGPU default (or downlevel) limits. Set by the small_chip test.";
     OMSI_GPU_TEXTURES: Bool, Debug, Use, "off", "Log every GPU texture the renderer makes (label, size, format, bytes) - created, not net of frees.";
     OMSI_GPU_TIMERS: Bool, Debug, Use, "off", "Measure GPU time per pass with timestamp queries.";
-    OMSI_NO_ADAPTIVE_GPU_TIMERS: Bool, Debug, Use, "off", "Disable automatic shadow-budget GPU timing (explicit profiling still works).";
     OMSI_GPU_TIMERS_RAW: Bool, Debug, Use, "off", "With OMSI_GPU_TIMERS: the passes in the order the GPU finished them.";
     OMSI_GPU_TIMERS_SECTIONS: Bool, Debug, Use, "off", "With OMSI_GPU_TIMERS: time Main Pass sections (may perturb GPU scheduling).";
     OMSI_GRADE: Text, Tuning, Once, "on", "0: Enhanced draws without its colour grade (white balance, saturation, the shadows' lift by the sun's height and the weather), for comparisons.";
@@ -386,6 +384,7 @@ flags! {
     OMSI_NAV_PROBE: Text, Test, Use, "-", "x,y[,r]: the network lanes that start or end within r of that point.";
     OMSI_NAV_SCHEDULE: Bool, Test, Use, "off", "Navigation map shows the schedule.";
     OMSI_NOZCHECK_BIAS: Bool, Switch, Use, "off", "The old reading of [matl_noZcheck] (A/B).";
+    OMSI_NO_ADAPTIVE_GPU_TIMERS: Bool, Debug, Use, "off", "Disable automatic shadow-budget GPU timing (explicit profiling still works).";
     OMSI_NO_ANIMPARENT: Bool, Switch, Use, "off", "Every mesh animated on its own, without [animparent] (A/B).";
     OMSI_NO_AO: Bool, Switch, Frame, "off", "No ambient occlusion pass.";
     OMSI_NO_AO_REACH: Bool, Switch, Frame, "off", "The depth prepass that only the ambient occlusion needs draws the far scenery too, past the occlusion's reach (A/B).";
@@ -421,6 +420,7 @@ flags! {
     OMSI_NO_LIGHT_MAP: Bool, Switch, Use, "off", "No night light maps on the tiles (A/B).";
     OMSI_NO_MAP_CACHE: Bool, Test, Use, "off", "Read the map's navigator layers (houses, ground, paving) again instead of from the cache.";
     OMSI_NO_MATERIAL_SPLINE_BATCHING: Bool, Switch, Use, "off", "No batching of splines by material.";
+    OMSI_NO_MIRROR_OCCLUSION: Bool, Debug, Use, "off", "Render all requested mirrors without GPU visibility queries for A/B profiling.";
     OMSI_NO_MODEL_ORDER: Bool, Switch, Use, "off", "Draw the opaque parts of ordered models first again (A/B).";
     OMSI_NO_MSAA_PREPASS: Bool, Switch, Frame, "off", "No depth prepass with multisampling.";
     OMSI_NO_NAV_CULL: Bool, Switch, Use, "off", "The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B).";
