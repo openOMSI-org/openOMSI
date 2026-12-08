@@ -170,7 +170,6 @@ mod tests {
         assert_eq!(cut_at, None);
         let _ = std::fs::remove_dir_all(&path);
     }
-
 }
 
 #[cfg(test)]

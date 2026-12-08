@@ -4,7 +4,9 @@ use super::*;
 pub use omsi_platform::memory::release_free_memory;
 pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
 
-pub(crate) use omsi_scene::memory_recovery::{keep_texture_budget_while_loading, react_to_out_of_memory};
+pub(crate) use omsi_scene::memory_recovery::{
+    keep_texture_budget_while_loading, react_to_out_of_memory,
+};
 
 /// The textures' own budget in bytes: `OMSI_TEXTURE_MEMORY` (MB), else an eighth of the
 /// machine's memory (2 GB on a 16 GB Mac - Ahlheim's main station needs about 1.5). The
