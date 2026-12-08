@@ -92,6 +92,11 @@ describe historical releases and do not apply to current builds.
   at once instead of at the first frame, when its device was already lost (a 3 GB card on The
   Adstow Project)
   ([#4011](https://github.com/openOMSI-org/openOMSI/issues/4011)).
+- **A standing bus with its brakes on sways back into level once instead of leaning and creeping
+  back over seconds**: when the bus kneels and rises at a stop or is jolted, its body swings past
+  level and settles as it does with the brakes off and as in Omsi.exe, whose standing state keeps
+  the body's roll and pitch. A braked bus is now held by its tyres alone, so it no longer keeps
+  swaying faintly at a stop, and with its wheels straight it does not creep.
 - **An audio device that drops out for a moment no longer floods the log, and the sound
   comes back**: an error the device repeats is written once with a count every few seconds
   instead of thousands of times a second, a burst of them opens the output again, and while
