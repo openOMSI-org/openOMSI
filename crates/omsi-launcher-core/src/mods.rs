@@ -143,6 +143,9 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
                     m.paths.push(p.clone());
                 }
             }
+            if !m.enabled {
+                take_back_under(content, &disabled_dir(content, &m.id), &m.paths);
+            }
             m.enabled = true;
             m.installed = install::now_secs();
         }
@@ -162,6 +165,51 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
     }
     if let Err(e) = save(content, &r) {
         crate::log_to_file(&format!("mods: the note of {name} was not written: {e:#}"));
+    }
+}
+
+/// A switched-off mod installed again is on again: what only its old copy in
+/// `Mods/disabled/<id>` has comes back under the new files, as if it had been switched on
+/// before the install, and the old copy goes. Left there, it stood in the way of switching
+/// the mod off again ("is in the way").
+fn take_back_under(content: &Path, off: &Path, paths: &[String]) {
+    /// Move what `from` has and `to` has not into `to`; true when nothing was left behind.
+    fn merge(from: &Path, to: &Path) -> bool {
+        let Ok(meta) = from.symlink_metadata() else {
+            return true;
+        };
+        if meta.is_dir() && to.is_dir() {
+            let Ok(rd) = std::fs::read_dir(from) else {
+                return false;
+            };
+            rd.flatten().fold(true, |ok, e| {
+                merge(&e.path(), &to.join(e.file_name())) && ok
+            })
+        } else if to.symlink_metadata().is_ok() {
+            // (the new version of it)
+            true
+        } else {
+            move_path(from, to).is_ok()
+        }
+    }
+    let archives = format!("{}/", ARCHIVES.to_ascii_lowercase());
+    let mut all = true;
+    for p in paths {
+        let to = content.join(p);
+        let back = to.symlink_metadata().is_err();
+        all &= merge(&off.join(p), &to);
+        // (an archive only the old copy had is mounted again, as switching on does)
+        if back && to.is_file() && p.to_ascii_lowercase().starts_with(&archives) {
+            crate::mount_archive(&to);
+        }
+    }
+    if all {
+        let _ = std::fs::remove_dir_all(off);
+    } else {
+        crate::log_to_file(&format!(
+            "mods: installed again while off, part of the old copy stays in {}",
+            off.display()
+        ));
     }
 }
 

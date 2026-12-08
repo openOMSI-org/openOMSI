@@ -827,3 +827,56 @@ fn stale_staging_is_removed() {
 fn free_space_is_known() {
     assert!(free_space(&std::env::temp_dir()).unwrap_or(0) > 0);
 }
+
+/// A mod installed again while it is switched off is on again with the new files, keeps
+/// what only its old copy had, and can be switched off and on again: its old copy no longer
+/// waits in `Mods/disabled`, in the way of switching it off.
+#[test]
+fn a_switched_off_mod_installed_again_can_be_switched_off() {
+    use crate::mods;
+    let dir = tmp("reinstall-off");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let install = |files: &[(&str, usize)]| {
+        let zip = dir.join("Pack.zip");
+        write_zip(&zip, files);
+        let p = run_blocking(
+            content.clone(),
+            None,
+            zip,
+            InstallMode::Extract,
+            None,
+            false,
+        );
+        assert_eq!(p.state, "done", "{p:?}");
+    };
+    install(&[("Pack/Fonts/a.oft", 10), ("Pack/Fonts/old.oft", 10)]);
+    let id = mods::list(&content)
+        .into_iter()
+        .find(|m| m.name == "Pack")
+        .unwrap()
+        .id;
+    let size = |f: &str| {
+        std::fs::metadata(content.join("Fonts").join(f))
+            .map(|m| m.len())
+            .ok()
+    };
+    mods::set_enabled(&content, &id, false).unwrap();
+    assert_eq!((size("a.oft"), size("old.oft")), (None, None));
+
+    install(&[("Pack/Fonts/a.oft", 20)]);
+    assert_eq!(
+        (size("a.oft"), size("old.oft")),
+        (Some(20), Some(10)),
+        "the new version, and what only the old one had"
+    );
+    assert!(
+        !content.join("Mods").join(mods::DISABLED).join(&id).exists(),
+        "no old copy left aside"
+    );
+    mods::set_enabled(&content, &id, false).unwrap();
+    assert_eq!((size("a.oft"), size("old.oft")), (None, None));
+    mods::set_enabled(&content, &id, true).unwrap();
+    assert_eq!((size("a.oft"), size("old.oft")), (Some(20), Some(10)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
