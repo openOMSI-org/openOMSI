@@ -975,12 +975,11 @@ impl World {
             }
             let ready = {
                 let mut done = self.upgrades_done.lock();
-                if uploaded_bytes > 0
-                    && done.last().is_some_and(|(_, data, _)| {
-                        uploaded_bytes.saturating_add(data.gpu_bytes()) > UPGRADE_BYTES_PER_FRAME
-                    })
-                {
-                    break;
+                if let Some((_, data, _)) = done.last() {
+                    let total = uploaded_bytes.saturating_add(data.gpu_bytes());
+                    if uploaded_bytes > 0 && total > UPGRADE_BYTES_PER_FRAME {
+                        break;
+                    }
                 }
                 done.pop()
             };
@@ -1105,9 +1104,12 @@ impl World {
                         } else if e.dropped > 0 {
                             e.restore_failures = e.restore_failures.saturating_add(1);
                         }
-                        let retry = e.dropped > 0 && e.restore_failures < MAX_RESTORE_FAILURES;
-                        e.retry_after = retry
-                            .then(|| std::time::Instant::now() + restore_backoff(e.restore_failures));
+                        if e.dropped > 0 && e.restore_failures < MAX_RESTORE_FAILURES {
+                            let delay = restore_backoff(e.restore_failures);
+                            e.retry_after = Some(std::time::Instant::now() + delay);
+                        } else {
+                            e.retry_after = None;
+                        }
                     }
                 } else if let Some(e) = gpu.vehicle_restores.get_mut(&path) {
                     // A file may have changed since the original resident image was made.
@@ -1281,11 +1283,11 @@ impl World {
             });
         }
         any_dropped |= !gpu.vehicle_restores.is_empty();
-        retry_due |= gpu.vehicle_restores.values().any(|e| {
-            e.restore_failures < MAX_RESTORE_FAILURES
+        for e in gpu.vehicle_restores.values() {
+            retry_due |= e.restore_failures < MAX_RESTORE_FAILURES
                 && e.retry_after <= t0
-                && last.is_none_or(|c| e.retry_after > c)
-        });
+                && last.is_none_or(|c| e.retry_after > c);
+        }
         // Count all scene textures, not just pictures belonging to tiles or vehicles.
         let texture_usage =
             scenery_bytes + vehicle_bytes + texture_overdraft(renderer.texture_bytes(scene));
