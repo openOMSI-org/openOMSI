@@ -1105,8 +1105,8 @@ impl World {
                         } else if e.dropped > 0 {
                             e.restore_failures = e.restore_failures.saturating_add(1);
                         }
-                        e.retry_after = (e.dropped > 0
-                            && e.restore_failures < MAX_RESTORE_FAILURES)
+                        let retry = e.dropped > 0 && e.restore_failures < MAX_RESTORE_FAILURES;
+                        e.retry_after = retry
                             .then(|| std::time::Instant::now() + restore_backoff(e.restore_failures));
                     }
                 } else if let Some(e) = gpu.vehicle_restores.get_mut(&path) {
@@ -1281,14 +1281,11 @@ impl World {
             });
         }
         any_dropped |= !gpu.vehicle_restores.is_empty();
-        retry_due |= gpu
-            .vehicle_restores
-            .values()
-            .any(|e| {
-                e.restore_failures < MAX_RESTORE_FAILURES
-                    && e.retry_after <= t0
-                    && last.is_none_or(|c| e.retry_after > c)
-            });
+        retry_due |= gpu.vehicle_restores.values().any(|e| {
+            e.restore_failures < MAX_RESTORE_FAILURES
+                && e.retry_after <= t0
+                && last.is_none_or(|c| e.retry_after > c)
+        });
         // Count all scene textures, not just pictures belonging to tiles or vehicles.
         let texture_usage =
             scenery_bytes + vehicle_bytes + texture_overdraft(renderer.texture_bytes(scene));
