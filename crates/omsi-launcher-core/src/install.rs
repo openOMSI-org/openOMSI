@@ -1268,6 +1268,9 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
     // (the folders this install made: they go again when the mod is taken out of
     // Mods/installed, see `uninstall_removed`)
     let mut created = Vec::new();
+    // (the files this install replaces, put aside: they come back when the mod is switched
+    // off or deleted, #2247)
+    let originals = crate::mods::replaced::install_dir(content, job.id);
     for (mi, m) in plan.maps.iter().enumerate() {
         let from = staging.join(format!("{mi}"));
         if !from.exists() {
@@ -1308,8 +1311,9 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
                 }
             }
         }
-        let replaced =
-            move_into(&from, &dest).with_context(|| format!("moving into {}", dest.display()))?;
+        let backup = (!m.aside).then(|| originals.join(&m.dest));
+        let replaced = move_into(&from, &dest, backup.as_deref())
+            .with_context(|| format!("moving into {}", dest.display()))?;
         if replaced > 0 {
             let line = format!("{}: {replaced} existing file(s) replaced", m.dest);
             job.set(|p| p.report.push(line.clone()));
@@ -1345,6 +1349,7 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
     }
     // (noted as one mod: its own folders, see `mods`)
     crate::mods::record(content, &source_name, &created);
+    crate::mods::replaced::keep(content, &source_name, &originals);
     let summary = match (installed_items.is_empty(), aside_items.is_empty()) {
         (false, true) => trf(
             "installed {items} - it is in the lists now",
@@ -1845,8 +1850,9 @@ fn case_path(base: &Path, rel: &str) -> PathBuf {
 }
 
 /// Move the tree `from` to `to`: in one rename when `to` does not exist, else merged file
-/// by file (files replace files of the same name). Returns how many files were replaced.
-fn move_into(from: &Path, to: &Path) -> Result<usize> {
+/// by file (files replace files of the same name). A replaced file goes to the same place under
+/// `backup`, when there is one. Returns how many files were replaced.
+fn move_into(from: &Path, to: &Path, backup: Option<&Path>) -> Result<usize> {
     if !to.exists() {
         if let Some(p) = to.parent() {
             std::fs::create_dir_all(p)?;
@@ -1865,7 +1871,8 @@ fn move_into(from: &Path, to: &Path) -> Result<usize> {
             if dest.exists() && !dest.is_dir() {
                 std::fs::remove_file(&dest)?;
             }
-            replaced += move_into(&src, &dest)?;
+            let inner = backup.map(|b| b.join(&name));
+            replaced += move_into(&src, &dest, inner.as_deref())?;
         } else {
             if dest.is_dir() {
                 // (a file of a mod never takes the place of a whole installed folder)
@@ -1875,6 +1882,13 @@ fn move_into(from: &Path, to: &Path) -> Result<usize> {
                 )));
             } else if dest.exists() {
                 replaced += 1;
+                if let Some(b) = backup {
+                    std::fs::create_dir_all(b)?;
+                    let kept = b.join(&name);
+                    let _ = std::fs::remove_file(&kept);
+                    std::fs::rename(&dest, &kept)
+                        .with_context(|| format!("putting {} aside", dest.display()))?;
+                }
             }
             if std::fs::rename(&src, &dest).is_err() {
                 // a new file, never written through whatever `dest` was (a link)

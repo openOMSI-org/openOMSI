@@ -362,7 +362,7 @@ fn a_file_never_replaces_an_installed_folder() {
     std::fs::write(to.join("Bus").join("keep.bus"), b"x").unwrap();
     std::fs::create_dir_all(&from).unwrap();
     std::fs::write(from.join("Bus"), b"a file").unwrap();
-    assert!(move_into(&from, &to).is_err());
+    assert!(move_into(&from, &to, None).is_err());
     assert!(to.join("Bus").join("keep.bus").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -826,4 +826,130 @@ fn stale_staging_is_removed() {
 #[test]
 fn free_space_is_known() {
     assert!(free_space(&std::env::temp_dir()).unwrap_or(0) > 0);
+}
+
+/// A mod that replaced another mod's fonts gives them back when it is switched off or
+/// deleted, and either mod can be switched off and on in any order without losing a file
+/// (#2247). Each version of a file is told by its size.
+#[test]
+fn a_mod_that_replaced_another_mods_files_gives_them_back() {
+    use crate::mods;
+    let dir = tmp("replaced");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let install = |name: &str, files: &[(&str, usize)]| {
+        let zip = dir.join(format!("{name}.zip"));
+        write_zip(&zip, files);
+        let p = run_blocking(
+            content.clone(),
+            None,
+            zip,
+            InstallMode::Extract,
+            None,
+            false,
+        );
+        assert_eq!(p.state, "done", "{p:?}");
+    };
+    install(
+        "Base",
+        &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+    );
+    install(
+        "Over",
+        &[("Over/Fonts/a.oft", 20), ("Over/Fonts/c.oft", 20)],
+    );
+    let id = |name: &str| {
+        mods::list(&content)
+            .into_iter()
+            .find(|m| m.name == name)
+            .unwrap()
+            .id
+    };
+    let (base, over) = (id("Base"), id("Over"));
+    let size = |f: &str| {
+        std::fs::metadata(content.join("Fonts").join(f))
+            .map(|m| m.len())
+            .ok()
+    };
+    let fonts = || (size("a.oft"), size("b.oft"), size("c.oft"));
+    let switch = |id: &str, on: bool| mods::set_enabled(&content, id, on).unwrap();
+    assert_eq!(fonts(), (Some(20), Some(10), Some(20)));
+
+    switch(&over, false);
+    assert_eq!(fonts(), (Some(10), Some(10), None), "the original is back");
+    switch(&over, true);
+    assert_eq!(fonts(), (Some(20), Some(10), Some(20)));
+
+    // the replaced mod off: the replacing mod's version stays, the original goes with it
+    switch(&base, false);
+    assert_eq!(fonts(), (Some(20), None, Some(20)));
+    switch(&over, false);
+    assert_eq!(fonts(), (None, None, None));
+    switch(&over, true);
+    assert_eq!(
+        fonts(),
+        (Some(20), None, Some(20)),
+        "on again with the other mod off"
+    );
+    switch(&base, true);
+    assert_eq!(fonts(), (Some(20), Some(10), Some(20)));
+    switch(&over, false);
+    assert_eq!(
+        fonts(),
+        (Some(10), Some(10), None),
+        "the original survived it all"
+    );
+    switch(&over, true);
+
+    // deleted while on: the original takes its place, and nothing waits for it any more
+    mods::remove(&content, &over).unwrap();
+    assert_eq!(fonts(), (Some(10), Some(10), None));
+    assert!(
+        !content
+            .join("Mods")
+            .join(mods::replaced::REPLACED)
+            .join(&over)
+            .exists()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The replaced mod deleted while the replacing one is on: its original goes, the replacing
+/// mod's version stays, and switching that mod off then leaves nothing of either.
+#[test]
+fn deleting_the_replaced_mod_keeps_the_replacing_version() {
+    use crate::mods;
+    let dir = tmp("replaced-delete");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    for (name, n) in [("Base", 10), ("Over", 20)] {
+        let zip = dir.join(format!("{name}.zip"));
+        let (a, own) = (
+            format!("{name}/Fonts/a.oft"),
+            format!("{name}/Fonts/{name}.oft"),
+        );
+        write_zip(&zip, &[(&a, n), (&own, n)]);
+        let p = run_blocking(
+            content.clone(),
+            None,
+            zip,
+            InstallMode::Extract,
+            None,
+            false,
+        );
+        assert_eq!(p.state, "done", "{p:?}");
+    }
+    let id = |name: &str| {
+        mods::list(&content)
+            .into_iter()
+            .find(|m| m.name == name)
+            .unwrap()
+            .id
+    };
+    let a = content.join("Fonts/a.oft");
+    mods::remove(&content, &id("Base")).unwrap();
+    assert_eq!(std::fs::metadata(&a).unwrap().len(), 20);
+    mods::set_enabled(&content, &id("Over"), false).unwrap();
+    assert!(!a.exists());
+    let _ = std::fs::remove_dir_all(&dir);
 }

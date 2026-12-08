@@ -15,6 +15,8 @@ use crate::map_uses::{self, Plan};
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
+pub mod replaced;
+
 /// The notes of the installs, in `<content>/Mods`.
 pub const REGISTRY: &str = ".mods.json";
 /// Where a switched-off mod's folders wait, in `<content>/Mods`.
@@ -51,6 +53,10 @@ pub struct Mod {
     /// Noted by an install (else found in the content folder without a note).
     #[serde(skip_deserializing, default)]
     pub noted: bool,
+    /// Files of other mods its install replaced, content-relative: their originals wait in
+    /// `Mods/replaced/<id>` while it is on (`replaced`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub replaced: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -157,6 +163,7 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
                 bytes: 0,
                 kind: Kind::Other,
                 noted: true,
+                replaced: Vec::new(),
             });
         }
     }
@@ -198,6 +205,7 @@ pub fn attach(content: &Path, owner: &str, paths: &[String]) {
                 bytes: 0,
                 kind: Kind::Other,
                 noted: true,
+                replaced: Vec::new(),
             });
             r.mods.len() - 1
         }
@@ -303,6 +311,7 @@ pub fn list(content: &Path) -> Vec<Mod> {
                 enabled: true,
                 installed: 0,
                 noted: false,
+                replaced: Vec::new(),
             });
         }
     }
@@ -326,6 +335,7 @@ pub fn list(content: &Path) -> Vec<Mod> {
             enabled: true,
             installed: 0,
             noted: false,
+            replaced: Vec::new(),
         });
     }
     out
@@ -388,6 +398,7 @@ fn import_records(content: &Path, r: &mut Registry) {
             bytes: 0,
             kind: Kind::Other,
             noted: true,
+            replaced: Vec::new(),
         });
         changed = true;
     }
@@ -430,6 +441,7 @@ fn take(content: &Path, r: &mut Registry, id: &str) -> anyhow::Result<usize> {
             bytes: 0,
             kind: Kind::Other,
             noted: true,
+            replaced: Vec::new(),
         });
         return Ok(r.mods.len() - 1);
     }
@@ -450,6 +462,7 @@ fn take(content: &Path, r: &mut Registry, id: &str) -> anyhow::Result<usize> {
         bytes: 0,
         kind: Kind::Other,
         noted: true,
+        replaced: Vec::new(),
     });
     Ok(r.mods.len() - 1)
 }
@@ -515,8 +528,16 @@ fn set_enabled_in(content: &Path, id: &str, on: bool, roots: &[PathBuf]) -> anyh
     if !on {
         unmount(content, &m.paths);
     }
+    let moving: Vec<String> = m
+        .paths
+        .iter()
+        .filter(|p| !kept.contains(p))
+        .cloned()
+        .collect();
+    // (the files of its paths another mod replaced: kept apart from the move, #2247)
+    let held = replaced::before(content, &r, k, &moving, on)?;
     let mut shared_elsewhere = Vec::new();
-    for p in m.paths.iter().filter(|p| !kept.contains(p)) {
+    for p in &moving {
         let (from, to) = if on {
             (off.join(p), content.join(p))
         } else {
@@ -531,10 +552,13 @@ fn set_enabled_in(content: &Path, id: &str, on: bool, roots: &[PathBuf]) -> anyh
             for (a, b) in moved.into_iter().rev() {
                 let _ = std::fs::rename(&b, &a);
             }
+            replaced::undo(held);
             return Err(e);
         }
         moved.push((from, to));
     }
+    replaced::after(held)?;
+    replaced::switch(content, &m, on)?;
     if on {
         for p in m.paths.iter().filter(|p| {
             p.to_ascii_lowercase()
@@ -660,6 +684,17 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     let k = take(content, &mut r, id)?;
     map_uses::forget();
     let plan = plan_in(content, &r, k, roots, true);
+    let going: Vec<String> = r.mods[k]
+        .paths
+        .iter()
+        .filter(|p| !plan.kept.contains(p))
+        .cloned()
+        .collect();
+    let held = if r.mods[k].enabled {
+        Some(replaced::before(content, &r, k, &going, false)?)
+    } else {
+        None
+    };
     let m = r.mods.remove(k);
     let off = disabled_dir(content, &m.id);
     fn here(p: &Path) -> bool {
@@ -709,6 +744,10 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
         }
     }
     let _ = std::fs::remove_dir_all(&off);
+    if let Some(held) = held {
+        replaced::after(held)?;
+    }
+    replaced::forget(content, &m)?;
     // (an inbox install's leftovers: gone with it, so it is not taken for a new install)
     let installed = content.join("Mods").join("installed").join(&m.name);
     let _ = std::fs::remove_dir_all(&installed);
