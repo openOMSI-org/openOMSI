@@ -27,6 +27,7 @@ use omsi_vehicle::Vehicle;
 mod body;
 pub mod load;
 pub mod realism;
+mod settle;
 #[cfg(test)]
 mod tests;
 mod tyre;
