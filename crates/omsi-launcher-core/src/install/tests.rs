@@ -880,3 +880,75 @@ fn a_switched_off_mod_installed_again_can_be_switched_off() {
     assert_eq!((size("a.oft"), size("old.oft")), (Some(20), Some(10)));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// A file only the old copy of a switched-off mod had, whose place another mod took while it
+/// was off: installed again, the mod does not take that place, and its old file is kept as a
+/// switched-off mod of its own rather than deleted (#4693 review).
+#[test]
+fn a_switched_off_mod_installed_again_leaves_another_mods_file_alone() {
+    use crate::mods;
+    let dir = tmp("reinstall-off-shared");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let install = |name: &str, files: &[(&str, usize)]| {
+        let zip = dir.join(format!("{name}.zip"));
+        write_zip(&zip, files);
+        let p = run_blocking(
+            content.clone(),
+            None,
+            zip,
+            InstallMode::Extract,
+            None,
+            false,
+        );
+        assert_eq!(p.state, "done", "{p:?}");
+    };
+    let find = |name: &str| {
+        mods::list(&content)
+            .into_iter()
+            .find(|m| m.name == name)
+            .unwrap_or_else(|| panic!("{name} is not listed"))
+    };
+    let size = |f: &str| {
+        std::fs::metadata(content.join("Fonts").join(f))
+            .map(|m| m.len())
+            .ok()
+    };
+    install(
+        "Pack",
+        &[("Pack/Fonts/a.oft", 10), ("Pack/Fonts/shared.oft", 10)],
+    );
+    let pack = find("Pack").id;
+    mods::set_enabled(&content, &pack, false).unwrap();
+    install("Other", &[("Other/Fonts/shared.oft", 30)]);
+    install("Pack", &[("Pack/Fonts/a.oft", 20)]);
+    assert_eq!((size("a.oft"), size("shared.oft")), (Some(20), Some(30)));
+    let p = find("Pack");
+    assert!(p.enabled);
+    assert!(
+        !p.paths
+            .iter()
+            .any(|x| x.eq_ignore_ascii_case("Fonts/shared.oft")),
+        "{:?}",
+        p.paths
+    );
+    let old = find("Pack (old copy)");
+    assert!(!old.enabled);
+    let kept = content.join("Mods").join(mods::DISABLED).join(&old.id);
+    assert_eq!(
+        std::fs::metadata(kept.join("Fonts/shared.oft"))
+            .unwrap()
+            .len(),
+        10,
+        "the old file is kept"
+    );
+    // switched off and on again: the other mod's file stays where it is
+    mods::set_enabled(&content, &pack, false).unwrap();
+    assert_eq!((size("a.oft"), size("shared.oft")), (None, Some(30)));
+    mods::set_enabled(&content, &pack, true).unwrap();
+    assert_eq!((size("a.oft"), size("shared.oft")), (Some(20), Some(30)));
+    mods::remove(&content, &old.id).unwrap();
+    assert_eq!(size("shared.oft"), Some(30));
+    assert!(!kept.exists());
+    let _ = std::fs::remove_dir_all(&dir);
+}

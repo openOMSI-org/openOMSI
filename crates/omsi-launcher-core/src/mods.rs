@@ -134,18 +134,24 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
     let mut r = load(content);
     match r
         .mods
-        .iter_mut()
-        .find(|m| m.name.eq_ignore_ascii_case(name))
+        .iter()
+        .position(|m| m.name.eq_ignore_ascii_case(name))
     {
-        Some(m) => {
+        Some(k) => {
+            let m = &mut r.mods[k];
             for p in paths {
                 if !m.paths.iter().any(|x| x.eq_ignore_ascii_case(p)) {
                     m.paths.push(p.clone());
                 }
             }
             if !m.enabled {
-                take_back_under(content, &disabled_dir(content, &m.id), &m.paths);
+                let off = disabled_dir(content, &m.id);
+                let left = take_back_under(content, &off, &m.paths, paths);
+                if !left.is_empty() {
+                    keep_old_copy(content, &mut r, k, &off, &left, paths);
+                }
             }
+            let m = &mut r.mods[k];
             m.enabled = true;
             m.installed = install::now_secs();
         }
@@ -169,10 +175,14 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
 }
 
 /// A switched-off mod installed again is on again: what only its old copy in
-/// `Mods/disabled/<id>` has comes back under the new files, as if it had been switched on
-/// before the install, and the old copy goes. Left there, it stood in the way of switching
-/// the mod off again ("is in the way").
-fn take_back_under(content: &Path, off: &Path, paths: &[String]) {
+/// `Mods/disabled/<id>` has comes back under the files this install put in place (`new`), as
+/// if it had been switched on before the install, and the old copy goes. Left there, it stood
+/// in the way of switching the mod off again ("is in the way").
+///
+/// Of its paths (`all`), one this install did not make whose place is taken (by another mod
+/// installed meanwhile, or by hand) is not this mod's to take back: its old copy stays, as
+/// does what could not be moved. Returns those paths.
+fn take_back_under(content: &Path, off: &Path, all: &[String], new: &[String]) -> Vec<String> {
     /// Move what `from` has and `to` has not into `to`; true when nothing was left behind.
     fn merge(from: &Path, to: &Path) -> bool {
         let Ok(meta) = from.symlink_metadata() else {
@@ -193,24 +203,75 @@ fn take_back_under(content: &Path, off: &Path, paths: &[String]) {
         }
     }
     let archives = format!("{}/", ARCHIVES.to_ascii_lowercase());
-    let mut all = true;
-    for p in paths {
-        let to = content.join(p);
+    let mut left = Vec::new();
+    for p in all {
+        let (from, to) = (off.join(p), content.join(p));
+        let Ok(meta) = from.symlink_metadata() else {
+            continue;
+        };
         let back = to.symlink_metadata().is_err();
-        all &= merge(&off.join(p), &to);
+        let ours = new.iter().any(|x| x.eq_ignore_ascii_case(p));
+        if (!back && !ours) || !merge(&from, &to) {
+            left.push(p.clone());
+            continue;
+        }
+        // (what is left of it is what the new version replaced)
+        let _ = if meta.is_dir() {
+            std::fs::remove_dir_all(&from)
+        } else {
+            std::fs::remove_file(&from)
+        };
         // (an archive only the old copy had is mounted again, as switching on does)
         if back && to.is_file() && p.to_ascii_lowercase().starts_with(&archives) {
             crate::mount_archive(&to);
         }
     }
-    if all {
+    if left.is_empty() {
         let _ = std::fs::remove_dir_all(off);
-    } else {
+    }
+    left
+}
+
+/// What of the old copy of the mod `k` in `off` did not come back (`left`, see
+/// `take_back_under`) is kept as a mod of its own, switched off: the Mods page lists it, to
+/// be deleted or switched on, and the reinstalled mod no longer owns a place it did not make.
+fn keep_old_copy(
+    content: &Path,
+    r: &mut Registry,
+    k: usize,
+    off: &Path,
+    left: &[String],
+    new: &[String],
+) {
+    let name = format!("{} (old copy)", r.mods[k].name);
+    let id = new_id(r, &name);
+    let to = disabled_dir(content, &id);
+    if let Err(e) = std::fs::rename(off, &to) {
         crate::log_to_file(&format!(
-            "mods: installed again while off, part of the old copy stays in {}",
+            "mods: installed again while off, part of the old copy stays in {}: {e}",
             off.display()
         ));
+        return;
     }
+    let mine = |p: &String| new.iter().any(|x| x.eq_ignore_ascii_case(p));
+    r.mods[k]
+        .paths
+        .retain(|p| mine(p) || !left.iter().any(|x| x.eq_ignore_ascii_case(p)));
+    crate::log_to_file(&format!(
+        "mods: installed again while off, {} of the old copy did not come back: kept as {name}",
+        left.join(", ")
+    ));
+    let installed = r.mods[k].installed;
+    r.mods.push(Mod {
+        id,
+        name,
+        paths: left.to_vec(),
+        enabled: false,
+        installed,
+        bytes: 0,
+        kind: kind_of(left),
+        noted: true,
+    });
 }
 
 pub fn attach(content: &Path, owner: &str, paths: &[String]) {
