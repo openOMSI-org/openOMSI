@@ -145,6 +145,9 @@ pub struct TrafficSim {
     pub groups: Vec<omsi_map::ailists::UnschedGroup>,
     /// The map has an `unsched_trafficdens.txt` (else the global.cfg curve applies).
     pub group_curves: bool,
+    /// Each group's curves by day of the week and holidays (`extended_trafficdens.txt`,
+    /// #2206), by its place in `groups`; empty without the file.
+    pub extended: Vec<Option<omsi_map::extended_dens::DensityGroup>>,
     /// Each group's place in `unsched_vehgroups.txt`, the number a path's `[rule]
     /// trafficdensity` names it by (None: the map has no such file, and every group drives
     /// wherever the lane's density lets traffic).
@@ -199,6 +202,9 @@ pub struct TrafficSim {
     pub time_scale: f64,
     /// Day of the week (0 Monday … 6 Sunday) for the traffic density curves.
     pub weekday: i32,
+    /// Today is a public holiday, and in the school holidays (the map's `Holidays.txt`), for
+    /// the curves of `extended`.
+    pub holidays: (bool, bool),
     /// Street lights on → AI vehicles switch their lights on.
     pub night: bool,
     /// The light of the day, for the cars' `Envir_Brightness` (see `sync`).

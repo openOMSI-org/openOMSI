@@ -9383,6 +9383,16 @@ _version: 2
   en: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"
 "Flash high beams":
   en: "Flash high beams"
+"Every date (the map)":
+  en: "Every date (the map)"
+"Scenario {name}":
+  en: "Scenario {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.":
+  en: "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}."
+"The scenario has the lists of the map again.":
+  en: "The scenario has the lists of the map again."
+"The scenario {name} does not run on this date":
+  en: "The scenario {name} does not run on this date"
 "Second screen":
   en: "Second screen"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).":
