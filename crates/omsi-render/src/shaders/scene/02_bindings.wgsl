@@ -7,8 +7,10 @@
 override ALPHA_TEST: bool = true;
 // false: a material without PBR data or glass, shaded without those paths' registers.
 override RICH: bool = true;
-// false: no road dirt on vehicle parts (the draw has none to show).
+// false: no road dirt and no rain drops on vehicle parts (the draw has none to show).
 override DIRT: bool = true;
+// true: the rain films' pipelines, whose every draw is a film - nothing but its code compiled.
+override FILM: bool = false;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;
@@ -26,6 +28,14 @@ fn rt_at(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     if (camera.clouds.w < 1.5) {
         return vec4<f32>(1.0, 0.0, -1.0, 0.0);
     }
+    return rt_lookup(frag, world);
+}
+
+// `rt_at` for a caller that has already found the traced lighting on (camera.clouds.w > 1.5).
+// `ao_at` tested it and `rt_at` tested it again the other way round: FXC (DirectX 12 without
+// DXC) then recursed without end in its optimizer on the vanilla scene shader and the game
+// died at its start, `renderer pipelines N has overflowed its stack`.
+fn rt_lookup(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let tol = 0.03 + 0.01 * z;
@@ -190,7 +200,7 @@ fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
 
 fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     if (camera.clouds.w > 1.5) {
-        let t = rt_at(frag, world);
+        let t = rt_lookup(frag, world);
         return select(t.x, 1.0, t.w < 0.5);
     }
     return ao_upsampled(frag, world);
@@ -335,13 +345,13 @@ struct MaterialParams {
 
 // Whether the material's commands set the PBR factor of bit `b` (see `base_color.w`).
 fn pbr_set(b: u32) -> bool {
-    return (u32(material.base_color.w + 0.5) & b) != 0u;
+    return RICH && (u32(material.base_color.w + 0.5) & b) != 0u;
 }
 
 // Whether a PBR map or factor says how the material reflects (its roughness or metalness):
 // it mirrors the probe as an envmapped one does.
 fn pbr_reflective() -> bool {
-    return material.pbr.z > 0.5 || material.pbr.w > 0.5 || pbr_set(6u);
+    return RICH && (material.pbr.z > 0.5 || material.pbr.w > 0.5 || pbr_set(6u));
 }
 @group(1) @binding(2) var<uniform> material: MaterialParams;
 @group(1) @binding(3) var t_trans: texture_2d<f32>;

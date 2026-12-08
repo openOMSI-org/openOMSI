@@ -8,11 +8,38 @@ const AO_PREPASS_REACH: f32 = 250.0;
 /// Whether the frame needs the copy of the clean picture the rain films look through. A
 /// film washed on by the wipers is shown even when the weather is dry: without the copy it
 /// has only the sky's irradiance to draw and paints the pane as a pale rectangle (#4222).
-pub(crate) fn glass_picture_needed(rain: f32, wetness: f32, active_film: bool) -> bool {
-    rain > 0.001 || wetness > 0.02 || active_film
+/// The classic pictures read it in the films alone: with none shown (a snowfall, whose films
+/// are snow panes) it only cost a full-reach prepass, a scaled target and its copy.
+pub(crate) fn glass_picture_needed(
+    rain: f32,
+    wetness: f32,
+    active_film: bool,
+    enhanced: bool,
+) -> bool {
+    active_film || (enhanced && (rain > 0.001 || wetness > 0.02))
 }
 
 impl Renderer {
+    fn frame_scene_target(
+        &mut self,
+        temporal_frame: bool,
+        scaled: bool,
+        width: u32,
+        height: u32,
+    ) -> Option<(wgpu::TextureView, wgpu::BindGroup)> {
+        if temporal_frame {
+            // (the picture goes into the upscaler's input, not into the render scale's target)
+            self.temporal
+                .as_ref()
+                .and_then(|d| d.targets.as_ref())
+                .map(|t| (t.color_view.clone(), t.color_bg.clone()))
+        } else if scaled {
+            Some(self.scale_target(width, height))
+        } else {
+            None
+        }
+    }
+
     /// The test hooks and the fallbacks after a GPU error. False: the device is gone and
     /// nothing is drawn.
     pub(crate) fn frame_hooks(
@@ -57,7 +84,7 @@ impl Renderer {
             && self.started.elapsed().as_secs_f32() > 3.0
         {
             // test hook for the fallback below
-            let _ = self.device.create_texture(&wgpu::TextureDescriptor {
+            let _ = self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("invalid"),
                 size: wgpu::Extent3d {
                     width: 4,
@@ -204,30 +231,11 @@ impl Renderer {
         // Rain films are drawn after copying the clean current-frame scene. Classic
         // graphics need a sampleable scene target too, even without puddles or scaling.
         let enhanced_view = lighting.enhanced && self.hdr_pass.is_some() && !env.no_enhanced;
+        let glass_film = scene.has_film() || lighting.glass_frost > 0.001;
         let glass_on = with_overlays
             && scene.glass_slot.is_some()
-            && glass_picture_needed(lighting.rain, lighting.wetness, scene.has_film())
+            && glass_picture_needed(lighting.rain, lighting.wetness, glass_film, enhanced_view)
             && !env.no_glass_picture;
-        let scaled = (width, height) != (full_w, full_h)
-            || vanilla_fxaa
-            || (glass_on && !enhanced_view)
-            || temporal_frame
-            || blur > 0.0;
-        let scene_target: Option<(wgpu::TextureView, wgpu::BindGroup)> = if temporal_frame {
-            // (the picture goes into the upscaler's input, not into the render scale's target)
-            self.temporal
-                .as_ref()
-                .and_then(|d| d.targets.as_ref())
-                .map(|t| (t.color_view.clone(), t.color_bg.clone()))
-        } else if scaled {
-            Some(self.scale_target(width, height))
-        } else {
-            None
-        };
-        let aspect = self
-            .texture_aspect
-            .unwrap_or(width as f32 / height.max(1) as f32);
-        let cam_rel = (camera.position - ro).as_vec3();
         // The mirrors are drawn with the plain shading even in Enhanced: a mirror has no depth
         // prepass (sized for the window), so every layer of its picture runs the enhanced shader
         // - 12.7 ms of GPU time for one 256-pixel mirror against 5.8 ms for the whole window on a
@@ -260,6 +268,18 @@ impl Renderer {
             && !env.no_puddle_reflections;
         let reflection_frame = !enhanced && puddles_wanted && self.reflection_pass.is_some();
         let masked_frame = enhanced || reflection_frame;
+        // (the classic picture with the puddles' reflections has its films drawn on its own
+        // HDR target and copied from there: the window takes it straight from its present)
+        let scaled = (width, height) != (full_w, full_h)
+            || vanilla_fxaa
+            || (glass_on && !masked_frame)
+            || temporal_frame
+            || blur > 0.0;
+        let scene_target = self.frame_scene_target(temporal_frame, scaled, width, height);
+        let aspect = self
+            .texture_aspect
+            .unwrap_or(width as f32 / height.max(1) as f32);
+        let cam_rel = (camera.position - ro).as_vec3();
         let eye = LightEye {
             cam_rel,
             view_proj: projection.is_none().then(|| camera.view_proj(aspect, ro)),
@@ -805,6 +825,7 @@ impl Renderer {
                 lighting.road_glare.clamp(0.0, 2.0),
                 lighting.air_temp.clamp(-40.0, 45.0),
             ],
+            glass: glass_uniform(lighting),
             spot: classic_spot(&scene.lights, ro),
             ground: ground_flag(lighting.enhanced, lighting.ground_bump),
         };
@@ -894,6 +915,17 @@ impl Renderer {
         self.vehicle_dirt_for_view(lighting, ro, whole, !enhanced, lead_view);
         (vp_mat, cu, probe_redraw)
     }
+}
+
+/// The camera uniform's `glass`: how much frost the cabin's air has grown on the player's
+/// panes, and how far its defroster has cleared the windscreen.
+fn glass_uniform(lighting: &crate::Lighting) -> [f32; 4] {
+    [
+        lighting.glass_frost.clamp(0.0, 1.0),
+        lighting.glass_defrost.clamp(0.0, 1.0),
+        0.0,
+        0.0,
+    ]
 }
 
 /// The camera uniform's `ground`: x is on only for the Enhanced `ground_bump` option.

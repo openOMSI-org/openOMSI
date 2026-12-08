@@ -4,6 +4,31 @@ use crate::*;
 #[test]
 #[ignore = "requires a DX12 adapter and the Windows FXC compiler"]
 fn enhanced_scene_compiles_with_optimized_fxc() {
+    compile_scene_with_optimized_fxc("fs_enhanced", &[]);
+}
+
+/// The vanilla scene's fragment shader, with every pipeline constant `SceneBase::pipeline`
+/// sets: FXC's optimizer overflowed its 32 MB stack on one of them (the game died at start
+/// on DX12 without DXC, `renderer pipelines N has overflowed its stack`).
+#[test]
+#[ignore = "requires a DX12 adapter and the Windows FXC compiler"]
+fn vanilla_scene_compiles_with_optimized_fxc() {
+    for bits in 0..64u32 {
+        let flag = |b: u32| if bits & (1 << b) != 0 { 1.0 } else { 0.0 };
+        let constants = [
+            ("ALPHA_TEST", flag(0)),
+            ("ALPHA_TO_COVERAGE", flag(1)),
+            ("TERRAIN_PAINT", flag(2)),
+            ("DETAILED_TREES", flag(3)),
+            ("RICH", flag(4)),
+            ("DIRT", flag(5)),
+        ];
+        eprintln!("fs_main {constants:?}");
+        compile_scene_with_optimized_fxc("fs_main", &constants);
+    }
+}
+
+fn compile_scene_with_optimized_fxc(fs: &str, constants: &[(&str, f64)]) {
     let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
     descriptor.backends = wgpu::Backends::DX12;
     // Debug instance flags disable FXC optimization and hide the stack overflow.
@@ -45,9 +70,12 @@ fn enhanced_scene_compiles_with_optimized_fxc() {
         multisample: Default::default(),
         fragment: Some(wgpu::FragmentState {
             module: &shader,
-            entry_point: Some("fs_enhanced"),
+            entry_point: Some(fs),
             targets: &[target.clone(), target],
-            compilation_options: Default::default(),
+            compilation_options: wgpu::PipelineCompilationOptions {
+                constants,
+                ..Default::default()
+            },
         }),
         multiview_mask: None,
         cache: None,

@@ -244,6 +244,7 @@ fn device_json(d: &DeviceCfg) -> Value {
         "second": d.second,
         "axes": (0..8).map(|a| json!([Func::code(d.axes[a].map(|x| x.0)), d.axes[a].is_some_and(|x| x.1), d.axis_flags[a]])).collect::<Vec<_>>(),
         "buttons": d.buttons,
+        "wheel_axis": d.wheel_axis,
         "ff_scale": d.ff_scale.map(|(a, b)| [round3(a), round3(b)]),
         "ff_tune": d.ff_tune.map(|t| TUNE_KEYS.iter().zip(t.values()).map(|(k, v)| (k.to_string(), json!(round3(v)))).collect::<serde_json::Map<_, _>>()),
         "ff_invert": d.ff_invert,
@@ -294,6 +295,11 @@ fn device_from(v: &Value) -> Result<DeviceCfg, String> {
         d.axes[a] = Func::from_code(func).map(|f| (f, reversed));
         d.axis_flags[a] = axis.get(2).and_then(Value::as_i64).unwrap_or(0) as i32 & !1;
     }
+    d.wheel_axis = v
+        .get("wheel_axis")
+        .and_then(Value::as_u64)
+        .filter(|&axis| axis < 8)
+        .map(|axis| axis as usize);
     for b in v
         .get("buttons")
         .and_then(Value::as_array)
@@ -451,12 +457,13 @@ mod tests {
     #[test]
     fn a_device_goes_to_the_page_and_back_unchanged() {
         let text = "[ctrl]\r\nLogitech G25 Racing Wheel USB\r\n1\r\n\r\n[axis]\r\n0\r\n0\r\n1\r\n9\r\n2\r\n1\r\n-1\r\n0\r\n-1\r\n0\r\n3\r\n17\r\n-1\r\n0\r\n-1\r\n0\r\n\r\n[buttons]\r\n3\r\nhorn\r\n0\r\n\r\n0\r\nblinker_left_set\r\n0\r\n\r\n[FFScale]\r\n0.800\r\n1.200\r\n\r\n[openOMSI.FFInvert]\r\n1\r\n\r\n[openOMSI.Latching]\r\n3\r\n";
-        let devices = controllers::parse_cfg(text);
+        let devices = controllers::parse_cfg(&format!("{text}\r\n[openOMSI.WheelAxis]\r\n0\r\n"));
         let back: Vec<DeviceCfg> = devices
             .iter()
             .map(|d| device_from(&device_json(d)).unwrap())
             .collect();
         assert_eq!(back, devices);
+        assert_eq!(back[0].wheel_axis, Some(0));
         assert_eq!(back[0].axes[1], Some((Func::Throttle, true)));
         assert_eq!(back[0].axis_flags[1], 8);
         assert_eq!(back[0].latching, vec![2]);

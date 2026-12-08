@@ -1033,6 +1033,7 @@ mod right_stick_look_tests {
         for assigned in [[0.0, 0.0], [0.5, -0.25]] {
             let mut analog = super::Analog {
                 steering: Some(0.3),
+                physical_wheel: None,
                 stick: true,
                 throttle: Some(0.8),
                 brake: Some(0.2),

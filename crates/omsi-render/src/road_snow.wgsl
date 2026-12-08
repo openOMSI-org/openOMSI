@@ -73,7 +73,7 @@ fn snow_track_at(world: vec2<f32>) -> vec2<f32> {
 // the water stands in the ruts while it rains and the road dries first after it. 0 beyond
 // the field's sight (as `snow_track_at`, faded from 75 m) or without the field.
 fn lane_ruts(world: vec2<f32>) -> f32 {
-    // (without an early return: see `roof_dry`; the field wraps, so a point far off reads a
+    // (without an early return: the field wraps, so a point far off reads a
     // texel of its own, which the fade then takes away)
     let fade = (1.0 - smoothstep(75.0, 90.0, distance(world, camera.cam_pos.xy))) * select(0.0, 1.0, snow_track.place.w >= 0.5);
     let q = (world + snow_track.place.xy) * (f32(TRACK_TEXELS) / snow_track.place.z) - 0.5;

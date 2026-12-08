@@ -385,7 +385,8 @@ pub(crate) fn pipe_kind(pipe: u8) -> u8 {
 }
 
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
-/// one only on a vehicle part while a body is dirty (the shader's own condition, from upload.rs).
+/// one only on a vehicle part while a body is dirty or the roads are wet (the drops on the
+/// bodies; the shader's own condition, from upload.rs).
 pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool {
     !plain || (vehicle_part && dirt_on)
 }
@@ -608,11 +609,18 @@ pub(crate) struct ViewCulling {
 
 impl MaterialUniform {
     /// Whether the shader's PBR or glass code reads anything of it: a PBR map flag or factor
-    /// bit, a pane (`emissive.w`) or a snow pane (`wipe_bounds.w`).
+    /// bit, a pane (`emissive.w`, or what the enhanced shader takes for `glass`: blended,
+    /// no depth write, with an envmap or a transmap, not terrain nor a screen) or a snow pane
+    /// (`wipe_bounds.w`).
     pub(crate) fn is_rich(&self) -> bool {
         self.pbr.iter().any(|&f| f != 0.0)
             || self.base_color[3] != 0.0
             || self.emissive[3] > 0.5
+            || (self.params[0] > 1.5
+                && self.bump[2] > 0.5
+                && (self.params2[1] > 0.0 || self.params[2] > 0.5)
+                && self.extra[0] < 0.5
+                && self.flags[0] < 0.5)
             || self.wipe_bounds[3] < 0.0
     }
 }

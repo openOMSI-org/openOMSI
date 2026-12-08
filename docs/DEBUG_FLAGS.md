@@ -118,6 +118,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_PROFILE` | flag | Log the time each stage of the frame takes, with a session summary at the end. |
 | `OMSI_PROFILE_GPU` | flag | Profile: wait for the GPU so its time shows as a stage of its own. |
 | `OMSI_PROFILE_JSON` | file | With `OMSI_PROFILE`: also write the session summary (after the 15 s warm-up) as JSON into this file. Compare runs with `scripts/compare-performance.py`. |
+| `OMSI_GPU_TEXTURES` | flag | Log every GPU texture the renderer makes (label, size, format, bytes): created, not net of frees. Sum them with `grep "gpu texture"`. |
 | `OMSI_GPU_TIMERS` | flag | Measure GPU time per pass with timestamp queries. |
 | `OMSI_GPU_TIMERS_RAW` | flag | With `OMSI_GPU_TIMERS`: the passes in the order the GPU finished them. |
 | `OMSI_BENCH` | number | Offscreen: draw the final picture this many more times and log the median CPU and GPU-wait time. |
@@ -570,7 +571,7 @@ comparing the two.
 | `OMSI_NO_SPLINE_BATCHING` | flag | No spline batching. |
 | `OMSI_NO_SPRAY` | flag | No tyre spray. |
 | `OMSI_REPAIR_BODY_DEPTH` | flag | The old guess for [matl_alpha] 2 vehicle bodies (A/B). |
-| `OMSI_RT_REFL_HALF` | flag | Trace reflections at half size. |
+| `OMSI_RT_REFL_FULL` | flag | Trace reflections at full size (half size by default). |
 | `OMSI_SERIAL_PIPELINES` | flag | Compile the renderer's pipelines one after the other on one thread, as before (A/B). |
 | `OMSI_SHADOW_FAR_EVERY_FRAME` | flag | Redraw the far shadow map every frame. |
 | `OMSI_SHADOW_NEAR_EVERY_FRAME` | flag | Redraw the near shadow map every frame. |
@@ -609,6 +610,8 @@ These are read outside the game's Rust code, so the list in `flags.rs` does not 
 | `OMSI_APPLE_ORIENT` | `landscape` or `portrait` | iPhone/iPad: turn the screen that way, to check either layout on a Simulator. |
 | `OPENOMSI_LAUNCHER_SELFTEST` | `1` | Desktop launcher: the window stays hidden, the page checks itself (commands, pictures, font, every page), prints a report and the program exits. `0` or empty is off. |
 | `OPENOMSI_WEBVIEW_FRESH` | flag | Windows launcher: set the WebView2 profile aside and start with a fresh one. The game sets it when the launcher window could not open. |
+| `OPENOMSI_WEBVIEW_SAFE` | flag | Linux launcher: turn WebKit's accelerated compositing off too. The launcher starts itself again with it when its page drew nothing 7 s after the start. |
+| `OPENOMSI_WEBVIEW_RETRY` | flag | Set by the launcher on that second start: when its page stays empty too, it hands the failure to the game program, which offers its own menu. |
 | `OPENOMSI_NO_WEBVIEW` | flag | Windows: the desktop launcher could not open for lack of WebView2. The built-in launcher then offers to install it. Set by the game. |
 | `OPENOMSI_BIN` | path | The game program the launcher starts. Set by the game when it opens the launcher. |
 | `OPENOMSI_CONTAINER` | path | iPhone/iPad: the app's container folder. Set by the app at start. |

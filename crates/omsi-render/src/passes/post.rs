@@ -187,6 +187,13 @@ impl Renderer {
             let final_view = if fxaa { &h.ldr } else { scene_view };
             let tonemap_bg =
                 &puddles.map(|p| &p.tonemap_bg).unwrap_or(&h.tonemap_bg)[self.tone.adapt_front];
+            post_pass(
+                encoder,
+                &self.tone.lut_view,
+                None,
+                &self.tone.post.tone_lut,
+                tonemap_bg,
+            );
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("tone map"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -209,6 +216,7 @@ impl Renderer {
                 &self.tone.post.tonemap
             });
             pass.set_bind_group(0, tonemap_bg, &[]);
+            pass.set_bind_group(1, &self.tone.lut_bg, &[]);
             pass.draw(0..3, 0..1);
             if fxaa {
                 drop(pass);
@@ -334,7 +342,7 @@ impl Renderer {
                     t.size == size || now.duration_since(t.used.get()).as_secs_f32() < 2.0
                 });
                 if sharpened && !cached.iter().any(|t| t.size == size) {
-                    let texture = self.device.create_texture(&wgpu::TextureDescriptor {
+                    let texture = self.device.tracked_texture(&wgpu::TextureDescriptor {
                         label: Some("FSR1 EASU full-resolution intermediate"),
                         size: wgpu::Extent3d {
                             width: full_w,
