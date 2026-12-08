@@ -964,7 +964,7 @@ impl World {
             .video_memory_limit
             .load(std::sync::atomic::Ordering::Relaxed);
         let mut uploaded_bytes = 0u64;
-        const UPGRADE_BYTES_PER_FRAME: u64 = 64 << 20;
+        let upload_cap = upgrade_upload_cap(self.texture_budget_bytes());
         loop {
             if deadline
                 .map(|d| std::time::Instant::now() >= d)
@@ -977,7 +977,7 @@ impl World {
                 let mut done = self.upgrades_done.lock();
                 if let Some((_, data, _)) = done.last() {
                     let total = uploaded_bytes.saturating_add(data.gpu_bytes());
-                    if uploaded_bytes > 0 && total > UPGRADE_BYTES_PER_FRAME {
+                    if uploaded_bytes > 0 && total > upload_cap {
                         break;
                     }
                 }
@@ -1269,6 +1269,7 @@ impl World {
             .load(std::sync::atomic::Ordering::Relaxed);
         let states = self.tile_state.lock();
         let mut gpu = self.gpu.lock();
+        let pending = self.upgrades_pending.lock();
         let last = memo.checked;
         let (scenery_bytes, mut any_dropped, mut retry_due) =
             texture_budget_snapshot(&gpu, t0, last);
@@ -1282,8 +1283,11 @@ impl World {
                             .is_some_and(|(w, h)| w < e.size.0 || h < e.size.1))
             });
         }
-        any_dropped |= !gpu.vehicle_restores.is_empty();
-        for e in gpu.vehicle_restores.values() {
+        for (p, e) in &gpu.vehicle_restores {
+            if awaiting_upgrade(&gpu, &pending, p) {
+                continue;
+            }
+            any_dropped = true;
             retry_due |= e.restore_failures < MAX_RESTORE_FAILURES
                 && e.retry_after <= t0
                 && last.is_none_or(|c| e.retry_after > c);
@@ -1338,7 +1342,17 @@ impl World {
         let max_shrinks = if urgent { 192 } else { 96 };
         let budget_end =
             std::time::Instant::now() + budget_pass_duration(pass == BudgetPass::Now, urgent);
-        let pending = self.upgrades_pending.lock();
+        if unpark_restores(
+            &mut gpu,
+            &mut memo.parked_rooms,
+            (
+                card_restore_room(video_limit, card),
+                texture_room(limit, texture_usage),
+            ),
+            t0,
+        ) {
+            memo.restore_scan_backoff = 0;
+        }
         let reserved = if card_cap == 0 && usage > limit {
             0
         } else {
@@ -1901,6 +1915,8 @@ pub(super) struct BudgetMemo {
     /// at this time even if nothing else changed, as the room may have come back.
     pub(super) near_retry_at: Option<std::time::Instant>,
     restore_scan_backoff: u8,
+    /// The lowest rooms (card, texture budget) seen since a restore was parked.
+    parked_rooms: Option<(u64, u64)>,
 }
 
 impl BudgetMemo {

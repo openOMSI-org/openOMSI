@@ -883,7 +883,7 @@ fn reduced_vehicle_texture_recovers_without_respawning() {
 }
 
 #[test]
-fn restore_failures_back_off_and_stop_after_five_attempts() {
+fn restore_failures_back_off_and_park_after_five_attempts() {
     let (_fixture, world) = Fixture::world();
     let renderer = renderer();
     let mut scene = renderer.new_scene();
@@ -903,9 +903,8 @@ fn restore_failures_back_off_and_stop_after_five_attempts() {
         assert_eq!(entry.restore_failures, count);
         assert_eq!(entry.retry_after.is_some(), count < MAX_RESTORE_FAILURES);
     }
-    assert_eq!(restore_backoff(2).as_secs(), 10);
-    assert_eq!(restore_backoff(3).as_secs(), 20);
-    assert_eq!(restore_backoff(4).as_secs(), 60);
+    let waits: Vec<u64> = (1..=6).map(|n| restore_backoff(n).as_secs()).collect();
+    assert_eq!(waits, [5, 10, 20, 40, 60, 60]);
     let mut gpu = world.gpu.lock();
     assert_eq!(
         queue_near_restores(
@@ -964,4 +963,95 @@ fn releasing_a_vehicle_texture_removes_its_queued_restore() {
     gpu.forget_vehicle_restore(&path);
     assert!(!gpu.vehicle_restores.contains_key(&path));
     assert!(gpu.wants_restore.is_empty());
+}
+
+#[test]
+fn a_parked_restore_comes_back_when_room_grows() {
+    let mut gpu = GpuCache::default();
+    let path = PathBuf::from("parked.png");
+    gpu.track_vehicle_restore(&path, 0, (2048, 2048), 20_000_000);
+    gpu.vehicle_restores
+        .get_mut(&path)
+        .unwrap()
+        .restore_failures = MAX_RESTORE_FAILURES;
+    let now = std::time::Instant::now();
+    let mut parked_at = None;
+    let mib = |n: u64| n << 20;
+    assert!(!unpark_restores(
+        &mut gpu,
+        &mut parked_at,
+        (mib(100), mib(100)),
+        now
+    ));
+    assert_eq!(parked_at, Some((mib(100), mib(100))));
+    // room falls further, then recovers by less than a step over the lowest: still parked
+    assert!(!unpark_restores(
+        &mut gpu,
+        &mut parked_at,
+        (mib(40), mib(90)),
+        now
+    ));
+    assert!(!unpark_restores(
+        &mut gpu,
+        &mut parked_at,
+        (mib(60), mib(100)),
+        now
+    ));
+    assert_eq!(
+        gpu.vehicle_restores[&path].restore_failures,
+        MAX_RESTORE_FAILURES
+    );
+    // a step over the lowest card room: a fresh schedule, due now
+    assert!(unpark_restores(
+        &mut gpu,
+        &mut parked_at,
+        (mib(80), mib(100)),
+        now
+    ));
+    let e = &gpu.vehicle_restores[&path];
+    assert_eq!((e.restore_failures, e.retry_after <= now), (0, true));
+    assert_eq!(parked_at, None);
+    // nothing parked: nothing remembered
+    assert!(!unpark_restores(&mut gpu, &mut parked_at, (0, 0), now));
+    assert_eq!(parked_at, None);
+}
+
+#[test]
+fn upgrade_uploads_per_frame_follow_the_texture_budget() {
+    let mib = |n: u64| n << 20;
+    assert_eq!(upgrade_upload_cap(0), mib(64));
+    assert_eq!(upgrade_upload_cap(mib(256)), mib(16));
+    assert_eq!(upgrade_upload_cap(mib(1024)), mib(32));
+    assert_eq!(upgrade_upload_cap(mib(1923)), mib(1923) / 32);
+    assert_eq!(upgrade_upload_cap(mib(8192)), mib(64));
+}
+
+#[test]
+fn a_vehicle_texture_halved_at_load_waits_for_its_upgrade_not_a_restore() {
+    let mut gpu = GpuCache::default();
+    let path = PathBuf::from("bus-halved.png");
+    gpu.track_vehicle_restore(&path, 0, (2048, 2048), 20_000_000);
+    gpu.vehicle_restores.get_mut(&path).unwrap().retry_after = std::time::Instant::now();
+    gpu.wants_upgrade.push(path.clone());
+    let renderer = renderer();
+    let scene = renderer.new_scene();
+    let none = hashbrown::HashSet::new();
+    let queue = |gpu: &mut GpuCache, pending: &hashbrown::HashSet<PathBuf>| {
+        queue_vehicle_restores(
+            gpu,
+            &scene,
+            pending,
+            &none,
+            (u64::MAX, u64::MAX),
+            std::time::Instant::now(),
+        )
+    };
+    assert_eq!(queue(&mut gpu, &none), (0, false));
+    assert!(awaiting_upgrade(&gpu, &none, &path));
+    gpu.wants_upgrade.clear();
+    let mut pending = hashbrown::HashSet::new();
+    pending.insert(path.clone());
+    assert_eq!(queue(&mut gpu, &pending), (0, false));
+    // the upgrade has landed without bringing it back: the restore goes on
+    assert_eq!(queue(&mut gpu, &none).0, 1);
 }

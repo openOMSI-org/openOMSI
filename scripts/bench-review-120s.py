@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 from pathlib import Path
 
@@ -18,6 +19,66 @@ FLAGS = (
     "OMSI_GPU_TIMERS_RAW", "OMSI_PROFILE_GPU", "OMSI_BENCH",
     "OMSI_TEXTURE_MEMORY", "OMSI_VIDEO_MEMORY",
 )
+
+
+STATUS = re.compile(r"status: .*?GPU memory: textures (\d+) MB, meshes (\d+) MB(?:, RAM: game (\d+) MB)?")
+OOM = ("Out of Memory", "ran out of memory", "device lost")
+
+
+def log_memory(log: Path) -> dict:
+    """The last minute's status line (the game logs one a minute) and the VRAM failures."""
+    text = log.read_text(encoding="utf-8", errors="replace")
+    last = None
+    for m in STATUS.finditer(text):
+        last = m
+    return {
+        "textures_mb": int(last[1]) if last else None,
+        "meshes_mb": int(last[2]) if last else None,
+        "ram_mb": int(last[3]) if last and last[3] else None,
+        "vram_failures": sum(line.count(k) for line in text.splitlines() for k in OOM),
+    }
+
+
+def mean(xs):
+    xs = [x for x in xs if x is not None]
+    return sum(xs) / len(xs) if xs else None
+
+
+def cell(x, fmt="{:.2f}"):
+    return "n/a" if x is None else fmt.format(x)
+
+
+def write_report(out: Path, context: dict, rows: list) -> None:
+    head = [f"- {k}: {v}" for k, v in context.items()]
+    head.append("- Draw calls and triangles: n/a (profile schema 1 does not record them)")
+    head.append("- Memory: the game's own count in the last status line (textures, meshes) and "
+                "the process RAM; not the driver's total VRAM")
+    table = ["", "| Case | Build | Run | Measured s | Frames | FPS | p50 ms | p95 ms | p99 ms | Worst ms "
+             "| RAM MB | Textures MB | Meshes MB | VRAM failures |",
+             "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for r in rows:
+        table.append(f"| {r['case']} | {r['build']} | {r['run']} | {r['seconds']:.1f} | {r['frames']} "
+                     f"| {r['fps']:.2f} | {r['p50']:.2f} | {r['p95']:.2f} | {r['p99']:.2f} | {r['worst']:.2f} "
+                     f"| {cell(r['ram_mb'], '{:.0f}')} | {cell(r['textures_mb'], '{:.0f}')} "
+                     f"| {cell(r['meshes_mb'], '{:.0f}')} | {r['vram_failures']} |")
+    cases = list(dict.fromkeys(r["case"] for r in rows))
+    by = {c: [r for r in rows if r["case"] == c] for c in cases}
+    base = by.get("main")
+    summary = ["", "Mean of the runs (delta against main; negative frame time is faster):", "",
+               "| Case | Runs | FPS | dFPS | p50 ms | p99 ms | dp99 | Worst ms | RAM MB | Textures MB |",
+               "|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|"]
+    for c in cases:
+        rs = by[c]
+        fps, p50, p99 = (mean([r[k] for r in rs]) for k in ("fps", "p50", "p99"))
+        delta = lambda v, k: (None if not base or c == "main"
+                              else (v / mean([r[k] for r in base]) - 1) * 100)
+        summary.append(f"| {c} | {len(rs)} | {fps:.2f} | {cell(delta(fps, 'fps'), '{:+.1f}%')} | {p50:.2f} "
+                       f"| {p99:.2f} | {cell(delta(p99, 'p99'), '{:+.1f}%')} | {mean([r['worst'] for r in rs]):.2f} "
+                       f"| {cell(mean([r['ram_mb'] for r in rs]), '{:.0f}')} "
+                       f"| {cell(mean([r['textures_mb'] for r in rs]), '{:.0f}')} |")
+    (out / "report.md").write_text("\n".join(head + table + summary) + "\n", encoding="utf-8")
+    (out / "results.json").write_text(json.dumps({"context": context, "runs": rows}, indent=2),
+                                      encoding="utf-8")
 
 
 def main() -> None:
@@ -84,6 +145,7 @@ def main() -> None:
             "--size", a.size, "--exit-after", "135"]
     rows = []
     reference = None
+    context = {}
     for run in range(1, a.runs + 1):
         for label, binary, overrides in (cases if run % 2 else list(reversed(cases))):
             stem = out / f"{label}-{run}"
@@ -112,14 +174,26 @@ def main() -> None:
                 reference = context
             elif context != reference:
                 raise RuntimeError(f"{report}: actual adapter or run settings differ")
-            rows.append((label, run, s["measured_seconds"], s["average_fps"],
-                         s["p95_ms"], s["p99_ms"], s["worst_frame_ms"]))
-            # Keep the full log: memory diagnostics are not fields in profile schema 1.
-            table = ["| Case | Run | Measured s | FPS | p95 ms | p99 ms | Worst ms |",
-                     "|---|---:|---:|---:|---:|---:|---:|"]
-            table += [f"| {name} | {n} | {sec:.1f} | {fps:.2f} | {p95:.2f} | {p99:.2f} | {worst:.2f} |"
-                      for name, n, sec, fps, p95, p99, worst in rows]
-            (out / "report.md").write_text("\n".join(table) + "\n", encoding="utf-8")
+            if not context:
+                run_info = data["run"]
+                context = {
+                    "GPU (backend)": data["adapter"], "OS": f"{data['os']} {data['architecture']}",
+                    "Suite": a.suite, "Graphics": run_info.get("graphics"),
+                    "Window / scene": f"{run_info.get('window')} / {run_info.get('scene')}",
+                    "MSAA / SSAO / shadows": f"{run_info.get('msaa')} / {run_info.get('ssao')} / "
+                                             f"{run_info.get('shadow_size')}",
+                    "Mirrors / reflections": f"{run_info.get('mirrors')} / {run_info.get('reflections')}",
+                    "Map / bus": f"{a.map} / {a.bus}",
+                    "Texture / video budget MB": f"{a.texture_mb if a.suite == 'texture' else 'settings'}"
+                                                 f" / {a.video_mb if a.video_mb else 'settings'}",
+                    "Warm-up / measured": "15 s / 120 s",
+                }
+            rows.append(dict(
+                case=label, run=run, build=f"{data.get('version')} {data.get('build')}",
+                seconds=s["measured_seconds"], frames=s["frames"], fps=s["average_fps"],
+                p50=s["p50_ms"], p95=s["p95_ms"], p99=s["p99_ms"], worst=s["worst_frame_ms"],
+                **log_memory(stem.with_suffix(".log"))))
+            write_report(out, context, rows)
     print((out / "report.md").read_text(encoding="utf-8"))
 
 
