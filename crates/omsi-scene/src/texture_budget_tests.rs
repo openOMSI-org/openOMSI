@@ -731,6 +731,7 @@ fn emergency_squeezed_near_texture_needs_budget_for_an_intermediate_mip() {
             format: omsi_texture::PixelFormat::Rgba8,
             dropped: 2,
             retry_after: None,
+            restore_failures: 0,
             squeezed: true,
             near_restore: false,
         },
@@ -879,6 +880,45 @@ fn reduced_vehicle_texture_recovers_without_respawning() {
     world.apply_texture_upgrades(&renderer, &mut scene, None);
     assert_eq!(scene.texture_size_of(id), Some((2048, 2048)));
     assert!(!world.gpu.lock().vehicle_restores.contains_key(&path));
+}
+
+#[test]
+fn restore_failures_back_off_and_stop_after_five_attempts() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (path, id) = scenery(&world, &renderer, &mut scene, "retry-limit.png", (0, 0));
+    assert!(renderer.drop_top_levels(&mut scene, id, 1));
+    world
+        .gpu
+        .lock()
+        .textures
+        .get_mut(&path)
+        .unwrap()
+        .record_upload(&data(1024), &scene);
+    for count in 1..=MAX_RESTORE_FAILURES {
+        world.defer_texture_restore(&path);
+        let gpu = world.gpu.lock();
+        let entry = &gpu.textures[&path];
+        assert_eq!(entry.restore_failures, count);
+        assert_eq!(entry.retry_after.is_some(), count < MAX_RESTORE_FAILURES);
+    }
+    assert_eq!(restore_backoff(2).as_secs(), 10);
+    assert_eq!(restore_backoff(3).as_secs(), 20);
+    assert_eq!(restore_backoff(4).as_secs(), 60);
+    let mut gpu = world.gpu.lock();
+    assert_eq!(
+        queue_near_restores(
+            &mut gpu,
+            &hashbrown::HashSet::new(),
+            &[(0.0, path)],
+            150.0,
+            (u64::MAX, u64::MAX),
+            std::time::Instant::now(),
+        )
+        .0,
+        0
+    );
 }
 
 #[test]

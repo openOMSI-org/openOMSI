@@ -35,20 +35,34 @@ pub(super) fn texture_upgrade_worthwhile(
         && (upload.width > width || upload.height > height || upload.gpu_bytes() < before)
 }
 
+pub(super) const MAX_RESTORE_FAILURES: u8 = 5;
+
+pub(super) fn restore_backoff(failures: u8) -> std::time::Duration {
+    std::time::Duration::from_secs(match failures {
+        0 | 1 => 5,
+        2 => 10,
+        3 => 20,
+        _ => 60,
+    })
+}
+
 impl World {
     /// A worker can finish after the budget has changed. Keep the resident image and
     /// retry later rather than repeatedly allocating the same or a smaller image.
     pub(super) fn defer_texture_restore(&self, path: &Path) {
-        let retry = std::time::Instant::now() + std::time::Duration::from_secs(5);
+        let now = std::time::Instant::now();
         let mut gpu = self.gpu.lock();
         if let Some(e) = gpu.textures.get_mut(path) {
             e.near_restore = false;
             if e.dropped > 0 {
-                e.retry_after = Some(retry);
+                e.restore_failures = e.restore_failures.saturating_add(1);
+                e.retry_after = (e.restore_failures < MAX_RESTORE_FAILURES)
+                    .then(|| now + restore_backoff(e.restore_failures));
             }
         }
         if let Some(e) = gpu.vehicle_restores.get_mut(path) {
-            e.retry_after = retry;
+            e.restore_failures = e.restore_failures.saturating_add(1);
+            e.retry_after = now + restore_backoff(e.restore_failures);
         }
     }
 }
@@ -172,7 +186,10 @@ pub(super) fn queue_vehicle_restores(
         if pending.contains(path) || gpu.wants_restore.contains(path) {
             continue;
         }
-        if queued >= 8 || e.retry_after > now {
+        if e.restore_failures >= MAX_RESTORE_FAILURES || e.retry_after > now {
+            continue;
+        }
+        if queued >= 8 {
             blocked = true;
             continue;
         }
@@ -212,7 +229,10 @@ pub(super) fn queue_near_restores(
         let Some(e) = gpu.textures.get_mut(p) else {
             continue;
         };
-        if e.dropped == 0 || e.retry_after.is_some_and(|t| t > t0) {
+        if e.dropped == 0
+            || e.restore_failures >= MAX_RESTORE_FAILURES
+            || e.retry_after.is_some_and(|t| t > t0)
+        {
             continue;
         }
         let needed = texture_restore_cost(e);
@@ -244,7 +264,10 @@ pub(super) fn queue_near_restores(
             .filter(|(d, p)| *d < near && !pending.contains(p) && !gpu.wants_restore.contains(p))
             .filter_map(|(d, p)| {
                 let e = gpu.textures.get(p)?;
-                if e.dropped == 0 || e.retry_after.is_some_and(|t| t > t0) {
+                if e.dropped == 0
+                    || e.restore_failures >= MAX_RESTORE_FAILURES
+                    || e.retry_after.is_some_and(|t| t > t0)
+                {
                     return None;
                 }
                 // One additional mip roughly quadruples the stored area. Use a

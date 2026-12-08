@@ -963,6 +963,8 @@ impl World {
         let video_limit = self
             .video_memory_limit
             .load(std::sync::atomic::Ordering::Relaxed);
+        let mut uploaded_bytes = 0u64;
+        const UPGRADE_BYTES_PER_FRAME: u64 = 64 << 20;
         loop {
             if deadline
                 .map(|d| std::time::Instant::now() >= d)
@@ -971,7 +973,18 @@ impl World {
             {
                 break;
             }
-            let Some((path, data, stamp)) = self.upgrades_done.lock().pop() else {
+            let ready = {
+                let mut done = self.upgrades_done.lock();
+                if uploaded_bytes > 0
+                    && done.last().is_some_and(|(_, data, _)| {
+                        uploaded_bytes.saturating_add(data.gpu_bytes()) > UPGRADE_BYTES_PER_FRAME
+                    })
+                {
+                    break;
+                }
+                done.pop()
+            };
+            let Some((path, data, stamp)) = ready else {
                 break;
             };
             self.upgrades_pending.lock().remove(&path);
@@ -1072,6 +1085,7 @@ impl World {
                 upload
             };
             let replaced = renderer.replace_texture(scene, id, &upload);
+            uploaded_bytes = uploaded_bytes.saturating_add(upload.gpu_bytes());
             if near && squeezed {
                 let grew = scene.texture_bytes_of(id).saturating_sub(before);
                 let own = texture_room(self.texture_budget_bytes(), usage);
@@ -1086,8 +1100,14 @@ impl World {
                 if vid.is_none() {
                     if let Some(e) = gpu.textures.get_mut(&path) {
                         e.record_upload(&data, scene);
-                        e.retry_after = (e.dropped > 0)
-                            .then(|| std::time::Instant::now() + std::time::Duration::from_secs(5));
+                        if replaced {
+                            e.restore_failures = 0;
+                        } else if e.dropped > 0 {
+                            e.restore_failures = e.restore_failures.saturating_add(1);
+                        }
+                        e.retry_after = (e.dropped > 0
+                            && e.restore_failures < MAX_RESTORE_FAILURES)
+                            .then(|| std::time::Instant::now() + restore_backoff(e.restore_failures));
                     }
                 } else if let Some(e) = gpu.vehicle_restores.get_mut(&path) {
                     // A file may have changed since the original resident image was made.
@@ -1100,8 +1120,13 @@ impl World {
                     {
                         gpu.vehicle_restores.remove(&path);
                     } else {
+                        if replaced {
+                            e.restore_failures = 0;
+                        } else {
+                            e.restore_failures = e.restore_failures.saturating_add(1);
+                        }
                         e.retry_after =
-                            std::time::Instant::now() + std::time::Duration::from_secs(5);
+                            std::time::Instant::now() + restore_backoff(e.restore_failures);
                     }
                 }
             }
@@ -1259,7 +1284,11 @@ impl World {
         retry_due |= gpu
             .vehicle_restores
             .values()
-            .any(|e| e.retry_after <= t0 && last.is_none_or(|c| e.retry_after > c));
+            .any(|e| {
+                e.restore_failures < MAX_RESTORE_FAILURES
+                    && e.retry_after <= t0
+                    && last.is_none_or(|c| e.retry_after > c)
+            });
         // Count all scene textures, not just pictures belonging to tiles or vehicles.
         let texture_usage =
             scenery_bytes + vehicle_bytes + texture_overdraft(renderer.texture_bytes(scene));
@@ -1340,7 +1369,8 @@ impl World {
         let (near_restores, blocked) =
             queue_near_restores(&mut gpu, &pending, &entries, NEAR, rooms, t0);
         restoring += near_restores;
-        memo.near_retry_at = blocked.then(|| t0 + std::time::Duration::from_secs(2));
+        let mut restore_blocked = blocked;
+        memo.near_retry_at = None;
         if usage > limit {
             entries.sort_by(|a, b| b.0.total_cmp(&a.0));
             let mut over = usage - limit;
@@ -1472,14 +1502,20 @@ impl World {
                 let Some(e) = gpu.textures.get_mut(p) else {
                     continue;
                 };
-                if e.dropped == 0 || e.retry_after.is_some_and(|t| t > t0) {
+                if e.dropped == 0
+                    || e.restore_failures >= MAX_RESTORE_FAILURES
+                    || e.retry_after.is_some_and(|t| t > t0)
+                {
+                    continue;
+                }
+                let needed = texture_restore_cost(e);
+                if needed > room
+                    || e.full_bytes > card_restore_room(video_limit, card).saturating_sub(reserved)
+                {
+                    restore_blocked = true;
                     continue;
                 }
                 e.retry_after = None;
-                let needed = texture_restore_cost(e);
-                if needed > room {
-                    continue;
-                }
                 room -= needed;
                 gpu.wants_restore.push(p.clone());
                 restoring += 1;
@@ -1497,9 +1533,17 @@ impl World {
                 t0,
             );
             restoring += queued;
-            if vehicle_blocked && memo.near_retry_at.is_none() {
-                memo.near_retry_at = Some(t0 + std::time::Duration::from_secs(5));
+            restore_blocked |= vehicle_blocked;
+        }
+        if restore_blocked {
+            if restoring > 0 || !shrunk.is_empty() {
+                memo.restore_scan_backoff = 0;
             }
+            let delay = (2u64 << memo.restore_scan_backoff.min(5)).min(60);
+            memo.near_retry_at = Some(t0 + std::time::Duration::from_secs(delay));
+            memo.restore_scan_backoff = memo.restore_scan_backoff.saturating_add(1);
+        } else {
+            memo.restore_scan_backoff = 0;
         }
         drop(pending);
         drop(gpu);
@@ -1857,6 +1901,7 @@ pub(super) struct BudgetMemo {
     /// A near texture could not come back at the last look for want of room: look again
     /// at this time even if nothing else changed, as the room may have come back.
     pub(super) near_retry_at: Option<std::time::Instant>,
+    restore_scan_backoff: u8,
 }
 
 impl BudgetMemo {

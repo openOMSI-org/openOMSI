@@ -1234,6 +1234,7 @@ pub(super) struct VehicleRestore {
     pub(super) size: (u32, u32),
     pub(super) bytes: u64,
     pub(super) retry_after: std::time::Instant,
+    pub(super) restore_failures: u8,
 }
 
 pub(super) struct TexEntry {
@@ -1249,6 +1250,7 @@ pub(super) struct TexEntry {
     /// Finest mip levels let go while the textures are over their budget.
     pub(super) dropped: u32,
     pub(super) retry_after: Option<std::time::Instant>,
+    pub(super) restore_failures: u8,
     pub(super) squeezed: bool,
     pub(super) near_restore: bool,
 }
@@ -1265,6 +1267,7 @@ impl TexEntry {
             format: data.format,
             dropped: 0,
             retry_after: None,
+            restore_failures: 0,
             squeezed: false,
             near_restore: false,
         };
