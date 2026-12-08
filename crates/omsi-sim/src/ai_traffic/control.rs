@@ -198,6 +198,43 @@ impl TrafficSim {
         }
     }
 
+    /// Put timetable bus `ci` standing at `s` on `lane`, where its tour's next trip begins a
+    /// few metres from where its last one ended with no road between them. False when
+    /// another vehicle stands there.
+    pub fn hop(&mut self, ci: usize, lane: usize, s: f32) -> bool {
+        let at = self.net.lanes[lane].at(s).0;
+        let room = self.cars[ci].state.length.max(12.0) as f64;
+        let near = |p: DVec3| (p - at).truncate().length() < room;
+        let mut others = self.cars.iter().enumerate().filter(|(j, _)| *j != ci);
+        if others.any(|(_, c)| near(c.vehicle.position))
+            || self
+                .player
+                .iter()
+                .chain(&self.others_now)
+                .any(|b| near(b.0))
+        {
+            return false;
+        }
+        let kind = motion_kind(self.net.lanes[lane].kind);
+        let (net, car) = (&self.net, &mut self.cars[ci]);
+        let st = &mut car.state;
+        st.lane = lane;
+        st.s = s;
+        st.speed = 0.0;
+        st.acc = 0.0;
+        st.lateral = 0.0;
+        st.lateral_target = 0.0;
+        st.lateral_ramp = (0.0, 0.0, 0.0, 1.0);
+        st.change = None;
+        st.planned_next = None;
+        st.prev_lane = None;
+        st.ahead.clear();
+        st.route.clear();
+        st.route_index = 0;
+        car.body = place_body(net, &car.state, &mut car.vehicle, kind);
+        true
+    }
+
     /// Let timetable bus `ci` go at the end of its trip: it drives on as other traffic and
     /// is taken off as soon as nobody sees it.
     pub fn release(&mut self, ci: usize) {

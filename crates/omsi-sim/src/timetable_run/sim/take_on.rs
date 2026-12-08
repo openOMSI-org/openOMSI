@@ -37,7 +37,7 @@ impl ScheduleSim {
         // the tour's bus that has just finished its trip takes this one on from where
         // it stands: the section itself when it stands on it, else the shortest way
         // from its lane onto one of the section's first lanes (round a terminal loop)
-        let (lane0, s0) = (traffic.cars[ci].state.lane, traffic.cars[ci].state.s);
+        let (lane0, mut s0) = (traffic.cars[ci].state.lane, traffic.cars[ci].state.s);
         let net = &traffic.net;
         let (prefix, from) = match tour_entry(&section, lane0) {
             Some(r) => (Vec::new(), r),
@@ -57,7 +57,16 @@ impl ScheduleSim {
                 }
                 match best {
                     Some((_, p, t)) => (p[..p.len() - 1].to_vec(), t),
+                    // a stand whose arrival track ends a few metres from where the next trip
+                    // begins, with no road between (London's termini): the bus stands its
+                    // layover at the trip's start. Let go, it drove off and vanished, and
+                    // another bus came out a minute before the departure (#3955).
+                    None if let Some(t) = hop_start(traffic, ci, &section, rail) => {
+                        s0 = 0.0;
+                        (Vec::new(), t)
+                    }
                     None => {
+                        let net = &traffic.net;
                         log::debug!(
                             "trip {trip_name}: the tour's bus has no way from where it stands"
                         );
@@ -92,6 +101,7 @@ impl ScheduleSim {
                 }
             }
         };
+        let net = &traffic.net;
         let route: Vec<usize> = prefix
             .iter()
             .copied()
@@ -181,6 +191,27 @@ impl ScheduleSim {
         );
         Placed::Spawned
     }
+}
+
+/// How far from the tour's bus the next trip may begin for it to be put there (`hop_start`):
+/// a stand's other side, not another part of the map.
+const HOP_REACH: f64 = 60.0;
+
+/// The tour's bus `ci` (no rail vehicle), with no way onto the next trip's `section`, put
+/// standing at the start of the nearest of its first lanes when that is within `HOP_REACH`
+/// of it and free: which of the lanes.
+fn hop_start(traffic: &mut TrafficSim, ci: usize, section: &[usize], rail: bool) -> Option<usize> {
+    if rail {
+        return None;
+    }
+    let at = traffic.cars[ci].vehicle.position;
+    let (t, d) = section
+        .iter()
+        .take(TOUR_ENTRY_LANES)
+        .enumerate()
+        .map(|(t, &l)| (t, (traffic.net.lanes[l].start() - at).truncate().length()))
+        .min_by(|a, b| a.1.total_cmp(&b.1))?;
+    (d < HOP_REACH && traffic.hop(ci, section[t], 0.0)).then_some(t)
 }
 
 #[cfg(test)]
@@ -395,6 +426,61 @@ mod tests {
             Placed::Spawned
         ));
         assert!(!sim.tour_held(id, DEPART - 900.0));
+    }
+
+    /// The 10:30 trip on the southbound lane (1), which begins 3.5 m beside the end of the
+    /// northbound one with no road between them, as at a London stand.
+    fn placing_back(first: f32) -> Placing {
+        Placing {
+            section: vec![1],
+            slots: vec![Slot::Lane(1)],
+            ..placing(first)
+        }
+    }
+
+    /// At the end of its arrival lane, the bus is put at the next trip's start a few metres
+    /// away and stands its layover there, rather than being let go to drive off (#3955).
+    #[test]
+    fn a_tour_bus_with_no_way_stands_its_layover_at_the_next_trips_start_nearby() {
+        let f = Fixture::new();
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        assert!(traffic.net.shortest_path(0, 1).is_none(), "no road between");
+        let t = DEPART - 300.0;
+        assert!(matches!(
+            sim.take_trip_on(1, ci, placing_back(2.0), &mut traffic, t),
+            Placed::Spawned
+        ));
+        let c = &traffic.cars[ci];
+        assert_eq!((c.id, c.state.lane, c.state.s), (id, 1, 0.0));
+        let start = traffic.net.lanes[1].start();
+        assert!((c.vehicle.position - start).truncate().length() < 1.0);
+        assert!(c.state.speed == 0.0 && !c.gone && !c.trip_done());
+        let b = c.bus.as_ref().unwrap();
+        assert!(b.layover, "it waits for its departure there");
+    }
+
+    /// Next trips elsewhere on the map, or a stand taken by another bus: let go as before.
+    #[test]
+    fn a_tour_bus_with_no_way_far_from_its_next_trip_or_with_it_taken_is_let_go() {
+        let f = Fixture::new();
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 300.0);
+        assert!(matches!(
+            sim.take_trip_on(1, ci, placing_back(2.0), &mut traffic, DEPART - 300.0),
+            Placed::Drop
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 0);
+
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        let start = traffic.net.lanes[1].start();
+        traffic.player = Some((start, 180.0, 6.0, 1.3, 0.0));
+        assert!(matches!(
+            sim.take_trip_on(1, ci, placing_back(2.0), &mut traffic, DEPART - 300.0),
+            Placed::Drop
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 0);
     }
 
     /// The hold goes with the bus and with a change of the clock.
