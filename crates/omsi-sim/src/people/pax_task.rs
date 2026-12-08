@@ -618,6 +618,15 @@ impl PeopleSim {
             }
             Task::SittingInBus => {
                 let Some(b) = p.inside else { return };
+                // (a rider a saved game put aboard: going where the trip's people go, once
+                // the player has a duty)
+                if p.restored && p.dest.is_none() && b == BusId::Player && self.duty.is_some() {
+                    let dest = self.restored_dest(world);
+                    let pp = self.pax_mut(i).unwrap();
+                    pp.restored = false;
+                    pp.dest = dest;
+                    return;
+                }
                 let reg = at_stops.get(&b).cloned().unwrap_or_default();
                 let km = self.odometer.get(&b).copied().unwrap_or(0.0);
                 if let Some(bn) = bn {

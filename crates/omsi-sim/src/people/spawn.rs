@@ -860,6 +860,7 @@ impl PeopleSim {
             pax.inside = Some(BusId::Player);
             pax.seat = Some(k);
             pax.ride_km = r * 19.0 + 1.0;
+            pax.restored = true;
             pax.task = Task::InBusToPlace;
             let at = train_point(bus.position, &rot, &trailers, cabin.seats[k].pos);
             let Some(i) = self.spawn(world, at, bus.heading, State::Pax(Box::new(pax))) else {
@@ -882,6 +883,36 @@ impl PeopleSim {
             }
             self.people[i].place = Place::Bus(BusId::Player, s.pos);
         }
+    }
+
+    /// A destination for a rider put aboard by a saved game: one of the stops left on the
+    /// player's trip (from the one it is due at on), as likely as people get off there - the
+    /// draw a person waiting at a stop makes. None: no duty, or nobody gets off anywhere ahead.
+    pub(crate) fn restored_dest(&mut self, world: &dyn World) -> Option<String> {
+        let (trip, next, done) = self.duty.as_ref()?;
+        if *done {
+            return None;
+        }
+        let ahead: Vec<(String, f32)> = trip
+            .stops
+            .iter()
+            .skip(*next)
+            .filter(|s| s.2)
+            .map(|s| (s.1.clone(), world.stop_exit_weight(s.0)))
+            .filter(|s| s.1 > 0.0)
+            .collect();
+        let total: f32 = ahead.iter().map(|s| s.1).sum();
+        if total <= 0.0 {
+            return None;
+        }
+        let mut r = self.rand_f() as f32 * total;
+        for (name, w) in &ahead {
+            r -= w;
+            if r <= 0.0 {
+                return Some(name.clone());
+            }
+        }
+        ahead.last().map(|s| s.0.clone())
     }
 
     /// Give back what a person holds (a waiting place, a seat) before they change plans.

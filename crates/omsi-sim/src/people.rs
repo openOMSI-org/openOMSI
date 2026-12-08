@@ -151,6 +151,8 @@ mod free_drive_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod board_when_stopped_tests;
+#[cfg(test)]
+mod restored_riders_tests;
 
 use avatar::*;
 use cabin::*;
