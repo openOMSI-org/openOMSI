@@ -8,22 +8,30 @@ const clone = (x) => JSON.parse(JSON.stringify(x));
 /** Whether the lists unsaved changes were made on differ from what was read. */
 export const dirty = (a) => JSON.stringify(a.groups) !== JSON.stringify(a.saved) || JSON.stringify(a.rules) !== JSON.stringify(a.savedRules);
 
+/** What a reading is of: the map, the date and the layer edited (#3523: empty for the map on every
+ * date, else a scenario of its Chrono folder). */
+const keyOf = (map, date, layer = '') => (layer ? `${map}|${date}|${layer}` : `${map}|${date}`);
+
 /** Whether the lists of `map` on `date` are to be read now: they are not already read or being read,
  * no save is under way, and there are no unsaved changes (a date changed on the Drive page must not
  * replace them: the lists stay those of the date they were read on, the one a save compares with). */
-export const shouldRead = (a, map, date) => !!map && a.loaded !== `${map}|${date}` && a.loading !== `${map}|${date}` && !a.busy && !dirty(a);
+export const shouldRead = (a, map, date, layer = '') => !!map && a.loaded !== keyOf(map, date, layer) && a.loading !== keyOf(map, date, layer) && !a.busy && !dirty(a);
+
+/** The layer to read for `map` on `date`: the scenario chosen stays chosen on the same map and date;
+ * on another map or date (the Drive page's date changed) the map's, since the scenario may not run then. */
+export const layerFor = (a, map, date) => (map === a.map && date === a.date ? a.layer || '' : '');
 
 /** `io`: `call(cmd, args)`, `get()` the page's state, `up(patch)` to change it, `toast(text, kind)`
  * and `t(text)`. */
 export function listsModel({ call, get, up, toast, t }) {
   let latest = 0;
 
-  async function read(map, date) {
+  async function read(map, date, layer = '') {
     const mine = ++latest;
-    const key = `${map}|${date}`;
-    up({ map, loaded: null, loading: key, data: null, error: null });
+    const key = keyOf(map, date, layer);
+    up({ map, layer, loaded: null, loading: key, data: null, error: null });
     try {
-      const data = await call('ai_lists', { map, date });
+      const data = await call('ai_lists', { map, date, layer });
       if (mine !== latest) return;
       const groups = data.groups.map(({ random, modified, ...g }) => g);
       const rules = data.lines.filter((l) => l.rule).map((l) => l.rule);
@@ -42,7 +50,7 @@ export function listsModel({ call, get, up, toast, t }) {
     try {
       const r = await call(command, args(a));
       toast(done(r), 'ok');
-      await read(a.map, a.date);
+      await read(a.map, a.date, a.layer || '');
     } catch (e) {
       toast(String(e.message || e), 'error');
     }
@@ -52,11 +60,16 @@ export function listsModel({ call, get, up, toast, t }) {
   const save = () =>
     work(
       'ai_lists_save',
-      (a) => ({ map: a.map, date: a.date, groups: a.groups, rules: a.rules }),
+      (a) => ({ map: a.map, date: a.date, layer: a.layer || '', groups: a.groups, rules: a.rules }),
       (r) => (r.groups + r.rules > 0 ? t('Saved. The next game you start uses these lists.') : t('Saved: the map has its own lists again.')),
     );
 
-  const reset = () => work('ai_lists_reset', (a) => ({ map: a.map }), () => t('The map has its own lists again.'));
+  const reset = () =>
+    work(
+      'ai_lists_reset',
+      (a) => ({ map: a.map, layer: a.layer || '' }),
+      () => (get().layer ? t('The scenario has the lists of the map again.') : t('The map has its own lists again.')),
+    );
 
   /** A change made by the player: refused while a save or a reset is under way. */
   const change = (patch) => {
