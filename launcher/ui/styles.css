@@ -783,6 +783,8 @@ table.table { width: 100%; border-collapse: collapse; }
 .optimise-block .section-title { margin-top: 14px; }
 .optimise-result { padding: 4px 0 8px; }
 .optimise-result ul { margin: 6px 0 4px; padding-left: 18px; }
+.optimise-suggestion { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; padding: 8px 12px; background: var(--surface); border-radius: var(--radius); }
+.optimise-suggestion > span { flex: 1 1 240px; }
 .radio-list { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; container-type: inline-size; }
 .radio-row { display: grid; grid-template-columns: 20px minmax(0, 1fr) minmax(0, 2fr) 30px; gap: 8px; align-items: center; }
 .radio-number { text-align: right; }
