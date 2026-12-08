@@ -3210,3 +3210,8 @@
 "Frosted windows": "หน้าต่างน้ำค้างแข็ง"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "ในอากาศหนาวจัด กระจกรถบัสจะเกิดฟิล์มสีขาวตรงที่ควรมีหยดฝน ห้องโดยสารที่อุ่นและระบบละลายน้ำแข็งจะทำให้หายไปอีกครั้ง"
 "Flash high beams": "Flash high beams"
+"Every date (the map)": "ทุกวันที่ (แผนที่)"
+"Scenario {name}": "สถานการณ์ {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "การเปลี่ยนรถและอู่มีผลเฉพาะขณะที่สถานการณ์ {name} ทำงาน กฎของสายมีผลทุกวันที่ รายการที่แสดงเป็นของ {date}"
+"The scenario has the lists of the map again.": "สถานการณ์กลับมาใช้รายการของแผนที่อีกครั้ง"
+"The scenario {name} does not run on this date": "สถานการณ์ {name} ไม่ทำงานในวันที่นี้"
