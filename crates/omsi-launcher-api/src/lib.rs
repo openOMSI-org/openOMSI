@@ -1067,6 +1067,11 @@ fn list_dir(path: Option<String>, archives: bool) -> Answer {
     }))
 }
 
+/// The AI Lists' layer (#3523): empty for the map, else a scenario's folder below `Chrono`.
+fn layer(args: &Value) -> Result<String, String> {
+    Ok(arg::<Option<String>>(args, "layer")?.unwrap_or_default())
+}
+
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
     answer(cmd, args, p).map_err(|e| core::i18n::tr(&e))
 }
@@ -1147,18 +1152,21 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "ai_vehicle_paints" => {
             to_json(core::ai_lists::paints(&arg::<String>(args, "file")?).map_err(err)?)
         }
-        "ai_lists" => {
-            core::ai_lists::view(&arg::<String>(args, "map")?, &arg::<String>(args, "date")?)
-                .map_err(err)
-        }
+        "ai_lists" => core::ai_lists::view(
+            &arg::<String>(args, "map")?,
+            &arg::<String>(args, "date")?,
+            &layer(args)?,
+        )
+        .map_err(err),
         "ai_lists_save" => core::ai_lists::save(
             &arg::<String>(args, "map")?,
             &arg::<String>(args, "date")?,
+            &layer(args)?,
             &arg::<Vec<core::ai_lists::GroupJson>>(args, "groups")?,
             &arg::<Vec<core::ai_lists::RuleJson>>(args, "rules")?,
         )
         .map_err(err),
-        "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?)
+        "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?, &layer(args)?)
             .map(|_| json!({}))
             .map_err(err),
         "addons" => addons::list(),

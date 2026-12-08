@@ -1,7 +1,7 @@
 // AI Lists: the order of the answers (launcher/ui/js/pages/ai-lists-model.js), no browser needed:
 //   node launcher/tests/ai-lists-check.mjs
 import assert from 'node:assert/strict';
-import { listsModel, shouldRead } from '../ui/js/pages/ai-lists-model.js';
+import { listsModel, shouldRead, layerFor } from '../ui/js/pages/ai-lists-model.js';
 
 const lists = (map, weight = 1) => ({
   groups: [{ name: map, depot: false, vehicles: [{ file: `Vehicles\\${map}.bus`, weight }], typgroups: [], random: true, modified: false }],
@@ -111,6 +111,29 @@ function page(answers) {
   assert.equal(shouldRead(p.state, 'A', 'd2'), true, 'read again once they are gone');
   p.state.busy = true;
   assert.equal(shouldRead(p.state, 'A', 'd2'), false, 'not while a save is under way');
+}
+
+// 7. A scenario's lists (#3523): the date changing on the Drive page reads the lists again, for the
+// new date and the map's layer (the scenario may not run then); the same date keeps the scenario.
+{
+  const p = page((cmd, a) => lists(a.map));
+  const first = p.model.read('A', 'd1', 'S1');
+  assert.deepEqual(p.held[0].args, { map: 'A', date: 'd1', layer: 'S1' });
+  p.held.shift().resolve();
+  await first;
+  p.state.date = 'd1';
+  assert.equal(p.state.loaded, 'A|d1|S1');
+  assert.equal(layerFor(p.state, 'A', 'd1'), 'S1', 'the scenario stays on the same date');
+  assert.equal(shouldRead(p.state, 'A', 'd1', 'S1'), false, 'already read');
+  assert.equal(layerFor(p.state, 'A', 'd2'), '', 'another date: the map');
+  assert.equal(shouldRead(p.state, 'A', 'd2', layerFor(p.state, 'A', 'd2')), true, 'a new date is read');
+  const second = p.model.read('A', 'd2', '');
+  assert.deepEqual(p.held[0].args, { map: 'A', date: 'd2', layer: '' });
+  p.held.shift().resolve();
+  await second;
+  assert.equal(p.state.loaded, 'A|d2');
+  assert.equal(p.state.layer, '');
+  assert.equal(layerFor(p.state, 'B', 'd1'), '', 'another map: the map');
 }
 
 console.log('ai-lists-check: ok');

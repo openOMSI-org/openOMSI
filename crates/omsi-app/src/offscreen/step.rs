@@ -321,6 +321,7 @@ impl Offscreen<'_> {
                 player.as_ref(),
                 &renderer.options,
             );
+            steps::traffic_day(t, world, run_clock);
             let daylight = omsi_sim::Daylight::compute(run_clock, envir.as_ref());
             steps::set_ai_environment(
                 t,
@@ -969,7 +970,7 @@ impl Offscreen<'_> {
             // a low hourly density at the start time)
             // (a dedicated server's own passenger density, which its admins may change)
             let density = srv_admin.passenger_density.unwrap_or(settings.pax_density);
-            steps::humans_by_hour(h, world, run_clock.time, density, duty.as_ref());
+            steps::humans_by_hour(h, world, run_clock, density, duty.as_ref());
             // populate stops near every LAN player every 2 seconds, as app_events.rs
             // does every 2 s near the local player.  At startup `center` is ZERO (no
             // player bus on a headless server), so stops on the actual map - which can
