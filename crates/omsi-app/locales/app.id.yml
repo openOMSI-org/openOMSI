@@ -3210,3 +3210,8 @@
 "Frosted windows": "Jendela berais"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Saat cuaca membeku, kaca bus membentuk lapisan putih di tempat tetesan hujan seharusnya; kabin yang hangat dan defroster membersihkannya lagi"
 "Flash high beams": "Flash high beams"
+"Every date (the map)": "Setiap tanggal (peta)"
+"Scenario {name}": "Skenario {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Perubahan mobil dan depo hanya berlaku selama skenario {name} berjalan; aturan jalur berlaku di setiap tanggal. Daftar yang ditampilkan adalah milik {date}."
+"The scenario has the lists of the map again.": "Skenario kembali memakai daftar peta."
+"The scenario {name} does not run on this date": "Skenario {name} tidak berjalan pada tanggal ini"

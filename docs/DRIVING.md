@@ -39,6 +39,11 @@ To change any key, open the launcher's **Controls** page (see
 The tables list the default keys: OMSI 2's own `keyboard.cfg` plus openOMSI's additions. "Num"
 means the numeric keypad. A bus can use only some of them, and a mod bus may add its own.
 
+One key can do several things: give the same key to more than one action on the Controls page
+(it marks them *Same key*), and the key does all of them, in the game's list and the bus's alike.
+A controller button can do the same with **Add another action** under Game controllers, for
+example both front door leaves on one button.
+
 ### Driving
 
 | Key | What it does |

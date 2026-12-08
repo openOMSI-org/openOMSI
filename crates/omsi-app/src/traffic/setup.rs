@@ -172,6 +172,15 @@ impl Traffic {
         let density_curve = world.global.traffic_density_road.clone();
         let unsched_factor = crate::settings::Settings::load().ai_unsched_factor;
         let max_scheduled = crate::settings::Settings::load().ai_max_scheduled;
+        // (#2206: a group's curves by day of the week from `extended_trafficdens.txt`)
+        let extended: Vec<_> = groups
+            .iter()
+            .map(|g| {
+                world
+                    .extended_density()
+                    .and_then(|e| e.road_group(&g.name).cloned())
+            })
+            .collect();
         let random = RandomTypes {
             types,
             groups,
@@ -195,6 +204,7 @@ impl Traffic {
         sim.timed_waits_only = settings.ai_wait_timed_stops_only;
         sim.reaction_factor = settings.ai_reaction;
         sim.honk_factor = settings.ai_honk_factor;
+        sim.extended = extended;
         Ok(Traffic::with_sim(sim, root))
     }
 

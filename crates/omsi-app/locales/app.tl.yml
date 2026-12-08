@@ -3209,3 +3209,8 @@
 "Frosted windows": "Mga bintanang may yelo"
 "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again": "Sa malamig na panahon, nabubuo ang puting pelikula sa mga bintana ng bus kung saan sana may mga patak ng ulan; ang mainit na taksi at defroster ay muling nag-aalis nito"
 "Flash high beams": "Flash high beams"
+"Every date (the map)": "Bawat petsa (ang mapa)"
+"Scenario {name}": "Senaryo {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Ang mga pagbabago sa mga kotse at depot ay may bisa lang habang tumatakbo ang senaryong {name}; ang mga patakaran ng linya ay may bisa sa bawat petsa. Ang mga listahang ipinapakita ay para sa {date}."
+"The scenario has the lists of the map again.": "Bumalik sa mga listahan ng mapa ang senaryo."
+"The scenario {name} does not run on this date": "Hindi tumatakbo ang senaryong {name} sa petsang ito"
