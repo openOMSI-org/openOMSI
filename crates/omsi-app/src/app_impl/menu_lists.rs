@@ -454,6 +454,13 @@ impl App {
             KeyCode::Enter | KeyCode::NumpadEnter => {
                 if let Some(t) = self.menus.menu_edit.take() {
                     crate::platform::text_input(self.window.as_deref(), false);
+                    // (the plate typed for a vehicle being placed: it is placed now, #3003)
+                    if let Some(crate::game_lists::ListKind::PlacePlate(bus, paint, hof)) =
+                        self.menus.list_kind.clone()
+                    {
+                        crate::game_lists::place_plate::place(self, &bus, &paint, &hof, &t);
+                        return;
+                    }
                     if matches!(
                         self.menus.list_kind,
                         Some(crate::game_lists::ListKind::SaveSlots)
@@ -509,7 +516,9 @@ impl App {
         if !matches!(
             self.menus.list_kind,
             Some(
-                crate::game_lists::ListKind::RouteNumbers | crate::game_lists::ListKind::SaveSlots
+                crate::game_lists::ListKind::RouteNumbers
+                    | crate::game_lists::ListKind::SaveSlots
+                    | crate::game_lists::ListKind::PlacePlate(..)
             )
         ) || self.menus.menu_edit.is_none()
         {
@@ -843,6 +852,7 @@ impl App {
                 Some(
                     crate::game_lists::ListKind::RouteNumbers
                         | crate::game_lists::ListKind::SaveSlots
+                        | crate::game_lists::ListKind::PlacePlate(..)
                 )
             ) {
                 self.route_edit_key(code);
