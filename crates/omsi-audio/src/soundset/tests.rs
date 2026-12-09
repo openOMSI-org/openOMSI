@@ -698,3 +698,36 @@ fn the_traction_gain_takes_the_motor_and_nothing_else() {
         "guessed by the file name"
     );
 }
+
+/// The own bus slider (#4039) takes every sound of the bus driven, its coupled parts' too.
+#[test]
+fn the_own_bus_gain_takes_every_sound_and_the_parts() {
+    let _g = globals();
+    let engine = AudioEngine::capture(48_000);
+    let clip = Arc::new(Clip {
+        sample_rate: 48_000,
+        channels: 1,
+        samples: vec![1000; 4800],
+    });
+    let entry = SoundEntry {
+        file: "door.wav".into(),
+        volume: 1.0,
+        ..Default::default()
+    };
+    let nowhere = Path::new("/nonexistent");
+    let mut set = SoundSet::new(&engine, &SoundCfg::default(), nowhere);
+    set.sounds
+        .push(RuntimeSound::new(entry.clone(), Some(clip.clone())));
+    let mut part = SoundSet::new(&engine, &SoundCfg::default(), nowhere);
+    part.sounds.push(RuntimeSound::new(entry, Some(clip)));
+    set.add_part(1, part);
+    set.set_master(0.5);
+    assert_eq!(set.parts[0].1.master, 0.5, "the rear section follows");
+    set.update(&engine, &|_| Some(1.0), &Mat4::IDENTITY, &[]);
+    let gain = set.sounds[0]
+        .voice
+        .and_then(|id| engine.voice_state(id))
+        .map(|v| v.1)
+        .unwrap();
+    assert!((gain - 0.5).abs() < 0.01, "the door at half: {gain}");
+}

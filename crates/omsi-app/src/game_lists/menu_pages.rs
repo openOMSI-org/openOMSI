@@ -202,6 +202,8 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         .collect();
     let sound: Vec<(String, String)> = vec![
         slider_row(app, "volume", "Volume", "Set how loud the game should be", &pct),
+        slider_row(app, "vol_own_bus", "Own bus", "How loud the bus you drive is: its engine, its drivetrain and its interior", &pct),
+        slider_row(app, "vol_radio", "Radio", "How loud the bus radio is, whatever the own bus slider says", &pct),
         slider_row(app, "vol_ai", "Traffic", "How loud the other vehicles are", &pct),
         switch_row(app, "ambient", "Ambience", "The place, the weather, the birds of the season and the town's life, from real recordings"),
         slider_row(app, "vol_ambient", "Ambience volume", "How loud the ambience is", &pct),

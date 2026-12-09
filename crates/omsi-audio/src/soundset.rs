@@ -469,6 +469,15 @@ impl SoundSet {
         }
     }
 
+    /// The share of all of this set's sounds (the `[sound_ai]`/`[sound_scenery]` sliders of
+    /// the others, the settings' own bus slider of the player's, #4039). Coupled parts follow.
+    pub fn set_master(&mut self, gain: f32) {
+        self.master = gain.clamp(0.0, 2.0);
+        for (_, p) in &mut self.parts {
+            p.set_master(self.master);
+        }
+    }
+
     /// Attach the sound set of coupled part `index` (built like this one: [`SoundSet::new`]
     /// for the player's bus, [`SoundSet::new_exterior`] for the others).
     pub fn add_part(&mut self, index: usize, mut part: SoundSet) {
