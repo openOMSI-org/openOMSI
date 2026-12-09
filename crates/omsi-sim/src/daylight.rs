@@ -547,6 +547,41 @@ mod tests {
     }
 
     #[test]
+    fn latitude_changes_sunrise_and_sunset_even_at_the_same_longitude() {
+        let place = |lat: f64| {
+            let cfg = omsi_cfg::CfgFile::from_str(
+                "timezone.txt",
+                &format!("[timezone]\n-3\n[location]\n{lat}\n-45\n"),
+            );
+            let tz = omsi_map::TimeZone::parse(&cfg);
+            let mut place = SunPlace::default();
+            place.locate(tz.offset_hours as f64, tz.lat_lon());
+            assert_eq!(place.lat_deg, lat);
+            place
+        };
+        let north = place(45.0);
+        let south = place(-45.0);
+        let at = |hour: f64, doy: i32, place: &SunPlace| {
+            sun_position(
+                &SimClock {
+                    day_of_year: doy,
+                    time: hour * 3600.0,
+                    ..Default::default()
+                },
+                place,
+            )
+            .0
+        };
+        // June: the northern morning and evening are lit, the southern ones are not.
+        for hour in [5.0, 19.0] {
+            assert!(at(hour, 172, &north) > 0.0);
+            assert!(at(hour, 172, &south) < 0.0);
+            assert!(at(hour, 355, &north) < 0.0);
+            assert!(at(hour, 355, &south) > 0.0);
+        }
+    }
+
+    #[test]
     fn the_sun_runs_as_omsi_runs_it() {
         // early May at 45 N on the Greenwich meridian: Omsi.exe's sun stands highest at about
         // 11:53 (its right ascension off the tilted equator), at 90 - 45 + 16.21 degrees
