@@ -25,9 +25,7 @@ pub fn read_off(dir: &Path) -> Vec<String> {
 
 /// The game's data folder (`~/.openomsi`), where [`OFF_FILE`] and [`STATUS_FILE`] are.
 pub fn game_data() -> Option<PathBuf> {
-    std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(|h| PathBuf::from(h).join(".openomsi"))
+    omsi_cfg::folders::user_dir()
 }
 
 /// A session that runs no plugin (plugins disabled): an empty report in `data` replaces the
