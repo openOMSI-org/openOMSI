@@ -548,46 +548,107 @@ pub(crate) fn sync_interior_lamps(
     }
 }
 
-/// Defer only privately owned vehicle textures with no current visible user.
-/// Unknown/shared usages fail open, including mirrors, overlays and PBR maps.
-fn private_texture_can_wait(
+/// The pending vehicle textures among `candidates` whose upload may wait: owned by this
+/// vehicle's own materials alone, and sampled by no visible instance, overlay or PBR map.
+/// Unknown usages (an instance or material that is not there) fail open: then none waits.
+///
+/// One pass over the scene's materials and instances for all of them: a pass for each
+/// texture cost tens of microseconds on a full map (4.7k materials, 4.2k instances), every
+/// frame, for every hidden display that keeps redrawing.
+fn private_textures_that_can_wait(
     scene: &Scene,
-    render: &VehicleRender,
-    tex: omsi_render::TextureId,
-) -> bool {
-    let uses_material = |&m: &usize| match scene.materials.get(m) {
-        Some(mat) => mat.uses_texture(tex),
-        None => true,
+    instances: &[usize],
+    far: &[usize],
+    own_materials: &[omsi_render::MaterialId],
+    candidates: &[omsi_render::TextureId],
+) -> Vec<omsi_render::TextureId> {
+    const NONE: u32 = u32::MAX;
+    let mut candidates = candidates.to_vec();
+    candidates.sort_unstable();
+    candidates.dedup();
+    let Some(&top) = candidates.last() else {
+        return Vec::new();
     };
-    let uses = |i: usize| {
-        let Some(inst) = scene.instances.get(i) else {
-            return true;
-        };
-        inst.visible && inst.materials.iter().any(uses_material)
-    };
-    // The usual visible display needs only this small vehicle-local scan.
-    let used_by_pbr = scene
-        .pbr_maps
-        .iter()
-        .any(|(&id, maps)| id == tex || maps.normal == Some(tex) || maps.orm == Some(tex));
-    let visible_here = render.instances.iter().copied().any(uses);
-    let visible_far = render.far.iter().copied().any(uses);
-    let overlay = scene.overlays.iter().any(|(id, _)| *id == tex);
-    if visible_here || visible_far || overlay || used_by_pbr {
-        return false;
+    // each candidate's place by texture id; `wait[k]` until a use of it is found
+    let mut slot = vec![NONE; top + 1];
+    for (k, &t) in candidates.iter().enumerate() {
+        slot[t] = k as u32;
     }
-    // Do not defer a texture that other vehicles or future material switches
-    // could sample. Private ownership must be established, not assumed.
-    let mut owned = false;
-    for (id, mat) in scene.materials.iter().enumerate() {
-        if mat.uses_texture(tex) {
-            if !render.own_materials.contains(&id) {
-                return false;
+    let at = |t: Option<omsi_render::TextureId>| {
+        t.and_then(|t| slot.get(t).copied())
+            .filter(|&k| k != NONE)
+            .map(|k| k as usize)
+    };
+    let mut wait = vec![true; candidates.len()];
+    let mut owned = vec![false; candidates.len()];
+    // the textures a visible instance samples may not wait (none may if one is unknown)
+    let mark_visible = |i: usize, wait: &mut [bool], users: Option<&[bool]>| -> bool {
+        let Some(inst) = scene.instances.get(i) else {
+            return false;
+        };
+        if !inst.visible {
+            return true;
+        }
+        for &m in &inst.materials {
+            if users.is_some_and(|u| !u.get(m).copied().unwrap_or(true)) {
+                continue;
             }
-            owned = true;
+            let Some(mat) = scene.materials.get(m) else {
+                return false;
+            };
+            for t in mat.textures() {
+                if let Some(k) = at(t) {
+                    wait[k] = false;
+                }
+            }
+        }
+        true
+    };
+    // the usual visible display needs only the vehicle's own instances
+    for (&id, maps) in &scene.pbr_maps {
+        for t in [Some(id), maps.normal, maps.orm] {
+            if let Some(k) = at(t) {
+                wait[k] = false;
+            }
         }
     }
-    owned && !(0..scene.instances.len()).any(uses)
+    for (id, _) in &scene.overlays {
+        if let Some(k) = at(Some(*id)) {
+            wait[k] = false;
+        }
+    }
+    for &i in instances.iter().chain(far) {
+        if !mark_visible(i, &mut wait, None) {
+            return Vec::new();
+        }
+    }
+    if !wait.contains(&true) {
+        return Vec::new();
+    }
+    // Do not defer a texture that other vehicles or future material switches could
+    // sample. Private ownership must be established, not assumed.
+    let mut users = vec![false; scene.materials.len()];
+    for (id, mat) in scene.materials.iter().enumerate() {
+        for t in mat.textures() {
+            if let Some(k) = at(t) {
+                users[id] = true;
+                if own_materials.contains(&id) {
+                    owned[k] = true;
+                } else {
+                    wait[k] = false;
+                }
+            }
+        }
+    }
+    for i in 0..scene.instances.len() {
+        if !mark_visible(i, &mut wait, Some(&users)) {
+            return Vec::new();
+        }
+    }
+    (0..candidates.len())
+        .filter(|&k| wait[k] && owned[k])
+        .map(|k| candidates[k])
+        .collect()
 }
 
 pub fn sync_vehicle_textures(
@@ -611,6 +672,32 @@ pub fn sync_vehicle_textures(
     // this frame. Keep those uploads eager until all parts are synchronized.
     let defer_private = vehicle.trailers.is_empty() && !render.shared_script;
     let _ = vehicle.update_text_textures();
+    let scripts_due = !render.displays_far && *budget > 0;
+    let waiting = if defer_private {
+        let text = vehicle
+            .text_textures
+            .iter()
+            .zip(&render.text_textures)
+            .filter(|(t, _)| t.pending.is_some())
+            .filter_map(|(_, tex)| *tex);
+        let script = vehicle
+            .host
+            .script_textures
+            .iter()
+            .zip(&render.script_textures)
+            .filter(|(st, _)| scripts_due && st.has_pending_upload())
+            .filter_map(|(_, tex)| *tex);
+        let candidates: Vec<_> = text.chain(script).collect();
+        private_textures_that_can_wait(
+            scene,
+            &render.instances,
+            &render.far,
+            &render.own_materials,
+            &candidates,
+        )
+    } else {
+        Vec::new()
+    };
     let mut rebound = Vec::new();
     // A deferred image remains pending even if the string did not change again.
     for (i, text) in vehicle.text_textures.iter_mut().enumerate() {
@@ -621,7 +708,7 @@ pub fn sync_vehicle_textures(
             text.pending = None;
             continue;
         };
-        if defer_private && private_texture_can_wait(scene, render, *tex) {
+        if waiting.contains(tex) {
             continue;
         }
         if let Some(img) = text.pending.take() {
@@ -643,7 +730,7 @@ pub fn sync_vehicle_textures(
             if let Some(Some(tex)) = render.script_textures.get(i) {
                 if *budget == 0
                     || !st.has_pending_upload()
-                    || (defer_private && private_texture_can_wait(scene, render, *tex))
+                    || waiting.contains(tex)
                 {
                     continue;
                 }
@@ -721,5 +808,178 @@ mod freetex_path_tests {
         let found = find_vehicle_freetex(r"..\Texture\mb_pmon\alerta_FalhaCambio.bmp", &dirs);
         assert_eq!(found.as_deref(), Some(wanted.as_path()));
         let _ = std::fs::remove_dir_all(root);
+    }
+}
+
+#[cfg(test)]
+mod private_texture_tests {
+    use super::private_textures_that_can_wait;
+    use omsi_render::{AlphaMode, MaterialId, PbrMaps, Scene, TextureId};
+
+    /// The rule one texture at a time, as it was first written: the reference.
+    fn can_wait_alone(
+        scene: &Scene,
+        instances: &[usize],
+        far: &[usize],
+        own: &[MaterialId],
+        tex: TextureId,
+    ) -> bool {
+        let uses_material = |&m: &usize| match scene.materials.get(m) {
+            Some(mat) => mat.uses_texture(tex),
+            None => true,
+        };
+        let uses = |i: usize| {
+            let Some(inst) = scene.instances.get(i) else {
+                return true;
+            };
+            inst.visible && inst.materials.iter().any(uses_material)
+        };
+        let used_by_pbr = scene
+            .pbr_maps
+            .iter()
+            .any(|(&id, maps)| id == tex || maps.normal == Some(tex) || maps.orm == Some(tex));
+        let overlay = scene.overlays.iter().any(|(id, _)| *id == tex);
+        if instances.iter().copied().any(uses)
+            || far.iter().copied().any(uses)
+            || overlay
+            || used_by_pbr
+        {
+            return false;
+        }
+        let mut owned = false;
+        for (id, mat) in scene.materials.iter().enumerate() {
+            if mat.uses_texture(tex) {
+                if !own.contains(&id) {
+                    return false;
+                }
+                owned = true;
+            }
+        }
+        owned && !(0..scene.instances.len()).any(uses)
+    }
+
+    /// xorshift: the same scenes on every run
+    struct Rng(u64);
+    impl Rng {
+        fn next(&mut self, n: usize) -> usize {
+            self.0 ^= self.0 << 13;
+            self.0 ^= self.0 >> 7;
+            self.0 ^= self.0 << 17;
+            (self.0 % n as u64) as usize
+        }
+        fn chance(&mut self, percent: usize) -> bool {
+            self.next(100) < percent
+        }
+    }
+
+    #[test]
+    fn one_pass_matches_the_rule_for_each_texture() {
+        let mut descriptor = wgpu::InstanceDescriptor::new_without_display_handle();
+        descriptor.backends = wgpu::Backends::NOOP;
+        descriptor.backend_options.noop = wgpu::NoopBackendOptions { enable: true };
+        let instance = wgpu::Instance::new(descriptor);
+        let r = pollster::block_on(omsi_render::Renderer::new_with(
+            &instance,
+            None,
+            Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            Default::default(),
+        ))
+        .expect("renderer on the no-op device");
+        let pixel = omsi_texture::Image {
+            width: 1,
+            height: 1,
+            rgba: vec![255; 4],
+            has_alpha: false,
+        };
+        let mut rng = Rng(0x9e37_79b9_7f4a_7c15);
+        let (mut deferred, mut eager) = (0, 0);
+        for round in 0..60 {
+            let mut scene = r.new_scene();
+            let textures: Vec<TextureId> =
+                (0..10).map(|_| r.add_texture(&mut scene, &pixel, false)).collect();
+            let mesh = r.add_mesh(
+                &mut scene,
+                &omsi_geometry::MeshData {
+                    positions: vec![glam::Vec3::ZERO; 3],
+                    normals: vec![glam::Vec3::Y; 3],
+                    uvs: vec![glam::Vec2::ZERO; 3],
+                    indices: vec![0, 1, 2],
+                    ranges: vec![(0, 3, 0)],
+                    one_sided: false,
+                },
+            );
+            let pick = |rng: &mut Rng| textures[rng.next(textures.len())];
+            let materials: Vec<MaterialId> = (0..14)
+                .map(|_| {
+                    let diffuse = rng.chance(80).then(|| pick(&mut rng));
+                    let night = rng.chance(25).then(|| pick(&mut rng));
+                    r.add_material_night(
+                        &mut scene,
+                        diffuse,
+                        AlphaMode::Opaque,
+                        [1.0; 4],
+                        false,
+                        None,
+                        night,
+                    )
+                })
+                .collect();
+            let instances: Vec<usize> = (0..18)
+                .map(|_| {
+                    let mut mats = vec![materials[rng.next(materials.len())]];
+                    if rng.chance(30) {
+                        mats.push(materials[rng.next(materials.len())]);
+                    }
+                    // (now and then a material that is not there: everything fails open)
+                    if round % 15 == 7 && rng.chance(10) {
+                        mats.push(10_000);
+                    }
+                    let i = r.add_instance(
+                        &mut scene,
+                        mesh,
+                        glam::DVec3::ZERO,
+                        glam::Mat4::IDENTITY,
+                        mats,
+                    );
+                    scene.instances[i].visible = rng.chance(40);
+                    i
+                })
+                .collect();
+            if rng.chance(30) {
+                scene.pbr_maps.insert(
+                    pick(&mut rng),
+                    PbrMaps {
+                        normal: rng.chance(50).then(|| pick(&mut rng)),
+                        orm: None,
+                        flags: [0.0; 4],
+                    },
+                );
+            }
+            if rng.chance(20) {
+                scene.overlays.push((pick(&mut rng), [0.0; 4]));
+            }
+            let own: Vec<MaterialId> = materials.iter().copied().filter(|_| rng.chance(70)).collect();
+            let mut here: Vec<usize> = instances.iter().copied().filter(|_| rng.chance(30)).collect();
+            let far: Vec<usize> = instances.iter().copied().filter(|_| rng.chance(10)).collect();
+            // (an instance that is not there: fails open too)
+            if round % 20 == 11 {
+                here.push(99_999);
+            }
+            let candidates: Vec<TextureId> = (0..6).map(|_| pick(&mut rng)).collect();
+            let mut batch = private_textures_that_can_wait(&scene, &here, &far, &own, &candidates);
+            batch.sort_unstable();
+            let mut alone: Vec<TextureId> = candidates
+                .iter()
+                .copied()
+                .filter(|&t| can_wait_alone(&scene, &here, &far, &own, t))
+                .collect();
+            alone.sort_unstable();
+            alone.dedup();
+            assert_eq!(batch, alone, "round {round}");
+            deferred += alone.len();
+            eager += candidates.len() - alone.len();
+        }
+        // (the scenes exercised both answers)
+        assert!(deferred > 20 && eager > 20, "{deferred} deferred, {eager} eager");
     }
 }

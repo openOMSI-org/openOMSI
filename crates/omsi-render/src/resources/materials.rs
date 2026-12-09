@@ -217,13 +217,20 @@ pub struct Material {
 impl Material {
     /// Whether the material samples texture `id`.
     pub fn uses_texture(&self, id: TextureId) -> bool {
-        self.texture == Some(id)
-            || self.nightmap == Some(id)
-            || self.lightmap == Some(id)
-            || self.envmap.map(|e| e.0) == Some(id)
-            || self.transmap.map(|t| t.0) == Some(id)
-            || self.env_mask == Some(id)
-            || self.bump.map(|b| b.0) == Some(id)
+        self.textures().contains(&Some(id))
+    }
+
+    /// Every texture slot the material samples (`None` for an empty slot).
+    pub fn textures(&self) -> [Option<TextureId>; 7] {
+        [
+            self.texture,
+            self.nightmap,
+            self.lightmap,
+            self.envmap.map(|e| e.0),
+            self.transmap.map(|t| t.0),
+            self.env_mask,
+            self.bump.map(|b| b.0),
+        ]
     }
 
     /// `[matl_transmap]` was given, its file there or not (the shader's
