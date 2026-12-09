@@ -296,7 +296,6 @@ impl ScheduleSim {
             day_bits: (day_bit, school_bit),
             yesterday_bits: (0, 0),
             night_twin,
-            next_day_bit: 1 << ((clock.weekday() + 1) % 7),
             day_base: 0.0,
             date_clock: clock.clone(),
             car_use,
@@ -452,21 +451,14 @@ impl ScheduleSim {
         }
     }
 
-    /// Whether a tour is offered on the current day (the lists of lines and tours): its day
-    /// mask has the day (and school day or holiday), or - for a night tour with trips after
-    /// 24:00 - the next day's weekday, as the night belongs to both, or the day before's
-    /// (its trips after midnight run today, #1576).
+    /// Whether a tour can be offered for this date: today's tours start on their
+    /// own operating day, and yesterday's may still have trips after midnight.
     pub fn tour_available(&self, tour: &omsi_timetable::Tour) -> bool {
         self.tour_today(tour) || self.tour_from_yesterday(tour)
     }
 
     pub fn tour_today(&self, tour: &omsi_timetable::Tour) -> bool {
-        let m = tour.extra.trim().parse::<i32>().unwrap_or(1023);
-        if m & self.day_bits.0 != 0 && m & self.day_bits.1 != 0 {
-            return true;
-        }
-        let night = tour.trips.iter().any(|t| t.departure >= 24.0 * 60.0);
-        night && m & self.next_day_bit != 0 && m & self.day_bits.1 != 0
+        self.tour_runs_on(tour, self.day_bits)
     }
 
     pub fn tour_from_yesterday(&self, tour: &omsi_timetable::Tour) -> bool {
@@ -569,7 +561,6 @@ impl ScheduleSim {
         self.day = date;
         self.day_bits = day_bits(&self.calendar, clock);
         self.yesterday_bits = self.yesterday_bits();
-        self.next_day_bit = 1 << ((clock.weekday() + 1) % 7);
         // (only when the clock runs on over midnight: set back, every bus went already)
         if forward {
             self.night_trips_to_yesterday();
