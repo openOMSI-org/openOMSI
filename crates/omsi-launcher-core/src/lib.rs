@@ -76,7 +76,7 @@ pub fn data_dir() -> PathBuf {
     // (made once: asked for dozens of times a second - the launcher's frames, its polls - and
     // made each time, two system calls for a folder that was there)
     static MADE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
-    let d = home().join(".openomsi");
+    let d = omsi_cfg::folders::user_dir().unwrap_or_else(|| home().join(".openomsi"));
     let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
     if made.as_ref() != Some(&d) && std::fs::create_dir_all(&d).is_ok() {
         *made = Some(d.clone());
@@ -505,10 +505,11 @@ pub fn upscaler_word(s: &str) -> &'static str {
 /// (Vehicles, maps, Sceneryobjects ...). Installed mods live here; the game searches it
 /// before the original installation.
 pub fn content_dir() -> Option<PathBuf> {
-    // the same rules as the game: $OMSI_CONTENT, else the folder of the game binary (beside
-    // the bundle when the binary sits inside a macOS .app)
-    let dir = match omsi_cfg::flags::OMSI_CONTENT.live_os() {
-        Some(d) => PathBuf::from(d),
+    // the same rules as the game: $OMSI_CONTENT or the folder openomsi-folders.cfg names,
+    // else the folder of the game binary (beside the bundle when the binary sits inside a
+    // macOS .app)
+    let dir = match omsi_cfg::folders::content_override() {
+        Some(d) => d,
         None => {
             let c = load_config_raw();
             let game = find_game(&c.game)?;
