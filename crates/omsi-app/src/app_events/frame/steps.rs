@@ -197,17 +197,34 @@ pub(crate) fn world_lamps(
     }
 }
 
-/// How many people the map wants about at this time of day (`time`, seconds), with the
-/// passengers setting (OMSI's `AIPassFactor`, in per cent), and how late the player's duty
-/// runs (the passengers waiting at its stops grow impatient).
+/// Today for the traffic (#2206): a public holiday (it drives as on a Sunday, day 8 of
+/// `extended_trafficdens.txt`) and school holidays, from the map's `Holidays.txt`.
+pub(crate) fn traffic_day(t: &mut traffic::Traffic, world: &World, clock: &omsi_sim::SimClock) {
+    let k = world.day_kind(clock);
+    t.holidays = (k.holiday, k.school_holiday);
+}
+
+/// How many people the map wants about at this time of day, with the passengers setting
+/// (OMSI's `AIPassFactor`, in per cent), and how late the player's duty runs (the
+/// passengers waiting at its stops grow impatient). A map's `extended_trafficdens.txt`
+/// (#2206) may give the passengers a curve by day of the week and holidays.
 pub(crate) fn humans_by_hour(
     h: &mut humans::Humans,
     world: &World,
-    time: f64,
+    clock: &omsi_sim::SimClock,
     pax_density: f32,
     duty: Option<&schedule::PlayerDuty>,
 ) {
-    h.density = world.global.passenger_density((time / 3600.0) as f32) * pax_density;
+    let time = clock.time;
+    let hour = (time / 3600.0) as f32;
+    let extended = world.extended_density().and_then(|e| {
+        let pax = e.passenger.as_ref()?;
+        let k = world.day_kind(clock);
+        let day = omsi_map::extended_dens::day_number(clock.weekday(), k.holiday);
+        pax.density(day, k.school_holiday, hour)
+    });
+    let by_hour = extended.unwrap_or_else(|| world.global.passenger_density(hour));
+    h.density = by_hour * pax_density;
     h.time_of_day = time;
     h.delay = duty.map(|d| d.delay(time)).unwrap_or(0.0);
 }
