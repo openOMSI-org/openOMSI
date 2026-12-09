@@ -9454,3 +9454,5 @@ _version: 2
   en: "The arrows' view stays"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road":
   en: "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road"
+"Sync sunrise and sunset with METAR":
+  en: "Sync sunrise and sunset with METAR"
