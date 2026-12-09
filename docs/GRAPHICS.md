@@ -184,6 +184,11 @@ turns it off when the graphics card is the limit.
   on the road. Off, only the sun shadow map shades under a vehicle.
 - **Shadows cast by** (`shadow_casters`): every solid mesh, or only the `[shadow]` meshes as in
   OMSI 2.
+- **Shadow distance** (`shadow_distance`): the detailed shadows reach 140 m round the camera;
+  beyond, up to 700 m, the coarse far shadow map takes only what is 6 m across or more
+  (*Normal*). *Far* lets everything from 2 m (cars, trees, houses) cast there, *Farthest*
+  everything from 0.6 m (posts, people). The far map is drawn every fourth frame, so the cost
+  is small, and its shadows are softer, with texels of a third to two thirds of a metre.
 
 ## Rain, puddles and snow
 
