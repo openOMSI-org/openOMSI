@@ -80,6 +80,18 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **Winter roads under snow are snow, not black ice**: snow with no water on it was taken for a
+  frozen wet film below -2.5 °C, so every road of a snowy winter map held like black ice (grip
+  0.12) - with Realistic road physics off as well as on. It now holds as snow does
+  ([docs/PHYSICS_MODES.md](docs/PHYSICS_MODES.md)).
+- **Realistic road physics: a bus braking into a bend no longer spins round**: a locked or
+  sliding wheel now rubs against the way it slides instead of losing all side grip, so the bus
+  keeps to its bend in rain, snow and on ice, the same at any frame rate. Straight-line braking
+  and OMSI 2's model (the setting off, the default) are unchanged.
+- **A bus file read again keeps the road model, the weather's grip and the tag-axle steering**
+  chosen in the menu.
+- The log names the road model the bus runs (OMSI 2's original physics or the realistic one)
+  and whether the setting or `OMSI_REALISTIC_ROAD=1` chose it.
 - **Realistic road physics: a braking bus no longer dips too far**: the
   tyres' pull already pitches the body about the centre of gravity's height over the road; the
   wheels' drive and brake torques were added on top, as Omsi.exe does, and a braking bus dipped

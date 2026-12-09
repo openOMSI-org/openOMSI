@@ -1,0 +1,163 @@
+# Road vehicle physics: OMSI 2's model and the realistic road model
+
+openOMSI drives road vehicles with one of two models, chosen by the **Realistic road
+physics** setting (Options, Simulation; `realistic_road_physics` in the settings file;
+`OMSI_REALISTIC_ROAD=1` forces it on for one run):
+
+* **Off (the default): OMSI 2's original physics.** The aim is compatibility with OMSI 2.2.032,
+  not modern vehicle engineering: the bus follows its wheels until the bend asks more than the
+  road's grip, the vehicle scripts make the air drag, and no road unevenness or wind is added.
+* **On: openOMSI's realistic road model.** Slip-angle tyres (a stretched-string contact patch
+  with the friction ellipse), grip, rolling resistance and roughness by surface, and the wind.
+
+The setting is a driving setting of its own: no graphics mode, preset or renderer turns it on or
+off. The log says which model the player's bus runs and where that came from
+(`physics: OMSI 2 original physics; new bodies take ...`), and again when it is switched while
+driving.
+
+## What differs between the two models
+
+| Part of the physics | OMSI 2 model (off) | Realistic model (on) | Shared |
+|---|---|---|---|
+| Lateral tyre force | `hold_across`: two states, *holding* (the body follows its wheels; a tyre may pass up to 8x its grip for the moment a quick steering input takes) and *sliding* (each tyre at most mu x load until every tyre's side speed is under 0.1 m/s) | `slip_across`: stretched-string patch, cornering stiffness 14 x load per rad, relaxation 0.9 radii, friction ellipse | - |
+| A sliding (locked / spinning) wheel | full mu N along and, separately, up to mu N across (no ellipse) | friction against the slide, along and across together, mu N in all (`tyre::sliding`) | wheel spin, locking and regrip (`advance_spin`) |
+| Longitudinal force, standing hold | - | - | drive from `M_Wheel`, brakes from `Axle_Brakeforce_*`, static hold shared by brake capacity |
+| Grip by weather | road grip from `StreetCond` and temperature (`road_grip_for`) | the same, times the surface's factor (`realism::grip_scale`) | `road_grip_for` |
+| Grip by surface (`Axle_SurfaceID`) | none (factor 1) | by surface | - |
+| Rolling resistance | `[rollwiderstand]` as given, split over the wheels, none without it | the same, scaled by surface, speed and load | - |
+| Air drag | none of the body's own: the scripts add it to the brake force (`bremse.osc`) | only what the weather changes (wind, air density) on top of the scripts' | - |
+| Road roughness | none | ISO 8608 profile by surface | - |
+| Pitch under drive and brakes | the tyres' pull times the centre of gravity's height, plus the wheel torques (lever a radius longer) | the pull times the height only | - |
+| Suspension, body damping of pitch and roll | - | - | `achse_feder`, `achse_daempfer`, `achse_maxforce` as Omsi.exe's strut; sin(x)/x damping per OMSI frame |
+| Steering geometry | - | - | every axle aimed at the turning centre on `[rot_pnt_long]`, `[inv_min_turnradius]` the full lock |
+| Articulated rear sections | - | - | kinematic, following the joint; drive, brakes, weight and mass handed to the body along its axis (`CoupledPart`) |
+| ABS, ASR | - | - | the vehicle's own scripts (read `Wheel_RotationSpeed_*`, write brake/throttle) |
+
+Switching the setting while driving changes the body of the player's bus at once (no jolt: a test
+holds speed and yaw rate across the switch). A `.bus` file read again keeps the model, the
+weather's grip and the tag-axle override.
+
+## Where the numbers come from
+
+There is no public specification of Omsi.exe's physics. Each value is marked with what it rests
+on: **D** documented by the original's own files or community documentation, **B** read from
+the original program by openOMSI contributors (the code comments give the addresses), **E** an
+openOMSI estimate or fallback, **U** unknown.
+
+### `.bus` keywords
+
+| Keyword | Meaning and unit as used | Source | Default here when missing |
+|---|---|---|---|
+| `[mass]` | vehicle mass, t (values over 100 read as kg) | D (forum "Physikalische Fahrzeugdaten": "Masse in t") | none; at least 500 kg (E) |
+| `[momentofintertia]` | inertia, t m², three values: pitch, yaw, roll in Omsi.exe's y-up frame | D (unit), B (order, 0x7e4ef3 / 0x7e5110) | values under 5000 scaled x1000 (E); at least 100 kg m² (E) |
+| `[schwerpunkt]` | height of the centre of gravity over the ground, m | D | 1.0 m (E) |
+| `[rollwiderstand]` | rolling resistance, a constant force, N | D ("als Kraft in N") | 0 - Omsi.exe leaves it at 0 (B, 0x7cb3f4; was 0.008 m g before #4207) |
+| `[rot_pnt_long]` | longitudinal coordinate of the point the bus turns about, m | D | - |
+| `[inv_min_turnradius]` | 1 / minimum turning radius, tan(max steer) / s, 1/m | D ("inv_turnradius = tan(alpha)/s") | from a 10-60 deg lock (E) |
+| `achse_long` | axle position along the bus, m | D | - |
+| `achse_minwidth`, `achse_maxwidth` | width of the tyres' contact band (inner / outer), m; the spring is measured mid-band, it turns the body from maxwidth / 2 | D (maxwidth "ungefähr die Busbreite"), B (0x7e47b3, 0x7e4bad) | maxwidth / 2 x 0.85 (E) |
+| `achse_raddurchmesser` | wheel diameter, m | D | at least 0.3 m (E) |
+| `achse_feder` | spring rate per side, kN/m | D ("PRO SEITE in kN/m") | 150 kN/m (E) |
+| `achse_maxforce` | the strut's maximum load, kN | D ("Höchstbelastung in kN") | 200 kN (E) |
+| `achse_daempfer` | damper rate, kN s/m | D | 12 kN s/m (E) |
+| `achse_antrieb` | driven axle (0/1) | D | 0 |
+| `achse_inertia_inv` | inverse rotational inertia of the wheel | B (LoadFromFile default) | 0.002 (B) |
+
+### Script variables
+
+| Variable | As used | Source |
+|---|---|---|
+| `M_Wheel` | drive torque at the driven wheels, N m, shared by every driven wheel of the train | B |
+| `Axle_Brakeforce_<a>_<L/R>` | brake force per wheel, N; the stock `bremse.osc` adds the air drag here | B, D (scripts) |
+| `Wheel_RotationSpeed_<a>_<L/R>` | wheel turning, read by the ABS/ASR scripts | D (NL202 ABS/ASR thread) |
+| `StreetCond` | 0 dry .. 1 wet .. 2 snow; above 1 under snow, the water on it | D (sound configurations fade over 0..1 and 1..2), E (the meaning of the fraction) |
+| `Axle_SurfaceID_<a>_<L/R>` | `[surface]` id of what the tyre rolls on; changes grip only in the realistic model | B |
+| `Axle_Springfactor_<a>_<L/R>` | spring rate factor (air suspension pressure) | B |
+
+### Physics constants
+
+| Constant | Value | Source |
+|---|---|---|
+| Grip, dry asphalt | 0.85 | E (truck tyre textbook value) |
+| Grip, wet | 0.60 | E |
+| Grip, snow | 0.30 at StreetCond 2, from 0.60 at 1 | E |
+| Grip, black ice (a wet film below 0 degC) | 0.12, fully below -2.5 degC | E; that OMSI 2 loses grip on a frozen road is D (the NL202 community tests ASR in "Ueberfrierende Naesse") |
+| Holding / sliding switch, 8x reach, 0.1 m/s return | as in `hold_across` | B (0x7e4012, 0x7e4dee, 0x7e3c3b, 0x7e4b13) |
+| Pitch and roll damping, sin(x)/x per 1/30 s frame | x = 1.5 sqrt(springs / mass) frame | B (0x7e4f55) |
+| Cornering stiffness 14 x load / rad, relaxation 0.9 radii | realistic model only | E |
+| Surface grip, rolling and roughness factors | realistic model only | E (`realism.rs`) |
+
+OMSI 2's friction values themselves are **U**: neither the original's files nor its community
+documentation give them, and the wiki pages on system variables and surface structures could not
+be read while this was written (HTTP 503).
+
+## History of the OMSI 2 model in openOMSI
+
+| Revision | What the OMSI 2 model was |
+|---|---|
+| first public release, 0.1.7 (cd5232a) | follow-the-wheels lateral rule, `road_grip` with today's estimated values (and its snow bug, below), default rolling resistance 0.008 m g |
+| dd22eeb (30 Sep), so in 0.2.30 | Omsi.exe's strut; a wheel in the air drops the holding state |
+| parent of 68b1968 | as 0.2.30 plus the road model's surfaces (b56d1a8) |
+| 68b1968 (21 Oct) | slip-angle tyres made the default; OMSI's rule behind `OMSI_CLASSIC_TYRES=1` |
+| f6b315b (22 Oct) | OMSI's rule the default again; the slip-angle tyres behind the opt-in setting |
+| 0.3.52, 0.3.54 | as f6b315b (articulated driven-wheel slip from 8ef1705 later) |
+| upstream main (Dec) | no air drag of the body's own and no default rolling resistance (#4207), wheel torques in the pitch for OMSI 2's model only (#4639), no settling of a braked standing bus (#4683), roads that stay wet below 0 degC (#4677) |
+| PR #436 (this branch) | the fixes below |
+
+An older revision is not a reference in itself: each step above was made to match a reading of the
+original, and the comparison that settles it is against OMSI 2.2.032 driving the same bus.
+
+## Defects found and fixed here
+
+Measured on the test bus of `rigid::tests` (12 t, two axles, SD202-like data), 60 fps unless said.
+
+1. **A snow-covered road was black ice (both models).** Snow with no water on it reads
+   `StreetCond` 1.0, as a soaked road does, and below -2.5 degC the grip took it for a frozen
+   film: 0.12 on every road of a winter map with `[snowOnRoad]`, a quarter of what the same snow
+   gave with a little water (0.51 at 1.3). The host now carries `snow_on_road`, and snow is snow
+   (0.60 at 1, as just above 1 it always was). Present since the first public release.
+2. **Realistic model: a bus braking into a bend on locked wheels turned round.** A sliding
+   wheel gave nothing across. Peak yaw against the steering's, 40 km/h bend, wheels locking:
+
+   | | dry | wet | snow | ice |
+   |---|---|---|---|---|
+   | before | 1.20 | 5.24 | 10.64 | 14.69 (ends at -48 deg) |
+   | after | 1.02 | 0.93 | 0.55 | 1.49 |
+
+   With pulsed (ABS-like) brakes it went from 4.6-7.0 to at most 1.56, and the result no longer
+   depends on the frame rate (wet: 34 deg turned at 30 fps against 45 at 144 before). Straight-line
+   stopping distances are unchanged. OMSI 2's model was not affected and is not changed: it never
+   passes 1.0 in the same tests.
+3. **A `.bus` file read again dropped the tag-axle override** (and took the default model and a
+   dry road until the next frame).
+
+## Known, not changed here
+
+* **Roads stay wet below 0 degC since #4677**, and a wet film below -2.5 degC is black ice:
+  a session that starts with `[groundwet]` of 0.25 or more in a frost keeps grip 0.12 on every
+  road for good (before #4677 it dried in about 20 minutes whatever the temperature). This
+  follows the weather model, not the tyres; whether OMSI 2 does the same is not known. It is the
+  first thing to compare for "too slippery in winter" reports.
+* **Articulated rear sections are kinematic** in both models. Omsi.exe runs a rear section as a
+  body on its own springs; its lateral behaviour (#4103: rear swing of three-axle buses) is not
+  reproduced by either model.
+* **The holding state at 30 fps** toggles more often than at 60 fps braking on a wet road (13
+  against 1 changes in the test), a 3 deg difference in heading at the end.
+* **ABS/ASR** are each bus's scripts (#3500); the engine only gives them the wheel speeds.
+
+## What still needs checking against OMSI 2.2.032
+
+No original installation was available for this work, so nothing here claims parity. Each item is
+the same bus, map spot, weather and inputs in OMSI 2.2.032 and in openOMSI with the setting off:
+
+* MAN SD200, SD202, NL202 and NG272 (articulated), plus a two-axle, a three-axle and an articulated
+  mod; dry, wet, snow (`[snowOnRoad]`), "Ueberfrierende Naesse".
+* Steady bends at 10, 30, 50 km/h: yaw rate, side slip, turning radius at full lock.
+* Full-throttle start (wheel spin duration, ASR on the NL202), emergency stop (distance, ABS
+  cycling, heading kept), braking in a bend, hill start and parking brake on 6-8 %.
+* Articulated: start, braking and bends - articulation angle, rear swing (#4103).
+* The same runs at 30, 60 and 144 fps, and with every graphics preset (the physics must not
+  change with them).
+* Logged per frame: speed, yaw rate, lateral speed, per-wheel load and turning, `StreetCond`,
+  the grip in force. `cargo run --release -p omsi-sim --example handling -- <file.bus>` gives
+  the openOMSI side of a steering step.
