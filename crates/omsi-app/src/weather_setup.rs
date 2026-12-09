@@ -192,12 +192,15 @@ pub(crate) use omsi_weather::conditions::{CloudType, cloud_type};
 /// cloud layer is drawn by it while the weather names it.
 pub(crate) type SkyClouds = Option<(String, CloudType)>;
 
+pub(crate) mod metar_sun;
+
 /// What a scene's sky is drawn from besides the weather itself, kept by whoever owns the
 /// scene (the window's session, the offscreen run, the showroom's look) and handed to
 /// `weather_lighting`: the cloud type `setup_sky` set its textures up with, and the
 /// physical weather model when the weather is the model's (`load_weather_run`).
 #[derive(Default)]
 pub(crate) struct SkyState {
+    pub(crate) metar_sun: metar_sun::MetarSun,
     pub(crate) clouds: SkyClouds,
     pub(crate) model: Option<crate::weather_model::ModelRun>,
     /// The graphics' kind and whether clouds are wanted (see `startup::SessionSettings`).

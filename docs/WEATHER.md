@@ -213,3 +213,7 @@ folder overrides it.
   points. A spawn point belongs to one group at most. Spawn points in no group are no weather
   anchors.
 - Unknown fields, invalid GPS, empty groups and duplicate assignments are rejected.
+
+### Solar synchronization with METAR
+
+In single player, **World → Weather → Sync sunrise and sunset with METAR** uses the selected ICAO station's latitude and longitude for the sky instead of the map's coordinates. Station metadata is retrieved asynchronously. The map's time zone and daylight-saving rules and the simulated date and time are retained. The option does not change the clock or require continuous METAR weather synchronization. If the station cannot be resolved, the map's solar position is retained. Switching the option off restores the map's location. The option is off by default and is not applied in multiplayer.

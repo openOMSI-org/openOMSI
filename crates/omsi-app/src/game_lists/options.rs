@@ -677,6 +677,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "full_tank" => s.full_tank,
         "time_sync" => s.time_sync,
         "metar_sync" => s.metar_sync,
+        "metar_sun_sync" => s.metar_sun_sync,
         "snow_cover" => app.session.weather.as_ref().is_some_and(|w| w.snow),
         "snow_road" => app.session.weather.as_ref().is_some_and(|w| w.snow_on_road),
         "camcoll" => s.camera_collision,
@@ -1020,6 +1021,10 @@ fn toggle_set_environment_and_graphics(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "metar_sun_sync" => {
+            app.settings.metar_sun_sync = on;
+            Some(("metar_sun_sync", bit))
+        }
         "metar_sync" => {
             app.settings.metar_sync = on;
             app.session.metar_rx = None;

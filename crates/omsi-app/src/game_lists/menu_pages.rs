@@ -665,6 +665,14 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
             "METAR sync",
             "The weather follows the real METAR report",
         ));
+        if app.net.lan.is_none() {
+            weather.extend(switch_row(
+                app,
+                "metar_sun_sync",
+                "Sync sunrise and sunset with METAR",
+                "",
+            ));
+        }
         let src = if app.settings.metar_station.is_empty() {
             format!("{} ({})", app.metar_station(), omsi_ui::tr("automatic"))
         } else {
@@ -853,7 +861,11 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
             weather.retain(|r| {
                 matches!(
                     r.1.as_str(),
-                    "metar_sync" | "metar_src" | "metar_icao_edit" | "metar_refresh"
+                    "metar_sync"
+                        | "metar_sun_sync"
+                        | "metar_src"
+                        | "metar_icao_edit"
+                        | "metar_refresh"
                 )
             });
             climate.clear();

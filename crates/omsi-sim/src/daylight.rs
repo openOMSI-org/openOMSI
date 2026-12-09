@@ -154,10 +154,34 @@ impl SunPlace {
 }
 
 static PLACE: std::sync::RwLock<Option<std::sync::Arc<SunPlace>>> = std::sync::RwLock::new(None);
+static SOLAR_PLACE: std::sync::RwLock<Option<std::sync::Arc<SunPlace>>> =
+    std::sync::RwLock::new(None);
+
+/// Override only the sky's location, keeping the map's civil clock and DST periods.
+pub fn set_solar_location(coordinates: Option<(f64, f64)>) {
+    let solar = coordinates
+        .filter(|(lat, lon)| lat.abs() <= 90.0 && lon.abs() <= 180.0)
+        .map(|(lat, lon)| {
+            let mut p = (*place()).clone();
+            p.lat_deg = lat;
+            p.lon_deg = lon;
+            std::sync::Arc::new(p)
+        });
+    *SOLAR_PLACE.write().unwrap_or_else(|e| e.into_inner()) = solar;
+}
+
+fn solar_place() -> std::sync::Arc<SunPlace> {
+    SOLAR_PLACE
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .clone()
+        .unwrap_or_else(place)
+}
 
 /// The loaded map's place (see [`SunPlace`]); every sun position is computed for it.
 pub fn set_place(p: SunPlace) {
     *PLACE.write().unwrap_or_else(|e| e.into_inner()) = Some(std::sync::Arc::new(p));
+    set_solar_location(None);
 }
 
 pub fn place() -> std::sync::Arc<SunPlace> {
@@ -244,7 +268,8 @@ fn stops(colors: &[[f32; 3]; 5], twilight: (f32, f32), alt: f32) -> Vec3 {
 
 impl Daylight {
     pub fn compute(clock: &SimClock, envir: Option<&Envir>) -> Daylight {
-        let (alt, az) = sun_position(clock, &place());
+        let here = solar_place();
+        let (alt, az) = sun_position(clock, &here);
         let (sa, ca) = (alt.to_radians().sin() as f32, alt.to_radians().cos() as f32);
         let (saz, caz) = (az.to_radians().sin() as f32, az.to_radians().cos() as f32);
         let sun_dir = Vec3::new(ca * saz, ca * caz, sa).normalize_or_zero();
@@ -306,7 +331,6 @@ impl Daylight {
         let sun = omsi_sun_share(alt);
         let daylight_sum = weather.daylight_sum(a, b, c, weather.cloud_share().unwrap_or(sun));
         let sky_light = weather.daylight_sum(a, b, c, sun);
-        let here = place();
         let (m_alt, m_az, moon_illum) = moon_position(clock, &here);
         let (ma, mz) = (m_alt.to_radians(), m_az.to_radians());
         let moon_dir = Vec3::new(

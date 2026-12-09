@@ -378,6 +378,9 @@ impl App {
     /// The METAR sync: with it on, the report is downloaded in the background (at once, then
     /// every ten minutes) and the weather goes over to it; `dt` is real seconds.
     pub(crate) fn tick_metar(&mut self, dt: f32) {
+        let solar_station =
+            (self.settings.metar_sun_sync && self.net.lan.is_none()).then(|| self.metar_station());
+        self.session.sky.metar_sun.update(solar_station);
         if crate::weather_tomorrow::selected(self.args.weather.as_deref()) {
             return;
         }
