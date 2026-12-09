@@ -99,10 +99,9 @@ mod tests {
         o.rain_mm_h = 20.0;
         let heavy = o.weather(0.0);
         assert!(light.precip[1] > 0.0 && light.precip[1] < heavy.precip[1]);
-        let air = crate::conditions::DryingAir::of(&heavy, 30.0);
-        let wet = road_wetness(heavy.precip[1] / 255.0, 60.0, 0.0, &air, 0.0);
+        let wet = road_wetness(heavy.precip[1] / 255.0, 60.0, 0.0);
         assert!(wet > 0.0 && wet < 0.5);
-        assert!(road_wetness(0.0, 60.0, wet, &air, 0.0) < wet);
+        assert!(road_wetness(0.0, 60.0, wet) < wet);
         o.rain_mm_h = 0.0;
         assert_eq!(o.weather(wet).ground_wet[0], wet * 255.0);
     }

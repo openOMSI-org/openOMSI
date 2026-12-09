@@ -80,6 +80,10 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **A wet road in a frost dries again**: since #4677 a road below 0 °C never dried and melting
+  snow wetted it, so a frosty session that began wet kept black ice on every road for good. A
+  soaked road dries in twenty minutes of game time again, whatever the weather, as before #4677
+  (still on the game's clock: not while paused).
 - **Winter roads under snow are snow, not black ice**: snow with no water on it was taken for a
   frozen wet film below -2.5 °C, so every road of a snowy winter map held like black ice (grip
   0.12) - with Realistic road physics off as well as on. It now holds as snow does

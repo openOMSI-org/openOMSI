@@ -70,8 +70,6 @@ pub struct Rain {
     /// [`snow_cover`]; `None` before the first weather).
     temp: f32,
     cover: Option<f32>,
-    /// The cover thawed in the ticks since [`Rain::take_melted`] last took it.
-    melted: f32,
 }
 
 /// The boxes a vehicle keeps the weather out of: its own `[boundingbox]` and each coupled
@@ -101,7 +99,6 @@ impl Rain {
             eye: Vec3::ZERO,
             temp: 10.0,
             cover: None,
-            melted: 0.0,
         }
     }
 
@@ -125,12 +122,6 @@ impl Rain {
         self.cover.unwrap_or(0.0)
     }
 
-    /// The snow cover (0..1) that thawed since the last call, as [`Rain::tick`] advanced it:
-    /// its water goes on the road (`omsi_weather::conditions::road_wetness`).
-    pub fn take_melted(&mut self) -> f32 {
-        std::mem::take(&mut self.melted)
-    }
-
     /// Hand the renderer this frame's rain (`Scene::rainfall`; snow is drawn by the renderer
     /// from the weather: render snow.wgsl, `Lighting::snowfall`). `carried`: the velocity of
     /// the vehicle the camera rides with (m/s; zero for a free camera or on foot). The
@@ -142,9 +133,7 @@ impl Rain {
             self.eye += (carried - self.eye) * (dt / 0.1).min(1.0);
         }
         let start = self.cover.unwrap_or(0.0);
-        let cover = snow_cover(self.kind, self.rate, self.temp, dt, start);
-        self.melted += (start - cover).max(0.0);
-        self.cover = Some(cover);
+        self.cover = Some(snow_cover(self.kind, self.rate, self.temp, dt, start));
         let raining = self.kind == 1 && self.rate > 0.0;
         scene.rainfall = Rainfall {
             rate: if raining { self.rate } else { 0.0 },
@@ -346,24 +335,6 @@ mod tests {
         rain.set(0, 1.0, 2);
         rain.tick(0.05, Vec3::ZERO, Vec3::ZERO, &mut scene);
         assert_eq!(scene.rainfall.rate, 0.0);
-        // the thaw the road gets is the cover the ticks took away, once: snow falling adds
-        // none, and what is taken is gone
-        rain.set(2, 1.0, 2);
-        rain.set_temperature(-3.0);
-        rain.tick(1200.0, Vec3::ZERO, Vec3::ZERO, &mut scene);
-        assert_eq!(rain.take_melted(), 0.0);
-        let before = rain.snow_cover();
-        rain.set(0, 0.0, 2);
-        rain.set_temperature(5.0);
-        for _ in 0..10 {
-            rain.tick(30.0, Vec3::ZERO, Vec3::ZERO, &mut scene);
-        }
-        let melted = rain.take_melted();
-        assert!(
-            melted > 0.0 && (melted - (before - rain.snow_cover())).abs() < 1e-5,
-            "{melted}"
-        );
-        assert_eq!(rain.take_melted(), 0.0);
     }
 
     /// A drizzle falls slower and in smaller drops than a downpour (#1412), as measured.

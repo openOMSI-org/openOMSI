@@ -84,16 +84,18 @@ in every graphics mode. Enhanced also takes its cloud amounts and its air.
 
 ## Wet roads
 
-Rain soaks the roads in a few minutes. When it stops, they dry the way real roads do: faster in
-warm, dry air, in sunshine and in wind, slower under cloud, at night and in damp air. A middling
-day (15 °C, 60 % humidity, a light wind, some sun) dries a soaked road in about twenty minutes; a
-summer noon in under ten; a damp, cloudy night takes hours. At 0 °C and below the water stays and
-freezes (black ice). Melting snow leaves the road wet. Drying follows the game's clock: it stops
+Rain soaks the roads in a few minutes. When it stops, a soaked road dries in twenty minutes of
+game time, whatever the temperature, the sun or the wind. A wet road below 0 °C is slippery as
+black ice while the water lasts, and dries as any other. Drying follows the game's clock: it stops
 while paused and speeds up with the time speed. The puddles, the tyres' spray, the road dirt on
 the vehicles, the grip and the tyre sounds all follow how wet the road is.
 
-With `OMSI_DEBUG_RAIN=1` the log shows the road's wetness every ten seconds of game time, and how
-long the weather of the moment takes to dry it.
+(Between #4677 and PR #436 the drying followed the air, the sun and the wind, a road below 0 °C
+never dried, and melting snow wetted the road: a session that began with a wet road in a frost
+kept black ice on every road for good. None of it came from OMSI 2, so the fixed twenty minutes
+are back; see docs/PHYSICS_MODES.md.)
+
+With `OMSI_DEBUG_RAIN=1` the log shows the road's wetness every ten seconds of game time.
 
 ## Season
 

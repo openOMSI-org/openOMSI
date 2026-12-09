@@ -1232,8 +1232,6 @@ impl Offscreen<'_> {
             ref weather,
             ref humans_off,
             ref settings,
-            ref run_clock,
-            ref envir,
             ..
         } = *self;
         if let Some(p) = player.as_ref() {
@@ -1293,16 +1291,7 @@ impl Offscreen<'_> {
                 world.settings.rain_quality(),
             );
         }
-        // (the air and the sun dry the road as in the window; no snow cover kept here to melt)
-        let sun = omsi_sim::Daylight::compute(run_clock, envir.as_ref()).altitude_deg;
-        let air = crate::weather_setup::DryingAir::of(weather, sun);
-        *wetness = crate::weather_setup::road_wetness(
-            precip_of(weather).1,
-            dt as f64,
-            *wetness,
-            &air,
-            0.0,
-        );
+        *wetness = crate::weather_setup::road_wetness(precip_of(weather).1, dt as f64, *wetness);
         let (v, eye) = (
             omsi_scene::road_snow::vehicles(
                 player.as_ref().map(|p| &p.vehicle),

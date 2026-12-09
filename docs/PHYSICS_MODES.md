@@ -140,6 +140,15 @@ Measured on the test bus of `rigid::tests` (12 t, two axles, SD202-like data), 6
    passes 1.0 in the same tests.
 3. **A `.bus` file read again dropped the tag-axle override** (and took the default model and a
    dry road until the next frame).
+4. **Roads in a frost stayed black ice for good (#4677, both models).** #4677 made a wet road
+   below 0 degC never dry (and melting snow wet it), so a session that began with `[groundwet]`
+   of 0.25 or more in a frost kept grip 0.12 on every road for ever; before it, a road dried in
+   twenty minutes whatever the temperature. That evaporation model was openOMSI's own, cited no
+   OMSI 2 behaviour (the only community record found: roads get wetter the longer it rains, and
+   the weather menu's "Oberflächen trocknen" dries them; Marcels OMSI-Forum thread 27731, 2014),
+   and the drying is shared by both models, so the fixed twenty minutes are back. Kept from
+   #4677: the drying runs on the game's clock (none while paused, faster with the time sped up).
+   A wet road below 0 degC is still black ice while the water lasts.
 
 ## Frame rate in OMSI 2's model
 
@@ -161,17 +170,6 @@ is not seen at 30 fps; the body's motion is the same.
 
 ## Known, not changed here
 
-* **Roads stay wet below 0 degC since #4677**, and a wet film below -2.5 degC is black ice:
-  a session that starts with `[groundwet]` of 0.25 or more in a frost keeps grip 0.12 on every
-  road for good (before #4677 it dried in about 20 minutes whatever the temperature). This
-  follows the weather model, not the tyres. #4677 is an evaporation model of openOMSI's own
-  (tuned to keep the old 20 minutes on a middling day) and cites no OMSI 2 behaviour; what the
-  OMSI 2 community records is only that roads get wetter the longer it rains and that the
-  weather menu's "Oberflächen trocknen" dries them at once, wet again soon while it rains
-  (Marcels OMSI-Forum, thread 27731, 2014, user reports). Nothing found says whether OMSI 2
-  dries or freezes a road by temperature, so it is not changed here; the drying belongs to the
-  weather (wet-road picture, spray, sound) and must not follow the physics setting. It is the
-  first thing to compare for "too slippery in winter" reports.
 * **`StreetCond` for the scripts is unchanged**: `snow_on_road` only tells the grip snow from a
   soaked road at `StreetCond` 1; the value the vehicle scripts and sounds read is the same.
 * **Articulated rear sections are kinematic** in both models, and this is **not resolved**.
@@ -203,7 +201,10 @@ the same bus, map spot, weather and inputs in OMSI 2.2.032 and in openOMSI with 
 * The same runs at 30, 60 and 144 fps, and with every graphics preset (the physics must not
   change with them).
 * A frosty session with `[groundwet]` 0.25 or more, and one with freezing rain: how long OMSI 2
-  keeps the road slippery, and whether it dries below 0 degC at all (#4677).
+  keeps the road slippery (here: twenty minutes of game time once nothing falls).
+* Coasting from 50 km/h on the flat and 0-50 km/h, in OMSI 2.2.032, openOMSI 0.3.58 and this
+  branch, with the bus's own scripts: whether the bus's brake script adds the air drag
+  (#4207 leaves it to `bremse.osc`) and whether its `.bus` has `[rollwiderstand]`.
 * A snow map with `[snowOnRoad]` below -3 degC: the bus must hold as on snow, not as on ice.
 * Logged per frame: speed, yaw rate, lateral speed, per-wheel load and turning, `StreetCond`,
   the grip in force. `cargo run --release -p omsi-sim --example handling -- <file.bus>` gives

@@ -25,11 +25,7 @@ pub(super) fn lighting(
             dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
         };
         let rate = precip_of(w).1;
-        // the snow cover that thawed since the last frame leaves its water on the road: the
-        // cover `Rain::tick` advanced, so the road's water matches the snow that is drawn
-        let melt = cx.weather.rain.take_melted();
-        let air = DryingAir::of(w, daylight.altitude_deg);
-        *cx.weather.wetness = road_wetness(rate, secs as f64, *cx.weather.wetness, &air, melt);
+        *cx.weather.wetness = road_wetness(rate, secs as f64, *cx.weather.wetness);
         // (once every ten seconds of the game's time)
         static LOGGED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
         let tens = (cx.clock.clock.time / 10.0).floor() as i64;
@@ -37,13 +33,10 @@ pub(super) fn lighting(
             && LOGGED.swap(tens, std::sync::atomic::Ordering::Relaxed) != tens
         {
             log::info!(
-                "road wetness {:.3} (rain {rate:.2}, melt {melt:.4}; dries in {:.0} s: {:.1} °C, {:.1} g/m³, wind {:.1} m/s, sun {:.2})",
+                "road wetness {:.3} (rain {rate:.2}, {:.1} °C; a soaked road dries in {:.0} s)",
                 *cx.weather.wetness,
-                1.0 / air.drying_rate().max(1e-9),
-                air.temp,
-                air.abs_hum,
-                air.wind,
-                air.sun
+                w.temp.0,
+                crate::weather_setup::DRYING_SECS
             );
         }
     }
