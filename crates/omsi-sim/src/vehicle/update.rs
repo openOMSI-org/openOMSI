@@ -134,7 +134,11 @@ impl VehicleInstance {
         // lamp only where nothing is coupled, the tail lamps at the last car)
         self.set_coupling_evs();
         // and for the tyres' grip
-        let mu = road_grip(self.host.street_cond, self.host.temperature);
+        let mu = road_grip_for(
+            self.host.street_cond,
+            self.host.temperature,
+            self.host.snow_on_road,
+        );
         if let Some(rb) = self.rigid.as_mut() {
             rb.friction = mu;
         }
