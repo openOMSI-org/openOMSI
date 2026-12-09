@@ -7,6 +7,10 @@
 //! `ailists_#user.cfg` (see `omsi_map::ailists::USER_LISTS_FILE`) and a line's rule as a
 //! `car_use` record (`[onlytypes]`, or `[types_prefered]` with its probability). Resetting is
 //! deleting them.
+//!
+//! The groups may also be changed for one scenario of the map's `Chrono` folder alone (#3523):
+//! then they are kept in that scenario's folder (of the content folder), and hold only on the
+//! dates it runs.
 
 use super::*;
 use omsi_map::ailists::{
@@ -199,6 +203,66 @@ impl Place {
     fn rules_dir(&self) -> PathBuf {
         self.content.join(&self.rel).join("car_use")
     }
+    fn chrono_root(&self) -> PathBuf {
+        omsi_cfg::resolve_path(&self.map_dir, "Chrono")
+    }
+    /// The player's file of the scenario `layer` (its folder below `Chrono`, `/` between).
+    fn chrono_file(&self, layer: &str) -> Result<PathBuf> {
+        let rel = Path::new(layer);
+        if !rel
+            .components()
+            .all(|c| matches!(c, std::path::Component::Normal(_)))
+        {
+            return Err(anyhow!("{layer} is not a scenario"));
+        }
+        let root = self.chrono_root();
+        let name = root.file_name().unwrap_or(std::ffi::OsStr::new("Chrono"));
+        Ok(self
+            .content
+            .join(&self.rel)
+            .join(name)
+            .join(rel)
+            .join(USER_LISTS_FILE))
+    }
+    /// The active scenarios by their folder below `Chrono`, as the page names them.
+    fn chrono_names(&self, chrono: &[PathBuf]) -> Vec<(String, PathBuf)> {
+        let root = self.chrono_root();
+        chrono
+            .iter()
+            .filter_map(|d| {
+                let rel = d.strip_prefix(&root).ok()?;
+                Some((rel.to_string_lossy().replace('\\', "/"), d.clone()))
+            })
+            .collect()
+    }
+    /// The lists below the layer edited (`layer` empty: the map on every date, else one of
+    /// the scenarios active on the date), the layer's own groups and the file they are in.
+    fn layered(
+        &self,
+        chrono: &[PathBuf],
+        layer: &str,
+        mut below: AiLists,
+    ) -> Result<(AiLists, AiLists, PathBuf)> {
+        let layer = layer.trim();
+        if layer.is_empty() {
+            return Ok((below, AiLists::user_edits(&self.map_dir), self.lists_file()));
+        }
+        let names = self.chrono_names(chrono);
+        let (_, dir) = names
+            .iter()
+            .find(|(n, _)| n.as_str() == layer)
+            .with_context(|| {
+                i18n::trf(
+                    "The scenario {name} does not run on this date",
+                    &[("name", &layer)],
+                )
+            })?;
+        below.update(AiLists::user_edits(&self.map_dir));
+        for d in chrono.iter().take_while(|d| *d != dir) {
+            below.update(AiLists::user_edits(d));
+        }
+        Ok((below, AiLists::user_edits(dir), self.chrono_file(layer)?))
+    }
 }
 
 fn files_of(dir: &Path, prefix: &str) -> Vec<PathBuf> {
@@ -333,8 +397,9 @@ fn rule_of(c: &CarUse) -> Option<RuleJson> {
     })
 }
 
-/// Everything the page shows of one map on `date`.
-pub fn view(map: &str, date: &str) -> Result<Value> {
+/// Everything the page shows of one map on `date`, with the groups as `layer` has them (the
+/// map, or one of the scenarios that run on `date`).
+pub fn view(map: &str, date: &str, layer: &str) -> Result<Value> {
     let p = place(map)?;
     let date = if date.trim().is_empty() {
         DEFAULT_DATE
@@ -345,7 +410,7 @@ pub fn view(map: &str, date: &str) -> Result<Value> {
         .with_context(|| i18n::trf("'{date}' is not a date (YYYY-MM-DD)", &[("date", &date)]))?;
     let chrono = omsi_map::active_chrono_dirs(&p.map_dir, code);
     let base = omsi_map::ailists::ailists_with_chrono_base(&p.map_dir, &chrono);
-    let user = AiLists::user_edits(&p.map_dir);
+    let (base, user, _) = p.layered(&chrono, layer, base)?;
     let mut effective = base.clone();
     effective.update(user.clone());
     // the groups the random traffic is made of: those `unsched_vehgroups.txt` names, else
@@ -414,14 +479,24 @@ pub fn view(map: &str, date: &str) -> Result<Value> {
         "defaults": defaults,
         "default_group": effective.default_group,
         "lines": lines,
-        "edited": !user.groups.is_empty() || !ours.is_empty(),
+        "layer": layer.trim(),
+        "chrono": p.chrono_names(&chrono).into_iter().map(|(n, _)| n).collect::<Vec<_>>(),
+        "edited": !user.groups.is_empty() || (layer.trim().is_empty() && !ours.is_empty()),
     }))
 }
 
 /// Keep the player's version of the AI lists of `map`: of the groups given, the ones that
 /// differ from what the map gives on `date` are written; the lines' rules replace the old
-/// ones. Nothing differing and no rule: the player's files are gone, the map as it was.
-pub fn save(map: &str, date: &str, groups: &[GroupJson], rules: &[RuleJson]) -> Result<Value> {
+/// ones. Nothing differing and no rule: the player's files are gone, the map as it was. With
+/// a scenario as `layer`, the groups are kept for it alone (compared with what the map and
+/// the player's other changes give).
+pub fn save(
+    map: &str,
+    date: &str,
+    layer: &str,
+    groups: &[GroupJson],
+    rules: &[RuleJson],
+) -> Result<Value> {
     let p = place(map)?;
     let date = if date.trim().is_empty() {
         DEFAULT_DATE
@@ -430,10 +505,9 @@ pub fn save(map: &str, date: &str, groups: &[GroupJson], rules: &[RuleJson]) -> 
     };
     let code = omsi_map::date_code(date)
         .with_context(|| i18n::trf("'{date}' is not a date (YYYY-MM-DD)", &[("date", &date)]))?;
-    let base = omsi_map::ailists::ailists_with_chrono_base(
-        &p.map_dir,
-        &omsi_map::active_chrono_dirs(&p.map_dir, code),
-    );
+    let chrono = omsi_map::active_chrono_dirs(&p.map_dir, code);
+    let base = omsi_map::ailists::ailists_with_chrono_base(&p.map_dir, &chrono);
+    let (base, _, lists_file) = p.layered(&chrono, layer, base)?;
     let mut text = String::new();
     let mut changed = 0;
     for g in groups {
@@ -465,7 +539,7 @@ pub fn save(map: &str, date: &str, groups: &[GroupJson], rules: &[RuleJson]) -> 
     let mut made = 0;
     let written = (|| -> Result<()> {
         if !text.is_empty() {
-            stage(p.lists_file(), text)?;
+            stage(lists_file.clone(), text)?;
         }
         for r in rules.iter().filter(|r| {
             !r.line.trim().is_empty()
@@ -505,8 +579,8 @@ pub fn save(map: &str, date: &str, groups: &[GroupJson], rules: &[RuleJson]) -> 
         return Err(e);
     }
     // in place: the old files go, the new ones come
-    if !staged.iter().any(|(_, to)| *to == p.lists_file()) {
-        let _ = std::fs::remove_file(p.lists_file());
+    if !staged.iter().any(|(_, to)| *to == lists_file) {
+        let _ = std::fs::remove_file(&lists_file);
     }
     for old in files_of(&p.rules_dir(), RULE_PREFIX) {
         let _ = std::fs::remove_file(old);
@@ -518,9 +592,15 @@ pub fn save(map: &str, date: &str, groups: &[GroupJson], rules: &[RuleJson]) -> 
     Ok(json!({ "groups": changed, "rules": made }))
 }
 
-/// Back to what the map gives: the player's lists and rules of `map` deleted.
-pub fn reset(map: &str) -> Result<()> {
+/// Back to what the map gives: the player's lists and rules of `map` deleted; with a scenario
+/// as `layer`, only the player's lists of that scenario.
+pub fn reset(map: &str, layer: &str) -> Result<()> {
     let p = place(map)?;
+    if !layer.trim().is_empty() {
+        let _ = std::fs::remove_file(p.chrono_file(layer.trim())?);
+        omsi_cfg::content_changed();
+        return Ok(());
+    }
     let _ = std::fs::remove_file(p.lists_file());
     for f in files_of(&p.rules_dir(), RULE_PREFIX) {
         let _ = std::fs::remove_file(f);

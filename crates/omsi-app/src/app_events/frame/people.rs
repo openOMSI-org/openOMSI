@@ -236,7 +236,7 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
         steps::humans_by_hour(
             h,
             w,
-            cx.clock.clock.time,
+            &*cx.clock.clock,
             cx.common.settings.pax_density,
             cx.duty.duty.as_ref(),
         );

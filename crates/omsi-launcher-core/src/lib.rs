@@ -5749,10 +5749,11 @@ pub fn cli(cmd: &str, arg: &str) -> Result<Value> {
         "weather" => serde_json::to_value(list_weather()?)?,
         "lines" => serde_json::to_value(list_lines(&s("map"), &s("date"))?)?,
         "ai_vehicles" => serde_json::to_value(ai_lists::vehicles(false)?)?,
-        "ai_lists" => ai_lists::view(&s("map"), &s("date"))?,
+        "ai_lists" => ai_lists::view(&s("map"), &s("date"), &s("layer"))?,
         "ai_lists_save" => ai_lists::save(
             &s("map"),
             &s("date"),
+            &s("layer"),
             &serde_json::from_value::<Vec<ai_lists::GroupJson>>(
                 a.get("groups").cloned().unwrap_or_default(),
             )?,
@@ -5761,7 +5762,7 @@ pub fn cli(cmd: &str, arg: &str) -> Result<Value> {
             )?,
         )?,
         "ai_lists_reset" => {
-            ai_lists::reset(&s("map"))?;
+            ai_lists::reset(&s("map"), &s("layer"))?;
             json!({})
         }
         "ibis" => serde_json::to_value(ibis_info(
