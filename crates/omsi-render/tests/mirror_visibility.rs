@@ -202,3 +202,183 @@ fn warp_mirrors_require_fresh_complete_geometry_proofs() {
     assert!(r.device_lost().is_none(), "device loss");
     println!("query/skip counts: {:?}", r.mirror_visibility_counts());
 }
+
+/// Frames until one submits a geometry query (a readback is then in flight), or `None`.
+fn frame_with_query_in_flight(
+    r: &mut Renderer,
+    s: &mut Scene,
+    ids: &[TextureId],
+    camera: &Camera,
+) -> Option<Vec<TextureId>> {
+    for _ in 0..24 {
+        let before = r.mirror_visibility_counts().0;
+        let (hidden, _) = frame(r, s, ids, camera, true);
+        if r.mirror_visibility_counts().0 > before {
+            return Some(hidden);
+        }
+    }
+    None
+}
+
+/// Frames until a hidden proof for `tex` comes back.
+fn proven_hidden(r: &mut Renderer, s: &mut Scene, tex: TextureId, camera: &Camera) -> bool {
+    (0..24).any(|_| frame(r, s, &[tex], camera, true).0.contains(&tex))
+}
+
+/// A result in flight while the material, a texture, the geometry or the camera changes
+/// must not be accepted for the changed scene. Any adapter of the chosen backend: lavapipe
+/// on Linux, a real GPU with `OMSI_TEST_BACKEND` (vulkan, dx12 or metal; default vulkan).
+#[test]
+#[ignore = "requires a native GPU adapter (lavapipe is enough): cargo test --test mirror_visibility -- --ignored"]
+fn mirror_proofs_in_flight_reject_scene_and_camera_changes() {
+    let backend = match std::env::var("OMSI_TEST_BACKEND").as_deref() {
+        Ok("dx12") => wgpu::Backends::DX12,
+        Ok("metal") => wgpu::Backends::METAL,
+        _ => wgpu::Backends::VULKAN,
+    };
+    let mut desc = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
+    desc.backends = backend;
+    let instance = wgpu::Instance::new(desc);
+    let adapter =
+        pollster::block_on(instance.request_adapter(&Default::default())).expect("native adapter");
+    println!("actual adapter: {:?}", adapter.get_info());
+    let mut r = pollster::block_on(Renderer::new_on(
+        adapter,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa: 1,
+            shadow_size: 256,
+            no_enhanced: true,
+            ssao: false,
+            reflections: false,
+            volumetric_fog: false,
+            ..Default::default()
+        },
+    ))
+    .expect("native renderer");
+    let validation = r.device.push_error_scope(wgpu::ErrorFilter::Validation);
+    let internal = r.device.push_error_scope(wgpu::ErrorFilter::Internal);
+    let mut s = r.new_scene();
+    let tex = r.add_render_texture(&mut s, 32, 32);
+    assert!(r.clear_texture(&s, tex, wgpu::Color::RED));
+    let paint = |v: u8| omsi_texture::Image {
+        width: 4,
+        height: 4,
+        rgba: [v, 128, 64, 255].repeat(16),
+        has_alpha: false,
+    };
+    let wall_tex = r.add_texture(&mut s, &paint(40), false);
+    // a texture no material uses (a display not on any surface)
+    let loose_tex = r.add_texture(&mut s, &paint(90), false);
+    let mirror = r.add_material(&mut s, Some(tex), AlphaMode::Opaque, [1.0; 4], true);
+    let wall_mat = r.add_material(&mut s, Some(wall_tex), AlphaMode::Opaque, [1.0; 4], true);
+    let clear_mat = r.add_material(&mut s, None, AlphaMode::Blend, [1.0, 1.0, 1.0, 0.0], true);
+    let mesh = r.add_mesh(&mut s, &quad(0.0, 6.0, 0.8));
+    r.add_instance(&mut s, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![mirror]);
+    let wall_mesh = r.add_mesh(&mut s, &quad(0.0, 4.0, 1.2));
+    let wall = r.add_instance(
+        &mut s,
+        wall_mesh,
+        DVec3::ZERO,
+        Mat4::IDENTITY,
+        vec![wall_mat],
+    );
+    let camera = Camera {
+        position: DVec3::new(0.0, 0.0, 1.5),
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 70.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    assert!(
+        proven_hidden(&mut r, &mut s, tex, &camera),
+        "fully covered mirror was never culled"
+    );
+
+    // (instance, [occluder material, clear material], [occluder, mirror, unused texture], undo)
+    type Change = fn(&mut Renderer, &mut Scene, usize, [usize; 2], [TextureId; 3], bool);
+    let changes: [(&str, Change); 5] = [
+        ("material swap", |r, s, wall, mats, _, undo| {
+            r.set_material(s, wall, 0, mats[usize::from(!undo)]);
+        }),
+        ("occluder texture update", |r, s, _, _, texs, undo| {
+            let v = if undo { 40 } else { 200 };
+            r.update_texture(
+                s,
+                texs[0],
+                &omsi_texture::Image {
+                    width: 4,
+                    height: 4,
+                    rgba: [v, 128, 64, 255].repeat(16),
+                    has_alpha: false,
+                },
+            );
+        }),
+        ("mirror texture cleared", |r, s, _, _, texs, _| {
+            assert!(r.clear_texture(s, texs[1], wgpu::Color::BLUE));
+        }),
+        ("occluder moved", |r, s, wall, _, _, undo| {
+            let x = if undo { 0.0 } else { 1.0 };
+            r.set_transform(
+                s,
+                wall,
+                DVec3::ZERO,
+                Mat4::from_translation(Vec3::new(x, 0.0, 0.0)),
+            );
+        }),
+        ("unused texture update", |r, s, _, _, texs, _| {
+            r.update_texture(
+                s,
+                texs[2],
+                &omsi_texture::Image {
+                    width: 4,
+                    height: 4,
+                    rgba: [10, 128, 64, 255].repeat(16),
+                    has_alpha: false,
+                },
+            );
+        }),
+    ];
+    for (name, change) in changes {
+        assert!(
+            frame_with_query_in_flight(&mut r, &mut s, &[tex], &camera).is_some(),
+            "{name}: no query was submitted"
+        );
+        let texs = [wall_tex, tex, loose_tex];
+        change(&mut r, &mut s, wall, [wall_mat, clear_mat], texs, false);
+        let (hidden, _) = frame(&mut r, &mut s, &[tex], &camera, true);
+        // (a texture no surface uses may keep the proof; it need not)
+        if name != "unused texture update" {
+            assert!(hidden.is_empty(), "{name}: result in flight was accepted");
+        }
+        change(&mut r, &mut s, wall, [wall_mat, clear_mat], texs, true);
+        assert!(
+            proven_hidden(&mut r, &mut s, tex, &camera),
+            "{name}: no proof after the scene settled"
+        );
+    }
+
+    // the camera: a result in flight for the old view is not used for the new one
+    assert!(frame_with_query_in_flight(&mut r, &mut s, &[tex], &camera).is_some());
+    let moved = Camera {
+        yaw: 0.05,
+        ..camera
+    };
+    assert!(
+        frame(&mut r, &mut s, &[tex], &moved, true).0.is_empty(),
+        "camera moved: result in flight was accepted"
+    );
+    assert!(
+        pollster::block_on(internal.pop()).is_none(),
+        "internal GPU error"
+    );
+    assert!(
+        pollster::block_on(validation.pop()).is_none(),
+        "GPU validation error"
+    );
+    assert!(r.device_lost().is_none(), "device loss");
+    println!("query/skip counts: {:?}", r.mirror_visibility_counts());
+}

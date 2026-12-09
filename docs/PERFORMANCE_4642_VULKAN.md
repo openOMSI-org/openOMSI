@@ -17,6 +17,20 @@ not GPU validation.
 `Cargo.toml` and `Cargo.lock` must name the same wgpu revision. Update the pin only after
 wgpu-openomsi #30 has finished validation and is merged.
 
+### Separate builds
+
+Each change is measured on its own before they are combined. Build all four from the same
+#4642 base, with the same toolchain and release profile:
+
+| Build | How | What it isolates |
+|---|---|---|
+| A | 756a0bea2 | the #4642 head as reviewed (wgpu abe0f87) |
+| B | 756a0bea2 plus only the wgpu pin commit of this branch (`git cherry-pick`) | wgpu-openomsi #30 |
+| C | ffa71be60 (mirror key change, wgpu abe0f87) | the mirror key change |
+| D | this branch's head (both) | the combination |
+
+The pin commit comes last on this branch so that C stays a plain commit of the branch.
+
 ## wgpu-openomsi #30 (Vulkan upload path)
 
 - Staging buffers are pooled by size class (Vulkan and DX12 only) and released after 256
@@ -63,7 +77,15 @@ The #4642 GPU tests (`--ignored`) run one per process on lavapipe for both pins;
      While driving this removes all content hashes. With a still camera (the renderer suite's
      scripted input does not drive) it leaves about one hash every second frame, against
      two or three every frame before.
-   - A/B: the runner's `no-queries` case (`OMSI_NO_MIRROR_OCCLUSION=1`).
+   - A/B: the runner's `no-queries` case (`OMSI_NO_MIRROR_OCCLUSION=1`), and builds A
+     against C.
+   - When it applies: only with mirrors on (`mirror_size` not 0), with the camera in the
+     cab or within 12 m of the bus, a vehicle with reflection cameras that are not fixed
+     and not shown as HUD panels, no VR or triple screens, no temporal upscaling, and the
+     Vulkan, DX12 or Metal backend. With mirrors off nothing is hashed: `active` is false
+     and both functions return before the key. **So this change cannot explain an earlier
+     regression measured with mirrors off, or outside the cab.** Check the mirror settings
+     in the earlier reports (the runner records them) before you attribute anything to it.
 2. **Scene shader specialisation** (`09_vanilla.wgsl`, `enhanced/*`): texture samples and
    lighting moved into material-uniform branches; `CLASSIC_PBR_ENABLED` is replaced in the
    text for fixed Vanilla sessions; `OPAQUE_SCENE` is an override for opaque pipelines.
@@ -80,9 +102,20 @@ The #4642 GPU tests (`--ignored`) run one per process on lavapipe for both pins;
    The section timers are off unless `OMSI_GPU_TIMERS` and `OMSI_GPU_TIMERS_SECTIONS` are
    set. Front-to-back opaque ordering is opt-in. Nothing here is a suspect yet; draw and
    triangle counts are not in profile schema 1.
-5. **Uploads**: texture uploads scan all materials once each to invalidate mirror proofs
-   (`invalidate_texture_visibility`), but only after mirror queries have run once. This is
-   small; it is noted in case display-heavy buses show up in profiles.
+5. **Texture updates and mirror proofs** (`invalidate_texture_visibility`, new in #4642).
+   Once a mirror query has run, every `update_texture`, `update_texture_rect`,
+   `update_texture_mips`, `refresh_texture`, `clear_texture` and `render_to_texture` scans
+   every material (`uses_texture`). `render_to_texture` of a requested mirror first scans
+   them again (`opaque_mirror_texture`). One scan measured in isolation: 5 us at 2 000
+   materials, 30 us at 10 000, 240 us at 30 000 (out of cache). So a bus with a dozen dynamic
+   textures (displays, clocks, ticket machine) and four mirrors updated each frame costs
+   about 0.1 ms at 2 000 materials and 2-4 ms at 30 000. How many textures a real bus
+   updates per frame has not been counted yet.
+   There is also an effectiveness problem. Each such update bumps `visibility_revision`
+   when any material uses the texture. A display that changes every frame therefore makes
+   every result stale. With such a bus the queries may never save a mirror, while still
+   costing their scans. Not changed on this branch; the `no-queries` case measures all of
+   it together.
 
 ## Tests
 
@@ -93,9 +126,31 @@ The #4642 GPU tests (`--ignored`) run one per process on lavapipe for both pins;
 | openOMSI main with #30: build, omsi-render + omsi-ui unit tests | pass, 0 validation errors |
 | #4642 with #30: full build | pass |
 | #4642 GPU tests (`--ignored`) on lavapipe, #30 vs abe0f87 | in progress |
+| wgpu suite on the GL backend (llvmpipe EGL), #30 vs 2c7697d | in progress |
+| Mirror results in flight vs material, texture, geometry and camera changes (`mirror_proofs_in_flight_reject_scene_and_camera_changes`) | written; to run on A and C |
 | Metal type-check (aarch64-apple-darwin) | pass |
 | DX12 type-check (x86_64-pc-windows-msvc) | pass |
 | Physical GPU (R7 240, Vulkan) | not run yet: see the plan below |
+
+### The two remaining sync validation errors (wgpu)
+
+Both come from wgpu's own `water` example, on 2c7697d as well as with #30: one
+`SYNC-HAZARD-WRITE-AFTER-READ` at `vkCmdEndRenderPass` and one `SYNC-HAZARD-WRITE-AFTER-WRITE`
+at `vkQueueSubmit`, both for its depth buffer. The example samples the depth texture in the
+pass that also has it as a read-only depth attachment, and the Vulkan backend still records
+`storeOp = STORE` for it. This is upstream gfx-rs/wgpu#5231. The test already expects it to
+fail, but it matches a message that validation layer 1.3.275 no longer prints. openOMSI has
+one read-only depth attachment (the ground albedo pass), and that pass does not sample the
+depth, so the game does not hit this. The fix would be `storeOp = NONE` for read-only depth
+(`VK_KHR_load_store_op_none`). That is a separate change, not part of #30.
+
+## Shader statistics (RADV, Oland)
+
+Planned: compile main's and #4642's scene modules (Vanilla, Vanilla+, Enhanced; opaque,
+alpha-tested and depth variants) for RADV with `RADV_FORCE_FAMILY=oland` and
+`RADV_DEBUG=shaderstats`. Compare VGPRs, SGPRs, spills, estimated occupancy (waves per SIMD
+from the VGPR count) and instruction count. RADV/ACO is not the Windows AMD driver: these
+numbers show which shaders got heavier, not how much the R7 240 slows down on Windows.
 
 ## A/B plan for the R7 240 (4 GB)
 
@@ -107,9 +162,18 @@ two runs and reversed case order:
    `enhanced`: main against #4642 with this branch. This is the headline number.
 2. In the same suite, compare the `optimized` case with `no-queries`. It isolates the mirror
    occlusion cost, in the cab with mirrors on.
-3. #4642 at 756a0bea2 (abe0f87) against this branch, Vulkan, Enhanced. It isolates
-   wgpu-openomsi #30 and the mirror key change.
-4. Repeat 1 on DX12 and GL (ANGLE) with `--runs 1` as a regression check only.
+3. Builds A against B, A against C, and A against D (see "Separate builds"), Vulkan,
+   Enhanced, in the cab with mirrors on. These isolate wgpu-openomsi #30 and the mirror key
+   change.
+4. DX12: steps 1 and 3 with `--backend dx12`. #30 changes DX12 less than Vulkan: it pools
+   staging buffers and batches their barriers into one call, and it keeps every other
+   barrier where it was. Also check for the geometry corruption that earlier DX12 changes
+   caused (`DX12_REGRESSION_AB.md`): take matching screenshots of the bus, the terrain and
+   the scenery.
+5. OpenGL (ANGLE on D3D11 on Windows, native GL elsewhere): step 1 with `--backend gl`.
+   #30 changes nothing on GL beyond wgpu-core's shared code: no staging pool, barriers as
+   before. Mirror queries do not run on GL. Treat this as a regression check, `--runs 1`
+   first.
 
 Record the average FPS and p99 against main, and the profile's CPU frame time against its
 GPU time. If the GPU time dominates, the CPU-side changes (wgpu uploads, mirror hashing)
