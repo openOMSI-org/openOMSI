@@ -9,6 +9,11 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("off", "Off"),
         ],
         "puddles" => vec![("high", "High"), ("low", "Low"), ("off", "Off")],
+        "shadow_distance" => vec![
+            ("normal", "Normal"),
+            ("far", "Far"),
+            ("farthest", "Farthest"),
+        ],
         "graphics" => vec![
             ("vanilla", "Vanilla (as OMSI 2)"),
             ("vanilla_plus", "Vanilla+"),
