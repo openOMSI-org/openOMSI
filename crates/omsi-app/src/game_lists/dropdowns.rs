@@ -498,6 +498,30 @@ mod tests {
         );
     }
 
+    /// `realistic_road_physics` switches the driving physics alone (off: OMSI 2's original
+    /// behaviour, on: openOMSI's realistic road model); no graphics mode or ray tracing
+    /// turns it on or off. Settings read again in another graphics mode keep it as saved.
+    #[test]
+    fn the_road_physics_setting_is_independent_of_graphics() {
+        for saved in [false, true] {
+            let text = format!("realistic_road_physics={}\n", u8::from(saved));
+            for mode in [
+                "vanilla",
+                "vanilla_plus",
+                "enhanced",
+                "enhanced_plus",
+                "auto",
+            ] {
+                let s = text_in_mode(&text, mode);
+                assert_eq!(s.realistic_road_physics, saved, "{mode}");
+            }
+        }
+        // and a file that does not say: OMSI 2's model, whatever the mode
+        for mode in ["vanilla", "enhanced_plus"] {
+            assert!(!text_in_mode("", mode).realistic_road_physics, "{mode}");
+        }
+    }
+
     #[test]
     fn reloading_other_settings_keeps_the_command_line_driving_layout() {
         use winit::keyboard::KeyCode;

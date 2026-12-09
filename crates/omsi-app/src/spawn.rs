@@ -713,6 +713,11 @@ fn place_at_entry_point(args: &Args, world: &World, vehicle: &mut omsi_sim::Vehi
 fn log_rigid_body(vehicle: &omsi_sim::VehicleInstance) {
     let rb = vehicle.rigid.as_ref().unwrap();
     log::info!(
+        "physics: {}; new bodies take {}",
+        rb.road_model(),
+        omsi_sim::rigid::road_model_choice()
+    );
+    log::info!(
         "rigid body: mass {:.0} kg, inertia {:?}, cog {:.2} m, {} wheels, loads {:?}",
         rb.mass,
         rb.inertia,

@@ -938,6 +938,7 @@ fn toggle_set_gameplay(
             // (the bus on the road now: its tyres change over at once)
             if let Some(rb) = app.player.as_mut().and_then(|p| p.vehicle.rigid.as_mut()) {
                 rb.realistic = on;
+                log::info!("physics: the bus on the road now runs {}", rb.road_model());
             }
             Some(("realistic_road_physics", bit))
         }

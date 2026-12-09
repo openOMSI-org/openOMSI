@@ -648,3 +648,35 @@ pub fn realistic_default() -> bool {
     REALISTIC.load(std::sync::atomic::Ordering::Relaxed)
         || omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set()
 }
+
+/// Which road model new bodies take and why, for the log: the setting, or
+/// `OMSI_REALISTIC_ROAD=1`, which forces the realistic one whatever the setting says.
+pub fn road_model_choice() -> String {
+    let setting = REALISTIC.load(std::sync::atomic::Ordering::Relaxed);
+    let forced = omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set();
+    let model = if setting || forced {
+        ROAD_MODEL_REALISTIC
+    } else {
+        ROAD_MODEL_OMSI
+    };
+    if forced && !setting {
+        format!("{model} (forced by OMSI_REALISTIC_ROAD=1; the setting is off)")
+    } else {
+        format!("{model} (the \"Realistic road physics\" setting)")
+    }
+}
+
+/// The names the log gives the two road models.
+pub const ROAD_MODEL_OMSI: &str = "OMSI 2 original physics";
+pub const ROAD_MODEL_REALISTIC: &str = "realistic road physics";
+
+impl RigidBody {
+    /// The road model this body runs (see [`RigidBody::realistic`]).
+    pub fn road_model(&self) -> &'static str {
+        if self.realistic {
+            ROAD_MODEL_REALISTIC
+        } else {
+            ROAD_MODEL_OMSI
+        }
+    }
+}
