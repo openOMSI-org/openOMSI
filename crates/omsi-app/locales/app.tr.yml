@@ -3520,3 +3520,4 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Araç ve garaj değişiklikleri yalnızca {name} senaryosu sürerken geçerlidir; hat kuralları her tarihte geçerlidir. Gösterilen listeler {date} tarihine aittir."
 "The scenario has the lists of the map again.": "Senaryo yeniden haritanın listelerini kullanıyor."
 "The scenario {name} does not run on this date": "{name} senaryosu bu tarihte geçerli değil"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: önceki sürümün {paths} öğeleri taşınamadı ve {folder} içinde kaldı - taşınana kadar mod kapatılamaz"

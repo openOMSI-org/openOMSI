@@ -3215,3 +3215,4 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "การเปลี่ยนรถและอู่มีผลเฉพาะขณะที่สถานการณ์ {name} ทำงาน กฎของสายมีผลทุกวันที่ รายการที่แสดงเป็นของ {date}"
 "The scenario has the lists of the map again.": "สถานการณ์กลับมาใช้รายการของแผนที่อีกครั้ง"
 "The scenario {name} does not run on this date": "สถานการณ์ {name} ไม่ทำงานในวันที่นี้"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: ไม่สามารถย้าย {paths} ของเวอร์ชันก่อนหน้าได้ และยังอยู่ใน {folder} - จะปิดม็อดไม่ได้จนกว่าจะย้ายออก"

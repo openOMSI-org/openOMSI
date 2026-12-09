@@ -3522,3 +3522,4 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Změny aut a vozoven platí jen, dokud běží scénář {name}; pravidla linek platí v každém datu. Zobrazené seznamy jsou ze dne {date}."
 "The scenario has the lists of the map again.": "Scénář má opět seznamy mapy."
 "The scenario {name} does not run on this date": "Scénář {name} v tomto datu neběží"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: {paths} z předchozí verze nešlo přesunout a zůstávají v {folder} - mod nepůjde vypnout, dokud je nepřesunete"

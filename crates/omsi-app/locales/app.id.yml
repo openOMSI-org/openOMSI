@@ -3215,3 +3215,4 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Perubahan mobil dan depo hanya berlaku selama skenario {name} berjalan; aturan jalur berlaku di setiap tanggal. Daftar yang ditampilkan adalah milik {date}."
 "The scenario has the lists of the map again.": "Skenario kembali memakai daftar peta."
 "The scenario {name} does not run on this date": "Skenario {name} tidak berjalan pada tanggal ini"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: {paths} dari versi sebelumnya tidak dapat dipindahkan dan tetap di {folder} - mod tidak dapat dimatikan sampai semuanya dipindahkan"

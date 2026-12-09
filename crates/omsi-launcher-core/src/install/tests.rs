@@ -952,3 +952,123 @@ fn a_switched_off_mod_installed_again_leaves_another_mods_file_alone() {
     assert!(!kept.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The case above while the old copy cannot be moved as a whole (a file of it in use):
+/// `refuse` are the moves that fail. Returns the content folder, Pack's id and the install's
+/// warnings.
+fn reinstall_off_with_refused(
+    name: &str,
+    refuse: impl Fn(&Path) -> Vec<PathBuf>,
+) -> (PathBuf, PathBuf, String, Vec<String>) {
+    use crate::mods;
+    let dir = tmp(name);
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let install = |name: &str, files: &[(&str, usize)]| {
+        let zip = dir.join(format!("{name}.zip"));
+        write_zip(&zip, files);
+        let p = run_blocking(
+            content.clone(),
+            None,
+            zip,
+            InstallMode::Extract,
+            None,
+            false,
+        );
+        assert_eq!(p.state, "done", "{p:?}");
+        p.warnings
+    };
+    install(
+        "Pack",
+        &[("Pack/Fonts/a.oft", 10), ("Pack/Fonts/shared.oft", 10)],
+    );
+    let pack = mods::list(&content)
+        .into_iter()
+        .find(|m| m.name == "Pack")
+        .unwrap()
+        .id;
+    mods::set_enabled(&content, &pack, false).unwrap();
+    install("Other", &[("Other/Fonts/shared.oft", 30)]);
+    let off = content.join("Mods").join(mods::DISABLED).join(&pack);
+    let refused = refuse(&off);
+    mods::REFUSE.lock().unwrap().extend(refused.iter().cloned());
+    let warnings = install("Pack", &[("Pack/Fonts/a.oft", 20)]);
+    mods::REFUSE
+        .lock()
+        .unwrap()
+        .retain(|x| !refused.contains(x));
+    (dir, content, pack, warnings)
+}
+
+/// The old copy's folder cannot move as a whole, its files can: they are kept as the old
+/// copy all the same, and the mod can be switched off and on (#4693 review).
+#[test]
+fn an_old_copy_that_cannot_move_whole_is_kept_path_by_path() {
+    use crate::mods;
+    let (dir, content, pack, warnings) =
+        reinstall_off_with_refused("reinstall-off-whole-refused", |off| vec![off.to_path_buf()]);
+    assert!(warnings.is_empty(), "{warnings:?}");
+    let old = mods::list(&content)
+        .into_iter()
+        .find(|m| m.name == "Pack (old copy)")
+        .expect("the old copy is listed");
+    let kept = content.join("Mods").join(mods::DISABLED).join(&old.id);
+    assert_eq!(
+        std::fs::metadata(kept.join("Fonts/shared.oft"))
+            .unwrap()
+            .len(),
+        10
+    );
+    assert!(
+        !content
+            .join("Mods")
+            .join(mods::DISABLED)
+            .join(&pack)
+            .exists()
+    );
+    mods::set_enabled(&content, &pack, false).unwrap();
+    mods::set_enabled(&content, &pack, true).unwrap();
+    let size = std::fs::metadata(content.join("Fonts/shared.oft"))
+        .unwrap()
+        .len();
+    assert_eq!(size, 30, "the other mod's file stays");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A file of the old copy that cannot move at all stays where it is, still the mod's, and
+/// the install says so rather than claiming the mod is wholly on again (#4693 review).
+#[test]
+fn an_old_copy_file_that_cannot_move_is_kept_and_reported() {
+    use crate::mods;
+    let (dir, content, pack, warnings) =
+        reinstall_off_with_refused("reinstall-off-file-refused", |off| {
+            vec![off.to_path_buf(), off.join("Fonts/shared.oft")]
+        });
+    assert_eq!(warnings.len(), 1, "{warnings:?}");
+    assert!(warnings[0].contains("Fonts/shared.oft"), "{warnings:?}");
+    let off = content.join("Mods").join(mods::DISABLED).join(&pack);
+    assert_eq!(
+        std::fs::metadata(off.join("Fonts/shared.oft"))
+            .unwrap()
+            .len(),
+        10,
+        "the old file is not deleted"
+    );
+    let list = mods::list(&content);
+    let p = list.iter().find(|m| m.name == "Pack").unwrap();
+    assert!(
+        p.paths
+            .iter()
+            .any(|x| x.eq_ignore_ascii_case("Fonts/shared.oft")),
+        "still the mod's: {:?}",
+        p.paths
+    );
+    assert!(!list.iter().any(|m| m.name == "Pack (old copy)"));
+    // (switching off stops before anything moves: the other mod's file stays)
+    assert!(mods::set_enabled(&content, &pack, false).is_err());
+    let size = std::fs::metadata(content.join("Fonts/shared.oft"))
+        .unwrap()
+        .len();
+    assert_eq!(size, 30);
+    let _ = std::fs::remove_dir_all(&dir);
+}

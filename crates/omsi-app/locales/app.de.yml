@@ -4674,3 +4674,4 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Änderungen an Autos und Depots gelten nur, solange das Szenario {name} läuft; Linienregeln gelten an jedem Datum. Die gezeigten Listen sind die vom {date}."
 "The scenario has the lists of the map again.": "Das Szenario hat wieder die Listen der Karte."
 "The scenario {name} does not run on this date": "Das Szenario {name} läuft an diesem Datum nicht"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: {paths} der früheren Version konnten nicht verschoben werden und bleiben in {folder} - der Mod lässt sich erst ausschalten, wenn sie verschoben sind"

@@ -3505,3 +3505,4 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Көліктер мен депо өзгерістері тек {name} сценарийі жүріп тұрғанда күшінде; желі ережелері әр күнге қолданылады. Көрсетілген тізімдер {date} күнгі."
 "The scenario has the lists of the map again.": "Сценарийде қайтадан картаның тізімдері."
 "The scenario {name} does not run on this date": "{name} сценарийі бұл күні жүрмейді"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: алдыңғы нұсқаның {paths} жылжытылмады және {folder} ішінде қалды - оларды жылжытпайынша мод өшірілмейді"

@@ -127,10 +127,14 @@ fn kind_of(paths: &[String]) -> Kind {
 
 /// Note an install: `name` put `paths` (the folders it made, or its archive) into the content
 /// folder. An earlier note of the same name gains them (installed again).
-pub fn record(content: &Path, name: &str, paths: &[String]) {
+///
+/// Returns a warning for the install when the mod is on again only in part: some of its old
+/// copy could not be moved (a file in use) and stands in the way of switching it off.
+pub fn record(content: &Path, name: &str, paths: &[String]) -> Option<String> {
     if paths.is_empty() {
-        return;
+        return None;
     }
+    let mut warning = None;
     let mut r = load(content);
     match r
         .mods
@@ -148,7 +152,17 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
                 let off = disabled_dir(content, &m.id);
                 let left = take_back_under(content, &off, &m.paths, paths);
                 if !left.is_empty() {
-                    keep_old_copy(content, &mut r, k, &off, &left, paths);
+                    let stuck = keep_old_copy(content, &mut r, k, &off, &left, paths);
+                    if !stuck.is_empty() {
+                        warning = Some(trf(
+                            "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away",
+                            &[
+                                ("name", &name),
+                                ("paths", &stuck.join(", ")),
+                                ("folder", &off.display()),
+                            ],
+                        ));
+                    }
                 }
             }
             let m = &mut r.mods[k];
@@ -172,6 +186,7 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
     if let Err(e) = save(content, &r) {
         crate::log_to_file(&format!("mods: the note of {name} was not written: {e:#}"));
     }
+    warning
 }
 
 /// A switched-off mod installed again is on again: what only its old copy in
@@ -235,6 +250,9 @@ fn take_back_under(content: &Path, off: &Path, all: &[String], new: &[String]) -
 /// What of the old copy of the mod `k` in `off` did not come back (`left`, see
 /// `take_back_under`) is kept as a mod of its own, switched off: the Mods page lists it, to
 /// be deleted or switched on, and the reinstalled mod no longer owns a place it did not make.
+///
+/// Returns the paths that could not be moved there (a file in use): they stay in `off` and
+/// remain the mod's, so that nothing deletes them unnoticed.
 fn keep_old_copy(
     content: &Path,
     r: &mut Registry,
@@ -242,37 +260,70 @@ fn keep_old_copy(
     off: &Path,
     left: &[String],
     new: &[String],
-) {
+) -> Vec<String> {
     let name = format!("{} (old copy)", r.mods[k].name);
     let id = new_id(r, &name);
     let to = disabled_dir(content, &id);
-    if let Err(e) = std::fs::rename(off, &to) {
-        crate::log_to_file(&format!(
-            "mods: installed again while off, part of the old copy stays in {}: {e}",
-            off.display()
-        ));
-        return;
+    let (mut moved, mut stuck) = (Vec::new(), Vec::new());
+    if rename_old(off, &to).is_ok() {
+        moved = left.to_vec();
+    } else {
+        // (a folder does not move while a file in it is open: each path on its own)
+        for p in left {
+            let (a, b) = (off.join(p), to.join(p));
+            let parent = b.parent().map_or(Ok(()), std::fs::create_dir_all);
+            match parent.and_then(|()| rename_old(&a, &b)) {
+                Ok(()) => moved.push(p.clone()),
+                Err(e) => {
+                    let at = off.display();
+                    crate::log_to_file(&format!("mods: {p} of the old copy stays in {at}: {e}"));
+                    stuck.push(p.clone());
+                }
+            }
+        }
+        if moved.is_empty() {
+            let _ = std::fs::remove_dir_all(&to); // (only folders made on the way, empty)
+        } else if stuck.is_empty() {
+            let _ = std::fs::remove_dir_all(off);
+        }
     }
     let mine = |p: &String| new.iter().any(|x| x.eq_ignore_ascii_case(p));
     r.mods[k]
         .paths
-        .retain(|p| mine(p) || !left.iter().any(|x| x.eq_ignore_ascii_case(p)));
+        .retain(|p| mine(p) || !moved.iter().any(|x| x.eq_ignore_ascii_case(p)));
+    if moved.is_empty() {
+        return stuck;
+    }
     crate::log_to_file(&format!(
         "mods: installed again while off, {} of the old copy did not come back: kept as {name}",
-        left.join(", ")
+        moved.join(", ")
     ));
     let installed = r.mods[k].installed;
     r.mods.push(Mod {
         id,
         name,
-        paths: left.to_vec(),
+        kind: kind_of(&moved),
+        paths: moved,
         enabled: false,
         installed,
         bytes: 0,
-        kind: kind_of(left),
         noted: true,
     });
+    stuck
 }
+
+/// `std::fs::rename` of an old copy, which a test can make fail as a file in use would.
+fn rename_old(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(test)]
+    if REFUSE.lock().unwrap().iter().any(|x| x == from) {
+        return Err(std::io::Error::other("refused by the test"));
+    }
+    std::fs::rename(from, to)
+}
+
+/// The old copies (or paths of one) a test makes fail to move: global, the install has a thread.
+#[cfg(test)]
+pub(crate) static REFUSE: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new());
 
 pub fn attach(content: &Path, owner: &str, paths: &[String]) {
     let top = owner.split('/').next().unwrap_or("");

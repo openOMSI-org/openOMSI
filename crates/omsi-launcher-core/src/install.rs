@@ -1344,7 +1344,9 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
         }
     }
     // (noted as one mod: its own folders, see `mods`)
-    crate::mods::record(content, &source_name, &created);
+    if let Some(w) = crate::mods::record(content, &source_name, &created) {
+        job.set(move |p| p.warnings.push(w));
+    }
     let summary = match (installed_items.is_empty(), aside_items.is_empty()) {
         (false, true) => trf(
             "installed {items} - it is in the lists now",
@@ -1634,7 +1636,9 @@ fn place_archive(job: &Job, content: &Path, src: &Path, plan: &Plan) -> Result<(
     if !cfg!(test) {
         crate::mount_archive(&dest);
     }
-    crate::mods::record(content, &name, &[format!("{ARCHIVES}/{name}")]);
+    if let Some(w) = crate::mods::record(content, &name, &[format!("{ARCHIVES}/{name}")]) {
+        job.set(move |p| p.warnings.push(w));
+    }
     let items: Vec<String> = plan
         .maps
         .iter()

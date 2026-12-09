@@ -3898,3 +3898,4 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "车辆和车库的更改仅在场景 {name} 运行期间有效；线路规则在所有日期都有效。显示的是 {date} 的列表。"
 "The scenario has the lists of the map again.": "场景已恢复为地图的列表。"
 "The scenario {name} does not run on this date": "场景 {name} 在此日期不运行"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}：旧版本的 {paths} 无法移动，仍留在 {folder} - 移走之前无法关闭此模组"

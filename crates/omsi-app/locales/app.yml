@@ -9393,3 +9393,5 @@ _version: 2
   en: "The scenario has the lists of the map again."
 "The scenario {name} does not run on this date":
   en: "The scenario {name} does not run on this date"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away":
+  en: "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away"
