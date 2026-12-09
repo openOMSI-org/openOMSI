@@ -9401,3 +9401,27 @@ _version: 2
   en: "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen)."
 "Open on another monitor":
   en: "Open on another monitor"
+"Shadow distance":
+  en: "Shadow distance"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)":
+  en: "How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)"
+"Far":
+  en: "Far"
+"Farthest":
+  en: "Farthest"
+"Folders of this copy":
+  en: "Folders of this copy"
+"Settings folder":
+  en: "Settings folder"
+"Settings, logs and caches of this copy of openOMSI, so that several copies keep apart. Left empty, the usual one in your user folder.":
+  en: "Settings, logs and caches of this copy of openOMSI, so that several copies keep apart. Left empty, the usual one in your user folder."
+"Mods, saves and screenshots of this copy of openOMSI. Left empty, the one beside the program.":
+  en: "Mods, saves and screenshots of this copy of openOMSI. Left empty, the one beside the program."
+"Choose the settings folder":
+  en: "Choose the settings folder"
+"Choose the content folder":
+  en: "Choose the content folder"
+"Saved. openOMSI uses these folders from its next start.":
+  en: "Saved. openOMSI uses these folders from its next start."
+"{folder} cannot be written to":
+  en: "{folder} cannot be written to"

@@ -237,6 +237,7 @@ never need one. A few that matter outside testing:
 | --- | --- |
 | `OMSI_ROOT` | the OMSI 2 folder |
 | `OMSI_CONTENT` | another content folder |
+| `OMSI_USER_DIR` | another settings folder (instead of `~/.openomsi`) |
 | `OMSI_CONTENT_ZIP` | archives read in place, separated like `PATH` |
 | `OMSI_NO_UPDATE=1` | no update checks |
 | `OMSI_NO_PRESENCE=1` | not counted on the website's "playing now" |
