@@ -92,6 +92,10 @@ describe historical releases and do not apply to current builds.
   chosen in the menu.
 - The log names the road model the bus runs (OMSI 2's original physics or the realistic one)
   and whether the setting or `OMSI_REALISTIC_ROAD=1` chose it.
+- OMSI 2's original physics (Realistic road physics off) is checked to come out the same at 30,
+  60 and 120 fps and to ignore everything only the realistic model reads (surface, wind, air);
+  what is known and still open about the original model is in
+  [docs/PHYSICS_MODES.md](docs/PHYSICS_MODES.md).
 - **Realistic road physics: a braking bus no longer dips too far**: the
   tyres' pull already pitches the body about the centre of gravity's height over the road; the
   wheels' drive and brake torques were added on top, as Omsi.exe does, and a braking bus dipped
