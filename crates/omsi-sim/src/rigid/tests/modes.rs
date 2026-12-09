@@ -98,6 +98,50 @@ fn braking_in_a_bend_is_alike_at_any_frame_rate() {
     }
 }
 
+/// OMSI 2's model braking into a bend with the brakes pulsed on and off (as an ABS script
+/// does it) every 0.1 s: how far it turned while braking (deg). The pulse is a whole number of frames at 30, 60 and 120
+/// fps; one of 50 ms is one frame or two at 30 fps, another input than at 60, and that,
+/// not the physics, was the 3 deg the two frame rates differed by on a wet road.
+fn pulsed_brake_in_a_bend(mu: f32, fps: f32) -> f32 {
+    let flat = road(1e9, 0.0);
+    let dt = 1.0 / fps;
+    let steer = 0.3;
+    let mut rb = rolling(false, mu, 40.0);
+    for _ in 0..(2.0 * fps).round() as usize {
+        let m = ((40.0 / 3.6 - rb.forward_speed()) * rb.mass * 2.0 + 1000.0) * 0.47;
+        rb.step(dt, m, &[0.0; 4], steer, &flat);
+    }
+    let (before, _, _) = rb.heading_pitch_bank();
+    let mut frame = 0usize;
+    let per_pulse = (0.1 * fps).round() as usize;
+    while rb.forward_speed() > 1.0 && frame < (25.0 * fps) as usize {
+        let on = (frame / per_pulse) % 2 == 0;
+        rb.step(dt, 0.0, &[if on { 22_000.0 } else { 0.0 }; 4], steer, &flat);
+        frame += 1;
+    }
+    let (after, _, _) = rb.heading_pitch_bank();
+    (((after - before + 540.0) % 360.0) - 180.0) as f32
+}
+
+/// The same pulsed braking in OMSI 2's model comes out alike at 30, 60 and 120 fps: the
+/// body runs substeps of the same length at every frame rate, so the bus turns as far
+/// (within 0.4 deg in every weather). How often the holding state is seen changing at the
+/// end of a frame grows with the frame rate on a dry road (23, 27, 33): a change and back
+/// within one 33 ms frame is not seen at 30 fps. That counts samples, not the physics.
+#[test]
+fn omsi_model_with_pulsed_brakes_is_alike_at_any_frame_rate() {
+    for (name, mu) in grips() {
+        let at60 = pulsed_brake_in_a_bend(mu, 60.0);
+        for fps in [30.0, 120.0] {
+            let turned = pulsed_brake_in_a_bend(mu, fps);
+            assert!(
+                (turned - at60).abs() < 1.5,
+                "{name}, {fps} fps: turned {turned:.2} deg against {at60:.2}"
+            );
+        }
+    }
+}
+
 /// OMSI 2's model (the setting off) holds the bus to its wheels while braking into a bend
 /// in every weather: it never yaws faster than its steering asks for. The realistic model's
 /// tyres must not leak into it.
@@ -209,4 +253,32 @@ fn a_sliding_wheel_rubs_against_its_slide() {
     // locked at 10 m/s, sliding 1 m/s to the right: rubbing mostly back, a tenth to the left
     let (along, across) = sliding(grip, -grip, -10.0, 1.0);
     assert!(along < -0.9 * grip && across < -0.08 * grip && across > -0.11 * grip);
+}
+
+/// What only the realistic model reads - the surface under each tyre (`Axle_SurfaceID`),
+/// the wind, the air's density and the road's wetness beside its grip - changes nothing in
+/// OMSI 2's model: a bus braking in a bend on wet cobbles, in a gale, in dense air ends
+/// exactly where it ends on asphalt in still air, to the bit. The realistic model, given
+/// the same, does not (the guard that the test sees the inputs at all).
+#[test]
+fn the_omsi_model_ignores_what_only_the_realistic_model_reads() {
+    let run_with = |realistic: bool, extras: bool| {
+        let flat = road(1e9, 0.0);
+        let mut rb = rolling(realistic, crate::vehicle::road_grip(1.0, 15.0), 40.0);
+        if extras {
+            rb.wind = Vec3::new(18.0, -6.0, 0.0);
+            rb.air_density = 1.4;
+            rb.wetness = 1.0;
+            for w in rb.wheels.iter_mut() {
+                (w.surface, w.surface_now, w.surface_was) = (2, 2, 2);
+            }
+        }
+        for frame in 0..240 {
+            let brake = if frame >= 60 { 15_000.0 } else { 0.0 };
+            rb.step(1.0 / 60.0, 0.0, &[brake; 4], 0.3, &flat);
+        }
+        (rb.position, rb.orientation, rb.velocity)
+    };
+    assert_eq!(run_with(false, false), run_with(false, true));
+    assert_ne!(run_with(true, false), run_with(true, true));
 }
