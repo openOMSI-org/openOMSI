@@ -21,6 +21,7 @@ FLAGS = (
 )
 
 
+READY = re.compile(r"map ready after ([\d.]+) s")
 STATUS = re.compile(r"status: .*?GPU memory: textures (\d+) MB, meshes (\d+) MB(?:, RAM: game (\d+) MB)?")
 OOM = ("Out of Memory", "ran out of memory", "device lost")
 
@@ -100,6 +101,8 @@ def main() -> None:
     p.add_argument("--texture-mb", type=int, default=512)
     p.add_argument("--video-mb", type=int)
     p.add_argument("--runs", type=int, default=2)
+    p.add_argument("--load-seconds", type=float, default=120,
+                   help="first guess of the map's loading time; later runs use the measured one")
     p.add_argument("--gpu-timers", action="store_true")
     p.add_argument("--input", help="Override the deterministic scripted input; use the same route in both builds")
     a = p.parse_args()
@@ -142,10 +145,13 @@ def main() -> None:
     args = ["--root", str(root), "--no-menu", "--map", a.map, "--bus", a.bus,
             "--entry", str(a.entry), "--autostart", "--view", a.view, "--traffic", "30",
             "--passengers", "--schedule", "--time", a.time, "--weather", a.weather,
-            "--size", a.size, "--exit-after", "135"]
+            "--size", a.size]
     rows = []
     reference = None
     context = {}
+    # --exit-after counts from the start of the process, loading included: each build's run
+    # lasts its measured loading time + the 15 s warm-up + 120 s, and is repeated if short.
+    loading = {label: a.load_seconds for label, _, _ in cases}
     for run in range(1, a.runs + 1):
         for label, binary, overrides in (cases if run % 2 else list(reversed(cases))):
             stem = out / f"{label}-{run}"
@@ -157,22 +163,36 @@ def main() -> None:
                     k: v for k, v in run_env.items() if k.startswith("OMSI_")
                 }
             }, indent=2), encoding="utf-8")
-            print(f"{label} run {run}: 135 s including warm-up", flush=True)
-            with stem.with_suffix(".log").open("wb") as log:
-                subprocess.run([str(binary), *args], cwd=binary.parent, env=run_env,
-                               stdout=log, stderr=subprocess.STDOUT, check=True, timeout=600)
-            data = json.loads(report.read_text(encoding="utf-8"))
-            s = data["summary"]
+            for attempt in range(3):
+                exit_after = loading[label] + 15 + 120 + 10
+                print(f"{label} run {run}: {exit_after:.0f} s ({loading[label]:.0f} s loading, "
+                      "15 s warm-up, 120 s measured)", flush=True)
+                report.unlink(missing_ok=True)
+                with stem.with_suffix(".log").open("wb") as log:
+                    subprocess.run([str(binary), *args, "--exit-after", f"{exit_after:.0f}"],
+                                   cwd=binary.parent, env=run_env, stdout=log,
+                                   stderr=subprocess.STDOUT, check=True, timeout=exit_after + 300)
+                ready = READY.search(stem.with_suffix(".log").read_text(encoding="utf-8", errors="replace"))
+                if not ready:
+                    raise RuntimeError(f"{stem.with_suffix('.log')}: the map did not finish loading")
+                loading[label] = float(ready[1])
+                data = json.loads(report.read_text(encoding="utf-8"))
+                s = data["summary"]
+                if s["measured_seconds"] >= 120 and s["frames"] > 0:
+                    break
+                print(f"  measured {s['measured_seconds']:.1f} s only: again", flush=True)
+            else:
+                raise RuntimeError(f"{report}: no 120-second measurement in three attempts")
             if data.get("schema_version") != 1 or data.get("warmup_seconds") != 15:
                 raise RuntimeError(f"{report}: unexpected profile format")
-            if s["measured_seconds"] < 118 or s["frames"] <= 0:
-                raise RuntimeError(f"{report}: incomplete 120-second measurement")
             if a.backend.lower() not in str(data["adapter"]).lower():
                 raise RuntimeError(f"{report}: wrong backend: {data['adapter']}")
-            context = (data["adapter"], data["os"], data["architecture"], data["run"])
+            # (run.seconds is each run's own --exit-after)
+            settings = {k: v for k, v in data["run"].items() if k != "seconds"}
+            identity = (data["adapter"], data["os"], data["architecture"], settings)
             if reference is None:
-                reference = context
-            elif context != reference:
+                reference = identity
+            elif identity != reference:
                 raise RuntimeError(f"{report}: actual adapter or run settings differ")
             if not context:
                 run_info = data["run"]
