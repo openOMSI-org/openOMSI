@@ -1,0 +1,174 @@
+//! The two road models apart: what one of them does must not leak into the other, and
+//! each must hold the bus where it held it before (the "Realistic road physics" setting
+//! off: OMSI 2's model; on: the slip-angle tyres). See docs/PHYSICS_MODES.md.
+
+use super::*;
+
+/// The road's grip in the stock weathers, as `road_grip` gives it.
+fn grips() -> [(&'static str, f32); 4] {
+    [
+        ("dry", crate::vehicle::road_grip(0.0, 15.0)),
+        ("wet", crate::vehicle::road_grip(1.0, 15.0)),
+        ("snow", crate::vehicle::road_grip(2.0, -5.0)),
+        ("ice", crate::vehicle::road_grip(0.4, -6.0)),
+    ]
+}
+
+/// A body of `bus()` rolling straight at `kmh` on the flat in the road model asked for.
+fn rolling(realistic: bool, mu: f32, kmh: f32) -> RigidBody {
+    let flat = road(1e9, 0.0);
+    let mut rb = RigidBody::from_definition(&bus(), &[]);
+    rb.realistic = realistic;
+    rb.friction = mu;
+    rb.place(DVec3::ZERO, 0.0);
+    run(&mut rb, 1.0, 0.0, 0.0, &flat);
+    let v = kmh / 3.6;
+    rb.velocity = rb.orientation.mul_vec3(Vec3::Y) * v;
+    for w in rb.wheels.iter_mut() {
+        w.spin = v / w.radius;
+    }
+    rb
+}
+
+/// Into a bend of `steer` at 40 km/h for 2 s, then `brake` newtons on every wheel (pulsed
+/// on and off ten times a second, as an ABS does it, when `abs`) until the bus stands: the
+/// highest yaw rate against the one the steering asks for at the speed it then has, and
+/// how far it turned while braking (deg, positive the way it was steered).
+fn brake_in_a_bend(realistic: bool, mu: f32, brake: f32, abs: bool, fps: f32) -> (f32, f32) {
+    let flat = road(1e9, 0.0);
+    let dt = 1.0 / fps;
+    let steer = 0.3;
+    let mut rb = rolling(realistic, mu, 40.0);
+    for _ in 0..(2.0 / dt) as usize {
+        let m = ((40.0 / 3.6 - rb.forward_speed()) * rb.mass * 2.0 + 1000.0) * 0.47;
+        rb.step(dt, m, &[0.0; 4], steer, &flat);
+    }
+    let (before, _, _) = rb.heading_pitch_bank();
+    let (mut t, mut worst) = (0.0f32, 0.0f32);
+    while rb.forward_speed() > 1.0 && t < 25.0 {
+        let on = !abs || (t * 10.0).fract() < 0.5;
+        rb.step(dt, 0.0, &[if on { brake } else { 0.0 }; 4], steer, &flat);
+        t += dt;
+        let geometry = rb.forward_speed().max(1.0) * steer * rb.inv_min_turn_radius;
+        worst = worst.max(rb.omega.z.abs() / geometry);
+    }
+    let (after, _, _) = rb.heading_pitch_bank();
+    (worst, (((after - before + 540.0) % 360.0) - 180.0) as f32)
+}
+
+/// Braking into a bend hard enough to lock the wheels, the realistic model's bus slides on
+/// and keeps roughly to its bend; it no longer turns round. A locked wheel gave its friction
+/// along the tyre alone, nothing across, so nothing held the yaw: on a wet road the bus
+/// turned 5 times as fast as its steering asked, on ice 15 times, and ended up facing
+/// backwards (-48 deg). Now it stays within 1.6 times in every weather, with or without an
+/// ABS (the load moved forward and out lets the tail step out a little), and turns the way
+/// it was steered; twice is the guard, far below the spin.
+#[test]
+fn a_bus_braking_on_locked_wheels_in_a_bend_does_not_spin() {
+    for (name, mu) in grips() {
+        for abs in [false, true] {
+            let (worst, turned) = brake_in_a_bend(true, mu, 22_000.0, abs, 60.0);
+            assert!(
+                worst < 2.0,
+                "{name}, abs {abs}: yawed {worst:.2} times what the steering asks for"
+            );
+            assert!(
+                turned > 0.0 && turned < 70.0,
+                "{name}, abs {abs}: turned {turned:.1} deg while braking"
+            );
+        }
+    }
+}
+
+/// The same braking in a bend comes out alike at any frame rate (it turned the bus 34 deg
+/// at 30 fps and 45 at 144 on a wet road while it spun).
+#[test]
+fn braking_in_a_bend_is_alike_at_any_frame_rate() {
+    for realistic in [false, true] {
+        for (name, mu) in grips() {
+            let (_, at60) = brake_in_a_bend(realistic, mu, 22_000.0, false, 60.0);
+            for fps in [30.0, 144.0] {
+                let (_, turned) = brake_in_a_bend(realistic, mu, 22_000.0, false, fps);
+                assert!(
+                    (turned - at60).abs() < 6.0,
+                    "realistic {realistic}, {name}, {fps} fps: turned {turned:.1} deg against {at60:.1}"
+                );
+            }
+        }
+    }
+}
+
+/// OMSI 2's model (the setting off) holds the bus to its wheels while braking into a bend
+/// in every weather: it never yaws faster than its steering asks for. The realistic model's
+/// tyres must not leak into it.
+#[test]
+fn omsi_model_never_yaws_past_its_steering_while_braking() {
+    for (name, mu) in grips() {
+        for abs in [false, true] {
+            let (worst, turned) = brake_in_a_bend(false, mu, 22_000.0, abs, 60.0);
+            assert!(worst <= 1.02, "{name}, abs {abs}: {worst:.3}");
+            assert!(turned > 0.0, "{name}, abs {abs}: turned {turned:.1}");
+        }
+    }
+}
+
+/// Straight braking from 50 km/h stops both models alike, on locked wheels too: the friction
+/// of a sliding wheel goes where it slides, and straight on that is along the tyre, as before.
+#[test]
+fn both_models_stop_alike_in_a_straight_line() {
+    let flat = road(1e9, 0.0);
+    let stop = |realistic: bool, mu: f32| {
+        let mut rb = rolling(realistic, mu, 50.0);
+        let p0 = rb.position;
+        for _ in 0..(30.0 * 60.0) as usize {
+            if rb.forward_speed() <= 0.1 {
+                break;
+            }
+            rb.step(1.0 / 60.0, 0.0, &[30_000.0; 4], 0.0, &flat);
+        }
+        let (h, _, _) = rb.heading_pitch_bank();
+        ((rb.position - p0).truncate().length() as f32, h)
+    };
+    for (name, mu) in grips() {
+        let (omsi, h0) = stop(false, mu);
+        let (real, h1) = stop(true, mu);
+        assert!(
+            (omsi - real).abs() < 0.02 * omsi,
+            "{name}: {omsi:.2} m in OMSI 2's model, {real:.2} m realistic"
+        );
+        // and straight: no yaw out of nowhere
+        for h in [h0, h1] {
+            let off = ((h + 180.0).rem_euclid(360.0) - 180.0).abs();
+            assert!(off < 1.0, "{name}: ended {off:.2} deg off its heading");
+        }
+    }
+}
+
+/// The realistic setting switched on the road takes the bus over without a jolt: the same
+/// position, heading and speed the next frame, in either direction.
+#[test]
+fn switching_the_road_model_while_driving_does_not_jolt_the_bus() {
+    let flat = road(1e9, 0.0);
+    for start in [false, true] {
+        let mut rb = rolling(start, 0.85, 50.0);
+        for _ in 0..120 {
+            let m = ((50.0 / 3.6 - rb.forward_speed()) * rb.mass * 2.0 + 1000.0) * 0.47;
+            rb.step(1.0 / 60.0, m, &[0.0; 4], 0.1, &flat);
+        }
+        let (v0, w0) = (rb.velocity, rb.omega.z);
+        rb.realistic = !start;
+        for _ in 0..30 {
+            let m = ((50.0 / 3.6 - rb.forward_speed()) * rb.mass * 2.0 + 1000.0) * 0.47;
+            rb.step(1.0 / 60.0, m, &[0.0; 4], 0.1, &flat);
+        }
+        assert!(
+            (rb.velocity.length() - v0.length()).abs() < 0.3,
+            "from {start}"
+        );
+        assert!(
+            (rb.omega.z - w0).abs() < 0.05,
+            "from {start}: {} {w0}",
+            rb.omega.z
+        );
+    }
+}

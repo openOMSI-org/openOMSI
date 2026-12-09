@@ -1163,6 +1163,38 @@ impl RigidBody {
             };
             let v_pt = self.velocity + omega_world.cross(c.r);
             let (v_lat, v_lng) = (v_pt.dot(c.right), v_pt.dot(c.fwd));
+            if self.wheels[i].slipping {
+                // A wheel that slides over the road - locked by its brake, or turning
+                // slower or faster than the road under it - rubs, and its friction works
+                // against the way the patch slides, along and across together, mu N in
+                // all. It gave its mu N along the tyre and, the friction ellipse full,
+                // nothing across: a bus braking into a bend on locked wheels had no tyre
+                // left to hold its yaw and turned round (wet 5 times, ice 15 times the yaw
+                // the steering asks for, facing backwards at the end, the more the higher
+                // the frame rate). A wheel that has only just begun to slip, still turning
+                // with the road, is at its limit along and has nothing across yet, as
+                // before; the further its slide along has gone against the slide across,
+                // the more the friction follows the slide: a mix of the two, never more
+                // than mu N.
+                let w = &mut self.wheels[i];
+                w.lat_defl = 0.0;
+                let slide_long = w.spin * w.radius - v_lng;
+                let len = (slide_long * slide_long + v_lat * v_lat).sqrt();
+                if len > 1e-3 {
+                    let grip = c.mu * c.grip;
+                    let before = longs.get(k).copied().unwrap_or(0.0);
+                    let developed = slide_long.abs() / (slide_long.abs() + v_lat.abs());
+                    let along = before + (grip * slide_long / len - before) * developed;
+                    // (eased below 0.1 m/s of slide, so that it does not chatter across
+                    // zero; a slide straight along the tyre is exactly what it was before)
+                    let across = -grip * v_lat / len.max(0.1) * developed;
+                    // (the force along was handed on already: only the difference)
+                    let f_world = c.fwd * (along - before) + c.right * across;
+                    force += f_world;
+                    torque += inv.mul_vec3(c.r).cross(inv.mul_vec3(f_world));
+                }
+                continue;
+            }
             let w = &mut self.wheels[i];
             // the tyre's stiffness across: Cα = tyre::CORNERING x load, less than in proportion to the
             // load (a tyre loaded far beyond what it was built for gives less per newton)
