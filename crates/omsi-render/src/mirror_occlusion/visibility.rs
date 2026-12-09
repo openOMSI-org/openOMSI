@@ -15,6 +15,8 @@ pub(crate) struct Visibility {
     frame: u64,
     requested: Vec<TextureId>,
     stable_key: Option<u64>,
+    stable_view: Option<u64>,
+    submitted_view: Option<u64>,
     cull_key: u64,
     pub(crate) recording: bool,
     submitted: std::time::Instant,
@@ -44,6 +46,8 @@ impl Visibility {
             frame: 0,
             requested: Vec::new(),
             stable_key: None,
+            stable_view: None,
+            submitted_view: None,
             cull_key: 0,
             recording: false,
             submitted: std::time::Instant::now(),
@@ -71,7 +75,10 @@ impl Scene {
 }
 
 // Camera equality is deliberately exact. A delayed zero is not proof after any motion.
-fn context_key(
+// The view key holds everything that is cheap to hash: the camera, the scene's own
+// revisions and the requested set. `context_key` folds it into the full key, so frames
+// with different view keys never share a context and need not hash the materials.
+fn view_key(
     scene: &Scene,
     camera: &Camera,
     aspect: f32,
@@ -109,6 +116,14 @@ fn context_key(
         texture.hash(&mut h);
         rect.map(f32::to_bits).hash(&mut h);
     }
+    h.finish()
+}
+
+// Linear in the materials and textures (a map has thousands): only hash it for a
+// stable view or a ready result whose view matches.
+fn context_key(view: u64, scene: &Scene) -> u64 {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    view.hash(&mut h);
     // Material edits do not necessarily upload instance buffers. Include coverage/depth
     // flags and resource identities, including slot reuse and in-place texture updates.
     for m in &scene.materials {
@@ -212,6 +227,7 @@ impl Renderer {
             && self.texture_aspect.is_none();
         if !v.active {
             v.stable_key = None;
+            v.stable_view = None;
         }
         v.cull_key = cull_context_key(&self.options, lighting);
         v.size = scene_size;
@@ -245,7 +261,7 @@ impl Renderer {
         // The projection in begin_frame uses the internal raster aspect.
         // Rounding at fractional scale can differ from the output aspect.
         let raster_aspect = v.size.0 as f32 / v.size.1.max(1) as f32;
-        let key = context_key(
+        let view = view_key(
             scene,
             camera,
             raster_aspect,
@@ -256,10 +272,17 @@ impl Renderer {
         if self.device.poll(wgpu::PollType::Poll).is_err() {
             return Vec::new();
         }
+        // (a result submitted for another view is stale whatever the materials are)
+        let submitted_view = v.submitted_view;
         let hidden = v
             .readback
             .as_mut()
-            .map(|r| r.collect(key, v.frame))
+            .map(|r| {
+                r.collect(
+                    || (submitted_view == Some(view)).then(|| context_key(view, scene)),
+                    v.frame,
+                )
+            })
             .unwrap_or_default();
         // Slow readback, paused rendering and periodic refresh all render normally.
         if v.submitted.elapsed() > std::time::Duration::from_millis(100) || v.frame % 8 == 0 {
@@ -300,7 +323,7 @@ impl Renderer {
         {
             return Vec::new();
         }
-        let key = context_key(
+        let view = view_key(
             scene,
             camera,
             f.width as f32 / f.height as f32,
@@ -308,6 +331,17 @@ impl Renderer {
             &v.requested,
             cull_context_key(&self.options, f.lighting),
         );
+        if v.stable_view.replace(view) != Some(view) {
+            // A moving view never matches: skip the material hash below.
+            v.stable_key = None;
+            return Vec::new();
+        }
+        if v.readback.as_ref().is_some_and(|r| !r.available(1)) {
+            // One readback in flight: no query can be recorded this frame (`available`
+            // below). Keep the last stable key rather than hash the materials for nothing.
+            return Vec::new();
+        }
+        let key = context_key(view, scene);
         if v.stable_key.replace(key) != Some(key) {
             // Queries cannot save work while the scene/view keeps changing. Wait for
             // two matching main views before spending GPU time on a proof.
@@ -492,7 +526,7 @@ impl Renderer {
         if batches.is_empty() {
             return;
         }
-        let key = context_key(
+        let view = view_key(
             scene,
             camera,
             f.width as f32 / f.height as f32,
@@ -500,6 +534,7 @@ impl Renderer {
             &v.requested,
             cull_context_key(&self.options, f.lighting),
         );
+        let key = context_key(view, scene);
         let ids = batches.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
         v.queries += ids.len() as u64;
         if v.readback
@@ -508,6 +543,7 @@ impl Renderer {
             .resolve(&self.device, &self.queue, key, v.frame, ids)
         {
             v.submitted = std::time::Instant::now();
+            v.submitted_view = Some(view);
         }
     }
 }

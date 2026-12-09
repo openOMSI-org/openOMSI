@@ -85,7 +85,8 @@ impl MirrorOcclusion {
     }
 
     /// Nonblocking. Missing, failed or stale results mean render normally.
-    pub fn collect(&mut self, epoch: u64, frame: u64) -> Vec<usize> {
+    /// `epoch` is only asked for once a result is ready; `None` discards it as stale.
+    pub fn collect(&mut self, epoch: impl FnOnce() -> Option<u64>, frame: u64) -> Vec<usize> {
         let status = self.status.load(Ordering::Acquire);
         if status == 0 {
             return Vec::new();
@@ -97,13 +98,16 @@ impl MirrorOcclusion {
         if status != 1 {
             return Vec::new();
         }
+        let epoch = epoch();
         let hidden = {
             let bytes = self.read.slice(0..ids.len() as u64 * 8).get_mapped_range();
             let samples: &[u64] = bytemuck::cast_slice(&bytes);
             hidden_ids(
                 &ids,
                 samples,
-                result_fresh(submitted_epoch, epoch, submitted_frame, frame),
+                epoch.is_some_and(|epoch| {
+                    result_fresh(submitted_epoch, epoch, submitted_frame, frame)
+                }),
             )
         };
         self.read.unmap();
