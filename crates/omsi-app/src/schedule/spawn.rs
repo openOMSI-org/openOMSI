@@ -142,19 +142,21 @@ impl Schedule {
                 }
             }
         }
-        // a bus with no way to its next trip across a stand is put at its start only where
-        // nobody sees it jump there (#3955 review)
-        let mut p = p;
-        let rail = traffic.cars[ci].is_rail();
-        if let Some((_, to)) =
-            omsi_sim::timetable_run::hop_target(&traffic.sim, ci, &p.section, rail)
-        {
-            let c = &traffic.cars[ci];
-            let r = (c.state.front + c.state.rear).abs().max(4.0) as f64 + 2.0;
-            let from = c.vehicle.position;
-            p.hop_seen = !(traffic.hidden(world, from, r) && traffic.hidden(world, to, r));
-        }
-        self.sim.take_trip_on(i, ci, p, &mut traffic.sim, day_time)
+        // a bus with no way to its next trip but across a stand is put at its start only
+        // where nobody sees it jump there; looked for only then, as the sight tests cost
+        // and a hand-over has a way almost always (#3955 review)
+        let way = omsi_sim::timetable_run::tour_way(&traffic.sim, ci, &p.section);
+        let seen = match way {
+            omsi_sim::timetable_run::TourWay::Hop(_, to) => {
+                let c = &traffic.cars[ci];
+                let r = (c.state.front + c.state.rear).abs().max(4.0) as f64 + 2.0;
+                let from = c.vehicle.position;
+                !(traffic.hidden(world, from, r) && traffic.hidden(world, to, r))
+            }
+            _ => false,
+        };
+        self.sim
+            .take_trip_on(i, ci, p, &mut traffic.sim, day_time, way, seen)
     }
 
     /// A new bus for departure `i`, put on the road where the trip is now.
@@ -188,7 +190,6 @@ impl Schedule {
             mut s,
             mut stops,
             served,
-            hop_seen: _,
         } = p;
         let Some(choice) = self.sim.choose(i, &*world.data()) else {
             log::warn!(
