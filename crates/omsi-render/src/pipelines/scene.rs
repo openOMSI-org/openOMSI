@@ -43,7 +43,9 @@ fn compact_gl_constants(constants: &mut Vec<(&str, f64)>) {
 /// now adds zero. It does more work wherever a branch was taken (a light grid cell without
 /// lamps, a lamp lighting nothing, night, thin foliage), so it is never chosen by itself.
 /// Returns the source and how many of its patterns were found.
-fn conservative_scene_branches(mut source: String) -> (String, usize) {
+fn conservative_scene_branches(source: String) -> (String, usize) {
+    // (a Windows checkout gives the WGSL files CRLF line ends; the patterns are LF)
+    let mut source = source.replace("\r\n", "\n");
     let mut applied = 0;
     let patterns = [
         (
