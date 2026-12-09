@@ -3508,3 +3508,7 @@
 "Second screen": "Екінші экран"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Екінші монитор: навигатор картасы мен кесте браузер терезесінде, оны екінші мониторға жылжытыңыз (F11: толық экран)."
 "Open on another monitor": "Басқа мониторда ашу"
+"Shadow distance": "Көлеңке қашықтығы"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "Көліктер, ағаштар мен кішігірім заттар қаншалықты алысқа көлеңке түсіреді: Қалыпты 140 м, Алыс және Ең алыс 700 м-ге дейін (онда дөрекілеу, сәл баяуырақ)"
+"Far": "Алыс"
+"Farthest": "Ең алыс"

@@ -4700,3 +4700,7 @@
 "Second screen": "Второй экран"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Второй монитор: карта навигатора и расписание в окне браузера, которое можно перенести на другой монитор (F11: полный экран)."
 "Open on another monitor": "Открыть на другом мониторе"
+"Shadow distance": "Дальность теней"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "Как далеко машины, деревья и мелкие предметы отбрасывают тень: Обычно 140 м, Далеко и Дальше всего до 700 м (там грубее и чуть медленнее)"
+"Far": "Далеко"
+"Farthest": "Дальше всего"

@@ -3296,6 +3296,15 @@ pub fn puddles(x: &str) -> &'static str {
     }
 }
 
+/// How far smaller things cast shadows (#3053): `far` or `farthest`, else `normal`.
+pub fn shadow_distance(x: &str) -> &'static str {
+    match x.trim().to_ascii_lowercase().as_str() {
+        "far" => "far",
+        "farthest" => "farthest",
+        _ => "normal",
+    }
+}
+
 /// The enhanced clouds' quality: `low`, else `high` (as the game's `settings::cloud_quality`).
 fn cloud_quality(x: &str) -> &'static str {
     if x.trim().eq_ignore_ascii_case("low") {
@@ -3516,6 +3525,7 @@ fn graphics_and_interface_defaults(v: &mut Value) {
     v["road_glare"] = json!(1.0);
     v["traffic_headlights"] = json!(1.0);
     v["puddles"] = json!("high"); // (apart: the literal above is at the json! macro's recursion limit)
+    v["shadow_distance"] = json!("normal");
     v["vehicle_smoke"] = json!("all");
 }
 
@@ -3946,6 +3956,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "rain_quality" => v[&k] = json!(rain_quality(val)),
             "vehicle_smoke" => v[&k] = json!(vehicle_smoke(val)),
             "puddles" => v[&k] = json!(puddles(val)),
+            "shadow_distance" => v[&k] = json!(shadow_distance(val)),
             "upscaler" => v[&k] = json!(upscaler_word(val)),
             "upscale_quality" => v[&k] = json!(omsi_cfg::upscaler_files::quality_word(val)),
             "frame_generation" => {
@@ -4825,7 +4836,8 @@ fn units_setting(v: &str) -> &'static str {
 }
 
 // (one setting a line, as the settings file has them: rustfmt would triple it)
-/// The `rain_quality`, `vehicle_smoke` and `puddles` lines of the settings file.
+/// The `rain_quality`, `vehicle_smoke`, `puddles` and `shadow_distance` lines of the settings
+/// file.
 fn weather_effects_text(v: &Value) -> String {
     let s = |key: &str, default: &'static str| -> String {
         v.get(key)
@@ -4834,10 +4846,11 @@ fn weather_effects_text(v: &Value) -> String {
             .to_string()
     };
     format!(
-        "rain_quality={}\nvehicle_smoke={}\npuddles={}\n",
+        "rain_quality={}\nvehicle_smoke={}\npuddles={}\nshadow_distance={}\n",
         rain_quality(&s("rain_quality", "high")),
         vehicle_smoke(&s("vehicle_smoke", "all")),
-        puddles(&s("puddles", "high"))
+        puddles(&s("puddles", "high")),
+        shadow_distance(&s("shadow_distance", "normal"))
     )
 }
 

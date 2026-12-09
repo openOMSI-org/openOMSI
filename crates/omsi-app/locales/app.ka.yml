@@ -4669,3 +4669,7 @@
 "Second screen": "მეორე ეკრანი"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "მეორე მონიტორი: ნავიგატორის რუკა და განრიგი ბრაუზერის ფანჯარაში, რომელიც მეორე მონიტორზე გადაიტანეთ (F11: სრული ეკრანი)."
 "Open on another monitor": "სხვა მონიტორზე გახსნა"
+"Shadow distance": "ჩრდილების მანძილი"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "რა მანძილზე აგდებენ ჩრდილს მანქანები, ხეები და პატარა ნივთები: ჩვეულებრივი 140 მ, შორს და ყველაზე შორს 700 მ-მდე (იქ უფრო უხეში, და ცოტა უფრო ნელი)"
+"Far": "შორს"
+"Farthest": "ყველაზე შორს"

@@ -3269,3 +3269,7 @@
 "Second screen": "두 번째 화면"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "두 번째 모니터: 내비게이터 지도와 시간표를 브라우저 창에 띄워 다른 모니터로 옮깁니다 (F11: 전체 화면)."
 "Open on another monitor": "다른 모니터에서 열기"
+"Shadow distance": "그림자 거리"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "차, 나무, 작은 물체가 그림자를 드리우는 거리: 보통 140m, 멀리·가장 멀리는 최대 700m (먼 곳은 거칠고 조금 느려집니다)"
+"Far": "멀리"
+"Farthest": "가장 멀리"

@@ -3882,3 +3882,7 @@
 "Second screen": "Tweede scherm"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Een tweede monitor: de kaart van de navigator en de dienstregeling in een browservenster, te verplaatsen naar de andere monitor (F11: volledig scherm)."
 "Open on another monitor": "Openen op een andere monitor"
+"Shadow distance": "Schaduwafstand"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "Hoe ver auto's, bomen en kleinere dingen schaduw werpen: Normaal 140 m, Ver en Verst tot 700 m (daar grover, en iets trager)"
+"Far": "Ver"
+"Farthest": "Verst"

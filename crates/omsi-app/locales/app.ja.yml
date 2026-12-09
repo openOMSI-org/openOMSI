@@ -3563,3 +3563,7 @@
 "Second screen": "セカンドスクリーン"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "セカンドモニター：ナビの地図と時刻表をブラウザーのウィンドウに表示し、もう一方のモニターに移動します（F11：全画面）。"
 "Open on another monitor": "別のモニターで開く"
+"Shadow distance": "影の距離"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "車、木、小さな物が影を落とす距離：標準 140 m、遠い・最も遠い は最大 700 m（遠くは粗く、少し重くなります）"
+"Far": "遠い"
+"Farthest": "最も遠い"

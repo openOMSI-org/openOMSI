@@ -3218,3 +3218,7 @@
 "Second screen": "หน้าจอที่สอง"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "จอที่สอง: แผนที่นำทางและตารางเวลาในหน้าต่างเบราว์เซอร์ ย้ายไปยังจออีกจอได้ (F11: เต็มจอ)"
 "Open on another monitor": "เปิดบนจออื่น"
+"Shadow distance": "ระยะเงา"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "รถ ต้นไม้ และสิ่งของเล็ก ๆ ทอดเงาได้ไกลแค่ไหน: ปกติ 140 ม. ไกลและไกลที่สุดถึง 700 ม. (ที่นั่นหยาบกว่า และช้าลงเล็กน้อย)"
+"Far": "ไกล"
+"Farthest": "ไกลที่สุด"

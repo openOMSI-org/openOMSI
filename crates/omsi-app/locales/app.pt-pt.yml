@@ -4671,3 +4671,7 @@
 "Second screen": "Segundo ecrã"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Um segundo monitor: o mapa do navegador e o horário numa janela do browser, para mover para o outro monitor (F11: ecrã inteiro)."
 "Open on another monitor": "Abrir noutro monitor"
+"Shadow distance": "Distância das sombras"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "Até onde carros, árvores e coisas mais pequenas projetam sombra: Normal 140 m, Longe e Mais longe até 700 m (mais grosseiras lá, e um pouco mais lento)"
+"Far": "Longe"
+"Farthest": "Mais longe"

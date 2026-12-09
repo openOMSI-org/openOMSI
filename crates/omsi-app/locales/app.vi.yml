@@ -3218,3 +3218,7 @@
 "Second screen": "Màn hình thứ hai"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Màn hình thứ hai: bản đồ dẫn đường và lịch trình trong một cửa sổ trình duyệt, để kéo sang màn hình kia (F11: toàn màn hình)."
 "Open on another monitor": "Mở trên màn hình khác"
+"Shadow distance": "Khoảng cách bóng"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "Xe, cây và vật nhỏ đổ bóng xa đến đâu: Bình thường 140 m, Xa và Xa nhất tới 700 m (ở đó thô hơn, và chậm hơn một chút)"
+"Far": "Xa"
+"Farthest": "Xa nhất"

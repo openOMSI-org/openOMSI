@@ -3509,3 +3509,7 @@
 "Second screen": "Другі экран"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Другі манітор: мапа навігатара і расклад у акне браўзера, якое можна перанесці на другі манітор (F11: на ўвесь экран)."
 "Open on another monitor": "Адкрыць на іншым маніторы"
+"Shadow distance": "Далёкасць ценяў"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)": "Як далёка аўтамабілі, дрэвы і меншыя рэчы кідаюць цень: Звычайна 140 м, Далёка і Найдалей да 700 м (там грубей і крыху павольней)"
+"Far": "Далёка"
+"Farthest": "Найдалей"
