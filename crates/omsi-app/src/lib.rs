@@ -157,8 +157,6 @@ use omsi_input::{controllers, gamepad_profile, hpattern};
 mod cli;
 use omsi_input::diagnostics;
 #[rustfmt::skip]
-mod perf_overlay;
-#[rustfmt::skip]
 mod perf_report;
 #[rustfmt::skip]
 pub(crate) use omsi_cfg::profile_keys;

@@ -197,9 +197,8 @@ impl Ui {
         );
     }
 
-    /// The ticket note against the right edge, under the frame rate and the performance
-    /// panel: one bounded card, for a driver looking at the ticket machine on their right.
-    /// `top` is the ordinary corner; `perf_bottom` is used only when a note is drawn.
+    /// The ticket note against the right edge, under the frame rate: one bounded card, for a
+    /// driver looking at the ticket machine on their right. `top` is the corner.
     /// Returns where the next panel on that side can start.
     pub(super) fn draw_right_notes(
         &mut self,
@@ -208,7 +207,6 @@ impl Ui {
         f: &super::Frame,
         s: f32,
         top: f32,
-        perf_bottom: Option<f32>,
     ) -> f32 {
         let px = (13.0 * s).round() as u32;
         let pad_x = 12.0 * s;
@@ -225,7 +223,7 @@ impl Ui {
         if lines.is_empty() {
             return top;
         }
-        let note_top = perf_bottom.unwrap_or(top);
+        let note_top = top;
         let lh = (px as f32 * 1.5).round();
         let pad_y = 8.0 * s;
         let w = lines

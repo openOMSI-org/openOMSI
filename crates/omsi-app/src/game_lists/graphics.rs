@@ -284,3 +284,13 @@ mod graphics_confirm_tests {
         );
     }
 }
+
+/// A setting changed from the developer tools: in force at once, as the options page would
+/// do it (the graphics' rebuilt for a graphics setting).
+pub(crate) fn devtools_settings_changed(app: &mut App, key: &str) {
+    if is_graphics_setting(key) {
+        rebuild_session_graphics(app);
+    } else {
+        sync_live(app);
+    }
+}

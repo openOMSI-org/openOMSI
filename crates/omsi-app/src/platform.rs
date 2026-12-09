@@ -31,7 +31,19 @@ pub(crate) fn take_leave() -> bool {
 /// The on-screen controls: always on a phone; `OMSI_TOUCH=1` shows them on a computer
 /// (driven by `touch` commands of `OMSI_INPUT`, or the mouse as a finger).
 pub(crate) fn touch_controls() -> bool {
-    MOBILE || omsi_cfg::flags::OMSI_TOUCH.is_set()
+    match TOUCH.load(Ordering::Relaxed) {
+        1 => true,
+        2 => false,
+        _ => MOBILE || omsi_cfg::flags::OMSI_TOUCH.is_set(),
+    }
+}
+
+/// The developer tools' `device.touch`: the on-screen controls on or off whatever the
+/// device is (None: as the device has them).
+static TOUCH: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub(crate) fn set_touch_controls(on: Option<bool>) {
+    TOUCH.store(on.map_or(0, |on| if on { 1 } else { 2 }), Ordering::Relaxed);
 }
 
 /// The phone's tilt as a steering wheel's turn (-1 left .. 1 right), when the tilt sensor

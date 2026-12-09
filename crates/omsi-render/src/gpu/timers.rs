@@ -40,7 +40,7 @@ pub(crate) const GPU_TIMER_PASSES: u32 = 16;
 
 impl GpuTimers {
     pub(crate) fn new(device: &wgpu::Device) -> Option<GpuTimers> {
-        if !omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
+        if !crate::debug::gpu_timers()
             || !device.features().contains(wgpu::Features::TIMESTAMP_QUERY)
         {
             return None;

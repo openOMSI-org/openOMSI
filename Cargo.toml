@@ -28,6 +28,7 @@ members = [
     "crates/omsi-plugin/demo",
     "crates/omsi-plugin/native-demo",
     "crates/omsi-ui",
+    "crates/omsi-devtools",
     "crates/omsi-settings-ui",
     "crates/omsi-multiplayer-ui",
     "crates/omsi-launcher-core",

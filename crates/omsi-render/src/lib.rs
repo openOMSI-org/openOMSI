@@ -18,6 +18,7 @@
 pub mod angle;
 pub mod atmosphere;
 mod cloud_pass;
+pub mod debug;
 pub mod clouds;
 mod cookies;
 pub use cookies::{COOKIE_LAYERS, Cookie};

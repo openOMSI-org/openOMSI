@@ -648,10 +648,10 @@ own sound can mute the `ev_Stamper` sound with a variable that the `PAX_Stamper_
   read and write script variables, fire triggers and react to game events. See
   [Plugins](PLUGINS.md) and the [plugin API](PLUGIN_API.md).
 - Map objects can run Lua scripts: see [Object scripts](OBJECT_SCRIPTS.md).
-- The developer tools (`Ctrl+Shift+D`) show and hold variables, draw paths, places, boxes,
-  axles, lights, mirrors and views over the bus, and reload `paths.cfg`, `[passengercabin]`,
-  `sound.cfg`, `.bus`, `model.cfg` and constfiles while driving. See
-  [Command line and developer tools](COMMAND_LINE.md).
+- The developer tools (`Ctrl+Shift+D`) show and hold
+  variables, draw paths, places, boxes, axles, lights, mirrors and views over the bus, and
+  reload `paths.cfg`, `[passengercabin]`, `sound.cfg`, `.bus`, `model.cfg` and constfiles while
+  driving. See [Developer tools](devtools/README.md).
 
 ## Displays
 

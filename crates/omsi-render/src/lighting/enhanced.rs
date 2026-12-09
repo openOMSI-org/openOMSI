@@ -12,6 +12,9 @@ use crate::*;
 /// shows its values as if it were opaque: an invisible layer round the player's bus hides
 /// the bus in these views.
 pub(crate) fn debug_view() -> f32 {
+    if let Some(v) = crate::debug::view() {
+        return v;
+    }
     static VIEW: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
     *VIEW.get_or_init(|| omsi_cfg::flags::OMSI_DEBUG_ENHANCED.parse().unwrap_or(0.0))
 }

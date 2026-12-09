@@ -15,7 +15,6 @@ pub(crate) use hud::{SIZE_KEYS, window_size};
 mod information_bar;
 mod loading;
 mod menu;
-mod perf_panel;
 mod text;
 mod timetable;
 
@@ -386,9 +385,6 @@ pub struct Frame<'a> {
     pub ticket_notes: &'a [(String, NoticeKind)],
     /// The frame rate, top right (the `show_fps` setting): its text (`fps_label`).
     pub fps: Option<String>,
-    pub perf: Option<&'a crate::perf_overlay::PerfOverlay>,
-    pub perf_detailed: bool,
-    pub perf_touch: Option<Option<f32>>,
     /// The game stands paused.
     pub paused: bool,
     /// The game menu is open, with this line chosen (labels from `GAME_MENU`).
@@ -497,9 +493,6 @@ pub struct Ui {
     /// Where the information bar was drawn (within the panel, before `origin_x`), for the
     /// navigator to keep out of its way.
     pub info_rect: Option<[f32; 4]>,
-    perf: perf_panel::PerfPanel,
-    /// Where the performance panel ended this frame, for the notes on the right to stack below.
-    pub(super) perf_bottom: Option<f32>,
     /// The MileZero card (see `mz.rs`).
     pub mz: MzState,
     hud: hud::Hud,
@@ -601,8 +594,6 @@ impl Ui {
             menu_row_h: 1.0,
             images: Default::default(),
             info_rect: None,
-            perf: Default::default(),
-            perf_bottom: None,
             mz: Default::default(),
             hud: hud::Hud::new(false),
             grips: [None; 3],
@@ -862,10 +853,7 @@ impl Ui {
                 .overlays
                 .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
         }
-        self.draw_perf(r, scene, f, s, dt);
-        // (the ticket note for head tracking sits under the performance panel only when it is
-        // drawn; the timetable and the tutorial keep their old corner otherwise)
-        let right_top = self.draw_right_notes(r, scene, f, s, corner_top, self.perf_bottom);
+        let right_top = self.draw_right_notes(r, scene, f, s, corner_top);
         let tutorial_w = (420.0 * s).min(f.width * 0.42);
         // --- the timetable window, on the right (left of a tutorial page, which has the
         // same corner)

@@ -144,6 +144,7 @@ impl log::Log for TeeLogger {
             return;
         }
         crate::logmask::with_record(r, |r| {
+            omsi_devtools::logbus::record(r);
             use std::io::Write;
             let secs = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64()).unwrap_or(0.0);
             // (the desktop's env_logger layout: the launcher's `crash_of` reads it)

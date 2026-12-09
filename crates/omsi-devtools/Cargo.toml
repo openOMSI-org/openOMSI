@@ -1,0 +1,22 @@
+[package]
+name = "omsi-devtools"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "The game's developer tools: the hidden menu bar, widgets, console, variables and commands, log, performance tracker and the world's debug overlays"
+
+[dependencies]
+omsi-cfg = { path = "../omsi-cfg" }
+omsi-ui = { path = "../omsi-ui" }
+omsi-render = { path = "../omsi-render" }
+omsi-sim = { path = "../omsi-sim" }
+omsi-vehicle = { path = "../omsi-vehicle" }
+omsi-model = { path = "../omsi-model" }
+omsi-scene = { path = "../omsi-scene" }
+wgpu.workspace = true
+winit.workspace = true
+glam.workspace = true
+log.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+libc.workspace = true

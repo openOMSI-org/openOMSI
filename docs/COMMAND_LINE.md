@@ -183,18 +183,21 @@ Its commands: `config`, `maps`, `vehicles`, `weather`, `lines`, `ibis`, `profile
 
 ## Developer tools
 
-For those who build vehicles. **Ctrl+Shift+D** opens a panel at the right of the picture over the
-running game; again closes it (closed, it costs nothing). The game goes on under it. The mouse
-works the panel where it is over it, and the cab everywhere else.
+A menu bar, windows and a console over the running game; the game goes on under them.
+**Ctrl+Shift+D** shows them and hides them again (the open windows come back as they were).
+Until first opened they cost nothing. The whole set (menus,
+widgets, console commands, variables) is in [Developer tools](devtools/README.md).
 
-| Page | What it does |
+For those who build vehicles, the Vehicle menu has:
+
+| Widget | What it does |
 | --- | --- |
-| **Variables** | search the bus's script variables (`$` first: string variables) with their values. A click puts one on the watch list, kept per bus in `~/.openomsi/devtools/<bus file>.watch`. **Set** a watched variable once, or **Hold** it every frame until *Let go* or the panel closes |
-| **Overlays** | draw over the picture: paths and their points (entries, exits), seats and standing places, bounding boxes, axles and wheels, interior lights with their variables, ticket and stamper points, mirrors, centre of gravity, views; for every part of an articulated bus |
-| **Mirrors** | move, turn and widen each mirror while you look. *Copy the block* copies its `[add_camera_reflexion_2]` block to paste into the `.bus` (also shown and logged) |
-| **Files** | changed bus files are read again within a second while the panel is open (or on its button) |
+| **Script variables** | search the bus's script variables (`$` first: string variables) with their values. A click puts one on the watch list, kept per bus in `~/.openomsi/devtools/<bus file>.watch`. **Set** a watched variable once, or **Hold** it every frame until it is let go |
+| **Bus overlays** | draw over the picture: paths and their points (entries, exits), seats and standing places, bounding boxes, axles and wheels, interior lights with their variables, ticket and stamper points, mirrors, centre of gravity, views; for every part of an articulated bus |
+| **Mirrors** | move, turn and widen each mirror while you look. *Copy the block* copies its `[add_camera_reflexion_2]` block to paste into the `.bus` |
+| **Bus files** | changed bus files are read again within a second while a bus widget or overlay is open (or on its button, or `reload <kind>` in the console) |
 
-The **Files** page reloads:
+The **Bus files** widget reloads:
 
 - `paths.cfg` and `[passengercabin]` (not while people are aboard and places, doors or points
   would go);
@@ -203,7 +206,7 @@ The **Files** page reloads:
 - `model.cfg`: animations, visibility, lights (as long as it names the same meshes);
 - the constfiles (as long as the scripts and their variables stay).
 
-A changed script needs the bus placed again. *Open the log* opens `game.log`. Change a copy of a
+A changed script needs the bus placed again. Change a copy of a
 bus in your content folder, never the installation's own files.
 
 ## Debug keys

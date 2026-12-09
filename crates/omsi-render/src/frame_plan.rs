@@ -427,6 +427,7 @@ pub(crate) fn culls_back_faces(scene: &Scene, inst: &Instance) -> bool {
     static NO_CULL: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     scene.meshes[inst.mesh].one_sided
         && !*NO_CULL.get_or_init(|| omsi_cfg::flags::OMSI_NO_CULL.is_set())
+        && !crate::debug::no_cull()
         && glam::Mat3::from_mat4(inst.transform).determinant() > 0.0
 }
 
