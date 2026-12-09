@@ -4361,3 +4361,6 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Els canvis als cotxes i a les cotxeres només valen mentre funciona l'escenari {name}; les regles de línia valen cada data. Les llistes que es mostren són les del {date}."
 "The scenario has the lists of the map again.": "L'escenari torna a tenir les llistes del mapa."
 "The scenario {name} does not run on this date": "L'escenari {name} no funciona en aquesta data"
+"Second screen": "Segona pantalla"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Un segon monitor: el mapa del navegador i l'horari en una finestra del navegador web, per moure-la a l'altre monitor (F11: pantalla completa)."
+"Open on another monitor": "Obre en un altre monitor"

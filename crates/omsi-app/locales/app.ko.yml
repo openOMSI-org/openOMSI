@@ -3266,3 +3266,6 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "차량과 차고 변경은 시나리오 {name}가 진행되는 동안에만 적용되고, 노선 규칙은 모든 날짜에 적용됩니다. 표시된 목록은 {date} 기준입니다."
 "The scenario has the lists of the map again.": "시나리오가 다시 맵의 목록을 사용합니다."
 "The scenario {name} does not run on this date": "시나리오 {name}는 이 날짜에 진행되지 않습니다"
+"Second screen": "두 번째 화면"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "두 번째 모니터: 내비게이터 지도와 시간표를 브라우저 창에 띄워 다른 모니터로 옮깁니다 (F11: 전체 화면)."
+"Open on another monitor": "다른 모니터에서 열기"

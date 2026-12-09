@@ -4666,3 +4666,6 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Izmene automobila i garaža važe samo dok traje scenario {name}; pravila linija važe na svaki datum. Prikazane liste su za {date}."
 "The scenario has the lists of the map again.": "Scenario ponovo ima liste mape."
 "The scenario {name} does not run on this date": "Scenario {name} ne važi na ovaj datum"
+"Second screen": "Drugi ekran"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Drugi monitor: mapa navigacije i red vožnje u prozoru pregledača, koji premestite na drugi monitor (F11: ceo ekran)."
+"Open on another monitor": "Otvori na drugom monitoru"

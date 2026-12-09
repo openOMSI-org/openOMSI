@@ -327,6 +327,12 @@ pub fn pairing_url(ip: &str, port: u16, pin: &str) -> String {
     format!("http://{ip}:{port}/#pin={pin}")
 }
 
+/// The second screen on the computer that runs the game (#1417): the navigator's map and the
+/// timetable in a browser window, which the player moves to another monitor.
+pub fn second_screen_url(port: u16, pin: &str) -> String {
+    format!("{}&screen=second", pairing_url("127.0.0.1", port, pin))
+}
+
 pub fn qr(text: &str) -> Option<(usize, Vec<bool>)> {
     let code = qrcodegen::QrCode::encode_text(text, qrcodegen::QrCodeEcc::Medium).ok()?;
     let n = code.size();

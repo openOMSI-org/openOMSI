@@ -4666,3 +4666,6 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "車輛和車庫的變更僅在情境 {name} 執行期間有效；路線規則在所有日期都有效。顯示的是 {date} 的清單。"
 "The scenario has the lists of the map again.": "情境已恢復為地圖的清單。"
 "The scenario {name} does not run on this date": "情境 {name} 在此日期不執行"
+"Second screen": "第二螢幕"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "第二台螢幕：導航地圖和時刻表顯示在瀏覽器視窗中，可將其移到另一台螢幕（F11：全螢幕）。"
+"Open on another monitor": "在另一台螢幕上開啟"

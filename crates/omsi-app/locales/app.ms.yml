@@ -3215,3 +3215,6 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Perubahan kereta dan depoh hanya berkuat kuasa semasa senario {name} berjalan; peraturan laluan berkuat kuasa pada setiap tarikh. Senarai yang ditunjukkan ialah bagi {date}."
 "The scenario has the lists of the map again.": "Senario kembali menggunakan senarai peta."
 "The scenario {name} does not run on this date": "Senario {name} tidak berjalan pada tarikh ini"
+"Second screen": "Skrin kedua"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Monitor kedua: peta navigator dan jadual dalam tetingkap pelayar, untuk dialihkan ke monitor lain (F11: skrin penuh)."
+"Open on another monitor": "Buka pada monitor lain"
