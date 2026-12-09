@@ -3523,3 +3523,6 @@
 "The scenario has the lists of the map again.": "Scénář má opět seznamy mapy."
 "The scenario {name} does not run on this date": "Scénář {name} v tomto datu neběží"
 "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: {paths} z předchozí verze nešlo přesunout a zůstávají v {folder} - mod nepůjde vypnout, dokud je nepřesunete"
+"Second screen": "Druhá obrazovka"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Druhý monitor: mapa navigace a jízdní řád v okně prohlížeče, které přesunete na druhý monitor (F11: celá obrazovka)."
+"Open on another monitor": "Otevřít na jiném monitoru"

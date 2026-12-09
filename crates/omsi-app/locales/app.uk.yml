@@ -3614,3 +3614,6 @@
 "The scenario has the lists of the map again.": "Сценарій знову має списки мапи."
 "The scenario {name} does not run on this date": "Сценарій {name} не діє цієї дати"
 "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: {paths} з попередньої версії не вдалося перемістити, вони залишилися в {folder} - мод не вимкнеться, доки їх не перенести"
+"Second screen": "Другий екран"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Другий монітор: мапа навігатора й розклад у вікні браузера, яке можна перенести на інший монітор (F11: повний екран)."
+"Open on another monitor": "Відкрити на іншому моніторі"

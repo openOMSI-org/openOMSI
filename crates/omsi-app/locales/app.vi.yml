@@ -3216,3 +3216,6 @@
 "The scenario has the lists of the map again.": "Kịch bản đã dùng lại danh sách của bản đồ."
 "The scenario {name} does not run on this date": "Kịch bản {name} không chạy vào ngày này"
 "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: không thể di chuyển {paths} của phiên bản trước, chúng vẫn ở {folder} - không thể tắt mod cho đến khi chúng được di chuyển"
+"Second screen": "Màn hình thứ hai"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Màn hình thứ hai: bản đồ dẫn đường và lịch trình trong một cửa sổ trình duyệt, để kéo sang màn hình kia (F11: toàn màn hình)."
+"Open on another monitor": "Mở trên màn hình khác"

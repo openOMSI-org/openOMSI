@@ -4669,3 +4669,6 @@
 "The scenario has the lists of the map again.": "O cenário voltou a ter as listas do mapa."
 "The scenario {name} does not run on this date": "O cenário {name} não está ativo nesta data"
 "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: não foi possível mover {paths} da versão anterior, que ficam em {folder} - o mod não poderá ser desativado até que sejam movidos"
+"Second screen": "Segunda tela"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Um segundo monitor: o mapa do navegador e o horário numa janela do navegador web, para mover para o outro monitor (F11: tela cheia)."
+"Open on another monitor": "Abrir em outro monitor"

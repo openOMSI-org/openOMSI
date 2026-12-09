@@ -4667,3 +4667,6 @@
 "The scenario has the lists of the map again.": "Scenario ponovo ima liste mape."
 "The scenario {name} does not run on this date": "Scenario {name} ne važi na ovaj datum"
 "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: {paths} iz ranije verzije nije moguće premestiti i ostaju u {folder} - mod ne može da se isključi dok se ne premeste"
+"Second screen": "Drugi ekran"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Drugi monitor: mapa navigacije i red vožnje u prozoru pregledača, koji premestite na drugi monitor (F11: ceo ekran)."
+"Open on another monitor": "Otvori na drugom monitoru"
