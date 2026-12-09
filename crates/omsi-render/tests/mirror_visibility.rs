@@ -227,11 +227,11 @@ fn proven_hidden(r: &mut Renderer, s: &mut Scene, tex: TextureId, camera: &Camer
 
 /// A result in flight while the material, a texture, the geometry or the camera changes
 /// must not be accepted for the changed scene. Any adapter of the chosen backend: lavapipe
-/// on Linux, a real GPU with `OMSI_TEST_BACKEND` (vulkan, dx12 or metal; default vulkan).
+/// on Linux, a real GPU with `OMSI_BACKEND` (vulkan, dx12 or metal; default vulkan).
 #[test]
 #[ignore = "requires a native GPU adapter (lavapipe is enough): cargo test --test mirror_visibility -- --ignored"]
 fn mirror_proofs_in_flight_reject_scene_and_camera_changes() {
-    let backend = match std::env::var("OMSI_TEST_BACKEND").as_deref() {
+    let backend = match std::env::var("OMSI_BACKEND").as_deref() {
         Ok("dx12") => wgpu::Backends::DX12,
         Ok("metal") => wgpu::Backends::METAL,
         _ => wgpu::Backends::VULKAN,
