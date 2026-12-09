@@ -2,11 +2,6 @@
 
 use super::*;
 
-/// A bus slower than this (m/s) within this far (m) of a layover bus's stand, on the
-/// stand's lanes, has the stand.
-const STAND_STILL: f32 = 0.5;
-const STAND_REACH: f64 = 30.0;
-
 /// Why a plugin's on-demand trip did not get a bus.
 fn placement_error(placed: Placed) -> &'static str {
     match placed {
@@ -277,22 +272,16 @@ impl Schedule {
         }
         // A bus on its layover waits at the stand only when no other bus stands there;
         // otherwise it tries again in a while, and comes at its departure time at the latest.
-        // (A stand shared by four lines had five buses queueing in the road for a quarter of
-        // an hour, and every bus serving the stop and every car behind them waiting as
-        // well.) Only a bus standing at the stand counts - on the stand's own lanes, at a
-        // standstill - not one driving past or one on the other side of the road: with
-        // those counted a busy terminus never had its buses before they left (#2593).
+        // Only a bus standing at the stand counts - on the stand's own lanes, at a
+        // standstill, for the same stop - not one driving past, one on the other side of the
+        // road or one of another line at its own stop nearby (`stand_taken`: #2593, #3484).
+        let first_stop = stops
+            .iter()
+            .find(|st| st.0 > start_index || (st.0 == start_index && st.1 > s))
+            .map(|st| st.4);
         let near_lanes =
             &section[start_index.saturating_sub(1)..(start_index + 3).min(section.len())];
-        if departure > day_time + 30.0
-            && traffic.cars.iter().any(|c| {
-                c.is_bus()
-                    && !c.gone
-                    && c.state.speed.abs() < STAND_STILL
-                    && near_lanes.contains(&c.state.lane)
-                    && (c.vehicle.position - at_pos).length() < STAND_REACH
-            })
-        {
+        if departure > day_time + 30.0 && traffic.stand_taken(near_lanes, at_pos, first_stop) {
             log::debug!("trip {trip_name}: a bus stands at its stand, it tries again in a while");
             self.sim.stand_taken(i, day_time);
             return Placed::Drop;

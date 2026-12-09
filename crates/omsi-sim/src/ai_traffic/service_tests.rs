@@ -766,3 +766,29 @@ fn a_stuck_timetable_bus_gives_up_but_not_in_line_or_at_its_trip_end() {
         "a car at a light"
     );
 }
+
+/// A bus waiting out its layover at its stop has the stand of that stop, not that of another
+/// line's stop a few metres away: there the other line's layover bus is put out as well
+/// instead of popping up behind it at its departure time (#3484).
+#[test]
+fn a_waiting_bus_has_the_stand_of_its_own_stop_only() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    let bus = add_bus(&mut t, &f, 1, 200.0, 8.0, 600.0);
+    run(&mut t, &[bus], 60.0, |_, _| {});
+    let c = car(&t, bus);
+    assert!(
+        c.state.speed.abs() < 0.5,
+        "still driving at {:.1} m/s",
+        c.state.speed
+    );
+    // a stand 15 m behind where it waits
+    let behind = t.net.lanes[0].at(c.state.s - 15.0).0;
+    assert!(t.stand_taken(&[0], behind, Some(STOP_ID)), "its own stop");
+    assert!(
+        !t.stand_taken(&[0], behind, Some(STOP_ID + 1)),
+        "another line's stop"
+    );
+    assert!(!t.stand_taken(&[0], behind, None), "no stop at all");
+    assert!(!t.stand_taken(&[1], behind, Some(STOP_ID)), "another lane");
+}
