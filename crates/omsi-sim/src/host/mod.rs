@@ -475,10 +475,8 @@ impl VehicleHost {
         self.external_ai_clock = true;
     }
 
-    /// Apply one system variable, including the weather's wind: only the AI snapshot paths
-    /// call this, never a script's `(S.S.x)` store. This is an inherent method, not a `Host`
-    /// method: scripts reach the writes through `Host::set_sys_var`, which filters the wind.
-    pub fn assign_sys_var(&mut self, v: SysVar, value: f32) {
+    /// Apply one system variable, wind included (AI snapshots only; scripts use `set_sys_var`).
+    fn assign_sys_var(&mut self, v: SysVar, value: f32) {
         if !value.is_finite() {
             return;
         }
