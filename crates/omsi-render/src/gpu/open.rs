@@ -723,7 +723,7 @@ impl Opened {
                     info.name
                 );
                 RAINFALL_LEFT_OUT.store(true, std::sync::atomic::Ordering::Relaxed);
-                fallback_store(&name, Some((1, true)));
+                fallback_store(&name, Some((1, true)), options.ray_tracing);
                 return Box::pin(Renderer::new_on(adapter, None, Some(format), asked_options))
                     .await;
             }
@@ -738,7 +738,7 @@ impl Opened {
             );
             BASIC_PIPELINES.store(true, std::sync::atomic::Ordering::Relaxed);
             // (and so from the start next time, see `fallback_load`)
-            fallback_store(&name, Some((1, true)));
+            fallback_store(&name, Some((1, true)), options.ray_tracing);
             // (the format chosen for the window before: the same the surface would give)
             return Box::pin(Renderer::new_on(adapter, None, Some(format), asked_options)).await;
         }
@@ -769,8 +769,11 @@ impl Renderer {
         // launcher from opening for a minute until Android closed it (#1708, since 0.2.4).
         // What worked on this adapter before is remembered (`fallback_store`) and tried first;
         // after a failure the one most likely to work (no multisampling, basic pipelines).
-        let found = fallback_load(name);
+        let found = fallback_load(name, options.ray_tracing);
         let remembered = found.map(|(m, b, _)| (m, b));
+        // (found by another version, or with the ray tracing switched otherwise: written again
+        // whatever the build comes to, so that the full set is retried once, not at every start)
+        let stale = found.is_some_and(|f| !f.2);
         let mut attempts: Vec<(u32, bool)> = match found {
             // (a computer tries the full set again once with every new version of the game:
             // remembered for good, one failure - a driver of the time, a device lost once -
@@ -791,7 +794,7 @@ impl Renderer {
             Some((m, b, false))
                 if !cfg!(any(target_os = "android", target_os = "ios")) && m < options.msaa =>
             {
-                fallback_store(name, Some((m, b)));
+                fallback_store(name, Some((m, b)), options.ray_tracing);
                 MSAA_RETRY.store(true, std::sync::atomic::Ordering::Relaxed);
                 vec![(options.msaa, b), (m.max(1), b), (1, true)]
             }
@@ -872,12 +875,13 @@ impl Renderer {
                     }
                     // (a fallback that worked is the first try next time; the full set
                     // working again forgets it)
-                    if remembered != Some((msaa, basic))
+                    if (stale || remembered != Some((msaa, basic)))
                         && (msaa != options.msaa || basic || remembered.is_some())
                     {
                         fallback_store(
                             name,
                             (msaa != options.msaa || basic).then_some((msaa, basic)),
+                            options.ray_tracing,
                         );
                     }
                     made = Ok(Renderer {

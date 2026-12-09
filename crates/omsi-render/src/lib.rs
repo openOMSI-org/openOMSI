@@ -377,6 +377,10 @@ pub struct RenderOptions {
     /// Only the meshes the models mark `[shadow]` cast sun shadows, as in OMSI 2 (else every
     /// solid mesh does).
     pub omsi_shadow_casters: bool,
+    /// How far the shadows of smaller things reach (#3053): 0 as before (beyond the near
+    /// cascade's 140 m only what is 6 m across or more casts a shadow), 1 far (2 m: cars,
+    /// trees, houses), 2 farthest (0.6 m: posts, people) - into the far cascade's 700 m.
+    pub distant_shadows: u8,
     /// Draw the models' `[isshadow]` shadow meshes - OMSI's flat blob under a vehicle,
     /// standing in for the sky light the body keeps off the road (see [`Instance::blob`]).
     /// Off, the sun shadow map is all the shading under a vehicle, and the blob (which
@@ -453,6 +457,7 @@ impl Default for RenderOptions {
             mirror_shadows: false,
             mirror_particles: false,
             omsi_shadow_casters: false,
+            distant_shadows: 0,
             shadow_blobs: true,
             reflections: true,
             no_enhanced: false,
@@ -595,6 +600,8 @@ fn color_targets_for(
 pub const SHADOW_RANGE: f32 = 140.0;
 /// Half size of the far cascade (m): coarser, but reaches the whole visible street.
 pub const SHADOW_RANGE_FAR: f32 = 700.0;
+/// The smallest mesh (bounding radius, m) the far cascade draws, by `distant_shadows`.
+pub const SHADOW_FAR_MIN_RADIUS: [f32; 3] = [6.0, 2.0, 0.6];
 /// Half size of the close cascade around the camera (m). The near cascade's texel is
 /// 280 m / 2048 = 14 cm, and a moving bus's shadow edge stepped from texel to texel: the
 /// shadow trembled while driving. The close map (the right half of the near map's atlas)

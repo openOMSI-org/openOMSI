@@ -172,8 +172,7 @@ pub(crate) use omsi_cfg::content_dir;
 /// "Could not save: access is denied (os error 5)" (#1673). The launcher lists the saves
 /// there as well.
 pub(crate) fn save_fallback_dir() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(PathBuf::from(home).join(".openomsi").join("content"))
+    Some(omsi_cfg::folders::user_dir()?.join("content"))
 }
 
 /// Where the last working installation was remembered.
@@ -195,8 +194,8 @@ pub(crate) fn find_root() -> Option<PathBuf> {
         }
     }
     // the folder the launcher was told about (Setup)
-    if let Some(home) = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")) {
-        if let Ok(t) = std::fs::read_to_string(PathBuf::from(home).join(".openomsi/launcher.json")) {
+    if let Some(dir) = omsi_cfg::folders::user_dir() {
+        if let Ok(t) = std::fs::read_to_string(dir.join("launcher.json")) {
             if let Some(r) = serde_json::from_str::<serde_json::Value>(&t).ok().and_then(|v| v.get("root").and_then(|r| r.as_str()).map(PathBuf::from)) {
                 first.push(r);
             }
@@ -398,8 +397,7 @@ fn vulkan_passed_over(pin: Option<(u32, u32)>, backend: wgpu::Backend, vendor: u
 }
 
 fn vulkan_lost_path() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(PathBuf::from(home).join(".openomsi").join("vulkan-lost"))
+    Some(omsi_cfg::folders::user_dir()?.join("vulkan-lost"))
 }
 
 /// A renderer in software on the processor (wgpu calls it a CPU adapter: WARP, llvmpipe,
