@@ -256,6 +256,7 @@ mod graphics_confirm_tests {
                 .args(["--exact", TEST])
                 .env(CHILD, "1")
                 .env_remove("HOME")
+                .env_remove("OMSI_CONTENT")
                 .env("USERPROFILE", &home)
                 .output()
                 .unwrap();
@@ -270,37 +271,60 @@ mod graphics_confirm_tests {
         }
 
         use clap::Parser;
-        let mut saved = omsi_launcher_lib::get_settings().unwrap();
-        saved["max_fps"] = json!(60);
-        omsi_launcher_lib::save_settings(&saved).unwrap();
+        use winit::keyboard::KeyCode;
+
+        let routes: [(&str, fn(&mut App)); 3] = [
+            ("Resume", |app| assert!(app.game_menu_action("resume"))),
+            ("menu toggle", |app| assert!(app.game_action("open_menu"))),
+            ("Escape from Options", |app| {
+                app.chooser_key(KeyCode::Escape)
+            }),
+        ];
+        let options = ListKind::Options(0);
+        let confirm = ListKind::GraphicsConfirm(0);
+        for (route, request_close) in routes {
+            for (action, expected) in [("graphics_cancel", 60), ("graphics_confirm", 45)] {
+                let mut saved = omsi_launcher_lib::get_settings().unwrap();
+                saved["max_fps"] = json!(60);
+                omsi_launcher_lib::save_settings(&saved).unwrap();
+                let mut app =
+                    crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+                app.settings.max_fps = 60;
+                app.open_game_menu();
+                app.open_list(options.clone());
+                dropdown_apply(&mut app, "pick max_fps 45");
+                assert_eq!(app.settings.max_fps, 45, "{route}");
+                assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 60);
+
+                request_close(&mut app);
+                assert_eq!(app.menus.list_kind, Some(confirm.clone()), "{route}");
+                assert!(app.menus.game_menu.is_some(), "{route}");
+                assert_eq!(run(&mut app, &confirm, action), Some(options.clone()));
+                app.close_game_menu();
+                assert!(app.menus.game_menu.is_none(), "{route}");
+                assert_eq!(app.settings.max_fps, expected, "{route}: {action}");
+                assert_eq!(
+                    omsi_launcher_lib::get_settings().unwrap()["max_fps"],
+                    expected,
+                    "{route}: {action}"
+                );
+            }
+        }
+
         let mut app =
             crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
-        app.settings.max_fps = 60;
+        app.settings.max_fps = 45;
+        app.paused = false;
         app.open_game_menu();
-        let options = ListKind::Options(0);
         app.open_list(options.clone());
-        dropdown_apply(&mut app, "pick max_fps 45");
-        assert_eq!(app.settings.max_fps, 45);
-        assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 60);
-
-        app.close_game_menu();
-        let confirm = ListKind::GraphicsConfirm(0);
-        assert_eq!(app.menus.list_kind, Some(confirm.clone()));
-        assert!(app.menus.game_menu.is_some());
-        assert_eq!(
-            run(&mut app, &confirm, "graphics_cancel"),
-            Some(options.clone())
-        );
+        dropdown_apply(&mut app, "pick max_fps 60");
         assert_eq!(app.settings.max_fps, 60);
-        assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 60);
 
-        app.open_list(options.clone());
-        dropdown_apply(&mut app, "pick max_fps 45");
-        assert!(app.game_action("open_menu"));
-        assert_eq!(app.menus.list_kind, Some(confirm.clone()));
-        assert_eq!(run(&mut app, &confirm, "graphics_confirm"), Some(options));
         app.close_game_menu();
         assert!(app.menus.game_menu.is_none());
+        assert_eq!(app.menus.list_kind, Some(options));
+        assert!(app.menus.graphics_before.is_none());
+        assert!(!app.paused);
         assert_eq!(app.settings.max_fps, 45);
         assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 45);
     }

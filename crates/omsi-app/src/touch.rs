@@ -943,7 +943,7 @@ impl App {
                 if self.menus.chooser.is_some() {
                     self.tap_key(event_loop, KeyCode::Escape, false, true);
                 } else {
-                    self.close_game_menu();
+                    self.close_game_menu_from_player();
                 }
             }
             Btn::Pause => self.toggle_pause(),

@@ -43,7 +43,7 @@ impl App {
                 self.cancel_key_capture();
             }
             if self.menus.game_menu.is_some() {
-                self.close_game_menu();
+                self.close_game_menu_from_player();
                 if self.menus.game_menu.is_some() {
                     return;
                 }
@@ -57,14 +57,19 @@ impl App {
         }
     }
 
-    pub(crate) fn close_game_menu(&mut self) {
+    /// A direct dismissal can ask the player to keep a live frame-limit edit.
+    pub(crate) fn close_game_menu_from_player(&mut self) {
         if self.menus.game_menu.is_some()
             && let Some(crate::game_lists::ListKind::Options(tab)) = self.menus.list_kind
             && crate::game_lists::frame_limit_has_changed(self)
         {
             self.open_list(crate::game_lists::ListKind::GraphicsConfirm(tab));
-            return;
+        } else {
+            self.close_game_menu();
         }
+    }
+
+    pub(crate) fn close_game_menu(&mut self) {
         self.shell.clear_bus_preview();
         self.shell.ui.dismiss_popups();
         self.shell.pause_online.management = None;
@@ -196,7 +201,7 @@ impl App {
             {
                 self.toggle_pause()
             }
-            KeyCode::Escape => self.close_game_menu(),
+            KeyCode::Escape => self.close_game_menu_from_player(),
             KeyCode::ArrowUp | KeyCode::KeyW => {
                 self.menus.game_menu = Some(self.pause_menu_step(sel, false))
             }
@@ -440,7 +445,7 @@ impl App {
             }
         }
         match id {
-            "resume" => self.close_game_menu(),
+            "resume" => self.close_game_menu_from_player(),
             "options" => self.open_list(crate::game_lists::ListKind::Options(0)),
             "controls" => self.open_list(crate::game_lists::ListKind::Controls),
             "camera" => {
