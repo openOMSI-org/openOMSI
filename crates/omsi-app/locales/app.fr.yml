@@ -4683,3 +4683,5 @@
 "{folder} cannot be written to": "Impossible d'écrire dans {folder}"
 "Random bus": "Bus au hasard"
 "A random bus of the ones shown, with one of its paints": "Un bus au hasard parmi ceux affichés, avec une de ses livrées"
+"Announcements": "Annonces"
+"How loud the stop announcements of the bus you drive are": "Volume des annonces d'arrêt du bus que tu conduis"

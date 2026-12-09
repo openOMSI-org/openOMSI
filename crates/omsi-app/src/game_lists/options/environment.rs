@@ -95,6 +95,10 @@ pub(super) fn option_set_environment(
                 app.settings.driving_motion_blur_intensity.to_string(),
             ))
         }
+        "vol_announce" => {
+            app.settings.vol_announce = (v * 100.0).round() / 100.0;
+            Some(("vol_announce", app.settings.vol_announce.to_string()))
+        }
         _ => set_graphics_brightness(app, verb, v),
     }
 }
@@ -153,6 +157,7 @@ pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
     Some(match verb {
         "nightmap_glow" => s.nightmap_glow,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
+        "vol_announce" => s.vol_announce,
         _ => return None,
     })
 }

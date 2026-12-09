@@ -133,6 +133,10 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         }
         // (the developer tools' held variables: before the scripts and after them)
         crate::devtools::apply_holds(cx.ui.devtools.as_deref(), &mut p.vehicle);
+        // (the settings' announcement volume: what the scripts play with `(T.F.)`, #4402)
+        if let Some(ss) = p.sounds.as_mut() {
+            ss.set_announce_gain(cx.common.settings.vol_announce);
+        }
         p.tick(
             dt,
             cx.sound.audio.as_ref(),

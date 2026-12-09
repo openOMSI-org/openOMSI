@@ -3232,3 +3232,5 @@
 "{folder} cannot be written to": "ไม่สามารถเขียนลงใน {folder}"
 "Random bus": "สุ่มรถบัส"
 "A random bus of the ones shown, with one of its paints": "สุ่มรถบัสจากที่แสดงอยู่ พร้อมสีใดสีหนึ่งของคัน"
+"Announcements": "ประกาศ"
+"How loud the stop announcements of the bus you drive are": "ความดังของเสียงประกาศป้ายในรถบัสที่คุณขับ"
