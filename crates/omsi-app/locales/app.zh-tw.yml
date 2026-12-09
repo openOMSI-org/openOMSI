@@ -4681,3 +4681,5 @@
 "Choose the content folder": "選擇內容資料夾"
 "Saved. openOMSI uses these folders from its next start.": "已儲存。openOMSI 將從下次啟動起使用這些資料夾。"
 "{folder} cannot be written to": "無法寫入 {folder}"
+"Random bus": "隨機公車"
+"A random bus of the ones shown, with one of its paints": "從顯示的公車中隨機選一輛，並選其中一種塗裝"

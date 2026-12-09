@@ -3230,3 +3230,5 @@
 "Choose the content folder": "Chọn thư mục nội dung"
 "Saved. openOMSI uses these folders from its next start.": "Đã lưu. openOMSI sẽ dùng các thư mục này từ lần khởi động tới."
 "{folder} cannot be written to": "Không thể ghi vào {folder}"
+"Random bus": "Xe buýt ngẫu nhiên"
+"A random bus of the ones shown, with one of its paints": "Một xe buýt ngẫu nhiên trong số đang hiển thị, với một màu sơn của xe"

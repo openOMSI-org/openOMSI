@@ -9423,3 +9423,8 @@ _version: 2
   en: "Saved. openOMSI uses these folders from its next start."
 "{folder} cannot be written to":
   en: "{folder} cannot be written to"
+
+"Random bus":
+  en: "Random bus"
+"A random bus of the ones shown, with one of its paints":
+  en: "A random bus of the ones shown, with one of its paints"

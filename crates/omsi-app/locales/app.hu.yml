@@ -3523,3 +3523,5 @@
 "Choose the content folder": "Válassza ki a tartalommappát"
 "Saved. openOMSI uses these folders from its next start.": "Mentve. Az openOMSI a következő indítástól ezeket a mappákat használja."
 "{folder} cannot be written to": "A(z) {folder} nem írható"
+"Random bus": "Véletlen busz"
+"A random bus of the ones shown, with one of its paints": "Egy véletlen busz a látottak közül, valamelyik festésével"
