@@ -49,8 +49,9 @@ fn with<T>(f: impl FnOnce(&mut State) -> T) -> T {
     }))
 }
 
+/// The sign-in, in the settings folder (#3172: the one chosen for this installation).
 fn account_path() -> PathBuf {
-    auth::default_account_path()
+    core::data_dir().join("steam.json")
 }
 
 /// Where a download goes unless the page says otherwise.
