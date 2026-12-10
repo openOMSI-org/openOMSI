@@ -3563,3 +3563,5 @@
 "Second screen": "セカンドスクリーン"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "セカンドモニター：ナビの地図と時刻表をブラウザーのウィンドウに表示し、もう一方のモニターに移動します（F11：全画面）。"
 "Open on another monitor": "別のモニターで開く"
+"Adaptive thermal protection": "適応型サーマル保護"
+"Reduce frame rate and resolution when the device gets hot": "端末が熱くなるとフレームレートと解像度を下げます"

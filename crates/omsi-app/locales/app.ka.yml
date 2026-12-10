@@ -4669,3 +4669,5 @@
 "Second screen": "მეორე ეკრანი"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "მეორე მონიტორი: ნავიგატორის რუკა და განრიგი ბრაუზერის ფანჯარაში, რომელიც მეორე მონიტორზე გადაიტანეთ (F11: სრული ეკრანი)."
 "Open on another monitor": "სხვა მონიტორზე გახსნა"
+"Adaptive thermal protection": "ადაპტური თერმული დაცვა"
+"Reduce frame rate and resolution when the device gets hot": "ამცირებს კადრების სიხშირესა და გარჩევადობას, როცა მოწყობილობა ცხელდება"

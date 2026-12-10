@@ -3511,3 +3511,5 @@
 "Second screen": "Második képernyő"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Második monitor: a navigáció térképe és a menetrend egy böngészőablakban, amelyet a másik monitorra húzhat (F11: teljes képernyő)."
 "Open on another monitor": "Megnyitás másik monitoron"
+"Adaptive thermal protection": "Adaptív hővédelem"
+"Reduce frame rate and resolution when the device gets hot": "Csökkenti a képkockasebességet és a felbontást, ha az eszköz felmelegszik"

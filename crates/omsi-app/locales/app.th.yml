@@ -3218,3 +3218,5 @@
 "Second screen": "หน้าจอที่สอง"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "จอที่สอง: แผนที่นำทางและตารางเวลาในหน้าต่างเบราว์เซอร์ ย้ายไปยังจออีกจอได้ (F11: เต็มจอ)"
 "Open on another monitor": "เปิดบนจออื่น"
+"Adaptive thermal protection": "การป้องกันความร้อนแบบปรับตัว"
+"Reduce frame rate and resolution when the device gets hot": "ลดอัตราเฟรมและความละเอียดเมื่ออุปกรณ์ร้อนขึ้น"
