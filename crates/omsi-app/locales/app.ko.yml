@@ -3281,3 +3281,5 @@
 "Choose the content folder": "콘텐츠 폴더 선택"
 "Saved. openOMSI uses these folders from its next start.": "저장했습니다. 다음 실행부터 openOMSI가 이 폴더를 사용합니다."
 "{folder} cannot be written to": "{folder}에 쓸 수 없습니다"
+"Random bus": "무작위 버스"
+"A random bus of the ones shown, with one of its paints": "표시된 버스 중 무작위 버스와 그 도장 중 하나"

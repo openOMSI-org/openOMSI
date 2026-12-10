@@ -3628,3 +3628,5 @@
 "Choose the content folder": "Виберіть теку вмісту"
 "Saved. openOMSI uses these folders from its next start.": "Збережено. openOMSI використовуватиме ці теки з наступного запуску."
 "{folder} cannot be written to": "До {folder} не можна записувати"
+"Random bus": "Випадковий автобус"
+"A random bus of the ones shown, with one of its paints": "Випадковий автобус із показаних, в одному з його фарбувань"

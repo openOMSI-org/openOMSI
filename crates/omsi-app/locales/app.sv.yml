@@ -4128,3 +4128,5 @@
 "Choose the content folder": "Välj innehållsmapp"
 "Saved. openOMSI uses these folders from its next start.": "Sparat. openOMSI använder dessa mappar från nästa start."
 "{folder} cannot be written to": "Det går inte att skriva till {folder}"
+"Random bus": "Slumpad buss"
+"A random bus of the ones shown, with one of its paints": "En slumpad buss bland de som visas, med en av dess lacker"

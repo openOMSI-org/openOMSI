@@ -4712,3 +4712,5 @@
 "Choose the content folder": "Выберите папку содержимого"
 "Saved. openOMSI uses these folders from its next start.": "Сохранено. openOMSI будет использовать эти папки со следующего запуска."
 "{folder} cannot be written to": "В {folder} нельзя записывать"
+"Random bus": "Случайный автобус"
+"A random bus of the ones shown, with one of its paints": "Случайный автобус из показанных, в одной из его окрасок"

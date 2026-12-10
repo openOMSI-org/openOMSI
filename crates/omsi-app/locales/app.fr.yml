@@ -4681,3 +4681,5 @@
 "Choose the content folder": "Choisir le dossier de contenu"
 "Saved. openOMSI uses these folders from its next start.": "Enregistré. openOMSI utilisera ces dossiers dès son prochain démarrage."
 "{folder} cannot be written to": "Impossible d'écrire dans {folder}"
+"Random bus": "Bus au hasard"
+"A random bus of the ones shown, with one of its paints": "Un bus au hasard parmi ceux affichés, avec une de ses livrées"

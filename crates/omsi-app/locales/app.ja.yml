@@ -3575,3 +3575,5 @@
 "Choose the content folder": "コンテンツフォルダーを選択"
 "Saved. openOMSI uses these folders from its next start.": "保存しました。次回の起動からopenOMSIはこれらのフォルダーを使います。"
 "{folder} cannot be written to": "{folder} に書き込めません"
+"Random bus": "ランダムなバス"
+"A random bus of the ones shown, with one of its paints": "表示中のバスからランダムに1台、塗装もランダムに選びます"

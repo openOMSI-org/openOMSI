@@ -3230,3 +3230,5 @@
 "Choose the content folder": "เลือกโฟลเดอร์เนื้อหา"
 "Saved. openOMSI uses these folders from its next start.": "บันทึกแล้ว openOMSI จะใช้โฟลเดอร์เหล่านี้ตั้งแต่การเริ่มครั้งถัดไป"
 "{folder} cannot be written to": "ไม่สามารถเขียนลงใน {folder}"
+"Random bus": "สุ่มรถบัส"
+"A random bus of the ones shown, with one of its paints": "สุ่มรถบัสจากที่แสดงอยู่ พร้อมสีใดสีหนึ่งของคัน"
