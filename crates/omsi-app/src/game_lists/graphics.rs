@@ -162,6 +162,7 @@ fn restore_runtime_graphics(
     target.ssao = source.ssao.clone();
     target.shadows = source.shadows.clone();
     target.shadow_casters = source.shadow_casters.clone();
+    target.shadow_distance = source.shadow_distance.clone();
     target.detail_textures = source.detail_textures.clone();
     target.ground_bump = source.ground_bump.clone();
     target.night_brightness = source.night_brightness.clone();

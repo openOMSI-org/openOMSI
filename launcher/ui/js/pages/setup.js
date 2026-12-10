@@ -14,6 +14,17 @@ export function SetupPage() {
   const [root, setRoot] = useState(s.config?.root || b.root || '');
   const [game, setGame] = useState(s.config?.game || '');
   const [busy, setBusy] = useState(false);
+  const [settingsDir, setSettingsDir] = useState(b.folders?.settings || '');
+  const [contentDir, setContentDir] = useState(b.folders?.content || '');
+  // (#3172: the folders of this copy, in openomsi-folders.cfg beside the program)
+  const saveFolders = async () => {
+    try {
+      await call('folders_save', { settings: settingsDir, content: contentDir });
+      toast(t('Saved. openOMSI uses these folders from its next start.'), 'ok');
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+  };
   const save = async () => {
     setBusy(true);
     try {
@@ -58,6 +69,17 @@ export function SetupPage() {
           <div><${Button} kind="primary" icon="check" label="Save" disabled=${busy} onClick=${save} /></div>
         </div>
       </${Card}>
+      ${!onPhone && html`<${Card} title="Folders of this copy">
+        <div class="stack">
+          <${Field} label="Settings folder" help="Settings, logs and caches of this copy of openOMSI, so that several copies keep apart. Left empty, the usual one in your user folder.">
+            <div class="row"><div class="grow"><${Input} value=${settingsDir} placeholder=${b.data_dir || 'Automatic'} onInput=${setSettingsDir} /></div><${Button} icon="folder" label="Browse…" onClick=${() => browse('pick_folder', 'Choose the settings folder', setSettingsDir)} /></div>
+          </${Field}>
+          <${Field} label="Content folder" help="Mods, saves and screenshots of this copy of openOMSI. Left empty, the one beside the program.">
+            <div class="row"><div class="grow"><${Input} value=${contentDir} placeholder=${b.content_dir || 'Automatic'} onInput=${setContentDir} /></div><${Button} icon="folder" label="Browse…" onClick=${() => browse('pick_folder', 'Choose the content folder', setContentDir)} /></div>
+          </${Field}>
+          <div><${Button} kind="primary" icon="check" label="Save" onClick=${saveFolders} /></div>
+        </div>
+      </${Card}>`}
       <${Card} title="Where things are">
         <dl class="facts" style="grid-template-columns:auto 1fr">
           <dt>${t('OMSI 2')}</dt><dd class="selectable" style="text-align:left">${b.root || '-'}</dd>

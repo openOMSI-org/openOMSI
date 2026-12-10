@@ -73,12 +73,7 @@ pub(crate) fn optional_pipeline<T>(
 /// game's version that found the full set failing, see `build_with_fallbacks`, and `+rt` when
 /// the ray tracing was on then; older lines have no version).
 pub(crate) fn fallback_path() -> Option<std::path::PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(
-        std::path::PathBuf::from(home)
-            .join(".openomsi")
-            .join("gpu-fallback.cfg"),
-    )
+    Some(omsi_cfg::folders::user_dir()?.join("gpu-fallback.cfg"))
 }
 
 /// One remembered fallback: the adapter, the MSAA and basic pipelines that worked, the version
