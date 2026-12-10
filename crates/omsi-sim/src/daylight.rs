@@ -154,34 +154,9 @@ impl SunPlace {
 }
 
 static PLACE: std::sync::RwLock<Option<std::sync::Arc<SunPlace>>> = std::sync::RwLock::new(None);
-static SOLAR_PLACE: std::sync::RwLock<Option<std::sync::Arc<SunPlace>>> =
-    std::sync::RwLock::new(None);
-
-/// Override only the sky's location, keeping the map's civil clock and DST periods.
-pub fn set_solar_location(coordinates: Option<(f64, f64)>) {
-    let solar = coordinates
-        .filter(|(lat, lon)| lat.abs() <= 90.0 && lon.abs() <= 180.0)
-        .map(|(lat, lon)| {
-            let mut p = (*place()).clone();
-            p.lat_deg = lat;
-            p.lon_deg = lon;
-            std::sync::Arc::new(p)
-        });
-    *SOLAR_PLACE.write().unwrap_or_else(|e| e.into_inner()) = solar;
-}
-
-fn solar_place() -> std::sync::Arc<SunPlace> {
-    SOLAR_PLACE
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-        .unwrap_or_else(place)
-}
-
 /// The loaded map's place (see [`SunPlace`]); every sun position is computed for it.
 pub fn set_place(p: SunPlace) {
     *PLACE.write().unwrap_or_else(|e| e.into_inner()) = Some(std::sync::Arc::new(p));
-    set_solar_location(None);
 }
 
 pub fn place() -> std::sync::Arc<SunPlace> {
@@ -268,7 +243,24 @@ fn stops(colors: &[[f32; 3]; 5], twilight: (f32, f32), alt: f32) -> Vec3 {
 
 impl Daylight {
     pub fn compute(clock: &SimClock, envir: Option<&Envir>) -> Daylight {
-        let here = solar_place();
+        Self::compute_with_location(clock, envir, None)
+    }
+
+    /// Use an optional station's coordinates for this calculation only, without changing
+    /// the map's clock, climate location or another scene's sky.
+    pub fn compute_with_location(
+        clock: &SimClock,
+        envir: Option<&Envir>,
+        coordinates: Option<(f64, f64)>,
+    ) -> Daylight {
+        let map = place();
+        let mut here = (*map).clone();
+        if let Some((lat, lon)) =
+            coordinates.filter(|(lat, lon)| lat.abs() <= 90.0 && lon.abs() <= 180.0)
+        {
+            here.lat_deg = lat;
+            here.lon_deg = lon;
+        }
         let (alt, az) = sun_position(clock, &here);
         let (sa, ca) = (alt.to_radians().sin() as f32, alt.to_radians().cos() as f32);
         let (saz, caz) = (az.to_radians().sin() as f32, az.to_radians().cos() as f32);

@@ -116,6 +116,7 @@ pub(super) fn option_set_environment(
 pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
+        "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
         "window_frost" => s.window_frost,
         "hud_safe_area" => s.hud_safe_area,
@@ -137,6 +138,10 @@ pub(super) fn toggle_set_more(
         "arrow_look_stays" => {
             app.settings.arrow_look_stays = on;
             Some(("arrow_look_stays", bit))
+        }
+        "metar_sun_sync" => {
+            app.settings.metar_sun_sync = on;
+            Some(("metar_sun_sync", bit))
         }
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
@@ -178,4 +183,26 @@ pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
         "vol_radio" => s.vol_radio,
         _ => return None,
     })
+}
+
+pub(super) fn set_connection_percent(app: &mut App, value: f32) -> Option<(&'static str, String)> {
+    if !value.is_finite() {
+        return None;
+    }
+    app.settings.passenger_transfer_percent = value.round().clamp(0.0, 100.0);
+    if let Some(humans) = app.session.humans.as_mut() {
+        humans.transfer_percent = if app
+            .args
+            .passenger_connections_allowed(app.net.lan.is_some())
+            && app.settings.passenger_connections
+        {
+            app.settings.passenger_transfer_percent
+        } else {
+            0.0
+        };
+    }
+    Some((
+        "passenger_transfer_percent",
+        app.settings.passenger_transfer_percent.to_string(),
+    ))
 }

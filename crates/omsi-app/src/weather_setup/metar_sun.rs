@@ -10,6 +10,7 @@ pub(crate) struct MetarSun {
     station: Option<String>,
     pending: Option<Receiver<Option<Coordinates>>>,
     retry_at: Option<Instant>,
+    coordinates: Option<Coordinates>,
 }
 
 impl MetarSun {
@@ -19,7 +20,7 @@ impl MetarSun {
             self.station = station;
             self.pending = None;
             self.retry_at = None;
-            omsi_sim::daylight::set_solar_location(None);
+            self.coordinates = None;
             self.request();
         }
         if let Some(rx) = self.pending.as_ref() {
@@ -27,7 +28,7 @@ impl MetarSun {
                 Ok(Some(coords)) => {
                     self.pending = None;
                     self.retry_at = None;
-                    omsi_sim::daylight::set_solar_location(Some(coords));
+                    self.coordinates = Some(coords);
                     log::info!(
                         "METAR solar location: {} ({:.4}, {:.4})",
                         self.station.as_deref().unwrap_or_default(),
@@ -47,6 +48,10 @@ impl MetarSun {
             self.retry_at = None;
             self.request();
         }
+    }
+
+    pub(crate) fn coordinates(&self) -> Option<Coordinates> {
+        self.coordinates
     }
 
     fn request(&mut self) {

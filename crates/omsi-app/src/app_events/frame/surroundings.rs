@@ -24,7 +24,11 @@ impl App {
             // (a preset picked in the paused menu: the change goes over in real time)
             self.tick_weather(dt);
         }
-        let daylight = omsi_sim::Daylight::compute(&self.clock, self.session.envir.as_ref());
+        let daylight = omsi_sim::Daylight::compute_with_location(
+            &self.clock,
+            self.session.envir.as_ref(),
+            self.session.sky.metar_sun.coordinates(),
+        );
         // (the avatars' faces yawn late in the evening)
         crate::view_sync::people::set_hour((self.clock.time / 3600.0).rem_euclid(24.0) as f32);
         let lamps = self.session.lamps_on != Some(daylight.lamps_on);

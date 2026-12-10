@@ -670,7 +670,7 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                 app,
                 "metar_sun_sync",
                 "Sync sunrise and sunset with METAR",
-                "",
+                "Sync sunrise and sunset with METAR",
             ));
         }
         let src = if app.settings.metar_station.is_empty() {

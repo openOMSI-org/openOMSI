@@ -3,7 +3,7 @@
 use super::*;
 
 mod environment;
-use environment::option_set_environment;
+use environment::{option_set_environment, set_connection_percent};
 
 // Built-in steering profiles. These are gameplay tuning choices, not vehicle-specific
 // factory specifications. Profile 5 is a read-only indication of custom slider values.
@@ -677,7 +677,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "full_tank" => s.full_tank,
         "time_sync" => s.time_sync,
         "metar_sync" => s.metar_sync,
-        "metar_sun_sync" => s.metar_sun_sync,
         "snow_cover" => app.session.weather.as_ref().is_some_and(|w| w.snow),
         "snow_road" => app.session.weather.as_ref().is_some_and(|w| w.snow_on_road),
         "camcoll" => s.camera_collision,
@@ -1021,10 +1020,6 @@ fn toggle_set_environment_and_graphics(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
-        "metar_sun_sync" => {
-            app.settings.metar_sun_sync = on;
-            Some(("metar_sun_sync", bit))
-        }
         "metar_sync" => {
             app.settings.metar_sync = on;
             app.session.metar_rx = None;
@@ -1455,7 +1450,9 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
             if let Some((k, v)) = toggle_set(app, verb, on) {
                 remember_setting(k, &v);
             }
-            sync_live(app);
+            if verb != "metar_sun_sync" {
+                sync_live(app);
+            }
             app.menus.list_dirty = true;
         }
         return true;
@@ -1478,26 +1475,4 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
         return true;
     }
     false
-}
-
-fn set_connection_percent(app: &mut App, value: f32) -> Option<(&'static str, String)> {
-    if !value.is_finite() {
-        return None;
-    }
-    app.settings.passenger_transfer_percent = value.round().clamp(0.0, 100.0);
-    if let Some(humans) = app.session.humans.as_mut() {
-        humans.transfer_percent = if app
-            .args
-            .passenger_connections_allowed(app.net.lan.is_some())
-            && app.settings.passenger_connections
-        {
-            app.settings.passenger_transfer_percent
-        } else {
-            0.0
-        };
-    }
-    Some((
-        "passenger_transfer_percent",
-        app.settings.passenger_transfer_percent.to_string(),
-    ))
 }
