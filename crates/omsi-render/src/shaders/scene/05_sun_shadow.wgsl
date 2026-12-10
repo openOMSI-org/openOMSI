@@ -87,11 +87,8 @@ fn shadow_tent_near(uv: vec2<f32>, size: f32, origin: vec2<f32>, z: f32, slope: 
         let a = (origin + t0 + vec2<f32>(1.0)) / dims;
         let zr = z + dot(slope, (t0 + vec2<f32>(0.5) - pl.xy) / size) - bias;
         let w = shadow_tent_weights(t0, pl.xy, r);
-        let weight = w.x + w.y + w.z + w.w;
-        if (weight > 0.0) {
-            sum = sum + dot(textureGatherCompare(t_shadow, s_shadow, a, zr), w);
-            wsum = wsum + weight;
-        }
+        sum = sum + dot(textureGatherCompare(t_shadow, s_shadow, a, zr), w);
+        wsum = wsum + w.x + w.y + w.z + w.w;
     }
     return sum / max(wsum, 1e-6);
 }
@@ -108,11 +105,8 @@ fn shadow_tent_far(uv: vec2<f32>, size: f32, z: f32, slope: vec2<f32>, widen: f3
         let a = (t0 + vec2<f32>(1.0)) / dims;
         let zr = z + dot(slope, (t0 + vec2<f32>(0.5) - pl.xy) / size) - bias;
         let w = shadow_tent_weights(t0, pl.xy, r);
-        let weight = w.x + w.y + w.z + w.w;
-        if (weight > 0.0) {
-            sum = sum + dot(textureGatherCompare(t_shadow_far, s_shadow, a, zr), w);
-            wsum = wsum + weight;
-        }
+        sum = sum + dot(textureGatherCompare(t_shadow_far, s_shadow, a, zr), w);
+        wsum = wsum + w.x + w.y + w.z + w.w;
     }
     return sum / max(wsum, 1e-6);
 }
@@ -155,10 +149,7 @@ fn shadow_close(world: vec3<f32>, n: vec3<f32>, ndl: f32, thin: bool) -> vec2<f3
     if (edge >= 0.48 || lp.z < 0.0 || lp.z > 1.0) {
         return vec2<f32>(1.0, 0.0);
     }
-    var slope = vec2<f32>(0.0);
-    if (!thin) {
-        slope = shadow_receiver_slope(camera.light_view_proj_close, n);
-    }
+    let slope = select(shadow_receiver_slope(camera.light_view_proj_close, n), vec2<f32>(0.0), thin);
     return vec2<f32>(shadow_pcf_close(uv, lp.z, slope), w);
 }
 
@@ -196,11 +187,7 @@ fn sun_shadow(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     let near_uv = vec2<f32>(near_lp.x * 0.5 + 0.5, 0.5 - near_lp.y * 0.5);
     let inside = max(abs(near_uv.x - 0.5), abs(near_uv.y - 0.5));
     if (inside < 0.48 && near_lp.z >= 0.0 && near_lp.z <= 1.0) {
-        var slope = vec2<f32>(0.0);
-        if (!thin) {
-            slope = shadow_receiver_slope(camera.light_view_proj, n);
-        }
-        let nv = shadow_pcf_near(near_uv, near_lp.z, slope, 1.0);
+        let nv = shadow_pcf_near(near_uv, near_lp.z, select(shadow_receiver_slope(camera.light_view_proj, n), vec2<f32>(0.0), thin), 1.0);
         return mix(nv, close.x, close.y);
     }
     let lp = camera.light_view_proj_far * vec4<f32>(world + shadow_push_far(n, ndl), 1.0);
@@ -208,11 +195,7 @@ fn sun_shadow(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     if (uv.x < 0.0 || uv.x > 1.0 || uv.y < 0.0 || uv.y > 1.0 || lp.z < 0.0 || lp.z > 1.0) {
         return 1.0;
     }
-    var slope = vec2<f32>(0.0);
-    if (!thin) {
-        slope = shadow_receiver_slope(camera.light_view_proj_far, n);
-    }
-    let sum = shadow_pcf_far(uv, lp.z, slope, 1.0);
+    let sum = shadow_pcf_far(uv, lp.z, select(shadow_receiver_slope(camera.light_view_proj_far, n), vec2<f32>(0.0), thin), 1.0);
     let edge = clamp((0.5 - max(abs(uv.x - 0.5), abs(uv.y - 0.5))) * 12.0, 0.0, 1.0);
     return mix(1.0, sum, edge);
 }

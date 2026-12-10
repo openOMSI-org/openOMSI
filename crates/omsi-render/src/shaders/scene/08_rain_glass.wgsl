@@ -681,8 +681,7 @@ fn glass_frost_at(in: FsIn) -> f32 {
         return 0.0;
     }
     let b = pane_base_d(in.world, in.local, in.normal, true, dpdx(in.world), dpdy(in.world), dpdx(in.local), dpdy(in.local));
-    // Frost belongs to the pane, not to the observer's camera position.
-    if (!b.ok || near_player_vehicle(in.world) < 0.5) {
+    if (!b.ok || inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) < 0.5) {
         return 0.0;
     }
     let an = abs(b.nl);

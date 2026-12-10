@@ -254,11 +254,9 @@ fn light_map_at(p: vec3<f32>) -> vec3<f32> {
         return vec3<f32>(0.0);
     }
     let uv = vec2<f32>((p.x - lmap.x) / lmap.z, 1.0 - (p.y - lmap.y) / lmap.z);
+    let c = textureSampleLevel(t_lmap, s_ao, clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)), 0.0).rgb;
     let inside = uv.x >= 0.0 && uv.x <= 1.0 && uv.y >= 0.0 && uv.y <= 1.0;
-    if (!inside) {
-        return vec3<f32>(0.0);
-    }
-    return textureSampleLevel(t_lmap, s_ao, uv, 0.0).rgb;
+    return select(vec3<f32>(0.0), c, inside);
 }
 
 // A material lit at night by the tile light map (`[LightMapMapping]`, the splines): the
@@ -417,9 +415,6 @@ fn has_transmap_declared() -> bool {
 // blind's band scrolled away by [texcoordtransX/Y]) Direct3D reads the border colour, not
 // the texture's edge (the sampler only clamps). Its rgb comes packed in flags.z.
 fn diffuse_border(tex: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
-    if (material.flags.y <= 0.5 || material.flags.y >= 1.5) {
-        return tex;
-    }
     let p = u32(material.flags.z + 0.5);
     let border = vec4<f32>(
         f32((p >> 16u) & 0xffu) / 255.0,
@@ -428,7 +423,7 @@ fn diffuse_border(tex: vec4<f32>, uv: vec2<f32>) -> vec4<f32> {
         material.flags.w,
     );
     let outside = any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0));
-    return select(tex, border, outside);
+    return select(tex, border, material.flags.y > 0.5 && material.flags.y < 1.5 && outside);
 }
 
 // [matl_texadress_mirroronce]: Direct3D mirrors the coordinates once about 0 and clamps
