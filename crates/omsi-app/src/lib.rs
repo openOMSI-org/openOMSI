@@ -39,6 +39,7 @@ mod apple;
 mod apple_bridge;
 #[rustfmt::skip]
 mod platform;
+mod thermal;
 #[rustfmt::skip]
 mod touch;
 #[rustfmt::skip]
