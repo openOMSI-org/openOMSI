@@ -351,3 +351,19 @@ impl ApplicationHandler for Shell {
         }
     }
 }
+
+/// iOS thermal state and Low Power Mode.
+pub(crate) fn thermal() -> Option<(isize, bool)> {
+    use objc2::msg_send;
+    use objc2::runtime::{AnyClass, AnyObject};
+    let class = AnyClass::get(c"NSProcessInfo")?;
+    // SAFETY: processInfo returns the shared NSProcessInfo object; thermalState
+    // returns NSInteger and isLowPowerModeEnabled returns BOOL.
+    unsafe {
+        let info: *mut AnyObject = msg_send![class, processInfo];
+        let info = info.as_ref()?;
+        let state: isize = msg_send![info, thermalState];
+        let low: bool = msg_send![info, isLowPowerModeEnabled];
+        Some((state, low))
+    }
+}
