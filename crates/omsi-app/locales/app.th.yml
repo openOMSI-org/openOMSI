@@ -3218,3 +3218,6 @@
 "Second screen": "หน้าจอที่สอง"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "จอที่สอง: แผนที่นำทางและตารางเวลาในหน้าต่างเบราว์เซอร์ ย้ายไปยังจออีกจอได้ (F11: เต็มจอ)"
 "Open on another monitor": "เปิดบนจออื่น"
+"Drag to turn the mobile camera": "ลากเพื่อหมุนกล้องบนมือถือ"
+"Mobile camera arrows": "ปุ่มลูกศรกล้องบนมือถือ"
+"Return camera when releasing an arrow": "คืนมุมกล้องเมื่อปล่อยปุ่มลูกศร"

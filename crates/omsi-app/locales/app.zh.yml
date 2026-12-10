@@ -3901,3 +3901,6 @@
 "Second screen": "第二屏幕"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "第二台显示器：导航地图和时刻表显示在浏览器窗口中，可将其移到另一台显示器（F11：全屏）。"
 "Open on another monitor": "在另一台显示器上打开"
+"Drag to turn the mobile camera": "拖动以转动移动端摄像机"
+"Mobile camera arrows": "移动端摄像机方向键"
+"Return camera when releasing an arrow": "松开方向键时恢复视角"

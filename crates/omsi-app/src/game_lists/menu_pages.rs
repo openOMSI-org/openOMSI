@@ -253,6 +253,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         ])
         .flatten()
         .collect();
+    camera.extend(touch_camera_rows(app));
     camera.push(button(
         "Reset the seat position",
         "Reset",
@@ -1248,4 +1249,28 @@ fn triple_rows(app: &App) -> Vec<Option<(String, String)>> {
             &|v| format!("{v:.0} mm"),
         ),
     ]
+}
+
+fn touch_camera_rows(app: &App) -> Vec<(String, String)> {
+    if !crate::platform::MOBILE && !app.input.touch.enabled {
+        return Vec::new();
+    }
+    [
+        switch_row(
+            app,
+            "touch_camera_drag",
+            "Drag to turn the mobile camera",
+            "",
+        ),
+        switch_row(app, "touch_camera_arrows", "Mobile camera arrows", ""),
+        switch_row(
+            app,
+            "touch_camera_return",
+            "Return camera when releasing an arrow",
+            "",
+        ),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
