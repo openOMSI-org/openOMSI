@@ -458,6 +458,10 @@ impl App {
                     if let Some(crate::game_lists::ListKind::PlacePlate(bus, paint, hof)) =
                         self.menus.list_kind.clone()
                     {
+                        // (the list goes, as when one of its lines is picked)
+                        self.menus.admin_list = None;
+                        self.menus.list_kind = None;
+                        self.menus.chooser = None;
                         crate::game_lists::place_plate::place(self, &bus, &paint, &hof, &t);
                         return;
                     }
