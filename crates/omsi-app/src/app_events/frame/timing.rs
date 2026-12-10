@@ -161,6 +161,15 @@ impl App {
         .sum();
         let wait_this_frame = (waited - self.perf.governor_wait_prev).max(0.0) as f32;
         self.perf.governor_wait_prev = waited;
+        let cooling = crate::thermal::limits();
+        if let Some(r) = self.renderer.as_ref() {
+            let scale = if omsi_cfg::flags::OMSI_FIXED_SCALE.is_set() {
+                1.0
+            } else {
+                cooling.map_or(1.0, |l| l.scale)
+            };
+            r.set_thermal_scale(scale);
+        }
         self.optimiser_frame(raw_dt, wait_this_frame);
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
@@ -218,7 +227,10 @@ impl App {
                     .perf
                     .generation_since
                     .is_some_and(|t| t.elapsed().as_secs_f32() >= GENERATION_SETTLE);
-                if self.perf.generation_too_slow < GENERATION_SLOW_READINGS && settled {
+                if self.perf.generation_too_slow < GENERATION_SLOW_READINGS
+                    && settled
+                    && cooling.is_none()
+                {
                     self.perf.generation_too_slow = if fps < 30.0 {
                         self.perf.generation_too_slow + 1
                     } else {
@@ -235,14 +247,16 @@ impl App {
                         ));
                     }
                 }
-                let free = self.settings.scene_render_scale() <= 0.0
+                // Do not interpret a deliberate thermal frame cap as GPU overload.
+                let free = cooling.is_none()
+                    && self.settings.scene_render_scale() <= 0.0
                     && (self.settings.max_fps == 0 || self.settings.max_fps >= 50)
                     && !omsi_cfg::flags::OMSI_FIXED_SCALE.is_set()
                     && !self.optimiser_holds_frame_rate();
                 if let Some(r) = self
                     .renderer
                     .as_mut()
-                    .filter(|r| !free && r.dynamic_scale() < 1.0)
+                    .filter(|r| !free && cooling.is_none() && r.dynamic_scale() < 1.0)
                 {
                     r.set_dynamic_scale(1.0);
                     log::info!(
