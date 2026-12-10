@@ -363,6 +363,8 @@ const sound = {
       rows: [
         vol('volume', 'Volume', 0.6),
         vol('vol_announce', 'Announcements', 1),
+        vol('vol_own_bus', 'Own bus', 1),
+        vol('vol_radio', 'Radio', 1),
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         { type: 'toggle', key: 'doppler', label: 'Doppler effect' },
