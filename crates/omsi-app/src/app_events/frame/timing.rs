@@ -161,7 +161,11 @@ impl App {
         .sum();
         let wait_this_frame = (waited - self.perf.governor_wait_prev).max(0.0) as f32;
         self.perf.governor_wait_prev = waited;
-        let cooling = crate::thermal::limits();
+        let cooling = if self.settings.thermal_guard {
+            crate::thermal::limits()
+        } else {
+            None
+        };
         if let Some(r) = self.renderer.as_ref() {
             let scale = if omsi_cfg::flags::OMSI_FIXED_SCALE.is_set() {
                 1.0
