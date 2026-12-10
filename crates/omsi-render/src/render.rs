@@ -1016,7 +1016,10 @@ impl Renderer {
                     !t.waiting
                         && !t.unresolved
                         && (omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
-                            || (lighting.enhanced && lighting.lamp_shadows))
+                            || (lighting.enhanced
+                                && lighting.lamp_shadows
+                                && !omsi_cfg::flags::OMSI_NO_ADAPTIVE_GPU_TIMERS.is_set()
+                                && pictures[timer_view] % 8 == 0))
                 })
                 .map(|t| t.set.clone()),
             timed: Vec::new(),
@@ -1380,7 +1383,7 @@ impl Renderer {
 
 /// The enhanced picture's post pass and exposure: pipelines, metering, the eye's adaptation, the lighting uniform and probe.
 pub(crate) struct ToneMapping {
-    pub(crate) post: PostPipelines,
+    pub(crate) post: Option<PostPipelines>,
     pub(crate) post_layout: wgpu::BindGroupLayout,
     pub(crate) post_buf: wgpu::Buffer,
     pub(crate) post_sampler: wgpu::Sampler,

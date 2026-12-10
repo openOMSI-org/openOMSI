@@ -83,7 +83,8 @@ pub(crate) fn batch_items(
             instances: start..list.len() as u32,
         });
     };
-    if sort {
+    // A one-item or empty run needs no key allocation or sorting.
+    if sort && items.len() > 1 {
         let bits = |n: u32| u32::BITS - n.leading_zeros();
         let (mut look, mut mesh, mut range) = (0, 0, 0);
         for d in items.iter() {
@@ -406,8 +407,8 @@ pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool 
 /// Whether the draw takes the shading without the PBR and glass code: a material with no PBR
 /// data and no glass, for which the full shader gives the same picture (blended ones too: most
 /// of a night's blended draws are plain, and the full shader's registers cost them waves).
-pub(crate) fn plain_material(kind: u8, material: &Material) -> bool {
-    kind != PIPE_SURFACE_DEPTH && !material.uniform.is_rich()
+pub(crate) fn plain_material(kind: u8, material: &Material, classic: bool) -> bool {
+    kind != PIPE_SURFACE_DEPTH && !material.uniform.is_rich_in(classic)
 }
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).
@@ -625,14 +626,26 @@ impl MaterialUniform {
     /// no depth write, with an envmap or a transmap, not terrain nor a screen) or a snow pane
     /// (`wipe_bounds.w`).
     pub(crate) fn is_rich(&self) -> bool {
-        self.pbr.iter().any(|&f| f != 0.0)
-            || self.base_color[3] != 0.0
+        self.is_rich_in(false)
+    }
+
+    /// Vanilla does not need the PBR lighting variants. A diffuse base-colour
+    /// factor is still a material colour, not a lighting model; preserve it
+    /// (including glTF materials). Glass, water and snow keep the same variants.
+    pub(crate) fn is_rich_in(&self, classic: bool) -> bool {
+        let material_data = if classic {
+            (self.base_color[3] as u32 & 1) != 0
+        } else {
+            self.pbr.iter().any(|&f| f != 0.0) || self.base_color[3] != 0.0
+        };
+        material_data
             || self.emissive[3] > 0.5
             || (self.params[0] > 1.5
                 && self.bump[2] > 0.5
                 && (self.params2[1] > 0.0 || self.params[2] > 0.5)
-                && self.extra[0] < 0.5
+                && self.extra[0] <= 0.5
                 && self.flags[0] < 0.5)
+            || self.wipe_bounds[2] != 0.0
             || self.wipe_bounds[3] < 0.0
     }
 }

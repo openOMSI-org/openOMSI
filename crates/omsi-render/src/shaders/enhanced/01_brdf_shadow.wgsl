@@ -38,11 +38,19 @@ fn d_beckmann(nh: f32, a: f32) -> f32 {
 }
 
 // Height-correlated Smith visibility (G / (4 n.l n.v)).
-fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
-    let a2 = a * a;
-    let gv = nl * sqrt(nv * nv * (1.0 - a2) + a2);
+fn smith_view(nv: f32, a2: f32) -> f32 {
+    return sqrt(nv * nv * (1.0 - a2) + a2);
+}
+
+fn v_smith_prepared(nv: f32, nl: f32, a2: f32, view_root: f32) -> f32 {
+    let gv = nl * view_root;
     let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
     return 0.5 / max(gv + gl, 1e-5);
+}
+
+fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
+    let a2 = a * a;
+    return v_smith_prepared(nv, nl, a2, smith_view(nv, a2));
 }
 
 // A diffuse surface's albedo under a film of water (n = 1.33; Lekner and Dorf 1988): the
@@ -53,7 +61,9 @@ fn wet_albedo(a: vec3<f32>) -> vec3<f32> {
 }
 
 fn f_schlick(f0: vec3<f32>, c: f32) -> vec3<f32> {
-    let f = pow(1.0 - clamp(c, 0.0, 1.0), 5.0);
+    let x = 1.0 - clamp(c, 0.0, 1.0);
+    let x2 = x * x;
+    let f = x2 * x2 * x;
     return f0 + (vec3<f32>(1.0) - f0) * f;
 }
 
@@ -63,7 +73,7 @@ fn dfg_ab(rough: f32, nv: f32) -> vec2<f32> {
     let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
     let c1 = vec4<f32>(1.0, 0.0425, 1.04, -0.04);
     let r = c0 * rough + c1;
-    let a004 = min(r.x * r.x, pow(2.0, -9.28 * nv)) * r.x + r.y;
+    let a004 = min(r.x * r.x, exp2(-9.28 * nv)) * r.x + r.y;
     return vec2<f32>(-1.04, 1.04) * a004 + r.zw;
 }
 
@@ -184,12 +194,6 @@ fn sun_shadow_soft(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     let near_uv = vec2<f32>(near_lp.x * 0.5 + 0.5, 0.5 - near_lp.y * 0.5);
     let near_edge = max(abs(near_uv.x - 0.5), abs(near_uv.y - 0.5));
     let near_valid = near_edge < 0.48 && near_lp.z >= 0.0 && near_lp.z <= 1.0;
-    var near_slope = shadow_receiver_slope(camera.light_view_proj, n);
-    var far_slope = shadow_receiver_slope(camera.light_view_proj_far, n);
-    if (thin) {
-        near_slope = vec2<f32>(0.0);
-        far_slope = vec2<f32>(0.0);
-    }
     // Blend cascades by radial distance, not by the near map's projected square.  The
     // projected-edge test made the blend factor change when the camera moved sideways or
     // turned, even for a stationary receiver; that reads as a full shadow shimmer at the
@@ -205,6 +209,10 @@ fn sun_shadow_soft(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     // a pixel) halved the enhanced picture's frame rate against shadows off.
     var near_value = 1.0;
     if (near_weight > 0.001) {
+        var near_slope = vec2<f32>(0.0);
+        if (!thin) {
+            near_slope = shadow_receiver_slope(camera.light_view_proj, n);
+        }
         near_value = shadow_pcf_near(near_uv, near_lp.z, near_slope, widen);
     }
     near_value = mix(near_value, close.x, close.y);
@@ -216,6 +224,10 @@ fn sun_shadow_soft(world_in: vec3<f32>, n: vec3<f32>, thin: bool) -> f32 {
     let far_valid = fuv.x >= 0.0 && fuv.x <= 1.0 && fuv.y >= 0.0 && fuv.y <= 1.0 && flp.z >= 0.0 && flp.z <= 1.0;
     var far_safe = 1.0;
     if (far_valid) {
+        var far_slope = vec2<f32>(0.0);
+        if (!thin) {
+            far_slope = shadow_receiver_slope(camera.light_view_proj_far, n);
+        }
         let far_value = shadow_pcf_far(fuv, flp.z, far_slope, widen);
         let far_edge = max(abs(fuv.x - 0.5), abs(fuv.y - 0.5));
         far_safe = mix(1.0, far_value, clamp((0.5 - far_edge) * 12.0, 0.0, 1.0));

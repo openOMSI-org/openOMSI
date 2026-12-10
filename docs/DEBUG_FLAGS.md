@@ -122,6 +122,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | `OMSI_GPU_TIMERS` | flag | Measure GPU time per pass with timestamp queries. |
 | `OMSI_GPU_TIMERS_RAW` | flag | With `OMSI_GPU_TIMERS`: the passes in the order the GPU finished them. |
 | `OMSI_GPU_TIMERS_SECTIONS` | flag | With `OMSI_GPU_TIMERS`: time Main Pass sections (may perturb GPU scheduling). |
+| `OMSI_NO_ADAPTIVE_GPU_TIMERS` | flag | Disable automatic shadow-budget GPU timing (explicit profiling still works). |
 | `OMSI_BENCH` | number | Offscreen: draw the final picture this many more times and log the median CPU and GPU-wait time. |
 | `OMSI_BENCH_FRAMES` | flag | With `OMSI_BENCH`: log every bench frame's times, not only the medians. |
 | `OMSI_BENCH_STEREO` | flag | With `OMSI_BENCH`: benchmark a still stereo pair without a headset. `--size` is per eye; 100 degree vertical field of view, 64 mm eye distance. |
@@ -432,6 +433,7 @@ Each check logs what it finds while the map loads or the bus drives.
 | `OMSI_CHECK_WALLS` | flag | Check: everybody inside a bus who stands away from its walkways. |
 | `OMSI_CHECK_WHEELS` | flag | Map check: probe the ground along every lane's wheel tracks (invisible walls, humps, holes). |
 | `OMSI_CLICK_ALL` | flag | Check: aim at every clickable item of the cab and report which one would actually be operated. |
+| `OMSI_CLASSIC_UNPACKED_VARYINGS` | flag | AMD Vulkan: use the unpacked classic vertex/fragment interface for A/B profiling. |
 | `OMSI_TRIGGER_ALL` | flag | Check: fire every [mouseevent] of the model and compare the variables before and after. |
 | `OMSI_ROAD_PHOTO` | flag | Map check: photograph the road network from above and report grass where a carriageway should be. |
 | `OMSI_ROAD_PHOTO_N` | number; default `400` | With `OMSI_ROAD_PHOTO`: number of sample points. |
@@ -504,6 +506,7 @@ Read only by `cargo test` and the examples, never by the game.
 | `OMSI_TEST_PACKAGE_MAP` | text | Test only: the global.cfg of a map that carries a package, for the launcher route map test (`cargo test -p omsi-launcher-model the_package_of_a_real_map_is_exported -- --ignored`). |
 | `OMSI_TEST_WINE_DIR` | text | Plugin demo test: folder holding omsi-plugin-host.exe for Wine. |
 | `OMSI_TEST_LEGACY_TROLLEY_DRIVE` | flag | Test only: set by the trolley test on the child process it starts to run itself with the realistic physics on. |
+| `OMSI_TEST_REUSE_RICH_SCENE_VARIANTS` | flag | Test only: share full-feature scene pipelines in the DX12 WARP pixel test; production builds ignore this flag. |
 | `OMSI_TOBII_RAW` | text | Tests: a file for the Tobii tracker's raw poses (record_the_tracker_here). |
 | `OMSI_TOBII_SECS` | number; default `8` | Tests: how long the Tobii tracker is recorded. |
 
@@ -551,6 +554,7 @@ comparing the two.
 | `OMSI_NO_LAMP_SIGHT` | flag | Enhanced by night: every lamp near the line of sight dazzles, hidden or not. |
 | `OMSI_NO_LIGHT_MAP` | flag | No night light maps on the tiles (A/B). |
 | `OMSI_NO_MATERIAL_SPLINE_BATCHING` | flag | No batching of splines by material. |
+| `OMSI_NO_MIRROR_OCCLUSION` | flag | Render all requested mirrors without GPU visibility queries for A/B profiling. |
 | `OMSI_NO_MODEL_ORDER` | flag | Draw the opaque parts of ordered models first again (A/B). |
 | `OMSI_NO_MSAA_PREPASS` | flag | No depth prepass with multisampling. |
 | `OMSI_NO_NAV_CULL` | flag | The navigator draws all of its ground and houses every frame, not only what its camera sees (A/B). |
@@ -576,6 +580,7 @@ comparing the two.
 | `OMSI_NO_SPRAY` | flag | No tyre spray. |
 | `OMSI_REPAIR_BODY_DEPTH` | flag | The old guess for [matl_alpha] 2 vehicle bodies (A/B). |
 | `OMSI_RT_REFL_FULL` | flag | Trace reflections at full size (half size by default). |
+| `OMSI_SCENE_BRANCH_MODE` | `conservative`, else the optimized branches | Enhanced scene shader branch strategy for A/B profiling (never on OpenGL). |
 | `OMSI_SERIAL_PIPELINES` | flag | Compile the renderer's pipelines one after the other on one thread, as before (A/B). |
 | `OMSI_SHADOW_FAR_EVERY_FRAME` | flag | Redraw the far shadow map every frame. |
 | `OMSI_SHADOW_NEAR_EVERY_FRAME` | flag | Redraw the near shadow map every frame. |

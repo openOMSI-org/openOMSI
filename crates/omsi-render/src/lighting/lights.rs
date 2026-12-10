@@ -664,8 +664,7 @@ impl Renderer {
         order.extend(map_lamps);
         let mut road_light_end = 0u32;
         let mut replaced_cells: Vec<usize> = Vec::new();
-        // a full cell's weakest slot (the first of equals), kept so a light that does not
-        // beat it is turned away without a look through the cell
+        // A rejected candidate must not scan the entire full cell again.
         let mut weakest = vec![0u8; cells];
         let weakest_of = |strength: &[f32], base: usize| {
             (0..cap)
@@ -778,7 +777,7 @@ impl Renderer {
                             weakest[cell] = weakest_of(&strength, base);
                         }
                     } else if strength[base + weakest[cell] as usize] < s {
-                        // a full cell keeps the lights that light it most, not the first ones
+                        // Keep the same light ranking and first-minimum tie breaking.
                         let k = weakest[cell] as usize;
                         grid[base + k] = idx;
                         strength[base + k] = s;
@@ -810,7 +809,15 @@ impl Renderer {
             grid[base..base + n].sort_by_key(|&g| g >= road_light_end);
         }
         let tiles = if lamp_shadows && enhanced {
-            wants.tiles(scene, eye, own, &mut gpu_lights)
+            wants.tiles(
+                scene,
+                eye,
+                own,
+                &mut gpu_lights,
+                self.gpu_timers[1]
+                    .as_ref()
+                    .map_or(4, |t| t.shadow_budget.level()),
+            )
         } else {
             Vec::new()
         };
@@ -818,8 +825,16 @@ impl Renderer {
         self.lights.cookies.append(&mut gpu_lights);
         scene.grid_counts = counts;
         scene.grid_strength = strength;
+        // An empty grid contributes no light. Interior lamps use separate
+        // indices, and all grid shaders already treat a zero cell size as off.
+        // Still clear and upload the buffers normally to keep reactivation safe.
+        let cell_size = if scene.grid_filled.is_empty() {
+            0.0
+        } else {
+            LIGHT_CELL
+        };
         self.send_lights(scene, gpu_lights, grid);
-        ([origin[0], origin[1], LIGHT_CELL, side as f32], tiles)
+        ([origin[0], origin[1], cell_size, side as f32], tiles)
     }
 
     /// Send the frame's lights and their grid to the GPU: only what differs from what the
@@ -1267,9 +1282,7 @@ pub(crate) struct LightRes {
     pub(crate) glare_sight_none: wgpu::BindGroup,
     /// Enhanced: the lamps' light the fog scatters, added over the drawn picture (none on
     /// OpenGL and without storage buffers), its bind group layout and parameters.
-    pub(crate) fog_lamps_pipeline: Option<[wgpu::RenderPipeline; 2]>,
-    pub(crate) fog_lamps_layout: wgpu::BindGroupLayout,
-    pub(crate) fog_lamps_buf: wgpu::Buffer,
+    pub(crate) fog_lamps: Option<crate::pipelines::ssao::FogLamps>,
     /// Enhanced: the volumetric fog (`vol_fog`; none where its pipelines cannot be made).
     pub(crate) vol_fog: Option<crate::vol_fog::VolFog>,
     /// The tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and

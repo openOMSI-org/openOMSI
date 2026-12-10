@@ -10,7 +10,31 @@ use crate::*;
 /// is what `s_tile`'s clamp to edge gives; reading `t_trans`/`t_night` through both
 /// samplers fails the whole module ("Conflicting samplers").
 pub(crate) fn scene_shader_source(gl: bool) -> String {
-    scene_shader_for(gl, array_path())
+    let source = scene_shader_for(gl, array_path());
+    if !gl
+        && AMD_VULKAN.load(std::sync::atomic::Ordering::Relaxed)
+        && omsi_cfg::flags::OMSI_CLASSIC_UNPACKED_VARYINGS.is_set()
+    {
+        log::info!("renderer: AMD Vulkan classic unpacked varying diagnostic");
+        classic_unpacked_varyings(source)
+    } else {
+        source
+    }
+}
+
+/// Restore the original full-precision classic interface without packing unrelated
+/// values into one location. Keep Enhanced's smaller interface untouched.
+pub(crate) fn classic_unpacked_varyings(source: String) -> String {
+    let Some(start) = source.find("struct VsOut {") else {
+        return source;
+    };
+    let Some(end) = source[start..].find("struct EnhancedVertexOut {") else {
+        return source;
+    };
+    let mut source = source;
+    let unpacked = include_str!("classic_unpacked_varyings.wgsl");
+    source.replace_range(start..start + end, unpacked);
+    source
 }
 
 pub(crate) fn scene_shader_for(gl: bool, path: ArrayPath) -> String {
@@ -218,9 +242,123 @@ pub(crate) fn scene_shader_text(gl: bool) -> String {
 }
 
 pub(crate) fn scene_shader_forms(gl: bool, amd_vulkan: bool, multisampled_shading: bool) -> String {
+    scene_shader_forms_with_scene(gl, amd_vulkan, multisampled_shading, shaders::scene_part())
+}
+
+/// Keep the optimized packed interface, but expand the common vertex helper on DX12.
+/// WARP/DXC A/B readback loses foreground geometry through the struct-returning
+/// helper and passes with its identical body in the entry points. Generate both
+/// bodies from the one source so the backend workaround cannot drift from it.
+fn dx12_vertex_entry_points(original: &str) -> String {
+    let original = original.replace("\r\n", "\n");
+    let signature = "fn scene_vertex(in: VsIn, classic_lighting: bool) -> FsIn {";
+    let start = original
+        .find(signature)
+        .expect("shared scene vertex helper");
+    let end = original[start..]
+        .find("\n@vertex\nfn vs_main(")
+        .map(|end| start + end)
+        .expect("scene vertex entry points");
+    let body = original[start + signature.len()..end]
+        .trim_end()
+        .strip_suffix('}')
+        .expect("scene vertex helper body");
+    let mut out = format!("{}{}", &original[..start], &original[end..]);
+    for (classic, pack) in [
+        ("true", "pack_scene_varyings"),
+        ("false", "pack_enhanced_varyings"),
+    ] {
+        let body = body
+            .replace("classic_lighting", classic)
+            .replace("return out;", &format!("return {pack}(out);"));
+        let call = format!("    return {pack}(scene_vertex(in, {classic}));");
+        assert_eq!(out.matches(&call).count(), 1, "DX12 vertex entry point");
+        out = out.replacen(&call, body.trim_matches('\n'), 1);
+    }
+    out
+}
+
+/// FXC overflows while optimizing the rich classic helper call, even with any
+/// individual effect removed. Its identical body in the fragment entry point
+/// compiles with every effect enabled. Keep one maintained shading implementation.
+fn dx12_classic_fragments(source: &str) -> String {
+    let source = source.replace("\r\n", "\n");
+    let signature = concat!(
+        "fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, ",
+        "eye: vec3<f32>) -> vec4<f32> {"
+    );
+    let start = source.find(signature).expect("classic shading helper");
+    let end = start + source[start..].find("\n}").expect("classic shading body");
+    let body = &source[start + signature.len()..end];
+    let main = "    return shade_vanilla(in, &unused, camera.cam_pos.xyz);";
+    assert_eq!(source.matches(main).count(), 1);
+    let mut out = source.replace(
+        main,
+        &format!(
+            "    let eye = camera.cam_pos.xyz;{}",
+            body.replace("*puddle_weight", "unused")
+        ),
+    );
+    let weight_declaration = "var weight = 0.0;\n    let c = shade_vanilla";
+    assert_eq!(out.matches(weight_declaration).count(), 1);
+    out = out.replace(
+        weight_declaration,
+        "var dx12_puddle_weight = 0.0;\n    let c = shade_vanilla",
+    );
+    let reflection = "    let c = shade_vanilla(in, &weight, camera.cam_pos.xyz);";
+    let start = out.find(reflection).expect("classic reflection call");
+    let end = start + out[start..].find("\n}").expect("reflection entry point");
+    let tail = out[start + reflection.len()..end].replace("weight", "dx12_puddle_weight");
+    let reflected = body.replace("*puddle_weight", "dx12_puddle_weight");
+    // The only early return is the rain film, before any of the lighting loops.
+    let early = "return glass_film_classic(in, film_water);";
+    let final_return = "return vec4<f32>(rgb, a);";
+    assert_eq!(reflected.matches("return ").count(), 2);
+    assert_eq!(reflected.matches(early).count(), 1);
+    assert_eq!(reflected.matches(final_return).count(), 1);
+    let reflected = reflected
+        .replace(
+            early,
+            &format!("let c = glass_film_classic(in, film_water);{tail}"),
+        )
+        .replace(final_return, &format!("let c = vec4<f32>(rgb, a);{tail}"));
+    let replacement = format!("    let eye = camera.cam_pos.xyz;{reflected}");
+    out.replace_range(start..end, &replacement);
+    let capture = "return shade_vanilla(input, &unused_vanilla, eye);";
+    assert_eq!(out.matches(capture).count(), 2);
+    out.replace(
+        capture,
+        &format!(
+            "let in = input;{}",
+            body.replace("*puddle_weight", "unused_vanilla")
+        ),
+    )
+}
+
+pub(crate) fn scene_shader_dx12(path: ArrayPath) -> String {
+    let scene = shaders::scene_part();
+    let original = include_str!("../shaders/scene/03_vertex.wgsl");
+    let direct = dx12_vertex_entry_points(original);
+    // An explicitly edited vertex hot override is already an intentional A/B.
+    let scene = scene.replacen(original, &direct, 1);
+    let source = scene_shader_forms_with_scene(
+        false,
+        false,
+        MULTISAMPLED_SHADING.load(std::sync::atomic::Ordering::Relaxed),
+        &scene,
+    );
+    arrays_as_textures(&dx12_classic_fragments(&source), path)
+}
+
+fn scene_shader_forms_with_scene(
+    gl: bool,
+    amd_vulkan: bool,
+    multisampled_shading: bool,
+    scene: &str,
+) -> String {
     let src = [
         crate::shaders::hot_wgsl(include_str!("../colour.wgsl"), "colour.wgsl"),
-        shaders::scene_part(),
+        scene,
         if road_snow_supported_on(
             gl,
             omsi_cfg::flags::OMSI_GL_TEXTURE_UNITS.is_set(),
@@ -587,6 +725,24 @@ pub(crate) fn corona_shader_source() -> String {
 
 #[cfg(test)]
 mod tree_detail_tests {
+    #[test]
+    fn classic_unpacked_interface_validates_without_changing_enhanced() {
+        let source = super::scene_shader_for(false, crate::ArrayPath::Storage);
+        let alternate = super::classic_unpacked_varyings(source.clone());
+        assert_ne!(source, alternate);
+        let marker = "struct EnhancedVertexOut {";
+        let original_tail = source.split_once(marker).unwrap().1;
+        let alternate_tail = alternate.split_once(marker).unwrap().1;
+        assert_eq!(original_tail, alternate_tail);
+        let module = naga::front::wgsl::parse_str(&alternate).expect("classic interface");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("unpacked classic shader must validate");
+    }
+
     #[test]
     fn opengl_leaves_the_tree_detail_out_with_either_line_end() {
         for src in [

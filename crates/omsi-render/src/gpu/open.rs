@@ -219,16 +219,8 @@ impl Renderer {
             .min(limits.max_texture_dimension_2d / 2)
             .max(256);
         device_selection::select_array_path(&adapter, &limits, &info);
-        log::info!(
-            "opening graphics device: {} ({:?}, vendor {:#06x}, device {:#06x}), features {:?}, max buffer {} MB, max storage binding {} MB",
-            info.name,
-            info.backend,
-            info.vendor,
-            info.device,
-            required_features,
-            limits.max_buffer_size / 1_000_000,
-            limits.max_storage_buffer_binding_size as u64 / 1_000_000
-        );
+        log_adapter_capabilities(&adapter, &info);
+        log_opening_device(&info, required_features, &limits);
         let desc = wgpu::DeviceDescriptor {
             label: Some("omsi"),
             required_features,
@@ -381,6 +373,39 @@ impl Renderer {
     }
 }
 
+fn log_adapter_capabilities(adapter: &wgpu::Adapter, info: &wgpu::AdapterInfo) {
+    let features = adapter.features();
+    log::info!(
+        "GPU capabilities: type {:?}, driver {} ({}), subgroup {}..{}, shader-f16 {}, BC {}, ETC2 {}, ASTC {}",
+        info.device_type,
+        info.driver,
+        info.driver_info,
+        info.subgroup_min_size,
+        info.subgroup_max_size,
+        features.contains(wgpu::Features::SHADER_F16),
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_ETC2),
+        features.contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC),
+    );
+}
+
+fn log_opening_device(
+    info: &wgpu::AdapterInfo,
+    required_features: wgpu::Features,
+    limits: &wgpu::Limits,
+) {
+    log::info!(
+        "opening graphics device: {} ({:?}, vendor {:#06x}, device {:#06x}), features {:?}, max buffer {} MB, max storage binding {} MB",
+        info.name,
+        info.backend,
+        info.vendor,
+        info.device,
+        required_features,
+        limits.max_buffer_size / 1_000_000,
+        limits.max_storage_buffer_binding_size as u64 / 1_000_000
+    );
+}
+
 fn log_device_options(
     info: &wgpu::AdapterInfo,
     format: wgpu::TextureFormat,
@@ -525,9 +550,11 @@ fn device_features(
     } else {
         wgpu::Features::empty()
     };
-    if omsi_cfg::flags::OMSI_GPU_TIMERS.is_set() {
+    if omsi_cfg::flags::OMSI_GPU_TIMERS.is_set() || !options.no_enhanced {
         required_features |= adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
-        if omsi_cfg::flags::OMSI_GPU_TIMERS_SECTIONS.is_set() {
+        if omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
+            && omsi_cfg::flags::OMSI_GPU_TIMERS_SECTIONS.is_set()
+        {
             required_features |= adapter.features()
                 & (wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS
                     | wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES);
@@ -906,7 +933,13 @@ impl Renderer {
                 "renderer: the enhanced graphics take more textures than OpenGL has units for on {adapter_name}; drawing vanilla+"
             );
         }
-        let scene = scene::SceneBase::new(&device, leave_out_enhanced, options.detailed_trees);
+        let scene = scene::SceneBase::new(
+            &device,
+            leave_out_enhanced,
+            options.detailed_trees,
+            &adapter_name,
+            options.classic_only,
+        );
         let hdr_format = wgpu::TextureFormat::Rgba16Float;
         let (shadows, options) = build_shadow_maps(&device, &scene, options, leave_out_enhanced);
         let defaults = defaults::build(&device, &queue, options.anisotropy);
@@ -929,12 +962,12 @@ impl Renderer {
         };
         let eye_pipeline_kit =
             (!leave_out_enhanced && options.ray_tracing).then(|| passes::EyePipelineKit::new(&kit));
-        let passes = kit.build(format, hdr_format, leave_out_enhanced);
+        let passes = kit.build(format, hdr_format, &options);
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
         let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
-        let ssao = ssao::ssao(&device, gl);
-        let fog_lamps = ssao::fog_lamps(&device, &scene.camera_layout, hdr_format, gl);
+        let ssao = ssao::ssao(&device, !gl && options.ssao, !leave_out_enhanced);
+        let fog_lamps = ssao::fog_lamps(&device, &scene, hdr_format, gl || leave_out_enhanced);
         let prepass = scene::prepass(&device, &scene, msaa, !leave_out_enhanced);
         // (the prepass with motion vectors: only when temporal upscaling is asked for)
         let temporal_pipes =
@@ -942,7 +975,13 @@ impl Renderer {
         let ground_pipelines = (!gl && !leave_out_enhanced && !sixteen_texture_units())
             .then(|| std::array::from_fn(|i| scene.ground_pipeline_at(&device, i)));
         let mip = mip::build(&device);
-        let post = post::build(&device, format, hdr_format, &defaults.white_texture);
+        let post = post::build(
+            &device,
+            format,
+            hdr_format,
+            &defaults.white_texture,
+            !leave_out_enhanced,
+        );
         let enhanced = enhanced::build(
             &device,
             &queue,
@@ -962,14 +1001,15 @@ impl Renderer {
             fsr1: (options.fsr1 || crate::fsr1_enabled()) && upscale.fsr.is_some(),
             ..options
         };
-        let gpu_timers = std::array::from_fn(|_| GpuTimers::new(&device));
+        let gpu_timers = GpuTimers::for_views(&device, !leave_out_enhanced);
         // GLES cannot reliably read the depth buffer (the same limitation as SSAO).
-        let puddles = (!gl && !passes.leave_out_enhanced).then(|| {
+        let puddles = passes::reflections_wanted(&options).then(|| {
             puddles::Pipelines::new(
                 &device,
                 &scene.shader,
                 &scene.camera_layout,
                 &scene.material_layout,
+                !leave_out_enhanced,
             )
         });
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
@@ -1033,9 +1073,7 @@ impl Renderer {
                 snow_track: std::cell::RefCell::new(scene.snow_track),
                 snow_track_made: std::cell::Cell::new(0),
                 snow_track_uniform: scene.snow_track_uniform,
-                fog_lamps_pipeline: fog_lamps.pipeline,
-                fog_lamps_layout: fog_lamps.layout,
-                fog_lamps_buf: fog_lamps.buf,
+                fog_lamps,
                 vol_fog: (!leave_out_enhanced)
                     .then(|| {
                         crate::vol_fog::VolFog::new(

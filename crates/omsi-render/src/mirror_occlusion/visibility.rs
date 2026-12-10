@@ -216,6 +216,7 @@ impl Renderer {
         let v = &mut self.mirror_visibility;
         v.frame = v.frame.wrapping_add(1);
         v.active = enabled
+            && !omsi_cfg::flags::OMSI_NO_MIRROR_OCCLUSION.is_set()
             && width > 0
             && height > 0
             && matches!(

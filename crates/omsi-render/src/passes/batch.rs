@@ -178,6 +178,7 @@ fn opaque_items(
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
+    classic: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -204,7 +205,7 @@ fn opaque_items(
             if exclude_texture.is_some_and(|t| mat.uses_texture(t)) {
                 continue;
             }
-            let plain = plain_material(kind, mat);
+            let plain = plain_material(kind, mat, classic);
             items.push(DrawItem {
                 pipe: pipe_code(
                     kind,
@@ -233,6 +234,7 @@ fn opaque_items_parts(
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
+    classic: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -241,7 +243,15 @@ fn opaque_items_parts(
         _ => 1,
     };
     if parts <= 1 {
-        return opaque_items(scene, visible, exclude_texture, dirt_on, items, blended);
+        return opaque_items(
+            scene,
+            visible,
+            exclude_texture,
+            dirt_on,
+            classic,
+            items,
+            blended,
+        );
     }
     let chunk = visible.len().div_ceil(parts);
     for (i, b) in run_parts(pool, parts, |k| {
@@ -251,6 +261,7 @@ fn opaque_items_parts(
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
             exclude_texture,
             dirt_on,
+            classic,
             &mut i,
             &mut b,
         );
@@ -269,6 +280,7 @@ fn blended_items(
     exclude_texture: Option<TextureId>,
     frost_on: bool,
     dirt_on: bool,
+    classic: bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
 ) {
@@ -340,7 +352,7 @@ fn blended_items(
             } else {
                 kind
             };
-            let plain = plain_material(kind, mat);
+            let plain = plain_material(kind, mat, classic);
             let item = DrawItem {
                 pipe: pipe_code(
                     kind,
@@ -372,6 +384,7 @@ impl Renderer {
         let list = &mut draw_list;
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
         // Match the camera uniform's Vanilla flag, including fallback rendering.
+        let classic = f.lighting.classic && !f.enhanced;
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
@@ -471,6 +484,7 @@ impl Renderer {
                     visible,
                     exclude_texture,
                     dirt_on,
+                    classic,
                     &mut items,
                     &mut blended,
                 );
@@ -510,6 +524,7 @@ impl Renderer {
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt_on,
+                    classic,
                     &mut items,
                     &mut cab_items,
                 );
@@ -1135,6 +1150,7 @@ mod tests {
             &[(inst, 10.0, false)],
             None,
             false,
+            false,
             &mut items,
             &mut blended,
         );
@@ -1334,8 +1350,17 @@ mod tests {
             .unwrap();
         let key = |d: &super::DrawItem| (d.pipe, d.mesh, d.range, d.material, d.look, d.entry);
         let (mut a, mut ab, mut b, mut bb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        super::opaque_items(&scene, &visible, None, false, &mut a, &mut ab);
-        super::opaque_items_parts(Some(&pool), &scene, &visible, None, false, &mut b, &mut bb);
+        super::opaque_items(&scene, &visible, None, false, false, &mut a, &mut ab);
+        super::opaque_items_parts(
+            Some(&pool),
+            &scene,
+            &visible,
+            None,
+            false,
+            false,
+            &mut b,
+            &mut bb,
+        );
         assert_eq!(
             (a.iter().map(key).collect::<Vec<_>>(), ab),
             (b.iter().map(key).collect::<Vec<_>>(), bb)

@@ -581,7 +581,7 @@ fn toggle_head_tracking_invert(
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
     match verb {
         "brightness" => {
-            app.settings.brightness = v.clamp(0.0, 1.5);
+            app.settings.brightness = v.clamp(0.0, 2.0);
             Some(("brightness", app.settings.brightness.to_string()))
         }
         "road_glare" => {

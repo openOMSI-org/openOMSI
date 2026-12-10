@@ -200,7 +200,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "rain_amt" | "wet" => (0..=100).map(|v| v as f32 / 100.0).collect(),
         // the cloud cover: one value from a clear sky to a closed one, in steps of 2 %
         "cloud_cover" => (0..=50).map(|v| v as f32 / 50.0).collect(),
-        "brightness" => (0..=30).map(|v| v as f32 * 0.05).collect(),
+        "brightness" => (0..=40).map(|v| v as f32 * 0.05).collect(),
         "humidity" => (0..=100).map(|v| v as f32).collect(),
         "temp" => (-20..=45).map(|v| v as f32).collect(),
         "wind_speed" => (0..=25).map(|v| v as f32).collect(),

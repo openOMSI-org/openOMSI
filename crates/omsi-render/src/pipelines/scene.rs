@@ -28,6 +28,79 @@ pub(crate) const GROUND_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8
 const VERTEX_ATTRIBUTES: [wgpu::VertexAttribute; 3] =
     wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x2];
 
+/// GL's program key includes the override map's iteration order. Defaults need no
+/// entry at all: fewer entries avoid recompiling equivalent ANGLE programs.
+fn compact_gl_constants(constants: &mut Vec<(&str, f64)>) {
+    constants.retain(|(name, value)| match *name {
+        "ALPHA_TEST" => *value != 1.0,
+        "ALPHA_TO_COVERAGE" | "TERRAIN_PAINT" => *value != 0.0,
+        _ => true,
+    });
+}
+
+/// The enhanced lamp and sky terms without their per-pixel early-outs, for A/B runs
+/// (`OMSI_SCENE_BRANCH_MODE=conservative`). The image is the same: what an early-out skipped
+/// now adds zero. It does more work wherever a branch was taken (a light grid cell without
+/// lamps, a lamp lighting nothing, night, thin foliage), so it is never chosen by itself.
+/// Returns the source and how many of its patterns were found.
+fn conservative_scene_branches(source: String) -> (String, usize) {
+    // (a Windows checkout gives the WGSL files CRLF line ends; the patterns are LF)
+    let mut source = source.replace("\r\n", "\n");
+    let mut applied = 0;
+    let patterns = [
+        (
+            r#"    if (grid[base] == 0xffffffffu) {
+        return sum;
+    }
+    let seen ="#,
+            r#"    let seen ="#,
+        ),
+        (
+            r#"        if (!direct_needed && !ground_needed) {
+            continue;
+        }
+        // inverse-square"#,
+            r#"        // inverse-square"#,
+        ),
+        (
+            r#"        if (ground_needed) {
+            ground_e = ground_e + irr * ld.z;
+        }"#,
+            r#"        ground_e = ground_e + select(vec3<f32>(0.0), irr * ld.z, ground_needed);"#,
+        ),
+        (
+            r#"            if (visibility == 0.0) {
+                continue;
+            }
+            irr = irr * visibility;"#,
+            r#"            irr = irr * visibility;"#,
+        ),
+        (
+            r#"    var cloud = 1.0;
+    if (enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999)) {
+        cloud = cloud_shadow_ratio(in.world);
+    }"#,
+            r#"    let cloud = select(1.0, cloud_shadow_ratio(in.world), enh.lights.w > 0.0 && ((max(enh.sun.r, enh.sun.g) > 1e-5 && (nl > 0.0 || thin)) || beam < 0.999));"#,
+        ),
+        (
+            r#"    var env = vec3<f32>(0.0);
+    if (!thin) {
+        env = textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w;
+    }"#,
+            r#"    var env = select(vec3<f32>(0.0), textureSampleLevel(t_probe, s_lin, to_cube(r), lod).rgb * enh.fog_color.w, !thin);"#,
+        ),
+    ];
+    for (from, to) in patterns {
+        if source.contains(from) {
+            source = source.replace(from, to);
+            applied += 1;
+        }
+    }
+    (source, applied)
+}
+
+const CONSERVATIVE_PATTERNS: usize = 6;
+
 impl SceneBase {
     /// `omit_enhanced`: the camera group without the enhanced path's textures (see
     /// `camera_layout_entries`).
@@ -35,18 +108,58 @@ impl SceneBase {
         device: &wgpu::Device,
         omit_enhanced: bool,
         detailed_trees: bool,
+        adapter_name: &str,
+        classic_only: bool,
     ) -> SceneBase {
-        // One module for both paths: the enhanced fragment shader shares the vertex shader,
-        // which the depth prepass relies on to the last bit (see `VsOut::clip`).
+        // DX12 expands the shared vertex helper while retaining the packed interface.
         log::info!("renderer: compiling the scene shaders");
+        let source = if adapter_name.ends_with(" (Dx12)") {
+            log::info!("renderer: DX12 direct optimized scene vertex path");
+            scene_shader_dx12(array_path())
+        } else if adapter_name.ends_with(" (Vulkan)")
+            && device.limits().max_inter_stage_shader_variables >= 12
+        {
+            // Packing unrelated classic varyings is a suspected Vulkan regression.
+            // Restore the previous interface; retain the optimized Enhanced path.
+            log::info!("renderer: Vulkan original classic varying interface");
+            classic_unpacked_varyings(scene_shader_for(false, array_path()))
+        } else {
+            scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
+        };
+        // No architecture picks the conservative form by itself: it has not been measured
+        // faster anywhere, and it does more work in the common case.
+        let conservative = matches!(
+            omsi_cfg::flags::OMSI_SCENE_BRANCH_MODE.var(),
+            Some("conservative")
+        ) && !crate::gl_backend();
+        let source = if conservative {
+            let (source, applied) = conservative_scene_branches(source);
+            if applied == CONSERVATIVE_PATTERNS {
+                log::info!(
+                    "renderer: conservative enhanced scene branches (OMSI_SCENE_BRANCH_MODE)"
+                );
+            } else {
+                log::warn!(
+                    "renderer: conservative enhanced scene branches: {applied} of {CONSERVATIVE_PATTERNS} found, the A/B comparison is not clean"
+                );
+            }
+            source
+        } else {
+            source
+        };
+        let source = if classic_only {
+            source.replace(
+                "const CLASSIC_PBR_ENABLED: bool = true;",
+                "const CLASSIC_PBR_ENABLED: bool = false;",
+            )
+        } else {
+            source
+        };
         let shader = compile_shader(
             device,
             wgpu::ShaderModuleDescriptor {
                 label: Some("omsi"),
-                source: wgpu::ShaderSource::Wgsl(
-                    scene_shader_source(GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed))
-                        .into(),
-                ),
+                source: wgpu::ShaderSource::Wgsl(source.into()),
             },
         );
         let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -148,7 +261,11 @@ impl SceneBase {
         film: bool,
     ) -> wgpu::RenderPipeline {
         let use_alpha_to_coverage = alpha_to_coverage && samples > 1;
-        let constants: Vec<(&str, f64)> = [
+        let opaque = blend.is_none()
+            && !alpha_to_coverage
+            && fs != "fs_surface_depth"
+            && !crate::gl_backend();
+        let mut constants: Vec<(&str, f64)> = [
             ("ALPHA_TEST", if alpha_to_coverage { 1.0 } else { 0.0 }),
             (
                 "ALPHA_TO_COVERAGE",
@@ -162,8 +279,12 @@ impl SceneBase {
         .chain((!pbr).then_some(("RICH", 0.0)))
         .chain((!dirt).then_some(("DIRT", 0.0)))
         .chain(film.then_some(("FILM", 1.0)))
+        .chain(opaque.then_some(("OPAQUE_SCENE", 1.0)))
         .chain(self.trees.iter().copied())
         .collect();
+        if crate::gl_backend() {
+            compact_gl_constants(&mut constants);
+        }
         compile_pipeline(
             device,
             &wgpu::RenderPipelineDescriptor {
@@ -171,10 +292,20 @@ impl SceneBase {
                 layout: Some(&self.layout),
                 vertex: wgpu::VertexState {
                     module: &self.shader,
-                    entry_point: Some("vs_main"),
+                    entry_point: Some(if fs == "fs_surface_depth" {
+                        "vs_depth"
+                    } else if fs.starts_with("fs_enhanced") {
+                        "vs_enhanced_main"
+                    } else {
+                        "vs_main"
+                    }),
                     buffers: &[self.vertex_layout.clone()],
                     compilation_options: wgpu::PipelineCompilationOptions {
-                        constants: self.trees,
+                        constants: if fs == "fs_surface_depth" {
+                            &[]
+                        } else {
+                            self.trees
+                        },
                         ..Default::default()
                     },
                 },
@@ -280,7 +411,8 @@ impl SceneBase {
                 layout: Some(&self.layout),
                 vertex: wgpu::VertexState {
                     module: &self.shader,
-                    entry_point: Some("vs_main"),
+                    // The albedo pass only needs position, UV and instance coverage.
+                    entry_point: Some("vs_depth"),
                     buffers: &[self.vertex_layout.clone()],
                     compilation_options: Default::default(),
                 },
@@ -630,3 +762,7 @@ fn depth_pipeline(
         },
     )
 }
+
+#[cfg(test)]
+#[path = "scene_constants_tests.rs"]
+mod tests;

@@ -758,6 +758,9 @@ impl Renderer {
         diffuse: TextureId,
         set: &omsi_texture::pbr::PbrImages,
     ) {
+        if !self.pbr_maps_enabled() {
+            return;
+        }
         // stored so that the sRGB textures give back the bytes as they are: a normal map's
         // 128 read as 0.22 through the sRGB curve bent every normal
         // All PBR images use the same byte conversion. Cache the exact table

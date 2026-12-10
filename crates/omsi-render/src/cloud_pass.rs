@@ -134,7 +134,11 @@ impl CloudPass {
             "cloud trace",
             &trace_pl,
             shader,
-            "fs_enhanced_cloud_trace",
+            if crate::gl_backend() {
+                "fs_enhanced_cloud_trace_gl"
+            } else {
+                "fs_enhanced_cloud_trace"
+            },
             &[target(TRACE_FORMAT, None), target(TRACE_DEPTH_FORMAT, None)],
         )
         .vs("vs_probe")

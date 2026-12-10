@@ -2160,3 +2160,5 @@ mod vanilla_lighting;
 mod xr_culling;
 mod xr_diagnostics;
 mod xr_targets;
+
+mod adaptive_modes;
