@@ -155,7 +155,6 @@ impl PeopleSim {
         let at_stops = self.register_buses(buses, dt);
         self.claim_waiting();
         self.ride_comfort(dt, bus, buses, &bus_ix, world);
-        self.door_complaints(dt, buses, &bus_ix);
         if !self.avatar_only {
             self.stops_tick(dt, world);
             if let Some(n) = net {
