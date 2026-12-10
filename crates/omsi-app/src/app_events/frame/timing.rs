@@ -48,8 +48,10 @@ impl App {
         // summary, the personnel file and the LAN goodbye are not lost
         // the card ran out of memory: fewer textures (the finest levels of the far
         // ones go), before the driver gives the device up
-        if let (Some(r), Some(w)) = (self.renderer.as_ref(), self.world.as_ref()) {
-            crate::memory::react_to_out_of_memory(w, r, &mut self.perf.texture_cut_at);
+        if let (Some(r), Some(w)) = (self.renderer.as_mut(), self.world.as_ref()) {
+            if crate::memory::react_to_out_of_memory(w, r, &mut self.perf.texture_cut_at) {
+                r.trim_idle_render_targets();
+            }
         }
         if let Some(why) = self.renderer.as_ref().and_then(|r| r.device_lost()) {
             crate::support_bundle::record(self);
