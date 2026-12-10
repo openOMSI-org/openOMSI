@@ -16,6 +16,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.os.PowerManager;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.Settings;
@@ -202,6 +203,25 @@ public class OmsiActivity extends NativeActivity {
                 }
             });
         }
+    }
+
+    /** Android thermal status, including battery saver. -1 when unavailable. */
+    public int thermalStatus() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm == null) {
+            return -1;
+        }
+        int status = Build.VERSION.SDK_INT >= 29 ? pm.getCurrentThermalStatus() : 0;
+        return pm.isPowerSaveMode() ? Math.max(status, 1) : status;
+    }
+
+    /** Forecast headroom; NaN on systems without this API. */
+    public float thermalHeadroom() {
+        if (Build.VERSION.SDK_INT < 30) {
+            return Float.NaN;
+        }
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        return pm == null ? Float.NaN : pm.getThermalHeadroom(10);
     }
 
     /** A short buzz (called from the native side for the on-screen buttons). */
