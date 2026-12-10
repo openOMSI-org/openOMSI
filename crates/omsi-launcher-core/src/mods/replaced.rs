@@ -177,9 +177,13 @@ impl Journal {
     }
 }
 
-/// Exchange the files `a` and `b`.
+/// Exchange the files `a` and `b`; failing half-way, what moved goes back: left, one of them
+/// waited under a `.swap` name and its place stood empty.
 fn swap(a: &Path, b: &Path) -> anyhow::Result<()> {
-    Journal::default().swap(a, b)
+    let mut j = Journal::default();
+    j.swap(a, b).inspect_err(|_| {
+        j.undo();
+    })
 }
 
 /// The folders between `file` and `stop` that are empty once `file` is gone.
@@ -209,6 +213,7 @@ pub(crate) fn keep(content: &Path, name: &str, backup: &Path) {
     // (an install that only replaced files made no folder, so `record` noted nothing)
     let k = super::note_of(&mut r, name);
     let id = r.mods[k].id.clone();
+    let mut stuck = 0;
     for rel in found {
         let m = &r.mods[k];
         let own = m.paths.iter().any(|p| under(&rel, p));
@@ -216,14 +221,26 @@ pub(crate) fn keep(content: &Path, name: &str, backup: &Path) {
         let to = replaced_dir(content, &id).join(&rel);
         // (noted but not kept: it was given back when the mod was switched off, and this
         // install put it aside again)
-        if own || (had && to.exists()) || shift(&backup.join(&rel), &to).is_err() {
+        if own || (had && to.exists()) {
+            // (its own earlier version: dropped, so that it is never given back as an
+            // original should `backup` stay)
+            let _ = std::fs::remove_file(backup.join(&rel));
+            continue;
+        }
+        if let Err(e) = shift(&backup.join(&rel), &to) {
+            crate::log_to_file(&format!("mods: an original stays aside: {e:#}"));
+            stuck += 1;
             continue;
         }
         if !had {
             r.mods[k].replaced.push(rel);
         }
     }
-    let _ = std::fs::remove_dir_all(backup);
+    // (an original that could not move waits where it is: the next launcher's clean-up puts
+    // it back, as for an interrupted install. Deleted with the folder, it was lost)
+    if stuck == 0 {
+        let _ = std::fs::remove_dir_all(backup);
+    }
     if let Err(e) = save(content, &r) {
         crate::log_to_file(&format!("mods: the note of {name} was not written: {e:#}"));
     }
@@ -308,23 +325,30 @@ pub(super) fn before(
 ) -> anyhow::Result<Held> {
     let mut held = Vec::new();
     for (here, kept) in replacements(content, r, k, moving) {
-        if on {
+        let done = if on {
             if !here.is_file() || kept.exists() {
                 continue;
             }
-            shift(&here, &kept)?;
-            if let Some(top) = moving
-                .iter()
-                .map(|p| content.join(p))
-                .find(|p| here.starts_with(p))
-            {
-                prune(&here, &top);
-            }
+            shift(&here, &kept).inspect(|()| {
+                if let Some(top) = moving
+                    .iter()
+                    .map(|p| content.join(p))
+                    .find(|p| here.starts_with(p))
+                {
+                    prune(&here, &top);
+                }
+            })
         } else {
             if !kept.is_file() {
                 continue;
             }
-            swap(&here, &kept)?;
+            swap(&here, &kept)
+        };
+        // (one that cannot move: those before it go back, and the switch is refused as a
+        // whole rather than leaving them half moved)
+        if let Err(e) = done {
+            undo(Held(held, on));
+            return Err(e);
         }
         held.push((here, kept));
     }
