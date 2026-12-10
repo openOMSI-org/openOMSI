@@ -285,6 +285,9 @@ pub struct PeopleSim {
     pub desk_busy: Option<u32>,
     pub pardons: u8,
     pub pardon_max: u8,
+    /// The player's bus standing at a stop with its doors shut, and the exits open last
+    /// frame: who complains about it and when (#3462).
+    pub shut_doors: super::door_complaints::ShutDoors,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     pub ped: Option<PedNet>,
