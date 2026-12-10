@@ -1830,13 +1830,13 @@ pub fn list_vehicles_progress(
         // what was read is kept every few seconds: a first reading left half-way (the
         // launcher closed) starts from there the next time
         if saved.elapsed().as_secs() >= 10 {
-            index::save("bus4|", None);
+            index::save("bus5|", None);
             saved = std::time::Instant::now();
         }
         progress(&batch, done, total);
         out.extend(batch);
     }
-    index::save("bus4|", Some(&keys));
+    index::save("bus5|", Some(&keys));
     if out.is_empty() {
         log_empty("Vehicles", ".bus file");
     }
