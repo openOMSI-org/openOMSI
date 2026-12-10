@@ -403,7 +403,12 @@ impl Player {
     pub(crate) fn ibis_hint(&mut self, trip: &schedule::PlannedTrip) -> Option<(String, String)> {
         let key = format!("{}|{}|{}", trip.name, trip.line, trip.terminus);
         if self.ibis_hint.as_ref().is_none_or(|(k, _)| *k != key) {
-            let codes = self.vehicle.host.hof.as_deref().and_then(|h| ibis_codes_of(h, trip));
+            let codes = self
+                .vehicle
+                .host
+                .hof
+                .as_deref()
+                .and_then(|h| ibis_codes_of(h, trip));
             self.ibis_hint = Some((key, codes));
         }
         self.ibis_hint.as_ref().and_then(|(_, c)| c.clone())
@@ -420,10 +425,24 @@ pub(crate) fn ibis_codes_of(
     let (_, route) = omsi_vehicle::hof::trip_terminus(hof, &trip.line, &trip.terminus, &stops)?;
     let code = hof.info_trips.get(route?)?.code.trim();
     if code.len() > 2 && code.is_ascii() {
-        Some((code[..code.len() - 2].to_string(), code[code.len() - 2..].to_string()))
+        Some((
+            code[..code.len() - 2].to_string(),
+            code[code.len() - 2..].to_string(),
+        ))
     } else {
-        let line: String = trip.line.chars().take_while(|c| c.is_ascii_digit()).collect();
-        Some((if line.is_empty() { trip.line.trim().to_string() } else { line }, code.to_string()))
+        let line: String = trip
+            .line
+            .chars()
+            .take_while(|c| c.is_ascii_digit())
+            .collect();
+        Some((
+            if line.is_empty() {
+                trip.line.trim().to_string()
+            } else {
+                line
+            },
+            code.to_string(),
+        ))
     }
 }
 
@@ -447,19 +466,46 @@ mod hint_tests {
     fn the_trip_gets_the_line_and_route_of_its_depot_route() {
         let hof = Hof {
             termini: vec![
-                Terminus { code: 40, strings: vec!["Hbf".into()], ..Default::default() },
-                Terminus { code: 41, strings: vec!["Rathaus".into()], ..Default::default() },
+                Terminus {
+                    code: 40,
+                    strings: vec!["Hbf".into()],
+                    ..Default::default()
+                },
+                Terminus {
+                    code: 41,
+                    strings: vec!["Rathaus".into()],
+                    ..Default::default()
+                },
             ],
             info_trips: vec![
-                InfoTrip { code: "10001".into(), route: "40".into(), line: "100".into(), name: "100 Hbf".into(), ..Default::default() },
-                InfoTrip { code: "10002".into(), route: "41".into(), line: "100".into(), name: "100 Rathaus".into(), ..Default::default() },
+                InfoTrip {
+                    code: "10001".into(),
+                    route: "40".into(),
+                    line: "100".into(),
+                    name: "100 Hbf".into(),
+                    ..Default::default()
+                },
+                InfoTrip {
+                    code: "10002".into(),
+                    route: "41".into(),
+                    line: "100".into(),
+                    name: "100 Rathaus".into(),
+                    ..Default::default()
+                },
             ],
             ..Default::default()
         };
         let codes = |t| super::ibis_codes_of(&hof, &t);
-        assert_eq!(codes(trip("100", "Rathaus")), Some(("100".into(), "02".into())));
+        assert_eq!(
+            codes(trip("100", "Rathaus")),
+            Some(("100".into(), "02".into()))
+        );
         assert_eq!(codes(trip("100", "Hbf")), Some(("100".into(), "01".into())));
-        assert_eq!(codes(trip("100", "Nowhere")), None, "a terminus the file does not know");
+        assert_eq!(
+            codes(trip("100", "Nowhere")),
+            None,
+            "a terminus the file does not know"
+        );
     }
 }
 
