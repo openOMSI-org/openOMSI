@@ -153,9 +153,9 @@ mod free_drive_tests;
 #[rustfmt::skip]
 mod board_when_stopped_tests;
 #[cfg(test)]
-mod runner_thanks_tests;
-#[cfg(test)]
 mod door_complaints_tests;
+#[cfg(test)]
+mod runner_thanks_tests;
 
 use avatar::*;
 use cabin::*;
