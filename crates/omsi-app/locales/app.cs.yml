@@ -3553,3 +3553,5 @@
 "The arrows' view stays": "Pohled šipkami zůstane"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "S volantem, když šipky otáčejí hlavou (Šipky přepínají kamery vypnuto): pohled zůstane, kde ho nechají, jako u myši, místo aby se vrátil na silnici"
 "IBIS: line {line}, route {route}": "IBIS: linka {line}, trasa {route}"
+"Mirror panels with the indicators": "Panely zrcátek s blinkry"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Panely zrcátek v kabině (Ctrl+M) se zobrazí jen při blikání blinkru: levý ukáže levé zrcátko, pravý pravé, výstražná světla všechna"

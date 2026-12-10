@@ -3803,3 +3803,5 @@
 "The arrows' view stays": "Widok ze strzałek zostaje"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Z kierownicą, gdy strzałki obracają głowę („Strzałki przełączają kamery” wyłączone): widok zostaje tam, gdzie go zostawiły, jak przy myszce, zamiast wracać na drogę"
 "IBIS: line {line}, route {route}": "IBIS: linia {line}, trasa {route}"
+"Mirror panels with the indicators": "Panele lusterek z kierunkowskazami"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Panele lusterek w kabinie (Ctrl+M) pojawiają się tylko, gdy miga kierunkowskaz: lewy pokazuje lewe lusterko, prawy prawe, światła awaryjne wszystkie"

@@ -727,7 +727,7 @@ impl Offscreen<'_> {
                 .parse::<u8>()
                 .unwrap_or(settings.mirror_hud);
             let mut panels = crate::mirror_hud::MirrorHud::default();
-            steps::mirror_hud_sync(&mut panels, world, p, mode);
+            steps::mirror_hud_sync(&mut panels, world, p, mode, settings.mirror_hud_blinkers);
             if mode != 0 {
                 panels.enabled = true;
                 if panels.panels.is_empty() {

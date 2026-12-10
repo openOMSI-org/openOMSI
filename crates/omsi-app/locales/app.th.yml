@@ -3246,3 +3246,5 @@
 "The arrows' view stays": "มุมมองจากปุ่มลูกศรคงอยู่"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "เมื่อใช้พวงมาลัยและปุ่มลูกศรหันศีรษะ (ปิด «ลูกศรสลับกล้อง»): มุมมองจะค้างอยู่ตรงที่ลูกศรหันไว้ เหมือนใช้เมาส์ แทนที่จะกลับมามองถนน"
 "IBIS: line {line}, route {route}": "IBIS: สาย {line} เส้นทาง {route}"
+"Mirror panels with the indicators": "แผงกระจกตามไฟเลี้ยว"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "แผงกระจกในห้องคนขับ (Ctrl+M) จะแสดงเฉพาะเมื่อไฟเลี้ยวกะพริบ: ซ้ายแสดงกระจกซ้าย ขวาแสดงกระจกขวา ไฟฉุกเฉินแสดงทั้งหมด"

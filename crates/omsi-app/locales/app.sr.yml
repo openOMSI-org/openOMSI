@@ -4697,3 +4697,5 @@
 "The arrows' view stays": "Поглед стрелицама остаје"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Са воланом, кад стрелице окрећу главу („Стрелице мењају камере” искључено): поглед остаје где га стрелице оставе, као мишем, уместо да се врати на пут"
 "IBIS: line {line}, route {route}": "IBIS: линија {line}, траса {route}"
+"Mirror panels with the indicators": "Панели ретровизора са показивачима правца"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Панели ретровизора у кабини (Ctrl+M) појављују се само док трепће показивач правца: леви приказује леви ретровизор, десни десни, сва четири жмигавца све"

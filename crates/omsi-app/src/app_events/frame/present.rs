@@ -560,7 +560,7 @@ impl App {
         // street jerked past in them - up to two a frame then (each costs a
         // few milliseconds of the frame).
         if let (Some(p), Some(w)) = (self.player.as_ref(), self.world.as_ref()) {
-            steps::mirror_hud_sync(&mut self.gfx.mirror_hud, w, p, self.settings.mirror_hud);
+            steps::mirror_hud_sync(&mut self.gfx.mirror_hud, w, p, self.settings.mirror_hud, self.settings.mirror_hud_blinkers);
         }
         r.options.mirror_enhanced = self.settings.mirror_quality == "enhanced";
         #[cfg(windows)]
