@@ -689,6 +689,15 @@ pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
     crate::platform::unpack_insets(packed)
 }
 
+/// Android thermal status and optional forecast headroom.
+#[rustfmt::skip]
+pub(crate) fn thermal() -> Option<(i32, Option<f32>)> {
+    let status = with_activity(|env, activity| env.call_method(activity, "thermalStatus", "()I", &[])?.i())?;
+    let headroom = with_activity(|env, activity| env.call_method(activity, "thermalHeadroom", "()F", &[])?.f())
+        .filter(|h| h.is_finite());
+    (status >= 0).then_some((status, headroom))
+}
+
 /// Ask for the microphone (voice chat) if it is not allowed yet.
 #[rustfmt::skip]
 pub(crate) fn request_microphone() {
