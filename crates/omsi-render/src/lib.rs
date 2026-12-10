@@ -656,11 +656,18 @@ impl Renderer {
         let s = scene_scale_for(self.options.render_scale, width, height);
         let s = scene_scale_within(s, self.options.max_scene, width, height);
         // (a fixed render scale is the player's choice: the governor works on automatic)
-        if self.options.render_scale > 0.0 {
+        let s = if self.options.render_scale > 0.0 {
             s
         } else {
             (s * self.scale.dynamic_scale.get()).clamp(0.5, 1.0)
-        }
+        };
+        s.min(self.scale.thermal_scale.get())
+    }
+
+    /// Temporary mobile thermal ceiling on spatial rendering. 1.0 means no ceiling.
+    /// Independent of the automatic governor and the user's saved render scale.
+    pub fn set_thermal_scale(&self, scale: f32) {
+        self.scale.thermal_scale.set(scale.clamp(0.5, 1.0));
     }
 
     /// Draw the 3D picture at this fraction of what the render scale says (0.6..1): the
