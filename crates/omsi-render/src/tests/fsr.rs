@@ -1077,6 +1077,7 @@ fn half(b: &[u8]) -> f32 {
 }
 
 #[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
 fn thermal_ceiling_is_independent_of_the_spatial_governor() {
     let r = renderer(0.0, true);
     let full = r.scene_scale(192, 128);
