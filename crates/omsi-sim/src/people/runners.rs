@@ -41,6 +41,9 @@ pub const RUNNER_SPEED: (f32, f32) = (3.0, 3.6);
 pub const RUNNER_HOLD_MAX: f32 = 12.0;
 /// Seconds somebody left behind stands looking after the bus.
 pub const RUNNER_MISSED: f32 = 2.0;
+/// How much likelier than a word at the ticket desk (the ticket pack's `chattiness`) the
+/// thanks of somebody who ran for the bus and got in are (#3463).
+pub const RUNNER_THANKS: f32 = 3.0;
 
 /// Logs with `OMSI_DEBUG_PAX`.
 macro_rules! trace {
@@ -608,6 +611,10 @@ impl PeopleSim {
         let Some(late) = p.late else { return };
         let (task, inside, stop, bus) = (p.task, p.inside, p.stop, p.bus);
         let Some(stop) = stop.filter(|_| inside.is_none()) else {
+            // (aboard after running for it: now and then a thank-you to the driver, #3463)
+            if inside.is_some() && late.phase == LatePhase::Hurry {
+                self.thank_for_waiting(i);
+            }
             self.end_late(i);
             return;
         };
@@ -656,6 +663,15 @@ impl PeopleSim {
     /// taken away for room or for being far off).
     pub fn put_out(&self, id: u32) -> bool {
         self.runner_rolls.values().any(|e| matches!(e.roll, Roll::Placed(p) | Roll::Running(p) if p == id))
+    }
+
+    /// Somebody who ran for the bus and got in says `Thanks_1`, as at the ticket desk but
+    /// `RUNNER_THANKS` times as likely; a pack with no `chattiness` keeps them quiet.
+    fn thank_for_waiting(&mut self, i: usize) {
+        let Some(chat) = self.tickets.as_ref().map(|t| t.chattiness) else { return };
+        if (self.rand_f() as f32) < (chat * RUNNER_THANKS).min(1.0) {
+            self.say_ex(i, "Thanks_1", false);
+        }
     }
 
     /// No longer late: their own pace again.
