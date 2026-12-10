@@ -1317,3 +1317,20 @@ fn mouse_hold_is_read_and_written_back() {
     }
     assert!(!Settings::from_text("mouse_hold=off\n").mouse_hold);
 }
+
+#[test]
+fn thermal_guard_defaults_on_and_persists_when_disabled() {
+    assert!(Settings::from_text("").thermal_guard);
+    let off = Settings::from_text("thermal_guard=0\n");
+    assert!(!off.thermal_guard);
+    assert!(!Settings::from_text(&off.to_text()).thermal_guard);
+    let mut ui = omsi_launcher_lib::settings_from_text(None);
+    assert_eq!(ui["thermal_guard"], serde_json::json!(true));
+    ui["thermal_guard"] = serde_json::json!(false);
+    let saved = omsi_launcher_lib::settings_to_text(&ui, None);
+    assert!(!Settings::from_text_for_platform(&saved, true).thermal_guard);
+    assert_eq!(
+        omsi_launcher_lib::settings_from_text(Some(&saved))["thermal_guard"],
+        serde_json::json!(false)
+    );
+}
