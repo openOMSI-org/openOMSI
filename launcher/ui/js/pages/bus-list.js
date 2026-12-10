@@ -43,6 +43,11 @@ function Star({ file }) {
 
 const curMapRefusal = (v) => transportRefusal(curMap(), v);
 
+/** The arrival announcements are on and this bus's scripts have no IBIS forward key for them
+ *  to press: they stay silent on it (#3281). */
+const NO_ANNOUNCE = "This bus's IBIS has no forward key, so the arrival announcements stay silent on it.";
+const noAnnounce = (v) => !!S.settings?.auto_announce && v.auto_announce === false;
+
 function BusRow({ v, label, sub, indent, chosen }) {
   return html`<div class=${'bus-row bus' + (indent === 2 ? ' deep' : '') + (chosen ? ' on' : '')} aria-current=${chosen} ...${press(() => takeBus(v.file))}>
     <div class="grow">
@@ -51,6 +56,7 @@ function BusRow({ v, label, sub, indent, chosen }) {
     </div>
     ${curMapRefusal(v) && html`<span class="warn-fg" title=${curMapRefusal(v)}><${Icon} name="alert" size=${16} /></span>`}
     ${v.missing_packs?.length > 0 && html`<span class="warn-fg" title=${t('Parts missing')}><${Icon} name="alert" size=${16} /></span>`}
+    ${noAnnounce(v) && html`<${Tag} title=${t(NO_ANNOUNCE)}>${t('No auto announce')}</${Tag}>`}
     ${v.installed && html`<${Tag}>${t('Mod')}</${Tag}>`}
     ${v.server_catalog && html`<${Tag}>${t('Server')}</${Tag}>`}
     <${Star} file=${v.file} />
@@ -194,6 +200,7 @@ export function BusOptions() {
       <${Select} raw value=${setvars[x.name] ?? ''} options=${[['', t('Automatic')], ...x.values.map((val) => [val.value, `${val.value} - ${val.paints.join(', ')}`])]} onChange=${(value) => pickOnboard(x.name, value)} />
     </${Field}>`)}
     ${v.missing_packs?.length > 0 && html`<${Notice} kind="warn">${t('Parts of this bus come from packs that are not installed: {packs}', { packs: v.missing_packs.join(', ') })}</${Notice}>`}
+    ${noAnnounce(v) && html`<${Notice} kind="info">${t(NO_ANNOUNCE)}</${Notice}>`}
     <button type="button" class="disclose" aria-expanded=${more} onClick=${flip}>
       <${Icon} name=${more ? 'down' : 'right'} size=${18} /><span>${t('Vehicle settings & details')}</span>
     </button>

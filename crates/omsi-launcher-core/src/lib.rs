@@ -1355,6 +1355,14 @@ pub struct VehicleInfo {
     /// picking one is the same as picking the repaint that names it (#4077).
     #[serde(default)]
     pub variables: Vec<VehicleVariable>,
+    /// One of the bus's scripts has the IBIS forward key (`{trigger:IBIS_vor}`) the game's
+    /// arrival announcements press; without it they say nothing on this bus (#3281).
+    #[serde(default = "yes")]
+    pub auto_announce: bool,
+}
+
+fn yes() -> bool {
+    true
 }
 
 /// One variable of a bus's paint files, as the launcher offers it.
@@ -1750,7 +1758,7 @@ pub fn list_vehicles_progress(
         .iter()
         .map(|(_, dirs)| {
             format!(
-                "bus4|{lang}|{}",
+                "bus5|{lang}|{}",
                 dirs.iter()
                     .map(|d| d.to_string_lossy())
                     .collect::<Vec<_>>()
@@ -1918,6 +1926,8 @@ fn read_vehicle_folder(
                 .push(name.trim().to_string());
         }
     }
+    // (the scripts a folder's buses share, read once)
+    let mut ibis_vor: std::collections::HashMap<PathBuf, bool> = Default::default();
     // OMSI offers what has a [friendlyname]: never the rear section of an articulated bus
     // (its front brings it along), an AI-only variant or a car
     for (f, v) in omsi_vehicle::vehicle::offered_vehicles(&files) {
@@ -1997,6 +2007,11 @@ fn read_vehicle_folder(
                 .map(|m| m.name().to_string())
                 .collect(),
             variables,
+            auto_announce: v.scripts.scripts.iter().any(|s| {
+                *ibis_vor
+                    .entry(s.clone())
+                    .or_insert_with(|| announce_keys::has_ibis_vor(s))
+            }),
         });
     }
     deps.sort();
@@ -2022,6 +2037,7 @@ pub struct WeatherInfo {
 
 pub use omsi_content::weather_choice::metar_airports;
 mod airports;
+mod announce_keys;
 pub use airports::nearest_airport;
 mod custom_weather;
 pub use custom_weather::{CustomWeather, custom_weather};

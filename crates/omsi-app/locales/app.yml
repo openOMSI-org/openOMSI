@@ -9464,3 +9464,7 @@ _version: 2
   en: "Mirror panels with the indicators"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them":
   en: "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"
+"No auto announce":
+  en: "No auto announce"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.":
+  en: "This bus's IBIS has no forward key, so the arrival announcements stay silent on it."

@@ -3543,3 +3543,5 @@
 "IBIS: line {line}, route {route}": "IBIS: {line}. vonal, {route}. útvonal"
 "Mirror panels with the indicators": "Tükörpanelek az irányjelzővel"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "A fülke tükörpaneljei (Ctrl+M) csak villogó irányjelzőnél jelennek meg: a bal a bal tükröt mutatja, a jobb a jobbat, a vészvillogó mindet"
+"No auto announce": "Nincs automatikus bemondás"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "Ennek a busznak az IBIS-én nincs előre gomb, ezért az érkezési bemondások némák maradnak."

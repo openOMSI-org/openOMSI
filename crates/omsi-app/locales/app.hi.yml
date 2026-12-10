@@ -3542,3 +3542,5 @@
 "IBIS: line {line}, route {route}": "IBIS: लाइन {line}, रूट {route}"
 "Mirror panels with the indicators": "इंडिकेटर के साथ मिरर पैनल"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "केबिन में मिरर पैनल (Ctrl+M) केवल इंडिकेटर चमकने पर दिखते हैं: बायाँ बायाँ मिरर दिखाता है, दायाँ दायाँ मिरर, हैज़र्ड लाइट सभी"
+"No auto announce": "स्वतः घोषणा नहीं"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "इस बस के IBIS में आगे की कुंजी नहीं है, इसलिए इसमें आगमन घोषणाएँ नहीं बजतीं।"

@@ -3301,3 +3301,5 @@
 "IBIS: line {line}, route {route}": "IBIS: 노선 {line}, 경로 {route}"
 "Mirror panels with the indicators": "방향지시등과 연동되는 미러 패널"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "운전석 미러 패널(Ctrl+M)은 방향지시등이 깜빡일 때만 나타납니다: 왼쪽은 왼쪽 미러, 오른쪽은 오른쪽 미러, 비상등은 모두"
+"No auto announce": "자동 안내 없음"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "이 버스의 IBIS에는 다음 키가 없어 도착 안내가 나오지 않습니다."

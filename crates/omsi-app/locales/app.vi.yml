@@ -3250,3 +3250,5 @@
 "IBIS: line {line}, route {route}": "IBIS: tuyến {line}, lộ trình {route}"
 "Mirror panels with the indicators": "Bảng gương theo đèn xi-nhan"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Các bảng gương trong cabin (Ctrl+M) chỉ hiện khi đèn xi-nhan nhấp nháy: bên trái hiện gương trái, bên phải hiện gương phải, đèn cảnh báo hiện tất cả"
+"No auto announce": "Không tự động thông báo"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "IBIS của xe này không có phím tiến, nên thông báo khi đến trạm không phát."

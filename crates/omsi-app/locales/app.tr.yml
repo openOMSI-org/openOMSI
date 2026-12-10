@@ -3555,3 +3555,5 @@
 "IBIS: line {line}, route {route}": "IBIS: hat {line}, güzergâh {route}"
 "Mirror panels with the indicators": "Sinyallerle ayna panelleri"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Kabindeki ayna panelleri (Ctrl+M) yalnızca bir sinyal yanıp sönerken görünür: sol sinyal sol aynayı, sağ sinyal sağ aynayı, dörtlüler hepsini gösterir"
+"No auto announce": "Otomatik anons yok"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "Bu otobüsün IBIS'inde ileri tuşu yok, bu yüzden varış anonsları sessiz kalır."

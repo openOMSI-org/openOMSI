@@ -4701,3 +4701,5 @@
 "IBIS: line {line}, route {route}": "IBIS：路線 {line}，路徑 {route}"
 "Mirror panels with the indicators": "後視鏡面板隨方向燈顯示"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "駕駛室的後視鏡面板（Ctrl+M）只在方向燈閃爍時出現：左側顯示左後視鏡，右側顯示右後視鏡，警示燈則全部顯示"
+"No auto announce": "不支援自動報站"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "這輛巴士的 IBIS 沒有前進鍵，因此到站報站不會播放。"
