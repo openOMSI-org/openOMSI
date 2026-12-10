@@ -125,3 +125,7 @@ The Xcode project builds the Rust library itself before the Swift sources, throu
 4. Run the *Apple* workflow (`.github/workflows/apple.yml`, started by hand). It builds the .ipa, the notarised Mac app and the Mac App Store package, and uploads them with `upload`.
 
 App Store builds never look for or install updates (`updater::STORE_BUILD`); iOS builds always count as store builds. The Mac App Store game program uses `openomsi-game-AppStore.entitlements`.
+
+## Adaptive thermal protection
+
+The game checks system thermal readings about every ten seconds. Battery saver counts as warm. Increasing thermal pressure caps the frame rate at 50, 40, 30 or 24 FPS and the spatial 3D render scale at 85%, 70%, 60% or 50%, respectively. It never raises a lower user-selected limit or overwrites saved settings. Recovery requires 30 seconds of cooler readings per step. The normal automatic scale governor pauses while thermal limits are active. Temporal upscalers retain their selected input-size contract; only the FPS ceiling is applied when such an upscaler is active. `OMSI_FIXED_SCALE` bypasses the scale cap; `OMSI_NO_THERMAL_GUARD=1` disables both limits for diagnostics. Missing readings do not initiate cooldown. Thermal changes are logged.
