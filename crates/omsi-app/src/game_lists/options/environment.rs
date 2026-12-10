@@ -109,6 +109,7 @@ pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
         "hud_safe_area" => s.hud_safe_area,
         "ground_bump" => s.ground_bump,
         "driving_motion_blur" => s.driving_motion_blur,
+        "thermal_guard" => s.thermal_guard,
         _ => return None,
     })
 }
@@ -141,6 +142,10 @@ pub(super) fn toggle_set_more(
         "driving_motion_blur" => {
             app.settings.driving_motion_blur = on;
             Some(("driving_motion_blur", bit))
+        }
+        "thermal_guard" => {
+            app.settings.thermal_guard = on;
+            Some(("thermal_guard", bit))
         }
         _ => None,
     }

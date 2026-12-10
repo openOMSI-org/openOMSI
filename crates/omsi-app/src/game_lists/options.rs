@@ -725,7 +725,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "ambient" => s.ambient,
         "fullscreen" => s.fullscreen,
         "vsync" => s.vsync,
-        "thermal_guard" => s.thermal_guard,
         "texture_compression" => s.texture_compression,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
@@ -1243,10 +1242,6 @@ fn toggle_set_graphics_and_controls(
         "vsync" => {
             app.settings.vsync = on;
             Some(("vsync", bit))
-        }
-        "thermal_guard" => {
-            app.settings.thermal_guard = on;
-            Some(("thermal_guard", bit))
         }
         "texture_compression" => {
             app.settings.texture_compression = on;

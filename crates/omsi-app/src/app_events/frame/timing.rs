@@ -161,19 +161,7 @@ impl App {
         .sum();
         let wait_this_frame = (waited - self.perf.governor_wait_prev).max(0.0) as f32;
         self.perf.governor_wait_prev = waited;
-        let cooling = if self.settings.thermal_guard {
-            crate::thermal::limits()
-        } else {
-            None
-        };
-        if let Some(r) = self.renderer.as_ref() {
-            let scale = if omsi_cfg::flags::OMSI_FIXED_SCALE.is_set() {
-                1.0
-            } else {
-                cooling.map_or(1.0, |l| l.scale)
-            };
-            r.set_thermal_scale(scale);
-        }
+        let cooling = self.thermal_ceiling();
         self.optimiser_frame(raw_dt, wait_this_frame);
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
@@ -423,5 +411,24 @@ impl App {
             return false;
         }
         true
+    }
+
+    /// The limits the device's heat sets this frame (none with the thermal guard switched
+    /// off), the 3D picture's thermal ceiling handed to the renderer.
+    fn thermal_ceiling(&self) -> Option<crate::thermal::Limits> {
+        let cooling = if self.settings.thermal_guard {
+            crate::thermal::limits()
+        } else {
+            None
+        };
+        if let Some(r) = self.renderer.as_ref() {
+            let scale = if omsi_cfg::flags::OMSI_FIXED_SCALE.is_set() {
+                1.0
+            } else {
+                cooling.map_or(1.0, |l| l.scale)
+            };
+            r.set_thermal_scale(scale);
+        }
+        cooling
     }
 }
