@@ -182,6 +182,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     let display: Vec<(String, String)> = display.into_iter().chain([
         switch_row(app, "vsync", "V-sync", "Waits for the screen's refresh"),
         pick("max_fps", "Frame limit", "Frames a second at most"),
+        switch_row(app, "thermal_guard", "Adaptive thermal protection", "Reduce frame rate and resolution when the device gets hot").filter(|_| cfg!(any(target_os = "android", target_os = "ios"))),
         switch_row(app, "fps", "Frame rate", "Show the frames per second in the top right corner"),
         pick("perf_overlay", "Performance details", "Where each frame's time goes, how busy the processor is and what slows the game down, with live graphs"),
         switch_row(app, "sim_thread", "Simulation on its own thread", "The AI traffic, the people and the scenery scripts run beside the drawing, on another processor core (the AI cars one frame later); from the next start"),
