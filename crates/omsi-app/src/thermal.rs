@@ -123,17 +123,15 @@ impl Guard {
     }
 }
 
-/// How hot the device is now, as its system says; cool where it says nothing.
+/// Read the device's thermal state; None means no reliable reading.
 fn read() -> Option<Heat> {
     #[cfg(target_os = "android")]
     {
-        crate::android::thermal()
-            .map(|(s, h)| Heat::of_android(s, h))
+        crate::android::thermal().map(|(s, h)| Heat::of_android(s, h))
     }
     #[cfg(target_os = "ios")]
     {
-        crate::ios::thermal()
-            .map(|(s, low)| Heat::of_ios(s, low))
+        crate::ios::thermal().map(|(s, low)| Heat::of_ios(s, low))
     }
     #[cfg(not(any(target_os = "android", target_os = "ios")))]
     {
@@ -191,6 +189,15 @@ pub fn limits() -> Option<Limits> {
     heat().limits()
 }
 
+/// Apply the thermal FPS ceiling after the normal limiter (0 = unlimited).
+pub fn cap_fps(requested: u32, cooling: Option<Limits>) -> u32 {
+    match cooling {
+        Some(l) if requested == 0 => l.fps,
+        Some(l) => requested.min(l.fps),
+        None => requested,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -207,6 +214,16 @@ mod tests {
         assert_eq!(Heat::of_ios(0, true), Heat::Warm, "Low Power Mode");
         assert_eq!(Heat::of_ios(2, false), Heat::Severe);
         assert_eq!(Heat::of_ios(3, true), Heat::Critical);
+    }
+
+    #[test]
+    fn thermal_cap_never_raises_a_requested_frame_rate() {
+        let warm = Heat::Warm.limits();
+        assert_eq!(cap_fps(0, warm), 50);
+        assert_eq!(cap_fps(60, warm), 50);
+        assert_eq!(cap_fps(30, warm), 30);
+        assert_eq!(cap_fps(0, None), 0);
+        assert_eq!(cap_fps(30, None), 30);
     }
 
     #[test]
