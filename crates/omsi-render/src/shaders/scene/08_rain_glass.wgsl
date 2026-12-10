@@ -378,7 +378,7 @@ fn glass_runners(a: ptr<function, DropAcc>, qr: vec2<f32>, mr: mat2x2<f32>, seed
 }
 
 // The drops on one projection of the pane (`w` its share, see `glass_water`).
-fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet: f32, heavy: f32, bank: f32, size: f32, world: vec3<f32>, t: f32) {
+fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet: f32, heavy: f32, bank: f32, size: f32, world: vec3<f32>, t: f32, hatch: bool) {
     // --- the airstream: a drop's drag grows with the speed squared, and at some 40 km/h it
     // matches its weight. Along the glass the air drives the water back; where it meets the
     // glass head on (the windscreen) it parts, up and out. The runners go where weight and
@@ -393,7 +393,15 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
         blow = clamp(v2 / 130.0, 0.0, 3.0);
         flow = flow + aw / max(sqrt(v2), 1e-4) * blow;
     }
-    if (p.steep) {
+    // A roof hatch's glass (`Rain_Roofhatch_Norm_Wetness`, #3490): no runner goes down it by
+    // its weight, so at a standstill its drops sit still; the airstream of the bus's own
+    // speed alone sends them running back over it, more of them the faster it goes.
+    var air_only = 1.0;
+    if (hatch) {
+        flow = flow - vec2<f32>(0.0, 1.0);
+        air_only = smoothstep(0.1, 0.6, blow);
+    }
+    if ((p.steep || hatch) && air_only > 0.0) {
         // The runners' lanes are laid along the way the water runs, in sixteenths of a turn
         // (turned freely, a degree moved every lane a metre off by its width). Between two
         // such ways the two lattices cross-fade, so a change of speed fades the runners
@@ -404,7 +412,7 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
         let f0 = floor(fa);
         let fw = smoothstep(0.35, 0.65, fa - f0);
         for (var k = 0; k < 2; k = k + 1) {
-            let wk = select(1.0 - fw, fw, k == 1) * w;
+            let wk = select(1.0 - fw, fw, k == 1) * w * air_only;
             if (wk < 0.01) {
                 continue;
             }
@@ -442,10 +450,15 @@ fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet:
     }
 }
 
+// The material is a roof hatch's rain film (`MaterialExtra::roof_hatch`: `sway.w` -1, #3490).
+fn roof_hatch() -> bool {
+    return material.sway.x < 0.5 && material.sway.w < -0.5;
+}
+
 // The rain on a pane at a pixel (see the head of this file). `water` is the pane's
 // wetness (0..1; below 0 a blade has just wiped it, above 1 the bank a blade pushed),
 // `t` the animation clock, `outside_in` true for the eye in the bus.
-fn glass_water(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, water: f32, t: f32, outside_in: bool) -> GlassWater {
+fn glass_water(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, water: f32, t: f32, outside_in: bool, hatch: bool) -> GlassWater {
     let b = pane_base(world, local, n, outside_in);
     let wdx = dpdx(water);
     let wdy = dpdy(water);
@@ -510,12 +523,12 @@ fn glass_water(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>, water: f32, t: 
         acc.size_px = 8.0;
     }
     let w_main = select(select(1.0 - w_front, w_front, main_axis == 0), 1.0, roof);
-    glass_drops(&acc, b, p, w_main, wet, heavy, bank, size, world, t);
+    glass_drops(&acc, b, p, w_main, wet, heavy, bank, size, world, t, hatch);
     var side_w = p.side_w;
     var down_w = p.down_w;
     if (w_main < 0.99) {
         let p2 = pane_proj(b, 1 - main_axis);
-        glass_drops(&acc, b, p2, 1.0 - w_main, wet, heavy, bank, size, world, t);
+        glass_drops(&acc, b, p2, 1.0 - w_main, wet, heavy, bank, size, world, t, hatch);
     }
     // --- the mist: droplets of a millimetre and less, too many to draw one by one far off
     var grain = 0.0;
@@ -727,7 +740,7 @@ fn pane_rain(world: vec3<f32>, local: vec3<f32>, n: vec3<f32>) -> GlassWater {
     let own = near_player_vehicle(world) > 0.5;
     let far = distance(world, camera.cam_pos.xyz) > 80.0;
     let w = select(wet, 0.0, own || far);
-    return glass_water(world, local, n, w, camera.post.y, false);
+    return glass_water(world, local, n, w, camera.post.y, false, false);
 }
 
 // The pane's colour `rgb` and cover `a` under that rain (`vn` towards the eye): the drops,

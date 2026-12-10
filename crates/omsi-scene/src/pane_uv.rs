@@ -29,7 +29,7 @@ pub(crate) fn gpu_mesh(vt: &omsi_sim::VehicleType, i: usize) -> Option<Cow<'_, M
                 omsi_sim::vehicle::override_slot(&vm.materials, m) == Some(*slot as usize)
                     && m.alphascale
                         .as_deref()
-                        .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("rain_window"))
+                        .is_some_and(omsi_sim::vehicle::is_rain_layer)
             })
         })
         .collect();
