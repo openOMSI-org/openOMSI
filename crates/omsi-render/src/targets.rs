@@ -750,4 +750,6 @@ pub(crate) struct Upscale {
     /// The game's frame-rate governor on top of the render scale (1 = none; see
     /// `set_dynamic_scale`).
     pub(crate) dynamic_scale: std::cell::Cell<f32>,
+    /// Temporary thermal ceiling, independent of the frame-rate governor.
+    pub(crate) thermal_scale: std::cell::Cell<f32>,
 }
