@@ -260,4 +260,6 @@ Set the repository secret `ANDROID_KEYSTORE_B64` (`base64 < android/debug.keysto
 
 ## Adaptive thermal protection
 
+Enabled by default. Switch **Adaptive thermal protection** on or off in the game's display settings; changes take effect during the drive and are saved. Turning it off does not disable the operating system's own thermal safety mechanisms.
+
 The game checks system thermal readings about every ten seconds. Battery saver counts as warm. Increasing thermal pressure caps the frame rate at 50, 40, 30 or 24 FPS and the spatial 3D render scale at 85%, 70%, 60% or 50%, respectively. It never raises a lower user-selected limit or overwrites saved settings. Recovery requires 30 seconds of cooler readings per step. The normal automatic scale governor pauses while thermal limits are active. Temporal upscalers retain their selected input-size contract; only the FPS ceiling is applied when such an upscaler is active. `OMSI_FIXED_SCALE` bypasses the scale cap; `OMSI_NO_THERMAL_GUARD=1` disables both limits for diagnostics. Missing readings do not initiate cooldown. Thermal changes are logged.
