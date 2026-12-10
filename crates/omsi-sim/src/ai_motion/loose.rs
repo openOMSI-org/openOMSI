@@ -42,6 +42,12 @@ impl AiBody {
         self.loose
     }
 
+    /// m/s on the ground: how fast a blow still moves the body off its way (the slide of a
+    /// loose car, the recoil of one on its route), on top of its own driving.
+    pub fn impact_velocity(&self) -> DVec2 {
+        self.impact_velocity
+    }
+
     pub(super) fn max_impact_speed(&self) -> f64 {
         if self.loose { LOOSE_MAX_SPEED } else { 12.0 }
     }

@@ -80,6 +80,11 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **A car the bus pushes no longer bounces off like a tennis ball**: once a blow set a car
+  sliding, the bus still saw it standing, so every later touch struck it again at the bus's full
+  speed on top of the slide it had, and the car shot ahead faster than the bus, came to rest,
+  and was struck again. The bus now meets it at the speed the two really close at, so pushing
+  a car takes the bus's own momentum and never makes motion out of nothing.
 - **A wet road in a frost dries again**: since #4677 a road below 0 °C never dried and melting
   snow wetted it, so a frosty session that began wet kept black ice on every road for good. A
   soaked road dries in twenty minutes of game time again, whatever the weather, as before #4677
