@@ -1075,3 +1075,19 @@ fn half(b: &[u8]) -> f32 {
         e => (1.0 + frac / 1024.0) * 2f32.powi(e - 15),
     }
 }
+
+#[test]
+fn thermal_ceiling_is_independent_of_the_spatial_governor() {
+    let r = renderer(0.0, true);
+    let full = r.scene_scale(192, 128);
+    r.set_dynamic_scale(0.7);
+    let governed = r.scene_scale(192, 128);
+    r.set_thermal_scale(0.85);
+    assert_eq!(r.scene_scale(192, 128), governed);
+    r.set_thermal_scale(0.5);
+    assert_eq!(r.scene_scale(192, 128), 0.5);
+    r.set_thermal_scale(1.0);
+    assert_eq!(r.scene_scale(192, 128), governed);
+    r.set_dynamic_scale(1.0);
+    assert_eq!(r.scene_scale(192, 128), full);
+}
