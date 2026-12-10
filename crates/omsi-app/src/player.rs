@@ -298,6 +298,9 @@ pub(crate) struct Player {
     /// The duty is typed into the IBIS by itself (after Shift+U or `--autostart`): a new
     /// trip of the duty is typed too.
     pub(crate) duty_typed: bool,
+    /// The IBIS codes the depot file gives a trip (its name, and line and route), for the
+    /// note that shows them while the driver types the trip by hand (#3443).
+    pub(crate) ibis_hint: Option<(String, Option<(String, String)>)>,
     pub(crate) duty_trip_pending: bool,
     /// The duty's stop the IBIS was last given (#2267; None - never): `ibis_auto_stop` types it again as the bus serves them.
     pub(crate) ibis_shown: Option<usize>,

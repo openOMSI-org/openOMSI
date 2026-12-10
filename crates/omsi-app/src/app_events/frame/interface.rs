@@ -271,6 +271,17 @@ impl App {
                 NoticeKind::Success,
             );
         }
+        // the IBIS codes of the trip under way while the driver types it by hand (no Shift+U),
+        // as the launcher showed them before the start (#3443)
+        if let (Some(d), Some(p)) = (
+            self.session.duty.as_ref().filter(|_| self.settings.notes_trip),
+            self.player.as_mut().filter(|p| !p.duty_typed),
+        ) {
+            if let Some((line, route)) = d.trips.get(d.trip_index).and_then(|t| p.ibis_hint(t)) {
+                let text = omsi_ui::tr("IBIS: line {line}, route {route}").replacen("{line}", &line, 1).replacen("{route}", &route, 1);
+                say(format!("ibis codes {}", d.trip_index), text, NoticeKind::Info);
+            }
+        }
         // the game's messages (a setting saved, a key to press, the bus not loaded): one
         // card each, while the message stands
         if let Some((msg, left)) = self.service_msg.as_mut() {

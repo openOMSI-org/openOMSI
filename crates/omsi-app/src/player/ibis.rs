@@ -396,6 +396,73 @@ fn duty_selected(duty_typed: &mut bool, holds: &std::collections::BTreeSet<u64>)
     holds.is_empty()
 }
 
+impl Player {
+    /// The line and route a driver types into the IBIS for `trip`, as the launcher shows
+    /// them before the start (#3443); `None` where the bus's depot file has no route for it.
+    /// Worked out once per trip.
+    pub(crate) fn ibis_hint(&mut self, trip: &schedule::PlannedTrip) -> Option<(String, String)> {
+        let key = format!("{}|{}|{}", trip.name, trip.line, trip.terminus);
+        if self.ibis_hint.as_ref().is_none_or(|(k, _)| *k != key) {
+            let codes = self.vehicle.host.hof.as_deref().and_then(|h| ibis_codes_of(h, trip));
+            self.ibis_hint = Some((key, codes));
+        }
+        self.ibis_hint.as_ref().and_then(|(_, c)| c.clone())
+    }
+}
+
+/// The depot file's route code of `trip` split as the IBIS takes it: all but its last two
+/// digits the line, those the route ("10001": line 100, route 01) - as the launcher does.
+pub(crate) fn ibis_codes_of(
+    hof: &omsi_vehicle::Hof,
+    trip: &schedule::PlannedTrip,
+) -> Option<(String, String)> {
+    let stops: Vec<&str> = trip.stops.iter().map(|s| s.name.as_str()).collect();
+    let (_, route) = omsi_vehicle::hof::trip_terminus(hof, &trip.line, &trip.terminus, &stops)?;
+    let code = hof.info_trips.get(route?)?.code.trim();
+    if code.len() > 2 && code.is_ascii() {
+        Some((code[..code.len() - 2].to_string(), code[code.len() - 2..].to_string()))
+    } else {
+        let line: String = trip.line.chars().take_while(|c| c.is_ascii_digit()).collect();
+        Some((if line.is_empty() { trip.line.trim().to_string() } else { line }, code.to_string()))
+    }
+}
+
+#[cfg(test)]
+mod hint_tests {
+    use omsi_vehicle::hof::{Hof, InfoTrip, Terminus};
+
+    fn trip(line: &str, terminus: &str) -> crate::schedule::PlannedTrip {
+        crate::schedule::PlannedTrip {
+            name: "t".into(),
+            line: line.into(),
+            terminus: terminus.into(),
+            departure: 0.0,
+            end: 0.0,
+            stops: Vec::new(),
+        }
+    }
+
+    /// The codes of the trip's route, as the launcher's IBIS box shows them (#3443).
+    #[test]
+    fn the_trip_gets_the_line_and_route_of_its_depot_route() {
+        let hof = Hof {
+            termini: vec![
+                Terminus { code: 40, strings: vec!["Hbf".into()], ..Default::default() },
+                Terminus { code: 41, strings: vec!["Rathaus".into()], ..Default::default() },
+            ],
+            info_trips: vec![
+                InfoTrip { code: "10001".into(), route: "40".into(), line: "100".into(), name: "100 Hbf".into(), ..Default::default() },
+                InfoTrip { code: "10002".into(), route: "41".into(), line: "100".into(), name: "100 Rathaus".into(), ..Default::default() },
+            ],
+            ..Default::default()
+        };
+        let codes = |t| super::ibis_codes_of(&hof, &t);
+        assert_eq!(codes(trip("100", "Rathaus")), Some(("100".into(), "02".into())));
+        assert_eq!(codes(trip("100", "Hbf")), Some(("100".into(), "01".into())));
+        assert_eq!(codes(trip("100", "Nowhere")), None, "a terminus the file does not know");
+    }
+}
+
 #[cfg(test)]
 mod hold_tests {
     use super::duty_selected;
