@@ -401,7 +401,7 @@ impl Player {
     /// them before the start (#3443); `None` where the bus's depot file has no route for it.
     /// Worked out once per trip.
     pub(crate) fn ibis_hint(&mut self, trip: &schedule::PlannedTrip) -> Option<(String, String)> {
-        let key = format!("{}|{}|{}", trip.name, trip.line, trip.terminus);
+        let key = hint_key(trip);
         if self.ibis_hint.as_ref().is_none_or(|(k, _)| *k != key) {
             let codes = self
                 .vehicle
@@ -446,8 +446,23 @@ pub(crate) fn ibis_codes_of(
     }
 }
 
+/// What tells one trip from the next for [`Player::ibis_hint`]: two trips of a duty may share
+/// their name, line and terminus and still call at other stops, so take another depot route.
+fn hint_key(trip: &schedule::PlannedTrip) -> String {
+    let stops: Vec<&str> = trip.stops.iter().map(|s| s.name.as_str()).collect();
+    format!(
+        "{}|{}|{}|{}|{}",
+        trip.name,
+        trip.line,
+        trip.terminus,
+        trip.departure.to_bits(),
+        stops.join("|")
+    )
+}
+
 #[cfg(test)]
 mod hint_tests {
+    use super::hint_key;
     use omsi_vehicle::hof::{Hof, InfoTrip, Terminus};
 
     fn trip(line: &str, terminus: &str) -> crate::schedule::PlannedTrip {
@@ -506,6 +521,28 @@ mod hint_tests {
             None,
             "a terminus the file does not know"
         );
+    }
+
+    /// Two trips alike but for their stops are two trips to the hint's cache (review of #4718).
+    #[test]
+    fn trips_with_other_stops_are_not_the_same_trip() {
+        let a = trip("100", "Hbf");
+        let mut b = trip("100", "Hbf");
+        b.stops.push(crate::schedule::PlannedStop {
+            object_id: 1,
+            name: "Rathaus".into(),
+            arr: 0.0,
+            dep: 0.0,
+            position: None,
+            dir: Default::default(),
+            stops: true,
+            closed: None,
+        });
+        assert_ne!(hint_key(&a), hint_key(&b));
+        let mut c = trip("100", "Hbf");
+        c.departure = 3600.0;
+        assert_ne!(hint_key(&a), hint_key(&c));
+        assert_eq!(hint_key(&a), hint_key(&trip("100", "Hbf")));
     }
 }
 
