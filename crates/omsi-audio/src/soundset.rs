@@ -52,6 +52,10 @@ struct RuntimeSound {
     only_one: Option<OnlyOne>,
     /// A traction sound (the motor's loops, #3336): the settings' traction slider scales it.
     traction: bool,
+    /// An announcement: an entry a script names its file with `(T.F.trigger)` (a `[sound] N`
+    /// without a file of its own, or one a `(T.F.)` has played); the settings' announcement
+    /// slider scales it (#4402).
+    announce: bool,
 }
 
 /// The places of an entry's variables in its set's table of variables read each frame: its
@@ -136,6 +140,7 @@ impl RuntimeSound {
     fn new(def: SoundEntry, clip: Option<Arc<Clip>>) -> RuntimeSound {
         let curve_inputs = def.vol_curves.iter().map(CurveInput::of).collect();
         let traction = def.traction;
+        let announce = def.file.trim().parse::<i32>().is_ok();
         RuntimeSound {
             clip,
             voice: None,
@@ -150,6 +155,7 @@ impl RuntimeSound {
                 .only_one
                 .then(|| OnlyOne::new(def.file.trim().to_ascii_lowercase())),
             traction,
+            announce,
             def,
         }
     }
@@ -162,6 +168,9 @@ pub struct SoundSet {
     /// The share of the traction sounds (the settings' traction slider, #3336): 1 as the file
     /// has them, and only the entries [`SoundSet::set_traction_gain`] takes for traction.
     pub traction: f32,
+    /// The share of the announcements (the settings' announcement slider, #4402): 1 as the
+    /// file has them, and only the entries a `(T.F.)` plays.
+    pub announce: f32,
     /// Folder of the sound config: files of `(T.F.)` triggers resolve against it.
     dir: std::path::PathBuf,
     /// The listener sits in this vehicle's interior (see [`SoundSet::set_inside`]).
@@ -342,6 +351,7 @@ impl SoundSet {
             sounds,
             master: 1.0,
             traction: 1.0,
+            announce: 1.0,
             dir: dir.to_path_buf(),
             inside: false,
             amount: 0.0,
@@ -449,11 +459,22 @@ impl SoundSet {
         }
     }
 
+    /// The share of the announcements (the settings' slider, #4402): 1 leaves the file's own
+    /// volumes, 0 silences what the scripts announce with `(T.F.)` - and only that. Coupled
+    /// parts follow.
+    pub fn set_announce_gain(&mut self, gain: f32) {
+        self.announce = gain.clamp(0.0, 2.0);
+        for (_, p) in &mut self.parts {
+            p.set_announce_gain(self.announce);
+        }
+    }
+
     /// Attach the sound set of coupled part `index` (built like this one: [`SoundSet::new`]
     /// for the player's bus, [`SoundSet::new_exterior`] for the others).
     pub fn add_part(&mut self, index: usize, mut part: SoundSet) {
         part.master = self.master;
         part.traction = self.traction;
+        part.announce = self.announce;
         part.inside = self.inside;
         part.amount = self.amount;
         part.muffled = self.muffled;
@@ -578,6 +599,8 @@ impl SoundSet {
             if let Some(clip) = &loaded {
                 s.clip = Some(clip.clone());
             }
+            // (what a script plays this way is an announcement, whatever file it had first)
+            s.announce = true;
             // (none yet: its own file was not found and no `(T.F.)` gave it one)
             let Some(clip) = s.clip.clone() else { continue };
             s.last_gain = 1.0;
@@ -1026,6 +1049,7 @@ impl SoundSet {
             cab: self.muffled,
             master: self.master,
             traction: self.traction,
+            announce: self.announce,
             doppler: !self.listener_vehicle,
             listener: Vec3::ZERO,
             now: std::time::Instant::now(),
@@ -1086,6 +1110,8 @@ struct Ctx {
     master: f32,
     /// The set's traction share (the settings' slider, #3336).
     traction: f32,
+    /// The set's announcement share (the settings' slider, #4402).
+    announce: f32,
     doppler: bool,
     listener: Vec3,
     /// The engine's clock now (`AudioEngine::clock`): the wall clock, or a recording's
@@ -1190,7 +1216,14 @@ impl Ctx {
         // (an untriggered entry whose conditions fail is at volume 0)
         // (a traction sound takes the settings' traction share: the motor of an electric bus,
         // a tram's or a trolleybus's, #3336)
-        let share = if s.traction { self.traction } else { 1.0 };
+        // (an announcement takes the announcement share, #4402)
+        let share = if s.traction {
+            self.traction
+        } else if s.announce {
+            self.announce
+        } else {
+            1.0
+        };
         let mut vol = if holds {
             def.volume * self.master * share
         } else {

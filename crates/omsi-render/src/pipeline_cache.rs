@@ -42,10 +42,9 @@ pub(crate) fn wanted(adapter: &wgpu::Adapter) -> wgpu::Features {
 }
 
 fn path(info: &wgpu::AdapterInfo) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    let home = PathBuf::from(home);
-    home.is_absolute().then(|| {
-        home.join(".openomsi/cache")
+    let dir = omsi_cfg::folders::user_dir()?;
+    dir.is_absolute().then(|| {
+        dir.join("cache")
             .join(file_name(info.backend, info.vendor, info.device))
     })
 }

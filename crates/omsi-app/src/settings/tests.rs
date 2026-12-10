@@ -348,6 +348,24 @@ fn the_radio_effects_are_off_at_first_and_kept() {
     assert_eq!(again.radio_fx, s.radio_fx);
 }
 
+/// The announcement volume (#4402) is full at first, kept through a save and held to 0..1.
+#[test]
+fn the_announcement_volume_is_full_at_first_and_kept() {
+    assert_eq!(super::Settings::default().vol_announce, 1.0);
+    let s = super::Settings::from_text("vol_announce=0.35\n");
+    assert_eq!(s.vol_announce, 0.35);
+    assert_eq!(super::Settings::from_text(&s.to_text()).vol_announce, 0.35);
+    assert_eq!(
+        super::Settings::from_text("vol_announce=3\n").vol_announce,
+        1.0
+    );
+    let mut launcher = omsi_launcher_lib::settings_from_text(Some("vol_announce=0.4\n"));
+    assert_eq!(launcher["vol_announce"], 0.4);
+    launcher["vol_announce"] = serde_json::json!(0.25);
+    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert_eq!(super::Settings::from_text(&text).vol_announce, 0.25);
+}
+
 #[test]
 fn mouse_pedal_strength_is_saved_and_clamped() {
     let settings = super::Settings::from_text("mouse_pedal_strength=1.5\n");

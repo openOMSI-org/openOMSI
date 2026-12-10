@@ -76,7 +76,7 @@ pub fn data_dir() -> PathBuf {
     // (made once: asked for dozens of times a second - the launcher's frames, its polls - and
     // made each time, two system calls for a folder that was there)
     static MADE: std::sync::Mutex<Option<PathBuf>> = std::sync::Mutex::new(None);
-    let d = home().join(".openomsi");
+    let d = omsi_cfg::folders::user_dir().unwrap_or_else(|| home().join(".openomsi"));
     let mut made = MADE.lock().unwrap_or_else(|e| e.into_inner());
     if made.as_ref() != Some(&d) && std::fs::create_dir_all(&d).is_ok() {
         *made = Some(d.clone());
@@ -505,10 +505,11 @@ pub fn upscaler_word(s: &str) -> &'static str {
 /// (Vehicles, maps, Sceneryobjects ...). Installed mods live here; the game searches it
 /// before the original installation.
 pub fn content_dir() -> Option<PathBuf> {
-    // the same rules as the game: $OMSI_CONTENT, else the folder of the game binary (beside
-    // the bundle when the binary sits inside a macOS .app)
-    let dir = match omsi_cfg::flags::OMSI_CONTENT.live_os() {
-        Some(d) => PathBuf::from(d),
+    // the same rules as the game: $OMSI_CONTENT or the folder openomsi-folders.cfg names,
+    // else the folder of the game binary (beside the bundle when the binary sits inside a
+    // macOS .app)
+    let dir = match omsi_cfg::folders::content_override() {
+        Some(d) => d,
         None => {
             let c = load_config_raw();
             let game = find_game(&c.game)?;
@@ -3836,10 +3837,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "pause_quick_actions" | "ui_theme_pack" => v[&k] = json!(val),
             "anisotropy" => v[&k] = json!(val.parse::<i64>().unwrap_or(8).clamp(1, 16)),
             "msaa" | "shadow_size" => v[&k] = json!(val.parse::<i64>().unwrap_or(0)),
-            "ui_opacity" | "volume" | "vol_ai" | "vol_scenery" | "vol_traction" | "vol_ambient"
-            | "min_obj_size" | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
-                v[&k] = json!(val.parse::<f64>().unwrap_or(0.0))
-            }
+            "ui_opacity" | "volume" | "vol_ai" | "vol_scenery" | "vol_traction"
+            | "vol_announce" | "vol_ambient" | "min_obj_size" | "radio_speaker" | "radio_hiss"
+            | "radio_dropouts" => v[&k] = json!(val.parse::<f64>().unwrap_or(0.0)),
             "pax_density" => {
                 v[&k] = json!(
                     val.trim_end_matches('%')
@@ -4897,7 +4897,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("vanilla_plus"),
     );
     let text = format!(
-        "# openOMSI settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
+        "# openOMSI settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nvol_announce={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 2),
         n("anisotropy", 8),
         b("ssao", true),
@@ -4949,6 +4949,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("vol_ai", 1.0),
         f("vol_scenery", 1.0),
         f("vol_traction", 1.0),
+        f("vol_announce", 1.0),
         match n("mirror_size", 256) {
             0 => 0,
             x => x.clamp(64, 2048),
