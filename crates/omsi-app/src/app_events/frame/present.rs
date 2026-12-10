@@ -878,7 +878,11 @@ impl App {
         } else {
             max_fps
         };
-        let cooling = crate::thermal::limits();
+        let cooling = if self.settings.thermal_guard {
+            crate::thermal::limits()
+        } else {
+            None
+        };
         let max_fps = crate::thermal::cap_fps(max_fps, cooling);
         #[cfg(windows)]
         let vr_active = self.xr.vr.is_some();
