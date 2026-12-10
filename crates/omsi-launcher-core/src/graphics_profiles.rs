@@ -58,6 +58,7 @@ pub const GRAPHICS_PROFILE_KEYS: [&str; 58] = [
     "mirror_refresh",
     "mirror_quality",
     "mirror_hud_every_frame",
+    "mirror_hud_blinkers",
     "video_memory",
     "texture_compression",
     "gpu_texture_compression",
