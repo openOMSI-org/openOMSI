@@ -257,3 +257,7 @@ The launcher is the desktop launcher's page (`launcher/ui`, phone layout in `js/
 Every release (started by hand from main) builds the APK in GitHub Actions (the `android` job of `.github/workflows/release.yml`). It is attached as `openOMSI-<version>-android-arm64.apk` and as `openOMSI-android.apk`.
 
 Set the repository secret `ANDROID_KEYSTORE_B64` (`base64 < android/debug.keystore`). Then every release is signed with the same key and installs over the previous one.
+
+## Adaptive thermal protection
+
+The game checks system thermal readings about every ten seconds. Battery saver counts as warm. Increasing thermal pressure caps the frame rate at 50, 40, 30 or 24 FPS and the spatial 3D render scale at 85%, 70%, 60% or 50%, respectively. It never raises a lower user-selected limit or overwrites saved settings. Recovery requires 30 seconds of cooler readings per step. The normal automatic scale governor pauses while thermal limits are active. Temporal upscalers retain their selected input-size contract; only the FPS ceiling is applied when such an upscaler is active. `OMSI_FIXED_SCALE` bypasses the scale cap; `OMSI_NO_THERMAL_GUARD=1` disables both limits for diagnostics. Missing readings do not initiate cooldown. Thermal changes are logged.
