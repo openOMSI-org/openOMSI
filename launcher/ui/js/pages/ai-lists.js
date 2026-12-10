@@ -355,8 +355,6 @@ function onPick(vs) {
     for (const w of vs) if (!g.vehicles.some((x) => norm(x.file) === norm(w.file))) g.vehicles.push({ file: w.file, weight: 1 });
   } else if (p.kind === 'type') {
     // the buses keep their numbers; a repaint of another model does not exist on this one
-    // (nor do the ticks made for one, #4020)
-    up({ ticked: null });
     g.typgroups[p.index].file = v.file;
     g.typgroups[p.index].entries.forEach((e) => (e.paint = ''));
   } else if (p.kind === 'newtype') {
@@ -374,10 +372,11 @@ function onPick(vs) {
       }
     }
     if (notes.length) toast(notes.join(' '), 'info');
-    change({ groups, rules, pick: null });
+    // (a type added to a depot changes its shape: the ticks made before go, #4020)
+    change({ groups, rules, pick: null, ticked: null });
     return;
   }
-  change({ groups, pick: null });
+  change({ groups, pick: null, ticked: null });
 }
 
 export function AiListsPage() {
