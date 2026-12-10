@@ -431,7 +431,7 @@ impl Warm {
                     let data = omsi_texture::gpu::load_gpu(&path)
                         .ok()
                         .map(|(t, _)| Arc::new(t));
-                    let pbr = if a.face.is_some() {
+                    let pbr = if a.face.is_some() && !omsi_cfg::flags::OMSI_NO_PBR.is_set() {
                         omsi_texture::pbr::load_set(&omsi_texture::pbr::find(&path))
                     } else {
                         None

@@ -16,43 +16,47 @@ impl Renderer {
         let (camera, aspect, width, height, ao_on) =
             (f.camera, f.aspect, f.width, f.height, f.ao_on);
         if f.prepass_on {
-            let proj = f.projection.unwrap_or_else(|| {
-                Mat4::perspective_rh(
-                    camera.fov_deg.to_radians(),
-                    aspect,
-                    camera.depth_far(),
-                    camera.near,
-                )
-            });
-            let u = SsaoUniform {
-                inv_proj: proj.inverse().to_cols_array_2d(),
-                params: [
-                    1.0,
-                    1.4,
-                    width.div_ceil(2) as f32,
-                    height.div_ceil(2) as f32,
-                ],
-                shift: [proj.z_axis.x, proj.z_axis.y, 0.0, 0.0],
-                wide: if f.enhanced_frame {
-                    occlusion_tuning(self.street_light())
-                } else {
-                    [0.0; 4]
-                },
-                // (the window's own view only: another eye or panel is not where it was)
-                reproj: self.tone.bounce_reproj.0,
-                history: [
-                    if f.lead_view {
-                        self.tone.bounce_reproj.1
+            // Depth-only, temporal and Enhanced views do not always run SSAO.
+            // Its uniform is read only by the SSAO/blur passes below.
+            if ao_on {
+                let proj = f.projection.unwrap_or_else(|| {
+                    Mat4::perspective_rh(
+                        camera.fov_deg.to_radians(),
+                        aspect,
+                        camera.depth_far(),
+                        camera.near,
+                    )
+                });
+                let u = SsaoUniform {
+                    inv_proj: proj.inverse().to_cols_array_2d(),
+                    params: [
+                        1.0,
+                        1.4,
+                        width.div_ceil(2) as f32,
+                        height.div_ceil(2) as f32,
+                    ],
+                    shift: [proj.z_axis.x, proj.z_axis.y, 0.0, 0.0],
+                    wide: if f.enhanced_frame {
+                        occlusion_tuning(self.street_light())
                     } else {
-                        0.0
+                        [0.0; 4]
                     },
-                    0.0,
-                    0.0,
-                    0.0,
-                ],
-            };
-            self.queue
-                .write_buffer(&self.ao_buf, 0, bytemuck::bytes_of(&u));
+                    // (the window's own view only: another eye or panel is not where it was)
+                    reproj: self.tone.bounce_reproj.0,
+                    history: [
+                        if f.lead_view {
+                            self.tone.bounce_reproj.1
+                        } else {
+                            0.0
+                        },
+                        0.0,
+                        0.0,
+                        0.0,
+                    ],
+                };
+                self.queue
+                    .write_buffer(&self.ao_buf, 0, bytemuck::bytes_of(&u));
+            }
             let ao = self.targets.ao.as_ref().unwrap();
             // temporal upscaling: the same depth, and each pixel's motion written beside it
             let motion = if f.temporal_frame {
@@ -284,21 +288,18 @@ impl Renderer {
             {
                 for (m, faces) in probe.faces.iter().enumerate() {
                     for (half, bg) in probe.bind_groups[m].iter().enumerate() {
-                        let attachments: Vec<Option<wgpu::RenderPassColorAttachment>> = faces
-                            [half * 3..half * 3 + 3]
-                            .iter()
-                            .map(|v| {
-                                Some(wgpu::RenderPassColorAttachment {
-                                    view: v,
-                                    depth_slice: None,
-                                    resolve_target: None,
-                                    ops: wgpu::Operations {
-                                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                                        store: wgpu::StoreOp::Store,
-                                    },
-                                })
+                        // Each probe pass always writes exactly three cube faces.
+                        let attachments = std::array::from_fn::<_, 3, _>(|i| {
+                            Some(wgpu::RenderPassColorAttachment {
+                                view: &faces[half * 3 + i],
+                                depth_slice: None,
+                                resolve_target: None,
+                                ops: wgpu::Operations {
+                                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                                    store: wgpu::StoreOp::Store,
+                                },
                             })
-                            .collect();
+                        });
                         let mut pass =
                             prepass_encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                                 label: Some("reflection probe"),

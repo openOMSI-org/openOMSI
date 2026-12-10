@@ -234,6 +234,12 @@ impl ScriptTexture {
         }
     }
 
+    /// A read-only check so the renderer can defer a hidden upload without
+    /// consuming the released picture or changing script/network state.
+    pub fn has_pending_upload(&self) -> bool {
+        !self.drawn_by_game && ((!self.locked && self.dirty) || self.pending.is_some())
+    }
+
     /// Take the latest released image. A locked buffer may already contain edits
     /// for the next unlock; those must not replace the image just released.
     pub fn take_upload(&mut self) -> Option<Vec<u8>> {
@@ -393,6 +399,19 @@ pub struct FontTable {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn deferred_upload_retains_latest_complete_picture() {
+        let mut t = super::ScriptTexture::new(1, 1);
+        assert!(t.has_pending_upload());
+        t.put(0, 0, [1, 2, 3, 4]);
+        t.unlock();
+        assert!(t.has_pending_upload());
+        t.put(0, 0, [5, 6, 7, 8]);
+        t.unlock();
+        assert!(t.has_pending_upload());
+        assert_eq!(t.take_upload(), Some(vec![5, 6, 7, 8]));
+        assert!(!t.has_pending_upload());
+    }
 
     #[test]
     fn ordinary_uploads_do_not_retain_a_network_snapshot() {
