@@ -878,6 +878,8 @@ impl App {
         } else {
             max_fps
         };
+        let cooling = crate::thermal::limits();
+        let max_fps = crate::thermal::cap_fps(max_fps, cooling);
         #[cfg(windows)]
         let vr_active = self.xr.vr.is_some();
         #[cfg(not(windows))]
@@ -888,6 +890,7 @@ impl App {
         // frame slept past one and waited for the next, two refreshes for one frame.
         let vsync_paces = presented
             && asked == 0
+            && cooling.is_none()
             && self.gfx.surface.as_ref().is_some_and(|s| {
                 matches!(
                     s.config.present_mode,
