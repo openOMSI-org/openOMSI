@@ -34,6 +34,7 @@ omsi-geometry = { path = "../omsi-geometry" }
 omsi-render = { path = "../omsi-render" }
 omsi-photo = { path = "../omsi-photo" }
 omsi-mt = { path = "../omsi-mt" }
+omsi-thermal = { path = "../omsi-thermal" }
 omsi-sim = { path = "../omsi-sim" }
 omsi-transit = { path = "../omsi-transit" }
 omsi-trolley = { path = "../omsi-trolley" }

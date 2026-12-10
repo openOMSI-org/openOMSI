@@ -50,6 +50,7 @@ members = [
     "crates/omsi-scene",
     "crates/omsi-photo",
     "crates/omsi-mt",
+    "crates/omsi-thermal",
     "crates/omsi-app",
     "crates/omsi-srcscan",
     "tools/omsi-check",

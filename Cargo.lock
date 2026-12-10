@@ -3613,6 +3613,7 @@ dependencies = [
  "omsi-soundscape",
  "omsi-srcscan",
  "omsi-texture",
+ "omsi-thermal",
  "omsi-timetable",
  "omsi-transit",
  "omsi-trolley",
@@ -4317,6 +4318,10 @@ dependencies = [
  "texture2ddecoder",
  "thiserror 2.0.21",
 ]
+
+[[package]]
+name = "omsi-thermal"
+version = "0.1.0"
 
 [[package]]
 name = "omsi-timetable"

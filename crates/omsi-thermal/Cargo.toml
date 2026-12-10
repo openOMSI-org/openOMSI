@@ -1,0 +1,8 @@
+[package]
+name = "omsi-thermal"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "openOMSI's mobile thermal policy: the device's heat, the limits it sets and the hysteresis between them"
+
+[dependencies]
