@@ -259,7 +259,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (164307, 17151275333772547628)
+            (164354, 7555917962394357086)
         );
     }
 
@@ -440,6 +440,7 @@ mod tests {
     /// And without `roof_dry`, which only ever returned 0.
     /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
     /// And classic puddle captures leave Enhanced-only textures out.
+    /// And the vanilla fragment path back to main's bodies (the layer-4 Vulkan regression).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -448,10 +449,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (192197, 11818564734511757348));
+        assert_eq!((scene.len(), fnv1a(&scene)), (188495, 8511841739110875910));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (164307, 17151275333772547628)
+            (164354, 7555917962394357086)
         );
     }
 }
