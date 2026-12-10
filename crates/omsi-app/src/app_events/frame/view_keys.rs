@@ -41,13 +41,7 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
                 cx.view.cam.look.0 = if *cx.view.view == "pax" { y } else { y.clamp(cx.view.cam.look.0.min(-140.0), cx.view.cam.look.0.max(140.0)) };
                 cx.input.arrow_glance = true;
             } else if cx.input.arrow_glance {
-                cx.view.cam.look.0 *= (-6.0 * dt).exp();
-                // (down to a hundredth of a degree before it is set to 0: at half a
-                // degree the last step was a visible snap of several pixels)
-                if cx.view.cam.look.0.abs() < 0.02 {
-                    cx.view.cam.look.0 = 0.0;
-                    cx.input.arrow_glance = false;
-                }
+                cx.input.arrow_glance = glance_back(&mut cx.view.cam.look.0, cx.common.settings.arrow_look_stays, dt);
             }
             if held(KeyCode::ArrowUp) {
                 cx.view.cam.look.1 = (cx.view.cam.look.1 + step * 0.7).min(85.0);
@@ -281,6 +275,23 @@ fn mirror_keys(cx: &mut ViewKeysCx, dt: f32) -> bool {
     ctrl_alt
 }
 
+/// The arrows let go after a glance: the head comes back to the road, or, with the setting
+/// `arrow_look_stays`, the view stays where they left it, as the mouse leaves it (#3007).
+/// Whether the glance is still coming back.
+fn glance_back(yaw: &mut f32, stays: bool, dt: f32) -> bool {
+    if stays {
+        return false;
+    }
+    *yaw *= (-6.0 * dt).exp();
+    // (down to a hundredth of a degree before it is set to 0: at half a degree the last
+    // step was a visible snap of several pixels)
+    if yaw.abs() < 0.02 {
+        *yaw = 0.0;
+        return false;
+    }
+    true
+}
+
 /// The free camera's flight (and the walk with `ego`).
 fn free_camera(cx: &mut ViewKeysCx, dt: f32) {
     // (the free camera flies; with no bus it is the view too - but not out of the
@@ -359,7 +370,22 @@ fn free_camera(cx: &mut ViewKeysCx, dt: f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::zoom_keys;
+    use super::{glance_back, zoom_keys};
+
+    /// Let go, the glance comes back to the road; with `arrow_look_stays` it stays (#3007).
+    #[test]
+    fn a_glance_comes_back_unless_the_view_is_to_stay() {
+        let mut yaw = 90.0;
+        let mut frames = 0;
+        while glance_back(&mut yaw, false, 1.0 / 60.0) {
+            frames += 1;
+            assert!(frames < 600, "back within ten seconds: {yaw}");
+        }
+        assert_eq!(yaw, 0.0);
+        let mut yaw = 90.0;
+        assert!(!glance_back(&mut yaw, true, 1.0 / 60.0), "nothing more to do");
+        assert_eq!(yaw, 90.0, "the view stays where the arrows left it");
+    }
     use omsi_content::KeyBinding;
 
     fn kb(a: &str, k: i32, m: i32) -> KeyBinding {

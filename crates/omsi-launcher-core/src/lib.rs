@@ -3801,6 +3801,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["pad_deadzone"] = json!(0.08);
     v["pad_type"] = json!("auto");
     v["pad_buttons"] = json!(true);
+    v["arrow_look_stays"] = json!(false);
     v["arrows_switch_cams"] = json!(true);
     v["steer_look_response"] = json!(0.25);
     v["head_idle"] = json!(0.0);
@@ -4300,6 +4301,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "pad_steer_linear"
             | "pad_buttons"
             | "arrows_switch_cams"
+            | "arrow_look_stays"
             | "steer_look"
             | "head_tracking"
             | "head_tracking_invert_yaw"
@@ -5224,6 +5226,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!(
         "arrows_switch_cams={}\n",
         b("arrows_switch_cams", true)
+    ));
+    text.push_str(&format!(
+        "arrow_look_stays={}\n",
+        b("arrow_look_stays", false)
     ));
     text.push_str(&format!("disable_plugins={}\n", b("disable_plugins", true)));
     // voice chat (the game clamps again when it reads them)
