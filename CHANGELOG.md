@@ -80,6 +80,11 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **Enhanced: the bus's windows cost less to draw in dry weather**: the rain on the traffic's
+  windows and the condensation on the bus's own panes were compiled into every pane's shading,
+  even when there was neither, and their code alone slowed the windows down. Dry and clear, the
+  panes now take a shading without it: on an Apple M4 Pro, the driver's view draws about 6 %
+  faster by day and at night; rain and the Vanilla modes are unchanged.
 - **Realistic road physics: a braking bus no longer dips too far**: the
   tyres' pull already pitches the body about the centre of gravity's height over the road; the
   wheels' drive and brake torques were added on top, as Omsi.exe does, and a braking bus dipped

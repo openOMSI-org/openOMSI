@@ -384,6 +384,37 @@ pub(crate) fn pipe_kind(pipe: u8) -> u8 {
     pipe / 16
 }
 
+/// Whether `pipe` is the slot of the rich shading without the panes' weather (`WEATHER_GLASS`):
+/// a blended kind with neither the plain nor the dirt bit, a code `pipe_code` never gives (the
+/// rich shading always has the dirt).
+pub(crate) fn dry_glass_slot(pipe: u8) -> bool {
+    pipe & (PIPE_PLAIN | PIPE_DIRT) == 0
+        && matches!(
+            pipe_kind(pipe),
+            PIPE_BLEND | PIPE_BLEND_NO_WRITE | PIPE_TERRAIN_PAINT
+        )
+}
+
+/// Whether the panes have no weather the shader would draw: the rain on the traffic's windows
+/// (`pane_rain`, under 0.01 of road wetness) and the condensation on the player's
+/// (`glass_condensation`, every pane's film under 0.001).
+pub(crate) fn panes_dry(wetness: f32, condensation: [f32; 4]) -> bool {
+    wetness.clamp(0.0, 1.0) * 1.3 <= 0.01 && condensation[..3].iter().all(|&c| c <= 0.001)
+}
+
+/// While the panes are dry the rich blended draws take `dry_glass_slot`: that code, never run
+/// then, still cost the panes a third of their shading on Apple's GPUs (its registers).
+pub(crate) fn dry_glass(items: &mut [DrawItem], dry: bool) {
+    if !dry {
+        return;
+    }
+    for it in items {
+        if it.pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_DIRT && dry_glass_slot(it.pipe & !PIPE_DIRT) {
+            it.pipe &= !PIPE_DIRT;
+        }
+    }
+}
+
 /// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
 /// one only on a vehicle part while a body is dirty or the roads are wet (the drops on the
 /// bodies; the shader's own condition, from upload.rs).

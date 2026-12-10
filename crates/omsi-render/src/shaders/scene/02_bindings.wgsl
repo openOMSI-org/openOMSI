@@ -11,6 +11,10 @@ override RICH: bool = true;
 override DIRT: bool = true;
 // true: the rain films' pipelines, whose every draw is a film - nothing but its code compiled.
 override FILM: bool = false;
+// false: an opaque or cutout pipeline, which never draws glass (a blended material's).
+override GLASS: bool = true;
+// false: the panes are dry (`dry_glass`): no rain on the traffic's windows, no condensation.
+override WEATHER_GLASS: bool = true;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;
