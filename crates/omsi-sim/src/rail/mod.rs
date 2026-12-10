@@ -18,8 +18,8 @@ pub mod trail;
 
 /// Whether the rail physics beyond the original's are on: the pantograph against the wire, the
 /// body on its springs and the power curve of AI trams.
-/// They change how every existing vehicle drives, so they belong to the setting "Realistic
-/// road physics" (or `OMSI_REALISTIC_ROAD=1`), as the road model's tyres do.
+/// They change how every existing vehicle drives, so they follow the road model: off in the
+/// game (OMSI 2's behaviour), on only with the developer flag `OMSI_REALISTIC_ROAD=1`.
 pub fn realistic() -> bool {
     crate::rigid::realistic_default()
 }

@@ -3685,7 +3685,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("collision_vehicles", json!(true)),
         ("collision_objects", json!(true)),
         ("collision_pedestrians", json!(true)),
-        ("realistic_road_physics", json!(false)),
         ("realistic_damage", json!(true)),
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
@@ -4040,7 +4039,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "collision_vehicles"
             | "collision_objects"
             | "collision_pedestrians"
-            | "realistic_road_physics"
             | "realistic_damage"
             | "head_movement"
             | "driverview_smooth"
@@ -4984,7 +4982,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
-        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nrealistic_road_physics={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
+        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
         n("maintenance", 0).clamp(0, 4),
         n("ai_unsched_factor", 100).clamp(0, 300),
         n("ai_reaction", 100).clamp(25, 200),
@@ -4999,7 +4997,6 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("collision_vehicles", true),
         b("collision_objects", true),
         b("collision_pedestrians", true),
-        b("realistic_road_physics", false),
         b("head_movement", true),
         b("driverview_smooth", true),
         b("hands_in_cab", false),

@@ -639,7 +639,9 @@ pub struct RigidBody {
 
 static REALISTIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether new bodies take the realistic road model (the setting; `OMSI_REALISTIC_ROAD=1` too).
+/// Whether new bodies take the realistic road model. The game sets it off: the setting
+/// "Realistic road physics" is withdrawn and only the developer flag `OMSI_REALISTIC_ROAD=1`
+/// still selects that model.
 pub fn set_realistic_default(on: bool) {
     REALISTIC.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -649,8 +651,9 @@ pub fn realistic_default() -> bool {
         || omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set()
 }
 
-/// Which road model new bodies take and why, for the log: the setting, or
-/// `OMSI_REALISTIC_ROAD=1`, which forces the realistic one whatever the setting says.
+/// Which road model new bodies take and why, for the log: OMSI 2's, or the realistic one
+/// when the developer flag `OMSI_REALISTIC_ROAD=1` (or a caller of `set_realistic_default`)
+/// asks for it.
 pub fn road_model_choice() -> String {
     let setting = REALISTIC.load(std::sync::atomic::Ordering::Relaxed);
     let forced = omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set();
@@ -659,10 +662,12 @@ pub fn road_model_choice() -> String {
     } else {
         ROAD_MODEL_OMSI
     };
-    if forced && !setting {
-        format!("{model} (forced by OMSI_REALISTIC_ROAD=1; the setting is off)")
+    if forced {
+        format!("{model} (developer flag OMSI_REALISTIC_ROAD=1)")
+    } else if setting {
+        format!("{model} (selected by the caller)")
     } else {
-        format!("{model} (the \"Realistic road physics\" setting)")
+        format!("{model} (the only model the game offers)")
     }
 }
 

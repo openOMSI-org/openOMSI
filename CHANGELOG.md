@@ -80,6 +80,11 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **The setting Realistic road physics is withdrawn for now**: on ice and snow it drove far
+  from OMSI 2 (a bus on the handbrake spun round like a cardboard box), and many players had it
+  on. Every road vehicle drives by OMSI 2's model; the launcher and the game's options no longer
+  offer the setting, and a `realistic_road_physics=1` an older build saved is ignored. The model
+  stays in the code for development only (`OMSI_REALISTIC_ROAD=1`).
 - **A car the bus pushes no longer bounces off like a tennis ball**: once a blow set a car
   sliding, the bus still saw it standing, so every later touch struck it again at the bus's full
   speed on top of the slide it had, and the car shot ahead faster than the bus, came to rest,

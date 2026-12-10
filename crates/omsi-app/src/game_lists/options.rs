@@ -662,7 +662,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "cam_smooth" => s.driverview_smooth,
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
-        "realistic_road" => s.realistic_road_physics,
         "realistic_damage" => s.realistic_damage,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
@@ -931,16 +930,6 @@ fn toggle_set_gameplay(
             app.settings.realistic_damage = on;
             omsi_sim::vehicle::set_realistic_damage(on);
             Some(("realistic_damage", bit))
-        }
-        "realistic_road" => {
-            app.settings.realistic_road_physics = on;
-            omsi_sim::rigid::set_realistic_default(on);
-            // (the bus on the road now: its tyres change over at once)
-            if let Some(rb) = app.player.as_mut().and_then(|p| p.vehicle.rigid.as_mut()) {
-                rb.realistic = on;
-                log::info!("physics: the bus on the road now runs {}", rb.road_model());
-            }
-            Some(("realistic_road_physics", bit))
         }
         "mouse" => {
             // (as the O key does it: switched off from the menu, the brake the mouse held

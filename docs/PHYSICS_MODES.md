@@ -1,21 +1,23 @@
 # Road vehicle physics: OMSI 2's model and the realistic road model
 
-openOMSI drives road vehicles with one of two models, chosen by the **Realistic road
-physics** setting (Options, Simulation; `realistic_road_physics` in the settings file;
-`OMSI_REALISTIC_ROAD=1` forces it on for one run):
+openOMSI drives road vehicles with OMSI 2's model. The **Realistic road physics** setting that
+chose the other model is withdrawn for now: players who had it on drove on ice and snow far
+from OMSI 2 (the bus spun on the handbrake like a cardboard box), so the game no longer offers
+it, and a `realistic_road_physics=1` an older build saved in the settings file is ignored. The
+realistic model stays in the code for development only, behind the developer flag
+`OMSI_REALISTIC_ROAD=1`:
 
-* **Off (the default): OMSI 2's original physics.** The aim is compatibility with OMSI 2.2.032,
+* **The game: OMSI 2's original physics.** The aim is compatibility with OMSI 2.2.032,
   not modern vehicle engineering: the bus follows its wheels until the bend asks more than the
   road's grip, the vehicle scripts make the air drag, and no road unevenness or wind is added.
-* **On: openOMSI's realistic road model.** Slip-angle tyres (a stretched-string contact patch
+* **Developer flag only: openOMSI's realistic road model.** Slip-angle tyres (a stretched-string contact patch
   with the friction ellipse), grip, rolling resistance and roughness by surface, and the wind.
 
-The setting is a driving setting of its own: no graphics mode, preset or renderer turns it on or
-off (a test reads every graphics mode with it on and off). It also switches the rail extras
+No graphics mode, preset or renderer selects a model (a test reads every graphics mode with an
+old `realistic_road_physics=1` and finds it ignored). The flag also switches the rail extras
 beyond the original (pantograph against the wire, the tram body on its springs, the AI trams'
 power curve; `rail::realistic`), which are not part of this document. The log says which model the player's bus runs and where that came from
-(`physics: OMSI 2 original physics; new bodies take ...`), and again when it is switched while
-driving.
+(`physics: OMSI 2 original physics; new bodies take ...`).
 
 ## What differs between the two models
 

@@ -498,27 +498,20 @@ mod tests {
         );
     }
 
-    /// `realistic_road_physics` switches the driving physics alone (off: OMSI 2's original
-    /// behaviour, on: openOMSI's realistic road model); no graphics mode or ray tracing
-    /// turns it on or off. Settings read again in another graphics mode keep it as saved.
+    /// The "Realistic road physics" setting is withdrawn: a settings file an older build
+    /// saved with it on is still read, in every graphics mode, and writes it no more.
     #[test]
-    fn the_road_physics_setting_is_independent_of_graphics() {
-        for saved in [false, true] {
-            let text = format!("realistic_road_physics={}\n", u8::from(saved));
-            for mode in [
-                "vanilla",
-                "vanilla_plus",
-                "enhanced",
-                "enhanced_plus",
-                "auto",
-            ] {
-                let s = text_in_mode(&text, mode);
-                assert_eq!(s.realistic_road_physics, saved, "{mode}");
-            }
-        }
-        // and a file that does not say: OMSI 2's model, whatever the mode
-        for mode in ["vanilla", "enhanced_plus"] {
-            assert!(!text_in_mode("", mode).realistic_road_physics, "{mode}");
+    fn a_saved_realistic_road_physics_is_no_longer_read_or_written() {
+        for mode in [
+            "vanilla",
+            "vanilla_plus",
+            "enhanced",
+            "enhanced_plus",
+            "auto",
+        ] {
+            let s = text_in_mode("realistic_road_physics=1\nmax_fps=144\n", mode);
+            assert_eq!(s.max_fps, 144, "{mode}: the rest of the file still reads");
+            assert!(!s.to_text().contains("realistic_road_physics"), "{mode}");
         }
     }
 

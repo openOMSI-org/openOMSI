@@ -420,8 +420,10 @@ pub(crate) fn spawn_player_prepared(
     // the loaded tiles, and the bus is one of its centres)
     vehicle.contact = Some(std::sync::Arc::new(scene::LiveGround(world.data.clone())));
     let loaded = crate::settings::Settings::load();
-    // (the road model of new bodies: the setting, or `OMSI_REALISTIC_ROAD=1`)
-    omsi_sim::rigid::set_realistic_default(loaded.realistic_road_physics);
+    // (the road model of new bodies: OMSI 2's. The "Realistic road physics" setting is
+    // withdrawn, and a `realistic_road_physics=1` saved by an older build is not read:
+    // only the developer flag `OMSI_REALISTIC_ROAD=1` still selects the other model)
+    omsi_sim::rigid::set_realistic_default(false);
     omsi_sim::vehicle::set_realistic_damage(loaded.realistic_damage);
     // (the cab's steering wheel turned as far as the player's own, if asked: this bus only)
     vehicle.set_cab_wheel_rotation(loaded.cab_wheel_rotation);
