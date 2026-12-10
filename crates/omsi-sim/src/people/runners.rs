@@ -117,7 +117,10 @@ impl Late {
 
 /// The chance per bus (`OMSI_RUNNER_CHANCE`, else `RUNNER_CHANCE`), 0..1.
 pub fn runner_chance() -> f32 {
-    omsi_cfg::flags::OMSI_RUNNER_CHANCE.parse::<f32>().unwrap_or(RUNNER_CHANCE).clamp(0.0, 1.0)
+    omsi_cfg::flags::OMSI_RUNNER_CHANCE
+        .parse::<f32>()
+        .unwrap_or(RUNNER_CHANCE)
+        .clamp(0.0, 1.0)
 }
 
 /// `t` (0..1) of the way through `range`.
@@ -132,20 +135,42 @@ fn bus_of<'a>(buses: &'a [BusNow], bus_ix: &HashMap<BusId, usize>, b: BusId) -> 
 
 /// How far the pavement (lane `lane`) 10 m from the stop at `s0` lies along `fwd`, that way
 /// along the lane (`sign`): which way is beyond the stop.
-fn along(net: &Network, lane: usize, s0: f32, lane_len: f32, stop_pos: DVec3, fwd: DVec2, sign: f32) -> f64 {
-    (net.lanes[lane].at((s0 + sign * 10.0).clamp(0.0, lane_len)).0 - stop_pos).truncate().dot(fwd)
+fn along(
+    net: &Network,
+    lane: usize,
+    s0: f32,
+    lane_len: f32,
+    stop_pos: DVec3,
+    fwd: DVec2,
+    sign: f32,
+) -> f64 {
+    (net.lanes[lane]
+        .at((s0 + sign * 10.0).clamp(0.0, lane_len))
+        .0
+        - stop_pos)
+        .truncate()
+        .dot(fwd)
 }
 
 /// Whether a bus listed at stop `id` takes somebody waiting there for `dest` with line record
 /// `line` (as `bus_for` would choose it, `fit`).
-fn bus_takes(id: i64, stop: &PaxStop, bn: &BusNow, dest: Option<&str>, line: Option<usize>) -> bool {
+fn bus_takes(
+    id: i64,
+    stop: &PaxStop,
+    bn: &BusNow,
+    dest: Option<&str>,
+    line: Option<usize>,
+) -> bool {
     if bn.cabin.entries.is_empty() {
         return false;
     }
     match line.and_then(|k| stop.lines.get(k)) {
         // no line record: the first bus listed
         None => stop.buses.first().is_some_and(|b| b.0 == bn.id),
-        Some((_, termini)) => bn.terminus.as_deref().is_some_and(|t| fit(id, stop, dest, termini, t, &bn.takes).is_some()),
+        Some((_, termini)) => bn
+            .terminus
+            .as_deref()
+            .is_some_and(|t| fit(id, stop, dest, termini, t, &bn.takes).is_some()),
     }
 }
 
@@ -155,20 +180,42 @@ fn bus_takes(id: i64, stop: &PaxStop, bn: &BusNow, dest: Option<&str>, line: Opt
 /// Where it starts, the walking heading there, and the legs; none where the pavement ends or
 /// leaves the line of the pavement at the stop (along `fwd`) by more than `RUNNER_STREET`.
 #[allow(clippy::too_many_arguments)]
-pub fn route_to_stop(ped: &PedNet, net: &Network, lane: usize, s0: f32, sign: f32, dist: f32, pick: u64, fwd: DVec2) -> Option<(DVec3, f64, Vec<Leg>)> {
+pub fn route_to_stop(
+    ped: &PedNet,
+    net: &Network,
+    lane: usize,
+    s0: f32,
+    sign: f32,
+    dist: f32,
+    pick: u64,
+    fwd: DVec2,
+) -> Option<(DVec3, f64, Vec<Leg>)> {
     let stop_pos = net.lanes.get(lane)?.at(s0).0;
     let off_street = |l: &Leg| {
         let lane = &net.lanes[l.lane];
         let n = ((l.len() / 5.0).ceil() as usize).max(1);
-        (0..=n).any(|k| (lane.at(l.a + (l.b - l.a) * k as f32 / n as f32).0 - stop_pos).truncate().perp_dot(fwd).abs() > RUNNER_STREET)
+        (0..=n).any(|k| {
+            (lane.at(l.a + (l.b - l.a) * k as f32 / n as f32).0 - stop_pos)
+                .truncate()
+                .perp_dot(fwd)
+                .abs()
+                > RUNNER_STREET
+        })
     };
     let len0 = net.lanes.get(lane)?.length();
-    let mut leg = Leg { lane, a: s0, b: if sign > 0.0 { len0 } else { 0.0 } };
+    let mut leg = Leg {
+        lane,
+        a: s0,
+        b: if sign > 0.0 { len0 } else { 0.0 },
+    };
     let mut out: Vec<Leg> = Vec::new();
     let mut left = dist;
     loop {
         if leg.len() >= left {
-            out.push(Leg { b: leg.dist(left), ..leg });
+            out.push(Leg {
+                b: leg.dist(left),
+                ..leg
+            });
             break;
         }
         left -= leg.len();
@@ -182,7 +229,15 @@ pub fn route_to_stop(ped: &PedNet, net: &Network, lane: usize, s0: f32, sign: f3
     if out.iter().any(off_street) {
         return None;
     }
-    let legs: Vec<Leg> = out.iter().rev().map(|l| Leg { lane: l.lane, a: l.b, b: l.a }).collect();
+    let legs: Vec<Leg> = out
+        .iter()
+        .rev()
+        .map(|l| Leg {
+            lane: l.lane,
+            a: l.b,
+            b: l.a,
+        })
+        .collect();
     let (q, h) = legs[0].at(net, 0.0);
     Some((q, h, legs))
 }
@@ -193,7 +248,13 @@ impl PeopleSim {
     /// put out out of the player's sight, walking along to the stop (`place_walker`). Once the
     /// bus stands in the stop's box they run for it (`run_along`, `spawn_runner`). A bus not
     /// known to be coming has its roll when it is listed at the stop.
-    pub fn runners_tick(&mut self, world: &dyn World, net: &Network, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
+    pub fn runners_tick(
+        &mut self,
+        world: &dyn World,
+        net: &Network,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+    ) {
         if self.mirror || self.avatar_only {
             return;
         }
@@ -213,9 +274,12 @@ impl PeopleSim {
         let mut gone: Vec<u32> = Vec::new();
         self.runner_rolls.retain(|(s, b), e| {
             let keep = heading.iter().any(|h| h.0 == *s && h.1 == *b)
-                || stops
-                    .get(s)
-                    .is_some_and(|st| st.buses.iter().any(|x| x.0 == *b) || bus_ix.get(b).is_some_and(|k| (buses[*k].pos - st.pos).length() < 120.0));
+                || stops.get(s).is_some_and(|st| {
+                    st.buses.iter().any(|x| x.0 == *b)
+                        || bus_ix
+                            .get(b)
+                            .is_some_and(|k| (buses[*k].pos - st.pos).length() < 120.0)
+                });
             if keep {
                 e.kept = now;
             }
@@ -239,7 +303,11 @@ impl PeopleSim {
             let roll = match self.runner_rolls.get(&(id, bus)) {
                 Some(e) => e.roll,
                 None => {
-                    let roll = if (self.rand_f() as f32) < chance { Roll::Due } else { Roll::Done };
+                    let roll = if (self.rand_f() as f32) < chance {
+                        Roll::Due
+                    } else {
+                        Roll::Done
+                    };
                     self.new_roll((id, bus), roll)
                 }
             };
@@ -253,7 +321,12 @@ impl PeopleSim {
             }
         }
         self.run_along(world, net, buses, bus_ix);
-        let mut ids: Vec<i64> = self.stops.iter().filter(|(_, s)| s.near && !s.buses.is_empty()).map(|(k, _)| *k).collect();
+        let mut ids: Vec<i64> = self
+            .stops
+            .iter()
+            .filter(|(_, s)| s.near && !s.buses.is_empty())
+            .map(|(k, _)| *k)
+            .collect();
         ids.sort_unstable();
         for id in ids {
             for (bus, in_box) in self.stops[&id].buses.clone() {
@@ -263,12 +336,19 @@ impl PeopleSim {
                 let standing = bn.speed.abs() < 0.5;
                 let roll = match self.runner_rolls.get(&(id, bus)) {
                     // (those put out run along the pavement, `run_along`)
-                    Some(RollEntry { roll: Roll::Done | Roll::Placed(_) | Roll::Running(_), .. }) => continue,
+                    Some(RollEntry {
+                        roll: Roll::Done | Roll::Placed(_) | Roll::Running(_),
+                        ..
+                    }) => continue,
                     Some(e) => *e,
                     // (not known to be coming: the roll now - one already standing when the
                     // stop came near has nobody running up)
                     None => {
-                        let roll = if standing || self.rand_f() as f32 >= chance { Roll::Done } else { Roll::Due };
+                        let roll = if standing || self.rand_f() as f32 >= chance {
+                            Roll::Done
+                        } else {
+                            Roll::Due
+                        };
                         self.new_roll((id, bus), roll);
                         continue;
                     }
@@ -277,8 +357,15 @@ impl PeopleSim {
                     continue;
                 }
                 self.set_roll((id, bus), Roll::Done);
-                let why = if roll.why.is_empty() { "it was never 150 m off" } else { roll.why };
-                trace!("t={:.1} nobody was put out for {bus:?} at stop {id}: {why}", self.time);
+                let why = if roll.why.is_empty() {
+                    "it was never 150 m off"
+                } else {
+                    roll.why
+                };
+                trace!(
+                    "t={:.1} nobody was put out for {bus:?} at stop {id}: {why}",
+                    self.time
+                );
                 self.spawn_runner(world, net, id, bus, None, false, buses, bus_ix);
             }
         }
@@ -286,7 +373,14 @@ impl PeopleSim {
 
     /// A new roll, kept from now.
     fn new_roll(&mut self, key: (i64, BusId), roll: Roll) -> Roll {
-        self.runner_rolls.insert(key, RollEntry { roll, kept: self.time, why: "" });
+        self.runner_rolls.insert(
+            key,
+            RollEntry {
+                roll,
+                kept: self.time,
+                why: "",
+            },
+        );
         roll
     }
 
@@ -301,15 +395,29 @@ impl PeopleSim {
     /// them, somebody beyond it once it stands at the stop - along the pavement, at a run,
     /// until they are `RUNNER_TO_DOORS` off the stop and make for the doors as a passenger
     /// (`spawn_runner`). A bus that drives on, or leaves, before they are there: they walk on.
-    fn run_along(&mut self, world: &dyn World, net: &Network, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
-        let mut ours: Vec<((i64, BusId), Roll)> =
-            self.runner_rolls.iter().filter(|(_, e)| matches!(e.roll, Roll::Placed(_) | Roll::Running(_))).map(|(k, e)| (*k, e.roll)).collect();
+    fn run_along(
+        &mut self,
+        world: &dyn World,
+        net: &Network,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+    ) {
+        let mut ours: Vec<((i64, BusId), Roll)> = self
+            .runner_rolls
+            .iter()
+            .filter(|(_, e)| matches!(e.roll, Roll::Placed(_) | Roll::Running(_)))
+            .map(|(k, e)| (*k, e.roll))
+            .collect();
         ours.sort_by_key(|((s, b), _)| (*s, format!("{b:?}")));
         for ((id, bus), roll) in ours {
             let (Roll::Placed(pid) | Roll::Running(pid)) = roll else {
                 continue;
             };
-            let Some(j) = self.people.iter().position(|p| p.id == pid && matches!(p.state, State::Strolling(_))) else {
+            let Some(j) = self
+                .people
+                .iter()
+                .position(|p| p.id == pid && matches!(p.state, State::Strolling(_)))
+            else {
                 // (gone, or somebody else now)
                 self.set_roll((id, bus), Roll::Done);
                 continue;
@@ -317,7 +425,11 @@ impl PeopleSim {
             let Some(bn) = bus_of(buses, bus_ix, bus) else {
                 continue;
             };
-            let Some((stop_pos, in_box)) = self.stops.get(&id).map(|s| (s.pos, s.buses.iter().any(|x| x.0 == bus && x.1))) else {
+            let Some((stop_pos, in_box)) = self
+                .stops
+                .get(&id)
+                .map(|s| (s.pos, s.buses.iter().any(|x| x.0 == bus && x.1)))
+            else {
                 continue;
             };
             let standing = in_box && bn.speed.abs() < 0.5;
@@ -328,8 +440,15 @@ impl PeopleSim {
                 // there as anybody, and hurry to its doors when it stands)
                 Roll::Placed(_) if to_stop < RUNNER_TO_DOORS => {
                     self.set_roll((id, bus), Roll::Done);
-                    trace!("t={:.1} pax {} put out for {bus:?} is at stop {id} before it", self.time, self.people[j].label());
-                    if self.spawn_runner(world, net, id, bus, Some(j), false, buses, bus_ix).is_none() {
+                    trace!(
+                        "t={:.1} pax {} put out for {bus:?} is at stop {id} before it",
+                        self.time,
+                        self.people[j].label()
+                    );
+                    if self
+                        .spawn_runner(world, net, id, bus, Some(j), false, buses, bus_ix)
+                        .is_none()
+                    {
                         self.stop_running(pid);
                     }
                 }
@@ -338,19 +457,34 @@ impl PeopleSim {
                     if standing || (rel.dot(bn.fwd()) < 2.0 && rel.length() < RUNNER_OVERTAKEN) {
                         self.people[j].pace = lerp(RUNNER_SPEED, self.rand_f() as f32) as f64;
                         self.set_roll((id, bus), Roll::Running(pid));
-                        let why = if standing { "it stands at the stop" } else { "it overtakes them" };
-                        trace!("t={:.1} pax {} runs along the pavement for {bus:?}, {to_stop:.0} m off stop {id}: {why}", self.time, self.people[j].label());
+                        let why = if standing {
+                            "it stands at the stop"
+                        } else {
+                            "it overtakes them"
+                        };
+                        trace!(
+                            "t={:.1} pax {} runs along the pavement for {bus:?}, {to_stop:.0} m off stop {id}: {why}",
+                            self.time,
+                            self.people[j].label()
+                        );
                     }
                 }
                 _ => {
                     // (it drove on past the stop, or left it, before they were there)
-                    if !self.listed_at(id, bus) && (bn.pos - stop_pos).truncate().dot(bn.fwd()) > 10.0 {
+                    if !self.listed_at(id, bus)
+                        && (bn.pos - stop_pos).truncate().dot(bn.fwd()) > 10.0
+                    {
                         self.stop_running(pid);
                         self.set_roll((id, bus), Roll::Done);
-                    } else if to_stop < RUNNER_TO_DOORS || (standing && to_stop < 2.0 * RUNNER_TO_DOORS) {
+                    } else if to_stop < RUNNER_TO_DOORS
+                        || (standing && to_stop < 2.0 * RUNNER_TO_DOORS)
+                    {
                         self.set_roll((id, bus), Roll::Done);
                         let pace = self.people[j].pace as f32;
-                        if self.spawn_runner(world, net, id, bus, Some(j), true, buses, bus_ix).is_none() {
+                        if self
+                            .spawn_runner(world, net, id, bus, Some(j), true, buses, bus_ix)
+                            .is_none()
+                        {
                             self.stop_running(pid);
                         } else if let Some(p) = self.pax_mut(j) {
                             // (at the pace they ran along the pavement)
@@ -368,7 +502,11 @@ impl PeopleSim {
     /// Somebody who ran for a bus along the pavement and need not any more: on at a walk.
     fn stop_running(&mut self, pid: u32) {
         let pace = 1.0 + self.rand_f() * 0.2;
-        if let Some(p) = self.people.iter_mut().find(|p| p.id == pid && matches!(p.state, State::Strolling(_))) {
+        if let Some(p) = self
+            .people
+            .iter_mut()
+            .find(|p| p.id == pid && matches!(p.state, State::Strolling(_)))
+        {
             p.pace = pace;
         }
     }
@@ -379,23 +517,52 @@ impl PeopleSim {
     /// one does not do. Put out as far along as they walk until the bus gets there (at
     /// `RUNNER_BUS_SPEED`), to be `RUNNER_BEYOND_AT` / `RUNNER_BEFORE_AT` from the stop then.
     /// Their id, or why nobody (tried again next frame).
-    fn place_walker(&mut self, world: &dyn World, net: &Network, id: i64, bn: &BusNow, d_bus: f64) -> Result<u32, &'static str> {
-        let (lane, s0, stop_pos, heading) =
-            self.stops.get(&id).and_then(|s| s.lane.map(|(l, s0)| (l, s0, s.pos, s.heading))).ok_or("the stop has no pavement")?;
-        let lane_len = net.lanes.get(lane).ok_or("the stop has no pavement")?.length();
+    fn place_walker(
+        &mut self,
+        world: &dyn World,
+        net: &Network,
+        id: i64,
+        bn: &BusNow,
+        d_bus: f64,
+    ) -> Result<u32, &'static str> {
+        let (lane, s0, stop_pos, heading) = self
+            .stops
+            .get(&id)
+            .and_then(|s| s.lane.map(|(l, s0)| (l, s0, s.pos, s.heading)))
+            .ok_or("the stop has no pavement")?;
+        let lane_len = net
+            .lanes
+            .get(lane)
+            .ok_or("the stop has no pavement")?
+            .length();
         // (beyond the stop by the stop's own way: the bus's heading this far off, before a
         // bend, put "beyond" behind it as often as not)
         let fwd = DVec2::new(heading.to_radians().sin(), heading.to_radians().cos());
         let probe = |sign| along(net, lane, s0, lane_len, stop_pos, fwd, sign);
-        let beyond = if probe(1.0) >= probe(-1.0) { 1.0f32 } else { -1.0 };
+        let beyond = if probe(1.0) >= probe(-1.0) {
+            1.0f32
+        } else {
+            -1.0
+        };
         let pace = 1.0 + self.rand_f() * 0.2;
         let eta = (d_bus / RUNNER_BUS_SPEED) as f32;
         let r = self.rand_f() as f32;
         let pick = self.rand();
-        let sides = if self.rand_f() < 0.5 { [beyond, -beyond] } else { [-beyond, beyond] };
+        let sides = if self.rand_f() < 0.5 {
+            [beyond, -beyond]
+        } else {
+            [-beyond, beyond]
+        };
         let mut why = "";
         for sign in sides {
-            let at = lerp(if sign == beyond { RUNNER_BEYOND_AT } else { RUNNER_BEFORE_AT }, r);
+            let at = lerp(
+                if sign == beyond {
+                    RUNNER_BEYOND_AT
+                } else {
+                    RUNNER_BEFORE_AT
+                },
+                r,
+            );
             let mut dist = (at + pace as f32 * eta).min(RUNNER_ROUTE_MAX);
             if sign != beyond {
                 // (ahead of the bus, which overtakes them: not behind it already)
@@ -406,7 +573,11 @@ impl PeopleSim {
                 }
             }
             // (a few ways on at the junctions: one may turn off the street, another not)
-            let route = self.ped.as_ref().and_then(|ped| (0..4u64).find_map(|k| route_to_stop(ped, net, lane, s0, sign, dist, pick.wrapping_add(k), fwd)));
+            let route = self.ped.as_ref().and_then(|ped| {
+                (0..4u64).find_map(|k| {
+                    route_to_stop(ped, net, lane, s0, sign, dist, pick.wrapping_add(k), fwd)
+                })
+            });
             let Some((q, h, legs)) = route else {
                 why = "the pavement ends or leaves the street";
                 continue;
@@ -425,7 +596,12 @@ impl PeopleSim {
                 continue;
             }
             let side = 0.3 + self.rand_f() as f32 * 0.4;
-            let Some(i) = self.spawn(world, q, h, State::Strolling(PedWalk::new(legs, true, side))) else {
+            let Some(i) = self.spawn(
+                world,
+                q,
+                h,
+                State::Strolling(PedWalk::new(legs, true, side)),
+            ) else {
                 return Err("no room for anybody more");
             };
             self.people[i].activity = Activity::Walk;
@@ -459,12 +635,21 @@ impl PeopleSim {
         buses: &[BusNow],
         bus_ix: &HashMap<BusId, usize>,
     ) -> Option<usize> {
-        let Some((lane, s0, stop_pos, full)) = self.stops.get(&id).and_then(|s| s.lane.map(|(l, s0)| (l, s0, s.pos, s.taken.iter().all(|t| *t)))) else {
-            trace!("t={:.1} nobody late for {bus:?} at stop {id}: the stop has no pavement", self.time);
+        let Some((lane, s0, stop_pos, full)) = self.stops.get(&id).and_then(|s| {
+            s.lane
+                .map(|(l, s0)| (l, s0, s.pos, s.taken.iter().all(|t| *t)))
+        }) else {
+            trace!(
+                "t={:.1} nobody late for {bus:?} at stop {id}: the stop has no pavement",
+                self.time
+            );
             return None;
         };
         if full {
-            trace!("t={:.1} nobody late for {bus:?} at stop {id}: every waiting place is taken", self.time);
+            trace!(
+                "t={:.1} nobody late for {bus:?} at stop {id}: every waiting place is taken",
+                self.time
+            );
             return None;
         }
         let bn = bus_of(buses, bus_ix, bus)?;
@@ -480,10 +665,15 @@ impl PeopleSim {
         }
         if drawn.is_none() {
             let s = &self.stops[&id];
-            drawn = (0..s.lines.len()).find(|&k| bus_takes(id, s, bn, Some(&s.lines[k].0), Some(k))).map(|k| (Some(s.lines[k].0.clone()), Some(k)));
+            drawn = (0..s.lines.len())
+                .find(|&k| bus_takes(id, s, bn, Some(&s.lines[k].0), Some(k)))
+                .map(|k| (Some(s.lines[k].0.clone()), Some(k)));
         }
         let Some((dest, line)) = drawn else {
-            trace!("t={:.1} nobody late for {bus:?} at stop {id}: no destination drawn is one this bus goes to", self.time);
+            trace!(
+                "t={:.1} nobody late for {bus:?} at stop {id}: no destination drawn is one this bus goes to",
+                self.time
+            );
             return None;
         };
         let lane_len = net.lanes.get(lane)?.length();
@@ -494,11 +684,20 @@ impl PeopleSim {
         let pave = net.lanes[lane].at(s0).0;
         let near = placed
             .filter(|&j| self.walks_near(net, j, pave))
-            .or_else(|| self.stroller_near(net, pave).filter(|&j| (self.people[j].position - pave).truncate().length() > 5.0))
+            .or_else(|| {
+                self.stroller_near(net, pave)
+                    .filter(|&j| (self.people[j].position - pave).truncate().length() > 5.0)
+            })
             .map(Source::Stroller);
         // (not for the player's bus: whoever runs for it was there to be seen before)
-        let from = near
-            .or_else(|| (bus != BusId::Player).then(|| self.start_behind(world, net, lane, s0, lane_len, stop_pos, fwd, jitter).map(Source::Spawn)).flatten());
+        let from = near.or_else(|| {
+            (bus != BusId::Player)
+                .then(|| {
+                    self.start_behind(world, net, lane, s0, lane_len, stop_pos, fwd, jitter)
+                        .map(Source::Spawn)
+                })
+                .flatten()
+        });
         let Some(from) = from else {
             trace!(
                 "t={:.1} nobody late for {bus:?} at stop {id}: nobody walking near, and every place behind is in sight, across the street or not loaded",
@@ -515,8 +714,18 @@ impl PeopleSim {
         pax.dest = dest;
         pax.line = line;
         pax.bus = Some(bus);
-        let phase = if running { LatePhase::Hurry } else { LatePhase::Approach };
-        pax.late = Some(Late { phase, walk, run, hurried: 0.0, stood: false });
+        let phase = if running {
+            LatePhase::Hurry
+        } else {
+            LatePhase::Approach
+        };
+        pax.late = Some(Late {
+            phase,
+            walk,
+            run,
+            hurried: 0.0,
+            stood: false,
+        });
         if running {
             pax.walk_speed = run;
         }
@@ -533,7 +742,8 @@ impl PeopleSim {
                 let yaw = yaw_of((stop_pos - start).truncate());
                 pax.pos = start;
                 pax.yaw = yaw;
-                let Some(i) = self.spawn(world, start, yaw.to_degrees(), State::Pax(Box::new(pax))) else {
+                let Some(i) = self.spawn(world, start, yaw.to_degrees(), State::Pax(Box::new(pax)))
+                else {
                     self.free_spot(id, k);
                     return None;
                 };
@@ -541,7 +751,11 @@ impl PeopleSim {
             }
         };
         // (already running: on to the gather point and the doors)
-        let task = if running { Task::ToBus } else { Task::WalkingToBusstop };
+        let task = if running {
+            Task::ToBus
+        } else {
+            Task::WalkingToBusstop
+        };
         self.set_task(i, task, buses, bus_ix, world);
         let how = match from {
             Source::Stroller(j) if Some(j) == placed => "put out for it, runs",
@@ -577,16 +791,32 @@ impl PeopleSim {
     /// `pave` (`walks_near`).
     fn stroller_near(&self, net: &Network, pave: DVec3) -> Option<usize> {
         let dist = |j: usize| (self.people[j].position - pave).truncate().length();
-        (0..self.people.len()).filter(|&j| self.walks_near(net, j, pave)).min_by(|&a, &b| dist(a).total_cmp(&dist(b)))
+        (0..self.people.len())
+            .filter(|&j| self.walks_near(net, j, pave))
+            .min_by(|&a, &b| dist(a).total_cmp(&dist(b)))
     }
 
     /// A place 25 to 60 m along the stop's pavement (lane `lane` at `s0`) out of the
     /// player's sight, on the stop's side of the street: behind the bus first (against
     /// `fwd`), where the driver sees them come in the mirror.
     #[allow(clippy::too_many_arguments)]
-    fn start_behind(&self, world: &dyn World, net: &Network, lane: usize, s0: f32, lane_len: f32, stop_pos: DVec3, fwd: DVec2, jitter: f32) -> Option<DVec3> {
+    fn start_behind(
+        &self,
+        world: &dyn World,
+        net: &Network,
+        lane: usize,
+        s0: f32,
+        lane_len: f32,
+        stop_pos: DVec3,
+        fwd: DVec2,
+        jitter: f32,
+    ) -> Option<DVec3> {
         let probe = |sign| along(net, lane, s0, lane_len, stop_pos, fwd, sign);
-        let signs = if probe(1.0) <= probe(-1.0) { [1.0f32, -1.0] } else { [-1.0, 1.0] };
+        let signs = if probe(1.0) <= probe(-1.0) {
+            [1.0f32, -1.0]
+        } else {
+            [-1.0, 1.0]
+        };
         for sign in signs {
             for d in [25.0f32, 35.0, 45.0, 55.0] {
                 let a = (s0 + sign * (d + jitter)).clamp(0.0, lane_len);
@@ -595,7 +825,10 @@ impl PeopleSim {
                     break;
                 }
                 let (q, _) = net.lanes[lane].at(a);
-                if !crosses_street(net, q.truncate(), net.lanes[lane].at(s0).0.truncate()) && world.has_ground(q.x, q.y) && !self.seen(q) {
+                if !crosses_street(net, q.truncate(), net.lanes[lane].at(s0).0.truncate())
+                    && world.has_ground(q.x, q.y)
+                    && !self.seen(q)
+                {
                     return Some(q);
                 }
             }
@@ -606,7 +839,14 @@ impl PeopleSim {
     /// Somebody late, before their movement this frame: running once their bus stands at
     /// the stop, left behind when it goes, an ordinary passenger again once aboard or
     /// waiting at the stop.
-    pub fn runner_step(&mut self, i: usize, dt: f32, world: &dyn World, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
+    pub fn runner_step(
+        &mut self,
+        i: usize,
+        dt: f32,
+        world: &dyn World,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+    ) {
         let Some(p) = self.pax(i) else { return };
         let Some(late) = p.late else { return };
         let (task, inside, stop, bus) = (p.task, p.inside, p.stop, p.bus);
@@ -627,8 +867,15 @@ impl PeopleSim {
             LatePhase::Approach if standing => {
                 let p = self.pax_mut(i).unwrap();
                 p.walk_speed = late.run;
-                p.late = Some(Late { phase: LatePhase::Hurry, ..late });
-                trace!("t={:.1} pax {} hurries for {bus:?}", self.time, self.people[i].label());
+                p.late = Some(Late {
+                    phase: LatePhase::Hurry,
+                    ..late
+                });
+                trace!(
+                    "t={:.1} pax {} hurries for {bus:?}",
+                    self.time,
+                    self.people[i].label()
+                );
                 if task == Task::WalkingToBusstop {
                     self.set_task(i, Task::ToBus, buses, bus_ix, world);
                 }
@@ -640,16 +887,32 @@ impl PeopleSim {
                 if !listed || (stood && bn.is_none_or(|b| b.speed.abs() >= 3.0)) {
                     let p = self.pax_mut(i).unwrap();
                     p.walk_speed = 0.0;
-                    p.late = Some(Late { phase: LatePhase::Missed(RUNNER_MISSED), ..late });
-                    trace!("t={:.1} pax {} missed {bus:?}", self.time, self.people[i].label());
+                    p.late = Some(Late {
+                        phase: LatePhase::Missed(RUNNER_MISSED),
+                        ..late
+                    });
+                    trace!(
+                        "t={:.1} pax {} missed {bus:?}",
+                        self.time,
+                        self.people[i].label()
+                    );
                 } else if task == Task::WaitingForBus {
                     // (gave up at its shut doors, back at the stop)
                     self.end_late(i);
                 } else {
-                    self.pax_mut(i).unwrap().late = Some(Late { hurried: late.hurried + dt, stood, ..late });
+                    self.pax_mut(i).unwrap().late = Some(Late {
+                        hurried: late.hurried + dt,
+                        stood,
+                        ..late
+                    });
                 }
             }
-            LatePhase::Missed(t) if t > dt => self.pax_mut(i).unwrap().late = Some(Late { phase: LatePhase::Missed(t - dt), ..late }),
+            LatePhase::Missed(t) if t > dt => {
+                self.pax_mut(i).unwrap().late = Some(Late {
+                    phase: LatePhase::Missed(t - dt),
+                    ..late
+                })
+            }
             LatePhase::Missed(_) => {
                 self.end_late(i);
                 if !matches!(task, Task::WalkingToBusstop | Task::WaitingForBus) {
@@ -662,13 +925,17 @@ impl PeopleSim {
     /// Whether person `id` was put out to run for a bus that has not come yet (they are not
     /// taken away for room or for being far off).
     pub fn put_out(&self, id: u32) -> bool {
-        self.runner_rolls.values().any(|e| matches!(e.roll, Roll::Placed(p) | Roll::Running(p) if p == id))
+        self.runner_rolls
+            .values()
+            .any(|e| matches!(e.roll, Roll::Placed(p) | Roll::Running(p) if p == id))
     }
 
     /// Somebody who ran for the bus and got in says `Thanks_1`, as at the ticket desk but
     /// `RUNNER_THANKS` times as likely; a pack with no `chattiness` keeps them quiet.
     fn thank_for_waiting(&mut self, i: usize) {
-        let Some(chat) = self.tickets.as_ref().map(|t| t.chattiness) else { return };
+        let Some(chat) = self.tickets.as_ref().map(|t| t.chattiness) else {
+            return;
+        };
         if (self.rand_f() as f32) < (chat * RUNNER_THANKS).min(1.0) {
             self.say_ex(i, "Thanks_1", false);
         }
