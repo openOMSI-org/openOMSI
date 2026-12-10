@@ -996,6 +996,7 @@ impl Renderer {
                 upscale_layout: upscale.layout,
                 upscale_buf: upscale.buf,
                 dynamic_scale: std::cell::Cell::new(1.0),
+                thermal_scale: std::cell::Cell::new(1.0),
             },
             sky: SkyRes {
                 sky_lut: enhanced.sky_lut,
