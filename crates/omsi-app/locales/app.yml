@@ -9428,3 +9428,7 @@ _version: 2
   en: "Random bus"
 "A random bus of the ones shown, with one of its paints":
   en: "A random bus of the ones shown, with one of its paints"
+"Announcements":
+  en: "Announcements"
+"How loud the stop announcements of the bus you drive are":
+  en: "How loud the stop announcements of the bus you drive are"

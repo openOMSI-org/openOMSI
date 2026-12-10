@@ -241,6 +241,9 @@ impl Offscreen<'_> {
             surround: self.settings.audio_surround,
         });
         if let Some(p) = self.player.as_mut() {
+            if let Some(ss) = p.sounds.as_mut() {
+                ss.set_announce_gain(self.settings.vol_announce);
+            }
             p.sound_step(Some(a), inside, inside, self.settings.vol_traction);
         }
         let street = crate::weather_setup::street_condition(&self.weather, self.wetness);
