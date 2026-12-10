@@ -3584,3 +3584,5 @@
 "Own bus": "自分のバス"
 "How loud the bus you drive is: its engine, its drivetrain and its interior": "運転中のバスの音量：エンジン、駆動系、車内"
 "How loud the bus radio is, whatever the own bus slider says": "バスのラジオの音量（自分のバスのスライダーとは別）"
+"Passengers set off once the bus stands still": "バスが停止したら乗客が歩き出す"
+"With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open": "「乗客はドアが開くのを待つ」と併用: バスが停止した時点で、ドアを開けている間に乗客が歩き出します。ドアが開くまで待ちません"

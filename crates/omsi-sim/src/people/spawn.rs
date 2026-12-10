@@ -170,6 +170,7 @@ impl PeopleSim {
             no_ticket: false,
             fares_no_ticket: 0,
             board_when_stopped: false,
+            board_at_standstill: false,
             boarding: "auto".into(),
             rear_door_boarding: false,
             stand_chance: 0.05,

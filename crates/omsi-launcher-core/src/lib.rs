@@ -3661,6 +3661,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
     v["pax_free_drive"] = json!("auto");
+    v["pax_board_at_standstill"] = json!(false);
     v["pax_board_when_stopped"] = json!(false);
     passenger_defaults(&mut v);
     // the arrival half of the stops of a depot file that keeps two recordings per stop
@@ -4576,6 +4577,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "pax_bad_driving"
             | "pax_no_ticket"
             | "pax_board_when_stopped"
+            | "pax_board_at_standstill"
             | "passenger_connections"
             | "passenger_hailing"
             | "passenger_full_bus_reaction"
@@ -5463,6 +5465,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!(
         "pax_board_when_stopped={}\n",
         b("pax_board_when_stopped", false)
+    ));
+    text.push_str(&format!(
+        "pax_board_at_standstill={}\n",
+        b("pax_board_at_standstill", false)
     ));
     text.push_str(&format!(
         "passenger_connections={}\npassenger_transfer_percent={}\n",

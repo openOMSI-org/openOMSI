@@ -476,6 +476,9 @@ pub struct PeopleSim {
     /// Nobody walks to a bus that is still rolling in, nor to its shut doors: they wait at
     /// the stop until it stands still with a door open (#2757). Off as OMSI had it.
     pub board_when_stopped: bool,
+    /// With [`Self::board_when_stopped`]: the bus standing still is enough, its doors may
+    /// still be shut - they walk up while the driver opens them (#4331).
+    pub board_at_standstill: bool,
     /// The driver pressed the ticket key (`ticket_give`): sell the requested ticket.
     pub give_ticket: bool,
     /// The key that sells a ticket, as the HUD names it.
