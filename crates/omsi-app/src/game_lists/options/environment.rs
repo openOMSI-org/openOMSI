@@ -142,6 +142,10 @@ pub(super) fn toggle_set_more(
             app.settings.window_frost = on;
             Some(("window_frost", bit))
         }
+        "stars_twinkle" => {
+            app.settings.stars_twinkle = on;
+            Some(("stars_twinkle", bit))
+        }
         "hud_safe_area" => {
             app.settings.hud_safe_area = on;
             Some(("hud_safe_area", bit))
