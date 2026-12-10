@@ -789,6 +789,29 @@ fn a_waiting_bus_has_the_stand_of_its_own_stop_only() {
         !t.stand_taken(&[0], behind, Some(STOP_ID + 1)),
         "another line's stop"
     );
-    assert!(!t.stand_taken(&[0], behind, None), "no stop at all");
+    assert!(
+        t.stand_taken(&[0], behind, None),
+        "no stop to tell: any bus counts"
+    );
     assert!(!t.stand_taken(&[1], behind, Some(STOP_ID)), "another lane");
+}
+
+/// A bus at the end of its trip, standing where it set down until its tour's next trip, has
+/// no stop left to tell it apart: it still has the stand, and no layover bus is put out on
+/// top of it (#4709 review).
+#[test]
+fn a_bus_with_no_stop_left_has_the_stand() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    let bus = add_bus(&mut t, &f, 1, 200.0, 0.0, 600.0);
+    let k = t.cars.iter().position(|c| c.id == bus).unwrap();
+    t.cars[k].bus.as_mut().unwrap().stops.clear();
+    let c = car(&t, bus);
+    assert!(c.no_stop_ahead());
+    let behind = t.net.lanes[0].at(c.state.s - 15.0).0;
+    assert!(t.stand_taken(&[0], behind, Some(STOP_ID + 1)));
+    assert!(
+        !t.stand_taken(&[1], behind, Some(STOP_ID + 1)),
+        "another lane"
+    );
 }

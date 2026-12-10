@@ -210,6 +210,11 @@ impl AiCar {
             .is_some_and(|s| s.id == stop)
     }
 
+    /// A timetable bus with no stop left on its trip: done, or past its last stop.
+    pub fn no_stop_ahead(&self) -> bool {
+        self.bus.as_ref().is_some_and(|b| b.stops.is_empty())
+    }
+
     /// Bound to rails (a train, a tram).
     pub fn is_rail(&self) -> bool {
         self.body.kind == MotionKind::Rail
