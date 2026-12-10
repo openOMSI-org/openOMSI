@@ -1706,6 +1706,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
             if matches!(mv, Move::Next) {
                 match verb {
+                    "bus_font_fallback" => {}
                     "custom_number_edit" => {
                         if app.menus.menu_edit_number {
                             app.apply_number_edit();

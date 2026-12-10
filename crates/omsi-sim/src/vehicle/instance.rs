@@ -407,6 +407,34 @@ impl VehicleInstance {
             .collect();
     }
 
+    /// Apply a replacement to missing fonts only; keep this bus's font table indices.
+    /// A script that saved a missing index in its init may need the vehicle reloaded.
+    pub fn set_font_fallback(&mut self, fallback: Option<String>) -> bool {
+        let Some(lib) = self.host.font_lib.clone() else {
+            return false;
+        };
+        let mut lib = lib.lock();
+        if let Some(name) = fallback.as_deref() {
+            if !lib.has_exact(name) || lib.load(name).is_none() {
+                return false;
+            }
+        }
+        self.host.font_fallback = fallback;
+        let fallback = self.host.font_fallback.as_deref();
+        for (name, atlas) in &mut self.host.fonts.entries {
+            *atlas = lib.load_script_font(name, fallback);
+        }
+        for texture in &mut self.text_textures {
+            texture.refresh_font(&mut lib, fallback);
+        }
+        for part in &mut self.trailers {
+            for texture in &mut part.text_textures {
+                texture.refresh_font(&mut lib, fallback);
+            }
+        }
+        true
+    }
+
     /// Current text of a string variable (empty when it does not exist).
     pub fn str_var(&self, name: &str) -> String {
         self.ty

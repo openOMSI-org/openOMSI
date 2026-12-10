@@ -182,6 +182,42 @@ impl FontLibrary {
         self.index.as_deref().unwrap_or(&[])
     }
 
+    /// Internal names declared by installed .oft files.
+    pub fn available_names(&mut self) -> Vec<String> {
+        let mut names: Vec<_> = self.index().iter().map(|f| f.name.clone()).collect();
+        names.sort_by_key(|n| n.to_lowercase());
+        names
+    }
+
+    /// Preserve working originals. Script textures with named cell sizes need the same
+    /// size in a replacement because their scripts lay out individual cells.
+    pub fn get_for_vehicle(
+        &mut self,
+        name: &str,
+        fallback: Option<&str>,
+        script: bool,
+        decode: &dyn Fn(&Path) -> Option<(u32, u32, Vec<u8>)>,
+    ) -> Option<Arc<FontAtlas>> {
+        if name.trim().is_empty() {
+            return None;
+        }
+        self.get(name, decode).or_else(|| {
+            let fallback = fallback.filter(|f| !f.trim().is_empty())?;
+            if script && size_of(name).is_some() && size_of(name) != size_of(fallback) {
+                return None;
+            }
+            self.get(fallback, decode)
+        })
+    }
+
+    pub fn load_script_font(&mut self, name: &str, fallback: Option<&str>) -> Option<Arc<FontAtlas>> {
+        self.get_for_vehicle(name, fallback, true, &|p| {
+            crate::image_decode::decode(p)
+                .ok()
+                .map(|i| (i.width, i.height, i.rgba))
+        })
+    }
+
     /// Whether a font of exactly this name is installed.
     pub fn has_exact(&mut self, name: &str) -> bool {
         let wanted = name.trim();
@@ -379,6 +415,16 @@ impl TextTextureState {
         }
     }
 
+    /// Resolve the original font again, or the selected replacement, and invalidate the image.
+    pub fn refresh_font(&mut self, lib: &mut FontLibrary, fallback: Option<&str>) {
+        self.atlas = lib.get_for_vehicle(&self.def.font, fallback, false, &|p| {
+            crate::image_decode::decode(p)
+                .ok()
+                .map(|i| (i.width, i.height, i.rgba))
+        });
+        self.last_text = None;
+    }
+
     /// Re-render when the string variable changed. Returns true when a new image is pending.
     pub fn update(&mut self, text: &str) -> bool {
         if self.last_text.as_deref() == Some(text) {
@@ -549,6 +595,38 @@ mod tests {
             omsi_content::font::MultilineAlignment::SharedOrigin,
         );
         assert_eq!(left(&shared, 1), left(&shared, 3));
+    }
+
+    #[test]
+    fn vehicle_fallback_keeps_native_fonts_and_script_cell_sizes() {
+        let mut lib = FontLibrary::new(Path::new("fonts"));
+        lib.index = Some(vec![
+            bitmap_font("Native 16x9", "fonts"),
+            bitmap_font("Replacement 16x9", "fonts"),
+        ]);
+        let decode = |_: &Path| Some((2, 2, vec![255; 16]));
+        let resolve = |lib: &mut FontLibrary, name: &str, script: bool| {
+            lib.get_for_vehicle(name, Some("Replacement 16x9"), script, &decode)
+                .map(|a| a.font.name.clone())
+        };
+        assert_eq!(
+            resolve(&mut lib, "Native 16x9", true).as_deref(),
+            Some("Native 16x9")
+        );
+        assert_eq!(
+            resolve(&mut lib, "Missing 16x9", true).as_deref(),
+            Some("Replacement 16x9")
+        );
+        assert_eq!(resolve(&mut lib, "Missing 7x4", true), None);
+        assert_eq!(resolve(&mut lib, "", true), None);
+        assert_eq!(
+            resolve(&mut lib, "Missing 7x4", false).as_deref(),
+            Some("Replacement 16x9")
+        );
+        assert!(
+            lib.get_for_vehicle("Missing 16x9", None, true, &decode)
+                .is_none()
+        );
     }
 
     #[test]
