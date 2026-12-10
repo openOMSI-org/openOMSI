@@ -412,10 +412,8 @@ pub struct Settings {
     pub vol_scenery: f32,
     /// Volumes 0..1: traction motor (`vol_traction`, #3336), announcements (`vol_announce`,
     /// #4402), own bus and bus radio (#4039).
-    pub vol_traction: f32,
-    pub vol_announce: f32,
-    pub vol_own_bus: f32,
-    pub vol_radio: f32,
+    pub vol_traction: f32, pub vol_announce: f32,
+    pub vol_own_bus: f32, pub vol_radio: f32,
     /// openOMSI's ambience from recordings (the place, the weather, the creatures, the town's
     /// life and the map's objects - see `soundscape`), and its volume 0..1.
     pub ambient: bool,
