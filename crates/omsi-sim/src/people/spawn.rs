@@ -845,28 +845,52 @@ impl PeopleSim {
     /// `--riders n`: n passengers already in their places in the player's bus (a test
     /// start; OMSI's buses start empty), without a destination - they ride 1..20 km.
     pub fn seed_riders(&mut self, n: usize, bus: &VehicleInstance, world: &dyn World) {
+        self.seed_riders_in(BusId::Player, n, bus, world);
+    }
+
+    /// (#4118) The riders a timetable bus has aboard when it comes into sight: a few of
+    /// its places taken (none to six in ten), each rider going on for a short way - they
+    /// get off at the stops ahead, and the bus is let go of once they have. Never more
+    /// than leaves a quarter of the pool for the stops and the pavements.
+    pub(crate) fn seed_ai_riders(&mut self, id: u64, bus: &VehicleInstance, world: &dyn World) {
+        let Some(cabin) = self.cabin_for(bus) else {
+            return;
+        };
+        let room = (bounded_people_limit(self.max_people) * 3 / 4).saturating_sub(self.pool_used());
+        let n = ((self.rand_f() * 0.6 * cabin.seats.len() as f64).round() as usize).min(room);
+        self.seed_riders_in(BusId::Ai(id), n, bus, world);
+    }
+
+    /// n riders already in their places in a bus, without a destination: the player's (a
+    /// saved game's or a test's riders, 1..20 km) or a timetable bus's (0.5..5 km).
+    fn seed_riders_in(&mut self, id: BusId, n: usize, bus: &VehicleInstance, world: &dyn World) {
         let Some(cabin) = self.cabin_for(bus) else {
             return;
         };
         let trailers = part_frames(bus, &cabin);
         let rot = bus.body_rotation();
         let off = places_off(bus, &cabin);
+        let km = self.odometer.get(&id).copied().unwrap_or(0.0);
         for _ in 0..n {
-            let Some(k) = self.reserve_place(BusId::Player, &cabin.seats, &off) else {
+            let Some(k) = self.reserve_place(id, &cabin.seats, &off) else {
                 break;
             };
             let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
             let r = self.rand_f() as f32;
             let mut pax = Pax::new(walk, self.rand_f());
-            pax.bus = Some(BusId::Player);
-            pax.inside = Some(BusId::Player);
+            pax.bus = Some(id);
+            pax.inside = Some(id);
             pax.seat = Some(k);
-            pax.ride_km = r * 19.0 + 1.0;
-            pax.restored = true;
+            pax.km_start = km;
+            pax.ride_km = match id {
+                BusId::Player => r * 19.0 + 1.0,
+                BusId::Ai(_) => r * 4.5 + 0.5,
+            };
+            pax.restored = id == BusId::Player;
             pax.task = Task::InBusToPlace;
             let at = train_point(bus.position, &rot, &trailers, cabin.seats[k].pos);
             let Some(i) = self.spawn(world, at, bus.heading, State::Pax(Box::new(pax))) else {
-                self.free_seat(BusId::Player, k);
+                self.free_seat(id, k);
                 break;
             };
             let s = cabin.seats[k].clone();
@@ -883,7 +907,7 @@ impl PeopleSim {
                 }
                 p.yaw = (s.rot as f64).to_radians();
             }
-            self.people[i].place = Place::Bus(BusId::Player, s.pos);
+            self.people[i].place = Place::Bus(id, s.pos);
         }
     }
 

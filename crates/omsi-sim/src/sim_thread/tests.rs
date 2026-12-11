@@ -231,6 +231,46 @@ fn bus_and_people() -> (crate::VehicleInstance, PeopleSim) {
     (bus, people)
 }
 
+/// (#4118) A timetable bus comes into sight with riders in its places (here the six-seat
+/// bus of the people tests): never more than six in ten of them, nor than leaves a quarter
+/// of the pool; each going a short way and on its own (not a saved game's rider).
+#[test]
+fn a_timetable_bus_comes_with_riders_aboard() {
+    use crate::people::{BusId, Place};
+    let world = crate::world_data::WorldData::default();
+    let mut most = 0;
+    for seed in 1..40u64 {
+        let (bus, mut people) = bus_and_people();
+        people.rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        people.seed_ai_riders(7, &bus, &world);
+        let aboard: Vec<_> = people
+            .people
+            .iter()
+            .filter(|p| matches!(p.place, Place::Bus(BusId::Ai(7), _)))
+            .collect();
+        assert_eq!(aboard.len(), people.people.len(), "all of them in that bus");
+        assert!(aboard.len() <= 4, "{} of 6 places", aboard.len());
+        for p in &aboard {
+            let crate::people::State::Pax(x) = &p.state else {
+                panic!("a rider")
+            };
+            assert_eq!(x.inside, Some(BusId::Ai(7)));
+            assert!((0.5..=5.0).contains(&x.ride_km), "{}", x.ride_km);
+            assert!(!x.restored);
+        }
+        most = most.max(aboard.len());
+    }
+    assert!(most >= 2, "some buses come fuller ({most})");
+    // a pool of four: the street keeps one of them
+    for seed in 1..20u64 {
+        let (bus, mut people) = bus_and_people();
+        people.max_people = 4;
+        people.rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+        people.seed_ai_riders(7, &bus, &world);
+        assert!(people.people.len() <= 3, "{}", people.people.len());
+    }
+}
+
 fn people_digest(p: &PeopleSim) -> String {
     let mut out = format!("t {} rng {} n {}", p.time.to_bits(), p.rng, p.people.len());
     for q in &p.people {
