@@ -583,6 +583,8 @@
 "Fri": "P"
 "Full lock at": "Teljes kormányzás itt"
 "Cab wheel rotation": "A kabin kormányának elfordulása"
+"Cab wheel shake": "Kormányremegés a fülkében"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Mennyire remeg a fülke kormánya az út rázkódásaitól és a busz saját rezgésétől - amit egy erővisszacsatolásos kormány éreztetne, egérrel, billentyűkkel vagy motor nélküli kormánnyal való vezetéshez"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Mennyit fordul a kabin kormánya ütközéstől ütközésig. Automatikus = a busz saját modellje szerint; állítsd a saját kormányod elfordulására, hogy mindkettő egyformán forduljon. Néhány mod busz saját szkripttel mozgatja a kormányát, és megtartja a saját elfordulását."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Mennyit fordul a kabin kormánya ütközéstől ütközésig; 0 = a busz saját modellje szerint (Automatikus). Állítsd a saját kormányod elfordulására, hogy mindkettő egyformán forduljon."
 "Game controllers": "Játékvezérlők"

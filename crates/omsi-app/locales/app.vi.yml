@@ -483,6 +483,8 @@
 "No active route": "Không có tuyến đường đang hoạt động"
 "Full lock at": "Đánh lái hết tại"
 "Cab wheel rotation": "Góc xoay vô lăng trong cabin"
+"Cab wheel shake": "Rung vô lăng trong cabin"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Vô lăng trong cabin rung mạnh đến đâu theo các cú xóc của đường và rung của chính xe buýt - điều mà vô lăng force feedback sẽ cho bạn cảm nhận, khi lái bằng chuột, phím hoặc vô lăng không có mô-tơ"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Vô lăng trong cabin xoay được bao xa, từ kịch bên này sang kịch bên kia. Tự động = theo mô hình riêng của xe buýt; đặt bằng góc xoay vô lăng của bạn để cả hai xoay như nhau. Một số xe buýt mod điều khiển vô lăng bằng script riêng và giữ góc xoay của chúng."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Vô lăng trong cabin xoay được bao xa, từ kịch bên này sang kịch bên kia; 0 = theo mô hình riêng của xe buýt (Tự động). Đặt bằng góc xoay vô lăng của bạn để cả hai xoay như nhau."
 "Game controllers": "Tay cầm chơi game"

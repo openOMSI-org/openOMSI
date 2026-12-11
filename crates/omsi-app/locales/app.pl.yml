@@ -594,6 +594,8 @@
 "Fri": "Pt"
 "Full lock at": "Pełny skręt"
 "Cab wheel rotation": "Obrót kierownicy w kabinie"
+"Cab wheel shake": "Drgania kierownicy w kabinie"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Jak mocno kierownica w kabinie drga od wstrząsów drogi i drgań samego autobusu - to, co czuć na kierownicy z force feedback, przy kierowaniu myszą, klawiszami lub kierownicą bez silnika"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Jak daleko obraca się kierownica w kabinie, od oporu do oporu. Automatycznie = jak w modelu autobusu; ustaw obrót swojej kierownicy, aby obie obracały się tak samo. Niektóre modowane autobusy animują kierownicę własnym skryptem i zachowują własny obrót."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Jak daleko obraca się kierownica w kabinie, od oporu do oporu; 0 = jak w modelu autobusu (Automatycznie). Ustaw obrót swojej kierownicy, aby obie obracały się tak samo."
 "Game controllers": "Kontrolery gier"

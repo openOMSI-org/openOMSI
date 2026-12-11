@@ -483,6 +483,8 @@
 "No active route": "활성 경로 없음"
 "Full lock at": "최대 조향각"
 "Cab wheel rotation": "운전석 핸들 회전 각도"
+"Cab wheel shake": "운전석 핸들 떨림"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "도로의 충격과 버스 자체의 떨림에 운전석 핸들이 얼마나 흔들리는지 - 포스 피드백 휠에서 느껴질 것을 마우스, 키 또는 모터 없는 휠로 운전할 때 보여 줍니다"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "운전석 핸들이 끝에서 끝까지 도는 각도입니다. 자동 = 버스 자체 모델대로; 사용하는 휠의 회전 각도로 설정하면 둘이 똑같이 돕니다. 일부 모드 버스는 자체 스크립트로 핸들을 움직이며 자체 회전 각도를 유지합니다."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "운전석 핸들이 끝에서 끝까지 도는 각도입니다. 0 = 버스 자체 모델대로(자동). 사용하는 휠의 회전 각도로 설정하면 둘이 똑같이 돕니다."
 "Game controllers": "게임 컨트롤러"

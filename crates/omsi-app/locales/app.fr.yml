@@ -623,6 +623,8 @@
 "Fri": "Ven"
 "Full lock at": "Braquage complet à"
 "Cab wheel rotation": "Rotation du volant de la cabine"
+"Cab wheel shake": "Vibration du volant de la cabine"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Combien le volant de la cabine tremble avec les secousses de la route et les vibrations du bus - ce qu'un volant à retour de force ferait sentir, pour conduire à la souris, au clavier ou avec un volant sans moteur"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Jusqu'où tourne le volant de la cabine, de butée à butée. Automatique = selon le modèle du bus ; réglez-le sur la rotation de votre volant pour que les deux tournent pareil. Certains bus moddés animent leur volant par leur propre script et gardent leur propre rotation."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Jusqu'où tourne le volant de la cabine, de butée à butée ; 0 = selon le modèle du bus (Automatique). Réglez-le sur la rotation de votre volant pour que les deux tournent pareil."
 "Game controllers": "Contrôleurs de jeu"

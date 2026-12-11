@@ -483,6 +483,8 @@
 "No active route": "ไม่มีเส้นทางที่ใช้งานอยู่"
 "Full lock at": "หมุนสุดที่"
 "Cab wheel rotation": "องศาการหมุนพวงมาลัยในห้องคนขับ"
+"Cab wheel shake": "การสั่นของพวงมาลัยในห้องคนขับ"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "พวงมาลัยในห้องคนขับสั่นมากแค่ไหนจากแรงกระแทกของถนนและการสั่นของรถบัสเอง - สิ่งที่พวงมาลัย force feedback จะให้รู้สึก สำหรับการบังคับด้วยเมาส์ ปุ่ม หรือพวงมาลัยที่ไม่มีมอเตอร์"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "พวงมาลัยในห้องคนขับหมุนได้มากเท่าใดจากสุดด้านหนึ่งถึงสุดอีกด้าน อัตโนมัติ = ตามโมเดลของรถบัสเอง ตั้งให้ตรงกับองศาการหมุนของพวงมาลัยของคุณเพื่อให้ทั้งสองหมุนเท่ากัน รถบัสม็อดบางคันขยับพวงมาลัยด้วยสคริปต์ของตัวเองและคงองศาการหมุนของตัวเองไว้"
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "พวงมาลัยในห้องคนขับหมุนได้มากเท่าใดจากสุดด้านหนึ่งถึงสุดอีกด้าน 0 = ตามโมเดลของรถบัสเอง (อัตโนมัติ) ตั้งให้ตรงกับองศาการหมุนของพวงมาลัยของคุณเพื่อให้ทั้งสองหมุนเท่ากัน"
 "Game controllers": "คอนโทรลเลอร์เกม"

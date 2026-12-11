@@ -623,6 +623,8 @@
 "Fri": "Fr"
 "Full lock at": "Voller Einschlag bei"
 "Cab wheel rotation": "Lenkraddrehung im Cockpit"
+"Cab wheel shake": "Lenkradzittern im Cockpit"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Wie stark das Lenkrad im Cockpit mit den Stößen der Straße und dem Zittern des Busses wackelt - was ein Force-Feedback-Lenkrad spüren ließe, für das Lenken mit Maus, Tasten oder einem Lenkrad ohne Motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Wie weit sich das Lenkrad im Cockpit von Anschlag zu Anschlag dreht. Automatisch = wie das eigene Modell des Busses; stelle die Drehung deines Lenkrads ein, damit sich beide gleich drehen. Manche Mod-Busse bewegen ihr Lenkrad mit einem eigenen Skript und behalten ihre eigene Drehung."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Wie weit sich das Lenkrad im Cockpit von Anschlag zu Anschlag dreht; 0 = wie das eigene Modell des Busses (Automatisch). Stelle die Drehung deines Lenkrads ein, damit sich beide gleich drehen."
 "Game controllers": "Gamecontroller"

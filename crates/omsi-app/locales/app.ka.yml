@@ -623,6 +623,8 @@
 "Fri": "პარ"
 "Full lock at": "სრული შემობრუნება"
 "Cab wheel rotation": "კაბინის საჭის შემობრუნება"
+"Cab wheel shake": "კაბინის საჭის ვიბრაცია"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "რამდენად ირხევა კაბინის საჭე გზის ბიძგებითა და ავტობუსის საკუთარი ვიბრაციით - რასაც ძალისმიერი უკუკავშირის საჭე შეგაგრძნობინებდათ, თაგვით, ღილაკებით ან ძრავის გარეშე საჭით მართვისთვის"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "რამდენად ბრუნავს კაბინის საჭე ერთი უკიდურესი მდებარეობიდან მეორემდე. ავტომატური = როგორც ავტობუსის საკუთარ მოდელშია; დააყენეთ თქვენი საჭის შემობრუნებაზე, რომ ორივე ერთნაირად ბრუნავდეს. ზოგიერთი მოდის ავტობუსი საჭეს საკუთარი სკრიპტით ამოძრავებს და საკუთარ შემობრუნებას ინარჩუნებს."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "რამდენად ბრუნავს კაბინის საჭე ერთი უკიდურესი მდებარეობიდან მეორემდე; 0 = როგორც ავტობუსის საკუთარ მოდელშია (ავტომატური). დააყენეთ თქვენი საჭის შემობრუნებაზე, რომ ორივე ერთნაირად ბრუნავდეს."
 "Game controllers": "სათამაშო კონტროლერები"

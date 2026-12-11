@@ -616,6 +616,8 @@
 "Fri": "fre"
 "Full lock at": "Fullt rattutslag vid"
 "Cab wheel rotation": "Rattens rotation i förarhytten"
+"Cab wheel shake": "Rattskakning i hytten"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Hur mycket ratten i hytten skakar av vägens stötar och bussens egna vibrationer - det en force feedback-ratt skulle låta dig känna, för att styra med mus, tangenter eller en ratt utan motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Hur långt ratten i förarhytten vrids, från ändläge till ändläge. Automatiskt = som bussens egen modell; ställ in den på din ratts rotation så att båda vrids lika. Vissa moddade bussar animerar ratten med ett eget skript och behåller sin egen rotation."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Hur långt ratten i förarhytten vrids, från ändläge till ändläge; 0 = som bussens egen modell (Automatiskt). Ställ in den på din ratts rotation så att båda vrids lika."
 "Game controllers": "Spelkontroller"

@@ -143,6 +143,10 @@ pub struct VehicleInstance {
     /// (degrees; 0 = the model's own, see `set_cab_wheel_rotation`).
     cab_wheel_rotation: u32,
     cab_wheel: crate::anim::CabWheel,
+    /// The cab's steering wheel turned this far on top of the steering (degrees), shown
+    /// only: the road's and the scripts' shaking for a player without a force feedback
+    /// wheel (#3555, set by the game every frame).
+    pub cab_wheel_shake: f32,
     /// Current mesh-space transforms, parallel to `ty.meshes`.
     pub mesh_transforms: Vec<Mat4>,
     pub mesh_props: Vec<MeshProps>,

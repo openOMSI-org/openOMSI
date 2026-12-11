@@ -623,6 +623,8 @@
 "Fri": "週五"
 "Full lock at": "最大轉角位置"
 "Cab wheel rotation": "駕駛艙方向盤旋轉角度"
+"Cab wheel shake": "駕駛室方向盤震動"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "駕駛室方向盤隨路面衝擊與巴士本身震動而晃動的程度 - 力回饋方向盤會讓你感受到的，供使用滑鼠、按鍵或無馬達方向盤駕駛時使用"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "駕駛艙方向盤從一端轉到另一端的角度。自動 = 依車輛本身的模型；設為你方向盤的旋轉角度，兩者就會同樣轉動。部分模組巴士以自己的腳本驅動方向盤，會保留其本身的旋轉角度。"
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "駕駛艙方向盤從一端轉到另一端的角度；0 = 依車輛本身的模型（自動）。設為你方向盤的旋轉角度，兩者就會同樣轉動。"
 "Game controllers": "遊戲控制器"

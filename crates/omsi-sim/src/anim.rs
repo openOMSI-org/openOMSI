@@ -174,6 +174,20 @@ impl MeshAnimator {
         vars: &[f32],
         wheel: Option<CabWheelFrame>,
     ) -> Mat4 {
+        self.update_shaken(dt, vars, wheel, 0.0)
+    }
+
+    /// `update_with_physical_wheel` with the cab's steering wheel turned `shake` degrees
+    /// further (#3555, `VehicleInstance::cab_wheel_shake`; the way the model turns it for a
+    /// steer to the right): shown only, the smoothed value and the scripts' variable are
+    /// left as they are.
+    pub(crate) fn update_shaken(
+        &mut self,
+        dt: f32,
+        vars: &[f32],
+        wheel: Option<CabWheelFrame>,
+        shake: f32,
+    ) -> Mat4 {
         let mut m = Mat4::IDENTITY;
         for (a, origin, st) in &mut self.anims {
             let target = st.var.map(|v| vars[v as usize]).unwrap_or(0.0) * a.factor + a.offset;
@@ -209,7 +223,12 @@ impl MeshAnimator {
             let angle = st
                 .wheel
                 .as_mut()
-                .map_or(st.value, |state| state.angle(a, st.value, wheel));
+                .map_or(st.value, |state| state.angle(a, st.value, wheel))
+                + if st.wheel.is_some() {
+                    shake * a.factor.signum()
+                } else {
+                    0.0
+                };
             m = animation_transform(a.kind, *origin, angle) * m;
         }
         m

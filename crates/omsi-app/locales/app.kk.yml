@@ -583,6 +583,8 @@
 "Fri": "Жм"
 "Full lock at": "Толық бұрылу"
 "Cab wheel rotation": "Кабинадағы рульдің бұрылуы"
+"Cab wheel shake": "Кабинадағы рульдің дірілі"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Кабинадағы руль жолдың соққыларынан және автобустың өз дірілінен қаншалықты дірілдейді - кері байланысты рульде сезілетін нәрсе, тышқанмен, пернелермен немесе моторсыз рульмен басқару үшін"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Кабинадағы руль бір шектен екінші шекке дейін қаншалықты бұрылады. Автоматты — автобустың өз моделіндегідей; екеуі бірдей бұрылуы үшін өз рулыңыздың бұрылу бұрышын орнатыңыз. Кейбір мод автобустар рульді өз скриптімен қозғайды және өз бұрылуын сақтайды."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Кабинадағы руль бір шектен екінші шекке дейін қаншалықты бұрылады; 0 — автобустың өз моделіндегідей (Автоматты). Екеуі бірдей бұрылуы үшін өз рулыңыздың бұрылу бұрышын орнатыңыз."
 "Game controllers": "Ойын контроллерлері"

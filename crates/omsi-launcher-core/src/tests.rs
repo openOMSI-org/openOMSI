@@ -68,6 +68,7 @@ fn the_games_options_survive_a_save() {
         ("mouse_pedal_strength", json!(1.75)),
         ("head_idle", json!(0.35)),
         ("head_idle_pace", json!(1.5)),
+        ("cab_wheel_shake", json!(1.2)),
         ("seat_y", json!(-0.1)),
         ("seat_pitch_deg", json!(8.0)),
     ] {
@@ -120,6 +121,7 @@ fn the_games_options_survive_a_save() {
         "mouse_pedal_strength",
         "head_idle",
         "head_idle_pace",
+        "cab_wheel_shake",
         "seat_y",
         "seat_pitch_deg",
     ] {

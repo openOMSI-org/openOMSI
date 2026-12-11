@@ -483,6 +483,8 @@
 "No active route": "Walang aktibong ruta"
 "Full lock at": "Todong liko sa"
 "Cab wheel rotation": "Pag-ikot ng manibela sa kabina"
+"Cab wheel shake": "Pagyanig ng manibela sa kabina"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Gaano kalakas yumanig ang manibela sa kabina sa mga uga ng daan at sariling pagyanig ng bus - ang mararamdaman sa force feedback na manibela, para sa pagmamaneho gamit ang mouse, mga key o manibelang walang motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Gaano kalayo umiikot ang manibela sa kabina, mula dulo hanggang dulo. Awtomatiko = gaya ng sariling modelo ng bus; itakda ito sa pag-ikot ng iyong manibela para pareho silang umikot. May mga mod na bus na pinapagalaw ang manibela gamit ang sarili nilang script at pinananatili ang sarili nilang pag-ikot."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Gaano kalayo umiikot ang manibela sa kabina, mula dulo hanggang dulo; 0 = gaya ng sariling modelo ng bus (Awtomatiko). Itakda ito sa pag-ikot ng iyong manibela para pareho silang umikot."
 "Game controllers": "Mga game controller"

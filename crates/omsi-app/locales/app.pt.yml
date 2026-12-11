@@ -624,6 +624,8 @@
 "Fri": "Sex"
 "Full lock at": "Esterço total em"
 "Cab wheel rotation": "Rotação do volante da cabine"
+"Cab wheel shake": "Vibração do volante da cabine"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Quanto o volante da cabine vibra com os solavancos da via e as vibrações do próprio ônibus - o que você sentiria num volante com force feedback, para dirigir com o mouse, as teclas ou um volante sem motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Quanto o volante da cabine gira, de batente a batente. Automática = como o próprio modelo do ônibus; ajuste para a rotação do seu volante para que ambos girem igual. Alguns ônibus de mods animam o volante com um script próprio e mantêm a sua rotação."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Quanto o volante da cabine gira, de batente a batente; 0 = como o próprio modelo do ônibus (Automática). Ajuste para a rotação do seu volante para que ambos girem igual."
 "Game controllers": "Controles de jogo"
