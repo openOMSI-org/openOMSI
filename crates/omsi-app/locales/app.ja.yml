@@ -3593,3 +3593,4 @@
 "Drag to turn the mobile camera": "ドラッグでモバイルカメラを回転"
 "Mobile camera arrows": "モバイルカメラの矢印ボタン"
 "Return camera when releasing an arrow": "矢印を離すとカメラを元に戻す"
+"IBIS: line {line}, route {route}": "IBIS: 系統 {line}、ルート {route}"

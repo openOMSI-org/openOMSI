@@ -3931,3 +3931,4 @@
 "Drag to turn the mobile camera": "拖动以转动移动端摄像机"
 "Mobile camera arrows": "移动端摄像机方向键"
 "Return camera when releasing an arrow": "松开方向键时恢复视角"
+"IBIS: line {line}, route {route}": "IBIS：线路 {line}，路径 {route}"

@@ -922,7 +922,7 @@ impl App {
     fn vehicle_action(&mut self, name: &str, down: bool) {
         if let Some(p) = self.player.as_mut() {
             if let Some(a) = omsi_sim::engine_action(name) {
-                p.axes.set(a, down);
+                p.engine_key(a, down);
             } else {
                 p.action(name, down);
             }

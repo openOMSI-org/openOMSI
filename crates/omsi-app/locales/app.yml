@@ -9460,3 +9460,5 @@ _version: 2
   en: "Mobile camera arrows"
 "Return camera when releasing an arrow":
   en: "Return camera when releasing an arrow"
+"IBIS: line {line}, route {route}":
+  en: "IBIS: line {line}, route {route}"
