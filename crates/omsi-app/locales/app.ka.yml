@@ -4688,3 +4688,8 @@
 "How loud the stop announcements of the bus you drive are": "რამდენად ხმამაღალია შენ მიერ მართული ავტობუსის გაჩერებების განცხადებები"
 "Automatic plate": "ავტომატური ნომერი"
 "Type a number plate": "ნომრის შეყვანა"
+"Own bus": "საკუთარი ავტობუსი"
+"How loud the bus you drive is: its engine, its drivetrain and its interior": "რამდენად ხმამაღალია შენ მიერ მართული ავტობუსი: ძრავა, ტრანსმისია და სალონი"
+"How loud the bus radio is, whatever the own bus slider says": "რამდენად ხმამაღალია ავტობუსის რადიო, საკუთარი ავტობუსის სლაიდერისგან დამოუკიდებლად"
+"Passengers set off once the bus stands still": "მგზავრები იძვრებიან, როგორც კი ავტობუსი გაჩერდება"
+"With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open": "«მგზავრები ელოდებიან ღია კარებს»-თან ერთად: ისინი მიდიან ავტობუსთან, როგორც კი ის გაჩერდება, სანამ კარებს აღებთ, და არ ელოდებიან კარის გაღებას"

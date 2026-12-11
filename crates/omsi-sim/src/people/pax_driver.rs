@@ -17,6 +17,8 @@ impl PeopleSim {
         bus_ix: &HashMap<BusId, usize>,
         world: &dyn World,
     ) {
+        // (and what they make of the doors kept shut, #3462)
+        self.door_complaints(dt, buses, bus_ix);
         let Some(v) = bus else { return };
         if dt <= 0.0 || self.avatar_only {
             return;

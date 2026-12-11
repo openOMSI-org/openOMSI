@@ -4688,3 +4688,8 @@
 "How loud the stop announcements of the bus you drive are": "Volumen de los anuncios de parada del autobús que conduces"
 "Automatic plate": "Matrícula automática"
 "Type a number plate": "Escribir una matrícula"
+"Own bus": "Autobús propio"
+"How loud the bus you drive is: its engine, its drivetrain and its interior": "Volumen del autobús que conduces: motor, transmisión e interior"
+"How loud the bus radio is, whatever the own bus slider says": "Volumen de la radio del autobús, sin importar el control de autobús propio"
+"Passengers set off once the bus stands still": "Los pasajeros se acercan cuando el autobús está parado"
+"With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open": "Con «Los pasajeros esperan a las puertas abiertas»: se acercan en cuanto el autobús se ha detenido, mientras abres las puertas, en lugar de esperar a que una puerta esté abierta"

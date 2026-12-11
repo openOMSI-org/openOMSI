@@ -4719,3 +4719,8 @@
 "How loud the stop announcements of the bus you drive are": "Громкость объявлений остановок в автобусе, которым ты управляешь"
 "Automatic plate": "Номер автоматически"
 "Type a number plate": "Ввести номер"
+"Own bus": "Свой автобус"
+"How loud the bus you drive is: its engine, its drivetrain and its interior": "Громкость автобуса, которым ты управляешь: двигатель, трансмиссия и салон"
+"How loud the bus radio is, whatever the own bus slider says": "Громкость радио в автобусе, независимо от ползунка «Свой автобус»"
+"Passengers set off once the bus stands still": "Пассажиры идут, когда автобус остановился"
+"With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open": "С «Пассажиры ждут открытых дверей»: они идут к автобусу, как только он остановился, пока вы открываете двери, а не ждут, пока дверь откроется"

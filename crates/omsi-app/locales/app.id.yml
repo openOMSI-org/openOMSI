@@ -3237,3 +3237,8 @@
 "How loud the stop announcements of the bus you drive are": "Seberapa keras pengumuman halte di bus yang kamu kemudikan"
 "Automatic plate": "Pelat otomatis"
 "Type a number plate": "Ketik pelat nomor"
+"Own bus": "Bus sendiri"
+"How loud the bus you drive is: its engine, its drivetrain and its interior": "Seberapa keras bus yang kamu kemudikan: mesin, penggerak, dan interiornya"
+"How loud the bus radio is, whatever the own bus slider says": "Seberapa keras radio bus, apa pun pengaturan slider bus sendiri"
+"Passengers set off once the bus stands still": "Penumpang berjalan begitu bus berhenti"
+"With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open": "Dengan «Penumpang menunggu pintu terbuka»: mereka mendekat begitu bus berhenti, sementara Anda membuka pintu, alih-alih menunggu sampai pintu terbuka"

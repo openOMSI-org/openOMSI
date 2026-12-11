@@ -3288,3 +3288,8 @@
 "How loud the stop announcements of the bus you drive are": "운전 중인 버스의 정류장 안내 방송 음량"
 "Automatic plate": "번호판 자동"
 "Type a number plate": "번호판 입력"
+"Own bus": "내 버스"
+"How loud the bus you drive is: its engine, its drivetrain and its interior": "운전 중인 버스의 음량: 엔진, 구동계, 실내"
+"How loud the bus radio is, whatever the own bus slider says": "버스 라디오의 음량 (내 버스 슬라이더와 별개)"
+"Passengers set off once the bus stands still": "버스가 멈추면 승객이 출발"
+"With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open": "「승객이 문이 열리기를 기다림」과 함께: 버스가 멈추는 즉시, 문을 여는 동안 승객이 다가옵니다. 문이 열릴 때까지 기다리지 않습니다"

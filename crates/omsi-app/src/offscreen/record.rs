@@ -243,6 +243,7 @@ impl Offscreen<'_> {
         if let Some(p) = self.player.as_mut() {
             if let Some(ss) = p.sounds.as_mut() {
                 ss.set_announce_gain(self.settings.vol_announce);
+                ss.set_master(self.settings.vol_own_bus);
             }
             p.sound_step(Some(a), inside, inside, self.settings.vol_traction);
         }
