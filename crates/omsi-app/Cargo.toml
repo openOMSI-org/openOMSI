@@ -102,6 +102,10 @@ rfd.workspace = true
 # from 0.2.36 on, #2484); version 2 needs nothing past the x86-64 every Windows PC has.
 mimalloc = { version = "0.1.52", default-features = false, features = ["v2"] }
 
+# Native software loading UI before the game renderer owns the surface.
+[target.'cfg(any(windows, target_os = "linux", target_os = "android"))'.dependencies]
+softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
+
 # Steam's rich presence: only where `assets/steam_redist` has the library (the build script
 # sets `cfg(steam)` for the same targets and puts the library beside the binary)
 [target.'cfg(any(all(windows, target_arch = "x86_64"), all(target_os = "linux", target_arch = "x86_64"), target_os = "macos"))'.dependencies]

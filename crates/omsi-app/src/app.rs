@@ -9,26 +9,25 @@ pub(crate) use parts::*;
 
 const SLOW_UPLOAD_MB_S: f64 = 300.0;
 
-/// The loading screen's colour (the sky of its blank camera, see `drive_start`): what the
-/// game's window shows before its renderer is there - the loading screen's own #121212 (in
-/// linear light), so the window does not show a blue-grey before it.
-const LOADING_BACKGROUND: wgpu::Color = wgpu::Color {
-    r: 0.0060,
-    g: 0.0060,
-    b: 0.0060,
-    a: 1.0,
-};
+use crate::loading_screen::{Phase, Progress};
+
+type OpenedMap = Result<(World, Camera, DVec3)>;
+pub(crate) type MapOpening = std::thread::JoinHandle<OpenedMap>;
+
+pub(crate) struct WindowBootstrap {
+    instance: Option<std::thread::JoinHandle<wgpu::Instance>>,
+    show: bool,
+    resolution: Option<(u32, u32)>,
+}
 
 /// The game window's start while its renderer is being built (see `App::create_window`).
 #[rustfmt::skip]
 pub(crate) struct WindowStart {
     start: crate::startup::RendererStart,
     /// The map of a session given on the command line, opened on a worker meanwhile.
-    world: Option<std::thread::JoinHandle<Result<(World, Camera, DVec3)>>>,
+    world: Option<MapOpening>,
     /// The window was made hidden: it is shown with its first picture.
     show: bool,
-    /// When the last plain picture was drawn, and how many were.
-    shown: Option<Instant>,
     tries: u32,
     /// A surface was made on the device at the start (see `window_ready`).
     had_surface: bool,
@@ -126,6 +125,9 @@ impl App {
     pub(crate) fn resumed_impl(&mut self, event_loop: &ActiveEventLoop) {
         crate::frame_stages::log_order();
         if let Some(window) = self.window.clone() {
+            if self.gfx.bootstrap.is_some() {
+                self.gfx.loading.start_native(window.clone());
+            }
             // back from the background (a phone): the window's surface is made again (on the
             // device whose renderer is still being built, while it is)
             if self.gfx.surface.is_none() {
@@ -133,7 +135,7 @@ impl App {
                 if let Some(r) = self.renderer.as_ref() {
                     let vsync = self.settings.vsync && !self.vr_active();
                     self.gfx.surface = SurfaceState::new_with(
-                        &self.gfx.instance,
+                        self.gfx.instance.as_ref().expect("graphics instance"),
                         window.clone(),
                         r,
                         size.width.max(1),
@@ -145,7 +147,7 @@ impl App {
                     self.last = Instant::now();
                 } else if let Some(ws) = self.gfx.starting.as_ref().filter(|ws| ws.start.early()) {
                     self.gfx.surface = SurfaceState::early(
-                        &self.gfx.instance,
+                        self.gfx.instance.as_ref().expect("graphics instance"),
                         window.clone(),
                         &ws.start.device,
                         ws.start.format,
@@ -294,6 +296,45 @@ impl App {
                 }
             },
         };
+        self.gfx.loading.update(
+            Phase::Bootstrap,
+            omsi_ui::tr("Initializing engine"),
+            omsi_ui::tr("Detecting graphics adapters"),
+            Progress::Indeterminate,
+        );
+        let software = !omsi_cfg::flags::OMSI_HIDDEN_WINDOW.is_set()
+            && self.gfx.loading.start_native(window.clone());
+        if software && show_later {
+            window.set_visible(true);
+        }
+        if software && self.gfx.loading.present_native(&window) {
+            first_picture(self.started, true);
+        }
+        let instance = std::thread::Builder::new()
+            .name("graphics adapter discovery".into())
+            .spawn(crate::startup::graphics_instance)
+            .ok();
+        self.gfx.bootstrap = Some(WindowBootstrap {
+            instance,
+            show: show_later && !software,
+            resolution,
+        });
+        self.window = Some(window);
+    }
+
+    fn begin_window_renderer(&mut self, event_loop: &ActiveEventLoop, bootstrap: WindowBootstrap) {
+        let Some(window) = self.window.clone() else { return };
+        let instance = bootstrap.instance.and_then(|job| job.join().ok())
+            .unwrap_or_else(crate::startup::graphics_instance);
+        self.gfx.instance = Some(instance);
+        // The software drawable must be dropped before the graphics API owns the surface.
+        self.gfx.loading.release_native();
+        self.gfx.loading.update(
+            Phase::Shaders,
+            omsi_ui::tr("Compiling shaders"),
+            omsi_ui::tr("Building graphics pipelines"),
+            Progress::Indeterminate,
+        );
         if let Some(preset) = crate::first_graphics::choose(self) {
             self.service_msg = Some((
                 omsi_ui::i18n::tr_fill(
@@ -304,13 +345,13 @@ impl App {
             ));
         }
         let start = match crate::startup::RendererStart::begin(
-            &mut self.gfx.instance,
+            self.gfx.instance.as_mut().expect("graphics instance"),
             &window,
             omsi_render::RenderOptions {
                 max_scene: self.settings.fullscreen_scene_cap(
                     self.gfx.spanned,
                     self.args.size == crate::cli::DEFAULT_SIZE,
-                    resolution,
+                    bootstrap.resolution,
                 ),
                 ..self.args.session_settings.render_options(&self.settings)
             },
@@ -332,7 +373,7 @@ impl App {
             .then(|| {
                 let size = crate::platform::surface_size(&window);
                 SurfaceState::early(
-                    &self.gfx.instance,
+                    self.gfx.instance.as_ref().expect("graphics instance"),
                     window.clone(),
                     &start.device,
                     start.format,
@@ -344,6 +385,7 @@ impl App {
                 .ok()
             })
             .flatten();
+        self.gfx.loading.set_backend(start.backend);
         let had_surface = early.is_some();
         self.gfx.surface = early;
         // the map of a session given on the command line is opened meanwhile (it needs no
@@ -364,52 +406,56 @@ impl App {
         self.gfx.starting = Some(WindowStart {
             start,
             world,
-            show: show_later,
-            shown: None,
+            show: bootstrap.show,
             tries: 0,
             had_surface,
         });
-        self.drive_window_start(event_loop);
     }
 
     /// The window still hidden at its start, waiting for its first picture (see `create_window`).
     pub(crate) fn starts_hidden(&self) -> bool {
-        self.gfx.starting.as_ref().is_some_and(|ws| ws.show)
+        self.gfx.bootstrap.as_ref().is_some_and(|boot| boot.show)
+            || self.gfx.starting.as_ref().is_some_and(|ws| ws.show)
     }
 
-    /// The window's start while its renderer is being built (see `create_window`): a plain
-    /// picture in the loading screen's colour now and then, the window shown with the first
-    /// one, and once the renderer - and the map opened meanwhile - is there, the rest of the
-    /// window's start. True while it goes on: nothing else of the frame is done.
+    /// Present the loading screen while device discovery, shaders or map opening are pending.
+    /// Returns true while the startup operation owns the frame.
     pub(crate) fn drive_window_start(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        if let Some(bootstrap) = self.gfx.bootstrap.as_ref() {
+            if bootstrap.instance.as_ref().is_some_and(|job| !job.is_finished()) {
+                if let Some(window) = &self.window {
+                    self.gfx.loading.present_native(window);
+                }
+                return true;
+            }
+            let bootstrap = self.gfx.bootstrap.take().expect("window bootstrap");
+            self.begin_window_renderer(event_loop, bootstrap);
+            return true;
+        }
         let Some(ws) = self.gfx.starting.as_mut() else {
             return false;
         };
         let ready = ws.start.is_done() && ws.world.as_ref().is_none_or(|h| h.is_finished());
         if !ready {
-            // (once, and then twice a second: the window keeps its picture, and the main
-            // thread keeps taking the window's messages - Windows calls a window that takes
-            // none for five seconds "not responding")
-            if ws.shown.is_none_or(|t| t.elapsed().as_secs_f32() > 0.5) {
-                ws.shown = Some(Instant::now());
-                if let (Some(s), Some(win)) = (self.gfx.surface.as_mut(), self.window.as_ref()) {
-                    let shown = crate::startup::present_clear(
-                        s,
-                        &ws.start.device,
-                        &ws.start.queue,
-                        win,
-                        LOADING_BACKGROUND,
-                    );
-                    first_picture(self.started, shown);
-                    // (shown all the same when a hidden window gives no picture to draw
-                    // into: better a blank window than none)
-                    ws.tries += 1;
-                    if (shown || ws.tries >= 3) && std::mem::take(&mut ws.show) {
-                        win.set_visible(true);
-                    }
+            if ws.start.is_done() {
+                self.gfx.loading.update(
+                    Phase::Map,
+                    omsi_ui::tr("Opening map"),
+                    &self.args.map,
+                    Progress::Indeterminate,
+                );
+            }
+            if let (Some(surface), Some(window)) = (self.gfx.surface.as_mut(), self.window.as_ref()) {
+                let shown = self.gfx.loading.present(
+                    surface, &ws.start.device, &ws.start.queue, ws.start.format, window,
+                );
+                if shown {
+                    first_picture(self.started, true);
                 }
-            } else {
-                std::thread::sleep(std::time::Duration::from_millis(4));
+                ws.tries += 1;
+                if (shown || ws.tries >= 3) && std::mem::take(&mut ws.show) {
+                    window.set_visible(true);
+                }
             }
             if let Some(limit) = self.args.exit_after {
                 if self.started.elapsed().as_secs_f32() > limit {
@@ -421,7 +467,8 @@ impl App {
         }
         let ws = self.gfx.starting.take().expect("window start");
         let device = ws.start.device.clone();
-        let renderer = match ws.start.wait(&mut self.gfx.instance) {
+        self.gfx.loading.reset_presenter();
+        let renderer = match ws.start.wait(self.gfx.instance.as_mut().expect("graphics instance")) {
             Ok(r) => r,
             Err(e) => {
                 fatal_message(
@@ -499,7 +546,7 @@ impl App {
         if !adopted && (self.gfx.surface.is_some() || !had_surface) {
             self.gfx.surface = None;
             match SurfaceState::new_with(
-                &self.gfx.instance,
+                self.gfx.instance.as_ref().expect("graphics instance"),
                 window.clone(),
                 &renderer,
                 size.width,
@@ -541,12 +588,8 @@ impl App {
             // (a window that had no picture yet - ANGLE's, or one whose device was lost - is
             // given one before it is shown)
             if show {
-                let shown = crate::startup::present_clear(
-                    surface,
-                    &renderer.device,
-                    &renderer.queue,
-                    &window,
-                    LOADING_BACKGROUND,
+                let shown = self.gfx.loading.present(
+                    surface, &renderer.device, &renderer.queue, renderer.format(), &window,
                 );
                 first_picture(self.started, shown);
             }
@@ -564,12 +607,46 @@ impl App {
             let mut fonts = omsi_sim::texttex::FontLibrary::new(&self.args.root);
             self.menus.hud = Some(hud::Hud::new(&mut fonts));
             self.menus.menu = Some(menu::Menu::new(&self.args.root, &self.args.map));
+            self.gfx.loading.finish();
         }
     }
 
     /// Load the map, vehicle and traffic according to `args`.
     pub(crate) fn load_world_now(&mut self, event_loop: &ActiveEventLoop) {
+        if self.gfx.map_opening.is_some() {
+            return;
+        }
+        self.gfx.loading.update(
+            Phase::Map,
+            omsi_ui::tr("Opening map"),
+            &self.args.map,
+            Progress::Indeterminate,
+        );
+        if self.net.lan.is_none() && !self.args.all && self.args.radius.is_none() {
+            let args = self.args.clone();
+            self.gfx.map_opening = std::thread::Builder::new()
+                .name("map opening".into())
+                .spawn(move || open_world(&args))
+                .ok();
+            if self.gfx.map_opening.is_some() {
+                self.present_loading();
+                return;
+            }
+        }
+        self.present_loading();
         self.load_world_with(event_loop, None);
+    }
+
+    pub(crate) fn drive_map_opening(&mut self, event_loop: &ActiveEventLoop) -> bool {
+        let Some(job) = &self.gfx.map_opening else { return false };
+        if !job.is_finished() {
+            self.present_loading();
+            return true;
+        }
+        let result = self.gfx.map_opening.take().expect("map opening").join()
+            .unwrap_or_else(|_| Err(anyhow::anyhow!("map opening worker stopped")));
+        self.load_world_with(event_loop, Some(result));
+        true
     }
 
     /// `load_world_now`, with the map opened already (on a worker while the window started).
@@ -683,6 +760,7 @@ impl App {
         }
         self.renderer = Some(renderer);
         self.scene = Some(scene);
+        self.gfx.loading.finish();
         self.last = Instant::now();
     }
 
@@ -1026,12 +1104,14 @@ impl App {
     /// show how far it got, start the world once it is there. False while the loading screen is up.
     pub(crate) fn drive_start(&mut self, event_loop: &ActiveEventLoop) -> bool {
         let Some(cam) = self.cam.starting.take() else {
-            let Some((caption, progress)) = omsi_lan::game::start_held() else {
+            let Some((caption, _)) = omsi_lan::game::start_held() else {
+                self.gfx.loading.finish();
                 return true;
             };
-            if let (Some(renderer), Some(scene)) = (self.renderer.take(), self.scene.take()) {
-                self.loading_frame(renderer, scene, &caption, progress)
-            }
+            self.gfx.loading.update(
+                Phase::Room, omsi_ui::tr("Loading room"), &caption, Progress::Indeterminate,
+            );
+            self.present_loading();
             // (--exit-after holds while the start waits - our bus on its way - as while loading)
             if let Some(limit) = self
                 .args
@@ -1062,22 +1142,27 @@ impl App {
             None => None,
         };
         let Some((done, total)) = progress else {
-            // (the loading screen, if it showed, runs its bar to the end and fades over the
-            // first pictures: `frame_ui`)
-            self.menus.loading.finish();
-            // (how long it took, for the next load of this map's bar)
-            if self.menus.loading.elapsed() > 0.0 {
-                crate::ui::LoadTimes::record(&self.args.map, self.menus.loading.elapsed());
-            }
+            self.gfx.loading.update(
+                Phase::Session,
+                omsi_ui::tr("Preparing the session"),
+                omsi_ui::tr("Loading vehicles, traffic and audio"),
+                Progress::Indeterminate,
+            );
             let w = self.world.clone().expect("world");
             log::info!(
                 "map ready after {:.2} s: {} tiles loaded",
                 self.started.elapsed().as_secs_f64(),
                 w.loaded_tiles().len()
             );
+            self.renderer = Some(renderer);
+            self.scene = Some(scene);
+            self.present_loading();
+            let renderer = self.renderer.take().expect("renderer");
+            let mut scene = self.scene.take().expect("scene");
             self.start_world(w, cam, &renderer, &mut scene);
             self.renderer = Some(renderer);
             self.scene = Some(scene);
+            self.gfx.loading.finish();
             // Started again after the graphics card was lost (`restart_after_device_loss`):
             // said on the screen. The restart with lighter graphics, and on Windows another
             // graphics interface, was silent, and players took the blurred picture and the
@@ -1109,22 +1194,18 @@ impl App {
                 }
             })
             .unwrap_or_default();
-        // (the bar eases towards the count: it came in unevenly and jumped to its end)
-        let dt = self.menus.loading.tick();
-        if self.menus.loading.expected <= 0.0 {
-            self.menus.loading.expected = crate::ui::LoadTimes::expected(&self.args.map)
-                .unwrap_or(crate::ui::LOADING_FIRST_GUESS);
-            log::info!(
-                "loading: {:.1} s expected for {}",
-                self.menus.loading.expected,
-                self.args.map
-            );
-        }
-        self.menus
-            .loading
-            .step(done as f32 / total.max(1) as f32, dt);
-        self.menus.loading.title = name.trim().to_string();
-        self.loading_frame(renderer, scene, name.trim(), self.menus.loading.shown());
+        let status = if name.trim().is_empty() {
+            omsi_ui::tr("Loading map").into_owned()
+        } else {
+            name.trim().to_owned()
+        };
+        let detail = format!("{} · {done} / {total}", omsi_ui::tr("Loading map tiles"));
+        self.gfx.loading.update(
+            Phase::Map, status, detail, Progress::count(done as usize, total as usize),
+        );
+        self.renderer = Some(renderer);
+        self.scene = Some(scene);
+        self.present_loading();
         self.cam.starting = Some(cam);
         if let Some(limit) = self.args.exit_after {
             if self.started.elapsed().as_secs_f32() > limit {
@@ -1135,129 +1216,20 @@ impl App {
         false
     }
 
-    /// One loading screen picture (the map, or our bus going to the server): `title`, bar at `shown`.
-    fn loading_frame(
-        &mut self,
-        renderer: omsi_render::Renderer,
-        mut scene: Scene,
-        title: &str,
-        shown: f32,
-    ) {
-        let mut reconfigure = false;
-        crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
-        if let (Some(ui), Some(s), Some(win)) = (
-            self.ui.as_mut(),
-            self.gfx.surface.as_ref(),
-            self.window.as_ref(),
-        ) {
-            scene.overlays.clear();
-            let dpi = win.scale_factor() as f32;
-            let scale = dpi
-                * crate::ui::size_factor(
-                    s.config.height as f32,
-                    dpi,
-                    self.settings.ui_scale,
-                    self.settings.ui_scale_window,
-                );
-            ui.loading(
-                &renderer,
-                &mut scene,
-                s.config.width as f32,
-                s.config.height as f32,
-                scale,
-                title,
-                shown,
-                self.menus.loading.clock(),
-                self.menus.loading.tip(),
-            );
-            let acquired = s.acquire();
-            // a swapchain that no longer fits the window (Vulkan says so after the switch
-            // to full screen, without a resize event) is made again, as the game's own
-            // frames do: left as it was, every later frame of the loading screen failed
-            // the same way and its picture stood still until the map was there (#776)
-            reconfigure = matches!(
-                acquired,
-                omsi_render::Acquired::Outdated | omsi_render::Acquired::Lost
-            );
-            if let omsi_render::Acquired::Success(frame)
-            | omsi_render::Acquired::Suboptimal(frame) = acquired
-            {
-                let view = s.view(&renderer.device, &frame);
-                // the tiles loaded so far stay out of the picture: the camera looks at nothing
-                let blank = Camera {
-                    position: DVec3::new(0.0, 0.0, -1.0e6),
-                    yaw: 0.0,
-                    pitch: -89.0,
-                    roll: 0.0,
-                    fov_deg: 60.0,
-                    near: 0.5,
-                    far: 10.0,
-                };
-                let lighting = omsi_render::Lighting {
-                    sky_color: glam::Vec3::new(0.08, 0.10, 0.14),
-                    ..Default::default()
-                };
-                let mut renderer = renderer;
-                renderer.render(
-                    &mut scene,
-                    &view,
-                    s.config.width,
-                    s.config.height,
-                    &blank,
-                    &lighting,
-                );
-                // `shot <file>` of an input script, while the loading screen stands
-                if let Some((path, _)) = self.perf.shot.take() {
-                    let path = path.to_string_lossy().into_owned();
-                    match renderer.render_to_image(
-                        &mut scene,
-                        s.config.width,
-                        s.config.height,
-                        &blank,
-                        &lighting,
-                    ) {
-                        Ok(px) => match image::save_buffer(
-                            path.trim(),
-                            &px,
-                            s.config.width,
-                            s.config.height,
-                            image::ColorType::Rgba8,
-                        ) {
-                            Ok(()) => log::info!(
-                                "input script: loading screen written to {}",
-                                path.trim()
-                            ),
-                            Err(e) => log::warn!(
-                                "input script: {} could not be written: {e}",
-                                path.trim()
-                            ),
-                        },
-                        Err(e) => log::warn!(
-                            "input script: the loading screen could not be rendered: {e}"
-                        ),
-                    }
-                }
-                win.pre_present_notify();
-                s.present(&renderer.device, &renderer.queue, frame);
-                self.renderer = Some(renderer);
-            } else {
-                self.renderer = Some(renderer);
-            }
-            win.request_redraw();
-        } else {
-            self.renderer = Some(renderer);
+    pub(crate) fn present_loading(&mut self) {
+        let (Some(renderer), Some(surface), Some(window)) = (
+            self.renderer.as_ref(), self.gfx.surface.as_mut(), self.window.as_ref(),
+        ) else { return };
+        if self.gfx.loading.needs_backend()
+            && let Some(adapter) = renderer.adapter()
+        {
+            self.gfx.loading.set_backend(adapter.get_info().backend);
         }
-        if reconfigure {
-            if let (Some(s), Some(r), Some(win)) = (
-                self.gfx.surface.as_mut(),
-                self.renderer.as_ref(),
-                self.window.as_ref(),
-            ) {
-                let size = crate::platform::surface_size(win);
-                s.resize(r, size.width, size.height);
+        if self.gfx.loading.present(surface, &renderer.device, &renderer.queue, renderer.format(), window) {
+            if let Some((path, _)) = self.perf.shot.take() {
+                self.gfx.loading.save_screenshot(&path);
             }
         }
-        self.scene = Some(scene);
     }
 }
 

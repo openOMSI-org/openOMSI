@@ -5,6 +5,7 @@
 fn main() {
     println!("cargo:rerun-if-env-changed=OPENOMSI_VERSION");
     windows_icon();
+    loading_assets();
     steam();
     // (the executable exports the two switchable-graphics hints of main.rs, see there)
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows")
@@ -16,6 +17,22 @@ fn main() {
         ] {
             println!("cargo:rustc-link-arg-bin=openomsi=/EXPORT:{sym},DATA");
         }
+    }
+}
+
+/// Embed the runtime-only loading artwork when the official asset package is installed.
+fn loading_assets() {
+    let source = std::path::Path::new("../../assets/loading");
+    let output = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("build directory"));
+    for file in ["wordmark.png", "mark.png", "mark-frames.json"] {
+        let path = source.join(file);
+        println!("cargo:rerun-if-changed={}", path.display());
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Vec::new(),
+            Err(error) => panic!("{}: {error}", path.display()),
+        };
+        std::fs::write(output.join(file), bytes).expect("write loading asset");
     }
 }
 

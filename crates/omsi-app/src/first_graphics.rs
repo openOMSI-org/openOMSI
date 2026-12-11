@@ -7,7 +7,7 @@ pub(crate) fn choose(app: &mut crate::App) -> Option<&'static str> {
     if cfg!(any(target_os = "android", target_os = "ios")) || !first_start(path.parent()?) || omsi_cfg::flags::OMSI_GRAPHICS.is_set() {
         return None;
     }
-    let adapters = pollster::block_on(app.gfx.instance.enumerate_adapters(wgpu::Backends::all()));
+    let adapters = pollster::block_on(app.gfx.instance.as_ref()?.enumerate_adapters(wgpu::Backends::all()));
     let best = adapters.iter().min_by_key(|a| rank(a.get_info().device_type))?;
     let info = best.get_info();
     let preset = pick(info.device_type, omsi_render::card_vram_mb(best), &info.name);

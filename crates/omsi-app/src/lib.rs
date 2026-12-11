@@ -143,6 +143,7 @@ mod ui;
 
 // the game itself, split by what each part does
 mod app;
+mod loading_screen;
 #[rustfmt::skip]
 mod applog;
 #[rustfmt::skip]
@@ -730,7 +731,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
     } else {
         crate::steam::Steam::start()
     };
-    let instance = graphics_instance();
     let vr_nav_profiles = crate::vr_navigator::Profiles::load(crate::vr_navigator::profiles_path().as_deref());
     let ui = ui::Ui::new();
     let rain = rain::Rain::new();
@@ -752,7 +752,10 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
     App {
         args,
         gfx: GfxState {
-            instance,
+            instance: None,
+            bootstrap: None,
+            loading: Default::default(),
+            map_opening: None,
             surface: None,
             streamer: None,
             spanned: false,
@@ -832,6 +835,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         menus: MenuState {
             list_dirty: false,
             graphics_before: None,
+            graphics_apply: None,
             page_titles: Default::default(),
             online_weather: Default::default(),
             chooser: None,
@@ -874,7 +878,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             hud_resize: None,
             notices: Vec::new(),
             note_watch: Default::default(),
-            loading: Default::default(),
             menu_edit: None, load_request: None,
             menu_edit_icao: false,
             menu_edit_ws_host: None,

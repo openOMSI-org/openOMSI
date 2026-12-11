@@ -562,6 +562,7 @@ pub(crate) struct RendererStart {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub format: wgpu::TextureFormat,
+    pub backend: wgpu::Backend,
     building: Option<std::thread::JoinHandle<Option<Result<Renderer>>>>,
     built: Option<Result<Renderer>>,
     what: String,
@@ -570,7 +571,7 @@ pub(crate) struct RendererStart {
 
 /// The stack of the thread the pipelines are built on: the shader translation recurses
 /// deeply on big shaders (the main thread's 1 MB on Windows was not always enough on ANGLE).
-const BUILD_STACK: usize = 32 << 20;
+pub(crate) const BUILD_STACK: usize = 32 << 20;
 
 /// The pipelines are what the window waits for: built at the main thread's priority. On
 /// macOS a new thread's default quality of service had Metal's shader compiler serve it
@@ -600,7 +601,7 @@ impl RendererStart {
         let Some((opened, what, inst)) = opener.next() else { return Err(opener.give_up()) };
         *instance = inst;
         let (device, queue, format) = (opened.device().clone(), opened.queue().clone(), opened.format());
-        let mut start = RendererStart { device, queue, format, building: None, built: None, what, opener };
+        let mut start = RendererStart { device, queue, format, backend: opened.adapter_info().backend, building: None, built: None, what, opener };
         // ANGLE's window takes its sRGB pictures encoded by the renderer (`SrgbEncode`), and
         // its pipelines are compiled on a thread of its own already: built on the spot.
         let angle = opened.adapter_info().backend == wgpu::Backend::Gl && opened.adapter_info().name.contains("ANGLE");
@@ -658,32 +659,6 @@ impl RendererStart {
             built = omsi_render::catch(|| pollster::block_on(opened.finish())).unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built")));
         }
     }
-}
-
-/// A picture of `color` alone into `surface`, shown (no pipeline needed: a clear). False when
-/// the window gave no picture to draw into (hidden, covered, being resized).
-#[rustfmt::skip]
-pub(crate) fn present_clear(surface: &mut SurfaceState<'_>, device: &wgpu::Device, queue: &wgpu::Queue, window: &winit::window::Window, color: wgpu::Color) -> bool {
-    let frame = match surface.acquire() {
-        omsi_render::Acquired::Success(f) | omsi_render::Acquired::Suboptimal(f) => f,
-        omsi_render::Acquired::Outdated | omsi_render::Acquired::Lost => {
-            let size = crate::platform::surface_size(window);
-            surface.resize_on(device, size.width, size.height);
-            return false;
-        }
-        _ => return false,
-    };
-    let view = frame.texture.create_view(&Default::default());
-    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("first picture") });
-    drop(enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some("first picture"),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(color), store: wgpu::StoreOp::Store } })],
-        ..Default::default()
-    }));
-    queue.submit([enc.finish()]);
-    window.pre_present_notify();
-    surface.present(device, queue, frame);
-    true
 }
 
 /// Tell the player why the game cannot go on, also where there is no window yet (a message
