@@ -184,6 +184,7 @@ fn restore_runtime_graphics(
     target.vehicle_smoke = source.vehicle_smoke.clone();
     target.puddles = source.puddles.clone();
     target.windy_trees = source.windy_trees.clone();
+    target.stars_twinkle = source.stars_twinkle;
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;
     target.detailed_trees = source.detailed_trees;
