@@ -3538,3 +3538,4 @@
 "The arrows' view stays": "तीर कुंजियों का दृश्य बना रहता है"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "व्हील के साथ, जब तीर सिर घुमाते हैं (तीर कैमरे बदलते हैं बंद): दृश्य वहीं रहता है जहाँ तीर उसे छोड़ते हैं, माउस की तरह, सड़क पर वापस आने के बजाय"
 "Missing font replacement": "गुम फ़ॉन्ट का प्रतिस्थापन"
+"IBIS: line {line}, route {route}": "IBIS: लाइन {line}, रूट {route}"

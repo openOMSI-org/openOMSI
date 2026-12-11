@@ -4699,3 +4699,4 @@
 "The arrows' view stays": "A vista das setas mantém-se"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Com volante e as setas a rodar a cabeça (As setas mudam de câmara desligado): a vista fica onde as setas a deixam, como com o rato, em vez de voltar à estrada"
 "Missing font replacement": "Substituir tipos de letra em falta"
+"IBIS: line {line}, route {route}": "IBIS: linha {line}, percurso {route}"

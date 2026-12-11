@@ -3591,3 +3591,4 @@
 "The arrows' view stays": "矢印キーの視点を維持"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "ハンドル使用時に矢印キーで頭を動かす場合（「矢印キーでカメラ切替」オフ）: 視点は道路に戻らず、マウスと同じように矢印キーで動かした位置に留まります"
 "Missing font replacement": "不足フォントの代替"
+"IBIS: line {line}, route {route}": "IBIS: 系統 {line}、ルート {route}"

@@ -3246,3 +3246,4 @@
 "The arrows' view stays": "มุมมองจากปุ่มลูกศรคงอยู่"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "เมื่อใช้พวงมาลัยและปุ่มลูกศรหันศีรษะ (ปิด «ลูกศรสลับกล้อง»): มุมมองจะค้างอยู่ตรงที่ลูกศรหันไว้ เหมือนใช้เมาส์ แทนที่จะกลับมามองถนน"
 "Missing font replacement": "แทนที่แบบอักษรที่หายไป"
+"IBIS: line {line}, route {route}": "IBIS: สาย {line} เส้นทาง {route}"

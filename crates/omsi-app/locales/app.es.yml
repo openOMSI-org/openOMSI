@@ -4697,3 +4697,4 @@
 "The arrows' view stays": "La vista de las flechas se mantiene"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Con volante y las flechas girando la cabeza (Las flechas cambian de cámara desactivado): la vista se queda donde la dejan, como con el ratón, en lugar de volver a la carretera"
 "Missing font replacement": "Sustituir fuentes ausentes"
+"IBIS: line {line}, route {route}": "IBIS: línea {line}, ruta {route}"

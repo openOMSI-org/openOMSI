@@ -3536,3 +3536,4 @@
 "The arrows' view stays": "Бағыттауыштардың көрінісі қалады"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Рульмен, бағыттауыштар басты бұрғанда (Бағыттауыштар камераны ауыстырады өшірулі): көрініс жолға қайтпай, тышқандағыдай бағыттауыштар қалдырған жерде қалады"
 "Missing font replacement": "Жоқ қаріптерді ауыстыру"
+"IBIS: line {line}, route {route}": "IBIS: желі {line}, бағыт {route}"
