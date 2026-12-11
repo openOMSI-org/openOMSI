@@ -1149,8 +1149,10 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             core::ai_lists::vehicles(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false))
                 .map_err(err)?,
         ),
-        "ai_vehicle_paints" => {
-            to_json(core::ai_lists::paints(&arg::<String>(args, "file")?).map_err(err)?)
+        "ai_vehicle_paints" | "ai_vehicle_hofs" => {
+            let list =
+                [core::ai_lists::paints, core::ai_lists::hofs][cmd.ends_with("hofs") as usize];
+            to_json(list(&arg::<String>(args, "file")?).map_err(err)?)
         }
         "ai_lists" => core::ai_lists::view(
             &arg::<String>(args, "map")?,

@@ -29,6 +29,11 @@ pub struct AiGroup {
 pub struct AiTypGroup {
     pub file: String,
     pub entries: Vec<DepotEntry>,
+    /// The depot file this type's buses use instead of the group's (#3650): a `.hof` of
+    /// the vehicle's folder by its file name without `.hof`, chosen by the player on the
+    /// launcher's AI lists page. Only in `USER_LISTS_FILE`, as `[openomsi_typgroup_hof]`
+    /// after the type (Omsi.exe passes over the section).
+    pub hof: Option<String>,
 }
 
 /// One vehicle of a depot's type group: an `[aigroup_depot_typgroup_2]` line is its fleet
@@ -242,7 +247,7 @@ impl AiLists {
                     let file = r.str().to_string();
                     let mut tg = AiTypGroup {
                         file,
-                        entries: Vec::new(),
+                        ..Default::default()
                     };
                     for l in r.until("[end]") {
                         if l.trim().is_empty() {
@@ -252,6 +257,14 @@ impl AiLists {
                     }
                     if let Some(g) = depot.and_then(|i| a.groups.get_mut(i)) {
                         g.typgroups.push(tg);
+                    }
+                }
+                // (openOMSI's own, #3650) the depot file of the depot's last type
+                "openomsi_typgroup_hof" => {
+                    let hof = r.str().trim().to_string();
+                    let last = depot.and_then(|i| a.groups.get_mut(i)?.typgroups.last_mut());
+                    if let Some(tg) = last.filter(|_| !hof.is_empty()) {
+                        tg.hof = Some(hof);
                     }
                 }
                 _ => {}
@@ -375,6 +388,9 @@ impl AiGroup {
                     o.push_str("\r\n");
                 }
                 o.push_str("[end]\r\n");
+                if let Some(h) = tg.hof.as_deref().filter(|h| !h.trim().is_empty()) {
+                    o.push_str(&format!("[openomsi_typgroup_hof]\r\n{}\r\n", clean(h)));
+                }
             }
         } else {
             o.push_str(&format!(
@@ -1015,6 +1031,28 @@ mod chrono_list_tests {
 
     const MAP: &str = "[aigroup_2]\nNormalCars\n\nold\\golf.bus\t7\nold\\bx.ovh\t4\n[end]\n[aigroup_2]\nTrucks\n\nold\\f90.bus\n[end]\n\
         [aigroup_depot]\nBusses\nGrundorf\n[aigroup_depot_typgroup_2]\nold\\sd77.bus\n2701\n[end]\n";
+
+    /// A depot type's own depot file (#3650) is kept in the player's lists and read back;
+    /// a stock list without it leaves the type on the group's.
+    #[test]
+    fn a_depot_type_keeps_its_own_depot_file() {
+        let mut a = AiLists::parse(&CfgFile::from_str("ailists.cfg", MAP));
+        let busses = a.groups.iter_mut().find(|g| g.is_depot).unwrap();
+        assert_eq!(busses.typgroups[0].hof, None);
+        busses.typgroups[0].hof = Some("Grundorf 2010".into());
+        let text = busses.to_cfg();
+        assert!(
+            text.contains("[openomsi_typgroup_hof]\r\nGrundorf 2010\r\n"),
+            "{text}"
+        );
+        let back = AiLists::parse(&CfgFile::from_str("ailists_#user.cfg", &text));
+        assert_eq!(back.groups[0].hof.as_deref(), Some("Grundorf"));
+        assert_eq!(
+            back.groups[0].typgroups[0].hof.as_deref(),
+            Some("Grundorf 2010")
+        );
+        assert_eq!(back.groups[0].typgroups[0].entries.len(), 1);
+    }
 
     /// An update lists a group's whole new set: the group of that name starts over with it, in
     /// its place, and the groups it does not name stay.

@@ -147,9 +147,8 @@ impl ScheduleSim {
                     let path = omsi_cfg::resolve_path(root, &tg.file);
                     match load(&path) {
                         Ok(t) => {
-                            let hof = g
-                                .hof
-                                .as_ref()
+                            // (the type's own depot file, chosen on the AI lists page, #3650)
+                            let hof = (tg.hof.as_ref().or(g.hof.as_ref()))
                                 .and_then(|h| depot_file(&mut hof_cache, t.def.dir(), h));
                             vehicles.push((t, tg.entries.clone(), hof));
                         }

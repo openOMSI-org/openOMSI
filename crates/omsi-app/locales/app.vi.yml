@@ -2731,6 +2731,8 @@
 "Add vehicle": "Thêm phương tiện"
 "No groups": "Không có nhóm"
 "Its own paint": "Sơn gốc"
+"The depot's file": "Tệp của bến xe"
+"The depot file (.hof) the buses of this type show their destinations from": "Tệp bến xe (.hof) mà xe buýt loại này dùng để hiển thị điểm đến"
 "Replace type": "Thay loại"
 "Add bus": "Thêm xe buýt"
 "Number": "Số"
