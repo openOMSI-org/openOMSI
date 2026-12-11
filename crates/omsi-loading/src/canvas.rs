@@ -16,6 +16,10 @@ const VEIL: [u8; 3] = [5, 7, 9];
 
 pub struct Canvas {
     image: RgbaImage,
+    backdrop: RgbaImage,
+    backdrop_key: Option<(u64, bool)>,
+    backdrop_credit: Option<String>,
+    previous_backdrop: Option<(RgbaImage, Option<String>)>,
     font: FontRef<'static>,
     wordmark: RgbaImage,
     mark: AnimatedLogo,
@@ -30,6 +34,10 @@ impl Canvas {
             .unwrap_or_else(AnimatedLogo::empty);
         Self {
             image: RgbaImage::new(1, 1),
+            backdrop: RgbaImage::new(1, 1),
+            backdrop_key: None,
+            backdrop_credit: None,
+            previous_backdrop: None,
             font: FontRef::try_from_slice(INTER).expect("embedded openOMSI font"),
             wordmark,
             mark,
@@ -50,96 +58,122 @@ impl Canvas {
         now: std::time::Instant,
         backgrounds: Option<&mut Backgrounds>,
     ) -> &RgbaImage {
-        let scale = (960.0 / width as f32).min(540.0 / height as f32).min(1.0);
+        // Keep a native-resolution UI up to 4K independently of the game's render scale.
+        let scale = (3840.0 / width as f32).min(2160.0 / height as f32).min(1.0);
         let width = ((width as f32 * scale).round() as u32).max(1);
         let height = ((height as f32 * scale).round() as u32).max(1);
         if self.image.dimensions() != (width, height) {
             self.image = RgbaImage::new(width, height);
+            self.backdrop = RgbaImage::new(width, height);
+            self.backdrop_key = None;
+            self.previous_backdrop = None;
         }
 
-        let (before, current, mix) = backgrounds
+        let (current, mix, revision) = backgrounds
             .map(|images| images.frame(now))
-            .unwrap_or((None, None, 0.0));
+            .unwrap_or((None, 1.0, 0));
         let (w, h) = (width as f32, height as f32);
-        // Fill and darken in one pass, with no intermediate full-sized images.
-        for (x, y, pixel) in self.image.enumerate_pixels_mut() {
-            let (xf, yf) = (x as f32 / w, y as f32 / h);
-            let base = backdrop(xf, yf);
-            let old = before
-                .map(|img| cover(img, x, y, width, height, base))
-                .unwrap_or(base);
-            let rgb = current
-                .map(|img| {
-                    let next = cover(img, x, y, width, height, base);
-                    std::array::from_fn(|i| lerp(old[i], next[i], mix))
-                })
-                .unwrap_or(old);
-            let shade = if yf <= 0.58 {
-                0.62 - 0.07 * (yf / 0.58)
-            } else {
-                0.55 + 0.39 * ((yf - 0.58) / 0.42)
-            };
-            let diag = (xf + yf * 0.20) / 1.2;
-            let accent = if (diag - 0.6615).abs() <= 0.0015 {
-                0.0476
-            } else if (diag - 0.7415).abs() <= 0.0015 {
-                0.028
-            } else {
-                0.0
-            };
-            let rgb: [u8; 3] =
-                std::array::from_fn(|i| lerp(lerp(rgb[i], VEIL[i], shade), ACCENT[i], accent));
-            *pixel = Rgba([rgb[0], rgb[1], rgb[2], 255]);
-        }
-
         // Full-screen coordinates from V3. Limit the unit on ultrawide displays
         // so the wordmark and footer still have vertical room.
         let unit = (w / 100.0).min(h / 55.0);
-        let hero_width = if fullscreen {
-            (w * 0.47).min(h * 0.55)
-        } else {
-            (w * 0.47).min(h * 0.93)
-        };
-        let tagline = "O P E N - S O U R C E   B U S   S I M U L A T O R";
-        let hero_height =
-            hero_width * self.wordmark.height() as f32 / self.wordmark.width().max(1) as f32;
-        let tagline_size = 1.08 * unit;
-        let hero_top = h * 0.44 - (hero_height + 2.1 * unit + tagline_size) * 0.5;
-        if self.wordmark.width() > 0 {
-            image_at(
-                &mut self.image,
-                &self.wordmark,
-                (w - hero_width) * 0.5,
-                hero_top,
-                hero_width,
-                hero_height,
-            );
-        } else {
-            let size = 4.0 * unit;
-            let text = "openOMSI";
-            let text_width = text_width(&self.font, text, size);
+        if self.backdrop_key != Some((revision, fullscreen)) {
+            self.previous_backdrop = if mix < 1.0 && self.backdrop_key.is_some() {
+                let image = std::mem::replace(&mut self.backdrop, RgbaImage::new(width, height));
+                Some((image, self.backdrop_credit.take()))
+            } else {
+                None
+            };
+            self.backdrop_credit = current.and_then(|photo| photo.credit.clone());
+            // Fill and darken in one pass, with no intermediate full-sized images.
+            for (x, y, pixel) in self.backdrop.enumerate_pixels_mut() {
+                let (xf, yf) = (x as f32 / w, y as f32 / h);
+                let base = backdrop(xf, yf);
+                let rgb = current
+                    .map(|photo| cover(&photo.image, x, y, width, height, base))
+                    .unwrap_or(base);
+                let shade = if yf <= 0.58 {
+                    0.62 - 0.07 * (yf / 0.58)
+                } else {
+                    0.55 + 0.39 * ((yf - 0.58) / 0.42)
+                };
+                let diag = (xf + yf * 0.20) / 1.2;
+                let accent = if (diag - 0.6615).abs() <= 0.0015 {
+                    0.0476
+                } else if (diag - 0.7415).abs() <= 0.0015 {
+                    0.028
+                } else {
+                    0.0
+                };
+                let rgb: [u8; 3] =
+                    std::array::from_fn(|i| lerp(lerp(rgb[i], VEIL[i], shade), ACCENT[i], accent));
+                *pixel = Rgba([rgb[0], rgb[1], rgb[2], 255]);
+            }
+            let hero_width = if fullscreen {
+                (w * 0.47).min(h * 0.55)
+            } else {
+                (w * 0.47).min(h * 0.93)
+            };
+            let tagline = "O P E N - S O U R C E   B U S   S I M U L A T O R";
+            let hero_height =
+                hero_width * self.wordmark.height() as f32 / self.wordmark.width().max(1) as f32;
+            let tagline_size = 1.08 * unit;
+            let hero_top = h * 0.44 - (hero_height + 2.1 * unit + tagline_size) * 0.5;
+            if self.wordmark.width() > 0 {
+                image_at(
+                    &mut self.backdrop,
+                    &self.wordmark,
+                    (w - hero_width) * 0.5,
+                    hero_top,
+                    hero_width,
+                    hero_height,
+                );
+            } else {
+                let size = 4.0 * unit;
+                let text = "openOMSI";
+                let text_width = text_width(&self.font, text, size);
+                draw_text(
+                    &mut self.backdrop,
+                    &self.font,
+                    text,
+                    (w - text_width) * 0.5,
+                    hero_top,
+                    text_width + 1.0,
+                    size,
+                    INK,
+                );
+            }
+            let tagline_width = text_width(&self.font, tagline, tagline_size);
             draw_text(
-                &mut self.image,
+                &mut self.backdrop,
                 &self.font,
-                text,
-                (w - text_width) * 0.5,
-                hero_top,
-                text_width + 1.0,
-                size,
-                INK,
+                tagline,
+                (w - tagline_width) * 0.5,
+                hero_top + hero_height + 2.1 * unit + tagline_size,
+                tagline_width + 1.0,
+                tagline_size,
+                MUTED,
             );
+            self.backdrop_key = Some((revision, fullscreen));
         }
-        let tagline_width = text_width(&self.font, tagline, tagline_size);
-        draw_text(
-            &mut self.image,
-            &self.font,
-            tagline,
-            (w - tagline_width) * 0.5,
-            hero_top + hero_height + 2.1 * unit + tagline_size,
-            tagline_width + 1.0,
-            tagline_size,
-            MUTED,
-        );
+        if mix >= 1.0 {
+            self.previous_backdrop = None;
+        }
+        if let Some((previous, _)) = &self.previous_backdrop {
+            let next_weight = (mix * 256.0).round() as u16;
+            let old_weight = 256 - next_weight;
+            for ((dst, &old), &next) in self
+                .image
+                .as_mut()
+                .iter_mut()
+                .zip(previous.as_raw())
+                .zip(self.backdrop.as_raw())
+            {
+                *dst = ((u16::from(old) * old_weight + u16::from(next) * next_weight + 128) >> 8)
+                    as u8;
+            }
+        } else {
+            self.image.as_mut().copy_from_slice(self.backdrop.as_raw());
+        }
 
         let left = w * 0.05;
         let row_width = w * 0.90;
@@ -243,6 +277,29 @@ impl Canvas {
             footer_size,
             FOOT,
         );
+        let credit = if mix < 0.5 {
+            self.previous_backdrop
+                .as_ref()
+                .map_or(self.backdrop_credit.as_deref(), |(_, credit)| {
+                    credit.as_deref()
+                })
+        } else {
+            self.backdrop_credit.as_deref()
+        };
+        if let Some(credit) = credit {
+            let size = (1.16 * unit).max(12.0);
+            let max_width = row_width.min(text_width(&self.font, credit, size) + 1.0);
+            draw_text(
+                &mut self.image,
+                &self.font,
+                credit,
+                (w - max_width) * 0.5,
+                (footer_y + 2.1 * unit).min(h - 2.0),
+                max_width,
+                size,
+                INK,
+            );
+        }
         &self.image
     }
 }
@@ -347,18 +404,7 @@ struct Sprite<'a> {
 
 impl Sprite<'_> {
     fn draw(&self, output: &mut RgbaImage, left: f32, top: f32, width: f32, height: f32) {
-        let Frame {
-            x,
-            y,
-            width: sw,
-            height: sh,
-            ..
-        } = self.frame;
-        blit(output, left, top, width, height, |u, v| {
-            self.image
-                .get_pixel(x + (u * sw as f32) as u32, y + (v * sh as f32) as u32)
-                .0
-        });
+        blit(output, self.image, self.frame, left, top, width, height);
     }
 }
 
@@ -370,37 +416,63 @@ fn image_at(
     width: f32,
     height: f32,
 ) {
-    blit(output, left, top, width, height, |u, v| {
-        image
-            .get_pixel(
-                (u * image.width() as f32) as u32,
-                (v * image.height() as f32) as u32,
-            )
-            .0
-    });
+    let frame = Frame {
+        x: 0,
+        y: 0,
+        width: image.width(),
+        height: image.height(),
+        duration_ms: 0,
+    };
+    blit(output, image, frame, left, top, width, height);
 }
 
 fn blit(
     output: &mut RgbaImage,
+    source: &RgbaImage,
+    frame: Frame,
     left: f32,
     top: f32,
     width: f32,
     height: f32,
-    sample: impl Fn(f32, f32) -> [u8; 4],
 ) {
     let (left, top) = (left.max(0.0).round() as u32, top.max(0.0).round() as u32);
-    let (width, height) = (
-        width.round().max(1.0) as u32,
-        height.round().max(1.0) as u32,
-    );
+    let width = width.round().max(1.0) as u32;
+    let height = height.round().max(1.0) as u32;
+    let sample_axis = |pixel: u32, out: u32, span: u32| {
+        let at =
+            ((pixel as f32 + 0.5) * span as f32 / out as f32 - 0.5).clamp(0.0, (span - 1) as f32);
+        let first = at as u32;
+        (first, (first + 1).min(span - 1), at - first as f32)
+    };
+    let columns: Vec<_> = (0..width.min(output.width().saturating_sub(left)))
+        .map(|x| sample_axis(x, width, frame.width))
+        .collect();
     for y in 0..height.min(output.height().saturating_sub(top)) {
-        for x in 0..width.min(output.width().saturating_sub(left)) {
-            let [r, g, b, a] = sample(x as f32 / width as f32, y as f32 / height as f32);
-            blend(
-                output.get_pixel_mut(left + x, top + y),
-                [r, g, b],
-                a as f32 / 255.0,
-            );
+        let (y0, y1, fy) = sample_axis(y, height, frame.height);
+        for (x, &(x0, x1, fx)) in columns.iter().enumerate() {
+            let mut alpha = 0.0;
+            let mut color = [0.0; 3];
+            // Interpolate premultiplied colors. Transparent sprite pixels
+            // must not darken the edge or bleed in from the adjacent frame.
+            for (sx, sy, weight) in [
+                (x0, y0, (1.0 - fx) * (1.0 - fy)),
+                (x1, y0, fx * (1.0 - fy)),
+                (x0, y1, (1.0 - fx) * fy),
+                (x1, y1, fx * fy),
+            ] {
+                let [r, g, b, a] = source.get_pixel(frame.x + sx, frame.y + sy).0;
+                let coverage = weight * f32::from(a) / 255.0;
+                alpha += coverage;
+                for (sum, channel) in color.iter_mut().zip([r, g, b]) {
+                    *sum += f32::from(channel) * coverage;
+                }
+            }
+            if alpha > 0.0 {
+                let pixel = output.get_pixel_mut(left + x as u32, top + y);
+                for (dst, ink) in pixel.0.iter_mut().zip(color) {
+                    *dst = (f32::from(*dst) * (1.0 - alpha) + ink).round() as u8;
+                }
+            }
         }
     }
 }
@@ -531,5 +603,54 @@ mod tests {
         assert_eq!(x(100), 1);
         assert_eq!(x(199), 1);
         assert_eq!(x(200), 0);
+    }
+}
+
+#[cfg(test)]
+mod resolution_tests {
+    use super::*;
+    use crate::{Phase, Progress};
+
+    #[test]
+    fn canvas_keeps_the_window_pixel_size_at_720p() {
+        let visual = LoadingVisualState {
+            phase: Phase::Session,
+            status: "Preparing the session".into(),
+            detail: "Loading traffic".into(),
+            progress: Progress::count(3, 6),
+            backend: Some(GraphicsBackend::Vulkan),
+        };
+        let mut canvas = Canvas::new();
+        assert_eq!(
+            canvas
+                .draw(
+                    1280,
+                    720,
+                    false,
+                    &visual,
+                    Duration::ZERO,
+                    std::time::Instant::now(),
+                    None
+                )
+                .dimensions(),
+            (1280, 720)
+        );
+    }
+
+    #[test]
+    fn sprite_edges_mix_alpha_without_sampling_other_frames() {
+        let source =
+            RgbaImage::from_raw(3, 1, vec![255, 139, 39, 255, 0, 0, 0, 0, 0, 255, 0, 255]).unwrap();
+        let frame = Frame {
+            x: 0,
+            y: 0,
+            width: 2,
+            height: 1,
+            duration_ms: 1,
+        };
+        let mut output = RgbaImage::from_pixel(3, 1, Rgba([0, 0, 0, 255]));
+        blit(&mut output, &source, frame, 0.0, 0.0, 3.0, 1.0);
+        assert_eq!(output.get_pixel(1, 0).0, [128, 70, 20, 255]);
+        assert_eq!(output.get_pixel(2, 0).0, [0, 0, 0, 255]);
     }
 }

@@ -146,7 +146,9 @@ impl ApplicationHandler for App {
         if self.process_permission_event(event_loop, &event) {
             return;
         }
-        if self.menus.graphics_apply.is_some() && !window_event_during_graphics_apply(&event) {
+        if (self.menus.graphics_apply.is_some() || self.gfx.session_build.is_some())
+            && !window_event_during_graphics_apply(&event)
+        {
             return;
         }
         match event {
@@ -530,6 +532,7 @@ impl ApplicationHandler for App {
             WindowEvent::RedrawRequested => {
                 if !self.drive_window_start(event_loop)
                     && !self.drive_map_opening(event_loop)
+                    && !self.drive_session_setup(event_loop)
                     && !crate::game_lists::drive_graphics_apply(self, event_loop)
                 {
                     self.frame(event_loop);
@@ -617,13 +620,19 @@ impl ApplicationHandler for App {
                 return;
             }
         }
-        event_loop.set_control_flow(winit::event_loop::ControlFlow::Wait);
+        let loading = self.gfx.loading.next_frame().is_some();
+        let flow = if loading {
+            winit::event_loop::ControlFlow::WaitUntil(Instant::now() + omsi_loading::FRAME_INTERVAL)
+        } else {
+            winit::event_loop::ControlFlow::Wait
+        };
+        event_loop.set_control_flow(flow);
         // The window hidden until its first picture goes on from here: Windows sends no paint
         // message to a hidden window, so a redraw asked for never came and it was never shown.
         if self.starts_hidden() {
             self.drive_window_start(event_loop);
             event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
-                Instant::now() + crate::loading_screen::FRAME_INTERVAL,
+                Instant::now() + omsi_loading::FRAME_INTERVAL,
             ));
             return;
         }

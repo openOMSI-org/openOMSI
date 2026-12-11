@@ -16,8 +16,23 @@ const MAX_BYTES: u64 = 12 * 1024 * 1024;
 const DISPLAY_TIME: Duration = Duration::from_secs(6);
 const FADE_TIME: Duration = Duration::from_millis(750);
 
+pub(super) struct Background {
+    pub(super) image: RgbaImage,
+    pub(super) credit: Option<String>,
+}
+
 trait BackgroundProvider {
-    fn next_image(&mut self) -> Option<RgbaImage>;
+    fn next_image(&mut self) -> Option<Background>;
+}
+
+fn photo_credit(path: &Path) -> Option<String> {
+    let stem = path.file_stem()?.to_str()?.trim();
+    let author = stem.strip_suffix("_1").unwrap_or(stem).trim_end();
+    (!author.is_empty()).then(|| format!("Foto da Comunidade by: \"{author}\""))
+}
+
+fn starting_photo(count: usize, offset: usize) -> usize {
+    offset.checked_rem(count).unwrap_or(0)
 }
 
 struct LocalBackgroundProvider {
@@ -26,9 +41,9 @@ struct LocalBackgroundProvider {
 }
 
 impl LocalBackgroundProvider {
-    fn new(dir: &Path) -> Self {
+    fn new(dir: Option<&Path>, offset: usize) -> Self {
         let mut files = Vec::new();
-        if let Ok(entries) = std::fs::read_dir(dir) {
+        if let Some(entries) = dir.and_then(|dir| std::fs::read_dir(dir).ok()) {
             for entry in entries.flatten() {
                 let path = entry.path();
                 if format_of(&path).is_some() && entry.file_type().is_ok_and(|kind| kind.is_file())
@@ -41,17 +56,21 @@ impl LocalBackgroundProvider {
             }
         }
         files.sort_unstable();
-        Self { files, next: 0 }
+        let next = starting_photo(files.len(), offset);
+        Self { files, next }
     }
 }
 
 impl BackgroundProvider for LocalBackgroundProvider {
-    fn next_image(&mut self) -> Option<RgbaImage> {
+    fn next_image(&mut self) -> Option<Background> {
         for _ in 0..self.files.len() {
             let path = &self.files[self.next];
             self.next = (self.next + 1) % self.files.len();
             if let Some(image) = read_image(path) {
-                return Some(image);
+                return Some(Background {
+                    image,
+                    credit: photo_credit(path),
+                });
             }
             log::debug!("loading screen: skipping background {}", path.display());
         }
@@ -59,22 +78,28 @@ impl BackgroundProvider for LocalBackgroundProvider {
     }
 }
 
-struct EmbeddedBackgroundProvider(Option<(&'static [u8], ImageFormat)>);
+const BUNDLED: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/backgrounds.rs"));
 
-impl BackgroundProvider for EmbeddedBackgroundProvider {
-    fn next_image(&mut self) -> Option<RgbaImage> {
-        let (data, format) = self.0.take()?;
-        decode(data, format)
-    }
+struct EmbeddedBackgroundProvider {
+    next: usize,
 }
 
-// This is the single offline provider set. The image manifest for a future remote provider
-// can be resolved to validated cached files and implement BackgroundProvider as well.
-fn offline_providers(dir: &Path) -> (LocalBackgroundProvider, EmbeddedBackgroundProvider) {
-    (
-        LocalBackgroundProvider::new(dir),
-        EmbeddedBackgroundProvider(None),
-    )
+impl BackgroundProvider for EmbeddedBackgroundProvider {
+    fn next_image(&mut self) -> Option<Background> {
+        for _ in BUNDLED {
+            let (name, data) = BUNDLED[self.next];
+            self.next = (self.next + 1) % BUNDLED.len();
+            let path = Path::new(name);
+            if let Some(image) = format_of(path).and_then(|format| decode(data, format)) {
+                return Some(Background {
+                    image,
+                    credit: photo_credit(path),
+                });
+            }
+            log::debug!("loading screen: skipping bundled background {name}");
+        }
+        None
+    }
 }
 
 fn format_of(path: &Path) -> Option<ImageFormat> {
@@ -112,12 +137,15 @@ fn decode(data: &[u8], format: ImageFormat) -> Option<RgbaImage> {
 
 struct Worker {
     request: SyncSender<()>,
-    result: Receiver<Option<RgbaImage>>,
+    result: Receiver<Option<Background>>,
     cancelled: Arc<AtomicBool>,
 }
 
 impl Worker {
-    fn start(directory: PathBuf) -> Option<Self> {
+    fn start(directory: Option<PathBuf>, offset: usize) -> Option<Self> {
+        if directory.is_none() && BUNDLED.is_empty() {
+            return None;
+        }
         let (request, requests) = mpsc::sync_channel(1);
         let (results, result) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -125,7 +153,10 @@ impl Worker {
         std::thread::Builder::new()
             .name("loading backgrounds".into())
             .spawn(move || {
-                let (mut local, mut embedded) = offline_providers(&directory);
+                let mut local = LocalBackgroundProvider::new(directory.as_deref(), offset);
+                let mut embedded = EmbeddedBackgroundProvider {
+                    next: starting_photo(BUNDLED.len(), offset),
+                };
                 while requests.recv().is_ok() && !stop.load(Ordering::Relaxed) {
                     let next = local.next_image().or_else(|| embedded.next_image());
                     if stop.load(Ordering::Relaxed) || results.send(next).is_err() {
@@ -151,35 +182,33 @@ impl Drop for Worker {
 
 pub struct Backgrounds {
     worker: Option<Worker>,
-    current: Option<RgbaImage>,
-    previous: Option<RgbaImage>,
+    current: Option<Background>,
     changed: Instant,
     waiting: bool,
+    revision: u64,
 }
 
 impl Backgrounds {
-    pub fn new(root: Option<PathBuf>, now: Instant) -> Self {
-        let worker = root.and_then(Worker::start);
+    pub fn new(root: Option<PathBuf>, now: Instant, offset: usize) -> Self {
+        let worker = Worker::start(root, offset);
         Self {
             waiting: worker.is_some(),
             worker,
             current: None,
-            previous: None,
             changed: now,
+            revision: 0,
         }
     }
 
-    pub(super) fn frame(&mut self, now: Instant) -> (Option<&RgbaImage>, Option<&RgbaImage>, f32) {
+    pub(super) fn frame(&mut self, now: Instant) -> (Option<&Background>, f32, u64) {
         let elapsed = now.saturating_duration_since(self.changed);
-        if elapsed >= FADE_TIME {
-            self.previous = None;
-        }
         if let Some(worker) = &self.worker {
             if self.waiting {
                 match worker.result.try_recv() {
                     Ok(Some(image)) => {
-                        self.previous = self.current.replace(image);
+                        self.current = Some(image);
                         self.changed = now;
+                        self.revision += 1;
                         self.waiting = false;
                     }
                     Ok(None) | Err(TryRecvError::Disconnected) => {
@@ -195,9 +224,9 @@ impl Backgrounds {
         let fraction =
             now.saturating_duration_since(self.changed).as_secs_f32() / FADE_TIME.as_secs_f32();
         (
-            self.previous.as_ref(),
             self.current.as_ref(),
-            fraction.min(1.0),
+            self.current.as_ref().map_or(1.0, |_| fraction.min(1.0)),
+            self.revision,
         )
     }
 }
@@ -205,6 +234,37 @@ impl Backgrounds {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bundled_photos_decode_and_have_display_names() {
+        for &(name, data) in BUNDLED {
+            let path = Path::new(name);
+            assert!(photo_credit(path).is_some(), "{name}");
+            assert!(
+                format_of(path)
+                    .and_then(|format| decode(data, format))
+                    .is_some(),
+                "{name}"
+            );
+        }
+    }
+
+    #[test]
+    fn captions_keep_the_nick_and_remove_only_the_duplicate_suffix() {
+        for (name, nick) in [
+            ("nick.png", "nick"),
+            ("nick_1.png", "nick"),
+            ("Nïck_do_Bus_1.webp", "Nïck_do_Bus"),
+            ("solaris_1261.webp", "solaris_1261"),
+            ("mikedyson__1.webp", "mikedyson_"),
+            ("nick_azul.jpeg", "nick_azul"),
+        ] {
+            assert_eq!(
+                photo_credit(Path::new(name)),
+                Some(format!("Foto da Comunidade by: \"{nick}\"")),
+            );
+        }
+    }
 
     #[test]
     fn background_decode_accepts_only_supported_bounded_images() {

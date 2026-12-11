@@ -17,7 +17,7 @@ impl Presenter {
         pixels: &RgbaImage,
         window: &Window,
     ) -> Result<bool, softbuffer::SoftBufferError> {
-        let size = crate::platform::surface_size(window);
+        let size = super::surface_size(window);
         let (Some(w), Some(h)) = (NonZeroU32::new(size.width), NonZeroU32::new(size.height)) else {
             return Ok(false);
         };
@@ -35,25 +35,19 @@ impl Presenter {
             size.width as usize,
             size.height as usize,
         );
-        let source = pixels.as_raw();
-        let columns: Vec<_> = (0..width).map(|x| x * sw / width * 4).collect();
-        let mut previous = None;
-        for y in 0..height {
-            let source_row = y * sh / height * sw * 4;
-            let start = y * width;
-            if Some(source_row) == previous {
-                output.copy_within(start - width..start, start);
-            } else {
-                for (pixel, x) in output[start..start + width].iter_mut().zip(&columns) {
+        let convert = |pixel: &[u8]| u32::from_be_bytes([0, pixel[0], pixel[1], pixel[2]]);
+        if (sw, sh) == (width, height) {
+            for (out, source) in output.iter_mut().zip(pixels.as_raw().chunks_exact(4)) {
+                *out = convert(source);
+            }
+        } else {
+            let columns: Vec<_> = (0..width).map(|x| x * sw / width * 4).collect();
+            for (y, row) in output.chunks_exact_mut(width).enumerate() {
+                let source_row = y * sh / height * sw * 4;
+                for (pixel, x) in row.iter_mut().zip(&columns) {
                     let offset = source_row + x;
-                    *pixel = u32::from_be_bytes([
-                        0,
-                        source[offset],
-                        source[offset + 1],
-                        source[offset + 2],
-                    ]);
+                    *pixel = convert(&pixels.as_raw()[offset..offset + 4]);
                 }
-                previous = Some(source_row);
             }
         }
         window.pre_present_notify();

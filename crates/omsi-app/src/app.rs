@@ -5,11 +5,14 @@ use super::*;
 mod groups;
 pub(crate) use groups::*;
 mod parts;
+mod session_setup;
 pub(crate) use parts::*;
+pub(crate) use session_setup::SessionBuild;
+use session_setup::SessionEntry;
 
 const SLOW_UPLOAD_MB_S: f64 = 300.0;
 
-use crate::loading_screen::{Phase, Progress};
+use omsi_loading::{Phase, Progress};
 
 type OpenedMap = Result<(World, Camera, DVec3)>;
 pub(crate) type MapOpening = std::thread::JoinHandle<OpenedMap>;
@@ -368,8 +371,14 @@ impl App {
         };
         // the window's surface on the device already, for the pictures until the renderer
         // is there
-        let early = start
-            .early()
+        // Win32's software presenter can keep drawing while native WGPU builds
+        // its pipelines. Keep it off the device being compiled on until handoff.
+        let native = cfg!(windows)
+            && !bootstrap.show
+            && !omsi_cfg::flags::OMSI_HIDDEN_WINDOW.is_set()
+            && matches!(start.backend, wgpu::Backend::Vulkan | wgpu::Backend::Dx12)
+            && self.gfx.loading.start_native(window.clone());
+        let early = (start.early() && !native)
             .then(|| {
                 let size = crate::platform::surface_size(&window);
                 SurfaceState::early(
@@ -437,13 +446,32 @@ impl App {
         };
         let ready = ws.start.is_done() && ws.world.as_ref().is_none_or(|h| h.is_finished());
         if !ready {
-            if ws.start.is_done() {
+            if !ws.start.is_done() {
+                self.gfx.loading.set_backend(ws.start.backend);
+                let done = ws.start.completed_pipeline_groups();
+                let detail = match done {
+                    0 => "Building lighting and scene resources",
+                    1 => "Building scene pipelines",
+                    2 => "Building post-processing pipelines",
+                    3 => "Building presentation pipelines",
+                    _ => "Validating graphics pipelines",
+                };
+                self.gfx.loading.update(
+                    Phase::Shaders,
+                    omsi_ui::tr("Compiling shaders"),
+                    omsi_ui::tr(detail),
+                    Progress::count(done, omsi_render::PIPELINE_BUILD_STEPS),
+                );
+            } else {
                 self.gfx.loading.update(
                     Phase::Map,
                     omsi_ui::tr("Opening map"),
                     &self.args.map,
                     Progress::Indeterminate,
                 );
+            }
+            if let (None, Some(window)) = (self.gfx.surface.as_ref(), self.window.as_ref()) {
+                self.gfx.loading.present_native(window);
             }
             if let (Some(surface), Some(window)) = (self.gfx.surface.as_mut(), self.window.as_ref()) {
                 let shown = self.gfx.loading.present(
@@ -465,10 +493,14 @@ impl App {
             }
             return true;
         }
+        let Some(result) = ws.start.poll(self.gfx.instance.as_mut().expect("graphics instance")) else {
+            return true;
+        };
         let ws = self.gfx.starting.take().expect("window start");
         let device = ws.start.device.clone();
+        self.gfx.loading.release_native();
         self.gfx.loading.reset_presenter();
-        let renderer = match ws.start.wait(self.gfx.instance.as_mut().expect("graphics instance")) {
+        let renderer = match result {
             Ok(r) => r,
             Err(e) => {
                 fatal_message(
@@ -479,6 +511,9 @@ impl App {
                 return true;
             }
         };
+        if let Some(adapter) = renderer.adapter() {
+            self.gfx.loading.set_backend(adapter.get_info().backend);
+        }
         let world = ws.world.and_then(|h| h.join().ok());
         self.window_ready(
             event_loop,
@@ -751,366 +786,37 @@ impl App {
             self.last = Instant::now();
             return;
         }
-        match load_world(&self.args, &renderer, &mut scene) {
-            Ok((w, cam)) => self.start_world(Arc::new(w), cam, &renderer, &mut scene),
-            Err(e) => {
-                log::error!("{e:#}");
-                crate::platform::exit(event_loop);
-            }
-        }
-        self.renderer = Some(renderer);
-        self.scene = Some(scene);
-        self.gfx.loading.finish();
-        self.last = Instant::now();
+        self.begin_session_setup(event_loop, SessionEntry::Fixed, renderer, scene);
     }
 
-    /// Everything that needs the map to stand: the player's bus, the passengers, the traffic
-    /// and the timetable.
+    /// Finalize a session on backends that must keep graphics work on this thread.
     pub(crate) fn start_world(
         &mut self,
-        w: Arc<World>,
-        cam: Camera,
+        world: Arc<World>,
+        camera: Camera,
         renderer: &Renderer,
-        mut scene: &mut Scene,
+        scene: &mut Scene,
     ) {
-        report_missing_content(&w, &mut self.service_msg);
-        {
-            {
-                // (once more when it fails: a file read while the start was still reading
-                // others; a failure is said on the screen - the game went on without a bus
-                // and the player found himself on foot, with no word why)
-                let first = spawn_player(&self.args, &w, &renderer, &mut scene);
-                let spawned = match first {
-                    Err(e) if self.args.bus.is_some() => {
-                        log::warn!("the bus could not be put down ({e:#}); trying again");
-                        spawn_player(&self.args, &w, &renderer, &mut scene).map_err(|e2| {
-                            self.service_msg = Some((
-                                format!(
-                                    "The bus could not be loaded ({})",
-                                    format!("{e2:#}").lines().next().unwrap_or_default()
-                                ),
-                                15.0,
-                            ));
-                            e2
-                        })
-                    }
-                    other => other,
-                };
-                match spawned {
-                    Ok(mut p) => {
-                        let audio = omsi_audio::AudioEngine::new();
-                        audio.set_doppler(self.settings.doppler);
-                        if let Some(p) = p.as_mut() {
-                            p.vehicle.host.auto_clutch =
-                                if self.settings.auto_clutch { 1.0 } else { 0.0 };
-                            p.load_sounds(&audio);
-                            p.ibis_background = true;
-                            // --autostart applies in the window too, not only offscreen
-                            if self.args.autostart && !self.args.is_resuming() {
-                                let msg = p.start_up();
-                                self.service_msg = Some((msg, 6.0));
-                            }
-                            // a pack this bus borrows parts from is not installed: say so
-                            // once, it explains dark displays and missing devices
-                            if !p.vehicle.ty.missing_packs.is_empty() {
-                                let packs: Vec<String> = p
-                                    .vehicle
-                                    .ty
-                                    .missing_packs
-                                    .iter()
-                                    .map(|(n, _)| n.clone())
-                                    .collect();
-                                let msg = format!(
-                                    "This bus takes parts from vehicle pack(s) that are not installed: {} (install them for its displays and devices)",
-                                    packs.join(", ")
-                                );
-                                self.service_msg = Some(match self.service_msg.take() {
-                                    Some((m, _)) => (format!("{m}   |   {msg}"), 12.0),
-                                    None => (msg, 12.0),
-                                });
-                            }
-                        }
-                        self.sound.ambience =
-                            Some(ambience::Ambience::load(&audio, &self.args.root));
-                        self.sound.soundscape = Some(crate::soundscape::Soundscape::new(
-                            self.settings.ambient,
-                            self.settings.vol_ambient,
-                        ));
-                        self.sound.audio = Some(audio);
-                        if let Some(p) = &p {
-                            if self.args.cam.is_none() && self.args.view != "free" {
-                                self.camera = Some(p.camera(&self.args.view, &cam));
-                            }
-                        }
-                        self.player = p;
-                    }
-                    Err(e) => log::error!("{e:#}"),
-                }
-                // a situation's further vehicles, each as it was saved
-                for o in self.args.situation_others.clone() {
-                    let one = Args {
-                        bus: Some(o.bus.clone()),
-                        spawn: Some(o.spawn.clone()),
-                        hof: o.hof.clone(),
-                        paint: o.paint.clone(),
-                        situation_vars: o.vars.clone(),
-                        situation_strvars: o.strvars.clone(),
-                        situation_cars: o.cars.clone(),
-                        situation_odometer_km: o.odometer_km,
-                        situation_others: Vec::new(),
-                        line: None,
-                        tour: None,
-                        trip: None,
-                        autostart: false,
-                        situation_next_stop: None,
-                        ..self.args.clone()
-                    };
-                    match spawn_player(&one, &w, &renderer, &mut scene) {
-                        Ok(Some(q)) => {
-                            log::info!("situation: {} placed at {}", o.bus, o.spawn);
-                            self.session.placed.push(q);
-                        }
-                        Ok(None) => {}
-                        Err(e) => log::warn!("situation vehicle {}: {e:#}", o.bus),
-                    }
-                }
-                if self.camera.is_none() {
-                    self.camera = Some(cam);
-                }
-                self.menus.navigator = Some(navigator::Navigator::new(
-                    self.settings.navigator,
-                    self.settings.ui_opacity,
-                    &self.settings.navigator_corner,
-                ));
-                if let Some(n) = self.menus.navigator.as_mut() {
-                    n.arrows = self.settings.nav_dynamic_arrows;
-                    n.show_ai = self.settings.nav_ai;
-                    n.show_cars = self.settings.nav_ai_cars;
-                    n.show_surface = self.settings.nav_surface;
-                    n.light = self.settings.is_light_theme();
-                    n.show_3d = self.settings.nav_3d;
-                    n.classic_2d = self.settings.nav_classic_2d;
-                    n.widget = self.settings.nav_widget;
-                    n.size = self.settings.nav_size;
-                }
-                if let Some(d) = self.args.driver.as_deref() {
-                    self.session.career = career::Career::load(&self.args.root, d);
-                }
-                // (and a player who joins another's game sees the host's people)
-                if self.args.passengers || self.args.lan_join.is_some() {
-                    let mut h = humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
-                    if let Some(lan) = self.net.lan.as_ref() {
-                        h.set_lan_seed(lan::population_seed(lan));
-                    }
-                    // Until owner handoff is validated, connections are single-player only.
-                    let transfers = self.args.passenger_connections_allowed(self.net.lan.is_some());
-                    h.apply_settings(&self.settings, transfers, Some(&w.global));
-                    if let Some(p) = self.player.as_mut() {
-                        h.set_cabin(&mut p.vehicle);
-                        h.ticket_key = ticket_key_name(&self.args.root, &p.bindings);
-                        h.tickets = p.vehicle.host.tickets.clone();
-                        if !w.global.money_system.trim().is_empty() {
-                            h.money =
-                                Some(money::Money::new(&self.args.root, &w.global.money_system));
-                        }
-                    }
-                    if let Some(p) = self.player.as_ref() {
-                        if self.args.riders > 0 {
-                            let centre = p.vehicle.position;
-                            h.populate(&w, centre);
-                            crate::view_sync::apply_people(
-                                &mut h,
-                                &mut self.gfx.sim_view.people,
-                                &w,
-                                &renderer,
-                                &mut scene,
-                            );
-                            h.seed_riders(self.args.riders, &p.vehicle, &w);
-                            crate::view_sync::apply_people(
-                                &mut h,
-                                &mut self.gfx.sim_view.people,
-                                &w,
-                                &renderer,
-                                &mut scene,
-                            );
-                        }
-                    }
-                    self.session.humans = Some(h);
-                }
-                // (a player who joins draws the host's traffic in it, whatever their own count
-                // says: the host's cars had nowhere to go without it)
-                let populated = self.args.traffic > 0
-                    || self.args.schedule
-                    || crate::rail_drive::args_rail(&self.args)
-                    || self.args.lan_join.is_some();
-                // Without traffic it still runs the light programs and switches the lamps:
-                // they stood frozen with red, yellow and green all lit (#727).
-                {
-                    match traffic::Traffic::new(&self.args.root, &w, self.args.traffic) {
-                        Ok(mut t) => {
-                            t.lights_only = !populated;
-                            t.no_timetable_buses = self.args.no_timetable_buses;
-                            t.drive_through_parked = self.args.ai_drive_through_parked;
-                            if let Some(lan) = self.net.lan.as_ref() {
-                                t.set_lan_seed(lan::population_seed(lan));
-                            }
-                            if self.args.traffic > 0 {
-                                t.precache_random(&w, &renderer, &mut scene);
-                            }
-                            t.day_time = parse_time(&self.args.time);
-                            self.gfx.sim_view.traffic = Default::default();
-                            self.session.traffic = Some(t);
-                        }
-                        Err(e) => log::error!("traffic: {e:#}"),
-                    }
-                    crate::perf_report::log_load_memory(
-                        "the first tiles and the traffic",
-                        &renderer,
-                        &scene,
-                    );
-                    if self.args.schedule {
-                        let mut sch =
-                            schedule::Schedule::new(&self.args.root, &w, &start_clock(&self.args));
-                        // (the tours' buses drawn alike on every machine of a LAN game)
-                        if let Some(lan) = self.net.lan.as_ref() {
-                            sch.sim.vehicle_seed = omsi_script::mix_seed(
-                                lan::population_seed(lan) ^ 0x746f_7572_5f62_7573,
-                            );
-                        }
-                        let centers: Vec<glam::DVec3> =
-                            self.player.as_ref().map(|p| p.vehicle.position).into_iter().collect();
-                        sch.precache(
-                            &w,
-                            &renderer,
-                            &mut scene,
-                            self.session.traffic.as_mut(),
-                            parse_time(&self.args.time),
-                            &centers,
-                        );
-                        crate::perf_report::log_load_memory(
-                            "the timetable's vehicles",
-                            &renderer,
-                            &scene,
-                        );
-                        if let (Some(line), Some(p)) = (&self.args.line, self.player.as_mut()) {
-                            self.session.duty = match sch.player_duty(
-                                &w,
-                                line,
-                                self.args.tour.as_deref().unwrap_or(""),
-                                parse_time(&self.args.time),
-                                self.args.trip.as_deref(),
-                                self.args.whole_tour,
-                            ) {
-                                Ok(mut d) => {
-                                    if let Some(k) = self.args.duty_trip {
-                                        d.start_at(k, self.args.duty_first_stop);
-                                    }
-                                    if self.args.is_resuming() {
-                                        d.resume(
-                                            &mut p.vehicle,
-                                            parse_time(&self.args.time),
-                                            self.args.situation_next_stop,
-                                        );
-                                        // the IBIS keeps its saved trip; with --autostart
-                                        // the duty's next trips are typed into it again
-                                        p.duty_typed = self.args.autostart;
-                                        // the journey's log as it was saved (#4638)
-                                        self.session.journey =
-                                            crate::situation::situation_file(&self.args)
-                                                .and_then(|f| crate::journey::saved_beside(&f));
-                                    }
-                                    Some(d)
-                                }
-                                Err(e) => {
-                                    log::warn!("no player duty: {e}");
-                                    self.service_msg = Some((
-                                        omsi_ui::i18n::tr_fill_words(
-                                            "No duty ({e})",
-                                            &[("{e}", &e)],
-                                        ),
-                                        20.0,
-                                    ));
-                                    None
-                                }
-                            };
-                            // --autostart in the window puts the duty on the IBIS as well
-                            // (it only ever did offscreen: the duty did not exist yet when
-                            // the start-up began, and the displays stayed dark)
-                            if let (true, Some(d)) = (
-                                self.args.autostart && !self.args.is_resuming(),
-                                self.session.duty.as_mut(),
-                            ) {
-                                d.update(&mut p.vehicle, parse_time(&self.args.time));
-                                let (trip, stop) = d.trip_for_ibis();
-                                p.set_duty_destination(trip, stop);
-                            }
-                            if let Some(d) = self.session.duty.as_ref() {
-                                let mut fonts = w.fonts.lock();
-                                if let Err(e) = crate::schedule_paper::update_vehicle(
-                                    &mut p.vehicle,
-                                    d,
-                                    &mut fonts,
-                                ) {
-                                    log::warn!("driver timetable paper: {e:#}");
-                                }
-                            }
-                        }
-                        sch.start_transit(w.clone());
-                        self.session.schedule = Some(sch);
-                    } else if !crate::rail_drive::args_rail(&self.args)
-                        && self.args.lan_join.is_none()
-                    {
-                        // (the timetable is still the map's to read and pick a duty from: a
-                        // book, nothing of it runs - see `SessionState::timetable_book`)
-                        self.session.timetable_book = Some(schedule::Schedule::new(
-                            &self.args.root,
-                            &w,
-                            &start_clock(&self.args),
-                        ));
-                    }
-                }
-                if self.session.traffic.is_none() {
-                    if let Some(n) = self.menus.navigator.as_mut() {
-                        n.add_lanes(
-                            omsi_sim::world_data::TrafficArrivals::gather(w.traffic_inbox.take())
-                                .lanes,
-                        );
-                    }
-                }
-                if let (Some(lan), Some(p)) = (self.net.lan.as_mut(), self.player.as_mut()) {
-                    lan::settle_spawn(
-                        lan,
-                        &mut self.net.remotes,
-                        p,
-                        &self.args,
-                        &w,
-                        self.session.traffic.as_ref().map(|t| &t.net),
-                        // (still loading: a moment's wait for the host's list puts the bus
-                        // where it is free at once - without it the bus stood inside another
-                        // player's for the first frames and then jumped out of it)
-                        std::time::Duration::from_millis(1500),
-                    );
-                }
-                if let Some(p) = self.player.as_mut() {
-                    crate::duty_start::set_starting_cabin_temperature(&self.args, &mut p.vehicle);
-                }
-                self.world = Some(w);
-            }
-        }
-        self.last = Instant::now();
+        let mut setup = session_setup::SessionSetup::take(self);
+        let lan_seed = self.net.lan.as_ref().map(lan::population_seed);
+        setup.prepare(&self.args, &self.settings, &world, camera, renderer, scene, lan_seed, |_| true);
+        setup.install(self, world);
     }
 
     /// The first area of a streamed map is loading, then what holds the start (`omsi_lan::game::start_held`):
     /// show how far it got, start the world once it is there. False while the loading screen is up.
     pub(crate) fn drive_start(&mut self, event_loop: &ActiveEventLoop) -> bool {
         let Some(cam) = self.cam.starting.take() else {
-            let Some((caption, _)) = omsi_lan::game::start_held() else {
+            let Some((caption, fraction)) = omsi_lan::game::start_held() else {
                 self.gfx.loading.finish();
                 return true;
             };
-            self.gfx.loading.update(
-                Phase::Room, omsi_ui::tr("Loading room"), &caption, Progress::Indeterminate,
-            );
+            let progress = if fraction.is_finite() && fraction > 0.0 {
+                Progress::count((fraction * 100.0) as usize, 100)
+            } else {
+                Progress::Indeterminate
+            };
+            self.gfx.loading.update(Phase::Room, omsi_ui::tr("Loading room"), &caption, progress);
             self.present_loading();
             // (--exit-after holds while the start waits - our bus on its way - as while loading)
             if let Some(limit) = self
@@ -1142,46 +848,14 @@ impl App {
             None => None,
         };
         let Some((done, total)) = progress else {
-            self.gfx.loading.update(
-                Phase::Session,
-                omsi_ui::tr("Preparing the session"),
-                omsi_ui::tr("Loading vehicles, traffic and audio"),
-                Progress::Indeterminate,
-            );
             let w = self.world.clone().expect("world");
             log::info!(
                 "map ready after {:.2} s: {} tiles loaded",
                 self.started.elapsed().as_secs_f64(),
                 w.loaded_tiles().len()
             );
-            self.renderer = Some(renderer);
-            self.scene = Some(scene);
-            self.present_loading();
-            let renderer = self.renderer.take().expect("renderer");
-            let mut scene = self.scene.take().expect("scene");
-            self.start_world(w, cam, &renderer, &mut scene);
-            self.renderer = Some(renderer);
-            self.scene = Some(scene);
-            self.gfx.loading.finish();
-            // Started again after the graphics card was lost (`restart_after_device_loss`):
-            // said on the screen. The restart with lighter graphics, and on Windows another
-            // graphics interface, was silent, and players took the blurred picture and the
-            // lower frame rate it left for a slower game, never for a crash of the driver.
-            if let Some(n) = omsi_cfg::flags::OMSI_SAFE_GPU
-                .parse::<u32>()
-                .filter(|n| *n > 0)
-            {
-                log::warn!(
-                    "this run was started again after the graphics device was lost ({n}): lighter graphics for this run"
-                );
-                self.service_msg = Some(("The graphics driver reset the card: the game started again with lighter graphics for this drive. Settings → Graphics keeps yours for the next start.".into(), 12.0));
-            }
-            omsi_lan::game::drive_started(
-                &self.args.lan_config(),
-                &self.args.root,
-                self.player.as_ref().map(|p| &p.vehicle),
-            );
-            return omsi_lan::game::start_held().is_none();
+            self.begin_session_setup(event_loop, SessionEntry::Streamed(w, cam), renderer, scene);
+            return false;
         };
         let name = self
             .world
@@ -1214,6 +888,60 @@ impl App {
             }
         }
         false
+    }
+
+    fn finish_session_setup(&mut self, announce_drive: bool) {
+        self.gfx.loading.finish();
+        if !announce_drive {
+            return;
+        }
+        // Started again after the graphics card was lost (`restart_after_device_loss`):
+        // said on the screen. The restart with lighter graphics, and on Windows another
+        // graphics interface, was silent, and players took the blurred picture and the
+        // lower frame rate it left for a slower game, never for a crash of the driver.
+        if let Some(n) = omsi_cfg::flags::OMSI_SAFE_GPU
+            .parse::<u32>()
+            .filter(|n| *n > 0)
+        {
+            log::warn!(
+                "this run was started again after the graphics device was lost ({n}): lighter graphics for this run"
+            );
+            self.service_msg = Some(("The graphics driver reset the card: the game started again with lighter graphics for this drive. Settings → Graphics keeps yours for the next start.".into(), 12.0));
+        }
+        omsi_lan::game::drive_started(
+            &self.args.lan_config(),
+            &self.args.root,
+            self.player.as_ref().map(|p| &p.vehicle),
+        );
+    }
+
+    /// While the GPU worker owns the renderer, draw through GDI on Windows.
+    pub(crate) fn separate_loading_drawable(&mut self) -> bool {
+        if !cfg!(windows)
+            || omsi_cfg::flags::OMSI_HIDDEN_WINDOW.is_set()
+            || !self.gfx.surface.as_ref().is_some_and(|s| s.frame_generation().is_none())
+            || !self.window.as_ref().is_some_and(|window| self.gfx.loading.start_native(window.clone()))
+        {
+            return false;
+        }
+        self.gfx.loading.reset_presenter();
+        self.gfx.surface = None;
+        true
+    }
+
+    pub(crate) fn restore_loading_drawable(&mut self) -> Result<()> {
+        self.gfx.loading.release_native();
+        let (Some(window), Some(renderer), Some(instance)) = (
+            self.window.as_ref(), self.renderer.as_ref(), self.gfx.instance.as_ref(),
+        ) else { return Ok(()) };
+        let size = crate::platform::surface_size(window);
+        let vsync = self.settings.vsync && !self.vr_active();
+        let mut surface = SurfaceState::new_with(
+            instance, window.clone(), renderer, size.width, size.height, vsync, None,
+        )?;
+        surface.set_vsync(renderer, vsync, (1..1000).contains(&self.settings.max_fps));
+        self.gfx.surface = Some(surface);
+        Ok(())
     }
 
     pub(crate) fn present_loading(&mut self) {

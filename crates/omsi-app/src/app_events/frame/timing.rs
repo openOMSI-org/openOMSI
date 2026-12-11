@@ -341,10 +341,10 @@ impl App {
         self.tick_room_switch(raw_dt);
         if self.net.room.loading() {
             self.gfx.loading.update(
-                crate::loading_screen::Phase::Room,
+                omsi_loading::Phase::Room,
                 omsi_ui::tr("Loading room"),
                 omsi_ui::tr("Opening the room's map and content"),
-                crate::loading_screen::Progress::Indeterminate,
+                omsi_loading::Progress::Indeterminate,
             );
             self.present_loading();
             return false;

@@ -3648,7 +3648,6 @@ dependencies = [
  "rustrict",
  "serde",
  "serde_json",
- "softbuffer",
  "steamworks",
  "ureq",
  "wgpu",
@@ -3924,8 +3923,12 @@ dependencies = [
  "ab_glyph",
  "image",
  "log",
+ "omsi-render",
  "serde",
  "serde_json",
+ "softbuffer",
+ "wgpu",
+ "winit",
 ]
 
 [[package]]

@@ -241,8 +241,9 @@ impl PerfState {
 pub(crate) struct GfxState {
     pub(crate) instance: Option<wgpu::Instance>,
     pub(crate) bootstrap: Option<super::WindowBootstrap>,
-    pub(crate) loading: crate::loading_screen::LoadingScreenController,
+    pub(crate) loading: omsi_loading::LoadingScreenController,
     pub(crate) map_opening: Option<super::MapOpening>,
+    pub(crate) session_build: Option<super::SessionBuild>,
     pub(crate) surface: Option<SurfaceState<'static>>,
     /// Tile streaming around the camera (the window's default).
     pub(crate) streamer: Option<tiles::Streamer>,

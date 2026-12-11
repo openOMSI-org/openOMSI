@@ -3,6 +3,11 @@
 mod background;
 mod canvas;
 
+#[cfg(feature = "presentation")]
+mod presentation;
+#[cfg(feature = "presentation")]
+pub use presentation::{FRAME_INTERVAL, LoadingScreenController};
+
 pub use background::Backgrounds;
 pub use canvas::Canvas;
 

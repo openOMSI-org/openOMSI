@@ -69,7 +69,7 @@ omsi-soundscape = { path = "../omsi-soundscape" }
 omsi-world = { path = "../omsi-world" }
 omsi-scene = { path = "../omsi-scene" }
 omsi-ui = { path = "../omsi-ui" }
-omsi-loading = { path = "../omsi-loading" }
+omsi-loading = { path = "../omsi-loading", features = ["presentation"] }
 omsi-settings-ui = { path = "../omsi-settings-ui" }
 omsi-multiplayer-ui = { path = "../omsi-multiplayer-ui" }
 omsi-launcher-core = { path = "../omsi-launcher-core" }
@@ -102,10 +102,6 @@ rfd.workspace = true
 # without it (a Core 2) stopped on an illegal instruction before the game began (0xC000001D,
 # from 0.2.36 on, #2484); version 2 needs nothing past the x86-64 every Windows PC has.
 mimalloc = { version = "0.1.52", default-features = false, features = ["v2"] }
-
-# Native software loading UI before the game renderer owns the surface.
-[target.'cfg(any(windows, target_os = "linux", target_os = "android"))'.dependencies]
-softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"] }
 
 # Steam's rich presence: only where `assets/steam_redist` has the library (the build script
 # sets `cfg(steam)` for the same targets and puts the library beside the binary)

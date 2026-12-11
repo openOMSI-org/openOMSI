@@ -143,7 +143,6 @@ mod ui;
 
 // the game itself, split by what each part does
 mod app;
-mod loading_screen;
 #[rustfmt::skip]
 mod applog;
 #[rustfmt::skip]
@@ -754,8 +753,11 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         gfx: GfxState {
             instance: None,
             bootstrap: None,
-            loading: Default::default(),
+            loading: omsi_loading::LoadingScreenController::new(
+                omsi_cfg::folders::user_dir().map(|root| root.join("LoadingBackgrounds")),
+            ),
             map_opening: None,
+            session_build: None,
             surface: None,
             streamer: None,
             spanned: false,

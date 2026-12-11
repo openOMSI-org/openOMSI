@@ -4,11 +4,10 @@ mod gpu;
 #[cfg(any(windows, target_os = "linux", target_os = "android"))]
 mod native;
 
-use omsi_loading::{Backgrounds, Canvas, GraphicsBackend, LoadingVisualState};
-pub(crate) use omsi_loading::{Phase, Progress};
+use crate::{Backgrounds, Canvas, GraphicsBackend, LoadingVisualState, Phase, Progress};
 use std::time::{Duration, Instant};
 
-pub(crate) const FRAME_INTERVAL: Duration = Duration::from_nanos(33_333_334);
+pub const FRAME_INTERVAL: Duration = Duration::from_nanos(33_333_334);
 
 struct Active {
     visual: LoadingVisualState,
@@ -16,18 +15,33 @@ struct Active {
     last: Option<Instant>,
     canvas: Canvas,
     backgrounds: Option<Backgrounds>,
+    background_offset: usize,
 }
 
 #[derive(Default)]
-pub(crate) struct LoadingScreenController {
+pub struct LoadingScreenController {
     active: Option<Active>,
+    background_dir: Option<std::path::PathBuf>,
+    next_background: usize,
     surface: Option<gpu::Presenter>,
     #[cfg(any(windows, target_os = "linux", target_os = "android"))]
     native: Option<native::Presenter>,
 }
 
 impl LoadingScreenController {
-    pub(crate) fn update(
+    pub fn new(background_dir: Option<std::path::PathBuf>) -> Self {
+        let next_background = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .subsec_nanos() as usize;
+        Self {
+            background_dir,
+            next_background,
+            ..Self::default()
+        }
+    }
+
+    pub fn update(
         &mut self,
         phase: Phase,
         status: impl Into<String>,
@@ -48,22 +62,25 @@ impl LoadingScreenController {
             active.visual = visual;
             return;
         }
+        let background_offset = self.next_background;
+        self.next_background = self.next_background.wrapping_add(1);
         self.active = Some(Active {
             visual,
             start: Instant::now(),
             last: None,
             canvas: Canvas::new(),
             backgrounds: None,
+            background_offset,
         });
     }
 
-    pub(crate) fn needs_backend(&self) -> bool {
+    pub fn needs_backend(&self) -> bool {
         self.active
             .as_ref()
             .is_some_and(|a| a.visual.backend.is_none())
     }
 
-    pub(crate) fn set_backend(&mut self, backend: wgpu::Backend) {
+    pub fn set_backend(&mut self, backend: wgpu::Backend) {
         if let Some(active) = &mut self.active {
             active.visual.backend = Some(match backend {
                 wgpu::Backend::Vulkan => GraphicsBackend::Vulkan,
@@ -75,7 +92,7 @@ impl LoadingScreenController {
         }
     }
 
-    pub(crate) fn next_frame(&self) -> Option<Instant> {
+    pub fn next_frame(&self) -> Option<Instant> {
         self.active.as_ref().map(|active| {
             active
                 .last
@@ -83,12 +100,17 @@ impl LoadingScreenController {
         })
     }
 
-    pub(crate) fn finish(&mut self) {
-        *self = Self::default();
+    pub fn finish(&mut self) {
+        self.active = None;
+        self.surface = None;
+        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        {
+            self.native = None;
+        }
     }
 
     /// Release the software drawable before configuring the WGPU swap chain.
-    pub(crate) fn release_native(&mut self) {
+    pub fn release_native(&mut self) {
         #[cfg(any(windows, target_os = "linux", target_os = "android"))]
         {
             self.native = None;
@@ -98,9 +120,16 @@ impl LoadingScreenController {
         }
     }
 
-    pub(crate) fn start_native(&mut self, window: std::sync::Arc<winit::window::Window>) -> bool {
+    pub fn start_native(&mut self, window: std::sync::Arc<winit::window::Window>) -> bool {
         #[cfg(any(windows, target_os = "linux", target_os = "android"))]
         {
+            let size = surface_size(&window);
+            if size.width == 0
+                || size.height == 0
+                || u64::from(size.width) * u64::from(size.height) > 3840 * 2160
+            {
+                return false;
+            }
             self.native = match native::Presenter::new(window) {
                 Ok(presenter) => Some(presenter),
                 Err(error) => {
@@ -117,10 +146,10 @@ impl LoadingScreenController {
         }
     }
 
-    pub(crate) fn present_native(&mut self, window: &winit::window::Window) -> bool {
+    pub fn present_native(&mut self, window: &winit::window::Window) -> bool {
         #[cfg(any(windows, target_os = "linux", target_os = "android"))]
         if let (Some(native), Some(active)) = (&mut self.native, &mut self.active) {
-            if let Some(pixels) = active.frame(window) {
+            if let Some(pixels) = active.frame(window, self.background_dir.as_ref()) {
                 match native.present(pixels, window) {
                     Ok(drawn) => return drawn,
                     Err(error) => log::debug!("loading screen: native present: {error}"),
@@ -131,7 +160,7 @@ impl LoadingScreenController {
         false
     }
 
-    pub(crate) fn present(
+    pub fn present(
         &mut self,
         surface: &mut omsi_render::SurfaceState<'_>,
         device: &wgpu::Device,
@@ -142,7 +171,7 @@ impl LoadingScreenController {
         let Some(active) = &mut self.active else {
             return false;
         };
-        let Some(pixels) = active.frame(window) else {
+        let Some(pixels) = active.frame(window, self.background_dir.as_ref()) else {
             return false;
         };
         self.surface
@@ -150,7 +179,7 @@ impl LoadingScreenController {
             .present(surface, device, queue, window, pixels)
     }
 
-    pub(crate) fn save_screenshot(&self, path: &std::path::Path) {
+    pub fn save_screenshot(&self, path: &std::path::Path) {
         if let Some(active) = &self.active {
             match active.canvas.save(path) {
                 Ok(()) => log::info!("input script: loading screen written to {}", path.display()),
@@ -162,7 +191,7 @@ impl LoadingScreenController {
         }
     }
 
-    pub(crate) fn reset_presenter(&mut self) {
+    pub fn reset_presenter(&mut self) {
         self.surface = None;
         if let Some(active) = &mut self.active {
             active.last = None;
@@ -171,7 +200,11 @@ impl LoadingScreenController {
 }
 
 impl Active {
-    fn frame(&mut self, window: &winit::window::Window) -> Option<&image::RgbaImage> {
+    fn frame(
+        &mut self,
+        window: &winit::window::Window,
+        backgrounds_dir: Option<&std::path::PathBuf>,
+    ) -> Option<&image::RgbaImage> {
         let now = Instant::now();
         if self
             .last
@@ -179,7 +212,7 @@ impl Active {
         {
             return None;
         }
-        let size = crate::platform::surface_size(window);
+        let size = surface_size(window);
         if size.width == 0 || size.height == 0 {
             self.last = Some(now);
             return None;
@@ -198,10 +231,19 @@ impl Active {
         // The first frame starts with a solid background, then decoding begins off-thread.
         if self.backgrounds.is_none() {
             self.backgrounds = Some(Backgrounds::new(
-                omsi_cfg::folders::user_dir().map(|root| root.join("LoadingBackgrounds")),
+                backgrounds_dir.cloned(),
                 now,
+                self.background_offset,
             ));
         }
         Some(pixels)
+    }
+}
+
+fn surface_size(window: &winit::window::Window) -> winit::dpi::PhysicalSize<u32> {
+    if cfg!(target_os = "ios") {
+        window.outer_size()
+    } else {
+        window.inner_size()
     }
 }

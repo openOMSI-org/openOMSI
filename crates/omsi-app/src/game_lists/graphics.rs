@@ -52,11 +52,13 @@ type GraphicsWorker = std::thread::JoinHandle<(omsi_render::Renderer, omsi_rende
 pub(crate) enum GraphicsApply {
     Queued,
     Shown,
+    Finalizing,
     Building {
         job: GraphicsWorker,
         device: wgpu::Device,
         queue: wgpu::Queue,
         format: wgpu::TextureFormat,
+        native: bool,
     },
 }
 
@@ -82,10 +84,10 @@ pub(crate) fn drive_graphics_apply(
     match work {
         GraphicsApply::Queued => {
             app.gfx.loading.update(
-                crate::loading_screen::Phase::Graphics,
+                omsi_loading::Phase::Graphics,
                 omsi_ui::tr("Applying graphics settings"),
                 omsi_ui::tr("Updating graphics pipelines"),
-                crate::loading_screen::Progress::Indeterminate,
+                omsi_loading::Progress::count(0, 2),
             );
             app.present_loading();
             app.menus.graphics_apply = Some(GraphicsApply::Shown);
@@ -122,6 +124,7 @@ pub(crate) fn drive_graphics_apply(
                 && app.scene.is_some()
                 && let Some(options) = options
             {
+                let native = app.separate_loading_drawable();
                 let mut renderer = app.renderer.take().expect("renderer");
                 let mut scene = app.scene.take().expect("scene");
                 let device = renderer.device.clone();
@@ -140,6 +143,7 @@ pub(crate) fn drive_graphics_apply(
                             device,
                             queue,
                             format,
+                            native,
                         });
                     }
                     Err(error) => {
@@ -155,35 +159,61 @@ pub(crate) fn drive_graphics_apply(
                 {
                     renderer.rebuild_with(scene, options);
                 }
-                finish_graphics_apply(app);
+                app.menus.graphics_apply = Some(GraphicsApply::Finalizing);
             }
+        }
+        GraphicsApply::Finalizing => {
+            finish_graphics_apply(app);
         }
         GraphicsApply::Building {
             job,
             device,
             queue,
             format,
+            native,
         } => {
             if !job.is_finished() {
-                if let (Some(surface), Some(window)) =
-                    (app.gfx.surface.as_mut(), app.window.as_ref())
-                {
-                    app.gfx
-                        .loading
-                        .present(surface, &device, &queue, format, window);
+                if let Some(window) = app.window.as_ref() {
+                    if native {
+                        app.gfx.loading.present_native(window);
+                    } else if let Some(surface) = app.gfx.surface.as_mut() {
+                        app.gfx
+                            .loading
+                            .present(surface, &device, &queue, format, window);
+                    }
                 }
                 app.menus.graphics_apply = Some(GraphicsApply::Building {
                     job,
                     device,
                     queue,
                     format,
+                    native,
                 });
             } else {
                 match job.join() {
                     Ok((renderer, scene)) => {
                         app.renderer = Some(renderer);
                         app.scene = Some(scene);
-                        finish_graphics_apply(app);
+                        app.gfx.loading.update(
+                            omsi_loading::Phase::Graphics,
+                            omsi_ui::tr("Applying graphics settings"),
+                            omsi_ui::tr("Restoring the game window"),
+                            omsi_loading::Progress::count(1, 2),
+                        );
+                        if native {
+                            if let Some(window) = app.window.as_ref() {
+                                app.gfx.loading.present_native(window);
+                            }
+                            if let Err(error) = app.restore_loading_drawable() {
+                                log::error!("could not restore the game window: {error:#}");
+                                app.gfx.loading.finish();
+                                crate::platform::exit(event_loop);
+                                return true;
+                            }
+                        } else {
+                            app.present_loading();
+                        }
+                        app.menus.graphics_apply = Some(GraphicsApply::Finalizing);
                     }
                     Err(_) => {
                         log::error!("graphics rebuild worker stopped");

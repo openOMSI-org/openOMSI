@@ -1,41 +1,46 @@
 # Loading screen
 
-The game uses an operation-scoped 2D canvas in the GPU-independent `omsi-loading` crate for the first window, map loading, shader
-compilation and graphics confirmation. The canvas does not build a game scene or use
-the gameplay renderer's shaders, post-processing or texture cache.
+The game uses an operation-scoped 2D canvas in `omsi-loading`. The CPU canvas
+draws at the window's physical resolution up to 3840 × 2160 and filters transparent
+sprite edges when scaling. A separate presenter module displays the canvas without
+a game scene, its shaders or the render scale used for gameplay.
 
-On Windows, Linux and Android it can present to the native window before the graphics
-adapter has been selected. Adapter discovery runs off the window thread. The native
-presenter is released before configuring the WGPU surface. Once a WGPU swap chain is
-available, a separate fullscreen pass presents the same canvas. Apple targets currently
-use that latter path. The first screen can be delayed on those targets until WGPU opens
-a device.
+On Windows, Linux and Android the screen can appear before the graphics adapter
+has been selected. While Vulkan or Direct3D 12 compiles shaders on Windows, the
+window uses its software presenter. The game hands the drawable back to WGPU
+after the worker finishes. Compatible desktop backends also build fixed map
+scenery and prepare the bus, audio, passengers, traffic and timetable off the
+window thread. On Windows these workers can temporarily release the game swap
+chain so the loading window keeps drawing even if the graphics queue is busy.
 
-Tile streaming reports completed and total tiles. Operations without a reliable count
-show an indeterminate bar. Confirming graphics first presents a loading frame. Rebuilds
-on Vulkan, Direct3D 12 and Metal can run off the window thread when the session has no
-VR or temporal/frame-generation runtime to preserve. Graphics confirmation and its
-deadline still work through the existing settings draft. The draft is persisted once the
-rebuild completes.
+The progress bar reports completed pipeline groups, streamed map tiles and
+session preparation steps. The active operation names what the percentage counts.
+Adapter discovery, indexing and other work without a reliable total use the
+indeterminate bar. Graphics confirmation presents a loading frame before work
+starts and saves the draft only after the rebuild finishes.
 
-## Local backgrounds
+## Community and local backgrounds
 
-Place PNG, JPEG or WebP images in `LoadingBackgrounds` under the openOMSI user
-directory. The screen picks up to 64 files, presents them with a dark overlay and cycles
-through them with a short transition. The image fills the view while preserving its
-aspect ratio. Each input is limited to 12 MiB and 2048 pixels on either side. Missing
-or unreadable images fall back to a solid background.
+The originals are in [openOMSI-org/GameImages](https://github.com/openOMSI-org/GameImages/tree/main/loading).
+The first seven photos from `0bdc6cf` are packaged as WebP files in
+`assets/loading/backgrounds` so the screen can show them offline. The background
+fills the window with its aspect ratio preserved and has a dark overlay. The
+screen rotates photos between loads and crossfades them during longer loads.
 
-Background decoding happens off-thread, with at most one requested result waiting.
-Closing a loading operation drops its images, canvas, textures and presentation
-objects. Pending decode requests are cancelled. The decoder may finish the bounded
-file it already started, after which its result is dropped. The WGPU objects are
-released through WGPU's normal submission lifetimes.
+The bottom of each photo shows `Foto da Comunidade by: "NICK"`. The credit is
+derived from the filename without its extension or a final `_1`. That makes
+`sarkzin9.webp` and `sarkzin9_1.webp` display the same credit.
 
-The offline selection consists of the local and embedded providers. The embedded
-default can be added when its image is available. A future remote provider can read
-validated cached images through the same provider interface. The loading screen
-makes no image requests over the network.
+Local PNG, JPEG and WebP in `LoadingBackgrounds` under the openOMSI user directory
+take precedence. The decoder accepts up to 64 files per source, 12 MiB per input
+and 2048 pixels per side. Missing or unreadable images fall back to the other
+source and then to the solid background. The game makes no image requests over
+the network.
+
+Background decoding runs off-thread with a bounded queue. Closing an operation
+drops its decoded photos, canvas, textures and presentation objects. A decode
+already in progress may finish its bounded file, then discards the result.
+WGPU releases submitted resources according to its normal lifetimes.
 
 ## Runtime artwork
 
@@ -61,8 +66,7 @@ Windows/macOS installer artwork use the same static mark.
 
 ## Validation still needed
 
-Check the first visible frame on each supported windowing system, shader compilation
-with an empty cache, graphics confirmation/cancellation, room/map changes, native
-suspension and consecutive loads. Monitor process memory and GPU memory after each
-load. Adapter/surface creation, ANGLE and other UI-thread-bound operations, and
-synchronous parts of final world setup still need separate responsiveness checks.
+Platform checks still include first paint, graphics rollback, room/map changes and
+native suspension. ANGLE, macOS surface creation, VR and upscaler/frame-generation
+paths can still require work on the window thread. The asynchronous desktop path
+does not move those operations onto a generic worker.
