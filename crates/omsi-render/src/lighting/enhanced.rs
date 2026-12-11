@@ -1028,8 +1028,7 @@ impl Renderer {
                 dimming.log2(),
                 lighting.cloud_density.clamp(0.0, 1.0),
             ],
-            // x the deck's optical depth (0 without one), y the storm
-            clouds_ext2: [st.deck_tau, st.input.storm, 0.0, 0.0],
+            clouds_ext2: clouds_ext2(st.deck_tau, st.input.storm, lighting.stars_twinkle),
             vol_fog,
             vol_fog2,
             precip_ext: crate::precip::precip_ext(lighting),
@@ -1070,6 +1069,13 @@ impl Renderer {
         self.tone.enh_last = u;
         redraw
     }
+}
+
+/// `clouds_ext2`: x the deck's optical depth (0 without one), y the storm, z 1 while the stars
+/// twinkle and a shooting star crosses now and then (`Lighting::stars_twinkle`, #3642;
+/// sky_enhanced.wgsl `twinkle`, `shooting_star`).
+fn clouds_ext2(deck_tau: f32, storm: f32, stars: bool) -> [f32; 4] {
+    [deck_tau, storm, if stars { 1.0 } else { 0.0 }, 0.0]
 }
 
 /// Steps of the window's clouds' march through their layer (clouds_ss.wgsl
