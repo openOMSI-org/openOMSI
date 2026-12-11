@@ -13,6 +13,7 @@ use crate::i18n::{tr, trf};
 use crate::install::{self, ARCHIVES};
 use crate::map_uses::{self, Plan};
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 pub mod replaced;
@@ -62,6 +63,10 @@ pub struct Mod {
 #[derive(Serialize, Deserialize, Default)]
 struct Registry {
     mods: Vec<Mod>,
+    /// By file (lower case), the ids of the mods that replaced it, the lowest first
+    /// (`replaced`); switched-off ones stay in it and do not count.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    layers: BTreeMap<String, Vec<String>>,
 }
 
 fn registry_file(content: &Path) -> PathBuf {
@@ -138,7 +143,15 @@ fn note_of(r: &mut Registry, name: &str) -> usize {
         .iter()
         .position(|m| m.name.eq_ignore_ascii_case(name))
     {
-        Some(k) => k,
+        Some(k) => {
+            // (switched off, it gave back the files it had replaced: only those the new
+            // install replaces count from now on. Kept in the note, a file the new version
+            // does not have was taken for its own - another mod's original, deleted with it)
+            if !r.mods[k].enabled {
+                r.mods[k].replaced.clear();
+            }
+            k
+        }
         None => {
             let id = new_id(r, name);
             r.mods.push(Mod {
@@ -254,6 +267,7 @@ pub fn list(content: &Path) -> Vec<Mod> {
             .iter()
             .chain(&m.replaced)
             .any(|p| content.join(p).exists() || disabled_dir(content, &m.id).join(p).exists())
+            || replaced::half_deleted(content, &m.id)
     });
     if r.mods.len() != before {
         let _ = save(content, &r);
@@ -496,8 +510,8 @@ fn move_path(from: &Path, to: &Path) -> anyhow::Result<()> {
         .map_err(|e| anyhow::anyhow!("moving {} to {}: {e}", from.display(), to.display()))
 }
 
-/// The archives among `paths` no longer read by the lists (switched off or removed).
-/// The archives of `paths` unmounted: the ones that were mounted.
+/// The archives among `paths` no longer read by the lists (switched off or removed). Returns
+/// the ones that were mounted.
 fn unmount(content: &Path, paths: &[String]) -> Vec<PathBuf> {
     let mut was = Vec::new();
     for p in paths.iter().filter(|p| {
@@ -576,7 +590,7 @@ fn set_enabled_in(content: &Path, id: &str, on: bool, roots: &[PathBuf]) -> anyh
     // (the replaced files follow; if one cannot, all of it goes back as it was)
     let mut j = replaced::Journal::default();
     if let Err(e) =
-        replaced::after(&held, &mut j).and_then(|()| replaced::switch(content, &m, on, &mut j))
+        replaced::after(&held, &mut j).and_then(|()| replaced::switch(content, &r, k, on, &mut j))
     {
         j.undo();
         for (a, b) in moved.into_iter().rev() {
@@ -593,6 +607,9 @@ fn set_enabled_in(content: &Path, id: &str, on: bool, roots: &[PathBuf]) -> anyh
             crate::mount_archive(&content.join(p));
         }
         let _ = std::fs::remove_dir_all(&off);
+    }
+    if on {
+        replaced::raise_all(&mut r, k);
     }
     r.mods[k].enabled = on;
     r.mods[k].paths.retain(|p| !shared_elsewhere.contains(p));
@@ -710,18 +727,16 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     let k = take(content, &mut r, id)?;
     map_uses::forget();
     let plan = plan_in(content, &r, k, roots, true);
-    let going: Vec<String> = r.mods[k]
+    let m = r.mods[k].clone();
+    let going: Vec<String> = m
         .paths
         .iter()
         .filter(|p| !plan.kept.contains(p))
         .cloned()
         .collect();
-    let held = if r.mods[k].enabled {
-        Some(replaced::before(content, &r, k, &going, false)?)
-    } else {
-        None
-    };
-    let m = r.mods.remove(k);
+    for p in &going {
+        install::check_installed_rel(p)?;
+    }
     let off = disabled_dir(content, &m.id);
     fn here(p: &Path) -> bool {
         p.symlink_metadata().is_ok()
@@ -738,13 +753,11 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     if let Some((_, to)) = back.iter().find(|(_, to)| here(to)) {
         anyhow::bail!(trf("{path} is in the way", &[("path", &to.display())]));
     }
-    for (from, to) in &back {
-        move_path(from, to)?;
-    }
-    let going: Vec<&String> = m.paths.iter().filter(|p| !plan.kept.contains(p)).collect();
-    for p in &going {
-        install::check_installed_rel(p)?;
-    }
+    let held = if m.enabled {
+        Some(replaced::before(content, &r, k, &going, false)?)
+    } else {
+        None
+    };
     let unmounted = unmount(content, &m.paths);
     // (its paths go aside first, and are deleted once nothing else can fail: a file of
     // another mod that cannot move back, a locked one, puts everything back as it was
@@ -752,6 +765,9 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     let trash = replaced::trash_dir(content, &m.id);
     let mut j = replaced::Journal::default();
     let gone = (|| -> anyhow::Result<()> {
+        for (from, to) in &back {
+            j.shift(from, to)?;
+        }
         for p in &going {
             // (a switched-off mod's folder is the one under Mods/disabled: a folder of the
             // same name in the content folder then is another mod's, installed while it
@@ -764,7 +780,7 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
         if let Some(held) = &held {
             replaced::after(held, &mut j)?;
         }
-        replaced::forget(content, &m, &trash, &mut j)
+        replaced::forget(content, &r, k, &trash, &mut j)
     })();
     if let Err(e) = gone {
         let whole = j.undo();
@@ -789,9 +805,10 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
             &[("path", &m.name), ("e", &e)]
         )));
     }
-    let _ = std::fs::remove_dir_all(&trash);
+    replaced::throw_away(content, &m.id);
     let _ = std::fs::remove_dir_all(&off);
-    replaced::forgotten(content, &m);
+    r.mods.remove(k);
+    replaced::forgotten(content, &mut r, &m);
     // (an inbox install's leftovers: gone with it, so it is not taken for a new install)
     let installed = content.join("Mods").join("installed").join(&m.name);
     let _ = std::fs::remove_dir_all(&installed);

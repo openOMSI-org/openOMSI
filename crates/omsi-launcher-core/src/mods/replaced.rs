@@ -9,6 +9,11 @@
 //! version and `Mods/replaced/<id>` the original. When the other mod is switched off or
 //! deleted, its original goes with it and the replacing mod's version stays; when it comes
 //! back, its original is put aside again.
+//!
+//! Several mods can replace the same file. They lie on one another, the last installed or
+//! switched on at the top (`stack`): the content folder holds the top one's version, and each
+//! keeps what lay under it - the version of the mod below, the lowest the original. A mod
+//! taken out of the middle hands what it kept to the one above it.
 
 use super::{Mod, Registry, disabled_dir, load, save};
 use std::path::{Path, PathBuf};
@@ -18,6 +23,45 @@ pub const REPLACED: &str = "replaced";
 
 fn replaced_dir(content: &Path, id: &str) -> PathBuf {
     content.join("Mods").join(REPLACED).join(id)
+}
+
+/// The switched-on mods that replaced the file `rel`, the lowest first.
+fn stack(r: &Registry, rel: &str) -> Vec<usize> {
+    let order = r.layers.get(&rel.to_ascii_lowercase());
+    let mut on: Vec<usize> = (0..r.mods.len())
+        .filter(|&k| r.mods[k].enabled && r.mods[k].replaced.iter().any(|x| eq(x, rel)))
+        .collect();
+    // (one without a place, in a note without `layers`, lies under those that have one)
+    on.sort_by_key(|&k| order.and_then(|o| o.iter().position(|id| *id == r.mods[k].id)));
+    on
+}
+
+/// The mod `k` lies on top of the others that replaced `rel` from now on.
+fn raise(r: &mut Registry, rel: &str, k: usize) {
+    let id = r.mods[k].id.clone();
+    let order = r.layers.entry(rel.to_ascii_lowercase()).or_default();
+    order.retain(|x| *x != id);
+    order.push(id);
+}
+
+/// `raise` for every file the mod `k` replaced: it was switched on.
+pub(super) fn raise_all(r: &mut Registry, k: usize) {
+    for rel in r.mods[k].replaced.clone() {
+        raise(r, &rel, k);
+    }
+}
+
+/// Where the mod `k` keeps what lay under its version of `rel`.
+fn kept(content: &Path, r: &Registry, k: usize, rel: &str) -> PathBuf {
+    replaced_dir(content, &r.mods[k].id).join(rel)
+}
+
+/// Where the switched-on mod `k`'s own version of `rel` is: in the content folder, or kept by
+/// the mod that lies on it.
+fn version(content: &Path, r: &Registry, k: usize, rel: &str) -> PathBuf {
+    let on = stack(r, rel);
+    let above = on.iter().position(|&x| x == k).and_then(|i| on.get(i + 1));
+    above.map_or_else(|| content.join(rel), |&x| kept(content, r, x, rel))
 }
 
 /// The start of the name of an install's folder of originals, `.install-<pid>-<job>`.
@@ -126,13 +170,124 @@ thread_local! {
         const { std::cell::RefCell::new(Vec::new()) };
 }
 
+/// The start of the name of the folder of a delete under way, `.deleting-<pid>-<id>`.
+const DELETING: &str = ".deleting-";
+/// The same folder once the delete cannot fail any more: only there to be removed.
+const DELETED: &str = ".deleted-";
+
 /// Where the paths of a mod being deleted wait until nothing else can fail, in `Mods/replaced`
-/// (which the game never mounts).
+/// (which the game never mounts): a new folder each time, as one a delete could not undo
+/// still holds files.
 pub(super) fn trash_dir(content: &Path, id: &str) -> PathBuf {
-    content
-        .join("Mods")
-        .join(REPLACED)
-        .join(format!(".deleting-{id}"))
+    let (at, pid) = (content.join("Mods").join(REPLACED), std::process::id());
+    let mut dir = at.join(format!("{DELETING}{pid}-{id}"));
+    let mut n = 2;
+    while dir.exists() {
+        dir = at.join(format!("{DELETING}{pid}.{n}-{id}"));
+        n += 1;
+    }
+    dir
+}
+
+/// The process and the mod of a `.deleting-` folder's name.
+fn deleting(name: &str) -> Option<(u32, &str)> {
+    let (by, id) = name.strip_prefix(DELETING)?.split_once('-')?;
+    Some((by.split('.').next()?.parse().ok()?, id))
+}
+
+/// The folders in `Mods/replaced` with their names.
+fn aside(content: &Path) -> Vec<(PathBuf, String)> {
+    std::fs::read_dir(content.join("Mods").join(REPLACED))
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| (e.path(), e.file_name().to_string_lossy().to_string()))
+        .collect()
+}
+
+/// Whether files of the mod `id` wait in the folder of a delete that did not end.
+pub(super) fn half_deleted(content: &Path, id: &str) -> bool {
+    aside(content)
+        .iter()
+        .any(|(_, n)| deleting(n).is_some_and(|d| d.1 == id))
+}
+
+/// The delete of the mod `id` went through: its folder, and any an earlier try left, is
+/// renamed, so that a launcher closed while a large one is being removed does not take it
+/// for a delete to put back, and removed.
+pub(super) fn throw_away(content: &Path, id: &str) {
+    for (dir, name) in aside(content) {
+        if deleting(&name).is_some_and(|d| d.1 == id) {
+            let gone = dir.with_file_name(name.replacen(DELETING, DELETED, 1));
+            let _ = std::fs::remove_dir_all(&gone);
+            let at = if std::fs::rename(&dir, &gone).is_ok() {
+                gone
+            } else {
+                dir
+            };
+            let _ = std::fs::remove_dir_all(at);
+        }
+    }
+}
+
+/// What the deletes of launchers that are gone left: a mod already deleted is removed for
+/// good, the files of one that was not go back into their places. One whose place is taken
+/// stays where it is.
+pub(crate) fn clean_up_deletes(content: &Path, alive: impl Fn(u32) -> bool) -> Vec<String> {
+    let mut out = Vec::new();
+    for (dir, name) in aside(content) {
+        if name.starts_with(DELETED) {
+            if std::fs::remove_dir_all(&dir).is_ok() {
+                out.push(format!("removed what was left of a deleted mod ({name})"));
+            }
+            continue;
+        }
+        let Some((pid, id)) = deleting(&name) else {
+            continue;
+        };
+        if pid == std::process::id() || alive(pid) {
+            continue;
+        }
+        let (r, off) = (load(content), disabled_dir(content, id));
+        let mut back = 0;
+        let mut left = 0;
+        for rel in files(&dir) {
+            let Some((part, p)) = rel.split_once('/') else {
+                continue;
+            };
+            let here = content.join(p);
+            let noted = r.mods.iter().position(|m| m.id == id);
+            let to = if part == "off" {
+                off.join(p)
+            } else if let (Some(k), "versions") = (noted, part) {
+                // (its version of another mod's file: what took its place goes under it again)
+                let (at, under) = (version(content, &r, k, p), kept(content, &r, k, p));
+                if !under.exists() {
+                    let _ = shift(&at, &under);
+                }
+                at
+            } else if !here.exists() {
+                here
+            } else {
+                // (another mod's version of it is there: the original waits with that mod)
+                let others = stack(&r, p);
+                let low = others.into_iter().find(|&k| r.mods[k].id != id);
+                low.map_or(here, |k| kept(content, &r, k, p))
+            };
+            if !to.exists() && shift(&dir.join(&rel), &to).is_ok() {
+                back += 1;
+            } else {
+                left += 1;
+            }
+        }
+        if left == 0 {
+            let _ = std::fs::remove_dir_all(&dir);
+        }
+        out.push(format!(
+            "put back {back} file(s) of a delete that did not end, {left} left in {name}"
+        ));
+    }
+    out
 }
 
 /// The moves of a switch of a mod, in order, so that a failure half-way can undo them:
@@ -200,10 +355,87 @@ fn prune(file: &Path, stop: &Path) {
     }
 }
 
+/// The paths of the mod `name` that are its own in the content folder before it is installed
+/// again. Switched off, only those that stayed there for another map: what is in the places
+/// of the others is another mod's.
+pub(crate) fn in_place(content: &Path, name: &str) -> Vec<String> {
+    load(content)
+        .mods
+        .into_iter()
+        .find(|m| eq(&m.name, name))
+        .map(|m| {
+            let off = disabled_dir(content, &m.id);
+            let mut own = m.paths;
+            own.retain(|p| m.enabled || !off.join(p).exists());
+            own
+        })
+        .unwrap_or_default()
+}
+
+/// The file `rel` the install of the mod `k` replaced, put aside as `old`, finds its place.
+/// `own`: the mod's own file, not another's.
+fn keep_one(
+    content: &Path,
+    r: &mut Registry,
+    k: usize,
+    rel: &str,
+    old: &Path,
+    own: bool,
+) -> anyhow::Result<()> {
+    let on = stack(r, rel);
+    let at = on.iter().position(|&x| x == k);
+    // (where an earlier version waits until nothing can fail any more)
+    let mut earlier = old.as_os_str().to_owned();
+    earlier.push(".earlier");
+    let earlier = PathBuf::from(earlier);
+    let mut j = Journal::default();
+    let moved = (|| -> anyhow::Result<()> {
+        if own {
+            // (`old` is the version of the mod on top, when there is one: it stays there, and
+            // the new version goes under the lowest, where the earlier one was)
+            if let Some(&low) = on.first() {
+                let (here, under) = (content.join(rel), kept(content, r, low, rel));
+                j.shift(&under, &earlier)?;
+                j.shift(&here, &under)?;
+                j.shift(old, &here)?;
+            }
+            return Ok(());
+        }
+        let under = kept(content, r, k, rel);
+        if let Some(i) = at {
+            let Some(&above) = on.get(i + 1) else {
+                // (on top already: `old` is its own earlier version)
+                return Ok(());
+            };
+            // (from the middle to the top: the mod above lies on what this one lay on)
+            let its = kept(content, r, above, rel);
+            j.shift(&its, &earlier)?;
+            j.shift(&under, &its)?;
+        }
+        j.shift(old, &under)
+    })();
+    if let Err(e) = moved {
+        j.undo();
+        return Err(e);
+    }
+    // (dropped, so that neither is ever given back as an original should `backup` stay)
+    let _ = std::fs::remove_file(old);
+    let _ = std::fs::remove_file(&earlier);
+    if !own {
+        // (a path of its own another mod took while it was off is that mod's now)
+        r.mods[k].paths.retain(|p| !eq(p, rel));
+        if !r.mods[k].replaced.iter().any(|x| eq(x, rel)) {
+            r.mods[k].replaced.push(rel.to_string());
+        }
+        raise(r, rel, k);
+    }
+    Ok(())
+}
+
 /// After the install of `name`: the files it replaced, put aside in `backup`, wait in its own
-/// folder from now on. A file it replaced in its own paths, or one whose original it keeps
-/// already (installed again), was its own and is not kept.
-pub(crate) fn keep(content: &Path, name: &str, backup: &Path) {
+/// folder from now on. A file it replaced in its `own` paths, or its earlier version of one
+/// whose original it keeps already (installed again), is not kept.
+pub(crate) fn keep(content: &Path, name: &str, backup: &Path, own: &[String]) {
     let found = files(backup);
     if found.is_empty() {
         let _ = std::fs::remove_dir_all(backup);
@@ -212,28 +444,12 @@ pub(crate) fn keep(content: &Path, name: &str, backup: &Path) {
     let mut r = load(content);
     // (an install that only replaced files made no folder, so `record` noted nothing)
     let k = super::note_of(&mut r, name);
-    let id = r.mods[k].id.clone();
     let mut stuck = 0;
     for rel in found {
-        let m = &r.mods[k];
-        let own = m.paths.iter().any(|p| under(&rel, p));
-        let had = m.replaced.iter().any(|x| eq(x, &rel));
-        let to = replaced_dir(content, &id).join(&rel);
-        // (noted but not kept: it was given back when the mod was switched off, and this
-        // install put it aside again)
-        if own || (had && to.exists()) {
-            // (its own earlier version: dropped, so that it is never given back as an
-            // original should `backup` stay)
-            let _ = std::fs::remove_file(backup.join(&rel));
-            continue;
-        }
-        if let Err(e) = shift(&backup.join(&rel), &to) {
+        let own = own.iter().any(|p| under(&rel, p));
+        if let Err(e) = keep_one(content, &mut r, k, &rel, &backup.join(&rel), own) {
             crate::log_to_file(&format!("mods: an original stays aside: {e:#}"));
             stuck += 1;
-            continue;
-        }
-        if !had {
-            r.mods[k].replaced.push(rel);
         }
     }
     // (an original that could not move waits where it is: the next launcher's clean-up puts
@@ -246,50 +462,69 @@ pub(crate) fn keep(content: &Path, name: &str, backup: &Path) {
     }
 }
 
-/// The mod `m` switched off (its versions to `Mods/disabled/<id>`) or on (back, the files
-/// in their places put aside again), after its own paths moved.
-pub(super) fn switch(content: &Path, m: &Mod, on: bool, j: &mut Journal) -> anyhow::Result<()> {
-    let (off, kept) = (disabled_dir(content, &m.id), replaced_dir(content, &m.id));
-    for rel in &m.replaced {
-        let here = content.join(rel);
+/// The mod `k` switched off (its versions to `Mods/disabled/<id>`) or on (back, on top of the
+/// files in their places, which are put aside again), after its own paths moved. `r` is as
+/// before the switch.
+pub(super) fn switch(
+    content: &Path,
+    r: &Registry,
+    k: usize,
+    on: bool,
+    j: &mut Journal,
+) -> anyhow::Result<()> {
+    let off = disabled_dir(content, &r.mods[k].id);
+    for rel in &r.mods[k].replaced {
         if on {
-            j.shift(&here, &kept.join(rel))?;
+            let here = content.join(rel);
+            j.shift(&here, &kept(content, r, k, rel))?;
             j.shift(&off.join(rel), &here)?;
         } else {
-            j.shift(&here, &off.join(rel))?;
-            j.shift(&kept.join(rel), &here)?;
+            let at = version(content, r, k, rel);
+            j.shift(&at, &off.join(rel))?;
+            j.shift(&kept(content, r, k, rel), &at)?;
         }
     }
     if !on {
-        let _ = std::fs::remove_dir_all(&kept);
+        let _ = std::fs::remove_dir_all(replaced_dir(content, &r.mods[k].id));
     }
     Ok(())
 }
 
-/// The mod `m` being deleted: switched on, the originals take the places of its versions,
-/// which go to `trash`. Its folder of originals goes once the delete cannot fail any more
+/// The mod `k` being deleted: switched on, what lay under its versions takes their places,
+/// and they go to `trash`. Its folder of originals goes once the delete cannot fail any more
 /// (`forgotten`).
-pub(super) fn forget(content: &Path, m: &Mod, trash: &Path, j: &mut Journal) -> anyhow::Result<()> {
-    if m.enabled {
-        for rel in &m.replaced {
-            let here = content.join(rel);
-            if here.is_file() {
-                j.shift(&here, &trash.join("versions").join(rel))?;
+pub(super) fn forget(
+    content: &Path,
+    r: &Registry,
+    k: usize,
+    trash: &Path,
+    j: &mut Journal,
+) -> anyhow::Result<()> {
+    if r.mods[k].enabled {
+        for rel in &r.mods[k].replaced {
+            let at = version(content, r, k, rel);
+            if at.is_file() {
+                j.shift(&at, &trash.join("versions").join(rel))?;
             }
-            j.shift(&replaced_dir(content, &m.id).join(rel), &here)?;
+            j.shift(&kept(content, r, k, rel), &at)?;
         }
     }
     Ok(())
 }
 
-/// The mod `m` deleted for good: its folder of originals goes.
-pub(super) fn forgotten(content: &Path, m: &Mod) {
+/// The mod `m` deleted for good: its folder of originals goes, and its places among the mods
+/// that replaced the same files.
+pub(super) fn forgotten(content: &Path, r: &mut Registry, m: &Mod) {
     let _ = std::fs::remove_dir_all(replaced_dir(content, &m.id));
+    r.layers.retain(|_, order| {
+        order.retain(|id| *id != m.id);
+        !order.is_empty()
+    });
 }
 
 /// The files of the paths `moving` (the mod `k`'s, about to leave the content folder or to
 /// come back) that a switched-on mod replaced: (the content folder's file, where the
-/// replacing mod keeps the original).
+/// original is kept: with the lowest of the mods that replaced it).
 fn replacements(
     content: &Path,
     r: &Registry,
@@ -302,8 +537,11 @@ fn replacements(
             continue;
         }
         for rel in &m.replaced {
-            if moving.iter().any(|p| under(rel, p)) {
-                out.push((content.join(rel), replaced_dir(content, &m.id).join(rel)));
+            if !moving.iter().any(|p| under(rel, p)) {
+                continue;
+            }
+            if stack(r, rel).into_iter().find(|&x| x != k) == Some(j) {
+                out.push((content.join(rel), kept(content, r, j, rel)));
             }
         }
     }

@@ -1,5 +1,7 @@
 use super::*;
 
+mod replaced_stack;
+
 fn entries(names: &[&str]) -> Vec<Entry> {
     names
         .iter()
@@ -1305,7 +1307,7 @@ fn a_delete_that_cannot_be_undone_keeps_what_did_not_go_back() {
     let trash = content
         .join("Mods")
         .join(replaced::REPLACED)
-        .join(format!(".deleting-{base}"));
+        .join(format!(".deleting-{}-{base}", std::process::id()));
     let aside = trash.join("on").join(&first);
     replaced::REFUSE.with(|r| {
         *r.borrow_mut() = vec![
@@ -1399,7 +1401,8 @@ fn an_original_that_cannot_be_kept_stays_aside_for_the_clean_up() {
     let kept = content.join("Mods").join(replaced::REPLACED).join(&over);
     replaced::REFUSE
         .with(|r| *r.borrow_mut() = vec![(backup.join("Fonts/a.oft"), kept.join("Fonts/a.oft"))]);
-    replaced::keep(&content, "Over", &backup);
+    let own = replaced::in_place(&content, "Over");
+    replaced::keep(&content, "Over", &backup, &own);
     replaced::REFUSE.with(|r| r.borrow_mut().clear());
     let size = |p: PathBuf| std::fs::metadata(p).map(|m| m.len()).ok();
     assert_eq!(size(backup.join("Fonts/a.oft")), Some(10), "not deleted");

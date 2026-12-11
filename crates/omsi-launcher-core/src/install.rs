@@ -490,6 +490,7 @@ pub fn cleanup_stale(data_dir: &Path, content: Option<&Path>) -> Vec<String> {
             ));
         }
     }
+    out.extend(crate::mods::replaced::clean_up_deletes(content, pid_alive));
     let dir = content.join(STAGING);
     let Ok(rd) = std::fs::read_dir(&dir) else {
         return out;
@@ -1378,8 +1379,10 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
         }
     }
     // (noted as one mod: its own folders, see `mods`)
+    let mut own = crate::mods::replaced::in_place(content, &source_name);
+    own.extend(created.iter().cloned());
     crate::mods::record(content, &source_name, &created);
-    crate::mods::replaced::keep(content, &source_name, &originals);
+    crate::mods::replaced::keep(content, &source_name, &originals, &own);
     let summary = match (installed_items.is_empty(), aside_items.is_empty()) {
         (false, true) => trf(
             "installed {items} - it is in the lists now",
@@ -1915,9 +1918,11 @@ fn move_into(from: &Path, to: &Path, backup: Option<&Path>) -> Result<usize> {
                 if let Some(b) = backup {
                     std::fs::create_dir_all(b)?;
                     let kept = b.join(&name);
-                    let _ = std::fs::remove_file(&kept);
-                    std::fs::rename(&dest, &kept)
-                        .with_context(|| format!("putting {} aside", dest.display()))?;
+                    // (this install wrote the file already: the one it replaced stays kept)
+                    if !kept.exists() {
+                        std::fs::rename(&dest, &kept)
+                            .with_context(|| format!("putting {} aside", dest.display()))?;
+                    }
                 }
             }
             if std::fs::rename(&src, &dest).is_err() {
