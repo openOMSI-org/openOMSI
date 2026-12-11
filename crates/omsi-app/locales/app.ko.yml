@@ -3297,3 +3297,5 @@
 "The arrows' view stays": "화살표 시점 유지"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "휠 사용 중 화살표로 고개를 돌릴 때(「화살표로 카메라 전환」 끔): 시점이 도로로 돌아오지 않고 마우스처럼 화살표로 둔 위치에 머뭅니다"
 "IBIS: line {line}, route {route}": "IBIS: 노선 {line}, 경로 {route}"
+"Mirror panels with the indicators": "방향지시등과 연동되는 미러 패널"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "운전석 미러 패널(Ctrl+M)은 방향지시등이 깜빡일 때만 나타납니다: 왼쪽은 왼쪽 미러, 오른쪽은 오른쪽 미러, 비상등은 모두"

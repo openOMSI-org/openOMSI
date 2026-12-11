@@ -3539,3 +3539,5 @@
 "The arrows' view stays": "A nyilakkal beállított nézet marad"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Kormánnyal, ha a nyilak a fejet fordítják (A nyilak kamerát váltanak kikapcsolva): a nézet ott marad, ahol a nyilak hagyják, mint az egérrel, ahelyett hogy visszatérne az útra"
 "IBIS: line {line}, route {route}": "IBIS: {line}. vonal, {route}. útvonal"
+"Mirror panels with the indicators": "Tükörpanelek az irányjelzővel"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "A fülke tükörpaneljei (Ctrl+M) csak villogó irányjelzőnél jelennek meg: a bal a bal tükröt mutatja, a jobb a jobbat, a vészvillogó mindet"

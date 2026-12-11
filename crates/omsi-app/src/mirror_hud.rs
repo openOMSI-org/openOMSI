@@ -31,6 +31,8 @@ const MAX_H: f32 = 0.70;
 const MIN_ASPECT: f32 = 0.25;
 const MAX_ASPECT: f32 = 4.0;
 const MARGIN: f32 = 0.012;
+/// A mirror this far to the side of the bus's middle (m) is a side mirror.
+const SIDE: f32 = 0.3;
 
 /// How a panel lays its picture out: the render texture is drawn for the mirror's glass, and
 /// the glass's mesh puts it on with its own turn (the usual side mirror shows it left to right
@@ -115,6 +117,11 @@ pub(crate) struct MirrorHud {
     drag: Option<(usize, f32, f32)>,
     /// A plain yellow pixel for the editor's frames.
     frame: Option<TextureId>,
+    /// With `mirror_hud_blinkers`, what the bus's indicators show (0 off, 1 left, 2 right,
+    /// 3 hazard): only the panels of that side are shown (#3292). `None`: all of them.
+    blink: Option<u8>,
+    /// Across the bus (m, right positive) of each of its mirrors, for the side of a panel.
+    across: Vec<f32>,
     /// Width / height of each mirror's glass (0: unknown), from the model.
     aspects: Vec<f32>,
     /// Where each mirror's glass is and how the picture lies on it, see `World::mirror_glass`.
@@ -130,13 +137,33 @@ pub(crate) struct MirrorHud {
 impl MirrorHud {
     /// Mirrors are to be drawn for the panels (even those that no glass in view shows).
     pub fn active(&self) -> bool {
-        self.enabled && !self.panels.is_empty()
+        self.enabled && self.panels.iter().any(|q| self.shows(q))
+    }
+
+    /// The panels follow the indicators (`Some`: what they show, see `blink`) or not.
+    pub fn follow_blinkers(&mut self, blink: Option<u8>) {
+        self.blink = blink;
+    }
+
+    /// Whether panel `q` is shown now: always, or with the setting only while the indicator
+    /// of its side flashes (the hazard lights show them all). The editor shows them all.
+    fn shows(&self, q: &Panel) -> bool {
+        let Some(blink) = self.blink.filter(|_| !self.edit) else {
+            return true;
+        };
+        let x = self.across.get(q.cam).copied().unwrap_or(0.0);
+        match blink {
+            1 => x < -SIDE,
+            2 => x > SIDE,
+            3 => true,
+            _ => false,
+        }
     }
 
     /// The mirrors the panels show (each once), into `out`.
     pub fn cams_into(&self, out: &mut Vec<usize>) {
         out.clear();
-        for p in &self.panels {
+        for p in self.panels.iter().filter(|q| self.shows(q)) {
             if !out.contains(&p.cam) {
                 out.push(p.cam);
             }
@@ -209,6 +236,9 @@ impl MirrorHud {
     /// Load this bus's layout (once per bus); `setting` is the `mirror_hud` setting, which
     /// gives a bus with nothing saved its first panels.
     pub fn sync(&mut self, p: &Player, setting: u8) {
+        self.across.clear();
+        self.across
+            .extend(p.vehicle.ty.def.cameras_reflexion.iter().map(|c| c.pos[0]));
         if !self.glass.is_empty() {
             let rot = p.vehicle.body_rotation().inverse();
             let eye = rot.transform_vector3(
@@ -624,6 +654,9 @@ impl MirrorHud {
             None
         };
         for (i, q) in self.panels.iter().enumerate() {
+            if !self.shows(q) {
+                continue;
+            }
             let Some(tex) = textures.get(q.cam).copied().flatten() else {
                 continue;
             };
@@ -673,9 +706,9 @@ fn side_of(cams: &[omsi_vehicle::Camera], right: bool) -> Option<usize> {
         .enumerate()
         .filter(|(_, c)| {
             if right {
-                c.pos[0] > 0.3
+                c.pos[0] > SIDE
             } else {
-                c.pos[0] < -0.3
+                c.pos[0] < -SIDE
             }
         })
         .max_by(|a, b| {
@@ -810,6 +843,45 @@ mod tests {
             panels,
             ..Default::default()
         }
+    }
+
+    /// With `mirror_hud_blinkers` the left indicator shows the left mirror's panel, the right
+    /// one the right's, the hazard lights both; nothing flashing, none (#3292).
+    #[test]
+    fn the_panels_follow_the_indicators() {
+        let panel = |cam| Panel {
+            cam,
+            x: 0.0,
+            y: 0.0,
+            h: 0.3,
+            aspect: 1.0,
+        };
+        let mut m = MirrorHud {
+            enabled: true,
+            panels: vec![panel(0), panel(1), panel(2)],
+            across: vec![-1.3, 1.3, 0.0],
+            ..Default::default()
+        };
+        let shown = |m: &MirrorHud| m.panels.iter().map(|q| m.shows(q)).collect::<Vec<_>>();
+        assert_eq!(shown(&m), [true, true, true], "without the setting: all");
+        m.follow_blinkers(Some(0));
+        assert_eq!(shown(&m), [false, false, false]);
+        assert!(
+            !m.active(),
+            "no mirror drawn for the panels while none is shown"
+        );
+        m.follow_blinkers(Some(1));
+        assert_eq!(shown(&m), [true, false, false], "left");
+        let mut cams = Vec::new();
+        m.cams_into(&mut cams);
+        assert_eq!(cams, [0]);
+        m.follow_blinkers(Some(2));
+        assert_eq!(shown(&m), [false, true, false], "right");
+        m.follow_blinkers(Some(3));
+        assert_eq!(shown(&m), [true, true, true], "hazard lights");
+        m.follow_blinkers(Some(0));
+        m.edit = true;
+        assert_eq!(shown(&m), [true, true, true], "the editor shows them all");
     }
 
     #[test]
