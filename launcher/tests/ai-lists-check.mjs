@@ -1,7 +1,7 @@
 // AI Lists: the order of the answers (launcher/ui/js/pages/ai-lists-model.js), no browser needed:
 //   node launcher/tests/ai-lists-check.mjs
 import assert from 'node:assert/strict';
-import { listsModel, shouldRead, layerFor } from '../ui/js/pages/ai-lists-model.js';
+import { listsModel, shouldRead, layerFor, tickRow, tickAll, paintRows } from '../ui/js/pages/ai-lists-model.js';
 
 const lists = (map, weight = 1) => ({
   groups: [{ name: map, depot: false, vehicles: [{ file: `Vehicles\\${map}.bus`, weight }], typgroups: [], random: true, modified: false }],
@@ -134,6 +134,28 @@ function page(answers) {
   assert.equal(p.state.loaded, 'A|d2');
   assert.equal(p.state.layer, '');
   assert.equal(layerFor(p.state, 'B', 'd1'), '', 'another map: the map');
+}
+
+// Depot buses ticked and given one paint (#4020): one type of one depot at a time.
+{
+  let t = tickRow(null, 'd:a', 0, 2);
+  assert.deepEqual(t, { group: 'd:a', type: 0, rows: [2] });
+  t = tickRow(t, 'd:a', 0, 0);
+  assert.deepEqual(t.rows, [0, 2], 'a second bus of the type joins, in order');
+  assert.deepEqual(tickRow(t, 'd:a', 1, 4), { group: 'd:a', type: 1, rows: [4] }, 'another type starts anew');
+  assert.deepEqual(tickRow(t, 'd:b', 0, 1), { group: 'd:b', type: 0, rows: [1] }, 'another depot starts anew');
+  t = tickRow(tickRow(t, 'd:a', 0, 0), 'd:a', 0, 2);
+  assert.equal(t, null, 'the last one unticked leaves none');
+  const all = tickAll(null, 'd:a', 0, 3);
+  assert.deepEqual(all.rows, [0, 1, 2]);
+  assert.equal(tickAll(all, 'd:a', 0, 3), null, 'Select all again: none');
+  assert.deepEqual(tickAll(tickRow(null, 'd:a', 0, 1), 'd:a', 0, 3).rows, [0, 1, 2], 'some ticked: all of them');
+  assert.equal(tickAll(null, 'd:a', 0, 0), null, 'a type without buses');
+  const entries = [{ paint: 'A' }, { paint: 'B' }, { paint: '' }];
+  paintRows(entries, [0, 2, 9], 'New');
+  assert.deepEqual(entries.map((e) => e.paint), ['New', 'B', 'New'], 'only the ticked buses, a row gone is skipped');
+  paintRows(entries, [0], '');
+  assert.equal(entries[0].paint, '', 'its own paint again');
 }
 
 console.log('ai-lists-check: ok');

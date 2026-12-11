@@ -69,11 +69,12 @@ pub(crate) enum ListKind {
     /// The map's entry points (the launcher's "Start at"), to put the bus at.
     Spots,
     /// Placing a vehicle: its manufacturer, then its type (the manufacturer's key), its
-    /// livery, then its depot file (bus file; bus file and livery).
+    /// livery, its depot file (bus file; bus file and livery), then its plate (#3003).
     PlaceMaker,
     PlaceType(String),
     PlaceLivery(String),
     PlaceHof(String, String),
+    PlacePlate(String, String, String),
     /// Where to save the situation: a new slot, or one of the map's slots to save over (#2556).
     SaveSlots,
     LoadSaves,
@@ -1117,6 +1118,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 }
             }
         }
+        ListKind::PlacePlate(..) => out.extend(place_plate::rows(app)),
         ListKind::SwitchTo => {
             // (the nearest first; the line's action is its place in `placed`)
             let here = app
@@ -1480,7 +1482,8 @@ pub(crate) fn menu_extras(
         ListKind::PlaceMaker
         | ListKind::PlaceType(_)
         | ListKind::PlaceLivery(_)
-        | ListKind::PlaceHof(..) => (MenuKind::List, head("Place a vehicle..."), None),
+        | ListKind::PlaceHof(..)
+        | ListKind::PlacePlate(..) => (MenuKind::List, head("Place a vehicle..."), None),
         ListKind::Admin
         | ListKind::AdminPlayer(_)
         | ListKind::AdminConfirm(..)
@@ -1556,9 +1559,10 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             ListKind::Tours(..) => Some(ListKind::Lines),
             ListKind::Events => Some(ListKind::Keyboard(0)),
             ListKind::Keyboard(_) => Some(ListKind::Controls),
-            ListKind::PlaceType(_) | ListKind::PlaceLivery(_) | ListKind::PlaceHof(..) => {
-                Some(ListKind::PlaceMaker)
-            }
+            ListKind::PlaceType(_)
+            | ListKind::PlaceLivery(_)
+            | ListKind::PlaceHof(..)
+            | ListKind::PlacePlate(..) => Some(ListKind::PlaceMaker),
             ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
             ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
             ListKind::AdminConfirm(_, t) => Some(ListKind::AdminPlayer(*t)),
@@ -1865,25 +1869,15 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             Some(ListKind::PlaceLivery(arg.to_string()))
         }
         ListKind::PlaceLivery(bus) => Some(ListKind::PlaceHof(bus.clone(), arg.to_string())),
-        ListKind::PlaceHof(bus, paint) => {
-            let (bus, mut paint, hof) = (bus.clone(), paint.clone(), arg.trim().to_string());
-            // "Random livery": one of the bus's liveries, drawn now (#2410: no livery asked
-            // for gave the model's own textures every time)
-            if paint == ORIGINAL_PAINT {
-                paint.clear();
-            } else if paint.trim().is_empty() {
-                let names = bus_def(app, &bus).map(|d| liveries(&d)).unwrap_or_default();
-                paint = pick_random(&names, fresh_seed())
-                    .cloned()
-                    .unwrap_or_default();
-            }
-            app.close_game_menu();
-            app.place_vehicle(
-                &bus,
-                Some(paint).filter(|p| !p.is_empty()),
-                Some(hof).filter(|h| !h.is_empty()),
-            );
-            None
+        // (then the plate, as OMSI 2 asks for it, #3003)
+        ListKind::PlaceHof(bus, paint) => Some(ListKind::PlacePlate(
+            bus.clone(),
+            paint.clone(),
+            arg.trim().to_string(),
+        )),
+        ListKind::PlacePlate(bus, paint, hof) => {
+            let (bus, paint, hof) = (bus.clone(), paint.clone(), hof.clone());
+            place_plate::run(app, (&bus, &paint, &hof), verb, arg)
         }
         ListKind::Destinations if verb == "routes" => Some(ListKind::RouteNumbers),
         ListKind::RouteNumbers if verb == "route_type" => {
@@ -1990,6 +1984,7 @@ mod options;
 #[cfg(test)]
 mod options_tests;
 pub(crate) mod place_names;
+pub(crate) mod place_plate;
 mod plates;
 mod rows;
 mod saves;
