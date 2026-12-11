@@ -200,26 +200,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ])
         .flatten()
         .collect();
-    let sound: Vec<(String, String)> = vec![
-        slider_row(app, "volume", "Volume", "Set how loud the game should be", &pct),
-        slider_row(app, "vol_ai", "Traffic", "How loud the other vehicles are", &pct),
-        switch_row(app, "ambient", "Ambience", "The place, the weather, the birds of the season and the town's life, from real recordings"),
-        slider_row(app, "vol_ambient", "Ambience volume", "How loud the ambience is", &pct),
-        slider_row(app, "vol_scenery", "Surroundings", "How loud the sounds of the scenery are", &pct),
-        slider_row(app, "vol_traction", "Traction", "How loud the motor of the bus you drive is (trams and trolleybuses too)", &pct),
-        switch_row(app, "doppler", "Doppler effect", "Approaching sounds higher, receding ones lower"),
-        switch_row(app, "audio_surround", "5.1 sound (five speakers)", "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off"),
-        pick("pax_voices", "Passenger voices", "What passengers say"),
-        switch_row(app, "voice_enabled", "Voice chat in multiplayer", "Hold the nearby (V) or radio (B) key to talk. The microphone is used only while a key is held; nothing is recorded"),
-        switch_row(app, "voice_all_off", "Everybody else's voice chat off", "Single players are muted in the player list"),
-        switch_row(app, "voice_talker_list", "Show who is talking", "A line for each player you hear"),
-        slider_row(app, "voice_volume", "Voices: volume", "How loud the other players' voices are", &pct),
-        slider_row(app, "voice_mic_gain", "Microphone gain", "How much your microphone is amplified", &pct),
-    ]
-        .into_iter()
-        .chain(crate::radio::option_rows(app, &pct))
-        .flatten()
-        .collect();
+    let sound = sound_rows(app, &file);
     let mut camera: Vec<(String, String)> = vec![
         switch_row(app, "head", "Head movement", "The view moves with the vehicle's acceleration"),
         switch_row(app, "cam_smooth", "Smooth viewpoint changes", "Enables a smooth transition between camera perspectives"),
@@ -446,6 +427,34 @@ fn add_graphics_action_rows(
         .position(|r| r.1 == "brightness")
         .map_or(graphics.len(), |k| k + 1);
     graphics.splice(at..at, motion_blur_rows(app));
+}
+
+/// The Sound page: the volumes, the voices and the bus radio.
+fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    vec![
+        slider_row(app, "volume", "Volume", "Set how loud the game should be", &pct),
+        slider_row(app, "vol_own_bus", "Own bus", "How loud the bus you drive is: its engine, its drivetrain and its interior", &pct),
+        slider_row(app, "vol_radio", "Radio", "How loud the bus radio is, whatever the own bus slider says", &pct),
+        slider_row(app, "vol_ai", "Traffic", "How loud the other vehicles are", &pct),
+        switch_row(app, "ambient", "Ambience", "The place, the weather, the birds of the season and the town's life, from real recordings"),
+        slider_row(app, "vol_ambient", "Ambience volume", "How loud the ambience is", &pct),
+        slider_row(app, "vol_scenery", "Surroundings", "How loud the sounds of the scenery are", &pct),
+        slider_row(app, "vol_traction", "Traction", "How loud the motor of the bus you drive is (trams and trolleybuses too)", &pct),
+        slider_row(app, "vol_announce", "Announcements", "How loud the stop announcements of the bus you drive are", &pct),
+        switch_row(app, "doppler", "Doppler effect", "Approaching sounds higher, receding ones lower"),
+        switch_row(app, "audio_surround", "5.1 sound (five speakers)", "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off"),
+        select_row(file, "pax_voices", "Passenger voices", "What passengers say"),
+        switch_row(app, "voice_enabled", "Voice chat in multiplayer", "Hold the nearby (V) or radio (B) key to talk. The microphone is used only while a key is held; nothing is recorded"),
+        switch_row(app, "voice_all_off", "Everybody else's voice chat off", "Single players are muted in the player list"),
+        switch_row(app, "voice_talker_list", "Show who is talking", "A line for each player you hear"),
+        slider_row(app, "voice_volume", "Voices: volume", "How loud the other players' voices are", &pct),
+        slider_row(app, "voice_mic_gain", "Microphone gain", "How much your microphone is amplified", &pct),
+    ]
+        .into_iter()
+        .chain(crate::radio::option_rows(app, &pct))
+        .flatten()
+        .collect()
 }
 
 /// The driving motion blur's switch and, while it is on, its strength (#3743).
