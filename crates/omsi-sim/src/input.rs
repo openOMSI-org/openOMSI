@@ -1,10 +1,11 @@
 //! Input actions: the names from `Inputs/keyboard.cfg` and how they reach a vehicle.
 //!
 //! Vehicle actions are script triggers with the same name; on key release the trigger
-//! `<name>_off` fires. A few actions are handled by the engine itself (throttle, brake,
-//! clutch, steering, views).
+//! `<name>_off` fires. A few actions are worked by the engine itself (throttle, brake,
+//! clutch, steering, views); those reach the scripts' triggers of the same name as well.
 
-/// Actions the engine handles instead of forwarding to the script.
+/// Actions the engine works itself (the pedals and the wheel); a script may also have
+/// their triggers (a tram's controller notched up by the throttle key, #4616).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EngineAction {
     Throttle,
@@ -14,6 +15,31 @@ pub enum EngineAction {
     SteeringLeft,
     SteeringRight,
     SteeringNeutral,
+}
+
+impl EngineAction {
+    pub const ALL: [EngineAction; 7] = [
+        EngineAction::Throttle,
+        EngineAction::ThrottleAmplify,
+        EngineAction::Brake,
+        EngineAction::Clutch,
+        EngineAction::SteeringLeft,
+        EngineAction::SteeringRight,
+        EngineAction::SteeringNeutral,
+    ];
+
+    /// The action's name in `Inputs/keyboard.cfg`, which is also the script trigger it fires.
+    pub fn name(self) -> &'static str {
+        match self {
+            EngineAction::Throttle => "throttle",
+            EngineAction::ThrottleAmplify => "throttle_amplify",
+            EngineAction::Brake => "brake",
+            EngineAction::Clutch => "clutch",
+            EngineAction::SteeringLeft => "steering_left",
+            EngineAction::SteeringRight => "steering_right",
+            EngineAction::SteeringNeutral => "steering_neutral",
+        }
+    }
 }
 
 pub fn engine_action(name: &str) -> Option<EngineAction> {
@@ -84,6 +110,19 @@ impl KeyboardAxes {
             EngineAction::SteeringLeft => self.left_key = pressed,
             EngineAction::SteeringRight => self.right_key = pressed,
             EngineAction::SteeringNeutral => self.neutral_key = pressed,
+        }
+    }
+
+    /// Whether the key of `action` is down.
+    pub fn held(&self, action: EngineAction) -> bool {
+        match action {
+            EngineAction::Throttle => self.throttle_key,
+            EngineAction::ThrottleAmplify => self.amplify_key,
+            EngineAction::Brake => self.brake_key,
+            EngineAction::Clutch => self.clutch_key,
+            EngineAction::SteeringLeft => self.left_key,
+            EngineAction::SteeringRight => self.right_key,
+            EngineAction::SteeringNeutral => self.neutral_key,
         }
     }
 
@@ -290,6 +329,27 @@ pub fn maybe_release_held_brake(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_engine_action_is_named_as_in_the_keyboard_file() {
+        for name in [
+            "throttle",
+            "throttle_amplify",
+            "brake",
+            "clutch",
+            "steering_left",
+            "steering_right",
+            "steering_neutral",
+        ] {
+            let a = engine_action(name).unwrap();
+            assert_eq!(a.name(), name);
+            let mut axes = KeyboardAxes::default();
+            axes.set(a, true);
+            assert!(axes.held(a), "{name}");
+            axes.set(a, false);
+            assert!(!axes.held(a), "{name}");
+        }
+    }
 
     /// The keyboard's pedal speed: half of OMSI's takes the throttle to its 0.85 in 0.85 s
     /// instead of 0.425 s, the brake to the floor in 2 s; 0 is OMSI's (#1371).

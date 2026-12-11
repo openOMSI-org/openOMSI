@@ -155,6 +155,8 @@ mod board_when_stopped_tests;
 #[cfg(test)]
 mod door_complaints_tests;
 #[cfg(test)]
+mod restored_riders_tests;
+#[cfg(test)]
 mod runner_thanks_tests;
 
 use avatar::*;
