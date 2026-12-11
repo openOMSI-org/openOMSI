@@ -3533,5 +3533,7 @@
 "With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open": "«Жолаушылар ашық есікті күтеді» параметрімен: автобус тоқтаған бойда, сіз есікті ашып жатқанда, олар есіктің ашылуын күтпей жақындайды"
 "Twinkling stars": "Жымыңдаған жұлдыздар"
 "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)": "Ашық қараңғы түндері жұлдыздар жымыңдайды, анда-санда аспанды аққан жұлдыз кесіп өтеді (жақсартылған графика)"
+"The arrows' view stays": "Бағыттауыштардың көрінісі қалады"
+"With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Рульмен, бағыттауыштар басты бұрғанда (Бағыттауыштар камераны ауыстырады өшірулі): көрініс жолға қайтпай, тышқандағыдай бағыттауыштар қалдырған жерде қалады"
 "Adaptive thermal protection": "Бейімделгіш жылулық қорғау"
 "Reduce frame rate and resolution when the device gets hot": "Құрылғы қызған кезде кадр жиілігі мен ажыратымдылықты төмендетеді"

@@ -1372,3 +1372,18 @@ fn thermal_guard_defaults_on_and_persists_when_disabled() {
         serde_json::json!(false)
     );
 }
+
+/// The arrows' view staying where it was turned (#3007) is off at first and kept through the
+/// game's and the launcher's files.
+#[test]
+fn the_arrows_view_staying_is_off_at_first_and_kept() {
+    assert!(!super::Settings::default().arrow_look_stays);
+    let s = super::Settings::from_text("arrow_look_stays=1\n");
+    assert!(s.arrow_look_stays);
+    assert!(super::Settings::from_text(&s.to_text()).arrow_look_stays);
+    let mut launcher = omsi_launcher_lib::settings_from_text(None);
+    assert_eq!(launcher["arrow_look_stays"], false);
+    launcher["arrow_look_stays"] = serde_json::json!(true);
+    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert!(super::Settings::from_text(&text).arrow_look_stays);
+}
