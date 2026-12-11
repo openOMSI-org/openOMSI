@@ -375,7 +375,7 @@ impl FontLibrary {
 }
 
 /// Repack glyphs into the requested matrix cell size using nearest-neighbour sampling.
-fn adapt_script_font(atlas: &FontAtlas, (h, w): (u32, u32)) -> Option<FontAtlas> {
+fn adapt_script_font(atlas: &FontAtlas, (w, h): (u32, u32)) -> Option<FontAtlas> {
     if h == 0 || w == 0 || h > 256 || w > 256 || atlas.font.height <= 0 {
         return None;
     }
