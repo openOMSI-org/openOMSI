@@ -1,0 +1,28 @@
+# The website (openOMSI-org/openOMSI-Website) is built from docs/ and the logos here, and bakes in
+# the releases: ask it to rebuild when one of them changes. It also rebuilds daily on its own.
+name: Website
+
+on:
+  push:
+    branches: [main]
+    paths: ["docs/**", "assets/logos/**", "assets/icons/app/**"]
+  release:
+    types: [published, edited, deleted, released, prereleased]
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    steps:
+      # a fine-grained token with Contents: read and write on openOMSI-Website only (GITHUB_TOKEN cannot reach another repository)
+      - name: Ask the website to rebuild
+        env:
+          GH_TOKEN: ${{ secrets.WEBSITE_DISPATCH_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::warning::WEBSITE_DISPATCH_TOKEN is not set: the website picks this change up at its next daily build"
+            exit 0
+          fi
+          gh api -X POST repos/openOMSI-org/openOMSI-Website/dispatches -f event_type=openomsi-changed
