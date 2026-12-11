@@ -25,7 +25,10 @@ The originals are in [openOMSI-org/GameImages](https://github.com/openOMSI-org/G
 The first seven photos from `0bdc6cf` are packaged as WebP files in
 `assets/loading/backgrounds` so the screen can show them offline. The background
 fills the window with its aspect ratio preserved and has a dark overlay. The
-screen rotates photos between loads and crossfades them during longer loads.
+screen shuffles the available photos for each load, crossfades through up to
+three different photos, and keeps the third on screen until loading finishes.
+New uploads in GameImages become available in the game when optimized WebP
+copies are added to the packaged catalog.
 
 The bottom of each photo shows `Foto da Comunidade by: "NICK"`. The credit is
 derived from the filename without its extension or a final `_1`. That makes
@@ -35,7 +38,7 @@ Local PNG, JPEG and WebP in `LoadingBackgrounds` under the openOMSI user directo
 take precedence. The decoder accepts up to 64 files per source, 12 MiB per input
 and 2048 pixels per side. Missing or unreadable images fall back to the other
 source and then to the solid background. The game makes no image requests over
-the network.
+the network and writes no temporary copies of the photos.
 
 Background decoding runs off-thread with a bounded queue. Closing an operation
 drops its decoded photos, canvas, textures and presentation objects. A decode

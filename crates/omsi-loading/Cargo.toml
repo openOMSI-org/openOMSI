@@ -10,6 +10,7 @@ presentation = ["dep:omsi-render", "dep:wgpu", "dep:winit", "dep:softbuffer"]
 
 [dependencies]
 ab_glyph.workspace = true
+fastrand = "2"
 image.workspace = true
 log.workspace = true
 serde.workspace = true

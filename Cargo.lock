@@ -3921,6 +3921,7 @@ name = "omsi-loading"
 version = "0.1.0"
 dependencies = [
  "ab_glyph",
+ "fastrand",
  "image",
  "log",
  "omsi-render",

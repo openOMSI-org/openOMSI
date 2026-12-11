@@ -15,14 +15,12 @@ struct Active {
     last: Option<Instant>,
     canvas: Canvas,
     backgrounds: Option<Backgrounds>,
-    background_offset: usize,
 }
 
 #[derive(Default)]
 pub struct LoadingScreenController {
     active: Option<Active>,
     background_dir: Option<std::path::PathBuf>,
-    next_background: usize,
     surface: Option<gpu::Presenter>,
     #[cfg(any(windows, target_os = "linux", target_os = "android"))]
     native: Option<native::Presenter>,
@@ -30,13 +28,8 @@ pub struct LoadingScreenController {
 
 impl LoadingScreenController {
     pub fn new(background_dir: Option<std::path::PathBuf>) -> Self {
-        let next_background = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .unwrap_or_default()
-            .subsec_nanos() as usize;
         Self {
             background_dir,
-            next_background,
             ..Self::default()
         }
     }
@@ -62,15 +55,12 @@ impl LoadingScreenController {
             active.visual = visual;
             return;
         }
-        let background_offset = self.next_background;
-        self.next_background = self.next_background.wrapping_add(1);
         self.active = Some(Active {
             visual,
             start: Instant::now(),
             last: None,
             canvas: Canvas::new(),
             backgrounds: None,
-            background_offset,
         });
     }
 
@@ -230,11 +220,7 @@ impl Active {
         );
         // The first frame starts with a solid background, then decoding begins off-thread.
         if self.backgrounds.is_none() {
-            self.backgrounds = Some(Backgrounds::new(
-                backgrounds_dir.cloned(),
-                now,
-                self.background_offset,
-            ));
+            self.backgrounds = Some(Backgrounds::new(backgrounds_dir.cloned(), now));
         }
         Some(pixels)
     }

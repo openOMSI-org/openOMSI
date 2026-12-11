@@ -11,6 +11,7 @@ use std::sync::{
 use std::time::{Duration, Instant};
 
 const MAX_FILES: usize = 64;
+const PHOTOS_PER_LOAD: u64 = 3;
 const MAX_SIDE: u32 = 2048;
 const MAX_BYTES: u64 = 12 * 1024 * 1024;
 const DISPLAY_TIME: Duration = Duration::from_secs(6);
@@ -31,17 +32,12 @@ fn photo_credit(path: &Path) -> Option<String> {
     (!author.is_empty()).then(|| format!("Foto da Comunidade by: \"{author}\""))
 }
 
-fn starting_photo(count: usize, offset: usize) -> usize {
-    offset.checked_rem(count).unwrap_or(0)
-}
-
 struct LocalBackgroundProvider {
-    files: Vec<PathBuf>,
-    next: usize,
+    files: std::vec::IntoIter<PathBuf>,
 }
 
 impl LocalBackgroundProvider {
-    fn new(dir: Option<&Path>, offset: usize) -> Self {
+    fn new(dir: Option<&Path>) -> Self {
         let mut files = Vec::new();
         if let Some(entries) = dir.and_then(|dir| std::fs::read_dir(dir).ok()) {
             for entry in entries.flatten() {
@@ -55,40 +51,49 @@ impl LocalBackgroundProvider {
                 }
             }
         }
-        files.sort_unstable();
-        let next = starting_photo(files.len(), offset);
-        Self { files, next }
+        fastrand::shuffle(&mut files);
+        Self {
+            files: files.into_iter(),
+        }
     }
 }
 
 impl BackgroundProvider for LocalBackgroundProvider {
     fn next_image(&mut self) -> Option<Background> {
-        for _ in 0..self.files.len() {
-            let path = &self.files[self.next];
-            self.next = (self.next + 1) % self.files.len();
-            if let Some(image) = read_image(path) {
+        self.files.find_map(|path| {
+            if let Some(image) = read_image(&path) {
                 return Some(Background {
                     image,
-                    credit: photo_credit(path),
+                    credit: photo_credit(&path),
                 });
             }
             log::debug!("loading screen: skipping background {}", path.display());
-        }
-        None
+            None
+        })
     }
 }
 
-const BUNDLED: &[(&str, &[u8])] = include!(concat!(env!("OUT_DIR"), "/backgrounds.rs"));
+type BundledPhoto = (&'static str, &'static [u8]);
+
+const BUNDLED: &[BundledPhoto] = include!(concat!(env!("OUT_DIR"), "/backgrounds.rs"));
 
 struct EmbeddedBackgroundProvider {
-    next: usize,
+    photos: std::vec::IntoIter<BundledPhoto>,
+}
+
+impl EmbeddedBackgroundProvider {
+    fn new() -> Self {
+        let mut photos = BUNDLED.to_vec();
+        fastrand::shuffle(&mut photos);
+        Self {
+            photos: photos.into_iter(),
+        }
+    }
 }
 
 impl BackgroundProvider for EmbeddedBackgroundProvider {
     fn next_image(&mut self) -> Option<Background> {
-        for _ in BUNDLED {
-            let (name, data) = BUNDLED[self.next];
-            self.next = (self.next + 1) % BUNDLED.len();
+        self.photos.find_map(|(name, data)| {
             let path = Path::new(name);
             if let Some(image) = format_of(path).and_then(|format| decode(data, format)) {
                 return Some(Background {
@@ -97,8 +102,8 @@ impl BackgroundProvider for EmbeddedBackgroundProvider {
                 });
             }
             log::debug!("loading screen: skipping bundled background {name}");
-        }
-        None
+            None
+        })
     }
 }
 
@@ -142,7 +147,7 @@ struct Worker {
 }
 
 impl Worker {
-    fn start(directory: Option<PathBuf>, offset: usize) -> Option<Self> {
+    fn start(directory: Option<PathBuf>) -> Option<Self> {
         if directory.is_none() && BUNDLED.is_empty() {
             return None;
         }
@@ -153,13 +158,20 @@ impl Worker {
         std::thread::Builder::new()
             .name("loading backgrounds".into())
             .spawn(move || {
-                let mut local = LocalBackgroundProvider::new(directory.as_deref(), offset);
-                let mut embedded = EmbeddedBackgroundProvider {
-                    next: starting_photo(BUNDLED.len(), offset),
-                };
+                let mut local = LocalBackgroundProvider::new(directory.as_deref());
+                let mut embedded = EmbeddedBackgroundProvider::new();
+                let mut show_bundled = true;
                 while requests.recv().is_ok() && !stop.load(Ordering::Relaxed) {
-                    let next = local.next_image().or_else(|| embedded.next_image());
-                    if stop.load(Ordering::Relaxed) || results.send(next).is_err() {
+                    let next = match local.next_image() {
+                        Some(image) => {
+                            show_bundled = false;
+                            Some(image)
+                        }
+                        None if show_bundled => embedded.next_image(),
+                        None => None,
+                    };
+                    let exhausted = next.is_none();
+                    if stop.load(Ordering::Relaxed) || results.send(next).is_err() || exhausted {
                         break;
                     }
                 }
@@ -189,8 +201,8 @@ pub struct Backgrounds {
 }
 
 impl Backgrounds {
-    pub fn new(root: Option<PathBuf>, now: Instant, offset: usize) -> Self {
-        let worker = Worker::start(root, offset);
+    pub fn new(root: Option<PathBuf>, now: Instant) -> Self {
+        let worker = Worker::start(root);
         Self {
             waiting: worker.is_some(),
             worker,
@@ -210,6 +222,9 @@ impl Backgrounds {
                         self.changed = now;
                         self.revision += 1;
                         self.waiting = false;
+                        if self.revision == PHOTOS_PER_LOAD {
+                            self.worker = None;
+                        }
                     }
                     Ok(None) | Err(TryRecvError::Disconnected) => {
                         self.worker = None;
@@ -234,6 +249,45 @@ impl Backgrounds {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn stops_requesting_photos_after_the_third_delivery() {
+        let (request, requests) = mpsc::sync_channel(1);
+        let (results, result) = mpsc::sync_channel(1);
+        let cancelled = Arc::new(AtomicBool::new(false));
+        let mut now = Instant::now();
+        let mut photos = Backgrounds {
+            worker: Some(Worker {
+                request,
+                result,
+                cancelled: cancelled.clone(),
+            }),
+            current: None,
+            changed: now,
+            waiting: false,
+            revision: 0,
+        };
+        for number in 1..=3u8 {
+            now += DISPLAY_TIME;
+            photos.frame(now);
+            assert_eq!(requests.try_recv(), Ok(()));
+            results
+                .send(Some(Background {
+                    image: RgbaImage::from_pixel(1, 1, image::Rgba([number, 0, 0, 255])),
+                    credit: None,
+                }))
+                .unwrap();
+            let (photo, _, _) = photos.frame(now);
+            assert_eq!(photo.unwrap().image.get_pixel(0, 0)[0], number);
+        }
+
+        let (photo, mix, revision) = photos.frame(now + DISPLAY_TIME);
+        assert_eq!(photo.unwrap().image.get_pixel(0, 0)[0], 3);
+        assert_eq!(mix, 1.0);
+        assert_eq!(revision, 3);
+        assert_eq!(requests.try_recv(), Err(TryRecvError::Disconnected));
+        assert!(cancelled.load(Ordering::Relaxed));
+    }
 
     #[test]
     fn bundled_photos_decode_and_have_display_names() {
