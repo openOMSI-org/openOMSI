@@ -119,7 +119,7 @@ for every surface (0.85 dry, 0.6 wet whatever the texture).
 | f6b315b (22 Oct) | OMSI's rule the default again; the slip-angle tyres behind the opt-in setting |
 | 0.3.52, 0.3.54 | as f6b315b (articulated driven-wheel slip from 8ef1705 later) |
 | upstream main (Dec) | no air drag of the body's own and no default rolling resistance (#4207), wheel torques in the pitch for OMSI 2's model only (#4639), no settling of a braked standing bus (#4683), roads that stay wet below 0 degC (#4677) |
-| PR #436 (this branch) | the fixes below |
+| this change (Dec) | the fixes below |
 
 An older revision is not a reference in itself: each step above was made to match a reading of the
 original, and the comparison that settles it is against OMSI 2.2.032 driving the same bus.

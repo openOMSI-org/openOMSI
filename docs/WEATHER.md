@@ -90,7 +90,7 @@ black ice while the water lasts, and dries as any other. Drying follows the game
 while paused and speeds up with the time speed. The puddles, the tyres' spray, the road dirt on
 the vehicles, the grip and the tyre sounds all follow how wet the road is.
 
-(Between #4677 and PR #436 the drying followed the air, the sun and the wind, a road below 0 °C
+(Between #4677 and this change the drying followed the air, the sun and the wind, a road below 0 °C
 never dried, and melting snow wetted the road: a session that began with a wet road in a frost
 kept black ice on every road for good. None of it came from OMSI 2, so the fixed twenty minutes
 are back; see docs/PHYSICS_MODES.md.)
