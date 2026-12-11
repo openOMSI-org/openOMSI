@@ -148,7 +148,7 @@ struct ScriptActionCache {
 }
 
 fn script_action_cache_path() -> std::path::PathBuf {
-    core::data_dir().join("cache").join("key-actions.json")
+    core::cache_dir().join("key-actions.json")
 }
 
 fn load_script_action_cache(

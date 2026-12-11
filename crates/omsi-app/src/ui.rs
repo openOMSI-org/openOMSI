@@ -1379,11 +1379,7 @@ pub struct LoadTimes;
 
 impl LoadTimes {
     fn path() -> Option<std::path::PathBuf> {
-        Some(
-            omsi_cfg::folders::user_dir()?
-                .join("cache")
-                .join("load-times.json"),
-        )
+        Some(omsi_cfg::folders::cache_dir()?.join("load-times.json"))
     }
 
     fn read() -> serde_json::Map<String, serde_json::Value> {

@@ -102,9 +102,9 @@ impl DiskCache {
                         )
                     });
                 }
-                let dir = omsi_cfg::folders::user_dir()?;
+                let dir = omsi_cfg::folders::cache_dir()?;
                 dir.is_absolute()
-                    .then(|| DiskCache::new(dir.join("cache").join("textures"), DEFAULT_CAP))
+                    .then(|| DiskCache::new(dir.join("textures"), DEFAULT_CAP))
             })
             .as_ref()
     }
