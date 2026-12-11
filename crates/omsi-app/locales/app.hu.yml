@@ -3281,6 +3281,8 @@
 
 "Yes": "Igen"
 "Take control of this bus?": "Átveszi ennek a busznak az irányítását?"
+"Take this vehicle off the road?": "Leveszed ezt a járművet az útról?"
+"The vehicle was taken off the road": "A jármű lekerült az útról"
 "The bus cannot be changed while a timetable is active": "Aktív menetrend mellett a busz nem cserélhető"
 "The bus could not be taken over": "A buszt nem sikerült átvenni"
 "You have control of the bus": "Ön irányítja a buszt"

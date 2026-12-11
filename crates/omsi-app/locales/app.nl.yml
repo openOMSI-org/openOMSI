@@ -3652,6 +3652,8 @@
 
 "Yes": "Ja"
 "Take control of this bus?": "De besturing van deze bus overnemen?"
+"Take this vehicle off the road?": "Dit voertuig van de weg halen?"
+"The vehicle was taken off the road": "Het voertuig is van de weg gehaald"
 "The bus cannot be changed while a timetable is active": "De bus kan niet worden gewisseld zolang een dienstregeling actief is"
 "The bus could not be taken over": "De bus kon niet worden overgenomen"
 "You have control of the bus": "U bestuurt de bus"

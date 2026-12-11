@@ -3279,6 +3279,8 @@
 
 "Yes": "Иә"
 "Take control of this bus?": "Бұл автобусты басқаруды алу керек пе?"
+"Take this vehicle off the road?": "Бұл көлікті жолдан алып тастау керек пе?"
+"The vehicle was taken off the road": "Көлік жолдан алынды"
 "The bus cannot be changed while a timetable is active": "Кесте белсенді кезде автобусты ауыстыруға болмайды"
 "The bus could not be taken over": "Автобусты басқаруға алу мүмкін болмады"
 "You have control of the bus": "Автобусты сіз басқарасыз"

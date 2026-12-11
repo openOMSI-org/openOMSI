@@ -3334,6 +3334,8 @@
 
 "Yes": "はい"
 "Take control of this bus?": "このバスの運転を引き継ぎますか?"
+"Take this vehicle off the road?": "この車両を道路から取り除きますか？"
+"The vehicle was taken off the road": "車両を道路から取り除きました"
 "The bus cannot be changed while a timetable is active": "時刻表が有効な間はバスを変更できません"
 "The bus could not be taken over": "バスを引き継げませんでした"
 "You have control of the bus": "バスの運転を引き継ぎました"

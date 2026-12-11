@@ -4439,6 +4439,8 @@
 
 "Yes": "Да"
 "Take control of this bus?": "Взять управление этим автобусом?"
+"Take this vehicle off the road?": "Убрать это транспортное средство с дороги?"
+"The vehicle was taken off the road": "Транспортное средство убрано с дороги"
 "The bus cannot be changed while a timetable is active": "Нельзя сменить автобус, пока активно расписание"
 "The bus could not be taken over": "Не удалось перехватить автобус"
 "You have control of the bus": "Вы управляете автобусом"

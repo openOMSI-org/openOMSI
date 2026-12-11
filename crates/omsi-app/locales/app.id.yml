@@ -2988,6 +2988,8 @@
 
 "Yes": "Ya"
 "Take control of this bus?": "Ambil alih kendali bus ini?"
+"Take this vehicle off the road?": "Singkirkan kendaraan ini dari jalan?"
+"The vehicle was taken off the road": "Kendaraan telah disingkirkan dari jalan"
 "The bus cannot be changed while a timetable is active": "Bus tidak dapat diganti selama jadwal aktif"
 "The bus could not be taken over": "Bus tidak dapat diambil alih"
 "You have control of the bus": "Anda mengendalikan bus"

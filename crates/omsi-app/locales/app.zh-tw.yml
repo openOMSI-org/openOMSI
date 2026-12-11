@@ -4440,6 +4440,8 @@
 
 "Yes": "是"
 "Take control of this bus?": "要接手駕駛這輛公車嗎?"
+"Take this vehicle off the road?": "要將這輛車移出道路嗎？"
+"The vehicle was taken off the road": "已將車輛移出道路"
 "The bus cannot be changed while a timetable is active": "時刻表進行中時無法更換公車"
 "The bus could not be taken over": "無法接手這輛公車"
 "You have control of the bus": "你已接手駕駛這輛公車"

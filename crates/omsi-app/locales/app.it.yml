@@ -3298,6 +3298,8 @@
 
 "Yes": "Sì"
 "Take control of this bus?": "Prendere il controllo di questo autobus?"
+"Take this vehicle off the road?": "Togliere questo veicolo dalla strada?"
+"The vehicle was taken off the road": "Il veicolo è stato tolto dalla strada"
 "The bus cannot be changed while a timetable is active": "Non si può cambiare autobus mentre un orario è attivo"
 "The bus could not be taken over": "Non è stato possibile prendere il controllo dell'autobus"
 "You have control of the bus": "Hai il controllo dell'autobus"
