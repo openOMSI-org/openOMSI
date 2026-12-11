@@ -164,6 +164,11 @@ fn cull_context_key(options: &RenderOptions, lighting: &Lighting) -> u64 {
     h.finish()
 }
 
+/// Missing materials never certify a mirror as hidden.
+fn batch_material<'a>(scene: &'a Scene, batch: &Batch) -> Option<&'a Material> {
+    scene.materials.get(batch.material as usize)
+}
+
 fn opaque_mirror_texture(scene: &Scene, id: TextureId) -> bool {
     let safe = scene.materials.iter().all(|m| {
         if !m.uses_texture(id) {
@@ -352,7 +357,7 @@ impl Renderer {
             .main_batches
             .iter()
             .chain(&plan.cab_batches)
-            .any(|b| scene.materials[b.material as usize].uniform.sway[0] > 0.0)
+            .any(|b| batch_material(scene, b).is_none_or(|m| m.uniform.sway[0] > 0.0))
         {
             return Vec::new();
         }
@@ -372,7 +377,7 @@ impl Renderer {
                 || plan
                     .rain_batches
                     .iter()
-                    .any(|b| scene.materials[b.material as usize].uses_texture(id))
+                    .any(|b| batch_material(scene, b).is_none_or(|m| m.uses_texture(id)))
             {
                 continue;
             }
@@ -380,7 +385,7 @@ impl Renderer {
                 .main_batches
                 .iter()
                 .chain(&plan.cab_batches)
-                .filter(|b| scene.materials[b.material as usize].uses_texture(id))
+                .filter(|b| batch_material(scene, b).is_some_and(|m| m.uses_texture(id)))
                 .collect();
             if draws.iter().any(|b| !opaque_unbiased(b.pipe)) {
                 continue;
@@ -394,7 +399,10 @@ impl Renderer {
                 .filter(|i| i.visible && !i.mirror_only)
                 .all(|i| {
                     i.materials.iter().enumerate().all(|(slot, &material)| {
-                        !scene.materials[material].uses_texture(id)
+                        let Some(mat) = scene.materials.get(material) else {
+                            return false;
+                        };
+                        !mat.uses_texture(id)
                             || draws.iter().any(|b| {
                                 plan.list[b.instances.start as usize..b.instances.end as usize]
                                     .contains(&(i.base + slot as u32))
