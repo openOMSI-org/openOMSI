@@ -4882,6 +4882,22 @@ fn pax_voices(v: &Value) -> &'static str {
     }
 }
 
+fn write_ui_settings(text: String, v: &Value, thermal_guard: u8) -> String {
+    let ui_theme = if v
+        .get("ui_theme")
+        .and_then(|x| x.as_str())
+        .is_some_and(|x| x.eq_ignore_ascii_case("light"))
+    {
+        "light"
+    } else {
+        "dark"
+    };
+    format!(
+        "{text}ui_theme={ui_theme}\nthermal_guard={}\n",
+        thermal_guard
+    )
+}
+
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     // a number, also as the string a select gives
@@ -4976,19 +4992,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             _ => "auto".to_string(),
         },
     );
-    let ui_theme = if v
-        .get("ui_theme")
-        .and_then(|x| x.as_str())
-        .is_some_and(|x| x.eq_ignore_ascii_case("light"))
-    {
-        "light"
-    } else {
-        "dark"
-    };
-    let text = format!(
-        "{text}ui_theme={ui_theme}\nthermal_guard={}\n",
-        b("thermal_guard", true)
-    );
+    let text = write_ui_settings(text, v, b("thermal_guard", true));
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
