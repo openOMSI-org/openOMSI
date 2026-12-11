@@ -9,7 +9,9 @@ fn path() -> Option<PathBuf> {
 }
 
 fn key(bus: &Path) -> String {
-    bus.to_string_lossy().replace('\\', "/").to_ascii_lowercase()
+    bus.to_string_lossy()
+        .replace('\\', "/")
+        .to_ascii_lowercase()
 }
 
 fn read() -> BTreeMap<String, String> {
@@ -50,9 +52,10 @@ pub(super) fn choices(app: &App, current: &mut Option<usize>) -> Option<Vec<(Str
     let lib = v.host.font_lib.as_ref()?;
     let names = lib.lock().available_names();
     let selected = v.host.font_fallback.as_deref();
-    let mut items = vec![
-        (omsi_ui::tr("Original").into_owned(), "bus_font_fallback ".into()),
-    ];
+    let mut items = vec![(
+        omsi_ui::tr("Original").into_owned(),
+        "bus_font_fallback ".into(),
+    )];
     *current = Some(0);
     for name in names {
         if selected.is_some_and(|s| s.eq_ignore_ascii_case(&name)) {
