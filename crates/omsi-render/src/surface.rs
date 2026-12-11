@@ -476,7 +476,8 @@ impl<'w> SurfaceState<'w> {
     }
 
     /// Shows `frame`, drawn into [`Self::view`].
-    pub fn present(&self, device: &wgpu::Device, queue: &wgpu::Queue, frame: WindowFrame) {
+    pub fn present(&self, renderer: &mut Renderer, frame: WindowFrame) {
+        let (device, queue) = (&renderer.device, &renderer.queue);
         if let Some(own) = &self.own {
             own.present(device, queue, &frame.texture);
             return;
@@ -491,7 +492,7 @@ impl<'w> SurfaceState<'w> {
             e.encode(device, queue, &frame.texture);
         }
         if let Some(f) = frame.surface {
-            f.present();
+            renderer.present_surface(&self.surface, f);
         }
     }
 

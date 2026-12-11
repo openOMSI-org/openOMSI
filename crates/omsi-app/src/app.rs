@@ -1238,7 +1238,7 @@ impl App {
                     }
                 }
                 win.pre_present_notify();
-                s.present(&renderer.device, &renderer.queue, frame);
+                s.present(&mut renderer, frame);
                 self.renderer = Some(renderer);
             } else {
                 self.renderer = Some(renderer);

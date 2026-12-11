@@ -528,7 +528,7 @@ impl App {
                 if self.settings.vsync {
                     win.pre_present_notify();
                 }
-                s.present(&r.device, &r.queue, frame);
+                s.present(r, frame);
             }
             None => {
                 let _ = omsi_render::wait_gpu(&r.device, None);

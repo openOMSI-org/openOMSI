@@ -387,7 +387,7 @@ impl App {
                         &lighting,
                     );
                     win.pre_present_notify();
-                    s.present(&r.device, &r.queue, frame);
+                    s.present(r, frame);
                 }
             }
             return false;

@@ -178,7 +178,7 @@ impl Renderer {
         // Temporal upscaling (DirectX 12 or Vulkan, DLSS an NVIDIA RTX card too; MetalFX on
         // Metal) replaces the MSAA. DLSS on Vulkan starts Streamline now: the device is made with its extensions.
         let temporal = upscaler_device::usable(options.temporal, &info);
-        let (temporal, dlss_extensions) = upscaler_device::dlss_vulkan(temporal, &adapter, &info);
+        let (temporal, dlss_extensions) = upscaler_device::dlss_vulkan(temporal, &adapter, &info, surface.is_some());
         let options = match temporal {
             Some(t) => RenderOptions {
                 msaa: 1,
