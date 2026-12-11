@@ -1,87 +1,21 @@
 //! Loading visuals and their operation-scoped resources.
 
-mod background;
-mod canvas;
 mod gpu;
 #[cfg(any(windows, target_os = "linux", target_os = "android"))]
 mod native;
 
+use omsi_loading::{Backgrounds, Canvas, GraphicsBackend, LoadingVisualState};
+pub(crate) use omsi_loading::{Phase, Progress};
 use std::time::{Duration, Instant};
 
 pub(crate) const FRAME_INTERVAL: Duration = Duration::from_nanos(33_333_334);
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum Progress {
-    Indeterminate,
-    Measured { done: u32, total: u32 },
-}
-
-impl Progress {
-    pub(crate) fn count(done: usize, total: usize) -> Self {
-        canvas::fitted_progress(
-            done.min(u32::MAX as usize) as u32,
-            total.min(u32::MAX as usize) as u32,
-        )
-    }
-
-    fn bar(self, elapsed: Duration) -> (f32, f32) {
-        match self {
-            Self::Indeterminate => {
-                let position = (elapsed.as_secs_f32() % 2.0) / 2.0;
-                let left = position * 1.22 - 0.22;
-                (left.max(0.0), (left + 0.22).min(1.0) - left.max(0.0))
-            }
-            Self::Measured { done, total } => (0.0, done as f32 / total as f32),
-        }
-    }
-
-    fn label(self) -> String {
-        match self {
-            Self::Indeterminate => "—".into(),
-            Self::Measured { done, total } => {
-                format!("{}%", u64::from(done) * 100 / u64::from(total))
-            }
-        }
-    }
-}
-
-#[derive(Clone, Copy)]
-pub(crate) enum Phase {
-    Bootstrap,
-    Shaders,
-    Map,
-    Session,
-    Graphics,
-    Room,
-}
-
-impl Phase {
-    fn caption(self) -> &'static str {
-        match self {
-            Self::Bootstrap => "BOOTSTRAP",
-            Self::Shaders => "SHADER COMPILATION",
-            Self::Map => "MAP LOADING",
-            Self::Session => "GAME RESOURCES",
-            Self::Graphics => "GRAPHICS SETTINGS",
-            Self::Room => "MULTIPLAYER",
-        }
-    }
-}
-
-pub(crate) struct LoadingVisualState {
-    pub(crate) phase: Phase,
-    pub(crate) status: String,
-    pub(crate) detail: String,
-    pub(crate) progress: Progress,
-    pub(crate) backend: Option<wgpu::Backend>,
-}
 
 struct Active {
     visual: LoadingVisualState,
     start: Instant,
     last: Option<Instant>,
-    canvas: canvas::Canvas,
-    backgrounds: Option<background::Backgrounds>,
+    canvas: Canvas,
+    backgrounds: Option<Backgrounds>,
 }
 
 #[derive(Default)]
@@ -118,7 +52,7 @@ impl LoadingScreenController {
             visual,
             start: Instant::now(),
             last: None,
-            canvas: canvas::Canvas::new(),
+            canvas: Canvas::new(),
             backgrounds: None,
         });
     }
@@ -131,7 +65,13 @@ impl LoadingScreenController {
 
     pub(crate) fn set_backend(&mut self, backend: wgpu::Backend) {
         if let Some(active) = &mut self.active {
-            active.visual.backend = Some(backend);
+            active.visual.backend = Some(match backend {
+                wgpu::Backend::Vulkan => GraphicsBackend::Vulkan,
+                wgpu::Backend::Dx12 => GraphicsBackend::Dx12,
+                wgpu::Backend::Metal => GraphicsBackend::Metal,
+                wgpu::Backend::Gl => GraphicsBackend::Gl,
+                _ => GraphicsBackend::Other,
+            });
         }
     }
 
@@ -249,6 +189,7 @@ impl Active {
         let pixels = self.canvas.draw(
             size.width,
             size.height,
+            window.fullscreen().is_some(),
             &self.visual,
             now.duration_since(self.start),
             now,
@@ -256,24 +197,11 @@ impl Active {
         );
         // The first frame starts with a solid background, then decoding begins off-thread.
         if self.backgrounds.is_none() {
-            self.backgrounds = Some(background::Backgrounds::new(
+            self.backgrounds = Some(Backgrounds::new(
                 omsi_cfg::folders::user_dir().map(|root| root.join("LoadingBackgrounds")),
                 now,
             ));
         }
         Some(pixels)
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn only_countable_work_can_show_a_percentage() {
-        assert_eq!(Progress::count(0, 0), Progress::Indeterminate);
-        assert_eq!(Progress::count(1, 4).label(), "25%");
-        assert_eq!(Progress::count(5, 4).label(), "100%");
-        assert_eq!(Progress::Indeterminate.label(), "—");
     }
 }

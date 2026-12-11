@@ -70,6 +70,14 @@ impl Logo {
         Some(out)
     }
 
+    /// The marks of an SVG logo (`data-at`: what comes in as the loading reaches it).
+    pub fn marks(&self) -> &[Mark] {
+        match self {
+            Logo::Svg { marks, .. } => marks,
+            Logo::Picture { .. } => &[],
+        }
+    }
+
     /// Its pixels at `w` x `h` (straight RGBA) - with the loading's progress `frac` shown as
     /// `progress` has it (none: the whole logo), its marks as `stage` has them.
     pub fn pixels(&self, w: u32, h: u32, progress: Option<(Progress, f32)>, stage: &dyn Fn(&Mark) -> Stage) -> Option<Vec<u8>> {

@@ -110,6 +110,19 @@ fn plugin_key_event(
     }
 }
 
+fn window_event_during_graphics_apply(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::RedrawRequested
+            | WindowEvent::CloseRequested
+            | WindowEvent::Resized(_)
+            | WindowEvent::ScaleFactorChanged { .. }
+            | WindowEvent::Focused(_)
+            | WindowEvent::Occluded(_)
+            | WindowEvent::Destroyed
+    )
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.resumed_impl(event_loop);
@@ -133,18 +146,7 @@ impl ApplicationHandler for App {
         if self.process_permission_event(event_loop, &event) {
             return;
         }
-        if self.menus.graphics_apply.is_some()
-            && !matches!(
-                &event,
-                WindowEvent::RedrawRequested
-                    | WindowEvent::CloseRequested
-                    | WindowEvent::Resized(_)
-                    | WindowEvent::ScaleFactorChanged { .. }
-                    | WindowEvent::Focused(_)
-                    | WindowEvent::Occluded(_)
-                    | WindowEvent::Destroyed
-            )
-        {
+        if self.menus.graphics_apply.is_some() && !window_event_during_graphics_apply(&event) {
             return;
         }
         match event {

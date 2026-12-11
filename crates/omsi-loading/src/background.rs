@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 const MAX_FILES: usize = 64;
 const MAX_SIDE: u32 = 2048;
 const MAX_BYTES: u64 = 12 * 1024 * 1024;
-const DISPLAY_TIME: Duration = Duration::from_secs(7);
-const FADE_TIME: Duration = Duration::from_millis(550);
+const DISPLAY_TIME: Duration = Duration::from_secs(6);
+const FADE_TIME: Duration = Duration::from_millis(750);
 
 trait BackgroundProvider {
     fn next_image(&mut self) -> Option<RgbaImage>;
@@ -149,7 +149,7 @@ impl Drop for Worker {
     }
 }
 
-pub(super) struct Backgrounds {
+pub struct Backgrounds {
     worker: Option<Worker>,
     current: Option<RgbaImage>,
     previous: Option<RgbaImage>,
@@ -158,7 +158,7 @@ pub(super) struct Backgrounds {
 }
 
 impl Backgrounds {
-    pub(super) fn new(root: Option<PathBuf>, now: Instant) -> Self {
+    pub fn new(root: Option<PathBuf>, now: Instant) -> Self {
         let worker = root.and_then(Worker::start);
         Self {
             waiting: worker.is_some(),

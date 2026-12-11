@@ -2,10 +2,9 @@ use ab_glyph::{Font, FontRef, ScaleFont, point};
 use image::{Rgba, RgbaImage};
 use std::time::Duration;
 
-use super::{LoadingVisualState, Progress, background::Backgrounds};
+use super::{GraphicsBackend, LoadingVisualState, background::Backgrounds};
 
-const INTER: &[u8] = include_bytes!("../../../../assets/fonts/InterVariable.ttf");
-const WORDMARK: &str = include_str!("../../../../assets/logos/openomsi-wordmark-light.svg");
+const INTER: &[u8] = include_bytes!("../../../assets/fonts/InterVariable.ttf");
 const EMBEDDED_WORDMARK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wordmark.png"));
 const EMBEDDED_SHEET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mark.png"));
 const EMBEDDED_TIMINGS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mark-frames.json"));
@@ -15,7 +14,7 @@ const ACCENT: [u8; 3] = [255, 139, 39];
 const FOOT: [u8; 3] = [132, 139, 149];
 const VEIL: [u8; 3] = [5, 7, 9];
 
-pub(super) struct Canvas {
+pub struct Canvas {
     image: RgbaImage,
     font: FontRef<'static>,
     wordmark: RgbaImage,
@@ -23,15 +22,8 @@ pub(super) struct Canvas {
 }
 
 impl Canvas {
-    pub(super) fn new() -> Self {
-        const WIDTH: u32 = 456;
-        const HEIGHT: u32 = 121;
-        let wordmark = decode_png(EMBEDDED_WORDMARK)
-            .or_else(|| {
-                omsi_ui::icons::rasterize_rgba(WORDMARK, WIDTH, HEIGHT)
-                    .and_then(|pixels| RgbaImage::from_raw(WIDTH, HEIGHT, pixels))
-            })
-            .unwrap_or_default();
+    pub fn new() -> Self {
+        let wordmark = decode_png(EMBEDDED_WORDMARK).unwrap_or_default();
         let mark = decode_png(EMBEDDED_SHEET)
             .zip(serde_json::from_slice(EMBEDDED_TIMINGS).ok())
             .and_then(|(sheet, frames)| AnimatedLogo::new(sheet, frames))
@@ -44,14 +36,15 @@ impl Canvas {
         }
     }
 
-    pub(super) fn save(&self, path: &std::path::Path) -> image::ImageResult<()> {
+    pub fn save(&self, path: &std::path::Path) -> image::ImageResult<()> {
         self.image.save(path)
     }
 
-    pub(super) fn draw(
+    pub fn draw(
         &mut self,
         width: u32,
         height: u32,
+        fullscreen: bool,
         visual: &LoadingVisualState,
         elapsed: Duration,
         now: std::time::Instant,
@@ -102,7 +95,11 @@ impl Canvas {
         // Full-screen coordinates from V3. Limit the unit on ultrawide displays
         // so the wordmark and footer still have vertical room.
         let unit = (w / 100.0).min(h / 55.0);
-        let hero_width = (w * 0.47).min(h * 0.93);
+        let hero_width = if fullscreen {
+            (w * 0.47).min(h * 0.55)
+        } else {
+            (w * 0.47).min(h * 0.93)
+        };
         let tagline = "O P E N - S O U R C E   B U S   S I M U L A T O R";
         let hero_height =
             hero_width * self.wordmark.height() as f32 / self.wordmark.width().max(1) as f32;
@@ -116,6 +113,20 @@ impl Canvas {
                 hero_top,
                 hero_width,
                 hero_height,
+            );
+        } else {
+            let size = 4.0 * unit;
+            let text = "openOMSI";
+            let text_width = text_width(&self.font, text, size);
+            draw_text(
+                &mut self.image,
+                &self.font,
+                text,
+                (w - text_width) * 0.5,
+                hero_top,
+                text_width + 1.0,
+                size,
+                INK,
             );
         }
         let tagline_width = text_width(&self.font, tagline, tagline_size);
@@ -133,7 +144,7 @@ impl Canvas {
         let left = w * 0.05;
         let row_width = w * 0.90;
         let right = left + row_width;
-        let footer_y = h * 0.94;
+        let footer_y = h * if fullscreen { 0.93 } else { 0.94 };
         let footer_size = 0.91 * unit;
         let track_height = (0.45 * unit).max(2.0);
         let bar_y = footer_y - footer_size - 1.2 * unit - track_height;
@@ -183,7 +194,7 @@ impl Canvas {
             label_size,
             INK,
         );
-        rect(
+        capsule(
             &mut self.image,
             left,
             bar_y,
@@ -193,7 +204,7 @@ impl Canvas {
         );
         let (offset, extent) = visual.progress.bar(elapsed);
         if extent > 0.0 {
-            rect(
+            capsule(
                 &mut self.image,
                 left + row_width * offset,
                 bar_y,
@@ -203,10 +214,10 @@ impl Canvas {
             );
         }
         let backend = match visual.backend {
-            Some(wgpu::Backend::Vulkan) => "GRAPHICS · VULKAN",
-            Some(wgpu::Backend::Dx12) => "GRAPHICS · DIRECTX 12",
-            Some(wgpu::Backend::Metal) => "GRAPHICS · METAL",
-            Some(wgpu::Backend::Gl) => "GRAPHICS · OPENGL",
+            Some(GraphicsBackend::Vulkan) => "GRAPHICS · VULKAN",
+            Some(GraphicsBackend::Dx12) => "GRAPHICS · DIRECTX 12",
+            Some(GraphicsBackend::Metal) => "GRAPHICS · METAL",
+            Some(GraphicsBackend::Gl) => "GRAPHICS · OPENGL",
             Some(_) => "GRAPHICS",
             None => "GRAPHICS · DETECTING",
         };
@@ -248,17 +259,6 @@ fn decode_png(bytes: &[u8]) -> Option<RgbaImage> {
     limits.max_alloc = Some(64 * 1024 * 1024);
     reader.limits(limits);
     Some(reader.decode().ok()?.into_rgba8())
-}
-
-pub(super) fn fitted_progress(done: u32, total: u32) -> Progress {
-    if total == 0 {
-        Progress::Indeterminate
-    } else {
-        Progress::Measured {
-            done: done.min(total),
-            total,
-        }
-    }
 }
 
 pub(super) struct AnimatedLogo {
@@ -430,11 +430,17 @@ fn cover(image: &RgbaImage, x: u32, y: u32, width: u32, height: u32, base: [u8; 
     std::array::from_fn(|i| lerp(base[i], [r, g, b][i], alpha))
 }
 
-fn rect(image: &mut RgbaImage, x: f32, y: f32, w: f32, h: f32, rgb: [u8; 3]) {
-    let end = ((x + w).round() as u32).min(image.width());
-    for y in y.round() as u32..((y + h).round() as u32).min(image.height()) {
-        for x in x.round() as u32..end {
-            *image.get_pixel_mut(x, y) = Rgba([rgb[0], rgb[1], rgb[2], 255]);
+fn capsule(image: &mut RgbaImage, x: f32, y: f32, w: f32, h: f32, rgb: [u8; 3]) {
+    let radius = (h * 0.5).min(w * 0.5);
+    let (left_center, right_center) = (x + radius, x + w - radius);
+    let center_y = y + h * 0.5;
+    for py in y.floor() as u32..((y + h).ceil() as u32).min(image.height()) {
+        for px in x.floor() as u32..((x + w).ceil() as u32).min(image.width()) {
+            let (fx, fy) = (px as f32 + 0.5, py as f32 + 0.5);
+            let dx = fx - fx.clamp(left_center, right_center.max(left_center));
+            let distance = dx.hypot(fy - center_y);
+            let coverage = (radius + 0.5 - distance).clamp(0.0, 1.0);
+            blend(image.get_pixel_mut(px, py), rgb, coverage);
         }
     }
 }

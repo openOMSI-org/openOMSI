@@ -3606,6 +3606,7 @@ dependencies = [
  "omsi-launcher-api",
  "omsi-launcher-core",
  "omsi-launcher-model",
+ "omsi-loading",
  "omsi-map",
  "omsi-mapdraw",
  "omsi-model",
@@ -3912,6 +3913,17 @@ dependencies = [
  "omsi-sim",
  "omsi-timetable",
  "omsi-weather",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "omsi-loading"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "image",
+ "log",
  "serde",
  "serde_json",
 ]

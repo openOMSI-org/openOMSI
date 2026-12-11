@@ -1,6 +1,6 @@
 # Loading screen
 
-The game uses an operation-scoped 2D canvas for the first window, map loading, shader
+The game uses an operation-scoped 2D canvas in the GPU-independent `omsi-loading` crate for the first window, map loading, shader
 compilation and graphics confirmation. The canvas does not build a game scene or use
 the gameplay renderer's shaders, post-processing or texture cache.
 
@@ -47,8 +47,9 @@ and four-second loop. Frames are sampled at most 30 times per second. The first
 frame supplied the static application mark. The V3 sample photograph, HTML and WebP
 source are reference files and are excluded from the runtime build.
 
-The loading screen uses the V3 central wordmark, bottom status row, spinner, track and
-graphics/phase labels. The concept's startup and development-build headings are omitted.
+The HTML V3 stylesheet defines the central wordmark, bottom status row, spinner, rounded track and
+graphics/phase labels. The software canvas follows its windowed and fullscreen proportions.
+The startup and development-build headings are omitted.
 The build embeds `assets/loading/wordmark.png`, `assets/loading/mark.png` and
 `assets/loading/mark-frames.json`. The existing static wordmark is a fallback if the
 animation is missing or invalid.
