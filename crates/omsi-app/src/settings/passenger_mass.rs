@@ -1,5 +1,6 @@
 //! The weight of the passengers on the bus's physics (#4014): `passenger_mass` turns it on
-//! (off by default: the bus weighs what its file says, whoever rides), `passenger_weight_kg`
+//! (on by default, as OMSI 2 always weighs the people aboard - Omsi.exe 0x7b0114; off, the
+//! bus weighs what its file says, whoever rides), `passenger_weight_kg`
 //! is a passenger's weight where the `.hum` gives none (or everybody's, with
 //! `passenger_weight_fixed`), and `passenger_weight_spread` how much one person's varies
 //! (percent either way).
@@ -60,11 +61,20 @@ mod tests {
     use super::*;
 
     #[test]
-    fn off_by_default_and_kept_when_written() {
+    fn on_by_default_and_kept_when_written() {
         let s = Settings::default();
-        assert!(!s.passenger_mass);
-        assert_eq!(s.passenger_weight(), PassengerWeight::Off);
-        assert!(!Settings::from_text("version=1\n").passenger_mass);
+        assert!(s.passenger_mass);
+        assert_eq!(
+            s.passenger_weight(),
+            PassengerWeight::Files {
+                kg: DEFAULT_WEIGHT_KG,
+                spread: 0.0
+            }
+        );
+        assert!(Settings::from_text("version=1\n").passenger_mass);
+        let mut off = Settings::default();
+        off.passenger_mass = false;
+        assert_eq!(off.passenger_weight(), PassengerWeight::Off);
         let s = Settings::from_text(
             "passenger_mass=1\npassenger_weight_kg=80\npassenger_weight_spread=10\n",
         );
@@ -89,5 +99,16 @@ mod tests {
                 spread: 0.0
             }
         );
+    }
+
+    /// Before version 6 the launcher wrote `passenger_mass=0` for everybody: such a file is
+    /// read as on, as OMSI 2 weighs its passengers; turned off in a version 6 file, it stays off.
+    #[test]
+    fn an_old_files_written_default_off_is_read_as_on() {
+        assert!(Settings::from_text("version=5\npassenger_mass=0\n").passenger_mass);
+        assert!(Settings::from_text("passenger_mass=0\n").passenger_mass);
+        assert!(!Settings::from_text("version=6\npassenger_mass=0\n").passenger_mass);
+        let off = Settings::from_text("version=6\npassenger_mass=0\n");
+        assert!(!Settings::from_text(&off.to_text()).passenger_mass);
     }
 }
