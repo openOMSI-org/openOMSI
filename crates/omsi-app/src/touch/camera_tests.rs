@@ -1,4 +1,4 @@
-use super::arrow_step;
+use super::{Touch, arrow_step};
 
 #[test]
 fn held_arrows_turn_and_release_returns_without_changing_dragged_yaw() {
@@ -21,4 +21,13 @@ fn persistent_turn_stays_and_opposite_arrows_cancel() {
     assert_eq!(arrow_step(0.0, 1.0, 0.1, false), (10.0, 0.0));
     assert_eq!(arrow_step(0.0, 0.0, 0.1, false), (0.0, 0.0));
     assert_eq!(arrow_step(0.0, -1.0, 0.1, false), (-10.0, 0.0));
+}
+
+#[test]
+fn disabled_touch_clears_the_temporary_arrow_angle() {
+    let mut touch = Touch::new();
+    touch.camera_offset = 40.0;
+    touch.enabled = false;
+    assert_eq!(touch.camera_step(0.1, true, true, true), (0.0, 0.0));
+    assert_eq!(touch.camera_offset, 0.0);
 }

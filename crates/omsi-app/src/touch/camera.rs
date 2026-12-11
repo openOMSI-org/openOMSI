@@ -17,6 +17,8 @@ impl Touch {
         active: bool,
     ) -> (f32, f32) {
         if !self.enabled {
+            // Disabling touch must not leave a stale temporary angle behind.
+            self.clear_camera_arrows();
             return (0.0, 0.0);
         }
         if !arrows || !active || self.hidden {
