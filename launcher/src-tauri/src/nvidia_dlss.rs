@@ -114,10 +114,6 @@ pub fn install(accepted_terms: bool) -> Result<Value, String> {
     {
         let _guard = InstallGuard::new()?;
         let dir = game_dir()?;
-        if !omsi_cfg::upscaler_files::rtx_present() {
-            return Err("NVIDIA DLSS requires an NVIDIA RTX GPU".into());
-        }
-
         // (embedded scripts: the zip's SHA-256, each DLL's signature, a fixed list of files)
         let unique = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
