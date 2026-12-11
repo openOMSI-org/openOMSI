@@ -447,7 +447,7 @@ impl RigidBody {
             // The towed mass moves with the body along its way, the way the body goes: what
             // pushes the train along that way moves all of it, what pushes the body across
             // its way the body alone (OMSI's rear section is a body of its own that the joint
-            // drags along, 0x7e131c). Taken along the body's length instead, the pull of a bend
+            // drags along). Taken along the body's length instead, the pull of a bend
             // - across the way, but not across the body, whose origin runs a little outwards
             // of its nose in a bend - came apart into a share that moved the body alone and
             // one along it that moved the whole train: the bend pushed the train on, and an

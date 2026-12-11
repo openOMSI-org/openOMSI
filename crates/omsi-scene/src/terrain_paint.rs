@@ -490,8 +490,8 @@ pub fn surface_id(texture: &str, dirs: &[&Path]) -> u8 {
     surface_of(texture, dirs).0
 }
 
-/// The surface byte OMSI's tyres read of a texture (Omsi.exe composes it as it loads the
-/// texture's `.cfg`): the `[surface]` id ([`surface_id`]), plus 0x20 for a texture that gets
+/// The surface byte OMSI's tyres read of a texture, as OMSI composes it from the texture's
+/// `.cfg`: the `[surface]` id ([`surface_id`]), plus 0x20 for a texture that gets
 /// wet (`[moisture]` or `[puddles]`) and 0x40 for one water stands on (`[puddles]`). The
 /// scripts get the id alone (`Axle_SurfaceID_`, its low five bits).
 pub fn surface_byte(texture: &str, dirs: &[&Path]) -> u8 {

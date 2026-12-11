@@ -1246,8 +1246,8 @@ impl Settings {
             self.shadows = false;
         }
         // Files older than version 6 carry `passenger_mass=0` because the launcher wrote
-        // that default for everybody: OMSI 2 always weighs the people aboard (Omsi.exe
-        // 0x7b0114), so its default is now on.
+        // that default for everybody: OMSI 2 always weighs the people aboard, so its
+        // default is now on.
         if version < 6 && !self.passenger_mass {
             log::info!("settings: passenger_mass=0 from a version < 6 settings file taken as on, as OMSI 2 weighs its passengers (turn it off again to keep it off)");
             self.passenger_mass = true;

@@ -94,9 +94,8 @@ pub const SURFACE_PUDDLES: u8 = 0x40;
 /// The puddle depth OMSI passes where no puddle is measured under the tyre.
 pub const NO_PUDDLE: f32 = -3.0;
 
-/// The friction coefficient of a tyre, as OMSI 2 works it out for each wheel every frame
-/// (0x7e0368; the wheel's `mue_str_gl` and `mue_str_hft` both get it, so one μ for rolling
-/// and sliding). `surface` is the surface byte under the tyre: the texture's `[surface]`
+/// The friction coefficient of a tyre, replicating OMSI 2's for each wheel every frame (one
+/// μ for rolling and sliding). `surface` is the surface byte under the tyre: the texture's `[surface]`
 /// (`Axle_SurfaceID_`, the low five bits), plus [`SURFACE_MOISTURE`] and
 /// [`SURFACE_PUDDLES`] as the texture's `.cfg` asks; `puddle` the depth of the puddle the
 /// tyre stands in (m, or [`NO_PUDDLE`]).
@@ -111,7 +110,7 @@ pub const NO_PUDDLE: f32 = -3.0;
 pub fn omsi_tyre_mu(surface: u8, puddle: f32, w: &GroundWeather) -> f32 {
     let s = if w.snow_on_road { 6 } else { surface };
     let t = s & 0x1f;
-    // (OMSI's interpolation 0x7f0aa0: a line through (x0, y0) and (x1, y1))
+    // (a line through (x0, y0) and (x1, y1), as OMSI interpolates)
     let lerp = |x: f32, x0: f32, x1: f32, y0: f32, y1: f32| y1 + (x - x1) * (y1 - y0) / (x1 - x0);
     let wet = if s & SURFACE_MOISTURE != 0 && (puddle < -2.5 || puddle > -1.5) {
         w.ground_moisture / 79.0
@@ -166,7 +165,7 @@ pub fn omsi_tyre_mu(surface: u8, puddle: f32, w: &GroundWeather) -> f32 {
 }
 
 /// The body's own grip in OMSI's model: what OMSI works out for it with the surface byte
-/// 0x30 and no puddle (0x7e0810) - a damp-able concrete, 0.85 dry, 0.73 wet, ice frozen -
+/// 0x30 and no puddle - a damp-able concrete, 0.85 dry, 0.73 wet, ice frozen -
 /// and what the coupled parts and trailers roll on here. Under snow, the snow's.
 pub fn omsi_body_mu(w: &GroundWeather) -> f32 {
     omsi_tyre_mu(0x10 | SURFACE_MOISTURE, NO_PUDDLE, w)

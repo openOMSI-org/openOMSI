@@ -1,12 +1,9 @@
-//! Rigid-body vehicle dynamics after Omsi.exe's own (0x7e2574). In OMSI 2.2.032 a vehicle
-//! is an ODE 0.8 body (single precision, the world in tonnes): `dMassSetParameters` with
-//! the file's `[mass]` and `[momentofintertia]`, its centre of gravity at the body origin
-//! (0x7af24b), stepped by `dWorldStepFast1` at 20 iterations (0x7018ab) under a gravity of
-//! -9.81 on y (0x6e6003). The wheels, springs, grip, drive and brakes are not ODE's:
-//! Omsi.exe works their forces out itself and hands them to the body with `dBodyAddForce`,
-//! where it also cancels ODE's own gravity on it (mass x 9.81 up, 0x7e3028). ODE contacts
-//! are the crashes' (0x7adc8f: `mode` dContactBounce alone, so `mu` 7 is a friction limit
-//! of 7 kN per contact rather than a coefficient; bounce 0.4 above 0.1 m/s; 12 contacts).
+//! Rigid-body vehicle dynamics replicating OMSI 2.2.032's. There a vehicle is a rigid body
+//! (single precision, the world in tonnes) with the file's `[mass]` and `[momentofintertia]`
+//! and its centre of gravity at the body origin, under a gravity of -9.81. The wheels,
+//! springs, grip, drive and brakes are OMSI's own forces on that body, not a physics
+//! engine's; the engine's contacts are only the crashes' (a friction limit of 7 kN per
+//! contact rather than a coefficient; bounce 0.4 above 0.1 m/s; 12 contacts).
 //! What is modelled here: a six-degree-of-freedom body with mass,
 //! `[momentofintertia]` and `[schwerpunkt]`, wheels on spring/damper suspensions
 //! (`achse_feder`, `achse_daempfer`, `achse_maxforce`, measured where the tyres stand
@@ -513,8 +510,8 @@ pub struct CoupledPart {
     pub slipping: bool,
     pub inertia_inv: f32,
     /// What the joint pushes this body with at the coupling, across the part's axis (world,
-    /// N): the reaction of swinging the part round on its own tyres, as Omsi.exe's joint
-    /// hands it to the body in front (0x7e131c; see `vehicle::trailer::Swing`).
+    /// N): the reaction of swinging the part round on its own tyres, as OMSI's joint hands it
+    /// to the body in front (see `vehicle::trailer::Swing`).
     pub side: Vec3,
 }
 

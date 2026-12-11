@@ -349,7 +349,7 @@ driving.
 ### Passenger weight
 
 With **Settings → Gameplay → Passengers add weight to the bus** on, every passenger adds their
-weight to the bus while they ride, as in OMSI 2 (Omsi.exe weighs a vehicle as its `[mass]` plus
+weight to the bus while they ride, as in OMSI 2 (it weighs a vehicle as its `[mass]` plus
 the humans aboard). The bus then pulls away more slowly when it is full, needs longer to stop,
 climbs more slowly, and sits lower on its springs. As in OMSI 2 the riders change the bus's mass
 alone: its centre of gravity and moments of inertia stay what its `.bus` file gives, wherever

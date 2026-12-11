@@ -253,8 +253,8 @@ pub(super) fn joint_load(def: &omsi_vehicle::Vehicle, coupling_y: f32) -> f32 {
     (weight * (cog_y - axle.long) / (coupling_y - axle.long)).clamp(0.0, weight * 0.5)
 }
 
-/// A road part's turning about its coupling, as OMSI joins the sections of an articulated
-/// bus (Omsi.exe 0x7e131c with 0x7b0178): each section is a body of its own on its own
+/// A road part's turning about its coupling, replicating how OMSI joins the sections of an
+/// articulated bus: each section is a body of its own on its own
 /// tyres, and each frame the joint takes away whatever the two bodies' speeds at the
 /// coupling point differ by, with the impulse that does it on the rear body - its speed at
 /// the coupling becomes the front's, its turning changes by the impulse's moment through its
@@ -282,8 +282,7 @@ pub(super) struct Swing {
     pivot: DVec3,
 }
 
-/// The impulse OMSI's joint hands the front body is held to 100 kN a direction
-/// (Omsi.exe 0x7e131c).
+/// The impulse OMSI's joint hands the front body is held to 100 kN a direction.
 const JOINT_FORCE_MAX: f32 = 100_000.0;
 
 impl TrailerPart {
@@ -363,7 +362,7 @@ impl TrailerPart {
         // what the joint pushes this part with across its axis: its mass's share of the
         // coupling's acceleration and of its turning, less the tyres' share (which push it
         // the other way at the axle); the part in front gets the reaction, half of it last
-        // frame's (Omsi.exe 0x7e131c)
+        // frame's, as in OMSI
         let across = mass * (s.accel.dot(right) - arm_cg * (rate - s.rate) / h) + tyre;
         let reaction = -(right * across).as_vec2().extend(0.0);
         self.joint_side = ((self.joint_side + reaction) * 0.5)

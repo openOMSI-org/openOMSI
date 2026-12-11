@@ -35,8 +35,8 @@ pub fn tell_scripts(w: &crate::World, v: &mut omsi_sim::VehicleInstance) {
             );
             let axle = rb.wheel_axle.get(k).copied().unwrap_or(0);
             let side = if wh.attach.x < 0.0 { "L" } else { "R" };
-            // (OMSI's surface byte: the scripts get its low five bits, as Omsi.exe's
-            // `surface_var`; the water flags above them are the tyre's)
+            // (OMSI's surface byte: the scripts get its low five bits, as in OMSI; the
+            // water flags above them are the tyre's)
             let byte = w.surface_under(contact).unwrap_or(0);
             (
                 format!("Axle_SurfaceID_{axle}_{side}"),

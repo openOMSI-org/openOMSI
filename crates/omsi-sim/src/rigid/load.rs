@@ -1,12 +1,10 @@
 //! The people aboard as part of the body (the `passenger_mass` setting, #4014).
 //!
-//! OMSI 2's model: Omsi.exe weighs a vehicle as its `[mass]` plus every human aboard
-//! (0x7b0114 sums the vehicle's list of riders, which a human joins as it boards -
-//! 0x62a528, 0x62edd9 - and leaves as it gets off), puts that on its ODE body with
-//! `dBodySetMass` changing the mass alone (0x7afde0: the moments of inertia and the centre
-//! of gravity stay the file's) and divides its forces by it (0x7e47e7, 0x7e5139). So a full
-//! bus pulls away, brakes and climbs as the heavier body it is, and sits lower on its
-//! springs, but leans and pitches with the file's inertia.
+//! OMSI 2's model, replicated: a vehicle weighs its `[mass]` plus every human aboard (a
+//! human counts from boarding until getting off), that changes the body's mass alone (the
+//! moments of inertia and the centre of gravity stay the file's), and the forces are
+//! divided by it. So a full bus pulls away, brakes and climbs as the heavier body it is,
+//! and sits lower on its springs, but leans and pitches with the file's inertia.
 //!
 //! The withdrawn realistic model also moves the centre of gravity towards where the people
 //! are and adds their moments of inertia.
@@ -58,7 +56,7 @@ impl RigidBody {
                 + loads.fold(Vec3::ZERO, |a, (m, p)| a + perp(*p - cog) * *m);
             (cog, inertia)
         } else {
-            // OMSI 2: the mass alone (0x7afde0)
+            // OMSI 2: the mass alone
             (base.cog, base.inertia)
         };
         // (a rider getting on or off is a step change of a few dozen kg: below a tenth of
@@ -122,8 +120,8 @@ mod tests {
         assert!((rb.origin() - origin).length() < 1e-6);
     }
 
-    /// OMSI 2 changes a loaded vehicle's mass alone (`dBodySetMass` at 0x7afde0): the
-    /// centre of gravity and the moments of inertia stay what the file gave.
+    /// OMSI 2 changes a loaded vehicle's mass alone: the centre of gravity and the moments of
+    /// inertia stay what the file gave.
     #[test]
     fn a_classic_load_changes_the_mass_alone() {
         let mut rb = body();

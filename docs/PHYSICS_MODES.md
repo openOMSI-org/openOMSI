@@ -32,7 +32,7 @@ power curve; `rail::realistic`), which are not part of this document. The log sa
 | Air drag | none of the body's own: the scripts add it to the brake force (`bremse.osc`) | only what the weather changes (wind, air density) on top of the scripts' | - |
 | Road roughness | none | ISO 8608 profile by surface | - |
 | Pitch under drive and brakes | the tyres' pull times the centre of gravity's height, plus the wheel torques (lever a radius longer) | the pull times the height only | - |
-| Suspension, body damping of pitch and roll | - | - | `achse_feder`, `achse_daempfer`, `achse_maxforce` as Omsi.exe's strut; sin(x)/x damping per OMSI frame |
+| Suspension, body damping of pitch and roll | - | - | `achse_feder`, `achse_daempfer`, `achse_maxforce` as OMSI's strut; sin(x)/x damping per OMSI frame |
 | Steering geometry | - | - | every axle aimed at the turning centre on `[rot_pnt_long]`, `[inv_min_turnradius]` the full lock |
 | Articulated rear sections | - | - | kinematic, following the joint; drive, brakes, weight and mass handed to the body along its axis (`CoupledPart`) |
 | ABS, ASR | - | - | the vehicle's own scripts (read `Wheel_RotationSpeed_*`, write brake/throttle) |
@@ -53,9 +53,9 @@ weather's grip and the tag-axle override.
 
 ## Where the numbers come from
 
-There is no public specification of Omsi.exe's physics. Each value is marked with what it rests
-on: **D** documented by the original's own files or community documentation, **B** read from
-the original program by openOMSI contributors (the code comments give the addresses), **E** an
+There is no public specification of OMSI 2's physics. Each value is marked with what it rests
+on: **D** documented by the original's own files or community documentation, **B** replicated
+from the original's behaviour by openOMSI contributors, **E** an
 openOMSI estimate or fallback, **U** unknown.
 
 ### `.bus` keywords
@@ -63,13 +63,13 @@ openOMSI estimate or fallback, **U** unknown.
 | Keyword | Meaning and unit as used | Source | Default here when missing |
 |---|---|---|---|
 | `[mass]` | vehicle mass, t (values over 100 read as kg) | D (forum "Physikalische Fahrzeugdaten": "Masse in t") | none; at least 500 kg (E) |
-| `[momentofintertia]` | inertia, t m², three values: pitch, yaw, roll in Omsi.exe's y-up frame | D (unit), B (order, 0x7e4ef3 / 0x7e5110) | values under 5000 scaled x1000 (E); at least 100 kg m² (E) |
+| `[momentofintertia]` | inertia, t m², three values: pitch, yaw, roll in OMSI's y-up frame | D (unit), B (order) | values under 5000 scaled x1000 (E); at least 100 kg m² (E) |
 | `[schwerpunkt]` | height of the centre of gravity over the ground, m | D | 1.0 m (E) |
-| `[rollwiderstand]` | rolling resistance, a constant force, N | D ("als Kraft in N") | 0 - Omsi.exe leaves it at 0 (B, 0x7cb3f4; was 0.008 m g before #4207) |
+| `[rollwiderstand]` | rolling resistance, a constant force, N | D ("als Kraft in N") | 0 - OMSI leaves it at 0 (B; was 0.008 m g before #4207) |
 | `[rot_pnt_long]` | longitudinal coordinate of the point the bus turns about, m | D | - |
 | `[inv_min_turnradius]` | 1 / minimum turning radius, tan(max steer) / s, 1/m | D ("inv_turnradius = tan(alpha)/s") | from a 10-60 deg lock (E) |
 | `achse_long` | axle position along the bus, m | D | - |
-| `achse_minwidth`, `achse_maxwidth` | width of the tyres' contact band (inner / outer), m; the spring is measured mid-band, it turns the body from maxwidth / 2 | D (maxwidth "ungefähr die Busbreite"), B (0x7e47b3, 0x7e4bad) | maxwidth / 2 x 0.85 (E) |
+| `achse_minwidth`, `achse_maxwidth` | width of the tyres' contact band (inner / outer), m; the spring is measured mid-band, it turns the body from maxwidth / 2 | D (maxwidth "ungefähr die Busbreite"), B | maxwidth / 2 x 0.85 (E) |
 | `achse_raddurchmesser` | wheel diameter, m | D | at least 0.3 m (E) |
 | `achse_feder` | spring rate per side, kN/m | D ("PRO SEITE in kN/m") | 150 kN/m (E) |
 | `achse_maxforce` | the strut's maximum load, kN | D ("Höchstbelastung in kN") | 200 kN (E) |
@@ -92,21 +92,20 @@ openOMSI estimate or fallback, **U** unknown.
 
 | Constant | Value | Source |
 |---|---|---|
-| OMSI 2 model: tyre grip, dry | asphalt (0) 0.78, concrete (1, 16) 0.85, cobbles (2, 15) 0.7, gravel (5) 0.65, dirt, grass and the rest 0.5 | B (0x7e0368, the wheel's `mue_str_gl` and `mue_str_hft` set from it at 0x7e08b4) |
-| OMSI 2 model: wet | a texture with `[moisture]` (or `[puddles]`) whose ground's moisture (the first `[groundwet]`, the road's wetness here) over 79 passes 0.1: asphalt and concrete 0.73, cobbles 0.4; a texture without stays dry | B (0x7e0368; the surface byte gets 0x20 and 0x40 as the texture's `.cfg` loads, 0x7f9852) |
-| OMSI 2 model: standing water | a `[puddles]` texture with the third `[groundwet]` (`Bodennaesse`) over 255 past 0.2: 0.65 on asphalt and concrete | B (0x7e0368; the loader 0x7539dd reads the three values in that order) |
-| OMSI 2 model: ice | wet below -5 degC, or wet in rain below 0: 0.2 at -10 degC to 0.15 at 0 on asphalt, concrete and cobbles; `[surface]` 9 always | B (0x7e0368) |
-| OMSI 2 model: snow | `[surface]` 6 and 7: 0.3 at -5 degC to 0.2 at 5, 0.15 in rain; 8: 0.2 to 0.26. Under the weather's snow every tyre is on snow (OMSI swaps each texture for its winter one, as a rule `[surface]` 6) | B (0x7e0368); the swap to snow for every texture is E |
-| OMSI 2 model: the body's own grip (coupled parts, trailers) | OMSI's for the surface byte 0x30 with no puddle | B (0x7e0810) |
+| OMSI 2 model: tyre grip, dry | asphalt (0) 0.78, concrete (1, 16) 0.85, cobbles (2, 15) 0.7, gravel (5) 0.65, dirt, grass and the rest 0.5 | B (one μ for rolling and sliding) |
+| OMSI 2 model: wet | a texture with `[moisture]` (or `[puddles]`) whose ground's moisture (the first `[groundwet]`, the road's wetness here) over 79 passes 0.1: asphalt and concrete 0.73, cobbles 0.4; a texture without stays dry | B (the surface byte gets 0x20 and 0x40 from the texture's `.cfg`) |
+| OMSI 2 model: standing water | a `[puddles]` texture with the third `[groundwet]` (`Bodennaesse`) over 255 past 0.2: 0.65 on asphalt and concrete | B (the three `[groundwet]` values in that order) |
+| OMSI 2 model: ice | wet below -5 degC, or wet in rain below 0: 0.2 at -10 degC to 0.15 at 0 on asphalt, concrete and cobbles; `[surface]` 9 always | B |
+| OMSI 2 model: snow | `[surface]` 6 and 7: 0.3 at -5 degC to 0.2 at 5, 0.15 in rain; 8: 0.2 to 0.26. Under the weather's snow every tyre is on snow (OMSI swaps each texture for its winter one, as a rule `[surface]` 6) | B; the swap to snow for every texture is E |
+| OMSI 2 model: the body's own grip (coupled parts, trailers) | OMSI's for the surface byte 0x30 with no puddle | B |
 | OMSI 2 model: puddle depth under the tyre | none measured (-3, OMSI's "none") | E: OMSI also reads a puddle under the tyre (100 x depth over 0.2 is 0.65; ice in one 0.125 to 0.05) that openOMSI's physics does not model |
 | Realistic model: grip, dry / wet / snow / black ice | 0.85 / 0.60 / 0.30 at StreetCond 2 / 0.12 below -2.5 degC | E (truck tyre textbook values) |
-| Holding / sliding switch, 8x reach, 0.1 m/s return | as in `hold_across` | B (0x7e4012, 0x7e4dee, 0x7e3c3b, 0x7e4b13) |
-| Pitch and roll damping, sin(x)/x per 1/30 s frame | x = 1.5 sqrt(springs / mass) frame | B (0x7e4f55) |
+| Holding / sliding switch, 8x reach, 0.1 m/s return | as in `hold_across` | B |
+| Pitch and roll damping, sin(x)/x per 1/30 s frame | x = 1.5 sqrt(springs / mass) frame | B |
 | Cornering stiffness 14 x load / rad, relaxation 0.9 radii | realistic model only | E |
 | Surface grip, rolling and roughness factors | realistic model only | E (`realism.rs`) |
 
-OMSI 2 gives a tyre one friction coefficient, rolling and sliding alike: the wheel's `mue_str_gl`
-is 1.0 times its `mue_str_hft`. Before this revision the OMSI 2 model held the estimates above
+OMSI 2 gives a tyre one friction coefficient, rolling and sliding alike. Before this revision the OMSI 2 model held the estimates above
 for every surface (0.85 dry, 0.6 wet whatever the texture).
 
 ## History of the OMSI 2 model in openOMSI
@@ -114,7 +113,7 @@ for every surface (0.85 dry, 0.6 wet whatever the texture).
 | Revision | What the OMSI 2 model was |
 |---|---|
 | first public release, 0.1.7 (cd5232a) | follow-the-wheels lateral rule, `road_grip` with today's estimated values (and its snow bug, below), default rolling resistance 0.008 m g |
-| dd22eeb (30 Sep), so in 0.2.30 | Omsi.exe's strut; a wheel in the air drops the holding state |
+| dd22eeb (30 Sep), so in 0.2.30 | OMSI's strut; a wheel in the air drops the holding state |
 | parent of 68b1968 | as 0.2.30 plus the road model's surfaces (b56d1a8) |
 | 68b1968 (21 Oct) | slip-angle tyres made the default; OMSI's rule behind `OMSI_CLASSIC_TYRES=1` |
 | f6b315b (22 Oct) | OMSI's rule the default again; the slip-angle tyres behind the opt-in setting |
@@ -181,13 +180,12 @@ is not seen at 30 fps; the body's motion is the same.
 * **`StreetCond` for the scripts is unchanged**: `snow_on_road` only tells the grip snow from a
   soaked road at `StreetCond` 1; the value the vehicle scripts and sounds read is the same.
 * **Articulated rear sections turn about the joint as a body on their own tyres** (the player's
-  bus, `vehicle/trailer.rs` `Swing`). OMSI joins the sections with a joint of its own
-  (Omsi.exe 0x7e131c with 0x7b0178): each section is a body on its own tyres, and each frame the
+  bus, `vehicle/trailer.rs` `Swing`), replicating OMSI's joint between the sections: each
+  section is a body on its own tyres, and each frame the
   joint takes away whatever the two bodies' speeds at the coupling point differ by, with an impulse
   on the rear body (its speed there becomes the front's; its turning changes by the impulse's
   moment through its inertia), and hands the front body the reaction - the impulse over the frame,
-  averaged with the last frame's, at most 100 kN a direction - as a force at its rear coupling
-  (0x7e2d8c). So the rear section follows its wheels while they hold and slides where the bend
+  averaged with the last frame's, at most 100 kN a direction - as a force at its rear coupling. So the rear section follows its wheels while they hold and slides where the bend
   and the joint ask more of them than their grip. Here the rear section keeps its coupling where
   the front has it and turns about it: the turning its wheels ask against what its inertia
   (`[momentofintertia]`'s yaw value plus its mass at the joint's lever) and the coupling's

@@ -80,7 +80,7 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
-- **Passengers weigh on the bus by default, as in OMSI 2**: Omsi.exe 2.2.032 weighs a vehicle as
+- **Passengers weigh on the bus by default, as in OMSI 2**: OMSI 2.2.032 weighs a vehicle as
   its `[mass]` plus every human aboard and divides its forces by that, so a full bus pulls away,
   brakes and climbs more slowly. **Passengers add weight to the bus** is now on by default, and a
   settings file from before version 6, where the launcher had written it off for everybody, is

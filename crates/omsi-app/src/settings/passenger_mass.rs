@@ -1,5 +1,5 @@
 //! The weight of the passengers on the bus's physics (#4014): `passenger_mass` turns it on
-//! (on by default, as OMSI 2 always weighs the people aboard - Omsi.exe 0x7b0114; off, the
+//! (on by default, as OMSI 2 always weighs the people aboard; off, the
 //! bus weighs what its file says, whoever rides), `passenger_weight_kg`
 //! is a passenger's weight where the `.hum` gives none (or everybody's, with
 //! `passenger_weight_fixed`), and `passenger_weight_spread` how much one person's varies
