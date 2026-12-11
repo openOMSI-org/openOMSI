@@ -715,6 +715,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "light_glow" => s.light_glow,
         "volumetric_fog" => s.volumetric_fog,
         "windy_trees" => s.windy_trees,
+        "stars_twinkle" => s.stars_twinkle,
         "rain_lights" => s.rain_lights,
         "detailed_trees" => s.detailed_trees,
         "road_snow" => s.road_snow,

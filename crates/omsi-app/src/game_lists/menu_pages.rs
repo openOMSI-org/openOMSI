@@ -150,7 +150,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("puddles", if shown("ray_tracing") { "Real-Time Reflections" } else { "Puddles" }, "The wet roads' reflections in the rain: Low only near the bus and in fewer rays, much cheaper; Off none (the reflections on paint and glass stay)").filter(|_| app.settings.reflections > 0.0),
         switch_row(app, "rain_lights", "Lights on in a downpour", "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on"),
         switch_row(app, "window_frost", "Frosted windows", "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"),
-        switch_row(app, "windy_trees", "Windy trees", "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"), switch_row(app, "detailed_trees", "Detailed trees", "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"),
+        switch_row(app, "windy_trees", "Windy trees", "The trees' leaves bend and sway in the wind and its gusts; with no wind they stand still"), switch_row(app, "stars_twinkle", "Twinkling stars", "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)"), switch_row(app, "detailed_trees", "Detailed trees", "Close up, the trees' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time"),
         switch_row(app, "road_snow", "Built-up snow on roads and roofs", "While it snows, snow builds up on the roads and on the vehicles' roofs, with ruts and tyre tracks, and thaws again; off: the weather's own snow on road, as in OMSI 2").filter(|_| shown("road_snow")),
         switch_row(app, "procedural_dirt", "Road dirt on the vehicles", "The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus's own dirt, as in OMSI 2").filter(|_| shown("procedural_dirt")),
     ]
@@ -201,26 +201,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     ])
         .flatten()
         .collect();
-    let sound: Vec<(String, String)> = vec![
-        slider_row(app, "volume", "Volume", "Set how loud the game should be", &pct),
-        slider_row(app, "vol_ai", "Traffic", "How loud the other vehicles are", &pct),
-        switch_row(app, "ambient", "Ambience", "The place, the weather, the birds of the season and the town's life, from real recordings"),
-        slider_row(app, "vol_ambient", "Ambience volume", "How loud the ambience is", &pct),
-        slider_row(app, "vol_scenery", "Surroundings", "How loud the sounds of the scenery are", &pct),
-        slider_row(app, "vol_traction", "Traction", "How loud the motor of the bus you drive is (trams and trolleybuses too)", &pct),
-        switch_row(app, "doppler", "Doppler effect", "Approaching sounds higher, receding ones lower"),
-        switch_row(app, "audio_surround", "5.1 sound (five speakers)", "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off"),
-        pick("pax_voices", "Passenger voices", "What passengers say"),
-        switch_row(app, "voice_enabled", "Voice chat in multiplayer", "Hold the nearby (V) or radio (B) key to talk. The microphone is used only while a key is held; nothing is recorded"),
-        switch_row(app, "voice_all_off", "Everybody else's voice chat off", "Single players are muted in the player list"),
-        switch_row(app, "voice_talker_list", "Show who is talking", "A line for each player you hear"),
-        slider_row(app, "voice_volume", "Voices: volume", "How loud the other players' voices are", &pct),
-        slider_row(app, "voice_mic_gain", "Microphone gain", "How much your microphone is amplified", &pct),
-    ]
-        .into_iter()
-        .chain(crate::radio::option_rows(app, &pct))
-        .flatten()
-        .collect();
+    let sound = sound_rows(app, &file);
     let mut camera: Vec<(String, String)> = vec![
         switch_row(app, "head", "Head movement", "The view moves with the vehicle's acceleration"),
         switch_row(app, "cam_smooth", "Smooth viewpoint changes", "Enables a smooth transition between camera perspectives"),
@@ -447,6 +428,34 @@ fn add_graphics_action_rows(
         .position(|r| r.1 == "brightness")
         .map_or(graphics.len(), |k| k + 1);
     graphics.splice(at..at, motion_blur_rows(app));
+}
+
+/// The Sound page: the volumes, the voices and the bus radio.
+fn sound_rows(app: &App, file: &serde_json::Value) -> Vec<(String, String)> {
+    let pct = |v: f32| format!("{:.0} %", v * 100.0);
+    vec![
+        slider_row(app, "volume", "Volume", "Set how loud the game should be", &pct),
+        slider_row(app, "vol_own_bus", "Own bus", "How loud the bus you drive is: its engine, its drivetrain and its interior", &pct),
+        slider_row(app, "vol_radio", "Radio", "How loud the bus radio is, whatever the own bus slider says", &pct),
+        slider_row(app, "vol_ai", "Traffic", "How loud the other vehicles are", &pct),
+        switch_row(app, "ambient", "Ambience", "The place, the weather, the birds of the season and the town's life, from real recordings"),
+        slider_row(app, "vol_ambient", "Ambience volume", "How loud the ambience is", &pct),
+        slider_row(app, "vol_scenery", "Surroundings", "How loud the sounds of the scenery are", &pct),
+        slider_row(app, "vol_traction", "Traction", "How loud the motor of the bus you drive is (trams and trolleybuses too)", &pct),
+        slider_row(app, "vol_announce", "Announcements", "How loud the stop announcements of the bus you drive are", &pct),
+        switch_row(app, "doppler", "Doppler effect", "Approaching sounds higher, receding ones lower"),
+        switch_row(app, "audio_surround", "5.1 sound (five speakers)", "On a 5.1 system each sound comes from the speakers where it is: a door from the side it opens on, the engine from behind the cab. Two speakers only: off"),
+        select_row(file, "pax_voices", "Passenger voices", "What passengers say"),
+        switch_row(app, "voice_enabled", "Voice chat in multiplayer", "Hold the nearby (V) or radio (B) key to talk. The microphone is used only while a key is held; nothing is recorded"),
+        switch_row(app, "voice_all_off", "Everybody else's voice chat off", "Single players are muted in the player list"),
+        switch_row(app, "voice_talker_list", "Show who is talking", "A line for each player you hear"),
+        slider_row(app, "voice_volume", "Voices: volume", "How loud the other players' voices are", &pct),
+        slider_row(app, "voice_mic_gain", "Microphone gain", "How much your microphone is amplified", &pct),
+    ]
+        .into_iter()
+        .chain(crate::radio::option_rows(app, &pct))
+        .flatten()
+        .collect()
 }
 
 /// The driving motion blur's switch and, while it is on, its strength (#3743).

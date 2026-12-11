@@ -560,7 +560,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let dist = length(v);
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
-    let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab);
+    let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab, roof_hatch());
     let frost = glass_frost_at(in);
     if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
