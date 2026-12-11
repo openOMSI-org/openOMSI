@@ -86,6 +86,14 @@ describe historical releases and do not apply to current builds.
   settings file from before version 6, where the launcher had written it off for everybody, is
   read as on (turn it off again to keep it off). As in OMSI 2 the riders change the bus's mass
   alone, no longer its centre of gravity or moments of inertia.
+- **Tyres grip as in OMSI 2, surface by surface**: each tyre now takes OMSI's friction for what
+  it rolls on in place of one estimate for every road. Dry asphalt holds 0.78, concrete 0.85,
+  cobbles 0.7, gravel 0.65, dirt and grass 0.5. A road gets wet only where its texture says so
+  (`[moisture]` or `[puddles]`): wet asphalt and concrete hold 0.73 (0.6 before), wet cobbles
+  0.4, a `[puddles]` texture under the weather's standing water 0.65. A wet road freezes below
+  -5 degC, or in rain below 0 (0.2 to 0.15), and snow holds 0.3 to 0.2 as it gets warmer. The
+  scripts' `Axle_SurfaceID_` are unchanged. The developer-only realistic model keeps its own
+  grip.
 - **An articulated bus no longer speeds up rolling through a bend**: the rear section's mass was
   taken along the front section's length, so the pull of a bend - which runs across the bus's
   way but not quite across its body - pushed the whole bus on: rolling free at 8 m/s through a

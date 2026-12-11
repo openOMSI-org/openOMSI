@@ -106,6 +106,7 @@ impl RigidBody {
                     surface_mix: 1.0,
                     mu_scale: 1.0,
                     rough: 0.0,
+                    surface_flags: 0,
                 });
                 wheel_axle.push(ai);
             }
@@ -165,6 +166,7 @@ impl RigidBody {
             air_density: realism::air_density(20.0, 0.0),
             wind: Vec3::ZERO,
             wetness: 0.0,
+            ground: None,
             road_s: 0.0,
             realistic: realistic_default(),
             unloaded: None,
@@ -848,7 +850,20 @@ impl RigidBody {
                 (w.surface_was, w.surface_now, w.surface_mix) = (w.surface_now, w.surface, 0.0);
             }
             if !self.realistic {
-                (w.mu_scale, w.rough) = (1.0, 0.0);
+                // OMSI's grip for the surface under the tyre, as a share of `friction`
+                // (the body's own, which the coupled parts roll on)
+                w.mu_scale = match &self.ground {
+                    Some(g) if self.friction > 1e-3 => {
+                        let byte = w.surface_now.wrapping_add(w.surface_flags);
+                        crate::vehicle::weather::omsi_tyre_mu(
+                            byte,
+                            crate::vehicle::weather::NO_PUDDLE,
+                            g,
+                        ) / self.friction
+                    }
+                    _ => 1.0,
+                };
+                w.rough = 0.0;
                 continue;
             }
             w.mu_scale = realism::grip_scale(w.surface_now, self.wetness);

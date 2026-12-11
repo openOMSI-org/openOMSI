@@ -26,8 +26,8 @@ power curve; `rail::realistic`), which are not part of this document. The log sa
 | Lateral tyre force | `hold_across`: two states, *holding* (the body follows its wheels; a tyre may pass up to 8x its grip for the moment a quick steering input takes) and *sliding* (each tyre at most mu x load until every tyre's side speed is under 0.1 m/s) | `slip_across`: stretched-string patch, cornering stiffness 14 x load per rad, relaxation 0.9 radii, friction ellipse | - |
 | A sliding (locked / spinning) wheel | full mu N along and, separately, up to mu N across (no ellipse) | friction against the slide, along and across together, mu N in all (`tyre::sliding`) | wheel spin, locking and regrip (`advance_spin`) |
 | Longitudinal force, standing hold | - | - | drive from `M_Wheel`, brakes from `Axle_Brakeforce_*`, static hold shared by brake capacity |
-| Grip by weather | road grip from `StreetCond` and temperature (`road_grip_for`) | the same, times the surface's factor (`realism::grip_scale`) | `road_grip_for` |
-| Grip by surface (`Axle_SurfaceID`) | none (factor 1) | by surface | - |
+| Grip by weather | OMSI's friction for each tyre (`omsi_tyre_mu`): the ground's moisture, the water standing in the puddles, the temperature and the rain | road grip from `StreetCond` and temperature (`road_grip_for`), times the surface's factor (`realism::grip_scale`) | - |
+| Grip by surface (`Axle_SurfaceID`) | OMSI's, per tyre, with the texture's `[moisture]` and `[puddles]` | by surface | - |
 | Rolling resistance | `[rollwiderstand]` as given, split over the wheels, none without it | the same, scaled by surface, speed and load | - |
 | Air drag | none of the body's own: the scripts add it to the brake force (`bremse.osc`) | only what the weather changes (wind, air density) on top of the scripts' | - |
 | Road roughness | none | ISO 8608 profile by surface | - |
@@ -37,9 +37,11 @@ power curve; `rail::realistic`), which are not part of this document. The log sa
 | Articulated rear sections | - | - | kinematic, following the joint; drive, brakes, weight and mass handed to the body along its axis (`CoupledPart`) |
 | ABS, ASR | - | - | the vehicle's own scripts (read `Wheel_RotationSpeed_*`, write brake/throttle) |
 
-What only the realistic model reads - the surface id under a tyre, the wind, the air's density,
-the road's wetness beside its grip - leaves OMSI 2's model's result unchanged to the bit (a test
-brakes the same bus in a bend on wet cobbles in a gale and on asphalt in still air). The two
+What only the realistic model reads - the wind, the air's density, the road's wetness beside its
+grip - leaves OMSI 2's model's result unchanged to the bit (a test brakes the same bus in a bend
+on wet cobbles in a gale and on asphalt in still air, with the grip held). The surface under a tyre
+the OMSI 2 model reads too, for OMSI's grip on it, once the vehicle hands the body the weather
+(`RigidBody::ground`). The two
 models share the wheels' spin and locking (`advance_spin`, unchanged since the first public
 release), the drive and brake forces, the struts and the steering geometry; the lateral tyre
 force, rolling-resistance scaling, air, roughness, surface grip and the drive torques' pitch are
@@ -83,25 +85,29 @@ openOMSI estimate or fallback, **U** unknown.
 | `Axle_Brakeforce_<a>_<L/R>` | brake force per wheel, N; the stock `bremse.osc` adds the air drag here | B, D (scripts) |
 | `Wheel_RotationSpeed_<a>_<L/R>` | wheel turning, read by the ABS/ASR scripts | D (NL202 ABS/ASR thread) |
 | `StreetCond` | 0 dry .. 1 wet .. 2 snow; above 1 under snow, the water on it | D (sound configurations fade over 0..1 and 1..2), E (the meaning of the fraction) |
-| `Axle_SurfaceID_<a>_<L/R>` | `[surface]` id of what the tyre rolls on; changes grip only in the realistic model | B |
+| `Axle_SurfaceID_<a>_<L/R>` | `[surface]` id of what the tyre rolls on (the low five bits of OMSI's surface byte); the tyre's grip in both models | B |
 | `Axle_Springfactor_<a>_<L/R>` | spring rate factor (air suspension pressure) | B |
 
 ### Physics constants
 
 | Constant | Value | Source |
 |---|---|---|
-| Grip, dry asphalt | 0.85 | E (truck tyre textbook value) |
-| Grip, wet | 0.60 | E |
-| Grip, snow | 0.30 at StreetCond 2, from 0.60 at 1 | E |
-| Grip, black ice (a wet film below 0 degC) | 0.12, fully below -2.5 degC | E; that OMSI 2 loses grip on a frozen road is D (the NL202 community tests ASR in "Ueberfrierende Naesse") |
+| OMSI 2 model: tyre grip, dry | asphalt (0) 0.78, concrete (1, 16) 0.85, cobbles (2, 15) 0.7, gravel (5) 0.65, dirt, grass and the rest 0.5 | B (0x7e0368, the wheel's `mue_str_gl` and `mue_str_hft` set from it at 0x7e08b4) |
+| OMSI 2 model: wet | a texture with `[moisture]` (or `[puddles]`) whose ground's moisture (the first `[groundwet]`, the road's wetness here) over 79 passes 0.1: asphalt and concrete 0.73, cobbles 0.4; a texture without stays dry | B (0x7e0368; the surface byte gets 0x20 and 0x40 as the texture's `.cfg` loads, 0x7f9852) |
+| OMSI 2 model: standing water | a `[puddles]` texture with the third `[groundwet]` (`Bodennaesse`) over 255 past 0.2: 0.65 on asphalt and concrete | B (0x7e0368; the loader 0x7539dd reads the three values in that order) |
+| OMSI 2 model: ice | wet below -5 degC, or wet in rain below 0: 0.2 at -10 degC to 0.15 at 0 on asphalt, concrete and cobbles; `[surface]` 9 always | B (0x7e0368) |
+| OMSI 2 model: snow | `[surface]` 6 and 7: 0.3 at -5 degC to 0.2 at 5, 0.15 in rain; 8: 0.2 to 0.26. Under the weather's snow every tyre is on snow (OMSI swaps each texture for its winter one, as a rule `[surface]` 6) | B (0x7e0368); the swap to snow for every texture is E |
+| OMSI 2 model: the body's own grip (coupled parts, trailers) | OMSI's for the surface byte 0x30 with no puddle | B (0x7e0810) |
+| OMSI 2 model: puddle depth under the tyre | none measured (-3, OMSI's "none") | E: OMSI also reads a puddle under the tyre (100 x depth over 0.2 is 0.65; ice in one 0.125 to 0.05) that openOMSI's physics does not model |
+| Realistic model: grip, dry / wet / snow / black ice | 0.85 / 0.60 / 0.30 at StreetCond 2 / 0.12 below -2.5 degC | E (truck tyre textbook values) |
 | Holding / sliding switch, 8x reach, 0.1 m/s return | as in `hold_across` | B (0x7e4012, 0x7e4dee, 0x7e3c3b, 0x7e4b13) |
 | Pitch and roll damping, sin(x)/x per 1/30 s frame | x = 1.5 sqrt(springs / mass) frame | B (0x7e4f55) |
 | Cornering stiffness 14 x load / rad, relaxation 0.9 radii | realistic model only | E |
 | Surface grip, rolling and roughness factors | realistic model only | E (`realism.rs`) |
 
-OMSI 2's friction values themselves are **U**: neither the original's files nor its community
-documentation give them, and the wiki pages on system variables and surface structures could not
-be read while this was written (HTTP 503).
+OMSI 2 gives a tyre one friction coefficient, rolling and sliding alike: the wheel's `mue_str_gl`
+is 1.0 times its `mue_str_hft`. Before this revision the OMSI 2 model held the estimates above
+for every surface (0.85 dry, 0.6 wet whatever the texture).
 
 ## History of the OMSI 2 model in openOMSI
 

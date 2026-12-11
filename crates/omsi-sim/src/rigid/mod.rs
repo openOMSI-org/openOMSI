@@ -240,6 +240,11 @@ pub struct RigidWheel {
     pub surface_mix: f32,
     pub mu_scale: f32,
     pub rough: f32,
+    /// What the texture under the tyre says of water on it, as OMSI adds it to the surface
+    /// byte: [`SURFACE_MOISTURE`](crate::vehicle::weather::SURFACE_MOISTURE) for `[moisture]`
+    /// (or `[puddles]`), [`SURFACE_PUDDLES`](crate::vehicle::weather::SURFACE_PUDDLES) for
+    /// `[puddles]`. Set by the map each frame; nothing without one.
+    pub surface_flags: u8,
     /// Horizontal push (N) of a step the tyre climbs or a wall it stands against.
     pub step_force: f32,
     /// How far the contact patch lags behind the wheel across (m, positive to the right): the
@@ -636,6 +641,11 @@ pub struct RigidBody {
     pub wind: Vec3,
     /// How wet the road is, 0 dry .. 1 wet .. 2 under snow (the host's `street_cond`).
     pub wetness: f32,
+    /// The weather as OMSI's tyre friction reads it. Set (by the vehicle, every frame), the
+    /// OMSI 2 model gives each tyre OMSI's grip for the surface under it
+    /// ([`omsi_tyre_mu`](crate::vehicle::weather::omsi_tyre_mu)) in place of `friction`; None
+    /// (a bare body, as the tests build one), every tyre holds `friction`.
+    pub ground: Option<crate::vehicle::weather::GroundWeather>,
     /// Distance driven along the road (m, signed): where on the road's unevenness the
     /// body's origin is. An axle at `y` metres from the origin is at `road_s + y`.
     pub road_s: f64,

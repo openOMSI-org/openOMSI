@@ -259,7 +259,9 @@ fn a_sliding_wheel_rubs_against_its_slide() {
 /// the wind, the air's density and the road's wetness beside its grip - changes nothing in
 /// OMSI 2's model: a bus braking in a bend on wet cobbles, in a gale, in dense air ends
 /// exactly where it ends on asphalt in still air, to the bit. The realistic model, given
-/// the same, does not (the guard that the test sees the inputs at all).
+/// the same, does not (the guard that the test sees the inputs at all). (The grip held: with
+/// the weather handed to it, `RigidBody::ground`, the OMSI 2 model takes OMSI's grip for the
+/// surface, as `each_tyre_grips_as_omsi_s_friction_has_it_for_its_surface` tests.)
 #[test]
 fn the_omsi_model_ignores_what_only_the_realistic_model_reads() {
     let run_with = |realistic: bool, extras: bool| {
