@@ -5414,12 +5414,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&format!("sim_thread={}\n", b("sim_thread", false)));
     text.push_str(&format!(
-        "rear_door_boarding={}\nmirror_hud_every_frame={}\n",
+        "rear_door_boarding={}\nmirror_hud_every_frame={}\nmirror_hud_blinkers={}\n",
         b("rear_door_boarding", false),
-        b("mirror_hud_every_frame", false)
-    ));
-    text.push_str(&format!(
-        "mirror_hud_blinkers={}\n",
+        b("mirror_hud_every_frame", false),
         b("mirror_hud_blinkers", false)
     ));
     text.push_str(&format!(
