@@ -30,6 +30,19 @@ fn out_of_memory_cut(
     Some(texture_budget_after_oom(budget))
 }
 
+/// Consume every OOM signal, including reports from the same settling allocation burst.
+fn out_of_memory_event(
+    budget: u64,
+    cut_at: &mut Option<std::time::Instant>,
+    now: std::time::Instant,
+    take_oom: impl FnOnce() -> bool,
+) -> Option<u64> {
+    if !take_oom() {
+        return None;
+    }
+    out_of_memory_cut(budget, cut_at, now)
+}
+
 /// When the card ran out of memory since the last look: fewer textures from now on (see
 /// [`out_of_memory_cut`]). Whether the budget was cut.
 pub fn react_to_out_of_memory(
@@ -37,13 +50,12 @@ pub fn react_to_out_of_memory(
     renderer: &omsi_render::Renderer,
     cut_at: &mut Option<std::time::Instant>,
 ) -> bool {
-    let now = std::time::Instant::now();
-    if cut_at.is_some_and(|t| now.saturating_duration_since(t) < OUT_OF_MEMORY_SETTLE)
-        || !renderer.take_out_of_memory()
-    {
-        return false;
-    }
-    let Some(less) = out_of_memory_cut(world.texture_budget_bytes(), cut_at, now) else {
+    let Some(less) = out_of_memory_event(
+        world.texture_budget_bytes(),
+        cut_at,
+        std::time::Instant::now(),
+        || renderer.take_out_of_memory(),
+    ) else {
         return false;
     };
     world.set_texture_budget(less);
@@ -183,5 +195,37 @@ mod policy_tests {
         assert_eq!(texture_budget_after_oom(400_000_000), 300_000_000);
         assert_eq!(texture_budget_after_oom(250_000_000), 250_000_000);
         assert_eq!(texture_budget_after_oom(u64::MAX), u64::MAX / 5 * 3);
+    }
+}
+
+#[cfg(test)]
+mod event_tests {
+    use super::out_of_memory_event;
+    use std::cell::Cell;
+    use std::time::{Duration, Instant};
+
+    #[test]
+    fn settling_reports_are_consumed_without_a_delayed_second_cut() {
+        let now = Instant::now();
+        let signal = Cell::new(true);
+        let take = || signal.replace(false);
+        let mut cut_at = None;
+        let budget = out_of_memory_event(1_482_000_000, &mut cut_at, now, take).unwrap();
+        assert_eq!(budget, 889_200_000);
+        signal.set(true);
+        assert_eq!(
+            out_of_memory_event(budget, &mut cut_at, now + Duration::from_secs(1), take),
+            None
+        );
+        assert!(!signal.get(), "the settling report must be consumed");
+        assert_eq!(
+            out_of_memory_event(budget, &mut cut_at, now + Duration::from_secs(3), take),
+            None
+        );
+        signal.set(true);
+        assert_eq!(
+            out_of_memory_event(budget, &mut cut_at, now + Duration::from_secs(4), take),
+            Some(533_520_000)
+        );
     }
 }
