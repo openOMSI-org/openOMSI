@@ -1419,6 +1419,7 @@
 "never within a year": "během roku nikdy"
 "ended": "skončeno"
 "{n} trips": "Spojů: {n}"
+"Your duty: line {line}, tour {tour}": "Vaše služba: linka {line}, oběh {tour}"
 "via {stop}": "přes {stop}"
 "openOMSI {version} is available": "Je k dispozici openOMSI {version}"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Relace a servery provozují hráči, ne openOMSI. Hostitel dostává vaše jméno řidiče, síťovou adresu, chat a hlas a může uchovávat záznamy."

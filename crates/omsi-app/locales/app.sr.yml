@@ -2080,6 +2080,7 @@
 "never within a year": "nikada u roku od godinu dana"
 "ended": "završio"
 "{n} trips": "{n} putovanja"
+"Your duty: line {line}, tour {tour}": "Tvoja smena: linija {line}, tura {tour}"
 "via {stop}": "preko {stop}"
 "openOMSI {version} is available": "openOMSI {version} je dostupan"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Sesije i servere vode igrači, a ne openOMSI. Domaćin dobija vaše ime vozača, mrežnu adresu, čet i glas i može da čuva zapise."

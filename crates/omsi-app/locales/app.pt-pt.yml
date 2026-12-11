@@ -2081,6 +2081,7 @@
 "never within a year": "nunca num ano"
 "ended": "terminada"
 "{n} trips": "{n} viagens"
+"Your duty: line {line}, tour {tour}": "O seu serviço: linha {line}, turno {tour}"
 "via {stop}": "via {stop}"
 "openOMSI {version} is available": "O openOMSI {version} está disponível"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "As sessões e os servidores são geridos por jogadores, não pelo openOMSI. O anfitrião recebe o seu nome de motorista, endereço de rede, chat e voz, e pode guardar registos."

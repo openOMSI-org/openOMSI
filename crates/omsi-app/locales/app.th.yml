@@ -1114,6 +1114,7 @@
 "never within a year": "ไม่มีภายในหนึ่งปี"
 "ended": "จบแล้ว"
 "{n} trips": "{n} เที่ยว"
+"Your duty: line {line}, tour {tour}": "กะของคุณ: สาย {line} รอบ {tour}"
 "via {stop}": "ผ่าน {stop}"
 "openOMSI {version} is available": "มี openOMSI {version} แล้ว"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "เซสชันและเซิร์ฟเวอร์ดำเนินการโดยผู้เล่น ไม่ใช่ openOMSI โฮสต์จะได้รับชื่อคนขับ ที่อยู่เครือข่าย แชต และเสียงของคุณ และอาจเก็บบันทึกไว้"

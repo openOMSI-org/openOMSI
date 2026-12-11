@@ -1113,6 +1113,7 @@
 "never within a year": "hindi sa loob ng isang taon"
 "ended": "tapos na"
 "{n} trips": "{n} takbo"
+"Your duty: line {line}, tour {tour}": "Ang duty mo: linya {line}, tour {tour}"
 "via {stop}": "dadaan sa {stop}"
 "openOMSI {version} is available": "Available na ang openOMSI {version}"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Ang mga session at server ay pinapatakbo ng mga manlalaro, hindi ng openOMSI. Natatanggap ng host ang pangalan mo bilang driver, ang network address mo, ang chat at boses mo, at maaari itong magtago ng mga log."
