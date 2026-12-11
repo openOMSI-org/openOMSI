@@ -1024,6 +1024,86 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn weekend_tours_are_offered_for_their_own_operating_day() {
+        let path = std::env::temp_dir().join(format!("openomsi-4123-{}", std::process::id()));
+        let tt = path.join("TTData");
+        std::fs::create_dir_all(&tt).unwrap();
+        std::fs::write(
+            path.join("Holidays.txt"),
+            "[holiday]\n20261020\nTest public holiday\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tt.join("A.ttp"),
+            "[trip]\n\nWest\n5\n[profile]\nNormal\n10\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tt.join("5.ttl"),
+            "[userallowed]\n[newtour]\n1\nBuses\n831\n[addtrip]\nA\n0\n720\n\
+             [newtour]\n2\nBuses\n960\n[addtrip]\nA\n0\n720\n\
+             [newtour]\n3\nBuses\n831\n[addtrip]\nA\n0\n1430\n[addtrip]\nA\n0\n1450\n\
+             [newtour]\n4\nBuses\n960\n[addtrip]\nA\n0\n1430\n[addtrip]\nA\n0\n1450\n",
+        )
+        .unwrap();
+        let world = EmptyWorld {
+            path,
+            ai: Default::default(),
+            positions: Default::default(),
+        };
+        let mut differences = Vec::new();
+        // Today selects an operating day, whereas the 24:10 trip may still be
+        // offered as the continuation of yesterday's tour.
+        for (day, today, previous_night) in [
+            (16, [true, false, true, false], [true, false]), // Friday
+            (17, [true, false, true, false], [true, false]), // Saturday
+            (18, [false, true, false, true], [true, false]), // Sunday
+            (19, [true, false, true, false], [false, true]), // Monday
+            (20, [false, true, false, true], [true, false]), // public holiday
+        ] {
+            let mut clock = crate::SimClock::default();
+            clock.set_date(2026, 10, day);
+            let sim = ScheduleSim::new(&world.path, &world, &clock);
+            let line = &sim.data.lines[0];
+            assert_eq!(line.tours.len(), 4);
+            for (i, tour) in line.tours.iter().enumerate() {
+                let yesterday = i >= 2 && previous_night[i - 2];
+                let plan = sim.tour_plan(&world, "5", &tour.number).unwrap();
+                let actual = (
+                    sim.tour_today(tour),
+                    sim.tour_from_yesterday(tour),
+                    plan.available,
+                );
+                let expected = (today[i], yesterday, today[i] || yesterday);
+                if actual != expected {
+                    differences.push(format!(
+                        "day {day}, tour {}: {actual:?}, expected {expected:?}",
+                        tour.number
+                    ));
+                }
+                if i >= 2 {
+                    assert_eq!(plan.trips[0].trip.departure, 85_800.0);
+                    assert_eq!(plan.trips[1].trip.departure, 87_000.0);
+                    assert_eq!(plan.trips.len(), 2);
+                    assert_eq!(
+                        sim.departures.iter().enumerate().any(|(j, dep)| {
+                            dep.tour == tour.number
+                                && dep.yesterday
+                                && dep.time == 600.0
+                                && sim.runs(j)
+                        }),
+                        yesterday,
+                        "day {day}: 00:10 continuation for {}",
+                        tour.number
+                    );
+                }
+            }
+        }
+        std::fs::remove_dir_all(world.path).unwrap();
+        assert!(differences.is_empty(), "{}", differences.join("\n"));
+    }
+
+    #[test]
     fn a_friday_night_tour_is_yesterdays_on_saturday() {
         let day = |doy: i32| crate::SimClock {
             year: 2022,
