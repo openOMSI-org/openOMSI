@@ -213,6 +213,7 @@ impl TrafficSim {
             player_turn: 0.0,
             player_blinker: 0,
             player_rail: None,
+            player_tail: Vec::new(),
             blocks: Default::default(),
             switch_board: Default::default(),
             player_signal_age: f32::MAX,

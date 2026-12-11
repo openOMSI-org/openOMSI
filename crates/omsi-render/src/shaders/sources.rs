@@ -335,7 +335,7 @@ pub(crate) fn lean_scene(src: String) -> String {
     // minutes on the scene pipelines (the ANGLE startup check timed out)
     stub_body(
         &out,
-        "fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet: f32, heavy: f32, bank: f32, size: f32, world: vec3<f32>, t: f32) {",
+        "fn glass_drops(a: ptr<function, DropAcc>, b: PaneBase, p: PaneProj, w: f32, wet: f32, heavy: f32, bank: f32, size: f32, world: vec3<f32>, t: f32, hatch: bool) {",
         "",
     )
 }
