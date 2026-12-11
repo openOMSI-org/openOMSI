@@ -844,40 +844,7 @@ impl RigidBody {
         // where on the road's unevenness the body stands (a reversing bus retraces it)
         let ds = self.velocity.dot(rot.mul_vec3(Vec3::Y)) as f64 * h as f64;
         self.road_s += ds;
-        for w in self.wheels.iter_mut() {
-            w.surface_mix = (w.surface_mix + ds.abs() as f32).min(1.0);
-            if w.surface != w.surface_now {
-                (w.surface_was, w.surface_now, w.surface_mix) = (w.surface_now, w.surface, 0.0);
-            }
-            if !self.realistic {
-                // OMSI's grip for the surface under the tyre, as a share of `friction`
-                // (the body's own, which the coupled parts roll on)
-                w.mu_scale = match &self.ground {
-                    Some(g) if self.friction > 1e-3 => {
-                        let byte = w.surface_now.wrapping_add(w.surface_flags);
-                        crate::vehicle::weather::omsi_tyre_mu(
-                            byte,
-                            crate::vehicle::weather::NO_PUDDLE,
-                            g,
-                        ) / self.friction
-                    }
-                    _ => 1.0,
-                };
-                w.rough = 0.0;
-                continue;
-            }
-            w.mu_scale = realism::grip_scale(w.surface_now, self.wetness);
-            // the road under each tyre, eased from the old surface's over a metre
-            let side = (w.attach.x > 0.0) as u8;
-            let at = self.road_s + w.attach.y as f64;
-            let now = realism::roughness(w.surface_now, at, side);
-            w.rough = if w.surface_mix < 1.0 {
-                realism::roughness(w.surface_was, at, side) * (1.0 - w.surface_mix)
-                    + now * w.surface_mix
-            } else {
-                now
-            };
-        }
+        self.roll_over_surfaces(ds);
         (force, torque)
     }
 

@@ -33,6 +33,7 @@ mod body;
 pub mod load;
 pub mod realism;
 mod settle;
+mod surface;
 #[cfg(test)]
 mod tests;
 mod tyre;
