@@ -747,6 +747,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "right_stick_look" => s.right_stick_look,
         "ctrl_background" => s.ctrl_background,
         "arrows_switch_cams" => s.arrows_switch_cams,
+        "arrow_look_stays" => s.arrow_look_stays,
         "old_steering" => s.old_steering,
         "red_steer_spd" => s.red_steer_spd,
         "momentary_gears" => s.momentary_gears,
