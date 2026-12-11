@@ -1168,7 +1168,7 @@ impl World {
         let rain_layer = vm.overrides.iter().filter(of_slot).any(|o| {
             o.alphascale
                 .as_deref()
-                .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("rain_window"))
+                .is_some_and(omsi_sim::vehicle::is_rain_layer)
         });
         let tex = if is_null_texture(&m.texture)
             || text_base.is_some()
@@ -1334,7 +1334,7 @@ impl World {
             || script_slot.is_some()
             || freetex
             || vt.texchange(&m.texture).is_some();
-        let (color, emissive, extra) = slot_extra(
+        let (color, emissive, mut extra) = slot_extra(
             &cx,
             &ov,
             &sa,
@@ -1349,6 +1349,12 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
+        extra.roof_hatch = extra.rain_film
+            && vm.overrides.iter().filter(of_slot).any(|o| {
+                o.alphascale
+                    .as_deref()
+                    .is_some_and(omsi_sim::vehicle::is_roof_hatch_layer)
+            });
         // Text textures repeat like any other (Direct3D's default): the D-series
         // Annax meshes address their lines at v = -0.85..-0.39, and clamped they
         // showed nothing but the empty top row. Number plates, whose UVs run far

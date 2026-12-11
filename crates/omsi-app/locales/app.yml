@@ -9383,3 +9383,70 @@ _version: 2
   en: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"
 "Flash high beams":
   en: "Flash high beams"
+"Every date (the map)":
+  en: "Every date (the map)"
+"Scenario {name}":
+  en: "Scenario {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.":
+  en: "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}."
+"The scenario has the lists of the map again.":
+  en: "The scenario has the lists of the map again."
+"The scenario {name} does not run on this date":
+  en: "The scenario {name} does not run on this date"
+"Second screen":
+  en: "Second screen"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).":
+  en: "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen)."
+"Open on another monitor":
+  en: "Open on another monitor"
+"Shadow distance":
+  en: "Shadow distance"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)":
+  en: "How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)"
+"Far":
+  en: "Far"
+"Farthest":
+  en: "Farthest"
+"Folders of this copy":
+  en: "Folders of this copy"
+"Settings folder":
+  en: "Settings folder"
+"Settings, logs and caches of this copy of openOMSI, so that several copies keep apart. Left empty, the usual one in your user folder.":
+  en: "Settings, logs and caches of this copy of openOMSI, so that several copies keep apart. Left empty, the usual one in your user folder."
+"Mods, saves and screenshots of this copy of openOMSI. Left empty, the one beside the program.":
+  en: "Mods, saves and screenshots of this copy of openOMSI. Left empty, the one beside the program."
+"Choose the settings folder":
+  en: "Choose the settings folder"
+"Choose the content folder":
+  en: "Choose the content folder"
+"Saved. openOMSI uses these folders from its next start.":
+  en: "Saved. openOMSI uses these folders from its next start."
+"{folder} cannot be written to":
+  en: "{folder} cannot be written to"
+
+"Random bus":
+  en: "Random bus"
+"A random bus of the ones shown, with one of its paints":
+  en: "A random bus of the ones shown, with one of its paints"
+"Announcements":
+  en: "Announcements"
+"How loud the stop announcements of the bus you drive are":
+  en: "How loud the stop announcements of the bus you drive are"
+"Automatic plate":
+  en: "Automatic plate"
+"Type a number plate":
+  en: "Type a number plate"
+"Own bus":
+  en: "Own bus"
+"How loud the bus you drive is: its engine, its drivetrain and its interior":
+  en: "How loud the bus you drive is: its engine, its drivetrain and its interior"
+"How loud the bus radio is, whatever the own bus slider says":
+  en: "How loud the bus radio is, whatever the own bus slider says"
+"Passengers set off once the bus stands still":
+  en: "Passengers set off once the bus stands still"
+"With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open":
+  en: "With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open"
+"Twinkling stars":
+  en: "Twinkling stars"
+"On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)":
+  en: "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)"

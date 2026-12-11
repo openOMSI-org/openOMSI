@@ -521,10 +521,11 @@ impl PeopleSim {
                 }
                 // (#2757) with the setting on they hold where they are until the bus stands
                 // still with a door open: nobody walks into a bus still rolling in, nor
-                // anywhere near it that means crossing in front of it
+                // anywhere near it that means crossing in front of it; standing still is
+                // enough with the second one (#4331), the doors open as they walk up
                 if self.board_when_stopped
                     && (bn.speed.abs() > super::model::BOARD_STOPPED_SPEED
-                        || !bn.entry_open.iter().any(|o| *o))
+                        || (!self.board_at_standstill && !bn.entry_open.iter().any(|o| *o)))
                 {
                     return;
                 }

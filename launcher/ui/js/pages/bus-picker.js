@@ -41,6 +41,17 @@ export function families(list) {
   }).sort((a, b) => a.maker.localeCompare(b.maker) || a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
+/** A random bus of `list` (the buses the picker's filters show) that the map takes and that
+ * has all of its parts, with one of its paints, the standard one among them (#3822); null when
+ * none of them can be driven there. */
+export function randomBus(list, map, rnd = Math.random) {
+  const ok = list.filter((x) => !transportRefusal(map, x) && !(x.missing_packs?.length > 0));
+  if (!ok.length) return null;
+  const v = ok[Math.min(ok.length - 1, Math.floor(rnd() * ok.length))];
+  const paints = ['', ...(v.paints || [])];
+  return { bus: v.file, paint: paints[Math.min(paints.length - 1, Math.floor(rnd() * paints.length))] };
+}
+
 export function toggleFavourite(file) {
   const k = favKey(file);
   const list = S.favourites.includes(k) ? S.favourites.filter((x) => x !== k) : [...S.favourites, k];
@@ -108,8 +119,18 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
     choose({ bus, paint: scheme, number: bus === s.choice.bus ? s.choice.number : '', hof_manual: bus === s.choice.bus ? s.choice.hof_manual : false });
     onClose();
   };
+  // (a random one of the buses shown, chosen and opened in the list: "Take this bus" takes it)
+  const drivable = randomBus(list, map, () => 0) !== null;
+  const lucky = () => {
+    const r = randomBus(list, map);
+    if (!r) return;
+    setSel(r.bus);
+    setPaint(r.paint);
+    setOpen((o) => new Set([...o, ...fams.filter((f) => f.versions.some((x) => x.v.file === r.bus)).map((f) => f.key)]));
+  };
   return html`<${Dialog} wide title=${title} onClose=${onClose} footer=${html`
       <span class="muted small" style="margin-right:auto">${t('{n} buses', { n: list.length })}</span>
+      <${Button} label="Random bus" title="A random bus of the ones shown, with one of its paints" disabled=${!drivable} onClick=${lucky} />
       <${Button} label="Cancel" onClick=${onClose} />
       <${Button} kind="primary" icon="check" label=${yes} disabled=${!v} onClick=${() => take()} />`}>
     <div class="picker" style="margin:-18px -20px;height:calc(100% + 36px)">

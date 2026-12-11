@@ -1,7 +1,7 @@
 // AI Lists: the order of the answers (launcher/ui/js/pages/ai-lists-model.js), no browser needed:
 //   node launcher/tests/ai-lists-check.mjs
 import assert from 'node:assert/strict';
-import { listsModel, shouldRead } from '../ui/js/pages/ai-lists-model.js';
+import { listsModel, shouldRead, layerFor, tickRow, tickAll, paintRows } from '../ui/js/pages/ai-lists-model.js';
 
 const lists = (map, weight = 1) => ({
   groups: [{ name: map, depot: false, vehicles: [{ file: `Vehicles\\${map}.bus`, weight }], typgroups: [], random: true, modified: false }],
@@ -111,6 +111,51 @@ function page(answers) {
   assert.equal(shouldRead(p.state, 'A', 'd2'), true, 'read again once they are gone');
   p.state.busy = true;
   assert.equal(shouldRead(p.state, 'A', 'd2'), false, 'not while a save is under way');
+}
+
+// 7. A scenario's lists (#3523): the date changing on the Drive page reads the lists again, for the
+// new date and the map's layer (the scenario may not run then); the same date keeps the scenario.
+{
+  const p = page((cmd, a) => lists(a.map));
+  const first = p.model.read('A', 'd1', 'S1');
+  assert.deepEqual(p.held[0].args, { map: 'A', date: 'd1', layer: 'S1' });
+  p.held.shift().resolve();
+  await first;
+  p.state.date = 'd1';
+  assert.equal(p.state.loaded, 'A|d1|S1');
+  assert.equal(layerFor(p.state, 'A', 'd1'), 'S1', 'the scenario stays on the same date');
+  assert.equal(shouldRead(p.state, 'A', 'd1', 'S1'), false, 'already read');
+  assert.equal(layerFor(p.state, 'A', 'd2'), '', 'another date: the map');
+  assert.equal(shouldRead(p.state, 'A', 'd2', layerFor(p.state, 'A', 'd2')), true, 'a new date is read');
+  const second = p.model.read('A', 'd2', '');
+  assert.deepEqual(p.held[0].args, { map: 'A', date: 'd2', layer: '' });
+  p.held.shift().resolve();
+  await second;
+  assert.equal(p.state.loaded, 'A|d2');
+  assert.equal(p.state.layer, '');
+  assert.equal(layerFor(p.state, 'B', 'd1'), '', 'another map: the map');
+}
+
+// Depot buses ticked and given one paint (#4020): one type of one depot at a time.
+{
+  let t = tickRow(null, 'd:a', 0, 2);
+  assert.deepEqual(t, { group: 'd:a', type: 0, rows: [2] });
+  t = tickRow(t, 'd:a', 0, 0);
+  assert.deepEqual(t.rows, [0, 2], 'a second bus of the type joins, in order');
+  assert.deepEqual(tickRow(t, 'd:a', 1, 4), { group: 'd:a', type: 1, rows: [4] }, 'another type starts anew');
+  assert.deepEqual(tickRow(t, 'd:b', 0, 1), { group: 'd:b', type: 0, rows: [1] }, 'another depot starts anew');
+  t = tickRow(tickRow(t, 'd:a', 0, 0), 'd:a', 0, 2);
+  assert.equal(t, null, 'the last one unticked leaves none');
+  const all = tickAll(null, 'd:a', 0, 3);
+  assert.deepEqual(all.rows, [0, 1, 2]);
+  assert.equal(tickAll(all, 'd:a', 0, 3), null, 'Select all again: none');
+  assert.deepEqual(tickAll(tickRow(null, 'd:a', 0, 1), 'd:a', 0, 3).rows, [0, 1, 2], 'some ticked: all of them');
+  assert.equal(tickAll(null, 'd:a', 0, 0), null, 'a type without buses');
+  const entries = [{ paint: 'A' }, { paint: 'B' }, { paint: '' }];
+  paintRows(entries, [0, 2, 9], 'New');
+  assert.deepEqual(entries.map((e) => e.paint), ['New', 'B', 'New'], 'only the ticked buses, a row gone is skipped');
+  paintRows(entries, [0], '');
+  assert.equal(entries[0].paint, '', 'its own paint again');
 }
 
 console.log('ai-lists-check: ok');
