@@ -399,19 +399,19 @@ fn duty_selected(duty_typed: &mut bool, holds: &std::collections::BTreeSet<u64>)
 impl Player {
     /// The line and route a driver types into the IBIS for `trip`, as the launcher shows
     /// them before the start (#3443); `None` where the bus's depot file has no route for it.
-    /// Worked out once per trip.
-    pub(crate) fn ibis_hint(&mut self, trip: &schedule::PlannedTrip) -> Option<(String, String)> {
-        let key = hint_key(trip);
-        if self.ibis_hint.as_ref().is_none_or(|(k, _)| *k != key) {
+    /// Worked out once per trip: a frame only compares the trip with the one remembered.
+    pub(crate) fn ibis_hint(&mut self, trip: &schedule::PlannedTrip) -> Option<(&str, &str)> {
+        if self.ibis_hint.as_ref().is_none_or(|(k, _)| !k.is(trip)) {
             let codes = self
                 .vehicle
                 .host
                 .hof
                 .as_deref()
                 .and_then(|h| ibis_codes_of(h, trip));
-            self.ibis_hint = Some((key, codes));
+            self.ibis_hint = Some((HintKey::of(trip), codes));
         }
-        self.ibis_hint.as_ref().and_then(|(_, c)| c.clone())
+        let (_, codes) = self.ibis_hint.as_ref()?;
+        codes.as_ref().map(|(l, r)| (l.as_str(), r.as_str()))
     }
 }
 
@@ -448,21 +448,43 @@ pub(crate) fn ibis_codes_of(
 
 /// What tells one trip from the next for [`Player::ibis_hint`]: two trips of a duty may share
 /// their name, line and terminus and still call at other stops, so take another depot route.
-fn hint_key(trip: &schedule::PlannedTrip) -> String {
-    let stops: Vec<&str> = trip.stops.iter().map(|s| s.name.as_str()).collect();
-    format!(
-        "{}|{}|{}|{}|{}",
-        trip.name,
-        trip.line,
-        trip.terminus,
-        trip.departure.to_bits(),
-        stops.join("|")
-    )
+pub(crate) struct HintKey {
+    name: String,
+    line: String,
+    terminus: String,
+    departure: u64,
+    stops: Vec<String>,
+}
+
+impl HintKey {
+    fn of(trip: &schedule::PlannedTrip) -> HintKey {
+        HintKey {
+            name: trip.name.clone(),
+            line: trip.line.clone(),
+            terminus: trip.terminus.clone(),
+            departure: trip.departure.to_bits(),
+            stops: trip.stops.iter().map(|s| s.name.clone()).collect(),
+        }
+    }
+
+    /// `trip` is the one this key was made of (compared in place: nothing is built for it).
+    fn is(&self, trip: &schedule::PlannedTrip) -> bool {
+        self.departure == trip.departure.to_bits()
+            && self.stops.len() == trip.stops.len()
+            && self.name == trip.name
+            && self.line == trip.line
+            && self.terminus == trip.terminus
+            && self
+                .stops
+                .iter()
+                .zip(&trip.stops)
+                .all(|(a, b)| *a == b.name)
+    }
 }
 
 #[cfg(test)]
 mod hint_tests {
-    use super::hint_key;
+    use super::HintKey;
     use omsi_vehicle::hof::{Hof, InfoTrip, Terminus};
 
     fn trip(line: &str, terminus: &str) -> crate::schedule::PlannedTrip {
@@ -538,11 +560,11 @@ mod hint_tests {
             stops: true,
             closed: None,
         });
-        assert_ne!(hint_key(&a), hint_key(&b));
+        assert!(!HintKey::of(&a).is(&b));
         let mut c = trip("100", "Hbf");
         c.departure = 3600.0;
-        assert_ne!(hint_key(&a), hint_key(&c));
-        assert_eq!(hint_key(&a), hint_key(&trip("100", "Hbf")));
+        assert!(!HintKey::of(&a).is(&c));
+        assert!(HintKey::of(&a).is(&trip("100", "Hbf")));
     }
 }
 

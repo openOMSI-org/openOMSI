@@ -282,8 +282,8 @@ impl App {
         ) {
             if let Some((line, route)) = d.trips.get(d.trip_index).and_then(|t| p.ibis_hint(t)) {
                 let text = omsi_ui::tr("IBIS: line {line}, route {route}")
-                    .replacen("{line}", &line, 1)
-                    .replacen("{route}", &route, 1);
+                    .replacen("{line}", line, 1)
+                    .replacen("{route}", route, 1);
                 say(
                     format!("ibis codes {}", d.trip_index),
                     text,
