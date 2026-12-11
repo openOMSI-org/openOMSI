@@ -813,6 +813,7 @@ fn new_player(
         blind_pick: None,
         ibis_typist: None,
         duty_typed: false,
+        ibis_hint: None,
         duty_trip_pending: false,
         ibis_shown: None,
         ibis_auto_stop: crate::settings::Settings::load().ibis_auto_stop,
