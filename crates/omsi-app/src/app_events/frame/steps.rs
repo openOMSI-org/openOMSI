@@ -787,6 +787,7 @@ pub(crate) fn dress_lighting(
     lighting.detail = settings.detail_textures;
     lighting.ground_bump = settings.ground_bump;
     lighting.windy_trees = settings.windy_trees();
+    lighting.stars_twinkle = settings.stars_twinkle;
     if !settings.rain_lights {
         lighting.rain_lights = 0.0;
     }

@@ -1,10 +1,10 @@
-# Builds openOMSI for Windows and Linux (x64, ARM64) and Android
+# Builds openOMSI for Windows and Linux (x64, ARM64), macOS (Apple silicon, Intel) and Android
 # (plus the dedicated server for Linux and Windows) when a maintainer runs it from main
 # (Actions -> Release -> Run workflow) and publishes them as the beta (pre-release)
-# v<MAJOR.MINOR.PATCH>; the upstream repository handles stable promotion. A push to main
+# v<MAJOR.MINOR.PATCH>; promote.yml makes a tested beta the stable release. A push to main
 # builds every platform and publishes nothing. See docs/VERSIONING.md.
-# Pull requests build Windows x64, Linux x64 and Android, without publishing;
-# the label ci:all-platforms builds all remaining platforms (from the next push or run).
+# Pull requests build Windows x64, macOS (Apple silicon), Linux x64 and Android, without publishing;
+# the label ci:all-platforms builds all seven (from the next push or run).
 name: Release
 
 on:
@@ -21,7 +21,7 @@ on:
         description: Platform to build and release alone
         type: choice
         default: all
-        options: [all, windows, linux, android]
+        options: [all, windows, macos, linux, android]
       innosetup:
         description: Also build the optional Inno Setup Windows installer
         type: boolean
@@ -348,6 +348,57 @@ jobs:
           CARGO_PROFILE_DEV_DEBUG: line-tables-only
         run: cargo test --locked --workspace --no-fail-fast
 
+  macos:
+    needs: version
+    if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'macos' }}
+    timeout-minutes: 90
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # Intel Macs: built on the Apple silicon runner for x86_64
+        arch: ${{ fromJSON(github.event_name == 'pull_request' && !contains(github.event.pull_request.labels.*.name, 'ci:all-platforms') && '["arm64"]' || '["arm64", "x64"]') }}
+    env:
+      OPENOMSI_VERSION: ${{ needs.version.outputs.version }}
+      OPENOMSI_TARGET: ${{ matrix.arch == 'x64' && 'x86_64-apple-darwin' || 'aarch64-apple-darwin' }}
+      MACOSX_DEPLOYMENT_TARGET: '11.0'
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ env.OPENOMSI_TARGET }}
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ env.OPENOMSI_TARGET }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+          workspaces: |
+            . -> target
+            launcher/src-tauri -> target
+      - name: Build
+        run: scripts/build-macos.sh
+      - name: iPhone and iPad game library compiles
+        if: matrix.arch == 'arm64'
+        env:
+          IPHONEOS_DEPLOYMENT_TARGET: '18.0'
+        run: |
+          rustup target add aarch64-apple-ios
+          cargo check --locked -p omsi-app --lib --target aarch64-apple-ios
+      - name: Package
+        run: |
+          mkdir -p out
+          cp README.md LICENSE dist/macos/
+          python3 scripts/stage-notices.py dist/macos/
+          (cd dist/macos && ditto -c -k --sequesterRsrc . "../../out/openOMSI-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.zip")
+          sh scripts/macos/make-dmg.sh dist/macos/openOMSI.app "out/openOMSI-$OPENOMSI_VERSION-macos-${{ matrix.arch }}.dmg"
+      - uses: actions/upload-artifact@v7
+        with:
+          # (a release keeps its files; a pull request's test builds are fetched within days)
+          retention-days: 14
+          name: macos-${{ matrix.arch }}
+          path: |
+            out/*.zip
+            out/*.dmg
+
   linux:
     needs: version
     if: ${{ !inputs.only || inputs.only == 'all' || inputs.only == 'linux' }}
@@ -488,7 +539,7 @@ jobs:
   release:
     # (the platforms not built again are skipped, not failed)
     if: ${{ !cancelled() && !failure() && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' }}
-    needs: [version, windows, windows-tests, linux, android]
+    needs: [version, windows, windows-tests, macos, linux, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
