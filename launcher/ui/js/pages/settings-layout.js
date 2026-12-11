@@ -11,7 +11,7 @@ const groups = {
   driving: [
     ['keyboard', 'Keyboard & mouse', '#Keyboard_&_mouse drive_keys steering_linear old_steering red_steer_spd blinker_cancel brake_hold key_pedal_speed auto_clutch auto_shift'],
     ['mouse', 'Mouse', 'mouse_*'],
-    ['wheel', 'Wheel and pedals', '#Wheel_and_pedals wheel_* cab_wheel_rotation pedal_* momentary_gears arrows_switch_cams ctrl_background'],
+    ['wheel', 'Wheel and pedals', '#Wheel_and_pedals wheel_* cab_wheel_rotation pedal_* momentary_gears arrows_switch_cams arrow_look_stays ctrl_background'],
     ['gamepad', 'Gamepad', '#Gamepad pad_*'],
     ['feedback', 'Force feedback', '#Force_feedback ff_*'],
     ['touch', 'Touch controls', '#Touch_controls touch_*'],
