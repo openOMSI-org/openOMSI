@@ -2063,6 +2063,7 @@
 "never within a year": "aldrig inom ett år"
 "ended": "avslutat"
 "{n} trips": "{n} turer"
+"Your duty: line {line}, tour {tour}": "Ditt pass: linje {line}, tur {tour}"
 "via {stop}": "via {stop}"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Sessioner och servrar drivs av spelare, inte av openOMSI. Värden får ditt förarnamn, din nätverksadress, din chatt och din röst och kan spara loggar."
 "As the host, your game receives your players' driver names, network addresses, chat and voice. You are responsible for what you keep of it, such as logs and bans.": "Som värd tar ditt spel emot dina spelares förarnamn, nätverksadresser, chatt och röster. Du ansvarar för vad du sparar av det, till exempel loggar och avstängningar."

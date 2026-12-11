@@ -1404,6 +1404,7 @@
 "never within a year": "ні разу на працягу года"
 "ended": "завершаны"
 "{n} trips": "Рэйсаў: {n}"
+"Your duty: line {line}, tour {tour}": "Ваша змена: лінія {line}, тур {tour}"
 "via {stop}": "праз {stop}"
 "openOMSI {version} is available": "Даступная openOMSI {version}"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Сесіі і серверы вядуць гульцы, а не openOMSI. Хост атрымлівае ваша імя вадзіцеля, сеткавы адрас, паведамленні чата і голас і можа захоўваць журналы."

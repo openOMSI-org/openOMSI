@@ -1415,6 +1415,7 @@
 "never within a year": "bir yıl içinde hiç"
 "ended": "bitti"
 "{n} trips": "{n} sefer"
+"Your duty: line {line}, tour {tour}": "Göreviniz: {line} hattı, {tour} tur"
 "via {stop}": "{stop} üzerinden"
 "openOMSI {version} is available": "openOMSI {version} kullanılabilir"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Oturumları ve sunucuları openOMSI değil, oyuncular yönetir. Sunucu sahibi sürücü adınızı, ağ adresinizi, sohbetinizi ve sesinizi alır ve kayıt tutabilir."

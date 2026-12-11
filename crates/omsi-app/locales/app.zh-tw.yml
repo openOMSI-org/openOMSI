@@ -2077,6 +2077,7 @@
 "never within a year": "一年內不行駛"
 "ended": "已結束"
 "{n} trips": "{n} 班次"
+"Your duty: line {line}, tour {tour}": "你的勤務：{line} 路線，第 {tour} 班表"
 "via {stop}": "經 {stop}"
 "openOMSI {version} is available": "openOMSI {version} 已推出"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "工作階段和伺服器由玩家經營，而非 openOMSI。主持人會收到你的駕駛名稱、網路位址、聊天和語音，並可能保留紀錄。"

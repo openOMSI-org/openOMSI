@@ -1112,6 +1112,7 @@
 "never within a year": "không chạy trong vòng một năm"
 "ended": "đã kết thúc"
 "{n} trips": "{n} chuyến"
+"Your duty: line {line}, tour {tour}": "Ca của bạn: tuyến {line}, lượt {tour}"
 "via {stop}": "qua {stop}"
 "openOMSI {version} is available": "Đã có openOMSI {version}"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Phiên và máy chủ do người chơi vận hành, không phải openOMSI. Chủ phòng nhận được tên tài xế, địa chỉ mạng, tin nhắn trò chuyện và giọng nói của bạn, và có thể lưu nhật ký."

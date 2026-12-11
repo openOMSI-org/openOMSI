@@ -2077,6 +2077,7 @@
 "never within a year": "წლის განმავლობაში არასოდეს"
 "ended": "დასრულდა"
 "{n} trips": "{n} მგზავრობა"
+"Your duty: line {line}, tour {tour}": "თქვენი ცვლა: ხაზი {line}, ტური {tour}"
 "via {stop}": "{stop}-ის გავლით"
 "openOMSI {version} is available": "ხელმისაწვდომია openOMSI {version}"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "სესიებსა და სერვერებს მოთამაშეები მართავენ და არა openOMSI. ჰოსტი იღებს თქვენს მძღოლის სახელს, ქსელის მისამართს, ჩატსა და ხმას და შეიძლება ჩანაწერები შეინახოს."

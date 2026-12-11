@@ -2078,6 +2078,7 @@
 "never within a year": "mai en un any"
 "ended": "acabat"
 "{n} trips": "{n} trajectes"
+"Your duty: line {line}, tour {tour}": "El teu servei: línia {line}, torn {tour}"
 "via {stop}": "per {stop}"
 "openOMSI {version} is available": "openOMSI {version} ja és disponible"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Les sessions i els servidors els gestionen jugadors, no openOMSI. L'amfitrió rep el teu nom de conductor, la teva adreça de xarxa, el teu xat i la teva veu, i pot conservar registres."

@@ -809,6 +809,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
             return out;
         }
         ListKind::Lines => {
+            // (#3444) the duty driven: its trips beside it, without ending it
+            out.extend(duty_row(app));
             if let Some(sch) = crate::duty_book::timetable(app) {
                 let mut lines: Vec<&omsi_timetable::Line> = sch
                     .data
@@ -1374,6 +1376,8 @@ pub(crate) fn menu_extras(
                     time: None,
                 })
             });
+            // (#3444) the duty driven: every trip of its tour
+            let preview = schedule.and_then(|s| duty_preview(s, action)).or(preview);
             (MenuKind::Lines, head("Line and tour..."), preview)
         }
         ListKind::Tours(line_name, pick) => {
@@ -1766,6 +1770,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::Lines => match verb {
             "line" => Some(ListKind::Tours(arg.to_string(), None)),
+            "mine" => Some(ListKind::Lines),
             "free" => {
                 end_duty(app);
                 None

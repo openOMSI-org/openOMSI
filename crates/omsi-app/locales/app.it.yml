@@ -1418,6 +1418,7 @@
 "never within a year": "mai entro un anno"
 "ended": "finito"
 "{n} trips": "{n} corse"
+"Your duty: line {line}, tour {tour}": "Il tuo turno: linea {line}, turno {tour}"
 "via {stop}": "via {stop}"
 "openOMSI {version} is available": "openOMSI {version} è disponibile"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Sessioni e server sono gestiti dai giocatori, non da openOMSI. L'host riceve il tuo nome da autista, il tuo indirizzo di rete, la tua chat e la tua voce, e può conservare dei log."

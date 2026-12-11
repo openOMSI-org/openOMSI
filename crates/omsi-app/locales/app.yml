@@ -4167,6 +4167,8 @@ _version: 2
   en: "ended"
 "{n} trips":
   en: "{n} trips"
+"Your duty: line {line}, tour {tour}":
+  en: "Your duty: line {line}, tour {tour}"
 "via {stop}":
   en: "via {stop}"
 "openOMSI {version} is available":
