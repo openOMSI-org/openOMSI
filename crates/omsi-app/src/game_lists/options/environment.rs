@@ -134,6 +134,10 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "arrow_look_stays" => {
+            app.settings.arrow_look_stays = on;
+            Some(("arrow_look_stays", bit))
+        }
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
             Some(("notes_tickets_right", bit))
