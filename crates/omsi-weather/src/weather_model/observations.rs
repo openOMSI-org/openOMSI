@@ -55,7 +55,11 @@ impl Observations {
             precip: vec![kind as f32, rate * 255.0, 0.0, 0.0, 0.0],
             // Preserve the water already on the road. The ordinary surface model
             // continues to soak/dry it as simulation frames pass, including LAN.
-            ground_wet: [wetness.clamp(0.0, 1.0) * 255.0, 255.0, 115.0],
+            ground_wet: [
+                wetness.clamp(0.0, 1.0) * 255.0,
+                255.0,
+                super::standing_water(wetness),
+            ],
             snow: kind == 2 && temp < 1.5,
             snow_on_road: false,
             ..Default::default()
@@ -89,6 +93,8 @@ mod tests {
         assert_eq!(w.cloud_cover, Some(0.9));
         assert_eq!(w.wind, (10.0, 6.6));
         assert_eq!(w.ground_wet[0], 51.0);
+        assert_eq!(w.ground_wet[2], 0.2 * 115.0);
+        assert_eq!(sample().weather(0.0).ground_wet[2], 0.0);
         assert_eq!(w.precip[1], 0.0);
     }
     #[test]

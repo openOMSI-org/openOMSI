@@ -202,6 +202,13 @@ impl ModelRun {
     }
 }
 
+/// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
+/// a road this wet (0 … 1): the stock rain presets' 115 when soaked, none when dry. A fixed 115
+/// made every `[puddles]` road hold like a flooded one in the sun (tyres 0.65 for 0.78).
+pub(crate) fn standing_water(wetness: f32) -> f32 {
+    wetness.clamp(0.0, 1.0) * 115.0
+}
+
 /// How far back the model starts before the session (h).
 const SPIN_UP_HOURS: f64 = 21.0 * 24.0;
 
@@ -651,7 +658,11 @@ impl WeatherModel {
             pressure: 1013.0 + p,
             clouds: (kind.into(), lcl.max(200.0)),
             precip,
-            ground_wet: [self.ground_wet * 255.0, 255.0, 115.0],
+            ground_wet: [
+                self.ground_wet * 255.0,
+                255.0,
+                standing_water(self.ground_wet),
+            ],
             snow: self.snow_cover > 0.3 || (self.precip > 0.05 && self.temp < 1.5),
             snow_on_road: (self.snow_depth > 2.0 && self.temp < 0.5)
                 || (self.precip > 0.3 && self.temp < 0.0),
@@ -685,6 +696,16 @@ mod tests {
         for k in 0..(days * 24 * 2) {
             m.step(year, &place(), 0.5);
             f(&m, k as f64 * 0.5);
+        }
+    }
+
+    #[test]
+    fn natural_weather_tracks_road_wetness_in_puddles() {
+        let clock = omsi_sim::SimClock::default();
+        let mut model = WeatherModel::new(&clock, &place(), &None);
+        for (wetness, expected) in [(0.0, 0.0), (0.5, 57.5), (1.0, 115.0)] {
+            model.ground_wet = wetness;
+            assert_eq!(model.weather().ground_wet[2], expected);
         }
     }
 
