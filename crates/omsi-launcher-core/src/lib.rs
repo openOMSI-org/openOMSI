@@ -5224,11 +5224,8 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         }
     ));
     text.push_str(&format!(
-        "arrows_switch_cams={}\n",
-        b("arrows_switch_cams", true)
-    ));
-    text.push_str(&format!(
-        "arrow_look_stays={}\n",
+        "arrows_switch_cams={}\narrow_look_stays={}\n",
+        b("arrows_switch_cams", true),
         b("arrow_look_stays", false)
     ));
     text.push_str(&format!("disable_plugins={}\n", b("disable_plugins", true)));
