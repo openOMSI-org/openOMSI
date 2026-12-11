@@ -775,6 +775,7 @@ fn new_player(
         startup_at: None,
         give_ticket: false,
         give_change: false,
+        change_values: Vec::new(),
         door_buttons: hashbrown::HashMap::new(),
         pending_trigger_frames: hashbrown::HashSet::new(),
         queued_trigger_releases: Vec::new(),

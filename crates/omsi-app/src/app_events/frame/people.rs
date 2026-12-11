@@ -362,6 +362,11 @@ pub(super) fn humans(cx: HumansCx, dt: f32) {
             p.vehicle.host.humans_on_path_link = h.path_link_counts();
             p.vehicle.host.humans_on_seat = h.seat_counts();
             let mut coins: Vec<usize> = std::mem::take(&mut p.vehicle.host.change_coins);
+            // (#3719) the change shortcuts: the piece of that value, if the map has one
+            let values = std::mem::take(&mut p.change_values);
+            if let Some(m) = h.money.as_ref() {
+                coins.extend(values.into_iter().filter_map(|v| m.piece_of(v)));
+            }
             if std::mem::take(&mut p.give_change) {
                 let owed = h.change_due.unwrap_or(0.0);
                 if let Some(m) = h.money.as_mut() {
