@@ -123,6 +123,14 @@ impl App {
             .map(|p| p.vehicle.physics.velocity_kmh())
             .unwrap_or(0.0);
         let wheel_bump = ctl.wheel_bump(driving.map(|p| &p.vehicle), kmh, dt);
+        let vib = (
+            driving
+                .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
+                .unwrap_or(0.0),
+            driving
+                .and_then(|p| p.vehicle.var("FF_Vib_Period"))
+                .unwrap_or(0.0),
+        );
         let curb_kick = ctl.curb_kick(driving.and_then(|p| p.vehicle.rigid.as_ref()));
         ctl.feedback(crate::controllers::FfInput {
             on: driving.is_some(),
@@ -134,12 +142,8 @@ impl App {
             wheel_bump,
             wheel_bump_age: 0.0,
             curb_kick,
-            vib_amp: driving
-                .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
-                .unwrap_or(0.0),
-            vib_period: driving
-                .and_then(|p| p.vehicle.var("FF_Vib_Period"))
-                .unwrap_or(0.0),
+            vib_amp: vib.0,
+            vib_period: vib.1,
             // what the bus is standing on and running on: the road's own grain
             // (`StreetCond`: 0 dry, 1 wet, 2 snow) and the engine
             street_cond: driving.map(|p| p.vehicle.host.street_cond).unwrap_or(0.0),
@@ -156,6 +160,15 @@ impl App {
             micro: 0.0,
             dt,
         });
+        // (#3555) the same shaking on the cab's wheel, for the eye
+        let on = driving.is_some();
+        let shake =
+            self.input
+                .wheel_shake
+                .step(on, vib, wheel_bump, self.settings.cab_wheel_shake, dt);
+        if let Some(p) = self.player.as_mut() {
+            p.vehicle.cab_wheel_shake = shake;
+        }
         crate::game_controller_menu::frame(self);
         // In the photo mode the wheel, the pedals and the joystick do nothing: its camera
         // listens to a gamepad of its own (`photo::pad`), and a wheel's axes and buttons went

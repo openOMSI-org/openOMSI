@@ -616,6 +616,8 @@
 "Fri": "周五"
 "Full lock at": "满舵位置"
 "Cab wheel rotation": "驾驶室方向盘转角"
+"Cab wheel shake": "驾驶室方向盘震动"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "驾驶室方向盘随路面冲击与巴士自身震动而晃动的程度 - 力反馈方向盘会让你感受到的，供使用鼠标、按键或无马达方向盘驾驶时使用"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "驾驶室方向盘从一端打到另一端的转角。自动 = 按车辆自身的模型；设为你方向盘的转角，两者就会同样转动。部分模组巴士用自己的脚本驱动方向盘，会保留其自身的转角。"
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "驾驶室方向盘从一端打到另一端的转角；0 = 按车辆自身的模型（自动）。设为你方向盘的转角，两者就会同样转动。"
 "Game controllers": "游戏手柄"

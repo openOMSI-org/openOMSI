@@ -617,6 +617,8 @@
 "Fri": "Vr"
 "Full lock at": "Volle uitslag bij"
 "Cab wheel rotation": "Stuurrotatie in de cabine"
+"Cab wheel shake": "Trillen van het stuur in de cabine"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Hoeveel het stuur in de cabine trilt met de schokken van de weg en het trillen van de bus zelf - wat een force-feedbackstuur je zou laten voelen, voor sturen met de muis, de toetsen of een stuur zonder motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Hoe ver het stuurwiel in de cabine draait, van aanslag tot aanslag. Automatisch = zoals het eigen model van de bus; stel het in op de rotatie van je stuur zodat beide gelijk draaien. Sommige modbussen animeren hun stuur met een eigen script en houden hun eigen rotatie."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Hoe ver het stuurwiel in de cabine draait, van aanslag tot aanslag; 0 = zoals het eigen model van de bus (Automatisch). Stel het in op de rotatie van je stuur zodat beide gelijk draaien."
 "Game controllers": "Gamecontrollers"

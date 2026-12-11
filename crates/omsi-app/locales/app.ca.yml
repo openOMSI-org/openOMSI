@@ -625,6 +625,8 @@
 "Fri": "dv."
 "Full lock at": "Gir màxim a"
 "Cab wheel rotation": "Gir del volant de la cabina"
+"Cab wheel shake": "Vibració del volant de la cabina"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Quant vibra el volant de la cabina amb els sots de la carretera i les vibracions del mateix autobús - el que notaries en un volant amb force feedback, per conduir amb el ratolí, les tecles o un volant sense motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Quant gira el volant de la cabina, de topall a topall. Automàtic = com el model propi de l'autobús; posa-hi la rotació del teu volant perquè tots dos girin igual. Alguns autobusos de mods animen el volant amb un script propi i mantenen la seva rotació."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Quant gira el volant de la cabina, de topall a topall; 0 = com el model propi de l'autobús (Automàtic). Posa-hi la rotació del teu volant perquè tots dos girin igual."
 "Game controllers": "Dispositius de joc"

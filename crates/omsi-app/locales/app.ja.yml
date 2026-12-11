@@ -585,6 +585,8 @@
 "Fri": "金"
 "Full lock at": "フルロックの位置"
 "Cab wheel rotation": "運転席のハンドルの回転角"
+"Cab wheel shake": "運転席ハンドルの振動"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "路面の衝撃やバス自体の揺れで運転席のハンドルがどれだけ揺れるか - フォースフィードバックのハンドルで感じるものを、マウス・キー・モーターなしのハンドルで運転するときに見せます"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "運転席のハンドルがロックからロックまで回る角度。自動 = バス自身のモデルどおり。お使いのハンドルの回転角に合わせると、両方が同じように回ります。一部のMODバスは独自のスクリプトでハンドルを動かし、独自の回転角を保ちます。"
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "運転席のハンドルがロックからロックまで回る角度。0 = バス自身のモデルどおり（自動）。お使いのハンドルの回転角に合わせると、両方が同じように回ります。"
 "Game controllers": "ゲームコントローラー"

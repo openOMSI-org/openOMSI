@@ -149,8 +149,9 @@ impl VehicleInstance {
             )
         });
         let wheel = self.cab_wheel.step(wheel, self.physics.max_steer_deg, dt);
+        let shake = self.cab_wheel_shake;
         for (i, a) in self.animators.iter_mut().enumerate() {
-            self.mesh_transforms[i] = a.update_with_physical_wheel(dt, &self.state.vars, wheel);
+            self.mesh_transforms[i] = a.update_shaken(dt, &self.state.vars, wheel, shake);
         }
         if let Some((id, v)) = raw {
             self.state.vars[id] = v;

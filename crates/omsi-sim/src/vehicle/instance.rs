@@ -272,6 +272,7 @@ impl VehicleInstance {
             animators,
             cab_wheel_rotation: 0,
             cab_wheel: Default::default(),
+            cab_wheel_shake: 0.0,
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_props: vec![MeshProps::default(); n],
             physics,
