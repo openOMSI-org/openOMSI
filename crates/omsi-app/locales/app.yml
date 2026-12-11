@@ -809,6 +809,12 @@ _version: 2
   en: "Cancel"
 "Content folder":
   en: "Content folder"
+"Cache folder":
+  en: "Cache folder"
+"Textures, map pictures and the shader cache: many files that may take gigabytes. Choose a folder on another drive to keep them off the system drive. Left empty, the settings folder's.":
+  en: "Textures, map pictures and the shader cache: many files that may take gigabytes. Choose a folder on another drive to keep them off the system drive. Left empty, the settings folder's."
+"Choose the cache folder":
+  en: "Choose the cache folder"
 "Reading...":
   en: "Reading..."
 "Archives used in place":

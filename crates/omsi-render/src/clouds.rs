@@ -434,10 +434,9 @@ fn encode_cache(noise: &Noise) -> Vec<u8> {
 }
 
 fn cache_path() -> Option<std::path::PathBuf> {
-    let dir = omsi_cfg::folders::user_dir()?;
+    let dir = omsi_cfg::folders::cache_dir()?;
     // An unavailable home or cache is harmless; do not write into the game/mod folders.
-    dir.is_absolute()
-        .then(|| dir.join("cache").join("cloud-noise-v2.bin"))
+    dir.is_absolute().then(|| dir.join("cloud-noise-v2.bin"))
 }
 
 fn generate() -> Noise {
