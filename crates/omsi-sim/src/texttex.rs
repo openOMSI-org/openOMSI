@@ -203,7 +203,29 @@ impl FontLibrary {
         }
         self.get(name, decode).or_else(|| {
             let fallback = fallback.filter(|f| !f.trim().is_empty())?;
-            if script && size_of(name).is_some() && size_of(name) != size_of(fallback) {
+            if script {
+                // Prefer a matching cell size in the selected family before adapting it.
+                if let Some(size) = size_of(name) {
+                    let family = |n: &str| family_of(n).split_whitespace()
+                        .filter(|w| size_of(w).is_none()).collect::<Vec<_>>().join(" ");
+                    let wanted = family(fallback);
+                    let sibling = self.index().iter().find(|f| {
+                        size_of(&f.name) == Some(size) && family(&f.name) == wanted
+                    }).map(|f| f.name.clone());
+                    if let Some(sibling) = sibling {
+                        if let Some(atlas) = self.get(&sibling, decode) {
+                            return Some(atlas);
+                        }
+                    }
+                    let atlas = self.get(fallback, decode)?;
+                    if size_of(fallback) != Some(size) {
+                        let adapted = adapt_script_font(&atlas, size)?;
+                        log::info!("font {name:?}: adapted replacement {fallback:?} to {size:?}");
+                        return Some(Arc::new(adapted));
+                    }
+                    return Some(atlas);
+                }
+                // Unknown names may be optional HOF custom-font probes; preserve -1.
                 return None;
             }
             self.get(fallback, decode)
@@ -350,6 +372,47 @@ impl FontLibrary {
         self.atlases.insert(key, atlas.clone());
         atlas
     }
+}
+
+/// Repack glyphs into the requested matrix cell size using nearest-neighbour sampling.
+fn adapt_script_font(atlas: &FontAtlas, (h, w): (u32, u32)) -> Option<FontAtlas> {
+    if h == 0 || w == 0 || h > 256 || w > 256 || atlas.font.height <= 0 {
+        return None;
+    }
+    let mut font = atlas.font.clone();
+    let count = u32::try_from(font.chars.len()).ok()?;
+    let cols = count.clamp(1, 32);
+    let width = cols.checked_mul(w)?;
+    let height = count.max(1).div_ceil(cols).checked_mul(h)?;
+    let len = (width as usize).checked_mul(height as usize)?.checked_mul(4)?;
+    if len > 64 * 1024 * 1024 { return None; }
+    let mut color = vec![0; len];
+    let mut alpha = vec![0; len];
+    let source_h = font.height as u32;
+    for (i, glyph) in font.chars.iter_mut().enumerate() {
+        let dx = (i as u32 % cols) * w;
+        let dy = (i as u32 / cols) * h;
+        let sw = glyph.x1.saturating_sub(glyph.x0).max(0) as u32;
+        let dw = if sw == 0 { 0 } else { w };
+        for y in 0..h {
+            for x in 0..dw {
+                let sx = glyph.x0 as i64 + (x as u64 * sw as u64 / w as u64) as i64;
+                let sy = glyph.y as i64 + (y as u64 * source_h as u64 / h as u64) as i64;
+                if sx < 0 || sy < 0 || sx >= atlas.width as i64 || sy >= atlas.height as i64 { continue; }
+                let src = (sy as usize * atlas.width as usize + sx as usize) * 4;
+                let dst = ((dy + y) as usize * width as usize + (dx + x) as usize) * 4;
+                if let (Some(c), Some(a)) = (atlas.color.get(src..src+4), atlas.alpha.get(src..src+4)) {
+                    color[dst..dst+4].copy_from_slice(c);
+                    alpha[dst..dst+4].copy_from_slice(a);
+                }
+            }
+        }
+        glyph.x0 = dx as i32;
+        glyph.x1 = (dx + dw) as i32;
+        glyph.y = dy as i32;
+    }
+    font.height = h as i32;
+    Some(FontAtlas::new(font, width, height, color, alpha))
 }
 
 /// `later`, a font of the same name as `kept` in the same folder, is an edited copy of it
@@ -617,7 +680,7 @@ mod tests {
             resolve(&mut lib, "Missing 16x9", true).as_deref(),
             Some("Replacement 16x9")
         );
-        assert_eq!(resolve(&mut lib, "Missing 7x4", true), None);
+        assert_eq!(resolve(&mut lib, "Missing 7x4", true).as_deref(), Some("Replacement 16x9"));
         assert_eq!(resolve(&mut lib, "", true), None);
         assert_eq!(
             resolve(&mut lib, "Missing 7x4", false).as_deref(),
