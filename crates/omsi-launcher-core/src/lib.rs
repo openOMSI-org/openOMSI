@@ -3646,6 +3646,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["time_format"] = json!("24h");
     // the trees' foliage bends and sways in the weather's wind
     v["windy_trees"] = json!(true);
+    v["stars_twinkle"] = json!(true);
     v["detailed_trees"] = json!(true);
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
@@ -4564,6 +4565,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "sim_thread" => v[&k] = json!(b(val)),
             "mirror_hud" => v[&k] = json!(val.trim().parse::<u8>().map(|x| x.min(7)).unwrap_or(0)),
             "windy_trees"
+            | "stars_twinkle"
             | "rain_lights"
             | "window_frost"
             | "detailed_trees"
@@ -5394,6 +5396,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("perf_size", 1.0).clamp(0.6, 2.0)
     ));
     text.push_str(&format!("windy_trees={}\n", b("windy_trees", true)));
+    text.push_str(&format!("stars_twinkle={}\n", b("stars_twinkle", true)));
     text.push_str(&format!("rain_lights={}\n", b("rain_lights", true)));
     text.push_str(&format!("window_frost={}\n", b("window_frost", false)));
     text.push_str(&format!("detailed_trees={}\n", b("detailed_trees", true)));
