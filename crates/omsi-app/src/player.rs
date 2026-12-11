@@ -3,6 +3,8 @@
 use super::*;
 use omsi_input::auto_shift::GateMemory;
 
+mod head_limits;
+use head_limits::{HEAD_BACK, HEAD_FORWARD, HEAD_SIDE, head_stop};
 mod cameras;
 pub(crate) mod cruise;
 mod doors;
@@ -1232,6 +1234,11 @@ impl Player {
                 3000.0 / 100.0,
                 2000.0 / 100.0,
             );
+            // (#3953) the head goes only as far as the seat lets it: back, the backrest
+            // stops it (a bus or car made to pull away hard threw the view back through
+            // the seat), and to the sides and forwards a seated driver's reach
+            let (px, vx) = head_stop(px, vx, -HEAD_SIDE, HEAD_SIDE);
+            let (py, vy) = head_stop(py, vy, -HEAD_BACK, HEAD_FORWARD);
             self.head.x = px;
             self.head_vel.x = vx;
             self.head.y = py;
