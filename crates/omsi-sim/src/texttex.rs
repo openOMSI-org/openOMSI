@@ -232,8 +232,10 @@ impl FontLibrary {
                     }
                     return Some(atlas);
                 }
-                // Unknown names may be optional HOF custom-font probes; preserve -1.
-                return None;
+                // A manually chosen replacement is an explicit opt-in for missing
+                // script fonts even if their names omit WxH. Without a replacement,
+                // preserve the absent-font result used by optional HOF probes.
+                return self.get(fallback, decode);
             }
             self.get(fallback, decode)
         })
@@ -704,6 +706,14 @@ mod tests {
             Some("Replacement 16x9")
         );
         assert_eq!(resolve(&mut lib, "", true), None);
+        assert_eq!(
+            resolve(&mut lib, "Unlabelled Script Font", true).as_deref(),
+            Some("Replacement 16x9")
+        );
+        assert!(
+            lib.get_for_vehicle("Optional HOF Probe", None, true, &decode)
+                .is_none()
+        );
         assert_eq!(
             resolve(&mut lib, "Missing 7x4", false).as_deref(),
             Some("Replacement 16x9")
