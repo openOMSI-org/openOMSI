@@ -885,6 +885,8 @@
 "Destination:": "Điểm đến:"
 "Display cleared": "Đã xóa bảng hiển thị"
 "Destination set as typed": "Đã đặt điểm đến như đã gõ"
+"Destination found: {name}": "Đã tìm thấy điểm đến: {name}"
+"{n} destinations begin with this: type on": "Có {n} điểm đến bắt đầu như vậy: hãy gõ tiếp"
 "No vehicle to set a destination for": "Không có phương tiện để đặt điểm đến"
 "Move the vehicle here?": "Di chuyển phương tiện đến đây?"
 "Move here": "Di chuyển đến đây"

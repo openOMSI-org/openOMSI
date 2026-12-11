@@ -1691,6 +1691,8 @@
 "Destination:": "目的地:"
 "Display cleared": "已清除顯示"
 "Destination set as typed": "已依輸入設定目的地"
+"Destination found: {name}": "找到目的地：{name}"
+"{n} destinations begin with this: type on": "有 {n} 個目的地以此開頭：請繼續輸入"
 "No vehicle to set a destination for": "沒有可設定目的地的車輛"
 "Move the vehicle here?": "要將車輛移到這裡嗎?"
 "Move here": "移到這裡"

@@ -885,6 +885,8 @@
 "Destination:": "Tujuan:"
 "Display cleared": "Layar dikosongkan"
 "Destination set as typed": "Tujuan diatur sesuai ketikan"
+"Destination found: {name}": "Tujuan ditemukan: {name}"
+"{n} destinations begin with this: type on": "{n} tujuan diawali dengan ini: lanjutkan mengetik"
 "No vehicle to set a destination for": "Tidak ada kendaraan untuk diatur tujuannya"
 "Move the vehicle here?": "Pindahkan kendaraan ke sini?"
 "Move here": "Pindahkan ke sini"

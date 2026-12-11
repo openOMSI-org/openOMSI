@@ -885,6 +885,8 @@
 "Destination:": "행선지:"
 "Display cleared": "표시를 지웠습니다"
 "Destination set as typed": "입력한 대로 행선지를 설정했습니다"
+"Destination found: {name}": "행선지 찾음: {name}"
+"{n} destinations begin with this: type on": "{n}개의 행선지가 이렇게 시작합니다: 계속 입력하세요"
 "No vehicle to set a destination for": "행선지를 설정할 차량이 없습니다"
 "Move the vehicle here?": "차량을 여기로 옮길까요?"
 "Move here": "여기로 이동"

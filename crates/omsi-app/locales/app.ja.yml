@@ -1178,6 +1178,8 @@
 "Destination:": "行先:"
 "Display cleared": "表示を消去しました"
 "Destination set as typed": "入力どおりに行先を設定しました"
+"Destination found: {name}": "行き先が見つかりました：{name}"
+"{n} destinations begin with this: type on": "{n} 件の行き先がこれで始まります：続けて入力してください"
 "No vehicle to set a destination for": "行先を設定する車両がありません"
 "Move the vehicle here?": "車両をここに移動しますか?"
 "Move here": "ここに移動"

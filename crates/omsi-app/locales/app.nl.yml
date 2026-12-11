@@ -1535,6 +1535,8 @@
 "Destination:": "Bestemming:"
 "Display cleared": "Display gewist"
 "Destination set as typed": "Bestemming ingesteld zoals getypt"
+"Destination found: {name}": "Bestemming gevonden: {name}"
+"{n} destinations begin with this: type on": "{n} bestemmingen beginnen zo: typ verder"
 "No vehicle to set a destination for": "Geen voertuig om een bestemming voor in te stellen"
 "Move the vehicle here?": "Voertuig hierheen verplaatsen?"
 "Move here": "Hierheen verplaatsen"

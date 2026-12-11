@@ -1179,6 +1179,8 @@
 "Destination:": "Hedef:"
 "Display cleared": "Tabela temizlendi"
 "Destination set as typed": "Hedef yazıldığı gibi ayarlandı"
+"Destination found: {name}": "Hedef bulundu: {name}"
+"{n} destinations begin with this: type on": "{n} hedef böyle başlıyor: yazmaya devam edin"
 "No vehicle to set a destination for": "Hedef ayarlanacak araç yok"
 "Move the vehicle here?": "Araç buraya taşınsın mı?"
 "Move here": "Buraya taşı"

@@ -1177,6 +1177,8 @@
 "Destination:": "गंतव्य:"
 "Display cleared": "डिस्प्ले साफ़ किया गया"
 "Destination set as typed": "गंतव्य टाइप किए अनुसार सेट"
+"Destination found: {name}": "गंतव्य मिला: {name}"
+"{n} destinations begin with this: type on": "{n} गंतव्य इसी से शुरू होते हैं: लिखते रहें"
 "No vehicle to set a destination for": "गंतव्य सेट करने के लिए कोई वाहन नहीं"
 "Move the vehicle here?": "वाहन यहाँ ले जाएँ?"
 "Move here": "यहाँ ले जाएँ"

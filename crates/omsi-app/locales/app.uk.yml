@@ -1209,6 +1209,8 @@
 "Destination:": "Напрямок:"
 "Display cleared": "Покажчик очищено"
 "Destination set as typed": "Напрямок задано як набрано"
+"Destination found: {name}": "Знайдено напрямок: {name}"
+"{n} destinations begin with this: type on": "Так починаються {n} напрямків: друкуйте далі"
 "No vehicle to set a destination for": "Немає транспорту, для якого задати напрямок"
 "Move the vehicle here?": "Перемістити транспорт сюди?"
 "Move here": "Перемістити сюди"

@@ -885,6 +885,8 @@
 "Destination:": "Destinasi:"
 "Display cleared": "Paparan dikosongkan"
 "Destination set as typed": "Destinasi ditetapkan seperti ditaip"
+"Destination found: {name}": "Destinasi ditemui: {name}"
+"{n} destinations begin with this: type on": "{n} destinasi bermula begini: teruskan menaip"
 "No vehicle to set a destination for": "Tiada kenderaan untuk ditetapkan destinasi"
 "Move the vehicle here?": "Pindahkan kenderaan ke sini?"
 "Move here": "Pindahkan ke sini"

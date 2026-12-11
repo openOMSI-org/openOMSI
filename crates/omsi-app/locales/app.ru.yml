@@ -1691,6 +1691,8 @@
 "Destination:": "Направление:"
 "Display cleared": "Указатель очищен"
 "Destination set as typed": "Направление задано как набрано"
+"Destination found: {name}": "Найдено направление: {name}"
+"{n} destinations begin with this: type on": "Так начинаются {n} направлений: печатайте дальше"
 "No vehicle to set a destination for": "Нет транспорта, для которого задать направление"
 "Move the vehicle here?": "Переместить транспорт сюда?"
 "Move here": "Переместить сюда"

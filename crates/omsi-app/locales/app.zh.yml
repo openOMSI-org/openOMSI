@@ -1516,6 +1516,8 @@
 "Destination:": "目的地:"
 "Display cleared": "已清除显示"
 "Destination set as typed": "已按输入设置目的地"
+"Destination found: {name}": "找到目的地：{name}"
+"{n} destinations begin with this: type on": "有 {n} 个目的地以此开头：请继续输入"
 "No vehicle to set a destination for": "没有可设置目的地的车辆"
 "Move the vehicle here?": "要将车辆移到这里吗?"
 "Move here": "移到这里"

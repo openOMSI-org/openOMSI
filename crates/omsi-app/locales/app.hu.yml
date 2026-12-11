@@ -1178,6 +1178,8 @@
 "Destination:": "Célállomás:"
 "Display cleared": "Kijelző törölve"
 "Destination set as typed": "Célállomás a begépelt szöveggel beállítva"
+"Destination found: {name}": "Megtalált célállomás: {name}"
+"{n} destinations begin with this: type on": "{n} célállomás kezdődik így: írjon tovább"
 "No vehicle to set a destination for": "Nincs jármű, amelynek célállomást lehetne adni"
 "Move the vehicle here?": "Áthelyezi ide a járművet?"
 "Move here": "Áthelyezés ide"

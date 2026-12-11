@@ -1177,6 +1177,8 @@
 "Destination:": "Кірунак:"
 "Display cleared": "Паказальнік ачышчаны"
 "Destination set as typed": "Кірунак зададзены як набраны"
+"Destination found: {name}": "Знойдзены пункт прызначэння: {name}"
+"{n} destinations begin with this: type on": "З гэтага пачынаюцца {n} пунктаў прызначэння: друкуйце далей"
 "No vehicle to set a destination for": "Няма транспарту, для якога задаць кірунак"
 "Move the vehicle here?": "Перамясціць транспарт сюды?"
 "Move here": "Перамясціць сюды"

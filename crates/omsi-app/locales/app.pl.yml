@@ -1378,6 +1378,8 @@
 "Destination:": "Kierunek:"
 "Display cleared": "Wyświetlacz wyczyszczony"
 "Destination set as typed": "Ustawiono kierunek jak wpisano"
+"Destination found: {name}": "Znaleziono kierunek: {name}"
+"{n} destinations begin with this: type on": "Tak zaczyna się {n} kierunków: pisz dalej"
 "No vehicle to set a destination for": "Brak pojazdu, dla którego można ustawić kierunek"
 "Move the vehicle here?": "Przenieść pojazd tutaj?"
 "Move here": "Przenieś tutaj"

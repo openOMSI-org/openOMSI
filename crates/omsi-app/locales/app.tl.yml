@@ -884,6 +884,8 @@
 "Destination:": "Destinasyon:"
 "Display cleared": "Nabura ang display"
 "Destination set as typed": "Naitakda ang destinasyon gaya ng pagkakatype"
+"Destination found: {name}": "Nahanap ang destinasyon: {name}"
+"{n} destinations begin with this: type on": "{n} destinasyon ang nagsisimula rito: magpatuloy sa pag-type"
 "No vehicle to set a destination for": "Walang sasakyang mapaglalagyan ng destinasyon"
 "Move the vehicle here?": "Ilipat ang sasakyan dito?"
 "Move here": "Ilipat dito"
