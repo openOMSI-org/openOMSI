@@ -664,7 +664,7 @@ impl RigidBody {
                 });
             }
             // The coupled parts, each a tyre at the joint that pushes and brakes along the
-            // body's axis and takes no side force.
+            // body's axis, and the push across that swinging the part round hands on.
             let fwd_flat = Vec3::new(body_fwd.x, body_fwd.y, 0.0).normalize_or(Vec3::Y);
             let (cog, friction, velocity) = (self.cog, self.friction, self.velocity);
             for d in &mut self.coupled {
@@ -682,7 +682,8 @@ impl RigidBody {
                     r: r_world,
                     fwd: body_fwd,
                     right: Vec3::ZERO,
-                    base: body_fwd * (-9.81 * d.mass * body_fwd.z) - Vec3::Z * d.joint_load,
+                    base: body_fwd * (-9.81 * d.mass * body_fwd.z) - Vec3::Z * d.joint_load
+                        + Vec3::new(d.side.x, d.side.y, 0.0),
                     drive: drive * share,
                     brake: d.brake.max(0.0) * share,
                     grip: d.load,

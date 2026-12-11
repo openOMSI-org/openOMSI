@@ -86,6 +86,14 @@ describe historical releases and do not apply to current builds.
   settings file from before version 6, where the launcher had written it off for everybody, is
   read as on (turn it off again to keep it off). As in OMSI 2 the riders change the bus's mass
   alone, no longer its centre of gravity or moments of inertia.
+- **An articulated bus's rear section can slide out, as in OMSI 2**: OMSI runs the rear section
+  as a body on its own tyres held to the front by its joint, which hands the front the push of
+  swinging it round. The rear section now turns about the joint with its own inertia, following
+  its wheels while their grip holds - on a dry road exactly as before - and sliding where the
+  bend and the joint ask more of them: on ice a quick lane change swings it out, it sways back
+  across and settles behind the front again. The front section feels the joint pushing it out
+  of a bend, averaged over two frames and held to 100 kN as OMSI does. AI articulated buses
+  follow their wheels as before.
 - **The setting Realistic road physics is withdrawn for now**: on ice and snow it drove far
   from OMSI 2 (a bus on the handbrake spun round like a cardboard box), and many players had it
   on. Every road vehicle drives by OMSI 2's model; the launcher and the game's options no longer

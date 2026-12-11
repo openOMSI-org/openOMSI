@@ -507,6 +507,10 @@ pub struct CoupledPart {
     pub spin: f32,
     pub slipping: bool,
     pub inertia_inv: f32,
+    /// What the joint pushes this body with at the coupling, across the part's axis (world,
+    /// N): the reaction of swinging the part round on its own tyres, as Omsi.exe's joint
+    /// hands it to the body in front (0x7e131c; see `vehicle::trailer::Swing`).
+    pub side: Vec3,
 }
 
 impl CoupledPart {

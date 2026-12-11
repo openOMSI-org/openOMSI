@@ -541,7 +541,8 @@ impl VehicleInstance {
         };
         self.trailers
             .iter()
-            .map(|t| {
+            .enumerate()
+            .map(|(k, t)| {
                 let dir = dir_of(t);
                 let def = &t.ty.def;
                 let driven: Vec<usize> = def
@@ -578,6 +579,9 @@ impl VehicleInstance {
                         .map(|&a| def.axles[a].inertia_inv)
                         .filter(|i| *i > 0.0)
                         .unwrap_or(crate::rigid::DEFAULT_INERTIA_INV),
+                    // (the part behind the first pushes that one, which runs on the line its
+                    // wheels draw and takes no force: only the first part's push reaches here)
+                    side: if k == 0 { t.joint_side } else { Vec3::ZERO },
                 }
             })
             .collect()

@@ -174,19 +174,28 @@ is not seen at 30 fps; the body's motion is the same.
 
 * **`StreetCond` for the scripts is unchanged**: `snow_on_road` only tells the grip snow from a
   soaked road at `StreetCond` 1; the value the vehicle scripts and sounds read is the same.
-* **Articulated rear sections are kinematic** in both models, and this is **not resolved**.
-  Omsi.exe runs a rear section as a body on its own springs; here it is dragged behind the joint
-  like a trailer (`vehicle/trailer.rs`): its axle never slides sideways except where the joint
-  reaches its `[coupling_front_character]` stop, its turning line follows Omsi.exe's curvature
-  (0x7e0f44), its driven wheels spin and lock (`CoupledPart::drive_step`), and its weight on the
-  joint is handed to the front section. So on ice the rear section cannot step out as it can in
-  OMSI 2, and #4103 (rear swing of three-axle buses) is not reproduced. A targeted step that
-  needs no new engine: give the rear section the holding / sliding state of `hold_across` -
-  while the side force its axle needs to follow the joint stays within mu x its load it follows
-  as now, beyond that the pivot slides sideways by the excess over the frame - and hand the side
-  force back to the front section through the joint. It needs the per-axle load the section
-  already keeps and the road grip it is already given; it was not done here because there is no
-  OMSI 2 recording to tune or check it against, and a guess would change every articulated bus.
+* **Articulated rear sections turn about the joint as a body on their own tyres** (the player's
+  bus, `vehicle/trailer.rs` `Swing`). OMSI joins the sections with a joint of its own
+  (Omsi.exe 0x7e131c with 0x7b0178): each section is a body on its own tyres, and each frame the
+  joint takes away whatever the two bodies' speeds at the coupling point differ by, with an impulse
+  on the rear body (its speed there becomes the front's; its turning changes by the impulse's
+  moment through its inertia), and hands the front body the reaction - the impulse over the frame,
+  averaged with the last frame's, at most 100 kN a direction - as a force at its rear coupling
+  (0x7e2d8c). So the rear section follows its wheels while they hold and slides where the bend
+  and the joint ask more of them than their grip. Here the rear section keeps its coupling where
+  the front has it and turns about it: the turning its wheels ask against what its inertia
+  (`[momentofintertia]`'s yaw value plus its mass at the joint's lever) and the coupling's
+  acceleration give, the difference made up by its tyres' side force up to the road's friction
+  times the weight on its axles. On a dry road that is always enough and it follows its wheels
+  exactly as before; on ice it swings out in a quick lane change, sways back across and settles
+  behind the front again. The front section gets the reaction across the rear section's axis
+  (along it the rear section already pulls, pushes and brakes through `CoupledPart`), averaged and
+  held to 100 kN as OMSI does. Not as in OMSI: the rear section's pitch and roll are still its own
+  springs under a pose drawn from the joint, not a free body's; only the first rear part's push
+  reaches the front section (a third section pushes the second, which runs on its wheels' line);
+  AI articulated buses, with no tyre model of their own, follow their wheels as before. Checked
+  in unit tests (`vehicle/tests/articulation.rs`), not yet against an OMSI 2 recording; #4103
+  (rear swing of three-axle buses) still wants one.
 * **ABS/ASR** are each bus's scripts (#3500); the engine only gives them the wheel speeds.
 
 ## What still needs checking against OMSI 2.2.032
