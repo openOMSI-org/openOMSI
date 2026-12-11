@@ -734,21 +734,18 @@ impl VehicleInstance {
                     || (o.mass > 0.0 && self.touching.contains(&o.id))
                 {
                     self.scrape(hit.point, into, slide);
+                    // a car the bus leans on is still pushed: handed the push with no energy,
+                    // it moves off at the speed the two close at, with no accident, dent or
+                    // script. Kept back, a car the bus was pushing stood as a wall once its
+                    // first blow had set it sliding at the bus's own speed - the bus froze
+                    // against it or was thrown back.
+                    if hit.speed > 0.0 {
+                        self.hand_on(&rb, o, hit, 0.0);
+                    }
                     continue;
                 }
                 self.take_hit(hit.point, into, hit.speed, hit.energy, slide);
-                if o.mass > 0.0 && o.id <= -2 {
-                    let point =
-                        rb.position + rb.orientation.mul_vec3(hit.point - rb.cog).as_dvec3();
-                    self.dynamic_impacts.push(DynamicImpact {
-                        obstacle_id: o.id,
-                        point,
-                        push: hit.push.as_dvec3(),
-                        speed: hit.speed,
-                        energy: hit.energy,
-                        mass: self.physics.mass_kg,
-                    });
-                }
+                self.hand_on(&rb, o, hit, hit.energy);
                 energy += hit.energy;
                 if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
                     worst = Some(*hit);

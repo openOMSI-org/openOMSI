@@ -86,6 +86,11 @@ describe historical releases and do not apply to current builds.
   settings file from before version 6, where the launcher had written it off for everybody, is
   read as on (turn it off again to keep it off). As in OMSI 2 the riders change the bus's mass
   alone, no longer its centre of gravity or moments of inertia.
+- **The bus pushes the traffic again**: leaning on a car at walking pace handed it nothing, as
+  only a crash (a kilojoule or more) reached the car. Once a blow had set the car sliding and it
+  slid to a stop, it stood as a wall: the bus froze against it or was thrown back. Every touch
+  now moves the car off at the speed the two close at; only a crash is an accident, dents the
+  car or runs its collision script.
 - **Tyres grip as in OMSI 2, surface by surface**: each tyre now takes OMSI's friction for what
   it rolls on in place of one estimate for every road. Dry asphalt holds 0.78, concrete 0.85,
   cobbles 0.7, gravel 0.65, dirt and grass 0.5. A road gets wet only where its texture says so

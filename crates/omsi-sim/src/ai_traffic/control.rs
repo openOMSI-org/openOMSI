@@ -307,9 +307,12 @@ impl TrafficSim {
             let Some(car) = self.cars.iter_mut().find(|car| car.id == id) else {
                 continue;
             };
-            if car.body.is_loose() {
+            // (a push with no energy - the bus leaning on the car - moves it and is no accident)
+            let crash = impact.energy > 0.0;
+            if crash && car.body.is_loose() {
                 self.accident.hit_again(car.id, player, seq);
-            } else if !self.mirror
+            } else if crash
+                && !self.mirror
                 && !car.vehicle.ty.def.fixed
                 && car.body.kind == crate::ai_motion::MotionKind::Road
                 && self.accident.may_knock(player, seq)
