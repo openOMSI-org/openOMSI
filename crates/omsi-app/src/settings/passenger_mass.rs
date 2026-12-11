@@ -26,6 +26,17 @@ impl Settings {
         }
     }
 
+    /// Files older than version 6 carry `passenger_mass=0` because the launcher wrote that
+    /// default for everybody: OMSI 2 always weighs the people aboard, so its default is now on.
+    pub(super) fn passenger_mass_from_old_file(&mut self, version: u32) {
+        if version < 6 && !self.passenger_mass {
+            log::info!(
+                "settings: passenger_mass=0 from a version < 6 settings file taken as on, as OMSI 2 weighs its passengers (turn it off again to keep it off)"
+            );
+            self.passenger_mass = true;
+        }
+    }
+
     /// Read one of the keys; false for another key.
     pub(crate) fn read_passenger_mass(&mut self, k: &str, v: &str) -> bool {
         let on = |v: &str| matches!(v.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");

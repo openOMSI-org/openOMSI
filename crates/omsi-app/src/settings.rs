@@ -1245,13 +1245,7 @@ impl Settings {
             log::info!("settings: shadows=1 with graphics=vanilla from a version < 5 settings file taken as off (turn Sun shadows on again to keep it)");
             self.shadows = false;
         }
-        // Files older than version 6 carry `passenger_mass=0` because the launcher wrote
-        // that default for everybody: OMSI 2 always weighs the people aboard, so its
-        // default is now on.
-        if version < 6 && !self.passenger_mass {
-            log::info!("settings: passenger_mass=0 from a version < 6 settings file taken as on, as OMSI 2 weighs its passengers (turn it off again to keep it off)");
-            self.passenger_mass = true;
-        }
+        self.passenger_mass_from_old_file(version);
     }
 
     /// The settings as the file holds them. The game only ever reads the file - the
