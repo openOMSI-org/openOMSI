@@ -1,5 +1,8 @@
 use super::*;
 
+mod reinstall_off;
+mod replaced_stack;
+
 fn entries(names: &[&str]) -> Vec<Entry> {
     names
         .iter()
@@ -362,7 +365,7 @@ fn a_file_never_replaces_an_installed_folder() {
     std::fs::write(to.join("Bus").join("keep.bus"), b"x").unwrap();
     std::fs::create_dir_all(&from).unwrap();
     std::fs::write(from.join("Bus"), b"a file").unwrap();
-    assert!(move_into(&from, &to).is_err());
+    assert!(move_into(&from, &to, None).is_err());
     assert!(to.join("Bus").join("keep.bus").exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -828,66 +831,13 @@ fn free_space_is_known() {
     assert!(free_space(&std::env::temp_dir()).unwrap_or(0) > 0);
 }
 
-/// A mod installed again while it is switched off is on again with the new files, keeps
-/// what only its old copy had, and can be switched off and on again: its old copy no longer
-/// waits in `Mods/disabled`, in the way of switching it off.
+/// A mod that replaced another mod's fonts gives them back when it is switched off or
+/// deleted, and either mod can be switched off and on in any order without losing a file
+/// (#2247). Each version of a file is told by its size.
 #[test]
-fn a_switched_off_mod_installed_again_can_be_switched_off() {
+fn a_mod_that_replaced_another_mods_files_gives_them_back() {
     use crate::mods;
-    let dir = tmp("reinstall-off");
-    let content = dir.join("content");
-    omsi_cfg::ensure_content_layout(&content).unwrap();
-    let install = |files: &[(&str, usize)]| {
-        let zip = dir.join("Pack.zip");
-        write_zip(&zip, files);
-        let p = run_blocking(
-            content.clone(),
-            None,
-            zip,
-            InstallMode::Extract,
-            None,
-            false,
-        );
-        assert_eq!(p.state, "done", "{p:?}");
-    };
-    install(&[("Pack/Fonts/a.oft", 10), ("Pack/Fonts/old.oft", 10)]);
-    let id = mods::list(&content)
-        .into_iter()
-        .find(|m| m.name == "Pack")
-        .unwrap()
-        .id;
-    let size = |f: &str| {
-        std::fs::metadata(content.join("Fonts").join(f))
-            .map(|m| m.len())
-            .ok()
-    };
-    mods::set_enabled(&content, &id, false).unwrap();
-    assert_eq!((size("a.oft"), size("old.oft")), (None, None));
-
-    install(&[("Pack/Fonts/a.oft", 20)]);
-    assert_eq!(
-        (size("a.oft"), size("old.oft")),
-        (Some(20), Some(10)),
-        "the new version, and what only the old one had"
-    );
-    assert!(
-        !content.join("Mods").join(mods::DISABLED).join(&id).exists(),
-        "no old copy left aside"
-    );
-    mods::set_enabled(&content, &id, false).unwrap();
-    assert_eq!((size("a.oft"), size("old.oft")), (None, None));
-    mods::set_enabled(&content, &id, true).unwrap();
-    assert_eq!((size("a.oft"), size("old.oft")), (Some(20), Some(10)));
-    let _ = std::fs::remove_dir_all(&dir);
-}
-
-/// A file only the old copy of a switched-off mod had, whose place another mod took while it
-/// was off: installed again, the mod does not take that place, and its old file is kept as a
-/// switched-off mod of its own rather than deleted (#4693 review).
-#[test]
-fn a_switched_off_mod_installed_again_leaves_another_mods_file_alone() {
-    use crate::mods;
-    let dir = tmp("reinstall-off-shared");
+    let dir = tmp("replaced");
     let content = dir.join("content");
     omsi_cfg::ensure_content_layout(&content).unwrap();
     let install = |name: &str, files: &[(&str, usize)]| {
@@ -903,70 +853,85 @@ fn a_switched_off_mod_installed_again_leaves_another_mods_file_alone() {
         );
         assert_eq!(p.state, "done", "{p:?}");
     };
-    let find = |name: &str| {
+    install(
+        "Base",
+        &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+    );
+    install(
+        "Over",
+        &[("Over/Fonts/a.oft", 20), ("Over/Fonts/c.oft", 20)],
+    );
+    let id = |name: &str| {
         mods::list(&content)
             .into_iter()
             .find(|m| m.name == name)
-            .unwrap_or_else(|| panic!("{name} is not listed"))
+            .unwrap()
+            .id
     };
+    let (base, over) = (id("Base"), id("Over"));
     let size = |f: &str| {
         std::fs::metadata(content.join("Fonts").join(f))
             .map(|m| m.len())
             .ok()
     };
-    install(
-        "Pack",
-        &[("Pack/Fonts/a.oft", 10), ("Pack/Fonts/shared.oft", 10)],
-    );
-    let pack = find("Pack").id;
-    mods::set_enabled(&content, &pack, false).unwrap();
-    install("Other", &[("Other/Fonts/shared.oft", 30)]);
-    install("Pack", &[("Pack/Fonts/a.oft", 20)]);
-    assert_eq!((size("a.oft"), size("shared.oft")), (Some(20), Some(30)));
-    let p = find("Pack");
-    assert!(p.enabled);
-    assert!(
-        !p.paths
-            .iter()
-            .any(|x| x.eq_ignore_ascii_case("Fonts/shared.oft")),
-        "{:?}",
-        p.paths
-    );
-    let old = find("Pack (old copy)");
-    assert!(!old.enabled);
-    let kept = content.join("Mods").join(mods::DISABLED).join(&old.id);
+    let fonts = || (size("a.oft"), size("b.oft"), size("c.oft"));
+    let switch = |id: &str, on: bool| mods::set_enabled(&content, id, on).unwrap();
+    assert_eq!(fonts(), (Some(20), Some(10), Some(20)));
+
+    switch(&over, false);
+    assert_eq!(fonts(), (Some(10), Some(10), None), "the original is back");
+    switch(&over, true);
+    assert_eq!(fonts(), (Some(20), Some(10), Some(20)));
+
+    // the replaced mod off: the replacing mod's version stays, the original goes with it
+    switch(&base, false);
+    assert_eq!(fonts(), (Some(20), None, Some(20)));
+    switch(&over, false);
+    assert_eq!(fonts(), (None, None, None));
+    switch(&over, true);
     assert_eq!(
-        std::fs::metadata(kept.join("Fonts/shared.oft"))
-            .unwrap()
-            .len(),
-        10,
-        "the old file is kept"
+        fonts(),
+        (Some(20), None, Some(20)),
+        "on again with the other mod off"
     );
-    // switched off and on again: the other mod's file stays where it is
-    mods::set_enabled(&content, &pack, false).unwrap();
-    assert_eq!((size("a.oft"), size("shared.oft")), (None, Some(30)));
-    mods::set_enabled(&content, &pack, true).unwrap();
-    assert_eq!((size("a.oft"), size("shared.oft")), (Some(20), Some(30)));
-    mods::remove(&content, &old.id).unwrap();
-    assert_eq!(size("shared.oft"), Some(30));
-    assert!(!kept.exists());
+    switch(&base, true);
+    assert_eq!(fonts(), (Some(20), Some(10), Some(20)));
+    switch(&over, false);
+    assert_eq!(
+        fonts(),
+        (Some(10), Some(10), None),
+        "the original survived it all"
+    );
+    switch(&over, true);
+
+    // deleted while on: the original takes its place, and nothing waits for it any more
+    mods::remove(&content, &over).unwrap();
+    assert_eq!(fonts(), (Some(10), Some(10), None));
+    assert!(
+        !content
+            .join("Mods")
+            .join(mods::replaced::REPLACED)
+            .join(&over)
+            .exists()
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The case above while the old copy cannot be moved as a whole (a file of it in use):
-/// `refuse` are the moves that fail. Returns the content folder, Pack's id and the install's
-/// warnings.
-fn reinstall_off_with_refused(
-    name: &str,
-    refuse: impl Fn(&Path) -> Vec<PathBuf>,
-) -> (PathBuf, PathBuf, String, Vec<String>) {
+/// The replaced mod deleted while the replacing one is on: its original goes, the replacing
+/// mod's version stays, and switching that mod off then leaves nothing of either.
+#[test]
+fn deleting_the_replaced_mod_keeps_the_replacing_version() {
     use crate::mods;
-    let dir = tmp(name);
+    let dir = tmp("replaced-delete");
     let content = dir.join("content");
     omsi_cfg::ensure_content_layout(&content).unwrap();
-    let install = |name: &str, files: &[(&str, usize)]| {
+    for (name, n) in [("Base", 10), ("Over", 20)] {
         let zip = dir.join(format!("{name}.zip"));
-        write_zip(&zip, files);
+        let (a, own) = (
+            format!("{name}/Fonts/a.oft"),
+            format!("{name}/Fonts/{name}.oft"),
+        );
+        write_zip(&zip, &[(&a, n), (&own, n)]);
         let p = run_blocking(
             content.clone(),
             None,
@@ -976,99 +941,485 @@ fn reinstall_off_with_refused(
             false,
         );
         assert_eq!(p.state, "done", "{p:?}");
-        p.warnings
-    };
-    install(
-        "Pack",
-        &[("Pack/Fonts/a.oft", 10), ("Pack/Fonts/shared.oft", 10)],
-    );
-    let pack = mods::list(&content)
-        .into_iter()
-        .find(|m| m.name == "Pack")
-        .unwrap()
-        .id;
-    mods::set_enabled(&content, &pack, false).unwrap();
-    install("Other", &[("Other/Fonts/shared.oft", 30)]);
-    let off = content.join("Mods").join(mods::DISABLED).join(&pack);
-    let refused = refuse(&off);
-    mods::REFUSE.lock().unwrap().extend(refused.iter().cloned());
-    let warnings = install("Pack", &[("Pack/Fonts/a.oft", 20)]);
-    mods::REFUSE
-        .lock()
-        .unwrap()
-        .retain(|x| !refused.contains(x));
-    (dir, content, pack, warnings)
-}
-
-/// The old copy's folder cannot move as a whole, its files can: they are kept as the old
-/// copy all the same, and the mod can be switched off and on (#4693 review).
-#[test]
-fn an_old_copy_that_cannot_move_whole_is_kept_path_by_path() {
-    use crate::mods;
-    let (dir, content, pack, warnings) =
-        reinstall_off_with_refused("reinstall-off-whole-refused", |off| vec![off.to_path_buf()]);
-    assert!(warnings.is_empty(), "{warnings:?}");
-    let old = mods::list(&content)
-        .into_iter()
-        .find(|m| m.name == "Pack (old copy)")
-        .expect("the old copy is listed");
-    let kept = content.join("Mods").join(mods::DISABLED).join(&old.id);
-    assert_eq!(
-        std::fs::metadata(kept.join("Fonts/shared.oft"))
+    }
+    let id = |name: &str| {
+        mods::list(&content)
+            .into_iter()
+            .find(|m| m.name == name)
             .unwrap()
-            .len(),
-        10
-    );
-    assert!(
-        !content
-            .join("Mods")
-            .join(mods::DISABLED)
-            .join(&pack)
-            .exists()
-    );
-    mods::set_enabled(&content, &pack, false).unwrap();
-    mods::set_enabled(&content, &pack, true).unwrap();
-    let size = std::fs::metadata(content.join("Fonts/shared.oft"))
-        .unwrap()
-        .len();
-    assert_eq!(size, 30, "the other mod's file stays");
+            .id
+    };
+    let a = content.join("Fonts/a.oft");
+    mods::remove(&content, &id("Base")).unwrap();
+    assert_eq!(std::fs::metadata(&a).unwrap().len(), 20);
+    mods::set_enabled(&content, &id("Over"), false).unwrap();
+    assert!(!a.exists());
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A file of the old copy that cannot move at all stays where it is, still the mod's, and
-/// the install says so rather than claiming the mod is wholly on again (#4693 review).
+/// Install the zips `(name, files)` one after the other into a new content folder.
+fn install_all(dir: &Path, content: &Path, mods: &[(&str, &[(&str, usize)])]) {
+    for (name, files) in mods {
+        let zip = dir.join(format!("{name}.zip"));
+        write_zip(&zip, files);
+        let p = run_blocking(
+            content.to_path_buf(),
+            None,
+            zip,
+            InstallMode::Extract,
+            None,
+            false,
+        );
+        assert_eq!(p.state, "done", "{p:?}");
+    }
+}
+
+fn mod_id(content: &Path, name: &str) -> String {
+    crate::mods::list(content)
+        .into_iter()
+        .find(|m| m.name == name)
+        .unwrap_or_else(|| panic!("{name} is not listed"))
+        .id
+}
+
+/// A mod made only of files that replace another mod's is still noted and listed: switched
+/// off or deleted, it gives the originals back (#2247 review).
 #[test]
-fn an_old_copy_file_that_cannot_move_is_kept_and_reported() {
+fn a_mod_that_only_replaces_files_is_noted_and_gives_them_back() {
     use crate::mods;
-    let (dir, content, pack, warnings) =
-        reinstall_off_with_refused("reinstall-off-file-refused", |off| {
-            vec![off.to_path_buf(), off.join("Fonts/shared.oft")]
-        });
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(warnings[0].contains("Fonts/shared.oft"), "{warnings:?}");
-    let off = content.join("Mods").join(mods::DISABLED).join(&pack);
+    let dir = tmp("replaced-only");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            ("Base", &[("Base/Fonts/a.oft", 10)]),
+            ("Over", &[("Over/Fonts/a.oft", 20)]),
+        ],
+    );
+    let a = content.join("Fonts/a.oft");
+    let size = || std::fs::metadata(&a).map(|m| m.len()).ok();
+    let over = mod_id(&content, "Over");
+    assert_eq!(size(), Some(20));
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(size(), Some(10), "the original is back");
+    mods::set_enabled(&content, &over, true).unwrap();
+    assert_eq!(size(), Some(20));
+    mods::remove(&content, &over).unwrap();
+    assert_eq!(size(), Some(10), "deleted: the original is back");
+    let installing = content.join("Mods").join(mods::replaced::REPLACED);
+    let left: Vec<_> = std::fs::read_dir(&installing)
+        .map(|d| d.flatten().map(|e| e.file_name()).collect())
+        .unwrap_or_default();
+    assert!(left.is_empty(), "nothing left aside: {left:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A replacing mod installed again while it is switched off keeps the original it put aside
+/// again, and gives it back when it is deleted (#2247 review).
+#[test]
+fn a_replacing_mod_installed_again_while_off_keeps_the_original() {
+    use crate::mods;
+    let dir = tmp("replaced-reinstall");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let over: &[(&str, usize)] = &[("Over/Fonts/a.oft", 20), ("Over/Fonts/c.oft", 20)];
+    install_all(
+        &dir,
+        &content,
+        &[("Base", &[("Base/Fonts/a.oft", 10)]), ("Over", over)],
+    );
+    let a = content.join("Fonts/a.oft");
+    let size = || std::fs::metadata(&a).map(|m| m.len()).ok();
+    mods::set_enabled(&content, &mod_id(&content, "Over"), false).unwrap();
+    assert_eq!(size(), Some(10));
+    install_all(&dir, &content, &[("Over", over)]);
+    assert_eq!(size(), Some(20));
+    mods::set_enabled(&content, &mod_id(&content, "Over"), false).unwrap();
+    assert_eq!(size(), Some(10), "switched off: the original is back");
+    mods::set_enabled(&content, &mod_id(&content, "Over"), true).unwrap();
+    assert_eq!(size(), Some(20));
+    mods::remove(&content, &mod_id(&content, "Over")).unwrap();
+    assert_eq!(size(), Some(10), "the original survived the second install");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A replacing mod installed again while it is switched on keeps the original, not its own
+/// previous version: the second install puts that version aside in its own install folder,
+/// which is dropped (#2247 review).
+#[test]
+fn a_replacing_mod_installed_again_while_on_keeps_the_original() {
+    use crate::mods;
+    let dir = tmp("replaced-reinstall-on");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            ("Base", &[("Base/Fonts/a.oft", 10)]),
+            ("Over", &[("Over/Fonts/a.oft", 20)]),
+        ],
+    );
+    let a = content.join("Fonts/a.oft");
+    let size = || std::fs::metadata(&a).map(|m| m.len()).ok();
+    // (a new version of the mod: its file differs from the first one's)
+    install_all(&dir, &content, &[("Over", &[("Over/Fonts/a.oft", 30)])]);
+    assert_eq!(size(), Some(30));
+    let over = mod_id(&content, "Over");
+    mods::set_enabled(&content, &over, false).unwrap();
     assert_eq!(
-        std::fs::metadata(off.join("Fonts/shared.oft"))
-            .unwrap()
-            .len(),
+        size(),
+        Some(10),
+        "switched off: the original, not the first version"
+    );
+    mods::set_enabled(&content, &over, true).unwrap();
+    assert_eq!(size(), Some(30));
+    mods::remove(&content, &over).unwrap();
+    assert_eq!(
+        size(),
+        Some(10),
+        "deleted: the original, not the first version"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The folders of `Mods/replaced` an install left: none once it ended.
+fn installs_aside(content: &Path) -> Vec<std::ffi::OsString> {
+    std::fs::read_dir(content.join("Mods").join(crate::mods::replaced::REPLACED))
+        .map(|d| {
+            d.flatten()
+                .map(|e| e.file_name())
+                .filter(|n| n.to_string_lossy().starts_with(".install-"))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// An install that fails after it replaced a file gives the original back, rather than
+/// leaving it in a folder nothing reads (#2247 review).
+#[test]
+fn a_failed_install_gives_back_the_files_it_replaced() {
+    let dir = tmp("replaced-failed");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[(
+            "Base",
+            &[("Base/Fonts/a.oft", 10), ("Base/Texture/b/x.dds", 10)],
+        )],
+    );
+    // (Fonts comes first; then a file where Base has the folder Texture/b stops it)
+    let zip = dir.join("Over.zip");
+    write_zip(&zip, &[("Over/Fonts/a.oft", 20), ("Over/Texture/b", 20)]);
+    let p = run_blocking(
+        content.clone(),
+        None,
+        zip,
+        InstallMode::Extract,
+        None,
+        false,
+    );
+    assert_eq!(p.state, "failed", "{p:?}");
+    let a = content.join("Fonts/a.oft");
+    assert_eq!(
+        std::fs::metadata(&a).unwrap().len(),
         10,
-        "the old file is not deleted"
+        "the original is back"
     );
-    let list = mods::list(&content);
-    let p = list.iter().find(|m| m.name == "Pack").unwrap();
+    assert!(content.join("Texture/b/x.dds").exists());
+    assert!(installs_aside(&content).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The originals an install of a launcher that is gone left aside go back when the next
+/// launcher cleans up; one of a running install stays (#2247 review).
+#[test]
+fn originals_left_by_an_interrupted_install_go_back() {
+    let dir = tmp("replaced-stale");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let fonts = content.join("Fonts");
+    std::fs::create_dir_all(&fonts).unwrap();
+    std::fs::write(fonts.join("a.oft"), [0u8; 20]).unwrap();
+    std::fs::write(fonts.join("b.oft"), [0u8; 20]).unwrap();
+    let aside = content.join("Mods").join(crate::mods::replaced::REPLACED);
+    let gone = aside.join(".install-0-1");
+    std::fs::create_dir_all(gone.join("Fonts")).unwrap();
+    std::fs::write(gone.join("Fonts/a.oft"), [0u8; 10]).unwrap();
+    // (this launcher's, of an install that is not running: left as well)
+    let ours = aside.join(format!(".install-{}-999999", std::process::id()));
+    std::fs::create_dir_all(ours.join("fonts")).unwrap();
+    std::fs::write(ours.join("fonts/B.OFT"), [0u8; 10]).unwrap();
+    let out = cleanup_stale(&dir.join("data"), Some(&content));
+    assert_eq!(out.len(), 2, "{out:?}");
+    assert_eq!(std::fs::metadata(fonts.join("a.oft")).unwrap().len(), 10);
+    assert_eq!(std::fs::metadata(fonts.join("b.oft")).unwrap().len(), 10);
+    assert!(installs_aside(&content).is_empty());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A replaced file that cannot follow its mod being switched off leaves the mod on, as it
+/// was, rather than half moved: the replaced files moved before it go back (#2247 review).
+#[test]
+fn a_switch_that_fails_on_a_replaced_file_leaves_the_mod_as_it_was() {
+    use crate::mods;
+    let dir = tmp("replaced-switch-fails");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            (
+                "Base",
+                &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+            ),
+            (
+                "Over",
+                &[
+                    ("Over/Fonts/a.oft", 20),
+                    ("Over/Fonts/b.oft", 20),
+                    ("Over/Fonts/c.oft", 20),
+                ],
+            ),
+        ],
+    );
+    let over = mod_id(&content, "Over");
+    let size = |rel: &str| std::fs::metadata(content.join(rel)).map(|m| m.len()).ok();
+    // (a folder where its version of the last replaced file would go: the first one has
+    // moved by then)
+    let m = mods::list(&content).into_iter().find(|m| m.id == over);
+    let last = m.unwrap().replaced.last().cloned().unwrap();
+    let block = mods::disabled_dir(&content, &over).join(&last);
+    std::fs::create_dir_all(block.join("x")).unwrap();
+    assert!(mods::set_enabled(&content, &over, false).is_err());
+    let m = mods::list(&content).into_iter().find(|m| m.id == over);
+    assert!(m.unwrap().enabled, "still on");
+    for rel in ["Fonts/a.oft", "Fonts/b.oft", "Fonts/c.oft"] {
+        assert_eq!(size(rel), Some(20), "{rel} is its version again");
+    }
+    std::fs::remove_dir_all(mods::disabled_dir(&content, &over)).unwrap();
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(size("Fonts/a.oft"), Some(10), "the originals were kept");
+    assert_eq!(size("Fonts/b.oft"), Some(10));
+    assert_eq!(size("Fonts/c.oft"), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A mod another one replaced files of, deleted while one of those files cannot move back
+/// (a locked file): nothing is deleted, and both mods stay as they were (#2247 review).
+#[test]
+fn a_delete_that_fails_on_a_replaced_file_leaves_both_mods_as_they_were() {
+    use crate::mods::{self, replaced};
+    let dir = tmp("replaced-delete-fails");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            (
+                "Base",
+                &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+            ),
+            (
+                "Over",
+                &[("Over/Fonts/a.oft", 20), ("Over/Fonts/b.oft", 20)],
+            ),
+        ],
+    );
+    let (base, over) = (mod_id(&content, "Base"), mod_id(&content, "Over"));
+    let size = |rel: &str| std::fs::metadata(content.join(rel)).map(|m| m.len()).ok();
+    let sizes = || (size("Fonts/a.oft"), size("Fonts/b.oft"));
+    // (the last of Over's versions to come back into place refuses: the first has moved)
+    let m = mods::list(&content).into_iter().find(|m| m.id == over);
+    let last = m.unwrap().replaced.last().cloned().unwrap();
+    let kept = content
+        .join("Mods")
+        .join(replaced::REPLACED)
+        .join(&over)
+        .join(&last);
+    replaced::REFUSE.with(|r| *r.borrow_mut() = vec![(kept, content.join(&last))]);
+    assert!(mods::remove(&content, &base).is_err());
+    replaced::REFUSE.with(|r| r.borrow_mut().clear());
     assert!(
-        p.paths
+        mods::list(&content)
             .iter()
-            .any(|x| x.eq_ignore_ascii_case("Fonts/shared.oft")),
-        "still the mod's: {:?}",
-        p.paths
+            .any(|m| m.id == base && m.enabled)
     );
-    assert!(!list.iter().any(|m| m.name == "Pack (old copy)"));
-    // (switching off stops before anything moves: the other mod's file stays)
-    assert!(mods::set_enabled(&content, &pack, false).is_err());
-    let size = std::fs::metadata(content.join("Fonts/shared.oft"))
+    assert_eq!(sizes(), (Some(20), Some(20)), "Over's versions in place");
+    let aside: Vec<_> = std::fs::read_dir(content.join("Mods").join(replaced::REPLACED))
         .unwrap()
-        .len();
-    assert_eq!(size, 30);
+        .flatten()
+        .map(|e| e.file_name().to_string_lossy().to_string())
+        .filter(|n| n.starts_with('.'))
+        .collect();
+    assert!(aside.is_empty(), "{aside:?}");
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(sizes(), (Some(10), Some(10)), "Base's files are all there");
+    mods::set_enabled(&content, &over, true).unwrap();
+    mods::remove(&content, &base).unwrap();
+    assert_eq!(sizes(), (Some(20), Some(20)));
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(sizes(), (None, None), "Base's files went with it");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A delete that fails, then cannot put one of the mod's files back (locked as well): that
+/// file is kept where it waited, not deleted with the folder it waited in (#4686 review).
+#[test]
+fn a_delete_that_cannot_be_undone_keeps_what_did_not_go_back() {
+    use crate::mods::{self, replaced};
+    let dir = tmp("replaced-delete-undo-fails");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            (
+                "Base",
+                &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+            ),
+            (
+                "Over",
+                &[("Over/Fonts/a.oft", 20), ("Over/Fonts/b.oft", 20)],
+            ),
+        ],
+    );
+    let (base, over) = (mod_id(&content, "Base"), mod_id(&content, "Over"));
+    let list = mods::list(&content);
+    let first = list.iter().find(|m| m.id == base).unwrap().paths[0].clone();
+    let last = list
+        .iter()
+        .find(|m| m.id == over)
+        .unwrap()
+        .replaced
+        .last()
+        .cloned()
+        .unwrap();
+    let kept = content
+        .join("Mods")
+        .join(replaced::REPLACED)
+        .join(&over)
+        .join(&last);
+    let trash = content
+        .join("Mods")
+        .join(replaced::REPLACED)
+        .join(format!(".deleting-{}-{base}", std::process::id()));
+    let aside = trash.join("on").join(&first);
+    replaced::REFUSE.with(|r| {
+        *r.borrow_mut() = vec![
+            (kept, content.join(&last)),
+            (aside.clone(), content.join(&first)),
+        ]
+    });
+    let e = mods::remove(&content, &base).unwrap_err();
+    replaced::REFUSE.with(|r| r.borrow_mut().clear());
+    assert!(format!("{e:#}").contains(".deleting-"), "{e:#}");
+    assert_eq!(
+        std::fs::metadata(&aside).map(|m| m.len()).ok(),
+        Some(10),
+        "Base's {first} is kept aside, not deleted"
+    );
+    assert!(mods::list(&content).iter().any(|m| m.id == base));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// Switching off a mod another one replaced files of, while one of those files cannot be
+/// exchanged with its original (a locked file): the exchanges made before it go back, and so
+/// does the half-made one - nothing is left under a `.swap` name (#4686 review).
+#[test]
+fn a_switch_refused_while_exchanging_the_originals_leaves_both_mods_as_they_were() {
+    use crate::mods::{self, replaced};
+    let dir = tmp("replaced-before-fails");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    install_all(
+        &dir,
+        &content,
+        &[
+            (
+                "Base",
+                &[("Base/Fonts/a.oft", 10), ("Base/Fonts/b.oft", 10)],
+            ),
+            (
+                "Over",
+                &[("Over/Fonts/a.oft", 20), ("Over/Fonts/b.oft", 20)],
+            ),
+        ],
+    );
+    let (base, over) = (mod_id(&content, "Base"), mod_id(&content, "Over"));
+    let kept = content.join("Mods").join(replaced::REPLACED).join(&over);
+    let size = |p: PathBuf| std::fs::metadata(p).map(|m| m.len()).ok();
+    let sizes = |at: &Path| (size(at.join("Fonts/a.oft")), size(at.join("Fonts/b.oft")));
+    // (the last of Over's versions to change places with its original refuses, half-way
+    // through the exchange: the first has changed places by then)
+    let m = mods::list(&content).into_iter().find(|m| m.id == over);
+    let last = m.unwrap().replaced.last().cloned().unwrap();
+    replaced::REFUSE.with(|r| *r.borrow_mut() = vec![(content.join(&last), kept.join(&last))]);
+    assert!(mods::set_enabled(&content, &base, false).is_err());
+    replaced::REFUSE.with(|r| r.borrow_mut().clear());
+    assert_eq!(
+        sizes(&content),
+        (Some(20), Some(20)),
+        "Over's versions in place"
+    );
+    assert_eq!(sizes(&kept), (Some(10), Some(10)), "the originals kept");
+    assert_eq!(size(kept.join(format!("{last}.swap"))), None);
+    let m = mods::list(&content).into_iter().find(|m| m.id == base);
+    assert!(m.unwrap().enabled, "still on");
+    mods::set_enabled(&content, &over, false).unwrap();
+    assert_eq!(sizes(&content), (Some(10), Some(10)));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// An original an install put aside that cannot be moved to where its mod keeps it (a locked
+/// file) stays aside, not deleted: the next clean-up puts it back. The mod's own earlier
+/// version in the same folder is dropped, never given back (#4686 review).
+#[test]
+fn an_original_that_cannot_be_kept_stays_aside_for_the_clean_up() {
+    use crate::mods::{self, replaced};
+    let dir = tmp("replaced-keep-fails");
+    let content = dir.join("content");
+    omsi_cfg::ensure_content_layout(&content).unwrap();
+    let fonts = content.join("Fonts");
+    std::fs::create_dir_all(&fonts).unwrap();
+    std::fs::write(fonts.join("a.oft"), [0u8; 20]).unwrap();
+    std::fs::write(fonts.join("c.oft"), [0u8; 30]).unwrap();
+    mods::record(&content, "Over", &["Fonts/c.oft".to_string()]);
+    let over = mod_id(&content, "Over");
+    // (as a launcher that is gone left it: the clean-up takes it)
+    let backup = content
+        .join("Mods")
+        .join(replaced::REPLACED)
+        .join(".install-0-1");
+    std::fs::create_dir_all(backup.join("Fonts")).unwrap();
+    std::fs::write(backup.join("Fonts/a.oft"), [0u8; 10]).unwrap();
+    std::fs::write(backup.join("Fonts/c.oft"), [0u8; 5]).unwrap();
+    let kept = content.join("Mods").join(replaced::REPLACED).join(&over);
+    replaced::REFUSE
+        .with(|r| *r.borrow_mut() = vec![(backup.join("Fonts/a.oft"), kept.join("Fonts/a.oft"))]);
+    let own = replaced::in_place(&content, "Over");
+    replaced::keep(&content, "Over", &backup, &own);
+    replaced::REFUSE.with(|r| r.borrow_mut().clear());
+    let size = |p: PathBuf| std::fs::metadata(p).map(|m| m.len()).ok();
+    assert_eq!(size(backup.join("Fonts/a.oft")), Some(10), "not deleted");
+    assert_eq!(
+        size(backup.join("Fonts/c.oft")),
+        None,
+        "its own version dropped"
+    );
+    let m = mods::list(&content).into_iter().find(|m| m.id == over);
+    assert!(m.unwrap().replaced.is_empty(), "not noted as kept");
+    let out = cleanup_stale(&dir.join("data"), Some(&content));
+    assert_eq!(out.len(), 1, "{out:?}");
+    assert_eq!(size(fonts.join("a.oft")), Some(10), "the original is back");
+    assert_eq!(size(fonts.join("c.oft")), Some(30), "the mod's file stays");
+    assert!(installs_aside(&content).is_empty());
     let _ = std::fs::remove_dir_all(&dir);
 }

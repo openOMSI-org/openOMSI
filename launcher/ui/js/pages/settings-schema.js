@@ -150,6 +150,7 @@ const graphics = {
         { type: 'select', key: 'puddles', label: 'Real-Time Reflections', options: [['high', 'High'], ['low', 'Low'], ['off', 'Off']], when: (s) => enhanced(s) && (traced(s) || Number(s.reflections ?? 1) > 0.005) },
         { type: 'toggle', key: 'window_frost', label: 'Frosted windows', help: 'In freezing weather the bus\'s panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again' },
         { type: 'toggle', key: 'windy_trees', label: 'Windy trees' },
+        { type: 'toggle', key: 'stars_twinkle', label: 'Twinkling stars', help: 'On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)' },
         { type: 'toggle', key: 'detailed_trees', label: 'Detailed trees', help: 'Close up, the trees\' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time' },
         // (the snow built up on the roads and the vehicles' roofs; the classic picture shows the season's snow only)
         { type: 'toggle', key: 'procedural_dirt', label: 'Road dirt on the vehicles', help: 'The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus\'s own dirt, as in OMSI 2' },
@@ -236,6 +237,7 @@ const driving = {
         { type: 'slider', key: 'pedal_brake', label: 'Brake pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
         { type: 'toggle', key: 'momentary_gears', label: 'H-pattern shifter: return to neutral when the gear is released' },
         { type: 'toggle', key: 'arrows_switch_cams', label: 'Arrow keys switch the cameras with a wheel too (no glance)' },
+        { type: 'toggle', key: 'arrow_look_stays', label: 'The arrows\' view stays', help: 'With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road', when: (s) => !s.arrows_switch_cams },
         { type: 'toggle', key: 'ctrl_background', label: 'Keep driving in the background' },
         { type: 'section', title: 'Gamepad' },
         { type: 'select', key: 'pad_type', label: 'Gamepad type', options: [['auto', 'Automatic'], ['xbox', 'Xbox'], ['ps4', 'PlayStation 4'], ['ps5', 'PlayStation 5']] },
@@ -362,6 +364,9 @@ const sound = {
       title: 'Volume',
       rows: [
         vol('volume', 'Volume', 0.6),
+        vol('vol_announce', 'Announcements', 1),
+        vol('vol_own_bus', 'Own bus', 1),
+        vol('vol_radio', 'Radio', 1),
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         { type: 'toggle', key: 'doppler', label: 'Doppler effect' },
@@ -407,6 +412,7 @@ const gameplay = {
         { type: 'toggle', key: 'rear_door_boarding', label: 'Rear door boarding', help: 'Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)' },
         { type: 'select', key: 'pax_entry_doors', label: 'Entry doors', options: [['as_bus', 'As the bus says'], ['first', 'Front door only'], ['first_two', 'First two doors'], ['last', 'Rear door only']] },
         { type: 'toggle', key: 'pax_board_when_stopped', label: 'Passengers wait for open doors' },
+        { type: 'toggle', key: 'pax_board_at_standstill', label: 'Passengers set off once the bus stands still', help: 'With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open', when: (s) => !!s.pax_board_when_stopped },
         { type: 'toggle', key: 'pax_no_ticket', label: 'Pay without a ticket' },
         { type: 'slider', key: 'pax_late_tolerance_min', label: 'Accepted lateness', min: 0, max: 30, step: 1, def: 5, format: (v) => `${v} min` },
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },

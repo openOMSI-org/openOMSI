@@ -798,6 +798,7 @@ fn inbox_entries(content: &Path) -> Vec<PathBuf> {
                 || name.eq_ignore_ascii_case(install::PLUGINS_HELD)
                 || name.eq_ignore_ascii_case(install::UNINSTALLED)
                 || name.eq_ignore_ascii_case(mods::DISABLED)
+                || name.eq_ignore_ascii_case(mods::replaced::REPLACED)
                 || name.eq_ignore_ascii_case("README.txt"))
                 && (p.is_dir()
                     || p.extension()
@@ -3646,6 +3647,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["time_format"] = json!("24h");
     // the trees' foliage bends and sways in the weather's wind
     v["windy_trees"] = json!(true);
+    v["stars_twinkle"] = json!(true);
     v["detailed_trees"] = json!(true);
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
@@ -3661,6 +3663,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
     v["pax_free_drive"] = json!("auto");
+    v["pax_board_at_standstill"] = json!(false);
     v["pax_board_when_stopped"] = json!(false);
     passenger_defaults(&mut v);
     // the arrival half of the stops of a depot file that keeps two recordings per stop
@@ -3799,6 +3802,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["pad_deadzone"] = json!(0.08);
     v["pad_type"] = json!("auto");
     v["pad_buttons"] = json!(true);
+    v["arrow_look_stays"] = json!(false);
     v["arrows_switch_cams"] = json!(true);
     v["steer_look_response"] = json!(0.25);
     v["head_idle"] = json!(0.0);
@@ -3837,8 +3841,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "pause_quick_actions" | "ui_theme_pack" => v[&k] = json!(val),
             "anisotropy" => v[&k] = json!(val.parse::<i64>().unwrap_or(8).clamp(1, 16)),
             "msaa" | "shadow_size" => v[&k] = json!(val.parse::<i64>().unwrap_or(0)),
-            "ui_opacity" | "volume" | "vol_ai" | "vol_scenery" | "vol_traction" | "vol_ambient"
-            | "min_obj_size" | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
+            "ui_opacity" | "volume" | "vol_ai" | "vol_scenery" | "vol_traction"
+            | "vol_announce" | "vol_own_bus" | "vol_radio" | "vol_ambient" | "min_obj_size"
+            | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
                 v[&k] = json!(val.parse::<f64>().unwrap_or(0.0))
             }
             "pax_density" => {
@@ -4297,6 +4302,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "pad_steer_linear"
             | "pad_buttons"
             | "arrows_switch_cams"
+            | "arrow_look_stays"
             | "steer_look"
             | "head_tracking"
             | "head_tracking_invert_yaw"
@@ -4562,6 +4568,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "sim_thread" => v[&k] = json!(b(val)),
             "mirror_hud" => v[&k] = json!(val.trim().parse::<u8>().map(|x| x.min(7)).unwrap_or(0)),
             "windy_trees"
+            | "stars_twinkle"
             | "rain_lights"
             | "window_frost"
             | "detailed_trees"
@@ -4575,6 +4582,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "pax_bad_driving"
             | "pax_no_ticket"
             | "pax_board_when_stopped"
+            | "pax_board_at_standstill"
             | "passenger_connections"
             | "passenger_hailing"
             | "passenger_full_bus_reaction"
@@ -4898,7 +4906,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("vanilla_plus"),
     );
     let text = format!(
-        "# openOMSI settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
+        "# openOMSI settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nvol_announce={}\nvol_own_bus={}\nvol_radio={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 2),
         n("anisotropy", 8),
         b("ssao", true),
@@ -4950,6 +4958,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("vol_ai", 1.0),
         f("vol_scenery", 1.0),
         f("vol_traction", 1.0),
+        f("vol_announce", 1.0),
+        f("vol_own_bus", 1.0),
+        f("vol_radio", 1.0),
         match n("mirror_size", 256) {
             0 => 0,
             x => x.clamp(64, 2048),
@@ -5214,8 +5225,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         }
     ));
     text.push_str(&format!(
-        "arrows_switch_cams={}\n",
-        b("arrows_switch_cams", true)
+        "arrows_switch_cams={}\narrow_look_stays={}\n",
+        b("arrows_switch_cams", true),
+        b("arrow_look_stays", false)
     ));
     text.push_str(&format!("disable_plugins={}\n", b("disable_plugins", true)));
     // voice chat (the game clamps again when it reads them)
@@ -5388,6 +5400,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("perf_size", 1.0).clamp(0.6, 2.0)
     ));
     text.push_str(&format!("windy_trees={}\n", b("windy_trees", true)));
+    text.push_str(&format!("stars_twinkle={}\n", b("stars_twinkle", true)));
     text.push_str(&format!("rain_lights={}\n", b("rain_lights", true)));
     text.push_str(&format!("window_frost={}\n", b("window_frost", false)));
     text.push_str(&format!("detailed_trees={}\n", b("detailed_trees", true)));
@@ -5459,6 +5472,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!(
         "pax_board_when_stopped={}\n",
         b("pax_board_when_stopped", false)
+    ));
+    text.push_str(&format!(
+        "pax_board_at_standstill={}\n",
+        b("pax_board_at_standstill", false)
     ));
     text.push_str(&format!(
         "passenger_connections={}\npassenger_transfer_percent={}\n",

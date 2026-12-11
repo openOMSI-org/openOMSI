@@ -452,10 +452,6 @@ pub fn cleanup_stale(data_dir: &Path, content: Option<&Path>) -> Vec<String> {
         }
     }
     let Some(content) = content else { return out };
-    let dir = content.join(STAGING);
-    let Ok(rd) = std::fs::read_dir(&dir) else {
-        return out;
-    };
     let active: Vec<u64> = JOBS
         .lock()
         .unwrap()
@@ -463,19 +459,45 @@ pub fn cleanup_stale(data_dir: &Path, content: Option<&Path>) -> Vec<String> {
         .filter(|j| j.is_active())
         .map(|j| j.id)
         .collect();
-    for e in rd.flatten() {
-        let name = e.file_name().to_string_lossy().to_string();
+    // (`<pid>-<job>`: no install of a running launcher has it)
+    let stale = |name: &str| {
         let (pid, id) = match name.split_once('-') {
             Some((p, i)) => (p.parse::<u32>().unwrap_or(0), i.parse::<u64>().unwrap_or(0)),
             None => (0, 0),
         };
-        let mine = pid == std::process::id();
-        let stale = if mine {
+        if pid == std::process::id() {
             !active.contains(&id)
         } else {
             pid == 0 || !pid_alive(pid)
+        }
+    };
+    // the originals an unfinished install put aside go back into their places (#2247)
+    let originals = content.join("Mods").join(crate::mods::replaced::REPLACED);
+    for e in std::fs::read_dir(&originals)
+        .into_iter()
+        .flatten()
+        .flatten()
+    {
+        let name = e.file_name().to_string_lossy().to_string();
+        let Some(rest) = name.strip_prefix(crate::mods::replaced::INSTALLING) else {
+            continue;
         };
-        if stale {
+        if stale(rest) {
+            let n = crate::mods::replaced::give_back(&e.path(), |rel| case_path(content, rel));
+            out.push(format!(
+                "put back {n} file(s) an interrupted install had replaced ({})",
+                e.path().display()
+            ));
+        }
+    }
+    out.extend(crate::mods::replaced::clean_up_deletes(content, pid_alive));
+    let dir = content.join(STAGING);
+    let Ok(rd) = std::fs::read_dir(&dir) else {
+        return out;
+    };
+    for e in rd.flatten() {
+        let name = e.file_name().to_string_lossy().to_string();
+        if stale(&name) {
             let size = tree_size(&e.path());
             if std::fs::remove_dir_all(e.path()).is_ok() {
                 out.push(format!(
@@ -967,6 +989,17 @@ use source::*;
 // ---------------------------------------------------------------------------------------
 // the job
 
+/// The mod `name` is noted with the folders this install `created`, and the files it replaced,
+/// put aside in `originals`, wait with it. Returns `mods::record_over`'s warning.
+fn note_as_mod(content: &Path, name: &str, created: &[String], originals: &Path) -> Option<String> {
+    use crate::mods::{self, replaced};
+    let mut own = replaced::in_place(content, name);
+    own.extend(created.iter().cloned());
+    let warning = mods::record_over(content, name, created, &replaced::files(originals));
+    replaced::keep(content, name, originals, &own);
+    warning
+}
+
 fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
     // (the unit tests leave the user's own data folder alone)
     let data_dir = if cfg!(test) {
@@ -1268,57 +1301,75 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
     // (the folders this install made: they go again when the mod is taken out of
     // Mods/installed, see `uninstall_removed`)
     let mut created = Vec::new();
-    for (mi, m) in plan.maps.iter().enumerate() {
-        let from = staging.join(format!("{mi}"));
-        if !from.exists() {
-            continue;
-        }
-        check_rel(&m.dest)?;
-        let dest = if m.aside {
-            content
-                .join("Mods")
-                .join(WAITING)
-                .join(&source_name)
-                .join(&m.dest)
-        } else {
-            case_path(content, &m.dest)
-        };
-        if !m.aside && !dest.exists() && m.dest.contains('/') {
-            if let Ok(rel) = dest.strip_prefix(content) {
-                created.push(rel.to_string_lossy().replace('\\', "/"));
+    // (the files this install replaces, put aside: they come back when the mod is switched
+    // off or deleted, #2247)
+    let originals = crate::mods::replaced::install_dir(content, job.id);
+    let placed = (|| -> Result<()> {
+        for (mi, m) in plan.maps.iter().enumerate() {
+            let from = staging.join(format!("{mi}"));
+            if !from.exists() {
+                continue;
             }
-        }
-        // (into a folder all mods share - Fonts, Texture, Sounds: what of it is this mod's,
-        // each new file and folder at its top. Noted as the folder alone they were nobody's:
-        // the list showed no fonts or textures of a mod, and they stayed when it went)
-        if !m.aside && !m.dest.contains('/') {
-            let mut tops: Vec<String> = m
-                .files
-                .iter()
-                .filter_map(|(_, rel)| rel.split(['/', '\\']).next().map(str::to_string))
-                .filter(|t| !t.is_empty())
-                .collect();
-            tops.sort_by_key(|t| t.to_ascii_lowercase());
-            tops.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
-            for t in tops {
-                if !case_path(&dest, &t).exists() {
-                    if let Ok(rel) = case_path(&dest, &t).strip_prefix(content) {
-                        created.push(rel.to_string_lossy().replace('\\', "/"));
+            check_rel(&m.dest)?;
+            let dest = if m.aside {
+                content
+                    .join("Mods")
+                    .join(WAITING)
+                    .join(&source_name)
+                    .join(&m.dest)
+            } else {
+                case_path(content, &m.dest)
+            };
+            if !m.aside && m.dest.contains('/') {
+                if let Ok(rel) = dest.strip_prefix(content) {
+                    let rel = rel.to_string_lossy().replace('\\', "/");
+                    if !dest.exists()
+                        || crate::mods::replaced::only_versions(content, &source_name, &rel)
+                    {
+                        created.push(rel);
                     }
                 }
             }
+            // (into a folder all mods share - Fonts, Texture, Sounds: what of it is this mod's,
+            // each new file and folder at its top. Noted as the folder alone they were nobody's:
+            // the list showed no fonts or textures of a mod, and they stayed when it went)
+            if !m.aside && !m.dest.contains('/') {
+                let mut tops: Vec<String> = m
+                    .files
+                    .iter()
+                    .filter_map(|(_, rel)| rel.split(['/', '\\']).next().map(str::to_string))
+                    .filter(|t| !t.is_empty())
+                    .collect();
+                tops.sort_by_key(|t| t.to_ascii_lowercase());
+                tops.dedup_by(|a, b| a.eq_ignore_ascii_case(b));
+                for t in tops {
+                    if !case_path(&dest, &t).exists() {
+                        if let Ok(rel) = case_path(&dest, &t).strip_prefix(content) {
+                            created.push(rel.to_string_lossy().replace('\\', "/"));
+                        }
+                    }
+                }
+            }
+            let backup = (!m.aside).then(|| originals.join(&m.dest));
+            let replaced = move_into(&from, &dest, backup.as_deref())
+                .with_context(|| format!("moving into {}", dest.display()))?;
+            if replaced > 0 {
+                let line = format!("{}: {replaced} existing file(s) replaced", m.dest);
+                job.set(|p| p.report.push(line.clone()));
+            }
+            if m.aside {
+                aside_items.push(format!("{source_name} ({})", m.dest));
+            } else {
+                installed_items.push(m.dest.clone());
+            }
         }
-        let replaced =
-            move_into(&from, &dest).with_context(|| format!("moving into {}", dest.display()))?;
-        if replaced > 0 {
-            let line = format!("{}: {replaced} existing file(s) replaced", m.dest);
-            job.set(|p| p.report.push(line.clone()));
-        }
-        if m.aside {
-            aside_items.push(format!("{source_name} ({})", m.dest));
-        } else {
-            installed_items.push(m.dest.clone());
-        }
+        Ok(())
+    })();
+    if let Err(e) = placed {
+        // (the originals it put aside so far go back over its versions: left in its folder,
+        // nothing would ever give them back, #2247 review)
+        crate::mods::replaced::give_back(&originals, |rel| case_path(content, rel));
+        return Err(e);
     }
     // the linked inbox files are installed now: they leave the inbox, and what is left of
     // it goes to Mods/installed
@@ -1344,7 +1395,7 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
         }
     }
     // (noted as one mod: its own folders, see `mods`)
-    if let Some(w) = crate::mods::record(content, &source_name, &created) {
+    if let Some(w) = note_as_mod(content, &source_name, &created, &originals) {
         job.set(move |p| p.warnings.push(w));
     }
     let summary = match (installed_items.is_empty(), aside_items.is_empty()) {
@@ -1849,8 +1900,9 @@ fn case_path(base: &Path, rel: &str) -> PathBuf {
 }
 
 /// Move the tree `from` to `to`: in one rename when `to` does not exist, else merged file
-/// by file (files replace files of the same name). Returns how many files were replaced.
-fn move_into(from: &Path, to: &Path) -> Result<usize> {
+/// by file (files replace files of the same name). A replaced file goes to the same place under
+/// `backup`, when there is one. Returns how many files were replaced.
+fn move_into(from: &Path, to: &Path, backup: Option<&Path>) -> Result<usize> {
     if !to.exists() {
         if let Some(p) = to.parent() {
             std::fs::create_dir_all(p)?;
@@ -1869,7 +1921,8 @@ fn move_into(from: &Path, to: &Path) -> Result<usize> {
             if dest.exists() && !dest.is_dir() {
                 std::fs::remove_file(&dest)?;
             }
-            replaced += move_into(&src, &dest)?;
+            let inner = backup.map(|b| b.join(&name));
+            replaced += move_into(&src, &dest, inner.as_deref())?;
         } else {
             if dest.is_dir() {
                 // (a file of a mod never takes the place of a whole installed folder)
@@ -1879,6 +1932,15 @@ fn move_into(from: &Path, to: &Path) -> Result<usize> {
                 )));
             } else if dest.exists() {
                 replaced += 1;
+                if let Some(b) = backup {
+                    std::fs::create_dir_all(b)?;
+                    let kept = b.join(&name);
+                    // (this install wrote the file already: the one it replaced stays kept)
+                    if !kept.exists() {
+                        std::fs::rename(&dest, &kept)
+                            .with_context(|| format!("putting {} aside", dest.display()))?;
+                    }
+                }
             }
             if std::fs::rename(&src, &dest).is_err() {
                 // a new file, never written through whatever `dest` was (a link)

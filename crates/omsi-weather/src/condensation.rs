@@ -189,8 +189,8 @@ impl CabinAir {
     /// there too), when air is actually flowing.
     fn defroster_drying(&self, i: &CabinInputs) -> Option<f32> {
         let outlet = match i.scripted {
-            Some(air) => air.front_air.map(|t| t.max(self.temp)),
-            None => i
+            Some(air) if air.blower_known => air.front_air.map(|t| t.max(self.temp)),
+            _ => i
                 .engine
                 .then(|| self.temp + HEATER_EFFECTIVENESS * (self.coolant - self.temp).max(0.0)),
         }?;
@@ -474,6 +474,7 @@ mod tests {
             scripted: Some(ScriptedCabinAir {
                 temperature: 7.0,
                 front_air: None,
+                blower_known: true,
             }),
             ..inputs()
         };
@@ -483,6 +484,7 @@ mod tests {
         i.scripted = Some(ScriptedCabinAir {
             temperature: 21.0,
             front_air: Some(48.0),
+            blower_known: true,
         });
         for _ in 0..600 {
             c.step(1.0, &i);
@@ -502,6 +504,7 @@ mod tests {
             scripted: Some(ScriptedCabinAir {
                 temperature: 10.0,
                 front_air: None,
+                blower_known: true,
             }),
             ..inputs()
         };
@@ -518,6 +521,32 @@ mod tests {
         assert!(c.defrost > DEFROST_REACH * 0.9, "{c:?}");
     }
 
+    /// A bus whose scripts keep a cold cabin (8 degC at -10 outside, snowing, twenty
+    /// aboard) with a front blower the engine does not know: the built-in defroster blows
+    /// while the engine runs and clears the windscreen, as without the scripts; with the
+    /// engine off it stays misted (#3675).
+    #[test]
+    fn an_unknown_scripted_blower_leaves_the_built_in_defroster() {
+        let i = CabinInputs {
+            outside: -10.0,
+            dew_point: -11.0,
+            speed: 0.0,
+            people: 20,
+            scripted: Some(ScriptedCabinAir {
+                temperature: 8.0,
+                front_air: None,
+                blower_known: false,
+            }),
+            ..inputs()
+        };
+        let c = run(i, 30.0);
+        assert!(c.defrost > DEFROST_REACH * 0.9, "{c:?}");
+        assert!(c.defrosted_glass_clear(&i), "{c:?}");
+        let off = CabinInputs { engine: false, ..i };
+        let c = run(off, 30.0);
+        assert_eq!(c.defrost, 0.0, "{c:?}");
+    }
+
     /// 17 degC in the cabin, 7 outside, eight aboard breathing into air as damp as the
     /// street's: the glass stays above the cabin's dew point, so
     /// a light mist on it goes within some minutes (slower the colder the airstream
@@ -530,6 +559,7 @@ mod tests {
                 scripted: Some(ScriptedCabinAir {
                     temperature: 17.0,
                     front_air: None,
+                    blower_known: true,
                 }),
                 people: 8,
                 ..inputs()
@@ -563,6 +593,7 @@ mod tests {
                     scripted: Some(ScriptedCabinAir {
                         temperature: 20.0,
                         front_air: None,
+                        blower_known: true,
                     }),
                     ..inputs()
                 },
@@ -581,6 +612,7 @@ mod tests {
                 scripted: Some(ScriptedCabinAir {
                     temperature: t,
                     front_air: None,
+                    blower_known: true,
                 }),
                 ..inputs()
             };
@@ -613,6 +645,7 @@ mod tests {
             scripted: Some(ScriptedCabinAir {
                 temperature: 15.0,
                 front_air: None,
+                blower_known: true,
             }),
             ..inputs()
         };

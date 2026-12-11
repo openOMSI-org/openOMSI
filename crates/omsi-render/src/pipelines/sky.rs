@@ -195,6 +195,20 @@ mod tests {
     use super::shader_source;
     use wgpu::naga;
 
+    /// The Enhanced sky (the stars' twinkle and the shooting star among it, #3642) parses and
+    /// validates.
+    #[test]
+    fn the_enhanced_sky_validates() {
+        let source = shader_source(true);
+        let module = naga::front::wgsl::parse_str(&source).expect("enhanced sky WGSL");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("enhanced sky validation");
+    }
+
     /// The fallback sky must actually omit the raymarch/probe entry points and remain
     /// valid on GLES, not merely refrain from drawing its enhanced pipelines.
     #[test]

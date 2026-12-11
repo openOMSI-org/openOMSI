@@ -1,0 +1,133 @@
+//! The passengers complain about the doors of the player's bus (#3462): it stands at the stop
+//! and the doors stay shut, or a door shuts on somebody getting off. As at the ticket desk,
+//! with `Pardon_1`, `Pardon_2` and `Pardon_3`, and as often as the ticket pack's
+//! `whinge_prop` has them grumble.
+
+use super::*;
+
+/// Seconds the bus stands with its doors shut before the first word: 3 for the grumpiest
+/// pack (`whinge_prop` 1), up to 15 for the most patient.
+pub const SHUT_FIRST: (f32, f32) = (3.0, 15.0);
+/// Seconds between one complaint and the next, louder one.
+pub const SHUT_AGAIN: (f32, f32) = (4.0, 8.0);
+/// Seconds after the first word that they give up complaining for this stop.
+pub const SHUT_COMPLAIN_FOR: f32 = 30.0;
+/// The bus counts as standing below this speed (m/s).
+pub const SHUT_STANDING: f64 = 0.5;
+
+/// The state of the complaints about the doors of the player's bus at one stop.
+#[derive(Debug, Clone, Default)]
+pub struct ShutDoors {
+    /// Seconds the bus has stood with its doors shut and somebody wanting them open.
+    pub stood: f32,
+    /// When (in `stood`) the next complaint is due.
+    pub due: Option<f32>,
+    /// How many have been said, and since when (`stood`) they have been saying it.
+    pub said: u8,
+    pub first: Option<f32>,
+    /// The exits that were open last frame.
+    pub exits_were: Vec<bool>,
+}
+
+impl PeopleSim {
+    /// Once a frame, after the buses are registered at the stops.
+    pub fn door_complaints(&mut self, dt: f32, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
+        let Some(bn) = bus_ix.get(&BusId::Player).map(|k| &buses[*k]) else {
+            self.shut_doors = ShutDoors::default();
+            return;
+        };
+        let exits_were = std::mem::replace(&mut self.shut_doors.exits_were, bn.exit_open.clone());
+        let whinge = self
+            .tickets
+            .as_ref()
+            .map_or(0.0, |t| t.whinge_prop.clamp(0.0, 1.0));
+        if whinge <= 0.0 {
+            return;
+        }
+        // a door shut on somebody at it, about to get off: at once, and louder (part 2)
+        if let Some(i) = self.cut_off(bn, &exits_were) {
+            let n = if self.rand_f() < 0.5 { 2 } else { 3 };
+            let r = self.rand_f() as f32;
+            self.say_ex(i, &format!("Pardon_{n}"), false);
+            let sd = &mut self.shut_doors;
+            sd.said = n;
+            sd.first.get_or_insert(sd.stood);
+            sd.due = Some(sd.stood + again(r));
+            return;
+        }
+        let open = bn.entry_open.iter().chain(&bn.exit_open).any(|o| *o);
+        let speaker = (!open && bn.speed.abs() < SHUT_STANDING)
+            .then(|| self.wanting_the_doors(bn))
+            .flatten();
+        let Some(i) = speaker else {
+            let exits_were = std::mem::take(&mut self.shut_doors.exits_were);
+            self.shut_doors = ShutDoors {
+                exits_were,
+                ..Default::default()
+            };
+            return;
+        };
+        // the doors stay shut (part 1): after a while, then again and louder, for half a
+        // minute at most
+        let r = self.rand_f() as f32;
+        let sd = &mut self.shut_doors;
+        sd.stood += dt;
+        let due = *sd.due.get_or_insert_with(|| first_after(whinge, r));
+        if sd.stood < due || sd.first.is_some_and(|f| sd.stood - f > SHUT_COMPLAIN_FOR) {
+            return;
+        }
+        sd.said = (sd.said + 1).min(3);
+        sd.first.get_or_insert(sd.stood);
+        let line = format!("Pardon_{}", sd.said);
+        sd.due = Some(sd.stood + again(r));
+        self.say_ex(i, &line, false);
+    }
+
+    /// Somebody at an exit of the player's bus, about to step out, whose door has just shut.
+    fn cut_off(&self, bn: &BusNow, exits_were: &[bool]) -> Option<usize> {
+        (0..self.people.len()).find(|&i| {
+            self.pax(i).is_some_and(|p| {
+                p.inside == Some(bn.id)
+                    && p.task == Task::InBusToExit
+                    && p.st == 7
+                    && p.door.is_some_and(|d| {
+                        exits_were.get(d).copied().unwrap_or(false)
+                            && !bn.exit_open.get(d).copied().unwrap_or(false)
+                    })
+            })
+        })
+    }
+
+    /// Who wants the doors of the player's bus open where it stands: somebody at the stop
+    /// waiting for it, or a rider at an exit wanting to get off.
+    fn wanting_the_doors(&self, bn: &BusNow) -> Option<usize> {
+        let stop = self
+            .stops
+            .keys()
+            .copied()
+            .find(|s| self.in_stop_box(*s, bn.id));
+        (0..self.people.len()).find(|&i| {
+            self.pax(i).is_some_and(|p| match p.inside {
+                Some(b) => b == bn.id && p.task == Task::InBusToExit && p.st == 7,
+                None => {
+                    stop.is_some_and(|s| p.stop == Some(s) && self.listed_at(s, bn.id))
+                        && matches!(
+                            p.task,
+                            Task::WaitingForBus | Task::ToBus | Task::WalkingToBus
+                        )
+                        && p.bus.is_none_or(|b| b == bn.id)
+                }
+            })
+        })
+    }
+}
+
+/// When the first complaint comes: the grumpier the pack, the sooner, and never at once.
+fn first_after(whinge: f32, r: f32) -> f32 {
+    let (lo, hi) = SHUT_FIRST;
+    lo + (hi - lo) * (1.0 - whinge) * (0.5 + 0.5 * r)
+}
+
+fn again(r: f32) -> f32 {
+    SHUT_AGAIN.0 + (SHUT_AGAIN.1 - SHUT_AGAIN.0) * r
+}

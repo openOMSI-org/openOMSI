@@ -3,7 +3,7 @@ const groups = {
     ['display', 'Display', 'fullscreen fullscreen_resolution resolution vsync max_fps graphics_api sim_thread'],
     ['quality', 'Quality', 'graphics @preset msaa upscaler @nvidia_dlss_install upscale_quality fsr_quality fsr_sharpness dlss_sharpness render_scale anisotropy detail_textures ground_bump led_glow led_mips'],
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
-    ['weather', 'Weather & effects', 'clouds cloud_quality cloud_shadows rain_quality vehicle_smoke window_frost windy_trees detailed_trees road_snow'],
+    ['weather', 'Weather & effects', 'clouds cloud_quality cloud_shadows rain_quality vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
     ['resources', 'World & memory', '#World_&_memory view_distance max_obj_dist min_obj_size video_memory texture_compression gpu_texture_compression @optimise'],
     ['profiles', 'Profiles', '#Profiles @profiles'],
@@ -11,7 +11,7 @@ const groups = {
   driving: [
     ['keyboard', 'Keyboard & mouse', '#Keyboard_&_mouse drive_keys steering_linear old_steering red_steer_spd blinker_cancel brake_hold key_pedal_speed auto_clutch auto_shift'],
     ['mouse', 'Mouse', 'mouse_*'],
-    ['wheel', 'Wheel and pedals', '#Wheel_and_pedals wheel_* cab_wheel_rotation pedal_* momentary_gears arrows_switch_cams ctrl_background'],
+    ['wheel', 'Wheel and pedals', '#Wheel_and_pedals wheel_* cab_wheel_rotation pedal_* momentary_gears arrows_switch_cams arrow_look_stays ctrl_background'],
     ['gamepad', 'Gamepad', '#Gamepad pad_*'],
     ['feedback', 'Force feedback', '#Force_feedback ff_*'],
     ['touch', 'Touch controls', '#Touch_controls touch_*'],

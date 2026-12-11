@@ -49,6 +49,13 @@ pub(crate) fn traffic_tick(
                 .is_some_and(|v| v > 0.5),
             dt,
         );
+        // (the lanes under the player's rear sections keep their lights asked, #3248)
+        t.player_tail = player
+            .map(|p| {
+                let rear = omsi_sim::ai_traffic::model::extents(&p.vehicle.ty, 12.0).1;
+                omsi_sim::ai_traffic::lights::tail_parts(&p.vehicle, rear)
+            })
+            .unwrap_or_default();
         // (the player's tram or train asks the lights on the rails ahead)
         t.player_rail = player.and_then(|p| {
             let r = p.rail.as_ref()?;
@@ -778,6 +785,7 @@ pub(crate) fn dress_lighting(
     lighting.detail = settings.detail_textures;
     lighting.ground_bump = settings.ground_bump;
     lighting.windy_trees = settings.windy_trees();
+    lighting.stars_twinkle = settings.stars_twinkle;
     if !settings.rain_lights {
         lighting.rain_lights = 0.0;
     }
