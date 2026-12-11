@@ -94,6 +94,10 @@ pub fn stops_before(v: f32, room: f32) -> bool {
 /// Below this speed (m/s) a driver counts as standing for `stops_before`.
 const STANDING: f32 = 0.3;
 
+/// A driver standing within this distance (m) of a stop sign's line has halted there
+/// (#1941): queued behind somebody already at it, he moves up and halts again.
+const SIGN_HALT_REACH: f32 = 2.0;
+
 /// The junction lanes each car has claimed this step (by car index) and the room on the
 /// exits promised to the cars admitted: (car, metres, odometer reading at the exit) per
 /// exit lane. A car admitted into a
@@ -698,22 +702,12 @@ impl TrafficSim {
         // decided already (a claim from the steps before), or past the point where it could
         // still stop without an emergency brake
         let committed = car.reserved.contains(&jn.lanes[0].0);
-        // a junction kept for an emergency vehicle: wait at the entry (unless too close to
-        // stop there)
-        if let Some(owner) = self.emergency_entry_hold(i, jn, committed) {
-            let room = entry - st.front - 0.6;
-            if v <= 1.0 || room >= v * v / (2.0 * MAX_BRAKE * 0.7) {
-                let old = std::mem::take(&mut self.cars[i].reserved);
-                book.release(i, &old);
-                let c = &mut self.cars[i];
-                c.exit_claim = None;
-                c.courtesy = false;
-                c.exit_wait = false;
-                c.yield_to = Some(owner);
-                c.holds = vec![(owner, Hold::Claim)];
-                return Some(entry);
-            }
+        // a junction kept for an emergency vehicle, or a stop sign not halted at yet
+        // (#1941): wait at the entry
+        if self.entry_hold(i, jn, committed, book) {
+            return Some(entry);
         }
+        let st = &self.cars[i].state;
         // (a stop line is kept 0.6 m off)
         let line_room = entry - st.front - 0.6;
         let explain = omsi_cfg::flags::OMSI_DEBUG_JUNCTION.is_set()
@@ -956,6 +950,57 @@ impl TrafficSim {
         }
         car.courtesy = let_in || (car.courtesy && committed);
         None
+    }
+
+    /// Must car `i` wait at the entry of junction `jn`, whatever the traffic? For an
+    /// emergency vehicle the junction is kept for (unless too close to stop there), and at
+    /// a stop sign (#1941) until it has halted at the line - whether anybody comes or not;
+    /// then the right of way holds as for any side road. Not a car too close to stop there
+    /// without braking hard (it came in under a claim, or the sign was found late). Waiting,
+    /// it lets go of its claims.
+    fn entry_hold(
+        &mut self,
+        i: usize,
+        jn: &Junction,
+        committed: bool,
+        book: &mut ClaimBook,
+    ) -> bool {
+        let st = &self.cars[i].state;
+        let (v, decel) = (st.speed, st.decel);
+        // (a stop line is kept 0.6 m off)
+        let line_room = jn.lanes[0].1 - st.front - 0.6;
+        let owner = self.emergency_entry_hold(i, jn, committed);
+        let sign = jn.lanes[0].0;
+        let hold = if owner.is_some() {
+            v <= 1.0 || line_room >= v * v / (2.0 * MAX_BRAKE * 0.7)
+        } else if !self.net.lanes[sign].stop_sign || jn.inside {
+            false
+        } else if self.cars[i].sign_halted == Some(sign) {
+            false
+        } else if v < STANDING && line_room < SIGN_HALT_REACH {
+            self.cars[i].sign_halted = Some(sign);
+            false
+        } else {
+            !committed && (v < STANDING || line_room >= v * v / (2.0 * decel))
+        };
+        // (another junction ahead: a stop sign is halted at again the next time it comes)
+        if !self.net.lanes[sign].stop_sign {
+            self.cars[i].sign_halted = None;
+        }
+        if !hold {
+            return false;
+        }
+        let old = std::mem::take(&mut self.cars[i].reserved);
+        book.release(i, &old);
+        let c = &mut self.cars[i];
+        c.exit_claim = None;
+        c.courtesy = false;
+        c.exit_wait = false;
+        if let Some(owner) = owner {
+            c.yield_to = Some(owner);
+            c.holds = vec![(owner, Hold::Claim)];
+        }
+        true
     }
 
     /// Is there room for car `i` beyond junction `jn`? None in the way: (false, None).

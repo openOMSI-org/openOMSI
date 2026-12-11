@@ -244,6 +244,43 @@ pub(super) fn side_road() -> Network {
     net
 }
 
+/// (#1941) Coming up the side road to an empty main road: the slowest it went before its
+/// line, and whether it got through within a minute.
+fn up_to_the_line(stop_sign: bool) -> (f32, bool) {
+    let f = Fixture::new();
+    let mut net = side_road();
+    net.lanes[4].stop_sign = stop_sign;
+    let mut t = traffic(&f, net);
+    let me = add_car(&mut t, &f, 3, 30.0, 0x99, Some(10.0));
+    let mut slowest = f32::MAX;
+    for _ in 0..1200 {
+        t.tick(0.05, None);
+        let Some(c) = t.cars.iter().find(|c| c.id == me) else {
+            return (slowest, true);
+        };
+        if c.state.lane == 3 && c.state.s > 60.0 {
+            slowest = slowest.min(c.state.speed);
+        }
+        if c.state.lane == 5 {
+            return (slowest, true);
+        }
+    }
+    (slowest, false)
+}
+
+#[test]
+fn a_stop_sign_is_halted_at_with_nobody_coming() {
+    let (slowest, through) = up_to_the_line(true);
+    assert!(slowest < 0.3, "it halted ({slowest:.1} m/s)");
+    assert!(through, "and went on");
+    let (slowest, through) = up_to_the_line(false);
+    assert!(
+        slowest > 1.0,
+        "a give-way sign only: no halt ({slowest:.1} m/s)"
+    );
+    assert!(through);
+}
+
 /// When the side road's car (waiting at its line) gets across a main road whose queue
 /// crawls past at `v` m/s, a new car put on whenever the last has moved `spacing` m on
 /// (None: not within `secs`).

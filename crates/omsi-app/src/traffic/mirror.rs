@@ -93,6 +93,7 @@ impl Traffic {
             half_width,
             yielding: false,
             exit_wait: false,
+            sign_halted: None,
             light_hold: false,
             since_player_at_light: f32::MAX,
             reserved: Vec::new(),

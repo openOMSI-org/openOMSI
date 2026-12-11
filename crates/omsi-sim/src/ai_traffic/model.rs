@@ -85,6 +85,8 @@ pub struct AiCar {
     pub yielding: bool,
     /// It waited at its junction's line last frame for room on the exit.
     pub exit_wait: bool,
+    /// The lane of the stop sign it has halted at (#1941): it goes on from there.
+    pub sign_halted: Option<usize>,
     /// Stopped by a red light this frame.
     pub light_hold: bool,
     pub since_player_at_light: f32,
@@ -1032,6 +1034,7 @@ impl TrafficSim {
             half_width,
             yielding: false,
             exit_wait: false,
+            sign_halted: None,
             light_hold: false,
             since_player_at_light: f32::MAX,
             reserved: Vec::new(),
