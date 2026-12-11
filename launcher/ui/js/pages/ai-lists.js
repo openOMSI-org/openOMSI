@@ -11,7 +11,7 @@ import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Dialog, Empty, Notice, Search, Segmented, Select, Slider, Spinner, Tag, useConfirm } from '../ui.js';
 import { BusPreview } from '../preview.js';
-import { listsModel, dirty, shouldRead, layerFor } from './ai-lists-model.js';
+import { listsModel, dirty, shouldRead, layerFor, tickRow, tickAll, paintRows } from './ai-lists-model.js';
 
 const ai = () => S.ai;
 const up = (patch) => set({ ai: { ...S.ai, ...patch } });
@@ -202,7 +202,11 @@ function TrafficTab() {
 
 // --- depots ---------------------------------------------------------------------------
 
-function PaintSelect({ file, value, onChange }) {
+// (the paint drop-down of the ticked buses: "Its own paint" under a value of its own, so that
+// nothing is shown chosen until a paint is picked)
+const OWN = 'own'.concat(String.fromCharCode(1));
+
+function PaintSelect({ file, value, onChange, bulk }) {
   const s = useStore();
   const k = norm(file);
   const known = s.ai.paints?.[k];
@@ -213,28 +217,44 @@ function PaintSelect({ file, value, onChange }) {
       .then((p) => up({ paints: { ...ai().paints, [k]: p } }))
       .catch(() => up({ paints: { ...ai().paints, [k]: [] } }));
   }, [k]);
-  const options = [['', 'Its own paint'], ...(known || []).map((p) => [p, p])];
+  const options = [[bulk ? OWN : '', 'Its own paint'], ...(known || []).map((p) => [p, p])];
+  if (bulk) return html`<${Select} value=${null} placeholder="Paint" options=${options} onChange=${(p) => onChange(p === OWN ? '' : p)} raw=${false} />`;
   return html`<${Select} value=${value || ''} options=${options} onChange=${onChange} raw=${false} />`;
 }
 
 const dateText = (d) => (d ? `${String(d).slice(0, 4)}-${String(d).slice(4, 6)}-${String(d).slice(6, 8)}` : '');
 
+/** The rows of type `ti` of depot `g` ticked to be given one paint (#4020). */
+const ticksOf = (g, ti) => (ai().ticked?.group === key(g) && ai().ticked.type === ti ? ai().ticked.rows : []);
+/** An edit that adds or removes rows or types: the ticks would point at other buses, so they go. */
+const reshape = (g, fn) => {
+  up({ ticked: null });
+  setGroup(g, fn);
+};
+
 function TypGroup({ g, ti }) {
   const tg = g.typgroups[ti];
+  const ticks = ticksOf(g, ti);
+  const stop = (fn) => (ev) => (ev.stopPropagation(), fn());
   return html`<div class="ail-type">
     <div class=${'ail-type-head' + (focused(tg.file) && !ai().focus.paint ? ' on' : '')} onClick=${() => focusOn(tg.file)}>
       <span class="grow"><b>${nameOf(tg.file)}</b><small>${folderOf(tg.file)}</small></span>
+      ${ticks.length > 0 && html`<${Tag}>${ticks.length}</${Tag}>
+        <span onClick=${(ev) => ev.stopPropagation()}><${PaintSelect} bulk file=${tg.file} onChange=${(p) => setGroup(g, (x) => paintRows(x.typgroups[ti].entries, ticks, p))} /></span>
+        <${Button} small label="Clear" onClick=${stop(() => up({ ticked: null }))} />`}
+      ${tg.entries.length > 0 && html`<${Button} small label="Select all" onClick=${stop(() => up({ ticked: tickAll(ai().ticked, key(g), ti, tg.entries.length) }))} />`}
       <${Button} small label="Replace type" onClick=${() => up({ pick: { kind: 'type', group: g, index: ti } })} />
-      <${Button} small icon="plus" label="Add bus" onClick=${() => setGroup(g, (x) => x.typgroups[ti].entries.push(...newEntries(x, 1)))} />
-      <${Button} kind="ghost" small icon="trash" title="Remove" onClick=${() => setGroup(g, (x) => x.typgroups.splice(ti, 1))} />
+      <${Button} small icon="plus" label="Add bus" onClick=${() => reshape(g, (x) => x.typgroups[ti].entries.push(...newEntries(x, 1)))} />
+      <${Button} kind="ghost" small icon="trash" title="Remove" onClick=${() => reshape(g, (x) => x.typgroups.splice(ti, 1))} />
     </div>
     <div class="ail-entries">
       ${tg.entries.map((e, i) => html`<div class=${'ail-entry' + (focused(tg.file) && ai().focus.paint && ai().focus.paint === e.paint ? ' on' : '')} key=${i} onClick=${() => focusOn(tg.file, e.paint)}>
+        <button type="button" role="checkbox" aria-checked=${ticks.includes(i)} aria-label=${e.number} class=${'ail-tick' + (ticks.includes(i) ? ' on' : '')} onClick=${stop(() => up({ ticked: tickRow(ai().ticked, key(g), ti, i) }))}>${ticks.includes(i) && html`<${Icon} name="check" size=${14} />`}</button>
         <input class="input" value=${e.number} title=${t('Fleet number')} placeholder=${t('Number')} onInput=${(ev) => setGroup(g, (x) => (x.typgroups[ti].entries[i].number = ev.currentTarget.value))} />
         <input class="input" value=${e.registration} title=${t('Plate')} placeholder=${t('Plate')} onInput=${(ev) => setGroup(g, (x) => (x.typgroups[ti].entries[i].registration = ev.currentTarget.value))} />
         <${PaintSelect} file=${tg.file} value=${e.paint} onChange=${(p) => setGroup(g, (x) => (x.typgroups[ti].entries[i].paint = p))} />
         <span class="muted ail-dates">${e.from || e.to ? t('{from} to {to}', { from: dateText(e.from) || t('always'), to: dateText(e.to) || t('always') }) : ''}</span>
-        <${Button} kind="ghost" small icon="x" title="Remove" onClick=${() => setGroup(g, (x) => x.typgroups[ti].entries.splice(i, 1))} />
+        <${Button} kind="ghost" small icon="x" title="Remove" onClick=${() => reshape(g, (x) => x.typgroups[ti].entries.splice(i, 1))} />
       </div>`)}
       ${!tg.entries.length && html`<p class="muted">${t('No bus of this type: it never runs.')}</p>`}
     </div>
@@ -249,7 +269,7 @@ function DepotTab() {
   if (!groups.length) return html`<${Empty} icon="garage" title="This map has no depot buses" text="Its timetable buses come from the plain groups of the other tab, or it has no timetable." />`;
   return html`<div class="ail-cols">
     <div class="card ail-side">
-      ${groups.map((g) => html`<button class=${'ail-item' + (key(g) === key(sel) ? ' on' : '')} onClick=${() => up({ sel: key(g), focus: null })}>
+      ${groups.map((g) => html`<button class=${'ail-item' + (key(g) === key(sel) ? ' on' : '')} onClick=${() => up({ sel: key(g), focus: null, ticked: null })}>
         <span class="grow"><b>${g.name}</b><small>${g.hof || ''}</small></span>
         ${modified(g) && html`<span class="ail-dot" title=${t('Changed')}></span>`}
         <span class="muted">${g.typgroups.reduce((n, tg) => n + tg.entries.length, 0)}</span>
@@ -352,10 +372,11 @@ function onPick(vs) {
       }
     }
     if (notes.length) toast(notes.join(' '), 'info');
-    change({ groups, rules, pick: null });
+    // (a type added to a depot changes its shape: the ticks made before go, #4020)
+    change({ groups, rules, pick: null, ticked: null });
     return;
   }
-  change({ groups, pick: null });
+  change({ groups, pick: null, ticked: null });
 }
 
 export function AiListsPage() {

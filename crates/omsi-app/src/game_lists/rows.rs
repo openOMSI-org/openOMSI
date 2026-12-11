@@ -137,8 +137,10 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "ui_opacity" => (4..=20).map(|v| v as f32 * 0.05).collect(),
         "voice_volume" => (0..=200).map(|v| v as f32 / 100.0).collect(),
         "voice_mic_gain" => (0..=40).map(|v| v as f32 * 0.05).collect(),
-        "vol_ai" | "vol_scenery" | "vol_traction" | "vol_ambient" | "radio_speaker"
-        | "radio_hiss" | "radio_dropouts" => (0..=100).map(|v| v as f32 / 100.0).collect(),
+        "vol_ai" | "vol_scenery" | "vol_traction" | "vol_announce" | "vol_own_bus"
+        | "vol_radio" | "vol_ambient" | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
+            (0..=100).map(|v| v as f32 / 100.0).collect()
+        }
         "wheel_range" => (6..=60).map(|v| v as f32 * 30.0).collect(),
         "cab_wheel_rotation" => std::iter::once(0.0)
             .chain((6..=60).map(|v| v as f32 * 30.0))
