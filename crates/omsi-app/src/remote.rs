@@ -109,7 +109,7 @@ impl App {
         let request = match c {
             Command::Action { name, down } => {
                 match omsi_sim::engine_action(&name) {
-                    Some(a) => p.axes.set(a, down),
+                    Some(a) => p.engine_key(a, down),
                     None => {
                         p.action(&name, down);
                     }

@@ -4705,3 +4705,4 @@
 "The arrows' view stays": "Die Blickrichtung der Pfeile bleibt"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Mit Lenkrad und Pfeiltasten, die den Kopf drehen (Pfeile wechseln die Kameras aus): Der Blick bleibt, wo die Pfeile ihn lassen, wie mit der Maus, statt zur Straße zurückzukehren"
 "Sync sunrise and sunset with METAR": "Sonnenaufgang und Sonnenuntergang mit METAR synchronisieren"
+"IBIS: line {line}, route {route}": "IBIS: Linie {line}, Route {route}"

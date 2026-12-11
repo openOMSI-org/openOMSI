@@ -4697,3 +4697,4 @@
 "The arrows' view stays": "Поглед стрелицама остаје"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Са воланом, кад стрелице окрећу главу („Стрелице мењају камере” искључено): поглед остаје где га стрелице оставе, као мишем, уместо да се врати на пут"
 "Sync sunrise and sunset with METAR": "Синхронизуј излазак и залазак сунца са METAR"
+"IBIS: line {line}, route {route}": "IBIS: линија {line}, траса {route}"

@@ -4144,3 +4144,4 @@
 "The arrows' view stays": "Pilarnas vy stannar kvar"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Med ratt och pilarna som vrider huvudet (Pilarna byter kamera av): vyn stannar där pilarna lämnar den, som med musen, i stället för att återgå till vägen"
 "Sync sunrise and sunset with METAR": "Synkronisera soluppgång och solnedgång med METAR"
+"IBIS: line {line}, route {route}": "IBIS: linje {line}, rutt {route}"

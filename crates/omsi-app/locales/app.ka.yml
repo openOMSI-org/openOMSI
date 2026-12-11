@@ -4697,3 +4697,4 @@
 "The arrows' view stays": "ისრებით მიმართული ხედი რჩება"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "საჭით, როცა ისრები თავს ატრიალებს (ისრები კამერებს ცვლის გამორთულია): ხედი რჩება იქ, სადაც ისრებმა დატოვა, როგორც მაუსით, და არ ბრუნდება გზაზე"
 "Sync sunrise and sunset with METAR": "მზის ამოსვლისა და ჩასვლის სინქრონიზაცია METAR-თან"
+"IBIS: line {line}, route {route}": "IBIS: ხაზი {line}, მარშრუტი {route}"

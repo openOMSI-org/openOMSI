@@ -3246,3 +3246,4 @@
 "The arrows' view stays": "Góc nhìn bằng phím mũi tên được giữ"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Khi dùng vô lăng và phím mũi tên xoay đầu (tắt Mũi tên chuyển camera): góc nhìn giữ nguyên nơi phím mũi tên để lại, như khi dùng chuột, thay vì quay về mặt đường"
 "Sync sunrise and sunset with METAR": "Đồng bộ bình minh và hoàng hôn với METAR"
+"IBIS: line {line}, route {route}": "IBIS: tuyến {line}, lộ trình {route}"
