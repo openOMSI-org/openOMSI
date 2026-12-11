@@ -653,13 +653,29 @@ pub fn remove_preview(content: &Path, id: &str) -> anyhow::Result<Plan> {
     Ok(plan_in(content, &r, k, &omsi_cfg::content_roots(), true))
 }
 
+/// Whether what is at the path `p` of the mod `k` in the content folder is not its own: its
+/// copy is the one under `Mods/disabled`. So it is for a switched-off mod, whose place
+/// another may have taken, and for one switched on whose old copy could not be moved
+/// (`old_copy`) while another mod has the place.
+fn place_taken(content: &Path, r: &Registry, k: usize, p: &str) -> bool {
+    let m = &r.mods[k];
+    let aside = disabled_dir(content, &m.id).join(p);
+    aside.symlink_metadata().is_ok()
+        && (!m.enabled
+            || replaced::original_place(content, r, p).is_some()
+            || r.mods
+                .iter()
+                .enumerate()
+                .any(|(i, x)| i != k && x.enabled && x.paths.iter().any(|q| replaced::under(p, q))))
+}
+
 fn plan_in(content: &Path, r: &Registry, k: usize, roots: &[PathBuf], full: bool) -> Plan {
     let m = &r.mods[k];
     let off = disabled_dir(content, &m.id);
     // (a switched-off map is the copy under Mods/disabled: a map of the same name in the content
     // folder then is another one, installed while it was off, and counts among the others)
     let at = |p: &String| {
-        if !m.enabled && off.join(p).symlink_metadata().is_ok() {
+        if place_taken(content, r, k, p) {
             vec![off.join(p)]
         } else {
             vec![content.join(p), off.join(p)]
@@ -776,8 +792,13 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     if let Some((_, to)) = back.iter().find(|(_, to)| here(to)) {
         anyhow::bail!(trf("{path} is in the way", &[("path", &to.display())]));
     }
+    // (what is in the place of these is another mod's, and stays)
+    let (taken, leaving): (Vec<String>, Vec<String>) = going
+        .iter()
+        .cloned()
+        .partition(|p| place_taken(content, &r, k, p));
     let held = if m.enabled {
-        Some(replaced::before(content, &r, k, &going, false)?)
+        Some(replaced::before(content, &r, k, &leaving, false)?)
     } else {
         None
     };
@@ -792,10 +813,7 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
             j.shift(from, to)?;
         }
         for p in &going {
-            // (a switched-off mod's folder is the one under Mods/disabled: a folder of the
-            // same name in the content folder then is another mod's, installed while it
-            // was off)
-            if !(!m.enabled && here(&off.join(p))) {
+            if !taken.contains(p) {
                 j.shift(&content.join(p), &trash.join("on").join(p))?;
             }
             j.shift(&off.join(p), &trash.join("off").join(p))?;

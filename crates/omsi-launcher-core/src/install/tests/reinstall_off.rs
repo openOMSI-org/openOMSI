@@ -381,3 +381,32 @@ fn a_mod_installed_again_goes_under_the_versions_another_mod_has_of_its_files() 
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+/// The old copy's file that could not be moved stays the mod's while another mod has its
+/// place: deleting the mod deletes that copy, not the other mod's file, whether that one is
+/// in its place or waits under a third mod's version.
+#[test]
+fn deleting_a_mod_whose_old_file_is_stuck_leaves_the_other_mods_file() {
+    let x = "Fonts/shared.oft";
+    for skin in [false, true] {
+        let (dir, c, pack, _) =
+            reinstall_off_with_refused(&format!("reinstall-off-delete-{skin}"), |off| {
+                vec![off.to_path_buf(), off.join(x)]
+            });
+        if skin {
+            install_all(&dir, &c, &[("Skin", &[("Skin/Fonts/shared.oft", 40)])]);
+        }
+        crate::mods::remove(&c, &pack).unwrap();
+        assert_eq!(size(&c, "Fonts/a.oft"), None, "its own file goes");
+        assert_eq!(size(&c, x), Some(if skin { 40 } else { 30 }));
+        let off = c.join("Mods").join(crate::mods::DISABLED).join(&pack);
+        assert!(!off.exists(), "and its old copy");
+        if skin {
+            switch(&c, "Skin", false);
+        }
+        assert_eq!(size(&c, x), Some(30), "Other's file is there");
+        switch(&c, "Other", false);
+        assert_eq!(size(&c, x), None);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
