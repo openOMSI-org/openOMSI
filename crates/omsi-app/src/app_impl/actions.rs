@@ -166,6 +166,44 @@ impl App {
         self.service_msg = Some((msg, 3.0));
     }
 
+    /// The bus's timetable camera (`[view_schedule]`), or its ticket desk camera
+    /// (`[view_ticketselling]`): the driver's view switches to it, and back when it is on it
+    /// already. The timetable window is not touched (`view_set_schedule` does that, #3115).
+    /// False when there is no bus, or it has no such camera.
+    pub(crate) fn special_camera(&mut self, schedule: bool) -> bool {
+        let Some(p) = self.player.as_mut() else {
+            return false;
+        };
+        let def = &p.vehicle.ty.def;
+        let cam = if schedule {
+            def.view_schedule
+        } else {
+            def.view_ticketselling
+        };
+        let n = def.cameras_driver.len().max(1);
+        let all = p.driver_camera_count().max(1);
+        // (the choice counts from the standard camera, over the coupled parts'
+        // cameras as well: `Player::driver_camera_slot`)
+        if let Some(c) = cam
+            .filter(|c| *c < def.cameras_driver.len())
+            .map(|c| (c + all - def.camera_std % n) % all)
+        {
+            let back = p.cam_before_special.take();
+            if self.view == "driver" && p.cam_choice.0 == c {
+                p.cam_choice.0 = back.unwrap_or(0);
+            } else {
+                p.cam_before_special = Some(p.cam_choice.0);
+                p.cam_choice.0 = c;
+                self.view = "driver".into();
+            }
+            self.sync_view_look();
+            return true;
+        } else if !schedule {
+            self.service_msg = Some(("This bus has no ticket desk camera".into(), 3.0));
+        }
+        false
+    }
+
     /// One of OMSI's global key actions; false when it is not one this game does.
     pub(crate) fn game_action(&mut self, name: &str) -> bool {
         #[cfg(windows)]
@@ -269,34 +307,7 @@ impl App {
                 if schedule {
                     self.menus.timetable = !self.menus.timetable;
                 }
-                if let Some(p) = self.player.as_mut() {
-                    let def = &p.vehicle.ty.def;
-                    let cam = if schedule {
-                        def.view_schedule
-                    } else {
-                        def.view_ticketselling
-                    };
-                    let n = def.cameras_driver.len().max(1);
-                    let all = p.driver_camera_count().max(1);
-                    // (the choice counts from the standard camera, over the coupled parts'
-                    // cameras as well: `Player::driver_camera_slot`)
-                    if let Some(c) = cam
-                        .filter(|c| *c < def.cameras_driver.len())
-                        .map(|c| (c + all - def.camera_std % n) % all)
-                    {
-                        let back = p.cam_before_special.take();
-                        if self.view == "driver" && p.cam_choice.0 == c {
-                            p.cam_choice.0 = back.unwrap_or(0);
-                        } else {
-                            p.cam_before_special = Some(p.cam_choice.0);
-                            p.cam_choice.0 = c;
-                            self.view = "driver".into();
-                        }
-                        self.sync_view_look();
-                    } else if !schedule {
-                        self.service_msg = Some(("This bus has no ticket desk camera".into(), 3.0));
-                    }
-                }
+                let _ = self.special_camera(schedule);
             }
             "view_toggle_informationdisplay" => self.set_info_bar(!self.menus.info_bar),
             "view_toggle_route_arrows" => self.toggle_route_arrows(),

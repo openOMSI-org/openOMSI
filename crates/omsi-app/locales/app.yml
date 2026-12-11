@@ -889,6 +889,10 @@ _version: 2
   en: "No quicksave yet (Ctrl+S saves one)"
 "This bus has no ticket desk camera":
   en: "This bus has no ticket desk camera"
+"Timetable camera":
+  en: "Timetable camera"
+"This bus has no timetable camera":
+  en: "This bus has no timetable camera"
 "Odometer":
   en: "Odometer"
 "Passenger":

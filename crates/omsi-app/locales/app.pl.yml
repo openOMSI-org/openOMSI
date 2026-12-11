@@ -413,6 +413,8 @@
 "There is no other vehicle to drive": "Nie ma innego pojazdu do prowadzenia"
 "No quicksave yet (Ctrl+S saves one)": "Brak szybkiego zapisu (Ctrl+S zapisuje)"
 "This bus has no ticket desk camera": "Ten autobus nie ma kamery kasy biletowej"
+"Timetable camera": "Kamera rozkładu jazdy"
+"This bus has no timetable camera": "Ten autobus nie ma kamery rozkładu jazdy"
 "Odometer": "Licznik kilometrów"
 "Passenger": "Pasażer"
 "Mouse steering on: across steers, up is the throttle, down the brake (O turns it off)": "Sterowanie myszą włączone: na boki skręca, w górę to gaz, w dół hamulec (O wyłącza)"

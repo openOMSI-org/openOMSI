@@ -435,6 +435,8 @@
 "There is no other vehicle to drive": "Det finns inget annat fordon att köra"
 "No quicksave yet (Ctrl+S saves one)": "Ingen snabbsparning ännu (Ctrl+S skapar en)"
 "This bus has no ticket desk camera": "Den här bussen saknar kamera vid biljettbordet"
+"Timetable camera": "Tidtabellskamera"
+"This bus has no timetable camera": "Den här bussen har ingen tidtabellskamera"
 "Odometer": "Vägmätare"
 "Passenger": "Passagerare"
 "Mouse steering on: across steers, up is the throttle, down the brake (O turns it off)": "Musstyrning på: sidled styr, uppåt gasar, nedåt bromsar (O stänger av)"

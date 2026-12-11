@@ -406,6 +406,8 @@
 "There is no other vehicle to drive": "Немає іншого транспорту для керування"
 "No quicksave yet (Ctrl+S saves one)": "Швидкого збереження ще немає (Ctrl+S створює його)"
 "This bus has no ticket desk camera": "У цього автобуса немає камери каси"
+"Timetable camera": "Камера розкладу"
+"This bus has no timetable camera": "У цього автобуса немає камери розкладу"
 "Odometer": "Одометр"
 "Passenger": "Пасажир"
 "Mouse steering on: across steers, up is the throttle, down the brake (O turns it off)": "Керування мишею увімкнено: вбік - кермо, вгору - газ, вниз - гальмо (O вимикає)"

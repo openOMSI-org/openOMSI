@@ -442,6 +442,8 @@
 "There is no other vehicle to drive": "Nema drugog vozila za vožnju"
 "No quicksave yet (Ctrl+S saves one)": "Još nema brzog čuvanja (Ctrl+S čuva jedno)"
 "This bus has no ticket desk camera": "Ovaj autobus nema kameru na blagajni"
+"Timetable camera": "Kamera reda vožnje"
+"This bus has no timetable camera": "Ovaj autobus nema kameru reda vožnje"
 "Odometer": "Odometar"
 "Passenger": "Putnik"
 "Mouse steering on: across steers, up is the throttle, down the brake (O turns it off)": "Upravljanje mišem uključeno: preko upravljača, gore je gas, dole kočnica (O ga isključuje)"
