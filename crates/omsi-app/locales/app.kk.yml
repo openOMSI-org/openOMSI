@@ -1636,6 +1636,8 @@
 "What a passenger asks for, what they paid and the change due": "Жолаушы не сұрайды, қанша төледі және қайтарым"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Картада көліктер де"
+"Every timetable bus of the map": "Картадағы кестенің барлық автобустары"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "Қала картасында: кестенің автобустары мен трамвайлары бүкіл картада, кесте бойынша тұрған жерінде. Өшірулі: тек жақын жолдағылар, кіші картадағыдай - көп автобусы бар үлкен картада әлдеқайда жеңіл"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Өшірулі: картада тек автобустар мен троллейбустар көрінеді, жеңіл көліктер емес"
 "Get up from the seat (on foot)": "Орындан тұру (жаяу)"
 "Set to the time it is now": "Қазіргі уақытқа келтіру"

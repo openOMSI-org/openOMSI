@@ -1344,6 +1344,8 @@
 "What a passenger asks for, what they paid and the change due": "Yang diminta penumpang, yang dibayar, dan kembaliannya"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Mobil juga di peta"
+"Every timetable bus of the map": "Semua bus jadwal di peta"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "Di peta kota: bus dan trem jadwal di seluruh peta, di mana jadwal menempatkannya. Mati: hanya yang di jalan dekat Anda, seperti peta kecil - jauh lebih ringan di peta besar dengan banyak bus"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Mati: peta hanya menampilkan bus dan bus listrik troli dari lalu lintas, bukan mobil"
 "Get up from the seat (on foot)": "Berdiri dari kursi (berjalan kaki)"
 "Set to the time it is now": "Sesuaikan dengan waktu sekarang"

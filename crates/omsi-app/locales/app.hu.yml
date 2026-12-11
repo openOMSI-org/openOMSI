@@ -1637,6 +1637,8 @@
 "What a passenger asks for, what they paid and the change due": "Mit kér az utas, mennyit fizetett és mennyi a visszajáró"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Autók is a térképen"
+"Every timetable bus of the map": "A térkép összes menetrendi busza"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "A várostérképen: a menetrend buszai és villamosai az egész térképen, ahol a menetrend szerint vannak. Ki: csak a közeli úton lévők, ahogy a kis térkép mutatja - sokkal könnyebb egy nagy, sok busszal teli térképen"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Ki: a térképek csak a forgalom buszait és trolibuszait mutatják, az autókat nem"
 "Get up from the seat (on foot)": "Felállni az ülésből (gyalog)"
 "Set to the time it is now": "Frissítés a mostani időre"

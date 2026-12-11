@@ -1690,6 +1690,8 @@
 "What a passenger asks for, what they paid and the change due": "Що просить пасажир, скільки заплатив і скільки решти"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Легкові авто теж на мапі"
+"Every timetable bus of the map": "Усі автобуси розкладу на карті"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "На карті міста: автобуси й трамваї розкладу по всій карті, там, де вони за розкладом. Вимкнено: лише ті, що на дорозі поруч, як на малій карті - значно легше на великій карті з багатьма автобусами"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Вимк.: на мапах видно лише автобуси й тролейбуси, без легкових авто"
 "Get up from the seat (on foot)": "Встати з місця (пішки)"
 "Set to the time it is now": "Оновити під поточний час"

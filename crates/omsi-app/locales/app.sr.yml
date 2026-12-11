@@ -2323,6 +2323,8 @@
 "What a passenger asks for, what they paid and the change due": "Šta putnik traži, koliko je platio i koliki je kusur"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "I automobili na mapi"
+"Every timetable bus of the map": "Svi autobusi iz reda vožnje na mapi"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "Na mapi grada: autobusi i tramvaji iz reda vožnje po celoj mapi, gde ih red vožnje smešta. Isključeno: samo oni na putu u blizini, kao na maloj mapi - mnogo lakše na velikoj mapi sa mnogo autobusa"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Isključeno: na mapama se prikazuju samo autobusi i trolejbusi iz saobraćaja, ne i automobili"
 "Get up from the seat (on foot)": "Ustati sa sedišta (pešice)"
 "Set to the time it is now": "Uskladi sa trenutnim vremenom"

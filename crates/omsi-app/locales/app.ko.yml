@@ -1344,6 +1344,8 @@
 "What a passenger asks for, what they paid and the change due": "승객이 요청한 것, 낸 돈과 거스름돈"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "지도에 승용차도 표시"
+"Every timetable bus of the map": "맵의 모든 시간표 버스"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "도시 지도: 맵 전체의 시간표 버스와 트램을 시간표상 위치에 표시합니다. 끔: 작은 지도처럼 근처 도로의 것만 - 버스가 많은 큰 맵에서 훨씬 가볍습니다"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "끄면 지도에 교통 중 버스와 트롤리버스만 표시되고 승용차는 표시되지 않습니다"
 "Get up from the seat (on foot)": "좌석에서 일어나기(도보)"
 "Set to the time it is now": "현재 시각에 맞추기"

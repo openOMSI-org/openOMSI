@@ -2323,6 +2323,8 @@
 "What a passenger asks for, what they paid and the change due": "El que demana un passatger, el que ha pagat i el canvi"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "També cotxes al mapa"
+"Every timetable bus of the map": "Tots els autobusos d'horari del mapa"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "Al mapa de la ciutat: els autobusos i tramvies de l'horari per tot el mapa, on l'horari els situa. Desactivat: només els que circulen a prop, com al mapa petit - molt més lleuger en un mapa gran amb molts autobusos"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Desactivat: els mapes només mostren els autobusos i troleibusos del trànsit, no els cotxes"
 "Get up from the seat (on foot)": "Aixecar-se del seient (a peu)"
 "Set to the time it is now": "Ajusta a l'hora actual"

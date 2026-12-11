@@ -2324,6 +2324,8 @@
 "What a passenger asks for, what they paid and the change due": "O que o passageiro pede, o que pagou e o troco"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Carros também no mapa"
+"Every timetable bus of the map": "Todos os ônibus do horário no mapa"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "No mapa da cidade: os ônibus e bondes do horário por todo o mapa, onde o horário os coloca. Desligado: só os que estão na via perto de você, como no mapa pequeno - bem mais leve num mapa grande com muitos ônibus"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Desligado: os mapas mostram só os ônibus e trólebus do trânsito, não os carros"
 "Get up from the seat (on foot)": "Levantar do assento (a pé)"
 "Set to the time it is now": "Ajustar para a hora atual"
