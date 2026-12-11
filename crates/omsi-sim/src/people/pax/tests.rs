@@ -1049,3 +1049,65 @@ fn the_people_waiting_keep_the_floor_of_their_place() {
     h.people = vec![person(Task::WaitingForBus, Some(0))];
     assert!(!h.waits_seated(0));
 }
+
+/// (#1603) A player on foot standing at a stop wants the timetable buses to stop there,
+/// as anybody waiting does; walking past it, standing elsewhere or riding, not.
+#[test]
+fn a_player_standing_at_a_stop_has_the_buses_stop() {
+    let dir = std::env::temp_dir().join(format!("omsi-walker-wait-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("person.hum"), "[model]\nmodel.cfg\n").unwrap();
+    std::fs::write(dir.join("model.cfg"), "").unwrap();
+    let ty = Arc::new(HumanType::load(&dir.join("person.hum")).unwrap());
+    std::fs::remove_dir_all(&dir).ok();
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    h.stops.insert(4, test_stop("Markt", ""));
+    let walker = |at: DVec3, vel: f64, place: Place| Person {
+        id: 1,
+        ty: ty.clone(),
+        variant: 0,
+        position: at,
+        heading: 0.0,
+        lheading: 0.0,
+        place,
+        vel: DVec2::new(0.0, vel),
+        pace: 1.1,
+        activity: Activity::Stand,
+        anim: OmsiAnim::default(),
+        state: State::Idle,
+        t_state: 0.0,
+        interior: 0.0,
+        tilt: Mat4::IDENTITY,
+        age: 40.0,
+        stuck: 0.0,
+        ghost: 0.0,
+        stuck_total: 0.0,
+        car_wait: 0.0,
+        detour: 0.0,
+        detour_side: 0.0,
+        why: "",
+        puppet: Some(Puppet {
+            mode: PuppetMode::Avatar,
+        }),
+        remote: false,
+    };
+    let cases = [
+        (DVec3::new(2.0, 12.0, 0.0), 0.0, Place::Ground, true),
+        (DVec3::new(2.0, 12.0, 0.0), 1.4, Place::Ground, false),
+        (DVec3::new(2.0, 40.0, 0.0), 0.0, Place::Ground, false),
+        (
+            DVec3::new(2.0, 2.0, 0.0),
+            0.0,
+            Place::Bus(BusId::Ai(7), Vec3::ZERO),
+            false,
+        ),
+    ];
+    for (at, vel, place, wants) in cases {
+        h.people = vec![walker(at, vel, place)];
+        assert_eq!(h.stop_wishes().1.contains(&4), wants, "{at} {vel}");
+    }
+    // somebody of the people's own standing about there is no player
+    h.people = vec![walker(DVec3::new(2.0, 12.0, 0.0), 0.0, Place::Ground)];
+    h.people[0].puppet = None;
+    assert!(!h.stop_wishes().1.contains(&4));
+}

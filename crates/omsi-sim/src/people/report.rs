@@ -3,6 +3,10 @@
 
 use super::*;
 
+/// A player on foot slower than this (m/s) stands at the stop rather than walking past it
+/// (`stop_wishes`).
+const WALKER_WAITS_BELOW: f64 = 0.5;
+
 impl PeopleSim {
     /// The buses somebody stamped a ticket in since the last call (the app fires their
     /// `ev_Stamper` sound trigger): `None` the player's, else the AI car's id, with the
@@ -135,7 +139,8 @@ impl PeopleSim {
     /// Who wants a timetable bus to stop, as Omsi.exe asks before it lets one pull in
     /// (0x7da91f): the AI buses with somebody aboard on the way to a door to get off
     /// (task 5), and the stops where somebody is waiting for a bus or walking to one
-    /// (tasks 1 to 3).
+    /// (tasks 1 to 3) - and where a player on foot stands at a stop (#1603: a walking
+    /// player rides the timetable buses too, and the bus passed a stop with only them there).
     pub fn stop_wishes(&self) -> (HashSet<u64>, HashSet<i64>) {
         let (mut alighting, mut waiting) = (HashSet::new(), HashSet::new());
         for p in &self.people {
@@ -159,6 +164,16 @@ impl PeopleSim {
                 }
                 _ => {}
             }
+        }
+        for p in self.people.iter().filter(|p| {
+            p.puppet.is_some()
+                && matches!(p.place, Place::Ground)
+                && p.vel.length() < WALKER_WAITS_BELOW
+        }) {
+            let at = |s: &PaxStop| {
+                (s.pos - p.position).truncate().length() < (s.length as f64 * 0.5).max(5.0) + 4.0
+            };
+            waiting.extend(self.stops.iter().filter(|(_, s)| at(s)).map(|(id, _)| *id));
         }
         for (request, remaining) in self.manual_door_requests.values() {
             if request.exit && *remaining > 0.0 {
