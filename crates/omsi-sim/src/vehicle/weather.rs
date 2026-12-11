@@ -138,7 +138,7 @@ pub fn omsi_tyre_mu(surface: u8, puddle: f32, w: &GroundWeather) -> f32 {
         } else {
             lerp(temp.clamp(-5.0, 5.0), -5.0, 5.0, 0.2, 0.26)
         }
-    } else if s == 9 || (frozen && (t <= 2 || t >= 15)) {
+    } else if t == 9 || (frozen && (t <= 2 || t >= 15)) {
         let x = temp.clamp(-10.0, 0.0);
         if puddle >= 0.0 {
             lerp(x, -10.0, 0.0, 0.125, 0.05)
@@ -147,7 +147,7 @@ pub fn omsi_tyre_mu(surface: u8, puddle: f32, w: &GroundWeather) -> f32 {
         }
     } else if wet > 0.1 && (t == 2 || t == 15) {
         0.4
-    } else if s == 10 || (cover > 0.2 && (t < 2 || t == 16)) {
+    } else if t == 10 || (cover > 0.2 && (t < 2 || t == 16)) {
         0.65
     } else if wet > 0.1 && (t < 2 || t == 16) {
         0.73
@@ -407,5 +407,19 @@ mod omsi_grip_tests {
         (host.street_cond, host.snow_on_road, host.precip_type) = (1.2, true, 2.0);
         let g = GroundWeather::of(&host);
         assert!((g.ground_moisture - 51.0).abs() < 1e-3 && g.snow_on_road && !g.raining);
+    }
+    #[test]
+    fn special_surface_flags_keep_their_material_grip() {
+        let dry = weather(15.0, false, 0.0, 0.0);
+        let ice = omsi_tyre_mu(9, NO_PUDDLE, &dry);
+        let pooled = omsi_tyre_mu(10, NO_PUDDLE, &dry);
+        for flags in [
+            SURFACE_MOISTURE,
+            SURFACE_PUDDLES,
+            SURFACE_MOISTURE | SURFACE_PUDDLES,
+        ] {
+            assert_eq!(omsi_tyre_mu(9 | flags, NO_PUDDLE, &dry), ice);
+            assert_eq!(omsi_tyre_mu(10 | flags, NO_PUDDLE, &dry), pooled);
+        }
     }
 }
