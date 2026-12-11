@@ -434,6 +434,8 @@
 "There is no other vehicle to drive": "Er is geen ander voertuig om te besturen"
 "No quicksave yet (Ctrl+S saves one)": "Nog geen snelle opslag (Ctrl+S maakt er een)"
 "This bus has no ticket desk camera": "Deze bus heeft geen camera bij de kaartverkoop"
+"Timetable camera": "Dienstregelingcamera"
+"This bus has no timetable camera": "Deze bus heeft geen dienstregelingcamera"
 "Odometer": "Kilometerteller"
 "Passenger": "Passagier"
 "Mouse steering on: across steers, up is the throttle, down the brake (O turns it off)": "Muisbesturing aan: opzij stuurt, omhoog is gas, omlaag rem (O zet uit)"

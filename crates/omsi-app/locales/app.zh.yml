@@ -433,6 +433,8 @@
 "There is no other vehicle to drive": "没有其他可驾驶的车辆"
 "No quicksave yet (Ctrl+S saves one)": "还没有快速存档(按Ctrl+S保存一个)"
 "This bus has no ticket desk camera": "这辆巴士没有售票台摄像头"
+"Timetable camera": "时刻表镜头"
+"This bus has no timetable camera": "这辆巴士没有时刻表镜头"
 "Odometer": "里程表"
 "Passenger": "乘客"
 "Mouse steering on: across steers, up is the throttle, down the brake (O turns it off)": "鼠标驾驶已开启:左右转向,向上为油门,向下为刹车(按O关闭)"

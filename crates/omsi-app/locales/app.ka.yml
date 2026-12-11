@@ -442,6 +442,8 @@
 "There is no other vehicle to drive": "სამართავად სხვა მანქანა არ არის"
 "No quicksave yet (Ctrl+S saves one)": "სწრაფი შენახვა ჯერ არ არის (Ctrl+S ქმნის მას)"
 "This bus has no ticket desk camera": "ამ ავტობუსს ბილეთების სალაროს კამერა არ აქვს"
+"Timetable camera": "განრიგის კამერა"
+"This bus has no timetable camera": "ამ ავტობუსს არ აქვს განრიგის კამერა"
 "Odometer": "ოდომეტრი"
 "Passenger": "მგზავრი"
 "Mouse steering on: across steers, up is the throttle, down the brake (O turns it off)": "მაუსით მართვა ჩართულია: გვერდზე - საჭე, ზემოთ - აჩქარება, ქვემოთ - მუხრუჭი (O გამორთავს)"

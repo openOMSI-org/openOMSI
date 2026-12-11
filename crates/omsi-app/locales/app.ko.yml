@@ -391,6 +391,8 @@
 "There is no other vehicle to drive": "운전할 다른 차량이 없습니다"
 "No quicksave yet (Ctrl+S saves one)": "아직 빠른 저장이 없습니다 (Ctrl+S로 저장)"
 "This bus has no ticket desk camera": "이 버스에는 매표대 카메라가 없습니다"
+"Timetable camera": "시간표 카메라"
+"This bus has no timetable camera": "이 버스에는 시간표 카메라가 없습니다"
 "Odometer": "주행거리계"
 "Passenger": "승객"
 "Mouse steering off": "마우스 조향 꺼짐"
