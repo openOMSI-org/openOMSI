@@ -798,6 +798,7 @@ fn inbox_entries(content: &Path) -> Vec<PathBuf> {
                 || name.eq_ignore_ascii_case(install::PLUGINS_HELD)
                 || name.eq_ignore_ascii_case(install::UNINSTALLED)
                 || name.eq_ignore_ascii_case(mods::DISABLED)
+                || name.eq_ignore_ascii_case(mods::replaced::REPLACED)
                 || name.eq_ignore_ascii_case("README.txt"))
                 && (p.is_dir()
                     || p.extension()

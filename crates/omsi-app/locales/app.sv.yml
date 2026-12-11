@@ -4145,3 +4145,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Med ratt och pilarna som vrider huvudet (Pilarna byter kamera av): vyn stannar där pilarna lämnar den, som med musen, i stället för att återgå till vägen"
 "Adaptive thermal protection": "Adaptivt värmeskydd"
 "Reduce frame rate and resolution when the device gets hot": "Sänker bildfrekvens och upplösning när enheten blir varm"
+"IBIS: line {line}, route {route}": "IBIS: linje {line}, rutt {route}"

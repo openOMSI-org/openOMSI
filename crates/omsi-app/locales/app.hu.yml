@@ -3540,3 +3540,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Kormánnyal, ha a nyilak a fejet fordítják (A nyilak kamerát váltanak kikapcsolva): a nézet ott marad, ahol a nyilak hagyják, mint az egérrel, ahelyett hogy visszatérne az útra"
 "Adaptive thermal protection": "Adaptív hővédelem"
 "Reduce frame rate and resolution when the device gets hot": "Csökkenti a képkockasebességet és a felbontást, ha az eszköz felmelegszik"
+"IBIS: line {line}, route {route}": "IBIS: {line}. vonal, {route}. útvonal"

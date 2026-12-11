@@ -3552,3 +3552,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Direksiyonla ve ok tuşları başı çevirirken (Oklar kameraları değiştirir kapalı): bakış, fareyle olduğu gibi okların bıraktığı yerde kalır, yola geri dönmez"
 "Adaptive thermal protection": "Uyarlanabilir ısı koruması"
 "Reduce frame rate and resolution when the device gets hot": "Cihaz ısındığında kare hızını ve çözünürlüğü düşürür"
+"IBIS: line {line}, route {route}": "IBIS: hat {line}, güzergâh {route}"

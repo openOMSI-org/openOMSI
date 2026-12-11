@@ -4729,3 +4729,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "С рулём, когда стрелки поворачивают голову («Стрелки переключают камеры» выключено): взгляд остаётся там, где его оставили стрелки, как с мышью, а не возвращается на дорогу"
 "Adaptive thermal protection": "Адаптивная тепловая защита"
 "Reduce frame rate and resolution when the device gets hot": "Снижает частоту кадров и разрешение, когда устройство нагревается"
+"IBIS: line {line}, route {route}": "IBIS: линия {line}, маршрут {route}"

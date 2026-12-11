@@ -4698,3 +4698,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Са воланом, кад стрелице окрећу главу („Стрелице мењају камере” искључено): поглед остаје где га стрелице оставе, као мишем, уместо да се врати на пут"
 "Adaptive thermal protection": "Адаптивна топлотна заштита"
 "Reduce frame rate and resolution when the device gets hot": "Смањује број кадрова и резолуцију када се уређај загреје"
+"IBIS: line {line}, route {route}": "IBIS: линија {line}, траса {route}"

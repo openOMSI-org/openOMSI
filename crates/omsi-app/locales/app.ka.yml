@@ -4698,3 +4698,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "საჭით, როცა ისრები თავს ატრიალებს (ისრები კამერებს ცვლის გამორთულია): ხედი რჩება იქ, სადაც ისრებმა დატოვა, როგორც მაუსით, და არ ბრუნდება გზაზე"
 "Adaptive thermal protection": "ადაპტური თერმული დაცვა"
 "Reduce frame rate and resolution when the device gets hot": "ამცირებს კადრების სიხშირესა და გარჩევადობას, როცა მოწყობილობა ცხელდება"
+"IBIS: line {line}, route {route}": "IBIS: ხაზი {line}, მარშრუტი {route}"

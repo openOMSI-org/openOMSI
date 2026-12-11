@@ -9458,3 +9458,5 @@ _version: 2
   en: "Adaptive thermal protection"
 "Reduce frame rate and resolution when the device gets hot":
   en: "Reduce frame rate and resolution when the device gets hot"
+"IBIS: line {line}, route {route}":
+  en: "IBIS: line {line}, route {route}"

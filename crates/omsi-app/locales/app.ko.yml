@@ -3298,3 +3298,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "휠 사용 중 화살표로 고개를 돌릴 때(「화살표로 카메라 전환」 끔): 시점이 도로로 돌아오지 않고 마우스처럼 화살표로 둔 위치에 머뭅니다"
 "Adaptive thermal protection": "적응형 발열 보호"
 "Reduce frame rate and resolution when the device gets hot": "기기가 뜨거워지면 프레임 속도와 해상도를 낮춥니다"
+"IBIS: line {line}, route {route}": "IBIS: 노선 {line}, 경로 {route}"

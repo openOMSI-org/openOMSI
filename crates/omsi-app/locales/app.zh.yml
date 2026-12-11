@@ -3930,3 +3930,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "使用方向盘且方向键转头时（关闭“方向键切换镜头”）：视角会停在方向键转到的位置，如同鼠标，不会转回路面"
 "Adaptive thermal protection": "自适应温控保护"
 "Reduce frame rate and resolution when the device gets hot": "设备发热时降低帧率和分辨率"
+"IBIS: line {line}, route {route}": "IBIS：线路 {line}，路径 {route}"

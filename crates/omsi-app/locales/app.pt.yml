@@ -4700,3 +4700,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Com volante e as setas virando a cabeça (As setas trocam de câmera desligado): a vista fica onde as setas a deixam, como com o mouse, em vez de voltar para a estrada"
 "Adaptive thermal protection": "Proteção térmica adaptativa"
 "Reduce frame rate and resolution when the device gets hot": "Reduz a taxa de quadros e a resolução quando o dispositivo aquece"
+"IBIS: line {line}, route {route}": "IBIS: linha {line}, rota {route}"

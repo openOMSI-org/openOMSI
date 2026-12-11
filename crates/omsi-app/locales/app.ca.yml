@@ -4393,3 +4393,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Amb volant i les fletxes girant el cap (Les fletxes canvien de càmera desactivat): la vista es queda on la deixen, com amb el ratolí, en lloc de tornar a la carretera"
 "Adaptive thermal protection": "Protecció tèrmica adaptativa"
 "Reduce frame rate and resolution when the device gets hot": "Redueix la freqüència d'imatges i la resolució quan el dispositiu s'escalfa"
+"IBIS: line {line}, route {route}": "IBIS: línia {line}, ruta {route}"

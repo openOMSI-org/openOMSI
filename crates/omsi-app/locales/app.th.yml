@@ -3247,3 +3247,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "เมื่อใช้พวงมาลัยและปุ่มลูกศรหันศีรษะ (ปิด «ลูกศรสลับกล้อง»): มุมมองจะค้างอยู่ตรงที่ลูกศรหันไว้ เหมือนใช้เมาส์ แทนที่จะกลับมามองถนน"
 "Adaptive thermal protection": "การป้องกันความร้อนแบบปรับตัว"
 "Reduce frame rate and resolution when the device gets hot": "ลดอัตราเฟรมและความละเอียดเมื่ออุปกรณ์ร้อนขึ้น"
+"IBIS: line {line}, route {route}": "IBIS: สาย {line} เส้นทาง {route}"

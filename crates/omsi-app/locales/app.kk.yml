@@ -3537,3 +3537,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Рульмен, бағыттауыштар басты бұрғанда (Бағыттауыштар камераны ауыстырады өшірулі): көрініс жолға қайтпай, тышқандағыдай бағыттауыштар қалдырған жерде қалады"
 "Adaptive thermal protection": "Бейімделгіш жылулық қорғау"
 "Reduce frame rate and resolution when the device gets hot": "Құрылғы қызған кезде кадр жиілігі мен ажыратымдылықты төмендетеді"
+"IBIS: line {line}, route {route}": "IBIS: желі {line}, бағыт {route}"

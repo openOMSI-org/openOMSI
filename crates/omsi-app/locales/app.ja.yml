@@ -3592,3 +3592,4 @@
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "ハンドル使用時に矢印キーで頭を動かす場合（「矢印キーでカメラ切替」オフ）: 視点は道路に戻らず、マウスと同じように矢印キーで動かした位置に留まります"
 "Adaptive thermal protection": "適応型サーマル保護"
 "Reduce frame rate and resolution when the device gets hot": "端末が熱くなるとフレームレートと解像度を下げます"
+"IBIS: line {line}, route {route}": "IBIS: 系統 {line}、ルート {route}"
