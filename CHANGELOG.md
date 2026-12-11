@@ -86,6 +86,11 @@ describe historical releases and do not apply to current builds.
   settings file from before version 6, where the launcher had written it off for everybody, is
   read as on (turn it off again to keep it off). As in OMSI 2 the riders change the bus's mass
   alone, no longer its centre of gravity or moments of inertia.
+- **An articulated bus no longer speeds up rolling through a bend**: the rear section's mass was
+  taken along the front section's length, so the pull of a bend - which runs across the bus's
+  way but not quite across its body - pushed the whole bus on: rolling free at 8 m/s through a
+  tight bend it came out at 8.5-8.8 m/s, where the front section alone slows to 6.2. The rear
+  section's mass now moves with the bus along its way, and the bend slows the bus on its tyres.
 - **An articulated bus's rear section can slide out, as in OMSI 2**: OMSI runs the rear section
   as a body on its own tyres held to the front by its joint, which hands the front the push of
   swinging it round. The rear section now turns about the joint with its own inertia, following

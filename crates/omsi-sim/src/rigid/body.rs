@@ -440,9 +440,24 @@ impl RigidBody {
             let coupled_wheels: usize = self.coupled.iter().map(|d| d.driven_wheels).sum();
             let driven =
                 (self.wheels.iter().filter(|w| w.driven).count() + coupled_wheels).max(1) as f32;
-            // the towed mass moves with the body along its length
             let body_fwd = rot.mul_vec3(Vec3::Y);
             let towed: f32 = self.coupled.iter().map(|d| d.mass).sum();
+            // The towed mass moves with the body along its way, the way the body goes: what
+            // pushes the train along that way moves all of it, what pushes the body across
+            // its way the body alone (OMSI's rear section is a body of its own that the joint
+            // drags along, 0x7e131c). Taken along the body's length instead, the pull of a bend
+            // - across the way, but not across the body, whose origin runs a little outwards
+            // of its nose in a bend - came apart into a share that moved the body alone and
+            // one along it that moved the whole train: the bend pushed the train on, and an
+            // articulated bus rolling free through a bend at 8 m/s came out at 8.8 (the front
+            // section alone slows to 6.2 on its tyres). At a standstill, along its length.
+            let train_axis = {
+                let v = self.velocity;
+                let speed = v.length();
+                let way = if v.dot(body_fwd) < 0.0 { -v } else { v } / speed.max(1e-6);
+                let k = ((speed - 0.3) / 0.4).clamp(0.0, 1.0);
+                (body_fwd * (1.0 - k) + way * k).normalize_or(body_fwd)
+            };
             let n_wheels = self.wheels.len().max(1) as f32;
             // tyre plane (forward turned by the wheel's steering angle), the hub with the
             // spring unloaded and where it is now
@@ -780,12 +795,13 @@ impl RigidBody {
                     / self.wheels.len().max(1) as f32;
                 torque.x += long_sum * r;
             }
-            (force, torque) =
-                self.hold_across(&contacts, &longs, force, torque, rot, body_fwd, towed, h);
+            (force, torque) = self.hold_across(
+                &contacts, &longs, force, torque, rot, body_fwd, train_axis, towed, h,
+            );
             // integrate
-            let along = force.dot(body_fwd);
-            let acc =
-                (force - body_fwd * along) / self.mass + body_fwd * (along / (self.mass + towed));
+            let along = force.dot(train_axis);
+            let acc = (force - train_axis * along) / self.mass
+                + train_axis * (along / (self.mass + towed));
             accel_sum += rot.inverse().mul_vec3(acc - Vec3::new(0.0, 0.0, -9.81));
             self.velocity += acc * h;
             self.position += (self.velocity * h).as_dvec3();
@@ -1018,6 +1034,7 @@ impl RigidBody {
         mut torque: Vec3,
         rot: Quat,
         body_fwd: Vec3,
+        train_axis: Vec3,
         towed: f32,
         h: f32,
     ) -> (Vec3, Vec3) {
@@ -1033,10 +1050,9 @@ impl RigidBody {
             return self.slip_across(contacts, longs, force, torque, rot, h);
         }
         let (m, mt) = (self.mass, self.mass + towed);
-        let lin =
-            |p: Vec3| (p - body_fwd * p.dot(body_fwd)) / m + body_fwd * (p.dot(body_fwd) / mt);
-        let along = force.dot(body_fwd);
-        let mut v = self.velocity + ((force - body_fwd * along) / m + body_fwd * (along / mt)) * h;
+        let ax = train_axis;
+        let lin = |p: Vec3| (p - ax * p.dot(ax)) / m + ax * (p.dot(ax) / mt);
+        let mut v = self.velocity + lin(force) * h;
         let mut w =
             self.omega + (torque - self.omega.cross(self.inertia * self.omega)) / self.inertia * h;
         let lat: Vec<usize> = (0..contacts.len())
