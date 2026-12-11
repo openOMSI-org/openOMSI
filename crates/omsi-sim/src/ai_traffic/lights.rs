@@ -3,7 +3,61 @@
 
 use super::*;
 
+/// A section of a vehicle for [`TrafficSim::tail_lights`]: its position, heading (deg)
+/// and how far its body reaches behind its position (m).
+pub type TailPart = (DVec3, f64, f32);
+
+/// The sections of `v` behind its front: its own rear, and each coupled section's middle
+/// and rear (an articulated bus's rear section, a towed trailer, a train's cars).
+pub fn tail_parts(v: &crate::VehicleInstance, rear: f32) -> Vec<TailPart> {
+    std::iter::once((v.position, v.heading, rear))
+        .chain(
+            v.trailers
+                .iter()
+                .map(|t| (t.position, t.heading, model::extents(&t.ty, 12.0).1)),
+        )
+        .collect()
+}
+
 impl TrafficSim {
+    /// The lights of the lanes a vehicle's sections still stand on (#3248): asked until its
+    /// last section has left a light's lane, not only while its front is on it - the
+    /// barrier closed on an articulated bus's rear section, a level crossing opened under a
+    /// train's last cars. The lane under each section's middle and rear, of `kind`; on the
+    /// rails either way along the track.
+    pub fn tail_lights(&self, parts: &[TailPart], kind: LaneKind) -> Vec<(usize, usize)> {
+        let mut out = Vec::new();
+        for &(pos, heading, rear) in parts {
+            let h = heading.to_radians();
+            let back = DVec3::new(h.sin(), h.cos(), 0.0) * rear.max(0.0) as f64;
+            for p in [pos, pos - back] {
+                let turns: &[f64] = if kind == LaneKind::Rail {
+                    &[0.0, 180.0]
+                } else {
+                    &[0.0]
+                };
+                let lane = turns
+                    .iter()
+                    .find_map(|t| self.net.lane_along(p, heading + t, kind, 2.5, 45.0));
+                if let Some(light) = lane.and_then(|(l, ..)| self.net.lanes[l].traffic_light) {
+                    if !out.contains(&light) {
+                        out.push(light);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Ask the lights of [`Self::tail_lights`].
+    pub(super) fn request_tail(&mut self, parts: &[TailPart], kind: LaneKind) {
+        for (ci, li) in self.tail_lights(parts, kind) {
+            if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
+                *r = true;
+            }
+        }
+    }
+
     pub fn red_ahead(&self, i: usize) -> Option<f32> {
         let st = &self.cars[i].state;
         let way = self.way_lanes(st, 200.0);

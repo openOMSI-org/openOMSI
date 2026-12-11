@@ -295,6 +295,10 @@ pub struct MaterialExtra {
     /// The film of water on a window (`[alphascale] Rain_Window_…`): drawn as drops that sit,
     /// gather and run down the glass instead of the texture sliding down as a whole.
     pub rain_film: bool,
+    /// The rain film is a roof hatch's (`[alphascale] Rain_Roofhatch_Norm_Wetness`, #3490):
+    /// no runner goes down it by its weight; the airstream alone moves its drops, from
+    /// still at a standstill to running back over it at speed. `sway.w` -1 for the shader.
+    pub roof_hatch: bool,
     /// The map's water (`texture/water.tga`): Enhanced draws it as water - a smooth surface
     /// mirroring the sky more the flatter it is seen, rippled by small waves.
     pub water: bool,
@@ -1051,7 +1055,10 @@ impl Renderer {
                     },
                 ]
             },
-            sway: extra.sway.map_or([0.0; 4], |s| [1.0, s[0], s[1], s[2]]),
+            sway: extra.sway.map_or(
+                [0.0, 0.0, 0.0, if extra.roof_hatch { -1.0 } else { 0.0 }],
+                |s| [1.0, s[0], s[1], s[2]],
+            ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)
             // (y: an LED panel's share of its glow, see `MaterialExtra::led_glow`)
             glow: [
