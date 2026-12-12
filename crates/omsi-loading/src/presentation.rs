@@ -23,6 +23,9 @@ struct Active {
 pub struct LoadingScreenController {
     active: Option<Active>,
     user_dir: Option<std::path::PathBuf>,
+    /// The cache folder chosen for this installation (#2906), when it is not
+    /// `<user_dir>/cache`.
+    cache_dir: Option<std::path::PathBuf>,
     tip_translator: Option<fn(&str) -> String>,
     surface: Option<gpu::Presenter>,
     #[cfg(any(windows, target_os = "linux"))]
@@ -35,6 +38,13 @@ impl LoadingScreenController {
             user_dir,
             ..Self::default()
         }
+    }
+
+    /// Keep the downloaded loading pictures in this cache folder rather than in
+    /// `<user_dir>/cache` (#2906).
+    pub fn with_cache_dir(mut self, cache_dir: Option<std::path::PathBuf>) -> Self {
+        self.cache_dir = cache_dir;
+        self
     }
 
     pub fn with_tip_translator(mut self, translate: fn(&str) -> String) -> Self {
@@ -147,7 +157,9 @@ impl LoadingScreenController {
     pub fn present_native(&mut self, window: &winit::window::Window) -> bool {
         #[cfg(any(windows, target_os = "linux"))]
         if let (Some(native), Some(active)) = (&mut self.native, &mut self.active) {
-            if let Some(pixels) = active.frame(window, self.user_dir.as_ref()) {
+            if let Some(pixels) =
+                active.frame(window, self.user_dir.as_ref(), self.cache_dir.as_ref())
+            {
                 match native.present(pixels, window) {
                     Ok(drawn) => return drawn,
                     Err(error) => log::debug!("loading screen: native present: {error}"),
@@ -169,7 +181,8 @@ impl LoadingScreenController {
         let Some(active) = &mut self.active else {
             return false;
         };
-        let Some(pixels) = active.frame(window, self.user_dir.as_ref()) else {
+        let Some(pixels) = active.frame(window, self.user_dir.as_ref(), self.cache_dir.as_ref())
+        else {
             return false;
         };
         self.surface
@@ -202,6 +215,7 @@ impl Active {
         &mut self,
         window: &winit::window::Window,
         user_dir: Option<&std::path::PathBuf>,
+        cache_dir: Option<&std::path::PathBuf>,
     ) -> Option<&image::RgbaImage> {
         let now = Instant::now();
         if self
@@ -228,7 +242,7 @@ impl Active {
         );
         // The first frame starts with a solid background, then decoding begins off-thread.
         if self.backgrounds.is_none() {
-            self.backgrounds = Some(Backgrounds::new(user_dir.cloned(), now));
+            self.backgrounds = Some(Backgrounds::new(user_dir.cloned(), cache_dir.cloned(), now));
         }
         Some(pixels)
     }
