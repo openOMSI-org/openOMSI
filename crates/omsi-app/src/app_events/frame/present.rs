@@ -542,6 +542,9 @@ impl App {
 
     /// The bus's mirrors redrawn, in turn, within their budget.
     fn frame_mirrors(&mut self, raw_dt: f32, lighting: &omsi_render::Lighting) {
+        // the performance line counts this frame's mirror pictures, panel draws
+        // included; every redraw path below adds to it
+        self.gfx.mirrors_drawn = 0;
         let (Some(s), Some(r), Some(scene), Some(cam)) = (
             self.gfx.surface.as_ref(),
             self.renderer.as_mut(),
@@ -634,7 +637,7 @@ impl App {
                     s.config.width as f32 / s.config.height.max(1) as f32,
                     (s.config.width, s.config.height),
                 );
-                render_mirrors(
+                let panel_redraw = render_mirrors(
                     r,
                     scene,
                     w,
@@ -644,11 +647,13 @@ impl App {
                     Some(view),
                     &panel_px,
                 );
+                self.gfx.mirrors_drawn += panel_redraw.drawn;
             }
         }
         if self.settings.mirror_size == 0 {
             self.gfx.mirror_budget = 0.0;
             self.gfx.mirrors_seen = 0;
+            self.gfx.mirrors_drawn = 0;
             self.gfx.mirror_debt = 0;
         } else if self.settings.mirror_refresh == "every" && !vr_active {
             // every mirror in the picture every frame: the street goes by in them as smoothly
@@ -682,7 +687,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
-                    self.gfx.mirrors_drawn = redraw.drawn;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                 }
             }
         } else if self.settings.mirror_refresh == "off" {
@@ -710,7 +715,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
-                    self.gfx.mirrors_drawn = redraw.drawn;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                 }
                 self.gfx.frozen_mirrors = Some(FrozenMirrors {
                     bus: p.uid,
@@ -798,7 +803,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
-                    self.gfx.mirrors_drawn = redraw.drawn;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                     self.gfx.mirror_debt = 0;
                 }
             } else {
@@ -823,7 +828,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
-                    self.gfx.mirrors_drawn = redraw.drawn;
+                    self.gfx.mirrors_drawn += redraw.drawn;
                     drawn += redraw.drawn.max(1);
                 }
                 self.gfx.mirror_debt = self

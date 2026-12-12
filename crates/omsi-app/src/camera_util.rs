@@ -255,7 +255,10 @@ fn mirror_footprint_px(points: &[DVec3], cam: &Camera, aspect: f32, px: (u32, u3
             continue;
         }
         any = true;
-        let (x, y) = ((clip.x / clip.w).clamp(-1.0, 1.0), (clip.y / clip.w).clamp(-1.0, 1.0));
+        let (x, y) = (
+            (clip.x / clip.w).clamp(-1.0, 1.0),
+            (clip.y / clip.w).clamp(-1.0, 1.0),
+        );
         x0 = x0.min(x);
         x1 = x1.max(x);
         y0 = y0.min(y);
@@ -277,7 +280,11 @@ fn mirror_glass_corners(g: &crate::scene::MirrorGlass, pos: DVec3, rot: glam::Ma
     let mut out = Vec::with_capacity(4);
     for su in [-0.5f32, 0.5] {
         for sv in [-0.5f32, 0.5] {
-            out.push(pos + rot.transform_vector3(g.centre + g.du * su + g.dv * sv).as_dvec3());
+            out.push(
+                pos + rot
+                    .transform_vector3(g.centre + g.du * su + g.dv * sv)
+                    .as_dvec3(),
+            );
         }
     }
     out
@@ -609,16 +616,20 @@ pub(crate) fn render_mirrors(
             }
         }
         drop(tier_below);
-        // the small-object threshold follows the smallest tier actually drawn
+        // The small-object threshold follows the largest tier drawn: one `Lighting`
+        // serves the whole batch, so following the smallest tier would cull objects
+        // out of a large mirror for a small one's sake. A small mirror meanwhile
+        // keeps drawing sub-pixel objects - a cost, never a wrong picture.
         if let Some(px) = draw
             .iter()
             .filter_map(|&i| textures.get(i).copied().flatten())
             .filter_map(|t| renderer.render_texture_size(scene, t))
             .map(|s| s.0.max(s.1))
-            .min()
+            .max()
         {
-            lighting.min_obj_size =
-                lighting.min_obj_size.max((12.0 / px as f32).clamp(0.03, 0.09));
+            lighting.min_obj_size = lighting
+                .min_obj_size
+                .max((12.0 / px as f32).clamp(0.03, 0.09));
         }
     }
     let mut drawn = 0;

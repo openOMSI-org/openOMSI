@@ -31,10 +31,9 @@ impl Renderer {
             )
         };
         let (shadow_commands, prepass_commands, part_commands, commands, finish_times) =
-            if let (true, Some(pool)) = (
-                big,
-                use_pool.then(|| self.encoding_pool.as_ref()).flatten(),
-            ) {
+            if let (true, Some(pool)) =
+                (big, use_pool.then(|| self.encoding_pool.as_ref()).flatten())
+            {
                 // Every encoder is finished by whoever is free, this thread too: it no longer waits
                 // for a helper the system has not run yet to finish the one it was given.
                 let caller = std::thread::current().id();

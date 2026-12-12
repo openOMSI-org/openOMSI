@@ -205,11 +205,7 @@ impl FrameCtx<'_> {
         &self,
         pool: Option<&'a rayon::ThreadPool>,
     ) -> Option<&'a rayon::ThreadPool> {
-        if self.secondary() {
-            None
-        } else {
-            pool
-        }
+        if self.secondary() { None } else { pool }
     }
 
     /// A secondary view (a mirror or another off-screen picture): drawn by this thread

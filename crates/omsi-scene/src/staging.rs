@@ -182,7 +182,11 @@ impl World {
             mesh: mesh_file.to_string(),
             slot: slot as u32,
             visible,
-            centre: if vertices > 1e-12 { centre / vertices } else { centre },
+            centre: if vertices > 1e-12 {
+                centre / vertices
+            } else {
+                centre
+            },
             // du/dv accumulated ∂pos/∂u,∂pos/∂v weighted by triangle area: divide
             // the area back out and scale by the UV range the glass uses, so du/dv
             // are the glass's full width/height vectors (the app sizes the mirror
@@ -195,10 +199,12 @@ impl World {
         if g.len() <= i {
             g.resize(i + 1, Vec::new());
         }
-        // a re-uploaded vehicle notes the same mesh again: keep one candidate per mesh+slot
+        // a re-uploaded vehicle notes the same mesh again: keep one candidate per
+        // mesh+slot+visible conditions (the same file listed under two variants
+        // keeps both, or the second listing would overwrite the first's conditions)
         if let Some(old) = g[i]
             .iter_mut()
-            .find(|o| o.mesh == cand.mesh && o.slot == cand.slot)
+            .find(|o| o.mesh == cand.mesh && o.slot == cand.slot && o.visible == cand.visible)
         {
             *old = cand;
         } else {
@@ -264,8 +270,12 @@ pub fn pick_mirror_glass(
             })
     };
     let largest = |it: &mut dyn Iterator<Item = &MirrorGlass>| {
-        it.max_by(|a, b| a.uv_area.partial_cmp(&b.uv_area).unwrap_or(std::cmp::Ordering::Equal))
-            .cloned()
+        it.max_by(|a, b| {
+            a.uv_area
+                .partial_cmp(&b.uv_area)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        })
+        .cloned()
     };
     largest(&mut cands.iter().filter(|g| shown(g)))
 }

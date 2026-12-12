@@ -279,8 +279,10 @@ impl Renderer {
             // cameras (`mirror_candidates`): only the per-view tests (fog, size, LOD)
             // remain, over the candidates alone.
             let mut sizes = Vec::new();
-            let mut visible: Vec<(usize, f32, bool)> =
-                cands.iter().filter_map(|&i| cull_one(i, &mut sizes)).collect();
+            let mut visible: Vec<(usize, f32, bool)> = cands
+                .iter()
+                .filter_map(|&i| cull_one(i, &mut sizes))
+                .collect();
             clock.stage(self, "cull", "mirror.cull");
             if f.env.only_surfaces {
                 visible.retain(|(i, _, _)| scene.instances[*i].surface);
@@ -373,7 +375,10 @@ impl Renderer {
     /// Every instance any of `cameras` could see, by bounding sphere against the union
     /// of their frustums (block-prefiltered). A conservative superset of each view's
     /// `cull_view`: near/far/frustum only - fog, size and LOD stay per view, so no
-    /// mirror loses an object the old per-mirror cull kept.
+    /// mirror loses an object the old per-mirror cull kept. The far end is each
+    /// camera's `depth_far`, not its `far`: an enhanced view's per-view cull keeps
+    /// surfaces (and large instances) past the fog far, and its projection reaches
+    /// to `depth_far`, so a plain `far` here would drop backdrop the mirror shows.
     pub(crate) fn mirror_candidates(
         &self,
         scene: &Scene,
@@ -394,20 +399,22 @@ impl Renderer {
                     1.0 / (1.0 + tan_x * tan_x).sqrt(),
                     1.0 / (1.0 + tan_y * tan_y).sqrt(),
                     cam.near,
-                    cam.far,
+                    cam.depth_far(),
                 )
             })
             .collect();
         let seen = |c: Vec3, r: f32| {
-            views.iter().any(|&(view, tan_x, tan_y, cos_x, cos_y, near, far)| {
-                let v = view.transform_point3(c);
-                let z = -v.z;
-                v.length() <= r
-                    || (z + r >= near
-                        && z - r <= far
-                        && v.x.abs() <= z * tan_x + r / cos_x
-                        && v.y.abs() <= z * tan_y + r / cos_y)
-            })
+            views
+                .iter()
+                .any(|&(view, tan_x, tan_y, cos_x, cos_y, near, far)| {
+                    let v = view.transform_point3(c);
+                    let z = -v.z;
+                    v.length() <= r
+                        || (z + r >= near
+                            && z - r <= far
+                            && v.x.abs() <= z * tan_x + r / cos_x
+                            && v.y.abs() <= z * tan_y + r / cos_y)
+                })
         };
         let blocks = Self::cull_blocks(scene);
         let block_ok: Vec<bool> = match &blocks {
