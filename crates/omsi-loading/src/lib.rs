@@ -66,12 +66,12 @@ pub enum Phase {
 impl Phase {
     fn caption(self) -> &'static str {
         match self {
-            Self::Bootstrap => "BOOTSTRAP",
-            Self::Shaders => "SHADER COMPILATION",
-            Self::Map => "MAP LOADING",
-            Self::Session => "GAME RESOURCES",
-            Self::Graphics => "GRAPHICS SETTINGS",
-            Self::Room => "MULTIPLAYER",
+            Self::Bootstrap => "Initializing engine",
+            Self::Shaders => "Compiling shaders",
+            Self::Map => "Map loading",
+            Self::Session => "Preparing the session",
+            Self::Graphics => "Graphics",
+            Self::Room => "Multiplayer",
         }
     }
 }

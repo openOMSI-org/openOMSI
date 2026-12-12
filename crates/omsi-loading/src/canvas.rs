@@ -24,6 +24,8 @@ pub struct Canvas {
     wordmark: RgbaImage,
     mark: AnimatedLogo,
     tips: crate::tips::Tips,
+    phase_labels: std::collections::HashMap<&'static str, String>,
+    backend_labels: [String; 6],
 }
 
 impl Canvas {
@@ -47,6 +49,36 @@ impl Canvas {
             wordmark,
             mark,
             tips: crate::tips::Tips::new(translate),
+            phase_labels: [
+                "Initializing engine",
+                "Compiling shaders",
+                "Map loading",
+                "Preparing the session",
+                "Graphics",
+                "Multiplayer",
+            ]
+            .into_iter()
+            .map(|key| (key, translate(key).to_uppercase()))
+            .collect(),
+            backend_labels: [
+                "Vulkan",
+                "DirectX 12",
+                "Metal",
+                "OpenGL",
+                "",
+                "Detecting graphics adapters",
+            ]
+            .map(|api| {
+                if api.is_empty() {
+                    return translate("Graphics").to_uppercase();
+                }
+                let api = if api == "Detecting graphics adapters" {
+                    translate(api)
+                } else {
+                    api.into()
+                };
+                format!("{} · {api}", translate("Graphics")).to_uppercase()
+            }),
         }
     }
 
@@ -274,14 +306,14 @@ impl Canvas {
                 ACCENT,
             );
         }
-        let backend = match visual.backend {
-            Some(GraphicsBackend::Vulkan) => "GRAPHICS · VULKAN",
-            Some(GraphicsBackend::Dx12) => "GRAPHICS · DIRECTX 12",
-            Some(GraphicsBackend::Metal) => "GRAPHICS · METAL",
-            Some(GraphicsBackend::Gl) => "GRAPHICS · OPENGL",
-            Some(_) => "GRAPHICS",
-            None => "GRAPHICS · DETECTING",
-        };
+        let backend = &self.backend_labels[match visual.backend {
+            Some(GraphicsBackend::Vulkan) => 0,
+            Some(GraphicsBackend::Dx12) => 1,
+            Some(GraphicsBackend::Metal) => 2,
+            Some(GraphicsBackend::Gl) => 3,
+            Some(_) => 4,
+            None => 5,
+        }];
         draw_text(
             &mut self.image,
             &self.font,
@@ -292,7 +324,7 @@ impl Canvas {
             footer_size,
             FOOT,
         );
-        let phase = visual.phase.caption();
+        let phase = &self.phase_labels[visual.phase.caption()];
         let phase_width = text_width(&self.font, phase, footer_size);
         draw_text(
             &mut self.image,
@@ -620,6 +652,23 @@ fn draw_text_faded(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn phase_and_backend_labels_use_the_interface_translator() {
+        let canvas = Canvas::with_tip_translator(|text| format!("localized {text}"));
+        assert!(
+            canvas
+                .phase_labels
+                .values()
+                .all(|label| label.starts_with("LOCALIZED "))
+        );
+        assert!(
+            canvas
+                .backend_labels
+                .iter()
+                .all(|label| label.starts_with("LOCALIZED "))
+        );
+    }
 
     #[test]
     fn samples_the_timeline_at_30_hz_and_keeps_unequal_frame_durations() {
