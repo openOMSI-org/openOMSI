@@ -22,28 +22,28 @@ starts and saves the draft only after the rebuild finishes.
 ## Community and local backgrounds
 
 The originals are in [openOMSI-org/GameImages](https://github.com/openOMSI-org/GameImages/tree/main/loading).
-The first seven photos from `0bdc6cf` are packaged as WebP files in
-`assets/loading/backgrounds` so the screen can show them offline. The background
-fills the window with its aspect ratio preserved and has a dark overlay. The
-screen shuffles the available photos for each load, crossfades through up to
-three different photos, and keeps the third on screen until loading finishes.
-New uploads in GameImages become available in the game when optimized WebP
-copies are added to the packaged catalog.
+Uploads on `main` regenerate the [optimized catalog](https://github.com/openOMSI-org/GameImages/tree/catalog).
+The loading worker shuffles the catalog and fetches one WebP at a time over
+HTTPS. It checks the published size and SHA-256 before decoding. A long load can
+show the full catalog without repeats. The next load starts with a fresh shuffle.
 
 The bottom of each photo shows `Foto da Comunidade by: "NICK"`. The credit is
 derived from the filename without its extension or a final `_1`. That makes
 `sarkzin9.webp` and `sarkzin9_1.webp` display the same credit.
 
-Local PNG, JPEG and WebP in `LoadingBackgrounds` under the openOMSI user directory
-take precedence. The decoder accepts up to 64 files per source, 12 MiB per input
-and 2048 pixels per side. Missing or unreadable images fall back to the other
-source and then to the solid background. The game makes no image requests over
-the network and writes no temporary copies of the photos.
+The game keeps three reserved slots for compressed community photos under
+`cache/loading-photos` in the openOMSI user directory. Once those slots are full,
+each new download replaces the oldest cached photo. Offline loads shuffle the
+usable cache slots. First launches and empty or unreadable caches can fall back
+to three bundled photos, then to the solid backdrop. Local PNG, JPEG and WebP in
+`LoadingBackgrounds` take precedence. The local decoder accepts up to 64 files,
+12 MiB per input and 2048 pixels per side. Remote WebPs also have a 1 MB download cap.
 
-Background decoding runs off-thread with a bounded queue. Closing an operation
-drops its decoded photos, canvas, textures and presentation objects. A decode
-already in progress may finish its bounded file, then discards the result.
-WGPU releases submitted resources according to its normal lifetimes.
+Background decoding and HTTP requests run off-thread with a bounded queue and
+short request timeouts. Closing an operation drops its decoded photos, canvas,
+textures and presentation objects. Work already in progress may finish, then
+discards its result. WGPU releases submitted resources according to its normal
+lifetimes.
 
 ## Runtime artwork
 

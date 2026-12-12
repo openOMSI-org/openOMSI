@@ -20,16 +20,16 @@ struct Active {
 #[derive(Default)]
 pub struct LoadingScreenController {
     active: Option<Active>,
-    background_dir: Option<std::path::PathBuf>,
+    user_dir: Option<std::path::PathBuf>,
     surface: Option<gpu::Presenter>,
     #[cfg(any(windows, target_os = "linux", target_os = "android"))]
     native: Option<native::Presenter>,
 }
 
 impl LoadingScreenController {
-    pub fn new(background_dir: Option<std::path::PathBuf>) -> Self {
+    pub fn new(user_dir: Option<std::path::PathBuf>) -> Self {
         Self {
-            background_dir,
+            user_dir,
             ..Self::default()
         }
     }
@@ -139,7 +139,7 @@ impl LoadingScreenController {
     pub fn present_native(&mut self, window: &winit::window::Window) -> bool {
         #[cfg(any(windows, target_os = "linux", target_os = "android"))]
         if let (Some(native), Some(active)) = (&mut self.native, &mut self.active) {
-            if let Some(pixels) = active.frame(window, self.background_dir.as_ref()) {
+            if let Some(pixels) = active.frame(window, self.user_dir.as_ref()) {
                 match native.present(pixels, window) {
                     Ok(drawn) => return drawn,
                     Err(error) => log::debug!("loading screen: native present: {error}"),
@@ -161,7 +161,7 @@ impl LoadingScreenController {
         let Some(active) = &mut self.active else {
             return false;
         };
-        let Some(pixels) = active.frame(window, self.background_dir.as_ref()) else {
+        let Some(pixels) = active.frame(window, self.user_dir.as_ref()) else {
             return false;
         };
         self.surface
@@ -193,7 +193,7 @@ impl Active {
     fn frame(
         &mut self,
         window: &winit::window::Window,
-        backgrounds_dir: Option<&std::path::PathBuf>,
+        user_dir: Option<&std::path::PathBuf>,
     ) -> Option<&image::RgbaImage> {
         let now = Instant::now();
         if self
@@ -220,7 +220,7 @@ impl Active {
         );
         // The first frame starts with a solid background, then decoding begins off-thread.
         if self.backgrounds.is_none() {
-            self.backgrounds = Some(Backgrounds::new(backgrounds_dir.cloned(), now));
+            self.backgrounds = Some(Backgrounds::new(user_dir.cloned(), now));
         }
         Some(pixels)
     }

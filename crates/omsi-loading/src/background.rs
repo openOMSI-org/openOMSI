@@ -1,5 +1,7 @@
 //! Loading-only backgrounds. Providers deliver validated decoded images to a bounded mailbox.
 
+mod community;
+
 use image::{ImageFormat, ImageReader, Limits, RgbaImage};
 use std::io::{Cursor, Read};
 use std::path::{Path, PathBuf};
@@ -11,7 +13,6 @@ use std::sync::{
 use std::time::{Duration, Instant};
 
 const MAX_FILES: usize = 64;
-const PHOTOS_PER_LOAD: u64 = 3;
 const MAX_SIDE: u32 = 2048;
 const MAX_BYTES: u64 = 12 * 1024 * 1024;
 const DISPLAY_TIME: Duration = Duration::from_secs(6);
@@ -147,8 +148,8 @@ struct Worker {
 }
 
 impl Worker {
-    fn start(directory: Option<PathBuf>) -> Option<Self> {
-        if directory.is_none() && BUNDLED.is_empty() {
+    fn start(root: Option<PathBuf>) -> Option<Self> {
+        if root.is_none() && BUNDLED.is_empty() {
             return None;
         }
         let (request, requests) = mpsc::sync_channel(1);
@@ -158,16 +159,33 @@ impl Worker {
         std::thread::Builder::new()
             .name("loading backgrounds".into())
             .spawn(move || {
+                let directory = root.as_ref().map(|path| path.join("LoadingBackgrounds"));
                 let mut local = LocalBackgroundProvider::new(directory.as_deref());
                 let mut embedded = EmbeddedBackgroundProvider::new();
-                let mut show_bundled = true;
+                let mut community = None;
+                let mut using_local = false;
+                let mut using_community = false;
                 while requests.recv().is_ok() && !stop.load(Ordering::Relaxed) {
                     let next = match local.next_image() {
                         Some(image) => {
-                            show_bundled = false;
+                            using_local = true;
                             Some(image)
                         }
-                        None if show_bundled => embedded.next_image(),
+                        None if !using_local => {
+                            let online_or_cached = root.as_deref().and_then(|root| {
+                                community
+                                    .get_or_insert_with(|| community::Community::new(root))
+                                    .next_image(&stop)
+                            });
+                            if online_or_cached.is_some() {
+                                using_community = true;
+                                online_or_cached
+                            } else if using_community {
+                                None
+                            } else {
+                                embedded.next_image()
+                            }
+                        }
                         None => None,
                     };
                     let exhausted = next.is_none();
@@ -222,9 +240,6 @@ impl Backgrounds {
                         self.changed = now;
                         self.revision += 1;
                         self.waiting = false;
-                        if self.revision == PHOTOS_PER_LOAD {
-                            self.worker = None;
-                        }
                     }
                     Ok(None) | Err(TryRecvError::Disconnected) => {
                         self.worker = None;
@@ -251,7 +266,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn stops_requesting_photos_after_the_third_delivery() {
+    fn continues_requesting_photos_until_the_provider_is_exhausted() {
         let (request, requests) = mpsc::sync_channel(1);
         let (results, result) = mpsc::sync_channel(1);
         let cancelled = Arc::new(AtomicBool::new(false));
@@ -267,7 +282,7 @@ mod tests {
             waiting: false,
             revision: 0,
         };
-        for number in 1..=3u8 {
+        for number in 1..=7u8 {
             now += DISPLAY_TIME;
             photos.frame(now);
             assert_eq!(requests.try_recv(), Ok(()));
@@ -281,10 +296,15 @@ mod tests {
             assert_eq!(photo.unwrap().image.get_pixel(0, 0)[0], number);
         }
 
-        let (photo, mix, revision) = photos.frame(now + DISPLAY_TIME);
-        assert_eq!(photo.unwrap().image.get_pixel(0, 0)[0], 3);
+        now += DISPLAY_TIME;
+        photos.frame(now);
+        assert_eq!(requests.try_recv(), Ok(()));
+        results.send(None).unwrap();
+
+        let (photo, mix, revision) = photos.frame(now);
+        assert_eq!(photo.unwrap().image.get_pixel(0, 0)[0], 7);
         assert_eq!(mix, 1.0);
-        assert_eq!(revision, 3);
+        assert_eq!(revision, 7);
         assert_eq!(requests.try_recv(), Err(TryRecvError::Disconnected));
         assert!(cancelled.load(Ordering::Relaxed));
     }

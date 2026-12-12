@@ -753,9 +753,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         gfx: GfxState {
             instance: None,
             bootstrap: None,
-            loading: omsi_loading::LoadingScreenController::new(
-                omsi_cfg::folders::user_dir().map(|root| root.join("LoadingBackgrounds")),
-            ),
+            loading: omsi_loading::LoadingScreenController::new(omsi_cfg::folders::user_dir()),
             map_opening: None,
             session_build: None,
             surface: None,
