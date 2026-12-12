@@ -84,6 +84,11 @@ pub fn data_dir() -> PathBuf {
     d
 }
 
+/// The cache folder (`cache` in the settings folder, or the one chosen for it, #2906).
+pub fn cache_dir() -> PathBuf {
+    omsi_cfg::folders::cache_of(&data_dir())
+}
+
 fn config_path() -> PathBuf {
     data_dir().join("launcher.json")
 }
@@ -5610,7 +5615,7 @@ pub fn bus_preview(bus: &str, paint: &str) -> Result<String> {
         .chars()
         .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '_' })
         .collect();
-    let out = data_dir().join("cache").join(format!("{key}.glb"));
+    let out = cache_dir().join(format!("{key}.glb"));
     let bus_path = resolve_content(bus)?;
     // a bus inside an archive used in place changes with the archive
     let bus_path = omsi_cfg::vfs::archive_of(&bus_path).unwrap_or(bus_path);

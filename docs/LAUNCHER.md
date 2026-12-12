@@ -244,7 +244,11 @@ settings = settings
 content = D:\openOMSI-test\content
 ```
 
-`OMSI_USER_DIR` and `OMSI_CONTENT` win over the file. A game the launcher starts is given the
+`cache = <folder>` moves only the caches (textures, map pictures, the shader cache: the many
+files that may take gigabytes) out of the settings folder, e.g. off the system drive (the
+**Cache folder** of the Setup page).
+
+`OMSI_USER_DIR`, `OMSI_CONTENT` and `OMSI_CACHE_DIR` win over the file. A game the launcher starts is given the
 launcher's folders, also when the **Game program** is somewhere else.
 
 On a phone: copy the whole OMSI 2 folder into `openOMSI/OMSI 2` in the internal storage (see
