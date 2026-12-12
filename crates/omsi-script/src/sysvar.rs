@@ -25,10 +25,13 @@ pub enum SysVar {
     WearLifespan,
     AutoClutch,
     SunAlt,
+    WindSpd,
+    WindDir,
+    DirectionalLight,
 }
 
 impl SysVar {
-    pub const ALL: [SysVar; 22] = [
+    pub const ALL: [SysVar; 25] = [
         SysVar::Timegap,
         SysVar::GetTime,
         SysVar::NoSound,
@@ -51,6 +54,9 @@ impl SysVar {
         SysVar::WearLifespan,
         SysVar::AutoClutch,
         SysVar::SunAlt,
+        SysVar::WindSpd,
+        SysVar::WindDir,
+        SysVar::DirectionalLight,
     ];
 
     pub fn name(self) -> &'static str {
@@ -77,6 +83,9 @@ impl SysVar {
             SysVar::WearLifespan => "wearlifespan",
             SysVar::AutoClutch => "AutoClutch",
             SysVar::SunAlt => "SunAlt",
+            SysVar::WindSpd => "wind_spd",
+            SysVar::WindDir => "wind_dir",
+            SysVar::DirectionalLight => "directional_light",
         }
     }
 

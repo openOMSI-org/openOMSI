@@ -764,7 +764,7 @@ fn clients_receive_ai_script_context_only_from_the_host() {
             .collect(),
         index: 5,
         delay: -12.5,
-        system: [42.0; 22],
+        system: [42.0; 25],
     };
     let mut receiver = ai_context::Receiver::default();
     let mut received = None;
@@ -784,6 +784,16 @@ fn clients_receive_ai_script_context_only_from_the_host() {
         }
     }
     assert_eq!(received, Some(context.clone()));
+    // The 124-byte generation and short datagrams are dropped at the session's gate, not
+    // handed to the decoder (the same gate a dedicated server's host loop uses).
+    let mut legacy = context.packet(PROTOCOL as u8, 8, 2, 0).unwrap();
+    legacy[0] = ai_context::LEGACY_MAGIC;
+    host.send_ai_context(a.my_id, &legacy);
+    let mut truncated = context.packet(PROTOCOL as u8, 8, 3, 0).unwrap();
+    truncated.truncate(ai_context::HEADER - 1);
+    host.send_ai_context(a.my_id, &truncated);
+    a.tick(0.1, &poses[1]);
+    assert!(a.take_ai_contexts().is_empty());
     let packet = context.packet(PROTOCOL as u8, 8, 1, 0).unwrap();
     // A peer cannot publish shared AI state to another peer, or to the host.
     b.send(&packet, to_client(&a));
@@ -1339,10 +1349,18 @@ fn old_protocol_is_turned_away() {
     let mut buf = [0u8; 512];
     // a protocol 2 game: its hello, and its poses sent blindly
     let told = format!("protocol {PROTOCOL}, your game protocol 2");
+    // protocol 18, the last with the 22-value AI script context: a mixed session would drop
+    // the whole context without a word, so the hello is refused with a message (#4352)
+    assert!(PROTOCOL > 18);
+    let told_18 = format!("protocol {PROTOCOL}, your game protocol 18");
     for (msg, want) in [
         (
             "HELLO|2|-|someone|Vehicles/x.bus|m|1989-05-30|32400||0|0|0|0|12|2.5",
             told.as_str(),
+        ),
+        (
+            "HELLO|18|-|someone|Vehicles/x.bus|m|1989-05-30|32400||0|0|0|0|12|2.5",
+            told_18.as_str(),
         ),
         (
             "POSE|2|someone|Vehicles/x.bus||1|2|3|0|0|0|0|0000|0|0|||12|2.5|-|0",
