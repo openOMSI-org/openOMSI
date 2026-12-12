@@ -407,7 +407,10 @@ impl Reader<'_> {
 
 /// Where the layers of a map are kept: `~/.openomsi/cache/mapgen/<name>.bin`.
 pub fn cache_path(map_name: &str) -> Option<std::path::PathBuf> {
-    let base = if cfg!(target_os = "ios") {
+    // (a chosen cache folder first, #2906; else iOS keeps caches in its own place)
+    let base = if let Some(d) = omsi_cfg::folders::cache_chosen() {
+        d
+    } else if cfg!(target_os = "ios") {
         std::path::PathBuf::from(std::env::var_os("OPENOMSI_CONTAINER")?)
             .join("Library")
             .join("Caches")
