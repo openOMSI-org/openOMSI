@@ -14,7 +14,7 @@ use rustls::pki_types::{CertificateDer, pem::PemObject};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
-use super::{Background, MAX_FILES, decode, photo_credit};
+use super::{Background, MAX_FILES, decode, photo_author};
 
 const CATALOG: &str = "https://raw.githubusercontent.com/openOMSI-org/GameImages/catalog";
 const MAX_MANIFEST_BYTES: u64 = 128 * 1024;
@@ -55,7 +55,7 @@ impl Entry {
         }
         Some(Background {
             image: decode(data, ImageFormat::WebP)?,
-            credit: photo_credit(Path::new(&self.name)),
+            author: photo_author(Path::new(&self.name)),
         })
     }
 }
@@ -329,8 +329,7 @@ mod tests {
             3
         );
         assert!(cached.iter().any(|(_, photo)| {
-            photo.image.get_pixel(0, 0)[0] == 5
-                && photo.credit.as_deref() == Some("Foto da Comunidade by: \"author5\"")
+            photo.image.get_pixel(0, 0)[0] == 5 && photo.author.as_deref() == Some("author5")
         }));
         assert!(!cache.join(".incoming").exists());
     }

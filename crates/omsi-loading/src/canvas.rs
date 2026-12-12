@@ -13,12 +13,14 @@ const MUTED: [u8; 3] = [167, 169, 174];
 const ACCENT: [u8; 3] = [255, 139, 39];
 const FOOT: [u8; 3] = [132, 139, 149];
 const VEIL: [u8; 3] = [5, 7, 9];
+const PHOTO_CREDIT: &str = "Community photo by: \"{author}\"";
 
 pub struct Canvas {
     image: RgbaImage,
     backdrop: RgbaImage,
     backdrop_key: Option<(u64, bool)>,
     backdrop_credit: Option<String>,
+    photo_credit_template: String,
     previous_backdrop: Option<(RgbaImage, Option<String>)>,
     font: FontRef<'static>,
     wordmark: RgbaImage,
@@ -44,6 +46,7 @@ impl Canvas {
             backdrop: RgbaImage::new(1, 1),
             backdrop_key: None,
             backdrop_credit: None,
+            photo_credit_template: translate(PHOTO_CREDIT),
             previous_backdrop: None,
             font: FontRef::try_from_slice(INTER).expect("embedded openOMSI font"),
             wordmark,
@@ -121,7 +124,12 @@ impl Canvas {
             } else {
                 None
             };
-            self.backdrop_credit = current.and_then(|photo| photo.credit.clone());
+            self.backdrop_credit = current.and_then(|photo| {
+                photo
+                    .author
+                    .as_deref()
+                    .map(|author| self.photo_credit_template.replace("{author}", author))
+            });
             // Fill and darken in one pass, with no intermediate full-sized images.
             for (x, y, pixel) in self.backdrop.enumerate_pixels_mut() {
                 let (xf, yf) = (x as f32 / w, y as f32 / h);
@@ -652,6 +660,56 @@ fn draw_text_faded(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn photo_credit_uses_the_interface_language_and_preserves_the_author() {
+        let root = tempfile::tempdir().unwrap();
+        let folder = root.path().join("LoadingBackgrounds");
+        std::fs::create_dir(&folder).unwrap();
+        RgbaImage::new(1, 1)
+            .save(folder.join("Nïck_{author}_do_Bus_1.png"))
+            .unwrap();
+        let now = std::time::Instant::now();
+        let mut backgrounds = Backgrounds::new(Some(root.path().to_owned()), now);
+        while backgrounds.frame(now).0.is_none() && now.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert!(backgrounds.frame(now).0.is_some());
+        let visual = LoadingVisualState {
+            phase: crate::Phase::Session,
+            status: String::new(),
+            detail: String::new(),
+            progress: crate::Progress::Indeterminate,
+            backend: None,
+        };
+        for (mut canvas, expected) in [
+            (
+                Canvas::new(),
+                "Community photo by: \"Nïck_{author}_do_Bus\"",
+            ),
+            (
+                Canvas::with_tip_translator(|text| {
+                    if text == PHOTO_CREDIT {
+                        "Photo de la communauté par : \"{author}\"".into()
+                    } else {
+                        text.to_owned()
+                    }
+                }),
+                "Photo de la communauté par : \"Nïck_{author}_do_Bus\"",
+            ),
+        ] {
+            canvas.draw(
+                640,
+                360,
+                false,
+                &visual,
+                Duration::ZERO,
+                now,
+                Some(&mut backgrounds),
+            );
+            assert_eq!(canvas.backdrop_credit.as_deref(), Some(expected));
+        }
+    }
 
     #[test]
     fn phase_and_backend_labels_use_the_interface_translator() {

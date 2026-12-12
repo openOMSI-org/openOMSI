@@ -9587,3 +9587,5 @@ _version: 2
   en: "Rescan installed fonts"
 "Font replacement applied. Reload this vehicle if its display stays blank.":
   en: "Font replacement applied. Reload this vehicle if its display stays blank."
+"Community photo by: \"{author}\"":
+  en: "Community photo by: \"{author}\""

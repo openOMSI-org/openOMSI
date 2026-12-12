@@ -20,17 +20,17 @@ const FADE_TIME: Duration = Duration::from_millis(750);
 
 pub(super) struct Background {
     pub(super) image: RgbaImage,
-    pub(super) credit: Option<String>,
+    pub(super) author: Option<String>,
 }
 
 trait BackgroundProvider {
     fn next_image(&mut self) -> Option<Background>;
 }
 
-fn photo_credit(path: &Path) -> Option<String> {
+fn photo_author(path: &Path) -> Option<String> {
     let stem = path.file_stem()?.to_str()?.trim();
     let author = stem.strip_suffix("_1").unwrap_or(stem).trim_end();
-    (!author.is_empty()).then(|| format!("Foto da Comunidade by: \"{author}\""))
+    (!author.is_empty()).then(|| author.to_owned())
 }
 
 struct LocalBackgroundProvider {
@@ -65,7 +65,7 @@ impl BackgroundProvider for LocalBackgroundProvider {
             if let Some(image) = read_image(&path) {
                 return Some(Background {
                     image,
-                    credit: photo_credit(&path),
+                    author: photo_author(&path),
                 });
             }
             log::debug!("loading screen: skipping background {}", path.display());
@@ -99,7 +99,7 @@ impl BackgroundProvider for EmbeddedBackgroundProvider {
             if let Some(image) = format_of(path).and_then(|format| decode(data, format)) {
                 return Some(Background {
                     image,
-                    credit: photo_credit(path),
+                    author: photo_author(path),
                 });
             }
             log::debug!("loading screen: skipping bundled background {name}");
@@ -289,7 +289,7 @@ mod tests {
             results
                 .send(Some(Background {
                     image: RgbaImage::from_pixel(1, 1, image::Rgba([number, 0, 0, 255])),
-                    credit: None,
+                    author: None,
                 }))
                 .unwrap();
             let (photo, _, _) = photos.frame(now);
@@ -313,7 +313,7 @@ mod tests {
     fn bundled_photos_decode_and_have_display_names() {
         for &(name, data) in BUNDLED {
             let path = Path::new(name);
-            assert!(photo_credit(path).is_some(), "{name}");
+            assert!(photo_author(path).is_some(), "{name}");
             assert!(
                 format_of(path)
                     .and_then(|format| decode(data, format))
@@ -333,10 +333,7 @@ mod tests {
             ("mikedyson__1.webp", "mikedyson_"),
             ("nick_azul.jpeg", "nick_azul"),
         ] {
-            assert_eq!(
-                photo_credit(Path::new(name)),
-                Some(format!("Foto da Comunidade by: \"{nick}\"")),
-            );
+            assert_eq!(photo_author(Path::new(name)), Some(nick.to_owned()),);
         }
     }
 
