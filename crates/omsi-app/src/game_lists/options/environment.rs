@@ -143,6 +143,10 @@ pub(super) fn toggle_set_more(
             app.settings.metar_sun_sync = on;
             Some(("metar_sun_sync", bit))
         }
+        "mirror_hud_blinkers" => {
+            app.settings.mirror_hud_blinkers = on;
+            Some(("mirror_hud_blinkers", bit))
+        }
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
             Some(("notes_tickets_right", bit))

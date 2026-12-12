@@ -204,6 +204,7 @@ fn restore_runtime_graphics(
     target.mirror_refresh = source.mirror_refresh.clone();
     target.mirror_quality = source.mirror_quality.clone();
     target.mirror_hud_every_frame = source.mirror_hud_every_frame.clone();
+    target.mirror_hud_blinkers = source.mirror_hud_blinkers.clone();
     target.video_memory = source.video_memory.clone();
     target.texture_compression = source.texture_compression.clone();
     target.gpu_texture_compression = source.gpu_texture_compression.clone();

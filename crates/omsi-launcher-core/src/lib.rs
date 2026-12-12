@@ -3652,6 +3652,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
+    v["mirror_hud_blinkers"] = json!(false);
     v["mirror_hud_every_frame"] = json!(false);
     v["mirror_shadows"] = json!(false);
     v["mirror_particles"] = json!(false);
@@ -4577,6 +4578,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "road_snow"
             | "procedural_dirt"
             | "mirror_hud_every_frame"
+            | "mirror_hud_blinkers"
             | "mirror_shadows"
             | "mirror_particles"
             | "ai_wait_timed_stops_only"
@@ -5359,7 +5361,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("pax_stop_numbers_exact", false)
     ));
     text.push_str(&format!("others_detail={}\n", b("others_detail", false)));
-    text.push_str(&format!("look_sens={}\nlook_smoothing_ms={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ntime_sync={}\nmetar_sync={}\nmetar_station={}\n", f("look_sens", 1.0).clamp(0.1, 2.0), f("look_smoothing_ms", 0.0).clamp(0.0, 200.0), f("steer_look_angle", 30.0).clamp(0.0, 60.0), f("steer_look_response", 0.25).clamp(0.05, 1.0), f("head_idle", 0.0).clamp(0.0, 1.0), f("head_idle_pace", 1.0).clamp(0.5, 2.0), b("time_sync", false), b("metar_sync", false), v.get("metar_station").and_then(|x| x.as_str()).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()));
+    text.push_str(&format!("look_sens={}\nlook_smoothing_ms={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ntime_sync={}\nmetar_sync={}\nmetar_sun_sync={}\nmetar_station={}\n", f("look_sens", 1.0).clamp(0.1, 2.0), f("look_smoothing_ms", 0.0).clamp(0.0, 200.0), f("steer_look_angle", 30.0).clamp(0.0, 60.0), f("steer_look_response", 0.25).clamp(0.05, 1.0), f("head_idle", 0.0).clamp(0.0, 1.0), f("head_idle_pace", 1.0).clamp(0.5, 2.0), b("time_sync", false), b("metar_sync", false), b("metar_sun_sync", false), v.get("metar_station").and_then(|x| x.as_str()).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()));
     text.push_str(&format!(
         "pad_steer_smooth={}\n",
         f("pad_steer_smooth", 120.0).clamp(0.0, 300.0)
@@ -5409,17 +5411,15 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(
-        "realistic_damage={}\n",
-        b("realistic_damage", true)
-    ));
-    text.push_str(&format!("sim_thread={}\n", b("sim_thread", false)));
-    text.push_str(&format!(
-        "rear_door_boarding={}\nmirror_hud_every_frame={}\n",
-        b("rear_door_boarding", false),
-        b("mirror_hud_every_frame", false)
+        "realistic_damage={}\nsim_thread={}\nrear_door_boarding={}\n",
+        b("realistic_damage", true),
+        b("sim_thread", false),
+        b("rear_door_boarding", false)
     ));
     text.push_str(&format!(
-        "mirror_shadows={}\nmirror_particles={}\n",
+        "mirror_hud_every_frame={}\nmirror_hud_blinkers={}\nmirror_shadows={}\nmirror_particles={}\n",
+        b("mirror_hud_every_frame", false),
+        b("mirror_hud_blinkers", false),
         b("mirror_shadows", false),
         b("mirror_particles", false)
     ));

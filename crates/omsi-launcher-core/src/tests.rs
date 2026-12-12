@@ -1361,3 +1361,21 @@ fn the_maps_own_passenger_numbers_reach_the_world_through_the_settings_file() {
         );
     }
 }
+
+#[test]
+fn metar_sun_sync_survives_saving_settings() {
+    let mut values = settings_from_text(None);
+    assert_eq!(values["metar_sun_sync"], json!(false));
+    values["metar_sun_sync"] = json!(true);
+    let enabled = settings_to_text(&values, None);
+    let mut values = settings_from_text(Some(&enabled));
+    assert_eq!(values["metar_sun_sync"], json!(true));
+
+    values["metar_sun_sync"] = json!(false);
+    let disabled = settings_to_text(&values, Some(&enabled));
+    assert!(disabled.lines().any(|line| line == "metar_sun_sync=0"));
+    assert_eq!(
+        settings_from_text(Some(&disabled))["metar_sun_sync"],
+        json!(false)
+    );
+}

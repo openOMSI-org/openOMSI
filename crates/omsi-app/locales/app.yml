@@ -889,6 +889,10 @@ _version: 2
   en: "No quicksave yet (Ctrl+S saves one)"
 "This bus has no ticket desk camera":
   en: "This bus has no ticket desk camera"
+"Timetable camera":
+  en: "Timetable camera"
+"This bus has no timetable camera":
+  en: "This bus has no timetable camera"
 "Odometer":
   en: "Odometer"
 "Passenger":
@@ -9458,3 +9462,7 @@ _version: 2
   en: "Sync sunrise and sunset with METAR"
 "IBIS: line {line}, route {route}":
   en: "IBIS: line {line}, route {route}"
+"Mirror panels with the indicators":
+  en: "Mirror panels with the indicators"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them":
+  en: "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"
