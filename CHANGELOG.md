@@ -91,6 +91,15 @@ describe historical releases and do not apply to current builds.
   level and settles as it does with the brakes off and as in Omsi.exe, whose standing state keeps
   the body's roll and pitch. A braked bus is now held by its tyres alone, so it no longer keeps
   swaying faintly at a stop, and with its wheels straight it does not creep.
+- **A standing bus with its brakes on no longer creeps with its wheels turned, on ice or on a
+  crossfall**: with its front wheels at full lock it crept a few millimetres a minute down a
+  grade and turned as it went, and on ice (Realistic road physics) up to a metre an hour with its
+  wheels straight. With Realistic road physics off, a braked bus that stands is now held as a
+  whole, as in Omsi.exe; with it on, each braked tyre holds on to its point of the road on the
+  spring of its tread. A bus whose brakes or tyres cannot hold it still slides, and one still
+  sliding sideways is not held until it has stopped. With Realistic road physics off, the roll
+  after kneeling settles about a second and a half later than before, as no tyre holds the
+  standing bus sideways (6.7 s against 5.0 s for the NL202's values).
 - **An audio device that drops out for a moment no longer floods the log, and the sound
   comes back**: an error the device repeats is written once with a count every few seconds
   instead of thousands of times a second, a burst of them opens the output again, and while
