@@ -191,16 +191,6 @@ impl World {
             dv: dv * ((vmax - vmin) / area as f32),
             uv_area,
         };
-        // (temporary debug: every glass candidate per mirror, to see which mesh wins)
-        if omsi_cfg::flags::OMSI_DEBUG_MIRRORS.is_set() {
-            log::info!(
-                "glass cand mirror {i}: mesh {mesh_file} slot {slot} centre ({:.3},{:.3},{:.3}) du ({:.3},{:.3},{:.3}) dv ({:.3},{:.3},{:.3}) uv_area {:.4} uv u {:.3}..{:.3} v {:.3}..{:.3}",
-                cand.centre.x, cand.centre.y, cand.centre.z,
-                cand.du.x, cand.du.y, cand.du.z,
-                cand.dv.x, cand.dv.y, cand.dv.z,
-                uv_area, umin, umax, vmin, vmax
-            );
-        }
         let mut g = self.mirror_glass.lock();
         if g.len() <= i {
             g.resize(i + 1, Vec::new());
@@ -257,8 +247,10 @@ pub struct MirrorGlass {
 
 /// The glass of a mirror that the vehicle's current state draws: among the candidates whose
 /// mesh `[visible]` conditions hold (a missing variable's condition is ignored, a mesh with
-/// no condition always qualifies), the one using most of the picture; if none qualifies,
-/// the largest overall (the housing sharing the material stays handled by uv_area).
+/// no condition always qualifies), the one using most of the picture. If none qualifies,
+/// every candidate sits on a mesh variant this bus does not draw (its picture belongs to
+/// another variant): the mirror has no glass here, and `None` says so - picking the hidden
+/// candidate anyway would test and redraw a surface that is not on the vehicle.
 pub fn pick_mirror_glass(
     cands: &[MirrorGlass],
     var: impl Fn(&str) -> Option<f32>,
@@ -275,7 +267,7 @@ pub fn pick_mirror_glass(
         it.max_by(|a, b| a.uv_area.partial_cmp(&b.uv_area).unwrap_or(std::cmp::Ordering::Equal))
             .cloned()
     };
-    largest(&mut cands.iter().filter(|g| shown(g))).or_else(|| largest(&mut cands.iter()))
+    largest(&mut cands.iter().filter(|g| shown(g)))
 }
 
 #[cfg(test)]

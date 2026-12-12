@@ -446,7 +446,17 @@ pub(crate) fn render_mirrors(
                 .map(|g| mirror_glass_corners(&g, v_pos, v_rot))
         })
         .collect();
+    // a mirror whose every glass candidate sits on a mesh variant this bus does not draw
+    // (see `pick_mirror_glass`): its picture belongs to another variant, so it is never
+    // in view - not by its (absent) quad, and not by the sphere fallback either
+    let variant_hidden: Vec<bool> = (0..cams.len())
+        .map(|i| {
+            glass.get(i).cloned().flatten().is_none()
+                && glass_cands.get(i).is_some_and(|c| !c.is_empty())
+        })
+        .collect();
     let in_view = |i: usize, view: &(Camera, f32)| match &quads[i] {
+        _ if variant_hidden[i] => false,
         // the real surface: some part of the glass in the picture
         Some(q) => mirror_quad_in_view(q, &view.0, view.1),
         // no glass geometry noted (a rear section's mirror): the mirror's camera sits
@@ -608,45 +618,9 @@ pub(crate) fn render_mirrors(
     }
     let mut drawn = 0;
     for &i in &draw {
-        let (c, at) = &cams[i];
         let Some(Some(tex)) = textures.get(i) else {
             continue;
         };
-        if omsi_cfg::flags::OMSI_DEBUG_MIRRORS.is_set() {
-            let (eye, yaw, pitch, roll) = *at;
-            // (temporary debug: why this mirror is in the plan at all)
-            let why = if !seen.contains(&i) {
-                "nested(shown-by-seen)"
-            } else if c.fixed {
-                "fixed"
-            } else if on_screen.iter().any(|&(k, _)| k == i) {
-                "panel"
-            } else if main_view
-                .as_ref()
-                .is_some_and(|v| quads[i].as_ref().is_some_and(|q| mirror_quad_in_view(q, &v.0, v.1)))
-            {
-                "quad"
-            } else if quads[i].is_none()
-                && main_view
-                    .as_ref()
-                    .is_some_and(|v| mirror_in_view(views[i].position, MIRROR_MIN_RADIUS, v))
-            {
-                "no-glass sphere"
-            } else {
-                "no-view"
-            };
-            log::info!(
-                "mirror {i}: eye {:.2},{:.2},{:.2} yaw {yaw:.1} pitch {:.1} roll {roll:.2} fov {:.0} why={why} ({} of {} drawn of {} in view)",
-                eye.x,
-                eye.y,
-                eye.z,
-                pitch.clamp(-89.0, 89.0),
-                c.fov,
-                draw.len(),
-                seen.len(),
-                cams.len()
-            );
-        }
         renderer.render_to_texture(scene, *tex, &views[i], &lighting, MIRROR_ASPECT);
         drawn += 1;
     }

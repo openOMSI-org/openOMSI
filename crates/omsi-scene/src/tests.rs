@@ -154,8 +154,10 @@ fn a_mirror_takes_the_glass_its_bus_variant_shows() {
     // the variant the bus has, though it uses less of the picture
     assert_eq!(at(2.0).unwrap().centre.x, 2.0);
     assert_eq!(at(1.0).unwrap().centre.x, 1.0);
-    // a third variant neither mesh has: the larger picture (the old choice)
-    assert_eq!(at(3.0).unwrap().centre.x, 1.0);
+    // a third variant neither mesh has: no glass on this bus at all - the mirror's
+    // picture belongs to a variant it does not draw (the Solaris lower-left mirror
+    // under `vis_mirror_type` 0, whose only candidate sits on the type-1 mesh)
+    assert!(at(3.0).is_none());
     // among shown meshes the larger picture still wins (a bit of housing shares the material)
     let mut small = glass(0.1, 3.0, 2.0);
     small.mesh = "small.o3d".to_string();
