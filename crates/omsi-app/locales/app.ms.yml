@@ -1114,6 +1114,7 @@
 "never within a year": "tiada dalam setahun"
 "ended": "tamat"
 "{n} trips": "{n} perjalanan"
+"Your duty: line {line}, tour {tour}": "Tugas anda: laluan {line}, giliran {tour}"
 "via {stop}": "melalui {stop}"
 "openOMSI {version} is available": "openOMSI {version} tersedia"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "Sesi dan pelayan dikendalikan oleh pemain, bukan oleh openOMSI. Hos menerima nama pemandu, alamat rangkaian, sembang dan suara anda, dan mungkin menyimpan log."

@@ -1407,6 +1407,7 @@
 "never within a year": "egy éven belül soha"
 "ended": "befejeződött"
 "{n} trips": "{n} menet"
+"Your duty: line {line}, tour {tour}": "Szolgálatod: {line} vonal, {tour} forduló"
 "via {stop}": "{stop} érintésével"
 "openOMSI {version} is available": "Elérhető az openOMSI {version}"
 "Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.": "A munkameneteket és a szervereket játékosok üzemeltetik, nem az openOMSI. A gazda megkapja a sofőrnevedet, a hálózati címedet, a csevegésedet és a hangodat, és naplókat is őrizhet."
