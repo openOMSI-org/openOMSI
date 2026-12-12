@@ -2784,6 +2784,8 @@
 "Add vehicle": "차량 추가"
 "No groups": "그룹 없음"
 "Its own paint": "기본 도색"
+"The depot's file": "차고지 파일"
+"The depot file (.hof) the buses of this type show their destinations from": "이 형식의 버스가 행선지를 표시할 때 쓰는 차고지 파일 (.hof)"
 "Replace type": "유형 교체"
 "Add bus": "버스 추가"
 "Number": "번호"

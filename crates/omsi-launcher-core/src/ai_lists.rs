@@ -45,6 +45,10 @@ pub struct EntryJson {
 pub struct TypGroupJson {
     pub file: String,
     pub entries: Vec<EntryJson>,
+    /// The depot file of this type instead of the group's (#3650), by its name without
+    /// `.hof`; none: the group's.
+    #[serde(default)]
+    pub hof: Option<String>,
 }
 
 /// One AI group as the page edits it: a car group (a weighted list of vehicle files) or a
@@ -81,6 +85,7 @@ impl From<&AiGroup> for GroupJson {
                 .iter()
                 .map(|t| TypGroupJson {
                     file: t.file.clone(),
+                    hof: t.hof.clone(),
                     entries: t
                         .entries
                         .iter()
@@ -119,6 +124,7 @@ impl GroupJson {
                 .iter()
                 .map(|t| AiTypGroup {
                     file: t.file.clone(),
+                    hof: t.hof.clone().filter(|h| !h.trim().is_empty()),
                     entries: t
                         .entries
                         .iter()
@@ -382,6 +388,17 @@ pub fn paints(file: &str) -> Result<Vec<String>> {
     Ok(paint_schemes(&v).names)
 }
 
+/// The depot files one vehicle of the library can use (#3650): the `.hof` files of its
+/// folder and the shared `HOFs` folder, by name without `.hof`, as a depot type names them.
+pub fn hofs(file: &str) -> Result<Vec<String>> {
+    let path = resolve_content(&file.replace('\\', "/"))?;
+    let dir = path.parent().context("folder")?;
+    Ok(omsi_vehicle::hof::depot_files(dir)
+        .iter()
+        .filter_map(|f| Some(f.file_stem()?.to_string_lossy().into_owned()))
+        .collect())
+}
+
 fn rule_of(c: &CarUse) -> Option<RuleJson> {
     let (mode, factor, types) = if !c.only_types.is_empty() {
         ("only", 1.0, c.only_types.clone())
@@ -621,6 +638,7 @@ mod tests {
             is_depot: true,
             typgroups: vec![AiTypGroup {
                 file: "Vehicles\\a\\b.bus".into(),
+                hof: Some("Spandau 86".into()),
                 entries: vec![DepotEntry {
                     number: "1".into(),
                     registration: "X".into(),

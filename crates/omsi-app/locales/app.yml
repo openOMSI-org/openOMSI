@@ -8381,6 +8381,10 @@ _version: 2
   en: "No groups"
 "Its own paint":
   en: "Its own paint"
+"The depot's file":
+  en: "The depot's file"
+"The depot file (.hof) the buses of this type show their destinations from":
+  en: "The depot file (.hof) the buses of this type show their destinations from"
 "Replace type":
   en: "Replace type"
 "Add bus":

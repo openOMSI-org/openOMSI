@@ -232,6 +232,23 @@ const reshape = (g, fn) => {
   setGroup(g, fn);
 };
 
+/** The depot file of one type (#3650): the group's, or one of the files next to the bus. */
+function HofSelect({ file, value, onChange }) {
+  const s = useStore();
+  const k = norm(file);
+  const known = s.ai.hofs?.[k];
+  useEffect(() => {
+    if (known || s.ai.hofsAsked?.has(k)) return;
+    (s.ai.hofsAsked ||= new Set()).add(k);
+    call('ai_vehicle_hofs', { file })
+      .then((h) => up({ hofs: { ...ai().hofs, [k]: h } }))
+      .catch(() => up({ hofs: { ...ai().hofs, [k]: [] } }));
+  }, [k]);
+  const options = [['', "The depot's file"], ...(known || []).map((h) => [h, h])];
+  if (value && !options.some((o) => o[0] === value)) options.push([value, value]);
+  return html`<span title=${t('The depot file (.hof) the buses of this type show their destinations from')} onClick=${(ev) => ev.stopPropagation()}><${Select} value=${value || ''} options=${options} onChange=${onChange} raw=${false} /></span>`;
+}
+
 function TypGroup({ g, ti }) {
   const tg = g.typgroups[ti];
   const ticks = ticksOf(g, ti);
@@ -243,6 +260,7 @@ function TypGroup({ g, ti }) {
         <span onClick=${(ev) => ev.stopPropagation()}><${PaintSelect} bulk file=${tg.file} onChange=${(p) => setGroup(g, (x) => paintRows(x.typgroups[ti].entries, ticks, p))} /></span>
         <${Button} small label="Clear" onClick=${stop(() => up({ ticked: null }))} />`}
       ${tg.entries.length > 0 && html`<${Button} small label="Select all" onClick=${stop(() => up({ ticked: tickAll(ai().ticked, key(g), ti, tg.entries.length) }))} />`}
+      <${HofSelect} file=${tg.file} value=${tg.hof} onChange=${(h) => setGroup(g, (x) => (x.typgroups[ti].hof = h || null))} />
       <${Button} small label="Replace type" onClick=${() => up({ pick: { kind: 'type', group: g, index: ti } })} />
       <${Button} small icon="plus" label="Add bus" onClick=${() => reshape(g, (x) => x.typgroups[ti].entries.push(...newEntries(x, 1)))} />
       <${Button} kind="ghost" small icon="trash" title="Remove" onClick=${() => reshape(g, (x) => x.typgroups.splice(ti, 1))} />

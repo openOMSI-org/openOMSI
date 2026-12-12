@@ -3077,6 +3077,8 @@
 "Add vehicle": "車両を追加"
 "No groups": "グループなし"
 "Its own paint": "標準の塗装"
+"The depot's file": "営業所のファイル"
+"The depot file (.hof) the buses of this type show their destinations from": "この形式のバスが行先表示に使う営業所ファイル (.hof)"
 "Replace type": "タイプを置き換え"
 "Add bus": "バスを追加"
 "Number": "番号"
