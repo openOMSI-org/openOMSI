@@ -258,7 +258,8 @@ impl Accidents {
     }
 
     pub(super) fn for_host(&mut self, hits: &[DynamicImpact]) {
-        for hit in hits {
+        // (the crashes: a push with no energy is the bus leaning on a car, every frame)
+        for hit in hits.iter().filter(|h| h.energy > 0.0) {
             self.host.next += 1;
             let seq = self.host.next;
             self.host.hits.push(Outgoing::new((seq, *hit)));

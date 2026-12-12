@@ -39,6 +39,23 @@ pub(crate) use omsi_sim::ai_traffic::model::{
 pub(crate) use omsi_sim::ai_traffic::viewer::Viewer;
 pub(crate) use setup::warm_up;
 
+struct ScriptEnvironment {
+    values: [f32; 22],
+    wind: glam::Vec3,
+    street_cond: f32,
+    snow_on_road: bool,
+    standing_water: f32,
+}
+
+impl ScriptEnvironment {
+    fn apply_road(&self, host: &mut omsi_sim::VehicleHost) {
+        host.wind = self.wind;
+        host.street_cond = self.street_cond;
+        host.snow_on_road = self.snow_on_road;
+        host.standing_water = self.standing_water;
+    }
+}
+
 /// The traffic simulation with what the game makes of it: the cars' sounds (played by the
 /// view sync, `crate::view_sync::traffic_audio`). Everything of
 /// the simulation reads through it (`Deref` to `TrafficSim`). The cars' pictures are the
@@ -68,7 +85,7 @@ pub struct Traffic {
     /// `[sound_ai]` configurations by file.
     pub(crate) sound_cfgs: HashMap<std::path::PathBuf, Option<Arc<omsi_vehicle::SoundCfg>>>,
     /// Shared script environment for existing AI and for their next `{init}`.
-    pub script_environment: Option<([f32; 22], glam::Vec3, f32)>,
+    script_environment: Option<ScriptEnvironment>,
     /// What each vehicle definition (by its file) is heard with, its paths resolved once:
     /// a car waiting for its clips looked them all up on the disk again every frame, and a
     /// car without a usable sound configuration did so as long as it was near.
@@ -149,15 +166,22 @@ impl Traffic {
     }
 
     /// Refresh shared script inputs even while paused, and keep them for new vehicles.
-    pub fn set_script_environment(&mut self, values: [f32; 22], wind: glam::Vec3, street: f32) {
-        self.script_environment = Some((values, wind, street));
+    pub(crate) fn set_script_environment(&mut self, host: &omsi_sim::VehicleHost) {
+        let environment = ScriptEnvironment {
+            values: host.system_values(),
+            wind: host.wind,
+            street_cond: host.street_cond,
+            snow_on_road: host.snow_on_road,
+            standing_water: host.standing_water,
+        };
         if !self.sim.mirror {
             for car in &mut self.sim.cars {
-                car.vehicle.host.apply_ai_globals(&values);
-                car.vehicle.host.wind = wind;
-                car.vehicle.host.street_cond = street;
+                let host = &mut car.vehicle.host;
+                host.apply_ai_globals(&environment.values);
+                environment.apply_road(host);
             }
         }
+        self.script_environment = Some(environment);
     }
 
     /// Let go a car's sound set (it is stopped at the next audio update).

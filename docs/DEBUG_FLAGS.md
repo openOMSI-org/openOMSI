@@ -129,7 +129,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 
 | Variable | Values / default | What it does |
 | --- | --- | --- |
-| `OMSI_REALISTIC_ROAD` | flag | Turn on the **Realistic road physics** setting for this run (slip-angle tyres, surfaces, road roughness, wind), to compare with the OMSI 2 model. |
+| `OMSI_REALISTIC_ROAD` | flag | Developer only: drive with the withdrawn realistic road model (slip-angle tyres, surfaces, road roughness, wind) instead of OMSI 2's; not supported for play. |
 | `OMSI_FOOT_WALK` | number; default `1.4` | On foot: the walking pace in m/s. |
 | `OMSI_FOOT_RUN` | number; default `3.8` | On foot: the pace of a run (Shift) in m/s. |
 | `OMSI_IBIS_BUDGET` | number; default `10` | Seconds the IBIS typist may take per entry. |

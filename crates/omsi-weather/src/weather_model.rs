@@ -31,6 +31,7 @@
 //!   particles swell (a milky sky, softer distances) - which is why the evening after rain
 //!   is crystal clear with a pale sunset, and a sultry evening in a high ends in red.
 
+use crate::conditions::standing_water;
 use omsi_content::weather::Weather;
 mod observations;
 pub use observations::Observations;
@@ -651,7 +652,11 @@ impl WeatherModel {
             pressure: 1013.0 + p,
             clouds: (kind.into(), lcl.max(200.0)),
             precip,
-            ground_wet: [self.ground_wet * 255.0, 255.0, 115.0],
+            ground_wet: [
+                self.ground_wet * 255.0,
+                255.0,
+                standing_water(self.ground_wet),
+            ],
             snow: self.snow_cover > 0.3 || (self.precip > 0.05 && self.temp < 1.5),
             snow_on_road: (self.snow_depth > 2.0 && self.temp < 0.5)
                 || (self.precip > 0.3 && self.temp < 0.0),
@@ -685,6 +690,16 @@ mod tests {
         for k in 0..(days * 24 * 2) {
             m.step(year, &place(), 0.5);
             f(&m, k as f64 * 0.5);
+        }
+    }
+
+    #[test]
+    fn natural_weather_tracks_road_wetness_in_puddles() {
+        let clock = omsi_sim::SimClock::default();
+        let mut model = WeatherModel::new(&clock, &place(), &None);
+        for (wetness, expected) in [(0.0, 0.0), (0.5, 57.5), (1.0, 115.0)] {
+            model.ground_wet = wetness;
+            assert_eq!(model.weather().ground_wet[2], expected);
         }
     }
 

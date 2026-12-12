@@ -52,9 +52,8 @@ impl Traffic {
         host.remote_sound_triggers = true;
         host.font_lib = Some(world.fonts.clone());
         host.hof = hof;
-        if let Some((_, wind, street)) = &self.script_environment {
-            host.wind = *wind;
-            host.street_cond = *street;
+        if let Some(environment) = &self.script_environment {
+            environment.apply_road(&mut host);
         }
         crate::lan_world::apply_ai_context(&mut host, context);
         let scheme = scheme.filter(|i| *i < ty.paint_schemes.len());

@@ -140,8 +140,10 @@ pub(crate) fn set_ai_environment(
         host.abs_humidity = w.temp.1;
         host.wind = crate::rain::weather_wind(w);
         host.street_cond = crate::weather_setup::street_condition(w, wetness);
+        host.snow_on_road = crate::weather_setup::snow_on_road(w);
+        host.standing_water = crate::weather_setup::standing_water(wetness);
     }
-    t.set_script_environment(host.system_values(), host.wind, host.street_cond);
+    t.set_script_environment(&host);
 }
 
 /// The AI's lights (and a bus's saloon lamps, which its scripts switch with them): on while

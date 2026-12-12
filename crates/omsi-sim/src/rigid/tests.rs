@@ -364,6 +364,7 @@ fn pusher_front_section_is_pushed_through_the_joint() {
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let g = road(1e9, 0.0);
     let start = |def: &Vehicle, parts: Vec<CoupledPart>| {
@@ -477,6 +478,7 @@ fn a_pushers_driven_rear_axle_spins_on_ice() {
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let g = road(1e9, 0.0);
     let mut rb = RigidBody::from_definition(&def, &[]);
@@ -523,6 +525,7 @@ fn towed_weight_on_a_grade() {
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let mut rb = RigidBody::from_definition(&def, &[]);
     rb.coupled = vec![CoupledPart {
@@ -1666,9 +1669,12 @@ fn the_weather_changes_the_drag_the_scripts_give() {
     );
 }
 
+mod modes;
 mod pitch;
 mod resistance;
 mod standing;
+mod surface_grip;
+mod towing;
 
 /// A tyre that leaves the ground or is put down anew starts without a lagging contact patch.
 #[test]

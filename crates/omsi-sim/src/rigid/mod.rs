@@ -1,5 +1,10 @@
-//! Rigid-body vehicle dynamics after Omsi.exe's own (0x7e2574; OMSI uses ODE only for the
-//! objects a crash knocks over): a six-degree-of-freedom body with mass,
+//! Rigid-body vehicle dynamics replicating OMSI 2.2.032's. There a vehicle is a rigid body
+//! (single precision, the world in tonnes) with the file's `[mass]` and `[momentofintertia]`
+//! and its centre of gravity at the body origin, under a gravity of -9.81. The wheels,
+//! springs, grip, drive and brakes are OMSI's own forces on that body, not a physics
+//! engine's; the engine's contacts are only the crashes' (a friction limit of 7 kN per
+//! contact rather than a coefficient; bounce 0.4 above 0.1 m/s; 12 contacts).
+//! What is modelled here: a six-degree-of-freedom body with mass,
 //! `[momentofintertia]` and `[schwerpunkt]`, wheels on spring/damper suspensions
 //! (`achse_feder`, `achse_daempfer`, `achse_maxforce`, measured where the tyres stand
 //! between `achse_minwidth` and `achse_maxwidth`, pushing from `achse_maxwidth`), every axle
@@ -28,6 +33,7 @@ mod body;
 pub mod load;
 pub mod realism;
 mod settle;
+mod surface;
 #[cfg(test)]
 mod tests;
 mod tyre;
@@ -232,6 +238,11 @@ pub struct RigidWheel {
     pub surface_mix: f32,
     pub mu_scale: f32,
     pub rough: f32,
+    /// What the texture under the tyre says of water on it, as OMSI adds it to the surface
+    /// byte: [`SURFACE_MOISTURE`](crate::vehicle::weather::SURFACE_MOISTURE) for `[moisture]`
+    /// (or `[puddles]`), [`SURFACE_PUDDLES`](crate::vehicle::weather::SURFACE_PUDDLES) for
+    /// `[puddles]`. Set by the map each frame; nothing without one.
+    pub surface_flags: u8,
     /// Horizontal push (N) of a step the tyre climbs or a wall it stands against.
     pub step_force: f32,
     /// How far the contact patch lags behind the wheel across (m, positive to the right): the
@@ -499,6 +510,10 @@ pub struct CoupledPart {
     pub spin: f32,
     pub slipping: bool,
     pub inertia_inv: f32,
+    /// What the joint pushes this body with at the coupling, across the part's axis (world,
+    /// N): the reaction of swinging the part round on its own tyres, as OMSI's joint hands it
+    /// to the body in front (see `vehicle::trailer::Swing`).
+    pub side: Vec3,
 }
 
 impl CoupledPart {
@@ -624,6 +639,11 @@ pub struct RigidBody {
     pub wind: Vec3,
     /// How wet the road is, 0 dry .. 1 wet .. 2 under snow (the host's `street_cond`).
     pub wetness: f32,
+    /// The weather as OMSI's tyre friction reads it. Set (by the vehicle, every frame), the
+    /// OMSI 2 model gives each tyre OMSI's grip for the surface under it
+    /// ([`omsi_tyre_mu`](crate::vehicle::weather::omsi_tyre_mu)) in place of `friction`; None
+    /// (a bare body, as the tests build one), every tyre holds `friction`.
+    pub ground: Option<crate::vehicle::weather::GroundWeather>,
     /// Distance driven along the road (m, signed): where on the road's unevenness the
     /// body's origin is. An axle at `y` metres from the origin is at `road_s + y`.
     pub road_s: f64,
@@ -639,7 +659,9 @@ pub struct RigidBody {
 
 static REALISTIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether new bodies take the realistic road model (the setting; `OMSI_REALISTIC_ROAD=1` too).
+/// Whether new bodies take the realistic road model. The game sets it off: the setting
+/// "Realistic road physics" is withdrawn and only the developer flag `OMSI_REALISTIC_ROAD=1`
+/// still selects that model.
 pub fn set_realistic_default(on: bool) {
     REALISTIC.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -647,4 +669,39 @@ pub fn set_realistic_default(on: bool) {
 pub fn realistic_default() -> bool {
     REALISTIC.load(std::sync::atomic::Ordering::Relaxed)
         || omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set()
+}
+
+/// Which road model new bodies take and why, for the log: OMSI 2's, or the realistic one
+/// when the developer flag `OMSI_REALISTIC_ROAD=1` (or a caller of `set_realistic_default`)
+/// asks for it.
+pub fn road_model_choice() -> String {
+    let setting = REALISTIC.load(std::sync::atomic::Ordering::Relaxed);
+    let forced = omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set();
+    let model = if setting || forced {
+        ROAD_MODEL_REALISTIC
+    } else {
+        ROAD_MODEL_OMSI
+    };
+    if forced {
+        format!("{model} (developer flag OMSI_REALISTIC_ROAD=1)")
+    } else if setting {
+        format!("{model} (selected by the caller)")
+    } else {
+        format!("{model} (the only model the game offers)")
+    }
+}
+
+/// The names the log gives the two road models.
+pub const ROAD_MODEL_OMSI: &str = "OMSI 2 original physics";
+pub const ROAD_MODEL_REALISTIC: &str = "realistic road physics";
+
+impl RigidBody {
+    /// The road model this body runs (see [`RigidBody::realistic`]).
+    pub fn road_model(&self) -> &'static str {
+        if self.realistic {
+            ROAD_MODEL_REALISTIC
+        } else {
+            ROAD_MODEL_OMSI
+        }
+    }
 }

@@ -1,7 +1,13 @@
-//! The people aboard as part of the body (openOMSI, the `passenger_mass` setting, #4014):
-//! their weight adds to the body's mass, moves its centre of gravity towards where they are
-//! and adds to its moments of inertia, so a full bus pulls away, brakes, climbs, leans and
-//! sits on its springs as the heavier body it is.
+//! The people aboard as part of the body (the `passenger_mass` setting, #4014).
+//!
+//! OMSI 2's model, replicated: a vehicle weighs its `[mass]` plus every human aboard (a
+//! human counts from boarding until getting off), that changes the body's mass alone (the
+//! moments of inertia and the centre of gravity stay the file's), and the forces are
+//! divided by it. So a full bus pulls away, brakes and climbs as the heavier body it is,
+//! and sits lower on its springs, but leans and pitches with the file's inertia.
+//!
+//! The withdrawn realistic model also moves the centre of gravity towards where the people
+//! are and adds their moments of inertia.
 
 use super::*;
 
@@ -41,11 +47,18 @@ impl RigidBody {
             .filter(|(kg, p)| kg.is_finite() && *kg > 0.0 && p.is_finite());
         let kg: f32 = loads.clone().map(|l| l.0).sum();
         let mass = base.mass + kg;
-        let cog =
-            (base.cog * base.mass + loads.clone().fold(Vec3::ZERO, |a, (m, p)| a + *p * *m)) / mass;
-        let inertia = base.inertia
-            + perp(base.cog - cog) * base.mass
-            + loads.fold(Vec3::ZERO, |a, (m, p)| a + perp(*p - cog) * *m);
+        let (cog, inertia) = if self.realistic {
+            let cog = (base.cog * base.mass
+                + loads.clone().fold(Vec3::ZERO, |a, (m, p)| a + *p * *m))
+                / mass;
+            let inertia = base.inertia
+                + perp(base.cog - cog) * base.mass
+                + loads.fold(Vec3::ZERO, |a, (m, p)| a + perp(*p - cog) * *m);
+            (cog, inertia)
+        } else {
+            // OMSI 2: the mass alone
+            (base.cog, base.inertia)
+        };
         // (a rider getting on or off is a step change of a few dozen kg: below a tenth of
         // that, and a millimetre of the centre of gravity, nothing is worth moving)
         if (mass - self.mass).abs() < 2.0 && (cog - self.cog).length() < 1e-3 {
@@ -80,8 +93,9 @@ mod tests {
     }
 
     #[test]
-    fn a_load_adds_mass_moves_the_cog_and_comes_off_again() {
+    fn a_realistic_load_adds_mass_moves_the_cog_and_comes_off_again() {
         let mut rb = body();
+        rb.realistic = true;
         rb.place(DVec3::ZERO, 0.0);
         let origin = rb.origin();
         // 20 people of 75 kg at the back, 4 m behind the origin
@@ -104,6 +118,29 @@ mod tests {
         assert!((rb.inertia - Vec3::new(100_000.0, 20_000.0, 100_000.0)).length() < 1e-2);
         assert_eq!(rb.body_freq, 2.0);
         assert!((rb.origin() - origin).length() < 1e-6);
+    }
+
+    /// OMSI 2 changes a loaded vehicle's mass alone: the centre of gravity and the moments of
+    /// inertia stay what the file gave.
+    #[test]
+    fn a_classic_load_changes_the_mass_alone() {
+        let mut rb = body();
+        assert!(!rb.realistic);
+        rb.place(DVec3::ZERO, 0.0);
+        let origin = rb.origin();
+        let (cog, inertia) = (rb.cog, rb.inertia);
+        rb.set_load(&vec![(75.0, Vec3::new(0.0, -4.0, 1.5)); 20]);
+        assert_eq!(rb.mass, 11_500.0);
+        assert_eq!(rb.cog, cog);
+        assert_eq!(rb.inertia, inertia);
+        assert!(rb.body_freq < 2.0);
+        assert!((rb.load_kg() - 1500.0).abs() < 1e-3);
+        assert!((rb.origin() - origin).length() < 1e-6);
+        rb.set_load(&[]);
+        assert_eq!(
+            (rb.mass, rb.cog, rb.inertia, rb.body_freq),
+            (10_000.0, cog, inertia, 2.0)
+        );
     }
 
     #[test]

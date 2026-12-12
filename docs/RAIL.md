@@ -200,7 +200,7 @@ name.
 
 ### With Realistic road physics
 
-With **Realistic road physics** on (see [below](#realistic-road-physics)):
+With the realistic road model (developer flag only, see [below](#realistic-road-physics)):
 
 * A raised pantograph rises until its head meets the contact wire and stops there. The head's
   travel is measured on the model.
@@ -377,11 +377,12 @@ breaks: the log says so and the brakes come on.
 
 ## Realistic road physics
 
-Buses use OMSI 2's own physics unless **Realistic road physics** is on. It is off by default.
-Turn it on in the launcher under **Settings → Gameplay → Simulation**, or in the game's options
-window. It is stored as `realistic_road_physics=1` in `settings.cfg`.
+Buses use OMSI 2's own physics. The **Realistic road physics** setting is withdrawn for now (it
+drove far from OMSI 2 on ice and snow): the launcher and the game's options no longer offer it,
+and a `realistic_road_physics=1` left in `settings.cfg` by an older build is ignored. The model
+stays for development only, behind the developer flag `OMSI_REALISTIC_ROAD=1`.
 
-With it on, everything comes from the vehicle's own file and the map:
+With the flag, everything comes from the vehicle's own file and the map:
 
 * **Wind.** The weather's wind acts on the bus: a crosswind leans and pushes it, a headwind
   slows it. Air density other than 1.2 kg/m³ counts too. Drag the vehicle's scripts already apply

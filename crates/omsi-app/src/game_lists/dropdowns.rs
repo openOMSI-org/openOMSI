@@ -498,6 +498,23 @@ mod tests {
         );
     }
 
+    /// The "Realistic road physics" setting is withdrawn: a settings file an older build
+    /// saved with it on is still read, in every graphics mode, and writes it no more.
+    #[test]
+    fn a_saved_realistic_road_physics_is_no_longer_read_or_written() {
+        for mode in [
+            "vanilla",
+            "vanilla_plus",
+            "enhanced",
+            "enhanced_plus",
+            "auto",
+        ] {
+            let s = text_in_mode("realistic_road_physics=1\nmax_fps=144\n", mode);
+            assert_eq!(s.max_fps, 144, "{mode}: the rest of the file still reads");
+            assert!(!s.to_text().contains("realistic_road_physics"), "{mode}");
+        }
+    }
+
     #[test]
     fn reloading_other_settings_keeps_the_command_line_driving_layout() {
         use winit::keyboard::KeyCode;

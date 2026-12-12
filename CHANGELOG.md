@@ -80,6 +80,66 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
+- **Passengers weigh on the bus by default, as in OMSI 2**: OMSI 2.2.032 weighs a vehicle as
+  its `[mass]` plus every human aboard and divides its forces by that, so a full bus pulls away,
+  brakes and climbs more slowly. **Passengers add weight to the bus** is now on by default, and a
+  settings file from before version 6, where the launcher had written it off for everybody, is
+  read as on (turn it off again to keep it off). As in OMSI 2 the riders change the bus's mass
+  alone, no longer its centre of gravity or moments of inertia.
+- **The bus pushes the traffic again**: leaning on a car at walking pace handed it nothing, as
+  only a crash (a kilojoule or more) reached the car. Once a blow had set the car sliding and it
+  slid to a stop, it stood as a wall: the bus froze against it or was thrown back. Every touch
+  now moves the car off at the speed the two close at; only a crash is an accident, dents the
+  car or runs its collision script.
+- **Tyres grip as in OMSI 2, surface by surface**: each tyre now takes OMSI's friction for what
+  it rolls on in place of one estimate for every road. Dry asphalt holds 0.78, concrete 0.85,
+  cobbles 0.7, gravel 0.65, dirt and grass 0.5. A road gets wet only where its texture says so
+  (`[moisture]` or `[puddles]`): wet asphalt and concrete hold 0.73 (0.6 before), wet cobbles
+  0.4, a `[puddles]` texture under the weather's standing water 0.65. A wet road freezes below
+  -5 degC, or in rain below 0 (0.2 to 0.15), and snow holds 0.3 to 0.2 as it gets warmer. The
+  scripts' `Axle_SurfaceID_` are unchanged. The developer-only realistic model keeps its own
+  grip.
+- **An articulated bus no longer speeds up rolling through a bend**: the rear section's mass was
+  taken along the front section's length, so the pull of a bend - which runs across the bus's
+  way but not quite across its body - pushed the whole bus on: rolling free at 8 m/s through a
+  tight bend it came out at 8.5-8.8 m/s, where the front section alone slows to 6.2. The rear
+  section's mass now moves with the bus along its way, and the bend slows the bus on its tyres.
+- **An articulated bus's rear section can slide out, as in OMSI 2**: OMSI runs the rear section
+  as a body on its own tyres held to the front by its joint, which hands the front the push of
+  swinging it round. The rear section now turns about the joint with its own inertia, following
+  its wheels while their grip holds - on a dry road exactly as before - and sliding where the
+  bend and the joint ask more of them: on ice a quick lane change swings it out, it sways back
+  across and settles behind the front again. The front section feels the joint pushing it out
+  of a bend, averaged over two frames and held to 100 kN as OMSI does. AI articulated buses
+  follow their wheels as before.
+- **The setting Realistic road physics is withdrawn for now**: on ice and snow it drove far
+  from OMSI 2 (a bus on the handbrake spun round like a cardboard box), and many players had it
+  on. Every road vehicle drives by OMSI 2's model; the launcher and the game's options no longer
+  offer the setting, and a `realistic_road_physics=1` an older build saved is ignored. The model
+  stays in the code for development only (`OMSI_REALISTIC_ROAD=1`).
+- **A car the bus pushes no longer bounces off like a tennis ball**: once a blow set a car
+  sliding, the bus still saw it standing, so every later touch struck it again at the bus's full
+  speed on top of the slide it had, and the car shot ahead faster than the bus, came to rest,
+  and was struck again. The bus now meets it at the speed the two really close at, so pushing
+  a car takes the bus's own momentum and never makes motion out of nothing.
+- **Puddle grip follows current road wetness**: standing water rises with rain and snowmelt,
+  and falls as the sun, wind and air dry the road.
+- **Winter roads under snow are snow, not black ice**: snow with no water on it was taken for a
+  frozen wet film below -2.5 °C, so every road of a snowy winter map held like black ice (grip
+  0.12) - with Realistic road physics off as well as on. It now holds as snow does
+  ([docs/PHYSICS_MODES.md](docs/PHYSICS_MODES.md)).
+- **Realistic road physics: a bus braking into a bend no longer spins round**: a locked or
+  sliding wheel now rubs against the way it slides instead of losing all side grip, so the bus
+  keeps to its bend in rain, snow and on ice, the same at any frame rate. Straight-line braking
+  and OMSI 2's model (the setting off, the default) are unchanged.
+- **A bus file read again keeps the road model, the weather's grip and the tag-axle steering**
+  chosen in the menu.
+- The log names the road model the bus runs (OMSI 2's original physics or the realistic one)
+  and whether the setting or `OMSI_REALISTIC_ROAD=1` chose it.
+- OMSI 2's original physics (Realistic road physics off) is checked to come out the same at 30,
+  60 and 120 fps and to ignore everything only the realistic model reads (surface, wind, air);
+  what is known and still open about the original model is in
+  [docs/PHYSICS_MODES.md](docs/PHYSICS_MODES.md).
 - **Realistic road physics: a braking bus no longer dips too far**: the
   tyres' pull already pitches the body about the centre of gravity's height over the road; the
   wheels' drive and brake torques were added on top, as Omsi.exe does, and a braking bus dipped

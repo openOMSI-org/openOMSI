@@ -254,7 +254,10 @@ impl TrafficSim {
                 // bulldozer. Use the model heading so reversed vehicles and buses agree
                 // with their visible body and impact zones.
                 let h = c.vehicle.body_heading().to_radians();
-                let v = glam::DVec2::new(h.sin(), h.cos()) * c.state.speed as f64;
+                // (and the slide a blow gave it: a pushed car seen standing took every
+                // later touch as a fresh blow at the bus's full speed and flew off)
+                let v = glam::DVec2::new(h.sin(), h.cos()) * c.state.speed as f64
+                    + c.body.impact_velocity();
                 let (mass, id) = (c.vehicle.physics.mass_kg, c.id);
                 let rear = c.vehicle.trailers.iter().filter_map(move |t| {
                     t.ty.def
@@ -304,9 +307,12 @@ impl TrafficSim {
             let Some(car) = self.cars.iter_mut().find(|car| car.id == id) else {
                 continue;
             };
-            if car.body.is_loose() {
+            // (a push with no energy - the bus leaning on the car - moves it and is no accident)
+            let crash = impact.energy > 0.0;
+            if crash && car.body.is_loose() {
                 self.accident.hit_again(car.id, player, seq);
-            } else if !self.mirror
+            } else if crash
+                && !self.mirror
                 && !car.vehicle.ty.def.fixed
                 && car.body.kind == crate::ai_motion::MotionKind::Road
                 && self.accident.may_knock(player, seq)

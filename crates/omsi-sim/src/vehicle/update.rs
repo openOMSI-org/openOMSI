@@ -133,10 +133,22 @@ impl VehicleInstance {
         // what is coupled to this vehicle (the train scripts light their ends by it: a head
         // lamp only where nothing is coupled, the tail lamps at the last car)
         self.set_coupling_evs();
-        // and for the tyres' grip
-        let mu = road_grip(self.host.street_cond, self.host.temperature);
+        // and for the tyres' grip: OMSI's for each tyre's surface in the OMSI 2 model (the
+        // body's own for what is coupled to it), the estimate by the weather alone in the
+        // realistic one
+        let ground = crate::vehicle::weather::GroundWeather::of(&self.host);
         if let Some(rb) = self.rigid.as_mut() {
-            rb.friction = mu;
+            if rb.realistic {
+                rb.ground = None;
+                rb.friction = road_grip_for(
+                    self.host.street_cond,
+                    self.host.temperature,
+                    self.host.snow_on_road,
+                );
+            } else {
+                rb.ground = Some(ground);
+                rb.friction = crate::vehicle::weather::omsi_body_mu(&ground);
+            }
         }
     }
 

@@ -487,21 +487,38 @@ pub fn surf_map(texture: &str, dirs: &[&Path]) -> Option<Arc<omsi_geometry::Heig
 /// most add-ons' not - so a texture without is told by its name (`gras`, `schotter`,
 /// `kopfstein` …); a name that says nothing is asphalt, OMSI's own default. Memoised.
 pub fn surface_id(texture: &str, dirs: &[&Path]) -> u8 {
-    static MEMO: std::sync::OnceLock<Mutex<HashMap<PathBuf, u8>>> = std::sync::OnceLock::new();
+    surface_of(texture, dirs).0
+}
+
+/// The surface byte OMSI's tyres read of a texture, as OMSI composes it from the texture's
+/// `.cfg`: the `[surface]` id ([`surface_id`]), plus 0x20 for a texture that gets
+/// wet (`[moisture]` or `[puddles]`) and 0x40 for one water stands on (`[puddles]`). The
+/// scripts get the id alone (`Axle_SurfaceID_`, its low five bits).
+pub fn surface_byte(texture: &str, dirs: &[&Path]) -> u8 {
+    let (id, moisture, puddles) = surface_of(texture, dirs);
+    id.wrapping_add(if moisture || puddles { 0x20 } else { 0 })
+        .wrapping_add(if puddles { 0x40 } else { 0 })
+}
+
+/// A texture's `[surface]` id and its `[moisture]` and `[puddles]`. Memoised.
+fn surface_of(texture: &str, dirs: &[&Path]) -> (u8, bool, bool) {
+    static MEMO: std::sync::OnceLock<Mutex<HashMap<PathBuf, (u8, bool, bool)>>> =
+        std::sync::OnceLock::new();
     let Some(found) = omsi_texture::find_texture(texture, dirs) else {
-        return surface_by_name(texture);
+        return (surface_by_name(texture), false, false);
     };
     let memo = MEMO.get_or_init(|| Mutex::new(HashMap::new()));
-    if let Some(id) = memo.lock().get(&found) {
-        return *id;
+    if let Some(known) = memo.lock().get(&found) {
+        return *known;
     }
     let cfg = omsi_texture::cfg_path(texture, &found).map(|c| omsi_texture::TextureCfg::load(&c));
-    let id = match cfg {
-        Some(c) if c.surface_given => c.surface.clamp(0, 255) as u8,
-        _ => surface_by_name(texture),
+    let known = match cfg {
+        Some(c) if c.surface_given => (c.surface.clamp(0, 255) as u8, c.moisture, c.puddles),
+        Some(c) => (surface_by_name(texture), c.moisture, c.puddles),
+        None => (surface_by_name(texture), false, false),
     };
-    memo.lock().insert(found, id);
-    id
+    memo.lock().insert(found, known);
+    known
 }
 
 /// The `[surface]` a texture's file name suggests (German and English names of the stock
@@ -548,5 +565,42 @@ pub fn surface_by_name(texture: &str) -> u8 {
         1
     } else {
         0
+    }
+}
+
+#[cfg(test)]
+mod surface_byte_tests {
+    /// The tyres' surface byte: the `[surface]` id with 0x20 for a texture that gets wet and
+    /// 0x40 more for one that holds puddles; the id alone without a `.cfg`.
+    #[test]
+    fn a_texture_s_cfg_says_what_water_it_takes() {
+        let dir =
+            std::env::temp_dir().join(format!("openomsi-surface-byte-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let tex = |name: &str, cfg: Option<&str>| {
+            std::fs::write(dir.join(name), b"BM").unwrap();
+            if let Some(c) = cfg {
+                std::fs::write(dir.join(format!("{name}.cfg")), c).unwrap();
+            }
+        };
+        tex("sb_asphalt.bmp", Some("[moisture]\r\n"));
+        tex("sb_concrete.bmp", Some("[surface]\r\n1\r\n[puddles]\r\n"));
+        tex(
+            "sb_cobbles.bmp",
+            Some("[surface]\r\n2\r\n[moisture]\r\n[puddles]\r\n"),
+        );
+        tex("sb_gras.bmp", None);
+        let dirs = [dir.as_path()];
+        let byte = |t: &str| super::surface_byte(t, &dirs);
+        assert_eq!(byte("sb_asphalt.bmp"), 0x20);
+        assert_eq!(byte("sb_concrete.bmp"), 0x61);
+        assert_eq!(byte("sb_cobbles.bmp"), 0x62);
+        assert_eq!(byte("sb_gras.bmp"), super::surface_by_name("sb_gras.bmp"));
+        assert_eq!(
+            super::surface_id("sb_cobbles.bmp", &dirs),
+            2,
+            "the scripts' id"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

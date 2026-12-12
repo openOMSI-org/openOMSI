@@ -502,7 +502,7 @@ impl World {
                                     .collect(),
                                 materials
                                     .iter()
-                                    .map(|m| surface_id(&m.texture, &dirs))
+                                    .map(|m| surface_byte(&m.texture, &dirs))
                                     .collect(),
                             )
                         } else {
@@ -516,7 +516,9 @@ impl World {
                                 ot.meshes
                                     .get(k)
                                     .map(|m| {
-                                        m.1.iter().map(|m| surface_id(&m.texture, &dirs)).collect()
+                                        m.1.iter()
+                                            .map(|m| surface_byte(&m.texture, &dirs))
+                                            .collect()
                                     })
                                     .unwrap_or_default(),
                             )
@@ -729,7 +731,7 @@ impl World {
             .global
             .ground_textures
             .iter()
-            .map(|g| surface_id(&g.texture, &dirs))
+            .map(|g| surface_byte(&g.texture, &dirs))
             .collect();
         // (a map without ground textures is a meadow)
         let base = ids.first().copied().unwrap_or(4);
