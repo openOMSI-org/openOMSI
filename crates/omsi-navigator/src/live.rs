@@ -7,6 +7,9 @@
 use super::*;
 use omsi_sim::timetable_run::ScheduleSim;
 
+/// How many trips' timetables one look at the timetable's vehicles reads (every half second).
+const LIVE_READS: usize = 40;
+
 /// A vehicle of the timetable the traffic does not drive, as the maps show it.
 #[derive(Clone, Debug)]
 pub struct LiveVehicle {
@@ -166,13 +169,22 @@ impl Navigator {
         }
         let mut out = Vec::new();
         let mut made = 0;
+        // (a few dozen trips' timetables read each time: on a large map the day's first look
+        // read thousands at once and the game stood still, #3082)
+        let mut read = 0;
         for i in self.live_list.clone() {
             let ti = sch.trip_index(i);
-            let tt = self
-                .live_tt
-                .entry(i)
-                .or_insert_with(|| std::sync::Arc::new(sch.ai_timetable(i)))
-                .clone();
+            if !self.live_tt.contains_key(&i) {
+                if read >= LIVE_READS {
+                    continue;
+                }
+                read += 1;
+                self.live_tt
+                    .insert(i, std::sync::Arc::new(sch.ai_timetable(i)));
+            }
+            let Some(tt) = self.live_tt.get(&i).cloned() else {
+                continue;
+            };
             let (Some(first), Some(last)) = (tt.stops.first(), tt.stops.last()) else {
                 continue;
             };

@@ -1649,6 +1649,8 @@
 "What a passenger asks for, what they paid and the change due": "Yolcunun istediği, ödediği ve para üstü"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Haritada arabalar da"
+"Every timetable bus of the map": "Haritadaki tüm tarifeli otobüsler"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "Şehir haritasında: tarifenin otobüsleri ve tramvayları tüm haritada, tarifenin onları koyduğu yerde. Kapalı: yalnızca yakınınızda yolda olanlar, küçük haritadaki gibi - çok otobüslü büyük bir haritada çok daha hafif"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Kapalı: haritalarda trafiğin yalnızca otobüs ve troleybüsleri gösterilir, arabalar gösterilmez"
 "Get up from the seat (on foot)": "Koltuktan kalk (yaya)"
 "Set to the time it is now": "Şimdiki saate göre yenile"

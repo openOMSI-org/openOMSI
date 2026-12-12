@@ -1346,6 +1346,8 @@
 "What a passenger asks for, what they paid and the change due": "Hành khách cần gì, đã trả bao nhiêu và tiền thối"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Hiện cả ô tô trên bản đồ"
+"Every timetable bus of the map": "Mọi xe buýt theo lịch trên bản đồ"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "Trên bản đồ thành phố: xe buýt và xe điện theo lịch trên toàn bản đồ, ở nơi lịch trình đặt chúng. Tắt: chỉ những xe trên đường gần bạn, như bản đồ nhỏ - nhẹ hơn nhiều trên bản đồ lớn có nhiều xe buýt"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Tắt: bản đồ chỉ hiện xe buýt và xe buýt điện trong giao thông, không hiện ô tô"
 "Get up from the seat (on foot)": "Đứng dậy khỏi ghế (đi bộ)"
 "Set to the time it is now": "Cập nhật theo giờ hiện tại"

@@ -640,6 +640,11 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
             .navigator
             .as_ref()
             .map_or(s.nav_ai_cars, |n| n.show_cars),
+        "nav_ai_all" => app
+            .menus
+            .navigator
+            .as_ref()
+            .map_or(s.nav_ai_all, |n| n.show_ai_all),
         "nav_surface" => app
             .menus
             .navigator
@@ -856,40 +861,29 @@ fn toggle_set_gameplay(
             app.settings.navigator = on;
             Some(("navigator", bit))
         }
-        "nav_ai" => {
+        // the navigator's switches: the setting, and the navigator at once
+        "nav_ai" | "nav_ai_cars" | "nav_ai_all" | "nav_surface" | "nav_classic_2d" | "nav_3d" => {
+            let s = &mut app.settings;
+            let (key, slot) = match id {
+                "nav_ai" => ("nav_ai", &mut s.nav_ai),
+                "nav_ai_cars" => ("nav_ai_cars", &mut s.nav_ai_cars),
+                "nav_ai_all" => ("nav_ai_all", &mut s.nav_ai_all),
+                "nav_surface" => ("nav_surface", &mut s.nav_surface),
+                "nav_classic_2d" => ("nav_classic_2d", &mut s.nav_classic_2d),
+                _ => ("nav_3d", &mut s.nav_3d),
+            };
+            *slot = on;
             if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_ai = on;
+                *match key {
+                    "nav_ai" => &mut n.show_ai,
+                    "nav_ai_cars" => &mut n.show_cars,
+                    "nav_ai_all" => &mut n.show_ai_all,
+                    "nav_surface" => &mut n.show_surface,
+                    "nav_classic_2d" => &mut n.classic_2d,
+                    _ => &mut n.show_3d,
+                } = on;
             }
-            app.settings.nav_ai = on;
-            Some(("nav_ai", bit))
-        }
-        "nav_ai_cars" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_cars = on;
-            }
-            app.settings.nav_ai_cars = on;
-            Some(("nav_ai_cars", bit))
-        }
-        "nav_surface" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_surface = on;
-            }
-            app.settings.nav_surface = on;
-            Some(("nav_surface", bit))
-        }
-        "nav_classic_2d" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.classic_2d = on;
-            }
-            app.settings.nav_classic_2d = on;
-            Some(("nav_classic_2d", bit))
-        }
-        "nav_3d" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_3d = on;
-            }
-            app.settings.nav_3d = on;
-            Some(("nav_3d", bit))
+            Some((key, bit))
         }
         "nav_widget" => {
             if let Some(n) = app.menus.navigator.as_mut() {

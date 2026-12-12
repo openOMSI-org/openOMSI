@@ -1977,6 +1977,8 @@
 "What a passenger asks for, what they paid and the change due": "乘客要什么、付了多少与找零"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "地图上也显示汽车"
+"Every timetable bus of the map": "地图上所有时刻表巴士"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "城市地图：显示整张地图上时刻表的巴士与电车，位于时刻表所在位置。关闭：只显示你附近道路上的，如同小地图 - 在巴士众多的大地图上轻松得多"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "关闭：地图只显示车流中的公交车和无轨电车，不显示汽车"
 "Get up from the seat (on foot)": "从座位起身（步行）"
 "Set to the time it is now": "按当前时间刷新"

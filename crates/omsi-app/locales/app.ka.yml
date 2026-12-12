@@ -2324,6 +2324,8 @@
 "What a passenger asks for, what they paid and the change due": "რას ითხოვს მგზავრი, რა გადაიხადა და რამდენი ხურდა"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "მანქანებიც რუკაზე"
+"Every timetable bus of the map": "რუკის ყველა განრიგის ავტობუსი"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "ქალაქის რუკაზე: განრიგის ავტობუსები და ტრამვაები მთელ რუკაზე, სადაც განრიგი ათავსებს. გამორთული: მხოლოდ თქვენთან ახლოს გზაზე მყოფები, როგორც პატარა რუკაზე - ბევრად მსუბუქია დიდ რუკაზე ბევრი ავტობუსით"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "გამორთული: რუკებზე ჩანს მხოლოდ ავტობუსები და ტროლეიბუსები, მანქანები არა"
 "Get up from the seat (on foot)": "სავარძლიდან ადგომა (ფეხით)"
 "Set to the time it is now": "მიმდინარე დროზე მორგება"

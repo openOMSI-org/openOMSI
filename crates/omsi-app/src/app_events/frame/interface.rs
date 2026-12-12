@@ -528,9 +528,10 @@ impl App {
                 }
             }
             // the timetable's vehicles the traffic does not drive, where the timetable has them
+            // (the city map's; none at all with `nav_ai_all` off, #3082)
             if let (Some(sch), true) = (
                 self.session.schedule.as_ref(),
-                nav.show_ai && (nav.enabled || nav.map_open()),
+                nav.show_ai && nav.show_ai_all && (nav.enabled || nav.map_open()),
             ) {
                 let cars: Vec<(DVec3, String)> =
                     match self.session.traffic.as_ref().filter(|_| nav.live_due(dt)) {

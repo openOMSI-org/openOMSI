@@ -1638,6 +1638,8 @@
 "What a passenger asks for, what they paid and the change due": "यात्री क्या माँगता है, क्या चुकाया और कितना छुट्टा"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "मानचित्र पर कारें भी"
+"Every timetable bus of the map": "मानचित्र की हर समय-सारिणी बस"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "शहर के मानचित्र पर: पूरे मानचित्र पर समय-सारिणी की बसें और ट्राम, जहाँ समय-सारिणी उन्हें रखती है। बंद: केवल आपके पास सड़क पर वाली, जैसा छोटा मानचित्र दिखाता है - कई बसों वाले बड़े मानचित्र पर बहुत हल्का"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "बंद: मानचित्रों पर यातायात की केवल बसें और ट्रॉलीबसें दिखती हैं, कारें नहीं"
 "Get up from the seat (on foot)": "सीट से उठें (पैदल)"
 "Set to the time it is now": "अभी के समय पर सेट करें"

@@ -1639,6 +1639,8 @@
 "What a passenger asks for, what they paid and the change due": "乗客が求めるもの、支払った額とおつり"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "地図に乗用車も表示"
+"Every timetable bus of the map": "マップ上のすべてのダイヤのバス"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "街の地図: マップ全体のダイヤのバスと路面電車を、ダイヤ上の位置に表示します。オフ: 小さな地図と同じく近くの道路のものだけ - バスの多い大きなマップでずっと軽くなります"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "オフ: 地図には交通のバスとトロリーバスだけを表示し、乗用車は表示しません"
 "Get up from the seat (on foot)": "座席から立ち上がる（徒歩）"
 "Set to the time it is now": "現在の時刻に合わせる"

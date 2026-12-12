@@ -1851,6 +1851,8 @@
 "What a passenger asks for, what they paid and the change due": "O co prosi pasażer, ile zapłacił i ile reszty"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Samochody też na mapie"
+"Every timetable bus of the map": "Wszystkie autobusy z rozkładu na mapie"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "Na mapie miasta: autobusy i tramwaje z rozkładu na całej mapie, tam gdzie są według rozkładu. Wyłączone: tylko te na drodze w pobliżu, jak na małej mapie - dużo lżejsze na dużej mapie z wieloma autobusami"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Wył.: mapy pokazują tylko autobusy i trolejbusy z ruchu, bez samochodów"
 "Get up from the seat (on foot)": "Wstać z fotela (pieszo)"
 "Set to the time it is now": "Dopasuj do obecnej godziny"

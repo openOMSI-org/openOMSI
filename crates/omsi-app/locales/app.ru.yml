@@ -2324,6 +2324,8 @@
 "What a passenger asks for, what they paid and the change due": "Что просит пассажир, сколько он заплатил и сколько сдачи"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Легковые машины тоже на карте"
+"Every timetable bus of the map": "Все автобусы расписания на карте"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "На карте города: автобусы и трамваи расписания по всей карте, там, где они по расписанию. Выключено: только те, что на дороге рядом, как на малой карте - гораздо легче на большой карте с множеством автобусов"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Выкл.: на картах видны только автобусы и троллейбусы, без легковых машин"
 "Get up from the seat (on foot)": "Встать с места (пешком)"
 "Set to the time it is now": "Обновить под текущее время"

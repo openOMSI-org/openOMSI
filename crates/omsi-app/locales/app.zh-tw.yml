@@ -2324,6 +2324,8 @@
 "What a passenger asks for, what they paid and the change due": "乘客要什麼、付了多少與找零"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "地圖上也顯示汽車"
+"Every timetable bus of the map": "地圖上所有時刻表巴士"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "城市地圖：顯示整張地圖上時刻表的巴士與電車，位於時刻表所在位置。關閉：只顯示你附近道路上的，如同小地圖 - 在巴士眾多的大地圖上輕鬆得多"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "關閉：地圖只顯示車流中的公車與無軌電車，不顯示汽車"
 "Get up from the seat (on foot)": "從座位起身（步行）"
 "Set to the time it is now": "依目前時間重新整理"

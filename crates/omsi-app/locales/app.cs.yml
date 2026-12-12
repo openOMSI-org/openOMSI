@@ -1651,6 +1651,8 @@
 "What a passenger asks for, what they paid and the change due": "Co cestující chce, kolik zaplatil a kolik vrátit"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Na mapě i auta"
+"Every timetable bus of the map": "Všechny autobusy jízdního řádu na mapě"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "Na mapě města: autobusy a tramvaje jízdního řádu po celé mapě, tam, kde je jízdní řád má. Vypnuto: jen ty na silnici poblíž, jako na malé mapě - mnohem lehčí na velké mapě s mnoha autobusy"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Vyp.: mapy ukazují jen autobusy a trolejbusy z provozu, ne auta"
 "Get up from the seat (on foot)": "Vstát ze sedadla (pěšky)"
 "Set to the time it is now": "Nastavit podle aktuálního času"

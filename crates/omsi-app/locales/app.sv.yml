@@ -2242,6 +2242,8 @@
 "What a passenger asks for, what they paid and the change due": "Vad en resenär ber om, vad den betalade och växeln"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Bilar också på kartan"
+"Every timetable bus of the map": "Alla tidtabellsbussar på kartan"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "På stadskartan: tidtabellens bussar och spårvagnar över hela kartan, där tidtabellen har dem. Av: bara de på vägen nära dig, som den lilla kartan visar dem - mycket lättare på en stor karta med många bussar"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Av: kartorna visar bara trafikens bussar och trådbussar, inte bilarna"
 "Get up from the seat (on foot)": "Resa dig från sätet (till fots)"
 "Set to the time it is now": "Anpassa till nuvarande tid"

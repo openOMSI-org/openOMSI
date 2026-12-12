@@ -808,6 +808,7 @@ impl App {
                     n.arrows = self.settings.nav_dynamic_arrows;
                     n.show_ai = self.settings.nav_ai;
                     n.show_cars = self.settings.nav_ai_cars;
+                    n.show_ai_all = self.settings.nav_ai_all;
                     n.show_surface = self.settings.nav_surface;
                     n.light = self.settings.is_light_theme();
                     n.show_3d = self.settings.nav_3d;

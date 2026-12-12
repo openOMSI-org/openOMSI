@@ -1346,6 +1346,8 @@
 "What a passenger asks for, what they paid and the change due": "สิ่งที่ผู้โดยสารขอ ที่จ่ายมา และเงินทอน"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "แสดงรถยนต์บนแผนที่ด้วย"
+"Every timetable bus of the map": "รถบัสตามตารางทั้งหมดบนแผนที่"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "บนแผนที่เมือง: รถบัสและรถรางตามตารางเวลาทั่วทั้งแผนที่ ณ ตำแหน่งตามตาราง ปิด: เฉพาะคันที่อยู่บนถนนใกล้คุณ เหมือนแผนที่เล็ก - เบากว่ามากบนแผนที่ใหญ่ที่มีรถบัสจำนวนมาก"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "ปิด: แผนที่จะแสดงเฉพาะรถบัสและรถบัสไฟฟ้าในการจราจร ไม่แสดงรถยนต์"
 "Get up from the seat (on foot)": "ลุกจากที่นั่ง (เดินเท้า)"
 "Set to the time it is now": "ปรับให้ตรงกับเวลาปัจจุบัน"
