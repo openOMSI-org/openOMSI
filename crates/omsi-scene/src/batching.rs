@@ -159,6 +159,7 @@ pub(super) fn batch_ground_splines(meshes: Vec<Arc<MeshData>>) -> Vec<Arc<MeshDa
 #[derive(Default)]
 pub struct GpuCache {
     pub(super) textures: hashbrown::HashMap<PathBuf, TexEntry>,
+    pub(super) vehicle_restores: hashbrown::HashMap<PathBuf, VehicleRestore>,
     pub(super) misses: hashbrown::HashSet<String>,
     pub(super) types: HashMap<usize, TypeGpu>,
     pub(super) splines: HashMap<usize, SplineGpu>,
@@ -187,6 +188,44 @@ pub struct GpuCache {
 }
 
 impl GpuCache {
+    /// Keep only metadata, never a second CPU copy of the source pixels.
+    pub(super) fn track_vehicle_restore(
+        &mut self,
+        path: &Path,
+        id: TextureId,
+        size: (u32, u32),
+        bytes: u64,
+    ) {
+        let e = self
+            .vehicle_restores
+            .entry(path.to_path_buf())
+            .or_insert(VehicleRestore {
+                id,
+                size,
+                bytes,
+                retry_after: std::time::Instant::now(),
+                tries: Default::default(),
+            });
+        if e.id != id {
+            *e = VehicleRestore {
+                id,
+                size,
+                bytes,
+                retry_after: std::time::Instant::now(),
+                tries: Default::default(),
+            };
+        }
+        e.retry_after = std::time::Instant::now() + std::time::Duration::from_secs(5);
+    }
+
+    pub(super) fn forget_vehicle_restore(&mut self, path: &Path) {
+        self.vehicle_restores.remove(path);
+        if !self.textures.contains_key(path) {
+            self.wants_restore.retain(|p| p != path);
+            self.wants_upgrade.retain(|p| p != path);
+        }
+    }
+
     pub(super) fn add_mesh(
         &mut self,
         renderer: &Renderer,
@@ -365,6 +404,7 @@ impl GpuCache {
             e.users += 1;
             return Some((e.id, path));
         }
+        let mut full_source = None;
         let img = match images.get(&path) {
             Some(i) => i.clone(),
             None => {
@@ -380,6 +420,7 @@ impl GpuCache {
                     Ok((i, worth)) => {
                         if worth {
                             self.wants_upgrade.push(path.clone());
+                            full_source = Some(((i.width, i.height), i.gpu_bytes()));
                             // (to be swapped for the compressed whole soon: meanwhile at half
                             // the size, a quarter of the memory - uploaded whole as RGBA, a
                             // map's first tiles took a gigabyte more than compressed, and
@@ -400,8 +441,18 @@ impl GpuCache {
         };
         let id = self.add_data(renderer, scene, &img);
         attach_pbr(renderer, scene, &path, id);
-        self.textures
-            .insert(path.clone(), TexEntry::uploaded(id, &img, scene));
+        let mut entry = TexEntry::uploaded(id, &img, scene);
+        if let Some((size, bytes)) = full_source {
+            entry.full_bytes = bytes;
+            entry.texels = u64::from(size.0) * u64::from(size.1);
+            let (w, h) = scene.texture_size_of(id).unwrap_or((1, 1));
+            entry.dropped = omsi_texture::gpu::mip_count(size.0, size.1)
+                .saturating_sub(omsi_texture::gpu::mip_count(w, h));
+            if entry.bytes == 0 {
+                entry.dropped = entry.dropped.max(1);
+            }
+        }
+        self.textures.insert(path.clone(), entry);
         Some((id, path))
     }
 

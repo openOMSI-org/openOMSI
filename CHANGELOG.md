@@ -96,6 +96,9 @@ describe historical releases and do not apply to current builds.
   instead of thousands of times a second, a burst of them opens the output again, and while
   the device is not back yet it is tried again, less and less often
   ([#4598](https://github.com/openOMSI-org/openOMSI/issues/4598)).
+- **Roads and buildings near the bus no longer stay blurred for the rest of a drive**: nearby
+  scenery can regain detail from far textures, temporary uploads are retried, and reduced
+  vehicle textures can regain resolution when memory permits ([#4002](https://github.com/openOMSI-org/openOMSI/issues/4002)).
 - **Blank lines in `registrations.txt` now give a blank number plate**: a whitespace-only line
   is a selectable empty plate in the vehicle menu and leaves a free-registration vehicle's
   plate empty, as in OMSI

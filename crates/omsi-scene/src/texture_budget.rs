@@ -23,6 +23,94 @@ pub(super) fn fit_upgrade(data: &Arc<TextureData>, allowed: u64) -> Option<Arc<T
     Some(upload)
 }
 
+/// Avoid allocating another scenery texture unless it adds detail or saves storage.
+/// A compression upgrade at the same resolution is still worthwhile.
+pub(super) fn texture_upgrade_worthwhile(
+    (width, height): (u32, u32),
+    before: u64,
+    upload: &TextureData,
+) -> bool {
+    upload.width >= width
+        && upload.height >= height
+        && (upload.width > width || upload.height > height || upload.gpu_bytes() < before)
+}
+
+/// Parked restores whose room has come back. `any_parked` comes from the pass's own look
+/// at the textures, so nothing is scanned again when none is parked.
+pub(super) fn unpark_restores(
+    gpu: &mut GpuCache,
+    any_parked: bool,
+    rooms: (u64, u64),
+    now: std::time::Instant,
+) -> bool {
+    if !any_parked {
+        return false;
+    }
+    let mut any = false;
+    for e in gpu.textures.values_mut() {
+        if e.tries.unpark(rooms) {
+            e.retry_after = None;
+            any = true;
+        }
+    }
+    for e in gpu.vehicle_restores.values_mut() {
+        if e.tries.unpark(rooms) {
+            e.retry_after = now;
+            any = true;
+        }
+    }
+    any
+}
+
+/// Texture upgrades uploaded in one frame: a thirty-second of the texture budget, so a card
+/// with little memory (and often a narrow bus) is not handed a whole budget's worth at once,
+/// between 16 and 64 MiB (one 4096x4096 RGBA texture with mips is about 85 MiB and still
+/// goes alone).
+pub(super) fn upgrade_upload_cap(budget: u64) -> u64 {
+    if budget == 0 {
+        64 << 20
+    } else {
+        (budget / 32).clamp(16 << 20, 64 << 20)
+    }
+}
+
+/// A vehicle texture halved at load is brought back by its compressed upgrade, not by a
+/// restore of its own.
+pub(super) fn awaiting_upgrade(
+    upgrades: &hashbrown::HashSet<&Path>,
+    pending: &hashbrown::HashSet<PathBuf>,
+    path: &Path,
+) -> bool {
+    pending.contains(path) || upgrades.contains(path)
+}
+
+/// The upgrade queue as a set, built once per pass: it holds every texture halved at load.
+pub(super) fn queued_upgrades(wants_upgrade: &[PathBuf]) -> hashbrown::HashSet<&Path> {
+    wants_upgrade.iter().map(PathBuf::as_path).collect()
+}
+
+impl World {
+    /// A worker can finish after the budget has changed. Keep the resident image and
+    /// retry later rather than repeatedly allocating the same or a smaller image.
+    pub(super) fn defer_texture_restore(&self, path: &Path, miss: RestoreMiss, rooms: (u64, u64)) {
+        let now = std::time::Instant::now();
+        let mut gpu = self.gpu.lock();
+        if let Some(e) = gpu.textures.get_mut(path) {
+            e.near_restore = false;
+            if e.dropped > 0 {
+                e.retry_after = e.tries.missed(miss, rooms).map(|d| now + d);
+            }
+        }
+        if let Some(e) = gpu.vehicle_restores.get_mut(path) {
+            // (parked: `queue_vehicle_restores` passes it by; the time is never reached first)
+            e.retry_after = now
+                + e.tries
+                    .missed(miss, rooms)
+                    .unwrap_or(restore_backoff(u8::MAX));
+        }
+    }
+}
+
 /// Start trimming low-priority textures before running into the driver's hard budget.
 /// A small reserve lets mip downsizing allocate a replacement before the old mip chain
 /// is freed, and leaves room for mandatory UI targets and the driver's own allocations.
@@ -107,7 +195,62 @@ pub(super) fn reserved_restore_bytes(gpu: &GpuCache, pending: &hashbrown::HashSe
         .iter()
         .filter(|(p, _)| pending.contains(*p) || gpu.wants_restore.contains(*p))
         .map(|(_, e)| texture_restore_cost(e))
-        .sum()
+        .chain(
+            gpu.vehicle_restores
+                .iter()
+                .filter(|(p, _)| pending.contains(*p) || gpu.wants_restore.contains(*p))
+                .map(|(_, e)| e.bytes),
+        )
+        .fold(0u64, u64::saturating_add)
+}
+
+/// Vehicle textures share the scenery restore queue and its worker limit. Admit only
+/// under the conservative restore margins; player pictures win among vehicle candidates.
+pub(super) fn queue_vehicle_restores(
+    gpu: &mut GpuCache,
+    scene: &Scene,
+    pending: &hashbrown::HashSet<PathBuf>,
+    player: &hashbrown::HashSet<PathBuf>,
+    (mut card_room, mut texture_room): (u64, u64),
+    now: std::time::Instant,
+) -> (usize, bool) {
+    if gpu.vehicle_restores.is_empty() {
+        return (0, false);
+    }
+    let mut candidates: Vec<_> = gpu.vehicle_restores.iter().collect();
+    candidates.sort_unstable_by(|(a, _), (b, _)| {
+        player
+            .contains(*b)
+            .cmp(&player.contains(*a))
+            .then_with(|| a.cmp(b))
+    });
+    let upgrades = queued_upgrades(&gpu.wants_upgrade);
+    let mut queued = 0;
+    let mut blocked = false;
+    for (path, e) in candidates {
+        if e.tries.parked() || e.retry_after > now {
+            continue;
+        }
+        if gpu.wants_restore.contains(path) || awaiting_upgrade(&upgrades, pending, path) {
+            continue;
+        }
+        if queued >= 8 {
+            blocked = true;
+            continue;
+        }
+        let before = scene.texture_bytes_of(e.id);
+        let peak = e.bytes.min(before.saturating_mul(4).saturating_add(4096));
+        let growth = peak.saturating_sub(before);
+        if peak > card_room || growth > texture_room {
+            blocked = true;
+            continue;
+        }
+        card_room -= peak;
+        texture_room -= growth;
+        gpu.wants_restore.push(path.clone());
+        queued += 1;
+    }
+    (queued, blocked)
 }
 
 /// A texture shrunk while its tiles were far that is near now comes back whole at once, room
@@ -121,8 +264,9 @@ pub(super) fn queue_near_restores(
     near: f64,
     (mut card_room, mut squeezed_room): (u64, u64),
     t0: std::time::Instant,
-) -> usize {
+) -> (usize, bool) {
     let mut queued = 0;
+    let mut blocked = false;
     for (d, p) in entries {
         if *d >= near || queued >= 24 || pending.contains(p) || gpu.wants_restore.contains(p) {
             continue;
@@ -130,12 +274,13 @@ pub(super) fn queue_near_restores(
         let Some(e) = gpu.textures.get_mut(p) else {
             continue;
         };
-        if e.dropped == 0 || e.retry_after.is_some_and(|t| t > t0) {
+        if e.dropped == 0 || e.tries.parked() || e.retry_after.is_some_and(|t| t > t0) {
             continue;
         }
         let needed = texture_restore_cost(e);
         let peak = e.full_bytes.max(needed);
         if peak > card_room || (e.squeezed && needed > squeezed_room) {
+            blocked = true;
             continue;
         }
         card_room -= peak;
@@ -147,7 +292,85 @@ pub(super) fn queue_near_restores(
         gpu.wants_restore.push(p.clone());
         queued += 1;
     }
-    queued
+    // A nearby texture may not fit back at full resolution although a smaller
+    // GPU upload could fit. This fallback offers the closest reduced texture to
+    // the existing fit_upgrade path when no full restore has been queued.
+    //
+    // This is an admission estimate, not a one-mip upload cap: fit_upgrade may
+    // restore multiple levels if the upload-time GPU budget permits them.
+    // replace_texture briefly holds both allocations. Limit the fallback to
+    // one candidate per pass to avoid bursts near the memory limit.
+    if queued == 0 {
+        let partial = entries
+            .iter()
+            .filter(|(d, p)| *d < near && !pending.contains(p) && !gpu.wants_restore.contains(p))
+            .filter_map(|(d, p)| {
+                let e = gpu.textures.get(p)?;
+                if e.dropped == 0 || e.tries.parked() || e.retry_after.is_some_and(|t| t > t0) {
+                    return None;
+                }
+                // One additional mip roughly quadruples the stored area. Use a
+                // conservative bound (with room for mip/block rounding); the upload size is checked again by
+                // fit_upgrade and the renderer before replacing any resource.
+                let peak = if e.bytes == 0 {
+                    e.full_bytes.min(128 * 128 * 4 * 4 / 3)
+                } else {
+                    e.full_bytes
+                        .min(e.bytes.saturating_mul(4).saturating_add(4096))
+                };
+                (peak > e.bytes
+                    && peak <= card_room
+                    && (!e.squeezed || peak.saturating_sub(e.bytes) <= squeezed_room))
+                    .then_some((*d, p))
+            })
+            .min_by(|a, b| a.0.total_cmp(&b.0));
+        if let Some((_, p)) = partial {
+            if let Some(e) = gpu.textures.get_mut(p) {
+                e.retry_after = None;
+                e.near_restore = true;
+                gpu.wants_restore.push(p.clone());
+                queued = 1;
+            }
+        }
+    }
+    (queued, blocked)
+}
+
+/// What the far scenery could still give by losing levels down to `min_side` (the budget's
+/// far shrinking, which skips the roads' textures): the room a near texture squeezed while the
+/// budget was over may come back into. Counted only while there is such a texture, as it
+/// asks the renderer for every far one.
+pub(super) fn far_reclaimable(
+    renderer: &Renderer,
+    scene: &Scene,
+    gpu: &GpuCache,
+    entries: &[(f64, PathBuf)],
+    splines: &hashbrown::HashSet<PathBuf>,
+    (near, min_side): (f64, u32),
+) -> u64 {
+    let wanted = entries.iter().any(|(d, p)| {
+        *d < near
+            && gpu
+                .textures
+                .get(p)
+                .is_some_and(|e| e.squeezed && e.dropped > 0)
+    });
+    if !wanted {
+        return 0;
+    }
+    entries
+        .iter()
+        .filter(|(d, p)| *d >= near && !splines.contains(p))
+        .filter_map(|(_, p)| {
+            let e = gpu.textures.get(p)?;
+            let (w, h, levels) = renderer.texture_levels(scene, e.id)?;
+            if w.min(h) / 2 < min_side || levels < 2 {
+                return None;
+            }
+            let n = budget_level_drop(w.min(h), levels, min_side, e.bytes, u64::MAX);
+            Some(e.bytes - (e.bytes >> (2 * n).min(63)))
+        })
+        .sum()
 }
 
 pub(super) fn ground_is_near(gpu: &GpuCache, near: &mut hashbrown::HashMap<TextureId, f64>) {
@@ -334,17 +557,69 @@ pub(super) fn texture_budget_entries(
 }
 
 /// Count cached pictures, dropped levels and due retries without allocating a new list.
+/// The scenery textures' bytes, whether any is reduced, whether a retry has come due since
+/// the last look, and whether any restore is parked: one walk over them.
 pub(super) fn texture_budget_snapshot(
     gpu: &GpuCache,
     t0: std::time::Instant,
     last: Option<std::time::Instant>,
-) -> (u64, bool, bool) {
+) -> (u64, bool, bool, bool) {
     gpu.textures
         .values()
-        .fold((0u64, false, false), |(b, d, r), e| {
+        .fold((0u64, false, false, false), |(b, d, r, p), e| {
             let due = e
                 .retry_after
                 .is_some_and(|t| t <= t0 && last.is_none_or(|c| t > c));
-            (b + e.bytes, d || e.dropped > 0, r || due)
+            (
+                b + e.bytes,
+                d || e.dropped > 0,
+                r || due,
+                p || e.tries.parked(),
+            )
         })
+}
+
+// Includes both workers and completed pictures awaiting the render thread.
+const MAX_PENDING_TEXTURE_UPGRADES: usize = 32;
+
+fn take_front<T>(queue: &mut Vec<T>, count: usize) -> Vec<T> {
+    let count = count.min(queue.len());
+    queue.drain(..count).collect()
+}
+
+/// Reserve part of the batch for restores without starving compression jobs.
+pub(super) fn texture_upgrade_batch(
+    regular: &mut Vec<PathBuf>,
+    freetex: &mut Vec<PathBuf>,
+    restores: &mut Vec<PathBuf>,
+    room: usize,
+) -> (Vec<PathBuf>, Vec<PathBuf>) {
+    let mut r = take_front(restores, room.div_ceil(2));
+    let mut w = take_front(regular, room - r.len());
+    w.extend(take_front(freetex, room - r.len() - w.len()));
+    r.extend(take_front(restores, room - r.len() - w.len()));
+    w.extend(r.iter().cloned());
+    (w, r)
+}
+
+impl World {
+    /// Backpressure: never decode an entire map's queued upgrades at once.
+    pub(super) fn take_texture_upgrade_batch(&self) -> (Vec<PathBuf>, Vec<PathBuf>) {
+        let room = MAX_PENDING_TEXTURE_UPGRADES.saturating_sub(self.upgrades_pending.lock().len());
+        if room == 0 {
+            return (Vec::new(), Vec::new());
+        }
+        let mut gpu = self.gpu.lock();
+        let GpuCache {
+            wants_upgrade,
+            wants_restore,
+            ..
+        } = &mut *gpu;
+        texture_upgrade_batch(
+            wants_upgrade,
+            &mut self.freetex_upgrades.lock(),
+            wants_restore,
+            room,
+        )
+    }
 }
