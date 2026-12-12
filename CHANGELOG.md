@@ -80,13 +80,13 @@ describe historical releases and do not apply to current builds.
 
 ### Fixes
 
-- **OMSI 2's road physics reads the ground as Omsi.exe does**: with Realistic road physics off, a
-  wheel stands on the highest face up to 3 m over one point under it, and the face's normal splits
-  the spring's force, so a kerb is driven onto without the tyre hanging at its edge and a chamfer or
-  a ramp pushes the bus down its slope. A face stops a wheel only through Omsi.exe's sideways ray:
-  a tyre running nearly along a stop's kerb on its right bounces off it, and a face met across the
-  wheel's path is driven onto. Collisions with objects are unchanged, and Realistic road physics
-  keeps its own kerbs and walls.
+- **OMSI 2's road physics reads the ground as Omsi.exe does**: a wheel stands on the highest face
+  up to 3 m over one point under it, and the face's normal splits the spring's force, so a kerb is
+  driven onto without the tyre hanging at its edge and a chamfer or a ramp pushes the bus down its
+  slope. A face stops a wheel only through Omsi.exe's sideways ray: a tyre running nearly along a
+  stop's kerb on its right bounces off it, and a face met across the wheel's path is driven onto.
+  Collisions with objects are unchanged, and the realistic model (development only) keeps its own
+  kerbs and walls.
 - **Passengers weigh on the bus by default, as in OMSI 2**: OMSI 2.2.032 weighs a vehicle as
   its `[mass]` plus every human aboard and divides its forces by that, so a full bus pulls away,
   brakes and climbs more slowly. **Passengers add weight to the bus** is now on by default, and a
