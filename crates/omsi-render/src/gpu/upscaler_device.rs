@@ -35,12 +35,17 @@ pub(super) fn dlss_vulkan(
     temporal: Option<Temporal>,
     adapter: &wgpu::Adapter,
     info: &wgpu::AdapterInfo,
+    has_surface: bool,
 ) -> (Option<Temporal>, Option<Vec<&'static CStr>>) {
     let Some(t) = temporal
         .filter(|t| t.upscaler == TemporalUpscaler::Dlss && info.backend == wgpu::Backend::Vulkan)
     else {
         return (temporal, None);
     };
+    if !has_surface {
+        log::warn!("dlss upscaling is off on Vulkan without a presentation surface");
+        return (None, None);
+    }
     let wanted = match crate::temporal::dlss_vulkan_extensions() {
         Ok(e) => e,
         Err(e) => {

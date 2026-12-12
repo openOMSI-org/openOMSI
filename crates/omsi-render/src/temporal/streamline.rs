@@ -136,6 +136,10 @@ const DLSS_OPTIMAL_SETTINGS: StructType = StructType {
 };
 
 const SDK_VERSION: u64 = (2 << 48) | (14 << 32) | (1 << 16) | 0xfedc;
+#[path = "streamline_backend.rs"]
+mod backend;
+use backend::{Backend, Hooks};
+
 pub(super) const FEATURE_DLSS: u32 = 0;
 const BUFFER_HUDLESS_COLOR: u32 = 2;
 const BUFFER_DEPTH: u32 = 0;
@@ -698,25 +702,6 @@ enum Device {
     Vulkan(VkGpu),
 }
 
-enum Backend {
-    Dx12 {
-        ring: ListRing,
-        pacer: Option<IDXGISwapChain>,
-    },
-    Vulkan {
-        ring: VkRing,
-    },
-}
-
-impl Backend {
-    fn wait(&mut self) {
-        match self {
-            Backend::Dx12 { ring, .. } => ring.wait(),
-            Backend::Vulkan { ring, .. } => ring.wait(),
-        }
-    }
-}
-
 pub struct Runtime {
     module: HMODULE,
     shutdown: Fn0,
@@ -1019,6 +1004,7 @@ impl Runtime {
                 Self::supported(module, &calls, &adapter)?;
                 Backend::Vulkan {
                     ring: VkRing::new(&gpu).context("DLSS's command buffers")?,
+                    present: Hooks::load(module)?,
                 }
             }
         };
