@@ -652,6 +652,10 @@ pub(crate) struct ViewCulling {
 }
 
 impl MaterialUniform {
+    pub(crate) fn is_glass_pane(&self) -> bool {
+        self.emissive[3] > 0.5
+    }
+
     /// Whether the shader's PBR or glass code reads anything of it: a PBR map flag or factor
     /// bit, a pane (`emissive.w`, or what the enhanced shader takes for `glass`: blended,
     /// no depth write, with an envmap or a transmap, not terrain nor a screen) or a snow pane
@@ -670,7 +674,7 @@ impl MaterialUniform {
             self.pbr.iter().any(|&f| f != 0.0) || self.base_color[3] != 0.0
         };
         material_data
-            || self.emissive[3] > 0.5
+            || self.is_glass_pane()
             || (self.params[0] > 1.5
                 && self.bump[2] > 0.5
                 && (self.params2[1] > 0.0 || self.params[2] > 0.5)

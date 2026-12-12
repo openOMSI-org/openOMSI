@@ -382,7 +382,7 @@ impl Renderer {
                 && scene
                     .materials
                     .get(b.material as usize)
-                    .is_some_and(|m| m.uniform.emissive[3] < 0.5)
+                    .is_some_and(|m| !m.uniform.is_glass_pane())
         };
         if !cab_batches.iter().any(solid) {
             return;
