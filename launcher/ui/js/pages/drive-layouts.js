@@ -63,7 +63,7 @@ function DayCompact() {
   const c = s.choice;
   const [open, setOpen] = useState(false);
   const joined = c.lan_mode === 'join';
-  return html`<div class="day-compact">
+  return html`<div class=${`day-compact${s.settings?.time_format === '12h' ? ' h12' : ''}`}>
     <div class="dc-pair time">
       <label class="dc-field"><span>${t('Start time')}</span><${TimeInput} minutes=${c.time} disabled=${realTime() || joined} onChange=${(time) => choose({ time })} /></label>
       <${Button} icon="clock" title="Current time" disabled=${realTime() || joined} onClick=${() => choose({ time: localNow().time })} />
