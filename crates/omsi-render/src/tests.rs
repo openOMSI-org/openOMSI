@@ -4,6 +4,7 @@ use crate::passes::glass_picture_needed;
 mod classic_spot;
 mod depth_metadata;
 mod freetex_reload;
+mod skinning;
 
 /// The washer can wet a windscreen on a dry day. The film then has to be drawn over a copy
 /// of the clean frame; with no rain or road wetness to ask for one it fell back to the sky's
