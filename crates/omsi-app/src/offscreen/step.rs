@@ -432,6 +432,7 @@ impl Offscreen<'_> {
                 c.vehicle.host.capture_sound_triggers = capture;
             }
             t.table_on = capture;
+            crate::trolley_net::Source::prepare_ai(t, world);
             steps::traffic_tick(
                 t,
                 world,

@@ -409,6 +409,7 @@ fn new_traffic(
         || args.schedule
         || crate::rail_drive::args_rail(args)
         || args.lan_join.is_some());
+    t.trolley_source = Some(crate::trolley_net::Source::new(args));
     t.no_timetable_buses = args.no_timetable_buses;
     t.drive_through_parked = args.ai_drive_through_parked;
     if let Some(seed) = lan_seed {

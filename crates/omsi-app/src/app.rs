@@ -871,6 +871,7 @@ impl App {
                     match traffic::Traffic::new(&self.args.root, &w, self.args.traffic) {
                         Ok(mut t) => {
                             t.lights_only = !populated;
+                            t.trolley_source = Some(crate::trolley_net::Source::new(&self.args));
                             t.no_timetable_buses = self.args.no_timetable_buses;
                             t.drive_through_parked = self.args.ai_drive_through_parked;
                             if let Some(lan) = self.net.lan.as_ref() {
