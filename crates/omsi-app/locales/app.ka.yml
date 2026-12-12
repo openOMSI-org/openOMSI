@@ -1691,6 +1691,8 @@
 "Destination:": "დანიშნულება:"
 "Display cleared": "დაფა გასუფთავებულია"
 "Destination set as typed": "დანიშნულება დაყენებულია აკრეფილის მიხედვით"
+"Destination found: {name}": "დანიშნულება ნაპოვნია: {name}"
+"{n} destinations begin with this: type on": "ასე იწყება {n} დანიშნულება: განაგრძეთ წერა"
 "No vehicle to set a destination for": "არ არის მანქანა, რომელსაც დანიშნულება დაუყენოთ"
 "Move the vehicle here?": "გადავიტანოთ მანქანა აქ?"
 "Move here": "აქ გადატანა"

@@ -1692,6 +1692,8 @@
 "Destination:": "Ziel:"
 "Display cleared": "Anzeige geleert"
 "Destination set as typed": "Ziel wie eingegeben gesetzt"
+"Destination found: {name}": "Ziel gefunden: {name}"
+"{n} destinations begin with this: type on": "{n} Ziele beginnen so: weiter tippen"
 "No vehicle to set a destination for": "Kein Fahrzeug, für das ein Ziel gesetzt werden kann"
 "Move the vehicle here?": "Fahrzeug hierher versetzen?"
 "Move here": "Hierher versetzen"

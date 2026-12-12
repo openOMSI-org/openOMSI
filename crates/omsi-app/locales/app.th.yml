@@ -885,6 +885,8 @@
 "Destination:": "ปลายทาง:"
 "Display cleared": "ล้างป้ายแล้ว"
 "Destination set as typed": "ตั้งปลายทางตามที่พิมพ์แล้ว"
+"Destination found: {name}": "พบปลายทาง: {name}"
+"{n} destinations begin with this: type on": "มีปลายทาง {n} แห่งที่ขึ้นต้นแบบนี้: พิมพ์ต่อ"
 "No vehicle to set a destination for": "ไม่มียานพาหนะให้ตั้งปลายทาง"
 "Move the vehicle here?": "ย้ายยานพาหนะมาที่นี่หรือไม่"
 "Move here": "ย้ายมาที่นี่"

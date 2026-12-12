@@ -1177,6 +1177,8 @@
 "Destination:": "Бағыт:"
 "Display cleared": "Көрсеткіш тазартылды"
 "Destination set as typed": "Бағыт терілгендей орнатылды"
+"Destination found: {name}": "Бағыт табылды: {name}"
+"{n} destinations begin with this: type on": "Осылай басталатын {n} бағыт бар: жазуды жалғастырыңыз"
 "No vehicle to set a destination for": "Бағыт орнататын көлік жоқ"
 "Move the vehicle here?": "Көлікті осында көшіру керек пе?"
 "Move here": "Осында көшіру"

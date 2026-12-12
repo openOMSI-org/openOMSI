@@ -1692,6 +1692,8 @@
 "Destination:": "Destino:"
 "Display cleared": "Letrero borrado"
 "Destination set as typed": "Destino establecido tal como se escribió"
+"Destination found: {name}": "Destino encontrado: {name}"
+"{n} destinations begin with this: type on": "{n} destinos empiezan así: sigue escribiendo"
 "No vehicle to set a destination for": "No hay vehículo al que poner destino"
 "Move the vehicle here?": "¿Mover el vehículo aquí?"
 "Move here": "Mover aquí"

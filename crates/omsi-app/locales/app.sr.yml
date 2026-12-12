@@ -1692,6 +1692,8 @@
 "Destination:": "Odredište:"
 "Display cleared": "Displej je obrisan"
 "Destination set as typed": "Odredište je postavljeno kao što je otkucano"
+"Destination found: {name}": "Pronađeno odredište: {name}"
+"{n} destinations begin with this: type on": "Ovako počinje {n} odredišta: kucajte dalje"
 "No vehicle to set a destination for": "Nema vozila za koje bi odredili odredište"
 "Move the vehicle here?": "Pomeriti vozilo ovde?"
 "Move here": "Pomeri se ovamo"

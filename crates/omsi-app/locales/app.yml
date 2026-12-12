@@ -3395,6 +3395,10 @@ _version: 2
   en: "Display cleared"
 "Destination set as typed":
   en: "Destination set as typed"
+"Destination found: {name}":
+  en: "Destination found: {name}"
+"{n} destinations begin with this: type on":
+  en: "{n} destinations begin with this: type on"
 "No vehicle to set a destination for":
   en: "No vehicle to set a destination for"
 "Move the vehicle here?":

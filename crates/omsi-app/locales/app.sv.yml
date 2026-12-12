@@ -1684,6 +1684,8 @@
 "Destination:": "Destination:"
 "Display cleared": "Skylten har rensats"
 "Destination set as typed": "Destinationen visas som angiven text"
+"Destination found: {name}": "Destination hittad: {name}"
+"{n} destinations begin with this: type on": "{n} destinationer börjar så: skriv vidare"
 "No vehicle to set a destination for": "Inget fordon att ställa in destination för"
 "Move the vehicle here?": "Flytta fordonet hit?"
 "Move here": "Flytta hit"

@@ -1181,6 +1181,8 @@
 "Destination:": "Cíl:"
 "Display cleared": "Displej vymazán"
 "Destination set as typed": "Cíl nastaven tak, jak byl napsán"
+"Destination found: {name}": "Nalezený cíl: {name}"
+"{n} destinations begin with this: type on": "Takto začíná {n} cílů: pište dál"
 "No vehicle to set a destination for": "Žádné vozidlo, kterému nastavit cíl"
 "Move the vehicle here?": "Přesunout vozidlo sem?"
 "Move here": "Přesunout sem"

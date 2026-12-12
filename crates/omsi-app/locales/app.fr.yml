@@ -1692,6 +1692,8 @@
 "Destination:": "Destination :"
 "Display cleared": "Affichage effacé"
 "Destination set as typed": "Destination définie telle que saisie"
+"Destination found: {name}": "Destination trouvée : {name}"
+"{n} destinations begin with this: type on": "{n} destinations commencent ainsi : continuez à taper"
 "No vehicle to set a destination for": "Aucun véhicule dont définir la destination"
 "Move the vehicle here?": "Déplacer le véhicule ici ?"
 "Move here": "Déplacer ici"

@@ -1692,6 +1692,8 @@
 "Destination:": "Destinació:"
 "Display cleared": "Rètol esborrat"
 "Destination set as typed": "Destinació establerta tal com s'ha escrit"
+"Destination found: {name}": "Destinació trobada: {name}"
+"{n} destinations begin with this: type on": "{n} destinacions comencen així: continueu escrivint"
 "No vehicle to set a destination for": "No hi ha cap vehicle per posar-hi destinació"
 "Move the vehicle here?": "Moure el vehicle aquí?"
 "Move here": "Mou aquí"
