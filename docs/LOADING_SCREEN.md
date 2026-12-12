@@ -47,25 +47,22 @@ lifetimes.
 
 ## Runtime artwork
 
-The artwork comes from `isaacsa2/openOMSI`'s `assets/loading-reference` branch at
-commit `4787ea109`. That revision contains the V3 HTML, preview and an animated WebP.
-The horizontal wordmark was extracted from the HTML. The transparent orange WebP
-was converted to a 1024 × 1024 indexed PNG sheet with the original 63 frame delays
-and four-second loop. Frames are sampled at most 30 times per second. The first
-frame supplied the static application mark. The V3 sample photograph, HTML and WebP
-source are reference files and are excluded from the runtime build.
+The loading screen uses the original openOMSI identity from the existing application
+assets. Its horizontal wordmark is rasterized from
+`assets/logos/openomsi-wordmark-light.svg` at 2400 pixels wide. The status row
+uses the original `assets/icons/app/openomsi-512.png` as a static icon. Its frame
+metadata contains one frame. The progress bar and background transitions remain
+time-based.
 
-The HTML V3 stylesheet defines the central wordmark, bottom status row, spinner, rounded track and
-graphics/phase labels. The software canvas follows its windowed and fullscreen proportions.
-The startup and development-build headings are omitted.
-The build embeds `assets/loading/wordmark.png`, `assets/loading/mark.png` and
-`assets/loading/mark-frames.json`. The existing static wordmark is a fallback if the
-animation is missing or invalid.
+The HTML V3 stylesheet supplies the central wordmark placement, bottom status
+row, rounded track and graphics/phase labels. The software canvas follows its
+windowed and fullscreen proportions. The startup and development-build headings
+are omitted. The reference ZIP, HTML and source animation stay outside the runtime
+build.
 
-The launcher and game menus share the updated mark in `launcher/ui/logo.svg`.
-The files in `assets/logos` provide variants for light and dark backgrounds. The
-application and window icons, Android launcher icons, Apple asset catalogs and the
-Windows/macOS installer artwork use the same static mark.
+The launcher and game menus use their original logos. Application and window icons,
+Android launcher icons, Apple asset catalogs and Windows/macOS installer artwork
+also use the original assets.
 
 ## Validation still needed
 
