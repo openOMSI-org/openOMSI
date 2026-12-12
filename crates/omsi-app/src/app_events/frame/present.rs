@@ -614,14 +614,26 @@ impl App {
             lighting,
         );
         let every_frame = self.settings.mirror_hud_every_frame;
-        let (skip, on_screen): (&[usize], &[usize]) = if every_frame {
+        let mut panel_px: Vec<(usize, f32)> = Vec::new();
+        if !panel_cams.is_empty() {
+            self.gfx.mirror_hud.sizes_into(
+                s.config.width as f32,
+                s.config.height.max(1) as f32,
+                &mut panel_px,
+            );
+        }
+        let (skip, on_screen): (&[usize], &[(usize, f32)]) = if every_frame {
             (&panel_cams, &[])
         } else {
-            (&[], &panel_cams)
+            (&[], &panel_px)
         };
         if every_frame && !panel_cams.is_empty() {
             if let (Some(w), Some(p)) = (self.world.as_ref(), self.player.as_ref()) {
-                let view = (*cam, s.config.width as f32 / s.config.height.max(1) as f32);
+                let view = (
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                );
                 render_mirrors(
                     r,
                     scene,
@@ -630,7 +642,7 @@ impl App {
                     lighting,
                     MirrorPick::Only(&panel_cams),
                     Some(view),
-                    &[],
+                    &panel_px,
                 );
             }
         }
@@ -647,7 +659,11 @@ impl App {
             let mirror_view = if self.settings.triple.enabled {
                 None
             } else {
-                Some((*cam, s.config.width as f32 / s.config.height.max(1) as f32))
+                Some((
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                ))
             };
             let near = self
                 .player
@@ -733,7 +749,11 @@ impl App {
             let mirror_view = if vr_active || self.settings.triple.enabled {
                 None
             } else {
-                Some((*cam, s.config.width as f32 / s.config.height.max(1) as f32))
+                Some((
+                    *cam,
+                    s.config.width as f32 / s.config.height.max(1) as f32,
+                    (s.config.width, s.config.height),
+                ))
             };
             // (in the cab, and from outside too while the bus is near: its
             // mirrors are seen from the pavement and stood frozen)

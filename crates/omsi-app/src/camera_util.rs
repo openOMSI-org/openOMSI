@@ -219,6 +219,58 @@ pub(crate) struct MirrorDraw {
     pub(crate) drawn: usize,
 }
 
+/// Oversampling for a mirror's size tier: the texture must cover the glass's screen
+/// footprint plus margin for filtering and for the part of the picture the glass does
+/// not use. 1.75 at 1080p puts a ~200 px interior mirror in the 512 tier, a ~150 px
+/// side mirror in 256-512.
+const MIRROR_TIER_SS: f32 = 1.75;
+/// How long a mirror's footprint must stay below the next tier down before its texture
+/// shrinks (hysteresis against reallocating on every head turn). Growing is immediate.
+const MIRROR_TIER_HOLD: std::time::Duration = std::time::Duration::from_millis(750);
+
+/// The size tier for a footprint of `foot` pixels (its larger side): the next power of
+/// two covering `foot * MIRROR_TIER_SS`, clamped to `[64, ceiling]`. The `mirror_size`
+/// setting is the ceiling, not the size: at 2048 a cab mirror whose glass is 200 px on
+/// screen is drawn at 512, not 2048.
+fn mirror_tier(foot: f32, ceiling: u32) -> u32 {
+    let need = foot * MIRROR_TIER_SS;
+    let mut t = 64u32;
+    while (t as f32) < need && t < ceiling {
+        t *= 2;
+    }
+    t.min(ceiling).max(64)
+}
+
+/// Screen footprint (larger side, pixels) of world points projected into `cam` at
+/// `px` pixels: NDC-clamped, so a glass half off-screen counts its visible part. None
+/// when nothing is in front of the camera or the clamped box is empty (fully outside).
+fn mirror_footprint_px(points: &[DVec3], cam: &Camera, aspect: f32, px: (u32, u32)) -> Option<f32> {
+    let vp = cam.view_proj(aspect, cam.position);
+    let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    let mut any = false;
+    for &p in points {
+        let rel = (p - cam.position).as_vec3();
+        let clip = vp * glam::Vec4::new(rel.x, rel.y, rel.z, 1.0);
+        if clip.w <= 1e-4 {
+            continue;
+        }
+        any = true;
+        let (x, y) = ((clip.x / clip.w).clamp(-1.0, 1.0), (clip.y / clip.w).clamp(-1.0, 1.0));
+        x0 = x0.min(x);
+        x1 = x1.max(x);
+        y0 = y0.min(y);
+        y1 = y1.max(y);
+    }
+    if !any {
+        return None;
+    }
+    let w = (x1 - x0) * 0.5 * px.0.max(1) as f32;
+    let h = (y1 - y0) * 0.5 * px.1.max(1) as f32;
+    let m = w.max(h);
+    (m > 0.0).then_some(m)
+}
+
+
 /// The four corners of a mirror's glass in world space. `du`/`dv` are how far the
 /// position moves across the part of the picture the glass uses, so the corners are
 /// at centre ± du/2 ± dv/2 (in the leading vehicle's frame, then placed).
@@ -263,8 +315,11 @@ pub(crate) fn render_mirrors(
     p: &Player,
     lighting: &omsi_render::Lighting,
     pick: MirrorPick,
-    view: Option<(Camera, f32)>,
-    on_screen: &[usize],
+    // the view being drawn: camera, its aspect and its size in pixels (the size is
+    // what a mirror's glass footprint is measured in, see `apply_mirror_tiers`)
+    view: Option<(Camera, f32, (u32, u32))>,
+    // mirror panels on the screen: camera index and the panel's larger side in pixels
+    on_screen: &[(usize, f32)],
 ) -> MirrorDraw {
     // (aimed from the eye of the view being drawn, as Omsi.exe aims them - from the
     // driver's without one)
@@ -463,6 +518,94 @@ pub(crate) fn render_mirrors(
         }),
         _ => plan.clone(),
     };
+    {
+        let ceiling = world.settings.mirror_size().clamp(64, 2048);
+        let mut tier_below = world.mirror_tier_below.lock();
+        for &i in &draw {
+            let Some(Some(tex)) = textures.get(i).copied() else {
+                continue;
+            };
+            let Some(size) = renderer.render_texture_size(scene, tex) else {
+                continue;
+            };
+            let current = size.0.max(size.1);
+            let quad: Option<Vec<DVec3>> = quads[i].clone();
+            let footprint_in = |cam: &Camera, aspect: f32, px: (u32, u32)| match &quad {
+                Some(q) => mirror_footprint_px(q, cam, aspect, px),
+                None => {
+                    let c = places[i];
+                    let r = radius(i) as f64;
+                    let pts = [
+                        c,
+                        c + cam.right().as_dvec3() * r,
+                        c - cam.right().as_dvec3() * r,
+                        c + cam.up().as_dvec3() * r,
+                        c - cam.up().as_dvec3() * r,
+                    ];
+                    mirror_footprint_px(&pts, cam, aspect, px)
+                }
+            };
+            let mut measured: Option<f32> = None;
+            let mut consider = |m: Option<f32>| {
+                if let Some(m) = m.filter(|m| *m > 0.0) {
+                    measured = Some(measured.map_or(m, |x: f32| x.max(m)));
+                }
+            };
+            for &(k, panel_px) in on_screen {
+                if k == i {
+                    consider(Some(panel_px));
+                }
+            }
+            if let Some((cam, aspect, px)) = &view {
+                consider(footprint_in(cam, *aspect, *px));
+            }
+            // inside another drawn mirror (the interior mirror showing the door ones):
+            // that picture's size is where this glass is seen there
+            for &j in &draw {
+                if j == i {
+                    continue;
+                }
+                let Some(Some(tj)) = textures.get(j).copied() else {
+                    continue;
+                };
+                let Some(sz) = renderer.render_texture_size(scene, tj) else {
+                    continue;
+                };
+                consider(footprint_in(&views[j], MIRROR_ASPECT, sz));
+            }
+            let Some(foot) = measured else {
+                continue;
+            };
+            let desired = mirror_tier(foot, ceiling);
+            if tier_below.len() <= i {
+                tier_below.resize(i + 1, None);
+            }
+            if desired < current && current <= ceiling {
+                let since = tier_below[i].get_or_insert_with(std::time::Instant::now);
+                if since.elapsed() < MIRROR_TIER_HOLD {
+                    continue;
+                }
+            }
+            tier_below[i] = None;
+            if desired != current && renderer.resize_render_texture(scene, tex, desired) {
+                log::info!(
+                    "mirror {i}: texture {current} -> {desired} (glass footprint {foot:.0} px, ceiling {ceiling})"
+                );
+            }
+        }
+        drop(tier_below);
+        // the small-object threshold follows the smallest tier actually drawn
+        if let Some(px) = draw
+            .iter()
+            .filter_map(|&i| textures.get(i).copied().flatten())
+            .filter_map(|t| renderer.render_texture_size(scene, t))
+            .map(|s| s.0.max(s.1))
+            .min()
+        {
+            lighting.min_obj_size =
+                lighting.min_obj_size.max((12.0 / px as f32).clamp(0.03, 0.09));
+        }
+    }
     let mut drawn = 0;
     for &i in &draw {
         let (c, at) = &cams[i];
@@ -476,7 +619,7 @@ pub(crate) fn render_mirrors(
                 "nested(shown-by-seen)"
             } else if c.fixed {
                 "fixed"
-            } else if on_screen.contains(&i) {
+            } else if on_screen.iter().any(|&(k, _)| k == i) {
                 "panel"
             } else if main_view
                 .as_ref()

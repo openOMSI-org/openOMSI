@@ -26,6 +26,9 @@ pub struct World {
     /// over it (middle, position per u, position per v; the bus's frame), from the mesh that
     /// shows it: how the panels that copy the mirrors turn the picture.
     pub mirror_glass: Mutex<Vec<Vec<MirrorGlass>>>,
+    /// Per mirror: since when its glass has stayed below the next smaller size tier
+    /// (the mirrors' dynamic size hysteresis, see `render_mirrors` in the app).
+    pub mirror_tier_below: Mutex<Vec<Option<std::time::Instant>>>,
     pub(super) object_types: Mutex<HashMap<String, Option<Arc<ObjectType>>>>,
     pub(super) spline_types: Mutex<HashMap<String, Option<Arc<SplineType>>>>,
     /// The types being read right now (see `OnceByKey`).

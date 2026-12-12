@@ -18,6 +18,7 @@ impl World {
         // (the mirrors' glass is the player's bus's: what the last one left is forgotten)
         self.mirror_aspect.lock().clear();
         self.mirror_glass.lock().clear();
+        self.mirror_tier_below.lock().clear();
         let set = self.upload_vehicle(renderer, scene, vt, scheme, true, 0);
         self.player_textures.lock().clear();
         let mut render = self.instantiate_vehicle(renderer, scene, vt, &set, None, None, false);

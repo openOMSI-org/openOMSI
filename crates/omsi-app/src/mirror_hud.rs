@@ -170,6 +170,20 @@ impl MirrorHud {
         }
     }
 
+    /// Each panel mirror and its panel's larger side in pixels (the footprint its
+    /// picture is sized by, see `render_mirrors`), into `out`.
+    pub fn sizes_into(&self, w: f32, h: f32, out: &mut Vec<(usize, f32)>) {
+        out.clear();
+        for p in &self.panels {
+            let r = Self::rect(p, w, h);
+            let m = (r[2] - r[0]).abs().max((r[3] - r[1]).abs());
+            match out.iter_mut().find(|e| e.0 == p.cam) {
+                Some(e) => e.1 = e.1.max(m),
+                None => out.push((p.cam, m)),
+            }
+        }
+    }
+
     /// The glass shapes the world has found in the bus's model.
     /// (copied into the panels' own lists, which keep their room: this comes every frame)
     pub fn set_aspects(&mut self, a: &[f32]) {
