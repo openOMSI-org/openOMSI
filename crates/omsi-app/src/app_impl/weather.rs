@@ -292,21 +292,12 @@ impl App {
     /// The airport whose report the sync follows: the one chosen, else the one of the weather
     /// in force, else the one nearest the map.
     pub(crate) fn metar_station(&self) -> String {
-        if !self.settings.metar_station.is_empty() {
-            return self.settings.metar_station.to_ascii_uppercase();
-        }
-        match self
-            .args
-            .weather
-            .as_deref()
-            .and_then(|w| w.strip_prefix("metar:"))
-        {
-            Some(code) if !code.trim().is_empty() => code.trim().to_ascii_uppercase(),
-            _ => omsi_launcher_lib::nearest_airport(
-                &self.args.root.to_string_lossy(),
-                &self.args.map,
-            ),
-        }
+        crate::weather_setup::metar_sun::selected_station(
+            &self.settings.metar_station,
+            self.args.weather.as_deref(),
+            &self.args.root,
+            &self.args.map,
+        )
     }
 
     /// Fetch the selected station once, without turning the ten-minute METAR sync on.
@@ -378,9 +369,13 @@ impl App {
     /// The METAR sync: with it on, the report is downloaded in the background (at once, then
     /// every ten minutes) and the weather goes over to it; `dt` is real seconds.
     pub(crate) fn tick_metar(&mut self, dt: f32) {
-        let solar_station =
-            (self.settings.metar_sun_sync && self.net.lan.is_none()).then(|| self.metar_station());
-        self.session.sky.metar_sun.update(solar_station);
+        self.session.sky.metar_sun.update(
+            self.settings.metar_sun_sync && self.net.lan.is_none(),
+            &self.settings.metar_station,
+            self.args.weather.as_deref(),
+            &self.args.root,
+            &self.args.map,
+        );
         if crate::weather_tomorrow::selected(self.args.weather.as_deref()) {
             return;
         }

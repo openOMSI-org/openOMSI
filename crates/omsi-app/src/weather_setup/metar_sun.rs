@@ -5,24 +5,95 @@ use std::time::{Duration, Instant};
 
 type Coordinates = (f64, f64);
 
+struct Selection {
+    station: String,
+    weather: Option<String>,
+    root: std::path::PathBuf,
+    map: String,
+}
+
+impl Selection {
+    fn matches(
+        &self,
+        station: &str,
+        weather: Option<&str>,
+        root: &std::path::Path,
+        map: &str,
+    ) -> bool {
+        self.station == station
+            && self.weather.as_deref() == weather
+            && self.root == root
+            && self.map == map
+    }
+}
+
+/// Resolve the station only when a caller actually needs an owned airport code.
+pub(crate) fn selected_station(
+    station: &str,
+    weather: Option<&str>,
+    root: &std::path::Path,
+    map: &str,
+) -> String {
+    if !station.is_empty() {
+        return station.to_ascii_uppercase();
+    }
+    match weather.and_then(|w| w.strip_prefix("metar:")) {
+        Some(code) if !code.trim().is_empty() => code.trim().to_ascii_uppercase(),
+        _ => omsi_launcher_lib::nearest_airport(&root.to_string_lossy(), map),
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct MetarSun {
     station: Option<String>,
+    selection: Option<Selection>,
     pending: Option<Receiver<Option<Coordinates>>>,
     retry_at: Option<Instant>,
     coordinates: Option<Coordinates>,
 }
 
 impl MetarSun {
-    pub(crate) fn update(&mut self, station: Option<String>) {
-        if self.station != station {
+    pub(crate) fn update(
+        &mut self,
+        enabled: bool,
+        station: &str,
+        weather: Option<&str>,
+        root: &std::path::Path,
+        map: &str,
+    ) {
+        let changed = enabled
+            && self
+                .selection
+                .as_ref()
+                .is_none_or(|selected| !selected.matches(station, weather, root, map));
+        let next = if changed {
+            self.selection = Some(Selection {
+                station: station.to_owned(),
+                weather: weather.map(str::to_owned),
+                root: root.to_owned(),
+                map: map.to_owned(),
+            });
+            Some(selected_station(station, weather, root, map))
+        } else if !enabled {
+            self.selection = None;
+            None
+        } else {
+            // Only poll the pending response or retry timer on an unchanged frame.
+            self.poll();
+            return;
+        };
+        if self.station != next {
+            self.station = next;
             // A response for the previous station must never change the new station's sky.
-            self.station = station;
             self.pending = None;
             self.retry_at = None;
             self.coordinates = None;
             self.request();
         }
+        self.poll();
+    }
+
+    fn poll(&mut self) {
         if let Some(rx) = self.pending.as_ref() {
             match rx.try_recv() {
                 Ok(Some(coords)) => {
@@ -100,6 +171,46 @@ fn coordinates_from_json(body: &str, code: &str) -> Option<Coordinates> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn unchanged_selection_reuses_owned_state_and_disabling_clears_it() {
+        let root = std::path::Path::new("OMSI");
+        let selection = Selection {
+            station: "SBSV".into(),
+            weather: None,
+            root: root.into(),
+            map: "map".into(),
+        };
+        assert!(selection.matches("SBSV", None, root, "map"));
+        assert!(!selection.matches("SBGL", None, root, "map"));
+        assert!(!selection.matches("SBSV", Some("metar:SBGL"), root, "map"));
+        assert!(!selection.matches("SBSV", None, root, "other-map"));
+        assert!(!selection.matches("SBSV", None, std::path::Path::new("other-root"), "map"));
+        let mut sun = MetarSun {
+            selection: Some(selection),
+            station: Some("SBSV".into()),
+            coordinates: Some((-12.91, -38.33)),
+            ..Default::default()
+        };
+        let station_pointer = sun.station.as_ref().unwrap().as_ptr();
+        let selection_pointer = sun.selection.as_ref().unwrap().station.as_ptr();
+        for _ in 0..1000 {
+            sun.update(true, "SBSV", None, root, "map");
+            assert_eq!(sun.station.as_ref().unwrap().as_ptr(), station_pointer);
+            assert_eq!(
+                sun.selection.as_ref().unwrap().station.as_ptr(),
+                selection_pointer
+            );
+            assert_eq!(sun.coordinates(), Some((-12.91, -38.33)));
+        }
+        let (sender, receiver) = std::sync::mpsc::channel();
+        sun.pending = Some(receiver);
+        sun.update(false, "SBSV", None, root, "map");
+        assert!(sender.send(Some((1.0, 2.0))).is_err());
+        assert!(sun.pending.is_none() && sun.retry_at.is_none());
+        assert!(sun.selection.is_none() && sun.station.is_none());
+        assert_eq!(sun.coordinates(), None);
+    }
 
     #[test]
     fn station_coordinates_are_signed_and_match_the_selected_icao() {
