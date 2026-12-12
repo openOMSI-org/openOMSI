@@ -3824,6 +3824,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["steer_look_response"] = json!(0.25);
     v["head_idle"] = json!(0.0);
     v["head_idle_pace"] = json!(1.0);
+    // (the game's menu sets it: the cab wheel shaken for the eye, #3555)
+    v["cab_wheel_shake"] = json!(0.0);
     // updates from the GitHub releases: looked for when the launcher starts (and during a
     // session, said over the navigator), installed after asking (or at once); and whether
     // the game is counted on the website's "playing now"
@@ -4482,6 +4484,15 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .filter(|x| x.is_finite())
                         .map(|x| x.clamp(0.5, 2.0))
                         .unwrap_or(1.0)
+                )
+            }
+            "cab_wheel_shake" => {
+                v[&k] = json!(
+                    val.parse::<f64>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .map(|x| x.clamp(0.0, 2.0))
+                        .unwrap_or(0.0)
                 )
             }
             "pedal_throttle" | "pedal_brake" => {
@@ -5375,7 +5386,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("pax_stop_numbers_exact", false)
     ));
     text.push_str(&format!("others_detail={}\n", b("others_detail", false)));
-    text.push_str(&format!("look_sens={}\nlook_smoothing_ms={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ntime_sync={}\nmetar_sync={}\nmetar_station={}\n", f("look_sens", 1.0).clamp(0.1, 2.0), f("look_smoothing_ms", 0.0).clamp(0.0, 200.0), f("steer_look_angle", 30.0).clamp(0.0, 60.0), f("steer_look_response", 0.25).clamp(0.05, 1.0), f("head_idle", 0.0).clamp(0.0, 1.0), f("head_idle_pace", 1.0).clamp(0.5, 2.0), b("time_sync", false), b("metar_sync", false), v.get("metar_station").and_then(|x| x.as_str()).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()));
+    text.push_str(&format!("look_sens={}\nlook_smoothing_ms={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ncab_wheel_shake={}\ntime_sync={}\nmetar_sync={}\nmetar_station={}\n", f("look_sens", 1.0).clamp(0.1, 2.0), f("look_smoothing_ms", 0.0).clamp(0.0, 200.0), f("steer_look_angle", 30.0).clamp(0.0, 60.0), f("steer_look_response", 0.25).clamp(0.05, 1.0), f("head_idle", 0.0).clamp(0.0, 1.0), f("head_idle_pace", 1.0).clamp(0.5, 2.0), f("cab_wheel_shake", 0.0).clamp(0.0, 2.0), b("time_sync", false), b("metar_sync", false), v.get("metar_station").and_then(|x| x.as_str()).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()));
     text.push_str(&format!(
         "pad_steer_smooth={}\n",
         f("pad_steer_smooth", 120.0).clamp(0.0, 300.0)

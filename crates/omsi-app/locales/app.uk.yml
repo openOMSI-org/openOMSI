@@ -586,6 +586,8 @@
 "Fri": "Пт"
 "Full lock at": "Повний поворот на"
 "Cab wheel rotation": "Поворот керма в кабіні"
+"Cab wheel shake": "Тремтіння керма в кабіні"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Наскільки кермо в кабіні тремтить від поштовхів дороги та власної вібрації автобуса - те, що відчувається на кермі зі зворотним зв'язком, для керування мишею, клавішами або кермом без мотора"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Наскільки повертається кермо в кабіні від упору до упору. Автоматично — як у моделі самого автобуса; вкажіть кут повороту свого керма, щоб обидва поверталися однаково. Деякі модові автобуси анімують кермо власним скриптом і зберігають свій кут повороту."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Наскільки повертається кермо в кабіні від упору до упору; 0 — як у моделі самого автобуса (Автоматично). Вкажіть кут повороту свого керма, щоб обидва поверталися однаково."
 "Game controllers": "Ігрові контролери"

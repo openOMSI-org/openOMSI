@@ -388,6 +388,8 @@ pub(crate) struct InputState {
     pub(crate) headtrack_invert_last: Option<[bool; 6]>,
     /// Steering wheels, pedals, joysticks and gamepads (`Inputs/gamectrler.cfg`).
     pub(crate) controllers: Option<crate::controllers::Controllers>,
+    /// The cab wheel's shaking for a player without force feedback (#3555).
+    pub(crate) wheel_shake: crate::cab_wheel_shake::WheelShake,
     /// OMSI's mouse control (`toggel_mouse_ctrl`, O): the cursor's place steers (across) and
     /// works the pedals (up throttle, down brake).
     pub(crate) mouse_drive: bool,

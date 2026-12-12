@@ -585,6 +585,8 @@
 "Fri": "शुक्र"
 "Full lock at": "पूरा लॉक यहाँ"
 "Cab wheel rotation": "केबिन में स्टीयरिंग व्हील का घुमाव"
+"Cab wheel shake": "केबिन स्टीयरिंग का कंपन"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "सड़क के झटकों और बस के अपने कंपन से केबिन का स्टीयरिंग व्हील कितना हिलता है - जो फ़ोर्स फ़ीडबैक व्हील पर महसूस होता, माउस, कीज़ या बिना मोटर वाले व्हील से चलाने के लिए"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "केबिन में स्टीयरिंग व्हील एक छोर से दूसरे छोर तक कितना घूमता है। ऑटोमैटिक = बस के अपने मॉडल जैसा; इसे अपने व्हील के घुमाव पर सेट करें ताकि दोनों एक जैसे घूमें। कुछ मॉड बसें अपने व्हील को अपनी स्क्रिप्ट से चलाती हैं और अपना घुमाव बनाए रखती हैं।"
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "केबिन में स्टीयरिंग व्हील एक छोर से दूसरे छोर तक कितना घूमता है; 0 = बस के अपने मॉडल जैसा (ऑटोमैटिक)। इसे अपने व्हील के घुमाव पर सेट करें ताकि दोनों एक जैसे घूमें।"
 "Game controllers": "गेम कंट्रोलर"

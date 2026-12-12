@@ -485,6 +485,8 @@
 "No active route": "Tiada laluan aktif"
 "Full lock at": "Pusingan penuh pada"
 "Cab wheel rotation": "Putaran stereng di kabin"
+"Cab wheel shake": "Gegaran stereng kabin"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Sejauh mana stereng di kabin bergegar dengan hentakan jalan dan gegaran bas itu sendiri - apa yang dirasai pada stereng force feedback, untuk memandu dengan tetikus, kekunci atau stereng tanpa motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Sejauh mana stereng di kabin berpusing, dari hujung ke hujung. Automatik = seperti model bas itu sendiri; tetapkan kepada putaran stereng anda supaya kedua-duanya berpusing sama. Sesetengah bas mod menggerakkan stereng dengan skrip sendiri dan mengekalkan putarannya sendiri."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Sejauh mana stereng di kabin berpusing, dari hujung ke hujung; 0 = seperti model bas itu sendiri (Automatik). Tetapkan kepada putaran stereng anda supaya kedua-duanya berpusing sama."
 "Game controllers": "Pengawal permainan"

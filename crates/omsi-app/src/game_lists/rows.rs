@@ -153,6 +153,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "steer_look_angle" => (0..=60).map(|v| v as f32).collect(),
         "steer_look_response" => (1..=20).map(|v| v as f32 * 0.05).collect(),
         "head_idle" => (0..=20).map(|v| v as f32 * 0.05).collect(),
+        "cab_wheel_shake" => (0..=20).map(|v| v as f32 * 0.1).collect(),
         "head_idle_pace" => (10..=40).map(|v| v as f32 * 0.05).collect(),
         "head_tracking_smoothing" | "head_tracking_dead_zone" => {
             (0..=20).map(|v| v as f32 * 0.05).collect()

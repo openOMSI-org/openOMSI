@@ -585,6 +585,8 @@
 "Fri": "Cum"
 "Full lock at": "Tam kilit noktası"
 "Cab wheel rotation": "Kabin direksiyonunun dönüşü"
+"Cab wheel shake": "Kabin direksiyonu titremesi"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Kabindeki direksiyonun yolun sarsıntıları ve otobüsün kendi titreşimiyle ne kadar titrediği - force feedback direksiyonda hissedileceği gibi, fare, tuşlar ya da motorsuz direksiyonla sürüş için"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Kabindeki direksiyonun uçtan uca ne kadar döndüğü. Otomatik = otobüsün kendi modeli gibi; ikisi aynı dönsün diye kendi direksiyonunuzun dönüş açısına ayarlayın. Bazı mod otobüsler direksiyonu kendi betikleriyle hareket ettirir ve kendi dönüşlerini korur."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Kabindeki direksiyonun uçtan uca ne kadar döndüğü; 0 = otobüsün kendi modeli gibi (Otomatik). İkisi aynı dönsün diye kendi direksiyonunuzun dönüş açısına ayarlayın."
 "Game controllers": "Oyun kumandaları"

@@ -485,6 +485,8 @@
 "No active route": "Tidak ada rute aktif"
 "Full lock at": "Putaran penuh pada"
 "Cab wheel rotation": "Rotasi setir di kabin"
+"Cab wheel shake": "Getaran setir kabin"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor": "Seberapa kuat setir di kabin bergetar karena guncangan jalan dan getaran bus itu sendiri - yang akan terasa pada setir force feedback, untuk menyetir dengan mouse, tombol, atau setir tanpa motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.": "Seberapa jauh setir di kabin berputar, dari mentok ke mentok. Otomatis = sesuai model bus itu sendiri; atur ke rotasi setir Anda agar keduanya berputar sama. Beberapa bus mod menggerakkan setirnya dengan skrip sendiri dan mempertahankan rotasinya sendiri."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.": "Seberapa jauh setir di kabin berputar, dari mentok ke mentok; 0 = sesuai model bus itu sendiri (Otomatis). Atur ke rotasi setir Anda agar keduanya berputar sama."
 "Game controllers": "Pengontrol game"

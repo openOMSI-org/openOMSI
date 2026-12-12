@@ -14,6 +14,7 @@
 mod admin;
 mod admin_panel;
 mod auto_announce;
+mod cab_wheel_shake;
 mod player_list;
 mod voice_chat;
 use omsi_platform::discord;
@@ -931,6 +932,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         started,
         view,
         input: InputState {
+            wheel_shake: Default::default(),
             cursor: (0.0, 0.0),
             window_focused: false,
             input_away: false,
