@@ -212,6 +212,9 @@ pub(crate) struct Player {
     /// OMSI's `change_give` / `change_take` keys: hand the passenger
     /// at the desk all the change owed at once / take back what lies on the change tray.
     pub(crate) give_change: bool,
+    /// Coins and notes by value the change shortcuts asked for (#3719), handed out in the
+    /// map's money by the passengers' frame.
+    pub(crate) change_values: Vec<f32>,
     /// The triggers a controller button's door action (`door_<n>`, `doors_all`) fired, by
     /// action: let go, their `_off` is fired (see [`Player::door_key`]).
     pub(crate) door_buttons: hashbrown::HashMap<String, Vec<String>>,
