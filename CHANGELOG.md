@@ -6,6 +6,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### New and improved
+
+- **Cab camera shortcuts on touch screens**: the cab panel now has left and right arrows that
+  jump to the side cameras and back to the front, so a junction can be checked without
+  dragging the view and looking for the reset button. They work beside the held camera arrows:
+  a tap chooses a camera, holding an arrow looks around
+  ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+
 ## 0.3.60
 
 **Driving feels closer to OMSI 2.** Tyre grip now responds more accurately to the road

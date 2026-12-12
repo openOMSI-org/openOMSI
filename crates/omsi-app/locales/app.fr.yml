@@ -4616,6 +4616,8 @@
 "WebSocket host allow-list updated": "Liste des hôtes WebSocket autorisés mise à jour"
 "Not set": "Non défini"
 "Keep vehicle controls while walking": "Keep vehicle controls while walking"
+"Cab camera left": "Cab camera left"
+"Cab camera right": "Cab camera right"
 "Fullscreen resolution": "Résolution en plein écran"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Affiche la vue 3D à cette taille et l'agrandit à l'écran sans modifier la résolution de l'affichage ; appliqué immédiatement"
 "At once": "Immédiatement"

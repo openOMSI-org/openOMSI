@@ -115,6 +115,7 @@ The tune button at the top right opens the cab panel:
 | Announcement (Q) | Holds the Q key: the bus's announcement or microphone |
 | Voice: nearby (hold), Voice: radio (hold) | Voice chat talk keys (only when voice chat is on) |
 | Next seat view | Next passenger seat camera |
+| Cab camera left, Cab camera right | Jump to the side cab camera and back to the front; press the same arrow again to return to the front |
 | Free camera | Opens the free camera |
 | Navigator | Shows or hides the navigator |
 | Information bar | Shows or hides the information bar |

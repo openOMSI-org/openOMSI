@@ -52,8 +52,8 @@ fn the_panels_buttons_fit_the_screen() {
         (800.0, 360.0, 0.9),
         (320.0, 568.0, 0.85),
     ] {
-        let rects = super::panel_rects(14, w, h, 14.0 * u, 21.0 * u, u);
-        assert_eq!(rects.len(), 14);
+        let rects = super::panel_rects(16, w, h, 14.0 * u, 21.0 * u, u);
+        assert_eq!(rects.len(), 16);
         for r in &rects {
             assert!(
                 r.x >= 0.0 && r.right() <= w + 0.5,
@@ -65,8 +65,8 @@ fn the_panels_buttons_fit_the_screen() {
             );
         }
     }
-    let portrait = super::panel_rects(14, 360.0, 800.0, 12.6, 18.9, 0.9);
-    let wide = super::panel_rects(14, 820.0, 1180.0, 18.9, 28.35, 1.35);
+    let portrait = super::panel_rects(16, 360.0, 800.0, 12.6, 18.9, 0.9);
+    let wide = super::panel_rects(16, 820.0, 1180.0, 18.9, 28.35, 1.35);
     assert!(
         portrait.iter().filter(|r| r.y == portrait[0].y).count()
             < wide.iter().filter(|r| r.y == wide[0].y).count()
