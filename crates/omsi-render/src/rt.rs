@@ -17,7 +17,7 @@
 //!
 //! OMSI_NO_RT=1 opens no ray queries (Enhanced+ draws as Enhanced), OMSI_NO_RT_FRAME=1 keeps
 //! them but traces nothing, OMSI_NO_RT_GRADE=1 leaves out Enhanced+'s grade, and
-//! OMSI_RT_REFL_HALF=1 traces the reflections at half size. OMSI_DEBUG_RT=1 logs the
+//! OMSI_RT_REFL_FULL=1 traces the reflections at full size (half by default). OMSI_DEBUG_RT=1 logs the
 //! structures now and then; its numbers show: 3 cut-out meshes as solid, 4 cut-out meshes
 //! as clear, 7 the rays unfiltered, 8 / 9 / 10 the reflections' rays and weights (OMSI_DEBUG_ENHANCED=1 and 2 show the traced shadow and occlusion).
 
@@ -254,12 +254,12 @@ struct ReflTargets {
     b: wgpu::TextureView,
 }
 
-/// One reflection ray per this many pixels each way (OMSI_RT_REFL_HALF=1: per 2 x 2).
+/// One reflection ray per this many pixels each way (2 x 2 by default, 1 with OMSI_RT_REFL_FULL=1).
 fn refl_div() -> u32 {
-    if omsi_cfg::flags::OMSI_RT_REFL_HALF.is_set() {
-        2
-    } else {
+    if omsi_cfg::flags::OMSI_RT_REFL_FULL.is_set() {
         1
+    } else {
+        2
     }
 }
 
@@ -555,7 +555,7 @@ impl RayTracer {
         });
         let spare = || {
             device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some("rt spare"),
                     size: wgpu::Extent3d {
                         width: 1,
@@ -667,7 +667,7 @@ impl RayTracer {
         }
         let mk = |label: &str| {
             device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width: w,

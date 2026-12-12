@@ -29,6 +29,7 @@ pub mod codepage;
 pub mod collate;
 pub mod copied_install;
 pub mod flags;
+pub mod folders;
 pub mod install_search;
 mod keywords;
 pub mod lang;
@@ -1221,8 +1222,8 @@ pub fn is_writable(dir: &Path) -> bool {
 /// `OMSI_CONTENT`, else the content folder beside the program (beside an .app bundle) when it
 /// may be written, else `~/.openomsi/content`.
 pub fn content_dir() -> Option<PathBuf> {
-    if let Some(d) = crate::flags::OMSI_CONTENT.os() {
-        return Some(PathBuf::from(d));
+    if let Some(d) = folders::content_override() {
+        return Some(d);
     }
     let cand = content_folder_of_program(&std::env::current_exe().ok()?)?;
     if !is_programs_folder(&cand)
@@ -1231,8 +1232,7 @@ pub fn content_dir() -> Option<PathBuf> {
     {
         Some(cand)
     } else {
-        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-        let fallback = PathBuf::from(home).join(".openomsi").join("content");
+        let fallback = folders::user_dir()?.join("content");
         let _ = ensure_content_layout(&fallback);
         Some(fallback)
     }
@@ -1252,16 +1252,10 @@ fn content_folder_of_program(exe: &Path) -> Option<PathBuf> {
 const OWN_INPUTS: [&str; 2] = ["keyboard.cfg", "gamectrler.cfg"];
 
 pub fn own_input(name: &str) -> Option<PathBuf> {
-    if crate::flags::OMSI_CONTENT.os().is_some() {
+    if folders::content_override().is_some() {
         return content_dir().map(|c| c.join("Inputs").join(name));
     }
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(
-        PathBuf::from(home)
-            .join(".openomsi")
-            .join("Inputs")
-            .join(name),
-    )
+    Some(folders::user_dir()?.join("Inputs").join(name))
 }
 
 pub fn input_in_use(name: &str) -> Option<PathBuf> {
@@ -1272,12 +1266,10 @@ pub fn input_in_use(name: &str) -> Option<PathBuf> {
 }
 
 pub fn adopt_own_inputs(previous_program: Option<&Path>) {
-    if crate::flags::OMSI_CONTENT.os().is_some() {
+    if folders::content_override().is_some() {
         return;
     }
-    let home = std::env::var_os("HOME")
-        .or_else(|| std::env::var_os("USERPROFILE"))
-        .map(|h| PathBuf::from(h).join(".openomsi").join("content"));
+    let home = folders::user_dir().map(|d| d.join("content"));
     let here = std::env::current_exe()
         .ok()
         .and_then(|e| content_folder_of_program(&e));

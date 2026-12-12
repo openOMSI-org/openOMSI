@@ -387,6 +387,8 @@ pub fn start(game: &Path, args: &[String], d: &crate::Duty, profile: &str) -> Re
     let mut cmd = std::process::Command::new(game);
     cmd.args(args)
         .env("OMSI_INSTANCE", &id)
+        // (#3172: the folders chosen for this installation, also for a game program elsewhere)
+        .envs(omsi_cfg::folders::for_child())
         .stdout(file)
         .stderr(err);
     if let Some((x, y)) = *SCREEN_AT.lock().unwrap_or_else(|e| e.into_inner()) {

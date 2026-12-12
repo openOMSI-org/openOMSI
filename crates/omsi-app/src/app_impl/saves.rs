@@ -165,6 +165,7 @@ impl App {
                     .collect()
             })
             .unwrap_or_default();
+        let journey = self.session.journey.as_ref().map(|j| j.saved_text());
         let spawned = std::thread::Builder::new()
             .name("autosave".into())
             .spawn(move || {
@@ -173,6 +174,7 @@ impl App {
                 match sit.save(&out) {
                     Ok(()) => {
                         crate::situation::write_script_textures(&out, &textures);
+                        crate::journey::save_beside(&out, journey.as_deref());
                         log::info!("saved the last situation {}", out.display());
                     }
                     Err(e) => log::warn!("saving {}: {e}", out.display()),
@@ -212,6 +214,8 @@ impl App {
         );
         match sit.save(&out) {
             Ok(()) => {
+                let journey = self.session.journey.as_ref().map(|j| j.saved_text());
+                crate::journey::save_beside(&out, journey.as_deref());
                 match self.player.as_ref() {
                     Some(p) => crate::situation::save_script_textures(&out, &p.vehicle),
                     None => {
@@ -341,6 +345,8 @@ impl App {
             Path::new("Situations").join("quicksave.osn").as_path(),
         ) {
             Ok(out) => {
+                let journey = self.session.journey.as_ref().map(|j| j.saved_text());
+                crate::journey::save_beside(&out, journey.as_deref());
                 match self.player.as_ref() {
                     Some(p) => crate::situation::save_script_textures(&out, &p.vehicle),
                     None => {
@@ -453,6 +459,8 @@ impl App {
         );
         match save_or_fallback(&sit, &out, rel.as_path()) {
             Ok(out) => {
+                let journey = self.session.journey.as_ref().map(|j| j.saved_text());
+                crate::journey::save_beside(&out, journey.as_deref());
                 match self.player.as_ref() {
                     Some(p) => crate::situation::save_script_textures(&out, &p.vehicle),
                     None => {

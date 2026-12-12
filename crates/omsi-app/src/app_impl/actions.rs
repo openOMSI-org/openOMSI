@@ -166,6 +166,44 @@ impl App {
         self.service_msg = Some((msg, 3.0));
     }
 
+    /// The bus's timetable camera (`[view_schedule]`), or its ticket desk camera
+    /// (`[view_ticketselling]`): the driver's view switches to it, and back when it is on it
+    /// already. The timetable window is not touched (`view_set_schedule` does that, #3115).
+    /// False when there is no bus, or it has no such camera.
+    pub(crate) fn special_camera(&mut self, schedule: bool) -> bool {
+        let Some(p) = self.player.as_mut() else {
+            return false;
+        };
+        let def = &p.vehicle.ty.def;
+        let cam = if schedule {
+            def.view_schedule
+        } else {
+            def.view_ticketselling
+        };
+        let n = def.cameras_driver.len().max(1);
+        let all = p.driver_camera_count().max(1);
+        // (the choice counts from the standard camera, over the coupled parts'
+        // cameras as well: `Player::driver_camera_slot`)
+        if let Some(c) = cam
+            .filter(|c| *c < def.cameras_driver.len())
+            .map(|c| (c + all - def.camera_std % n) % all)
+        {
+            let back = p.cam_before_special.take();
+            if self.view == "driver" && p.cam_choice.0 == c {
+                p.cam_choice.0 = back.unwrap_or(0);
+            } else {
+                p.cam_before_special = Some(p.cam_choice.0);
+                p.cam_choice.0 = c;
+                self.view = "driver".into();
+            }
+            self.sync_view_look();
+            return true;
+        } else if !schedule {
+            self.service_msg = Some(("This bus has no ticket desk camera".into(), 3.0));
+        }
+        false
+    }
+
     /// One of OMSI's global key actions; false when it is not one this game does.
     pub(crate) fn game_action(&mut self, name: &str) -> bool {
         #[cfg(windows)]
@@ -177,22 +215,7 @@ impl App {
             "pax_door_request" => self.request_passenger_door(),
             // the menu Esc opens (a controller has no Esc): pressed again, it closes the menu
             // and whatever list it had open, as leaving them with Esc does
-            "open_menu" => {
-                if self.menus.game_menu.is_some() || self.menus.chooser.is_some() {
-                    if self.menus.key_capture.is_some() {
-                        self.cancel_key_capture();
-                    }
-                    self.menus.chooser = None;
-                    self.menus.admin_list = None;
-                    self.menus.list_kind = None;
-                    self.menus.dropdown = None;
-                    if self.menus.game_menu.is_some() {
-                        self.close_game_menu();
-                    }
-                } else {
-                    self.open_game_menu();
-                }
-            }
+            "open_menu" => self.toggle_game_menu(),
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
             "headlight_flash" => self.tap_headlight_flash(),
@@ -269,34 +292,7 @@ impl App {
                 if schedule {
                     self.menus.timetable = !self.menus.timetable;
                 }
-                if let Some(p) = self.player.as_mut() {
-                    let def = &p.vehicle.ty.def;
-                    let cam = if schedule {
-                        def.view_schedule
-                    } else {
-                        def.view_ticketselling
-                    };
-                    let n = def.cameras_driver.len().max(1);
-                    let all = p.driver_camera_count().max(1);
-                    // (the choice counts from the standard camera, over the coupled parts'
-                    // cameras as well: `Player::driver_camera_slot`)
-                    if let Some(c) = cam
-                        .filter(|c| *c < def.cameras_driver.len())
-                        .map(|c| (c + all - def.camera_std % n) % all)
-                    {
-                        let back = p.cam_before_special.take();
-                        if self.view == "driver" && p.cam_choice.0 == c {
-                            p.cam_choice.0 = back.unwrap_or(0);
-                        } else {
-                            p.cam_before_special = Some(p.cam_choice.0);
-                            p.cam_choice.0 = c;
-                            self.view = "driver".into();
-                        }
-                        self.sync_view_look();
-                    } else if !schedule {
-                        self.service_msg = Some(("This bus has no ticket desk camera".into(), 3.0));
-                    }
-                }
+                let _ = self.special_camera(schedule);
             }
             "view_toggle_informationdisplay" => self.set_info_bar(!self.menus.info_bar),
             "view_toggle_route_arrows" => self.toggle_route_arrows(),
@@ -841,7 +837,7 @@ mod flash_action_tests {
         app.player
             .as_mut()
             .unwrap()
-            .tick(1.0 / 60.0, None, true, false, 0.0);
+            .tick(1.0 / 60.0, None, true, false, 0.0, true);
         assert_eq!(app.player.as_ref().unwrap().vehicle.var("beam"), Some(0.0));
     }
 }

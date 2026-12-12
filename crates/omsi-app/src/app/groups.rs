@@ -239,7 +239,11 @@ impl PerfState {
 /// bus mirrors, the window's visibility and what stands in for it, and the view sync's
 /// state.
 pub(crate) struct GfxState {
-    pub(crate) instance: wgpu::Instance,
+    pub(crate) instance: Option<wgpu::Instance>,
+    pub(crate) bootstrap: Option<super::WindowBootstrap>,
+    pub(crate) loading: omsi_loading::LoadingScreenController,
+    pub(crate) map_opening: Option<super::MapOpening>,
+    pub(crate) session_build: Option<super::SessionBuild>,
     pub(crate) surface: Option<SurfaceState<'static>>,
     /// Tile streaming around the camera (the window's default).
     pub(crate) streamer: Option<tiles::Streamer>,
@@ -475,6 +479,7 @@ pub(crate) struct MenuState {
     pub(crate) list_dirty: bool,
     /// Original graphics values until the player confirms or cancels.
     pub(crate) graphics_before: Option<crate::game_lists::GraphicsBefore>,
+    pub(crate) graphics_apply: Option<crate::game_lists::GraphicsApply>,
     /// The open settings window's page titles, kept for a moment (asked every frame, see
     /// `game_lists::page_titles`).
     pub(crate) page_titles: std::cell::RefCell<crate::game_lists::TitlesCache>,
@@ -579,8 +584,6 @@ pub(crate) struct MenuState {
     pub(crate) notices: Vec<crate::ui::Notice>,
     /// What the game tells the driver to do, turned into notifications when it starts.
     pub(crate) note_watch: crate::ui::NoteWatch,
-    /// The loading screen at the session's start, and its fade over the first pictures.
-    pub(crate) loading: crate::ui::Loading,
 }
 
 /// The simulated session besides the map, the player's bus and the clock: the other

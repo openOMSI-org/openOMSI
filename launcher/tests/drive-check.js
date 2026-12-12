@@ -1,7 +1,8 @@
 import { html, render } from '../ui/vendor/preact-htm.js';
 import { hostLaunchStaysOnDrive } from './drive-mode-check.js';
 import { Tours } from '../ui/js/pages/drive-duty.js';
-import { BusPicker } from '../ui/js/pages/bus-picker.js';
+import { BusPicker, favKey } from '../ui/js/pages/bus-picker.js';
+import { MapPicker } from '../ui/js/pages/map-picker.js';
 import { continueIsPrimary } from '../ui/js/pages/drive-classic.js';
 import { S, set, remember } from '../ui/js/store.js';
 import { applyTheme, choose, curTour, duty, resolveTour, transportRefusal, CHOICE_DEFAULTS, LAUNCHER_LAYOUTS } from '../ui/js/data.js';
@@ -474,6 +475,54 @@ async function serverOnlyBusPicker() {
   return issues;
 }
 
+/** A map's star must save into the same favourites list a bus's star uses, and the Starred
+ * filter must then show that map alone without changing the choice when it is starred. */
+async function mapPickerFavourites() {
+  const issues = [];
+  const saved = { maps: S.maps, favourites: S.favourites, choice: S.choice };
+  const host = document.createElement('div');
+  document.body.append(host);
+  const a = { file: 'maps/CI Test A', name: 'Test A', friendly: 'Test A', entry_points: [{}], transport: ['bus'], installed: false };
+  const b = { ...a, file: 'maps/CI Test B', name: 'Test B', friendly: 'Test B' };
+  let closed = 0;
+  try {
+    set({ maps: [a, b], favourites: [], choice: { ...S.choice, map: a.file, entry: 0, start_trip: null } });
+    render(html`<${MapPicker} onClose=${() => closed++} />`, host);
+    await settle();
+    const star = host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star');
+    if (!star) issues.push('map picker: a map tile has no star');
+    else {
+      star.click();
+      await settle();
+      if (!S.favourites.includes(favKey(b.file))) issues.push('map picker: starring a map did not save it');
+      if (!host.querySelectorAll('.tiles .tile-wrap')[1]?.querySelector('.tile-star.on'))
+        issues.push('map picker: the starred map is not marked on its tile');
+    }
+    const starred = [...host.querySelectorAll('.segmented button')].find((el) => el.textContent.trim() === 'Starred');
+    if (!starred) issues.push('map picker: no Starred filter');
+    else {
+      starred.click();
+      await settle();
+      const tiles = [...host.querySelectorAll('.tiles .tile-wrap .cap b')].map((el) => el.textContent.trim());
+      if (tiles.length !== 1 || tiles[0] !== 'Test B') issues.push(`map picker: Starred shows ${tiles.join(', ') || 'no maps'}`);
+      const tile = host.querySelector('.tiles .tile-wrap .tile');
+      if (!tile) issues.push('map picker: the starred map cannot be chosen');
+      else {
+        tile.click();
+        await settle();
+        if (S.choice.map !== b.file || closed !== 1) issues.push('map picker: choosing the starred map did not close the picker');
+      }
+    }
+  } catch (e) {
+    issues.push(`map picker: ${e.message}`);
+  } finally {
+    render(null, host);
+    host.remove();
+    set(saved);
+  }
+  return issues;
+}
+
 /** Render the phone's Drive page and check the primary action for each saved-situation state. */
 async function mobileContinuePrimary() {
   const issues = [];
@@ -574,6 +623,7 @@ export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOU
     .map(([list]) => `unexpected primary state for ${list.map((x) => x.name).join(', ') || 'no saves'}`);
   report['mobile continue and start'] = await mobileContinuePrimary();
   report['server-only bus picker'] = await serverOnlyBusPicker();
+  report['map picker favourites'] = await mapPickerFavourites();
   try { await hostLaunchStaysOnDrive(); report['host launch stays on Drive'] = []; }
   catch (e) { report['host launch stays on Drive'] = [e.message]; }
   return report;

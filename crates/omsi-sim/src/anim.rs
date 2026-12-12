@@ -12,12 +12,82 @@ use glam::{Mat4, Quat, Vec3};
 use omsi_model::{AnimKind, AnimOrigin, Animation, MeshDef};
 use omsi_script::VarId;
 
+const WHEEL_HANDOVER_SECONDS: f32 = 0.12;
+
+/// Which physical input supplied the local player's last animation step.
+#[derive(Default)]
+pub(crate) struct CabWheel {
+    source: Option<u64>,
+    remaining: f32,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct CabWheelFrame {
+    /// Physical position expressed on the model's axle-lock span, in radians.
+    axle_equivalent: Option<f32>,
+    changed: bool,
+    mix: f32,
+}
+
+impl CabWheel {
+    pub(crate) fn step(
+        &mut self,
+        wheel: Option<(u64, f32)>,
+        lock_deg: f32,
+        dt: f32,
+    ) -> Option<CabWheelFrame> {
+        let wheel = wheel.filter(|&(_, position)| {
+            position.is_finite() && lock_deg.is_finite() && lock_deg > 0.0
+        });
+        let source = wheel.map(|(id, _)| id);
+        let changed = self.source != source;
+        if changed {
+            self.source = source;
+            self.remaining = WHEEL_HANDOVER_SECONDS;
+        }
+        let mix = self.remaining / WHEEL_HANDOVER_SECONDS;
+        self.remaining = (self.remaining - dt.max(0.0)).max(0.0);
+        (wheel.is_some() || mix > 0.0).then(|| CabWheelFrame {
+            axle_equivalent: wheel.map(|(_, p)| p.clamp(-1.0, 1.0) * lock_deg.to_radians()),
+            changed,
+            mix,
+        })
+    }
+}
+
+/// The shown angle is separate from the model's normal animation state so that
+/// switching away from a physical wheel returns to the already-running animation.
+#[derive(Debug, Clone, Default)]
+struct WheelAnimation {
+    shown: Option<f32>,
+    from: f32,
+}
+
+impl WheelAnimation {
+    fn angle(&mut self, a: &Animation, base: f32, wheel: Option<CabWheelFrame>) -> f32 {
+        let Some(wheel) = wheel else {
+            self.shown = Some(base);
+            return base;
+        };
+        let target = wheel
+            .axle_equivalent
+            .map_or(base, |p| p * a.factor + a.offset);
+        if wheel.changed {
+            self.from = self.shown.unwrap_or(target);
+        }
+        let shown = target + (self.from - target) * wheel.mix;
+        self.shown = Some(shown);
+        shown
+    }
+}
+
 /// Runtime state of one animation (smoothed value).
 #[derive(Debug, Clone)]
 pub struct AnimState {
     pub var: Option<VarId>,
     pub value: f32,
     pub initialized: bool,
+    wheel: Option<Box<WheelAnimation>>,
 }
 
 /// Precomputed animation chain for one mesh.
@@ -67,6 +137,8 @@ impl MeshAnimator {
                         var,
                         value: 0.0,
                         initialized: false,
+                        wheel: (a.cab_wheel && a.kind == Some(AnimKind::Rot))
+                            .then(|| Box::new(WheelAnimation::default())),
                     },
                 )
             })
@@ -93,6 +165,15 @@ impl MeshAnimator {
 
     /// Advance smoothing and return the mesh-space transform.
     pub fn update(&mut self, dt: f32, vars: &[f32]) -> Mat4 {
+        self.update_with_physical_wheel(dt, vars, None)
+    }
+
+    pub(crate) fn update_with_physical_wheel(
+        &mut self,
+        dt: f32,
+        vars: &[f32],
+        wheel: Option<CabWheelFrame>,
+    ) -> Mat4 {
         let mut m = Mat4::IDENTITY;
         for (a, origin, st) in &mut self.anims {
             let target = st.var.map(|v| vars[v as usize]).unwrap_or(0.0) * a.factor + a.offset;
@@ -115,13 +196,6 @@ impl MeshAnimator {
                 }
                 st.value = v;
             }
-            let local = match a.kind {
-                Some(AnimKind::Rot) => {
-                    Mat4::from_quat(Quat::from_rotation_x(-st.value.to_radians()))
-                }
-                Some(AnimKind::Trans) => Mat4::from_translation(Vec3::new(st.value, 0.0, 0.0)),
-                None => Mat4::IDENTITY,
-            };
             // The original multiplies its matrices the Direct3D way round (a row vector
             // times the matrix), so a mesh with several [newanim] blocks is transformed by
             // the first one first and the later ones act on the result; written with column
@@ -132,10 +206,23 @@ impl MeshAnimator {
             // rotations they are measured in (both are read in the original's left-handed
             // frame, so both change sign here) - with only one of them flipped the wiper
             // sweeps down into the bonnet instead of across the glass.
-            m = *origin * local * origin.inverse() * m;
+            let angle = st
+                .wheel
+                .as_mut()
+                .map_or(st.value, |state| state.angle(a, st.value, wheel));
+            m = animation_transform(a.kind, *origin, angle) * m;
         }
         m
     }
+}
+
+fn animation_transform(kind: Option<AnimKind>, origin: Mat4, angle: f32) -> Mat4 {
+    let local = match kind {
+        Some(AnimKind::Rot) => Mat4::from_quat(Quat::from_rotation_x(-angle.to_radians())),
+        Some(AnimKind::Trans) => Mat4::from_translation(Vec3::new(angle, 0.0, 0.0)),
+        None => Mat4::IDENTITY,
+    };
+    origin * local * origin.inverse()
 }
 
 /// `[animparent]`: a mesh hangs on the mesh whose `[mesh_ident]` it names and moves with

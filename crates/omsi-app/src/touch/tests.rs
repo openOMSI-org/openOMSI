@@ -139,3 +139,38 @@ fn the_screen_wheel_turns_as_the_wheel_settings_say() {
         270.0
     );
 }
+
+/// The controls painted last are drawn again while nothing they are painted from changed
+/// (painting them anew every frame cost 0.2 ms, #1519), and painted anew once it did.
+#[test]
+fn the_painted_controls_are_kept_until_something_changes() {
+    use omsi_ui::Color;
+    let mut t = super::Touch::new();
+    let bg = Color::rgba(20, 20, 20, 0.5);
+    t.painter.circle(glam::Vec2::ZERO, 10.0, bg);
+    let len = t.painter.verts.len();
+    t.painted = Some(super::paint::Painted {
+        look: t.look(1.0, bg, None),
+        buttons: t.buttons.clone(),
+        len,
+    });
+    // the cursor of the last frame, painted after the controls, goes
+    t.painter.circle(glam::Vec2::ONE, 4.0, bg);
+    let now = t.look(1.0, bg, None);
+    assert!(t.kept(&now));
+    assert_eq!(t.painter.verts.len(), len);
+    t.steer = 0.5;
+    let now = t.look(1.0, bg, None);
+    assert!(!t.kept(&now));
+    assert!(t.painted.is_none());
+    // a note that came up is painted, whatever else stayed
+    t.steer = 0.0;
+    t.painted = Some(super::paint::Painted {
+        look: t.look(1.0, bg, None),
+        buttons: t.buttons.clone(),
+        len,
+    });
+    t.note = Some(("Gear".into(), 1.0));
+    let now = t.look(1.0, bg, None);
+    assert!(!t.kept(&now));
+}

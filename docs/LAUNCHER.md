@@ -42,7 +42,8 @@ the page is laid out:
 
 ### Map and duty
 
-- **Map**: search the installed maps, filtered by *All*, *OMSI 2* or *Mods*. The route map shows
+- **Map**: search the installed maps, filtered by *All*, *Starred*, *OMSI 2* or *Mods*. Star a map
+  with the button on its tile to keep it in the *Starred* list, as with a bus. The route map shows
   roads, stops and entry points.
 - **Timetable** or **Free drive**. With *Timetable*, choose a **Line** (filter by name) and a
   **Tour** of it. Only lines and tours that run on the chosen date are listed; *Show ended tours*
@@ -223,6 +224,29 @@ Press **Save**. The page also shows the content folder (mods), the settings and 
 `Omsi.exe`, or as a folder inside it. Unpacked into the OMSI 2 folder itself, openOMSI keeps its
 own content in an `openOMSI` folder there and never writes to the game's.
 
+### Folders of this copy
+
+Several copies of openOMSI (a test build beside the release, say) share `~/.openomsi` and the
+content folder beside the program unless they are told apart. **Folders of this copy** sets, for
+the copy the launcher belongs to:
+
+| Field | What it is |
+| --- | --- |
+| **Settings folder** | settings, logs, caches, the launcher's choices, controls. Empty: `~/.openomsi` |
+| **Content folder** | mods, saves, screenshots. Empty: the one beside the program |
+
+They are written to `openomsi-folders.cfg` beside the program and apply from the next start. The
+file may be written by hand as well; a relative path is taken from the program's folder, so
+`settings = settings` makes a portable copy:
+
+```text
+settings = settings
+content = D:\openOMSI-test\content
+```
+
+`OMSI_USER_DIR` and `OMSI_CONTENT` win over the file. A game the launcher starts is given the
+launcher's folders, also when the **Game program** is somewhere else.
+
 On a phone: copy the whole OMSI 2 folder into `openOMSI/OMSI 2` in the internal storage (see
 [Android](ANDROID.md)).
 
@@ -277,7 +301,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Ray-traced global illumination (`rt_gi`) | experimental, with Real-Time Ray Tracing: light bounced between surfaces | off |
 | Quality preset | Low, Medium, High, Extra, Max, Ultra, or Custom | Medium |
 | Optimise for my PC | measures your next drive and adjusts the graphics | |
-| Anti-aliasing (`msaa`) | Off, 2x, 4x, 8x MSAA | 4x |
+| Anti-aliasing (`msaa`) | Off, 2x, 4x, 8x MSAA | 2x |
 | Upscaling (`upscaler`) | Standard (Catmull-Rom), AMD FSR 1, and DLSS / FSR 3 / MetalFX where available | Standard |
 | NVIDIA DLSS runtime | Windows with RTX: installs NVIDIA's DLLs after you accept their terms | |
 | Upscaling quality (`upscale_quality`) | DLSS / FSR 3 / MetalFX: Native to Ultra performance | Quality |
@@ -290,6 +314,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Ambient occlusion (`ssao`) | not in Vanilla | on |
 | Sun shadows (`shadows`) | all graphics modes: the sun's drawn or ray-traced shadows | on |
 | Shadows cast by (`shadow_casters`) | every solid mesh, or only `[shadow]` meshes as OMSI | every solid mesh |
+| Shadow distance (`shadow_distance`) | how far smaller things cast shadows: normal (140 m), far or farthest (up to 700 m) | normal |
 | Detail texturing up close (`detail_textures`) | fine grain on ground and roads | on |
 | Ground bump from texture (`ground_bump`) | Enhanced: fine relief on terrain with no normal map, read from its own texture; road splines need a supplied normal map | off |
 | Brightness (`brightness`) | every map and weather: the world's light, 0–150 % | 100 % |
@@ -311,6 +336,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Rain quality (`rain_quality`) | High, Medium, Low | High |
 | Vehicle smoke (`vehicle_smoke`) | All vehicles, Player only, Off | All vehicles |
 | Puddles / Real-Time Reflections (`puddles`) | wet-road reflections: High, Low, Off | High |
+| Frosted windows (`window_frost`) | frost on the bus's panes in freezing weather; a warm cabin and the defroster clear it | off |
 | Windy trees (`windy_trees`) | foliage sways in the wind | on |
 | Detailed trees (`detailed_trees`) | no streaky leaves close up, shaded crowns | on |
 | Built-up snow on roads and roofs (`road_snow`) | snow builds up, with ruts and tracks | off |
@@ -513,7 +539,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
 | Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
 | Passengers react to full buses (`passenger_full_bus_reaction`) | | off |
-| Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, see below | off |
+| Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
 | Passenger weight (`passenger_weight_kg`) | for passengers whose `.hum` gives no `[mass]`, 40–120 kg | 75 kg |
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
@@ -535,6 +561,7 @@ the people stay the content's own.
 | --- | --- | --- |
 | Random traffic (`ai_unsched_factor`) | 25–200 % | 100 % |
 | AI reaction time (`ai_reaction`) | 25–200 % | 100 % |
+| AI horn patience (`ai_honk_factor`) | 25–400 % | 100 % |
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |
@@ -553,7 +580,6 @@ OMSI's own options.
 | Collisions with vehicles (`collision_vehicles`) | impacts deform the struck AI vehicle where its model allows | on |
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
-| Realistic road physics (`realistic_road_physics`) | | off |
 | Realistic damage (`realistic_damage`) | dents, scratches, broken glass, an engine that runs worse and smokes; off is as in OMSI 2 | on |
 | Start at the real time (`use_real_time`) | | off |
 | Start on today's date (`use_real_date`) | | off |
@@ -654,6 +680,12 @@ and depots are made of, and which buses run on which line.
 
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.
+
+On a map with scenarios in its `Chrono` folder, a list beside the map chooses what is edited:
+*Every date (the map)*, or one of the scenarios that run on the date chosen on the Drive page.
+A scenario's changes to the cars and depots hold only while it runs (they go into its folder
+below the map's `Chrono` in the content folder, as `ailists_#user.cfg`); line rules hold on every
+date. Reset with a scenario chosen deletes only that scenario's changes.
 
 ## Settings only in the file
 

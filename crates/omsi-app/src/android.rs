@@ -666,6 +666,29 @@ fn call_activity_int(name: &str, arg: i32) -> Option<()> {
     Some(())
 }
 
+/// What the camera cut-out covers of the window's edges, in pixels (left, top, right,
+/// bottom), as `OmsiActivity.safeInsets` packs them. The window is drawn under the cut-out
+/// (the short edges'), so the controls and the menus are laid out beside it: with nothing
+/// said here a landscape phone's punch hole sat over the left-hand buttons. Asked of Java
+/// at most twice a second (the layout asks every frame).
+#[rustfmt::skip]
+pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static LAST: Mutex<Option<(Instant, u64)>> = Mutex::new(None);
+    let now = Instant::now();
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let packed = match *last {
+        Some((at, v)) if now.duration_since(at) < Duration::from_millis(500) => v,
+        _ => {
+            let v = with_activity(|env, activity| env.call_method(activity, "safeInsets", "()J", &[])?.j()).unwrap_or(0) as u64;
+            *last = Some((now, v));
+            v
+        }
+    };
+    crate::platform::unpack_insets(packed)
+}
+
 /// Ask for the microphone (voice chat) if it is not allowed yet.
 #[rustfmt::skip]
 pub(crate) fn request_microphone() {

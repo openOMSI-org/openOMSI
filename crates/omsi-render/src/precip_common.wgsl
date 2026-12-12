@@ -35,6 +35,8 @@ struct Camera {
     cabin_lamps: array<vec4<f32>, 4>,
     // x: the textures' mip bias (FSR 1: negative, see `CameraUniform::lod`)
     lod: vec4<f32>,
+    // x frost on the player's bus's panes, y how far its defroster has cleared the windscreen
+    glass: vec4<f32>,
     // (the classic picture's headlight, `CameraUniform::spot`: unread here)
     spot: array<vec4<f32>, 4>,
     // (the `ground_bump` option: unread here; kept so this copy stays the full layout)
@@ -150,7 +152,12 @@ fn precip_sun(p: vec3<f32>) -> f32 {
 fn cell_hash(c: vec2<f32>) -> vec4<f32> {
     let w = c - 4096.0 * floor(c / 4096.0);
     let i = vec2<u32>(w);
-    return hash4(i.x * 4099u + i.y * 7919u + 17u);
+    // (one PCG round split into four bytes: the veils run this twice a fragment, and
+    // `hash4`'s three rounds were a good part of their cost)
+    let x = (i.x * 4099u + i.y * 7919u + 17u) * 747796405u + 2891336453u;
+    let s = ((x >> ((x >> 28u) + 4u)) ^ x) * 277803737u;
+    let h = (s >> 22u) ^ s;
+    return (vec4<f32>((vec4<u32>(h) >> vec4<u32>(0u, 8u, 16u, 24u)) & vec4<u32>(255u)) + vec4<f32>(0.5)) / 256.0;
 }
 
 // The panels of a far veil of rain or snow (Enhanced): rings of upright panels round the
@@ -160,12 +167,14 @@ fn cell_hash(c: vec2<f32>) -> vec4<f32> {
 // wind. `c`: the corner (0..1 each way); returns the corner's place (render frame) in xyz
 // and its ring's radius in w.
 fn veil_corner(panel: u32, c: vec2<f32>) -> vec4<f32> {
-    var radii = array<f32, 3>(30.0, 48.0, 78.0);
+    var radii = array<f32, 3>(30.0, 60.0, 78.0);
     let ring = min(panel / 12u, 2u);
     let r = radii[ring];
     // (each panel a little wider than its twelfth, so that the chords close the ring; the
     // rings turned against each other, so their joins do not line up)
     let a = (f32(panel % 12u) + c.x * 1.04 - 0.02 + 0.37 * f32(ring)) * (6.2831853 / 12.0);
-    let z = camera.cam_pos.z + mix(-6.0, 26.0 + 0.4 * r, c.y);
+    // (only as high as the veils' alpha reaches, `height` in rain.wgsl and snow.wgsl: 3 m under
+    // the eye to 0.3 r over it - above and below that every fragment came out clear)
+    let z = camera.cam_pos.z + mix(-3.0, 0.3 * r, c.y);
     return vec4<f32>(camera.cam_pos.xy + vec2<f32>(cos(a), sin(a)) * r, z, r);
 }

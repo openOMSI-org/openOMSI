@@ -201,6 +201,20 @@ impl AiCar {
         self.bus.is_some()
     }
 
+    /// A timetable bus whose next stop is `stop`: standing there, it serves it, waits out its
+    /// layover at it or queues for its berth (the stop stays its front one until it leaves).
+    pub fn next_stop_is(&self, stop: i64) -> bool {
+        self.bus
+            .as_ref()
+            .and_then(|b| b.stops.front())
+            .is_some_and(|s| s.id == stop)
+    }
+
+    /// A timetable bus with no stop left on its trip: done, or past its last stop.
+    pub fn no_stop_ahead(&self) -> bool {
+        self.bus.as_ref().is_some_and(|b| b.stops.is_empty())
+    }
+
     /// Bound to rails (a train, a tram).
     pub fn is_rail(&self) -> bool {
         self.body.kind == MotionKind::Rail

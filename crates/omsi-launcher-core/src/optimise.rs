@@ -125,7 +125,7 @@ pub fn lighter_steps(s: &Value, limit: Limit, m: &Machine) -> Vec<Step> {
     let msaa = if upscaler_takes_over(s) {
         1
     } else {
-        num(s, "msaa", 4.0) as i64
+        num(s, "msaa", 2.0) as i64
     };
     let shadow = num(s, "shadow_size", 2048.0) as i64;
     let mirror = num(s, "mirror_size", 256.0) as i64;
@@ -295,7 +295,7 @@ pub fn heavier_steps(s: &Value, start: &Value, m: &Machine) -> Vec<Step> {
     let msaa = if upscaler_takes_over(s) {
         8
     } else {
-        num(s, "msaa", 4.0) as i64
+        num(s, "msaa", 2.0) as i64
     };
     let most = if traced { 2 } else { 4 };
     if let Some(n) = [2, 4]

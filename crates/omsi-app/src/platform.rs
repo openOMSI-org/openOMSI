@@ -106,11 +106,23 @@ pub(crate) fn buzz(ms: u32) {
 /// on Linux). Nothing on a phone: its photos are in the gallery (`to_gallery`).
 pub(crate) fn reveal(path: &std::path::Path) {
     #[cfg(target_os = "macos")]
-    let _ = std::process::Command::new("open").arg("-R").arg(path).spawn();
+    let _ = std::process::Command::new("open")
+        .arg("-R")
+        .arg(path)
+        .spawn();
     #[cfg(target_os = "windows")]
-    let _ = std::process::Command::new("explorer").arg(format!("/select,{}", path.display())).spawn();
-    #[cfg(all(unix, not(target_os = "macos"), not(target_os = "android"), not(target_os = "ios")))]
-    let _ = std::process::Command::new("xdg-open").arg(path.parent().unwrap_or(path)).spawn();
+    let _ = std::process::Command::new("explorer")
+        .arg(format!("/select,{}", path.display()))
+        .spawn();
+    #[cfg(all(
+        unix,
+        not(target_os = "macos"),
+        not(target_os = "android"),
+        not(target_os = "ios")
+    ))]
+    let _ = std::process::Command::new("xdg-open")
+        .arg(path.parent().unwrap_or(path))
+        .spawn();
     #[cfg(any(target_os = "android", target_os = "ios"))]
     let _ = path;
 }
@@ -125,16 +137,57 @@ pub(crate) fn to_gallery(path: &std::path::Path) {
 }
 
 /// What of the window's edges the system covers, in pixels (left, top, right, bottom): an
-/// iPhone's island and rounded corners; nothing elsewhere (Android's cut-outs are left to
-/// its activity).
+/// iPhone's island and rounded corners, an Android phone's camera cut-out (its window reaches
+/// under it, see `OmsiActivity`); nothing elsewhere.
 pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
     #[cfg(target_os = "ios")]
     {
         crate::apple::safe_insets()
     }
-    #[cfg(not(target_os = "ios"))]
+    #[cfg(target_os = "android")]
+    {
+        crate::android::safe_insets()
+    }
+    #[cfg(not(any(target_os = "ios", target_os = "android")))]
     {
         (0.0, 0.0, 0.0, 0.0)
+    }
+}
+
+/// The four edges `OmsiActivity.safeInsets` packs into one `long`, 16 bits each: left in the
+/// lowest bits, then top, right and bottom. Kept apart from the Java call so the order can be
+/// checked off the phone.
+#[cfg_attr(not(any(test, target_os = "android")), allow(dead_code))]
+pub(crate) fn unpack_insets(packed: u64) -> (f32, f32, f32, f32) {
+    let edge = |k: u32| ((packed >> (16 * k)) & 0xffff) as f32;
+    (edge(0), edge(1), edge(2), edge(3))
+}
+
+#[cfg(test)]
+mod inset_tests {
+    use super::unpack_insets;
+
+    /// Packed as `OmsiActivity.safeInsets` packs them.
+    fn pack(left: u64, top: u64, right: u64, bottom: u64) -> u64 {
+        left | top << 16 | right << 32 | bottom << 48
+    }
+
+    #[test]
+    fn each_edge_comes_back_as_its_own() {
+        assert_eq!(unpack_insets(pack(1, 2, 3, 4)), (1.0, 2.0, 3.0, 4.0));
+        assert_eq!(unpack_insets(pack(132, 0, 0, 0)), (132.0, 0.0, 0.0, 0.0));
+        assert_eq!(unpack_insets(pack(0, 90, 0, 0)), (0.0, 90.0, 0.0, 0.0));
+        assert_eq!(unpack_insets(pack(0, 0, 132, 0)), (0.0, 0.0, 132.0, 0.0));
+        assert_eq!(unpack_insets(pack(0, 0, 0, 90)), (0.0, 0.0, 0.0, 90.0));
+    }
+
+    #[test]
+    fn full_edges_do_not_spill_into_their_neighbours() {
+        assert_eq!(
+            unpack_insets(pack(0xffff, 0, 0xffff, 0)),
+            (65535.0, 0.0, 65535.0, 0.0)
+        );
+        assert_eq!(unpack_insets(0), (0.0, 0.0, 0.0, 0.0));
     }
 }
 

@@ -133,10 +133,22 @@ impl VehicleInstance {
         // what is coupled to this vehicle (the train scripts light their ends by it: a head
         // lamp only where nothing is coupled, the tail lamps at the last car)
         self.set_coupling_evs();
-        // and for the tyres' grip
-        let mu = road_grip(self.host.street_cond, self.host.temperature);
+        // and for the tyres' grip: OMSI's for each tyre's surface in the OMSI 2 model (the
+        // body's own for what is coupled to it), the estimate by the weather alone in the
+        // realistic one
+        let ground = crate::vehicle::weather::GroundWeather::of(&self.host);
         if let Some(rb) = self.rigid.as_mut() {
-            rb.friction = mu;
+            if rb.realistic {
+                rb.ground = None;
+                rb.friction = road_grip_for(
+                    self.host.street_cond,
+                    self.host.temperature,
+                    self.host.snow_on_road,
+                );
+            } else {
+                rb.ground = Some(ground);
+                rb.friction = crate::vehicle::weather::omsi_body_mu(&ground);
+            }
         }
     }
 
@@ -255,6 +267,11 @@ impl VehicleInstance {
 
     /// Run one simulation frame: physics, scripts, then animations.
     pub fn update(&mut self, dt: f32) {
+        self.update_with_physical_wheel(dt, None);
+    }
+
+    /// The regular simulation step, with the physical axis that supplied this tick's steering.
+    pub fn update_with_physical_wheel(&mut self, dt: f32, wheel: Option<(u64, f32)>) {
         self.host.clock.advance(dt);
         self.step_physics(dt);
         let rot = self.body_rotation();
@@ -280,7 +297,7 @@ impl VehicleInstance {
         self.apply_scheme_vars_each_frame();
         self.show_radio_text();
         self.clear_pax_requests();
-        self.update_visuals(dt);
+        self.update_visuals_with_physical_wheel(dt, wheel);
     }
 
     pub(super) fn run_collision_trigger(&mut self) {
@@ -563,6 +580,8 @@ impl VehicleInstance {
         } else {
             self.vm.run_frame_ai(&p, &mut self.state, &mut self.host);
         }
+        // Apply the native poles after scripted AI poses, before updating animations.
+        self.step_ai_trolley(dt);
         self.clear_pax_requests();
         // (the scheme's [setvar]s after the scripts as well, and what another game pinned
         // after those: see `apply_scheme_vars_each_frame`)

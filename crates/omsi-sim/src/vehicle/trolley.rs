@@ -16,6 +16,8 @@ pub struct TrolleyGear {
     pub ropes: Vec<RopeCmd>,
     /// Put the poles on the wire by themselves for this many seconds (tests and demos).
     pub auto_raise_for: f32,
+    /// When a scripted AI vehicle can try to put its poles up again.
+    ai_raise_retry: f32,
     /// Take the poles down by themselves for this many seconds (the player's shortcut).
     pub auto_lower_for: f32,
     /// Wheel torque of this step when a modelled drive supplies it (Nm).
@@ -130,6 +132,7 @@ impl TrolleyGear {
             carrier: None,
             net: None,
             auto_raise_for: 0.0,
+            ai_raise_retry: 0.0,
             auto_lower_for: 0.0,
             ropes: vec![RopeCmd::Idle; def.poles.len()],
             torque: None,
@@ -183,6 +186,168 @@ impl TrolleyGear {
         self.grab_cursor = Some(cursor);
         self.grab_fresh = true;
         true
+    }
+
+    fn update_legacy_switches(
+        &mut self,
+        switches: &[(String, f32)],
+        ropes: &mut [RopeCmd],
+    ) -> Vec<(String, f32)> {
+        let mut legacy_write: Vec<(String, f32)> = Vec::new();
+        for (k, (name, v)) in switches.iter().enumerate() {
+            let Some(p) = self.rig.poles.get(k) else {
+                continue;
+            };
+            let idle = ropes.get(k) == Some(&RopeCmd::Idle);
+            let mode = p.mode;
+            let raising = &mut self.legacy_raising[k];
+            if matches!(
+                mode,
+                omsi_trolley::PoleMode::OnWire | omsi_trolley::PoleMode::Down
+            ) && !(mode == omsi_trolley::PoleMode::Down && *v > 0.5 && *v < 1.5)
+            {
+                *raising = false;
+            }
+            if *raising && idle {
+                ropes[k] = RopeCmd::Raise {
+                    ray: None,
+                    auto: true,
+                };
+            }
+            let was_down = std::mem::replace(
+                &mut self.legacy_was_down[k],
+                mode == omsi_trolley::PoleMode::Down,
+            );
+            if mode == omsi_trolley::PoleMode::Down {
+                if *v > 0.5 && *v < 1.5 && was_down {
+                    // a click on the cab's switch (or its key): the hand takes the pole -
+                    // it follows the mouse until the next click puts it on the wire
+                    self.grab = Some(k);
+                    self.grab_idle = 0.0;
+                    *raising = false;
+                } else {
+                    legacy_write.push((name.clone(), 0.0));
+                }
+            } else {
+                // ours is up: the model's meshes are both hidden; the script's toggle (a key)
+                // turning the 2 into 0 asks it down
+                if *v < 0.5 && idle {
+                    *raising = false;
+                    ropes[k] = RopeCmd::Pull;
+                }
+                legacy_write.push((name.clone(), 1.0));
+            }
+        }
+        legacy_write
+    }
+
+    fn update_hand_controls(
+        &mut self,
+        ropes: &mut [RopeCmd],
+        rope_vars: &[Option<(f32, f32, f32)>; MAX_ROPES],
+        dt: f32,
+    ) {
+        for (k, v) in rope_vars.iter().enumerate().take(self.rig.poles.len()) {
+            let Some((rope, x, y)) = *v else { continue };
+            let was = std::mem::replace(&mut self.rope_was[k], rope);
+            if rope > 0.5 && was <= 0.5 {
+                self.grab = Some(k);
+                self.grab_manual = true;
+                self.grab_by_script = true;
+                self.grab_fresh = true;
+            } else if rope <= 0.5 && was > 0.5 && self.grab == Some(k) {
+                self.grab = None;
+            }
+            if rope > 0.5 && self.grab == Some(k) {
+                self.grab_move.0 -= y as f64 * ROPE_RATE;
+                self.grab_move.1 += x as f64 * ROPE_RATE * self.rope_side;
+                self.grab_fresh = true;
+            }
+            if rope < -0.5 && ropes.get(k) == Some(&RopeCmd::Idle) && self.grab != Some(k) {
+                ropes[k] = RopeCmd::Pull;
+            }
+        }
+        // the mouse's hand on a pole: aimed along the mouse's ray
+        let was_grab = self.grab_was;
+        if was_grab != self.grab {
+            // let go: the pole goes on being guided to the wire the hand aimed at
+            if let (Some(k), None) = (was_grab, self.grab) {
+                if let Some(a) = self.assist.get_mut(k).filter(|_| !self.grab_manual) {
+                    *a = 2.2;
+                }
+            }
+            if self.grab.is_none() {
+                self.grab_manual = false;
+                self.grab_by_script = false;
+            }
+            self.grab_angles = None;
+            self.grab_cursor = None;
+            if self.grab.is_none() {
+                self.grab_move = (0.0, 0.0);
+            }
+            self.grab_was = self.grab;
+        }
+        for (k, a) in self.assist.iter_mut().enumerate() {
+            if *a > 0.0 {
+                *a -= dt;
+                let mode = self.rig.poles.get(k).map(|p| p.mode);
+                if matches!(
+                    mode,
+                    Some(omsi_trolley::PoleMode::Hand | omsi_trolley::PoleMode::Free)
+                ) && self.grab != Some(k)
+                    && ropes.get(k) == Some(&RopeCmd::Idle)
+                {
+                    ropes[k] = if self.grab_auto {
+                        RopeCmd::Raise {
+                            ray: self.grab_ray,
+                            auto: true,
+                        }
+                    } else {
+                        RopeCmd::Release
+                    };
+                } else if mode == Some(omsi_trolley::PoleMode::OnWire) {
+                    *a = 0.0;
+                }
+            }
+        }
+        if let Some(k) = self.grab {
+            if k >= ropes.len() {
+                self.grab = None;
+            } else {
+                if std::mem::take(&mut self.grab_fresh) {
+                    self.grab_idle = 0.0;
+                } else {
+                    self.grab_idle += dt;
+                }
+                // (a window that does not feed the ray - no mouse - lets the pole go)
+                let up = matches!(
+                    self.rig.poles.get(k).map(|p| p.mode),
+                    Some(omsi_trolley::PoleMode::Free | omsi_trolley::PoleMode::OnWire)
+                );
+                if self.grab_manual {
+                    let p = &self.rig.poles[k];
+                    if p.hold_engaged || self.grab_idle > 2.0 {
+                        self.grab = None;
+                    } else {
+                        // (taken where it is: it does not jump to the hand)
+                        let (mut theta, mut psi) =
+                            *self.grab_angles.get_or_insert((p.theta, p.psi));
+                        let (dt_, dp) = std::mem::take(&mut self.grab_move);
+                        theta = (theta + dt_).clamp(p.rest(), p.top());
+                        psi = (psi + dp).clamp(-1.7, 1.7);
+                        self.grab_angles = Some((theta, psi));
+                        ropes[k] = RopeCmd::Hold { theta, psi };
+                    }
+                } else if self.grab_idle > 2.0 || (self.grab_auto && up) {
+                    self.grab = None;
+                } else {
+                    ropes[k] = RopeCmd::Raise {
+                        ray: self.grab_ray,
+                        auto: self.grab_auto,
+                    };
+                }
+            }
+        }
     }
 
     fn prune_crossings(&mut self, net: Option<&WireNet>) {
@@ -386,8 +551,43 @@ impl VehicleInstance {
         a.map_or(0.5, |a| (a.wheel_diameter * 0.5).max(0.2))
     }
 
+    /// AI model animations can use the native pole rig supplied by the vehicle.
+    pub fn supports_ai_trolley(&self) -> bool {
+        self.trolley
+            .as_ref()
+            .is_some_and(|g| g.def.legacy.is_none())
+    }
+
+    pub(super) fn step_ai_trolley(&mut self, dt: f32) {
+        let Some(g) = self
+            .trolley
+            .as_mut()
+            .filter(|g| g.net.is_some() && g.def.legacy.is_none())
+        else {
+            return;
+        };
+        g.ai_raise_retry -= dt;
+        // Retry at intervals while detached. The reach check keeps the poles down
+        // until there is wire close enough again.
+        if g.ai_raise_retry <= 0.0 && g.auto_raise_for <= 0.0 {
+            g.ai_raise_retry = 0.5;
+            if g.rig
+                .poles
+                .iter()
+                .any(|p| p.mode != omsi_trolley::PoleMode::OnWire)
+            {
+                self.trolley_put_on(true);
+            }
+        }
+        self.step_trolley_gear(dt, true);
+    }
+
     /// Run the trolley gear one physics step, before the scripts' torque is read.
     pub(super) fn step_trolley(&mut self, dt: f32) {
+        self.step_trolley_gear(dt, false);
+    }
+
+    fn step_trolley_gear(&mut self, dt: f32, ai: bool) {
         if self.trolley.is_none() {
             return;
         }
@@ -489,7 +689,9 @@ impl VehicleInstance {
         }
         if let Some(g) = self.trolley.as_deref_mut() {
             for (p, id) in g.rig.poles.iter_mut().zip(&g.gear_ids) {
-                p.gear = id.map(|i| self.state.vars[i as usize] as f64);
+                p.gear = id
+                    .filter(|_| !ai)
+                    .map(|i| self.state.vars[i as usize] as f64);
             }
         }
         let mut rope_vars = [None; MAX_ROPES];
@@ -505,159 +707,20 @@ impl VehicleInstance {
                 vars[y as usize] = 0.0;
             }
         }
-        let script_force = (self.get(self.v_m_wheel) / self.driven_radius().max(0.1)).max(0.0);
+        let script_force = if ai {
+            0.0
+        } else {
+            (self.get(self.v_m_wheel) / self.driven_radius().max(0.1)).max(0.0)
+        };
         let radius = self.driven_radius();
         let c = self.physics.controls;
         let (speed, accel) = (self.physics.speed, self.physics.a_trans);
-        let has_drive = def.drive.is_some();
+        let has_drive = !ai && def.drive.is_some();
         let g = self.trolley.as_mut().unwrap();
         // the cab's switch: motorised poles go up (+) or down (-)
         let mut ropes = g.ropes.clone();
-        let mut legacy_write: Vec<(String, f32)> = Vec::new();
-        for (k, (name, v)) in legacy_switch.iter().enumerate() {
-            let Some(p) = g.rig.poles.get(k) else {
-                continue;
-            };
-            let idle = ropes.get(k) == Some(&RopeCmd::Idle);
-            let mode = p.mode;
-            let raising = &mut g.legacy_raising[k];
-            if matches!(
-                mode,
-                omsi_trolley::PoleMode::OnWire | omsi_trolley::PoleMode::Down
-            ) && !(mode == omsi_trolley::PoleMode::Down && *v > 0.5 && *v < 1.5)
-            {
-                *raising = false;
-            }
-            if *raising && idle {
-                ropes[k] = RopeCmd::Raise {
-                    ray: None,
-                    auto: true,
-                };
-            }
-            let was_down = std::mem::replace(
-                &mut g.legacy_was_down[k],
-                mode == omsi_trolley::PoleMode::Down,
-            );
-            if mode == omsi_trolley::PoleMode::Down {
-                if *v > 0.5 && *v < 1.5 && was_down {
-                    // a click on the cab's switch (or its key): the hand takes the pole -
-                    // it follows the mouse until the next click puts it on the wire
-                    g.grab = Some(k);
-                    g.grab_idle = 0.0;
-                    *raising = false;
-                } else {
-                    legacy_write.push((name.clone(), 0.0));
-                }
-            } else {
-                // ours is up: the model's meshes are both hidden; the script's toggle (a key)
-                // turning the 2 into 0 asks it down
-                if *v < 0.5 && idle {
-                    *raising = false;
-                    ropes[k] = RopeCmd::Pull;
-                }
-                legacy_write.push((name.clone(), 1.0));
-            }
-        }
-        for (k, v) in rope_vars.iter().enumerate().take(g.rig.poles.len()) {
-            let Some((rope, x, y)) = *v else { continue };
-            let was = std::mem::replace(&mut g.rope_was[k], rope);
-            if rope > 0.5 && was <= 0.5 {
-                g.grab = Some(k);
-                g.grab_manual = true;
-                g.grab_by_script = true;
-                g.grab_fresh = true;
-            } else if rope <= 0.5 && was > 0.5 && g.grab == Some(k) {
-                g.grab = None;
-            }
-            if rope > 0.5 && g.grab == Some(k) {
-                g.grab_move.0 -= y as f64 * ROPE_RATE;
-                g.grab_move.1 += x as f64 * ROPE_RATE * g.rope_side;
-                g.grab_fresh = true;
-            }
-            if rope < -0.5 && ropes.get(k) == Some(&RopeCmd::Idle) && g.grab != Some(k) {
-                ropes[k] = RopeCmd::Pull;
-            }
-        }
-        // the mouse's hand on a pole: aimed along the mouse's ray
-        let was_grab = g.grab_was;
-        if was_grab != g.grab {
-            // let go: the pole goes on being guided to the wire the hand aimed at
-            if let (Some(k), None) = (was_grab, g.grab) {
-                if let Some(a) = g.assist.get_mut(k).filter(|_| !g.grab_manual) {
-                    *a = 2.2;
-                }
-            }
-            if g.grab.is_none() {
-                g.grab_manual = false;
-                g.grab_by_script = false;
-            }
-            g.grab_angles = None;
-            g.grab_cursor = None;
-            if g.grab.is_none() {
-                g.grab_move = (0.0, 0.0);
-            }
-            g.grab_was = g.grab;
-        }
-        for (k, a) in g.assist.iter_mut().enumerate() {
-            if *a > 0.0 {
-                *a -= dt;
-                let mode = g.rig.poles.get(k).map(|p| p.mode);
-                if matches!(
-                    mode,
-                    Some(omsi_trolley::PoleMode::Hand | omsi_trolley::PoleMode::Free)
-                ) && g.grab != Some(k)
-                    && ropes.get(k) == Some(&RopeCmd::Idle)
-                {
-                    ropes[k] = if g.grab_auto {
-                        RopeCmd::Raise {
-                            ray: g.grab_ray,
-                            auto: true,
-                        }
-                    } else {
-                        RopeCmd::Release
-                    };
-                } else if mode == Some(omsi_trolley::PoleMode::OnWire) {
-                    *a = 0.0;
-                }
-            }
-        }
-        if let Some(k) = g.grab {
-            if k >= ropes.len() {
-                g.grab = None;
-            } else {
-                if std::mem::take(&mut g.grab_fresh) {
-                    g.grab_idle = 0.0;
-                } else {
-                    g.grab_idle += dt;
-                }
-                // (a window that does not feed the ray - no mouse - lets the pole go)
-                let up = matches!(
-                    g.rig.poles.get(k).map(|p| p.mode),
-                    Some(omsi_trolley::PoleMode::Free | omsi_trolley::PoleMode::OnWire)
-                );
-                if g.grab_manual {
-                    let p = &g.rig.poles[k];
-                    if p.hold_engaged || g.grab_idle > 2.0 {
-                        g.grab = None;
-                    } else {
-                        // (taken where it is: it does not jump to the hand)
-                        let (mut theta, mut psi) = *g.grab_angles.get_or_insert((p.theta, p.psi));
-                        let (dt_, dp) = std::mem::take(&mut g.grab_move);
-                        theta = (theta + dt_).clamp(p.rest(), p.top());
-                        psi = (psi + dp).clamp(-1.7, 1.7);
-                        g.grab_angles = Some((theta, psi));
-                        ropes[k] = RopeCmd::Hold { theta, psi };
-                    }
-                } else if g.grab_idle > 2.0 || (g.grab_auto && up) {
-                    g.grab = None;
-                } else {
-                    ropes[k] = RopeCmd::Raise {
-                        ray: g.grab_ray,
-                        auto: g.grab_auto,
-                    };
-                }
-            }
-        }
+        let legacy_write = g.update_legacy_switches(&legacy_switch, &mut ropes);
+        g.update_hand_controls(&mut ropes, &rope_vars, dt);
         raise_all = raise_all.filter(|_| legacy_switch.is_empty());
         if let Some(r) = raise_all {
             for (k, p) in g.rig.poles.iter().enumerate() {
@@ -672,6 +735,9 @@ impl VehicleInstance {
                     }
                 }
             }
+        }
+        if ai {
+            ropes.fill(RopeCmd::Idle);
         }
         if g.auto_raise_for > 0.0 {
             g.auto_raise_for -= dt;

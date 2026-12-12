@@ -2,6 +2,10 @@
 
 use super::*;
 
+#[path = "font_fallback.rs"]
+mod font_fallback;
+pub(crate) use font_fallback::saved_font;
+
 /// The name of the weather in force (the file's name without its ending).
 /// The weather files (`Weather/*.owt`) of every content root, by name.
 pub(super) fn weather_files() -> Vec<String> {
@@ -49,6 +53,7 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
     }
     let mut current: Option<usize> = None;
     let items: Vec<(String, String)> = match id {
+        "bus_font_fallback" => font_fallback::choices(app, &mut current)?,
         "weather" => {
             let now = weather_name(app);
             weather_files()
@@ -169,6 +174,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
         return;
     }
     match verb {
+        "bus_font_fallback" => font_fallback::apply(app, arg),
         "wx" => {
             if app
                 .net
@@ -232,6 +238,18 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 }
                 remember_setting(key, value);
                 reload_settings(app);
+                // The custom fullscreen size rescales the picture without rebuilding it.
+                if cfg!(target_os = "macos") && key == "fullscreen_resolution" {
+                    let default_size = app.args.size == crate::cli::DEFAULT_SIZE;
+                    let cap = app.settings.fullscreen_scene_cap(
+                        app.gfx.spanned,
+                        default_size,
+                        crate::settings::Settings::resolution().filter(|_| default_size),
+                    );
+                    if let Some(r) = app.renderer.as_mut() {
+                        r.options.max_scene = cap;
+                    }
+                }
                 if key == "light_shadows"
                     && value == "all"
                     && app.renderer.as_ref().is_some_and(|r| !r.lamp_cube_maps())
@@ -484,6 +502,23 @@ mod tests {
         assert!(
             crate::player::fallback_action(KeyCode::ArrowRight, &app.args.drive_keys).is_some()
         );
+    }
+
+    /// The "Realistic road physics" setting is withdrawn: a settings file an older build
+    /// saved with it on is still read, in every graphics mode, and writes it no more.
+    #[test]
+    fn a_saved_realistic_road_physics_is_no_longer_read_or_written() {
+        for mode in [
+            "vanilla",
+            "vanilla_plus",
+            "enhanced",
+            "enhanced_plus",
+            "auto",
+        ] {
+            let s = text_in_mode("realistic_road_physics=1\nmax_fps=144\n", mode);
+            assert_eq!(s.max_fps, 144, "{mode}: the rest of the file still reads");
+            assert!(!s.to_text().contains("realistic_road_physics"), "{mode}");
+        }
     }
 
     #[test]

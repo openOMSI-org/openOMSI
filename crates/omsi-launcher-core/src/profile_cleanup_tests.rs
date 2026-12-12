@@ -218,7 +218,7 @@ fn a_phone_starts_from_the_games_phone_defaults() {
             &desktop["max_obj_dist"],
             &desktop["navigator_corner"]
         ),
-        (&json!(4), &json!("auto"), &json!("bottom-left"))
+        (&json!(2), &json!("auto"), &json!("bottom-left"))
     );
     let file = settings_from_text_on(Some("msaa=8\nmax_obj_dist=1500\n"), true);
     assert_eq!(

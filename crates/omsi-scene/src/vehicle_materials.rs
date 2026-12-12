@@ -185,6 +185,7 @@ pub(super) fn material_extra(
         night_switched: false,
         night_alpha: false,
         rain_film: false,
+        roof_hatch: false,
         water: false,
         display: false,
         screen: false,
@@ -388,7 +389,7 @@ pub fn attach_pbr(renderer: &Renderer, scene: &mut Scene, path: &Path, id: Textu
     if is_snow_picture(path) {
         scene.snow_textures.insert(id);
     }
-    if omsi_cfg::flags::OMSI_NO_PBR.is_set() {
+    if !renderer.pbr_maps_enabled() {
         return;
     }
     let files = omsi_texture::pbr::find(path);

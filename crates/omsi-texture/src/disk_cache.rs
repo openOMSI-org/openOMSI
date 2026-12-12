@@ -102,15 +102,9 @@ impl DiskCache {
                         )
                     });
                 }
-                let home = PathBuf::from(
-                    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?,
-                );
-                home.is_absolute().then(|| {
-                    DiskCache::new(
-                        home.join(".openomsi").join("cache").join("textures"),
-                        DEFAULT_CAP,
-                    )
-                })
+                let dir = omsi_cfg::folders::user_dir()?;
+                dir.is_absolute()
+                    .then(|| DiskCache::new(dir.join("cache").join("textures"), DEFAULT_CAP))
             })
             .as_ref()
     }

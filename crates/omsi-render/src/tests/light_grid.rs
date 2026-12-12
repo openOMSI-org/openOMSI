@@ -19,6 +19,7 @@ fn a_light_takes_only_the_grid_cells_its_range_reaches() {
     .expect("noop renderer");
     let mut scene = renderer.new_scene();
     let (grid, _) = renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), false, false);
+    assert_eq!(grid[2], 0.0, "empty grid must bypass shader lookups");
     let at = DVec3::new(
         grid[0] as f64 + 10.5 * 25.0,
         grid[1] as f64 + 10.5 * 25.0,
@@ -37,6 +38,7 @@ fn a_light_takes_only_the_grid_cells_its_range_reaches() {
         .filter(|&c| scene.grid_counts[c] > 0)
         .map(|c| (c % side, c / side))
         .collect();
+    assert_eq!(grid[2], 25.0, "adding a light reactivates the grid");
     assert_eq!(lit.len(), 21);
     assert!(
         lit.contains(&(12, 10))
@@ -44,6 +46,11 @@ fn a_light_takes_only_the_grid_cells_its_range_reaches() {
             && !lit.contains(&(12, 12))
             && !lit.contains(&(8, 8))
     );
+    scene.lights.clear();
+    let (grid, _) = renderer.prepare_lights(&mut scene, &LightEye::at(Vec3::ZERO), false, false);
+    assert_eq!(grid[2], 0.0, "removing the last light disables the grid");
+    assert!(scene.grid_filled.is_empty());
+    assert!(scene.grid_scratch.iter().all(|&id| id == u32::MAX));
 }
 
 /// A light-mapped road takes no light from the map's lamps, so the classic shader stops at the
