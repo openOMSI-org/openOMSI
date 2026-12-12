@@ -9294,6 +9294,8 @@ _version: 2
   en: "Not set"
 "Keep vehicle controls while walking":
   en: "Keep vehicle controls while walking"
+"Tyre dust":
+  en: "Tyre dust"
 "Fullscreen resolution":
   en: "Fullscreen resolution"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once":
