@@ -42,13 +42,16 @@ pub(crate) struct Passes {
 /// Decide before making shader modules and cloud/probe resources, not only before the
 /// draw pipelines: WGSL validation still processes unused entry points, and the probe's
 /// unused pipelines would invoke the native shader compiler.
-pub(crate) fn leave_out_enhanced(options: &RenderOptions, adapter_name: &str) -> bool {
-    options.preview_only
-        || sixteen_texture_units()
-        || (options.no_enhanced
-            && (cfg!(target_os = "android")
-                || adapter_name.to_ascii_lowercase().contains("opengl")
-                || gl_backend()))
+pub(crate) fn leave_out_enhanced(options: &RenderOptions, _adapter_name: &str) -> bool {
+    options.preview_only || sixteen_texture_units() || options.no_enhanced
+}
+
+pub(crate) fn reflections_wanted(options: &RenderOptions) -> bool {
+    !options.preview_only
+        && options.reflections
+        && options.puddle_reflections
+        && !gl_backend()
+        && !sixteen_texture_units()
 }
 
 type Made = Option<wgpu::RenderPipeline>;
@@ -59,8 +62,15 @@ fn one(made: &mut impl Iterator<Item = Made>) -> wgpu::RenderPipeline {
 
 /// GL compiles one pipeline at a time (ANGLE on WARP took 14 min instead of 2): the plain
 /// variants would nearly triple its startup, so there every slot takes the full shader.
+/// The DX12 A/B can request the same sharing for its FXC/WARP pixel readback. The isolated
+/// native FXC tests still compile the rich, plain and no-dirt sources independently; avoiding
+/// their Cartesian product here keeps the renderer gate about pixels rather than WARP speed.
 fn plain_variants() -> bool {
-    !gl_backend()
+    #[cfg(test)]
+    let reuse_rich = omsi_cfg::flags::OMSI_TEST_REUSE_RICH_SCENE_VARIANTS.is_set();
+    #[cfg(not(test))]
+    let reuse_rich = false;
+    !gl_backend() && !reuse_rich
 }
 
 /// Whether slot `i` of `scene`'s set is compiled with its own shader (else it shares its twin).
@@ -203,10 +213,11 @@ impl PassKit<'_> {
         &self,
         format: wgpu::TextureFormat,
         hdr_format: wgpu::TextureFormat,
-        leave_out_enhanced: bool,
+        options: &RenderOptions,
     ) -> Passes {
+        let leave_out_enhanced = leave_out_enhanced(options, "");
         let enhanced = !leave_out_enhanced;
-        let reflections = enhanced && !GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
+        let reflections = reflections_wanted(options);
         let mut jobs: Vec<Job<Made>> = Vec::new();
         self.pass(
             format,

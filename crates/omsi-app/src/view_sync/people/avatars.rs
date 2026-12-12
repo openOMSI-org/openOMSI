@@ -405,7 +405,12 @@ impl Drop for FigureRead {
 
 impl Warm {
     /// Whether avatar `a`'s pictures are read; starts reading them on a worker if not.
-    pub(super) fn ready(&mut self, a: &Arc<HumanType>, root: &std::path::Path) -> bool {
+    pub(super) fn ready(
+        &mut self,
+        a: &Arc<HumanType>,
+        root: &std::path::Path,
+        pbr_on: bool,
+    ) -> bool {
         for (k, list) in self.done.lock().drain(..) {
             self.reading.remove(&k);
             self.ready.insert(k);
@@ -431,7 +436,7 @@ impl Warm {
                     let data = omsi_texture::gpu::load_gpu(&path)
                         .ok()
                         .map(|(t, _)| Arc::new(t));
-                    let pbr = if a.face.is_some() {
+                    let pbr = if a.face.is_some() && pbr_on {
                         omsi_texture::pbr::load_set(&omsi_texture::pbr::find(&path))
                     } else {
                         None

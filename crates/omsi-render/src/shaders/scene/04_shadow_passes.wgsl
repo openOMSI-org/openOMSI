@@ -13,48 +13,51 @@ fn shadow_caster_pos(e: u32, wp: vec4<f32>) -> vec4<f32> {
 @vertex
 fn vs_shadow(in: VsIn) -> ShadowOut {
     let e = draw_list[in.inst];
-    let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
-    var out: ShadowOut;
-    out.clip = camera.light_view_proj * wp;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    var out: ShadowOut;
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
     }
+    let m = model_matrix(e);
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    out.clip = camera.light_view_proj * wp;
+    out.uv = in.uv + pr.zw;
+    out.uv_shift = pr.zw;
     return out;
 }
 
 @vertex
 fn vs_shadow_close(in: VsIn) -> ShadowOut {
     let e = draw_list[in.inst];
-    let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
-    var out: ShadowOut;
-    out.clip = camera.light_view_proj_close * wp;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    var out: ShadowOut;
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
     }
+    let m = model_matrix(e);
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    out.clip = camera.light_view_proj_close * wp;
+    out.uv = in.uv + pr.zw;
+    out.uv_shift = pr.zw;
     return out;
 }
 
 @vertex
 fn vs_shadow_far(in: VsIn) -> ShadowOut {
     let e = draw_list[in.inst];
-    let m = model_matrix(e);
-    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
-    var out: ShadowOut;
-    out.clip = camera.light_view_proj_far * wp;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    var out: ShadowOut;
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
     }
+    let m = model_matrix(e);
+    let wp = shadow_caster_pos(e, m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0));
+    out.clip = camera.light_view_proj_far * wp;
+    out.uv = in.uv + pr.zw;
+    out.uv_shift = pr.zw;
     return out;
 }
 
@@ -68,16 +71,17 @@ fn vs_shadow_lamp(in: VsIn) -> ShadowOut {
     let raw = draw_list[in.inst];
     let e = raw & ((1u << LAMP_ENTRY_BITS) - 1u);
     let k = raw >> LAMP_ENTRY_BITS;
-    let m = model_matrix(e);
-    let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
-    var out: ShadowOut;
-    out.clip = camera.lamp_view_proj[k] * wp;
     let pr = inst_params[e * 2u];
-    out.uv = in.uv + pr.zw;
-    out.params = pr;
+    var out: ShadowOut;
     if (pr.y < 0.5) {
         out.clip = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+        return out;
     }
+    let m = model_matrix(e);
+    let wp = m * vec4<f32>(in.pos, 1.0) + vec4<f32>(tree_sway(in.pos, m), 0.0);
+    out.clip = camera.lamp_view_proj[k] * wp;
+    out.uv = in.uv + pr.zw;
+    out.uv_shift = pr.zw;
     return out;
 }
 
@@ -89,16 +93,21 @@ fn fs_shadow(in: ShadowIn) {
 // This writes a private hit-depth texture after colour compositing; ordinary depth and
 // AO still leave glass transparent. Reject absent/fully faded layers and texture holes.
 @fragment
-fn fs_puddle_glass_depth(in: FsIn) {
+fn fs_puddle_glass_depth(in: DepthIn) {
     // From the cabin we see the street through our own pane. Treating that pane as
     // an SSR hit terminates every ray at the window instead of the outside vehicle.
     if (inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5) {
         discard;
     }
-    var a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, tex_address(in.uv), camera.lod.x), in.uv).a;
+    // A declared transmap replaces diffuse coverage, and an absent map is opaque.
+    // These material flags are uniform for the draw; do not sample unused textures.
+    var a = 1.0;
     if (material.params.z > 0.5) {
-        let tm = sample_transmap(tex_address(in.uv - in.params.zw));
-        a = select(1.0, tm.a, material.params.w > 0.5);
+        if (material.params.w > 0.5) {
+            a = sample_transmap(tex_address(in.uv - in.params.zw)).a;
+        }
+    } else {
+        a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, tex_address(in.uv), camera.lod.x), in.uv).a;
     }
     if (a * material.color.a * in.params.x < 0.002) {
         discard;
@@ -108,7 +117,7 @@ fn fs_puddle_glass_depth(in: FsIn) {
 // (the shadow and rain maps, drawn at their own size: their textures' mips as they are)
 @fragment
 fn fs_shadow_test(in: ShadowIn) {
-    cutout_coverage(in.uv, in.params, 0.0, 1.0);
+    cutout_coverage(in.uv, vec4<f32>(0.0, 0.0, in.uv_shift), 0.0, 1.0);
 }
 
 // the depth-only passes' (`vs_depth`) fragment shaders: plain, cut out, a transmap's
@@ -165,10 +174,6 @@ fn fs_depth_cover(in: DepthIn) {
 // A cut-out's texel: kept where its alpha reaches the cutoff (`bias`: the mip bias its
 // pass reads the textures with, the colour pass's for the picture's depth).
 fn cutout_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32, fade: f32) {
-    var duv = tex_address(uv);
-    if (material.extra.x > 0.5) {
-        duv = uv * material.extra.z;
-    }
     // Use the light-pass footprint for cutout coverage. Forcing mip 0 here aliases dense
     // foliage and alpha layers into a checkerboard when the light projection moves by a
     // texel; the mip-aware sample keeps the caster coverage coherent with its resolution.
@@ -176,11 +181,18 @@ fn cutout_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32, fade: f32) {
     // paint/gloss value rather than coverage (vehicle bodies use values such as 0.03). Only
     // alpha-test materials use diffuse alpha as a cutout; blended bodies are solid unless a
     // real transmap supplies coverage.
-    var a = select(diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, bias), duv).a, 1.0, material.params.x > 1.5 && material.params.z < 0.5);
+    var a = 1.0;
     if (material.params.z > 0.5) {
         // (the transmap stays where it is: [texcoordtransX/Y] only moves the diffuse stage)
-        let tm = sample_transmap_bias(tex_address(uv - params.zw), bias);
-        a = select(1.0, tm.a, material.params.w > 0.5);
+        if (material.params.w > 0.5) {
+            a = sample_transmap_bias(tex_address(uv - params.zw), bias).a;
+        }
+    } else if (material.params.x <= 1.5) {
+        var duv = tex_address(uv);
+        if (material.extra.x > 0.5) {
+            duv = uv * material.extra.z;
+        }
+        a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, bias), duv).a;
     }
     if (a * fade < ALPHA_REF) {
         discard;
@@ -191,7 +203,7 @@ fn cutout_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32, fade: f32) {
 // Once the surface phases are complete, only fully covered diffuse pixels occlude
 // later scenery. The transparent borders must not become invisible depth walls.
 @fragment
-fn fs_surface_depth(in: FsIn) -> @location(0) vec4<f32> {
+fn fs_surface_depth(in: DepthIn) -> @location(0) vec4<f32> {
     let a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, tex_address(in.uv), camera.lod.x), in.uv).a
         * material.color.a * in.params.x;
     if (a < 0.999) {
@@ -211,8 +223,10 @@ fn transmap_coverage(uv: vec2<f32>, params: vec4<f32>, bias: f32) {
     if (material.params.z < 0.5) {
         discard;
     }
-    let tm = sample_transmap_bias(tex_address(uv - params.zw), bias);
-    let a = select(1.0, tm.a, material.params.w > 0.5) * params.x;
+    var a = params.x;
+    if (material.params.w > 0.5) {
+        a = a * sample_transmap_bias(tex_address(uv - params.zw), bias).a;
+    }
     // Only what the colour pass will cover completely may hide what lies behind it: a
     // texel that is merely more opaque than not (the dimmer and anti-aliased dots of a
     // display's text layer, whose transmap is its script texture) wrote depth here, the

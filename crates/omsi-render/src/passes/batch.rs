@@ -3,6 +3,11 @@
 
 use super::*;
 
+mod depth_plan;
+mod order;
+
+use depth_plan::prepass_items;
+
 fn sort_blended_draws(keyed: &mut [(u8, f32, usize)], draw_order: impl Fn(usize) -> u64) {
     keyed.sort_unstable_by(|a, b| {
         a.0.cmp(&b.0)
@@ -42,33 +47,37 @@ impl DrawPlan {
     /// Depth prefilling is shared by bundle planning and pass encoding so neither can
     /// omit the excavation prefix unless it will actually be drawn separately.
     pub(crate) fn msaa_prepass(&self, renderer: &Renderer, f: &FrameCtx) -> bool {
-        // Excavation covers have already been drawn when prefilling begins. They
-        // must not opt an otherwise opaque Apple view out of native surface removal.
+        let single = renderer.options.msaa <= 1;
+        if renderer.prepass_msaa_pipelines.is_none()
+            || !f.enhanced
+            || !(f.with_overlays || f.xr_view)
+            || (single && !(self.has_presurface && cfg!(target_vendor = "apple")))
+            || !f.prepass_on
+            || f.env.no_msaa_prepass
+        {
+            return false;
+        }
+        if self.has_presurface
+            && !self
+                .msaa_safe_batches
+                .iter()
+                .any(|b| single || b.pipe / 2 != PIPE_ALPHA_TEST)
+        {
+            return false;
+        }
+        // Excavation covers have already been drawn when prefilling begins.
         let remaining = if self.has_presurface {
             &self.main_batches[self.presurface_batch_end..]
         } else {
             &self.main_batches
         };
-        let needs = !cfg!(target_vendor = "apple")
+        !cfg!(target_vendor = "apple")
             || remaining.iter().chain(&self.cab_batches).any(|b| {
                 matches!(
                     pipe_kind(b.pipe),
                     PIPE_ALPHA_TEST | PIPE_BLEND | PIPE_BLEND_NO_WRITE
                 )
-            });
-        let single = renderer.options.msaa <= 1;
-        renderer.prepass_msaa_pipelines.is_some()
-            && f.enhanced
-            && (f.with_overlays || f.xr_view)
-            && (!single || (self.has_presurface && cfg!(target_vendor = "apple")))
-            && (!self.has_presurface
-                || self
-                    .msaa_safe_batches
-                    .iter()
-                    .any(|b| single || b.pipe / 2 != PIPE_ALPHA_TEST))
-            && f.prepass_on
-            && needs
-            && !f.env.no_msaa_prepass
+            })
     }
 
     pub(crate) fn presurface_prefill(&self, renderer: &Renderer, f: &FrameCtx) -> bool {
@@ -119,179 +128,6 @@ pub(crate) fn warn_invalid_material(mesh: usize, slot: u32, mat_id: usize) {
 
 // the depth prepass: opaque and alpha-tested, single-sampled
 type MaskedPrefill = Option<(Vec<Batch>, Vec<Batch>)>;
-type PrepassPlan = (
-    Vec<u32>,
-    Vec<Batch>,
-    Option<Vec<Batch>>,
-    Vec<Batch>,
-    MaskedPrefill,
-);
-
-fn prepass_items(
-    pool: Option<&rayon::ThreadPool>,
-    scene: &Scene,
-    visible: &[(usize, f32, bool)],
-    deferred: bool,
-    reach: f32,
-) -> PrepassPlan {
-    let mut items: Vec<DrawItem> = Vec::new();
-    let mut kept: Vec<DrawItem> = Vec::new();
-    let mut cut_items: Vec<DrawItem> = Vec::new();
-    let mut pane_items: Vec<DrawItem> = Vec::new();
-    let mut any_cut = false;
-    let mut safe_items = Vec::new();
-    let first_panes = first_depth_panes(scene, visible);
-    let any_ordered = !first_panes.is_empty();
-    for &(i, z, _) in visible {
-        let inst = &scene.instances[i];
-        let far = z > reach
-            && !inst.surface
-            && !inst.presurface
-            && z - Renderer::bounding_sphere(scene, inst).1 > reach;
-        let mut cut = inst.ordered
-            && first_panes
-                .get(&origin_key(inst.origin))
-                .is_some_and(|&o| inst.draw_order > o);
-        let cull = culls_back_faces(scene, inst);
-        for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
-            let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
-            let Some(mat) = scene.materials.get(mat_id) else {
-                warn_invalid_material(inst.mesh, *slot, mat_id);
-                continue;
-            };
-            let kind = kind_of(mat.alpha);
-            // A model drawn in its own order: an opaque part that a depth-writing pane
-            // before it hides (a scroll box's line under its invisible cover) put its depth
-            // here, kept the wall behind it from being drawn, and then failed against the
-            // pane itself - a hole of the clear colour (#2059). So its parts after the first
-            // such pane stay out of the prepass; the ones before it go in as any model's.
-            // (0.2.46 left the whole model out: a bus with its glass listed early lost its
-            // body from the depth that the ambient occlusion and the sun's glare read - no
-            // contact shadow under it, the glare and the passengers through its roof.)
-            if inst.ordered && blend_writes_depth(mat) {
-                cut = true;
-            }
-            if any_ordered
-                && blend_writes_depth(mat)
-                && !(world_surface_phase(effective_render_phase(inst)) && !inst.presurface)
-            {
-                let biased = instance_depth_bias(inst, mat) as u8;
-                pane_items.push(DrawItem {
-                    pipe: cull as u8 + 2 * biased,
-                    mesh: inst.mesh as u32,
-                    range: ri as u32,
-                    material: 0,
-                    look: 0,
-                    entry: inst.base + *slot,
-                });
-            }
-            // Ground blends compose before they may occlude later scenery.
-            // The transmap body prepass is for ordinary meshes, not these
-            // authored surface layers (including their terrain brush masks).
-            if kind == PIPE_BLEND && world_surface_phase(effective_render_phase(inst)) {
-                continue;
-            }
-            if far && kind < PIPE_BLEND {
-                continue;
-            }
-            if let Some(pre_kind) = depth_prepass_kind(kind, mat, inst.presurface) {
-                // plain/alpha-tested materials use their ordinary depth pass;
-                // blended transmaps use the opaque-pixels-only pass.
-                let (material, look) = depth_only_material(pre_kind, mat_id, mat.look);
-                let item = DrawItem {
-                    pipe: pre_kind * 2 + cull as u8,
-                    mesh: inst.mesh as u32,
-                    range: ri as u32,
-                    material,
-                    look,
-                    entry: inst.base + *slot,
-                };
-                // Ground must finish composing before its coverage can occlude later layers.
-                if !cut
-                    && deferred
-                    && effective_render_phase(inst) as u8 >= RenderPhase::BeforeNormal as u8
-                {
-                    safe_items.push(item);
-                }
-                if cut {
-                    any_cut = true;
-                    if pre_kind == 0 {
-                        cut_items.push(item);
-                    }
-                } else {
-                    kept.push(item);
-                }
-                items.push(item);
-            }
-        }
-    }
-    // (the three lists sorted side by side, then joined in this order: the same list as one after another)
-    let sort = |items: &mut Vec<DrawItem>| {
-        let (mut list, mut batches) = (Vec::new(), Vec::new());
-        batch_items(scene, items, true, &mut list, &mut batches);
-        (list, batches)
-    };
-    let sort = &sort;
-    let (mut all, mut kept_sorted, mut safe_sorted) =
-        ((Vec::new(), Vec::new()), None, (Vec::new(), Vec::new()));
-    let (mut panes_sorted, mut cut_sorted) = (None, None);
-    in_scope(pool, |s| {
-        if any_cut {
-            let (k, out) = (&mut kept, &mut kept_sorted);
-            s.spawn(move |_| *out = Some(sort(k)));
-            let (k, out) = (&mut pane_items, &mut panes_sorted);
-            s.spawn(move |_| *out = Some(sort(k)));
-            let (k, out) = (&mut cut_items, &mut cut_sorted);
-            s.spawn(move |_| *out = Some(sort(k)));
-        }
-        let (k, out) = (&mut safe_items, &mut safe_sorted);
-        s.spawn(move |_| *out = sort(k));
-        all = sort(&mut items);
-    });
-    let (mut list, batches) = all;
-    let mut append = |(l, mut b): (Vec<u32>, Vec<Batch>)| {
-        let at = list.len() as u32;
-        for x in &mut b {
-            x.instances = x.instances.start + at..x.instances.end + at;
-        }
-        list.extend(l);
-        b
-    };
-    let prefill = kept_sorted.map(&mut append);
-    let safe_batches = append(safe_sorted);
-    let masked = panes_sorted
-        .zip(cut_sorted)
-        .map(|(p, c)| (append(p), append(c)));
-    (list, batches, prefill, safe_batches, masked)
-}
-
-fn blend_writes_depth(mat: &Material) -> bool {
-    mat.alpha == AlphaMode::Blend && (!mat.no_z_write || mat.writes_depth) && !mat.no_z_check
-}
-
-fn first_depth_panes(scene: &Scene, visible: &[(usize, f32, bool)]) -> HashMap<[u64; 3], u64> {
-    let mut first: HashMap<[u64; 3], u64> = HashMap::new();
-    for &(i, _, _) in visible {
-        let inst = &scene.instances[i];
-        if !inst.ordered {
-            continue;
-        }
-        let pane = scene.meshes[inst.mesh].ranges.iter().any(|(_, _, slot)| {
-            inst.materials
-                .get(*slot as usize)
-                .copied()
-                .and_then(|id| scene.materials.get(id))
-                .is_some_and(blend_writes_depth)
-        });
-        if pane {
-            first
-                .entry(origin_key(inst.origin))
-                .and_modify(|o| *o = (*o).min(inst.draw_order))
-                .or_insert(inst.draw_order);
-        }
-    }
-    first
-}
 
 /// The surfaces' covered ground pixels committed to depth, before the normal phase.
 fn surface_depth_items(
@@ -342,6 +178,7 @@ fn opaque_items(
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
+    classic: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -368,7 +205,7 @@ fn opaque_items(
             if exclude_texture.is_some_and(|t| mat.uses_texture(t)) {
                 continue;
             }
-            let plain = plain_material(kind, mat);
+            let plain = plain_material(kind, mat, classic);
             items.push(DrawItem {
                 pipe: pipe_code(
                     kind,
@@ -397,6 +234,7 @@ fn opaque_items_parts(
     visible: &[(usize, f32, bool)],
     exclude_texture: Option<TextureId>,
     dirt_on: bool,
+    classic: bool,
     items: &mut Vec<DrawItem>,
     blended: &mut Vec<usize>,
 ) {
@@ -405,7 +243,15 @@ fn opaque_items_parts(
         _ => 1,
     };
     if parts <= 1 {
-        return opaque_items(scene, visible, exclude_texture, dirt_on, items, blended);
+        return opaque_items(
+            scene,
+            visible,
+            exclude_texture,
+            dirt_on,
+            classic,
+            items,
+            blended,
+        );
     }
     let chunk = visible.len().div_ceil(parts);
     for (i, b) in run_parts(pool, parts, |k| {
@@ -415,6 +261,7 @@ fn opaque_items_parts(
             &visible[(k * chunk).min(visible.len())..((k + 1) * chunk).min(visible.len())],
             exclude_texture,
             dirt_on,
+            classic,
             &mut i,
             &mut b,
         );
@@ -433,12 +280,20 @@ fn blended_items(
     exclude_texture: Option<TextureId>,
     frost_on: bool,
     dirt_on: bool,
+    classic: bool,
     items: &mut Vec<DrawItem>,
     cab_items: &mut Vec<DrawItem>,
 ) {
     for (rank, _, i) in keyed {
         let inst = &scene.instances[i];
         let cull = culls_back_faces(scene, inst);
+        let vehicle = inst.vehicle_part();
+        let surface_no_write = world_surface_phase(inst.render_phase) && !inst.presurface;
+        let target = if rank == 2 {
+            &mut *cab_items
+        } else {
+            &mut *items
+        };
         for (ri, (_, _, slot)) in scene.meshes[inst.mesh].ranges.iter().enumerate() {
             let mat_id = inst.materials.get(*slot as usize).copied().unwrap_or(0);
             let Some(mat) = scene.materials.get(mat_id) else {
@@ -475,13 +330,11 @@ fn blended_items(
             // the whole bus (the steering wheel in front of the counter, the body over
             // the shadow), so it is drawn with the surfaces' depth bias instead: on
             // top of its base, behind whatever really stands in front of it.
+            let no_write = (mat.no_z_write && !mat.writes_depth) || mat.no_z_check;
             let kind = if mat.alpha != AlphaMode::Blend && !mat.no_z_check {
                 // (a model drawn in order: its opaque and cut-out slots too)
                 kind_of(mat.alpha)
-            } else if (mat.no_z_write && !mat.writes_depth)
-                || mat.no_z_check
-                || (world_surface_phase(inst.render_phase) && !inst.presurface)
-            {
+            } else if no_write || surface_no_write {
                 PIPE_BLEND_NO_WRITE
             } else {
                 PIPE_BLEND
@@ -499,12 +352,12 @@ fn blended_items(
             } else {
                 kind
             };
-            let plain = plain_material(kind, mat);
+            let plain = plain_material(kind, mat, classic);
             let item = DrawItem {
                 pipe: pipe_code(
                     kind,
                     plain,
-                    dirt_draw(plain, inst.vehicle_part(), dirt_on),
+                    dirt_draw(plain, vehicle, dirt_on),
                     cull,
                     instance_depth_bias(inst, mat),
                 ),
@@ -514,12 +367,7 @@ fn blended_items(
                 look: mat.look,
                 entry: inst.base + *slot,
             };
-            // the vehicle the camera is in is drawn after everything else
-            if rank == 2 {
-                cab_items.push(item);
-            } else {
-                items.push(item);
-            }
+            target.push(item);
         }
     }
 }
@@ -535,6 +383,8 @@ impl Renderer {
     ) -> DrawPlan {
         let list = &mut draw_list;
         let (exclude_texture, prepass_on) = (f.exclude_texture, f.prepass_on);
+        // Match the camera uniform's Vanilla flag, including fallback rendering.
+        let classic = f.lighting.classic && !f.enhanced;
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
@@ -548,7 +398,15 @@ impl Renderer {
         let mut msaa_safe_batches = Vec::new();
         let deferred = has_presurface && f.enhanced;
         let pool = self.encoding_pool.as_ref();
-        let prepass_job = || prepass_items(pool, scene, visible, deferred, f.prepass_reach);
+        // Both depth and colour consume the same view's depth bands. Build them
+        // only if a pass actually needs them, once even with parallel planning.
+        let depth_bands = std::sync::OnceLock::new();
+        let bands = || depth_bands.get_or_init(|| order::DepthBands::new(scene, visible));
+        let reach = f.prepass_reach;
+        let prepass_job = || {
+            let depth = bands();
+            prepass_items(pool, scene, visible, deferred, reach, depth)
+        };
         // The main pass follows the authored world phases. Each phase keeps its
         // opaque/cutout draws followed by its blended draws, far to near. Transparent
         // ground layers never write depth while composing: an alpha-zero junction
@@ -599,8 +457,8 @@ impl Renderer {
             // windows showed the sky's colour in its shape, white (Aachen, Grundorf: #2852).
             let late_blend =
                 |p: RenderPhase| matches!(p, RenderPhase::Normal | RenderPhase::AfterNormal);
-            let mut late_visible: Vec<(usize, f32, bool)> = Vec::new();
             let mut late_blended: Vec<usize> = Vec::new();
+            let mut blended: Vec<usize> = Vec::new();
             for phase in RenderPhase::DRAW_ORDER {
                 if phase == RenderPhase::Terrain {
                     presurface_batch_end = main_batches.len();
@@ -619,35 +477,46 @@ impl Renderer {
                 }
                 let visible = &by_phase[phase as usize];
                 items.clear();
-                let mut blended: Vec<usize> = Vec::new();
+                blended.clear();
                 opaque_items_parts(
                     pool,
                     scene,
                     visible,
                     exclude_texture,
                     dirt_on,
+                    classic,
                     &mut items,
                     &mut blended,
                 );
                 main_draws[0] += items.len();
+                let opaque_from = main_batches.len();
                 batch_items(scene, &mut items, true, list, &mut main_batches);
+                if f.with_overlays
+                    && phase == RenderPhase::Normal
+                    && (!prepass_on || (!f.enhanced && (self.options.msaa > 1 || f.puddles_wanted)))
+                {
+                    bands().reorder(list, &mut main_batches[opaque_from..], false);
+                }
                 let blends_from = main_batches.len();
                 if late_blend(phase) {
-                    late_visible.extend_from_slice(visible);
                     late_blended.append(&mut blended);
                     continue;
                 }
                 if phase == RenderPhase::AfterVehicles {
-                    late_visible.extend_from_slice(visible);
                     late_blended.append(&mut blended);
-                    blended = std::mem::take(&mut late_blended);
+                    std::mem::swap(&mut blended, &mut late_blended);
                 }
-                let visible = if phase == RenderPhase::AfterVehicles {
-                    &late_visible[..]
+                let phases: &[RenderPhase] = if phase == RenderPhase::AfterVehicles {
+                    &[
+                        RenderPhase::Normal,
+                        RenderPhase::AfterNormal,
+                        RenderPhase::AfterVehicles,
+                    ]
                 } else {
-                    &visible[..]
+                    std::slice::from_ref(&phase)
                 };
-                let keyed = self.blended_order(scene, f, visible, &blended);
+                let holders = phases.iter().flat_map(|p| &by_phase[*p as usize]);
+                let keyed = self.blended_order(scene, f, holders, &blended);
                 items.clear();
                 blended_items(
                     scene,
@@ -655,6 +524,7 @@ impl Renderer {
                     exclude_texture,
                     f.with_overlays && f.lighting.glass_frost > 0.001,
                     dirt_on,
+                    classic,
                     &mut items,
                     &mut cab_items,
                 );
@@ -758,20 +628,18 @@ impl Renderer {
 
     /// The order a phase's blended draws are drawn in: (rank, distance, instance), far
     /// to near within a rank.
-    fn blended_order(
+    fn blended_order<'a>(
         &self,
         scene: &Scene,
         f: &FrameCtx,
-        visible: &[(usize, f32, bool)],
+        visible: impl Iterator<Item = &'a (usize, f32, bool)>,
         blended: &[usize],
     ) -> Vec<(u8, f32, usize)> {
+        if blended.is_empty() {
+            return Vec::new();
+        }
         let (camera, lighting, ro, cam_rel) = (f.camera, f.lighting, f.ro, f.cam_rel);
-        // Blended draws: objects far to near by the distance of their nearest blended
-        // mesh (see `near_by_origin` below - not the single local origin all of an
-        // object's meshes share), and within an object in creation order - the
-        // model.cfg mesh order, which is what the original relies on (windows are
-        // listed last).
-        //
+        // Objects are sorted by their nearest blended mesh, then by model.cfg mesh order.
         // An object the camera is inside of (the bus seen from the driver's
         // seat) comes after everything outside it, and the player's own vehicle
         // last of all. By its origin alone the bus - whose origin is 4.6 m
@@ -782,10 +650,12 @@ impl Renderer {
         // were left, dark behind the tinted glass, exactly while the car was
         // half out of the picture.
         let mut holders: Vec<DVec3> = Vec::new();
-        for &(i, _, inside) in visible {
-            let inst = &scene.instances[i];
-            if inside && !inst.surface && !holders.contains(&inst.origin) {
-                holders.push(inst.origin);
+        if !self.blend_by_origin {
+            for &(i, _, inside) in visible {
+                let inst = &scene.instances[i];
+                if inside && !inst.surface && !holders.contains(&inst.origin) {
+                    holders.push(inst.origin);
+                }
             }
         }
         let player = lighting
@@ -803,24 +673,8 @@ impl Renderer {
         // windows). Every blended mesh of the object is a candidate; the closest one's
         // distance, less its own bounding radius, stands for the whole object.
         //
-        // Scope, checked systematically while chasing a report of a car showing through
-        // a stopped bus's body from outside (never reproduced, before or after this
-        // commit): this order only ever decides how mutually-*blended* draws composite
-        // where they overlap on screen (a car's own window glass in front of a bus's
-        // window + interior, say) - it cannot be why an opaque wall would fail to hide
-        // something behind it. Every pipeline the main pass uses, opaque or blended,
-        // keeps depth *testing* on (`GreaterEqual`, see the pipeline table above); only
-        // depth *writing* differs. Opaque batches are always recorded before blended ones
-        // in the same pass (`main_draws[0]` first), so by the time any blended draw runs,
-        // the depth buffer already holds every opaque surface in front of it, blend order
-        // or not. Dumping the EN92's and the O530 Facelift's per-material alpha mode
-        // (`OMSI_ONLY_MESH`) found every body panel `AlphaMode::Opaque`, as OMSI requires
-        // (diffuse alpha is a reflection mask, not transparency, unless `[matl_alpha]` 1
-        // or 2 says otherwise); an A/B render (this commit vs its parent, same seed, a
-        // parked car centred behind a stopped EN92's midsection) came back pixel-identical
-        // at the car/bus silhouette - the only measured difference was in the bus's own
-        // overlapping window/dirt/interior layers, which is exactly this sort's stated
-        // job. If the reported artefact is real, its cause is still open and elsewhere.
+        // Only mutually blended draws change composition order here. Opaque depth
+        // remains authoritative; the EN92/O530 silhouette A/B was pixel-identical.
         let near_by_origin = if self.blend_by_origin {
             HashMap::new()
         } else {
@@ -981,7 +835,31 @@ impl Renderer {
                     .sum::<f64>()
                     / 1000.0
             };
+            let cab = &plan.cab_batches;
+            let rain = &plan.rain_batches;
+            let color_batches = main_batches.iter().chain(cab).chain(rain);
+            let ground_tris = if plan.ground.active() {
+                tris(&plan.ground.base) + tris(&plan.ground.paint)
+            } else {
+                0.0
+            };
             *c.entry("ktris main").or_default() += tris(main_batches);
+            *c.entry("ktris cab").or_default() += tris(cab);
+            *c.entry("ktris rain").or_default() += tris(rain);
+            *c.entry("ktris ground").or_default() += ground_tris;
+            *c.entry("ktris color planned").or_default() +=
+                tris(main_batches) + tris(cab) + tris(rain) + ground_tris;
+            *c.entry("cab batches").or_default() += cab.len() as f64;
+            *c.entry("rain batches").or_default() += rain.len() as f64;
+            let (rich, plain) = color_batches.fold((0, 0), |(rich, plain), b| {
+                if b.pipe & PIPE_PLAIN == 0 {
+                    (rich + 1, plain)
+                } else {
+                    (rich, plain + 1)
+                }
+            });
+            *c.entry("color rich batches planned").or_default() += rich as f64;
+            *c.entry("color plain batches planned").or_default() += plain as f64;
             *c.entry("ktris prepass").or_default() += tris(prepass_batches);
             *c.entry("ktris shadow near").or_default() += tris(&shadow_batches[0]);
             *c.entry("ktris shadow far").or_default() += tris(&shadow_batches[1]);
@@ -1209,7 +1087,7 @@ fn same_resources(scene: &Scene, batches: &[Batch], kept: &[BatchResources]) -> 
 
 #[cfg(test)]
 mod tests {
-    use super::sort_blended_draws;
+    use super::{prepass_items, sort_blended_draws};
     use crate::{AlphaMode, MeshData, RenderOptions, Renderer};
     use glam::{DVec3, Mat4, Vec3};
 
@@ -1271,6 +1149,7 @@ mod tests {
             &scene,
             &[(inst, 10.0, false)],
             None,
+            false,
             false,
             &mut items,
             &mut blended,
@@ -1403,12 +1282,15 @@ mod tests {
         let later =
             renderer.add_instance(&mut scene, mesh, DVec3::ZERO, Mat4::IDENTITY, vec![body]);
         let visible = [(first, 1.0, false), (later, 1.0, false)];
-        let (_, _, _, _, masked) = super::prepass_items(None, &scene, &visible, false, 1e9);
+        let bands = super::order::DepthBands::new(&scene, &visible);
+        let (_, _, _, _, masked) = prepass_items(None, &scene, &visible, false, 1e9, &bands);
         assert!(masked.is_none());
         for i in [first, later] {
             renderer.set_ordered(&mut scene, i, true);
         }
-        let (_, all, prefill, _, masked) = super::prepass_items(None, &scene, &visible, false, 1e9);
+        let bands = super::order::DepthBands::new(&scene, &visible);
+        let plan = prepass_items(None, &scene, &visible, false, 1e9, &bands);
+        let (_, all, prefill, _, masked) = plan;
         let (panes, cut) = masked.expect("masked prefill");
         assert_eq!(
             (all.len(), prefill.map(|p| p.len()), panes.len(), cut.len()),
@@ -1468,15 +1350,25 @@ mod tests {
             .unwrap();
         let key = |d: &super::DrawItem| (d.pipe, d.mesh, d.range, d.material, d.look, d.entry);
         let (mut a, mut ab, mut b, mut bb) = (Vec::new(), Vec::new(), Vec::new(), Vec::new());
-        super::opaque_items(&scene, &visible, None, false, &mut a, &mut ab);
-        super::opaque_items_parts(Some(&pool), &scene, &visible, None, false, &mut b, &mut bb);
+        super::opaque_items(&scene, &visible, None, false, false, &mut a, &mut ab);
+        super::opaque_items_parts(
+            Some(&pool),
+            &scene,
+            &visible,
+            None,
+            false,
+            false,
+            &mut b,
+            &mut bb,
+        );
         assert_eq!(
             (a.iter().map(key).collect::<Vec<_>>(), ab),
             (b.iter().map(key).collect::<Vec<_>>(), bb)
         );
+        let bands = super::order::DepthBands::new(&scene, &visible);
         assert!(
-            super::prepass_items(None, &scene, &visible, true, 1e9)
-                == super::prepass_items(Some(&pool), &scene, &visible, true, 1e9)
+            prepass_items(None, &scene, &visible, true, 1e9, &bands)
+                == prepass_items(Some(&pool), &scene, &visible, true, 1e9, &bands)
         );
     }
 }

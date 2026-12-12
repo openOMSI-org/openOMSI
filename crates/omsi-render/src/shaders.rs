@@ -142,6 +142,34 @@ pub(crate) fn fsr1_raw_input(format: wgpu::TextureFormat) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn classic_encoded_diffuse_elides_roundtrip_within_subpixel_precision() {
+        fn encode(c: f32) -> f32 {
+            let c = c.max(0.0);
+            if c <= 0.0031308 {
+                c * 12.92
+            } else {
+                1.055 * c.powf(1.0 / 2.4) - 0.055
+            }
+        }
+        fn decode(c: f32) -> f32 {
+            let c = c.max(0.0);
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        for i in 0..=16384 {
+            let diffuse = i as f32 / 4096.0 - 0.5;
+            for specular in [0.0, 0.001, 0.02, 0.1, 0.5, 1.0] {
+                let previous = decode((encode(decode(diffuse)) + specular).min(1.0));
+                let current = decode((diffuse.max(0.0) + specular).min(1.0));
+                assert!((previous - current).abs() < 0.000002);
+            }
+        }
+    }
+
+    #[test]
     fn fsr1_shader_parses_and_validates() {
         // No GPU or OMSI installation required. Run even though FSR is off by default.
         // Both variants: an sRGB window (gamma 2.0 in and out) and one that is not.
@@ -172,7 +200,9 @@ mod tests {
     fn a_light_mapped_surface_keeps_addsmooths_day_night_factor() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
         let lightmap = shader
-            .split_once("if (material.params2.x > 0.5 && !terrain && !glass) {")
+            .split_once(
+                "if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {",
+            )
             .expect("the enhanced shader must have a light-map branch")
             .1
             .split_once("    if (material.emissive.w < -1.5) {")
@@ -229,7 +259,7 @@ mod tests {
         assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
         assert_eq!(
             (from_parts.len(), fnv1a(&from_parts)),
-            (160376, 5244561427127488612)
+            (164368, 18174550538215873174)
         );
     }
 
@@ -409,6 +439,8 @@ mod tests {
     /// And the FILM override: the rain films' pipelines compile nothing but the film.
     /// And without `roof_dry`, which only ever returned 0.
     /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
+    /// And classic puddle captures leave Enhanced-only textures out.
+    /// And the vanilla fragment path back to main's bodies (the layer-4 Vulkan regression).
     /// And a roof hatch's drops moved by the airstream alone, not by their weight (#3490).
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
@@ -418,10 +450,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (184376, 5654556838788167077));
+        assert_eq!((scene.len(), fnv1a(&scene)), (189186, 9641429071698345269));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (160376, 5244561427127488612)
+            (164368, 18174550538215873174)
         );
     }
 }

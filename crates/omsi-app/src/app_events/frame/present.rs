@@ -607,6 +607,12 @@ impl App {
         } else {
             panel_cams.clear();
         }
+        r.begin_mirror_visibility_frame(
+            s.config.width,
+            s.config.height,
+            !vr_active && !self.settings.triple.enabled && self.settings.mirror_size != 0,
+            lighting,
+        );
         let every_frame = self.settings.mirror_hud_every_frame;
         let (skip, on_screen): (&[usize], &[usize]) = if every_frame {
             (&panel_cams, &[])

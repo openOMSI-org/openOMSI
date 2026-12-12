@@ -5,6 +5,9 @@
 // hidden surface removal as well - for everything it draws, and the heavy shading then
 // ran for every covered layer of the city, not once per pixel.
 override ALPHA_TEST: bool = true;
+// The existing opaque scene pipeline always receives AlphaMode::Opaque (mode 0).
+// Other entry points, captures and fallback pipelines retain the material's dynamic mode.
+override OPAQUE_SCENE: bool = false;
 // false: a material without PBR data or glass, shaded without those paths' registers.
 override RICH: bool = true;
 // false: no road dirt and no rain drops on vehicle parts (the draw has none to show).
@@ -180,22 +183,23 @@ fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let base = vec2<i32>(floor(frag * 0.5 - vec2<f32>(0.5)));
-    var best = base;
+    var best = vec4<f32>(0.0);
     var best_d = 1e9;
     for (var j = 0; j < 2; j = j + 1) {
         for (var i = 0; i < 2; i = i + 1) {
             let c = clamp(base + vec2<i32>(i, j), vec2<i32>(0), size - vec2<i32>(1));
-            let dz = abs(textureLoad(t_ao, c, 0).g - z);
+            let sample = textureLoad(t_ao, c, 0);
+            let dz = abs(sample.g - z);
             if (dz < best_d) {
                 best_d = dz;
-                best = c;
+                best = sample;
             }
         }
     }
     if (best_d > (0.04 + 0.015 * z) * 1.5) {
         return vec3<f32>(0.0);
     }
-    return bounce_unpack(textureLoad(t_ao, best, 0));
+    return bounce_unpack(best);
 }
 
 fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
@@ -429,8 +433,10 @@ fn tex_address(uv: vec2<f32>) -> vec2<f32> {
 }
 
 fn reflection_mask(uv: vec2<f32>, diffuse_a: f32) -> f32 {
-    let mask = textureSampleBias(t_envmask, s_diffuse, uv, camera.lod.x).a;
-    return select(diffuse_a, mask, has_env_mask());
+    if (has_env_mask()) {
+        return textureSampleBias(t_envmask, s_diffuse, uv, camera.lod.x).a;
+    }
+    return diffuse_a;
 }
 
 // The D3DCOLOR Omsi.exe packs for its environment stage (0x7ff8ed): each channel the

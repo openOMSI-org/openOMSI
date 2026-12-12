@@ -1041,6 +1041,7 @@ fn shaders_validate_and_match_the_uniforms() {
     use wgpu::naga;
     let modules = [
         ("scene", scene_shader_source(false)),
+        ("scene DX12", scene_shader_dx12(ArrayPath::Storage)),
         ("scene opaque", scene_shader_source(false)),
         ("scene terrain paint", scene_shader_source(false)),
         ("scene film", scene_shader_source(false)),
@@ -1168,6 +1169,29 @@ fn shaders_validate_and_match_the_uniforms() {
             };
             naga::back::spv::write_vec(&module, &info, &Default::default(), Some(&pipeline))
                 .unwrap_or_else(|e| panic!("{name}/{}: Vulkan: {e:?}", entry.name));
+        }
+        // DX12's actual source also needs HLSL coverage: WGSL/SPIR-V success alone
+        // does not exercise semantic allocation, flat interpolation or precise position.
+        if matches!(*name, "scene" | "scene DX12") {
+            for model in [
+                naga::back::hlsl::ShaderModel::V5_1,
+                naga::back::hlsl::ShaderModel::V6_0,
+                naga::back::hlsl::ShaderModel::V6_8,
+            ] {
+                for entry in &module.entry_points {
+                    let options = naga::back::hlsl::Options {
+                        shader_model: model,
+                        ..Default::default()
+                    };
+                    let pipeline = naga::back::hlsl::PipelineOptions {
+                        entry_point: Some((entry.stage, entry.name.clone())),
+                    };
+                    let mut output = String::new();
+                    naga::back::hlsl::Writer::new(&mut output, &options, &pipeline)
+                        .write(&module, &info, None)
+                        .unwrap_or_else(|e| panic!("{name}/{} {model:?}: HLSL: {e:?}", entry.name));
+                }
+            }
         }
         let mut layouter = naga::proc::Layouter::default();
         layouter.update(module.to_ctx()).expect("layout");

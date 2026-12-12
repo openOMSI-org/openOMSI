@@ -35,6 +35,7 @@ fn session_graphics_options(
 ) -> omsi_render::RenderOptions {
     let mut options = session.render_options(settings);
     options.no_enhanced = active.no_enhanced;
+    options.classic_only = active.classic_only;
     options.gpu_texture_compression = active.gpu_texture_compression;
     options.compress_textures = active.compress_textures;
     options.xr_scale = active.xr_scale;
@@ -285,5 +286,24 @@ mod graphics_confirm_tests {
             result.msaa, 2,
             "MSAA is an option that can be rebuilt in-game"
         );
+    }
+    #[test]
+    fn classic_texture_policy_stays_fixed_until_restart() {
+        let settings = crate::settings::Settings::from_text("graphics=vanilla\n");
+        let classic = crate::startup::SessionSettings {
+            classic: true,
+            ..Default::default()
+        };
+        let active = classic.render_options(&settings);
+        assert!(active.classic_only);
+        let changed = crate::settings::Settings::from_text("graphics=vanilla_plus\n");
+        assert!(session_graphics_options(&classic, &changed, active).classic_only);
+        let plus = crate::startup::SessionSettings::default();
+        assert!(!plus.render_options(&changed).classic_only);
+        let enhanced = crate::startup::SessionSettings {
+            enhanced: true,
+            ..classic
+        };
+        assert!(!enhanced.render_options(&settings).classic_only);
     }
 }

@@ -134,7 +134,11 @@ impl CloudPass {
             "cloud trace",
             &trace_pl,
             shader,
-            "fs_enhanced_cloud_trace",
+            if crate::gl_backend() {
+                "fs_enhanced_cloud_trace_gl"
+            } else {
+                "fs_enhanced_cloud_trace"
+            },
             &[target(TRACE_FORMAT, None), target(TRACE_DEPTH_FORMAT, None)],
         )
         .vs("vs_probe")
@@ -239,6 +243,7 @@ impl CloudPass {
         if self.targets.as_ref().is_some_and(|t| t.size == size) {
             return false;
         }
+        self.depth_bg = None;
         let make = |label: &str,
                     w: u32,
                     h: u32,
