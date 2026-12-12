@@ -104,6 +104,7 @@ impl PeopleSim {
             bodies: BodyOps::default(),
             served_stop: None,
             ai_visits: HashMap::new(),
+            ai_riders_due: HashMap::new(),
             last_door_open: HashMap::new(),
             runner_rolls: HashMap::new(),
             holds: Vec::new(),
@@ -848,17 +849,48 @@ impl PeopleSim {
         self.seed_riders_in(BusId::Player, n, bus, world);
     }
 
-    /// (#4118) The riders a timetable bus has aboard when it comes into sight: a few of
-    /// its places taken (none to six in ten), each rider going on for a short way - they
-    /// get off at the stops ahead, and the bus is let go of once they have. Never more
-    /// than leaves a quarter of the pool for the stops and the pavements.
-    pub(crate) fn seed_ai_riders(&mut self, id: u64, bus: &VehicleInstance, world: &dyn World) {
-        let Some(cabin) = self.cabin_for(bus) else {
-            return;
+    /// (#4118) The riders a timetable bus has aboard: a few of its places taken (none to six
+    /// in ten), each rider going on for a short way - they get off at the stops ahead, and
+    /// the bus is let go of once they have. Decided once, when the bus first comes within
+    /// `AI_RIDER_REACH` of the eye (`from_eye`), where its riders can be seen; seated a few
+    /// a frame (`budget`, shared by the frame's buses), as every rider is a body of its own to
+    /// draw; and never more riders in all the timetable buses than a tenth of the pool, so
+    /// they cost little more than the people at the stops do.
+    pub(crate) fn seat_ai_riders(
+        &mut self,
+        id: u64,
+        bus: &VehicleInstance,
+        from_eye: f64,
+        budget: &mut usize,
+        world: &dyn World,
+    ) {
+        let due = match self.ai_riders_due.get(&id) {
+            Some(&due) => due,
+            None if from_eye <= AI_RIDER_REACH => {
+                let Some(cabin) = self.cabin_for(bus) else {
+                    return;
+                };
+                (self.rand_f() * 0.6 * cabin.seats.len() as f64).round() as usize
+            }
+            None => return,
         };
-        let room = (bounded_people_limit(self.max_people) * 3 / 4).saturating_sub(self.pool_used());
-        let n = ((self.rand_f() * 0.6 * cabin.seats.len() as f64).round() as usize).min(room);
-        self.seed_riders_in(BusId::Ai(id), n, bus, world);
+        let room = (bounded_people_limit(self.max_people) / 10).saturating_sub(self.ai_riders());
+        // (what the cap leaves out is not seated later, in sight)
+        let n = due.min(*budget).min(room);
+        let left = if n < due.min(*budget) { 0 } else { due - n };
+        self.ai_riders_due.insert(id, left);
+        if n > 0 {
+            *budget -= n;
+            self.seed_riders_in(BusId::Ai(id), n, bus, world);
+        }
+    }
+
+    /// The riders aboard the timetable buses now.
+    fn ai_riders(&self) -> usize {
+        self.people
+            .iter()
+            .filter(|p| matches!(&p.state, State::Pax(x) if matches!(x.inside, Some(BusId::Ai(_)))))
+            .count()
     }
 
     /// n riders already in their places in a bus, without a destination: the player's (a

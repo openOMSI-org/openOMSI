@@ -232,8 +232,8 @@ fn bus_and_people() -> (crate::VehicleInstance, PeopleSim) {
 }
 
 /// (#4118) A timetable bus comes into sight with riders in its places (here the six-seat
-/// bus of the people tests): never more than six in ten of them, nor than leaves a quarter
-/// of the pool; each going a short way and on its own (not a saved game's rider).
+/// bus of the people tests): never more than six in ten of them; each going a short way
+/// and on its own (not a saved game's rider).
 #[test]
 fn a_timetable_bus_comes_with_riders_aboard() {
     use crate::people::{BusId, Place};
@@ -242,7 +242,7 @@ fn a_timetable_bus_comes_with_riders_aboard() {
     for seed in 1..40u64 {
         let (bus, mut people) = bus_and_people();
         people.rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        people.seed_ai_riders(7, &bus, &world);
+        people.seat_ai_riders(7, &bus, 0.0, &mut 99, &world);
         let aboard: Vec<_> = people
             .people
             .iter()
@@ -261,14 +261,46 @@ fn a_timetable_bus_comes_with_riders_aboard() {
         most = most.max(aboard.len());
     }
     assert!(most >= 2, "some buses come fuller ({most})");
-    // a pool of four: the street keeps one of them
-    for seed in 1..20u64 {
-        let (bus, mut people) = bus_and_people();
-        people.max_people = 4;
-        people.rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
-        people.seed_ai_riders(7, &bus, &world);
-        assert!(people.people.len() <= 3, "{}", people.people.len());
+}
+
+/// (#4118) What the riders cost: a bus far from the eye gets none until it comes near, they
+/// are seated a few a frame, and all the timetable buses together carry no more than a
+/// tenth of the pool (a pool of 200 kept some 115 riders aboard, each a body to draw).
+#[test]
+fn timetable_riders_come_near_the_eye_a_few_a_frame_and_within_a_cap() {
+    let world = crate::world_data::WorldData::default();
+    let fullest_seed = (1..60u64)
+        .find(|&seed| {
+            let (bus, mut people) = bus_and_people();
+            people.rng = seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+            people.seat_ai_riders(7, &bus, 0.0, &mut 99, &world);
+            people.people.len() >= 3
+        })
+        .expect("a bus with three riders or more");
+    let (bus, mut people) = bus_and_people();
+    people.rng = fullest_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    // far off: nothing decided, nobody seated
+    people.seat_ai_riders(7, &bus, 300.0, &mut 99, &world);
+    assert!(people.people.is_empty() && people.ai_riders_due.is_empty());
+    // near: two a frame, the rest on the next frames, wherever the bus is by then
+    let mut budget = 2;
+    people.seat_ai_riders(7, &bus, 50.0, &mut budget, &world);
+    assert_eq!((people.people.len(), budget), (2, 0));
+    people.seat_ai_riders(7, &bus, 300.0, &mut 2, &world);
+    assert!(people.people.len() >= 3);
+    for _ in 0..5 {
+        people.seat_ai_riders(7, &bus, 300.0, &mut 2, &world);
     }
+    assert_eq!(people.ai_riders_due[&7], 0);
+    // a pool of twenty: two riders in all, the rest left out for good
+    let (bus, mut people) = bus_and_people();
+    people.max_people = 20;
+    people.rng = fullest_seed.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    for _ in 0..5 {
+        people.seat_ai_riders(7, &bus, 0.0, &mut 99, &world);
+    }
+    assert_eq!(people.people.len(), 2);
+    assert_eq!(people.ai_riders_due[&7], 0);
 }
 
 fn people_digest(p: &PeopleSim) -> String {
