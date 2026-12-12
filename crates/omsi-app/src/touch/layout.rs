@@ -730,6 +730,8 @@ impl App {
                 "Next seat view",
                 false,
             ),
+            (Btn::CabCamLeft, "arrow_back", "Cab camera left", false),
+            (Btn::CabCamRight, "arrow_forward", "Cab camera right", false),
             (Btn::FreeCam, "videocam", "Free camera", false),
             (
                 Btn::Navigator,

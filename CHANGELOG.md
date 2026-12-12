@@ -18,6 +18,10 @@ describe historical releases and do not apply to current builds.
 
 ### New and improved
 
+- **Cab camera shortcuts on touch screens**: the cab panel now has left and right arrows that
+  jump to the side cameras and back to the front, so a junction can be checked without
+  dragging the view and looking for the reset button
+  ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
 - **AI traffic can be told how patient its drivers are before they honk**: the new
   `ai_honk_factor` setting scales the 20–45 s a driver waits behind a vehicle that just stands,
   and the 15–30 s between later honks; 100 % keeps today's timing

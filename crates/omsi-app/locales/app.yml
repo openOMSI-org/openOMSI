@@ -9294,6 +9294,10 @@ _version: 2
   en: "Not set"
 "Keep vehicle controls while walking":
   en: "Keep vehicle controls while walking"
+"Cab camera left":
+  en: "Cab camera left"
+"Cab camera right":
+  en: "Cab camera right"
 "Fullscreen resolution":
   en: "Fullscreen resolution"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once":
