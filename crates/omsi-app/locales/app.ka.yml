@@ -4698,6 +4698,7 @@
 "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)": "მოწმენდილ ბნელ ღამეებში ვარსკვლავები ციმციმებს და დროდადრო ცაზე ვარდნილი ვარსკვლავი გადაივლის (გაუმჯობესებული გრაფიკა)"
 "The arrows' view stays": "ისრებით მიმართული ხედი რჩება"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "საჭით, როცა ისრები თავს ატრიალებს (ისრები კამერებს ცვლის გამორთულია): ხედი რჩება იქ, სადაც ისრებმა დატოვა, როგორც მაუსით, და არ ბრუნდება გზაზე"
+"Sync sunrise and sunset with METAR": "მზის ამოსვლისა და ჩასვლის სინქრონიზაცია METAR-თან"
 "IBIS: line {line}, route {route}": "IBIS: ხაზი {line}, მარშრუტი {route}"
 "Mirror panels with the indicators": "სარკის პანელები მოხვევის მაჩვენებლებით"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "კაბინის სარკის პანელები (Ctrl+M) მხოლოდ მოხვევის მაჩვენებლის ციმციმისას ჩნდება: მარცხენა აჩვენებს მარცხენა სარკეს, მარჯვენა — მარჯვენას, ავარიული სიგნალი — ყველას"

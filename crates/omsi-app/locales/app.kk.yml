@@ -3537,6 +3537,7 @@
 "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)": "Ашық қараңғы түндері жұлдыздар жымыңдайды, анда-санда аспанды аққан жұлдыз кесіп өтеді (жақсартылған графика)"
 "The arrows' view stays": "Бағыттауыштардың көрінісі қалады"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road": "Рульмен, бағыттауыштар басты бұрғанда (Бағыттауыштар камераны ауыстырады өшірулі): көрініс жолға қайтпай, тышқандағыдай бағыттауыштар қалдырған жерде қалады"
+"Sync sunrise and sunset with METAR": "Күннің шығуы мен батуын METAR арқылы синхрондау"
 "IBIS: line {line}, route {route}": "IBIS: желі {line}, бағыт {route}"
 "Mirror panels with the indicators": "Бұрылыс көрсеткіштерімен айна панельдері"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Кабинадағы айна панельдері (Ctrl+M) тек бұрылыс көрсеткіші жыпылықтағанда шығады: сол жағы сол айнаны, оң жағы оң айнаны, апаттық сигнал бәрін көрсетеді"

@@ -583,6 +583,7 @@ impl Showroom {
             clouds: None,
             model: None,
             look: args.session_settings,
+            ..Default::default()
         };
         let world = r.world;
         // (the panes wear this weather's snow as the bus goes onto the GPU)
@@ -891,6 +892,7 @@ impl Showroom {
                 clouds: None,
                 model: None,
                 look: args.session_settings,
+                ..Default::default()
             };
             s.lighting = lighting_for(&args, &s.weather, &sky);
             self.fresh_light = true;
