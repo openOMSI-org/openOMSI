@@ -241,6 +241,30 @@ fn mirror_tier(foot: f32, ceiling: u32) -> u32 {
     t.min(ceiling).max(64)
 }
 
+/// Whether a mirror's texture may resize from `current` to `desired` now, and the
+/// below-tier timestamp to keep afterwards (`MIRROR_TIER_HOLD` hysteresis): shrinking
+/// waits out the hold measured from when the footprint first fell below the tier;
+/// growing, staying, and a ceiling lowered under the current size apply at once and
+/// clear the timestamp. `now` is passed in so the hold is testable without sleeping.
+fn mirror_tier_due(
+    desired: u32,
+    current: u32,
+    ceiling: u32,
+    below_since: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> (bool, Option<std::time::Instant>) {
+    if desired < current && current <= ceiling {
+        let since = below_since.unwrap_or(now);
+        if now.duration_since(since) < MIRROR_TIER_HOLD {
+            (false, Some(since))
+        } else {
+            (true, None)
+        }
+    } else {
+        (true, None)
+    }
+}
+
 /// The polygon `points` (in perimeter order) projected into `cam` and clipped against
 /// the frustum, as NDC points: empty when nothing of it is in the picture. Clipping
 /// runs in homogeneous coordinates (Sutherland-Hodgman against `-w <= x, y, z <= w`),
@@ -665,13 +689,17 @@ pub(crate) fn render_mirrors(
             if tier_below.len() <= i {
                 tier_below.resize(i + 1, None);
             }
-            if desired < current && current <= ceiling {
-                let since = tier_below[i].get_or_insert_with(std::time::Instant::now);
-                if since.elapsed() < MIRROR_TIER_HOLD {
-                    continue;
-                }
+            let (due, since) = mirror_tier_due(
+                desired,
+                current,
+                ceiling,
+                tier_below[i],
+                std::time::Instant::now(),
+            );
+            tier_below[i] = since;
+            if !due {
+                continue;
             }
-            tier_below[i] = None;
             if desired != current && renderer.resize_render_texture(scene, tex, desired) {
                 log::info!(
                     "mirror {i}: texture {current} -> {desired} (glass footprint {foot:.0} px, ceiling {ceiling})"
@@ -812,5 +840,43 @@ mod tests {
         // clipped bbox x -1..0, y -0.5..0.5: the larger side is half the width
         let foot = mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)).unwrap();
         assert!((foot - 500.0).abs() < 1.0, "footprint {foot}");
+    }
+
+    #[test]
+    fn a_tier_covers_the_footprint_with_oversampling() {
+        // 36 px * 1.75 = 63 still fits the 64 tier; 37 px needs the next one
+        assert_eq!(mirror_tier(0.0, 2048), 64);
+        assert_eq!(mirror_tier(36.0, 2048), 64);
+        assert_eq!(mirror_tier(37.0, 2048), 128);
+        // a ~200 px cab glass lands in the 512 tier, not at the ceiling
+        assert_eq!(mirror_tier(200.0, 2048), 512);
+        assert_eq!(mirror_tier(200.0, 256), 256, "the ceiling caps the tier");
+        // a ceiling that is not a power of two caps exactly, never above it
+        assert_eq!(mirror_tier(400.0, 1000), 1000);
+        assert_eq!(mirror_tier(100_000.0, 1024), 1024);
+    }
+
+    #[test]
+    fn a_shrink_waits_out_the_hold_but_growing_does_not() {
+        let t0 = std::time::Instant::now();
+        let at = |ms: u64| t0 + std::time::Duration::from_millis(ms);
+        // first sight below the tier: not due, and the hold starts now
+        assert_eq!(mirror_tier_due(128, 256, 2048, None, t0), (false, Some(t0)));
+        // still below at 749 ms: not due, timestamp kept
+        assert_eq!(
+            mirror_tier_due(128, 256, 2048, Some(t0), at(749)),
+            (false, Some(t0))
+        );
+        // at the hold's end the shrink applies and the timestamp clears
+        assert_eq!(
+            mirror_tier_due(128, 256, 2048, Some(t0), at(750)),
+            (true, None)
+        );
+        // growing applies at once and clears any pending shrink
+        assert_eq!(mirror_tier_due(512, 256, 2048, Some(t0), t0), (true, None));
+        // staying applies at once (a no-op resize) and clears the timestamp
+        assert_eq!(mirror_tier_due(256, 256, 2048, Some(t0), t0), (true, None));
+        // a ceiling lowered under the current size: shrink at once, no hold
+        assert_eq!(mirror_tier_due(256, 2048, 256, Some(t0), t0), (true, None));
     }
 }
