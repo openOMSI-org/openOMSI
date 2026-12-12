@@ -767,3 +767,6 @@ impl TrackedTexture for wgpu::Device {
         self.create_texture(d)
     }
 }
+
+mod shadow_budget;
+pub(crate) use shadow_budget::ShadowBudget;

@@ -380,7 +380,17 @@ mod suspension_tests {
     use super::*;
 
     #[test]
+    fn status_reflects_content_download_availability() {
+        let current = status().unwrap();
+        assert_eq!(current["available"], omsi_steam::CONTENT_DOWNLOADS_ENABLED);
+        assert!(current["default_folder"].is_string());
+    }
+
+    #[test]
     fn disabled_requests_never_start_login_or_download_jobs() {
+        if omsi_steam::CONTENT_DOWNLOADS_ENABLED {
+            return;
+        }
         assert_eq!(status().unwrap()["available"], false);
         assert_eq!(status().unwrap()["login"], "disabled");
         // Native Apple clients decode this required field even while downloads are disabled.

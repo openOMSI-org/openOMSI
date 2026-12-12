@@ -3,7 +3,7 @@
 use super::*;
 
 mod environment;
-use environment::option_set_environment;
+use environment::{option_set_environment, set_connection_percent};
 
 // Built-in steering profiles. These are gameplay tuning choices, not vehicle-specific
 // factory specifications. Profile 5 is a read-only indication of custom slider values.
@@ -581,7 +581,7 @@ fn toggle_head_tracking_invert(
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
     match verb {
         "brightness" => {
-            app.settings.brightness = v.clamp(0.0, 1.5);
+            app.settings.brightness = v.clamp(0.0, 2.0);
             Some(("brightness", app.settings.brightness.to_string()))
         }
         "road_glare" => {
@@ -662,7 +662,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "cam_smooth" => s.driverview_smooth,
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
-        "realistic_road" => s.realistic_road_physics,
         "realistic_damage" => s.realistic_damage,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
@@ -934,15 +933,6 @@ fn toggle_set_gameplay(
             app.settings.realistic_damage = on;
             omsi_sim::vehicle::set_realistic_damage(on);
             Some(("realistic_damage", bit))
-        }
-        "realistic_road" => {
-            app.settings.realistic_road_physics = on;
-            omsi_sim::rigid::set_realistic_default(on);
-            // (the bus on the road now: its tyres change over at once)
-            if let Some(rb) = app.player.as_mut().and_then(|p| p.vehicle.rigid.as_mut()) {
-                rb.realistic = on;
-            }
-            Some(("realistic_road_physics", bit))
         }
         "mouse" => {
             // (as the O key does it: switched off from the menu, the brake the mouse held
@@ -1451,7 +1441,9 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
             if let Some((k, v)) = toggle_set(app, verb, on) {
                 remember_setting(k, &v);
             }
-            sync_live(app);
+            if verb != "metar_sun_sync" {
+                sync_live(app);
+            }
             app.menus.list_dirty = true;
         }
         return true;
@@ -1474,26 +1466,4 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
         return true;
     }
     false
-}
-
-fn set_connection_percent(app: &mut App, value: f32) -> Option<(&'static str, String)> {
-    if !value.is_finite() {
-        return None;
-    }
-    app.settings.passenger_transfer_percent = value.round().clamp(0.0, 100.0);
-    if let Some(humans) = app.session.humans.as_mut() {
-        humans.transfer_percent = if app
-            .args
-            .passenger_connections_allowed(app.net.lan.is_some())
-            && app.settings.passenger_connections
-        {
-            app.settings.passenger_transfer_percent
-        } else {
-            0.0
-        };
-    }
-    Some((
-        "passenger_transfer_percent",
-        app.settings.passenger_transfer_percent.to_string(),
-    ))
 }

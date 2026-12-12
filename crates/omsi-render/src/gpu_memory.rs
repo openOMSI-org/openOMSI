@@ -601,8 +601,10 @@ impl Renderer {
             .map(|(c, d)| some(c) + view(d))
             .sum::<u64>();
         if let Some(ao) = &t.ao {
-            bytes +=
-                view(&ao.depth_view) + view(&ao.ao_view) + view(&ao.blur_view) + view(&ao.fog_view);
+            bytes += view(&ao.depth_view)
+                + view(&ao.ao_view)
+                + view(&ao.blur_view)
+                + ao.fog.as_ref().map_or(0, |fog| view(&fog.view));
         }
         for h in t.hdr_targets.values() {
             bytes += some(&h.msaa_view)

@@ -55,7 +55,11 @@ impl Observations {
             precip: vec![kind as f32, rate * 255.0, 0.0, 0.0, 0.0],
             // Preserve the water already on the road. The ordinary surface model
             // continues to soak/dry it as simulation frames pass, including LAN.
-            ground_wet: [wetness.clamp(0.0, 1.0) * 255.0, 255.0, 115.0],
+            ground_wet: [
+                wetness.clamp(0.0, 1.0) * 255.0,
+                255.0,
+                crate::conditions::standing_water(wetness),
+            ],
             snow: kind == 2 && temp < 1.5,
             snow_on_road: false,
             ..Default::default()
@@ -66,7 +70,7 @@ impl Observations {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::conditions::road_wetness;
+    use crate::conditions::{DryingAir, road_wetness};
     fn sample() -> Observations {
         Observations {
             temperature_c: 12.0,
@@ -89,6 +93,8 @@ mod tests {
         assert_eq!(w.cloud_cover, Some(0.9));
         assert_eq!(w.wind, (10.0, 6.6));
         assert_eq!(w.ground_wet[0], 51.0);
+        assert_eq!(w.ground_wet[2], 0.2 * 115.0);
+        assert_eq!(sample().weather(0.0).ground_wet[2], 0.0);
         assert_eq!(w.precip[1], 0.0);
     }
     #[test]
@@ -99,12 +105,14 @@ mod tests {
         o.rain_mm_h = 20.0;
         let heavy = o.weather(0.0);
         assert!(light.precip[1] > 0.0 && light.precip[1] < heavy.precip[1]);
-        let air = crate::conditions::DryingAir::of(&heavy, 30.0);
+        let air = DryingAir::of(&heavy, 0.0);
         let wet = road_wetness(heavy.precip[1] / 255.0, 60.0, 0.0, &air, 0.0);
         assert!(wet > 0.0 && wet < 0.5);
-        assert!(road_wetness(0.0, 60.0, wet, &air, 0.0) < wet);
         o.rain_mm_h = 0.0;
-        assert_eq!(o.weather(wet).ground_wet[0], wet * 255.0);
+        let after_rain = o.weather(wet);
+        assert_eq!(after_rain.ground_wet[0], wet * 255.0);
+        let air = DryingAir::of(&after_rain, 0.0);
+        assert!(road_wetness(0.0, 60.0, wet, &air, 0.0) < wet);
     }
     #[test]
     fn snowfall_sets_snow_without_inventing_historical_road_cover() {

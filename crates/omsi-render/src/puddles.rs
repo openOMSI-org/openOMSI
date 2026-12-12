@@ -107,6 +107,7 @@ impl Pipelines {
         scene_shader: &wgpu::ShaderModule,
         camera_layout: &wgpu::BindGroupLayout,
         material_layout: &wgpu::BindGroupLayout,
+        enhanced: bool,
     ) -> Self {
         let texture = |binding, sample_type, view_dimension| wgpu::BindGroupLayoutEntry {
             binding,
@@ -214,7 +215,7 @@ impl Pipelines {
                 layout: Some(&glass_layout),
                 vertex: wgpu::VertexState {
                     module: scene_shader,
-                    entry_point: Some("vs_main"),
+                    entry_point: Some("vs_depth"),
                     buffers: &[wgpu::VertexBufferLayout {
                         array_stride: std::mem::size_of::<Vertex>() as u64,
                         step_mode: wgpu::VertexStepMode::Vertex,
@@ -311,7 +312,7 @@ impl Pipelines {
                         multisample: Default::default(),
                         fragment: Some(wgpu::FragmentState {
                             module: scene_shader,
-                            entry_point: Some("fs_puddle_vehicle"),
+                            entry_point: Some(if enhanced { "fs_puddle_vehicle" } else { "fs_puddle_vehicle_vanilla" }),
                             targets: &[Some(wgpu::ColorTargetState {
                                 format: HDR_FORMAT,
                                 blend: (kind == PIPE_BLEND || kind == PIPE_BLEND_NO_WRITE).then_some(wgpu::BlendState::ALPHA_BLENDING),

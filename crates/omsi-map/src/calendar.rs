@@ -85,9 +85,22 @@ impl Calendar {
 impl TimeZone {
     /// Latitude and longitude from `[location]` (north and east positive).
     pub fn lat_lon(&self) -> Option<(f64, f64)> {
-        let lat = self.location.first().map(|s| omsi_cfg::parse_f64(s))?;
-        let lon = self.location.get(1).map(|s| omsi_cfg::parse_f64(s))?;
-        Some((lat, lon))
+        // Unlike the general config reader, an invalid coordinate must not become zero:
+        // zero is a real latitude or longitude. Keep the sign for southern and western maps.
+        let mut lines = self.location.iter().filter(|s| !s.trim().is_empty());
+        let coordinate = |s: &str, limit: f64| {
+            let value = s
+                .split_whitespace()
+                .next()?
+                .replace(',', ".")
+                .parse::<f64>()
+                .ok()?;
+            (value.is_finite() && value.abs() <= limit).then_some(value)
+        };
+        Some((
+            coordinate(lines.next()?, 90.0)?,
+            coordinate(lines.next()?, 180.0)?,
+        ))
     }
 
     pub fn load(path: &Path) -> Result<TimeZone, omsi_cfg::CfgError> {
@@ -117,5 +130,36 @@ impl TimeZone {
             }
         }
         t
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn location_reads_signed_latitude_before_longitude() {
+        let tz = TimeZone::parse(&CfgFile::from_str(
+            "timezone.txt",
+            "[timezone]\n-3\n[location]\n-12,91\n-38.33\n",
+        ));
+        assert_eq!(tz.offset_hours, -3.0);
+        assert_eq!(tz.lat_lon(), Some((-12.91, -38.33)));
+    }
+
+    #[test]
+    fn location_preserves_zero_and_rejects_invalid_coordinates() {
+        let parse = |text| TimeZone::parse(&CfgFile::from_str("timezone.txt", text)).lat_lon();
+        assert_eq!(parse("[location]\n0\n0\n"), Some((0.0, 0.0)));
+        assert_eq!(parse("[location]\n\n-23.5\n-46.6\n"), Some((-23.5, -46.6)));
+        for text in [
+            "[location]\ninvalid\n-38.33\n",
+            "[location]\nNaN\n0\n",
+            "[location]\n91\n0\n",
+            "[location]\n0\n181\n",
+            "[location]\n-12.91\n",
+        ] {
+            assert_eq!(parse(text), None, "{text}");
+        }
     }
 }

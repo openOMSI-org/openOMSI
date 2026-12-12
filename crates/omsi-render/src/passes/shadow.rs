@@ -313,14 +313,22 @@ impl Renderer {
         }
         let mut tiles = self.shadows.lamp_tiles.get();
         let mut redraw = [false; LAMP_SHADOWS];
+        let budget = self.gpu_timers[1]
+            .as_ref()
+            .map_or(4, |t| t.shadow_budget.level());
         for (k, d) in tiles.drawn.iter_mut().enumerate() {
             let Some(l) = lamp_shadows.iter().find(|l| l.slot == k) else {
                 *d = None;
                 continue;
             };
             let key = lamp_tile_key(&tiles.frame, k, l.key_matrix());
+            let period = if CABIN_SLOTS.contains(&k) || k == VEHICLE_SLOTS.start {
+                FOLIAGE_TILE_PERIOD
+            } else {
+                FOLIAGE_TILE_PERIOD * u32::from(5 - budget)
+            };
             let foliage_turn = tiles.frame.volatile & (1u64 << k) != 0
-                && (tiles.frames.wrapping_add(k as u32)) % FOLIAGE_TILE_PERIOD == 0;
+                && (tiles.frames.wrapping_add(k as u32)) % period == 0;
             if *d != Some(key) || foliage_turn || f.env.lamp_shadows_every_frame {
                 if f.env.debug_draws {
                     log::info!(

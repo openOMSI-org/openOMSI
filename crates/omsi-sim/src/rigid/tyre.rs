@@ -8,6 +8,22 @@ use super::*;
 pub(super) const CORNERING: f32 = 14.0;
 /// The tyre's relaxation length in tyre radii: about 0.5-1 m on a truck tyre.
 pub(super) const RELAXATION: f32 = 0.9;
+/// How far from critical the patch is damped at a standstill (the vehicle's share at the tyre).
+pub(super) const STANDSTILL_DAMPING: f32 = 0.35;
+
+/// The spring of a tyre's patch (N/m) on a load `load` (N): its cornering stiffness
+/// (`CORNERING` × load, less than in proportion to the load - a tyre loaded far beyond what it
+/// was built for, `rated`, gives less per newton) over its relaxation length.
+pub(super) fn patch_stiffness(load: f32, rated: f32, radius: f32) -> f32 {
+    let rated = rated.max(1.0);
+    CORNERING * load * (rated / load.max(0.2 * rated)).powf(0.15).min(1.5)
+        / (RELAXATION * radius.max(0.2))
+}
+
+/// The patch's damper at a standstill (N·s/m) for a spring `k` carrying a mass `share` (kg).
+pub(super) fn standstill_damper(k: f32, share: f32) -> f32 {
+    2.0 * STANDSTILL_DAMPING * (k * share).sqrt()
+}
 
 /// What a tyre finds along its length (see [`tyre_line`]).
 pub(super) struct TyreLine {
@@ -21,6 +37,33 @@ pub(super) struct TyreLine {
     pub(super) faces: [Option<(f32, f32)>; 2],
     /// The samples either side of the hub are clear of faces: it is not sunk into a step.
     pub(super) clear: bool,
+}
+
+/// The friction of a wheel that slides over the road in the realistic model - locked by its
+/// brake, or turning slower or faster than the road under it: `(along, across)` (N, along
+/// the tyre and to its right), from its grip `mu N`, the force along it passed on so far
+/// (`along_before`, mu N one way or the other) and its slide along (the wheel's speed at
+/// the tread less the road's) and across (m/s).
+///
+/// Sliding rubber rubs against the way it slides, along and across together, mu N in all.
+/// It gave its mu N along the tyre and, the friction ellipse full, nothing across: a bus
+/// braking into a bend on locked wheels had no tyre left to hold its yaw and turned round
+/// (wet 5 times, ice 15 times the yaw the steering asks for, facing backwards at the end,
+/// the more the higher the frame rate). A wheel that has only just begun to slip, still
+/// turning with the road, is at its limit along and has nothing across yet, as before; the
+/// further its slide along has gone against the slide across, the more the friction follows
+/// the slide: a mix of the two, never more than mu N.
+pub(super) fn sliding(grip: f32, along_before: f32, slide_long: f32, v_lat: f32) -> (f32, f32) {
+    let len = (slide_long * slide_long + v_lat * v_lat).sqrt();
+    if len <= 1e-3 {
+        return (along_before, 0.0);
+    }
+    let developed = slide_long.abs() / (slide_long.abs() + v_lat.abs());
+    let along = along_before + (grip * slide_long / len - along_before) * developed;
+    // (eased below 0.1 m/s of slide, so that it does not chatter across zero; a slide
+    // straight along the tyre is exactly what it was before)
+    let across = -grip * v_lat / len.max(0.1) * developed;
+    (along, across)
 }
 
 /// The ground under and around a tyre of radius `r` rolling along `fwd_h`.

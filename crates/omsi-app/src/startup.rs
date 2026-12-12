@@ -562,6 +562,8 @@ pub(crate) struct RendererStart {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub format: wgpu::TextureFormat,
+    pub backend: wgpu::Backend,
+    progress: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     building: Option<std::thread::JoinHandle<Option<Result<Renderer>>>>,
     built: Option<Result<Renderer>>,
     what: String,
@@ -570,7 +572,7 @@ pub(crate) struct RendererStart {
 
 /// The stack of the thread the pipelines are built on: the shader translation recurses
 /// deeply on big shaders (the main thread's 1 MB on Windows was not always enough on ANGLE).
-const BUILD_STACK: usize = 32 << 20;
+pub(crate) const BUILD_STACK: usize = 32 << 20;
 
 /// The pipelines are what the window waits for: built at the main thread's priority. On
 /// macOS a new thread's default quality of service had Metal's shader compiler serve it
@@ -600,23 +602,34 @@ impl RendererStart {
         let Some((opened, what, inst)) = opener.next() else { return Err(opener.give_up()) };
         *instance = inst;
         let (device, queue, format) = (opened.device().clone(), opened.queue().clone(), opened.format());
-        let mut start = RendererStart { device, queue, format, building: None, built: None, what, opener };
-        // ANGLE's window takes its sRGB pictures encoded by the renderer (`SrgbEncode`), and
-        // its pipelines are compiled on a thread of its own already: built on the spot.
-        let angle = opened.adapter_info().backend == wgpu::Backend::Gl && opened.adapter_info().name.contains("ANGLE");
-        if angle {
-            start.built = Some(omsi_render::catch(|| pollster::block_on(opened.finish())).unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built"))));
-            return Ok(start);
+        let mut start = RendererStart { device, queue, format, backend: opened.adapter_info().backend, progress: Default::default(), building: None, built: None, what, opener };
+        start.compile(opened);
+        Ok(start)
+    }
+
+    fn compile(&mut self, opened: omsi_render::Opened) {
+        self.backend = opened.adapter_info().backend;
+        self.progress.store(0, std::sync::atomic::Ordering::Relaxed);
+        // ANGLE's compiler handoff requires the window thread.
+        if opened.adapter_info().backend == wgpu::Backend::Gl && opened.adapter_info().name.contains("ANGLE") {
+            self.built = Some(omsi_render::catch(|| pollster::block_on(opened.finish())).unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built"))));
+            return;
         }
+        let progress = self.progress.clone();
         let spawned = std::thread::Builder::new().name("renderer pipelines".into()).stack_size(BUILD_STACK).spawn(move || {
             as_urgent_as_the_main_thread();
-            omsi_render::catch(|| pollster::block_on(opened.finish()))
+            omsi_render::catch(|| pollster::block_on(opened.finish_reporting(&|done| {
+                progress.store(done, std::sync::atomic::Ordering::Relaxed);
+            })))
         });
         match spawned {
-            Ok(h) => start.building = Some(h),
-            Err(e) => start.built = Some(Err(anyhow!("no thread for the pipelines: {e}"))),
+            Ok(h) => self.building = Some(h),
+            Err(e) => self.built = Some(Err(anyhow!("no thread for the pipelines: {e}"))),
         }
-        Ok(start)
+    }
+
+    pub(crate) fn completed_pipeline_groups(&self) -> usize {
+        self.progress.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Whether the window can be drawn into before the renderer is there (not on ANGLE).
@@ -624,66 +637,40 @@ impl RendererStart {
         self.building.is_some()
     }
 
-    /// The pipelines are built (or their build failed): `wait` returns at once.
+    /// Whether this attempt finished and can be collected without joining a live worker.
     pub(crate) fn is_done(&self) -> bool {
         self.building.as_ref().is_none_or(|h| h.is_finished())
     }
 
-    /// The renderer, once its pipelines are built. A build that failed is followed by the
-    /// next adapter and interface, as before (on this thread: the
-    /// window keeps the picture it has meanwhile); its renderer is then on another device
-    /// than `device`.
-    pub(crate) fn wait(mut self, instance: &mut wgpu::Instance) -> Result<Renderer> {
-        let mut built = match (self.built.take(), self.building.take()) {
+    /// A failed build starts the next eligible adapter. Keep the initial device
+    /// and queue for the early presenter until it can hand off to the finished renderer.
+    pub(crate) fn poll(&mut self, instance: &mut wgpu::Instance) -> Option<Result<Renderer>> {
+        if !self.is_done() {
+            return None;
+        }
+        let built = match (self.built.take(), self.building.take()) {
             (Some(b), _) => b,
             (None, Some(h)) => h.join().ok().flatten().unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built"))),
             (None, None) => Err(anyhow!("renderer pipelines: not built")),
         };
-        loop {
-            match built {
-                Ok(r) => {
-                    if !self.opener.failures.is_empty() {
-                        log::warn!("graphics: drawing on {}; before it {}", self.what, self.opener.failures.join("; "));
-                    }
-                    return Ok(r);
+        match built {
+            Ok(r) => {
+                if !self.opener.failures.is_empty() {
+                    log::warn!("graphics: drawing on {}; before it {}", self.what, self.opener.failures.join("; "));
                 }
-                Err(e) => {
-                    log::warn!("graphics: {} could not be opened: {e:#}", self.what);
-                    self.opener.failures.push(format!("{}: {e:#}", self.what));
-                }
+                Some(Ok(r))
             }
-            let Some((opened, what, inst)) = self.opener.next() else { return Err(self.opener.give_up()) };
-            *instance = inst;
-            self.what = what;
-            built = omsi_render::catch(|| pollster::block_on(opened.finish())).unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built")));
+            Err(e) => {
+                log::warn!("graphics: {} could not be opened: {e:#}", self.what);
+                self.opener.failures.push(format!("{}: {e:#}", self.what));
+                let Some((opened, what, inst)) = self.opener.next() else { return Some(Err(self.opener.give_up())) };
+                *instance = inst;
+                self.what = what;
+                self.compile(opened);
+                None
+            }
         }
     }
-}
-
-/// A picture of `color` alone into `surface`, shown (no pipeline needed: a clear). False when
-/// the window gave no picture to draw into (hidden, covered, being resized).
-#[rustfmt::skip]
-pub(crate) fn present_clear(surface: &mut SurfaceState<'_>, device: &wgpu::Device, queue: &wgpu::Queue, window: &winit::window::Window, color: wgpu::Color) -> bool {
-    let frame = match surface.acquire() {
-        omsi_render::Acquired::Success(f) | omsi_render::Acquired::Suboptimal(f) => f,
-        omsi_render::Acquired::Outdated | omsi_render::Acquired::Lost => {
-            let size = crate::platform::surface_size(window);
-            surface.resize_on(device, size.width, size.height);
-            return false;
-        }
-        _ => return false,
-    };
-    let view = frame.texture.create_view(&Default::default());
-    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("first picture") });
-    drop(enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some("first picture"),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(color), store: wgpu::StoreOp::Store } })],
-        ..Default::default()
-    }));
-    queue.submit([enc.finish()]);
-    window.pre_present_notify();
-    surface.present(device, queue, frame);
-    true
 }
 
 /// Tell the player why the game cannot go on, also where there is no window yet (a message
@@ -869,7 +856,7 @@ impl SessionSettings {
     /// whatever they say.
     pub(crate) fn render_options(&self, settings: &crate::settings::Settings) -> omsi_render::RenderOptions {
         let o = settings.render_options();
-        omsi_render::RenderOptions { ray_tracing: o.ray_tracing || self.enhanced_plus, no_enhanced: o.no_enhanced && !self.enhanced, ..o }
+        omsi_render::RenderOptions { ray_tracing: o.ray_tracing || self.enhanced_plus, no_enhanced: o.no_enhanced && !self.enhanced, classic_only: self.classic && !self.enhanced && !self.enhanced_plus, ..o }
     }
 
     /// The world's settings from these (see `scene::host::SceneSettings`).
@@ -952,102 +939,4 @@ pub(crate) fn attach_parent_console() {
 }
 
 #[cfg(test)]
-mod own_key_tests {
-    /// OMSI's own file as it comes has no key of the player's own.
-    #[test]
-    fn the_stock_file_has_none_of_the_players() {
-        let root = std::path::Path::new("../../../OMSI 2 Original");
-        if !root.join("Inputs/keyboard.cfg").exists() {
-            return;
-        }
-        let stock = omsi_cfg::original_keyboard_cfg(root);
-        assert!(super::own_bindings_in(&stock, 0).is_empty());
-        assert!(super::own_bindings_in(&stock, omsi_content::input::KEY_SHIFT).is_empty());
-    }
-}
-
-#[cfg(test)]
-#[rustfmt::skip]
-mod window_tests {
-    use super::software_adapter;
-
-    /// The software renderers come after every graphics chip (#770).
-    #[test]
-    fn software_renderers_are_told_from_chips() {
-        use wgpu::DeviceType::*;
-        assert!(software_adapter("Microsoft Basic Render Driver", Cpu));
-        assert!(software_adapter("Microsoft Basic Render Driver", Other));
-        assert!(software_adapter("llvmpipe (LLVM 15.0.7, 256 bits)", Cpu));
-        assert!(!software_adapter("Intel(R) HD Graphics 2500", IntegratedGpu));
-        assert!(!software_adapter("NVIDIA GeForce RTX 3050 Laptop GPU", DiscreteGpu));
-    }
-
-    #[test]
-    fn auto_opens_vulkan_only_on_a_discrete_amd_radeon() {
-        use wgpu::DeviceType::{DiscreteGpu, IntegratedGpu};
-        let amd = (DiscreteGpu, 0x1002, 0x744c);
-        let apu = (IntegratedGpu, 0x1002, 0x164e);
-        let nvidia = (DiscreteGpu, 0x10de, 0x2684);
-        let pick = |wanted, mark: Option<&str>, a: &[_]| super::vulkan_adapter(wanted, mark, a);
-        assert_eq!(pick("auto", None, &[apu, amd]), Some((0x1002, 0x744c)));
-        assert_eq!(pick("", None, &[amd]), Some((0x1002, 0x744c)));
-        assert_eq!(pick("auto", None, &[apu]), None);
-        assert_eq!(pick("auto", None, &[apu, nvidia]), None);
-        assert_eq!(pick("auto", None, &[nvidia, amd]), None);
-        assert_eq!(pick("vulkan", None, &[amd]), None);
-        assert_eq!(pick("dx12", None, &[amd]), None);
-        let mark = super::vulkan_lost_mark(0x1002, 0x744c);
-        assert_eq!(pick("auto", Some(&mark), &[amd]), None);
-        assert_eq!(pick("auto", Some("0.0.1|1002-744c"), &[amd]), Some((0x1002, 0x744c)));
-        assert_eq!(pick("auto", Some(&super::vulkan_lost_mark(0x1002, 0x73bf)), &[amd]), Some((0x1002, 0x744c)));
-    }
-
-    #[test]
-    fn the_other_vulkan_adapters_are_tried_once_directx_12_could_not_draw() {
-        use super::{vulkan_passed_over, vulkan_pin_after, GraphicsApi};
-        use wgpu::Backend::{Dx12, Vulkan};
-        let (radeon, apu) = ((0x1002, 0x744c), (0x1002, 0x164e));
-        let [vulkan, dx12, gl] = [wgpu::Backends::VULKAN, wgpu::Backends::DX12, wgpu::Backends::GL].map(|b| Some(GraphicsApi::Native(b)));
-        let skipped = |pin, backend, (vendor, device)| vulkan_passed_over(pin, backend, vendor, device);
-        let pin = vulkan_pin_after(Some(radeon), [None, vulkan].into_iter());
-        assert_eq!(pin, Some(radeon));
-        assert!(!skipped(pin, Vulkan, radeon));
-        assert!(skipped(pin, Vulkan, apu));
-        assert!(!skipped(pin, Dx12, apu));
-        let pin = vulkan_pin_after(pin, [None, vulkan, dx12].into_iter());
-        assert_eq!(pin, None);
-        assert!(!skipped(pin, Vulkan, apu));
-        assert_eq!(vulkan_pin_after(None, [None, vulkan, dx12, gl].into_iter()), None);
-        assert!(!skipped(None, Vulkan, apu));
-    }
-
-    #[test]
-    fn the_window_fits_a_small_screen_and_sits_in_its_middle() {
-        // 1920 x 1200 at 125 %: 1600 x 900 points would be 2000 px wide
-        let ((w, h), (x, y)) = super::fit_rect((1600.0, 900.0), (1920.0, 1200.0), 1.25);
-        assert!(w * 1.25 <= 1920.0 * 0.9 + 1.0 && h * 1.25 <= 1200.0 * 0.85 + 1.0, "{w} x {h}");
-        assert!(((w / h) - 16.0 / 9.0).abs() < 0.01);
-        assert!((x as f64 - (1920.0 - w * 1.25) / 2.0).abs() <= 1.0);
-        assert!(y > 0);
-        // a big screen keeps the size asked for
-        let ((w, h), _) = super::fit_rect((1600.0, 900.0), (3840.0, 2160.0), 1.5);
-        assert_eq!((w, h), (1600.0, 900.0));
-    }
-}
-
-#[cfg(all(test, windows))]
-mod cpu_time_tests {
-    /// OMSI_PROFILE's CPU time is read on Windows, which has no `ps` (whose whole seconds
-    /// elsewhere would not show 200 ms).
-    #[test]
-    fn the_process_cpu_time_is_read_and_grows() {
-        let before = super::process_cpu_seconds().expect("CPU time");
-        let t = std::time::Instant::now();
-        let mut x = 0u64;
-        while t.elapsed().as_millis() < 200 {
-            x = std::hint::black_box(x.wrapping_mul(6364136223846793005).wrapping_add(1));
-        }
-        let after = super::process_cpu_seconds().expect("CPU time");
-        assert!(after > before, "{before} -> {after}");
-    }
-}
+include!("startup_tests.rs");
