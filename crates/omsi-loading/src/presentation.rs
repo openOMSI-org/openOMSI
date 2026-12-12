@@ -1,7 +1,9 @@
 //! Loading visuals and their operation-scoped resources.
 
 mod gpu;
-#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+// Android's software drawing can keep its native window connected to the CPU producer
+// after softbuffer is dropped. Let WGPU own the window from its first frame there.
+#[cfg(any(windows, target_os = "linux"))]
 mod native;
 
 use crate::{Backgrounds, Canvas, GraphicsBackend, LoadingVisualState, Phase, Progress};
@@ -23,7 +25,7 @@ pub struct LoadingScreenController {
     user_dir: Option<std::path::PathBuf>,
     tip_translator: Option<fn(&str) -> String>,
     surface: Option<gpu::Presenter>,
-    #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+    #[cfg(any(windows, target_os = "linux"))]
     native: Option<native::Presenter>,
 }
 
@@ -99,7 +101,7 @@ impl LoadingScreenController {
     pub fn finish(&mut self) {
         self.active = None;
         self.surface = None;
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             self.native = None;
         }
@@ -107,7 +109,7 @@ impl LoadingScreenController {
 
     /// Release the software drawable before configuring the WGPU swap chain.
     pub fn release_native(&mut self) {
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             self.native = None;
         }
@@ -117,7 +119,7 @@ impl LoadingScreenController {
     }
 
     pub fn start_native(&mut self, window: std::sync::Arc<winit::window::Window>) -> bool {
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             let size = surface_size(&window);
             if size.width == 0
@@ -135,7 +137,7 @@ impl LoadingScreenController {
             };
             self.native.is_some()
         }
-        #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         {
             let _ = window;
             false
@@ -143,7 +145,7 @@ impl LoadingScreenController {
     }
 
     pub fn present_native(&mut self, window: &winit::window::Window) -> bool {
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux"))]
         if let (Some(native), Some(active)) = (&mut self.native, &mut self.active) {
             if let Some(pixels) = active.frame(window, self.user_dir.as_ref()) {
                 match native.present(pixels, window) {
