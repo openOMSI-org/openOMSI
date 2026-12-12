@@ -1,0 +1,153 @@
+use super::*;
+
+const SIZE: usize = 256;
+
+fn quad(half: f32, y: f32) -> MeshData {
+    MeshData {
+        positions: vec![
+            Vec3::new(-half, y, -half),
+            Vec3::new(half, y, -half),
+            Vec3::new(half, y, half),
+            Vec3::new(-half, y, half),
+        ],
+        normals: vec![-Vec3::Y; 4],
+        uvs: vec![glam::Vec2::ZERO; 4],
+        ranges: vec![(0, 6, 0)],
+        indices: vec![0, 1, 2, 0, 2, 3],
+        one_sided: false,
+    }
+}
+
+fn changed_by_rain(msaa: u32, enhanced: bool, screen_alpha: f32) -> (usize, usize) {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = pollster::block_on(Renderer::new_with(
+        &instance,
+        None,
+        Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+        RenderOptions {
+            msaa,
+            ssao: false,
+            shadow_size: 1024,
+            fxaa: false,
+            render_scale: 1.0,
+            ..Default::default()
+        },
+    ))
+    .expect("test renderer");
+    r.instant_exposure = true;
+    let mut scene = r.new_scene();
+    let wall = r.add_texture(
+        &mut scene,
+        &omsi_texture::Image {
+            width: 2,
+            height: 1,
+            rgba: vec![255, 255, 255, 255, 0, 0, 0, 255],
+            has_alpha: false,
+        },
+        false,
+    );
+    let wall = r.add_material(&mut scene, Some(wall), AlphaMode::Opaque, [1.0; 4], true);
+    let screen = r.add_material(
+        &mut scene,
+        None,
+        AlphaMode::Blend,
+        [0.2, 0.6, 0.9, screen_alpha],
+        true,
+    );
+    let film = r.add_material_extra(
+        &mut scene,
+        None,
+        AlphaMode::Blend,
+        [1.0; 4],
+        false,
+        None,
+        None,
+        None,
+        None,
+        [0.0; 3],
+        MaterialExtra {
+            rain_film: true,
+            no_z_write: true,
+            ..Default::default()
+        },
+    );
+    let mut backdrop = quad(8.0, 6.0);
+    backdrop.uvs = vec![
+        glam::Vec2::ZERO,
+        glam::Vec2::new(12.0, 0.0),
+        glam::Vec2::new(12.0, 0.0),
+        glam::Vec2::ZERO,
+    ];
+    let mut film_at = 0;
+    for (mesh, material) in [
+        (backdrop, wall),
+        (quad(0.12, 0.5), screen),
+        (quad(1.0, 0.6), film),
+    ] {
+        let mesh = r.add_mesh(&mut scene, &mesh);
+        film_at = r.add_instance(
+            &mut scene,
+            mesh,
+            DVec3::ZERO,
+            Mat4::IDENTITY,
+            vec![material],
+        );
+        r.set_ordered(&mut scene, film_at, true);
+    }
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 60.0,
+        near: 0.1,
+        far: 100.0,
+    };
+    let lighting = Lighting {
+        enhanced,
+        shadows: false,
+        fog_density: 0.0,
+        wetness: 1.0,
+        rain: 0.8,
+        inside: Some((DVec3::ZERO, 0.0, [8.0, 8.0, 8.0, 0.0, 0.0, 0.0])),
+        ..Default::default()
+    };
+    let mut shot = |shown: bool| {
+        r.set_params(&mut scene, film_at, &[], shown, &[]);
+        r.render_to_image(&mut scene, SIZE as u32, SIZE as u32, &camera, &lighting)
+            .unwrap()
+    };
+    let (dry, wet) = (shot(false), shot(true));
+    let (mut on_screen, mut beside) = (0, 0);
+    for (k, (a, b)) in dry.chunks_exact(4).zip(wet.chunks_exact(4)).enumerate() {
+        if a.iter().zip(b).all(|(a, b)| a.abs_diff(*b) <= 8) {
+            continue;
+        }
+        let off = (k % SIZE)
+            .abs_diff(SIZE / 2)
+            .max((k / SIZE).abs_diff(SIZE / 2));
+        if off < 50 {
+            on_screen += 1;
+        } else if off > 60 {
+            beside += 1;
+        }
+    }
+    (on_screen, beside)
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn rain_on_the_pane_stays_behind_a_solid_blended_screen() {
+    for (msaa, enhanced) in [(1, false), (4, false), (1, true), (4, true)] {
+        let (on_screen, beside) = changed_by_rain(msaa, enhanced, 1.0);
+        assert!(beside > 100, "msaa {msaa}, enhanced {enhanced}: no drops");
+        assert_eq!(on_screen, 0, "msaa {msaa}, enhanced {enhanced}");
+    }
+}
+
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn rain_on_the_pane_is_seen_through_a_see_through_layer() {
+    let (on_screen, beside) = changed_by_rain(4, false, 0.3);
+    assert!(on_screen > 100 && beside > 100, "{on_screen}, {beside}");
+}

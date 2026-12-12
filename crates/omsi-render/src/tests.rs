@@ -2152,6 +2152,7 @@ mod own_light;
 mod pbr_maps;
 mod pipe_codes;
 mod prepass_reach;
+mod rain_over_screens;
 mod rebuild;
 mod snow_track_field;
 mod transparency;

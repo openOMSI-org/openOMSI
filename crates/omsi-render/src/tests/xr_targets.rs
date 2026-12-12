@@ -336,7 +336,7 @@ fn check_rain_eye(
         .device
         .create_command_encoder(&Default::default());
     s.renderer
-        .encode_rain_film(&mut encoder, &s.scene, &frame, &plan.rain_batches, false);
+        .encode_rain_film(&mut encoder, &s.scene, &frame, &plan, false);
     s.renderer.queue.submit([encoder.finish()]);
     s.renderer
         .device

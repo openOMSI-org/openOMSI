@@ -140,6 +140,20 @@ fn fs_depth_transmap(in: DepthIn) {
     transmap_coverage(in.uv, in.params, camera.lod.x);
 }
 
+@fragment
+fn fs_depth_solid(in: DepthIn) {
+    if (material.params.z > 0.5) {
+        transmap_coverage(in.uv, in.params, camera.lod.x);
+        return;
+    }
+    let duv = tex_address(in.uv);
+    let a = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv).a
+        * material.color.a * in.params.x;
+    if (a < 0.99) {
+        discard;
+    }
+}
+
 //MS @group(3) @binding(0) var t_pane_depth: texture_depth_multisampled_2d;
 
 //MS @fragment
