@@ -422,10 +422,10 @@ impl App {
                     // taken off the walker's eyes, and the zoom `finish` applies again off
                     // its field of view: the first frame then is the walker's picture)
                     let mut f = p.local_of_world(&prev_cam);
-                    let head = p.head_offset();
-                    f.pos[0] -= head.x + p.seat.x;
-                    f.pos[1] -= head.y + p.seat.y;
-                    f.pos[2] -= head.z + p.seat.z;
+                    let head = p.head_offset() + p.seat_now();
+                    f.pos[0] -= head.x;
+                    f.pos[1] -= head.y;
+                    f.pos[2] -= head.z;
                     if let Some(z) = zoom.filter(|z| *z > 0.0) {
                         f.fov /= z;
                     }

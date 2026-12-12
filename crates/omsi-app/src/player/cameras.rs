@@ -156,7 +156,7 @@ impl Player {
             + self
                 .vehicle
                 .body_rotation()
-                .transform_vector3(self.head_offset() + self.seat + EYE_NUDGE)
+                .transform_vector3(self.head_offset() + self.seat_now() + EYE_NUDGE)
                 .as_dvec3();
         Camera {
             position: eye,
@@ -248,6 +248,15 @@ impl Player {
                 .iter()
                 .map(|t| t.ty.def.cameras_driver.len())
                 .sum::<usize>()
+    }
+
+    /// The seat as Settings moved it, for the driver camera chosen now: the standard one,
+    /// looking ahead, alone (#1621, as AUXI's seat positioning does). The other driver
+    /// cameras - the mirrors', the doors', the ticket desk's - keep the places the bus
+    /// gives them: moved with the seat, a seat set right for the road left the eye too
+    /// high for the left mirror.
+    pub(crate) fn seat_now(&self) -> Vec3 {
+        seat_of_view(self.cam_choice.0, self.seat)
     }
 
     /// The chosen driver camera's place among all of the bus's (the front's from its first,
@@ -412,7 +421,7 @@ impl Player {
                     eye + self
                         .vehicle
                         .body_rotation()
-                        .transform_vector3(self.head_offset() + self.seat + EYE_NUDGE)
+                        .transform_vector3(self.head_offset() + self.seat_now() + EYE_NUDGE)
                         .as_dvec3()
                 } else {
                     eye
@@ -561,6 +570,11 @@ pub(crate) fn sync_vehicle_transforms(
 /// The place among all `total` driver cameras of the bus (the front's `front` first) of the
 /// choice `choice` counted from the front's standard camera `std` (see
 /// [`Player::driver_camera_slot`]).
+/// The seat's offset for driver camera `choice` (counted from the standard camera).
+fn seat_of_view(choice: usize, seat: Vec3) -> Vec3 {
+    if choice == 0 { seat } else { Vec3::ZERO }
+}
+
 fn driver_camera_slot(std: usize, front: usize, choice: usize, total: usize) -> usize {
     (std % front.max(1) + choice) % total.max(1)
 }
@@ -582,5 +596,15 @@ mod tests {
         // a bus on its own as before: counted round its own cameras
         assert_eq!(driver_camera_slot(3, 5, 4, 5), 2);
         assert_eq!(driver_camera_slot(0, 0, 0, 0), 0);
+    }
+
+    /// (#1621) The seat moves the view ahead alone: the mirrors' and the other driver
+    /// cameras stay where the bus has them.
+    #[test]
+    fn the_seat_moves_the_view_ahead_alone() {
+        let seat = glam::Vec3::new(0.05, -0.1, 0.08);
+        assert_eq!(super::seat_of_view(0, seat), seat);
+        assert_eq!(super::seat_of_view(1, seat), glam::Vec3::ZERO);
+        assert_eq!(super::seat_of_view(10, seat), glam::Vec3::ZERO);
     }
 }

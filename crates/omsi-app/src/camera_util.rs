@@ -189,7 +189,7 @@ pub(crate) fn driver_eye(p: &Player) -> DVec3 {
             p.vehicle.camera_world(c).0
                 + p.vehicle
                     .body_rotation()
-                    .transform_vector3(p.head_offset() + p.seat)
+                    .transform_vector3(p.head_offset() + p.seat_now())
                     .as_dvec3()
         }
         None => p.vehicle.position + DVec3::Z * 2.0,
