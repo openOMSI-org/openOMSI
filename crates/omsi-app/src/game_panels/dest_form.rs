@@ -73,10 +73,6 @@ pub(crate) fn open(app: &mut crate::App) {
 
 /// A field typed into.
 pub(crate) fn change(app: &mut crate::App, id: &str, value: &Value) {
-    let said = match (id, value) {
-        ("line1", Value::Str(s)) => Some(found(app, s)),
-        _ => None,
-    };
     let (Some(f), Value::Str(s)) = (app.menus.game_panels.dest.as_mut(), value) else {
         return;
     };
@@ -86,8 +82,13 @@ pub(crate) fn change(app: &mut crate::App, id: &str, value: &Value) {
         "line2" => f.lines[1] = s.clone(),
         _ => {}
     }
-    if let Some(said) = said {
-        f.said = said;
+    if id == "line1" || id == "line2" {
+        let lines = f.lines.clone();
+        let hof = app.player.as_ref().and_then(|p| p.vehicle.host.hof.clone());
+        let said = hof.and_then(|hof| found(&hof, &lines));
+        if let Some(f) = app.menus.game_panels.dest.as_mut() {
+            f.said = said;
+        }
     }
 }
 
@@ -136,9 +137,13 @@ pub(crate) fn beginning(hof: &omsi_vehicle::Hof, typed: &str) -> (Option<usize>,
 
 /// What the first line typed so far finds among the depot file's destinations (#4371): the
 /// one it completes to, or how many begin with it - said under the form as it is typed.
-fn found(app: &crate::App, typed: &str) -> Option<String> {
-    let hof = app.player.as_ref()?.vehicle.host.hof.clone()?;
-    match beginning(&hof, typed) {
+/// Nothing with a second line: two lines are free text (see [`named`]), whatever the first
+/// begins with.
+fn found(hof: &omsi_vehicle::Hof, lines: &[String; 2]) -> Option<String> {
+    if !lines[1].trim().is_empty() {
+        return None;
+    }
+    match beginning(hof, &lines[0]) {
         (Some(_), _) => None,
         (None, starts) if starts.len() == 1 => Some(
             omsi_ui::tr("Destination found: {name}")
@@ -315,6 +320,17 @@ mod tests {
         );
         assert_eq!(named(&two, &["ratheno".into(), String::new()]), Some(1));
         assert_eq!(beginning(&two, "rath").1, vec![0, 1]);
+        // (the note under the form says what "Select" will do: nothing found with a
+        // second line, which makes the two lines free text)
+        let typed = |a: &str, b: &str| found(&two, &[a.into(), b.into()]);
+        assert!(typed("ratheno", "").is_some());
+        assert!(typed("Rath", "").is_some(), "two begin with it");
+        assert_eq!(typed("ratheno", "via Altstadt"), None);
+        assert_eq!(typed("Rath", "via Altstadt"), None);
+        assert!(
+            typed("ratheno", " ").is_some(),
+            "a blank second line is none"
+        );
     }
 
     /// (#4371) the route number and the destination typed together, then "Select": both
