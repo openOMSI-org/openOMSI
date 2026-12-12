@@ -396,13 +396,20 @@ impl VehicleInstance {
             }
         }
         // ground under each wheel: height, terrain pitch and bank of the body
+        // A vehicle on rails keeps the height, pitch and bank the track gave it: the game puts
+        // it back on the rails after this step anyway, and the scripts run in between. Set
+        // down on the highest surface under its wheels, a tram under a contact wire laid as a
+        // flat spline at wire height (`PrzewodJezdny.sli` on Poznan Tram and Golczewo) rose
+        // almost to the wire for its scripts, its pantograph's `GetHeightAbovePoint` started
+        // over the wire and found it out of reach, and the pantograph never rose (#4559).
+        let rail_pose = self.on_rails();
         let (mut z_sum, mut n_z) = (0.0, 0);
         let (mut zf, mut zr, mut zl, mut zrr, mut nf, mut nr, mut nl, mut nrr) =
             (0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0);
         let (sh, ch) = (h.sin(), h.cos());
         let wheelbase = self.physics.wheelbase as f64;
         let mut track = 2.0f64;
-        if let Some(g) = &self.ground {
+        if let (Some(g), false) = (&self.ground, rail_pose) {
             for axle in &self.physics.wheels {
                 for w in axle {
                     let (lat, long) = (w.lat as f64, w.long as f64);
@@ -459,8 +466,10 @@ impl VehicleInstance {
         let pitch_target = pitch_terrain as f32 - a_long * 0.45;
         let bank_target = bank_terrain as f32 - a_lat * 0.6;
         let k = (dt / 0.35).min(1.0);
-        self.pitch += (pitch_target - self.pitch) * k;
-        self.bank += (bank_target - self.bank) * k;
+        if !rail_pose {
+            self.pitch += (pitch_target - self.pitch) * k;
+            self.bank += (bank_target - self.bank) * k;
+        }
         // suspension travel per wheel (m): weight transfer from the same accelerations
         for (ai, axle) in self.physics.wheels.iter_mut().enumerate() {
             let rest = self.rest_sag.get(ai).map(|r| r.0).unwrap_or(0.0);

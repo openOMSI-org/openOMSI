@@ -298,6 +298,34 @@ fn a_rail_wheel_turns_once_with_the_rails() {
     }
 }
 
+/// Under a contact wire laid as a flat spline at wire height (Poznan Tram, Golczewo) the
+/// highest surface is the wire: a vehicle on rails keeps the height and the tilt the track
+/// gave it, so its scripts measure the wire from where it really is (#4559). Off the rails
+/// the same ground still lifts the body, as before.
+#[test]
+fn on_the_rails_the_body_is_not_set_down_on_a_wire_overhead() {
+    let step = |on_rails: bool| {
+        let mut v = vehicle(|d| d.kind = omsi_vehicle::VehicleKind::Other(2));
+        // the wire's plate over the right-hand wheels, 5 m up
+        v.ground = Some(Arc::new(|x: f64, _y: f64| {
+            Some(if x > 0.0 { 5.0 } else { 0.1 })
+        }));
+        if on_rails {
+            v.set_rail_env(Some(env(None, None)));
+        }
+        v.position = DVec3::new(0.0, 0.0, 0.15);
+        (v.pitch, v.bank) = (0.4, 0.0);
+        v.step_physics(0.1);
+        (v.position.z, v.pitch, v.bank)
+    };
+    assert_eq!(step(true), (0.15, 0.4, 0.0));
+    let (z, _, bank) = step(false);
+    assert!(
+        z > 2.0 && bank.abs() > 1.0,
+        "off the rails: z {z}, bank {bank}"
+    );
+}
+
 /// Off the rails a vehicle meets scenery with its one whole box, as on `main`, its trailers
 /// (an articulated bus's sections) included in it as before; on the rails each car with a box
 /// gives the strip over the track and the part above a platform.
