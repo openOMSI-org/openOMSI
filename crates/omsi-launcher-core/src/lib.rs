@@ -3652,6 +3652,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
+    v["mirror_hud_blinkers"] = json!(false);
     v["mirror_hud_every_frame"] = json!(false);
     v["mirror_shadows"] = json!(false);
     v["mirror_particles"] = json!(false);
@@ -4575,6 +4576,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "road_snow"
             | "procedural_dirt"
             | "mirror_hud_every_frame"
+            | "mirror_hud_blinkers"
             | "mirror_shadows"
             | "mirror_particles"
             | "ai_wait_timed_stops_only"
@@ -5407,17 +5409,15 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(
-        "realistic_damage={}\n",
-        b("realistic_damage", true)
-    ));
-    text.push_str(&format!("sim_thread={}\n", b("sim_thread", false)));
-    text.push_str(&format!(
-        "rear_door_boarding={}\nmirror_hud_every_frame={}\n",
-        b("rear_door_boarding", false),
-        b("mirror_hud_every_frame", false)
+        "realistic_damage={}\nsim_thread={}\nrear_door_boarding={}\n",
+        b("realistic_damage", true),
+        b("sim_thread", false),
+        b("rear_door_boarding", false)
     ));
     text.push_str(&format!(
-        "mirror_shadows={}\nmirror_particles={}\n",
+        "mirror_hud_every_frame={}\nmirror_hud_blinkers={}\nmirror_shadows={}\nmirror_particles={}\n",
+        b("mirror_hud_every_frame", false),
+        b("mirror_hud_blinkers", false),
         b("mirror_shadows", false),
         b("mirror_particles", false)
     ));

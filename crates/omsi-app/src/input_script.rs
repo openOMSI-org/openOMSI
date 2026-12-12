@@ -39,6 +39,20 @@ impl App {
     }
 
     /// Whether a key press is the chord now bound to one of our own shortcuts (#930).
+    /// Is this key keyboard.cfg's `view_set_schedule` (with these modifiers)? It did the
+    /// timetable already then (`game_action`).
+    fn schedule_key(&self, code: KeyCode, shift: bool, ctrl: bool, alt: bool) -> bool {
+        let Some(scan) = keys::dik_code(code) else {
+            return false;
+        };
+        let chord = omsi_content::input::chord(shift, ctrl, alt);
+        self.input.game_keys.iter().any(|b| {
+            b.action.eq_ignore_ascii_case("view_set_schedule")
+                && b.scan_code == scan
+                && b.chord() == chord
+        })
+    }
+
     pub(crate) fn shortcut_hit(
         &self,
         id: &str,
@@ -832,17 +846,22 @@ impl App {
                     return true;
                 }
                 // OMSI's `view_set_schedule` (Insert: 210 / 1, the key's state every frame),
-                // only where keyboard.cfg has no entry for it: an entry is the player's
-                // binding, handled above, and one with scan code 0 is unbound - Insert opened
-                // the timetable all the same (#1245)
-                _ if bound!("timetable")
-                    && !self
-                        .input
-                        .game_keys
-                        .iter()
-                        .any(|b| b.action.eq_ignore_ascii_case("view_set_schedule")) =>
-                {
+                // only where keyboard.cfg has no entry for it on this key: an entry is the
+                // player's binding, handled above (the window and the bus's timetable camera),
+                // and one with scan code 0 is unbound - Insert opened the timetable all the
+                // same (#1245). On a key of its own the window alone, the camera stays (#3115).
+                _ if bound!("timetable") && !self.schedule_key(code, shift_now, ctrl, alt) => {
                     self.menus.timetable = !self.menus.timetable;
+                    return true;
+                }
+                // (#3115) the bus's timetable camera alone, the window as it is
+                _ if bound!("timetable_camera") => {
+                    if !self.special_camera(true) {
+                        self.service_msg = Some((
+                            omsi_ui::tr("This bus has no timetable camera").into_owned(),
+                            3.0,
+                        ));
+                    }
                     return true;
                 }
                 _ => {}
