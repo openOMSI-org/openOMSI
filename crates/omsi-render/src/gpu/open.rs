@@ -175,8 +175,8 @@ impl Renderer {
             std::sync::atomic::Ordering::Relaxed,
         );
         let options = gpu_memory::lighter_picture(&info, vram, options);
-        // Temporal upscaling (DirectX 12 or Vulkan, DLSS an NVIDIA RTX card too; MetalFX on
-        // Metal) replaces the MSAA. DLSS on Vulkan starts Streamline now: the device is made with its extensions.
+        // Temporal upscaling replaces MSAA. DLSS on Vulkan starts Streamline now so the
+        // device can be made with the runtime's required extensions.
         let temporal = upscaler_device::usable(options.temporal, &info);
         let (temporal, dlss_extensions) = upscaler_device::dlss_vulkan(temporal, &adapter, &info);
         let options = match temporal {
