@@ -444,14 +444,31 @@ pub(crate) fn render_mirrors(
     // not necessarily the one on the bus - its quad sat off its screen, and only a slack
     // sphere around its centre had kept the picture updating
     let glass_cands = world.mirror_glass.lock().clone();
-    let glass: Vec<Option<crate::scene::MirrorGlass>> = glass_cands
+    // every surface this bus draws for a mirror (see `shown_mirror_glasses`): a
+    // double mirror's two glasses share one slot's picture, and the picture must
+    // redraw while either is in view - the largest alone (the `glass` pick below,
+    // still used for the mirror's place) missed the lower glass entirely
+    let glass_shown: Vec<Vec<crate::scene::MirrorGlass>> = glass_cands
         .iter()
         .map(|cands| {
-            crate::scene::pick_mirror_glass(cands, |name| {
+            crate::scene::shown_mirror_glasses(cands, |name| {
                 v.ty.program
                     .var(name)
                     .and_then(|id| v.state.vars.get(id as usize).copied())
             })
+        })
+        .collect();
+    let glass: Vec<Option<crate::scene::MirrorGlass>> = glass_shown
+        .iter()
+        .map(|shown| {
+            shown
+                .iter()
+                .max_by(|a, b| {
+                    a.uv_area
+                        .partial_cmp(&b.uv_area)
+                        .unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .cloned()
         })
         .collect();
     let (v_pos, v_rot) = (v.position, v.body_rotation());
@@ -474,13 +491,17 @@ pub(crate) fn render_mirrors(
     // each mirror's glass in world space, where the model analysis found it (the leading
     // vehicle's frame; a rear section's mirrors have none noted - their camera sits in
     // the glass, see the sphere fallback in `in_view`)
-    let quads: Vec<Option<Vec<DVec3>>> = (0..cams.len())
+    let quads: Vec<Vec<Vec<DVec3>>> = (0..cams.len())
         .map(|i| {
-            glass
+            glass_shown
                 .get(i)
-                .cloned()
-                .flatten()
-                .map(|g| mirror_glass_corners(&g, v_pos, v_rot))
+                .map(|shown| {
+                    shown
+                        .iter()
+                        .map(|g| mirror_glass_corners(g, v_pos, v_rot))
+                        .collect()
+                })
+                .unwrap_or_default()
         })
         .collect();
     // a mirror whose every glass candidate sits on a mesh variant this bus does not draw
@@ -492,13 +513,20 @@ pub(crate) fn render_mirrors(
                 && glass_cands.get(i).is_some_and(|c| !c.is_empty())
         })
         .collect();
-    let in_view = |i: usize, view: &(Camera, f32)| match &quads[i] {
-        _ if variant_hidden[i] => false,
-        // the real surface: some part of the glass in the picture
-        Some(q) => mirror_quad_in_view(q, &view.0, view.1),
-        // no glass geometry noted (a rear section's mirror): the mirror's camera sits
-        // in its glass, a small ball there
-        None => mirror_in_view(views[i].position, MIRROR_MIN_RADIUS, view),
+    let in_view = |i: usize, view: &(Camera, f32)| {
+        if variant_hidden[i] {
+            return false;
+        }
+        if !quads[i].is_empty() {
+            // the real surfaces: some part of any of the mirror's glasses in the picture
+            quads[i]
+                .iter()
+                .any(|q| mirror_quad_in_view(q, &view.0, view.1))
+        } else {
+            // no glass geometry noted (a rear section's mirror): the mirror's camera sits
+            // in its glass, a small ball there
+            mirror_in_view(views[i].position, MIRROR_MIN_RADIUS, view)
+        }
     };
     // Only direct-view roots may be culled. Fixed cameras, HUD panels and the
     // dependency closure below retain their original update rules.
@@ -582,10 +610,8 @@ pub(crate) fn render_mirrors(
                 continue;
             };
             let current = size.0.max(size.1);
-            let quad: Option<Vec<DVec3>> = quads[i].clone();
-            let footprint_in = |cam: &Camera, aspect: f32, px: (u32, u32)| match &quad {
-                Some(q) => mirror_footprint_px(q, cam, aspect, px),
-                None => {
+            let footprint_in = |cam: &Camera, aspect: f32, px: (u32, u32)| {
+                if quads[i].is_empty() {
                     let c = places[i];
                     let r = radius(i) as f64;
                     // the diamond around the mirror's place, in perimeter order
@@ -596,6 +622,12 @@ pub(crate) fn render_mirrors(
                         c - cam.up().as_dvec3() * r,
                     ];
                     mirror_footprint_px(&pts, cam, aspect, px)
+                } else {
+                    // the largest visible part of any of the mirror's glasses
+                    quads[i]
+                        .iter()
+                        .filter_map(|q| mirror_footprint_px(q, cam, aspect, px))
+                        .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
                 }
             };
             let mut measured: Option<f32> = None;

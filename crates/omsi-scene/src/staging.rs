@@ -109,17 +109,73 @@ impl World {
         mesh_file: &str,
         visible: Vec<Vec<omsi_model::VisibleCond>>,
     ) {
-        let (mut tu, mut tv, mut area) = (0.0f64, 0.0f64, 0.0f64);
-        let (mut umin, mut umax, mut vmin, mut vmax) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
-        // the glass's middle and the way the texture's axes lie on it, in the bus's frame
-        let (mut centre, mut vertices) = (glam::Vec3::ZERO, 0.0f32);
-        let (mut du, mut dv) = (glam::Vec3::ZERO, glam::Vec3::ZERO);
+        // the slot's triangles, grouped into the surfaces they lie on: one slot may
+        // carry two disjoint glasses (the Neoman's double left mirror - an upper and
+        // a lower glass in a single reflexion0 slot); averaging them together put
+        // the centre between the glasses, in view for neither.
+        let mut tris: Vec<[u32; 3]> = Vec::new();
         for &(first, count, mat) in &data.ranges {
             if mat as usize != slot {
                 continue;
             }
             let end = ((first + count) as usize).min(data.indices.len());
             for tri in data.indices[(first as usize).min(end)..end].chunks_exact(3) {
+                tris.push([tri[0], tri[1], tri[2]]);
+            }
+        }
+        if tris.is_empty() {
+            return;
+        }
+        // connected components over shared vertex indices, in first-appearance order
+        let mut parent: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+        fn find(parent: &mut std::collections::HashMap<u32, u32>, mut x: u32) -> u32 {
+            while parent[&x] != x {
+                let n = parent[&x];
+                parent.insert(x, n);
+                x = n;
+            }
+            x
+        }
+        fn union(parent: &mut std::collections::HashMap<u32, u32>, a: u32, b: u32) {
+            let (ra, rb) = (find(parent, a), find(parent, b));
+            if ra != rb {
+                parent.insert(ra, rb);
+            }
+        }
+        for tri in &tris {
+            for &v in tri {
+                parent.entry(v).or_insert(v);
+            }
+        }
+        for tri in &tris {
+            union(&mut parent, tri[0], tri[1]);
+            union(&mut parent, tri[1], tri[2]);
+        }
+        let mut groups: Vec<Vec<[u32; 3]>> = Vec::new();
+        let mut group_of: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();
+        for tri in &tris {
+            let root = find(&mut parent, tri[0]);
+            match group_of.get(&root) {
+                Some(&gi) => groups[gi].push(*tri),
+                None => {
+                    group_of.insert(root, groups.len());
+                    groups.push(vec![*tri]);
+                }
+            }
+        }
+        // a triangle soup (no shared vertices) would make every triangle its own
+        // group: fall back to the slot as a whole
+        if groups.len() == tris.len() {
+            groups = vec![std::mem::take(&mut tris)];
+        }
+        let mut best_aspect: Option<(f64, f32)> = None;
+        for (part, group) in groups.iter().enumerate() {
+            let (mut tu, mut tv, mut area) = (0.0f64, 0.0f64, 0.0f64);
+            let (mut umin, mut umax, mut vmin, mut vmax) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+            // the glass's middle and the way the texture's axes lie on it, in the bus's frame
+            let (mut centre, mut vertices) = (glam::Vec3::ZERO, 0.0f32);
+            let (mut du, mut dv) = (glam::Vec3::ZERO, glam::Vec3::ZERO);
+            for tri in group {
                 let (Some(&a), Some(&b), Some(&c)) = (
                     data.positions.get(tri[0] as usize),
                     data.positions.get(tri[1] as usize),
@@ -161,54 +217,65 @@ impl World {
                 tv += v.length() as f64 * w;
                 area += w;
             }
-        }
-        if area <= 0.0 || umax <= umin || vmax <= vmin || tv <= 0.0 {
-            return;
-        }
-        let aspect = ((tu / area) * (umax - umin) as f64) / ((tv / area) * (vmax - vmin) as f64);
-        if !aspect.is_finite() || !(0.15..=6.0).contains(&aspect) {
-            return;
-        }
-        let mut g = self.mirror_aspect.lock();
-        if g.len() <= i {
-            g.resize(i + 1, 0.0);
-        }
-        g[i] = aspect as f32;
-        drop(g);
-        // (a mirror's material may also cover a bit of its housing, with the texture
-        // coordinates all in one place: the mesh that uses most of the picture is the glass)
-        let uv_area = (umax - umin) * (vmax - vmin);
-        let cand = MirrorGlass {
-            mesh: mesh_file.to_string(),
-            slot: slot as u32,
-            visible,
-            centre: if vertices > 1e-12 {
-                centre / vertices
+            if area <= 0.0 || umax <= umin || vmax <= vmin || tv <= 0.0 {
+                continue;
+            }
+            let aspect =
+                ((tu / area) * (umax - umin) as f64) / ((tv / area) * (vmax - vmin) as f64);
+            if !aspect.is_finite() || !(0.15..=6.0).contains(&aspect) {
+                continue;
+            }
+            if best_aspect.is_none_or(|(a, _)| area > a) {
+                best_aspect = Some((area, aspect as f32));
+            }
+            // (a mirror's material may also cover a bit of its housing, with the texture
+            // coordinates all in one place: such a surface fails the checks above, or
+            // uses next to none of the picture)
+            let uv_area = (umax - umin) * (vmax - vmin);
+            let cand = MirrorGlass {
+                mesh: mesh_file.to_string(),
+                slot: slot as u32,
+                part: part as u32,
+                visible: visible.clone(),
+                centre: if vertices > 1e-12 {
+                    centre / vertices
+                } else {
+                    centre
+                },
+                // du/dv accumulated ∂pos/∂u,∂pos/∂v weighted by triangle area: divide
+                // the area back out and scale by the UV range the glass uses, so du/dv
+                // are the glass's full width/height vectors (the app sizes the mirror
+                // textures by the glass's footprint on screen from these)
+                du: du * ((umax - umin) / area as f32),
+                dv: dv * ((vmax - vmin) / area as f32),
+                uv_area,
+            };
+            let mut g = self.mirror_glass.lock();
+            if g.len() <= i {
+                g.resize(i + 1, Vec::new());
+            }
+            // a re-uploaded vehicle notes the same mesh again: keep one candidate per
+            // mesh+slot+visible conditions+part (the same file listed under two
+            // variants keeps both, or the second listing would overwrite the first's
+            // conditions; the two glasses of a double mirror likewise stay apart)
+            if let Some(old) = g[i].iter_mut().find(|o| {
+                o.mesh == cand.mesh
+                    && o.slot == cand.slot
+                    && o.visible == cand.visible
+                    && o.part == cand.part
+            }) {
+                *old = cand;
             } else {
-                centre
-            },
-            // du/dv accumulated ∂pos/∂u,∂pos/∂v weighted by triangle area: divide
-            // the area back out and scale by the UV range the glass uses, so du/dv
-            // are the glass's full width/height vectors (the app sizes the mirror
-            // textures by the glass's footprint on screen from these)
-            du: du * ((umax - umin) / area as f32),
-            dv: dv * ((vmax - vmin) / area as f32),
-            uv_area,
-        };
-        let mut g = self.mirror_glass.lock();
-        if g.len() <= i {
-            g.resize(i + 1, Vec::new());
+                g[i].push(cand);
+            }
         }
-        // a re-uploaded vehicle notes the same mesh again: keep one candidate per
-        // mesh+slot+visible conditions (the same file listed under two variants
-        // keeps both, or the second listing would overwrite the first's conditions)
-        if let Some(old) = g[i]
-            .iter_mut()
-            .find(|o| o.mesh == cand.mesh && o.slot == cand.slot && o.visible == cand.visible)
-        {
-            *old = cand;
-        } else {
-            g[i].push(cand);
+        // the panel aspect follows the slot's largest surface
+        if let Some((_, aspect)) = best_aspect {
+            let mut g = self.mirror_aspect.lock();
+            if g.len() <= i {
+                g.resize(i + 1, 0.0);
+            }
+            g[i] = aspect;
         }
     }
 
@@ -230,7 +297,7 @@ impl World {
 }
 
 /// Where the glass that shows a mirror's picture is and how the picture lies on it, in the
-/// bus's frame (x right, y forward, z up). One mesh per candidate: a model may carry several
+/// bus's frame (x right, y forward, z up). One surface per candidate: a model may carry several
 /// meshes showing the same mirror picture under mutually exclusive `[visible]` variants
 /// (the Solaris cab monitors: `Monitors_Refl` against `MonitorsPixel_Refl`), of which only
 /// one is drawn - `visible` holds that mesh's conditions, and `pick_mirror_glass` takes the
@@ -247,6 +314,9 @@ pub struct MirrorGlass {
     pub mesh: String,
     /// Its material slot in that mesh.
     pub slot: u32,
+    /// Which disconnected surface of the slot this is (0-based, first-appearance
+    /// order): one slot may carry two glasses - a double mirror's upper and lower.
+    pub part: u32,
     /// Its `[visible]` groups (`MeshDef::visible_groups`); empty: shown unconditionally.
     pub visible: Vec<Vec<omsi_model::VisibleCond>>,
 }
@@ -261,23 +331,33 @@ pub fn pick_mirror_glass(
     cands: &[MirrorGlass],
     var: impl Fn(&str) -> Option<f32>,
 ) -> Option<MirrorGlass> {
-    let shown = |g: &MirrorGlass| {
-        g.visible.is_empty()
-            || g.visible.iter().any(|group| {
-                group
-                    .iter()
-                    .all(|c| var(&c.variable).is_none_or(|x| c.holds(x)))
-            })
-    };
-    let largest = |it: &mut dyn Iterator<Item = &MirrorGlass>| {
-        it.max_by(|a, b| {
-            a.uv_area
-                .partial_cmp(&b.uv_area)
-                .unwrap_or(std::cmp::Ordering::Equal)
+    shown_mirror_glasses(cands, var).into_iter().max_by(|a, b| {
+        a.uv_area
+            .partial_cmp(&b.uv_area)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    })
+}
+
+/// Every candidate of a mirror that the vehicle's current state draws (the `shown`
+/// half of `pick_mirror_glass`): a mirror may have several - both glasses of a double
+/// mirror share one slot's picture, and the picture must redraw while either is in
+/// view - where the pick takes the largest alone.
+pub fn shown_mirror_glasses(
+    cands: &[MirrorGlass],
+    var: impl Fn(&str) -> Option<f32>,
+) -> Vec<MirrorGlass> {
+    cands
+        .iter()
+        .filter(|g| {
+            g.visible.is_empty()
+                || g.visible.iter().any(|group| {
+                    group
+                        .iter()
+                        .all(|c| var(&c.variable).is_none_or(|x| c.holds(x)))
+                })
         })
         .cloned()
-    };
-    largest(&mut cands.iter().filter(|g| shown(g)))
+        .collect()
 }
 
 #[cfg(test)]

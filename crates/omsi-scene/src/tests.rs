@@ -140,6 +140,7 @@ fn a_mirror_takes_the_glass_its_bus_variant_shows() {
         uv_area,
         mesh: format!("m{x}.o3d"),
         slot: 0,
+        part: 0,
         visible: vec![vec![omsi_model::VisibleCond {
             variable: "variant".to_string(),
             lo: variant,
@@ -168,6 +169,16 @@ fn a_mirror_takes_the_glass_its_bus_variant_shows() {
             .centre
             .x,
         2.0
+    );
+    // both surfaces of a double mirror (one slot, two parts) are shown together:
+    // the picture(s) they share must redraw while either glass is in view
+    let mut twin = glass(0.3, 4.0, 2.0);
+    twin.part = 1;
+    twin.mesh = cands[1].mesh.clone();
+    let both = vec![cands[1].clone(), twin];
+    assert_eq!(
+        shown_mirror_glasses(&both, |name| (name == "variant").then_some(2.0)).len(),
+        2
     );
 }
 
