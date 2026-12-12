@@ -36,7 +36,8 @@ pub(crate) struct GpuTimers {
     pub(crate) intervals: std::collections::BTreeMap<&'static str, (f64, u32)>,
 }
 
-pub(crate) const GPU_TIMER_PASSES: u32 = 16;
+// Complex frames include more than sixteen passes; do not silently lose their later timings.
+pub(crate) const GPU_TIMER_PASSES: u32 = 64;
 
 impl GpuTimers {
     pub(crate) fn new(device: &wgpu::Device) -> Option<GpuTimers> {
@@ -96,6 +97,37 @@ pub(crate) fn pass_timer<'a>(
         beginning_of_pass_write_index: Some(i),
         end_of_pass_write_index: Some(i + 1),
     })
+}
+
+/// An interval inside a render pass. These measurements overlap the parent pass
+/// and are reported separately, never added to the frame partition.
+pub(crate) fn section_timer<'a>(
+    device: &wgpu::Device,
+    set: Option<&'a wgpu::QuerySet>,
+    timed: &mut Vec<&'static str>,
+    label: &'static str,
+) -> Option<(&'a wgpu::QuerySet, u32)> {
+    if !omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
+        || !omsi_cfg::flags::OMSI_GPU_TIMERS_SECTIONS.is_set()
+        || !device
+            .features()
+            .contains(wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES)
+    {
+        return None;
+    }
+    debug_assert!(label.starts_with("subpass: "));
+    let writes = pass_timer(set, timed, label)?;
+    Some((writes.query_set, writes.beginning_of_pass_write_index?))
+}
+
+pub(crate) fn section_stamp(
+    pass: &mut wgpu::RenderPass<'_>,
+    timer: Option<(&wgpu::QuerySet, u32)>,
+    end: bool,
+) {
+    if let Some((set, start)) = timer {
+        pass.write_timestamp(set, start + u32::from(end));
+    }
 }
 
 pub(crate) struct DevicePoller {
@@ -172,6 +204,9 @@ pub(crate) fn run_parts<T: Send>(
     parts: usize,
     f: impl Fn(usize) -> T + Sync,
 ) -> Vec<T> {
+    if parts <= 1 {
+        return vec![f(0)];
+    }
     let Some(pool) = pool else {
         return std::thread::scope(|s| {
             let f = &f;
@@ -281,7 +316,7 @@ fn partition(labels: &[&'static str], stamps: &[u64]) -> (Vec<(&'static str, u64
         .iter()
         .enumerate()
         .filter_map(|(k, label)| Some((*stamps.get(k * 2)?, *stamps.get(k * 2 + 1)?, *label)))
-        .filter(|(a, b, _)| *b >= *a && *b > 0)
+        .filter(|(a, b, label)| *a > 0 && *b >= *a && !label.starts_with("subpass: "))
         .collect();
     order.sort_by_key(|(_, b, _)| *b);
     let mut prev: Option<u64> = None;
@@ -309,29 +344,39 @@ impl Renderer {
     /// Take in the pass times of the last timed frame once its readback has arrived.
     pub(crate) fn collect_gpu_timers(&mut self) {
         let period = self.queue.get_timestamp_period() as f64;
+        let mut encoder = None;
         for t in self.gpu_timers.iter_mut().flatten() {
             t.collect(period);
-            // The last frame's stamps are read in a command buffer of their own, submitted
-            // after that frame's: resolved in the frame's own buffer, the end stamp of its
-            // last pass was often not written yet (Metal) and read as a stale number.
-            if t.unresolved {
-                t.unresolved = false;
-                let n = t.pending.len() as u32 * 2;
-                let mut enc = self
-                    .device
+            if !t.unresolved {
+                continue;
+            }
+            // Keep resolves in a submission after the timed frames (Metal needs this).
+            // All views can share that submission: their buffers and queries are distinct.
+            let enc = encoder.get_or_insert_with(|| {
+                self.device
                     .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                         label: Some("pass timers"),
-                    });
-                enc.resolve_query_set(&t.set, 0..n, &t.resolve, 0);
-                enc.copy_buffer_to_buffer(&t.resolve, 0, &t.read, 0, n as u64 * 8);
-                self.queue.submit([enc.finish()]);
-                let (ready, failed) = (t.ready.clone(), t.failed.clone());
-                t.read.map_async(wgpu::MapMode::Read, .., move |r| {
-                    let flag = if r.is_ok() { &ready } else { &failed };
-                    flag.store(true, std::sync::atomic::Ordering::Relaxed)
-                });
-                t.waiting = true;
+                    })
+            });
+            let n = t.pending.len() as u32 * 2;
+            enc.resolve_query_set(&t.set, 0..n, &t.resolve, 0);
+            enc.copy_buffer_to_buffer(&t.resolve, 0, &t.read, 0, n as u64 * 8);
+        }
+        let Some(encoder) = encoder else {
+            return;
+        };
+        self.queue.submit([encoder.finish()]);
+        for t in self.gpu_timers.iter_mut().flatten() {
+            if !t.unresolved {
+                continue;
             }
+            t.unresolved = false;
+            let (ready, failed) = (t.ready.clone(), t.failed.clone());
+            t.read.map_async(wgpu::MapMode::Read, .., move |r| {
+                let flag = if r.is_ok() { &ready } else { &failed };
+                flag.store(true, std::sync::atomic::Ordering::Relaxed)
+            });
+            t.waiting = true;
         }
     }
 
@@ -403,6 +448,24 @@ mod timer_tests {
         // stamps never written (0) or backwards are left out; short stamp lists are not read past
         let (p, _) = partition(&["a", "b", "c"], &[10, 20, 0, 0, 30]);
         assert_eq!(p, vec![("a", 10)]);
+        let (p, all) = partition(&["a", "b"], &[0, 30, 40, 50]);
+        assert_eq!(p, vec![("b", 10)]);
+        assert_eq!(all, Some(10));
+    }
+
+    #[test]
+    fn nested_intervals_do_not_change_the_frame_partition() {
+        let (p, all) = partition(
+            &[
+                "main",
+                "subpass: main prefill",
+                "subpass: main draws",
+                "upscale",
+            ],
+            &[100, 900, 150, 300, 310, 850, 920, 1000],
+        );
+        assert_eq!(p, vec![("main", 800), ("upscale", 100)]);
+        assert_eq!(all, Some(900));
     }
 
     #[test]

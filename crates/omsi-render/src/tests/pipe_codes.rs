@@ -64,3 +64,40 @@ fn only_plain_draws_off_a_vehicle_or_without_dirt_leave_out_the_dirt() {
         assert_eq!(dirt_draw(plain, vehicle, on), dirt);
     }
 }
+
+#[test]
+fn material_order_estimate_preserves_run_boundaries() {
+    // Sorted opaque runs, duplicates, a transparent barrier and a new run.
+    let batch = |pipe, material| Batch {
+        pipe,
+        mesh: 0,
+        first: 0,
+        count: 3,
+        material,
+        instances: 0..1,
+    };
+    let a = [
+        batch(0, 2),
+        batch(0, 1),
+        batch(2, 2),
+        batch(2, 2),
+        batch(16, 3),
+        batch(32, 4),
+        batch(0, 3),
+        batch(2, 1),
+        batch(2, 3),
+    ];
+    let expected = [
+        a[1].clone(),
+        a[0].clone(),
+        a[2].clone(),
+        a[3].clone(),
+        a[4].clone(),
+        a[5].clone(),
+        a[7].clone(),
+        a[6].clone(),
+        a[8].clone(),
+    ];
+    assert_eq!(state_changes_by_material(&a), state_changes(&[&expected]));
+    assert_eq!(state_changes_by_material(&[]), (0, 0));
+}

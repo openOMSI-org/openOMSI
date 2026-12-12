@@ -528,9 +528,8 @@ impl PeopleView {
                         _ => AlphaMode::Opaque,
                     };
                     // an avatar's normal maps lie beside its colour textures (`<texture>_normal`)
-                    if let (Some(t), Some(path), true) =
-                        (tex, found_path.as_ref(), ty.face.is_some())
-                    {
+                    let pbr_on = ty.face.is_some() && !omsi_cfg::flags::OMSI_NO_PBR.is_set();
+                    if let (Some(t), Some(path), true) = (tex, found_path.as_ref(), pbr_on) {
                         if self.pbr_done.insert(path.clone()) {
                             let set = match pre {
                                 Some((_, set)) => set,

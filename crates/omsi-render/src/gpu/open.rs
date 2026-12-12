@@ -527,6 +527,11 @@ fn device_features(
     };
     if omsi_cfg::flags::OMSI_GPU_TIMERS.is_set() {
         required_features |= adapter.features() & wgpu::Features::TIMESTAMP_QUERY;
+        if omsi_cfg::flags::OMSI_GPU_TIMERS_SECTIONS.is_set() {
+            required_features |= adapter.features()
+                & (wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS
+                    | wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES);
+        }
     }
     // (FSR 3 on Vulkan picks its 16 bit shaders by what the card has, not what the device enabled)
     if info.backend == wgpu::Backend::Vulkan
@@ -970,6 +975,7 @@ impl Renderer {
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
         let cookie_atlas = cookies::CookieAtlas::new();
         Renderer {
+            mirror_visibility: mirror_occlusion::Visibility::new(&scene),
             targets: Targets {
                 scale_targets: HashMap::new(),
                 triple_targets: None,

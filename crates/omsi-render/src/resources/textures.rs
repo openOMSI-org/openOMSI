@@ -760,8 +760,11 @@ impl Renderer {
     ) {
         // stored so that the sRGB textures give back the bytes as they are: a normal map's
         // 128 read as 0.22 through the sRGB curve bent every normal
-        let lut: Vec<u8> = (0..256)
-            .map(|v| {
+        // All PBR images use the same byte conversion. Cache the exact table
+        // once rather than evaluate 256 transfer functions for each material set.
+        static LUT: std::sync::OnceLock<[u8; 256]> = std::sync::OnceLock::new();
+        let lut = LUT.get_or_init(|| {
+            std::array::from_fn(|v| {
                 let l = v as f32 / 255.0;
                 let s = if l <= 0.003_130_8 {
                     l * 12.92
@@ -770,7 +773,7 @@ impl Renderer {
                 };
                 (s * 255.0 + 0.5).clamp(0.0, 255.0) as u8
             })
-            .collect();
+        });
         let mut up = |img: &omsi_texture::Image| {
             let data = omsi_texture::Image {
                 width: img.width,
@@ -1059,6 +1062,7 @@ impl Renderer {
 
     /// False when `id` is no texture that can be drawn into.
     pub fn clear_texture(&self, scene: &Scene, id: TextureId, color: wgpu::Color) -> bool {
+        self.invalidate_texture_visibility(scene, id);
         // A view of a whole mip chain is no colour attachment.
         let Some(t) = scene.textures.get(id).filter(|t| {
             t.texture
@@ -1225,6 +1229,9 @@ impl Renderer {
         lighting: &Lighting,
         aspect: f32,
     ) {
+        if !self.mirror_visibility.requested_texture(scene, id) {
+            self.invalidate_texture_visibility(scene, id);
+        }
         let Some(t) = scene.textures.get(id) else {
             return;
         };
@@ -1249,6 +1256,7 @@ impl Renderer {
 
     /// Replace the pixels of a texture (same size as when created, no mipmaps regenerated).
     pub fn update_texture(&self, scene: &Scene, id: TextureId, img: &omsi_texture::Image) {
+        self.invalidate_texture_visibility(scene, id);
         let Some(gt) = scene.textures.get(id) else {
             return;
         };
@@ -1291,6 +1299,7 @@ impl Renderer {
         img: &omsi_texture::Image,
         [x, y, w, h]: [u32; 4],
     ) {
+        self.invalidate_texture_visibility(scene, id);
         let Some(gt) = scene.textures.get(id) else {
             return;
         };
@@ -1332,6 +1341,7 @@ impl Renderer {
         id: TextureId,
         img: &omsi_texture::Image,
     ) -> bool {
+        self.invalidate_texture_visibility(scene, id);
         let Some(old) = scene.textures.get(id) else {
             return false;
         };
@@ -1415,6 +1425,7 @@ impl Renderer {
         {
             return self.replace_texture(scene, id, data);
         }
+        self.invalidate_texture_visibility(scene, id);
         let (bw, bh) = format.block_dimensions();
         let block = format.block_copy_size(None).unwrap_or(4);
         for (level, bytes) in data.levels.iter().enumerate() {

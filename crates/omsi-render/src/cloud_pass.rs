@@ -239,6 +239,7 @@ impl CloudPass {
         if self.targets.as_ref().is_some_and(|t| t.size == size) {
             return false;
         }
+        self.depth_bg = None;
         let make = |label: &str,
                     w: u32,
                     h: u32,

@@ -415,6 +415,11 @@ impl TrolleyView {
                 let shown = !(legacy && p.mode == PoleMode::Down);
                 // (a plain trolleybus's own raised pole mesh is turned by the pole's angles: the
                 // drawn boom is for the buses that have none)
+                if scene.instances[d.boom].visible != (shown && !legacy)
+                    || scene.instances[d.rope].visible != shown
+                {
+                    scene.invalidate_mirror_visibility();
+                }
                 scene.instances[d.boom].visible = shown && !legacy;
                 scene.instances[d.rope].visible = shown;
                 let base = pos + rot.transform_point3(p.def.base).as_dvec3();

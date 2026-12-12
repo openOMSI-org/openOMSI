@@ -877,7 +877,19 @@ impl App {
                                 t.set_lan_seed(lan::population_seed(lan));
                             }
                             if self.args.traffic > 0 {
-                                t.precache_random(&w, &renderer, &mut scene);
+                                let centers: Vec<glam::DVec3> = self
+                                    .player
+                                    .as_ref()
+                                    .map(|p| p.vehicle.position)
+                                    .into_iter()
+                                    .collect();
+                                t.precache_random(
+                                    &w,
+                                    &renderer,
+                                    &mut scene,
+                                    &centers,
+                                    &mut self.perf.texture_cut_at,
+                                );
                             }
                             t.day_time = parse_time(&self.args.time);
                             self.gfx.sim_view.traffic = Default::default();
@@ -908,6 +920,7 @@ impl App {
                             self.session.traffic.as_mut(),
                             parse_time(&self.args.time),
                             &centers,
+                            &mut self.perf.texture_cut_at,
                         );
                         crate::perf_report::log_load_memory(
                             "the timetable's vehicles",
@@ -1479,7 +1492,7 @@ pub(crate) fn streaming(cx: StreamingCx) {
     let (Some(streamer), Some(w), Some(r), Some(scene)) = (
         cx.gfx.gfx.streamer.as_mut(),
         cx.world.world.as_ref(),
-        cx.gfx.renderer.as_ref(),
+        cx.gfx.renderer.as_mut(),
         cx.gfx.scene.as_mut(),
     ) else {
         return;
@@ -1491,6 +1504,7 @@ pub(crate) fn streaming(cx: StreamingCx) {
         scene,
         Some(Instant::now() + std::time::Duration::from_millis(2)),
     );
+    r.trim_targets_for_budget(scene, video_memory_limit(&cx.common.settings));
     w.update_texture_budget(r, scene, &centers, false);
     if centers.is_empty() {
         return;
