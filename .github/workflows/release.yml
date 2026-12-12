@@ -26,6 +26,10 @@ on:
         description: Also build the optional Inno Setup Windows installer
         type: boolean
         default: false
+      android_hotfix_notes:
+        description: Android-only hotfix summary (requires only=android and keeps the next full version available)
+        type: string
+        required: false
 
 concurrency:
   group: release-${{ github.event_name }}-${{ github.ref }}
@@ -53,7 +57,23 @@ jobs:
       - id: v
         env:
           PR: ${{ github.event.pull_request.number }}
-        run: echo "version=$(sh scripts/version.sh)${PR:+-pr$PR}" >> "$GITHUB_OUTPUT"
+          ONLY: ${{ inputs.only }}
+          ANDROID_HOTFIX_NOTES: ${{ inputs.android_hotfix_notes }}
+        run: |
+          if [ -n "$ANDROID_HOTFIX_NOTES" ]; then
+            if [ "$ONLY" != android ] || [ "$GITHUB_REF" != refs/heads/main ]; then
+              echo "::error::Android hotfixes require only=android and must run from main."
+              exit 1
+            fi
+            if ! printf '%s\n' "$ANDROID_HOTFIX_NOTES" | grep -q '[^[:space:]]'; then
+              echo "::error::Give the Android hotfix a summary."
+              exit 1
+            fi
+            version=$(sh scripts/version.sh --android-hotfix)
+          else
+            version=$(sh scripts/version.sh)
+          fi
+          echo "version=$version${PR:+-pr$PR}" >> "$GITHUB_OUTPUT"
       - env:
           VERSION: ${{ steps.v.outputs.version }}
         run: echo "### openOMSI $VERSION" >> "$GITHUB_STEP_SUMMARY"
@@ -522,7 +542,14 @@ jobs:
           done
           echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/28.2.13676358" >> "$GITHUB_ENV"
       - name: Build
-        run: scripts/build-android.sh
+        env:
+          ANDROID_HOTFIX_NOTES: ${{ inputs.android_hotfix_notes }}
+        run: |
+          if [ -n "$ANDROID_HOTFIX_NOTES" ] && [ -z "$ANDROID_KEYSTORE_B64" ]; then
+            echo "::error::An Android hotfix requires the release APK signing key."
+            exit 1
+          fi
+          scripts/build-android.sh
       - name: Package
         run: |
           mkdir -p out
@@ -578,6 +605,8 @@ jobs:
           xxd -r -p "$m.sig" > "$RUNNER_TEMP/manifest.sig"
           openssl pkeyutl -verify -rawin -pubin -keyform DER -inkey "$RUNNER_TEMP/update-key.der" -in "$m" -sigfile "$RUNNER_TEMP/manifest.sig"
       - name: Publish v${{ needs.version.outputs.version }} (beta)
+        env:
+          ANDROID_HOTFIX_NOTES: ${{ inputs.android_hotfix_notes }}
         run: |
           ls -l out
           if [ "$(gh release view "v$VERSION" --json isDraft --jq .isDraft 2>/dev/null)" = true ]; then
@@ -597,12 +626,27 @@ jobs:
             exit 1
           fi
           git push origin "v$VERSION"
-          sh scripts/release-notes.sh "$VERSION" > notes.md
+          title="openOMSI $VERSION"
+          if [ -n "$ANDROID_HOTFIX_NOTES" ]; then
+            if [ "${VERSION##*.}" = 1 ]; then
+              title="openOMSI ${VERSION%.*}a (Android)"
+            else
+              title="openOMSI ${VERSION%.*} (Android hotfix ${VERSION##*.})"
+            fi
+            {
+              printf '**%s**\n\n' "$title"
+              printf 'Android beta update, shown in the app as `%s`.\n\n' "$VERSION"
+              printf '%s\n\n' "$ANDROID_HOTFIX_NOTES"
+              printf 'Install through the Beta update channel or download `openOMSI-%s-android-arm64.apk`.\n' "$VERSION"
+            } > notes.md
+          else
+            sh scripts/release-notes.sh "$VERSION" > notes.md
+          fi
           cd out
           files=$(ls *.zip *.apk *.dmg *.exe *-manifest.json *-manifest.json.sig 2>/dev/null || true)
           sha256sum $files > SHA256SUMS
           gh release create "v$VERSION" $files SHA256SUMS \
             --verify-tag \
             --prerelease \
-            --title "openOMSI $VERSION" \
+             --title "$title" \
             --notes-file ../notes.md
