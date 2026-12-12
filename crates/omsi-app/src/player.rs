@@ -6,6 +6,7 @@ use omsi_input::auto_shift::GateMemory;
 mod cameras;
 pub(crate) mod cruise;
 mod doors;
+mod engine_key;
 mod gears;
 mod high_beam;
 mod ibis;
@@ -239,6 +240,8 @@ pub(crate) struct Player {
     pub(crate) held_keys: hashbrown::HashMap<i32, Vec<String>>,
     /// The held ones of them that are told every frame (see [`HeldRepeat`]).
     pub(crate) held_repeat: HeldRepeat,
+    /// The held pedal and wheel keys told every frame (see [`engine_key::EngineRepeat`]).
+    pub(crate) engine_repeat: engine_key::EngineRepeat,
     /// Where the driver's head is thrown by the bus's accelerations (vehicle frame, m):
     /// OMSI's `[driverview_moving]`.
     pub(crate) head: Vec3,
@@ -298,6 +301,9 @@ pub(crate) struct Player {
     /// The duty is typed into the IBIS by itself (after Shift+U or `--autostart`): a new
     /// trip of the duty is typed too.
     pub(crate) duty_typed: bool,
+    /// The IBIS codes the depot file gives a trip (its name, and line and route), for the
+    /// note that shows them while the driver types the trip by hand (#3443).
+    pub(crate) ibis_hint: Option<(ibis::HintKey, Option<(String, String)>)>,
     pub(crate) duty_trip_pending: bool,
     /// The duty's stop the IBIS was last given (#2267; None - never): `ibis_auto_stop` types it again as the bus serves them.
     pub(crate) ibis_shown: Option<usize>,
@@ -973,6 +979,9 @@ impl Player {
 
     /// Handle a key: engine actions change the axes, everything else fires script triggers.
     pub(crate) fn key(&mut self, scan: i32, modifiers: i32, pressed: bool) {
+        // (the held keyboard.cfg entries among them: a pedal or wheel one is told every
+        // frame by `engine_key`, the others by `held_repeat`)
+        let mut held = Vec::new();
         let names: Vec<String> = if pressed {
             let n: Vec<String> = self
                 .bindings
@@ -981,7 +990,7 @@ impl Player {
                 .map(|b| b.action.clone())
                 .collect();
             self.held_keys.insert(scan, n.clone());
-            let repeat = self
+            let repeat: Vec<String> = self
                 .bindings
                 .iter()
                 .filter(|b| {
@@ -989,10 +998,13 @@ impl Player {
                         && b.matches(modifiers)
                         && b.modifier & omsi_content::input::KEY_HOLD != 0
                 })
-                .filter(|b| omsi_sim::engine_action(&b.action).is_none())
                 .map(|b| b.action.clone())
                 .collect();
-            self.held_repeat.press(scan, repeat);
+            let (engine, other) = repeat
+                .into_iter()
+                .partition(|n| omsi_sim::engine_action(n).is_some());
+            held = engine;
+            self.held_repeat.press(scan, other);
             n
         } else {
             self.held_repeat.release(scan);
@@ -1009,7 +1021,7 @@ impl Player {
         self.from_keyboard = true;
         for name in names {
             if let Some(a) = omsi_sim::engine_action(&name) {
-                self.axes.set(a, pressed);
+                self.engine_key_held(a, pressed, held.contains(&name));
             } else {
                 self.action(&name, pressed);
             }
@@ -1330,6 +1342,7 @@ impl Player {
         inside: bool,
         listener_follows_bus: bool,
         traction: f32,
+        allow_physical_wheel: bool,
     ) {
         self.tick_startup(dt);
         self.tick_auto_drag(dt);
@@ -1339,6 +1352,7 @@ impl Player {
                 self.vehicle.trigger(&name);
             }
         }
+        self.repeat_engine_keys();
         self.axes.speed_kmh = self.vehicle.physics.velocity_kmh();
         self.axes.lock_curvature = self.vehicle.ty.def.inv_min_turn_radius;
         self.axes.update(dt);
@@ -1367,22 +1381,29 @@ impl Player {
         if a.steering.is_some_and(|s| s.abs() > 0.02) {
             self.axes.steering = 0.0;
         }
+        // Use the same input arbitration for the controls and the cab animation.
+        let analog_steering = a.steering.filter(|s| analog_steers(*s, self.axes.steering));
+        let mut wheel = if allow_physical_wheel {
+            analog_steering.and(a.physical_wheel)
+        } else {
+            None
+        };
         let mut controls = omsi_sim::Controls {
             throttle,
             brake,
             clutch: a.clutch.unwrap_or(self.axes.clutch).max(self.axes.clutch),
             // (a wheel at rest does not hold against the keys)
-            steering: match a.steering {
-                Some(s) if s.abs() > 0.02 || self.axes.steering == 0.0 => s,
-                _ => self.axes.steering,
-            },
+            steering: analog_steering.unwrap_or(self.axes.steering),
         };
         // (a plugin that holds them: an autopilot, a driving school)
         if let Some((h, left)) = self.plugin_hold.as_mut() {
             controls.throttle = h.throttle.unwrap_or(controls.throttle);
             controls.brake = h.brake.unwrap_or(controls.brake);
             controls.clutch = h.clutch.unwrap_or(controls.clutch);
-            controls.steering = h.steering.unwrap_or(controls.steering);
+            if let Some(steering) = h.steering {
+                controls.steering = steering;
+                wheel = None;
+            }
             *left -= dt;
             if *left <= 0.0 {
                 self.plugin_hold = None;
@@ -1393,7 +1414,7 @@ impl Player {
             self.vehicle.var("lights_sw_blinker"),
             self.vehicle.host.trigger_mark(),
         );
-        self.vehicle.update(dt);
+        self.vehicle.update_with_physical_wheel(dt, wheel);
         self.settle_click();
         // The frame has now seen any flag a key pressed this frame set, with a real Timegap.
         self.pending_trigger_frames.clear();
@@ -1890,3 +1911,10 @@ mod steering_view_tests;
 
 #[cfg(test)]
 mod momentary_trigger_tests;
+
+#[cfg(test)]
+mod engine_key_tests;
+
+fn analog_steers(analog: f32, keyboard: f32) -> bool {
+    analog.abs() > 0.02 || keyboard == 0.0
+}

@@ -45,6 +45,7 @@ const classic = (s) => mode(s) === 'vanilla';
 const enhanced = (s) => mode(s) === 'enhanced';
 const traced = (s) => enhanced(s) && (!!s.ray_tracing || s.graphics === 'enhanced_plus');
 const mobile = (s, p) => p === 'android' || p === 'ios';
+const android = (s, p) => p === 'android';
 const windows = (s, p) => p === 'windows';
 const tripleOn = (s) => !!s.triple_screen;
 const vrOn = (s, p) => windows(s, p) && !!s.vr;
@@ -118,6 +119,7 @@ const graphics = {
         { type: 'toggle', key: 'ssao', label: 'Ambient occlusion', when: (s) => !classic(s) && !traced(s) },
         { type: 'toggle', key: 'shadows', label: 'Sun shadows', help: "All graphics modes: the sun's shadows, drawn or ray-traced; independent of the quality preset" },
         { type: 'select', key: 'shadow_casters', label: 'Shadows cast by', options: [['all', 'Every solid mesh'], ['omsi', '[shadow] meshes, as OMSI']], when: (s) => !!s.shadows },
+        { type: 'select', key: 'shadow_distance', label: 'Shadow distance', help: 'How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)', options: [['normal', 'Normal'], ['far', 'Far'], ['farthest', 'Farthest']], def: 'normal', when: (s) => !!s.shadows },
         { type: 'toggle', key: 'detail_textures', label: 'Detail texturing up close', when: (s) => !classic(s) },
         { type: 'toggle', key: 'ground_bump', label: 'Ground bump from texture', help: 'Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass', def: false, when: enhanced },
         { type: 'slider', key: 'brightness', label: 'Brightness', help: 'All graphics modes: how bright the world\'s light is, whatever the map and the weather; 100 % keeps the original look', min: 0, max: 1.5, step: 0.05, def: 1, format: pct, store: snap(0.05) },
@@ -148,6 +150,7 @@ const graphics = {
         { type: 'select', key: 'puddles', label: 'Real-Time Reflections', options: [['high', 'High'], ['low', 'Low'], ['off', 'Off']], when: (s) => enhanced(s) && (traced(s) || Number(s.reflections ?? 1) > 0.005) },
         { type: 'toggle', key: 'window_frost', label: 'Frosted windows', help: 'In freezing weather the bus\'s panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again' },
         { type: 'toggle', key: 'windy_trees', label: 'Windy trees' },
+        { type: 'toggle', key: 'stars_twinkle', label: 'Twinkling stars', help: 'On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)' },
         { type: 'toggle', key: 'detailed_trees', label: 'Detailed trees', help: 'Close up, the trees\' leaf pictures no longer show as streaks seen from the side, and their crowns get shade; costs a little graphics time' },
         // (the snow built up on the roads and the vehicles' roofs; the classic picture shows the season's snow only)
         { type: 'toggle', key: 'procedural_dirt', label: 'Road dirt on the vehicles', help: 'The vehicles gather road dirt where it lands - spray behind the wheels and on the lower sides on wet roads, film on the back, dust when dry, slush in winter - and the rain washes it; off: the bus\'s own dirt, as in OMSI 2' },
@@ -175,6 +178,7 @@ const graphics = {
         { type: 'select', key: 'mirror_refresh', label: 'Bus mirror refresh', options: [['off', 'None (frozen picture)'], ['eco', 'Economical'], ['full', 'Full'], ['every', 'Every frame (smoothest)']], heavy: (v, s) => v === 'every' && String(s.mirror_size) !== '0' },
         { type: 'select', key: 'mirror_quality', label: 'Mirror quality', options: [['standard', 'Standard'], ['enhanced', 'As the picture (Enhanced)']], when: enhanced },
         { type: 'toggle', key: 'mirror_hud_every_frame', label: 'Mirror panels every frame' },
+        { type: 'toggle', key: 'mirror_hud_blinkers', label: 'Mirror panels with the indicators', help: 'The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them' },
         { type: 'toggle', key: 'mirror_shadows', label: 'Shadows in the mirrors' },
         { type: 'toggle', key: 'mirror_particles', label: 'Smoke and spray in the mirrors' },
         { type: 'select', key: 'video_memory', label: 'Video memory', options: videoMemory, help: 'Everything the game keeps on the graphics card: textures, models and the picture itself. Automatic is nine tenths of the card.' },
@@ -199,6 +203,7 @@ const driving = {
         { type: 'select', key: 'touch_door_mode', label: 'Door buttons', options: [['standard', 'Standard (physical doors)'], ['direct', 'Direct OMSI triggers']], when: mobile },
         { type: 'slider', key: 'touch_pedal_length', label: 'Pedal length', min: 0.8, max: 1.6, step: 0.05, def: 1, format: pct, store: r2, when: mobile },
         { type: 'slider', key: 'touch_pedal_deadzone', label: 'Pedal rest zone (a finger at the foot presses nothing)', min: 0, max: 0.4, step: 0.01, def: 0.15, format: pct, store: r2, when: mobile },
+        { type: 'toggle', key: 'touch_on_foot_hud', label: 'Keep vehicle controls while walking', when: android },
         { type: 'section', title: 'Keyboard & mouse', when: mobile },
         { type: 'select', key: 'drive_keys', label: 'Driving keys', options: [['omsi', 'Custom controls (Controls page)'], ['simple', 'W A S D + arrows'], ['wasd', 'W A S D only'], ['arrows', 'Arrow keys only']] },
         { type: 'toggle', key: 'steering_linear', label: "Steering linearity (keys at OMSI's steady pace)" },
@@ -233,6 +238,7 @@ const driving = {
         { type: 'slider', key: 'pedal_brake', label: 'Brake pedal strength', min: 0.5, max: 2, step: 0.05, def: 1, format: pedal, store: r2 },
         { type: 'toggle', key: 'momentary_gears', label: 'H-pattern shifter: return to neutral when the gear is released' },
         { type: 'toggle', key: 'arrows_switch_cams', label: 'Arrow keys switch the cameras with a wheel too (no glance)' },
+        { type: 'toggle', key: 'arrow_look_stays', label: 'The arrows\' view stays', help: 'With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road', when: (s) => !s.arrows_switch_cams },
         { type: 'toggle', key: 'ctrl_background', label: 'Keep driving in the background' },
         { type: 'section', title: 'Gamepad' },
         { type: 'select', key: 'pad_type', label: 'Gamepad type', options: [['auto', 'Automatic'], ['xbox', 'Xbox'], ['ps4', 'PlayStation 4'], ['ps5', 'PlayStation 5']] },
@@ -349,7 +355,7 @@ const camera = {
   ],
 };
 
-const vol = (key, label, def, when, max = 1) => ({ type: 'slider', key, label, min: 0, max, step: 0.05, def, format: pct, store: r2, ...(when ? { when } : {}) });
+const vol = (key, label, def, when, max = 1) => ({ type: 'slider', key, label, min: 0, max, step: 0.01, def, format: pct, store: r2, ...(when ? { when } : {}) });
 
 const sound = {
   id: 'sound',
@@ -359,6 +365,9 @@ const sound = {
       title: 'Volume',
       rows: [
         vol('volume', 'Volume', 0.6),
+        vol('vol_announce', 'Announcements', 1),
+        vol('vol_own_bus', 'Own bus', 1),
+        vol('vol_radio', 'Radio', 1),
         vol('vol_ai', 'Traffic', 1),
         vol('vol_scenery', 'Surroundings', 1),
         { type: 'toggle', key: 'doppler', label: 'Doppler effect' },
@@ -404,6 +413,7 @@ const gameplay = {
         { type: 'toggle', key: 'rear_door_boarding', label: 'Rear door boarding', help: 'Passengers get in at the rear and middle doors too: each walks to the nearest door on their side of the bus and asks for it, instead of queueing at the front. Open that door as usual (its key, all doors, or the door release)' },
         { type: 'select', key: 'pax_entry_doors', label: 'Entry doors', options: [['as_bus', 'As the bus says'], ['first', 'Front door only'], ['first_two', 'First two doors'], ['last', 'Rear door only']] },
         { type: 'toggle', key: 'pax_board_when_stopped', label: 'Passengers wait for open doors' },
+        { type: 'toggle', key: 'pax_board_at_standstill', label: 'Passengers set off once the bus stands still', help: 'With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open', when: (s) => !!s.pax_board_when_stopped },
         { type: 'toggle', key: 'pax_no_ticket', label: 'Pay without a ticket' },
         { type: 'slider', key: 'pax_late_tolerance_min', label: 'Accepted lateness', min: 0, max: 30, step: 1, def: 5, format: (v) => `${v} min` },
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },
@@ -548,6 +558,6 @@ export const SETTINGS_TABS = [graphics, driving, camera, sound, gameplay, genera
 
 /** The settings a saved graphics profile holds (`GRAPHICS_PROFILE_KEYS`). */
 export const GRAPHICS_PROFILE_KEYS = [
-  'graphics', 'msaa', 'render_scale', 'upscaler', 'upscale_quality', 'frame_generation', 'fsr_quality', 'fsr_sharpness', 'dlss_sharpness', 'anisotropy', 'shadow_size', 'ssao', 'shadows', 'shadow_casters', 'detail_textures', 'ground_bump', 'brightness', 'night_brightness', 'nightmap_glow', 'led_glow', 'led_mips', 'shadow_blobs', 'lamp_shadows', 'reflections', 'road_glare', 'traffic_headlights', 'clouds', 'cloud_quality', 'street_light', 'rain_quality', 'vehicle_smoke', 'puddles', 'windy_trees', 'window_frost', 'detailed_trees', 'road_snow', 'procedural_dirt', 'ray_tracing', 'rt_gi', 'light_shadows', 'cloud_shadows', 'light_glow', 'volumetric_fog',
-  'vsync', 'max_fps', 'view_distance', 'max_obj_dist', 'min_obj_size', 'mirror_size', 'mirror_refresh', 'mirror_quality', 'mirror_hud_every_frame', 'video_memory', 'texture_compression', 'gpu_texture_compression',
+  'graphics', 'msaa', 'render_scale', 'upscaler', 'upscale_quality', 'frame_generation', 'fsr_quality', 'fsr_sharpness', 'dlss_sharpness', 'anisotropy', 'shadow_size', 'ssao', 'shadows', 'shadow_casters', 'shadow_distance', 'detail_textures', 'ground_bump', 'brightness', 'night_brightness', 'nightmap_glow', 'led_glow', 'led_mips', 'shadow_blobs', 'lamp_shadows', 'reflections', 'road_glare', 'traffic_headlights', 'clouds', 'cloud_quality', 'street_light', 'rain_quality', 'vehicle_smoke', 'puddles', 'windy_trees', 'window_frost', 'detailed_trees', 'road_snow', 'procedural_dirt', 'ray_tracing', 'rt_gi', 'light_shadows', 'cloud_shadows', 'light_glow', 'volumetric_fog',
+  'vsync', 'max_fps', 'view_distance', 'max_obj_dist', 'min_obj_size', 'mirror_size', 'mirror_refresh', 'mirror_quality', 'mirror_hud_every_frame', 'mirror_hud_blinkers', 'video_memory', 'texture_compression', 'gpu_texture_compression',
 ];

@@ -278,6 +278,11 @@ The full list of flags is in [Command line](COMMAND_LINE.md).
 - The host's firewall must allow UDP 27015-27024. On Windows, allow it for public networks too.
 - Some mobile and carrier networks change the port for every connection. Two such networks cannot be connected directly. The host can forward UDP 27015 on the router, both players can use a VPN, or you can play on a dedicated server.
 
+**"Host's mods could not be downloaded" (the other players' buses and the host's AI buses are missing)**
+- A joining game reaches the host's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
+- Without that, the mods go through the host's tunnel or a dedicated server's web port. A tunnel whose host side is gone is passed over, and the log says so (`LAN mods: the host's tunnel … does not answer`).
+- Buses and AI vehicles that are not installed on the joining game are left out of its world.
+
 **"both players need the same version"**
 The host and the joining game have different network protocol versions. Update both to the same openOMSI version.
 

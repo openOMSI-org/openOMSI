@@ -568,6 +568,7 @@ impl VehicleInstance {
                         .map(|&id| self.get(id).max(0.0))
                         .sum::<f32>()
                         + def.rolling_resistance.max(0.0),
+                    rolling: def.rolling_resistance.max(0.0),
                     load: (0..def.axles.len()).map(wheel_load).sum(),
                     // (the people in it hang on the coupling in the share its own weight does)
                     joint_load: t.joint_load * (1.0 + t.load_kg / def.mass_kg().max(500.0)),

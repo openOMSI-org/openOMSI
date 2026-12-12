@@ -1073,7 +1073,7 @@ impl Runtime {
 
     fn supported(_module: HMODULE, calls: &Calls, adapter: &AdapterInfo) -> Result<()> {
         check(
-            "the DLSS check of this card (it takes a GeForce RTX and an up-to-date driver)",
+            "Streamline's DLSS support check for this adapter and driver",
             unsafe { (calls.is_supported)(FEATURE_DLSS, adapter) },
         )?;
         let mut loaded = false;

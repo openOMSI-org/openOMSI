@@ -33,6 +33,11 @@ pub(crate) struct ShadowPlan {
 /// texels while the camera moves. (The close cascade's map is smaller than the shadow setting
 /// above 2048, `SHADOW_CLOSE_MAX`: snapped to the setting's texels, it had moved by half or a
 /// quarter of its own texel, and every shadow edge round the bus trembled as the camera moved.)
+/// The smallest caster of the far cascade for the `distant_shadows` option (#3053).
+fn far_min_radius(distant_shadows: u8) -> f32 {
+    crate::SHADOW_FAR_MIN_RADIUS[usize::from(distant_shadows.min(2))]
+}
+
 pub(crate) fn cascade_matrix(sun: Vec3, cam_rel: Vec3, range: f32, texels: u32) -> Mat4 {
     let texel = range * 2.0 / texels.max(1) as f32;
     let up = if sun.z.abs() > 0.95 { Vec3::Y } else { Vec3::Z };
@@ -324,7 +329,11 @@ impl Renderer {
         ];
         let boxes = [
             (SHADOW_RANGE, light_view_proj, 0.4f32),
-            (SHADOW_RANGE_FAR, light_view_proj_far, 6.0),
+            (
+                SHADOW_RANGE_FAR,
+                light_view_proj_far,
+                far_min_radius(self.options.distant_shadows),
+            ),
             (SHADOW_RANGE_CLOSE, light_view_proj_close, 0.1),
         ];
         // (the precipitation's roof map: what stands over the ground round the camera)

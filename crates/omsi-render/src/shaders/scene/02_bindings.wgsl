@@ -11,6 +11,10 @@ override RICH: bool = true;
 override DIRT: bool = true;
 // true: the rain films' pipelines, whose every draw is a film - nothing but its code compiled.
 override FILM: bool = false;
+// false: an opaque or cutout pipeline, which never draws glass (a blended material's).
+override GLASS: bool = true;
+// false: the panes are dry (`dry_glass`): no rain on the traffic's windows, no condensation.
+override WEATHER_GLASS: bool = true;
 // Multisampled cutout pipelines can turn filtered alpha directly into sample coverage.
 override ALPHA_TO_COVERAGE: bool = false;
 override DETAILED_TREES: bool = false;
@@ -28,6 +32,14 @@ fn rt_at(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     if (camera.clouds.w < 1.5) {
         return vec4<f32>(1.0, 0.0, -1.0, 0.0);
     }
+    return rt_lookup(frag, world);
+}
+
+// `rt_at` for a caller that has already found the traced lighting on (camera.clouds.w > 1.5).
+// `ao_at` tested it and `rt_at` tested it again the other way round: FXC (DirectX 12 without
+// DXC) then recursed without end in its optimizer on the vanilla scene shader and the game
+// died at its start, `renderer pipelines N has overflowed its stack`.
+fn rt_lookup(frag: vec2<f32>, world: vec3<f32>) -> vec4<f32> {
     let size = vec2<i32>(textureDimensions(t_ao));
     let z = (camera.view_proj * vec4<f32>(world, 1.0)).w;
     let tol = 0.03 + 0.01 * z;
@@ -192,7 +204,7 @@ fn bounce_at(frag: vec2<f32>, world: vec3<f32>) -> vec3<f32> {
 
 fn ao_at(frag: vec2<f32>, world: vec3<f32>) -> f32 {
     if (camera.clouds.w > 1.5) {
-        let t = rt_at(frag, world);
+        let t = rt_lookup(frag, world);
         return select(t.x, 1.0, t.w < 0.5);
     }
     return ao_upsampled(frag, world);
@@ -286,6 +298,25 @@ const CELL_CAP: u32 = 32u;
 // own texture to draw on) mark the clear glass with exactly 128: cut below one half, those
 // texels stayed and every window was the layer's black.
 const ALPHA_REF: f32 = 128.5 / 255.0;
+
+// How much sharper a road surface samples its texture than the pixel footprint asks for, from
+// the player's anisotropic setting (`pipelines/scene.rs`): 0 at 16x, and one mip level sharper
+// for every halving of it, up to two. A road's lane paint lies in a narrow band of its texture
+// and is seen at a grazing angle: with the footprint's own mip level the band averages into the
+// asphalt by 60-100 m and the marking is gone, while Omsi.exe (whose 16x anisotropic filtering
+// the launcher brings over) keeps it. The missing filtering taps are replaced by the sharper
+// level, which keeps a marking's contrast while it is a pixel wide.
+override ROAD_MIP_BIAS: f32 = 0.0;
+/// The bias of a surface draw: roads, their painted lines and the decals on them
+/// (`surface_instance_code` 0.9 to 1.5). Terrain materials are drawn as surface instances too
+/// (`[terrainmapping]`), but sample the ground's texture, so they keep the setting's filtering.
+fn road_mip_bias(surface_code: f32, terrain: bool) -> f32 {
+    return select(
+        0.0,
+        ROAD_MIP_BIAS,
+        surface_code > 0.9 && surface_code < 1.5 && !terrain,
+    );
+}
 
 @group(1) @binding(0) var t_diffuse: texture_2d<f32>;
 @group(1) @binding(1) var s_diffuse: sampler;

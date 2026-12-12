@@ -8,6 +8,22 @@ use super::*;
 pub(super) const CORNERING: f32 = 14.0;
 /// The tyre's relaxation length in tyre radii: about 0.5-1 m on a truck tyre.
 pub(super) const RELAXATION: f32 = 0.9;
+/// How far from critical the patch is damped at a standstill (the vehicle's share at the tyre).
+pub(super) const STANDSTILL_DAMPING: f32 = 0.35;
+
+/// The spring of a tyre's patch (N/m) on a load `load` (N): its cornering stiffness
+/// (`CORNERING` × load, less than in proportion to the load - a tyre loaded far beyond what it
+/// was built for, `rated`, gives less per newton) over its relaxation length.
+pub(super) fn patch_stiffness(load: f32, rated: f32, radius: f32) -> f32 {
+    let rated = rated.max(1.0);
+    CORNERING * load * (rated / load.max(0.2 * rated)).powf(0.15).min(1.5)
+        / (RELAXATION * radius.max(0.2))
+}
+
+/// The patch's damper at a standstill (N·s/m) for a spring `k` carrying a mass `share` (kg).
+pub(super) fn standstill_damper(k: f32, share: f32) -> f32 {
+    2.0 * STANDSTILL_DAMPING * (k * share).sqrt()
+}
 
 /// What a tyre finds along its length (see [`tyre_line`]).
 pub(super) struct TyreLine {

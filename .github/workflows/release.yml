@@ -9,10 +9,10 @@ name: Release
 
 on:
   pull_request:
-    paths-ignore: ["docs/**", "site/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md"]
   push:
     branches: [main]
-    paths-ignore: ["docs/**", "site/**", "*.md"]
+    paths-ignore: ["docs/**", "*.md"]
   workflow_dispatch:
     # (a beta of one platform alone, to test a fix only that platform needs; a published
     # release keeps its files, so the others never join it, and it cannot be promoted)

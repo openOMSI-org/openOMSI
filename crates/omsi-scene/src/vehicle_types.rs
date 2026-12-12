@@ -934,6 +934,7 @@ pub(super) fn free_set(
         if e.1 == 0 {
             let id = e.0;
             tex_ids.remove(&p);
+            gpu.forget_vehicle_restore(&p);
             renderer.free_texture(scene, id);
             gpu.free_textures.push(id);
             textures += 1;

@@ -1318,6 +1318,16 @@ fn whether_the_stops_passengers_wait_for_a_standing_bus_is_kept_in_the_settings_
             .lines()
             .any(|l| l.trim() == "pax_board_when_stopped=0")
     );
+    // (#4331) standing still is enough: off by default, kept both ways, read by the game
+    assert_eq!(fresh["pax_board_at_standstill"], serde_json::json!(false));
+    let still = super::settings_from_text(Some("pax_board_at_standstill=1\n"));
+    assert_eq!(still["pax_board_at_standstill"], serde_json::json!(true));
+    let text = super::settings_to_text(&still, None);
+    assert!(
+        text.lines()
+            .any(|l| l.trim() == "pax_board_at_standstill=1"),
+        "{text}"
+    );
 }
 
 #[test]

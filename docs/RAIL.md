@@ -394,6 +394,10 @@ With it on, everything comes from the vehicle's own file and the map:
 * **Slip-angle tyres.** Side forces come from the slip angle (relaxation length 0.9 tyre radii,
   cornering stiffness 14 per radian of load, friction ellipse with the longitudinal force),
   instead of OMSI's "follows its wheels" rule.
+* **Braked tyres that stand.** A braked tyre that stands holds on to its point of the road on the
+  spring of its tread (twice as stiff along the tyre as across) and slides only beyond its grip, so
+  a parked bus neither creeps nor turns with its wheels turned. With the setting off, a braked bus
+  that stands is held as a whole, as in OMSI 2.
 
 For rail vehicles the same setting turns on the pantograph contact and the body on its springs
 (see [Pantographs](#with-realistic-road-physics)).

@@ -312,6 +312,9 @@ pub(crate) fn spawn_player_prepared(
     let mut host = vehicle_host(args, world, &vt);
     // (before the scripts' {init}, which asks for its fonts: one not found then stays not found)
     host.font_lib = Some(fonts.clone());
+    if args.lan_host.is_none() && args.lan_join.is_none() && args.server.is_none() {
+        host.font_fallback = crate::game_lists::saved_font(&vt.def.path);
+    }
     let mut vehicle = omsi_sim::VehicleInstance::new(vt.clone(), host);
     // place at the entry point
     place_at_entry_point(args, world, &mut vehicle);
@@ -397,6 +400,9 @@ pub(crate) fn spawn_player_prepared(
                 .ok()
                 .map(|i| (i.width, i.height, i.rgba))
         });
+    }
+    if let Some(font) = vehicle.host.font_fallback.clone() {
+        vehicle.set_font_fallback(Some(font));
     }
     // number / ident were installed before {init}; do not rewrite them here.
     // ground following through the loaded tiles (road surfaces first, then terrain)
@@ -782,6 +788,7 @@ fn new_player(
         cam_before_special: None,
         held_keys: Default::default(),
         held_repeat: Default::default(),
+        engine_repeat: Default::default(),
         hand_coupled: 0,
         rail_bound,
         rail: None,
@@ -812,6 +819,7 @@ fn new_player(
         blind_pick: None,
         ibis_typist: None,
         duty_typed: false,
+        ibis_hint: None,
         duty_trip_pending: false,
         ibis_shown: None,
         ibis_auto_stop: crate::settings::Settings::load().ibis_auto_stop,

@@ -255,6 +255,11 @@ impl VehicleInstance {
 
     /// Run one simulation frame: physics, scripts, then animations.
     pub fn update(&mut self, dt: f32) {
+        self.update_with_physical_wheel(dt, None);
+    }
+
+    /// The regular simulation step, with the physical axis that supplied this tick's steering.
+    pub fn update_with_physical_wheel(&mut self, dt: f32, wheel: Option<(u64, f32)>) {
         self.host.clock.advance(dt);
         self.step_physics(dt);
         self.update_ground_probe();
@@ -272,7 +277,7 @@ impl VehicleInstance {
         self.apply_scheme_vars_each_frame();
         self.show_radio_text();
         self.clear_pax_requests();
-        self.update_visuals(dt);
+        self.update_visuals_with_physical_wheel(dt, wheel);
     }
 
     pub(super) fn run_collision_trigger(&mut self) {
@@ -555,6 +560,8 @@ impl VehicleInstance {
         } else {
             self.vm.run_frame_ai(&p, &mut self.state, &mut self.host);
         }
+        // Apply the native poles after scripted AI poses, before updating animations.
+        self.step_ai_trolley(dt);
         self.clear_pax_requests();
         // (the scheme's [setvar]s after the scripts as well, and what another game pinned
         // after those: see `apply_scheme_vars_each_frame`)

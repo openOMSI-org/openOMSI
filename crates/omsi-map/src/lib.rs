@@ -4,6 +4,7 @@
 
 pub mod ailists;
 pub mod calendar;
+pub mod extended_dens;
 pub mod global;
 pub mod layers;
 pub mod package;

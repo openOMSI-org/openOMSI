@@ -1379,10 +1379,8 @@ pub struct LoadTimes;
 
 impl LoadTimes {
     fn path() -> Option<std::path::PathBuf> {
-        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
         Some(
-            std::path::PathBuf::from(home)
-                .join(".openomsi")
+            omsi_cfg::folders::user_dir()?
                 .join("cache")
                 .join("load-times.json"),
         )

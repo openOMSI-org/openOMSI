@@ -298,6 +298,14 @@ impl World {
         }
     }
 
+    /// The map's density curves by day of the week and holidays (`extended_trafficdens.txt`,
+    /// #2206), when it has the file.
+    pub fn extended_density(&self) -> Option<&omsi_map::extended_dens::ExtendedDensity> {
+        self.extended_density
+            .get_or_init(|| omsi_map::extended_dens::ExtendedDensity::load(&self.map_dir))
+            .as_ref()
+    }
+
     /// Switch the `NightlightA` material variants of static objects.
     pub fn set_lamps(&self, renderer: &Renderer, scene: &mut Scene, on: bool) {
         for (inst, slot, m_on, m_off) in self.night_slots.lock().iter() {

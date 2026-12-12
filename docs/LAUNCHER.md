@@ -224,6 +224,29 @@ Press **Save**. The page also shows the content folder (mods), the settings and 
 `Omsi.exe`, or as a folder inside it. Unpacked into the OMSI 2 folder itself, openOMSI keeps its
 own content in an `openOMSI` folder there and never writes to the game's.
 
+### Folders of this copy
+
+Several copies of openOMSI (a test build beside the release, say) share `~/.openomsi` and the
+content folder beside the program unless they are told apart. **Folders of this copy** sets, for
+the copy the launcher belongs to:
+
+| Field | What it is |
+| --- | --- |
+| **Settings folder** | settings, logs, caches, the launcher's choices, controls. Empty: `~/.openomsi` |
+| **Content folder** | mods, saves, screenshots. Empty: the one beside the program |
+
+They are written to `openomsi-folders.cfg` beside the program and apply from the next start. The
+file may be written by hand as well; a relative path is taken from the program's folder, so
+`settings = settings` makes a portable copy:
+
+```text
+settings = settings
+content = D:\openOMSI-test\content
+```
+
+`OMSI_USER_DIR` and `OMSI_CONTENT` win over the file. A game the launcher starts is given the
+launcher's folders, also when the **Game program** is somewhere else.
+
 On a phone: copy the whole OMSI 2 folder into `openOMSI/OMSI 2` in the internal storage (see
 [Android](ANDROID.md)).
 
@@ -291,6 +314,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Ambient occlusion (`ssao`) | not in Vanilla | on |
 | Sun shadows (`shadows`) | all graphics modes: the sun's drawn or ray-traced shadows | on |
 | Shadows cast by (`shadow_casters`) | every solid mesh, or only `[shadow]` meshes as OMSI | every solid mesh |
+| Shadow distance (`shadow_distance`) | how far smaller things cast shadows: normal (140 m), far or farthest (up to 700 m) | normal |
 | Detail texturing up close (`detail_textures`) | fine grain on ground and roads | on |
 | Ground bump from texture (`ground_bump`) | Enhanced: fine relief on terrain with no normal map, read from its own texture; road splines need a supplied normal map | off |
 | Brightness (`brightness`) | every map and weather: the world's light, 0–150 % | 100 % |
@@ -657,6 +681,12 @@ and depots are made of, and which buses run on which line.
 
 Every choice comes from the installed vehicles. Changes are saved beside the map in the content
 folder as the files OMSI reads; the map's own files stay. **Reset the map** deletes your changes.
+
+On a map with scenarios in its `Chrono` folder, a list beside the map chooses what is edited:
+*Every date (the map)*, or one of the scenarios that run on the date chosen on the Drive page.
+A scenario's changes to the cars and depots hold only while it runs (they go into its folder
+below the map's `Chrono` in the content folder, as `ailists_#user.cfg`); line rules hold on every
+date. Reset with a scenario chosen deletes only that scenario's changes.
 
 ## Settings only in the file
 

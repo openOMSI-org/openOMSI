@@ -275,6 +275,7 @@ impl World {
             sound_cfgs: Mutex::new(HashMap::new()),
             timetable_boards: Mutex::new(StopBoards::default()),
             calendar: std::sync::OnceLock::new(),
+            extended_density: std::sync::OnceLock::new(),
             registrations: std::sync::OnceLock::new(),
             start_clock: Mutex::new(omsi_sim::SimClock::default()),
         })

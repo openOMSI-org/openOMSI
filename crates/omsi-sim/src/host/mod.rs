@@ -118,6 +118,8 @@ pub struct VehicleHost {
     /// Fonts registered by `GetFontIndex` (index = position), loaded through `font_lib`.
     pub fonts: FontTable,
     pub font_lib: Option<Arc<Mutex<FontLibrary>>>,
+    /// Optional local replacement for missing fonts of this vehicle only.
+    pub font_fallback: Option<String>,
     /// `[scripttexture]` images drawn by the `ST*` callbacks.
     pub script_textures: Vec<ScriptTexture>,
     /// LAN copies receive script textures from their owner; their scripts may read but

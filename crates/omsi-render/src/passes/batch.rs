@@ -538,6 +538,7 @@ impl Renderer {
         // (the rain's drops on the bodies ride in the same pipelines as the dirt)
         let dirt_on =
             self.vehicle_dirt.list.borrow().iter().any(|v| v.any()) || f.lighting.wetness > 0.0;
+        let dry = f.enhanced && panes_dry(f.lighting.wetness, f.lighting.condensation);
         let mut items: Vec<DrawItem> = Vec::new();
         let has_presurface = visible
             .iter()
@@ -630,6 +631,7 @@ impl Renderer {
                     &mut blended,
                 );
                 main_draws[0] += items.len();
+                dry_glass(&mut items, dry);
                 batch_items(scene, &mut items, true, list, &mut main_batches);
                 let blends_from = main_batches.len();
                 if late_blend(phase) {
@@ -659,6 +661,7 @@ impl Renderer {
                     &mut cab_items,
                 );
                 main_draws[1] += items.len();
+                dry_glass(&mut items, dry);
                 batch_items(scene, &mut items, false, list, &mut main_batches);
                 if phase == RenderPhase::Terrain {
                     terrain_blends = blends_from..main_batches.len();
@@ -671,6 +674,7 @@ impl Renderer {
             // all of that. Its items wait here and are drawn after the coronas and the smoke
             // (see `cab_batches` in the main pass).
             main_draws[1] += cab_items.len();
+            dry_glass(&mut cab_items, dry);
             batch_items(scene, &mut cab_items, false, list, &mut cab_batches);
             take_prepass();
         });

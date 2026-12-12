@@ -100,6 +100,7 @@ impl RigidBody {
                     walls: Vec::new(),
                     step_force: 0.0,
                     lat_defl: 0.0,
+                    anchor: None,
                     surface: 0,
                     surface_now: 0,
                     surface_was: 0,
@@ -192,6 +193,7 @@ impl RigidBody {
             w.compression_rate = 0.0;
             w.touch = None;
             w.lat_defl = 0.0;
+            w.anchor = None;
         }
         // standing: the ground holds the body up against gravity
         self.accel_body = Vec3::new(0.0, 0.0, 9.81);
@@ -656,6 +658,7 @@ impl RigidBody {
                             } else {
                                 1.0
                             },
+                    braked: brake.get(i).is_some_and(|&b| b > 0.0),
                     grip,
                     mu: self.friction * w.mu_scale,
                     v_long,
@@ -685,6 +688,7 @@ impl RigidBody {
                     base: body_fwd * (-9.81 * d.mass * body_fwd.z) - Vec3::Z * d.joint_load,
                     drive: drive * share,
                     brake: d.brake.max(0.0) * share,
+                    braked: d.brake > d.rolling,
                     grip: d.load,
                     mu: friction,
                     v_long: (velocity + omega_world.cross(r_world)).dot(body_fwd),
@@ -724,6 +728,8 @@ impl RigidBody {
                         && !contacts[k].wheel.is_some_and(|i| self.wheels[i].slipping)
                 })
                 .collect();
+            // (OMSI 2's model holds a braked body that stands as a whole: see `stand`)
+            let stands = self.stands(&contacts, &standing, outer, rot);
             let hold = |axis: Vec3, mass: f32, cap: &dyn Fn(&Contact) -> f32| -> Vec<f32> {
                 let need = -outer.dot(axis) - self.velocity.dot(axis) * mass / h;
                 let total: f32 = standing.iter().map(|&k| cap(&contacts[k])).sum();
@@ -739,7 +745,11 @@ impl RigidBody {
                     })
                     .collect()
             };
-            let hold_long = hold(body_fwd, self.mass + towed, &|c| c.brake);
+            let hold_long = if stands {
+                vec![0.0; standing.len()]
+            } else {
+                hold(body_fwd, self.mass + towed, &|c| c.brake)
+            };
             // (the tyres' pull along the body, for the pitch lever below)
             let mut long_sum = 0.0f32;
             let mut longs = vec![0.0f32; contacts.len()];
@@ -779,23 +789,24 @@ impl RigidBody {
                     / self.wheels.len().max(1) as f32;
                 torque.x += long_sum * r;
             }
-            (force, torque) =
-                self.hold_across(&contacts, &longs, force, torque, rot, body_fwd, towed, h);
+            if !stands {
+                (force, torque) =
+                    self.hold_across(&contacts, &longs, force, torque, rot, body_fwd, towed, h);
+            }
             // integrate
             let along = force.dot(body_fwd);
             let acc =
                 (force - body_fwd * along) / self.mass + body_fwd * (along / (self.mass + towed));
             accel_sum += rot.inverse().mul_vec3(acc - Vec3::new(0.0, 0.0, -9.81));
             self.velocity += acc * h;
-            self.position += (self.velocity * h).as_dvec3();
             let iw = self.inertia * self.omega;
             let omega_dot = (torque - self.omega.cross(iw)) / self.inertia;
             self.omega += omega_dot * h;
-            let dq = Quat::from_scaled_axis(rot.mul_vec3(self.omega) * h);
-            self.orientation = (dq * rot).normalize();
+            self.turn(rot, h, stands);
+            self.position += (self.velocity * h).as_dvec3();
         }
         self.accel_body = accel_sum / substeps as f32;
-        self.settle(drive_torque, brake);
+        self.keep_upright();
     }
 
     /// What the air does to the body this substep (world force, body-frame torque) and where the
@@ -1029,7 +1040,10 @@ impl RigidBody {
         // radian of slip: every bus turned at 70 % of what its steering asked, 0.8 s
         // late, drifting 2-3 degrees and swaying - the same for every `.bus`.
         if self.realistic {
-            return self.slip_across(contacts, longs, force, torque, rot, h);
+            // (a braked tyre that stands also sticks to the road: see `anchor`)
+            let stuck = self.stick(contacts, longs, rot, body_fwd, towed, h);
+            (force, torque) = self.slip_across(contacts, longs, force, torque, rot, h);
+            return self.hold_stuck(contacts, stuck, force, torque, rot, body_fwd, towed, h);
         }
         let (m, mt) = (self.mass, self.mass + towed);
         let lin =
@@ -1163,18 +1177,17 @@ impl RigidBody {
             };
             let v_pt = self.velocity + omega_world.cross(c.r);
             let (v_lat, v_lng) = (v_pt.dot(c.right), v_pt.dot(c.fwd));
+            // (a braked tyre that stands lags as far as its tread holds to the road: `anchor`)
+            if let Some(e) = self.stuck_by(i, rot) {
+                self.wheels[i].lat_defl = e.dot(c.right);
+                continue;
+            }
             let w = &mut self.wheels[i];
-            // the tyre's stiffness across: Cα = tyre::CORNERING x load, less than in proportion to the
-            // load (a tyre loaded far beyond what it was built for gives less per newton)
             let n_tyre = c.grip;
-            let rated = w.max_force.max(1.0);
-            let c_alpha =
-                tyre::CORNERING * n_tyre * (rated / n_tyre.max(0.2 * rated)).powf(0.15).min(1.5);
+            let k_y = tyre::patch_stiffness(n_tyre, w.max_force, w.radius);
             let sigma = tyre::RELAXATION * w.radius.max(0.2);
-            let k_y = c_alpha / sigma;
-            // damping: critical for the vehicle's share at this tyre, at a standstill only
-            // (at speed the lag in the deflection damps it)
-            let c_y = 2.0 * 0.35 * (k_y * self.mass / n).sqrt();
+            // damping: at a standstill only (at speed the lag in the deflection damps it)
+            let c_y = tyre::standstill_damper(k_y, self.mass / n);
             // the patch is carried along by the road and dragged by the wheel
             let rate = v_lat - v_lng.abs() / sigma * w.lat_defl;
             w.lat_defl += rate * h;
@@ -1198,28 +1211,6 @@ impl RigidBody {
             torque += inv.mul_vec3(c.r).cross(inv.mul_vec3(f_world));
         }
         (force, torque)
-    }
-
-    /// After the substeps: a braked body stands truly still and never lies on its side.
-    fn settle(&mut self, drive_torque: f32, brake: &[f32]) {
-        // Asleep: with the brakes holding and no drive, the last few millimetres per
-        // second of horizontal drift are noise from the tyre model, not motion. Take them
-        // away so the bus stands truly still (the vertical velocity stays: the suspension
-        // may still be settling).
-        let braked: f32 = brake.iter().sum();
-        let horizontal = Vec3::new(self.velocity.x, self.velocity.y, 0.0).length();
-        if horizontal < 0.03 && drive_torque.abs() < 1.0 && braked > 0.02 * self.mass * 9.81 {
-            self.velocity.x = 0.0;
-            self.velocity.y = 0.0;
-            self.omega.z = 0.0;
-        }
-        // rotation keeps the body from tipping over completely (safety net for bad ground)
-        let up = self.orientation.mul_vec3(Vec3::Z);
-        if up.z < 0.3 {
-            let (heading, _, _) = self.heading_pitch_bank();
-            self.orientation = Quat::from_rotation_z((-heading).to_radians() as f32);
-            self.omega = Vec3::ZERO;
-        }
     }
 
     /// Keep the body's `[boundingbox]` out of the obstacles and answer each hit with an

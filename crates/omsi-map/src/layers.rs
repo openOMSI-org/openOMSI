@@ -412,11 +412,7 @@ pub fn cache_path(map_name: &str) -> Option<std::path::PathBuf> {
             .join("Library")
             .join("Caches")
     } else {
-        std::path::PathBuf::from(
-            std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?,
-        )
-        .join(".openomsi")
-        .join("cache")
+        omsi_cfg::folders::user_dir()?.join("cache")
     };
     let safe: String = map_name
         .chars()

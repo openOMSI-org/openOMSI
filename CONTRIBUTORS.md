@@ -12,8 +12,9 @@ The original openOMSI codebase was created by usonskyyyy. We thank everyone who 
 | Repository maintainer (write access verified) | [@shamough1792](https://github.com/shamough1792) |
 | Repository maintainer (write access verified) | [@szambonurek-88](https://github.com/szambonurek-88) |
 | Repository maintainer (write access verified) | [@trolley813](https://github.com/trolley813) |
+| Repository maintainer (write access verified) | [@yazouv](https://github.com/yazouv) |
 
-Leadership follows [GOVERNANCE.md](GOVERNANCE.md). Repository permissions were checked on December 3, 2026 for the accounts above; this is a partial snapshot, not an exhaustive access roster. Merge eligibility remains subject to repository rules. Historical contributor credit is independent of current access.
+Leadership follows [GOVERNANCE.md](GOVERNANCE.md). Repository permissions were checked on December 3, 2026 for the accounts above (December 11, 2026 for @yazouv); this is a partial snapshot, not an exhaustive access roster. Merge eligibility remains subject to repository rules. Historical contributor credit is independent of current access.
 
 ## Recognized contributors
 
@@ -115,5 +116,10 @@ The following alphabetical list recognizes GitHub user accounts with at least tw
 ## Additional acknowledgements
 
 We also thank contributors with a single contribution, contributors whose work is not associated with a GitHub account, and community members whose work is not captured by commit statistics.
+
+- **Sobol (Sobol3D)** — for sharing ideas and suggestions.
+- **Crisco (OmniLine)** — for inspiring ideas and approaches to solving problems through playing OmniLine.
+
+These acknowledgements recognize technical feedback and inspiration, separately from commit-based contributor recognition.
 
 See the [GitHub contributor history](https://github.com/openOMSI-org/openOMSI/graphs/contributors) and [contributors API](https://api.github.com/repos/openOMSI-org/openOMSI/contributors) for the source of the recognition criteria. The list is a dated snapshot, not an exhaustive authorship register. Contribution counts do not establish copyright ownership, ownership percentages or administrative authority. All applicable copyright and license notices remain in effect regardless of inclusion in this list. See [NOTICE.md](NOTICE.md).
