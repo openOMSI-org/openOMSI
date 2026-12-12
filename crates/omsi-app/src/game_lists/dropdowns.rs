@@ -2,6 +2,10 @@
 
 use super::*;
 
+#[path = "font_fallback.rs"]
+mod font_fallback;
+pub(crate) use font_fallback::saved_font;
+
 /// The name of the weather in force (the file's name without its ending).
 /// The weather files (`Weather/*.owt`) of every content root, by name.
 pub(super) fn weather_files() -> Vec<String> {
@@ -49,6 +53,7 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
     }
     let mut current: Option<usize> = None;
     let items: Vec<(String, String)> = match id {
+        "bus_font_fallback" => font_fallback::choices(app, &mut current)?,
         "weather" => {
             let now = weather_name(app);
             weather_files()
@@ -169,6 +174,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
         return;
     }
     match verb {
+        "bus_font_fallback" => font_fallback::apply(app, arg),
         "wx" => {
             if app
                 .net

@@ -9458,6 +9458,8 @@ _version: 2
   en: "The arrows' view stays"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road":
   en: "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road"
+"Missing font replacement":
+  en: "Missing font replacement"
 "IBIS: line {line}, route {route}":
   en: "IBIS: line {line}, route {route}"
 "Mirror panels with the indicators":
