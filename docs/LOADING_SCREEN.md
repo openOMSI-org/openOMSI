@@ -49,10 +49,9 @@ lifetimes.
 
 The loading screen uses the original openOMSI identity from the existing application
 assets. Its horizontal wordmark is rasterized from
-`assets/logos/openomsi-wordmark-light.svg` at 2400 pixels wide. The status row
-uses the original `assets/icons/app/openomsi-512.png` as a static icon. Its frame
-metadata contains one frame. The progress bar and background transitions remain
-time-based.
+`assets/logos/openomsi-wordmark-light.svg` at 2400 pixels wide. The status row uses the transparent orange animation from the V3 reference package,
+with its original frame timings sampled at up to 30 FPS. The central wordmark uses
+the original logo. The progress bar and background transitions remain time-based.
 
 The HTML V3 stylesheet supplies the central wordmark placement, bottom status
 row, rounded track and graphics/phase labels. The software canvas follows its
