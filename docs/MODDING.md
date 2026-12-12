@@ -108,6 +108,8 @@ Each keyword is described in a section below or on its own page.
 | `(M.V.GetRadioName)`, `(M.V.GetRadioSong)` | The radio's station and song | [Bus radio display](#bus-radio-display) |
 | `Snd_Radio_Text` | Station and song text for a radio display | [Bus radio display](#bus-radio-display) |
 | `Trolley_Pole<k>_Elev`, `Trolley_Pole<k>_Azim` | Trolley pole angles | [Trolleybuses](TROLLEYBUS.md) |
+| `wind_spd`, `wind_dir`, `directional_light` | The map's wind and the sun's altitude as numbers a script can read | [Weather and orientation in scripts](#weather-and-orientation-in-scripts) |
+| `(M.V.GetRoll)`, `(M.V.GetPitch)`, `(M.V.GetYaw)`, `(M.V.GetRoadGradientAngle)`, `(M.V.GetRoadGradientPercent)` | The vehicle's angles and the road's slope | [Weather and orientation in scripts](#weather-and-orientation-in-scripts) |
 | `Damage_Engine`, `Damage_Body`, `Damage_Front`, `Damage_Rear`, `Damage_Left`, `Damage_Right`, `Damage_Glass`, `Damage_Misfire`, `Damage_Repair` | The realistic damage, read and set by scripts | [Damage](#damage) |
 
 ## Textures
@@ -652,6 +654,30 @@ own sound can mute the `ev_Stamper` sound with a variable that the `PAX_Stamper_
   axles, lights, mirrors and views over the bus, and reload `paths.cfg`, `[passengercabin]`,
   `sound.cfg`, `.bus`, `model.cfg` and constfiles while driving. See
   [Command line and developer tools](COMMAND_LINE.md).
+
+### Weather and orientation in scripts
+
+A vehicle script reads the map's weather and the bus's pose through these system variables
+(`(L.S.name)`):
+
+| Variable | Value |
+|---|---|
+| `wind_spd` | Horizontal wind speed in km/h |
+| `wind_dir` | Degrees clockwise from north **towards which the air moves** (0 = north, 90 = east) |
+| `directional_light` | `sin(SunAlt)`, 0 at night and 1 with the sun straight overhead |
+
+`wind_dir` deliberately differs from the weather file's direction, which says where the wind
+*blows from*; this one says where it goes. All three variables are read-only. A script's store
+to them is ignored; the wind is refreshed from the map each frame and an AI or LAN snapshot
+still applies the host's wind to its copies.
+`directional_light` is only the sun's altitude: clouds, shadows and tunnels do not change it.
+
+The `(M.V.GetRoll)`, `(M.V.GetPitch)`, `(M.V.GetYaw)`, `(M.V.GetRoadGradientAngle)` and
+`(M.V.GetRoadGradientPercent)` callbacks return the bus's roll, pitch and yaw in radians and
+the road's slope in radians or percent. OMSI passes a consist index on the stack; openOMSI
+accepts it but supports only vehicle 0, the one running the script, and every part reads that
+vehicle's values. The gradient comes from the plane through the tyre contacts, so braking or
+accelerating does not change it; rail vehicles report zero.
 
 ## Displays
 
