@@ -54,6 +54,9 @@ pub struct MapIndex {
     /// writes into the repeaters reads it.
     pub masters: HashMap<(usize, i64), (i64, f64, f64)>,
     pub repeater_first: HashMap<(i64, i64), usize>,
+    /// Master row id -> whether any master with that id is valid or cannot be ruled out.
+    /// Duplicate ids in merged maps must not suppress a valid row.
+    pub row_master_valid: HashMap<i64, bool>,
     /// Object id → (tile, world position with the ground under it, rotation).
     pub objects: HashMap<i64, ((i32, i32), DVec3, [f64; 3])>,
     /// The objects whose id another tile uses as well, by (tile, id): a map joined from two
@@ -302,6 +305,13 @@ impl MapIndex {
                     part.splines.insert(s.id, IndexedSpline::from_map(s));
                 }
                 for a in &tile.spline_attachments {
+                    if a.repeater.is_none() {
+                        let valid = !row_starts_before_its_spline(a, &tile.splines);
+                        part.row_master_valid
+                            .entry(a.id)
+                            .and_modify(|v| *v |= valid)
+                            .or_insert(valid);
+                    }
                     let Some(s) = tile.splines.get(a.spline_index.max(0) as usize) else {
                         continue;
                     };
@@ -476,6 +486,13 @@ impl MapIndex {
                     index.stop_side.extend(p.stop_side);
                     index.stop_length.extend(p.stop_length);
                     index.traffic_light_parents.extend(p.traffic_light_parents);
+                    for (id, valid) in p.row_master_valid {
+                        index
+                            .row_master_valid
+                            .entry(id)
+                            .and_modify(|v| *v |= valid)
+                            .or_insert(valid);
+                    }
                     for (f, (n, t)) in p.files {
                         index.files.entry(f).or_insert((0, t)).0 += n;
                     }
@@ -1069,6 +1086,18 @@ pub fn tile_row_objects(
     origin: DVec2,
     index: Option<&MapIndex>,
 ) -> Vec<(usize, RowObject)> {
+    // The scene already rejects malformed master rows. Their repeaters can otherwise
+    // bring the same unwanted objects back on another tile (#4308). Only suppress a
+    // repeater when the complete map index knows every master with this id is rejected.
+    // A stale master tile number, an unknown master or an ambiguous valid duplicate
+    // must not remove a legitimate continuation.
+    if att.repeater.is_some()
+        && index.is_some_and(|ix| {
+            ix.tiles_failed == 0 && ix.row_master_valid.get(&att.id) == Some(&false)
+        })
+    {
+        return Vec::new();
+    }
     let si = att.spline_index.max(0) as usize;
     let Some(own) = splines.get(si).filter(|s| !s.deleted) else {
         return Vec::new();
@@ -1618,6 +1647,33 @@ mod tests {
             repeater,
             ..Default::default()
         }
+    }
+
+    #[test]
+    fn rejected_master_does_not_reappear_through_a_repeater() {
+        let master = SplineAttachment {
+            id: 3275328,
+            offset: [0.0, 0.0, -32.0],
+            ..row(32.0, 128.0, -32.0, None)
+        };
+        let s = spline(1, 0, 0, 100.0);
+        assert!(row_starts_before_its_spline(&master, std::slice::from_ref(&s)));
+        let repeater = SplineAttachment {
+            repeater: Some((3, 1)),
+            ..master.clone()
+        };
+        let mut ix = MapIndex::default();
+        let placed = |ix: &MapIndex| {
+            tile_row_objects(&repeater, std::slice::from_ref(&s), DVec2::ZERO, Some(ix))
+        };
+        assert!(!placed(&ix).is_empty(), "unknown master stays drawable");
+        ix.row_master_valid.insert(master.id, false);
+        assert!(placed(&ix).is_empty(), "rejected master cannot reappear");
+        ix.tiles_failed = 1;
+        assert!(!placed(&ix).is_empty(), "incomplete map index is conservative");
+        ix.tiles_failed = 0;
+        ix.row_master_valid.insert(master.id, true);
+        assert!(!placed(&ix).is_empty(), "valid duplicate preserves the row");
     }
 
     #[test]
