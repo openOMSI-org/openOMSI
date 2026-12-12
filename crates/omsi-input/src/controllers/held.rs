@@ -1,8 +1,9 @@
-use super::{DeviceCfg, find_device_cfg, latch_release, names_match};
+use super::{DeviceCfg, find_device_cfg_for, latch_release, names_match};
 use crate::actions::is_game_action;
 
 struct Held {
     device: String,
+    guid: Option<String>,
     button: usize,
     actions: Vec<String>,
     latching: bool,
@@ -22,23 +23,37 @@ struct Held {
 #[derive(Default)]
 pub(super) struct HeldButtons {
     held: Vec<Held>,
-    /// The buttons seen moving in this game, worked or not.
-    moved: Vec<(String, usize)>,
+    /// The buttons seen moving in this game, worked or not: (device, its GUID, button).
+    moved: Vec<(String, Option<String>, usize)>,
+}
+
+/// The same device instance: by GUID where both have one, else by name.
+fn same_device(a_guid: Option<&str>, a_name: &str, guid: Option<&str>, name: &str) -> bool {
+    match (a_guid, guid) {
+        (Some(ag), Some(g)) => ag.eq_ignore_ascii_case(g),
+        (None, None) => names_match(a_name, name),
+        _ => false,
+    }
+}
+
+fn same_held_device(h: &Held, guid: Option<&str>, name: &str) -> bool {
+    same_device(h.guid.as_deref(), &h.device, guid, name)
 }
 
 impl HeldButtons {
     /// `button` moved where it works nothing (a device or the controllers off, a menu
     /// open): its next move is no first one.
-    pub(super) fn saw(&mut self, name: &str, button: usize) {
-        if !self.seen(name, button) {
-            self.moved.push((name.to_string(), button));
+    pub(super) fn saw(&mut self, guid: Option<&str>, name: &str, button: usize) {
+        if !self.seen(guid, name, button) {
+            self.moved
+                .push((name.to_string(), guid.map(str::to_string), button));
         }
     }
 
-    fn seen(&self, name: &str, button: usize) -> bool {
+    fn seen(&self, guid: Option<&str>, name: &str, button: usize) -> bool {
         self.moved
             .iter()
-            .any(|(n, b)| *b == button && names_match(n, name))
+            .any(|(n, g, b)| *b == button && same_device(g.as_deref(), n, guid, name))
     }
 
     /// A latching switch let go of without a press before: it was in before the game
@@ -47,11 +62,17 @@ impl HeldButtons {
     /// a situation saved with the battery on and its switch in. Its way back works as
     /// when it went in during the game. Doing nothing, the bus stayed on with the switch
     /// out and from then on the switch worked the wrong way round (#3861).
-    fn first_out(&self, cfg: &[DeviceCfg], name: &str, button: usize) -> Option<Vec<String>> {
-        if self.seen(name, button) {
+    fn first_out(
+        &self,
+        cfg: &[DeviceCfg],
+        guid: Option<&str>,
+        name: &str,
+        button: usize,
+    ) -> Option<Vec<String>> {
+        if self.seen(guid, name, button) {
             return None;
         }
-        let d = find_device_cfg(cfg, name)?;
+        let d = find_device_cfg_for(cfg, guid, name)?;
         let bound = d.actions_of(button);
         (!bound.is_empty() && d.latching.contains(&button)).then_some(bound)
     }
@@ -59,6 +80,7 @@ impl HeldButtons {
     pub(super) fn event(
         &mut self,
         cfg: &[DeviceCfg],
+        guid: Option<&str>,
         name: &str,
         button: usize,
         down: bool,
@@ -68,9 +90,9 @@ impl HeldButtons {
             && !self
                 .held
                 .iter()
-                .any(|h| names_match(&h.device, name) && h.button == button)
+                .any(|h| same_held_device(h, guid, name) && h.button == button)
         {
-            if let Some(bound) = self.first_out(cfg, name, button) {
+            if let Some(bound) = self.first_out(cfg, guid, name, button) {
                 for a in &bound {
                     let back = latch_release(a);
                     actions.push((back.clone(), true));
@@ -78,16 +100,16 @@ impl HeldButtons {
                 }
             }
         }
-        self.saw(name, button);
+        self.saw(guid, name, button);
         if down {
             if self
                 .held
                 .iter()
-                .any(|h| names_match(&h.device, name) && h.button == button)
+                .any(|h| same_held_device(h, guid, name) && h.button == button)
             {
                 return;
             }
-            let Some(d) = find_device_cfg(cfg, name) else {
+            let Some(d) = find_device_cfg_for(cfg, guid, name) else {
                 return;
             };
             let bound = d.actions_of(button);
@@ -97,6 +119,7 @@ impl HeldButtons {
             actions.extend(bound.iter().map(|a| (a.clone(), true)));
             self.held.push(Held {
                 device: name.to_string(),
+                guid: guid.map(str::to_string),
                 button,
                 actions: bound,
                 latching: d.latching.contains(&button),
@@ -109,7 +132,7 @@ impl HeldButtons {
         } else if let Some(i) = self
             .held
             .iter()
-            .position(|h| names_match(&h.device, name) && h.button == button)
+            .position(|h| same_held_device(h, guid, name) && h.button == button)
         {
             let h = self.held.remove(i);
             if !h.initial {
@@ -157,6 +180,7 @@ impl HeldButtons {
     pub(super) fn while_editing(
         &mut self,
         cfg: &[DeviceCfg],
+        guid: Option<&str>,
         name: &str,
         button: usize,
         down: bool,
@@ -165,7 +189,7 @@ impl HeldButtons {
         if let Some(i) = self
             .held
             .iter()
-            .position(|h| names_match(&h.device, name) && h.button == button)
+            .position(|h| same_held_device(h, guid, name) && h.button == button)
         {
             if self.held[i].pending && !down {
                 // in and out again within the pause: nothing happened
@@ -178,9 +202,10 @@ impl HeldButtons {
         if !down && live {
             // (in since before the game started, out during the pause: its way back
             // comes when the menu closes)
-            if let Some(bound) = self.first_out(cfg, name, button) {
+            if let Some(bound) = self.first_out(cfg, guid, name, button) {
                 self.held.push(Held {
                     device: name.to_string(),
+                    guid: guid.map(str::to_string),
                     button,
                     actions: bound,
                     latching: true,
@@ -195,7 +220,7 @@ impl HeldButtons {
         if !down || !live {
             return;
         }
-        let Some(d) = find_device_cfg(cfg, name) else {
+        let Some(d) = find_device_cfg_for(cfg, guid, name) else {
             return;
         };
         let bound = d.actions_of(button);
@@ -204,6 +229,7 @@ impl HeldButtons {
         }
         self.held.push(Held {
             device: name.to_string(),
+            guid: guid.map(str::to_string),
             button,
             actions: bound,
             latching: true,
@@ -221,14 +247,14 @@ impl HeldButtons {
             h.fresh = true;
             actions.extend(h.actions.iter().map(|a| (a.clone(), true)));
         }
-        let out: Vec<(String, usize)> = self
+        let out: Vec<(String, Option<String>, usize)> = self
             .held
             .iter()
             .filter(|h| h.out)
-            .map(|h| (h.device.clone(), h.button))
+            .map(|h| (h.device.clone(), h.guid.clone(), h.button))
             .collect();
-        for (name, button) in out {
-            self.event(cfg, &name, button, false, actions);
+        for (name, guid, button) in out {
+            self.event(cfg, guid.as_deref(), &name, button, false, actions);
         }
     }
 
@@ -272,8 +298,8 @@ mod tests {
     #[test]
     fn one_button_works_every_action_it_is_given() {
         let (cfg, mut held, mut actions) = (wheel(), HeldButtons::default(), Vec::new());
-        held.event(&cfg, "Wheel", 0, true, &mut actions);
-        held.event(&cfg, "Wheel", 0, false, &mut actions);
+        held.event(&cfg, None, "Wheel", 0, true, &mut actions);
+        held.event(&cfg, None, "Wheel", 0, false, &mut actions);
         let names: Vec<(&str, bool)> = actions.iter().map(|(a, d)| (a.as_str(), *d)).collect();
         assert_eq!(
             names,
@@ -291,19 +317,19 @@ mod tests {
     #[test]
     fn a_continuous_button_fires_again_every_frame_it_is_held() {
         let (cfg, mut held, mut actions) = (wheel(), HeldButtons::default(), Vec::new());
-        held.event(&cfg, "Wheel", 1, true, &mut actions);
-        held.event(&cfg, "Wheel", 0, true, &mut actions);
+        held.event(&cfg, None, "Wheel", 1, true, &mut actions);
+        held.event(&cfg, None, "Wheel", 0, true, &mut actions);
         assert!(held.repeating().is_empty());
         assert_eq!(held.repeating(), ["retarder_up"]);
         assert_eq!(held.repeating(), ["retarder_up"]);
-        held.event(&cfg, "Wheel", 1, false, &mut actions);
+        held.event(&cfg, None, "Wheel", 1, false, &mut actions);
         assert!(held.repeating().is_empty());
     }
 
     #[test]
     fn the_gears_repeat_but_the_game_switches_do_not() {
         let (cfg, mut held, mut actions) = (wheel(), HeldButtons::default(), Vec::new());
-        held.event(&cfg, "Wheel", 2, true, &mut actions);
+        held.event(&cfg, None, "Wheel", 2, true, &mut actions);
         assert_eq!(
             actions,
             [
@@ -320,16 +346,16 @@ mod tests {
         let mut cfg = wheel();
         cfg[0].latching = vec![1];
         let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
-        held.event(&cfg, "Wheel", 1, true, &mut actions);
+        held.event(&cfg, None, "Wheel", 1, true, &mut actions);
         held.repeating();
         held.release_momentary(&mut actions);
-        held.while_editing(&cfg, "Wheel", 1, false, true);
+        held.while_editing(&cfg, None, "Wheel", 1, false, true);
         assert!(held.repeating().is_empty());
         actions.clear();
         held.resume(&cfg, &mut actions);
         assert_eq!(actions.first(), Some(&("retarder_up".to_string(), false)));
         assert!(held.repeating().is_empty());
-        held.event(&cfg, "Wheel", 1, true, &mut actions);
+        held.event(&cfg, None, "Wheel", 1, true, &mut actions);
         held.repeating();
         assert_eq!(held.repeating(), ["retarder_up"]);
     }
@@ -341,7 +367,7 @@ mod tests {
         let mut cfg = wheel();
         cfg[0].latching = vec![0];
         let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
-        held.while_editing(&cfg, "Wheel", 0, true, true);
+        held.while_editing(&cfg, None, "Wheel", 0, true, true);
         assert!(actions.is_empty());
         assert!(held.repeating().is_empty());
         held.resume(&cfg, &mut actions);
@@ -355,7 +381,7 @@ mod tests {
             ]
         );
         actions.clear();
-        held.event(&cfg, "Wheel", 0, false, &mut actions);
+        held.event(&cfg, None, "Wheel", 0, false, &mut actions);
         // let go, then the latch's way back: each action once more
         assert_eq!(actions.len(), 3 + 3 * 2);
         assert_eq!(actions[0], ("bus_doorfront0".to_string(), false));
@@ -369,9 +395,9 @@ mod tests {
         let mut cfg = wheel();
         cfg[0].latching = vec![0];
         let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
-        held.while_editing(&cfg, "Wheel", 0, true, true);
-        held.while_editing(&cfg, "Wheel", 0, false, true);
-        held.while_editing(&cfg, "Wheel", 2, true, true);
+        held.while_editing(&cfg, None, "Wheel", 0, true, true);
+        held.while_editing(&cfg, None, "Wheel", 0, false, true);
+        held.while_editing(&cfg, None, "Wheel", 2, true, true);
         held.resume(&cfg, &mut actions);
         held.release(&mut actions);
         assert!(actions.is_empty());
@@ -384,9 +410,101 @@ mod tests {
         let mut cfg = wheel();
         cfg[0].latching = vec![0];
         let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
-        held.while_editing(&cfg, "Wheel", 0, true, false);
+        held.while_editing(&cfg, None, "Wheel", 0, true, false);
         held.resume(&cfg, &mut actions);
         assert!(actions.is_empty());
+    }
+
+    #[test]
+    fn identical_button_boxes_track_held_state_independently_by_guid() {
+        let mut a = DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("aaaaaaaa-0000-0000-0000-000000000001".into()),
+            ..Default::default()
+        };
+        a.buttons.push(("horn".into(), "0".into()));
+        let mut b = DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("bbbbbbbb-0000-0000-0000-000000000002".into()),
+            ..Default::default()
+        };
+        b.buttons.push(("door_1".into(), "0".into()));
+        let cfg = [a, b];
+
+        let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
+        held.event(
+            &cfg,
+            Some("aaaaaaaa-0000-0000-0000-000000000001"),
+            "Side Panel",
+            0,
+            true,
+            &mut actions,
+        );
+        held.event(
+            &cfg,
+            Some("bbbbbbbb-0000-0000-0000-000000000002"),
+            "Side Panel",
+            0,
+            true,
+            &mut actions,
+        );
+        held.event(
+            &cfg,
+            Some("aaaaaaaa-0000-0000-0000-000000000001"),
+            "Side Panel",
+            0,
+            false,
+            &mut actions,
+        );
+        assert_eq!(
+            actions,
+            [
+                ("horn".to_string(), true),
+                ("door_1".to_string(), true),
+                ("horn".to_string(), false),
+            ]
+        );
+    }
+
+    #[test]
+    fn held_buttons_keep_each_same_named_devices_repeat_and_release_by_guid() {
+        let mut a = DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("aaaaaaaa-0000-0000-0000-000000000001".into()),
+            ..Default::default()
+        };
+        a.buttons.push(("retarder_up".into(), "1".into()));
+        let mut b = DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("bbbbbbbb-0000-0000-0000-000000000002".into()),
+            ..Default::default()
+        };
+        b.buttons.push(("gear_up".into(), "1".into()));
+        let cfg = [a, b];
+
+        let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
+        let (ga, gb) = (
+            Some("aaaaaaaa-0000-0000-0000-000000000001"),
+            Some("bbbbbbbb-0000-0000-0000-000000000002"),
+        );
+        held.event(&cfg, ga, "Side Panel", 0, true, &mut actions);
+        held.event(&cfg, gb, "Side Panel", 0, true, &mut actions);
+        assert_eq!(
+            actions,
+            [
+                ("retarder_up".to_string(), true),
+                ("gear_up".to_string(), true)
+            ]
+        );
+        assert!(held.repeating().is_empty());
+        assert_eq!(held.repeating(), ["retarder_up", "gear_up"]);
+
+        held.event(&cfg, ga, "Side Panel", 0, false, &mut actions);
+        assert_eq!(actions.last(), Some(&("retarder_up".to_string(), false)));
+        assert_eq!(held.repeating(), ["gear_up"]);
+        held.event(&cfg, gb, "Side Panel", 0, false, &mut actions);
+        assert_eq!(actions.last(), Some(&("gear_up".to_string(), false)));
+        assert!(held.repeating().is_empty());
     }
 
     fn pairs(actions: &[(String, bool)]) -> Vec<(&str, bool)> {
@@ -400,7 +518,7 @@ mod tests {
         let mut cfg = wheel();
         cfg[0].latching = vec![0];
         let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
-        held.event(&cfg, "Wheel", 0, false, &mut actions);
+        held.event(&cfg, None, "Wheel", 0, false, &mut actions);
         // its way back only: no key-up of a press the bus never had
         assert_eq!(
             pairs(&actions),
@@ -414,7 +532,7 @@ mod tests {
             ]
         );
         actions.clear();
-        held.event(&cfg, "Wheel", 0, true, &mut actions);
+        held.event(&cfg, None, "Wheel", 0, true, &mut actions);
         assert_eq!(actions.len(), 3);
         assert!(actions.iter().all(|(_, down)| *down));
     }
@@ -425,8 +543,8 @@ mod tests {
         let mut cfg = wheel();
         cfg[0].latching = vec![0];
         let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
-        held.while_editing(&cfg, "Wheel", 0, false, true);
-        held.saw("Wheel", 0);
+        held.while_editing(&cfg, None, "Wheel", 0, false, true);
+        held.saw(None, "Wheel", 0);
         assert!(actions.is_empty());
         held.resume(&cfg, &mut actions);
         assert_eq!(actions.len(), 6);
@@ -447,9 +565,9 @@ mod tests {
         let mut cfg = wheel();
         cfg[0].latching = vec![0];
         let (mut held, mut actions) = (HeldButtons::default(), Vec::new());
-        held.saw("Wheel", 0);
-        held.event(&cfg, "Wheel", 0, false, &mut actions);
-        held.event(&cfg, "Wheel", 1, false, &mut actions);
+        held.saw(None, "Wheel", 0);
+        held.event(&cfg, None, "Wheel", 0, false, &mut actions);
+        held.event(&cfg, None, "Wheel", 1, false, &mut actions);
         assert!(actions.is_empty());
     }
 }

@@ -390,6 +390,7 @@ mod tests {
             pad_buttons,
             vec![(
                 "Xbox One Game Controller".to_string(),
+                None,
                 gilrs::Button::East,
                 Some(1),
                 false
@@ -432,6 +433,61 @@ mod tests {
         // a button whose number is unknown keeps the old rule
         assert!(!preset_applies(Some(&bound(8, "horn")), None));
         assert!(preset_applies(Some(&bound(8, "")), None));
+    }
+
+    #[test]
+    fn gamectrler_cfg_round_trips_openomsi_guid() {
+        let mut d = super::DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("11111111-2222-3333-4444-555555555555".into()),
+            ..Default::default()
+        };
+        d.buttons.push(("horn".into(), "0".into()));
+        let text = super::cfg::cfg_text(&[d.clone()]);
+        assert!(text.contains("[openOMSI.GUID]\r\n11111111-2222-3333-4444-555555555555\r\n"));
+        let parsed = super::cfg::parse_cfg(&text);
+        assert_eq!(parsed.len(), 1);
+        assert_eq!(parsed[0].guid, d.guid);
+    }
+
+    #[test]
+    fn identical_device_names_resolve_independently_by_guid() {
+        let mut panel_a = super::DeviceCfg {
+            name: "Heavy Equipment Side Panel".into(),
+            guid: Some("aaaaaaaa-0000-0000-0000-000000000001".into()),
+            ..Default::default()
+        };
+        panel_a.buttons.push(("horn".into(), "0".into()));
+        let mut panel_b = super::DeviceCfg {
+            name: "Heavy Equipment Side Panel".into(),
+            guid: Some("bbbbbbbb-0000-0000-0000-000000000002".into()),
+            ..Default::default()
+        };
+        panel_b.buttons.push(("door_1".into(), "0".into()));
+        let cfg = [panel_a, panel_b];
+
+        let got_a = super::find_device_cfg_for(
+            &cfg,
+            Some("aaaaaaaa-0000-0000-0000-000000000001"),
+            "Heavy Equipment Side Panel",
+        )
+        .expect("panel A");
+        let got_b = super::find_device_cfg_for(
+            &cfg,
+            Some("bbbbbbbb-0000-0000-0000-000000000002"),
+            "Heavy Equipment Side Panel",
+        )
+        .expect("panel B");
+        assert_eq!(got_a.buttons[0].0, "horn");
+        assert_eq!(got_b.buttons[0].0, "door_1");
+
+        // An unconfigured third panel with a different GUID must not hijack panel A's config.
+        let got_c = super::find_device_cfg_for(
+            &cfg,
+            Some("cccccccc-0000-0000-0000-000000000003"),
+            "Heavy Equipment Side Panel",
+        );
+        assert!(got_c.is_none());
     }
 }
 

@@ -28,7 +28,38 @@ fn configurations(app: &App) -> Vec<DeviceCfg> {
         .unwrap_or_else(|| crate::controllers::read_cfg(&app.args.root))
 }
 
-fn index(devices: &[DeviceCfg], name: &str) -> Option<usize> {
+fn controller_id(guid: Option<&str>, name: &str) -> String {
+    if let Some(g) = guid.filter(|g| !g.is_empty()) {
+        format!("{name}@guid:{g}")
+    } else {
+        name.to_string()
+    }
+}
+
+fn parse_controller_id(id: &str) -> (Option<&str>, &str) {
+    id.split_once("@guid:")
+        .map_or((None, id), |(name, guid)| (Some(guid), name))
+}
+
+fn index(devices: &[DeviceCfg], id: &str) -> Option<usize> {
+    let (guid, name) = parse_controller_id(id);
+    if let Some(g) = guid {
+        if let Some(i) = devices.iter().position(|d| {
+            d.guid
+                .as_deref()
+                .is_some_and(|dg| dg.eq_ignore_ascii_case(g))
+        }) {
+            return Some(i);
+        }
+        return devices
+            .iter()
+            .position(|d| d.guid.is_none() && d.name == name)
+            .or_else(|| {
+                devices.iter().position(|d| {
+                    d.guid.is_none() && crate::controllers::names_match(&d.name, name)
+                })
+            });
+    }
     devices.iter().position(|d| d.name == name).or_else(|| {
         devices
             .iter()
@@ -460,13 +491,14 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
                 ));
                 out.push(("Connected devices".into(), HEADING.into()));
                 for c in &connected {
-                    let name = index(&devices, &c.name)
+                    let id = controller_id(c.guid.as_deref(), &c.name);
+                    let name = index(&devices, &id)
                         .map(|i| &devices[i].name)
                         .unwrap_or(&c.name);
                     out.push(crate::game_lists::opens(
                         name,
                         "Configure this wheel, pedals or gamepad",
-                        &format!("controller {name}"),
+                        &format!("controller {id}"),
                     ));
                 }
                 if connected.is_empty() {
@@ -556,14 +588,16 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Rows {
             }
         },
         ListKind::Controller(name, tab) => {
+            let (guid, dev_name) = parse_controller_id(name);
             let d = index(&devices, name)
                 .map(|i| devices[i].clone())
                 .unwrap_or_else(|| DeviceCfg {
-                    name: name.clone(),
+                    name: dev_name.to_string(),
+                    guid: guid.map(str::to_string),
                     second: "0".into(),
                     ..Default::default()
                 });
-            let live = crate::controllers::find_connected(&connected, name);
+            let live = crate::controllers::find_connected_for(&connected, guid, dev_name);
             match (*tab).min(DEVICE_TABS.len() - 1) {
                 0 => {
                     out.push((
@@ -962,9 +996,18 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Opt
         return Some(kind.clone());
     }
     let mut devices = configurations(app);
+    let (guid, dev_name) = parse_controller_id(name);
+    let duplicate_name = app.input.controllers.as_ref().is_some_and(|cs| {
+        cs.connected()
+            .iter()
+            .filter(|c| crate::controllers::names_match(&c.name, dev_name))
+            .count()
+            > 1
+    });
     let i = index(&devices, name).unwrap_or_else(|| {
         devices.push(DeviceCfg {
-            name: name.clone(),
+            name: dev_name.to_string(),
+            guid: guid.filter(|_| duplicate_name).map(str::to_string),
             second: "0".into(),
             ..Default::default()
         });
@@ -1179,6 +1222,7 @@ mod tests {
             d.axes[5] = Some((Func::Brake, false));
             let live = crate::controllers::Connected {
                 name: "Wheel".into(),
+                guid: None,
                 hardware_id: None,
                 axes: vec![(0, 0.25)],
                 gamepad: false,
@@ -1341,5 +1385,42 @@ mod tests {
             TUNING.iter().map(|r| r.4 as f32 / r.3).collect::<Vec<_>>(),
             [2.0, 3.0, 2.0, 0.2, 0.05]
         );
+    }
+
+    #[test]
+    fn controller_menu_index_resolves_guid_entries() {
+        let (a, b, c) = (
+            "aaaaaaaa-0000-0000-0000-000000000001",
+            "bbbbbbbb-0000-0000-0000-000000000002",
+            "cccccccc-0000-0000-0000-000000000003",
+        );
+        let devices = [
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: Some(a.into()),
+                ..Default::default()
+            },
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: Some(b.into()),
+                ..Default::default()
+            },
+            DeviceCfg {
+                name: "Panel".into(),
+                guid: None,
+                ..Default::default()
+            },
+        ];
+        let id = format!("Panel@guid:{b}");
+        assert_eq!(index(&devices, &id), Some(1));
+        assert_eq!(
+            index(&devices, &format!("Panel@guid:{}", b.to_uppercase())),
+            Some(1)
+        );
+        // An unknown instance still opens the legacy name-only entry, never another GUID's.
+        assert_eq!(index(&devices, &format!("Panel@guid:{c}")), Some(2));
+        assert_eq!(index(&devices, "Panel"), Some(0));
+        assert_eq!(controller_id(Some(b), "Panel"), id);
+        assert_eq!(parse_controller_id(&id), (Some(b), "Panel"));
     }
 }
