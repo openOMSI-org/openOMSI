@@ -122,10 +122,8 @@ describe historical releases and do not apply to current builds.
   speed on top of the slide it had, and the car shot ahead faster than the bus, came to rest,
   and was struck again. The bus now meets it at the speed the two really close at, so pushing
   a car takes the bus's own momentum and never makes motion out of nothing.
-- **A wet road in a frost dries again**: since #4677 a road below 0 °C never dried and melting
-  snow wetted it, so a frosty session that began wet kept black ice on every road for good. A
-  soaked road dries in twenty minutes of game time again, whatever the weather, as before #4677
-  (still on the game's clock: not while paused).
+- **Puddle grip follows current road wetness**: standing water rises with rain and snowmelt,
+  and falls as the sun, wind and air dry the road.
 - **Winter roads under snow are snow, not black ice**: snow with no water on it was taken for a
   frozen wet film below -2.5 °C, so every road of a snowy winter map held like black ice (grip
   0.12) - with Realistic road physics off as well as on. It now holds as snow does

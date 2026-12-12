@@ -147,15 +147,9 @@ Measured on the test bus of `rigid::tests` (12 t, two axles, SD202-like data), 6
    passes 1.0 in the same tests.
 3. **A `.bus` file read again dropped the tag-axle override** (and took the default model and a
    dry road until the next frame).
-4. **Roads in a frost stayed black ice for good (#4677, both models).** #4677 made a wet road
-   below 0 degC never dry (and melting snow wet it), so a session that began with `[groundwet]`
-   of 0.25 or more in a frost kept grip 0.12 on every road for ever; before it, a road dried in
-   twenty minutes whatever the temperature. That evaporation model was openOMSI's own, cited no
-   OMSI 2 behaviour (the only community record found: roads get wetter the longer it rains, and
-   the weather menu's "Oberflächen trocknen" dries them; Marcels OMSI-Forum thread 27731, 2014),
-   and the drying is shared by both models, so the fixed twenty minutes are back. Kept from
-   #4677: the drying runs on the game's clock (none while paused, faster with the time sped up).
-   A wet road below 0 degC is still black ice while the water lasts.
+4. **Puddle grip follows current road wetness.** Rain and melting snow add water, and the
+   game's air, wind and sunlight model dries the road when temperatures rise above freezing.
+   A soaked road has 115 units of standing water, and the amount falls to zero as it dries.
 
 ## Frame rate in OMSI 2's model
 
@@ -215,8 +209,8 @@ the same bus, map spot, weather and inputs in OMSI 2.2.032 and in openOMSI with 
 * Articulated: start, braking and bends - articulation angle, rear swing (#4103).
 * The same runs at 30, 60 and 144 fps, and with every graphics preset (the physics must not
   change with them).
-* A frosty session with `[groundwet]` 0.25 or more, and one with freezing rain: how long OMSI 2
-  keeps the road slippery (here: twenty minutes of game time once nothing falls).
+* A frosty session with `[groundwet]` 0.25 or more, and one with freezing rain: check that
+  water remains below freezing and dries after it warms up.
 * Coasting from 50 km/h on the flat and 0-50 km/h, in OMSI 2.2.032, openOMSI 0.3.58 and this
   branch, with the bus's own scripts: whether the bus's brake script adds the air drag
   (#4207 leaves it to `bremse.osc`) and whether its `.bus` has `[rollwiderstand]`.

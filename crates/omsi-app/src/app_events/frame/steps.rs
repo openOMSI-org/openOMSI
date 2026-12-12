@@ -141,9 +141,9 @@ pub(crate) fn set_ai_environment(
         host.wind = crate::rain::weather_wind(w);
         host.street_cond = crate::weather_setup::street_condition(w, wetness);
         host.snow_on_road = crate::weather_setup::snow_on_road(w);
-        host.standing_water = w.ground_wet[2];
+        host.standing_water = crate::weather_setup::standing_water(wetness);
     }
-    t.set_script_environment(host.system_values(), host.wind, host.street_cond);
+    t.set_script_environment(&host);
 }
 
 /// The AI's lights (and a bus's saloon lamps, which its scripts switch with them): on while
@@ -821,10 +821,13 @@ pub(crate) fn mirror_hud_sync(
     world: &World,
     p: &Player,
     mode: u8,
+    blinkers: bool,
 ) {
     hud.set_aspects(&world.mirror_aspect.lock());
     hud.set_glass(&world.mirror_glass.lock());
     hud.sync(p, mode);
+    // (with `mirror_hud_blinkers` only the panels of the side flashing, #3292)
+    hud.follow_blinkers(blinkers.then(|| omsi_lan::game::indicator(&p.vehicle)));
 }
 
 /// The mirror panels over the picture, in the interface's `viewport` (see

@@ -59,20 +59,85 @@ pub fn wind_vector(w: &Weather) -> glam::Vec3 {
     -speed * glam::Vec3::new(a.sin(), a.cos(), 0.0)
 }
 
-/// How long a soaked road takes to dry once nothing falls (game seconds).
-pub const DRYING_SECS: f32 = 1200.0;
+/// What dries a wet road: how much more water the air can take up, the sun on the road and
+/// the wind over it (see [`DryingAir::drying_rate`]).
+#[derive(Debug, Clone, Copy)]
+pub struct DryingAir {
+    /// The air's temperature (°C) and the water in it (g/m³, `Weather_AbsHum`).
+    pub temp: f32,
+    pub abs_hum: f32,
+    /// The wind's speed (m/s).
+    pub wind: f32,
+    /// The sunshine on the road: the sun's height (its sine) under the clear part of the sky
+    /// (0..1).
+    pub sun: f32,
+}
 
-/// How wet the roads are after `secs` more of this weather (game seconds: still while
-/// paused, faster with the time sped up), from `start`: rain soaks them in a few minutes,
-/// and once it stops they dry in twenty minutes whatever the temperature - as openOMSI did
-/// before #4677, which kept them wet below 0 degC for good (permanent black ice, see
-/// `omsi_sim::vehicle::road_grip`) and wetted them with melting snow, neither from OMSI 2.
-pub fn road_wetness(rate: f32, secs: f64, start: f32) -> f32 {
+/// The drying of a road under the sun at its highest, as water the air could still take up
+/// (g/m³): in sunshine a road dries several times faster than in the same air under cloud.
+const SUN_DRYING: f32 = 10.0;
+/// How much each m/s of wind speeds the drying up.
+const WIND_DRYING: f32 = 0.3;
+/// The least water the air is taken to take up (g/m³): in a fog a road still dries, slowly
+/// (the traffic on it, the warmth of the asphalt).
+const MIN_DEFICIT: f32 = 0.5;
+/// Scales the drying so that a soaked road dries in twenty minutes in middling weather (15 °C,
+/// 60 % humidity, 3 m/s of wind, half sun: `the_middling_day_dries_a_road_in_twenty_minutes`).
+const DRYING_SCALE: f32 = 23_100.0;
+/// How wet a road gets from a snow cover melting on it (wetness per unit of cover).
+const MELT_WATER: f32 = 1.5;
+
+/// The water the air holds when saturated at `temp` °C (g/m³), from the Magnus formula.
+fn saturation_density(temp: f32) -> f32 {
+    let vapour_hpa = 6.112 * (17.67 * temp / (temp + 243.5)).exp();
+    216.7 * vapour_hpa / (temp + 273.15)
+}
+
+impl DryingAir {
+    /// The air of weather `w` with the sun `sun_altitude_deg` above the horizon.
+    pub fn of(w: &Weather, sun_altitude_deg: f32) -> DryingAir {
+        let clear = 1.0 - omsi_content::weather_choice::cover_of(w);
+        let sun = sun_altitude_deg.to_radians().sin().max(0.0) * clear;
+        DryingAir {
+            temp: w.temp.0,
+            abs_hum: w.temp.1,
+            wind: w.wind.1.max(0.0),
+            sun,
+        }
+    }
+
+    /// How much of its wetness a road loses in a second (1 = soaked to dry), as water
+    /// evaporates (a Penman-like balance): faster the drier and warmer the air, the more sun
+    /// is on the road and the more wind blows over it. At or below 0 °C the water does not
+    /// go: it freezes on the road (black ice, see `omsi_sim::vehicle::road_grip`).
+    pub fn drying_rate(&self) -> f32 {
+        if self.temp <= 0.0 {
+            return 0.0;
+        }
+        let deficit = (saturation_density(self.temp) - self.abs_hum).max(MIN_DEFICIT);
+        (deficit + SUN_DRYING * self.sun.clamp(0.0, 1.0)) * (1.0 + WIND_DRYING * self.wind)
+            / DRYING_SCALE
+    }
+}
+
+/// How wet the roads are after `secs` more of this weather (game seconds), from `start`: rain
+/// soaks them in a few minutes, the air and the sun dry them (`air`) - in twenty minutes on a
+/// middling day, in a few under a summer sun, in hours on a damp night, not at all in a frost.
+/// `melt` is the snow cover that melted in these seconds, whose water wets the road.
+pub fn road_wetness(rate: f32, secs: f64, start: f32, air: &DryingAir, melt: f32) -> f32 {
+    let start = start + melt.max(0.0) * MELT_WATER;
     if rate > 0.0 {
         (start + secs as f32 * rate / 180.0).clamp(0.0, 1.0)
     } else {
-        (start - secs as f32 / DRYING_SECS).clamp(0.0, 1.0)
+        (start - secs as f32 * air.drying_rate()).clamp(0.0, 1.0)
     }
+}
+
+/// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
+/// a road this wet (0 … 1): the stock rain presets' 115 when soaked, none when dry. A fixed 115
+/// made every `[puddles]` road hold like a flooded one in the sun (tyres 0.65 for 0.78).
+pub fn standing_water(wetness: f32) -> f32 {
+    wetness.clamp(0.0, 1.0) * 115.0
 }
 
 /// Push the weather into a vehicle's script host.
@@ -196,23 +261,92 @@ pub fn precip_strength(w: &Weather) -> f32 {
 mod drying_tests {
     use super::*;
 
-    /// Rain soaks a road in a few minutes; once it stops the road dries in twenty minutes of
-    /// game time.
-    #[test]
-    fn rain_soaks_and_a_road_dries_in_twenty_minutes() {
-        assert!((road_wetness(1.0, 90.0, 0.0) - 0.5).abs() < 1e-6);
-        assert_eq!(road_wetness(1.0, 600.0, 0.0), 1.0);
-        assert!((road_wetness(0.0, 600.0, 1.0) - 0.5).abs() < 1e-6);
-        assert_eq!(road_wetness(0.0, 1200.0, 1.0), 0.0);
+    /// Seconds a soaked road takes to dry in `air`.
+    fn dries_in(air: DryingAir) -> f32 {
+        1.0 / air.drying_rate()
     }
 
-    /// A frost no longer keeps the water on the road for good: the drying does not depend
-    /// on the weather, so a wet road in a frost (black ice while it lasts) dries as any.
-    /// Before, a session that began with a wet road below 0 degC kept grip 0.12 for ever.
+    /// The air at `temp` °C and `rh` relative humidity (0..1).
+    fn air(temp: f32, rh: f32, wind: f32, sun: f32) -> DryingAir {
+        DryingAir {
+            temp,
+            abs_hum: rh * saturation_density(temp),
+            wind,
+            sun,
+        }
+    }
+
     #[test]
-    fn a_wet_road_in_a_frost_dries_as_any() {
-        let left = road_wetness(0.0, 3600.0, 0.7);
-        assert_eq!(left, 0.0);
+    fn the_middling_day_dries_a_road_in_twenty_minutes() {
+        let t = dries_in(air(15.0, 0.6, 3.0, 0.5));
+        assert!((t - 1200.0).abs() < 30.0, "{t} s");
+    }
+
+    #[test]
+    fn sun_wind_and_dry_air_dry_faster_and_a_damp_night_slower() {
+        let summer = dries_in(air(25.0, 0.4, 4.0, 1.0));
+        assert!(summer < 600.0, "a summer noon: {summer} s");
+        let night = dries_in(air(8.0, 0.9, 1.0, 0.0));
+        assert!(night > 3.0 * 3600.0, "a damp night: {night} s");
+        let middling = air(15.0, 0.6, 3.0, 0.5);
+        assert!(
+            air(15.0, 0.6, 3.0, 1.0).drying_rate() > middling.drying_rate(),
+            "more sun"
+        );
+        assert!(
+            air(15.0, 0.6, 8.0, 0.5).drying_rate() > middling.drying_rate(),
+            "more wind"
+        );
+        assert!(
+            air(15.0, 0.3, 3.0, 0.5).drying_rate() > middling.drying_rate(),
+            "drier air"
+        );
+        // even saturated air dries a road in the end
+        assert!(air(10.0, 1.0, 0.0, 0.0).drying_rate() > 0.0);
+    }
+
+    #[test]
+    fn a_frost_keeps_the_water_on_the_road() {
+        let frost = air(-2.0, 0.8, 5.0, 1.0);
+        assert_eq!(frost.drying_rate(), 0.0);
+        assert_eq!(road_wetness(0.0, 3600.0, 0.7, &frost, 0.0), 0.7);
+    }
+
+    #[test]
+    fn rain_soaks_and_melting_snow_wets_the_road() {
+        let a = air(15.0, 0.6, 3.0, 0.5);
+        // rain soaks as before: a heavy shower in three minutes
+        assert!((road_wetness(1.0, 90.0, 0.0, &a, 0.0) - 0.5).abs() < 1e-6);
+        assert_eq!(road_wetness(1.0, 600.0, 0.0, &a, 0.0), 1.0);
+        // a dry road under a thawing snow cover gets wet
+        let thaw = air(4.0, 0.9, 1.0, 0.0);
+        assert!(road_wetness(0.0, 1.0, 0.0, &thaw, 0.2) > 0.25);
+        // and dries by the air, by game time
+        let half = road_wetness(0.0, 600.0, 1.0, &a, 0.0);
+        assert!((half - 0.5).abs() < 0.02, "{half}");
+    }
+
+    #[test]
+    fn puddle_water_follows_snowmelt_and_drying() {
+        let thaw = air(4.0, 0.9, 1.0, 0.0);
+        let wet = road_wetness(0.0, 1.0, 0.0, &thaw, 0.4);
+        assert!(standing_water(wet) > 0.2 * 255.0);
+
+        let sunny = air(25.0, 0.4, 4.0, 1.0);
+        let partly_dry = road_wetness(0.0, 180.0, wet, &sunny, 0.0);
+        assert!(standing_water(partly_dry) < 0.2 * 255.0);
+        let dry = road_wetness(0.0, 600.0, partly_dry, &sunny, 0.0);
+        assert_eq!(standing_water(dry), 0.0);
+    }
+
+    #[test]
+    fn the_sun_is_its_height_under_the_clear_sky() {
+        let mut w = Weather::default();
+        w.clouds.0 = "-1".into();
+        assert!((DryingAir::of(&w, 90.0).sun - 1.0).abs() < 1e-6);
+        assert_eq!(DryingAir::of(&w, -10.0).sun, 0.0);
+        w.cloud_cover = Some(1.0);
+        assert_eq!(DryingAir::of(&w, 60.0).sun, 0.0);
     }
 }
 

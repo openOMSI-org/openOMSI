@@ -31,6 +31,7 @@
 //!   particles swell (a milky sky, softer distances) - which is why the evening after rain
 //!   is crystal clear with a pale sunset, and a sultry evening in a high ends in red.
 
+use crate::conditions::standing_water;
 use omsi_content::weather::Weather;
 mod observations;
 pub use observations::Observations;
@@ -200,13 +201,6 @@ impl ModelRun {
     pub fn sky(&self) -> ModelSky {
         self.model.sky()
     }
-}
-
-/// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
-/// a road this wet (0 … 1): the stock rain presets' 115 when soaked, none when dry. A fixed 115
-/// made every `[puddles]` road hold like a flooded one in the sun (tyres 0.65 for 0.78).
-pub(crate) fn standing_water(wetness: f32) -> f32 {
-    wetness.clamp(0.0, 1.0) * 115.0
 }
 
 /// How far back the model starts before the session (h).
