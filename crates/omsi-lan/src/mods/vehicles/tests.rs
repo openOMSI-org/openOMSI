@@ -1186,6 +1186,41 @@ fn a_bus_that_does_not_come_is_stood_in_for_until_it_does() {
     }
 }
 
+/// The Online menu's Retry bus sync (#4386): a bus given up is asked for again at once, from
+/// no failures; one settled for the session, one on its way and one here are left alone.
+#[test]
+fn retrying_asks_again_for_the_buses_that_could_not_be_had() {
+    use crate::mods::failure::Failure;
+    let v = Viewer::default();
+    let bad = "v1-retry-test-given-up";
+    for _ in 0..GIVE_UP {
+        v.set(bad, Wanted::Failed(Failure::from("bad list")));
+    }
+    let lost = "v1-retry-test-lost-a-moment-ago";
+    v.set(
+        lost,
+        Wanted::Failed(Failure::ConnectionLost("closed".into())),
+    );
+    let own = "v1-retry-test-own-buses-only";
+    v.set(own, Wanted::Failed(Failure::OwnBusesOnly));
+    let (on_its_way, here) = ("v1-retry-test-pending", "v1-retry-test-here");
+    v.set(on_its_way, Wanted::Pending(1, 2));
+    v.set(here, Wanted::Mounted(PathBuf::from("/data/x/b.bus")));
+    assert!(
+        !v.retry_due(bad) && !v.retry_due(lost),
+        "not before the button"
+    );
+    assert_eq!(v.retry_failed(), 2);
+    assert!(v.retry_due(bad), "given up, asked for again");
+    assert!(v.retry_due(lost), "asked for again at once");
+    assert!(!v.retry_due(own), "settled for the session");
+    assert_eq!(v.status(on_its_way), Some(Wanted::Pending(1, 2)));
+    assert!(v.ready(here));
+    // failing once more after the button is the first failure again, not given up
+    v.set(bad, Wanted::Failed(Failure::from("bad list")));
+    assert!(!v.hopeless(bad));
+}
+
 /// A bus whose files to fetch take more than a bus may (`MAX_BUS_DOWNLOAD`) is not fetched -
 /// any announced bus was downloaded, however large - and nothing of it is kept: another bus
 /// stands in for it as for one that cannot be had.

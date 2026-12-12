@@ -88,6 +88,11 @@ pub(crate) fn tick(
     sender().tick(root, bus, paint, own);
 }
 
+/// The player asked for their bus to be sent again (#4386): see `Sender::retry`.
+pub(crate) fn retry_upload() -> bool {
+    sender().retry()
+}
+
 /// The host's answer says it takes no uploads: switched off, or a host of a version
 /// without them (which does not know the request).
 pub(super) fn no_uploads(e: &Failure) -> bool {
@@ -183,6 +188,28 @@ impl Sender {
                     false,
                 );
             }
+        }
+    }
+
+    /// Our bus is offered to the host on the next frame (`tick`), not `AGAIN` after the last
+    /// time: true then, and when it is on its way already (not sent twice). False when there
+    /// is no host to send to, it takes no uploads, or no bus was offered yet.
+    pub(in crate::mods) fn retry(&self) -> bool {
+        if self.host().is_none() || self.refused.load(Ordering::Relaxed) {
+            return false;
+        }
+        if self.waiting_since().is_some() {
+            return true;
+        }
+        let mut guard = self.sending.lock().unwrap_or_else(|e| e.into_inner());
+        match guard.as_mut() {
+            Some(s) if s.busy => true,
+            Some(s) if !s.key.is_empty() => {
+                s.last = None;
+                s.since = Instant::now().checked_sub(SETTLE * 2).unwrap_or(s.since);
+                true
+            }
+            _ => false,
         }
     }
 
@@ -670,4 +697,33 @@ pub(super) fn send_files(
     let taken = taken?.unwrap_or(0) as usize;
     log::info!("uploads: {bus}: {taken} files taken by the host");
     Ok(taken)
+}
+
+/// The Online menu's Retry bus sync (#4386): our bus is offered again on the next frame once
+/// one was; one on its way is not sent twice; without a host, or one that takes no uploads,
+/// there is nothing to retry.
+#[test]
+fn retrying_offers_our_bus_again_at_once() {
+    let s = Sender::default();
+    assert!(!s.retry(), "no host to send to");
+    s.remember_host("127.0.0.1:1".parse().unwrap(), 7);
+    assert!(!s.retry(), "no bus offered yet");
+    *s.sending.lock().unwrap() = Some(Sending {
+        key: "Vehicles/X/x.bus|paint".into(),
+        since: Instant::now(),
+        last: Some(Instant::now()),
+        busy: false,
+    });
+    assert!(s.retry());
+    let g = s.sending.lock().unwrap();
+    let again = g.as_ref().unwrap();
+    assert!(
+        again.last.is_none() && again.since.elapsed() > SETTLE,
+        "due on the next frame"
+    );
+    drop(g);
+    s.sending.lock().unwrap().as_mut().unwrap().busy = true;
+    assert!(s.retry(), "on its way already: left as it is");
+    s.refused.store(true, Ordering::Relaxed);
+    assert!(!s.retry(), "the host takes no uploads");
 }

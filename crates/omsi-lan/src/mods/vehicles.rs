@@ -144,6 +144,25 @@ pub use room::*;
 pub use viewer::SharedFonts;
 pub(crate) use viewer::*;
 
+/// What the player's Retry bus sync started (#4386).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Retried {
+    /// Other players' buses that could not be had, asked for again.
+    pub downloads: usize,
+    /// Our own bus is offered to the host again (or is on its way to it already).
+    pub upload: bool,
+}
+
+/// The Online menu's Retry bus sync (#4386): the other players' buses that could not be had
+/// are asked for again, going on with the pieces already here, and our own bus is offered to
+/// the host again. Nothing under way is started twice; the session goes on.
+pub fn retry_sync() -> Retried {
+    Retried {
+        downloads: retry_failed(),
+        upload: crate::mods::upload::retry_upload(),
+    }
+}
+
 #[cfg(test)]
 pub(super) fn open_for_test(dir: &Path) {
     buses().open_in(dir).unwrap();

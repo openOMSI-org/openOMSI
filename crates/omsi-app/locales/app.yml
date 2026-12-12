@@ -8727,6 +8727,12 @@ _version: 2
   en: "Search players by name or vehicle"
 "Listen to other players":
   en: "Listen to other players"
+"Retry bus sync":
+  en: "Retry bus sync"
+"Bus sync: trying again":
+  en: "Bus sync: trying again"
+"Bus sync: every bus is here or on its way":
+  en: "Bus sync: every bus is here or on its way"
 "No matching players":
   en: "No matching players"
 "Yourself":
