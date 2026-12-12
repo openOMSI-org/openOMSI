@@ -183,11 +183,11 @@ pub fn parse_cfg(text: &str) -> Vec<DeviceCfg> {
                 i += 2 + n * 2;
             }
             "[openOMSI.FFTuning]" => {
-                // centring, damping, parking, min_force, smoothing: as many as are there
+                // centring, damping, parking, min_force, smoothing, supric: as many as are there
                 // before the next blank line or section, the rest (and a NaN) at their defaults
                 let given: Vec<f32> = lines[i + 1..]
                     .iter()
-                    .take(5)
+                    .take(6)
                     .take_while(|v| !v.is_empty() && !v.starts_with('['))
                     .map(|v| {
                         if v.parse::<f32>().is_ok_and(f32::is_nan) {
