@@ -42,11 +42,9 @@ pub(crate) fn wanted(adapter: &wgpu::Adapter) -> wgpu::Features {
 }
 
 fn path(info: &wgpu::AdapterInfo) -> Option<PathBuf> {
-    let dir = omsi_cfg::folders::user_dir()?;
-    dir.is_absolute().then(|| {
-        dir.join("cache")
-            .join(file_name(info.backend, info.vendor, info.device))
-    })
+    let dir = omsi_cfg::folders::cache_dir()?;
+    dir.is_absolute()
+        .then(|| dir.join(file_name(info.backend, info.vendor, info.device)))
 }
 
 // (one file per GPU: a laptop's two GPUs would throw each other's data away)
