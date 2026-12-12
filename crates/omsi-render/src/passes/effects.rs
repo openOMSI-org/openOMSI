@@ -260,9 +260,10 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         f: &FrameCtx,
-        rain_batches: &[Batch],
+        plan: &DrawPlan,
         puddles_on: bool,
     ) {
+        let rain_batches = &plan.rain_batches;
         let (width, height, masked_frame) = (f.width, f.height, f.masked_frame);
         let scene_view = f.scene_view();
         // (no film in sight - the camera outside, the films culled: no copy to make)
@@ -340,6 +341,7 @@ impl Renderer {
                         },
                     }),
             ];
+            self.encode_solid_blends(encoder, scene, &plan.cab_batches);
             let pipes = &self
                 .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
                 .rain_pipelines;
@@ -367,6 +369,43 @@ impl Renderer {
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             encode_batches(&mut pass, scene, rain_batches, |pipe| &pipes[pipe as usize]);
         }
+    }
+
+    fn encode_solid_blends(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        scene: &Scene,
+        cab_batches: &[Batch],
+    ) {
+        let solid = |b: &Batch| {
+            pipe_kind(b.pipe) == PIPE_BLEND
+                && scene
+                    .materials
+                    .get(b.material as usize)
+                    .is_some_and(|m| !m.uniform.is_glass_pane())
+        };
+        if !cab_batches.iter().any(solid) {
+            return;
+        }
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("solid blends depth"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.targets.ao.as_ref().unwrap().depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+        encode_batches_filtered(&mut pass, scene, cab_batches, solid, |pipe| {
+            &self.solid_depth_pipelines[usize::from(pipe & 2 != 0)]
+        });
     }
 
     /// The classic graphics' picture with the puddles' reflections, presented (and the

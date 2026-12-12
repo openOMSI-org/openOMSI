@@ -169,6 +169,7 @@ pub struct Renderer {
     /// Plain opaque, alpha-tested, and the opaque portions of blended transmap materials;
     /// each has a two-sided and a culled variant.
     prepass_pipelines: [wgpu::RenderPipeline; 6],
+    solid_depth_pipelines: [wgpu::RenderPipeline; 2],
     /// Temporal upscaling: the prepass with motion vectors (made when it is asked for), the
     /// upscaler and its targets once the first frame started it, whether it could not, and
     /// whether the picture being drawn is the window's own (`render`: the one it is for).

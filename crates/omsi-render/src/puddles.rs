@@ -1022,10 +1022,10 @@ fn reflection_glass(u: &MaterialUniform) -> bool {
     u.extra[0] < 0.5
         && u.params[0] > 1.5
         && u.params[1] < 0.5
-        && (u.bump[2] > 0.5 || u.emissive[3] > 0.5)
+        && (u.bump[2] > 0.5 || u.is_glass_pane())
         && u.bump[3] < 0.5
         && u.emissive[3] < 1.5
-        && (u.params2[1] > 0.0 || u.params[2] > 0.5 || u.emissive[3] > 0.5)
+        && (u.params2[1] > 0.0 || u.params[2] > 0.5 || u.is_glass_pane())
 }
 
 #[cfg(test)]
