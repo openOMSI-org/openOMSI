@@ -241,30 +241,73 @@ fn mirror_tier(foot: f32, ceiling: u32) -> u32 {
     t.min(ceiling).max(64)
 }
 
-/// Screen footprint (larger side, pixels) of world points projected into `cam` at
-/// `px` pixels: NDC-clamped, so a glass half off-screen counts its visible part. None
-/// when nothing is in front of the camera or the clamped box is empty (fully outside).
-fn mirror_footprint_px(points: &[DVec3], cam: &Camera, aspect: f32, px: (u32, u32)) -> Option<f32> {
+/// The polygon `points` (in perimeter order) projected into `cam` and clipped against
+/// the frustum, as NDC points: empty when nothing of it is in the picture. Clipping
+/// runs in homogeneous coordinates (Sutherland-Hodgman against `-w <= x, y, z <= w`),
+/// so points behind the camera need no special case - the x planes together already
+/// require `w >= 0` - and an edge crossing a picture corner enters the picture even
+/// when every corner, the centre and the edge midpoints miss it.
+fn mirror_clipped_ndc(points: &[DVec3], cam: &Camera, aspect: f32) -> Vec<glam::Vec2> {
     let vp = cam.view_proj(aspect, cam.position);
-    let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
-    let mut any = false;
-    for &p in points {
-        let rel = (p - cam.position).as_vec3();
-        let clip = vp * glam::Vec4::new(rel.x, rel.y, rel.z, 1.0);
-        if clip.w <= 1e-4 {
-            continue;
+    let mut poly: Vec<glam::Vec4> = points
+        .iter()
+        .map(|&p| {
+            let rel = (p - cam.position).as_vec3();
+            vp * glam::Vec4::new(rel.x, rel.y, rel.z, 1.0)
+        })
+        .collect();
+    let planes: [fn(glam::Vec4) -> f32; 6] = [
+        |v| v.w + v.x,
+        |v| v.w - v.x,
+        |v| v.w + v.y,
+        |v| v.w - v.y,
+        |v| v.w + v.z,
+        |v| v.w - v.z,
+    ];
+    for plane in planes {
+        if poly.is_empty() {
+            break;
         }
-        any = true;
-        let (x, y) = (
-            (clip.x / clip.w).clamp(-1.0, 1.0),
-            (clip.y / clip.w).clamp(-1.0, 1.0),
-        );
-        x0 = x0.min(x);
-        x1 = x1.max(x);
-        y0 = y0.min(y);
-        y1 = y1.max(y);
+        let mut out = Vec::with_capacity(poly.len() + 1);
+        let (mut prev, mut prev_d) = (*poly.last().unwrap(), plane(*poly.last().unwrap()));
+        for &cur in &poly {
+            let cur_d = plane(cur);
+            let crossing = |da: f32, db: f32| prev.lerp(cur, da / (da - db));
+            match (prev_d >= 0.0, cur_d >= 0.0) {
+                (true, true) => out.push(cur),
+                (true, false) => out.push(crossing(prev_d, cur_d)),
+                (false, true) => {
+                    out.push(crossing(prev_d, cur_d));
+                    out.push(cur);
+                }
+                (false, false) => {}
+            }
+            prev = cur;
+            prev_d = cur_d;
+        }
+        poly = out;
     }
-    if !any {
+    poly.iter()
+        .filter(|v| v.w.abs() > 1e-6)
+        .map(|v| glam::Vec2::new(v.x, v.y) / v.w)
+        .collect()
+}
+
+/// Screen footprint (larger side, pixels) of the polygon `points` projected into `cam`
+/// at `px` pixels: the bounding box of its clipped part, so a glass half off-screen
+/// counts its visible part. None when the clipped polygon is empty - fully outside the
+/// picture or behind the camera (clamping points instead would invent a phantom
+/// height for a glass wholly to one side).
+fn mirror_footprint_px(points: &[DVec3], cam: &Camera, aspect: f32, px: (u32, u32)) -> Option<f32> {
+    let clipped = mirror_clipped_ndc(points, cam, aspect);
+    let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    for p in &clipped {
+        x0 = x0.min(p.x);
+        x1 = x1.max(p.x);
+        y0 = y0.min(p.y);
+        y1 = y1.max(p.y);
+    }
+    if clipped.is_empty() {
         return None;
     }
     let w = (x1 - x0) * 0.5 * px.0.max(1) as f32;
@@ -277,39 +320,27 @@ fn mirror_footprint_px(points: &[DVec3], cam: &Camera, aspect: f32, px: (u32, u3
 /// position moves across the part of the picture the glass uses, so the corners are
 /// at centre ± du/2 ± dv/2 (in the leading vehicle's frame, then placed).
 fn mirror_glass_corners(g: &crate::scene::MirrorGlass, pos: DVec3, rot: glam::Mat4) -> Vec<DVec3> {
+    // in perimeter order: the visibility and footprint tests clip this polygon
     let mut out = Vec::with_capacity(4);
-    for su in [-0.5f32, 0.5] {
-        for sv in [-0.5f32, 0.5] {
-            out.push(
-                pos + rot
-                    .transform_vector3(g.centre + g.du * su + g.dv * sv)
-                    .as_dvec3(),
-            );
-        }
+    for (su, sv) in [(-0.5f32, -0.5f32), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)] {
+        out.push(
+            pos + rot
+                .transform_vector3(g.centre + g.du * su + g.dv * sv)
+                .as_dvec3(),
+        );
     }
     out
 }
 
-/// Whether a mirror's glass actually crosses the picture of `view`: the quad's corners,
-/// centre and edge midpoints projected in - any of them inside the NDC box counts. The
-/// real surface, not a sphere around the mirror: a sphere test kept mirrors "in view"
-/// long after their glass had left the picture (a head turn down still drew the mirrors
-/// overhead), because the slack of a ball around the camera's place is generous wherever
-/// the eye sits close to the glass. A glass filling the picture has its centre inside
-/// even when every corner is out.
+/// Whether a mirror's glass actually crosses the picture of `view`: its quad clipped
+/// against the frustum (`mirror_clipped_ndc`) is non-empty. The real surface, not a
+/// sphere around the mirror: a sphere test kept mirrors "in view" long after their
+/// glass had left the picture (a head turn down still drew the mirrors overhead),
+/// because the slack of a ball around the camera's place is generous wherever the eye
+/// sits close to the glass. Clipping also catches a long edge crossing a picture
+/// corner when no corner, centre or edge midpoint is inside.
 fn mirror_quad_in_view(quad: &[DVec3], cam: &Camera, aspect: f32) -> bool {
-    let vp = cam.view_proj(aspect, cam.position);
-    let centre = quad.iter().sum::<DVec3>() / quad.len().max(1) as f64;
-    let mut points: Vec<DVec3> = quad.to_vec();
-    points.push(centre);
-    for k in 0..quad.len() {
-        points.push((quad[k] + quad[(k + 1) % quad.len()]) * 0.5);
-    }
-    points.iter().any(|&p| {
-        let rel = (p - cam.position).as_vec3();
-        let clip = vp * glam::Vec4::new(rel.x, rel.y, rel.z, 1.0);
-        clip.w > 1e-4 && (clip.x / clip.w).abs() <= 1.0 && (clip.y / clip.w).abs() <= 1.0
-    })
+    !mirror_clipped_ndc(quad, cam, aspect).is_empty()
 }
 
 /// Draw the views of the vehicle's `[add_camera_reflexion]` cameras into its mirror textures,
@@ -557,11 +588,11 @@ pub(crate) fn render_mirrors(
                 None => {
                     let c = places[i];
                     let r = radius(i) as f64;
+                    // the diamond around the mirror's place, in perimeter order
                     let pts = [
-                        c,
                         c + cam.right().as_dvec3() * r,
-                        c - cam.right().as_dvec3() * r,
                         c + cam.up().as_dvec3() * r,
+                        c - cam.right().as_dvec3() * r,
                         c - cam.up().as_dvec3() * r,
                     ];
                     mirror_footprint_px(&pts, cam, aspect, px)
@@ -673,5 +704,81 @@ fn mirror_camera(
         } else {
             3000.0
         },
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn camera() -> Camera {
+        Camera {
+            position: DVec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 60.0,
+            near: 0.1,
+            far: 3000.0,
+        }
+    }
+
+    /// The world point that projects to NDC `(x, y)` at the given forward distance:
+    /// with yaw 0 the camera looks along +y, `right()` is +x and `up()` is +z.
+    fn at_ndc(cam: &Camera, x: f32, y: f32, dist: f32) -> DVec3 {
+        let tan_y = (cam.fov_deg.to_radians() * 0.5).tan();
+        cam.position
+            + cam.forward().as_dvec3() * dist as f64
+            + cam.right().as_dvec3() * (x * dist * tan_y) as f64
+            + cam.up().as_dvec3() * (y * dist * tan_y) as f64
+    }
+
+    #[test]
+    fn a_glass_wholly_left_of_the_picture_has_no_footprint() {
+        let cam = camera();
+        let quad: Vec<DVec3> = [(-3.0, -0.5), (-3.0, 0.5), (-2.0, 0.5), (-2.0, -0.5)]
+            .iter()
+            .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
+            .collect();
+        assert!(!mirror_quad_in_view(&quad, &cam, 1.0));
+        assert_eq!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)), None);
+    }
+
+    #[test]
+    fn a_long_edge_crossing_the_corner_puts_the_glass_in_view() {
+        let cam = camera();
+        // a thin strip whose long edge enters the picture through the left side
+        // and leaves through the top, across the top-left corner: every corner,
+        // the centre and the edge midpoints are outside the NDC box, but the
+        // strip itself crosses the corner
+        let quad: Vec<DVec3> = [(-1.3, 0.575), (2.8, 4.075), (2.671, 4.227), (-1.429, 0.727)]
+            .iter()
+            .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
+            .collect();
+        assert!(mirror_quad_in_view(&quad, &cam, 1.0));
+        assert!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)).is_some());
+    }
+
+    #[test]
+    fn a_glass_behind_the_camera_is_not_in_view() {
+        let cam = camera();
+        let quad: Vec<DVec3> = [(-0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)]
+            .iter()
+            .map(|&(x, y)| at_ndc(&cam, x, y, -10.0))
+            .collect();
+        assert!(!mirror_quad_in_view(&quad, &cam, 1.0));
+        assert_eq!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)), None);
+    }
+
+    #[test]
+    fn a_half_visible_glass_counts_its_visible_half() {
+        let cam = camera();
+        let quad: Vec<DVec3> = [(-2.0, -0.5), (-2.0, 0.5), (0.0, 0.5), (0.0, -0.5)]
+            .iter()
+            .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
+            .collect();
+        // clipped bbox x -1..0, y -0.5..0.5: the larger side is half the width
+        let foot = mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)).unwrap();
+        assert!((foot - 500.0).abs() < 1.0, "footprint {foot}");
     }
 }
