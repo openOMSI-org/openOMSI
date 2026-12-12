@@ -178,9 +178,18 @@ impl MirrorHud {
     }
 
     /// The glasses the world has found in the bus's model.
-    pub fn set_glass(&mut self, g: &[Option<MirrorGlass>]) {
+    pub fn set_glass(&mut self, g: &[Vec<MirrorGlass>]) {
         self.glass.clear();
-        self.glass.extend_from_slice(g);
+        // a panel's turn only needs the glass's direction; of a mirror's candidates the
+        // largest picture's is as good as the shown variant's here
+        self.glass.extend(g.iter().map(|cands| {
+            cands
+                .iter()
+                .max_by(|a, b| {
+                    a.uv_area.partial_cmp(&b.uv_area).unwrap_or(std::cmp::Ordering::Equal)
+                })
+                .cloned()
+        }));
     }
 
     /// Width / height a mirror's panel starts with, and whether it sits on the right.
@@ -246,7 +255,7 @@ impl MirrorHud {
             );
             self.turns.clear();
             self.turns.extend(self.glass.iter().map(|g| {
-                g.map(|g| Turn::of(eye, g.centre, g.du, g.dv))
+                g.as_ref().map(|g| Turn::of(eye, g.centre, g.du, g.dv))
                     .unwrap_or_default()
             }));
         }

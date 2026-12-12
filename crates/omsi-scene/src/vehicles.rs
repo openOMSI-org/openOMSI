@@ -1181,7 +1181,13 @@ impl World {
             None
         } else if let Some(mi) = mirror_index(&tex_name) {
             if player {
-                self.note_mirror_aspect(mi, &vm.data, slot);
+                self.note_mirror_aspect(
+                    mi,
+                    &vm.data,
+                    slot,
+                    &def.file,
+                    def.visible_groups().cloned().collect(),
+                );
             }
             Some(self.mirror_texture(renderer, scene, own(mi)))
         } else if rain_layer && self.settings.snow() && !seasonal_texture(&tex_name, dirs_ref) {

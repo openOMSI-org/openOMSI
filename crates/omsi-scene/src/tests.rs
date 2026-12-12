@@ -132,23 +132,40 @@ fn a_big_mesh_wholly_far_off_is_a_backdrop_a_small_one_is_not() {
 }
 
 #[test]
-fn a_mirror_keeps_the_glass_that_uses_most_of_the_picture() {
-    let glass = |uv_area: f32, x: f32| MirrorGlass {
+fn a_mirror_takes_the_glass_its_bus_variant_shows() {
+    let glass = |uv_area: f32, x: f32, variant: f32| MirrorGlass {
         centre: glam::Vec3::new(x, 0.0, 0.0),
         du: glam::Vec3::X,
         dv: glam::Vec3::Z,
         uv_area,
+        mesh: format!("m{x}.o3d"),
+        slot: 0,
+        visible: vec![vec![omsi_model::VisibleCond {
+            variable: "variant".to_string(),
+            lo: variant,
+            hi: 0.0,
+            range: false,
+            not: false,
+        }]],
     };
-    let big = larger_glass(None, glass(0.4, 1.0)).unwrap();
-    // a smaller mesh for the same mirror, loaded later, does not take its place
+    // two meshes show the mirror under mutually exclusive variants (the Solaris monitors)
+    let cands = vec![glass(0.9, 1.0, 1.0), glass(0.4, 2.0, 2.0)];
+    let at = |v: f32| pick_mirror_glass(&cands, move |name| (name == "variant").then_some(v));
+    // the variant the bus has, though it uses less of the picture
+    assert_eq!(at(2.0).unwrap().centre.x, 2.0);
+    assert_eq!(at(1.0).unwrap().centre.x, 1.0);
+    // a third variant neither mesh has: the larger picture (the old choice)
+    assert_eq!(at(3.0).unwrap().centre.x, 1.0);
+    // among shown meshes the larger picture still wins (a bit of housing shares the material)
+    let mut small = glass(0.1, 3.0, 2.0);
+    small.mesh = "small.o3d".to_string();
+    let cands2 = vec![cands[1].clone(), small];
     assert_eq!(
-        larger_glass(Some(big), glass(0.001, 2.0)).unwrap().centre.x,
-        1.0
-    );
-    // a larger one does
-    assert_eq!(
-        larger_glass(Some(big), glass(0.9, 3.0)).unwrap().centre.x,
-        3.0
+        pick_mirror_glass(&cands2, |name| (name == "variant").then_some(2.0))
+            .unwrap()
+            .centre
+            .x,
+        2.0
     );
 }
 

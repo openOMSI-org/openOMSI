@@ -219,6 +219,41 @@ pub(crate) struct MirrorDraw {
     pub(crate) drawn: usize,
 }
 
+/// The four corners of a mirror's glass in world space. `du`/`dv` are how far the
+/// position moves across the part of the picture the glass uses, so the corners are
+/// at centre ± du/2 ± dv/2 (in the leading vehicle's frame, then placed).
+fn mirror_glass_corners(g: &crate::scene::MirrorGlass, pos: DVec3, rot: glam::Mat4) -> Vec<DVec3> {
+    let mut out = Vec::with_capacity(4);
+    for su in [-0.5f32, 0.5] {
+        for sv in [-0.5f32, 0.5] {
+            out.push(pos + rot.transform_vector3(g.centre + g.du * su + g.dv * sv).as_dvec3());
+        }
+    }
+    out
+}
+
+/// Whether a mirror's glass actually crosses the picture of `view`: the quad's corners,
+/// centre and edge midpoints projected in - any of them inside the NDC box counts. The
+/// real surface, not a sphere around the mirror: a sphere test kept mirrors "in view"
+/// long after their glass had left the picture (a head turn down still drew the mirrors
+/// overhead), because the slack of a ball around the camera's place is generous wherever
+/// the eye sits close to the glass. A glass filling the picture has its centre inside
+/// even when every corner is out.
+fn mirror_quad_in_view(quad: &[DVec3], cam: &Camera, aspect: f32) -> bool {
+    let vp = cam.view_proj(aspect, cam.position);
+    let centre = quad.iter().sum::<DVec3>() / quad.len().max(1) as f64;
+    let mut points: Vec<DVec3> = quad.to_vec();
+    points.push(centre);
+    for k in 0..quad.len() {
+        points.push((quad[k] + quad[(k + 1) % quad.len()]) * 0.5);
+    }
+    points.iter().any(|&p| {
+        let rel = (p - cam.position).as_vec3();
+        let clip = vp * glam::Vec4::new(rel.x, rel.y, rel.z, 1.0);
+        clip.w > 1e-4 && (clip.x / clip.w).abs() <= 1.0 && (clip.y / clip.w).abs() <= 1.0
+    })
+}
+
 /// Draw the views of the vehicle's `[add_camera_reflexion]` cameras into its mirror textures,
 /// those `pick` takes; the mirrors in the picture and the pictures actually redrawn.
 pub(crate) fn render_mirrors(
@@ -311,7 +346,22 @@ pub(crate) fn render_mirrors(
     }
     // the mirrors in the picture (all of them without a view); none in it, none redrawn (a
     // static camera's screen is somewhere else than the camera: it always takes its turn)
-    let glass = world.mirror_glass.lock().clone();
+    // the glass candidates the model analysis noted, of which the one this bus variant
+    // actually draws (see `pick_mirror_glass`): a model may carry the same mirror picture
+    // on meshes under mutually exclusive [visible] variants, and the largest of those is
+    // not necessarily the one on the bus - its quad sat off its screen, and only a slack
+    // sphere around its centre had kept the picture updating
+    let glass_cands = world.mirror_glass.lock().clone();
+    let glass: Vec<Option<crate::scene::MirrorGlass>> = glass_cands
+        .iter()
+        .map(|cands| {
+            crate::scene::pick_mirror_glass(cands, |name| {
+                v.ty.program
+                    .var(name)
+                    .and_then(|id| v.state.vars.get(id as usize).copied())
+            })
+        })
+        .collect();
     let (v_pos, v_rot) = (v.position, v.body_rotation());
     // each mirror's camera as it is drawn, and the place its glass is tested at
     let radius = |i: usize| cams[i].0.extra.unwrap_or(0.0).max(MIRROR_MIN_RADIUS);
@@ -323,26 +373,42 @@ pub(crate) fn render_mirrors(
         .map(|i| {
             glass
                 .get(i)
-                .copied()
+                .cloned()
                 .flatten()
                 .map(|g| v_pos + v_rot.transform_vector3(g.centre).as_dvec3())
                 .unwrap_or(views[i].position)
         })
         .collect();
-    let in_view = |i: usize, view: &(Camera, f32)| {
-        mirror_in_view(views[i].position, radius(i), view)
-            || mirror_in_view(places[i], MIRROR_MIN_RADIUS, view)
+    // each mirror's glass in world space, where the model analysis found it (the leading
+    // vehicle's frame; a rear section's mirrors have none noted - their camera sits in
+    // the glass, see the sphere fallback in `in_view`)
+    let quads: Vec<Option<Vec<DVec3>>> = (0..cams.len())
+        .map(|i| {
+            glass
+                .get(i)
+                .cloned()
+                .flatten()
+                .map(|g| mirror_glass_corners(&g, v_pos, v_rot))
+        })
+        .collect();
+    let in_view = |i: usize, view: &(Camera, f32)| match &quads[i] {
+        // the real surface: some part of the glass in the picture
+        Some(q) => mirror_quad_in_view(q, &view.0, view.1),
+        // no glass geometry noted (a rear section's mirror): the mirror's camera sits
+        // in its glass, a small ball there
+        None => mirror_in_view(views[i].position, MIRROR_MIN_RADIUS, view),
     };
     // Only direct-view roots may be culled. Fixed cameras, HUD panels and the
     // dependency closure below retain their original update rules.
     let hidden = if !matches!(pick, MirrorPick::Only(_)) {
         view.as_ref()
-            .map(|(camera, aspect)| {
+            .map(|(camera, aspect, _)| {
                 let candidates: Vec<_> = textures
                     .iter()
                     .enumerate()
                     .filter(|(i, _)| {
-                        cams.get(*i).is_some_and(|c| !c.0.fixed) && !on_screen.contains(i)
+                        cams.get(*i).is_some_and(|c| !c.0.fixed)
+                            && !on_screen.iter().any(|&(k, _)| k == *i)
                     })
                     .filter_map(|(_, texture)| *texture)
                     .collect();
@@ -359,8 +425,8 @@ pub(crate) fn render_mirrors(
             .filter(|&i| {
                 mirror_root_visible(
                     cams[i].0.fixed,
-                    on_screen.contains(&i),
-                    view.as_ref().map(|v| in_view(i, v)).unwrap_or(true),
+                    on_screen.iter().any(|&(k, _)| k == i),
+                    view.as_ref().map(|v| in_view(i, &(v.0, v.1))).unwrap_or(true),
                     textures
                         .get(i)
                         .copied()
@@ -405,8 +471,29 @@ pub(crate) fn render_mirrors(
         };
         if omsi_cfg::flags::OMSI_DEBUG_MIRRORS.is_set() {
             let (eye, yaw, pitch, roll) = *at;
+            // (temporary debug: why this mirror is in the plan at all)
+            let why = if !seen.contains(&i) {
+                "nested(shown-by-seen)"
+            } else if c.fixed {
+                "fixed"
+            } else if on_screen.contains(&i) {
+                "panel"
+            } else if main_view
+                .as_ref()
+                .is_some_and(|v| quads[i].as_ref().is_some_and(|q| mirror_quad_in_view(q, &v.0, v.1)))
+            {
+                "quad"
+            } else if quads[i].is_none()
+                && main_view
+                    .as_ref()
+                    .is_some_and(|v| mirror_in_view(views[i].position, MIRROR_MIN_RADIUS, v))
+            {
+                "no-glass sphere"
+            } else {
+                "no-view"
+            };
             log::info!(
-                "mirror {i}: eye {:.2},{:.2},{:.2} yaw {yaw:.1} pitch {:.1} roll {roll:.2} fov {:.0} ({} of {} drawn of {} in view)",
+                "mirror {i}: eye {:.2},{:.2},{:.2} yaw {yaw:.1} pitch {:.1} roll {roll:.2} fov {:.0} why={why} ({} of {} drawn of {} in view)",
                 eye.x,
                 eye.y,
                 eye.z,

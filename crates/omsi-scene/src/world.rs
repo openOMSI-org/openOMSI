@@ -25,7 +25,7 @@ pub struct World {
     /// Where the glass of the player bus mirror N is and which way the picture's u and v run
     /// over it (middle, position per u, position per v; the bus's frame), from the mesh that
     /// shows it: how the panels that copy the mirrors turn the picture.
-    pub mirror_glass: Mutex<Vec<Option<MirrorGlass>>>,
+    pub mirror_glass: Mutex<Vec<Vec<MirrorGlass>>>,
     pub(super) object_types: Mutex<HashMap<String, Option<Arc<ObjectType>>>>,
     pub(super) spline_types: Mutex<HashMap<String, Option<Arc<SplineType>>>>,
     /// The types being read right now (see `OnceByKey`).
