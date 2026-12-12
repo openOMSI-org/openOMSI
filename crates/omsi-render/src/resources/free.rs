@@ -70,11 +70,16 @@ impl Renderer {
         m.base_vertex = 0;
         m.first_index = 0;
         m.vertex_offset = 0;
+        m.skin_offset = 0;
         m.vertex_bytes = 0;
         m.index_bytes = 0;
         m.ranges.clear();
         m.bounds_center = Vec3::ZERO;
         m.bounds_radius = 0.0;
+        m.skin = None;
+        self.pending_skin
+            .borrow_mut()
+            .retain(|queued| *queued != id);
         Self::mesh_slot_replaced(scene, id);
     }
 
