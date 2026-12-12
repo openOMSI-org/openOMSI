@@ -1314,6 +1314,25 @@ impl Renderer {
         self.texture_aspect = None;
     }
 
+    /// Several pictures at once (a bus's mirrors): one union broadphase cull for the
+    /// batch (`mirror_candidates`), then each picture's own cull over the candidates.
+    pub fn render_to_textures(
+        &mut self,
+        scene: &mut Scene,
+        items: &[(TextureId, Camera)],
+        lighting: &Lighting,
+        aspect: f32,
+    ) {
+        if items.len() > 1 {
+            let cams: Vec<Camera> = items.iter().map(|(_, c)| *c).collect();
+            self.cull_restrict = Some(self.mirror_candidates(scene, &cams, aspect));
+        }
+        for (id, camera) in items {
+            self.render_to_texture(scene, *id, camera, lighting, aspect);
+        }
+        self.cull_restrict = None;
+    }
+
     /// Replace the pixels of a texture (same size as when created, no mipmaps regenerated).
     pub fn update_texture(&self, scene: &Scene, id: TextureId, img: &omsi_texture::Image) {
         self.invalidate_texture_visibility(scene, id);

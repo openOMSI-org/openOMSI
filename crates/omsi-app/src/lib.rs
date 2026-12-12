@@ -763,6 +763,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             mirror_budget: 1.0,
             mirror_dt: 0.0,
             mirrors_seen: 2,
+            mirrors_drawn: 0,
             mirror_turn: 0,
             mirror_debt: 0,
             mirror_panel_cams: Vec::new(),

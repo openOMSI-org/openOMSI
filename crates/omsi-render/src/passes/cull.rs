@@ -274,7 +274,24 @@ impl Renderer {
             Some((i, z, inside))
         };
         let n = scene.instances.len();
-        let parts = instance_parts(self.encoding_pool.as_ref(), n);
+        if let Some(cands) = &f.cull_candidates {
+            // A mirror batch already tested every instance against the union of its
+            // cameras (`mirror_candidates`): only the per-view tests (fog, size, LOD)
+            // remain, over the candidates alone.
+            let mut sizes = Vec::new();
+            let mut visible: Vec<(usize, f32, bool)> =
+                cands.iter().filter_map(|&i| cull_one(i, &mut sizes)).collect();
+            clock.stage(self, "cull", "mirror.cull");
+            if f.env.only_surfaces {
+                visible.retain(|(i, _, _)| scene.instances[*i].surface);
+            }
+            return visible;
+        }
+        let parts = if f.secondary() {
+            1
+        } else {
+            instance_parts(f.pool(self.encoding_pool.as_ref()), n)
+        };
         let chunk = n.div_ceil(parts).div_ceil(CULL_BLOCK) * CULL_BLOCK;
         let blocks = Self::cull_blocks(scene);
         let block_seen = |b: usize| {
@@ -294,7 +311,7 @@ impl Renderer {
         };
         let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) =
             (Vec::new(), Vec::new());
-        for (v, sizes) in run_parts(self.encoding_pool.as_ref(), parts, |p| {
+        for (v, sizes) in run_parts(f.pool(self.encoding_pool.as_ref()), parts, |p| {
             let mut sizes = Vec::new();
             let mut v = Vec::new();
             let end = ((p + 1) * chunk).min(n);
@@ -351,6 +368,66 @@ impl Renderer {
             );
         }
         visible
+    }
+
+    /// Every instance any of `cameras` could see, by bounding sphere against the union
+    /// of their frustums (block-prefiltered). A conservative superset of each view's
+    /// `cull_view`: near/far/frustum only - fog, size and LOD stay per view, so no
+    /// mirror loses an object the old per-mirror cull kept.
+    pub(crate) fn mirror_candidates(
+        &self,
+        scene: &Scene,
+        cameras: &[Camera],
+        aspect: f32,
+    ) -> Vec<usize> {
+        let views: Vec<(Mat4, f32, f32, f32, f32, f32, f32)> = cameras
+            .iter()
+            .map(|cam| {
+                let cam_rel = (cam.position - scene.render_origin).as_vec3();
+                let view = Mat4::look_to_rh(cam_rel, cam.forward(), cam.up());
+                let tan_y = (cam.fov_deg.to_radians() * 0.5).tan();
+                let tan_x = tan_y * aspect;
+                (
+                    view,
+                    tan_x,
+                    tan_y,
+                    1.0 / (1.0 + tan_x * tan_x).sqrt(),
+                    1.0 / (1.0 + tan_y * tan_y).sqrt(),
+                    cam.near,
+                    cam.far,
+                )
+            })
+            .collect();
+        let seen = |c: Vec3, r: f32| {
+            views.iter().any(|&(view, tan_x, tan_y, cos_x, cos_y, near, far)| {
+                let v = view.transform_point3(c);
+                let z = -v.z;
+                v.length() <= r
+                    || (z + r >= near
+                        && z - r <= far
+                        && v.x.abs() <= z * tan_x + r / cos_x
+                        && v.y.abs() <= z * tan_y + r / cos_y)
+            })
+        };
+        let blocks = Self::cull_blocks(scene);
+        let block_ok: Vec<bool> = match &blocks {
+            Some(bl) => bl.iter().map(|&(c, r)| seen(c, r)).collect(),
+            None => Vec::new(),
+        };
+        let mut out = Vec::new();
+        for (i, inst) in scene.instances.iter().enumerate() {
+            if !block_ok.is_empty() && !block_ok[i / CULL_BLOCK] {
+                continue;
+            }
+            if !inst.visible || scene.meshes[inst.mesh].ranges.is_empty() {
+                continue;
+            }
+            let (c, r) = Self::bounding_sphere(scene, inst);
+            if seen(c, r) {
+                out.push(i);
+            }
+        }
+        out
     }
 
     /// `OMSI_DEBUG_CULL=x,y,radius`: the instances there, with what the culling sees of them

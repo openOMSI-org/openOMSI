@@ -682,6 +682,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_drawn = redraw.drawn;
                 }
             }
         } else if self.settings.mirror_refresh == "off" {
@@ -709,6 +710,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_drawn = redraw.drawn;
                 }
                 self.gfx.frozen_mirrors = Some(FrozenMirrors {
                     bus: p.uid,
@@ -796,6 +798,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_drawn = redraw.drawn;
                     self.gfx.mirror_debt = 0;
                 }
             } else {
@@ -820,6 +823,7 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    self.gfx.mirrors_drawn = redraw.drawn;
                     drawn += redraw.drawn.max(1);
                 }
                 self.gfx.mirror_debt = self

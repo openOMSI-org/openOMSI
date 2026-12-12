@@ -270,7 +270,6 @@ fn mirror_footprint_px(points: &[DVec3], cam: &Camera, aspect: f32, px: (u32, u3
     (m > 0.0).then_some(m)
 }
 
-
 /// The four corners of a mirror's glass in world space. `du`/`dv` are how far the
 /// position moves across the part of the picture the glass uses, so the corners are
 /// at centre ± du/2 ± dv/2 (in the leading vehicle's frame, then placed).
@@ -528,6 +527,12 @@ pub(crate) fn render_mirrors(
         }),
         _ => plan.clone(),
     };
+    // Dynamic mirror sizes: each drawn mirror's texture is sized to its glass's
+    // footprint on screen (the largest of: in the main view, inside another drawn
+    // mirror, on a screen panel), capped at the `mirror_size` setting. Resizing
+    // happens here, before any of this frame's passes are encoded. A mirror with no
+    // measurement (no main view - VR, triple screen, offscreen - and no panel) keeps
+    // its current size. Shrinking waits out the hysteresis below.
     {
         let ceiling = world.settings.mirror_size().clamp(64, 2048);
         let mut tier_below = world.mirror_tier_below.lock();
@@ -617,13 +622,17 @@ pub(crate) fn render_mirrors(
         }
     }
     let mut drawn = 0;
+    let mut batch: Vec<(omsi_render::TextureId, omsi_render::Camera)> = Vec::new();
     for &i in &draw {
         let Some(Some(tex)) = textures.get(i) else {
             continue;
         };
-        renderer.render_to_texture(scene, *tex, &views[i], &lighting, MIRROR_ASPECT);
+        batch.push((*tex, views[i]));
         drawn += 1;
     }
+    // One broadphase for the batch (see `Renderer::render_to_textures`): the mirrors'
+    // frustums overlap heavily, and culling the whole scene per mirror was the cost.
+    renderer.render_to_textures(scene, &batch, &lighting, MIRROR_ASPECT);
     MirrorDraw {
         seen: seen.len(),
         drawn,

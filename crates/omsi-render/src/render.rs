@@ -1037,6 +1037,11 @@ impl Renderer {
             projection,
             second_eye,
             main_view,
+            cull_candidates: if with_overlays {
+                None
+            } else {
+                self.cull_restrict.clone()
+            },
         };
         let f = self.begin_frame(scene, env, args, &mut clock);
         let sh = self.plan_shadow_cache(scene, &f);
@@ -1152,10 +1157,12 @@ impl Renderer {
         // Turning the recorded passes into Metal commands is the costliest CPU step of a
         // frame (wgpu checks every draw): the shadow maps, the prepass, the main pass and
         // the passes after it are finished side by side on helper threads and this one.
-        let big =
-            shadow_batches.iter().map(|b| b.len()).sum::<usize>() + plan.prepass_batches.len() > 64
+        let big = !f.secondary()
+            && (shadow_batches.iter().map(|b| b.len()).sum::<usize>()
+                + plan.prepass_batches.len()
+                > 64
                 || !main_parts.is_empty()
-                || (!cfg!(any(target_os = "macos", target_os = "ios")) && main_bundles.len() >= 2);
+                || (!cfg!(any(target_os = "macos", target_os = "ios")) && main_bundles.len() >= 2));
         // Keep post work in the existing command buffer on GL, where the
         // backend replays the buffers serially through its context.
         if big && !gl_backend() && !f.env.no_post_split {
@@ -1179,7 +1186,15 @@ impl Renderer {
         }
         self.encode_upscale(&mut enc.picture, scene, &f, &mut timers);
         clock.stage(self, "encode", "mirror.encode");
-        self.finish_and_submit(enc, main_parts, big, with_overlays, &mut clock, timers);
+        self.finish_and_submit(
+            enc,
+            main_parts,
+            big,
+            with_overlays,
+            f.pool(self.encoding_pool.as_ref()).is_some(),
+            &mut clock,
+            timers,
+        );
         self.resolve_mirror_queries(scene, &f, camera, mirror_queries);
         // the picture is on the queue now: the upscaler brings it up into the window, the HUD after
         if let Some(frame) = self.temporal_pending.take().filter(|_| f.temporal_frame) {

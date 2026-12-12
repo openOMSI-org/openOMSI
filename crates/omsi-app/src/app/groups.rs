@@ -254,6 +254,8 @@ pub(crate) struct GfxState {
     /// The frame time the mirrors' count a frame follows (see `mirror_updates`).
     pub(crate) mirror_dt: f32,
     pub(crate) mirrors_seen: usize,
+    /// Mirror pictures the last redraw took, for the performance details line.
+    pub(crate) mirrors_drawn: usize,
     pub(crate) mirror_turn: usize,
     /// Pictures still owed after a turn drew the mirrors one of them shows (#4341): they count
     /// against the next frames' redraw budget, not just the mirror that took the turn.
