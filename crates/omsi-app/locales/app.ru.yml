@@ -4732,3 +4732,5 @@
 "IBIS: line {line}, route {route}": "IBIS: линия {line}, маршрут {route}"
 "Mirror panels with the indicators": "Панели зеркал с поворотниками"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Панели зеркал в кабине (Ctrl+M) появляются только при мигающем поворотнике: левый показывает левое зеркало, правый — правое, аварийка — все"
+"No auto announce": "Без автообъявлений"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "У IBIS этого автобуса нет клавиши «вперёд», поэтому объявления остановок в нём молчат."

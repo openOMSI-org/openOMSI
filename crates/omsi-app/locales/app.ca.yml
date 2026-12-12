@@ -4396,3 +4396,5 @@
 "IBIS: line {line}, route {route}": "IBIS: línia {line}, ruta {route}"
 "Mirror panels with the indicators": "Panells de retrovisors amb els intermitents"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Els panells de retrovisors a la cabina (Ctrl+M) només apareixen mentre parpelleja un intermitent: l'esquerre mostra el retrovisor esquerre, el dret el dret, les llums d'emergència tots"
+"No auto announce": "Sense avisos automàtics"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "L'IBIS d'aquest autobús no té tecla d'avançar, així que els avisos d'arribada hi queden en silenci."

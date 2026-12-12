@@ -3933,3 +3933,5 @@
 "IBIS: line {line}, route {route}": "IBIS：线路 {line}，路径 {route}"
 "Mirror panels with the indicators": "后视镜面板随转向灯显示"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "驾驶室的后视镜面板（Ctrl+M）只在转向灯闪烁时出现：左侧显示左后视镜，右侧显示右后视镜，双闪则全部显示"
+"No auto announce": "不支持自动报站"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "这辆巴士的 IBIS 没有前进键，因此到站报站不会播放。"

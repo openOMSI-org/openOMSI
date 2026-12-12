@@ -192,8 +192,8 @@ export function Notice({ kind = '', icon, children }) {
   return html`<div class=${'notice ' + kind}><${Icon} name=${icon || (kind ? 'alert' : 'info')} /><div class="grow">${children}</div></div>`;
 }
 
-export function Tag({ kind = '', children }) {
-  return html`<span class=${'tag ' + kind}>${children}</span>`;
+export function Tag({ kind = '', title, children }) {
+  return html`<span class=${'tag ' + kind} title=${title}>${children}</span>`;
 }
 
 /** A dialog over the page; Escape and a click beside it close it. */

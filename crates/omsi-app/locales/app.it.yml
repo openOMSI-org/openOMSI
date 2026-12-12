@@ -3560,3 +3560,5 @@
 "IBIS: line {line}, route {route}": "IBIS: linea {line}, percorso {route}"
 "Mirror panels with the indicators": "Pannelli specchi con le frecce"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "I pannelli degli specchi in cabina (Ctrl+M) compaiono solo mentre lampeggia una freccia: la sinistra mostra lo specchio sinistro, la destra il destro, le luci di emergenza tutti"
+"No auto announce": "Nessun annuncio automatico"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "L'IBIS di questo autobus non ha il tasto avanti, quindi gli annunci di arrivo restano muti."

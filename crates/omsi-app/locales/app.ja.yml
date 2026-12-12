@@ -3595,3 +3595,5 @@
 "IBIS: line {line}, route {route}": "IBIS: 系統 {line}、ルート {route}"
 "Mirror panels with the indicators": "ウインカー連動のミラーパネル"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "運転席のミラーパネル（Ctrl+M）はウインカー点滅中のみ表示されます: 左は左ミラー、右は右ミラー、ハザードはすべて"
+"No auto announce": "自動放送なし"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "このバスのIBISには進むキーがないため、到着時の放送は流れません。"

@@ -4148,3 +4148,5 @@
 "IBIS: line {line}, route {route}": "IBIS: linje {line}, rutt {route}"
 "Mirror panels with the indicators": "Spegelpaneler med blinkersen"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Spegelpanelerna i hytten (Ctrl+M) visas bara medan en blinker blinkar: vänster visar vänster spegel, höger höger spegel, varningsblinkersen alla"
+"No auto announce": "Inga automatiska utrop"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "Den här bussens IBIS har ingen framåtknapp, så ankomstutropen är tysta i den."

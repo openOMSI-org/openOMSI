@@ -3914,3 +3914,5 @@
 "IBIS: line {line}, route {route}": "IBIS: lijn {line}, route {route}"
 "Mirror panels with the indicators": "Spiegelpanelen met de richtingaanwijzers"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "De spiegelpanelen in de cabine (Ctrl+M) verschijnen alleen terwijl een richtingaanwijzer knippert: links toont de linkerspiegel, rechts de rechterspiegel, de alarmlichten alle"
+"No auto announce": "Geen automatische omroep"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "De IBIS van deze bus heeft geen vooruittoets, dus de aankomstomroepen blijven stil."

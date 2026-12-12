@@ -3557,3 +3557,5 @@
 "IBIS: line {line}, route {route}": "IBIS: linka {line}, trasa {route}"
 "Mirror panels with the indicators": "Panely zrcátek s blinkry"
 "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them": "Panely zrcátek v kabině (Ctrl+M) se zobrazí jen při blikání blinkru: levý ukáže levé zrcátko, pravý pravé, výstražná světla všechna"
+"No auto announce": "Bez automatických hlášení"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.": "IBIS tohoto autobusu nemá klávesu vpřed, takže hlášení příjezdu v něm mlčí."
