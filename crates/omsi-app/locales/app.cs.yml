@@ -3297,6 +3297,8 @@
 
 "Yes": "Ano"
 "Take control of this bus?": "Převzít řízení tohoto autobusu?"
+"Take this vehicle off the road?": "Odstranit toto vozidlo ze silnice?"
+"The vehicle was taken off the road": "Vozidlo bylo odstraněno ze silnice"
 "The bus cannot be changed while a timetable is active": "Autobus nelze změnit, dokud je aktivní jízdní řád"
 "The bus could not be taken over": "Autobus se nepodařilo převzít"
 "You have control of the bus": "Řídíte autobus"

@@ -4136,6 +4136,8 @@
 
 "Yes": "Sí"
 "Take control of this bus?": "Vols prendre el control d'aquest autobús?"
+"Take this vehicle off the road?": "Treure aquest vehicle de la carretera?"
+"The vehicle was taken off the road": "S'ha tret el vehicle de la carretera"
 "The bus cannot be changed while a timetable is active": "No es pot canviar d'autobús mentre hi ha un horari actiu"
 "The bus could not be taken over": "No s'ha pogut prendre el control de l'autobús"
 "You have control of the bus": "Ara condueixes l'autobús"

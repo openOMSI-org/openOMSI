@@ -3547,6 +3547,8 @@
 
 "Yes": "Tak"
 "Take control of this bus?": "Przejąć kontrolę nad tym autobusem?"
+"Take this vehicle off the road?": "Usunąć ten pojazd z drogi?"
+"The vehicle was taken off the road": "Pojazd usunięto z drogi"
 "The bus cannot be changed while a timetable is active": "Nie można zmienić autobusu, gdy rozkład jazdy jest aktywny"
 "The bus could not be taken over": "Nie udało się przejąć autobusu"
 "You have control of the bus": "Prowadzisz autobus"

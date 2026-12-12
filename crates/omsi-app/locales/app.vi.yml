@@ -2990,6 +2990,8 @@
 
 "Yes": "Có"
 "Take control of this bus?": "Tiếp quản điều khiển xe buýt này?"
+"Take this vehicle off the road?": "Đưa phương tiện này ra khỏi đường?"
+"The vehicle was taken off the road": "Đã đưa phương tiện ra khỏi đường"
 "The bus cannot be changed while a timetable is active": "Không thể đổi xe buýt khi đang có lịch trình"
 "The bus could not be taken over": "Không thể tiếp quản xe buýt"
 "You have control of the bus": "Bạn đang điều khiển xe buýt"

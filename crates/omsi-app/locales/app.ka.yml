@@ -4441,6 +4441,8 @@
 
 "Yes": "დიახ"
 "Take control of this bus?": "აიღოთ ამ ავტობუსის მართვა?"
+"Take this vehicle off the road?": "ამოვიღოთ ეს მანქანა გზიდან?"
+"The vehicle was taken off the road": "მანქანა გზიდან ამოღებულია"
 "The bus cannot be changed while a timetable is active": "ავტობუსის შეცვლა შეუძლებელია, სანამ განრიგი აქტიურია"
 "The bus could not be taken over": "ავტობუსის გადაბარება ვერ მოხერხდა"
 "You have control of the bus": "ავტობუსს თქვენ მართავთ"

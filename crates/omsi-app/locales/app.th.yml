@@ -2990,6 +2990,8 @@
 
 "Yes": "ใช่"
 "Take control of this bus?": "รับควบคุมรถบัสคันนี้หรือไม่"
+"Take this vehicle off the road?": "นำยานพาหนะนี้ออกจากถนนหรือไม่?"
+"The vehicle was taken off the road": "นำยานพาหนะออกจากถนนแล้ว"
 "The bus cannot be changed while a timetable is active": "ไม่สามารถเปลี่ยนรถบัสได้ขณะที่ตารางเวลายังทำงานอยู่"
 "The bus could not be taken over": "ไม่สามารถรับช่วงรถบัสได้"
 "You have control of the bus": "คุณควบคุมรถบัสแล้ว"

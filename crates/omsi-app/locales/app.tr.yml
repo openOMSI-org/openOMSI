@@ -3295,6 +3295,8 @@
 
 "Yes": "Evet"
 "Take control of this bus?": "Bu otobüsün kontrolü alınsın mı?"
+"Take this vehicle off the road?": "Bu araç yoldan kaldırılsın mı?"
+"The vehicle was taken off the road": "Araç yoldan kaldırıldı"
 "The bus cannot be changed while a timetable is active": "Bir sefer çizelgesi etkinken otobüs değiştirilemez"
 "The bus could not be taken over": "Otobüs devralınamadı"
 "You have control of the bus": "Otobüsün kontrolü sizde"

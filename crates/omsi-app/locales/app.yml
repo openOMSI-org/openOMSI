@@ -8906,6 +8906,10 @@ _version: 2
   en: "Yes"
 "Take control of this bus?":
   en: "Take control of this bus?"
+"Take this vehicle off the road?":
+  en: "Take this vehicle off the road?"
+"The vehicle was taken off the road":
+  en: "The vehicle was taken off the road"
 "The bus cannot be changed while a timetable is active":
   en: "The bus cannot be changed while a timetable is active"
 "The bus could not be taken over":

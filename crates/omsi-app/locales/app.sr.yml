@@ -4442,6 +4442,8 @@
 
 "Yes": "Da"
 "Take control of this bus?": "Preuzeti upravljanje ovim autobusom?"
+"Take this vehicle off the road?": "Ukloniti ovo vozilo sa puta?"
+"The vehicle was taken off the road": "Vozilo je uklonjeno sa puta"
 "The bus cannot be changed while a timetable is active": "Autobus se ne može promeniti dok je red vožnje aktivan"
 "The bus could not be taken over": "Autobus nije mogao biti preuzet"
 "You have control of the bus": "Upravljate autobusom"

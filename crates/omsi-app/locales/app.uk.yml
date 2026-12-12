@@ -3389,6 +3389,8 @@
 
 "Yes": "Так"
 "Take control of this bus?": "Взяти керування цим автобусом?"
+"Take this vehicle off the road?": "Прибрати цей транспортний засіб з дороги?"
+"The vehicle was taken off the road": "Транспортний засіб прибрано з дороги"
 "The bus cannot be changed while a timetable is active": "Не можна змінити автобус, поки активний розклад"
 "The bus could not be taken over": "Не вдалося перехопити автобус"
 "You have control of the bus": "Ви керуєте автобусом"
