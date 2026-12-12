@@ -835,6 +835,13 @@ impl App {
                     title: song.title,
                     artist: song.artist,
                     dj: song.dj,
+                    sender: self
+                        .session
+                        .career
+                        .driver
+                        .as_ref()
+                        .map(|d| d.name.trim().to_string())
+                        .filter(|n| !n.is_empty() && !m.anonymous),
                     duration: song.duration,
                     light: self.settings.is_light_theme(),
                     art: song.cover,

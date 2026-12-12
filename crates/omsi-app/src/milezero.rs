@@ -59,6 +59,9 @@ pub(crate) struct Milezero {
     polling: bool,
     /// The player pressed play (it is always paused when the game starts).
     pub want_play: bool,
+    /// Requests go without the driver's name (Tab in the request box; kept until the game
+    /// is closed).
+    pub anonymous: bool,
     playing: Option<Playing>,
     /// The stream level the connection settled on, and how long a better one is not tried.
     level: usize,
@@ -75,6 +78,7 @@ impl Default for Milezero {
             stop: Arc::new(AtomicBool::new(false)),
             polling: false,
             want_play: false,
+            anonymous: false,
             playing: None,
             level: 0,
             up_after: UP_AFTER,
@@ -217,8 +221,10 @@ impl Milezero {
             .map(|(s, _)| s.clone())
     }
 
-    /// Sends the typed request (a song, an artist ... as the station reads it).
-    pub fn submit(&mut self) {
+    /// Sends the typed request (a song, an artist ... as the station reads it), signed with
+    /// the driver's name when there is one (`Richie (openOMSI)`), else just `openOMSI`.
+    pub fn submit(&mut self, driver: Option<&str>) {
+        let username = requester(driver.filter(|_| !self.anonymous));
         let Some(text) = self
             .typing
             .take()
@@ -230,7 +236,7 @@ impl Milezero {
         let shared = self.shared.clone();
         shared.lock().unwrap().request = Some(("Sending the request ...".into(), Instant::now()));
         let _ = std::thread::Builder::new().name("milezero-request".into()).spawn(move || {
-            let body = serde_json::json!({ "username": "openOMSI", "message": text.chars().take(2000).collect::<String>(), "type": "song" });
+            let body = serde_json::json!({ "username": username, "message": text.chars().take(2000).collect::<String>(), "type": "song" });
             let res = agent().post(&format!("{HUB}/api/submit-request")).set("Content-Type", "application/json").set("Accept", "application/json").send_string(&body.to_string());
             let msg = match res {
                 Ok(_) => "Request sent".to_string(),
@@ -347,9 +353,30 @@ impl Drop for Milezero {
     }
 }
 
+/// The name a request goes to the studio under: the driver's own (at most 40 characters)
+/// with `(openOMSI)` after it, or `openOMSI` alone without a driver.
+fn requester(driver: Option<&str>) -> String {
+    match driver.map(str::trim).filter(|n| !n.is_empty()) {
+        Some(n) => format!("{} (openOMSI)", n.chars().take(40).collect::<String>()),
+        None => "openOMSI".to_string(),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A request goes as the driver, with openOMSI after the name, or as openOMSI alone.
+    #[test]
+    fn a_request_is_signed_with_the_driver() {
+        assert_eq!(requester(Some("Richie")), "Richie (openOMSI)");
+        assert_eq!(requester(Some("  ")), "openOMSI");
+        assert_eq!(requester(None), "openOMSI");
+        assert_eq!(
+            requester(Some(&"x".repeat(60))).chars().count(),
+            40 + " (openOMSI)".len()
+        );
+    }
 
     /// A quick off and on leaves the first poller stopped (its own token) and the second running.
     #[test]
