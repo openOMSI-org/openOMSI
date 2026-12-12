@@ -43,4 +43,42 @@ mod tests {
         assert!(!has("{trigger:IBIS_0}{macro:IBIS_vor}"));
         assert!(!has(""));
     }
+
+    /// The badge says what the game does: each header is compiled by the game's own script
+    /// compiler, and the detector finds `IBIS_vor` exactly where the compiled program has
+    /// that trigger (`{TRIGGER:...}` included: the compiler does not take it).
+    #[test]
+    fn the_detector_agrees_with_the_games_compiler() {
+        let dir = std::env::temp_dir().join(format!("omsi-announce-keys-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        for (k, header) in [
+            "{trigger:IBIS_vor}",
+            "{trigger: ibis_VOR }",
+            "{ trigger:IBIS_vor }",
+            "{TRIGGER:IBIS_vor}",
+            "{Trigger:IBIS_vor}",
+            "{trigger:IBIS_vor_stumm}",
+            "{macro:IBIS_vor}",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let script = format!("{header}\r\n1 (S.L.x)\r\n{{end}}\r\n");
+            let osc = dir.join(format!("s{k}.osc"));
+            let vars = dir.join(format!("v{k}.txt"));
+            std::fs::write(&osc, &script).unwrap();
+            std::fs::write(&vars, "x\r\n").unwrap();
+            let program = omsi_script::compile::compile(&omsi_script::compile::CompileInput {
+                varlists: vec![vars],
+                scripts: vec![osc],
+                ..Default::default()
+            });
+            assert_eq!(
+                super::defines_ibis_vor(script.as_bytes()),
+                program.trigger("IBIS_vor").is_some(),
+                "{header}"
+            );
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
 }

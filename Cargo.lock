@@ -3866,6 +3866,7 @@ dependencies = [
  "omsi-map",
  "omsi-model",
  "omsi-net",
+ "omsi-script",
  "omsi-timetable",
  "omsi-vehicle",
  "rayon",
