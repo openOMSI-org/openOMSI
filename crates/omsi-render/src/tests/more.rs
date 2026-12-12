@@ -474,6 +474,7 @@ fn vanilla_gl_build_omits_unused_enhanced_resources() {
             no_enhanced: true,
             ..Default::default()
         },
+        &|_| {},
     );
     assert!(renderer.hdr_pass.is_none());
     assert!(renderer.tone.probe.is_none());

@@ -562,6 +562,8 @@ pub(crate) struct RendererStart {
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
     pub format: wgpu::TextureFormat,
+    pub backend: wgpu::Backend,
+    progress: std::sync::Arc<std::sync::atomic::AtomicUsize>,
     building: Option<std::thread::JoinHandle<Option<Result<Renderer>>>>,
     built: Option<Result<Renderer>>,
     what: String,
@@ -570,7 +572,7 @@ pub(crate) struct RendererStart {
 
 /// The stack of the thread the pipelines are built on: the shader translation recurses
 /// deeply on big shaders (the main thread's 1 MB on Windows was not always enough on ANGLE).
-const BUILD_STACK: usize = 32 << 20;
+pub(crate) const BUILD_STACK: usize = 32 << 20;
 
 /// The pipelines are what the window waits for: built at the main thread's priority. On
 /// macOS a new thread's default quality of service had Metal's shader compiler serve it
@@ -600,23 +602,34 @@ impl RendererStart {
         let Some((opened, what, inst)) = opener.next() else { return Err(opener.give_up()) };
         *instance = inst;
         let (device, queue, format) = (opened.device().clone(), opened.queue().clone(), opened.format());
-        let mut start = RendererStart { device, queue, format, building: None, built: None, what, opener };
-        // ANGLE's window takes its sRGB pictures encoded by the renderer (`SrgbEncode`), and
-        // its pipelines are compiled on a thread of its own already: built on the spot.
-        let angle = opened.adapter_info().backend == wgpu::Backend::Gl && opened.adapter_info().name.contains("ANGLE");
-        if angle {
-            start.built = Some(omsi_render::catch(|| pollster::block_on(opened.finish())).unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built"))));
-            return Ok(start);
+        let mut start = RendererStart { device, queue, format, backend: opened.adapter_info().backend, progress: Default::default(), building: None, built: None, what, opener };
+        start.compile(opened);
+        Ok(start)
+    }
+
+    fn compile(&mut self, opened: omsi_render::Opened) {
+        self.backend = opened.adapter_info().backend;
+        self.progress.store(0, std::sync::atomic::Ordering::Relaxed);
+        // ANGLE's compiler handoff requires the window thread.
+        if opened.adapter_info().backend == wgpu::Backend::Gl && opened.adapter_info().name.contains("ANGLE") {
+            self.built = Some(omsi_render::catch(|| pollster::block_on(opened.finish())).unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built"))));
+            return;
         }
+        let progress = self.progress.clone();
         let spawned = std::thread::Builder::new().name("renderer pipelines".into()).stack_size(BUILD_STACK).spawn(move || {
             as_urgent_as_the_main_thread();
-            omsi_render::catch(|| pollster::block_on(opened.finish()))
+            omsi_render::catch(|| pollster::block_on(opened.finish_reporting(&|done| {
+                progress.store(done, std::sync::atomic::Ordering::Relaxed);
+            })))
         });
         match spawned {
-            Ok(h) => start.building = Some(h),
-            Err(e) => start.built = Some(Err(anyhow!("no thread for the pipelines: {e}"))),
+            Ok(h) => self.building = Some(h),
+            Err(e) => self.built = Some(Err(anyhow!("no thread for the pipelines: {e}"))),
         }
-        Ok(start)
+    }
+
+    pub(crate) fn completed_pipeline_groups(&self) -> usize {
+        self.progress.load(std::sync::atomic::Ordering::Relaxed)
     }
 
     /// Whether the window can be drawn into before the renderer is there (not on ANGLE).
@@ -624,66 +637,40 @@ impl RendererStart {
         self.building.is_some()
     }
 
-    /// The pipelines are built (or their build failed): `wait` returns at once.
+    /// Whether this attempt finished and can be collected without joining a live worker.
     pub(crate) fn is_done(&self) -> bool {
         self.building.as_ref().is_none_or(|h| h.is_finished())
     }
 
-    /// The renderer, once its pipelines are built. A build that failed is followed by the
-    /// next adapter and interface, as before (on this thread: the
-    /// window keeps the picture it has meanwhile); its renderer is then on another device
-    /// than `device`.
-    pub(crate) fn wait(mut self, instance: &mut wgpu::Instance) -> Result<Renderer> {
-        let mut built = match (self.built.take(), self.building.take()) {
+    /// A failed build starts the next eligible adapter. Keep the initial device
+    /// and queue for the early presenter until it can hand off to the finished renderer.
+    pub(crate) fn poll(&mut self, instance: &mut wgpu::Instance) -> Option<Result<Renderer>> {
+        if !self.is_done() {
+            return None;
+        }
+        let built = match (self.built.take(), self.building.take()) {
             (Some(b), _) => b,
             (None, Some(h)) => h.join().ok().flatten().unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built"))),
             (None, None) => Err(anyhow!("renderer pipelines: not built")),
         };
-        loop {
-            match built {
-                Ok(r) => {
-                    if !self.opener.failures.is_empty() {
-                        log::warn!("graphics: drawing on {}; before it {}", self.what, self.opener.failures.join("; "));
-                    }
-                    return Ok(r);
+        match built {
+            Ok(r) => {
+                if !self.opener.failures.is_empty() {
+                    log::warn!("graphics: drawing on {}; before it {}", self.what, self.opener.failures.join("; "));
                 }
-                Err(e) => {
-                    log::warn!("graphics: {} could not be opened: {e:#}", self.what);
-                    self.opener.failures.push(format!("{}: {e:#}", self.what));
-                }
+                Some(Ok(r))
             }
-            let Some((opened, what, inst)) = self.opener.next() else { return Err(self.opener.give_up()) };
-            *instance = inst;
-            self.what = what;
-            built = omsi_render::catch(|| pollster::block_on(opened.finish())).unwrap_or_else(|| Err(anyhow!("failed while its pipelines were built")));
+            Err(e) => {
+                log::warn!("graphics: {} could not be opened: {e:#}", self.what);
+                self.opener.failures.push(format!("{}: {e:#}", self.what));
+                let Some((opened, what, inst)) = self.opener.next() else { return Some(Err(self.opener.give_up())) };
+                *instance = inst;
+                self.what = what;
+                self.compile(opened);
+                None
+            }
         }
     }
-}
-
-/// A picture of `color` alone into `surface`, shown (no pipeline needed: a clear). False when
-/// the window gave no picture to draw into (hidden, covered, being resized).
-#[rustfmt::skip]
-pub(crate) fn present_clear(surface: &mut SurfaceState<'_>, device: &wgpu::Device, queue: &wgpu::Queue, window: &winit::window::Window, color: wgpu::Color) -> bool {
-    let frame = match surface.acquire() {
-        omsi_render::Acquired::Success(f) | omsi_render::Acquired::Suboptimal(f) => f,
-        omsi_render::Acquired::Outdated | omsi_render::Acquired::Lost => {
-            let size = crate::platform::surface_size(window);
-            surface.resize_on(device, size.width, size.height);
-            return false;
-        }
-        _ => return false,
-    };
-    let view = frame.texture.create_view(&Default::default());
-    let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("first picture") });
-    drop(enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-        label: Some("first picture"),
-        color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(color), store: wgpu::StoreOp::Store } })],
-        ..Default::default()
-    }));
-    queue.submit([enc.finish()]);
-    window.pre_present_notify();
-    surface.present(device, queue, frame);
-    true
 }
 
 /// Tell the player why the game cannot go on, also where there is no window yet (a message

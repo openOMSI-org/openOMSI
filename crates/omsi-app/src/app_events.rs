@@ -110,6 +110,19 @@ fn plugin_key_event(
     }
 }
 
+fn window_event_during_graphics_apply(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::RedrawRequested
+            | WindowEvent::CloseRequested
+            | WindowEvent::Resized(_)
+            | WindowEvent::ScaleFactorChanged { .. }
+            | WindowEvent::Focused(_)
+            | WindowEvent::Occluded(_)
+            | WindowEvent::Destroyed
+    )
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.resumed_impl(event_loop);
@@ -119,6 +132,8 @@ impl ApplicationHandler for App {
     /// `resumed`), the fingers and the held keys are let go.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.gfx.surface = None;
+        self.gfx.loading.release_native();
+        self.gfx.loading.reset_presenter();
         self.input.touch.drop_gpu();
         self.input_lost();
         self.save_last_situation();
@@ -129,6 +144,11 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         if self.process_permission_event(event_loop, &event) {
+            return;
+        }
+        if (self.menus.graphics_apply.is_some() || self.gfx.session_build.is_some())
+            && !window_event_during_graphics_apply(&event)
+        {
             return;
         }
         match event {
@@ -510,7 +530,11 @@ impl ApplicationHandler for App {
             WindowEvent::Touch(t) => self.on_touch(event_loop, t),
             // (while the renderer is still being built, the window's start goes on instead)
             WindowEvent::RedrawRequested => {
-                if !self.drive_window_start(event_loop) {
+                if !self.drive_window_start(event_loop)
+                    && !self.drive_map_opening(event_loop)
+                    && !self.drive_session_setup(event_loop)
+                    && !crate::game_lists::drive_graphics_apply(self, event_loop)
+                {
                     self.frame(event_loop);
                 }
             }
@@ -589,10 +613,27 @@ impl ApplicationHandler for App {
             return;
         }
         crate::game_lists::flush_settings(false);
+        if let Some(next) = self.gfx.loading.next_frame() {
+            let now = Instant::now();
+            if next > now {
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(next));
+                return;
+            }
+        }
+        let loading = self.gfx.loading.next_frame().is_some();
+        let flow = if loading {
+            winit::event_loop::ControlFlow::WaitUntil(Instant::now() + omsi_loading::FRAME_INTERVAL)
+        } else {
+            winit::event_loop::ControlFlow::Wait
+        };
+        event_loop.set_control_flow(flow);
         // The window hidden until its first picture goes on from here: Windows sends no paint
         // message to a hidden window, so a redraw asked for never came and it was never shown.
         if self.starts_hidden() {
             self.drive_window_start(event_loop);
+            event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                Instant::now() + omsi_loading::FRAME_INTERVAL,
+            ));
             return;
         }
         if let Some(w) = &self.window {

@@ -26,6 +26,10 @@ impl RoomSwitch {
         self.connecting.is_some() || self.loading.is_some()
     }
 
+    pub(crate) fn loading(&self) -> bool {
+        self.loading.is_some()
+    }
+
     pub(crate) fn cancel(&mut self) {
         self.connecting = None;
         self.ready = None;

@@ -1,0 +1,31 @@
+[package]
+name = "omsi-loading"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Software-rendered startup and loading visuals"
+
+[features]
+presentation = ["dep:omsi-render", "dep:wgpu", "dep:winit", "dep:softbuffer"]
+
+[dependencies]
+ab_glyph.workspace = true
+fastrand = "2"
+image.workspace = true
+log.workspace = true
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+ureq.workspace = true
+webpki-roots = "1"
+
+omsi-render = { path = "../omsi-render", optional = true }
+wgpu = { workspace = true, optional = true }
+winit = { workspace = true, optional = true }
+
+[target.'cfg(any(windows, target_os = "linux", target_os = "android"))'.dependencies]
+softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"], optional = true }
+
+[dev-dependencies]
+tempfile = "3"

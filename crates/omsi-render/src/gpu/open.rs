@@ -611,6 +611,9 @@ pub struct Opened {
     pub(crate) name: String,
 }
 
+/// Number of startup pipeline and validation groups.
+pub const PIPELINE_BUILD_STEPS: usize = 5;
+
 impl Opened {
     pub fn device(&self) -> &wgpu::Device {
         &self.device
@@ -632,6 +635,11 @@ impl Opened {
     /// The renderer: its pipelines built on this device (on another one when the device was
     /// lost meanwhile, see below).
     pub async fn finish(self) -> Result<Renderer> {
+        self.finish_reporting(&|_| {}).await
+    }
+
+    /// Report completed build groups. A fallback restarts the count.
+    pub async fn finish_reporting(self, report: &(dyn Fn(usize) + Sync)) -> Result<Renderer> {
         let Opened {
             adapter,
             info,
@@ -644,7 +652,7 @@ impl Opened {
             name,
         } = self;
         let mut made = Renderer::build_with_fallbacks(
-            &device, &queue, &info, &name, format, options, mesh_pages,
+            &device, &queue, &info, &name, format, options, mesh_pages, report,
         )
         .await;
         // (its own adapter, asked what the game holds on it: with several renderers in one
@@ -717,6 +725,9 @@ impl Opened {
             Ok(_) => {}
             Err(_) => pipeline_cache::close(&device),
         }
+        if made.is_ok() {
+            report(PIPELINE_BUILD_STEPS);
+        }
         made
     }
 }
@@ -731,6 +742,7 @@ impl Renderer {
         format: wgpu::TextureFormat,
         options: RenderOptions,
         mesh_pages: bool,
+        report: &(dyn Fn(usize) + Sync),
     ) -> Result<Renderer> {
         // As few builds as can be: each one compiles every shader again, and four of them in
         // a row - a phone whose driver failed the first went through them all - kept the
@@ -783,6 +795,7 @@ impl Renderer {
                 continue;
             }
             tried.push(format!("{msaa}{basic}"));
+            report(0);
             if basic {
                 BASIC_PIPELINES.store(true, std::sync::atomic::Ordering::Relaxed);
             }
@@ -800,6 +813,7 @@ impl Renderer {
                         name.to_string(),
                         format,
                         RenderOptions { msaa, ..options },
+                        report,
                     )
                 });
                 // (test hook: OMSI_FAKE_GPU_ERROR=pipeline fails a pipeline until the basic ones)
@@ -881,6 +895,7 @@ impl Renderer {
         adapter_name: String,
         format: wgpu::TextureFormat,
         options: RenderOptions,
+        report: &(dyn Fn(usize) + Sync),
     ) -> Renderer {
         use pipelines::{
             coronas, defaults, enhanced, errors, mip, overlays, passes, post, scene, sky, ssao,
@@ -912,6 +927,7 @@ impl Renderer {
         let rain = coronas::Precip::rain(&device, &scene.camera_layout, &precip.view, &flakes);
         drop(corona_texture);
         let sky = sky::SkyBase::new(&device, &queue, &scene.camera_layout, !leave_out_enhanced);
+        report(1);
         let sky_pipelines = sky.pipeline_base();
         let kit = passes::PassKit {
             device: &device,
@@ -925,6 +941,7 @@ impl Renderer {
         let eye_pipeline_kit =
             (!leave_out_enhanced && options.ray_tracing).then(|| passes::EyePipelineKit::new(&kit));
         let passes = kit.build(format, hdr_format, leave_out_enhanced);
+        report(2);
         let (sky_sampler, sky_mesh) = sky::dome(&device, &queue);
         let overlays = overlays::Overlays::new(&device, format, msaa);
         let gl = GL_BACKEND.load(std::sync::atomic::Ordering::Relaxed);
@@ -946,6 +963,7 @@ impl Renderer {
             &sky,
             !leave_out_enhanced,
         );
+        report(3);
         let (overlay_pipeline_1x, xr_ui_pipeline) = overlays.single_sampled(&device, format);
         let upscale = upscale::build(&device, format, options.fsr1 || crate::fsr1_enabled());
         // (asked for at the start and refused: not tried again from the menu)
@@ -969,6 +987,7 @@ impl Renderer {
         });
         let rt = options.ray_tracing.then(|| rt::RayTracer::new(&device));
         let cookie_atlas = cookies::CookieAtlas::new();
+        report(4);
         Renderer {
             targets: Targets {
                 scale_targets: HashMap::new(),

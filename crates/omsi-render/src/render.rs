@@ -235,7 +235,7 @@ impl Renderer {
         let build = move || {
             let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
             let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let renderer = Self::build(device, queue, name, format, options);
+            let renderer = Self::build(device, queue, name, format, options, &|_| {});
             let validation = pollster::block_on(validation.pop());
             let memory = pollster::block_on(memory.pop());
             (renderer, memory, validation)
