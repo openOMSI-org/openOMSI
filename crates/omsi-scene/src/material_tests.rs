@@ -413,6 +413,27 @@ fn a_text_texture_glows_as_its_slot_does() {
         text_material_key("k".into(), &[], Some(&plain))
     );
 }
+
+#[test]
+fn a_text_texture_writes_depth_as_its_slot_does() {
+    let sheet = MaterialDef {
+        alpha: 2,
+        alpha_set: true,
+        no_z_write: true,
+        ..Default::default()
+    };
+    let solid = MaterialDef {
+        no_z_write: false,
+        ..sheet.clone()
+    };
+    assert!(text_extra(&[&sheet]).no_z_write);
+    assert!(!text_extra(&[&solid]).no_z_write);
+    assert_ne!(
+        text_material_key("k".into(), &[&sheet], None),
+        text_material_key("k".into(), &[&solid], None)
+    );
+}
+
 /// A `[matl_alpha] 2` slot's picture decides how the slot is drawn: nothing to blend by
 /// (opaque), a cut-out (the parked HK buses' bodies, drawn alpha-tested so the object writes
 /// depth), or real partial transparency (a soft shadow blob, a translucent side: a blend).

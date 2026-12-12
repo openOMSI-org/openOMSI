@@ -40,7 +40,7 @@ pub(crate) use omsi_sim::ai_traffic::viewer::Viewer;
 pub(crate) use setup::warm_up;
 
 struct ScriptEnvironment {
-    values: [f32; 22],
+    values: [f32; 25],
     wind: glam::Vec3,
     street_cond: f32,
     snow_on_road: bool,

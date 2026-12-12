@@ -7,10 +7,27 @@
 //! a new version of the trip is still coming in, the client keeps the last complete one.
 use std::collections::HashMap;
 
-pub const MAGIC: u8 = 0xB7;
+/// The current AI-context wire format: 25 system values, a 136-byte header.
+///
+/// `LEGACY_MAGIC` identified the 124-byte header (22 system values). The two formats cannot be
+/// mixed: a packet of one generation would make the other read floating-point bytes as lengths,
+/// and a peer of the other generation would lose the whole context. So the change goes with LAN
+/// `PROTOCOL` 19: a host turns away a game of 18 at its hello, with a message saying both
+/// players need the same version. The magic is the second gate: an old packet that still
+/// arrives is dropped at the network boundary, before any header or trip is decoded.
+pub const MAGIC: u8 = 0xC7;
+pub const LEGACY_MAGIC: u8 = 0xB7;
 const CHUNK: usize = 1000;
-const HEADER: usize = 124;
+pub const HEADER: usize = 136;
+const LEGACY_HEADER: usize = 124;
 const MAX_BYTES: usize = 256 * 1024;
+
+/// Whether a datagram belongs to this AI-context format and has a whole header. Shared by the
+/// session's receive queue and [`Receiver`], so both the game and a dedicated server drop
+/// legacy or truncated packets before decoding them.
+pub fn is_ours(data: &[u8]) -> bool {
+    data.first() == Some(&MAGIC) && data.len() >= HEADER
+}
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Context {
@@ -21,7 +38,7 @@ pub struct Context {
     pub index: i32,
     pub delay: f32,
     /// `omsi_script::SysVar::ALL` order.
-    pub system: [f32; 22],
+    pub system: [f32; 25],
 }
 
 fn string(out: &mut Vec<u8>, s: &str) -> Option<()> {
@@ -146,10 +163,7 @@ impl Receiver {
     }
 
     pub fn receive(&mut self, packet: &[u8], protocol: u8) -> Option<(u32, Context)> {
-        if packet.len() < HEADER
-            || packet.first() != Some(&MAGIC)
-            || packet.get(1) != Some(&protocol)
-        {
+        if !is_ours(packet) || packet.get(1) != Some(&protocol) {
             return None;
         }
         let mut r = Read(&packet[2..]);
@@ -161,19 +175,21 @@ impl Receiver {
         let version = u64::from_le_bytes(r.take()?);
         let len = r.u32()? as usize;
         let part = r.u16()? as usize;
+        if len == 0 || len > MAX_BYTES || part >= len.div_ceil(CHUNK) {
+            return None;
+        }
+        // Exact size before any of the variable data is interpreted: a short page, a padded
+        // packet or a 124-byte header spoofing the new magic never reaches the f32 readers.
+        let page = CHUNK.min(len - part * CHUNK);
+        if packet.len() != HEADER + page {
+            return None;
+        }
         let active = r.f32()?;
         let index = i32::from_le_bytes(r.take()?);
         let delay = r.f32()?;
-        let mut system = [0.0; 22];
+        let mut system = [0.0; 25];
         for v in &mut system {
             *v = r.f32()?;
-        }
-        if len == 0
-            || len > MAX_BYTES
-            || part >= len.div_ceil(CHUNK)
-            || r.0.len() != CHUNK.min(len - part * CHUNK)
-        {
-            return None;
         }
         let replace = match self.entries.get(&id) {
             Some(a) if a.hash != version => {
@@ -299,9 +315,82 @@ mod tests {
                 .collect(),
             index: 5,
             delay: -12.5,
-            system: [42.0; 22],
+            system: [42.0; 25],
         }
     }
+    /// The 124-byte header this code had before the 25th system variable: same fields, only
+    /// 22 floats, and the old magic.
+    fn legacy_packet(c: &Context, protocol: u8, id: u32, seq: u32, page: usize) -> Vec<u8> {
+        let layout = c.layout().unwrap();
+        let part = page % layout.len().div_ceil(CHUNK);
+        let mut out = vec![LEGACY_MAGIC, protocol];
+        out.extend_from_slice(&id.to_le_bytes());
+        out.extend_from_slice(&seq.to_le_bytes());
+        out.extend_from_slice(&hash(&layout).to_le_bytes());
+        out.extend_from_slice(&(layout.len() as u32).to_le_bytes());
+        out.extend_from_slice(&(part as u16).to_le_bytes());
+        out.extend_from_slice(&c.active.to_le_bytes());
+        out.extend_from_slice(&c.index.to_le_bytes());
+        out.extend_from_slice(&c.delay.to_le_bytes());
+        for v in c.system.iter().take(22) {
+            out.extend_from_slice(&v.to_le_bytes());
+        }
+        debug_assert_eq!(out.len(), LEGACY_HEADER);
+        out.extend_from_slice(&layout[part * CHUNK..((part + 1) * CHUNK).min(layout.len())]);
+        out
+    }
+
+    #[test]
+    fn legacy_124_byte_header_packets_are_rejected_before_decoding() {
+        let legacy = legacy_packet(&context(), 9, 7, 1, 0);
+        assert_eq!(legacy[0], LEGACY_MAGIC);
+        assert!(!is_ours(&legacy));
+        let mut rx = Receiver::default();
+        assert!(rx.receive(&legacy, 9).is_none());
+        assert!(rx.entries.is_empty());
+
+        // Spoofing the magic must not make the old header readable as 25 floats.
+        let mut spoofed = legacy;
+        spoofed[0] = MAGIC;
+        assert!(rx.receive(&spoofed, 9).is_none());
+        assert!(rx.entries.is_empty());
+    }
+
+    #[test]
+    fn truncated_and_padded_packets_are_rejected_before_decoding() {
+        let p = context().packet(9, 7, 1, 0).unwrap();
+        for n in [0, 1, 2, HEADER - 1] {
+            assert!(!is_ours(&p[..n]));
+        }
+        let mut rx = Receiver::default();
+        for n in [0, 1, 2, HEADER - 1, HEADER, p.len() - 1] {
+            assert!(rx.receive(&p[..n], 9).is_none(), "length {n}");
+        }
+        assert!(rx.entries.is_empty());
+    }
+
+    #[test]
+    fn current_136_byte_packets_round_trip_and_check_magic_and_protocol() {
+        let c = context();
+        let p = c.packet(9, 7, 1, 0).unwrap();
+        assert_eq!(p.len(), HEADER + CHUNK.min(c.layout().unwrap().len()));
+        assert!(is_ours(&p));
+        let (_, count) = c.pages().unwrap();
+        let mut rx = Receiver::default();
+        let mut got = None;
+        for part in 0..count {
+            got = rx.receive(&c.packet(9, 7, 100 + part as u32, part).unwrap(), 9);
+        }
+        assert_eq!(got.unwrap().1, c);
+
+        let mut wrong_magic = p.clone();
+        wrong_magic[0] = LEGACY_MAGIC;
+        assert!(rx.receive(&wrong_magic, 9).is_none());
+        let mut wrong_protocol = p;
+        wrong_protocol[1] = 8;
+        assert!(rx.receive(&wrong_protocol, 9).is_none());
+    }
+
     #[test]
     fn lost_reordered_pages_restore_a_complete_trip_and_latest_runtime() {
         let mut c = context();

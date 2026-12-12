@@ -23,7 +23,8 @@ fn client_ai_has_schedule_and_all_system_values_before_init_and_frame() {
     owner.abs_humidity = 7.25;
     owner.precip_type = 2.0;
     owner.precip_rate = 0.8;
-    owner.sun_alt = -10.0;
+    owner.sun_alt = 30.0;
+    owner.wind = glam::Vec3::new(10.0, 0.0, 0.0);
     owner.coll_pos = [1.0, 2.0, 3.0];
     owner.coll_energy = 4.0;
     owner.mouse = (0.2, 0.3);
@@ -64,6 +65,10 @@ fn client_ai_has_schedule_and_all_system_values_before_init_and_frame() {
             "{}",
             omsi_script::SysVar::ALL[i].name()
         );
+    }
+    // #4352: the three new environment values cross the 136-byte AI-context header.
+    for (name, expected) in [("sys_22", 36.0), ("sys_23", 90.0), ("sys_24", 0.5)] {
+        assert!((v.var(name).unwrap() - expected).abs() < 1e-4, "{name}");
     }
     v.update_ai(0.025, &Default::default());
     assert_eq!(v.var("frame_active"), Some(1.0));
