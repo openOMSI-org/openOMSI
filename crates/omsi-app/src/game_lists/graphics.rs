@@ -42,6 +42,7 @@ fn session_graphics_options(
 ) -> omsi_render::RenderOptions {
     let mut options = session.render_options(settings);
     options.no_enhanced = active.no_enhanced;
+    options.classic_only = active.classic_only;
     options.gpu_texture_compression = active.gpu_texture_compression;
     options.compress_textures = active.compress_textures;
     options.xr_scale = active.xr_scale;
@@ -54,26 +55,190 @@ fn session_graphics_options(
     options
 }
 
-fn rebuild_session_graphics(app: &mut App) -> bool {
-    let options = app
-        .renderer
-        .as_ref()
-        .map(|r| session_graphics_options(&app.args.session_settings, &app.settings, r.options))
-        .unwrap_or_else(|| app.args.session_settings.render_options(&app.settings));
-    let changed = if let (Some(renderer), Some(scene)) = (app.renderer.as_mut(), app.scene.as_mut())
-    {
-        renderer.rebuild_with(scene, options)
-    } else {
-        false
-    };
-    sync_live(app);
-    changed
+type GraphicsWorker = std::thread::JoinHandle<(omsi_render::Renderer, omsi_render::Scene)>;
+
+pub(crate) enum GraphicsApply {
+    Queued,
+    Shown,
+    Finalizing,
+    Building {
+        job: GraphicsWorker,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        format: wgpu::TextureFormat,
+        native: bool,
+    },
 }
 
 pub(crate) fn apply_graphics_changes(app: &mut App) {
-    if app.menus.graphics_before.take().is_none() {
+    let Some(before) = app.menus.graphics_before.as_mut() else {
+        return;
+    };
+    if app.menus.graphics_apply.is_some() {
         return;
     }
+    // The player has confirmed. Leave the draft unsaved until the rebuild returns.
+    before.deadline = None;
+    app.menus.graphics_apply = Some(GraphicsApply::Queued);
+}
+
+pub(crate) fn drive_graphics_apply(
+    app: &mut App,
+    event_loop: &winit::event_loop::ActiveEventLoop,
+) -> bool {
+    let Some(work) = app.menus.graphics_apply.take() else {
+        return false;
+    };
+    match work {
+        GraphicsApply::Queued => {
+            app.gfx.loading.update(
+                omsi_loading::Phase::Graphics,
+                omsi_ui::tr("Applying graphics settings"),
+                omsi_ui::tr("Updating graphics pipelines"),
+                omsi_loading::Progress::count(0, 2),
+            );
+            app.present_loading();
+            app.menus.graphics_apply = Some(GraphicsApply::Shown);
+        }
+        GraphicsApply::Shown => {
+            let options = app.renderer.as_ref().map(|r| {
+                session_graphics_options(&app.args.session_settings, &app.settings, r.options)
+            });
+            let can_build_off_thread =
+                app.renderer
+                    .as_ref()
+                    .zip(options)
+                    .is_some_and(|(r, options)| {
+                        !app.vr_active()
+                            && r.options.temporal.is_none()
+                            && options.temporal.is_none()
+                            && app.settings.frame_generation_kind().is_none()
+                            && app
+                                .gfx
+                                .surface
+                                .as_ref()
+                                .is_none_or(|surface| surface.frame_generation().is_none())
+                            && r.adapter().is_some_and(|adapter| {
+                                matches!(
+                                    adapter.get_info().backend,
+                                    wgpu::Backend::Vulkan
+                                        | wgpu::Backend::Dx12
+                                        | wgpu::Backend::Metal
+                                )
+                            })
+                    });
+            if can_build_off_thread
+                && app.renderer.is_some()
+                && app.scene.is_some()
+                && let Some(options) = options
+            {
+                let native = app.separate_loading_drawable();
+                let mut renderer = app.renderer.take().expect("renderer");
+                let mut scene = app.scene.take().expect("scene");
+                let device = renderer.device.clone();
+                let queue = renderer.queue.clone();
+                let format = renderer.format();
+                match std::thread::Builder::new()
+                    .name("graphics settings pipelines".into())
+                    .stack_size(crate::startup::BUILD_STACK)
+                    .spawn(move || {
+                        renderer.rebuild_with(&mut scene, options);
+                        (renderer, scene)
+                    }) {
+                    Ok(job) => {
+                        app.menus.graphics_apply = Some(GraphicsApply::Building {
+                            job,
+                            device,
+                            queue,
+                            format,
+                            native,
+                        });
+                    }
+                    Err(error) => {
+                        log::error!("could not start graphics rebuild: {error}");
+                        app.gfx.loading.finish();
+                        crate::platform::exit(event_loop);
+                    }
+                }
+            } else {
+                // The surface and foreign upscaler/frame-generation APIs stay on the UI thread.
+                if let (Some(renderer), Some(scene), Some(options)) =
+                    (app.renderer.as_mut(), app.scene.as_mut(), options)
+                {
+                    renderer.rebuild_with(scene, options);
+                }
+                app.menus.graphics_apply = Some(GraphicsApply::Finalizing);
+            }
+        }
+        GraphicsApply::Finalizing => {
+            finish_graphics_apply(app);
+        }
+        GraphicsApply::Building {
+            job,
+            device,
+            queue,
+            format,
+            native,
+        } => {
+            if !job.is_finished() {
+                if let Some(window) = app.window.as_ref() {
+                    if native {
+                        app.gfx.loading.present_native(window);
+                    } else if let Some(surface) = app.gfx.surface.as_mut() {
+                        app.gfx
+                            .loading
+                            .present(surface, &device, &queue, format, window);
+                    }
+                }
+                app.menus.graphics_apply = Some(GraphicsApply::Building {
+                    job,
+                    device,
+                    queue,
+                    format,
+                    native,
+                });
+            } else {
+                match job.join() {
+                    Ok((renderer, scene)) => {
+                        app.renderer = Some(renderer);
+                        app.scene = Some(scene);
+                        app.gfx.loading.update(
+                            omsi_loading::Phase::Graphics,
+                            omsi_ui::tr("Applying graphics settings"),
+                            omsi_ui::tr("Restoring the game window"),
+                            omsi_loading::Progress::count(1, 2),
+                        );
+                        if native {
+                            if let Some(window) = app.window.as_ref() {
+                                app.gfx.loading.present_native(window);
+                            }
+                            if let Err(error) = app.restore_loading_drawable() {
+                                log::error!("could not restore the game window: {error:#}");
+                                app.gfx.loading.finish();
+                                crate::platform::exit(event_loop);
+                                return true;
+                            }
+                        } else {
+                            app.present_loading();
+                        }
+                        app.menus.graphics_apply = Some(GraphicsApply::Finalizing);
+                    }
+                    Err(_) => {
+                        log::error!("graphics rebuild worker stopped");
+                        app.gfx.loading.finish();
+                        crate::platform::exit(event_loop);
+                    }
+                }
+            }
+        }
+    }
+    true
+}
+
+fn finish_graphics_apply(app: &mut App) {
+    app.menus.graphics_apply = None;
+    app.gfx.loading.finish();
+    app.menus.graphics_before = None;
     let draft = GRAPHICS_DRAFT
         .lock()
         .unwrap_or_else(|e| e.into_inner())
@@ -81,7 +246,7 @@ pub(crate) fn apply_graphics_changes(app: &mut App) {
     if let Some(draft) = draft {
         store_with(app, |v| overlay(v, &draft));
     }
-    rebuild_session_graphics(app);
+    sync_live(app);
     app.menus.list_dirty = true;
     app.service_msg = Some((
         omsi_ui::tr(
@@ -111,7 +276,10 @@ fn switch_frame_generation(app: &mut App) -> bool {
     let size = crate::platform::surface_size(&window);
     omsi_render::switch_frame_generation(
         &mut app.gfx.surface,
-        &app.gfx.instance,
+        app.gfx
+            .instance
+            .as_ref()
+            .expect("the renderer has a graphics instance"),
         window,
         (size.width, size.height),
         renderer,
@@ -136,6 +304,10 @@ pub(super) fn overlay(current: &mut serde_json::Value, before: &serde_json::Valu
 }
 
 pub(crate) fn cancel_graphics_changes(app: &mut App) {
+    // Confirmation hands the draft to the rebuild; dismissing the menu must not undo it.
+    if app.menus.graphics_apply.is_some() {
+        return;
+    }
     let Some(before) = app.menus.graphics_before.take() else {
         return;
     };
@@ -244,137 +416,5 @@ pub(crate) fn tick_graphics_confirmation(app: &mut App) {
 }
 
 #[cfg(test)]
-mod graphics_confirm_tests {
-    use super::*;
-    use serde_json::json;
-
-    #[test]
-    fn closing_settings_with_a_new_frame_limit_offers_apply_or_cancel() {
-        const CHILD: &str = "OPENOMSI_FRAME_LIMIT_TEST_CHILD";
-        const TEST: &str = "game_lists::graphics::graphics_confirm_tests::closing_settings_with_a_new_frame_limit_offers_apply_or_cancel";
-        if std::env::var_os(CHILD).is_none() {
-            let home =
-                std::env::temp_dir().join(format!("openomsi-frame-limit-{}", std::process::id()));
-            let output = std::process::Command::new(std::env::current_exe().unwrap())
-                .args(["--exact", TEST])
-                .env(CHILD, "1")
-                .env_remove("HOME")
-                .env_remove("OMSI_CONTENT")
-                .env("USERPROFILE", &home)
-                .output()
-                .unwrap();
-            let _ = std::fs::remove_dir_all(&home);
-            let stdout = String::from_utf8_lossy(&output.stdout);
-            assert!(
-                output.status.success() && stdout.contains("1 passed"),
-                "{stdout}{}",
-                String::from_utf8_lossy(&output.stderr)
-            );
-            return;
-        }
-
-        use clap::Parser;
-        use winit::keyboard::KeyCode;
-
-        let routes: [(&str, fn(&mut App)); 3] = [
-            ("Resume", |app| assert!(app.game_menu_action("resume"))),
-            ("menu toggle", |app| assert!(app.game_action("open_menu"))),
-            ("Escape from Options", |app| {
-                app.chooser_key(KeyCode::Escape)
-            }),
-        ];
-        let options = ListKind::Options(0);
-        let confirm = ListKind::GraphicsConfirm(0);
-        for (route, request_close) in routes {
-            for (action, expected) in [("graphics_cancel", 60), ("graphics_confirm", 45)] {
-                let mut saved = omsi_launcher_lib::get_settings().unwrap();
-                saved["max_fps"] = json!(60);
-                omsi_launcher_lib::save_settings(&saved).unwrap();
-                let mut app =
-                    crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
-                app.settings.max_fps = 60;
-                app.open_game_menu();
-                app.open_list(options.clone());
-                dropdown_apply(&mut app, "pick max_fps 45");
-                assert_eq!(app.settings.max_fps, 45, "{route}");
-                assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 60);
-
-                request_close(&mut app);
-                assert_eq!(app.menus.list_kind, Some(confirm.clone()), "{route}");
-                assert!(app.menus.game_menu.is_some(), "{route}");
-                assert_eq!(run(&mut app, &confirm, action), Some(options.clone()));
-                app.close_game_menu();
-                assert!(app.menus.game_menu.is_none(), "{route}");
-                assert_eq!(app.settings.max_fps, expected, "{route}: {action}");
-                assert_eq!(
-                    omsi_launcher_lib::get_settings().unwrap()["max_fps"],
-                    expected,
-                    "{route}: {action}"
-                );
-            }
-        }
-
-        let mut app =
-            crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
-        app.settings.max_fps = 45;
-        app.paused = false;
-        app.open_game_menu();
-        app.open_list(options.clone());
-        dropdown_apply(&mut app, "pick max_fps 60");
-        assert_eq!(app.settings.max_fps, 60);
-
-        app.close_game_menu();
-        assert!(app.menus.game_menu.is_none());
-        assert_eq!(app.menus.list_kind, Some(options));
-        assert!(app.menus.graphics_before.is_none());
-        assert!(!app.paused);
-        assert_eq!(app.settings.max_fps, 45);
-        assert_eq!(omsi_launcher_lib::get_settings().unwrap()["max_fps"], 45);
-    }
-
-    #[test]
-    fn cancellation_restores_graphics_without_undoing_gameplay_settings() {
-        let old = json!({"graphics":"enhanced", "msaa":2, "road_glare":0.35, "language":"PTB", "passenger_hailing":false});
-        let mut edited = json!({"graphics":"vanilla", "msaa":8, "road_glare":1.6, "language":"ENG", "passenger_hailing":true});
-        overlay(&mut edited, &old);
-        assert_eq!(edited["graphics"], "enhanced");
-        assert_eq!(edited["msaa"], 2);
-        assert_eq!(edited["road_glare"], 0.35);
-        assert_eq!(edited["language"], "ENG");
-        assert_eq!(edited["passenger_hailing"], true);
-    }
-
-    #[test]
-    fn rebuild_preserves_active_renderer_mode_and_device_formats() {
-        let mut settings =
-            crate::settings::Settings::from_text("graphics=enhanced\nray_tracing=1\nmsaa=8\n");
-        let active = omsi_render::RenderOptions {
-            no_enhanced: true,
-            gpu_texture_compression: false,
-            compress_textures: false,
-            max_scene: Some((1280, 720)),
-            ..Default::default()
-        };
-        let session = crate::startup::SessionSettings::default();
-        let result = session_graphics_options(&session, &settings, active);
-        assert!(result.no_enhanced);
-        assert!(
-            !result.ray_tracing,
-            "Vanilla+ cannot acquire Enhanced+ while playing"
-        );
-        assert!(!result.gpu_texture_compression);
-        assert!(!result.compress_textures);
-        assert_eq!(result.max_scene, Some((1280, 720)));
-
-        settings.msaa = 2;
-        let enhanced = crate::startup::SessionSettings {
-            enhanced: true,
-            ..session
-        };
-        let result = session_graphics_options(&enhanced, &settings, active);
-        assert_eq!(
-            result.msaa, 2,
-            "MSAA is an option that can be rebuilt in-game"
-        );
-    }
-}
+#[path = "graphics_tests.rs"]
+mod graphics_confirm_tests;

@@ -264,6 +264,46 @@ fn simple_physics_a_creeping_car_does_not_shove_the_standing_bus() {
     assert_eq!(impact.mass, 10_000.0);
 }
 
+/// A bus leaning on a car at walking pace hands the car the push: the contact is no crash
+/// (no energy, so no accident, dent or script for the car), but it moves the car off at the
+/// speed the two close at. Kept back, a car the bus had knocked loose stood as a wall once it
+/// slid to a stop, and the bus froze against it or was thrown back.
+#[test]
+fn a_bus_leaning_on_a_car_at_walking_pace_pushes_it() {
+    let mut ty = coupling_test_type(None);
+    let def = &mut Arc::get_mut(&mut ty).unwrap().def;
+    def.bounding_box = Some([2.0, 2.0, 2.0, 0.0, 0.0, 1.0]);
+    def.rolling_resistance = 0.0;
+    let mut bus = VehicleInstance::new(ty, VehicleHost::new(Default::default()));
+    bus.physics.mass_kg = 10_000.0;
+    bus.enable_rigid_body();
+    let rb = bus.rigid.as_mut().unwrap();
+    let fwd = rb.orientation.mul_vec3(glam::Vec3::Y);
+    rb.velocity = fwd * 1.0;
+    // a car standing just ahead of the bus's front
+    let ahead = bus.position + (fwd.as_dvec3() * 1.25);
+    let car = crate::collision::Obb::from_box(
+        [0.8, 0.4, 2.0, 0.0, 0.0, 1.0],
+        DVec3::new(ahead.x, ahead.y, 0.0),
+        bus.body_heading(),
+    )
+    .moving(glam::DVec2::ZERO, 1_000.0, 7);
+    let mut pushes = Vec::new();
+    for _ in 0..30 {
+        bus.dynamic_boxes = vec![car];
+        bus.step_physics(1.0 / 60.0);
+        pushes.extend(bus.take_dynamic_impacts());
+    }
+    assert!(!pushes.is_empty(), "the car was never handed the push");
+    assert!(
+        pushes
+            .iter()
+            .all(|p| p.obstacle_id == -9 && p.energy == 0.0 && p.speed > 0.0),
+        "{pushes:?}"
+    );
+    assert!(!bus.collided, "leaning on a car is no crash");
+}
+
 #[test]
 fn simple_physics_separates_persistent_overlap_with_a_moving_vehicle() {
     let mut ty = coupling_test_type(None);

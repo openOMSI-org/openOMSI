@@ -528,7 +528,7 @@ impl App {
                 if self.settings.vsync {
                     win.pre_present_notify();
                 }
-                s.present(&r.device, &r.queue, frame);
+                s.present_with_renderer(r, frame);
             }
             None => {
                 let _ = omsi_render::wait_gpu(&r.device, None);
@@ -607,6 +607,12 @@ impl App {
         } else {
             panel_cams.clear();
         }
+        r.begin_mirror_visibility_frame(
+            s.config.width,
+            s.config.height,
+            !vr_active && !self.settings.triple.enabled && self.settings.mirror_size != 0,
+            lighting,
+        );
         let every_frame = self.settings.mirror_hud_every_frame;
         let (skip, on_screen): (&[usize], &[usize]) = if every_frame {
             (&panel_cams, &[])

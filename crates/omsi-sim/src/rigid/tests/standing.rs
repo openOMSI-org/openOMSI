@@ -268,6 +268,7 @@ pub(super) fn ng272_rear(brake: f32) -> CoupledPart {
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     }
 }
 

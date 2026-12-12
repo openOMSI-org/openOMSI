@@ -4,6 +4,11 @@ use crate::*;
 
 impl Renderer {
     pub fn rebuild_with(&mut self, scene: &mut Scene, options: RenderOptions) -> bool {
+        // PBR texture residency is fixed when the scene is loaded, not by a live slider.
+        let options = RenderOptions {
+            classic_only: self.options.classic_only,
+            ..options
+        };
         // Rebuilding pipelines cannot add features to an already opened device.
         let options = if options.ray_tracing
             && !self

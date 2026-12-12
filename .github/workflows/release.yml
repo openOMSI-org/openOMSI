@@ -326,7 +326,8 @@ jobs:
           fi
       - name: ANGLE DirectX 11 startup regression (WARP)
         if: matrix.arch == 'x64' && github.event_name == 'pull_request' && steps.renderer.outputs.changed == 'true'
-        timeout-minutes: 20
+        # WARP compiles shaders on the CPU in four isolated processes after the cold test build.
+        timeout-minutes: 40
         shell: pwsh
         env:
           ANGLE_TEST_LIBRARY_DIRECTORY: ${{ github.workspace }}/dist/windows

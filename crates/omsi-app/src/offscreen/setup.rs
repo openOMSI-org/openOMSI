@@ -339,6 +339,7 @@ fn setup_weather_and_services(
         clouds: None,
         model,
         look: args.session_settings,
+        ..Default::default()
     };
     setup_sky(
         args,

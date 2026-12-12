@@ -179,8 +179,6 @@ impl App {
                 scene.overlays.clear();
             }
         }
-        // the loading screen fading over the first pictures, over all of the interface
-        self.frame_loading_fade();
         // the pause menu, drawn with the launcher's toolkit over all of it
         self.frame_shell(dt);
         self.perf.profile.add(
@@ -404,55 +402,6 @@ impl App {
         }
         self.menus.notices.retain(|n| n.left > 0.0);
         (lines, ticket_notes, tooltip)
-    }
-
-    /// The loading screen after the world is there: its bar runs to the end, then it fades
-    /// over the session's first pictures (`ui::Loading`).
-    fn frame_loading_fade(&mut self) {
-        if self.menus.loading.over_session().is_none() {
-            return;
-        }
-        // (by its own clock: the frame's time is held short for the simulation, and the
-        // session's first frames are slow)
-        let dt = self.menus.loading.tick();
-        self.menus.loading.step(1.0, dt);
-        let Some(opacity) = self.menus.loading.over_session() else {
-            return;
-        };
-        let (Some(r), Some(scene), Some(ui), Some(s)) = (
-            self.renderer.as_ref(),
-            self.scene.as_mut(),
-            self.ui.as_mut(),
-            self.gfx.surface.as_ref(),
-        ) else {
-            return;
-        };
-        let dpi = self
-            .window
-            .as_ref()
-            .map(|w| w.scale_factor() as f32)
-            .unwrap_or(1.0);
-        let scale = dpi
-            * ui::size_factor(
-                s.config.height as f32,
-                dpi,
-                self.settings.ui_scale,
-                self.settings.ui_scale_window,
-            );
-        let title = std::mem::take(&mut self.menus.loading.title);
-        ui.loading_screen(
-            r,
-            scene,
-            s.config.width as f32,
-            s.config.height as f32,
-            scale,
-            &title,
-            self.menus.loading.shown(),
-            opacity,
-            self.menus.loading.clock(),
-            self.menus.loading.tip(),
-        );
-        self.menus.loading.title = title;
     }
 
     /// The navigator and OMSI 2's dynamic route arrows.

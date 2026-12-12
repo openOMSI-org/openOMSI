@@ -319,6 +319,16 @@ impl App {
         raw_dt: f32,
     ) -> bool {
         self.tick_room_switch(raw_dt);
+        if self.net.room.loading() {
+            self.gfx.loading.update(
+                omsi_loading::Phase::Room,
+                omsi_ui::tr("Loading room"),
+                omsi_ui::tr("Opening the room's map and content"),
+                omsi_loading::Progress::Indeterminate,
+            );
+            self.present_loading();
+            return false;
+        }
         // (the cursor over the game menu: a hand over what can be clicked)
         if self.menus.game_menu.is_some() {
             let kind = self.menu_cursor_kind();
@@ -367,7 +377,7 @@ impl App {
                         &lighting,
                     );
                     win.pre_present_notify();
-                    s.present(&r.device, &r.queue, frame);
+                    s.present_with_renderer(r, frame);
                 }
             }
             return false;

@@ -3514,7 +3514,7 @@ fn passenger_defaults(v: &mut Value) {
     v["passenger_full_bus_reaction"] = json!(false);
     v["pax_short_rides_stand"] = json!(false);
     // (#4014: the riders' weight on the bus's physics, off by default)
-    v["passenger_mass"] = json!(false);
+    v["passenger_mass"] = json!(true);
     v["passenger_weight_kg"] = json!(75.0);
     v["passenger_weight_fixed"] = json!(false);
     v["passenger_weight_spread"] = json!(0.0);
@@ -3704,7 +3704,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("collision_vehicles", json!(true)),
         ("collision_objects", json!(true)),
         ("collision_pedestrians", json!(true)),
-        ("realistic_road_physics", json!(false)),
         ("realistic_damage", json!(true)),
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
@@ -3730,6 +3729,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("time_speed", json!("1")),
         ("time_sync", json!(false)),
         ("metar_sync", json!(false)),
+        ("metar_sun_sync", json!(false)),
         ("metar_station", json!("")),
         ("machine_translation", json!(false)),
         ("shadow_casters", json!("all")),
@@ -4060,7 +4060,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "collision_vehicles"
             | "collision_objects"
             | "collision_pedestrians"
-            | "realistic_road_physics"
             | "realistic_damage"
             | "head_movement"
             | "driverview_smooth"
@@ -4376,7 +4375,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .parse::<f64>()
                         .ok()
                         .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(0.0, 1.5))
+                        .map(|x| x.clamp(0.0, 2.0))
                         .unwrap_or(1.0)
                 )
             }
@@ -4540,6 +4539,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "get_up"
             | "time_sync"
             | "metar_sync"
+            | "metar_sun_sync"
             | "ui_scale_window"
             | "notes"
             | "notes_driving"
@@ -4684,6 +4684,11 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     }
     if version < 5 && v["graphics"] == "vanilla" && v["shadows"] == true {
         v["shadows"] = json!(false);
+    }
+    // before version 6 the launcher wrote `passenger_mass=0` for everybody; OMSI 2 always
+    // weighs the people aboard, so the game reads that as on
+    if version < 6 {
+        v["passenger_mass"] = json!(true);
     }
     v
 }
@@ -4924,7 +4929,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
             .unwrap_or("vanilla_plus"),
     );
     let text = format!(
-        "# openOMSI settings (written by the launcher)\nversion=5\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nvol_announce={}\nvol_own_bus={}\nvol_radio={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
+        "# openOMSI settings (written by the launcher)\nversion=6\nmsaa={}\nanisotropy={}\nssao={}\nshadows={}\nshadow_size={}\nnavigator={}\nui_opacity={}\nnavigator_corner={}\nboarding={}\ndetail_textures={}\nground_bump={}\nexact_fare={}\nenhanced={}\ngraphics={}\nfullscreen={}\nvsync={}\nvolume={}\ndrive_keys={}\nshortcuts={}\nrender_scale={}\nview_distance={}\nlanguage={}\nvideo_memory={}\ntexture_compression={}\nchat={}\ntooltips={}\nname_tags={}\nshow_fps={}\nclouds={}\npax_density={}\nvol_ai={}\nvol_scenery={}\nvol_traction={}\nvol_announce={}\nvol_own_bus={}\nvol_radio={}\nmirror_size={}\ndoppler={}\naudio_surround={}\ndriver={}\nmax_fps={}\nmin_obj_size={}\nmax_obj_dist={}\n",
         n("msaa", 2),
         n("anisotropy", 8),
         b("ssao", true),
@@ -5007,7 +5012,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
-        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nrealistic_road_physics={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
+        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
         n("maintenance", 0).clamp(0, 4),
         n("ai_unsched_factor", 100).clamp(0, 300),
         n("ai_reaction", 100).clamp(25, 200),
@@ -5022,7 +5027,6 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("collision_vehicles", true),
         b("collision_objects", true),
         b("collision_pedestrians", true),
-        b("realistic_road_physics", false),
         b("head_movement", true),
         b("driverview_smooth", true),
         b("hands_in_cab", false),
@@ -5128,7 +5132,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("led_mips", 1.3).clamp(0.0, 4.0),
         f("night_brightness", 0.0).clamp(0.0, 3.0),
         f("nightmap_glow", 0.0).clamp(0.0, 4.0),
-        f("brightness", 1.0).clamp(0.0, 1.5),
+        f("brightness", 1.0).clamp(0.0, 2.0),
         f("ui_scale", 1.0).clamp(0.5, 2.0),
         b("ui_scale_window", true),
         f("chat_size", 1.0).clamp(0.5, 3.0),
@@ -5375,7 +5379,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("pax_stop_numbers_exact", false)
     ));
     text.push_str(&format!("others_detail={}\n", b("others_detail", false)));
-    text.push_str(&format!("look_sens={}\nlook_smoothing_ms={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ntime_sync={}\nmetar_sync={}\nmetar_station={}\n", f("look_sens", 1.0).clamp(0.1, 2.0), f("look_smoothing_ms", 0.0).clamp(0.0, 200.0), f("steer_look_angle", 30.0).clamp(0.0, 60.0), f("steer_look_response", 0.25).clamp(0.05, 1.0), f("head_idle", 0.0).clamp(0.0, 1.0), f("head_idle_pace", 1.0).clamp(0.5, 2.0), b("time_sync", false), b("metar_sync", false), v.get("metar_station").and_then(|x| x.as_str()).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()));
+    text.push_str(&format!("look_sens={}\nlook_smoothing_ms={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ntime_sync={}\nmetar_sync={}\nmetar_sun_sync={}\nmetar_station={}\n", f("look_sens", 1.0).clamp(0.1, 2.0), f("look_smoothing_ms", 0.0).clamp(0.0, 200.0), f("steer_look_angle", 30.0).clamp(0.0, 60.0), f("steer_look_response", 0.25).clamp(0.05, 1.0), f("head_idle", 0.0).clamp(0.0, 1.0), f("head_idle_pace", 1.0).clamp(0.5, 2.0), b("time_sync", false), b("metar_sync", false), b("metar_sun_sync", false), v.get("metar_station").and_then(|x| x.as_str()).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()));
     text.push_str(&format!(
         "pad_steer_smooth={}\n",
         f("pad_steer_smooth", 120.0).clamp(0.0, 300.0)
@@ -5508,7 +5512,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&format!(
         "passenger_mass={}\npassenger_weight_kg={}\npassenger_weight_fixed={}\npassenger_weight_spread={}\n",
-        b("passenger_mass", false),
+        b("passenger_mass", true),
         f("passenger_weight_kg", 75.0).clamp(20.0, 200.0),
         b("passenger_weight_fixed", false),
         f("passenger_weight_spread", 0.0).clamp(0.0, 50.0)

@@ -660,7 +660,7 @@ impl World {
                 let surface = def
                     .textures
                     .iter()
-                    .map(|t| surface_id(&t.file, &dirs))
+                    .map(|t| surface_byte(&t.file, &dirs))
                     .collect();
                 Arc::new(SplineType {
                     dir,

@@ -1,5 +1,10 @@
+// Fixed Vanilla sessions specialize this constant before creating the shader module.
+// Keep the default for shared renderers and Vanilla+.
+const CLASSIC_PBR_ENABLED: bool = true;
+
 @fragment
-fn fs_main(in: FsIn) -> @location(0) vec4<f32> {
+fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
+    let in = unpack_scene_varyings(packed);
     var unused = 0.0;
     return shade_vanilla(in, &unused, camera.cam_pos.xyz);
 }
@@ -18,7 +23,8 @@ fn road_puddle_coverage(world: vec3<f32>, normal: vec3<f32>, wet: f32) -> f32 {
 }
 
 @fragment
-fn fs_vanilla_reflections(in: FsIn) -> EnhancedOut {
+fn fs_vanilla_reflections(packed: SceneInput) -> EnhancedOut {
+    let in = unpack_scene_varyings(packed);
     var weight = 0.0;
     let c = shade_vanilla(in, &weight, camera.cam_pos.xyz);
     let coverage = select(c.a, 0.0, in.params2.w > 1.5);
@@ -647,7 +653,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }
 
-// --- PBR in the plain pictures (Vanilla and Vanilla+): a PBR set beside the diffuse texture
+// --- PBR in Vanilla+ (Vanilla bypasses this lighting model): a PBR set beside the diffuse texture
 // (`foo_nn.png`, `foo_orm.png` and the rest, see omsi_texture::pbr) and the material's PBR
 // factors (`[matl_metallic]`, `[matl_roughness]`, ..., `PbrFactors`), read as Enhanced reads
 // them (enhanced/04_shade.wgsl). A material with none of them is drawn exactly as before:

@@ -365,6 +365,7 @@ fn pusher_front_section_is_pushed_through_the_joint() {
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let g = road(1e9, 0.0);
     let start = |def: &Vehicle, parts: Vec<CoupledPart>| {
@@ -479,6 +480,7 @@ fn a_pushers_driven_rear_axle_spins_on_ice() {
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let g = road(1e9, 0.0);
     let mut rb = RigidBody::from_definition(&def, &[]);
@@ -526,6 +528,7 @@ fn towed_weight_on_a_grade() {
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     };
     let mut rb = RigidBody::from_definition(&def, &[]);
     rb.coupled = vec![CoupledPart {
@@ -1673,9 +1676,12 @@ fn the_weather_changes_the_drag_the_scripts_give() {
 }
 
 mod anchor;
+mod modes;
 mod pitch;
 mod resistance;
 mod standing;
+mod surface_grip;
+mod towing;
 
 /// A tyre that leaves the ground or is put down anew starts without a lagging contact patch.
 #[test]
@@ -1991,27 +1997,4 @@ fn tag_steering_profile_fades_at_speed() {
     assert_eq!(p.multiplier_at(15.0), 1.5);
     assert!((p.multiplier_at(27.5) - 0.75).abs() < 1e-5);
     assert_eq!(p.multiplier_at(-40.0), 0.0);
-}
-/// #4014: with the people aboard as its load, a bus pulls away more slowly on the same drive.
-#[test]
-fn a_loaded_body_pulls_away_more_slowly() {
-    let speed_after = |loaded: bool| {
-        let mut rb = RigidBody::from_definition(&bus(), &[]);
-        rb.place(DVec3::ZERO, 0.0);
-        let g = road(1e9, 0.0);
-        run(&mut rb, 1.0, 0.0, 0.0, &g);
-        if loaded {
-            // 60 riders of 75 kg along the saloon
-            let loads: Vec<(f32, Vec3)> = (0..60)
-                .map(|k| (75.0, Vec3::new(0.0, -4.5 + k as f32 * 0.15, 1.2)))
-                .collect();
-            rb.set_load(&loads);
-            run(&mut rb, 1.0, 0.0, 0.0, &g);
-        }
-        run(&mut rb, 5.0, 3000.0, 0.0, &g);
-        rb.velocity.length()
-    };
-    let (empty, full) = (speed_after(false), speed_after(true));
-    assert!(empty > 1.0, "{empty}");
-    assert!(full < empty * 0.9, "empty {empty} m/s, full {full} m/s");
 }

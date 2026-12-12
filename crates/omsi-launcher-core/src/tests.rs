@@ -56,7 +56,6 @@ fn the_games_options_survive_a_save() {
         ("ff_enabled", json!(false)),
         ("head_tracking", json!(true)),
         ("collision_objects", json!(false)),
-        ("realistic_road_physics", json!(true)),
         ("realistic_damage", json!(false)),
         ("driver_like_omsi", json!(true)),
         ("led_mips", json!(2.5)),
@@ -108,7 +107,6 @@ fn the_games_options_survive_a_save() {
         "ff_enabled",
         "head_tracking",
         "collision_objects",
-        "realistic_road_physics",
         "realistic_damage",
         "driver_like_omsi",
         "led_mips",
@@ -1360,4 +1358,22 @@ fn the_maps_own_passenger_numbers_reach_the_world_through_the_settings_file() {
                 .any(|l| l.trim() == "pax_stop_numbers_exact=0")
         );
     }
+}
+
+#[test]
+fn metar_sun_sync_survives_saving_settings() {
+    let mut values = settings_from_text(None);
+    assert_eq!(values["metar_sun_sync"], json!(false));
+    values["metar_sun_sync"] = json!(true);
+    let enabled = settings_to_text(&values, None);
+    let mut values = settings_from_text(Some(&enabled));
+    assert_eq!(values["metar_sun_sync"], json!(true));
+
+    values["metar_sun_sync"] = json!(false);
+    let disabled = settings_to_text(&values, Some(&enabled));
+    assert!(disabled.lines().any(|line| line == "metar_sun_sync=0"));
+    assert_eq!(
+        settings_from_text(Some(&disabled))["metar_sun_sync"],
+        json!(false)
+    );
 }

@@ -151,6 +151,8 @@ impl ExposureLog {
     }
 }
 
+pub(crate) use transient::half_to_f32;
+
 impl Renderer {
     /// Whether the street-scale light (the wide occlusion and the bounced light) is on: the
     /// setting's, or as the chip allows (`RenderOptions::street_light`).
@@ -236,7 +238,7 @@ impl Renderer {
         let build = move || {
             let memory = device.push_error_scope(wgpu::ErrorFilter::OutOfMemory);
             let validation = device.push_error_scope(wgpu::ErrorFilter::Validation);
-            let renderer = Self::build(device, queue, name, format, options);
+            let renderer = Self::build(device, queue, name, format, options, &|_| {});
             let validation = pollster::block_on(validation.pop());
             let memory = pollster::block_on(memory.pop());
             (renderer, memory, validation)
@@ -496,6 +498,7 @@ impl Renderer {
         built: Renderer,
         upscaler: Option<temporal::Runtime>,
     ) {
+        let adapter = self.adapter.clone();
         let nightmap_glow = self.nightmap_glow;
         let (mesh_pages, frame_generation) = (self.mesh_pages, self.frame_generation.take());
         let (upscaler_retry, upscaler_retried) = (self.upscaler_retry, self.upscaler_retried);
@@ -505,6 +508,7 @@ impl Renderer {
             .out_of_memory
             .load(std::sync::atomic::Ordering::Relaxed);
         *self = Renderer {
+            adapter,
             mesh_pages,
             temporal_kept: upscaler,
             frame_generation,
@@ -1008,7 +1012,15 @@ impl Renderer {
             view: timer_view,
             set: self.gpu_timers[timer_view]
                 .as_ref()
-                .filter(|t| !t.waiting && !t.unresolved)
+                .filter(|t| {
+                    !t.waiting
+                        && !t.unresolved
+                        && (omsi_cfg::flags::OMSI_GPU_TIMERS.is_set()
+                            || (lighting.enhanced
+                                && lighting.lamp_shadows
+                                && !omsi_cfg::flags::OMSI_NO_ADAPTIVE_GPU_TIMERS.is_set()
+                                && pictures[timer_view] % 8 == 0))
+                })
                 .map(|t| t.set.clone()),
             timed: Vec::new(),
         };
@@ -1066,6 +1078,8 @@ impl Renderer {
         plan.split_rain(scene, f.glass_on);
         self.upload_draw_list(scene, &plan.list);
         clock.stage(self, "upload", "mirror.upload");
+        let mirror_queries =
+            self.plan_mirror_queries(scene, &f, &plan, camera, projection.is_none());
         let main_bundles = self.record_main_bundles(scene, &f, &plan);
         clock.stage(self, "bundles", "mirror.bundles");
         // three command buffers, finished side by side (see below): the shadow maps, the
@@ -1101,7 +1115,7 @@ impl Renderer {
         if plan.ground.active() {
             self.encode_ground(&mut enc.prepass, scene, &plan.ground, &mut timers);
         }
-        self.encode_glare_sight(&mut enc.prepass, scene, &f, vp_mat);
+        self.encode_glare_sight(&mut enc.prepass, scene, &f, vp_mat, &mut timers);
         if f.enhanced && f.lead_view && f.prepass_on && self.device_lost().is_none() {
             if let (Some(s), Some(ao)) = (self.tone.lamp_sight.as_mut(), self.targets.ao.as_ref()) {
                 s.encode(
@@ -1134,6 +1148,7 @@ impl Renderer {
             &main_bundles,
             &mut timers,
         );
+        self.encode_mirror_queries(&mut enc.picture, scene, &f, &plan, &mirror_queries);
         // Turning the recorded passes into Metal commands is the costliest CPU step of a
         // frame (wgpu checks every draw): the shadow maps, the prepass, the main pass and
         // the passes after it are finished side by side on helper threads and this one.
@@ -1141,7 +1156,9 @@ impl Renderer {
             shadow_batches.iter().map(|b| b.len()).sum::<usize>() + plan.prepass_batches.len() > 64
                 || !main_parts.is_empty()
                 || (!cfg!(any(target_os = "macos", target_os = "ios")) && main_bundles.len() >= 2);
-        if big && !f.env.no_post_split {
+        // Keep post work in the existing command buffer on GL, where the
+        // backend replays the buffers serially through its context.
+        if big && !gl_backend() && !f.env.no_post_split {
             let rest = self
                 .device
                 .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -1163,6 +1180,7 @@ impl Renderer {
         self.encode_upscale(&mut enc.picture, scene, &f, &mut timers);
         clock.stage(self, "encode", "mirror.encode");
         self.finish_and_submit(enc, main_parts, big, with_overlays, &mut clock, timers);
+        self.resolve_mirror_queries(scene, &f, camera, mirror_queries);
         // the picture is on the queue now: the upscaler brings it up into the window, the HUD after
         if let Some(frame) = self.temporal_pending.take().filter(|_| f.temporal_frame) {
             self.temporal_present(scene, &f, frame);
@@ -1365,7 +1383,7 @@ impl Renderer {
 
 /// The enhanced picture's post pass and exposure: pipelines, metering, the eye's adaptation, the lighting uniform and probe.
 pub(crate) struct ToneMapping {
-    pub(crate) post: PostPipelines,
+    pub(crate) post: Option<PostPipelines>,
     pub(crate) post_layout: wgpu::BindGroupLayout,
     pub(crate) post_buf: wgpu::Buffer,
     pub(crate) post_sampler: wgpu::Sampler,

@@ -260,6 +260,7 @@ fn a_coupled_part_holds_through_its_joint() {
             spin: 0.0,
             slipping: false,
             inertia_inv: DEFAULT_INERTIA_INV,
+            side: Vec3::ZERO,
         }];
         let g = plane(0.06, 0.0);
         rb.place(DVec3::new(0.0, 50.0, 4.0), 0.0);
@@ -304,6 +305,7 @@ fn a_bus_held_by_its_rear_sections_brakes_stands_still() {
         spin: 0.0,
         slipping: false,
         inertia_inv: DEFAULT_INERTIA_INV,
+        side: Vec3::ZERO,
     }];
     let g = plane(0.06, 0.0);
     rb.place(DVec3::new(0.0, 50.0, 4.0), 0.0);

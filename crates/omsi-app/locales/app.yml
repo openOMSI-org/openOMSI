@@ -9458,8 +9458,12 @@ _version: 2
   en: "The arrows' view stays"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road":
   en: "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road"
-"Missing font replacement":
-  en: "Missing font replacement"
+"Drag to turn the mobile camera":
+  en: "Drag to turn the mobile camera"
+"Mobile camera arrows":
+  en: "Mobile camera arrows"
+"Return camera when releasing an arrow":
+  en: "Return camera when releasing an arrow"
 "IBIS: line {line}, route {route}":
   en: "IBIS: line {line}, route {route}"
 "Mirror panels with the indicators":
@@ -9470,3 +9474,106 @@ _version: 2
   en: "No auto announce"
 "This bus's IBIS has no forward key, so the arrival announcements stay silent on it.":
   en: "This bus's IBIS has no forward key, so the arrival announcements stay silent on it."
+
+"Sync sunrise and sunset with METAR":
+  en: "Sync sunrise and sunset with METAR"
+
+
+"Applying graphics settings":
+  en: "Applying graphics settings"
+
+
+"Building graphics pipelines":
+  en: "Building graphics pipelines"
+
+
+"Building lighting and scene resources":
+  en: "Building lighting and scene resources"
+
+
+"Building post-processing pipelines":
+  en: "Building post-processing pipelines"
+
+
+"Building presentation pipelines":
+  en: "Building presentation pipelines"
+
+
+"Building scene pipelines":
+  en: "Building scene pipelines"
+
+
+"Compiling shaders":
+  en: "Compiling shaders"
+
+
+"Detecting graphics adapters":
+  en: "Detecting graphics adapters"
+
+
+"Finishing the session":
+  en: "Finishing the session"
+
+
+"Initializing engine":
+  en: "Initializing engine"
+
+
+"Loading map":
+  en: "Loading map"
+
+
+"Loading map tiles":
+  en: "Loading map tiles"
+
+
+"Loading room":
+  en: "Loading room"
+
+
+"Loading the player's vehicle and audio":
+  en: "Loading the player's vehicle and audio"
+
+
+"Loading the saved vehicles":
+  en: "Loading the saved vehicles"
+
+
+"Loading traffic":
+  en: "Loading traffic"
+
+
+"Opening map":
+  en: "Opening map"
+
+
+"Preparing map scenery":
+  en: "Preparing map scenery"
+
+
+"Preparing passengers and navigation":
+  en: "Preparing passengers and navigation"
+
+
+"Preparing the session":
+  en: "Preparing the session"
+
+
+"Preparing the timetable":
+  en: "Preparing the timetable"
+
+
+"Restoring the game window":
+  en: "Restoring the game window"
+
+
+"Updating graphics pipelines":
+  en: "Updating graphics pipelines"
+
+
+"Validating graphics pipelines":
+  en: "Validating graphics pipelines"
+
+"Missing font replacement":
+  en: "Missing font replacement"
+

@@ -13,3 +13,13 @@ pub(super) fn resolution_value(v: &str) -> Option<(u32, u32)> {
     let (w, h) = omsi_launcher_lib::resolution_text(v).split_once('x').map(|(w, h)| (w.parse().ok(), h.parse().ok()))?;
     Some((w?, h?))
 }
+
+impl super::Settings {
+    /// The fullscreen 3D picture's size cap: the window size's, or on macOS the player's own
+    /// fullscreen resolution when set. None when not fullscreen or spanning three monitors.
+    #[rustfmt::skip]
+    pub fn fullscreen_scene_cap(&self, spanned: bool, use_saved_size: bool, resolution: Option<(u32, u32)>) -> Option<(u32, u32)> {
+        let size = if cfg!(target_os = "macos") { self.fullscreen_resolution.or(resolution) } else { resolution };
+        size.filter(|_| self.fullscreen && !spanned && use_saved_size)
+    }
+}
