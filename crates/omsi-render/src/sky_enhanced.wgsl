@@ -860,10 +860,64 @@ fn night_sky(d: vec3<f32>, cover: f32, pix: vec3<f32>) -> vec3<f32> {
             let sky_l = dot(sky_table(d), vec3<f32>(0.2126, 0.7152, 0.0722)) * enh.exposure.x;
             let limit = clamp(sky_l * 90.0 + (1.0 - vis), 0.0, 1.2);
             let shows = smoothstep(limit, limit + 0.15, b) * (1.0 - smoothstep(0.03, 0.1, sky_l));
-            col = col + tint * (0.04 + 1.4 * b) * spot * shows * through * (1.0 - covered) / max(enh.exposure.x, 1e-6) * smoothstep(0.0, 0.15, d.z);
+            col = col + tint * (0.04 + 1.4 * b) * spot * shows * through * (1.0 - covered) / max(enh.exposure.x, 1e-6) * smoothstep(0.0, 0.15, d.z) * twinkle(h, d.z);
         }
+        col = col + shooting_star(d, pix) * through * (1.0 - covered);
     }
     return col;
+}
+
+// How bright a star is this moment against its mean (#3642, `stars_twinkle`, clouds_ext2.z):
+// the air's turbulence makes it flicker a little overhead and more low in the sky, through
+// more of it. Each star at its own pace.
+fn twinkle(h: vec4<f32>, up: f32) -> f32 {
+    if (enh.clouds_ext2.z < 0.5) {
+        return 1.0;
+    }
+    let amp = 0.15 + 0.45 * (1.0 - smoothstep(0.05, 0.6, up));
+    let t = camera.post.y;
+    let s = 0.6 * sin(t * (3.0 + 4.0 * h.y) + 6.2831853 * h.z)
+        + 0.4 * sin(t * (7.0 + 5.0 * h.w) + 6.2831853 * h.y);
+    return max(1.0 + amp * s, 0.1);
+}
+
+// Now and then a shooting star (#3642): in a third of the 25 s windows one streak of under a
+// second, high in the sky, falling at a slant; drawn as the stars are, where they show.
+fn shooting_star(d: vec3<f32>, pix: vec3<f32>) -> vec3<f32> {
+    if (enh.clouds_ext2.z < 0.5) {
+        return vec3<f32>(0.0);
+    }
+    let period = 25.0;
+    let t = camera.post.y;
+    let win = floor(t / period);
+    let a = star_hash(vec3<i32>(i32(win), 7, 31));
+    let dur = 0.5 + 0.6 * a.y;
+    let age = t - win * period - a.z * (period - dur);
+    if (a.x > 0.35 || age < 0.0 || age > dur) {
+        return vec3<f32>(0.0);
+    }
+    let b = star_hash(vec3<i32>(i32(win), 11, 5));
+    let az = a.w * 6.2831853;
+    let alt = 0.45 + 0.6 * b.x;
+    let start = vec3<f32>(cos(alt) * sin(az), cos(alt) * cos(az), sin(alt));
+    let side = normalize(cross(start, vec3<f32>(0.0, 0.0, 1.0)));
+    let down = -normalize(vec3<f32>(0.0, 0.0, 1.0) - start * start.z);
+    let slant = (b.y - 0.5) * 2.4;
+    let dir = down * cos(slant) + side * sin(slant);
+    let head = normalize(start + dir * (0.25 + 0.2 * b.z) * age / dur);
+    if (dot(d, head) < 0.98) {
+        return vec3<f32>(0.0);
+    }
+    // the streak: its head and a tail behind it, brightest at the head
+    let tail = normalize(head - dir * 0.07);
+    let ab = head - tail;
+    let k = clamp(dot(d - tail, ab) / max(dot(ab, ab), 1e-9), 0.0, 1.0);
+    let off = length(d - (tail + ab * k));
+    let w = clamp(length(pix) * 0.7, 1e-5, 0.004);
+    let glow = exp(-off * off / (w * w)) * k * k * sin(3.14159265 * age / dur);
+    let sky_l = dot(sky_table(d), vec3<f32>(0.2126, 0.7152, 0.0722)) * enh.exposure.x;
+    let dark = 1.0 - smoothstep(0.03, 0.1, sky_l);
+    return vec3<f32>(1.0, 0.95, 0.88) * 1.6 * glow * dark * enh.moon_disc.w / max(enh.exposure.x, 1e-6) * smoothstep(0.0, 0.15, d.z);
 }
 
 // --- the reflection probe: a cube map of the sky seen from the camera, drawn now and then

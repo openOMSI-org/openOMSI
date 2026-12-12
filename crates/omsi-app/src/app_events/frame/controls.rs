@@ -480,7 +480,7 @@ impl App {
                     // a button on a pedal (the clutch, a throttle or brake button) works the
                     // pedal as its key does; `action` only fires the bus's triggers (#2029)
                     if let Some(a) = omsi_sim::engine_action(&name) {
-                        p.axes.set(a, down);
+                        p.engine_key(a, down);
                         continue;
                     }
                     p.action(&name, down);

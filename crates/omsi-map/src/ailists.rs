@@ -610,10 +610,14 @@ pub fn chrono_deactivated_lines(chrono_dirs: &[PathBuf]) -> Vec<(String, PathBuf
 /// `ailists_#upd.cfg` is an update; the files are then read oldest first (0x780a58), each
 /// group of an update replacing the group of that name. A scenario with a full list no
 /// longer mixes in the map's old cars (#2315); Berlin's buses change to "Spandau 1994" on
-/// 29 May 1994.
+/// 29 May 1994. On top: the player's edits of the map (every date), then those of each
+/// active scenario (#3523: a `USER_LISTS_FILE` in the chrono folder, only while it runs).
 pub fn ailists_with_chrono(map_dir: &Path, chrono_dirs: &[PathBuf]) -> AiLists {
     let mut ailists = ailists_with_chrono_base(map_dir, chrono_dirs);
     ailists.update(AiLists::user_edits(map_dir));
+    for d in chrono_dirs {
+        ailists.update(AiLists::user_edits(d));
+    }
     ailists
 }
 
@@ -1149,6 +1153,37 @@ mod user_edit_tests {
         assert_eq!(
             ailists_with_chrono_base(&map, &[]).groups[0].vehicles.len(),
             2
+        );
+        let _ = std::fs::remove_dir_all(&map);
+    }
+
+    /// A scenario's own edits (#3523) go on top of the map's while it runs, and only then.
+    #[test]
+    fn a_scenarios_edits_hold_while_it_runs() {
+        let map = std::env::temp_dir().join(format!("omsi-map-chrono-user-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&map);
+        let chrono = map.join("Chrono").join("1994");
+        std::fs::create_dir_all(&chrono).unwrap();
+        std::fs::write(map.join("ailists.cfg"), MAP).unwrap();
+        let group = |file: &str| AiGroup {
+            name: "Trucks".into(),
+            vehicles: vec![AiVehicleEntry {
+                file: file.into(),
+                weight: 1.0,
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        std::fs::write(map.join(USER_LISTS_FILE), group("all/days.bus").to_cfg()).unwrap();
+        std::fs::write(chrono.join(USER_LISTS_FILE), group("in/1994.bus").to_cfg()).unwrap();
+        let trucks = |l: AiLists| {
+            let g = l.groups.into_iter().find(|g| g.name == "Trucks").unwrap();
+            g.vehicles[0].file.clone()
+        };
+        assert_eq!(trucks(ailists_with_chrono(&map, &[])), "all/days.bus");
+        assert_eq!(
+            trucks(ailists_with_chrono(&map, std::slice::from_ref(&chrono))),
+            "in/1994.bus"
         );
         let _ = std::fs::remove_dir_all(&map);
     }

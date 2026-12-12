@@ -133,6 +133,14 @@ pub(super) fn player_step(cx: PlayerStepCx, dt: f32) {
         }
         // (the developer tools' held variables: before the scripts and after them)
         crate::devtools::apply_holds(cx.ui.devtools.as_deref(), &mut p.vehicle);
+        // (the settings' announcement volume: what the scripts play with `(T.F.)`, #4402)
+        if let Some(ss) = p.sounds.as_mut() {
+            ss.set_announce_gain(cx.common.settings.vol_announce);
+        }
+        // (the settings' own bus volume: all of the bus's sounds, #4039)
+        if let Some(ss) = p.sounds.as_mut() {
+            ss.set_master(cx.common.settings.vol_own_bus);
+        }
         p.tick(
             dt,
             cx.sound.audio.as_ref(),
@@ -471,6 +479,7 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
                     .radio
                     .set_map(&cx.common.args.root, &cx.common.args.map);
                 cx.sound.radio.fx = cx.common.settings.radio_fx;
+                cx.sound.radio.level = cx.common.settings.vol_radio;
                 if let Some(m) = cx.sound.radio.update(a, &p.vehicle, inside) {
                     *cx.ui.service_msg = Some((m, 6.0));
                 }

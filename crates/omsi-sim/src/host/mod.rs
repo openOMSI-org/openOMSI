@@ -53,6 +53,13 @@ pub struct VehicleHost {
     /// `WetLane_2.wav` over 1 … 2, and `spray.osc` raises the wheel spray while it is
     /// between 1 and 2.
     pub street_cond: f32,
+    /// The road is under snow (a snowfall or the weather's `[snowOnRoad]`). `StreetCond`
+    /// alone cannot say: 1.0 is both a soaked road and snow with no water on it, and the
+    /// tyres' grip (`road_grip_for`) must not take a snow cover for a film that freezes.
+    pub snow_on_road: bool,
+    /// The water standing in the road's puddles, 0 … 255: the weather's `Bodennaesse` (the
+    /// third `[groundwet]` value), which OMSI's tyres meet on a texture with `[puddles]`.
+    pub standing_water: f32,
     /// How much of the vehicle rolls off the road (0..1): its wheels' share on grass, earth
     /// or gravel, a muddy one counted whole (set from what the wheels roll on, see
     /// `omsi_scene::wheel_surface`). The body soils with it (`update_dirt`).
@@ -118,6 +125,8 @@ pub struct VehicleHost {
     /// Fonts registered by `GetFontIndex` (index = position), loaded through `font_lib`.
     pub fonts: FontTable,
     pub font_lib: Option<Arc<Mutex<FontLibrary>>>,
+    /// Optional local replacement for missing fonts of this vehicle only.
+    pub font_fallback: Option<String>,
     /// `[scripttexture]` images drawn by the `ST*` callbacks.
     pub script_textures: Vec<ScriptTexture>,
     /// LAN copies receive script textures from their owner; their scripts may read but
@@ -405,6 +414,8 @@ impl VehicleHost {
             precip_rate: self.precip_rate,
             wind: self.wind,
             street_cond: self.street_cond,
+            snow_on_road: self.snow_on_road,
+            standing_water: self.standing_water,
             offroad: self.offroad,
             temperature: self.temperature,
             abs_humidity: self.abs_humidity,

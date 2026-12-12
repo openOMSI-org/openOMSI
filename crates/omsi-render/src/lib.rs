@@ -23,6 +23,7 @@ mod cookies;
 pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
 mod gpu_memory;
+pub mod mirror_occlusion;
 pub use gpu_memory::{Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
 mod device_selection;
 mod passes;
@@ -144,6 +145,7 @@ pub struct Renderer {
     pub adapter_name: String,
     camera_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
+    mirror_visibility: mirror_occlusion::Visibility,
     pass: PassPipelines,
     hdr_pass: Option<PassPipelines>,
     /// Enhanced colour/mask without desktop ray-reflection surface attachments.
@@ -375,6 +377,10 @@ pub struct RenderOptions {
     /// Only the meshes the models mark `[shadow]` cast sun shadows, as in OMSI 2 (else every
     /// solid mesh does).
     pub omsi_shadow_casters: bool,
+    /// How far the shadows of smaller things reach (#3053): 0 as before (beyond the near
+    /// cascade's 140 m only what is 6 m across or more casts a shadow), 1 far (2 m: cars,
+    /// trees, houses), 2 farthest (0.6 m: posts, people) - into the far cascade's 700 m.
+    pub distant_shadows: u8,
     /// Draw the models' `[isshadow]` shadow meshes - OMSI's flat blob under a vehicle,
     /// standing in for the sky light the body keeps off the road (see [`Instance::blob`]).
     /// Off, the sun shadow map is all the shading under a vehicle, and the blob (which
@@ -389,6 +395,9 @@ pub struct RenderOptions {
     /// they are built where the texture layout supports them. Native desktop backends
     /// keep them available for switching modes in-game.
     pub no_enhanced: bool,
+    /// Fixed Vanilla session: omit PBR maps and specialize the classic shading module.
+    /// Changing this requires reloading scene materials as well as pipelines.
+    pub classic_only: bool,
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
@@ -448,9 +457,11 @@ impl Default for RenderOptions {
             mirror_shadows: false,
             mirror_particles: false,
             omsi_shadow_casters: false,
+            distant_shadows: 0,
             shadow_blobs: true,
             reflections: true,
             no_enhanced: false,
+            classic_only: false,
             preview_only: false,
             ray_tracing: false,
             rt_gi: false,
@@ -589,6 +600,8 @@ fn color_targets_for(
 pub const SHADOW_RANGE: f32 = 140.0;
 /// Half size of the far cascade (m): coarser, but reaches the whole visible street.
 pub const SHADOW_RANGE_FAR: f32 = 700.0;
+/// The smallest mesh (bounding radius, m) the far cascade draws, by `distant_shadows`.
+pub const SHADOW_FAR_MIN_RADIUS: [f32; 3] = [6.0, 2.0, 0.6];
 /// Half size of the close cascade around the camera (m). The near cascade's texel is
 /// 280 m / 2048 = 14 cm, and a moving bus's shadow edge stepped from texel to texel: the
 /// shadow trembled while driving. The close map (the right half of the near map's atlas)
@@ -900,3 +913,10 @@ mod tests;
 
 /// Panics caught on purpose (a driver wgpu cannot use): see `omsi_cfg::panic_guard`.
 pub use omsi_cfg::panic_guard::{catch, catching};
+
+impl Renderer {
+    /// Whether the fixed graphics session requires PBR texture maps.
+    pub fn pbr_maps_enabled(&self) -> bool {
+        !self.options.classic_only && !omsi_cfg::flags::OMSI_NO_PBR.is_set()
+    }
+}

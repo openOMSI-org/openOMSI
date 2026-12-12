@@ -94,6 +94,13 @@ The workflow has an **only** input (`windows`, `macos`, `linux` or `android`) to
 of one platform, for a fix only that platform needs. Such a beta never gets the other
 platforms' files, so it cannot be promoted.
 
+For an Android correction between full versions, choose **only: android** and fill in
+**Android-only hotfix summary** (`android_hotfix_notes`). The first hotfix after 0.3.60
+appears on GitHub as **openOMSI 0.3.60a (Android)**. Its tag and app version use
+`0.3.60.1` so existing Beta updaters can order it between 0.3.60 and 0.3.61. Further
+hotfixes increment the fourth number. The next full release is still 0.3.61. The hotfix
+uses the release APK signing key and the usual signed update manifest.
+
 ### Promote a beta to stable
 
 When a beta has been tested and nothing blocks it (about once a week, sooner for an urgent fix):

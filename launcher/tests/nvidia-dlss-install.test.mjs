@@ -49,9 +49,11 @@ test('installer downloads only official Streamline and verifies SDK hash and sig
   assert.match(packager, /bin\/x64\/reflex/);
 });
 
-test('installer is Windows only and checks RTX and the game folder', () => {
+test('installer is available in the Windows game folder regardless of adapter', () => {
   assert.match(backend, /#\[cfg\(windows\)\]/);
-  assert.match(backend, /omsi_cfg::upscaler_files::rtx_present\(\)/);
+  const install = backend.slice(backend.indexOf('pub fn install('));
+  assert.doesNotMatch(install, /rtx_present|requires an NVIDIA RTX GPU/);
+  assert.doesNotMatch(frontend, /status\??\.rtx/);
   assert.match(backend, /openomsi\.exe/);
   assert.match(installer, /-notmatch '--launcher-service'/);
   assert.match(installer, /Close openOMSI before installing/);

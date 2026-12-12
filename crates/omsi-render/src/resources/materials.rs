@@ -217,13 +217,20 @@ pub struct Material {
 impl Material {
     /// Whether the material samples texture `id`.
     pub fn uses_texture(&self, id: TextureId) -> bool {
-        self.texture == Some(id)
-            || self.nightmap == Some(id)
-            || self.lightmap == Some(id)
-            || self.envmap.map(|e| e.0) == Some(id)
-            || self.transmap.map(|t| t.0) == Some(id)
-            || self.env_mask == Some(id)
-            || self.bump.map(|b| b.0) == Some(id)
+        self.textures().contains(&Some(id))
+    }
+
+    /// Every texture slot the material samples (`None` for an empty slot).
+    pub fn textures(&self) -> [Option<TextureId>; 7] {
+        [
+            self.texture,
+            self.nightmap,
+            self.lightmap,
+            self.envmap.map(|e| e.0),
+            self.transmap.map(|t| t.0),
+            self.env_mask,
+            self.bump.map(|b| b.0),
+        ]
     }
 
     /// `[matl_transmap]` was given, its file there or not (the shader's
@@ -295,6 +302,10 @@ pub struct MaterialExtra {
     /// The film of water on a window (`[alphascale] Rain_Window_…`): drawn as drops that sit,
     /// gather and run down the glass instead of the texture sliding down as a whole.
     pub rain_film: bool,
+    /// The rain film is a roof hatch's (`[alphascale] Rain_Roofhatch_Norm_Wetness`, #3490):
+    /// no runner goes down it by its weight; the airstream alone moves its drops, from
+    /// still at a standstill to running back over it at speed. `sway.w` -1 for the shader.
+    pub roof_hatch: bool,
     /// The map's water (`texture/water.tga`): Enhanced draws it as water - a smooth surface
     /// mirroring the sky more the flatter it is seen, rippled by small waves.
     pub water: bool,
@@ -527,7 +538,11 @@ impl Renderer {
         material: MaterialId,
     ) {
         if let Some(m) = scene.instances[instance].materials.get_mut(slot) {
+            let changed = *m != material;
             *m = material;
+            if changed {
+                scene.invalidate_mirror_visibility();
+            }
             scene.update_active_film(instance);
         }
     }
@@ -1051,7 +1066,10 @@ impl Renderer {
                     },
                 ]
             },
-            sway: extra.sway.map_or([0.0; 4], |s| [1.0, s[0], s[1], s[2]]),
+            sway: extra.sway.map_or(
+                [0.0, 0.0, 0.0, if extra.roof_hatch { -1.0 } else { 0.0 }],
+                |s| [1.0, s[0], s[1], s[2]],
+            ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)
             // (y: an LED panel's share of its glow, see `MaterialExtra::led_glow`)
             glow: [

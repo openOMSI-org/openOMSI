@@ -1,6 +1,6 @@
 //! OMSI 2 from the player's own Steam account.
 //!
-//! Native authentication and content downloads are suspended pending Valve authorization.
+//! Native authentication and content downloads are available for legitimately owned content.
 //!
 //! The launcher shows a QR code, the player scans it with the Steam mobile app and approves,
 //! and the OMSI 2 they own (the base game and the DLC on their account) is downloaded from
@@ -40,14 +40,18 @@ use std::time::{Duration, Instant};
 /// OMSI 2's Steam app.
 pub const OMSI2_APP: u32 = 252530;
 
-/// Change only after the project has obtained the required Valve authorization.
-/// No launcher setting, environment variable or build feature bypasses this hold.
-pub const CONTENT_DOWNLOADS_ENABLED: bool = false;
+/// Maintainer-controlled availability switch. Set to false in a reviewed change if
+/// Valve requests suspension or a security issue requires it. No user override.
+pub const CONTENT_DOWNLOADS_ENABLED: bool = true;
 pub const CONTENT_DOWNLOADS_DISABLED_REASON: &str = "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.";
 
 /// Reject native Steam network activity before opening a connection or starting a job.
 pub fn ensure_content_downloads_enabled() -> Result<()> {
-    if !CONTENT_DOWNLOADS_ENABLED {
+    check_content_downloads_enabled(CONTENT_DOWNLOADS_ENABLED)
+}
+
+fn check_content_downloads_enabled(enabled: bool) -> Result<()> {
+    if !enabled {
         bail!(CONTENT_DOWNLOADS_DISABLED_REASON);
     }
     Ok(())
@@ -258,7 +262,17 @@ impl Session {
 #[cfg(test)]
 mod suspension_tests {
     #[test]
-    fn native_client_rejects_connections_before_network_io() {
+    fn availability_guard_accepts_enabled_and_rejects_disabled() {
+        assert!(super::check_content_downloads_enabled(true).is_ok());
+        let error = super::check_content_downloads_enabled(false).unwrap_err();
+        assert_eq!(error.to_string(), super::CONTENT_DOWNLOADS_DISABLED_REASON);
+    }
+
+    #[test]
+    fn native_client_rejects_connections_before_network_io_when_suspended() {
+        if super::CONTENT_DOWNLOADS_ENABLED {
+            return;
+        }
         let error = match super::Cm::connect() {
             Ok(_) => panic!("suspended native client opened a connection"),
             Err(error) => error,

@@ -133,6 +133,13 @@ pub fn road_wetness(rate: f32, secs: f64, start: f32, air: &DryingAir, melt: f32
     }
 }
 
+/// The water standing in the puddles (`[groundwet]`'s third value, `Bodennaesse`, 0 … 255) of
+/// a road this wet (0 … 1): the stock rain presets' 115 when soaked, none when dry. A fixed 115
+/// made every `[puddles]` road hold like a flooded one in the sun (tyres 0.65 for 0.78).
+pub fn standing_water(wetness: f32) -> f32 {
+    wetness.clamp(0.0, 1.0) * 115.0
+}
+
 /// Push the weather into a vehicle's script host.
 pub fn precip_of(w: &Weather) -> (i32, f32) {
     let kind = w.precip.first().copied().unwrap_or(0.0) as i32;
@@ -320,6 +327,19 @@ mod drying_tests {
     }
 
     #[test]
+    fn puddle_water_follows_snowmelt_and_drying() {
+        let thaw = air(4.0, 0.9, 1.0, 0.0);
+        let wet = road_wetness(0.0, 1.0, 0.0, &thaw, 0.4);
+        assert!(standing_water(wet) > 0.2 * 255.0);
+
+        let sunny = air(25.0, 0.4, 4.0, 1.0);
+        let partly_dry = road_wetness(0.0, 180.0, wet, &sunny, 0.0);
+        assert!(standing_water(partly_dry) < 0.2 * 255.0);
+        let dry = road_wetness(0.0, 600.0, partly_dry, &sunny, 0.0);
+        assert_eq!(standing_water(dry), 0.0);
+    }
+
+    #[test]
     fn the_sun_is_its_height_under_the_clear_sky() {
         let mut w = Weather::default();
         w.clouds.0 = "-1".into();
@@ -355,11 +375,13 @@ mod strength_tests {
 /// `[snowOnRoad]`) puts it into the upper half, everything else follows the water film.
 pub fn street_condition(w: &Weather, wetness: f32) -> f32 {
     let wet = wetness.clamp(0.0, 1.0);
-    if w.snow_on_road || precip_of(w).0 == 2 {
-        1.0 + wet
-    } else {
-        wet
-    }
+    if snow_on_road(w) { 1.0 + wet } else { wet }
+}
+
+/// Whether the road is under snow: a snowfall, or a weather with `[snowOnRoad]` - the upper
+/// half of [`street_condition`], which `StreetCond` alone cannot tell at exactly 1.
+pub fn snow_on_road(w: &Weather) -> bool {
+    w.snow_on_road || precip_of(w).0 == 2
 }
 
 /// How wet the roads are when a session starts: what this weather has already left on them

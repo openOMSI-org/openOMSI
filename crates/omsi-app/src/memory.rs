@@ -4,6 +4,10 @@ use super::*;
 pub use omsi_platform::memory::release_free_memory;
 pub(crate) use omsi_platform::memory::{available_memory, physical_memory, process_memory};
 
+pub(crate) use omsi_scene::memory_recovery::{
+    keep_texture_budget_while_loading, react_to_out_of_memory,
+};
+
 /// The textures' own budget in bytes: `OMSI_TEXTURE_MEMORY` (MB), else an eighth of the
 /// machine's memory (2 GB on a 16 GB Mac - Ahlheim's main station needs about 1.5). The
 /// setting is the video memory now, everything on the card (see [`video_memory_limit`]):
@@ -71,18 +75,15 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
     let mb = omsi_cfg::flags::OMSI_VIDEO_MEMORY
         .parse::<u64>()
         .unwrap_or(settings.video_memory as u64);
-    let limit = if mb == 0 {
-        card
-    } else if card > 0 && mb * 1_000_000 > card {
+    let requested = mb.saturating_mul(1_000_000);
+    let limit = bounded_video_memory(requested, card);
+    if requested > limit && card > 0 {
         // (the "8 GB" choice on an 8 GB card: what it can hold, which is what was meant)
         log::info!(
             "video memory {mb} MB is more than the graphics card holds: {:.0} MB",
             card as f64 / 1e6
         );
-        card
-    } else {
-        mb * 1_000_000
-    };
+    }
     match omsi_cfg::flags::OMSI_SAFE_GPU
         .parse::<u32>()
         .filter(|n| *n > 0)
@@ -92,18 +93,28 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
     }
 }
 
+/// Preserve the user's lower limit, and never exceed the known safe card capacity.
+fn bounded_video_memory(requested: u64, card: u64) -> u64 {
+    match (requested, card) {
+        (0, card) => card,
+        (requested, 0) => requested,
+        (requested, card) => requested.min(card),
+    }
+}
+
 /// The video memory (bytes) to start with again after the graphics device was lost `n`
 /// times: two thirds of the limit, or of what the card holds when automatic (from a fixed
 /// 1200 MB, an 8 GB card started again with 800 MB for everything on it), three quarters of
 /// that after a second loss; 1200 MB when the card's size is unknown.
 pub(crate) fn safe_video_memory(limit: u64, n: u32) -> u64 {
     let base = if limit == 0 { 1_200_000_000 } else { limit };
+    let first = base / 3 * 2 + base % 3 * 2 / 3;
     let safe = if n >= 2 {
-        base * 2 / 3 * 3 / 4
+        first / 4 * 3 + first % 4 * 3 / 4
     } else {
-        base * 2 / 3
+        first
     };
-    safe.max(400_000_000)
+    safe.max(400_000_000).min(base)
 }
 
 #[cfg(test)]
@@ -124,6 +135,19 @@ mod tests {
     }
 
     #[test]
+    fn video_memory_respects_detected_capacity_and_manual_lower_limits() {
+        let card = (4096u64 << 20) / 10 * 9;
+        assert_eq!(super::bounded_video_memory(0, card), card);
+        assert_eq!(super::bounded_video_memory(4_000_000_000, card), card);
+        assert_eq!(super::bounded_video_memory(8_000_000_000, card), card);
+        let lower = 2_000_000_000;
+        let unknown_card = 4_000_000_000;
+        assert_eq!(super::bounded_video_memory(lower, card), lower);
+        assert_eq!(super::bounded_video_memory(unknown_card, 0), unknown_card);
+        assert_eq!(super::bounded_video_memory(0, 0), 0);
+    }
+
+    #[test]
     fn video_memory_after_a_lost_device_is_taken_from_the_card() {
         let card = (8192u64 << 20) / 10 * 9;
         assert_eq!(super::safe_video_memory(card, 1), card * 2 / 3);
@@ -131,5 +155,7 @@ mod tests {
         assert_eq!(super::safe_video_memory(0, 1), 800_000_000);
         assert_eq!(super::safe_video_memory(0, 2), 600_000_000);
         assert_eq!(super::safe_video_memory(500_000_000, 1), 400_000_000);
+        assert_eq!(super::safe_video_memory(250_000_000, 1), 250_000_000);
+        assert_eq!(super::safe_video_memory(250_000_000, 2), 250_000_000);
     }
 }

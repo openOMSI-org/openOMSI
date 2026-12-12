@@ -8,7 +8,7 @@ openOMSI runs on Android phones and tablets. It is the same game as on a compute
 |---|---|
 | Android | 8.0 or newer |
 | Processor | arm64 |
-| Graphics | Vulkan 1.1 (without Vulkan, openOMSI tries OpenGL ES 3) |
+| Graphics | OpenGL ES 3 (Vulkan 1.1 preferred when supported; wgpu checks actual adapter capabilities) |
 | OMSI 2 | A complete copy of a PC installation of OMSI 2 |
 
 openOMSI does not include OMSI 2's content. You copy your own OMSI 2 folder onto the device.

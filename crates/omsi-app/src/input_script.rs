@@ -39,6 +39,20 @@ impl App {
     }
 
     /// Whether a key press is the chord now bound to one of our own shortcuts (#930).
+    /// Is this key keyboard.cfg's `view_set_schedule` (with these modifiers)? It did the
+    /// timetable already then (`game_action`).
+    fn schedule_key(&self, code: KeyCode, shift: bool, ctrl: bool, alt: bool) -> bool {
+        let Some(scan) = keys::dik_code(code) else {
+            return false;
+        };
+        let chord = omsi_content::input::chord(shift, ctrl, alt);
+        self.input.game_keys.iter().any(|b| {
+            b.action.eq_ignore_ascii_case("view_set_schedule")
+                && b.scan_code == scan
+                && b.chord() == chord
+        })
+    }
+
     pub(crate) fn shortcut_hit(
         &self,
         id: &str,
@@ -637,18 +651,16 @@ impl App {
             if let Some(scan) = keys::dik_code(code).filter(|_| !ours && !flying && !mirror_aim) {
                 // (a Shift, Ctrl or Alt key is also OMSI's "both sides" code: the stock file has
                 // the quick menu on "Alt (both)"; a tap of one opens it, see `alt_tap`, #2392)
-                let action = self
-                    .input
-                    .game_keys
-                    .iter()
-                    .find(|b| {
+                // (every [game] action the key has, as all of a bus key's do: two on one key
+                // did only the first, #1686)
+                let actions =
+                    omsi_input::actions::key_actions(self.input.game_keys.iter().filter(|b| {
                         binding_is_key(b, code, scan, m)
                             && !b.action.starts_with("vr_")
                             && !(keys::both_code(code).is_some()
                                 && b.action.eq_ignore_ascii_case("open_menue"))
                             && !(plain_arrow && b.action.starts_with("view_interiorcam_"))
-                    })
-                    .map(|b| b.action.clone());
+                    }));
                 // (a key bound in [game] and in [vehicles] does both, as in Omsi.exe: the
                 // parking brake put on Space, the stock view_reset_all_directions key,
                 // reset the view and never reached the bus - #745)
@@ -657,7 +669,7 @@ impl App {
                     .as_ref()
                     .is_some_and(|p| p.bindings.iter().any(|b| binding_is_key(b, code, scan, m)));
                 log::debug!(
-                    "key {code:?} (DIK {scan}, chord {m}): [game] {action:?}, a key of the bus too: {vehicle_too}; [game] keys on it: {:?}",
+                    "key {code:?} (DIK {scan}, chord {m}): [game] {actions:?}, a key of the bus too: {vehicle_too}; [game] keys on it: {:?}",
                     self.input
                         .game_keys
                         .iter()
@@ -667,7 +679,7 @@ impl App {
                 // OMSI's `exit` (Ctrl+Q, or what the player put it on): the game ends as
                 // the menu's Quit ends it. It was no action here at all, so the key did
                 // nothing (#817)
-                if action.as_deref() == Some("exit") {
+                if actions.iter().any(|a| a == "exit") {
                     self.finish_vr_nav_edit();
                     self.menus.game_menu = None;
                     self.finish_session();
@@ -676,13 +688,15 @@ impl App {
                     }
                     return true;
                 }
-                if let Some(a) = action {
+                let mut used = false;
+                for a in &actions {
                     if a.eq_ignore_ascii_case("headlight_flash") {
                         self.input.headlight_flash_scan = Some(scan);
                     }
-                    if self.game_action_pressed(&a, true) && !vehicle_too {
-                        return true;
-                    }
+                    used |= self.game_action_pressed(a, true);
+                }
+                if used && !vehicle_too {
+                    return true;
                 }
             }
         }
@@ -832,17 +846,22 @@ impl App {
                     return true;
                 }
                 // OMSI's `view_set_schedule` (Insert: 210 / 1, the key's state every frame),
-                // only where keyboard.cfg has no entry for it: an entry is the player's
-                // binding, handled above, and one with scan code 0 is unbound - Insert opened
-                // the timetable all the same (#1245)
-                _ if bound!("timetable")
-                    && !self
-                        .input
-                        .game_keys
-                        .iter()
-                        .any(|b| b.action.eq_ignore_ascii_case("view_set_schedule")) =>
-                {
+                // only where keyboard.cfg has no entry for it on this key: an entry is the
+                // player's binding, handled above (the window and the bus's timetable camera),
+                // and one with scan code 0 is unbound - Insert opened the timetable all the
+                // same (#1245). On a key of its own the window alone, the camera stays (#3115).
+                _ if bound!("timetable") && !self.schedule_key(code, shift_now, ctrl, alt) => {
                     self.menus.timetable = !self.menus.timetable;
+                    return true;
+                }
+                // (#3115) the bus's timetable camera alone, the window as it is
+                _ if bound!("timetable_camera") => {
+                    if !self.special_camera(true) {
+                        self.service_msg = Some((
+                            omsi_ui::tr("This bus has no timetable camera").into_owned(),
+                            3.0,
+                        ));
+                    }
                     return true;
                 }
                 _ => {}
@@ -1074,14 +1093,14 @@ impl App {
             let bus_keys = self.view != "free" || self.input.camera_keys_off;
             if bus_keys && !repeat && !shift_held && !(ctrl_alt_held && pressed) {
                 if let Some(a) = fallback_action(code, wasd) {
-                    p.axes.set(a, pressed);
+                    p.engine_key(a, pressed);
                 }
             } else if !pressed {
                 // a driving key let go always lets go: released while Shift was held (or
                 // in the free view) it stayed "pressed", and the wheel went on turning to
                 // full lock until that key was pressed again (#1040, #1050, #1053)
                 if let Some(a) = fallback_action(code, wasd) {
-                    p.axes.set(a, false);
+                    p.engine_key(a, false);
                 }
             }
         }
@@ -1153,17 +1172,17 @@ impl App {
             if pressed { "down" } else { "up" }
         );
         if pressed {
-            let action = self
-                .input
-                .game_keys
-                .iter()
-                .find(|b| b.scan_code == scan && b.matches(m))
-                .map(|b| b.action.clone());
-            if let Some(a) = action {
+            let actions = omsi_input::actions::key_actions(
+                self.input
+                    .game_keys
+                    .iter()
+                    .filter(|b| b.scan_code == scan && b.matches(m)),
+            );
+            for a in &actions {
                 if a.eq_ignore_ascii_case("headlight_flash") {
                     self.input.headlight_flash_scan = Some(scan);
                 }
-                self.game_action_pressed(&a, true);
+                self.game_action_pressed(a, true);
             }
         } else if self.input.headlight_flash_scan == Some(scan) {
             self.release_headlight_flash();
@@ -1666,7 +1685,7 @@ impl App {
             for scan in held {
                 p.key(scan, 0, false);
             }
-            p.axes.release_all();
+            p.release_engine_keys();
             for fired in self
                 .input
                 .door_key_triggers

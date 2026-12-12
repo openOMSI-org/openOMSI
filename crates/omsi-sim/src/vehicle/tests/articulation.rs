@@ -1130,3 +1130,271 @@ fn a_two_axle_rear_section_springs_on_both_axles() {
         "the raised coupled axle's compression is not available to feedback: {travel:?}"
     );
 }
+
+/// A rear section of 7.2 t whose joint is 4.6 m ahead of its axle and 4.2 m ahead of its
+/// centre of gravity (the GN92's), behind the plain coupling test type.
+fn swinging_rear() -> VehicleType {
+    let mut rear = (*coupling_test_type(None)).clone();
+    rear.def.mass = 7.2;
+    rear.def.moment_of_inertia = [300.0, 60.0, 280.0];
+    rear.def.cog = Some([0.0, 0.8, 1.2]);
+    rear.def.coupling_front = Some(omsi_vehicle::vehicle::Coupling {
+        pos: [0.0, 5.0, 0.3],
+    });
+    rear.def.axles = vec![omsi_vehicle::Axle {
+        long: 0.4,
+        ..Default::default()
+    }];
+    rear
+}
+
+/// The front section led along `at(t)` (position and heading in degrees) every `1/fps` s
+/// for `secs`, its road's friction `mu`: the rear section's heading at the end, and the
+/// largest the joint's push on the front came to.
+fn lead_rear(
+    mu: Option<f32>,
+    fps: f32,
+    secs: f32,
+    at: &dyn Fn(f64) -> (DVec3, f64),
+    each: &mut dyn FnMut(f64, &VehicleInstance),
+) -> VehicleInstance {
+    let mut v = VehicleInstance::new(
+        coupling_test_type(None),
+        VehicleHost::new(Default::default()),
+    );
+    v.attach_trailer(Arc::new(swinging_rear()));
+    if let Some(mu) = mu {
+        v.enable_rigid_body();
+        v.rigid.as_mut().unwrap().friction = mu;
+    }
+    let dt = 1.0 / fps;
+    for i in 0..(secs * fps) as usize {
+        let t = i as f64 * dt as f64;
+        let (p, h) = at(t);
+        v.position = p;
+        v.heading = h;
+        v.update_trailers(dt);
+        each(t, &v);
+    }
+    v
+}
+
+/// A lane change at `speed` m/s: 3.5 m to the right over `over` seconds from t = 1 s.
+fn lane_change(speed: f64, over: f64) -> impl Fn(f64) -> (DVec3, f64) {
+    move |t: f64| {
+        let s = ((t - 1.0) / over).clamp(0.0, 1.0);
+        let x = 3.5 * (s - (std::f64::consts::TAU * s).sin() / std::f64::consts::TAU);
+        let dx = if (0.0..1.0).contains(&s) {
+            3.5 * (1.0 - (std::f64::consts::TAU * s).cos()) / over
+        } else {
+            0.0
+        };
+        (DVec3::new(x, speed * t, 0.0), dx.atan2(speed).to_degrees())
+    }
+}
+
+/// On a dry road the rear section follows its wheels exactly as before: the joint asks far
+/// less of its tyres than they hold, in a tight bend and in a quick lane change alike.
+#[test]
+fn on_a_dry_road_the_rear_section_follows_its_wheels() {
+    let r = 15.0f64;
+    let bend = move |t: f64| {
+        let h = t * 6.0 / r;
+        (
+            DVec3::new(r - r * h.cos(), r * h.sin(), 0.0),
+            h.to_degrees(),
+        )
+    };
+    for (path, name) in [
+        (&bend as &dyn Fn(f64) -> (DVec3, f64), "bend"),
+        (&lane_change(14.0, 2.5), "lane change"),
+    ] {
+        let mut kinematic = Vec::new();
+        lead_rear(None, 60.0, 6.0, path, &mut |_, v| {
+            kinematic.push(v.trailers[0].heading)
+        });
+        let mut worst = 0.0f64;
+        let mut i = 0;
+        lead_rear(Some(0.85), 60.0, 6.0, path, &mut |_, v| {
+            worst = worst.max((v.trailers[0].heading - kinematic[i]).abs());
+            i += 1;
+        });
+        assert!(
+            worst < 1e-3,
+            "{name}: off its wheels' line by {worst} degrees"
+        );
+    }
+}
+
+/// On ice a quick lane change asks more of the rear section's tyres than they hold: it
+/// swings wide of its wheels' line, the way OMSI's joint lets it go where its own tyres
+/// take it - and once the front runs straight again it comes back behind it.
+#[test]
+fn on_ice_the_rear_section_slides_and_comes_back() {
+    let path = lane_change(14.0, 4.0);
+    let mut kinematic = Vec::new();
+    lead_rear(None, 60.0, 12.0, &path, &mut |_, v| {
+        kinematic.push(v.trailers[0].heading)
+    });
+    let mut slid = 0.0f64;
+    let mut i = 0;
+    let v = lead_rear(Some(0.1), 60.0, 12.0, &path, &mut |_, v| {
+        slid = slid.max((v.trailers[0].heading - kinematic[i]).abs());
+        i += 1;
+    });
+    assert!(
+        slid > 0.5,
+        "the rear section held on ice: {slid} degrees off"
+    );
+    assert!(slid < 30.0, "it spun round: {slid} degrees off");
+    let t = &v.trailers[0];
+    assert!(
+        t.heading.abs() < 0.5,
+        "still {} degrees off straight 5 s later",
+        t.heading
+    );
+}
+
+/// The joint pushes the front section outwards in a right-hand bend - the rear section's
+/// share of its own turning that its tyres do not carry - about its mass times the bend's
+/// acceleration, reduced by the lever of its tyres.
+#[test]
+fn the_joint_pushes_the_front_out_of_a_bend() {
+    let (r, speed) = (30.0f64, 8.0f64);
+    let bend = move |t: f64| {
+        let h = t * speed / r;
+        (
+            DVec3::new(r - r * h.cos(), r * h.sin(), 0.0),
+            h.to_degrees(),
+        )
+    };
+    let v = lead_rear(Some(0.85), 60.0, 10.0, &bend, &mut |_, _| {});
+    let t = &v.trailers[0];
+    let h = t.heading.to_radians();
+    let right = Vec3::new(h.cos() as f32, -h.sin() as f32, 0.0);
+    let push = t.joint_side.dot(right);
+    // 7.2 t at the coupling's 2.1 m/s² (the coupling runs on a slightly wider circle),
+    // the share ahead of the centre of gravity's lever between joint and axle (0.4 / 4.6)
+    let want = -7200.0 * (speed * speed / r) as f32 * (0.4 / 4.6);
+    assert!(
+        push < 0.0 && (push - want).abs() < 0.35 * want.abs(),
+        "pushes {push} N across, about {want} wanted"
+    );
+}
+
+/// The whole articulated bus on its rigid body, the joint's push on the front included:
+/// at full lock it runs steady at any frame rate, the push and the bend agreeing and nothing
+/// rocking up between the sections (OMSI halves each frame's push with the last one's), and
+/// thrown from lock to lock it settles again, on a dry road and on ice.
+#[test]
+fn an_articulated_bus_on_its_body_runs_steady_at_any_frame_rate() {
+    let mut front = (*coupling_test_type(None)).clone();
+    front.def.mass = 11.0;
+    front.def.moment_of_inertia = [600.0, 90.0, 400.0];
+    front.def.cog_height = 1.2;
+    front.def.rot_pnt_long = -2.7;
+    front.def.coupling_back = Some(omsi_vehicle::vehicle::Coupling {
+        pos: [0.0, -5.2, 0.5],
+    });
+    front.def.axles = [(3.2, false), (-2.6, true)]
+        .map(|(long, driven)| omsi_vehicle::Axle {
+            long,
+            max_width: 2.4,
+            min_width: 1.76,
+            wheel_diameter: 0.94,
+            spring: 260.0,
+            max_force: 100.0,
+            damper: 20.0,
+            driven,
+            ..Default::default()
+        })
+        .to_vec();
+    let front = Arc::new(front);
+    let last = std::cell::Cell::new(0.0f32);
+    // (the push's and the front's turning's largest departure from their mean over the
+    // last three seconds, the largest push, and where the front ended up; the push at the
+    // end in `last`)
+    let run = |fps: f32, mu: f32, steer: &dyn Fn(f32) -> f32| -> (f32, f32, f32, DVec3) {
+        let mut v = VehicleInstance::new(front.clone(), VehicleHost::new(Default::default()));
+        v.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        v.attach_trailer(Arc::new(swinging_rear()));
+        v.enable_rigid_body();
+        let dt = 1.0 / fps;
+        let mut pushes = Vec::new();
+        let mut rates = Vec::new();
+        let mut most = 0.0f32;
+        for i in 0..(12.0 * fps) as usize {
+            let t = i as f32 * dt;
+            if let Some(rb) = v.rigid.as_mut() {
+                rb.friction = mu;
+                if t < 2.0 {
+                    // rolling at 8 m/s, straight on
+                    rb.velocity = rb.velocity.normalize_or(Vec3::Y) * 8.0;
+                }
+            }
+            v.set_controls(crate::Controls {
+                steering: steer(t),
+                ..Default::default()
+            });
+            v.update(dt);
+            let push = v.trailers[0].joint_side.length();
+            last.set(push);
+            assert!(push.is_finite() && v.trailers[0].heading.is_finite());
+            most = most.max(push);
+            if t > 9.0 {
+                pushes.push(push);
+                rates.push(v.rigid.as_ref().unwrap().omega.z);
+            }
+        }
+        let spread = |x: &[f32]| {
+            let m = x.iter().sum::<f32>() / x.len() as f32;
+            x.iter().map(|a| (a - m).abs()).fold(0.0f32, f32::max)
+        };
+        (spread(&pushes), spread(&rates), most, v.position)
+    };
+    let lock = |t: f32| if t > 3.0 { 1.0 } else { 0.0 };
+    let mut ends = Vec::new();
+    for fps in [30.0, 60.0, 144.0] {
+        let (push, rate, most, end) = run(fps, 0.85, &lock);
+        assert!(most > 800.0, "{fps} fps: the joint pushed {most} N at most");
+        assert!(push < 200.0, "{fps} fps: the push rocks by {push} N");
+        assert!(
+            rate < 0.005,
+            "{fps} fps: the front's yaw rocks by {rate} rad/s"
+        );
+        ends.push(end);
+    }
+    for end in &ends[1..] {
+        assert!(
+            (*end - ends[0]).length() < 1.0,
+            "ended at {end:?} and at {:?}",
+            ends[0]
+        );
+    }
+    // lock to lock every 1.5 s for six seconds, then straight on
+    let slalom = |t: f32| {
+        if (2.0..8.0).contains(&t) {
+            if ((t - 2.0) / 1.5) as i32 % 2 == 0 {
+                1.0
+            } else {
+                -1.0
+            }
+        } else {
+            0.0
+        }
+    };
+    for (fps, mu) in [(30.0, 0.85), (144.0, 0.85), (60.0, 0.15)] {
+        let (_, rate, most, _) = run(fps, mu, &slalom);
+        let push = last.get();
+        // (the front's wheels throw it round from one frame to the next, as OMSI's holding
+        // tyres do: the joint takes that as a jolt, well within OMSI's 100 kN)
+        assert!(most < 60_000.0, "{fps} fps, friction {mu}: pushed {most} N");
+        assert!(
+            push < 300.0 && rate < 0.01,
+            "{fps} fps, friction {mu}: still pushing {push} N (rocking {rate} rad/s) 4 s after"
+        );
+    }
+}

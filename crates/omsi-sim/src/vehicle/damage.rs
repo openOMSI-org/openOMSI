@@ -226,6 +226,30 @@ fn segment_box_distance(from: Vec3, to: Vec3, (lo, hi): (Vec3, Vec3)) -> f32 {
 }
 
 impl VehicleInstance {
+    /// Hand a contact of the rigid body `rb` with obstacle `o` to the AI vehicle it is, if it
+    /// is one (a moving obstacle numbered -2 and below): with `energy` for a crash, none for a
+    /// push (the bus leaning on the car).
+    pub(super) fn hand_on(
+        &mut self,
+        rb: &crate::rigid::RigidBody,
+        o: &crate::collision::Obb,
+        hit: &crate::rigid::Impact,
+        energy: f32,
+    ) {
+        if o.mass <= 0.0 || o.id > -2 {
+            return;
+        }
+        let point = rb.position + rb.orientation.mul_vec3(hit.point - rb.cog).as_dvec3();
+        self.dynamic_impacts.push(DynamicImpact {
+            obstacle_id: o.id,
+            point,
+            push: hit.push.as_dvec3(),
+            speed: hit.speed,
+            energy,
+            mass: self.physics.mass_kg,
+        });
+    }
+
     /// Drain collisions against moving vehicles so the traffic system can deliver each hit
     /// to its AI vehicle after the player's physics step.
     pub fn take_dynamic_impacts(&mut self) -> Vec<DynamicImpact> {

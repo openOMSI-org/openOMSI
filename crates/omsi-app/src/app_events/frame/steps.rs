@@ -49,6 +49,13 @@ pub(crate) fn traffic_tick(
                 .is_some_and(|v| v > 0.5),
             dt,
         );
+        // (the lanes under the player's rear sections keep their lights asked, #3248)
+        t.player_tail = player
+            .map(|p| {
+                let rear = omsi_sim::ai_traffic::model::extents(&p.vehicle.ty, 12.0).1;
+                omsi_sim::ai_traffic::lights::tail_parts(&p.vehicle, rear)
+            })
+            .unwrap_or_default();
         // (the player's tram or train asks the lights on the rails ahead)
         t.player_rail = player.and_then(|p| {
             let r = p.rail.as_ref()?;
@@ -133,8 +140,10 @@ pub(crate) fn set_ai_environment(
         host.abs_humidity = w.temp.1;
         host.wind = crate::rain::weather_wind(w);
         host.street_cond = crate::weather_setup::street_condition(w, wetness);
+        host.snow_on_road = crate::weather_setup::snow_on_road(w);
+        host.standing_water = crate::weather_setup::standing_water(wetness);
     }
-    t.set_script_environment(host.system_values(), host.wind, host.street_cond);
+    t.set_script_environment(&host);
 }
 
 /// The AI's lights (and a bus's saloon lamps, which its scripts switch with them): on while
@@ -196,17 +205,34 @@ pub(crate) fn world_lamps(
     }
 }
 
-/// How many people the map wants about at this time of day (`time`, seconds), with the
-/// passengers setting (OMSI's `AIPassFactor`, in per cent), and how late the player's duty
-/// runs (the passengers waiting at its stops grow impatient).
+/// Today for the traffic (#2206): a public holiday (it drives as on a Sunday, day 8 of
+/// `extended_trafficdens.txt`) and school holidays, from the map's `Holidays.txt`.
+pub(crate) fn traffic_day(t: &mut traffic::Traffic, world: &World, clock: &omsi_sim::SimClock) {
+    let k = world.day_kind(clock);
+    t.holidays = (k.holiday, k.school_holiday);
+}
+
+/// How many people the map wants about at this time of day, with the passengers setting
+/// (OMSI's `AIPassFactor`, in per cent), and how late the player's duty runs (the
+/// passengers waiting at its stops grow impatient). A map's `extended_trafficdens.txt`
+/// (#2206) may give the passengers a curve by day of the week and holidays.
 pub(crate) fn humans_by_hour(
     h: &mut humans::Humans,
     world: &World,
-    time: f64,
+    clock: &omsi_sim::SimClock,
     pax_density: f32,
     duty: Option<&schedule::PlayerDuty>,
 ) {
-    h.density = world.global.passenger_density((time / 3600.0) as f32) * pax_density;
+    let time = clock.time;
+    let hour = (time / 3600.0) as f32;
+    let extended = world.extended_density().and_then(|e| {
+        let pax = e.passenger.as_ref()?;
+        let k = world.day_kind(clock);
+        let day = omsi_map::extended_dens::day_number(clock.weekday(), k.holiday);
+        pax.density(day, k.school_holiday, hour)
+    });
+    let by_hour = extended.unwrap_or_else(|| world.global.passenger_density(hour));
+    h.density = by_hour * pax_density;
     h.time_of_day = time;
     h.delay = duty.map(|d| d.delay(time)).unwrap_or(0.0);
 }
@@ -761,10 +787,12 @@ pub(crate) fn dress_lighting(
     lighting.detail = settings.detail_textures;
     lighting.ground_bump = settings.ground_bump;
     lighting.windy_trees = settings.windy_trees();
+    lighting.stars_twinkle = settings.stars_twinkle;
     if !settings.rain_lights {
         lighting.rain_lights = 0.0;
     }
     lighting.night_brightness = settings.night_brightness;
+    lighting.brightness = settings.brightness;
     lighting.reflection_strength = settings.reflections;
     lighting.road_glare = settings.road_glare;
     lighting.puddles = match settings.puddles.as_str() {
@@ -794,10 +822,13 @@ pub(crate) fn mirror_hud_sync(
     world: &World,
     p: &Player,
     mode: u8,
+    blinkers: bool,
 ) {
     hud.set_aspects(&world.mirror_aspect.lock());
     hud.set_glass(&world.mirror_glass.lock());
     hud.sync(p, mode);
+    // (with `mirror_hud_blinkers` only the panels of the side flashing, #3292)
+    hud.follow_blinkers(blinkers.then(|| omsi_lan::game::indicator(&p.vehicle)));
 }
 
 /// The mirror panels over the picture, in the interface's `viewport` (see

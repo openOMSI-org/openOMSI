@@ -1,5 +1,6 @@
 //! #2757: whether the stop's passengers set off for the bus while it is still rolling in and
-//! its doors are shut, or hold where they are until it stands with a door open.
+//! its doors are shut, or hold where they are until it stands with a door open - or, #4331,
+//! only until it stands still.
 
 use super::*;
 use crate::world_data::WorldData;
@@ -120,4 +121,32 @@ fn the_slowest_roll_still_counts_as_moving() {
     h.board_when_stopped = true;
     let task = step(&mut h, &buses, &bus_ix, &world);
     assert!(matches!(task, Task::ToBus | Task::WalkingToBus), "{task:?}");
+}
+
+#[test]
+fn at_standstill_the_shut_doors_do_not_hold_them_back() {
+    // standing still, every door shut: with the second setting they walk up already (#4331)
+    let (mut h, buses, bus_ix, world) = waiting_at_a_stop("still-shut", 0.0, false);
+    h.board_when_stopped = true;
+    h.board_at_standstill = true;
+    let task = step(&mut h, &buses, &bus_ix, &world);
+    assert!(
+        matches!(task, Task::ToBus | Task::WalkingToBus),
+        "{task:?}: standing still is enough"
+    );
+}
+
+#[test]
+fn at_standstill_a_bus_still_rolling_in_is_still_waited_for() {
+    // the second setting does not let them walk to a bus that has not stopped, open or not
+    for (tag, open) in [("roll-shut", false), ("roll-open", true)] {
+        let (mut h, buses, bus_ix, world) = waiting_at_a_stop(tag, 5.0, open);
+        h.board_when_stopped = true;
+        h.board_at_standstill = true;
+        assert_eq!(
+            step(&mut h, &buses, &bus_ix, &world),
+            Task::WaitingForBus,
+            "{tag}"
+        );
+    }
 }

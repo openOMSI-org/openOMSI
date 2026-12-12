@@ -56,7 +56,6 @@ fn the_games_options_survive_a_save() {
         ("ff_enabled", json!(false)),
         ("head_tracking", json!(true)),
         ("collision_objects", json!(false)),
-        ("realistic_road_physics", json!(true)),
         ("realistic_damage", json!(false)),
         ("driver_like_omsi", json!(true)),
         ("led_mips", json!(2.5)),
@@ -108,7 +107,6 @@ fn the_games_options_survive_a_save() {
         "ff_enabled",
         "head_tracking",
         "collision_objects",
-        "realistic_road_physics",
         "realistic_damage",
         "driver_like_omsi",
         "led_mips",
@@ -1318,6 +1316,16 @@ fn whether_the_stops_passengers_wait_for_a_standing_bus_is_kept_in_the_settings_
             .lines()
             .any(|l| l.trim() == "pax_board_when_stopped=0")
     );
+    // (#4331) standing still is enough: off by default, kept both ways, read by the game
+    assert_eq!(fresh["pax_board_at_standstill"], serde_json::json!(false));
+    let still = super::settings_from_text(Some("pax_board_at_standstill=1\n"));
+    assert_eq!(still["pax_board_at_standstill"], serde_json::json!(true));
+    let text = super::settings_to_text(&still, None);
+    assert!(
+        text.lines()
+            .any(|l| l.trim() == "pax_board_at_standstill=1"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -1350,4 +1358,22 @@ fn the_maps_own_passenger_numbers_reach_the_world_through_the_settings_file() {
                 .any(|l| l.trim() == "pax_stop_numbers_exact=0")
         );
     }
+}
+
+#[test]
+fn metar_sun_sync_survives_saving_settings() {
+    let mut values = settings_from_text(None);
+    assert_eq!(values["metar_sun_sync"], json!(false));
+    values["metar_sun_sync"] = json!(true);
+    let enabled = settings_to_text(&values, None);
+    let mut values = settings_from_text(Some(&enabled));
+    assert_eq!(values["metar_sun_sync"], json!(true));
+
+    values["metar_sun_sync"] = json!(false);
+    let disabled = settings_to_text(&values, Some(&enabled));
+    assert!(disabled.lines().any(|line| line == "metar_sun_sync=0"));
+    assert_eq!(
+        settings_from_text(Some(&disabled))["metar_sun_sync"],
+        json!(false)
+    );
 }

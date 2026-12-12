@@ -132,12 +132,12 @@ impl Renderer {
         }
         if enhanced && prepass_on && with_overlays && masked_frame && (fog_lamps || shafts || glare)
         {
-            if let (Some(pipes), Some(ao), Some(cam_bg)) = (
-                self.lights.fog_lamps_pipeline.as_ref(),
+            if let (Some(fog), Some(ao), Some(cam_bg)) = (
+                self.lights.fog_lamps.as_ref(),
                 self.targets.ao.as_ref(),
                 scene.camera_bind_group.as_ref(),
             ) {
-                if let Some(fog_bg) = ao.fog_bg.as_ref() {
+                if let Some(fog_targets) = ao.fog.as_ref() {
                     // (how much of the weather's extinction is mist and fog - droplets of some
                     // ten micrometres, which scatter a lamp's light into a halo and its beam
                     // into a cone - rather than rain: a raindrop of a millimetre sends what it
@@ -174,8 +174,7 @@ impl Renderer {
                             droplets,
                         ],
                     };
-                    self.queue
-                        .write_buffer(&self.lights.fog_lamps_buf, 0, bytemuck::bytes_of(&u));
+                    self.queue.write_buffer(&fog.buf, 0, bytemuck::bytes_of(&u));
                     let h = &self.targets.hdr_targets[&(width, height)];
                     let view = h
                         .puddles
@@ -183,7 +182,10 @@ impl Renderer {
                         .filter(|_| puddles_on)
                         .map_or(&h.view, |p| &p.view);
                     for (k, (target, load)) in [
-                        (&ao.fog_view, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)),
+                        (
+                            &fog_targets.view,
+                            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        ),
                         (view, wgpu::LoadOp::Load),
                     ]
                     .into_iter()
@@ -210,12 +212,12 @@ impl Renderer {
                             multiview_mask: None,
                         });
                         if k == 0 && glare_only {
-                            let size = ao.fog_view.texture().size();
+                            let size = fog_targets.view.texture().size();
                             pass.set_scissor_rect(0, size.height - 1, 1, 1);
                         }
-                        pass.set_pipeline(&pipes[k]);
+                        pass.set_pipeline(&fog.pipeline[k]);
                         pass.set_bind_group(0, cam_bg, &[]);
-                        pass.set_bind_group(1, &fog_bg[k], &[]);
+                        pass.set_bind_group(1, &fog_targets.groups[k], &[]);
                         pass.draw(0..3, 0..1);
                     }
                 }

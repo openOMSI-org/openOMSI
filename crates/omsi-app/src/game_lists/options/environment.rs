@@ -95,6 +95,18 @@ pub(super) fn option_set_environment(
                 app.settings.driving_motion_blur_intensity.to_string(),
             ))
         }
+        "vol_announce" => {
+            app.settings.vol_announce = (v * 100.0).round() / 100.0;
+            Some(("vol_announce", app.settings.vol_announce.to_string()))
+        }
+        "vol_own_bus" => {
+            app.settings.vol_own_bus = (v * 100.0).round() / 100.0;
+            Some(("vol_own_bus", app.settings.vol_own_bus.to_string()))
+        }
+        "vol_radio" => {
+            app.settings.vol_radio = (v * 100.0).round() / 100.0;
+            Some(("vol_radio", app.settings.vol_radio.to_string()))
+        }
         _ => set_graphics_brightness(app, verb, v),
     }
 }
@@ -104,6 +116,10 @@ pub(super) fn option_set_environment(
 pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
+        "touch_camera_drag" => s.touch_camera_mode != "arrows",
+        "touch_camera_arrows" => s.touch_camera_mode != "drag",
+        "touch_camera_return" => s.touch_camera_return,
+        "metar_sun_sync" => s.metar_sun_sync,
         "notes_tickets_right" => s.notes_tickets_right,
         "window_frost" => s.window_frost,
         "hud_safe_area" => s.hud_safe_area,
@@ -122,6 +138,34 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "touch_camera_drag" | "touch_camera_arrows" => {
+            let s = &mut app.settings;
+            s.touch_camera_mode = match (id, on) {
+                ("touch_camera_drag", false) => "arrows",
+                ("touch_camera_arrows", false) => "drag",
+                ("touch_camera_drag", true) if s.touch_camera_mode == "arrows" => "both",
+                ("touch_camera_arrows", true) if s.touch_camera_mode == "drag" => "both",
+                _ => return None,
+            }
+            .into();
+            Some(("touch_camera_mode", s.touch_camera_mode.clone()))
+        }
+        "touch_camera_return" => {
+            app.settings.touch_camera_return = on;
+            Some(("touch_camera_return", bit))
+        }
+        "arrow_look_stays" => {
+            app.settings.arrow_look_stays = on;
+            Some(("arrow_look_stays", bit))
+        }
+        "metar_sun_sync" => {
+            app.settings.metar_sun_sync = on;
+            Some(("metar_sun_sync", bit))
+        }
+        "mirror_hud_blinkers" => {
+            app.settings.mirror_hud_blinkers = on;
+            Some(("mirror_hud_blinkers", bit))
+        }
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
             Some(("notes_tickets_right", bit))
@@ -129,6 +173,10 @@ pub(super) fn toggle_set_more(
         "window_frost" => {
             app.settings.window_frost = on;
             Some(("window_frost", bit))
+        }
+        "stars_twinkle" => {
+            app.settings.stars_twinkle = on;
+            Some(("stars_twinkle", bit))
         }
         "hud_safe_area" => {
             app.settings.hud_safe_area = on;
@@ -153,6 +201,31 @@ pub(super) fn option_now_more(app: &App, verb: &str) -> Option<f32> {
     Some(match verb {
         "nightmap_glow" => s.nightmap_glow,
         "driving_motion_blur_intensity" => s.driving_motion_blur_intensity,
+        "vol_announce" => s.vol_announce,
+        "vol_own_bus" => s.vol_own_bus,
+        "vol_radio" => s.vol_radio,
         _ => return None,
     })
+}
+
+pub(super) fn set_connection_percent(app: &mut App, value: f32) -> Option<(&'static str, String)> {
+    if !value.is_finite() {
+        return None;
+    }
+    app.settings.passenger_transfer_percent = value.round().clamp(0.0, 100.0);
+    if let Some(humans) = app.session.humans.as_mut() {
+        humans.transfer_percent = if app
+            .args
+            .passenger_connections_allowed(app.net.lan.is_some())
+            && app.settings.passenger_connections
+        {
+            app.settings.passenger_transfer_percent
+        } else {
+            0.0
+        };
+    }
+    Some((
+        "passenger_transfer_percent",
+        app.settings.passenger_transfer_percent.to_string(),
+    ))
 }
