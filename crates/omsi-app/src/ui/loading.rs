@@ -119,7 +119,8 @@ impl Ui {
             }
             None => {
                 let lw = (560.0 * s).min(width * 0.6).round() as u32;
-                let lh = (lw as f32 * 303.0 / 1142.0).round() as u32;
+                // the wordmark is 560.7 × 99.5 (assets/logos/openomsi-wordmark-light.svg)
+                let lh = (lw as f32 * 99.5 / 560.7).round() as u32;
                 let tex = self.text.cached(r, scene, ("\u{0}wordmark".to_string(), lw, [255, 255, 255, ka]), (lw, lh), || {
                     fade(omsi_ui::icons::rasterize_rgba(WORDMARK, lw, lh).unwrap_or_else(|| vec![0; (lw * lh * 4) as usize]))
                 });
