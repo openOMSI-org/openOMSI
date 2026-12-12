@@ -249,16 +249,48 @@ impl Network {
         from: usize,
         side: u8,
     ) -> Option<(usize, f32, f32)> {
+        self.project_stop(route, p, reach, (from, 0.0), side, false)
+            .or_else(|| {
+                (from > 0)
+                    .then(|| self.project_stop(route, p, reach, (0, 0.0), side, false))
+                    .flatten()
+            })
+    }
+
+    /// The first serving pass at or after the previous stop, for duty starts.
+    pub fn first_stop_on_route(
+        &self,
+        route: &[usize],
+        p: DVec3,
+        reach: f64,
+        from: (usize, f32),
+        side: u8,
+    ) -> Option<(usize, f32, f32)> {
+        self.project_stop(route, p, Some(reach), from, side, true)
+    }
+
+    fn project_stop(
+        &self,
+        route: &[usize],
+        p: DVec3,
+        reach: Option<f64>,
+        from: (usize, f32),
+        side: u8,
+        ordered: bool,
+    ) -> Option<(usize, f32, f32)> {
         // (index, s, distance, lateral) of the best on the platform side, and of any
         let mut kerb: Option<(usize, f32, f64, f32)> = None;
         let mut any: Option<(usize, f32, f64, f32)> = None;
-        for (ri, &li) in route.iter().enumerate().skip(from.min(route.len())) {
+        let mut first_any: Option<(usize, f32, f64, f32)> = None;
+        for (ri, &li) in route.iter().enumerate().skip(from.0) {
+            let mut first = None;
             let l = &self.lanes[li];
             for k in 0..l.points.len().saturating_sub(1) {
                 let a = l.points[k];
                 let b = l.points[k + 1];
                 let ab = b - a;
-                let t = ((p - a).dot(ab) / ab.length_squared().max(1e-9)).clamp(0.0, 1.0);
+                let projection = (p - a).dot(ab) / ab.length_squared().max(1e-9);
+                let t = projection.clamp(0.0, 1.0);
                 let q = a + ab * t;
                 let d = (q - p).truncate().length();
                 if reach.is_some_and(|r| d > r) {
@@ -273,8 +305,20 @@ impl Network {
                     d,
                     lateral,
                 );
+                if ri == from.0 && cand.1 < from.1 {
+                    continue;
+                }
                 let left = self.left_hand != (side == 1);
                 let kerb_side = side == 2 || if left { lateral < -0.3 } else { lateral > 0.3 };
+                // A clamped endpoint can be near a stop on the following lane.
+                if ordered && (0.0..=1.0).contains(&projection) {
+                    if first_any.is_none_or(|b| b.0 == ri && d < b.2) {
+                        first_any = Some(cand);
+                    }
+                    if kerb_side && first.is_none_or(|b: (usize, f32, f64, f32)| d < b.2) {
+                        first = Some(cand);
+                    }
+                }
                 if kerb_side && kerb.map(|b| d < b.2).unwrap_or(true) {
                     kerb = Some(cand);
                 }
@@ -282,12 +326,13 @@ impl Network {
                     any = Some(cand);
                 }
             }
+            if let Some((ri, s, _, lat)) = first {
+                return Some((ri, s, lat));
+            }
         }
-        match kerb.or(any) {
-            Some((ri, s, _, lat)) => Some((ri, s, lat)),
-            None if from > 0 => self.project_stop_on_route_side(route, p, reach, 0, side),
-            None => None,
-        }
+        kerb.or(first_any)
+            .or(any)
+            .map(|(ri, s, _, lat)| (ri, s, lat))
     }
 
     /// Geometric conflicts between the lanes of each crossing object (paths that intersect
