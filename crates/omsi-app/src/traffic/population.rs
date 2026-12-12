@@ -847,7 +847,7 @@ impl Traffic {
             host.hof = b.hof.clone();
             b.timetable.install(&mut host, b.stops.first());
         }
-        // random paint scheme / advert (its variables there for the scripts' {init})
+        // random paint scheme / advert (its number there for the scripts' {init})
         let scheme = match scheme {
             Some(s) => s,
             None if ty.paint_schemes.is_empty() => None,

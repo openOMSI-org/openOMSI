@@ -21,9 +21,9 @@ pub const AI_WEAR_LIFESPAN: f32 = 1.5e6;
 #[derive(Default)]
 pub struct VehicleHost {
     /// The paint scheme the vehicle is made with (`Some(None)`: the model's own textures),
-    /// set before it is made: `Colorscheme` and the scheme's `[setvar]`s are there for its
-    /// `{init}`, as Omsi.exe sets them when it makes the vehicle (0x70a174), before the
-    /// scripts start. None: not known yet (`apply_paint_vars` later).
+    /// set before it is made: `Colorscheme` is there for its `{init}`, the scheme's
+    /// `[setvar]`s come after it, as in Omsi.exe. None: not known yet (`apply_paint_vars`
+    /// later).
     pub paint_scheme: Option<Option<usize>>,
     /// Fleet number and registration chosen by the vehicle dialog. They are copied to the
     /// script's `number` / `ident` strings before `{init}`, like Omsi.exe does.
@@ -31,8 +31,8 @@ pub struct VehicleHost {
     pub initial_ident: Option<String>,
     /// Variables the player chose for this vehicle before it was made - the launcher's
     /// onboard computer (an IBIS unit the repaint does not name), a door or mirror type.
-    /// They are set over the paint scheme's own `[setvar]`s before `{init}` reads them and
-    /// stay over them every frame (`scheme_overrides`), as `--setvar` does after the spawn.
+    /// They are set before `{init}` reads them and stay over the paint scheme's own
+    /// `[setvar]`s every frame (`scheme_overrides`), as `--setvar` does after the spawn.
     pub initial_vars: Vec<(String, f32)>,
     /// A time of day a script wrote to `(S.S.Time)` this frame: the game's clock takes it.
     pub time_written: Option<f64>,

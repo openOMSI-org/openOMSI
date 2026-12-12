@@ -624,7 +624,7 @@ fn vehicle_host(
     let (number, ident) = player_identity(args, world, &vt);
     host.initial_number = number;
     host.initial_ident = ident;
-    // (the paint scheme's variables are there for the scripts' {init})
+    // (the paint scheme's number is there for the scripts' {init})
     host.paint_scheme = Some(paint_scheme(&vt, args.paint.as_deref()));
     // the variables the launcher chose for this bus (its onboard computer: IBIS, a ticket
     // printer, a door type) are there for {init} as well, and stay over the scheme's
