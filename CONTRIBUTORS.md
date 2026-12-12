@@ -117,4 +117,9 @@ The following alphabetical list recognizes GitHub user accounts with at least tw
 
 We also thank contributors with a single contribution, contributors whose work is not associated with a GitHub account, and community members whose work is not captured by commit statistics.
 
+- **Sobol (Sobol3D)** — for sharing ideas and suggestions.
+- **Crisco (OmniLine)** — for inspiring ideas and approaches to solving problems through playing OmniLine.
+
+These acknowledgements recognize technical feedback and inspiration, separately from commit-based contributor recognition.
+
 See the [GitHub contributor history](https://github.com/openOMSI-org/openOMSI/graphs/contributors) and [contributors API](https://api.github.com/repos/openOMSI-org/openOMSI/contributors) for the source of the recognition criteria. The list is a dated snapshot, not an exhaustive authorship register. Contribution counts do not establish copyright ownership, ownership percentages or administrative authority. All applicable copyright and license notices remain in effect regardless of inclusion in this list. See [NOTICE.md](NOTICE.md).

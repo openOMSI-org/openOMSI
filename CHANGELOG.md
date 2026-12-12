@@ -86,6 +86,12 @@ describe historical releases and do not apply to current builds.
   as if its centre of gravity stood a wheel's radius higher: about half as much again as its
   springs carry, up to three quarters, and as much too far back when it pulls away. With
   Realistic road physics off the pitch stays OMSI 2's.
+- **A graphics card with little memory no longer loses its device while a map loads**: the
+  random traffic's vehicles are kept within the texture budget as they are loaded, as the
+  timetable's were, and a card that runs out of memory during the loading gets fewer textures
+  at once instead of at the first frame, when its device was already lost (a 3 GB card on The
+  Adstow Project)
+  ([#4011](https://github.com/openOMSI-org/openOMSI/issues/4011)).
 - **A standing bus with its brakes on sways back into level once instead of leaning and creeping
   back over seconds**: when the bus kneels and rises at a stop or is jolted, its body swings past
   level and settles as it does with the brakes off and as in Omsi.exe, whose standing state keeps
