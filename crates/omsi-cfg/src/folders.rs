@@ -149,16 +149,20 @@ pub fn user_dir() -> Option<PathBuf> {
 /// The cache folder (#2906): `OMSI_CACHE_DIR`, else the one `openomsi-folders.cfg` names,
 /// else `cache` in the settings folder.
 pub fn cache_dir() -> Option<PathBuf> {
+    cache_chosen().or_else(|| Some(user_dir()?.join("cache")))
+}
+
+/// The cache folder when one was chosen (`OMSI_CACHE_DIR` or `openomsi-folders.cfg`): it
+/// wins also where the platform otherwise keeps caches a place of its own (iOS's
+/// `Library/Caches`).
+pub fn cache_chosen() -> Option<PathBuf> {
     if let Some(d) = crate::flags::OMSI_CACHE_DIR
         .live_os()
         .filter(|d| !d.is_empty())
     {
         return Some(PathBuf::from(d));
     }
-    if let Some(d) = &configured().cache {
-        return Some(d.clone());
-    }
-    Some(user_dir()?.join("cache"))
+    configured().cache.clone()
 }
 
 /// The cache folder of the settings folder `base`: [`cache_dir`] when it is this
