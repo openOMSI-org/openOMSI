@@ -526,7 +526,9 @@ pub(crate) fn weather_lighting(
             && kind == 1
             && rate > 0.45
             && w.temp.0 > 8.0;
-        lighting.storm = if thundery {
+        lighting.storm = if let Some(s) = w.storm {
+            s // the storm the weather names (a METAR's TS), trusted as it is
+        } else if thundery {
             ((rate - 0.25) * 1.3).clamp(0.3, 1.0)
         } else {
             0.0
