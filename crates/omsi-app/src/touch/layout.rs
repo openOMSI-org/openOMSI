@@ -183,7 +183,11 @@ impl App {
     ) -> (f32, f32, f32, bool, bool, bool) {
         // (the buttons shrink to fit the screen's width: on a narrow phone the two groups ran
         // into each other where the free camera and walking, with a larger `u`, had them)
-        let count = 4.0
+        let arrows = self.settings.touch_camera_mode != "drag"
+            && !self.input.touch.hidden
+            && self.player.is_some()
+            && matches!(self.view.as_str(), "driver" | "outside" | "pax");
+        let count = if arrows { 6.0 } else { 4.0 }
             + if self.input.touch.hidden {
                 1.0
             } else if self.session.duty.is_some() {
@@ -191,7 +195,8 @@ impl App {
             } else {
                 4.0
             };
-        let fit = ((w - 2.0 * pad - 8.0 * u) / (count * 52.0 * u)).clamp(0.72, 1.0);
+        let fit = ((w - 2.0 * pad - 8.0 * u) / (count * 52.0 * u))
+            .clamp(if arrows { 0.35 } else { 0.72 }, 1.0);
         let r = 21.0 * u * fit;
         let y = pad + r;
         let step = r * 2.0 + 10.0 * u * fit;
@@ -212,6 +217,15 @@ impl App {
                 true,
             );
             x += step;
+        }
+        if arrows {
+            for (btn, icon) in [
+                (Btn::LookLeft, "chevron_left"),
+                (Btn::LookRight, "chevron_right"),
+            ] {
+                push(b, btn, rb(x, y, r), icon, "", false, true);
+                x += step;
+            }
         }
         let left_end = x - step + r;
         let mut x = w - pad - r;

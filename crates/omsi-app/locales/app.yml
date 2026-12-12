@@ -9458,6 +9458,12 @@ _version: 2
   en: "The arrows' view stays"
 "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road":
   en: "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road"
+"Drag to turn the mobile camera":
+  en: "Drag to turn the mobile camera"
+"Mobile camera arrows":
+  en: "Mobile camera arrows"
+"Return camera when releasing an arrow":
+  en: "Return camera when releasing an arrow"
 "IBIS: line {line}, route {route}":
   en: "IBIS: line {line}, route {route}"
 "Mirror panels with the indicators":

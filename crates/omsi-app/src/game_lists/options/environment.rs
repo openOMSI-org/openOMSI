@@ -116,6 +116,9 @@ pub(super) fn option_set_environment(
 pub(super) fn toggle_now_more(app: &App, id: &str) -> Option<bool> {
     let s = &app.settings;
     Some(match id {
+        "touch_camera_drag" => s.touch_camera_mode != "arrows",
+        "touch_camera_arrows" => s.touch_camera_mode != "drag",
+        "touch_camera_return" => s.touch_camera_return,
         "notes_tickets_right" => s.notes_tickets_right,
         "window_frost" => s.window_frost,
         "hud_safe_area" => s.hud_safe_area,
@@ -134,6 +137,22 @@ pub(super) fn toggle_set_more(
     bit: String,
 ) -> Option<(&'static str, String)> {
     match id {
+        "touch_camera_drag" | "touch_camera_arrows" => {
+            let s = &mut app.settings;
+            s.touch_camera_mode = match (id, on) {
+                ("touch_camera_drag", false) => "arrows",
+                ("touch_camera_arrows", false) => "drag",
+                ("touch_camera_drag", true) if s.touch_camera_mode == "arrows" => "both",
+                ("touch_camera_arrows", true) if s.touch_camera_mode == "drag" => "both",
+                _ => return None,
+            }
+            .into();
+            Some(("touch_camera_mode", s.touch_camera_mode.clone()))
+        }
+        "touch_camera_return" => {
+            app.settings.touch_camera_return = on;
+            Some(("touch_camera_return", bit))
+        }
         "arrow_look_stays" => {
             app.settings.arrow_look_stays = on;
             Some(("arrow_look_stays", bit))

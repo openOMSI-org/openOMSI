@@ -7,6 +7,9 @@ impl App {
     /// The camera of the bus's views (the field of view only for the free camera and on
     /// foot).
     pub(super) fn frame_view_camera(&mut self, dt: f32) {
+        if matches!(self.view.as_str(), "free" | "foot") || self.player.is_none() {
+            self.input.touch.clear_camera_arrows();
+        }
         if self.view != "free" && self.view != "foot" {
             let Some(p) = self.player.as_mut() else {
                 return;
@@ -17,6 +20,7 @@ impl App {
                 &self.view,
                 Some(p.cam_choice),
             ) {
+                self.input.touch.clear_camera_arrows();
                 let key = crate::input_script::look_key_of(&self.view, Some(p.cam_choice));
                 let left = self.cam.look_view.clone();
                 crate::input_script::swap_view_look(
@@ -161,6 +165,31 @@ impl App {
                 // arrow keys) turned the head is eased in, so the picture glides to
                 // the angle asked for instead of jumping to it (off by default); the
                 // seat's head pitch goes on top of it.
+                // Mobile lifecycle events clear held arrows on focus loss/suspension.
+                // A fresh touch can arrive before a corresponding Focused(true) event.
+                let active = (self.input.window_focused || crate::platform::MOBILE)
+                    && !self.gfx.window_hidden
+                    && self.menus.game_menu.is_none()
+                    && self.menus.chooser.is_none()
+                    && !self.menus.navigator.as_ref().is_some_and(|n| n.map_open())
+                    && self.photo.is_none()
+                    && matches!(self.view.as_str(), "driver" | "outside" | "pax");
+                let (delta, offset) = self.input.touch.camera_step(
+                    dt,
+                    self.settings.touch_camera_mode != "drag",
+                    self.settings.touch_camera_return,
+                    active,
+                );
+                if delta != 0.0 || offset != 0.0 {
+                    self.cam.f1_reset = None;
+                }
+                if delta != 0.0 {
+                    self.cam.look.0 = if self.view == "outside" {
+                        (self.cam.look.0 + delta).rem_euclid(360.0)
+                    } else {
+                        (self.cam.look.0 + delta + 180.0).rem_euclid(360.0) - 180.0
+                    };
+                }
                 let look = crate::input_script::ease_look(
                     &mut self.cam.look_smooth,
                     self.cam.look,
@@ -168,7 +197,7 @@ impl App {
                     self.settings.look_smoothing_ms,
                 );
                 let head_look = crate::player::driver_head_look(
-                    look,
+                    (look.0 + offset, look.1),
                     &self.view,
                     self.settings.seat_pitch_deg,
                     vr_on,

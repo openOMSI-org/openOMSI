@@ -161,6 +161,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(false) => {
                 self.finish_vr_nav_edit();
                 self.input.window_focused = false;
+                self.input.touch.clear_camera_arrows();
                 if let Some(ctl) = self.input.controllers.as_mut() {
                     ctl.set_focus(self.settings.ctrl_background);
                 }
