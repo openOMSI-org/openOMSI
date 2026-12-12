@@ -464,6 +464,7 @@ const gameplay = {
         { type: 'toggle', key: 'time_sync', label: 'Sync the clock with the real time (locks the time)' },
         // the weather follows the METAR report of the airport nearest the map
         { type: 'toggle', key: 'metar_sync', label: 'Sync the weather with METAR (locks the weather)' },
+        { type: 'toggle', key: 'metar_sun_sync', label: 'Sync sunrise and sunset with METAR' },
         // (in multiplayer the host's or the server's speed counts)
         { type: 'select', key: 'time_speed', label: 'Time speed (not in multiplayer or with the real-time sync)', options: [['1', 'Real time'], ['2', 'x2'], ['4', 'x4'], ['8', 'x8'], ['15', 'x15'], ['30', 'x30']] },
       ],

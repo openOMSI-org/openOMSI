@@ -1,6 +1,18 @@
 use super::*;
 
 #[test]
+fn station_selection_matches_all_supported_metar_weather_forms() {
+    let root = std::path::Path::new("OMSI");
+    for weather in ["metar:sbsv", "METAR:SBSV", "metar-report:SBSV CAVOK"] {
+        assert_eq!(selected_station("", Some(weather), root, "map"), "SBSV");
+        assert_eq!(
+            selected_station(" sbgl ", Some(weather), root, "map"),
+            "SBGL"
+        );
+    }
+}
+
+#[test]
 fn unchanged_selection_reuses_owned_state_and_disabling_clears_it() {
     let root = std::path::Path::new("OMSI");
     let selection = Selection {

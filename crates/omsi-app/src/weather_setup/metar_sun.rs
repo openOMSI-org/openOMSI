@@ -34,10 +34,19 @@ pub(crate) fn selected_station(
     root: &std::path::Path,
     map: &str,
 ) -> String {
-    if !station.is_empty() {
-        return station.to_ascii_uppercase();
+    if !station.trim().is_empty() {
+        return station.trim().to_ascii_uppercase();
     }
-    match weather.and_then(|w| w.strip_prefix("metar:")) {
+    match weather.and_then(|w| {
+        let (kind, value) = w.trim().split_once(':')?;
+        if kind.eq_ignore_ascii_case("metar") {
+            Some(value)
+        } else if kind == "metar-report" {
+            value.split_whitespace().next()
+        } else {
+            None
+        }
+    }) {
         Some(code) if !code.trim().is_empty() => code.trim().to_ascii_uppercase(),
         _ => omsi_launcher_lib::nearest_airport(&root.to_string_lossy(), map),
     }

@@ -3294,3 +3294,5 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Info bar"
 
 "Missing font replacement": "Kapalit ng nawawalang font"
+"Rescan installed fonts": "Hanapin muli ang mga naka-install na font"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Nailapat na ang kapalit na font. I-load muli ang sasakyang ito kung blangko pa rin ang display."

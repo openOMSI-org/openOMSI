@@ -4738,3 +4738,5 @@
 "Validating graphics pipelines": "Gráficos"
 
 "Missing font replacement": "Sustituir fuentes ausentes"
+"Rescan installed fonts": "Volver a buscar fuentes instaladas"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Fuente de sustitución aplicada. Recarga este vehículo si el letrero sigue vacío."

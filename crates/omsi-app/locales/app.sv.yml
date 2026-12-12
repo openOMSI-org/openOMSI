@@ -4185,3 +4185,5 @@
 "Validating graphics pipelines": "Grafik"
 
 "Missing font replacement": "Ersätt saknade teckensnitt"
+"Rescan installed fonts": "Sök efter installerade typsnitt igen"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Ersättningstypsnittet har valts. Ladda om fordonet om skylten förblir tom."

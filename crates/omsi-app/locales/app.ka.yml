@@ -4738,3 +4738,5 @@
 "Validating graphics pipelines": "გრაფიკა"
 
 "Missing font replacement": "დაკარგული შრიფტების ჩანაცვლება"
+"Rescan installed fonts": "დაყენებული შრიფტების ხელახლა ძიება"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "შემცვლელი შრიფტი გამოყენებულია. თუ ტაბლო კვლავ ცარიელია, ხელახლა ჩატვირთეთ ეს მანქანა."

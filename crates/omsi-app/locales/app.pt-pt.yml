@@ -4740,3 +4740,5 @@
 "Validating graphics pipelines": "Gráficos"
 
 "Missing font replacement": "Substituir tipos de letra em falta"
+"Rescan installed fonts": "Atualizar lista de tipos de letra instalados"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Tipo de letra de substituição aplicado. Recarregue este veículo se o letreiro continuar vazio."

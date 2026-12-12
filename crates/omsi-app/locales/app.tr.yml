@@ -3600,3 +3600,5 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Bilgi çubuğu"
 
 "Missing font replacement": "Eksik yazı tipini değiştir"
+"Rescan installed fonts": "Yüklü yazı tiplerini yeniden tara"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Yedek yazı tipi uygulandı. Ekranı boş kalırsa bu aracı yeniden yükleyin."

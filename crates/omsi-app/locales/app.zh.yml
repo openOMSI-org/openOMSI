@@ -3978,3 +3978,5 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · 信息栏"
 
 "Missing font replacement": "替换缺失字体"
+"Rescan installed fonts": "重新扫描已安装的字体"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "已应用替代字体。如果显示屏仍为空白，请重新加载此车辆。"

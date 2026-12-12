@@ -9583,3 +9583,7 @@ _version: 2
 "Missing font replacement":
   en: "Missing font replacement"
 
+"Rescan installed fonts":
+  en: "Rescan installed fonts"
+"Font replacement applied. Reload this vehicle if its display stays blank.":
+  en: "Font replacement applied. Reload this vehicle if its display stays blank."

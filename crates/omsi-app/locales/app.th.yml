@@ -3295,3 +3295,5 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · แถบข้อมูล"
 
 "Missing font replacement": "แทนที่แบบอักษรที่หายไป"
+"Rescan installed fonts": "สแกนแบบอักษรที่ติดตั้งอีกครั้ง"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "ใช้แบบอักษรทดแทนแล้ว หากป้ายยังว่างอยู่ ให้โหลดรถคันนี้ใหม่"

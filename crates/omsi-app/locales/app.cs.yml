@@ -3602,3 +3602,5 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Informační lišta"
 
 "Missing font replacement": "Náhrada chybějících písem"
+"Rescan installed fonts": "Znovu vyhledat nainstalovaná písma"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Náhradní písmo bylo použito. Pokud displej zůstane prázdný, znovu načtěte vozidlo."

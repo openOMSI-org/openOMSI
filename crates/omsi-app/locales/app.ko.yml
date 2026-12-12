@@ -3346,3 +3346,5 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · 정보 표시줄"
 
 "Missing font replacement": "누락된 글꼴 대체"
+"Rescan installed fonts": "설치된 글꼴 다시 검색"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "대체 글꼴을 적용했습니다. 표시기가 계속 비어 있으면 차량을 다시 불러오세요."
