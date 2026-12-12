@@ -285,6 +285,25 @@ fn the_route_follows_the_trips_stops() {
     assert_eq!(route(&[]), Some(7));
 }
 
+/// A line group's name holds the line's number as a word of its own ("OVR 7"): its trips
+/// get the routes and the line code of line 7, as a line named "7" (#3372).
+#[test]
+fn a_line_groups_name_types_the_routes_of_its_number() {
+    let hof = hafen_depot();
+    let stops = ["Schule", "Park", "Hafen"];
+    let plain = ibis_target(&hof, "7", "Hafen", &stops, None).expect("line 7 target");
+    for name in ["OVR 7", "Rennsteig-7", "Kessler Reisen 7"] {
+        let t = ibis_target(&hof, name, "Hafen", &stops, None).expect(name);
+        assert_eq!(t.route, plain.route, "{name}");
+        assert_eq!((t.line, t.suffix), (plain.line, plain.suffix), "{name}");
+    }
+    assert_eq!(line_number_digits("OVR 739"), "739");
+    // a lettered line keeps its letter: not the routes of its bare number
+    assert_eq!(line_number_digits("N 5"), "");
+    assert_eq!(line_number_digits("X10"), "10");
+    assert_eq!(omsi_vehicle::hof::line_number_word("Linie"), None);
+}
+
 #[test]
 fn the_ibis_stands_at_the_trips_first_stop_on_a_route_that_begins_before_it() {
     let hof = hafen_depot();

@@ -2715,7 +2715,13 @@ pub fn ibis_info(
         })
         .with_context(|| i18n::tr("no depot file next to the bus"))?;
     let hof = &hof;
-    let line_digits: String = line.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let mut line_digits: String = line.chars().take_while(|c| c.is_ascii_digit()).collect();
+    // (a line group's name, "OVR 739": the routes of line 739, as the game types them, #3372)
+    if line_digits.is_empty() {
+        line_digits = omsi_vehicle::hof::line_number_word(line)
+            .unwrap_or_default()
+            .to_string();
+    }
     let mut routes = Vec::new();
     for t in &hof.info_trips {
         let matches = t.line.trim().eq_ignore_ascii_case(line.trim())
