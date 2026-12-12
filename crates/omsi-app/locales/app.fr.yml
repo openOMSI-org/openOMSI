@@ -4668,6 +4668,7 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Les modifications des voitures et des dépôts ne valent que tant que le scénario {name} est actif ; les règles des lignes valent à chaque date. Les listes affichées sont celles du {date}."
 "The scenario has the lists of the map again.": "Le scénario a de nouveau les listes de la carte."
 "The scenario {name} does not run on this date": "Le scénario {name} n'est pas actif à cette date"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name} : {paths} de sa version précédente n'ont pas pu être déplacés et restent dans {folder} - le mod ne pourra pas être désactivé tant qu'ils n'auront pas été déplacés"
 "Second screen": "Second écran"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Un second moniteur : la carte du navigateur et l'horaire dans une fenêtre de navigateur web, à déplacer sur l'autre moniteur (F11 : plein écran)."
 "Open on another monitor": "Ouvrir sur un autre moniteur"

@@ -4699,6 +4699,7 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Изменения машин и депо действуют, только пока идёт сценарий {name}; правила линий действуют в любую дату. Показаны списки на {date}."
 "The scenario has the lists of the map again.": "Сценарий снова использует списки карты."
 "The scenario {name} does not run on this date": "Сценарий {name} не действует в эту дату"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: {paths} из прежней версии не удалось переместить, они остались в {folder} - мод не выключится, пока их не перенести"
 "Second screen": "Второй экран"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Второй монитор: карта навигатора и расписание в окне браузера, которое можно перенести на другой монитор (F11: полный экран)."
 "Open on another monitor": "Открыть на другом мониторе"

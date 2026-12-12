@@ -3562,6 +3562,7 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "車両と車庫の変更はシナリオ {name} の実行中だけ有効です。路線のルールはすべての日付で有効です。表示中のリストは {date} のものです。"
 "The scenario has the lists of the map again.": "シナリオはマップのリストに戻りました。"
 "The scenario {name} does not run on this date": "シナリオ {name} はこの日付には実行されません"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: 以前のバージョンの {paths} を移動できず、{folder} に残っています - 移動するまで Mod をオフにできません"
 "Second screen": "セカンドスクリーン"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "セカンドモニター：ナビの地図と時刻表をブラウザーのウィンドウに表示し、もう一方のモニターに移動します（F11：全画面）。"
 "Open on another monitor": "別のモニターで開く"

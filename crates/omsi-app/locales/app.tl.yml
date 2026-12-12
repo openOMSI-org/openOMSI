@@ -3216,6 +3216,7 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Ang mga pagbabago sa mga kotse at depot ay may bisa lang habang tumatakbo ang senaryong {name}; ang mga patakaran ng linya ay may bisa sa bawat petsa. Ang mga listahang ipinapakita ay para sa {date}."
 "The scenario has the lists of the map again.": "Bumalik sa mga listahan ng mapa ang senaryo."
 "The scenario {name} does not run on this date": "Hindi tumatakbo ang senaryong {name} sa petsang ito"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: hindi mailipat ang {paths} ng naunang bersyon at nananatili sa {folder} - hindi mapapatay ang mod hangga't hindi sila nalilipat"
 "Second screen": "Ikalawang screen"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "Ikalawang monitor: ang mapa ng navigator at ang timetable sa isang browser window na ililipat sa kabilang monitor (F11: full screen)."
 "Open on another monitor": "Buksan sa ibang monitor"

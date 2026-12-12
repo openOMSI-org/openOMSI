@@ -4668,6 +4668,7 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "მანქანებისა და დეპოების ცვლილებები მოქმედებს მხოლოდ სცენარის {name} მსვლელობისას; ხაზების წესები მოქმედებს ყოველ თარიღზე. ნაჩვენები სიები {date}-ისაა."
 "The scenario has the lists of the map again.": "სცენარს კვლავ რუკის სიები აქვს."
 "The scenario {name} does not run on this date": "სცენარი {name} ამ თარიღზე არ მოქმედებს"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: წინა ვერსიის {paths} ვერ გადავიდა და დარჩა აქ: {folder} - მოდი ვერ გაითიშება, სანამ მათ არ გადაიტანთ"
 "Second screen": "მეორე ეკრანი"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "მეორე მონიტორი: ნავიგატორის რუკა და განრიგი ბრაუზერის ფანჯარაში, რომელიც მეორე მონიტორზე გადაიტანეთ (F11: სრული ეკრანი)."
 "Open on another monitor": "სხვა მონიტორზე გახსნა"

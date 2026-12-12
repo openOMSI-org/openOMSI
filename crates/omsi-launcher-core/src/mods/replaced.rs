@@ -64,6 +64,30 @@ fn version(content: &Path, r: &Registry, k: usize, rel: &str) -> PathBuf {
     above.map_or_else(|| content.join(rel), |&x| kept(content, r, x, rel))
 }
 
+/// Where the original of `rel` belongs when what is in the content folder is another mod's
+/// version of it and nothing lies under that yet: its own mod was off.
+pub(super) fn original_place(content: &Path, r: &Registry, rel: &str) -> Option<PathBuf> {
+    let &low = stack(r, rel).first()?;
+    let noted = r.mods[low].replaced.iter().find(|x| eq(x, rel))?;
+    let under = kept(content, r, low, noted);
+    (content.join(rel).is_file() && !under.exists()).then_some(under)
+}
+
+/// Whether the folder `rel` of the switched-off mod `name` is in the content folder only for
+/// the versions other mods have of its files: installed again, the mod makes it anew.
+pub(crate) fn only_versions(content: &Path, name: &str, rel: &str) -> bool {
+    let r = load(content);
+    let off = |m: &Mod| !m.enabled && disabled_dir(content, &m.id).join(rel).is_dir();
+    if !r.mods.iter().any(|m| eq(&m.name, name) && off(m)) {
+        return false;
+    }
+    let there = files(&content.join(rel));
+    !there.is_empty()
+        && there
+            .iter()
+            .all(|f| original_place(content, &r, &format!("{rel}/{f}")).is_some())
+}
+
 /// The start of the name of an install's folder of originals, `.install-<pid>-<job>`.
 pub(crate) const INSTALLING: &str = ".install-";
 
@@ -104,7 +128,7 @@ fn eq(a: &str, b: &str) -> bool {
 }
 
 /// Whether `rel` is `path` or lies inside it.
-fn under(rel: &str, path: &str) -> bool {
+pub(super) fn under(rel: &str, path: &str) -> bool {
     eq(rel, path)
         || rel
             .to_ascii_lowercase()
@@ -112,7 +136,7 @@ fn under(rel: &str, path: &str) -> bool {
 }
 
 /// The files under `dir`, relative with '/'.
-fn files(dir: &Path) -> Vec<String> {
+pub(crate) fn files(dir: &Path) -> Vec<String> {
     fn walk(dir: &Path, prefix: &str, out: &mut Vec<String>) {
         let Ok(rd) = std::fs::read_dir(dir) else {
             return;

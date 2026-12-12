@@ -4115,6 +4115,7 @@
 "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.": "Ändringar av bilar och depåer gäller bara medan scenariot {name} pågår; linjeregler gäller varje datum. Listorna som visas är de för {date}."
 "The scenario has the lists of the map again.": "Scenariot har kartans listor igen."
 "The scenario {name} does not run on this date": "Scenariot {name} pågår inte detta datum"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away": "{name}: {paths} från den tidigare versionen kunde inte flyttas och ligger kvar i {folder} - modden kan inte stängas av förrän de har flyttats"
 "Second screen": "Andra skärm"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).": "En andra skärm: navigatorns karta och tidtabellen i ett webbläsarfönster som du flyttar till den andra skärmen (F11: helskärm)."
 "Open on another monitor": "Öppna på en annan skärm"

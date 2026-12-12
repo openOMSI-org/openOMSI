@@ -16,6 +16,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
+pub(crate) mod old_copy;
 pub mod replaced;
 
 /// The notes of the installs, in `<content>/Mods`.
@@ -175,11 +176,31 @@ fn note_of(r: &mut Registry, name: &str) -> usize {
 
 /// Note an install: `name` put `paths` (the folders it made, or its archive) into the content
 /// folder. An earlier note of the same name gains them (installed again).
-pub fn record(content: &Path, name: &str, paths: &[String]) {
-    if paths.is_empty() {
-        return;
+pub fn record(content: &Path, name: &str, paths: &[String]) -> Option<String> {
+    record_over(content, name, paths, &[])
+}
+
+/// `record` for an install that also replaced the files `over` (their originals are put
+/// aside, see `replaced::keep`).
+///
+/// Returns a warning for the install when the mod is on again only in part: some of its old
+/// copy could not be moved (a file in use) and stands in the way of switching it off.
+pub(crate) fn record_over(
+    content: &Path,
+    name: &str,
+    paths: &[String],
+    over: &[String],
+) -> Option<String> {
+    if paths.is_empty() && over.is_empty() {
+        return None;
     }
     let mut r = load(content);
+    // (what it had put in the place of other mods' files: `note_of` forgets it)
+    let versions = r
+        .mods
+        .iter()
+        .find(|m| m.name.eq_ignore_ascii_case(name) && !m.enabled)
+        .map(|m| m.replaced.clone());
     let k = note_of(&mut r, name);
     let m = &mut r.mods[k];
     for p in paths {
@@ -187,9 +208,11 @@ pub fn record(content: &Path, name: &str, paths: &[String]) {
             m.paths.push(p.clone());
         }
     }
+    let warning = versions.and_then(|v| old_copy::take_back(content, &mut r, k, &v, paths, over));
     if let Err(e) = save(content, &r) {
         crate::log_to_file(&format!("mods: the note of {name} was not written: {e:#}"));
     }
+    warning
 }
 
 pub fn attach(content: &Path, owner: &str, paths: &[String]) {
@@ -630,13 +653,29 @@ pub fn remove_preview(content: &Path, id: &str) -> anyhow::Result<Plan> {
     Ok(plan_in(content, &r, k, &omsi_cfg::content_roots(), true))
 }
 
+/// Whether what is at the path `p` of the mod `k` in the content folder is not its own: its
+/// copy is the one under `Mods/disabled`. So it is for a switched-off mod, whose place
+/// another may have taken, and for one switched on whose old copy could not be moved
+/// (`old_copy`) while another mod has the place.
+fn place_taken(content: &Path, r: &Registry, k: usize, p: &str) -> bool {
+    let m = &r.mods[k];
+    let aside = disabled_dir(content, &m.id).join(p);
+    aside.symlink_metadata().is_ok()
+        && (!m.enabled
+            || replaced::original_place(content, r, p).is_some()
+            || r.mods
+                .iter()
+                .enumerate()
+                .any(|(i, x)| i != k && x.enabled && x.paths.iter().any(|q| replaced::under(p, q))))
+}
+
 fn plan_in(content: &Path, r: &Registry, k: usize, roots: &[PathBuf], full: bool) -> Plan {
     let m = &r.mods[k];
     let off = disabled_dir(content, &m.id);
     // (a switched-off map is the copy under Mods/disabled: a map of the same name in the content
     // folder then is another one, installed while it was off, and counts among the others)
     let at = |p: &String| {
-        if !m.enabled && off.join(p).symlink_metadata().is_ok() {
+        if place_taken(content, r, k, p) {
             vec![off.join(p)]
         } else {
             vec![content.join(p), off.join(p)]
@@ -753,8 +792,13 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
     if let Some((_, to)) = back.iter().find(|(_, to)| here(to)) {
         anyhow::bail!(trf("{path} is in the way", &[("path", &to.display())]));
     }
+    // (what is in the place of these is another mod's, and stays)
+    let (taken, leaving): (Vec<String>, Vec<String>) = going
+        .iter()
+        .cloned()
+        .partition(|p| place_taken(content, &r, k, p));
     let held = if m.enabled {
-        Some(replaced::before(content, &r, k, &going, false)?)
+        Some(replaced::before(content, &r, k, &leaving, false)?)
     } else {
         None
     };
@@ -769,10 +813,7 @@ fn remove_in(content: &Path, id: &str, roots: &[PathBuf]) -> anyhow::Result<Stri
             j.shift(from, to)?;
         }
         for p in &going {
-            // (a switched-off mod's folder is the one under Mods/disabled: a folder of the
-            // same name in the content folder then is another mod's, installed while it
-            // was off)
-            if !(!m.enabled && here(&off.join(p))) {
+            if !taken.contains(p) {
                 j.shift(&content.join(p), &trash.join("on").join(p))?;
             }
             j.shift(&off.join(p), &trash.join("off").join(p))?;
