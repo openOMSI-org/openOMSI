@@ -157,6 +157,10 @@ pub(super) fn toggle_set_more(
             app.settings.arrow_look_stays = on;
             Some(("arrow_look_stays", bit))
         }
+        "mirror_hud_blinkers" => {
+            app.settings.mirror_hud_blinkers = on;
+            Some(("mirror_hud_blinkers", bit))
+        }
         "notes_tickets_right" => {
             app.settings.notes_tickets_right = on;
             Some(("notes_tickets_right", bit))

@@ -819,10 +819,13 @@ pub(crate) fn mirror_hud_sync(
     world: &World,
     p: &Player,
     mode: u8,
+    blinkers: bool,
 ) {
     hud.set_aspects(&world.mirror_aspect.lock());
     hud.set_glass(&world.mirror_glass.lock());
     hud.sync(p, mode);
+    // (with `mirror_hud_blinkers` only the panels of the side flashing, #3292)
+    hud.follow_blinkers(blinkers.then(|| omsi_lan::game::indicator(&p.vehicle)));
 }
 
 /// The mirror panels over the picture, in the interface's `viewport` (see
