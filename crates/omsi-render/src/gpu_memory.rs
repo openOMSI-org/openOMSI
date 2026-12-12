@@ -402,7 +402,7 @@ fn ceiling_for(
         },
         Picture::Modest => Ceiling {
             msaa: msaa.min(2),
-            ssao: false,
+            ssao: ssao && omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set(),
             shadow_size: 2048,
             sample_counts,
             puddle_reflections: true,
@@ -458,13 +458,18 @@ pub(super) fn lighter_picture(
         }
         Picture::Modest => {
             log::info!(
-                "{}: {} MB of its own - no SSAO, at most 2x MSAA and 2048 shadow maps (OMSI_FULL_GPU=1 keeps the settings)",
+                "{}: {} MB of its own - SSAO {}, at most 2x MSAA and 2048 shadow maps (OMSI_FULL_GPU=1 keeps the settings)",
                 info.name,
-                vram.unwrap_or(0)
+                vram.unwrap_or(0),
+                if options.ssao && omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set() {
+                    "cheap"
+                } else {
+                    "off"
+                }
             );
             RenderOptions {
                 msaa: options.msaa.min(2),
-                ssao: false,
+                ssao: options.ssao && omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set(),
                 shadow_size: options.shadow_size.min(2048),
                 street_light: options.street_light.or(Some(false)),
                 ..options
