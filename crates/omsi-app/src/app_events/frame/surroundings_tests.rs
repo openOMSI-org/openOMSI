@@ -31,6 +31,43 @@ fn vehicle(surfaces: &[u8]) -> omsi_sim::VehicleInstance {
     v
 }
 
+/// A traffic car or a LAN player's copy: no rigid body, only its axles (`physics.wheels`).
+fn axle_only_vehicle() -> omsi_sim::VehicleInstance {
+    let mut v = vehicle(&[0]);
+    v.rigid = None;
+    v
+}
+
+#[test]
+fn a_vehicle_without_a_rigid_body_is_looked_under_at_its_axles() {
+    let v = axle_only_vehicle();
+    assert!(!v.physics.wheels.is_empty());
+    let looked = std::cell::Cell::new(0);
+    let dirt = |_: DVec3| {
+        looked.set(looked.get() + 1);
+        Some(4)
+    };
+    assert!(
+        has_dusty_tyre_at(&v, dirt),
+        "a traffic or LAN vehicle on dry dirt starts the dust work"
+    );
+    assert!(looked.get() > 0);
+    assert!(
+        !has_dusty_tyre_at(&v, |_| Some(0)),
+        "asphalt raises no dust"
+    );
+    assert!(
+        !has_dusty_tyre_at(&v, |_| None),
+        "no ground under it, no dust"
+    );
+    // and through the gate itself, at full spray quality only
+    let under = |v: &omsi_sim::VehicleInstance| has_dusty_tyre_at(v, |_| Some(4));
+    let none: [&omsi_sim::VehicleInstance; 0] = [];
+    assert!(any_dusty_tyre_in(None, [&v], none, 2, &under));
+    assert!(any_dusty_tyre_in(None, none, [&v], 2, &under));
+    assert!(!any_dusty_tyre_in(None, [&v], [&v], 1, &under));
+}
+
 #[test]
 fn dusty_tyre_ids_are_dirt_grass_and_gravel() {
     for surface in [3, 4, 5] {

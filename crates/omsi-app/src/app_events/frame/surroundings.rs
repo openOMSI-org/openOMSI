@@ -73,23 +73,21 @@ fn has_dusty_tyre(v: &omsi_sim::VehicleInstance) -> bool {
 /// Other vehicles' surfaces are read from the world under their wheels: only the
 /// player's bus is told its `Axle_SurfaceID_` variables.
 fn has_dusty_tyre_under(world: &omsi_scene::World, v: &omsi_sim::VehicleInstance) -> bool {
-    let Some(rb) = v.rigid.as_ref() else {
-        return false;
-    };
-    let rot = v.body_rotation();
-    rb.wheels.iter().any(|wh| {
-        let hub = v.position + rot.transform_vector3(wh.attach).as_dvec3();
-        let contact = DVec3::new(
-            hub.x,
-            hub.y,
-            if wh.ground_seen {
-                wh.ground_z
-            } else {
-                hub.z - wh.radius as f64
-            },
-        );
-        world.surface_under(contact).is_some_and(dusty_surface)
-    })
+    has_dusty_tyre_at(v, |at| world.surface_under(at))
+}
+
+/// Whether a tyre of `v` stands on a dusty surface (`surface_at` a contact point): the same
+/// contacts the spray is thrown from (`puddles::vehicle_tyres`), so a traffic car or a LAN
+/// copy without a rigid body is looked under at its axles, and trailers are too.
+fn has_dusty_tyre_at(
+    v: &omsi_sim::VehicleInstance,
+    surface_at: impl Fn(DVec3) -> Option<u8>,
+) -> bool {
+    let mut tyres = Vec::new();
+    puddles::vehicle_tyres(v, 0, &mut tyres);
+    tyres
+        .iter()
+        .any(|t| surface_at(t.contact).is_some_and(dusty_surface))
 }
 
 /// The gate over vehicles already gathered: the player's bus needs some spray quality, the
