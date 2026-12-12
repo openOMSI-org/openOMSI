@@ -486,9 +486,15 @@ impl PeopleSim {
                     )
                 };
                 let walk_open = (!c.is_bus()).then(|| Self::doors_open_cabin(&c.vehicle, &cabin));
+                let fresh = !self.seats.contains_key(&BusId::Ai(c.id));
                 self.seats
                     .entry(BusId::Ai(c.id))
                     .or_insert_with(|| vec![false; cabin.seats.len()]);
+                // (#4118) a timetable bus comes into sight with riders aboard, not empty
+                // (on a LAN guest they are the host's, `mirror`)
+                if fresh && c.is_bus() && !self.mirror && !self.avatar_only {
+                    self.seed_ai_riders(c.id, &c.vehicle, world);
+                }
                 let (half, centre) = bb_of(&c.vehicle);
                 let trailers = part_frames(&c.vehicle, &cabin);
                 out.push(BusNow {
