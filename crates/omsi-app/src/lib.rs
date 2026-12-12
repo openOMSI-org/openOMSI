@@ -753,7 +753,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         gfx: GfxState {
             instance: None,
             bootstrap: None,
-            loading: omsi_loading::LoadingScreenController::new(omsi_cfg::folders::user_dir()),
+            loading: omsi_loading::LoadingScreenController::new(omsi_cfg::folders::user_dir()).with_tip_translator(|tip| omsi_ui::tr(tip).into_owned()),
             map_opening: None,
             session_build: None,
             surface: None,

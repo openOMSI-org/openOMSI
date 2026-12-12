@@ -23,10 +23,15 @@ pub struct Canvas {
     font: FontRef<'static>,
     wordmark: RgbaImage,
     mark: AnimatedLogo,
+    tips: crate::tips::Tips,
 }
 
 impl Canvas {
     pub fn new() -> Self {
+        Self::with_tip_translator(str::to_owned)
+    }
+
+    pub fn with_tip_translator(translate: fn(&str) -> String) -> Self {
         let wordmark = decode_png(EMBEDDED_WORDMARK).unwrap_or_default();
         let mark = decode_png(EMBEDDED_SHEET)
             .zip(serde_json::from_slice(EMBEDDED_TIMINGS).ok())
@@ -41,6 +46,7 @@ impl Canvas {
             font: FontRef::try_from_slice(INTER).expect("embedded openOMSI font"),
             wordmark,
             mark,
+            tips: crate::tips::Tips::new(translate),
         }
     }
 
@@ -191,6 +197,27 @@ impl Canvas {
                 row_y,
                 spinner_size,
                 spinner_size * height as f32 / width as f32,
+            );
+        }
+        let tip_size = (1.08 * unit).max(11.0);
+        let (tips, opacity) = self
+            .tips
+            .layout(elapsed, (width, height), row_width, |text| {
+                text_width(&self.font, text, tip_size)
+            });
+        let line_height = tip_size * 1.4;
+        let top = row_y - 2.3 * unit - (tips.len().saturating_sub(1) as f32 * line_height);
+        for (line, text) in tips.iter().enumerate() {
+            draw_text_faded(
+                &mut self.image,
+                &self.font,
+                text,
+                left,
+                top + line as f32 * line_height,
+                row_width,
+                tip_size,
+                MUTED,
+                opacity,
             );
         }
         let text_x = left + spinner_size + 1.35 * unit;
@@ -544,6 +571,20 @@ fn draw_text(
     size: f32,
     ink: [u8; 3],
 ) {
+    draw_text_faded(image, font, text, left, baseline, max_width, size, ink, 1.0);
+}
+
+fn draw_text_faded(
+    image: &mut RgbaImage,
+    font: &FontRef<'_>,
+    text: &str,
+    left: f32,
+    baseline: f32,
+    max_width: f32,
+    size: f32,
+    ink: [u8; 3],
+    opacity: f32,
+) {
     let font = font.as_scaled(size.max(1.0));
     let mut x = left;
     let mut previous = None;
@@ -563,7 +604,11 @@ fn draw_text(
                 let py = bounds.min.y as i32 + gy as i32;
                 if px >= 0 && py >= 0 && (px as u32) < image.width() && (py as u32) < image.height()
                 {
-                    blend(image.get_pixel_mut(px as u32, py as u32), ink, coverage);
+                    blend(
+                        image.get_pixel_mut(px as u32, py as u32),
+                        ink,
+                        coverage * opacity,
+                    );
                 }
             });
         }

@@ -21,6 +21,7 @@ struct Active {
 pub struct LoadingScreenController {
     active: Option<Active>,
     user_dir: Option<std::path::PathBuf>,
+    tip_translator: Option<fn(&str) -> String>,
     surface: Option<gpu::Presenter>,
     #[cfg(any(windows, target_os = "linux", target_os = "android"))]
     native: Option<native::Presenter>,
@@ -32,6 +33,11 @@ impl LoadingScreenController {
             user_dir,
             ..Self::default()
         }
+    }
+
+    pub fn with_tip_translator(mut self, translate: fn(&str) -> String) -> Self {
+        self.tip_translator = Some(translate);
+        self
     }
 
     pub fn update(
@@ -59,7 +65,7 @@ impl LoadingScreenController {
             visual,
             start: Instant::now(),
             last: None,
-            canvas: Canvas::new(),
+            canvas: Canvas::with_tip_translator(self.tip_translator.unwrap_or(str::to_owned)),
             backgrounds: None,
         });
     }

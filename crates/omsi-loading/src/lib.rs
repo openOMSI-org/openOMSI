@@ -2,6 +2,7 @@
 
 mod background;
 mod canvas;
+mod tips;
 
 #[cfg(feature = "presentation")]
 mod presentation;
