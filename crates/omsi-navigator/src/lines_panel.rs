@@ -198,7 +198,7 @@ impl Navigator {
     /// The lines the list shows: those that hold on the session's date, of the kind of vehicle chosen and (buses) of
     /// the group chosen.
     pub(super) fn shown_lines(&self) -> Vec<usize> {
-        let Some(sf) = self.surface.as_ref() else {
+        let Some(sf) = self.lines_source() else {
             return Vec::new();
         };
         let (modal, filter) = (self.city.lines.modal, self.city.lines.filter);
@@ -213,7 +213,7 @@ impl Navigator {
 
     /// A click on the panel.
     pub(super) fn lines_click(&mut self, h: LinesHit) {
-        let n = self.surface.as_ref().map_or(0, |s| s.lines().len());
+        let n = self.lines_source().map_or(0, |s| s.lines().len());
         let shown = if matches!(h, LinesHit::All) {
             self.shown_lines()
         } else {
@@ -312,7 +312,10 @@ impl Navigator {
         h: f32,
         s: f32,
     ) -> Option<Vec<Vertex>> {
-        let sf = self.surface.clone().filter(|_| self.city.lines.open)?;
+        let sf = self
+            .lines_source()
+            .cloned()
+            .filter(|_| self.city.lines.open)?;
         let route_of = |st: &LinesView, i: usize| {
             sf.lines().get(i).and_then(|l| {
                 l.routes.get(
@@ -389,7 +392,7 @@ impl Navigator {
         let mut it = spec.split(';');
         let n = it.next().unwrap_or("");
         let Some(i) = self
-            .surface
+            .lines_source()
             .as_ref()
             .and_then(|s| s.lines().iter().position(|l| l.number == n))
         else {
@@ -431,7 +434,7 @@ impl Navigator {
         let rel = |q: DVec3| Vec3::new((q.x - anchor.x) as f32, (q.y - anchor.y) as f32, 0.0);
         let mut on_line: HashMap<usize, usize> = HashMap::new();
         let mut ticked: HashMap<String, (usize, Color)> = HashMap::new();
-        if let (true, Some(sf)) = (self.city.lines.open, self.surface.as_ref()) {
+        if let (true, Some(sf)) = (self.city.lines.open, self.lines_source()) {
             for &i in &self.city.lines.selected {
                 if let Some(l) = sf.lines().get(i) {
                     ticked.insert(l.number.clone(), (i, line_color(i)));
@@ -462,7 +465,7 @@ impl Navigator {
         // (a map without lines: no texts are looked up and no Lines button or panel is made; the next button goes where it would be)
         let mut right = close.x - 8.0 * s;
         if self
-            .surface
+            .lines_source()
             .as_ref()
             .is_some_and(|sf| !sf.lines().is_empty())
         {
@@ -472,7 +475,7 @@ impl Navigator {
                 // (a departure picked: the time at each stop, on the map)
                 if let (true, Some(sf), Some(i)) = (
                     self.city.lines.sheet,
-                    self.surface.clone(),
+                    self.lines_source().cloned(),
                     self.city.lines.focus,
                 ) {
                     self.sheet_labels(ui, &sf, i, s, on_screen, (w, h));
@@ -493,7 +496,7 @@ impl Navigator {
         // (the panel's left edge, when it is open: the compass keeps to the left of it)
         let panel_left = (self.city.lines.open
             && self
-                .surface
+                .lines_source()
                 .as_ref()
                 .is_some_and(|sf| !sf.lines().is_empty()))
         .then(|| bx - 12.0 * s - (332.0 * s).min(w * 0.42));
@@ -511,7 +514,7 @@ impl Navigator {
         lt: &LinesText,
     ) -> f32 {
         if !self
-            .surface
+            .lines_source()
             .as_ref()
             .is_some_and(|sf| !sf.lines().is_empty())
         {
@@ -567,7 +570,7 @@ impl Navigator {
         lt: &LinesText,
         on_line: &HashMap<usize, usize>,
     ) {
-        let Some(sf) = self.surface.clone() else {
+        let Some(sf) = self.lines_source().cloned() else {
             return;
         };
         let lines = sf.lines();

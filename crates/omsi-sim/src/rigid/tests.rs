@@ -1491,6 +1491,7 @@ mod ground_omsi;
 mod modes;
 mod pitch;
 mod resistance;
+mod sliding;
 mod standing;
 mod surface_grip;
 mod towing;

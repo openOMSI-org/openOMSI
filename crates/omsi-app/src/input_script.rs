@@ -1726,6 +1726,7 @@ impl App {
             }
         }
         self.input.dragging = false;
+        self.milezero_drag_end();
         self.input.drag_delta = (0.0, 0.0);
         self.input.buttons_held = (false, false);
         self.input.both_drag = None;

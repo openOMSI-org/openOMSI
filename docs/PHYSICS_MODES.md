@@ -24,7 +24,7 @@ power curve; `rail::realistic`), which are not part of this document. The log sa
 | Part of the physics | OMSI 2 model (off) | Realistic model (on) | Shared |
 |---|---|---|---|
 | Lateral tyre force | `hold_across`: two states, *holding* (the body follows its wheels; a tyre may pass up to 8x its grip for the moment a quick steering input takes) and *sliding* (each tyre at most mu x load until every tyre's side speed is under 0.1 m/s) | `slip_across`: stretched-string patch, cornering stiffness 14 x load per rad, relaxation 0.9 radii, friction ellipse | - |
-| A sliding (locked / spinning) wheel | full mu N along and, separately, up to mu N across (no ellipse) | friction against the slide, along and across together, mu N in all (`tyre::sliding`) | wheel spin, locking and regrip (`advance_spin`) |
+| A sliding (locked / spinning) wheel | full mu N along and, separately, up to mu N across (no ellipse); the wheel's turning takes mu N along | Coulomb friction against the slide, along and across together, mu N in all (`tyre::sliding`); the wheel's turning takes the same force along (`Contact::sliding_pull`) | wheel spin, locking and regrip (`advance_spin`) |
 | Longitudinal force, standing hold | - | - | drive from `M_Wheel`, brakes from `Axle_Brakeforce_*`, static hold shared by brake capacity |
 | Grip by weather | OMSI's friction for each tyre (`omsi_tyre_mu`): the ground's moisture, the water standing in the puddles, the temperature and the rain | road grip from `StreetCond` and temperature (`road_grip_for`), times the surface's factor (`realism::grip_scale`) | - |
 | Grip by surface (`Axle_SurfaceID`) | OMSI's, per tyre, with the texture's `[moisture]` and `[puddles]` | by surface | - |
@@ -150,6 +150,26 @@ Measured on the test bus of `rigid::tests` (12 t, two axles, SD202-like data), 6
 4. **Puddle grip follows current road wetness.** Rain and melting snow add water, and the
    game's air, wind and sunlight model dries the road when temperatures rise above freezing.
    A soaked road has 115 units of standing water, and the amount falls to zero as it dries.
+5. **Realistic model: a sliding wheel rubbed along its tyre, and its turning took a force the
+   road did not give.** The friction of item 2 mixed mu N along the tyre with mu N against the
+   slide, weighted by the slide along against the slide across, while the wheel's turning took
+   mu N along whatever the tyre slid across. A locked wheel sliding sideways (the bus turned
+   across its path) then rubbed along its tyre and hardly against its slide, and a wheel that
+   slid across while its brake was beyond the grip never developed the slide along that would
+   carry its brake. Now the friction is Coulomb against the slide and the wheel's turning takes
+   the same force along. Against references that know nothing of openOMSI's tyres
+   (`rigid::tests::sliding`):
+
+   | | before | now | reference |
+   |---|---|---|---|
+   | rear axle locked on ice at 40 km/h: peak yaw rate | 49 °/s | 27 °/s | single-track model 28 °/s |
+   | the same: heading after 7 s | 155° | 120° | 123° |
+   | every wheel locked in a bend on ice: heading at the end | 8° (its yaw turned round) | 29° | four Coulomb contacts 28–33° |
+
+   The NL202 and NG272 with their stock scripts, the parking brake pulled at 40 km/h on ice: 50
+   and 49 °/s before, 29 and 27 °/s now. The spin itself stays: a locked rear axle on ice has no
+   hold across. The bend of item 2 now peaks at 0.53–1.23 times the steering's yaw (no ABS 1.04,
+   1.22, 0.99, 0.53 dry to ice); straight-line stopping is unchanged, and so is OMSI 2's model.
 
 ## Frame rate in OMSI 2's model
 
@@ -195,6 +215,13 @@ is not seen at 30 fps; the body's motion is the same.
   in unit tests (`vehicle/tests/articulation.rs`), not yet against an OMSI 2 recording; #4103
   (rear swing of three-axle buses) still wants one.
 * **ABS/ASR** are each bus's scripts (#3500); the engine only gives them the wheel speeds.
+* **The stock MAN scripts' ABS in the realistic model.** Its reference is the speed over the
+  ground (`Velocity_Ground`), not one taken from the wheels: once the body drifts, a wheel
+  rolling freely along its tyre turns slower than that reference, the script reads every wheel
+  as locked and keeps the brakes released. Braking with it into a bend on ice (NL202 data, the
+  front tyres past their grip) the bus turned 94° and stopped after 86 m, against 43° and 53 m
+  with an ABS that takes its reference from the fastest wheel. In OMSI 2's model the body
+  follows its wheels and never drifts, so it never shows there.
 
 ## What still needs checking against OMSI 2.2.032
 

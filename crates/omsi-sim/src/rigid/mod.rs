@@ -359,8 +359,9 @@ impl RigidWheel {
     /// One substep of the wheel's turning:
     /// a gripping wheel turns with the ground and starts to slip when what it has to pass
     /// on (`f_long`, before the friction circle cut it) is more than the road takes; a
-    /// slipping one turns by its drive, its brake and the sliding friction, locks when the
-    /// brake stops it, and grips again when its speed crosses the ground's.
+    /// slipping one turns by its drive, its brake and the sliding friction (the pull the body
+    /// gets, `Contact::sliding_pull`), locks when the brake stops it, and grips again when its
+    /// speed crosses the ground's.
     fn advance_spin(&mut self, c: &Contact, f_long_wanted: f32, friction: f32, h: f32) {
         let r = self.radius.max(0.05);
         let ground = c.v_long / r;
@@ -390,7 +391,7 @@ impl RigidWheel {
             let slide_before = self.spin * r - c.v_long;
             if self.locked {
                 // it turns again when the road's pull and the drive beat the brake
-                if (sign(-c.v_long) * mu_n - c.drive).abs() > c.brake {
+                if (c.sliding_pull(-c.v_long, mu_n) - c.drive).abs() > c.brake {
                     self.locked = false;
                 } else {
                     self.spin = 0.0;
@@ -400,7 +401,7 @@ impl RigidWheel {
                 let before = self.spin;
                 self.spin += h
                     * self.inertia_inv
-                    * (c.drive - sign(self.spin) * c.brake - sign(slide_before) * mu_n);
+                    * (c.drive - sign(self.spin) * c.brake - c.sliding_pull(slide_before, mu_n));
                 if before != 0.0 && sign(before) != sign(self.spin) && c.brake > 0.0 {
                     self.spin = 0.0;
                     self.locked = true;
@@ -471,10 +472,26 @@ struct Contact {
     /// Friction coefficient of this tyre on this road.
     mu: f32,
     v_long: f32,
+    /// The tyre's speed across the road (m/s, to its right) when it slides by the realistic
+    /// model's friction against the slide (`tyre::sliding`); None in OMSI 2's model, whose
+    /// sliding tyre passes mu N along whatever it slides across.
+    slide_across: Option<f32>,
     /// Takes side forces (a coupled part's joint does not).
     lateral: bool,
     /// The wheel it is (None: a coupled part's joint).
     wheel: Option<usize>,
+}
+
+impl Contact {
+    /// The pull along the tyre the road gives a wheel that slides `slide` m/s (its speed at
+    /// the tread less the road's) with `grip` (mu N): the body takes it, and the wheel's
+    /// turning takes it back - one force, two ends.
+    fn sliding_pull(&self, slide: f32, grip: f32) -> f32 {
+        match self.slide_across {
+            Some(slide_across) => tyre::sliding(grip, slide, slide_across).0,
+            None => sign(slide) * grip,
+        }
+    }
 }
 
 /// `achse_inertia_inv` where a `[newachse]` does not say (OMSI LoadFromFile: 0.002).

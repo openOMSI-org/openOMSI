@@ -323,6 +323,11 @@ impl App {
             resolution,
         });
         self.window = Some(window);
+        // (the mouse steering's kept cursor is hidden by a clear one on Windows: mouse_grab.rs)
+        #[cfg(windows)]
+        {
+            self.input.mouse_grab.blank = crate::app_impl::mouse_grab_blank(event_loop);
+        }
     }
 
     fn begin_window_renderer(&mut self, event_loop: &ActiveEventLoop, bootstrap: WindowBootstrap) {

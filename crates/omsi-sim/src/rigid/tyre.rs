@@ -41,29 +41,29 @@ pub(super) struct TyreLine {
 
 /// The friction of a wheel that slides over the road in the realistic model - locked by its
 /// brake, or turning slower or faster than the road under it: `(along, across)` (N, along
-/// the tyre and to its right), from its grip `mu N`, the force along it passed on so far
-/// (`along_before`, mu N one way or the other) and its slide along (the wheel's speed at
-/// the tread less the road's) and across (m/s).
+/// the tyre and to its right), from its grip `mu N` and its slide along (the wheel's speed
+/// at the tread less the road's) and across (m/s).
 ///
-/// Sliding rubber rubs against the way it slides, along and across together, mu N in all.
-/// It gave its mu N along the tyre and, the friction ellipse full, nothing across: a bus
-/// braking into a bend on locked wheels had no tyre left to hold its yaw and turned round
-/// (wet 5 times, ice 15 times the yaw the steering asks for, facing backwards at the end,
-/// the more the higher the frame rate). A wheel that has only just begun to slip, still
-/// turning with the road, is at its limit along and has nothing across yet, as before; the
-/// further its slide along has gone against the slide across, the more the friction follows
-/// the slide: a mix of the two, never more than mu N.
-pub(super) fn sliding(grip: f32, along_before: f32, slide_long: f32, v_lat: f32) -> (f32, f32) {
+/// Sliding rubber rubs against the way it slides, along and across together, mu N in all
+/// (Coulomb friction). The wheel's own turning takes the force along as its reaction
+/// (`Contact::sliding_pull`): a wheel braked harder than the road holds slows until its
+/// slide along carries its brake, and what is left of mu N holds it across.
+///
+/// Before, the friction was a mix of mu N along the tyre and mu N against the slide,
+/// weighted by the slide along against the slide across, and the wheel's turning took mu N
+/// along whatever the tyre slid across. A locked wheel sliding sideways - the bus turned
+/// across its path - then rubbed along its tyre and hardly against its slide: a bus with
+/// its rear axle locked on ice spun at 49 °/s where a single-track model with the same data
+/// spins at 28 (now 27), and a bus that locked every wheel in a bend turned its yaw round,
+/// which no body sliding on four tyres does (`tests::sliding`).
+pub(super) fn sliding(grip: f32, slide_long: f32, v_lat: f32) -> (f32, f32) {
     let len = (slide_long * slide_long + v_lat * v_lat).sqrt();
     if len <= 1e-3 {
-        return (along_before, 0.0);
+        return (grip * sign(slide_long), 0.0);
     }
-    let developed = slide_long.abs() / (slide_long.abs() + v_lat.abs());
-    let along = along_before + (grip * slide_long / len - along_before) * developed;
-    // (eased below 0.1 m/s of slide, so that it does not chatter across zero; a slide
-    // straight along the tyre is exactly what it was before)
-    let across = -grip * v_lat / len.max(0.1) * developed;
-    (along, across)
+    // (eased below 0.1 m/s of slide, so that it does not chatter across zero; a slide straight
+    // along the tyre gives mu N along, as it always did)
+    (grip * slide_long / len, -grip * v_lat / len.max(0.1))
 }
 
 /// The ground under and around a tyre of radius `r` rolling along `fwd_h`.

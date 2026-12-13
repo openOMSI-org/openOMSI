@@ -71,6 +71,29 @@ impl App {
         ));
     }
 
+    /// The IBIS one stop back (`-1`) or on (`1`), as its own stop keys move it, both ways
+    /// (#4529: the phone's buttons, where the IBIS is hard to tap while driving). The duty
+    /// keeps its own next stop; the announcements follow the IBIS.
+    pub(crate) fn ibis_step(&mut self, by: i32) {
+        let Some(p) = self.player.as_mut() else {
+            return;
+        };
+        let mut moved = None;
+        for var in ["IBIS_busstop", "ibox_busstop"] {
+            if let Some(now) = p.vehicle.var(var).filter(|v| v.is_finite()) {
+                let to = (now.round() as i32 + by).max(0) as f32;
+                p.vehicle.set_var(var, to);
+                moved = Some(to);
+            }
+        }
+        let msg = match moved {
+            Some(_) if by < 0 => "IBIS: previous stop",
+            Some(_) => "IBIS: next stop",
+            None => "This bus has no IBIS stop to change",
+        };
+        self.service_msg = Some((omsi_ui::tr(msg).into_owned(), 2.0));
+    }
+
     #[cfg(windows)]
     fn vr_action(&mut self, name: &str) -> bool {
         if name == "vr_toggle_mode" {
