@@ -9643,3 +9643,6 @@ _version: 2
 "Missing font replacement":
   en: "Missing font replacement"
 
+
+"Community photo by: \"{author}\"":
+  en: "Community photo by: \"{author}\""
