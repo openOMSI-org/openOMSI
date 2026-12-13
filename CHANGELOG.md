@@ -15,6 +15,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
+- ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
+  forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
 
 ## 0.3.60
 

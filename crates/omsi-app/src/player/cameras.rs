@@ -78,7 +78,7 @@ impl Player {
             return;
         };
         d.show_hands_in_cab = hands;
-        d.set_original_pose(like_omsi);
+        d.set_original_pose(like_omsi && !(mirror_only && hands));
         let cab = self.vehicle.driving_cab();
         if cab != d.cab {
             let seated = match cab {
