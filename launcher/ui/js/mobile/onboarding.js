@@ -10,8 +10,6 @@ import { Button, Notice } from '../ui.js';
 import { loadContent } from '../data.js';
 import { SteamCard } from '../pages/steam.js';
 
-const TARGET = '/storage/emulated/0/openOMSI/OMSI 2';
-
 export function Onboarding() {
   const [step, setStep] = useState(0);
   const finish = (page) => {
@@ -43,14 +41,16 @@ function Copy({ back, later, found }) {
   const [missing, setMissing] = useState([]);
   const live = useRef(true);
   const busy = useRef(false);
-  // the same search as Setup's Save, one at a time; a search still running when the step is left saves and applies nothing
+  const target = S.boot?.content_dir && `${S.boot.content_dir}/OMSI 2`;
+  // saves only a folder that is there, one search at a time, nothing once the step is left
   const look = async () => {
-    if (document.hidden || busy.current || !live.current) return;
+    if (!target || document.hidden || busy.current || !live.current) return;
     busy.current = true;
     try {
-      const there = await call('list_dir', { path: TARGET }).then(() => true, () => false);
+      const there = await call('list_dir', { path: target }).then(() => true, () => false);
       if (!live.current) return;
-      const r = await call('config_save', { root: there ? TARGET : '', game: S.config?.game || '' }).catch(() => null);
+      if (!there) return setMissing([]);
+      const r = await call('config_save', { root: target, game: S.config?.game || '' }).catch(() => null);
       if (!r || !live.current) return;
       if (!r.saved) return setMissing(r.missing || []);
       setMissing([]);
@@ -81,7 +81,7 @@ function Copy({ back, later, found }) {
     </div>
     <${Notice}>${t('On Steam: right-click OMSI 2, then Manage, then Browse local files.')}</${Notice}>
     <dl class="facts card ob-facts">
-      <dt>${t('OMSI 2 folder')}</dt><dd class="selectable">openOMSI/OMSI 2</dd>
+      <dt>${t('OMSI 2 folder')}</dt><dd class="selectable">${(target || 'openOMSI/OMSI 2').replace(/^\/storage\/emulated\/\d+\//, '')}</dd>
       ${free > 0 && html`<dt>${t('Free space')}</dt><dd>${bytes(free)}</dd>`}
     </dl>
     <div class="ob-label">${t('How to copy it')}</div>

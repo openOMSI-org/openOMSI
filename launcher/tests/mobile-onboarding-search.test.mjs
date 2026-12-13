@@ -16,14 +16,14 @@ async function copyStep() {
     useState: (initial) => [initial, () => {}],
     useRef: (current) => ({ current }),
     useEffect: (fn) => effects.push(fn),
-    S: { config: {}, boot: {} },
+    S: { config: {}, boot: { content_dir: '/storage/emulated/10/openOMSI' } },
     set: (patch) => calls.push(['set', patch]),
     remember: () => {},
     t: (text) => text,
     bytes: String,
     call: (cmd, args) => {
       calls.push([cmd, args]);
-      if (cmd === 'list_dir') return new Promise((resolve) => pending.push(resolve));
+      if (cmd === 'list_dir') return new Promise((resolve, reject) => pending.push({ resolve, reject }));
       return Promise.resolve({ saved: true, root: args.root, config: {} });
     },
     loadContent: () => calls.push(['loadContent']),
@@ -58,7 +58,7 @@ test('a search still running when the step is left saves nothing', async () => {
   const step = await copyStep();
   assert.equal(step.pending.length, 1);
   step.cleanup();
-  step.pending[0]();
+  step.pending[0].resolve();
   await settle();
   assert.deepEqual(step.calls.map((c) => c[0]), ['list_dir']);
   assert.equal(step.found(), 0);
@@ -68,8 +68,23 @@ test('a second search waits for the first one', async () => {
   const step = await copyStep();
   step.wake();
   assert.equal(step.pending.length, 1);
-  step.pending[0]();
+  step.pending[0].resolve();
   await settle();
   assert.deepEqual(step.calls.map((c) => c[0]), ['list_dir', 'config_save', 'set', 'loadContent']);
   assert.equal(step.found(), 1);
+});
+
+test('no folder yet: nothing is saved', async () => {
+  const step = await copyStep();
+  step.pending[0].reject(new Error('missing'));
+  await settle();
+  assert.deepEqual(step.calls.map((c) => c[0]), ['list_dir']);
+});
+
+test('the folder is looked for in the content folder', async () => {
+  const step = await copyStep();
+  step.pending[0].resolve();
+  await settle();
+  assert.equal(step.calls[0][1].path, '/storage/emulated/10/openOMSI/OMSI 2');
+  assert.equal(step.calls[1][1].root, '/storage/emulated/10/openOMSI/OMSI 2');
 });
