@@ -1,7 +1,7 @@
 //! The pieces of an object's placement: meshes, HTML pages, LODs, water and the step log.
 use super::*;
 
-/// An object's own meshes (a crossing warped onto the ground has its own) and the meshes of
+/// An object's shared meshes and the placement-specific meshes of
 /// its `[terrainmapping]` slots: (level, mesh index, mesh).
 #[allow(clippy::too_many_arguments, clippy::type_complexity)]
 pub(super) fn object_meshes(
@@ -22,20 +22,9 @@ pub(super) fn object_meshes(
     let ObjectCx {
         ot, pos, xf, tkey, ..
     } = *obj;
-    // a crossing warped onto the ground has meshes of its own
-    let own_meshes: Option<Vec<(MeshId, Vec<MaterialId>)>> = warped.as_ref().map(|ms| {
-        ms.iter()
-            .zip(type_meshes.iter())
-            .map(|(m, (_, mats))| {
-                let id = gpu.add_mesh(renderer, scene, m);
-                scene.meshes[id].source = Some(ot.sco.path.display().to_string());
-                tg.meshes.push(id);
-                (id, mats.clone())
-            })
-            .collect()
-    });
-    let mut mesh_list: Vec<(MeshId, Vec<MaterialId>)> =
-        own_meshes.unwrap_or_else(|| type_meshes.to_vec());
+    // The GPU type already holds the model-space deformation. Reuse its mesh IDs so
+    // repeated crossings batch together and do not allocate duplicate vertex buffers.
+    let mut mesh_list = type_meshes.to_vec();
     // [terrainmapping] slots: drawn with the uncut base ground, from a mesh
     // of this placement's own (see split_terrain_mapped); (level, mesh, id)
     let mut ground_meshes: Vec<(usize, usize, MeshId)> = Vec::new();
@@ -64,14 +53,9 @@ pub(super) fn object_meshes(
             if ground.is_empty() {
                 continue;
             }
-            // (a crossing warped onto the ground has a mesh of its own; the
-            // rest of every other object is the same for all its placements)
-            let rest_id = if level == 0 && warped.is_some() {
-                let id = gpu.add_mesh(renderer, scene, &terrain_rest(src, &slots));
-                scene.meshes[id].source = Some(ot.sco.path.display().to_string());
-                tg.meshes.push(id);
-                id
-            } else if let Some(&(_, id)) = gpu.types[&tkey]
+            // The part outside terrain mapping is in model space for crossings too;
+            // only the terrain-mapped ground below is specific to this placement.
+            let rest_id = if let Some(&(_, id)) = gpu.types[&tkey]
                 .terrain_rest
                 .iter()
                 .find(|r| r.0 == (level, mi))

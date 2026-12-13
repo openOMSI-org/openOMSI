@@ -1811,7 +1811,20 @@ fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
         counts: LoadStats::default(),
         resolved: std::sync::OnceLock::new(),
     };
-    // on the ground and 20 m over it, alike
+    // On the ground and 20 m over it, alike. A tile loaded again shares the same model
+    // deformation rather than cloning and warping every vertex for every placement.
+    let shared = std::thread::scope(|scope| {
+        let workers: Vec<_> = (0..8)
+            .map(|_| scope.spawn(|| ot.deformed_meshes().unwrap()))
+            .collect();
+        workers
+            .into_iter()
+            .map(|w| w.join().unwrap())
+            .collect::<Vec<_>>()
+    });
+    assert!(shared.iter().all(|mesh| Arc::ptr_eq(mesh, &shared[0])));
+    // Deforming a shared copy must leave the original type's mesh unchanged.
+    assert!(ot.meshes[0].0.positions.iter().all(|p| p.z.abs() < 1e-6));
     for z in [0.0, 20.0] {
         let src: HashMap<(i32, i32), Arc<StagedTile>> =
             [((0, 0), Arc::new(staged(z)))].into_iter().collect();
@@ -1819,6 +1832,7 @@ fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
         let deck = warped
             .get(&0)
             .unwrap_or_else(|| panic!("the deck {z} m over the ground is draped"));
+        assert!(Arc::ptr_eq(&shared[0], deck));
         let top = deck[0]
             .positions
             .iter()
@@ -1829,6 +1843,16 @@ fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
             "its far end is raised by the field: {top}"
         );
     }
+    // A flat field does not retain a second copy of an unchanged model.
+    std::fs::write(dir.join("flat_def.x"), quad("flat", 0.0)).unwrap();
+    std::fs::write(
+        dir.join("flat.sco"),
+        "[surface]\n[mesh]\ndeck.x\n[crossing_heightdeformation]\nflat_def.x\n",
+    )
+    .unwrap();
+    let flat = world.object_type("flat.sco").unwrap();
+    assert!(flat.deformed_meshes().is_none());
+    assert!(matches!(flat.crossing_meshes.get(), Some(None)));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1985,6 +2009,7 @@ fn scenery_mouseevent_hit_and_trigger() {
         mesh_casts: vec![false],
         has_mouse_events: true,
         embedded_lights: Default::default(),
+        crossing_meshes: Default::default(),
         program: None,
         lower_lods: Vec::new(),
         lod0_min: 0.0,
@@ -2080,6 +2105,7 @@ fn every_object_a_scenery_step_shows_finds_its_view_behind_a_silenced_one() {
         mesh_casts: Vec::new(),
         has_mouse_events: false,
         embedded_lights: Default::default(),
+        crossing_meshes: Default::default(),
         program: None,
         lower_lods: Vec::new(),
         lod0_min: 0.0,
