@@ -375,6 +375,7 @@ impl Offscreen<'_> {
                 nav.schedule = omsi_cfg::flags::OMSI_NAV_SCHEDULE.is_set();
                 nav.show_ai = settings.nav_ai;
                 nav.show_cars = settings.nav_ai_cars;
+                nav.show_ai_all = settings.nav_ai_all;
                 nav.show_surface = settings.nav_surface;
                 nav.light = settings.is_light_theme();
                 nav.show_3d = settings.nav_3d;

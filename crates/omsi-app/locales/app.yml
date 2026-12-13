@@ -4687,6 +4687,10 @@ _version: 2
   en: "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too":
   en: "Cars on the map too"
+"Every timetable bus of the map":
+  en: "Every timetable bus of the map"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses":
+  en: "On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars":
   en: "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars"
 "Get up from the seat (on foot)":
@@ -9653,3 +9657,6 @@ _version: 2
 "Missing font replacement":
   en: "Missing font replacement"
 
+
+"Community photo by: \"{author}\"":
+  en: "Community photo by: \"{author}\""

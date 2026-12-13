@@ -57,7 +57,7 @@ impl PeopleSim {
         }
         let open = bn.entry_open.iter().chain(&bn.exit_open).any(|o| *o);
         let speaker = (!open && bn.speed.abs() < SHUT_STANDING)
-            .then(|| self.wanting_the_doors(bn))
+            .then(|| self.wanting_the_doors(bn, buses, bus_ix))
             .flatten();
         let Some(i) = speaker else {
             let exits_were = std::mem::take(&mut self.shut_doors.exits_were);
@@ -73,10 +73,13 @@ impl PeopleSim {
         let sd = &mut self.shut_doors;
         sd.stood += dt;
         let due = *sd.due.get_or_insert_with(|| first_after(whinge, r));
-        if sd.stood < due || sd.first.is_some_and(|f| sd.stood - f > SHUT_COMPLAIN_FOR) {
+        if sd.stood < due
+            || sd.said >= 3
+            || sd.first.is_some_and(|f| sd.stood - f > SHUT_COMPLAIN_FOR)
+        {
             return;
         }
-        sd.said = (sd.said + 1).min(3);
+        sd.said += 1;
         sd.first.get_or_insert(sd.stood);
         let line = format!("Pardon_{}", sd.said);
         sd.due = Some(sd.stood + again(r));
@@ -100,7 +103,12 @@ impl PeopleSim {
 
     /// Who wants the doors of the player's bus open where it stands: somebody at the stop
     /// waiting for it, or a rider at an exit wanting to get off.
-    fn wanting_the_doors(&self, bn: &BusNow) -> Option<usize> {
+    fn wanting_the_doors(
+        &self,
+        bn: &BusNow,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+    ) -> Option<usize> {
         let stop = self
             .stops
             .keys()
@@ -115,7 +123,13 @@ impl PeopleSim {
                             p.task,
                             Task::WaitingForBus | Task::ToBus | Task::WalkingToBus
                         )
-                        && p.bus.is_none_or(|b| b == bn.id)
+                        && match p.bus {
+                            Some(b) => b == bn.id,
+                            // the bus only stands there: somebody waiting for another line wants nothing of it (#4816)
+                            None => stop
+                                .and_then(|s| self.bus_for(i, s, buses, bus_ix))
+                                .is_some_and(|(b, _)| b == bn.id),
+                        }
                 }
             })
         })

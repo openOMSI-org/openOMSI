@@ -55,6 +55,11 @@ impl VehicleInstance {
         self.rail_env = env;
     }
 
+    /// The track the vehicle runs on, as `set_rail_env` last gave it.
+    pub fn rail_env(&self) -> Option<&RailEnv> {
+        self.rail_env.as_ref()
+    }
+
     /// The whole consist as the dynamics see it: this vehicle and everything coupled to it.
     pub fn rail_consist(&self, class: RailClass) -> Consist {
         let mass_of = |d: &omsi_vehicle::Vehicle| d.mass_kg().max(500.0);

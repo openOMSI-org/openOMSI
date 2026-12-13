@@ -2250,6 +2250,8 @@
 "What a passenger asks for, what they paid and the change due": "Vad en resenär ber om, vad den betalade och växeln"
 "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)": "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too": "Bilar också på kartan"
+"Every timetable bus of the map": "Alla tidtabellsbussar på kartan"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses": "På stadskartan: tidtabellens bussar och spårvagnar över hela kartan, där tidtabellen har dem. Av: bara de på vägen nära dig, som den lilla kartan visar dem - mycket lättare på en stor karta med många bussar"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars": "Av: kartorna visar bara trafikens bussar och trådbussar, inte bilarna"
 "Get up from the seat (on foot)": "Resa dig från sätet (till fots)"
 "Set to the time it is now": "Anpassa till nuvarande tid"
@@ -4221,3 +4223,5 @@
 "Sign in with the Steam app": "Logga in med Steam-appen"
 "The Steam app opens on this phone: approve the sign-in there, then come back.": "Steam-appen öppnas på den här telefonen: godkänn inloggningen där och kom sedan tillbaka."
 "Scan a QR code from another phone instead": "Skanna en QR-kod från en annan telefon i stället"
+
+"Community photo by: \"{author}\"": "Communityfoto av: ”{author}”"

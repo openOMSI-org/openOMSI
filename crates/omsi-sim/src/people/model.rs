@@ -297,6 +297,8 @@ pub struct PeopleSim {
     pub served_stop: Option<i64>,
     /// Timetable buses at a stop: id → (stop, time the visit began).
     pub ai_visits: HashMap<u64, (i64, f64)>,
+    /// (#4118) The timetable buses given their riders: id → how many are still to be seated.
+    pub ai_riders_due: HashMap<u64, usize>,
     /// When each bus last had a door open (the passengers' clock).
     pub last_door_open: HashMap<BusId, f64>,
     /// The buses coming to or listed at a stop near the player, for somebody running up late
@@ -576,6 +578,24 @@ pub fn map_human_types(root: &Path, list: &[String]) -> Vec<Arc<HumanType>> {
 // A malformed/imported population setting must not request millions of rendered agents.
 // Ordinary OMSI budgets (including the default 200) remain unchanged below this ceiling.
 pub const MAX_LOCAL_PEOPLE: usize = 4096;
+
+/// (#4118) How near the eye a timetable bus is first given its riders (m).
+pub(crate) const AI_RIDER_REACH: f64 = 120.0;
+/// (#4118) How many riders are seated in the timetable buses in one frame.
+pub(crate) const AI_RIDERS_PER_FRAME: usize = 2;
+
+/// (#4118) A frame's seating of timetable riders, shared by its buses: how many may still sit
+/// down, and the room left under the riders' cap (counted once, when first needed).
+pub(crate) struct RiderSeating {
+    pub(crate) budget: usize,
+    pub(crate) room: Option<usize>,
+}
+
+impl RiderSeating {
+    pub(crate) fn new(budget: usize) -> Self {
+        RiderSeating { budget, room: None }
+    }
+}
 
 pub fn bounded_people_limit(configured: usize) -> usize {
     configured.clamp(1, MAX_LOCAL_PEOPLE)

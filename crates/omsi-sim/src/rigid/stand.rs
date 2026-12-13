@@ -68,6 +68,8 @@ impl RigidBody {
     /// Turn the body over the substep `h` from `rot`, after its speeds are integrated and
     /// before its place is; one that stands (`stands`) does not yaw, and is held still.
     pub(super) fn turn(&mut self, rot: Quat, h: f32, stands: bool) {
+        // (for the side ray of the next frame: Omsi.exe bounces nothing while it stands)
+        self.stood = stands;
         if stands {
             self.omega.z = 0.0;
         }
