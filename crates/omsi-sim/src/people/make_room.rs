@@ -33,9 +33,14 @@ impl PeopleSim {
     pub(super) fn make_room(&mut self, bus: Option<&PlayerBusView>) {
         let dt = (self.time - self.room_clock).clamp(0.0, 1.0) as f32;
         self.room_clock = self.time;
-        if let Some(b) = bus.filter(|b| b.honks != self.honks_seen) {
+        if let Some(b) = bus {
+            // the bus's horn count only grows; a lower one is another bus (a fresh one
+            // starts at zero), taken as the new baseline, not as a honk
+            if b.honks > self.honks_seen {
+                self.honks_seen = b.honks;
+                self.honked_at(b);
+            }
             self.honks_seen = b.honks;
-            self.honked_at(b);
         }
         if self.rooms == 0 {
             return;

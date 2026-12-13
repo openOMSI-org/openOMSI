@@ -1,7 +1,7 @@
 //! Known conflicting signs override the duty; unknown HOF spellings keep its fallback.
 use super::*;
 
-fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
+pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
     let (mut people, bus) = pax_stops::brt_tests::setup(tag, None);
     people.player_cabin = Some(bus.cabin.clone());
     people.duty = Some((
