@@ -4646,7 +4646,6 @@
 "Not signed in to Steam.": "Вход в Steam не выполнен."
 "The Steam sign-in has expired: sign in again.": "Вход в Steam истёк: войдите снова."
 "A Steam download is running already.": "Скачивание из Steam уже идёт."
-"On this phone: open the code's link in the Steam app instead.": "На этом телефоне: вместо этого откройте ссылку кода в приложении Steam."
 "Open in the Steam app": "Открыть в приложении Steam"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).": "Лаунчер openOMSI ({launcher}) не смог открыть окно ({why})."
 "The launcher's log, to attach to a report: {log}": "Журнал лаунчера, чтобы приложить к отчёту: {log}"
@@ -4799,6 +4798,14 @@
 "Validating graphics pipelines": "Графика"
 
 "Missing font replacement": "Замена отсутствующих шрифтов"
+"From a computer, with a USB cable": "С компьютера, по USB-кабелю"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Подключите телефон к компьютеру USB-кабелем и выберите на телефоне «Передача файлов»."
+"On the computer, open the phone's internal storage.": "На компьютере откройте внутреннюю память телефона."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Скопируйте папку OMSI 2 на USB-накопитель или SD-карту и подключите её к телефону."
+"With a file manager, copy it into openOMSI in the internal storage.": "Файловым менеджером скопируйте её в openOMSI во внутренней памяти."
+"Sign in with the Steam app": "Войти через приложение Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Приложение Steam откроется на этом телефоне: подтвердите там вход и вернитесь."
+"Scan a QR code from another phone instead": "Отсканировать QR-код с другого телефона"
 
 "Lower texture quality to save video memory": "Снижать качество текстур ради экономии видеопамяти"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Вкл.: когда видеокарте не хватает памяти, текстуры становятся более размытыми, чтобы освободить место. Включение может уберечь слабые видеокарты от нехватки видеопамяти ценой размытых текстур. Выкл.: текстуры всегда сохраняют полное качество."

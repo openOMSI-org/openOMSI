@@ -3618,6 +3618,14 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Információs sáv"
 
 "Missing font replacement": "Hiányzó betűtípusok helyettesítése"
+"From a computer, with a USB cable": "Számítógépről, USB-kábellel"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Csatlakoztasd a telefont USB-kábellel a számítógéphez, és válaszd a telefonon a Fájlátvitel lehetőséget."
+"On the computer, open the phone's internal storage.": "A számítógépen nyisd meg a telefon belső tárhelyét."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Másold az OMSI 2 mappát USB-meghajtóra vagy SD-kártyára, majd csatlakoztasd a telefonhoz."
+"With a file manager, copy it into openOMSI in the internal storage.": "Egy fájlkezelővel másold a belső tárhely openOMSI mappájába."
+"Sign in with the Steam app": "Bejelentkezés a Steam alkalmazással"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "A Steam alkalmazás megnyílik ezen a telefonon: hagyd jóvá ott a bejelentkezést, majd gyere vissza."
+"Scan a QR code from another phone instead": "Inkább QR-kód beolvasása egy másik telefonról"
 
 "Lower texture quality to save video memory": "Textúraminőség csökkentése a videomemória kíméléséért"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Be: ha a videokártyának kevés a memóriája, a textúrák elmosódottabbak lesznek, hogy hely szabaduljon fel. Bekapcsolva kis videokártyákon megelőzheti a videomemória elfogyását, elmosódott textúrák árán. Ki: a textúrák mindig teljes minőségűek maradnak."

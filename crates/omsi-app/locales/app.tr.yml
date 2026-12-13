@@ -3630,6 +3630,14 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Bilgi çubuğu"
 
 "Missing font replacement": "Eksik yazı tipini değiştir"
+"From a computer, with a USB cable": "Bilgisayardan, USB kablosuyla"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Telefonu USB kablosuyla bilgisayara bağlayın ve telefonda Dosya aktarımı'nı seçin."
+"On the computer, open the phone's internal storage.": "Bilgisayarda telefonun dahili depolamasını açın."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "OMSI 2 klasörünü bir USB belleğe veya SD karta kopyalayın, ardından telefona takın."
+"With a file manager, copy it into openOMSI in the internal storage.": "Bir dosya yöneticisiyle onu dahili depolamadaki openOMSI içine kopyalayın."
+"Sign in with the Steam app": "Steam uygulamasıyla giriş yap"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Steam uygulaması bu telefonda açılır: girişi orada onaylayın, sonra geri dönün."
+"Scan a QR code from another phone instead": "Bunun yerine başka bir telefondan QR kodu tara"
 
 "Lower texture quality to save video memory": "Video belleğinden tasarruf için doku kalitesini düşür"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Açık: ekran kartının belleği azaldığında, yer açmak için dokular bulanıklaştırılır. Açmak, küçük ekran kartlarında video belleğinin tükenmesini önleyebilir, bedeli bulanık dokulardır. Kapalı: dokular her zaman tam kalitesini korur."

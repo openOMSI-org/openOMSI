@@ -3635,6 +3635,14 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Barra informazioni"
 
 "Missing font replacement": "Sostituisci i font mancanti"
+"From a computer, with a USB cable": "Da un computer, con un cavo USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Collega il telefono al computer con un cavo USB e scegli Trasferimento file sul telefono."
+"On the computer, open the phone's internal storage.": "Sul computer, apri la memoria interna del telefono."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Copia la cartella OMSI 2 su una chiavetta USB o una scheda SD, poi collegala al telefono."
+"With a file manager, copy it into openOMSI in the internal storage.": "Con un file manager, copiala in openOMSI nella memoria interna."
+"Sign in with the Steam app": "Accedi con l'app di Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "L'app di Steam si apre su questo telefono: approva lì l'accesso, poi torna qui."
+"Scan a QR code from another phone instead": "Scansiona invece un codice QR da un altro telefono"
 
 "Lower texture quality to save video memory": "Ridurre la qualità delle texture per risparmiare memoria video"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Attivo: quando la scheda grafica è a corto di memoria, le texture diventano più sfocate per fare spazio. Attivarlo può evitare di esaurire la memoria video sulle schede grafiche piccole, a costo di texture sfocate. Disattivo: le texture mantengono sempre la qualità piena."

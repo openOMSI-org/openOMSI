@@ -4463,6 +4463,14 @@
 "Validating graphics pipelines": "Gràfics"
 
 "Missing font replacement": "Substitució de tipus de lletra absents"
+"From a computer, with a USB cable": "Des d'un ordinador, amb un cable USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Connecta el telèfon a l'ordinador amb un cable USB i tria Transferència de fitxers al telèfon."
+"On the computer, open the phone's internal storage.": "A l'ordinador, obre l'emmagatzematge intern del telèfon."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Copia la carpeta OMSI 2 en una memòria USB o una targeta SD i connecta-la al telèfon."
+"With a file manager, copy it into openOMSI in the internal storage.": "Amb un gestor de fitxers, copia-la a openOMSI, a l'emmagatzematge intern."
+"Sign in with the Steam app": "Inicia la sessió amb l'app de Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "L'app de Steam s'obre en aquest telèfon: aprova-hi l'inici de sessió i torna."
+"Scan a QR code from another phone instead": "Escaneja un codi QR des d'un altre telèfon"
 
 "Lower texture quality to save video memory": "Reduir la qualitat de les textures per estalviar memòria de vídeo"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Activat: quan a la targeta gràfica li falta memòria, les textures es tornen més borroses per fer lloc. Activar-ho pot evitar quedar-se sense memòria de vídeo en targetes gràfiques petites, a costa de textures borroses. Desactivat: les textures mantenen sempre la qualitat completa."

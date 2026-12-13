@@ -4215,6 +4215,14 @@
 "Validating graphics pipelines": "Grafik"
 
 "Missing font replacement": "Ersätt saknade teckensnitt"
+"From a computer, with a USB cable": "Från en dator, med en USB-kabel"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Anslut telefonen till datorn med en USB-kabel och välj Filöverföring på telefonen."
+"On the computer, open the phone's internal storage.": "Öppna telefonens interna lagring på datorn."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Kopiera mappen OMSI 2 till ett USB-minne eller SD-kort och anslut det till telefonen."
+"With a file manager, copy it into openOMSI in the internal storage.": "Kopiera den med en filhanterare till openOMSI i den interna lagringen."
+"Sign in with the Steam app": "Logga in med Steam-appen"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Steam-appen öppnas på den här telefonen: godkänn inloggningen där och kom sedan tillbaka."
+"Scan a QR code from another phone instead": "Skanna en QR-kod från en annan telefon i stället"
 
 "Lower texture quality to save video memory": "Sänk texturkvaliteten för att spara videominne"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "På: när grafikkortet får ont om minne blir texturerna suddigare för att göra plats. Att slå på det kan hindra att videominnet tar slut på små grafikkort, till priset av suddiga texturer. Av: texturerna behåller alltid full kvalitet."

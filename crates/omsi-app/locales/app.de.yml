@@ -4776,6 +4776,14 @@
 "Validating graphics pipelines": "Grafik"
 
 "Missing font replacement": "Ersatz für fehlende Schriftarten"
+"From a computer, with a USB cable": "Vom Computer, mit einem USB-Kabel"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Verbinde das Telefon mit einem USB-Kabel mit dem Computer und wähle auf dem Telefon Dateiübertragung."
+"On the computer, open the phone's internal storage.": "Öffne auf dem Computer den internen Speicher des Telefons."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Kopiere den OMSI-2-Ordner auf einen USB-Stick oder eine SD-Karte und stecke sie ins Telefon."
+"With a file manager, copy it into openOMSI in the internal storage.": "Kopiere ihn mit einem Dateimanager nach openOMSI im internen Speicher."
+"Sign in with the Steam app": "Mit der Steam-App anmelden"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Die Steam-App öffnet sich auf diesem Telefon: Bestätige dort die Anmeldung und komm dann zurück."
+"Scan a QR code from another phone instead": "Stattdessen einen QR-Code von einem anderen Telefon scannen"
 
 "Lower texture quality to save video memory": "Texturqualität senken, um Grafikspeicher zu sparen"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "An: Wird der Speicher der Grafikkarte knapp, werden Texturen unschärfer, um Platz zu schaffen. Das kann auf kleinen Grafikkarten verhindern, dass der Grafikspeicher ausgeht, kostet aber scharfe Texturen. Aus: Texturen behalten immer ihre volle Qualität."
