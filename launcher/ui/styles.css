@@ -1008,7 +1008,7 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .ob-center { align-items: center; text-align: center; }
 .ob-center .notice { text-align: left; }
 .ob-col .btn { white-space: normal; height: auto; min-height: 44px; text-align: center; }
-.ob-logo { width: 96px; height: 96px; }
+.ob-logo { width: 120px; height: 120px; border-radius: 27px; box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4); }
 .ob-facts { padding: 12px 16px; margin: 0; }
 .ob-facts dd { text-align: left; }
 .ob-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }

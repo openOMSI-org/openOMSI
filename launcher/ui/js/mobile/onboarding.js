@@ -30,7 +30,7 @@ export function Onboarding() {
 
 function Welcome({ next, choose }) {
   return html`<div class="stack ob-center">
-    <img class="ob-logo" src="logo.svg" alt="openOMSI" />
+    <img class="ob-logo" src="app-logo.png" alt="openOMSI" />
     <h1>${t('Welcome to openOMSI')}</h1>
     <p class="ob-lead">${t('Drive the buses of OMSI 2 wherever you are: its maps, its buses and its lines, at your fingertips.')}</p>
     <${Notice}>${t('openOMSI plays the content of your own copy of OMSI 2 (Steam or another copy): the game itself is not included.')}</${Notice}>
