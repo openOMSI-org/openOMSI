@@ -2390,3 +2390,24 @@ fn a_crossing_runs_the_program_the_time_of_day_calls_for() {
         "the day program ran a full cycle"
     );
 }
+
+/// On a wet or snowy road a driver wants less speed on a free road and keeps further back.
+#[test]
+fn a_cautious_driver_goes_slower_and_further_back() {
+    let net = straight_road(&[(900.0, 50.0)]);
+    let accel = |caution: f32, lead: Option<Lead>| {
+        let mut car = AiState::new(0, 0.0, 7);
+        car.caution = caution;
+        car.speed = 12.0;
+        car.plan_next(&net);
+        car.desired_accel(&net, lead, None)
+    };
+    // the dry road's cruise is past the snowy road's: the cautious driver brakes back
+    assert!(accel(0.75, None) < accel(1.0, None));
+    let lead = Some(Lead {
+        gap: 22.0,
+        speed: 12.0,
+        acc: 0.0,
+    });
+    assert!(accel(0.75, lead) < accel(1.0, lead));
+}

@@ -181,6 +181,7 @@ impl Traffic {
                 let host = &mut car.vehicle.host;
                 host.apply_ai_globals(&environment.values);
                 environment.apply_road(host);
+                car.state.caution = 1.0 - 0.125 * environment.street_cond.clamp(0.0, 2.0);
             }
         }
         self.script_environment = Some(environment);
