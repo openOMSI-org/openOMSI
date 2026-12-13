@@ -469,6 +469,16 @@ fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
 }
 
 fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf> {
+    // (one look at each folder's time for the whole lookup: its seasons and folders share them)
+    in_season(name, dirs, season, &mut omsi_cfg::ListingsSeen::default())
+}
+
+fn in_season(
+    name: &str,
+    dirs: &[&Path],
+    season: Option<&str>,
+    seen: &mut omsi_cfg::ListingsSeen,
+) -> Option<PathBuf> {
     // a file named in full (a paint scheme's picture, resolved in its scheme's folder)
     let full = Path::new(name.trim());
     let remote = names_another_machine(name);
@@ -477,7 +487,7 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
             if let (Some(parent), Some(file)) =
                 (full.parent(), full.file_name().and_then(|f| f.to_str()))
             {
-                if let Some(found) = find_texture_in_dir(parent, file) {
+                if let Some(found) = find_texture_in_dir(parent, file, seen) {
                     return Some(found);
                 }
             }
@@ -527,7 +537,7 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
             if !stays_inside(dir, cand_name) {
                 continue;
             }
-            if let Some(found) = find_texture_in_dir(dir, cand_name) {
+            if let Some(found) = find_texture_in_dir(dir, cand_name, seen) {
                 return Some(found);
             }
         }
@@ -548,13 +558,13 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
                 if !stays_inside(&root, &rel) {
                     continue;
                 }
-                if let Some(found) = find_texture_in_dir(&root, &rel) {
+                if let Some(found) = find_texture_in_dir(&root, &rel, seen) {
                     return Some(found);
                 }
             }
         }
         if let Some(file) = parts.last() {
-            if let Some(p) = find_texture_in_season(file, &dirs, season) {
+            if let Some(p) = in_season(file, &dirs, season, seen) {
                 return Some(p);
             }
         }
@@ -633,12 +643,15 @@ fn stays_inside(dir: &Path, name: &str) -> bool {
 
 /// Prefer the authored DDS replacement within one search location. Folder/season
 /// precedence stays outside this function so a global DDS cannot override a local PNG.
-fn find_texture_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
+fn find_texture_in_dir(
+    dir: &Path,
+    name: &str,
+    seen: &mut omsi_cfg::ListingsSeen,
+) -> Option<PathBuf> {
     let stem = Path::new(name).with_extension("");
     let dds = format!("{}.dds", stem.display());
-    let mut seen = omsi_cfg::ListingsSeen::default();
     let mut file = |rel: &str| {
-        if omsi_cfg::surely_missing(dir, rel, &mut seen) {
+        if omsi_cfg::surely_missing(dir, rel, seen) {
             return None;
         }
         let p = omsi_cfg::resolve_path(dir, rel);
