@@ -10,7 +10,7 @@ impl Navigator {
     /// until the date changes; until it is there this is `None` (the sheet says it is loading).
     pub(super) fn line_times(&mut self) -> Option<std::sync::Arc<LineTimes>> {
         use std::sync::mpsc::TryRecvError;
-        let sf = self.surface.clone()?;
+        let sf = self.lines_source().cloned()?;
         let date = self.date;
         if let Some((_, t)) = self.times.as_ref().filter(|(d, _)| *d == date) {
             return Some(t.clone());

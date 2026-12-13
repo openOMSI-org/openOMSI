@@ -508,10 +508,10 @@ impl Package {
     }
 }
 
-#[cfg(test)]
 impl Package {
-    /// An empty package, for the tests of what hangs on one.
-    pub(crate) fn test_stub() -> Package {
+    /// A package with no surface that carries only `lines` (the lines panel's, read from the
+    /// map's timetable where there is no `lines.lin`, #3005); its map folder is `map_dir`.
+    pub fn lines_only(map_dir: &Path, lines: Vec<LineInfo>) -> Package {
         Package {
             name: String::new(),
             credit: String::new(),
@@ -525,15 +525,21 @@ impl Package {
             names: Vec::new(),
             by_key: HashMap::new(),
             dir: PathBuf::new(),
-            map_dir: PathBuf::new(),
+            map_dir: map_dir.to_path_buf(),
             regions: Vec::new(),
             has_streets: false,
             north: 0.0,
-            lines: Vec::new(),
+            lines,
             has_contours: false,
             terrain_offset: 0.0,
             contour_marks: std::sync::OnceLock::new(),
         }
+    }
+
+    /// An empty package, for the tests of what hangs on one.
+    #[cfg(test)]
+    pub(crate) fn test_stub() -> Package {
+        Self::lines_only(Path::new(""), Vec::new())
     }
 }
 
