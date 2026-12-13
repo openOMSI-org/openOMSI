@@ -307,7 +307,53 @@ impl Ui {
     /// The game menu and its lists (options, lines, tours ...): a card in the middle of a
     /// dimmed picture. Options are settings lines with switches and values; lines and tours
     /// are bigger lines with the timetable of the chosen one beside them.
+    /// The graphics popup over the menu card (the headset's interface), registering `popup_rects`.
+    pub(super) fn draw_graphics_popup(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame) {
+        let Some(apply) = f.graphics_popup else {
+            return;
+        };
+        let s = menu_scale(f);
+        let w = (480.0 * s).min((f.width - 24.0 * s).max(200.0 * s));
+        let h = 120.0 * s;
+        let x = ((f.width - w) * 0.5).round();
+        let y = ((f.height - h) * 0.5).round();
+        let dim = self.text.plate(r, scene, 6);
+        scene.overlays.push((dim, [0.0, 0.0, f.width, f.height]));
+        self.text.shadow(r, scene, [x, y, x + w, y + h], CARD_R * s, 28.0 * s, 10.0 * s, 110);
+        self.text.rounded(r, scene, [x - 1.0, y - 1.0, x + w + 1.0, y + h + 1.0], (CARD_R + 1.0) * s, self::border());
+        self.text.rounded(r, scene, [x, y, x + w, y + h], CARD_R * s, self::panel());
+        let title = self.text.label(r, scene, &omsi_ui::tr("Apply graphics changes?"), (17.0 * s) as u32 | BOLD, self::white());
+        scene.overlays.push((title.tex, [x + 18.0 * s, y + 18.0 * s, x + 18.0 * s + title.w as f32, y + 18.0 * s + title.h as f32]));
+        let by = y + 60.0 * s;
+        let bh = 42.0 * s;
+        let bw = (w - 48.0 * s) / 3.0;
+        self.popup_rects.clear();
+        for (i, (label, choice)) in [("Back", None), ("Cancel changes", Some(false)), ("Apply now", Some(true))].into_iter().enumerate() {
+            let rect = [x + 18.0 * s + (bw + 6.0 * s) * i as f32, by, x + 18.0 * s + (bw + 6.0 * s) * i as f32 + bw, by + bh];
+            let chosen = choice == Some(apply);
+            let hot = over_rect(f.cursor, rect);
+            let fill = match (choice, chosen) {
+                (Some(true), true) => self::accent(),
+                (Some(true), false) if hot => self::accent_hot(),
+                (Some(false), true) => self::danger(),
+                _ if hot => self::lit(),
+                _ => self::chip_fill(),
+            };
+            let ink = match (choice, chosen, hot) {
+                (Some(true), true, _) | (Some(true), _, true) => self::on_accent(),
+                _ => self::white(),
+            };
+            self.text.rounded(r, scene, rect, ROW_R * s, fill);
+            let l = self.text.label(r, scene, &omsi_ui::tr(label), (14.0 * s) as u32 | BOLD, ink);
+            let tx = rect[0] + (bw - l.w as f32) * 0.5;
+            let ty = by + (bh - l.h as f32) * 0.5;
+            scene.overlays.push((l.tex, [tx, ty, tx + l.w as f32, ty + l.h as f32]));
+            self.popup_rects.push((rect, choice));
+        }
+    }
+
     pub(super) fn draw_menu(&mut self, r: &Renderer, scene: &mut Scene, f: &Frame) {
+        self.popup_rects.clear();
         self.menu_rects.clear();
         self.menu_ctl.clear();
         self.menu_side.clear();

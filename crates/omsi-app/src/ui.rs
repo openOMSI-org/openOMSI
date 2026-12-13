@@ -436,6 +436,19 @@ pub struct Frame<'a> {
     pub menu_kbd: bool,
     /// The drop-down open over a row of the settings window.
     pub dropdown: Option<DropdownView<'a>>,
+    /// The graphics popup (old interface only), its chosen button.
+    pub graphics_popup: Option<bool>,
+}
+
+/// The popup button under `cursor`: `Some(choice)`, or `None` outside.
+pub fn popup_choice_at(
+    rects: &[([f32; 4], Option<bool>)],
+    cursor: (f32, f32),
+) -> Option<Option<bool>> {
+    rects
+        .iter()
+        .find(|(r, _)| cursor.0 >= r[0] && cursor.0 <= r[2] && cursor.1 >= r[1] && cursor.1 <= r[3])
+        .map(|(_, choice)| *choice)
 }
 
 pub struct Ui {
@@ -455,6 +468,8 @@ pub struct Ui {
     pub menu_ctl: Vec<Option<[f32; 4]>>,
     /// The sidebar of a settings window: one box per page, the way back last.
     pub menu_side: Vec<[f32; 4]>,
+    /// The graphics confirmation popup's buttons this frame (rect, its choice), for the mouse.
+    pub popup_rects: Vec<([f32; 4], Option<bool>)>,
     /// The rows of the timetable beside a line's tours (the stops to start from), the stop the
     /// first of them is, and the button that starts the trip.
     pub menu_pane: Vec<[f32; 4]>,
@@ -529,6 +544,7 @@ impl Ui {
             .chain(self.menu_ctl.iter_mut().flatten())
             .chain(self.menu_scroll_thumb.iter_mut())
             .chain(self.menu_scroll_track.iter_mut())
+            .chain(self.popup_rects.iter_mut().map(|(r, _)| r))
             .chain(self.menu_pane_go.iter_mut())
             .chain(self.menu_pane_box.iter_mut())
             .chain(self.grips.iter_mut().flatten().map(|g| &mut g.0))
@@ -581,6 +597,7 @@ impl Ui {
             dd_rows: 8,
             dd_scroll: None,
             menu_side: Vec::new(),
+            popup_rects: Vec::new(),
             menu_pane: Vec::new(),
             menu_pane_start: 0,
             menu_pane_go: None,
@@ -966,6 +983,9 @@ impl Ui {
         self.anim_dt = dt.clamp(0.0, 0.1);
         self.text.flat = true;
         self.draw_menu(r, scene, f);
+        if f.graphics_popup.is_some() {
+            self.draw_graphics_popup(r, scene, f);
+        }
         self.text.flat = false;
         // --- the mouse-over name, right of the cursor
         self.vr_tooltip_overlay = None;

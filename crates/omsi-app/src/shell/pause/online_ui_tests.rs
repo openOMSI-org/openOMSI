@@ -54,6 +54,7 @@ fn view(rail: &[crate::app_impl::MenuLine]) -> PauseView<'_> {
         keys: true,
         summary: Summary::default(),
         online: session(),
+        graphics_popup: None,
     }
 }
 

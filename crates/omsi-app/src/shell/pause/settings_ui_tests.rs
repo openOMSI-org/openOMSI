@@ -50,6 +50,7 @@ fn nested_view<'a>(rail: &'a [MenuLine], rows: &'a [(&'static str, String)], wor
         keys: true,
         summary: Summary { bus: "Test vehicle".into(), driver: "Driver".into() },
         online: Default::default(),
+        graphics_popup: None,
         list: Some(ListView {
             kind: MenuKind::Options,
             head: Some((omsi_ui::tr(if world { "World options..." } else { "Vehicle options..." }).into_owned(), String::new())),

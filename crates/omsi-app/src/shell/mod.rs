@@ -49,6 +49,8 @@ pub(crate) enum Action {
     Dropdown(usize),
     /// The open drop-down closes without a choice.
     CloseDropdown,
+    /// The graphics confirmation popup's answer: apply, discard, or keep editing (`None`).
+    GraphicsPopup(Option<bool>),
     /// A request of the photo mode's panel.
     Photo(crate::photo::Request),
 }

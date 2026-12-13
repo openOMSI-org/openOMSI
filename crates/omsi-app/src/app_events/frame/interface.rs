@@ -887,6 +887,8 @@ impl App {
                     .map(|p| p.1),
                 menu_tabs,
                 dropdown,
+                // (the shell draws the popup itself; the old interface - a headset - here)
+                graphics_popup: (!shell_menu).then_some(self.menus.graphics_popup).flatten(),
                 menu_kbd: self.menus.menu_kbd,
                 menu_top: self.menus.menu_top,
                 // (a seat or view slider held: the view behind is seen changing, #2359)
