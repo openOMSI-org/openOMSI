@@ -50,6 +50,8 @@ pub(crate) fn traffic_tick(
                 .is_some_and(|v| v > 0.5),
             dt,
         );
+        // (the cars it let go thank it with their hazards, #3437)
+        t.note_thanks(dt);
         // (the lanes under the player's rear sections keep their lights asked, #3248)
         t.player_tail = player
             .map(|p| {

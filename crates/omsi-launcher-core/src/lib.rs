@@ -4616,6 +4616,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "stars_twinkle"
             | "rain_lights"
             | "window_frost"
+            | "texture_vram_saver"
             | "detailed_trees"
             | "road_snow"
             | "procedural_dirt"
@@ -5458,10 +5459,11 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(
-        "realistic_damage={}\nsim_thread={}\nrear_door_boarding={}\n",
+        "realistic_damage={}\nsim_thread={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
         b("realistic_damage", true),
         b("sim_thread", false),
-        b("rear_door_boarding", false)
+        b("rear_door_boarding", false),
+        b("texture_vram_saver", false)
     ));
     text.push_str(&format!(
         "mirror_hud_every_frame={}\nmirror_hud_blinkers={}\nmirror_shadows={}\nmirror_particles={}\n",

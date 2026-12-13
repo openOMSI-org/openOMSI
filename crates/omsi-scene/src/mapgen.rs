@@ -26,6 +26,9 @@ use parking_lot::Mutex;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
+mod street_rims;
+use street_rims::{distance_to_outside, seal_hairlines};
+
 /// What one object type contributes, in its own frame.
 #[derive(Default)]
 struct TypeInfo {
@@ -1331,45 +1334,6 @@ fn inner_streets(l: &Layers) -> Vec<Vec2> {
     }
 }
 
-/// The set nodes of an `n` x `n` grid with gaps of up to `2 r` nodes closed (a box dilation,
-/// then a box erosion, each in two passes).
-fn seal_hairlines(m: &[bool], n: usize, r: usize) -> Vec<bool> {
-    // one pass of a box filter along rows or columns, from `src` into `dst`: a node is set when
-    // any node within r is (dilation, `want`), or when all are (erosion)
-    let pass = |src: &[bool], dst: &mut [bool], want: bool, horizontal: bool| {
-        for y in 0..n {
-            for x in 0..n {
-                let (lo, hi) = if horizontal {
-                    (x.saturating_sub(r), (x + r).min(n - 1))
-                } else {
-                    (y.saturating_sub(r), (y + r).min(n - 1))
-                };
-                let at = |k: usize| {
-                    if horizontal {
-                        src[y * n + k]
-                    } else {
-                        src[k * n + x]
-                    }
-                };
-                dst[y * n + x] = if want {
-                    (lo..=hi).any(at)
-                } else {
-                    (lo..=hi).all(at)
-                };
-            }
-        }
-    };
-    // (two buffers passed back and forth: a grid of a tile is millions of nodes, and one is made
-    // for every tile that is being worked on at once)
-    let mut a = m.to_vec();
-    let mut b = vec![false; n * n];
-    for (want, horizontal) in [(true, true), (true, false), (false, true), (false, false)] {
-        pass(&a, &mut b, want, horizontal);
-        std::mem::swap(&mut a, &mut b);
-    }
-    a
-}
-
 /// Paint off the paving - a stripe of a texture that reaches past the road's faces - is no paint
 /// of the street: a piece is kept only where its three corners lie within 0.4 m of a
 /// carriageway or a yard (cells of 0.4 m).
@@ -1454,68 +1418,6 @@ impl CellSet {
             }
         }
     }
-}
-
-/// Every node's distance (m, `RIM_CELL` a node) to the nearest node off the streets (exact,
-/// Felzenszwalb and Huttenlocher's two passes of lower parabola envelopes).
-fn distance_to_outside(inside: &[bool], n: usize) -> Vec<f32> {
-    const INF: f32 = 1e12;
-    let mut f: Vec<f32> = inside.iter().map(|&i| if i { INF } else { 0.0 }).collect();
-    let pass = |line: &mut [f32]| {
-        let len = line.len();
-        let mut v = vec![0usize; len];
-        let mut z = vec![0.0f32; len + 1];
-        let mut k = 0usize;
-        z[0] = f32::MIN;
-        z[1] = f32::MAX;
-        for q in 1..len {
-            loop {
-                let p = v[k];
-                let s = ((line[q] + (q * q) as f32) - (line[p] + (p * p) as f32))
-                    / (2.0 * (q - p) as f32);
-                if s <= z[k] && k > 0 {
-                    k -= 1;
-                    continue;
-                }
-                if s <= z[k] {
-                    v[0] = q;
-                    z[0] = f32::MIN;
-                    z[1] = f32::MAX;
-                    break;
-                }
-                k += 1;
-                v[k] = q;
-                z[k] = s;
-                z[k + 1] = f32::MAX;
-                break;
-            }
-        }
-        let src = line.to_vec();
-        k = 0;
-        for q in 0..len {
-            while z[k + 1] < q as f32 {
-                k += 1;
-            }
-            let p = v[k];
-            line[q] = (q as f32 - p as f32).powi(2) + src[p];
-        }
-    };
-    for y in 0..n {
-        pass(&mut f[y * n..(y + 1) * n]);
-    }
-    let mut col = vec![0.0f32; n];
-    for x in 0..n {
-        for y in 0..n {
-            col[y] = f[y * n + x];
-        }
-        pass(&mut col);
-        for y in 0..n {
-            f[y * n + x] = col[y];
-        }
-    }
-    f.into_iter()
-        .map(|d| d.min(INF).sqrt() * RIM_CELL)
-        .collect()
 }
 
 /// Roofs that cover carriageways (a bridge, a canopy over a street) are open ones: drawn solid

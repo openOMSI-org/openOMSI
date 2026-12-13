@@ -3618,3 +3618,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Ақпарат жолағы"
 
 "Missing font replacement": "Жоқ қаріптерді ауыстыру"
+"From a computer, with a USB cable": "Компьютерден, USB кабелімен"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Телефонды компьютерге USB кабелімен қосып, телефонда «Файл тасымалдау» режимін таңдаңыз."
+"On the computer, open the phone's internal storage.": "Компьютерде телефонның ішкі жадын ашыңыз."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "OMSI 2 қалтасын USB жинақтағышқа немесе SD картаға көшіріп, оны телефонға қосыңыз."
+"With a file manager, copy it into openOMSI in the internal storage.": "Файл менеджерімен оны ішкі жадтағы openOMSI ішіне көшіріңіз."
+"Sign in with the Steam app": "Steam қолданбасы арқылы кіру"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Steam қолданбасы осы телефонда ашылады: кіруді сонда растап, осында қайтыңыз."
+"Scan a QR code from another phone instead": "Оның орнына басқа телефоннан QR кодын сканерлеу"
+
+"Lower texture quality to save video memory": "Бейне жадын үнемдеу үшін текстура сапасын төмендету"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Қосулы: бейнекартаның жады жетпегенде, орын босату үшін текстуралар бұлдырырақ болады. Қосу әлсіз бейнекарталарда бейне жадының таусылуын болдырмауы мүмкін, бірақ текстуралар бұлдыр болады. Өшірулі: текстуралар әрқашан толық сапасын сақтайды."
+"Community photo by: \"{author}\"": "Қауымдастық суреті: «{author}»"
+"Passenger compartment to 20 °C": "Жолаушылар салоны 20 °C"
+"Passenger compartment set to 20 °C": "Жолаушылар салоны 20 °C-қа қойылды"

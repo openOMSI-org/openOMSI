@@ -4011,3 +4011,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · 信息栏"
 
 "Missing font replacement": "替换缺失字体"
+"From a computer, with a USB cable": "从电脑通过 USB 数据线复制"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "用 USB 数据线把手机连接到电脑，并在手机上选择“文件传输”。"
+"On the computer, open the phone's internal storage.": "在电脑上打开手机的内部存储。"
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "把 OMSI 2 文件夹复制到U盘或 SD 卡，然后插到手机上。"
+"With a file manager, copy it into openOMSI in the internal storage.": "用文件管理器把它复制到内部存储的 openOMSI 中。"
+"Sign in with the Steam app": "用 Steam 应用登录"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Steam 应用会在这部手机上打开：在那里批准登录，然后回到这里。"
+"Scan a QR code from another phone instead": "改用另一部手机扫描二维码"
+
+"Lower texture quality to save video memory": "降低纹理质量以节省显存"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "开启：显卡内存不足时，纹理会变模糊以腾出空间。开启后可避免小显存显卡耗尽显存，但纹理会变模糊。关闭：纹理始终保持完整画质。"
+"Community photo by: \"{author}\"": "社区照片：“{author}”"
+"Passenger compartment to 20 °C": "乘客车厢设为 20 °C"
+"Passenger compartment set to 20 °C": "乘客车厢已设为 20 °C"

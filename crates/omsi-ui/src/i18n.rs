@@ -45,7 +45,15 @@ pub fn set_language(code: &str) {
 
 /// The language shown now (empty for English).
 pub fn language() -> String {
-    STATE.read().map(|s| s.1.clone()).unwrap_or_default()
+    with_language(str::to_owned)
+}
+
+/// [`language`] without copying it.
+pub fn with_language<R>(f: impl FnOnce(&str) -> R) -> R {
+    match STATE.read() {
+        Ok(s) => f(&s.1),
+        Err(_) => f(""),
+    }
 }
 
 pub struct LanguageGuard(String);
