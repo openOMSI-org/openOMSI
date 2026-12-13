@@ -4,6 +4,7 @@
 mod free;
 mod materials;
 mod meshes;
+mod texture_format;
 mod textures;
 
 pub(crate) use free::*;

@@ -63,9 +63,16 @@ pub(crate) struct Probe {
     pub(crate) clouds: crate::cloud_pass::CloudPass,
 }
 
+/// SSAO sampling parameters, independent of the full-size depth and fog targets.
+pub(crate) fn ao_sampling(cheap: bool) -> (u32, u32) {
+    if cheap { (4, 8) } else { (2, 12) }
+}
+
 /// The textures of the ambient-occlusion pass for one target size.
 pub(crate) struct AoTargets {
     pub(crate) size: (u32, u32),
+    pub(crate) divisor: u32,
+    pub(crate) samples: u32,
     pub(crate) depth_view: wgpu::TextureView,
     /// (the texture itself, to read the depth back for the photo mode)
     pub(crate) depth_tex: wgpu::Texture,
@@ -244,11 +251,12 @@ impl Renderer {
     }
 
     pub(crate) fn ensure_ao(&mut self, w: u32, h: u32, bounce: bool) -> bool {
+        let (divisor, samples) = ao_sampling(omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set());
         if self
             .targets
             .ao
             .as_ref()
-            .map(|a| a.size == (w, h) && (a.bounce || !bounce))
+            .map(|a| a.size == (w, h) && a.divisor == divisor && (a.bounce || !bounce))
             .unwrap_or(false)
         {
             return false;
@@ -271,16 +279,16 @@ impl Renderer {
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
         });
-        // the AO itself at half size: four times fewer pixels, and the blur hides the rest
-        let half = wgpu::Extent3d {
-            width: w.div_ceil(2),
-            height: h.div_ceil(2),
+        // SSAO and its history use the same resolution; depth remains full-size.
+        let ao_size = wgpu::Extent3d {
+            width: w.div_ceil(divisor),
+            height: h.div_ceil(divisor),
             depth_or_array_layers: 1,
         };
         let mk = |label: &str| {
             self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
-                size: half,
+                size: ao_size,
                 mip_level_count: 1,
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
@@ -362,8 +370,9 @@ impl Renderer {
                     label: Some("fog lamps"),
                     // (one row more: the sun's visibility, see fog_lamps.wgsl)
                     size: wgpu::Extent3d {
-                        height: half.height + 1,
-                        ..half
+                        width: w.div_ceil(2),
+                        height: h.div_ceil(2) + 1,
+                        depth_or_array_layers: 1,
                     },
                     mip_level_count: 1,
                     sample_count: 1,
@@ -404,6 +413,8 @@ impl Renderer {
         });
         self.targets.ao = Some(AoTargets {
             size: (w, h),
+            divisor,
+            samples,
             depth_view,
             depth_tex: depth.clone(),
             ao_view,
@@ -782,4 +793,17 @@ pub(crate) struct Upscale {
     /// The game's frame-rate governor on top of the render scale (1 = none; see
     /// `set_dynamic_scale`).
     pub(crate) dynamic_scale: std::cell::Cell<f32>,
+}
+
+#[cfg(test)]
+mod ao_sampling_tests {
+    use super::ao_sampling;
+
+    #[test]
+    fn cheap_ao_uses_a_quarter_of_each_dimension_and_eight_samples() {
+        assert_eq!(ao_sampling(false), (2, 12));
+        assert_eq!(ao_sampling(true), (4, 8));
+        let (divisor, _) = ao_sampling(true);
+        assert_eq!((1921u32.div_ceil(divisor), 1081u32.div_ceil(divisor)), (481, 271));
+    }
 }
