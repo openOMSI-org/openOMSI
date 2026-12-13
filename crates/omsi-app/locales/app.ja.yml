@@ -3689,3 +3689,7 @@
 "Community photo by: \"{author}\"": "コミュニティ写真：「{author}」"
 "Passenger compartment to 20 °C": "客室を20 °Cに"
 "Passenger compartment set to 20 °C": "客室を20 °Cに設定しました"
+"Previous stop": "前の停留所"
+"IBIS: previous stop": "IBIS: 前の停留所"
+"IBIS: next stop": "IBIS: 次の停留所"
+"This bus has no IBIS stop to change": "このバスには変更できるIBISの停留所がありません"

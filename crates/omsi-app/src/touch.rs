@@ -59,6 +59,8 @@ enum Btn {
     /// The Q key, held: the bus's announcement or microphone, whatever its keys put there
     /// (#2107: a phone had no way to play the stop announcement).
     Announce,
+    /// The IBIS this many stops on, back when negative (#4529).
+    Stop(i32),
     Tilt,
     Info,
     Navigator,
@@ -631,7 +633,8 @@ impl App {
                     } else if da < -std::f32::consts::PI {
                         da += std::f32::consts::TAU;
                     }
-                    let gain = self.player.as_ref().map_or(1.0, |p| touch_steer_gain(p.axes.speed_kmh));
+                    let gain =
+                        touch_steer_gain(self.player.as_ref().map_or(0.0, |p| p.axes.speed_kmh));
                     self.input.touch.steer = (self.input.touch.steer
                         + da * gain / touch_lock_angle(&self.settings))
                     .clamp(-1.0, 1.0);
@@ -1142,6 +1145,7 @@ impl App {
                 self.vehicle_action("ticket_give", false);
             }
             Btn::Announce => self.tap_key(event_loop, KeyCode::KeyQ, false, down),
+            Btn::Stop(by) => self.ibis_step(by),
             Btn::VoiceNearby => self.input.touch.voice_held[0] = down,
             Btn::VoiceRadio => self.input.touch.voice_held[1] = down,
             Btn::InteriorCam => {
@@ -1192,7 +1196,7 @@ impl App {
         if !self.input.touch.enabled {
             return;
         }
-        let gain = self.player.as_ref().map_or(1.0, |p| touch_steer_gain(p.axes.speed_kmh));
+        let gain = touch_steer_gain(self.player.as_ref().map_or(0.0, |p| p.axes.speed_kmh));
         let t = &mut self.input.touch;
         if t.tilt {
             if let Some(s) = crate::platform::tilt_steering() {
@@ -1434,7 +1438,9 @@ fn touch_lock_angle(s: &crate::settings::Settings) -> f32 {
 
 /// The share of a finger's or the tilt's turn the bus gets: a wheel's turn bends the path harder at speed.
 fn touch_steer_gain(speed_kmh: f32) -> f32 {
-    let v = if speed_kmh.is_finite() { speed_kmh.abs().min(100.0) } else { 0.0 };
+    let v = (speed_kmh.is_finite())
+        .then(|| speed_kmh.abs().min(100.0))
+        .unwrap_or(0.0);
     1.0 / (1.0 + v / 35.0)
 }
 
