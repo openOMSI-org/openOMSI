@@ -73,7 +73,7 @@ The newest stable version is always at
 | macOS (Apple silicon / Intel), macOS 11+ | `openOMSI-<version>-macos-arm64.dmg` / `-macos-x64.dmg` - drag `openOMSI.app` onto Applications (or the `.zip`) |
 | Linux x64 / ARM64 | `openOMSI-<version>-linux-x64.zip` / `-linux-arm64.zip` - run `openomsi` |
 | Android 8.0+ (arm64) | `openOMSI-<version>-android-arm64.apk` - see [docs/ANDROID.md](docs/ANDROID.md) |
-| iPhone and iPad | beta on [TestFlight](https://testflight.apple.com/join/GVrnzzfd) - see [docs/APPLE.md](docs/APPLE.md) |
+| iPhone and iPad | coming soon on the App Store - see [docs/APPLE.md](docs/APPLE.md) |
 | Dedicated server | `openOMSI-<version>-server-<linux\|windows>-<x64\|arm64>.zip` - see [docs/SERVER.md](docs/SERVER.md) |
 
 `SHA256SUMS` in each release lists the checksums of all files.

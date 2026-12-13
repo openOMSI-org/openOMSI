@@ -12,10 +12,6 @@ openOMSI runs on iPhone, iPad and Mac with a launcher made for Apple's systems. 
 
 One App ID covers iPhone, iPad and Mac. The app is free and holds no game content: it plays your own copy of OMSI 2, which you copy onto the device (about 4 GB without add-ons, check the free space first).
 
-## Install
-
-The iPhone and iPad version is in beta on TestFlight: install **TestFlight** from the App Store, then open [the invitation link](https://testflight.apple.com/join/GVrnzzfd) on the device.
-
 ## Put OMSI 2 on an iPhone or iPad
 
 The app's Documents folder is the content folder. The Files app shows it as **openOMSI**. On first start the launcher walks you through these ways:
