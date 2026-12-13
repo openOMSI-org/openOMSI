@@ -1133,7 +1133,10 @@ impl App {
                 .and_then(|b| Ok(std::fs::write(&file, b)?))
             {
                 Ok(()) => log::info!("profile: the summary is in {}", file.display()),
-                Err(e) => log::warn!("profile: the summary could not be written to {}: {e}", file.display()),
+                Err(e) => log::warn!(
+                    "profile: the summary could not be written to {}: {e}",
+                    file.display()
+                ),
             }
         }
     }

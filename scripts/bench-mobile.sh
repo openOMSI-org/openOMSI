@@ -20,6 +20,9 @@
 # BENCH_APP: the Android package (org.openomsi.game; a pull request's build has its own) or
 # the iOS bundle id (org.openomsi.openomsi). BENCH_TRAFFIC, BENCH_TIME as bench-window.sh.
 #
+# BENCH_SETTINGS=<file> (iOS): the run uses this settings.cfg instead of the phone's own (an
+# empty one gives the phone's defaults); the phone's own is put back afterwards.
+#
 # An env.txt already on the phone is put back afterwards. iOS needs Xcode 15 or later
 # (xcrun devicectl) and a build signed for that device.
 set -euo pipefail
@@ -68,7 +71,13 @@ ios)
   box=(--domain-type appDataContainer --domain-identifier "$app")
   had=0
   xcrun devicectl device copy from "${dev[@]}" "${box[@]}" --source Documents/env.txt --destination "$work/env.prev" >/dev/null 2>&1 && had=1
+  cfg="Library/Application Support/openOMSI/.openomsi/settings.cfg"
+  if [ -n "${BENCH_SETTINGS:-}" ]; then
+    xcrun devicectl device copy from "${dev[@]}" "${box[@]}" --source "$cfg" --destination "$work/settings.prev" >/dev/null
+    xcrun devicectl device copy to "${dev[@]}" "${box[@]}" --source "$BENCH_SETTINGS" --destination "$cfg" >/dev/null
+  fi
   restore() {
+    [ -s "$work/settings.prev" ] && xcrun devicectl device copy to "${dev[@]}" "${box[@]}" --source "$work/settings.prev" --destination "$cfg" >/dev/null
     if [ "$had" = 1 ]; then
       xcrun devicectl device copy to "${dev[@]}" "${box[@]}" --source "$work/env.prev" --destination Documents/env.txt >/dev/null
     else
