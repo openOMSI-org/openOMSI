@@ -34,13 +34,12 @@ impl PeopleSim {
         let dt = (self.time - self.room_clock).clamp(0.0, 1.0) as f32;
         self.room_clock = self.time;
         if let Some(b) = bus {
-            // the bus's horn count only grows; a lower one is another bus (a fresh one
-            // starts at zero), taken as the new baseline, not as a honk
-            if b.honks > self.honks_seen {
-                self.honks_seen = b.honks;
+            // each bus keeps its own count: a change of bus, to a fresh one or back to one
+            // honked in before, is no honk; only a press on the bus being driven is
+            let (id, n) = b.honks;
+            if n > self.honks_seen.insert(id, n).unwrap_or(0) {
                 self.honked_at(b);
             }
-            self.honks_seen = b.honks;
         }
         if self.rooms == 0 {
             return;
@@ -98,7 +97,7 @@ impl PeopleSim {
                 continue;
             }
             // a quarter not yet, a third a little, the rest a good step
-            let roll = room_roll(i, b.honks);
+            let roll = room_roll(i, b.honks.1);
             let step = if roll < 0.25 {
                 0.0
             } else if roll < 0.6 {

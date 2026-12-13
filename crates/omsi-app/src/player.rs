@@ -612,7 +612,7 @@ impl Player {
     pub(crate) fn action(&mut self, name: &str, pressed: bool) -> bool {
         if pressed {
             log::info!("action: {name}");
-            self.vehicle.host.honks += name.eq_ignore_ascii_case("horn") as u32;
+            self.vehicle.host.count_horn(name);
         }
         if name.eq_ignore_ascii_case("clear_window_snow") {
             if pressed {

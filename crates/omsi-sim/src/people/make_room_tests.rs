@@ -2,7 +2,7 @@
 //! bus does not, and they return after `AWAY_SECS`.
 use super::*;
 
-/// A waiting passenger 3 m beside the player's bus, the bus's horn count at `honks`.
+/// A waiting passenger 3 m beside the player's bus.
 fn beside_the_bus(tag: &str) -> (PeopleSim, PlayerBusView, DVec3) {
     let (mut people, view) = super::destination_tests::setup(tag);
     let h = view.heading.to_radians();
@@ -19,23 +19,44 @@ fn step(people: &mut PeopleSim, view: &PlayerBusView, secs: f64) {
     people.make_room(Some(view));
 }
 
+/// Presses on bus `id` from `from` up, until the passenger steps back (at most six).
+fn honk_until_room(people: &mut PeopleSim, view: &mut PlayerBusView, id: u64, from: u32) -> u32 {
+    for n in from..from + 6 {
+        view.honks = (id, n);
+        step(people, view, 0.1);
+        if people.pax(0).unwrap().kerb_room.is_some() {
+            return n;
+        }
+    }
+    panic!("six honks and no step back");
+}
+
 #[test]
-fn a_fresh_bus_with_a_lower_horn_count_is_not_a_honk() {
-    let (mut people, mut view, _) = beside_the_bus("make_room_fresh_bus");
-    people.honks_seen = 5;
-    view.honks = 0;
-    step(&mut people, &view, 0.1);
-    assert!(people.pax(0).unwrap().kerb_room.is_none());
-    assert_eq!(
-        people.honks_seen, 0,
-        "the fresh bus's count is the new baseline"
-    );
-    // the fresh bus's own honks count from there
-    for n in 1..=6 {
-        view.honks = n;
+fn a_change_of_bus_is_no_honk_but_a_press_on_either_is() {
+    let (mut people, mut view, _) = beside_the_bus("make_room_change_bus");
+    // honks in bus A, then they walk back after the ten seconds
+    let a = honk_until_room(&mut people, &mut view, 1, 1);
+    for _ in 0..200 {
         step(&mut people, &view, 0.1);
     }
-    assert!(people.pax(0).unwrap().kerb_room.is_some());
+    assert!(people.pax(0).unwrap().kerb_room.is_none());
+    // to a fresh bus B, then back to A: A(n) -> B(0) -> A(n), no honk
+    view.honks = (0, 0);
+    step(&mut people, &view, 0.1);
+    view.honks = (2, 0);
+    step(&mut people, &view, 0.1);
+    view.honks = (1, a);
+    step(&mut people, &view, 0.1);
+    assert!(
+        people.pax(0).unwrap().kerb_room.is_none(),
+        "going back to A is no honk"
+    );
+    // a press on B counts, and one on A again
+    honk_until_room(&mut people, &mut view, 2, 1);
+    for _ in 0..200 {
+        step(&mut people, &view, 0.1);
+    }
+    honk_until_room(&mut people, &mut view, 1, a + 1);
 }
 
 #[test]
@@ -47,7 +68,7 @@ fn honks_move_them_back_up_to_the_limit_and_they_return_after_a_while() {
         "no honk, no step"
     );
     for n in 1..=6 {
-        view.honks = n;
+        view.honks = (1, n);
         step(&mut people, &view, 0.1);
     }
     // walk to where they mean to stand
@@ -69,7 +90,7 @@ fn honks_move_them_back_up_to_the_limit_and_they_return_after_a_while() {
 fn a_passenger_boarding_is_left_alone() {
     let (mut people, mut view, _) = beside_the_bus("make_room_boarding");
     for n in 1..=6 {
-        view.honks = n;
+        view.honks = (1, n);
         step(&mut people, &view, 0.1);
     }
     people.pax_mut(0).unwrap().task = Task::ToBus;

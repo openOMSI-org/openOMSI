@@ -18,7 +18,7 @@ fn view(given_ticket: Option<f32>) -> PlayerBusView {
         act_busstop: String::new(),
         route: None,
         cabin: None,
-        honks: 0,
+        honks: (0, 0),
     }
 }
 
