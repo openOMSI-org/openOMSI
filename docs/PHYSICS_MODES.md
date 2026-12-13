@@ -164,11 +164,11 @@ Measured on the test bus of `rigid::tests` (12 t, two axles, SD202-like data), 6
    |---|---|---|---|
    | rear axle locked on ice at 40 km/h: peak yaw rate | 49 °/s | 27 °/s | single-track model 28 °/s |
    | the same: heading after 7 s | 155° | 120° | 123° |
-   | every wheel locked in a bend on ice: heading at the end | 8° (its yaw turned round) | 29° | four Coulomb contacts 28-33° |
+   | every wheel locked in a bend on ice: heading at the end | 8° (its yaw turned round) | 29° | four Coulomb contacts 28–33° |
 
    The NL202 and NG272 with their stock scripts, the parking brake pulled at 40 km/h on ice: 50
    and 49 °/s before, 29 and 27 °/s now. The spin itself stays: a locked rear axle on ice has no
-   hold across. The bend of item 2 now peaks at 0.53-1.23 times the steering's yaw (no ABS 1.04,
+   hold across. The bend of item 2 now peaks at 0.53–1.23 times the steering's yaw (no ABS 1.04,
    1.22, 0.99, 0.53 dry to ice); straight-line stopping is unchanged, and so is OMSI 2's model.
 
 ## Frame rate in OMSI 2's model

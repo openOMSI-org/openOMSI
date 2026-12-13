@@ -61,7 +61,7 @@ pub(super) fn sliding(grip: f32, slide_long: f32, v_lat: f32) -> (f32, f32) {
     if len <= 1e-3 {
         return (grip * sign(slide_long), 0.0);
     }
-    // (eased below 0.1 m/s across, so that it does not chatter across zero; a slide straight
+    // (eased below 0.1 m/s of slide, so that it does not chatter across zero; a slide straight
     // along the tyre gives mu N along, as it always did)
     (grip * slide_long / len, -grip * v_lat / len.max(0.1))
 }

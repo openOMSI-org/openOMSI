@@ -10,7 +10,7 @@ const ICE: f32 = 0.12;
 
 /// `bus()` rolling at 40 km/h on the flat with grip `friction` in the realistic model, held
 /// at that speed for three seconds with the steering at `steer`: the start of every case.
-fn rolling_at_40(friction: f32, fps: f32, steer: f32) -> RigidBody {
+fn rolling_at_40(friction: f32, steps_per_second: f32, steer: f32) -> RigidBody {
     let flat = road(1e9, 0.0);
     let mut body = RigidBody::from_definition(&bus(), &[]);
     body.realistic = true;
@@ -23,9 +23,9 @@ fn rolling_at_40(friction: f32, fps: f32, steer: f32) -> RigidBody {
         wheel.spin = speed / wheel.radius;
     }
     let no_brakes = vec![0.0; body.wheels.len()];
-    for _ in 0..(3.0 * fps) as usize {
+    for _ in 0..(3.0 * steps_per_second) as usize {
         let drive = ((speed - body.forward_speed()) * body.mass * 2.0 + 1000.0) * 0.47;
-        body.step(1.0 / fps, drive, &no_brakes, steer, &flat);
+        body.step(1.0 / steps_per_second, drive, &no_brakes, steer, &flat);
     }
     body
 }
@@ -111,13 +111,14 @@ fn reference_run(
     (headings, peak_yaw_rate.to_degrees())
 }
 
-/// openOMSI's body run on with `brakes` and `steer` at `fps`: the heading it has turned at
-/// each of `times` (deg), its highest yaw rate (deg/s) and the path it travelled (m).
+/// openOMSI's body run on with `brakes` and `steer`, `steps_per_second` steps a second: the
+/// heading it has turned at each of `times` (deg), its highest yaw rate (deg/s) and the path
+/// it travelled (m).
 fn measured_run(
     body: &mut RigidBody,
     brakes: &[f32],
     steer: f32,
-    fps: f32,
+    steps_per_second: f32,
     times: &[f32],
 ) -> (Vec<f32>, f32, f32) {
     let flat = road(1e9, 0.0);
@@ -126,10 +127,10 @@ fn measured_run(
     let mut headings = Vec::new();
     for &until in times {
         while elapsed < until - 1e-4 && body.velocity.length() > 0.3 {
-            body.step(1.0 / fps, 0.0, brakes, steer, &flat);
-            elapsed += 1.0 / fps;
+            body.step(1.0 / steps_per_second, 0.0, brakes, steer, &flat);
+            elapsed += 1.0 / steps_per_second;
             peak_yaw_rate = peak_yaw_rate.max(body.omega.z.abs());
-            path += body.velocity.length() / fps;
+            path += body.velocity.length() / steps_per_second;
         }
         let (heading, _, _) = body.heading_pitch_bank();
         headings.push((((heading - start_heading + 540.0) % 360.0) - 180.0) as f32);
@@ -138,10 +139,10 @@ fn measured_run(
 }
 
 /// The rear axle braked to lock at 40 km/h on ice (a handbrake pulled while rolling), with
-/// the small yaw a real road always gives: openOMSI's body at `fps`, its motion as the
-/// brakes come on, and the brakes.
-fn locked_rear_on_ice(fps: f32) -> (RigidBody, PlaneMotion, Vec<f32>) {
-    let mut body = rolling_at_40(ICE, fps, 0.0);
+/// the small yaw a real road always gives: openOMSI's body stepped `steps_per_second` times a
+/// second, its motion as the brakes come on, and the brakes.
+fn locked_rear_on_ice(steps_per_second: f32) -> (RigidBody, PlaneMotion, Vec<f32>) {
+    let mut body = rolling_at_40(ICE, steps_per_second, 0.0);
     body.omega.z += 0.02;
     let start = PlaneMotion::of(&body);
     let brakes = body
@@ -211,7 +212,7 @@ fn a_bus_with_its_rear_axle_locked_on_ice_spins_as_a_single_track_model_does() {
 /// keeps much of its yaw while its path runs straight on, as a body sliding on four Coulomb
 /// contacts (its wheels' places and loads, with and without the load the braking moves
 /// forward) does. Before, it stopped turning after four seconds and then yawed the other
-/// way, which no body sliding on four tyres does: 8 degrees at the end against 28-33.
+/// way, which no body sliding on four tyres does: 8 degrees at the end against 28–33.
 #[test]
 fn a_bus_that_locks_every_wheel_in_a_bend_slides_as_a_body_on_four_coulomb_contacts_does() {
     let times = [1.0, 2.0, 4.0, 6.0, 8.0];
@@ -266,31 +267,32 @@ fn a_bus_that_locks_every_wheel_in_a_bend_slides_as_a_body_on_four_coulomb_conta
     );
 }
 
-/// The locked rear's spin and the path it slides come out alike at 30, 60 and 144 frames a
-/// second: the wheel's turning and the body take one force, at any step.
+/// The locked rear's spin and the path it slides come out alike at 30, 60 and 144 steps a
+/// second: the wheel's turning and the body take one force, at any step. (The game steps
+/// at a fixed 1/60 s, `tick.rs`; the other rates check the law, not a game case.)
 #[test]
-fn a_locked_rear_spins_and_slides_alike_at_any_frame_rate() {
+fn a_locked_rear_spins_and_slides_alike_at_any_step_rate() {
     let times = [3.0, 5.0, 7.0];
-    let spin_at = |fps: f32| {
-        let (mut body, _, brakes) = locked_rear_on_ice(fps);
-        measured_run(&mut body, &brakes, 0.0, fps, &times)
+    let spin_at = |steps_per_second: f32| {
+        let (mut body, _, brakes) = locked_rear_on_ice(steps_per_second);
+        measured_run(&mut body, &brakes, 0.0, steps_per_second, &times)
     };
-    let (headings_60, peak_60, path_60) = spin_at(60.0);
-    for fps in [30.0, 144.0] {
-        let (headings, peak, path) = spin_at(fps);
-        for ((time, turned), turned_60) in times.iter().zip(&headings).zip(&headings_60) {
+    let (headings_at_60, peak_at_60, path_at_60) = spin_at(60.0);
+    for steps_per_second in [30.0, 144.0] {
+        let (headings, peak, path) = spin_at(steps_per_second);
+        for ((time, turned), turned_at_60) in times.iter().zip(&headings).zip(&headings_at_60) {
             assert!(
-                (turned - turned_60).abs() < 0.03 * turned_60.abs() + 1.0,
-                "{fps} fps at {time} s: turned {turned:.1} deg against {turned_60:.1}"
+                (turned - turned_at_60).abs() < 0.03 * turned_at_60.abs() + 1.0,
+                "{steps_per_second} a second, {time} s: turned {turned:.1} against {turned_at_60:.1} deg"
             );
         }
         assert!(
-            (peak - peak_60).abs() < 0.03 * peak_60,
-            "{fps} fps: peak yaw {peak:.1} deg/s against {peak_60:.1}"
+            (peak - peak_at_60).abs() < 0.03 * peak_at_60,
+            "{steps_per_second} steps a second: peak yaw {peak:.1} deg/s against {peak_at_60:.1}"
         );
         assert!(
-            (path - path_60).abs() < 0.02 * path_60,
-            "{fps} fps: slid {path:.1} m against {path_60:.1}"
+            (path - path_at_60).abs() < 0.02 * path_at_60,
+            "{steps_per_second} steps a second: slid {path:.1} m against {path_at_60:.1}"
         );
     }
 }
