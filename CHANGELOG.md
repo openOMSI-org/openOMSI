@@ -16,6 +16,16 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
 
+### Fixes
+
+- **OMSI 2's road physics reads the ground as Omsi.exe does**: a wheel stands on the highest face
+  up to 3 m over one point under it, and the face's normal splits the spring's force, so a kerb is
+  driven onto without the tyre hanging at its edge and a chamfer or a ramp pushes the bus down its
+  slope. A face stops a wheel only through Omsi.exe's sideways ray: a tyre running nearly along a
+  stop's kerb on its right bounces off it, and a face met across the wheel's path is driven onto.
+  Collisions with objects are unchanged, and the realistic model (development only) keeps its own
+  kerbs and walls.
+
 ## 0.3.60
 
 **Driving feels closer to OMSI 2.** Tyre grip now responds more accurately to the road
