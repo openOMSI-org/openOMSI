@@ -631,8 +631,9 @@ impl App {
                     } else if da < -std::f32::consts::PI {
                         da += std::f32::consts::TAU;
                     }
+                    let gain = self.player.as_ref().map_or(1.0, |p| touch_steer_gain(p.axes.speed_kmh));
                     self.input.touch.steer = (self.input.touch.steer
-                        + da / touch_lock_angle(&self.settings))
+                        + da * gain / touch_lock_angle(&self.settings))
                     .clamp(-1.0, 1.0);
                 }
                 self.input.touch.fingers[k].role = Role::Wheel(a, d.length());
@@ -1191,10 +1192,11 @@ impl App {
         if !self.input.touch.enabled {
             return;
         }
+        let gain = self.player.as_ref().map_or(1.0, |p| touch_steer_gain(p.axes.speed_kmh));
         let t = &mut self.input.touch;
         if t.tilt {
             if let Some(s) = crate::platform::tilt_steering() {
-                t.steer = s;
+                t.steer = s * gain;
             }
         } else if !t.steering {
             // let go: back as the bus's wheel comes back by itself with the keys - the castor's
@@ -1428,6 +1430,12 @@ fn touch_lock_angle(s: &crate::settings::Settings) -> f32 {
         s.wheel_range
     };
     (lock_to_lock.clamp(90.0, 2880.0) * 0.5).to_radians()
+}
+
+/// The share of a finger's or the tilt's turn the bus gets: a wheel's turn bends the path harder at speed.
+fn touch_steer_gain(speed_kmh: f32) -> f32 {
+    let v = if speed_kmh.is_finite() { speed_kmh.abs().min(100.0) } else { 0.0 };
+    1.0 / (1.0 + v / 35.0)
 }
 
 /// Convert a vertical finger drag (physical pixels, down positive) to the
