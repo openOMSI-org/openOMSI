@@ -174,7 +174,8 @@ fn the_texture_memory_saver_is_off_until_turned_on() {
     let launcher = omsi_launcher_lib::settings_from_text(Some("texture_vram_saver=1\n"));
     let text = omsi_launcher_lib::settings_to_text(&launcher, None);
     assert!(Settings::from_text(&text).texture_vram_saver);
-    let text = omsi_launcher_lib::settings_to_text(&omsi_launcher_lib::settings_from_text(None), None);
+    let text =
+        omsi_launcher_lib::settings_to_text(&omsi_launcher_lib::settings_from_text(None), None);
     assert!(!Settings::from_text(&text).texture_vram_saver);
 }
 
