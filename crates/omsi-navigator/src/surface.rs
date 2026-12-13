@@ -79,6 +79,13 @@ pub(super) fn build_contours(
 }
 
 impl Navigator {
+    /// Where the lines panel's lines come from: the package's `lines.lin`, else the map's
+    /// timetable (#3005).
+    pub(super) fn lines_source(&self) -> Option<&std::sync::Arc<Package>> {
+        let package = self.surface.as_ref().filter(|s| !s.lines().is_empty());
+        package.or(self.timetable_lines.as_ref())
+    }
+
     /// The map's package, given at once (an offscreen picture reads it on its own thread).
     pub fn set_surface(&mut self, surface: Option<Package>) {
         if let Some(s) = surface {
