@@ -3805,6 +3805,16 @@ _version: 2
   en: "openOMSI plays the content of an OMSI 2 installation: the original game must be installed (Steam or another copy)."
 "OMSI 2 was not found. Choose its folder below.":
   en: "OMSI 2 was not found. Choose its folder below."
+"From a computer, with a USB cable":
+  en: "From a computer, with a USB cable"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.":
+  en: "Connect the phone to the computer with a USB cable and choose File transfer on the phone."
+"On the computer, open the phone's internal storage.":
+  en: "On the computer, open the phone's internal storage."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.":
+  en: "Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone."
+"With a file manager, copy it into openOMSI in the internal storage.":
+  en: "With a file manager, copy it into openOMSI in the internal storage."
 "The folder with Omsi.exe, maps and Vehicles. Left empty, the usual places are searched (Steam libraries, Wine bottles).":
   en: "The folder with Omsi.exe, maps and Vehicles. Left empty, the usual places are searched (Steam libraries, Wine bottles)."
 "Browse…":
@@ -9302,8 +9312,12 @@ _version: 2
   en: "The Steam sign-in has expired: sign in again."
 "A Steam download is running already.":
   en: "A Steam download is running already."
-"On this phone: open the code's link in the Steam app instead.":
-  en: "On this phone: open the code's link in the Steam app instead."
+"Sign in with the Steam app":
+  en: "Sign in with the Steam app"
+"The Steam app opens on this phone: approve the sign-in there, then come back.":
+  en: "The Steam app opens on this phone: approve the sign-in there, then come back."
+"Scan a QR code from another phone instead":
+  en: "Scan a QR code from another phone instead"
 "Open in the Steam app":
   en: "Open in the Steam app"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).":
@@ -9653,3 +9667,14 @@ _version: 2
 "Missing font replacement":
   en: "Missing font replacement"
 
+
+"Lower texture quality to save video memory":
+  en: "Lower texture quality to save video memory"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.":
+  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."
+"Community photo by: \"{author}\"":
+  en: "Community photo by: \"{author}\""
+"Passenger compartment to 20 °C":
+  en: "Passenger compartment to 20 °C"
+"Passenger compartment set to 20 °C":
+  en: "Passenger compartment set to 20 °C"

@@ -3381,3 +3381,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · 정보 표시줄"
 
 "Missing font replacement": "누락된 글꼴 대체"
+"From a computer, with a USB cable": "컴퓨터에서 USB 케이블로"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "USB 케이블로 휴대폰을 컴퓨터에 연결하고 휴대폰에서 파일 전송을 선택하세요."
+"On the computer, open the phone's internal storage.": "컴퓨터에서 휴대폰의 내부 저장소를 여세요."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "OMSI 2 폴더를 USB 드라이브나 SD 카드에 복사한 다음 휴대폰에 연결하세요."
+"With a file manager, copy it into openOMSI in the internal storage.": "파일 관리자로 내부 저장소의 openOMSI에 복사하세요."
+"Sign in with the Steam app": "Steam 앱으로 로그인"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "이 휴대폰에서 Steam 앱이 열립니다. 그곳에서 로그인을 승인한 뒤 돌아오세요."
+"Scan a QR code from another phone instead": "대신 다른 휴대폰으로 QR 코드 스캔"
+
+"Lower texture quality to save video memory": "비디오 메모리 절약을 위해 텍스처 품질 낮추기"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "켜짐: 그래픽 카드 메모리가 부족하면 공간을 만들기 위해 텍스처가 흐려집니다. 작은 그래픽 카드에서 비디오 메모리 부족을 막을 수 있지만 텍스처가 흐려집니다. 꺼짐: 텍스처는 항상 최고 품질을 유지합니다."
+"Community photo by: \"{author}\"": "커뮤니티 사진: “{author}”"
+"Passenger compartment to 20 °C": "객실 20 °C로"
+"Passenger compartment set to 20 °C": "객실을 20 °C로 설정했습니다"

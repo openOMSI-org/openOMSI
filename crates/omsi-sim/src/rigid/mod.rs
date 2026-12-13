@@ -31,6 +31,7 @@ use omsi_vehicle::Vehicle;
 
 mod anchor;
 mod body;
+mod ground_omsi;
 pub mod load;
 pub mod realism;
 mod settle;
@@ -40,7 +41,8 @@ mod surface;
 mod tests;
 mod tyre;
 
-use tyre::{track_walls, tread_step, tyre_line};
+use ground_omsi::{omsi_split, omsi_strut};
+use tyre::{track_walls, tread_step, tyre_force, tyre_line};
 
 /// How far a wheel may hang below its unloaded position (m).
 pub const DROOP: f32 = 0.15;
@@ -138,6 +140,20 @@ pub trait Ground: Send + Sync {
     /// it looked up (the tiles under the vehicle) until it is dropped.
     fn session(&self) -> Box<dyn Fn(f64, f64, f64) -> GroundProbe + '_> {
         Box::new(move |x, y, top| self.probe(x, y, top))
+    }
+
+    /// The nearest steep face (a kerb's face, a platform's edge) the segment from `segment_start` to `segment_end`
+    /// (world) passes through: how far along it (0..1) and the face's normal, turned towards
+    /// `segment_start`. None where the ground knows no such faces.
+    fn side_face(&self, _segment_start: DVec3, _segment_end: DVec3) -> Option<(f64, Vec3)> {
+        None
+    }
+
+    /// The normal of the face at world (x, y) whose height there is `z` (the face itself, not
+    /// a texture's relief over it). None where the ground does not know its faces; OMSI 2's
+    /// model then reads the normal off the heights round the point.
+    fn face_normal(&self, _world_x: f64, _world_y: f64, _face_height: f64) -> Option<Vec3> {
+        None
     }
 }
 
@@ -622,6 +638,9 @@ pub struct RigidBody {
     /// the grip of all its tyres and no wheel spins or locks - or sliding, each tyre giving
     /// at most its own grip until the sideways speed at every tyre is under 0.1 m/s again.
     pub holding: bool,
+    /// Whether OMSI 2's model held the body standing in its last substep (`stand`): Omsi.exe's
+    /// third state of `+0x1d8`, in which its side ray bounces nothing (0x7e29b9).
+    pub stood: bool,
     pub rolling_resistance: f32,
     /// Body-frame acceleration of the last step (m/s²), for `A_Trans_*`.
     pub accel_body: Vec3,

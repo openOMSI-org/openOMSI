@@ -331,8 +331,7 @@ mod tests {
             3
         );
         assert!(cached.iter().any(|(_, photo)| {
-            photo.image.get_pixel(0, 0)[0] == 5
-                && photo.credit.as_deref() == Some("Foto da Comunidade by: \"author5\"")
+            photo.image.get_pixel(0, 0)[0] == 5 && photo.credit.as_deref() == Some("author5")
         }));
         assert!(!cache.join(".incoming").exists());
     }
