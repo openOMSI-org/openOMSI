@@ -8,6 +8,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
+  *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
+  be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same
+  slider is in the game's Sound options, and the MileZero card has its own: hover over the card
+  and drag it, or click anywhere along it; the volume is kept for the next game. Before, the
+  stream always played at full loudness. The Radio page of the documentation now opens with MileZero.
 - **Cab camera shortcuts on touch screens**: the cab panel now has left and right arrows that
   jump to the side cameras and back to the front, so a junction can be checked without
   dragging the view and looking for the reset button. They work beside the held camera arrows:

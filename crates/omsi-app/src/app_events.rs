@@ -171,6 +171,7 @@ impl ApplicationHandler for App {
             // (minimised or covered entirely, macOS and Wayland: the focus goes with it, and a
             // window merely covered by another may still be the one the player drives with)
             WindowEvent::Occluded(hidden) => self.gfx.window_hidden = hidden,
+            WindowEvent::CursorLeft { .. } => self.milezero_drag_end(),
             WindowEvent::Focused(true) => {
                 self.input.window_focused = true;
                 if let Some(ctl) = self.input.controllers.as_mut() {
