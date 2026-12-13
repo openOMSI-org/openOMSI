@@ -4472,6 +4472,8 @@
 "The Steam app opens on this phone: approve the sign-in there, then come back.": "L'app de Steam s'obre en aquest telèfon: aprova-hi l'inici de sessió i torna."
 "Scan a QR code from another phone instead": "Escaneja un codi QR des d'un altre telèfon"
 
+"Lower texture quality to save video memory": "Reduir la qualitat de les textures per estalviar memòria de vídeo"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Activat: quan a la targeta gràfica li falta memòria, les textures es tornen més borroses per fer lloc. Activar-ho pot evitar quedar-se sense memòria de vídeo en targetes gràfiques petites, a costa de textures borroses. Desactivat: les textures mantenen sempre la qualitat completa."
 "Community photo by: \"{author}\"": "Foto de la comunitat: «{author}»"
 "Passenger compartment to 20 °C": "Habitacle de passatgers a 20 °C"
 "Passenger compartment set to 20 °C": "Habitacle de passatgers posat a 20 °C"

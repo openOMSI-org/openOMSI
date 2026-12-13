@@ -3625,6 +3625,8 @@
 "The Steam app opens on this phone: approve the sign-in there, then come back.": "Праграма Steam адкрыецца на гэтым тэлефоне: пацвердзіце там уваход і вярніцеся."
 "Scan a QR code from another phone instead": "Замест гэтага адсканаваць QR-код з іншага тэлефона"
 
+"Lower texture quality to save video memory": "Зніжаць якасць тэкстур дзеля эканоміі відэапамяці"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Укл.: калі відэакарце не хапае памяці, тэкстуры становяцца больш размытымі, каб вызваліць месца. Уключэнне можа ўберагчы слабыя відэакарты ад недахопу відэапамяці коштам размытых тэкстур. Выкл.: тэкстуры заўсёды захоўваюць поўную якасць."
 "Community photo by: \"{author}\"": "Фота супольнасці: «{author}»"
 "Passenger compartment to 20 °C": "Салон да 20 °C"
 "Passenger compartment set to 20 °C": "Салон наладжаны на 20 °C"

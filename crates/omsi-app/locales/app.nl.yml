@@ -3998,6 +3998,8 @@
 "The Steam app opens on this phone: approve the sign-in there, then come back.": "De Steam-app opent op deze telefoon: keur daar de aanmelding goed en kom dan terug."
 "Scan a QR code from another phone instead": "In plaats daarvan een QR-code scannen vanaf een andere telefoon"
 
+"Lower texture quality to save video memory": "Textuurkwaliteit verlagen om videogeheugen te sparen"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Aan: als de videokaart te weinig geheugen heeft, worden texturen waziger om ruimte te maken. Aanzetten kan voorkomen dat kleine videokaarten zonder videogeheugen komen te zitten, ten koste van wazige texturen. Uit: texturen houden altijd hun volle kwaliteit."
 "Community photo by: \"{author}\"": "Communityfoto van: ‘{author}’"
 "Passenger compartment to 20 °C": "Passagiersruimte op 20 °C"
 "Passenger compartment set to 20 °C": "Passagiersruimte op 20 °C gezet"

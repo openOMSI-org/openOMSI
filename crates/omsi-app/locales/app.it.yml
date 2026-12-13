@@ -3644,6 +3644,8 @@
 "The Steam app opens on this phone: approve the sign-in there, then come back.": "L'app di Steam si apre su questo telefono: approva lì l'accesso, poi torna qui."
 "Scan a QR code from another phone instead": "Scansiona invece un codice QR da un altro telefono"
 
+"Lower texture quality to save video memory": "Ridurre la qualità delle texture per risparmiare memoria video"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Attivo: quando la scheda grafica è a corto di memoria, le texture diventano più sfocate per fare spazio. Attivarlo può evitare di esaurire la memoria video sulle schede grafiche piccole, a costo di texture sfocate. Disattivo: le texture mantengono sempre la qualità piena."
 "Community photo by: \"{author}\"": "Foto della community di: «{author}»"
 "Passenger compartment to 20 °C": "Vano passeggeri a 20 °C"
 "Passenger compartment set to 20 °C": "Vano passeggeri impostato a 20 °C"

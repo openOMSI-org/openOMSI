@@ -3385,6 +3385,8 @@
 "The Steam app opens on this phone: approve the sign-in there, then come back.": "이 휴대폰에서 Steam 앱이 열립니다. 그곳에서 로그인을 승인한 뒤 돌아오세요."
 "Scan a QR code from another phone instead": "대신 다른 휴대폰으로 QR 코드 스캔"
 
+"Lower texture quality to save video memory": "비디오 메모리 절약을 위해 텍스처 품질 낮추기"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "켜짐: 그래픽 카드 메모리가 부족하면 공간을 만들기 위해 텍스처가 흐려집니다. 작은 그래픽 카드에서 비디오 메모리 부족을 막을 수 있지만 텍스처가 흐려집니다. 꺼짐: 텍스처는 항상 최고 품질을 유지합니다."
 "Community photo by: \"{author}\"": "커뮤니티 사진: “{author}”"
 "Passenger compartment to 20 °C": "객실 20 °C로"
 "Passenger compartment set to 20 °C": "객실을 20 °C로 설정했습니다"

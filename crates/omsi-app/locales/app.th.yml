@@ -3334,6 +3334,8 @@
 "The Steam app opens on this phone: approve the sign-in there, then come back.": "แอป Steam จะเปิดบนโทรศัพท์เครื่องนี้: อนุมัติการลงชื่อเข้าใช้ที่นั่น แล้วกลับมาที่นี่"
 "Scan a QR code from another phone instead": "สแกนคิวอาร์โค้ดจากโทรศัพท์เครื่องอื่นแทน"
 
+"Lower texture quality to save video memory": "ลดคุณภาพเท็กซ์เจอร์เพื่อประหยัดหน่วยความจำวิดีโอ"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "เปิด: เมื่อการ์ดจอมีหน่วยความจำไม่พอ เท็กซ์เจอร์จะถูกทำให้เบลอลงเพื่อเพิ่มพื้นที่ การเปิดอาจช่วยไม่ให้หน่วยความจำวิดีโอหมดบนการ์ดจอขนาดเล็ก แลกกับเท็กซ์เจอร์ที่เบลอ ปิด: เท็กซ์เจอร์คงคุณภาพเต็มเสมอ"
 "Community photo by: \"{author}\"": "ภาพจากชุมชนโดย: “{author}”"
 "Passenger compartment to 20 °C": "ห้องผู้โดยสารเป็น 20 °C"
 "Passenger compartment set to 20 °C": "ตั้งห้องผู้โดยสารเป็น 20 °C แล้ว"

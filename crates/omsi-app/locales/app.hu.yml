@@ -3627,6 +3627,8 @@
 "The Steam app opens on this phone: approve the sign-in there, then come back.": "A Steam alkalmazás megnyílik ezen a telefonon: hagyd jóvá ott a bejelentkezést, majd gyere vissza."
 "Scan a QR code from another phone instead": "Inkább QR-kód beolvasása egy másik telefonról"
 
+"Lower texture quality to save video memory": "Textúraminőség csökkentése a videomemória kíméléséért"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Be: ha a videokártyának kevés a memóriája, a textúrák elmosódottabbak lesznek, hogy hely szabaduljon fel. Bekapcsolva kis videokártyákon megelőzheti a videomemória elfogyását, elmosódott textúrák árán. Ki: a textúrák mindig teljes minőségűek maradnak."
 "Community photo by: \"{author}\"": "Közösségi fotó: „{author}”"
 "Passenger compartment to 20 °C": "Utastér 20 °C-ra"
 "Passenger compartment set to 20 °C": "Utastér 20 °C-ra állítva"

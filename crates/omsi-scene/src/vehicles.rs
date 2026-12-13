@@ -95,6 +95,18 @@ impl World {
         self.gpu.lock().fast_loads = on;
     }
 
+    /// Off: no texture loses resolution to save video memory - none halved while it waits for
+    /// its compressed whole, none shrunk by the budget; upgrades still wait for the card's hard
+    /// room, and a real out-of-memory error turns it back on (see `react_to_out_of_memory`).
+    pub fn set_texture_memory_saver(&self, on: bool) {
+        self.gpu.lock().keep_whole = !on;
+    }
+
+    /// Whether textures keep their full resolution whatever the memory (the saver is off).
+    pub fn keeps_textures_whole(&self) -> bool {
+        self.gpu.lock().keep_whole
+    }
+
     /// Drop what was read ahead for vehicle sets and not uploaded.
     pub fn forget_prefetched(&self) {
         self.textures.release_all();
@@ -436,7 +448,9 @@ impl World {
         // bus was loading, every start again, #921)
         let full_size = (img.width, img.height);
         let full_bytes = img.gpu_bytes();
-        let img = if worth {
+        let img = if worth && self.gpu.lock().keep_whole {
+            img
+        } else if worth {
             Arc::new(omsi_texture::gpu::halved_for_now(
                 Arc::try_unwrap(img).unwrap_or_else(|a| (*a).clone()),
             ))
