@@ -98,7 +98,8 @@ jobs:
           kc="$RUNNER_TEMP/signing.keychain-db"
           kc_pw="$(openssl rand -hex 16)"
           security create-keychain -p "$kc_pw" "$kc"
-          security set-keychain-settings -lut 3600 "$kc"
+          # no auto-lock: the Mac exports come more than an hour after this step, and a locked keychain waits for a password
+          security set-keychain-settings "$kc"
           security unlock-keychain -p "$kc_pw" "$kc"
           import() {
             printf '%s' "$1" | base64 -D > "$RUNNER_TEMP/cert.p12"
@@ -125,8 +126,10 @@ jobs:
         if: ${{ inputs.upload }}
         run: xcrun altool --upload-app -f dist/apple/openOMSI.ipa -t ios --apiKey "$OPENOMSI_ASC_KEY_ID" --apiIssuer "$OPENOMSI_ASC_ISSUER" --p8-file-path "$OPENOMSI_ASC_KEY"
       - name: Mac (Developer ID, notarised)
+        timeout-minutes: 60
         run: scripts/build-apple.sh mac
       - name: Mac App Store
+        timeout-minutes: 60
         if: ${{ github.event_name != 'pull_request' }}
         run: scripts/build-apple.sh mac-store
       - name: Upload the Mac App Store build to App Store Connect
