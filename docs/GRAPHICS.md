@@ -194,11 +194,16 @@ turns it off when the graphics card is the limit.
 
 ### Rain quality
 
-| Rain quality | Drops on the glass | Spray | Falling streaks |
+| Rain quality | Drops on the glass (Enhanced) | Spray | Falling streaks |
 | --- | --- | --- | --- |
 | **High** (default) | painted 30 times a second | every vehicle | full |
 | **Medium** | 15 times a second | your bus only | half |
 | **Low** | OMSI 2's texture rain (from the next bus loaded) | none | a quarter |
+
+Vanilla and Vanilla+ use the bus's original texture rain at every rain quality,
+without procedural player-window masks or their scene refraction. Rain quality
+still controls spray and falling streaks. Reload the bus after changing the
+material's rain policy.
 
 Rain and snow stay outside your bus's bounding box. Heavy rain darkens the day enough for the
 saloon lights to matter.

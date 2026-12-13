@@ -366,3 +366,44 @@ fn manual_snow_removal_clears_snow_pane_cover() {
     wipers.clear_snow();
     assert_eq!(wipers.snow_pane_cover, 0.0);
 }
+
+#[test]
+fn wetness_mask_uploads_only_changed_rows() {
+    let points = vec![Vec3::ZERO; SIZE * SIZE];
+    let mut wet = vec![0.5; SIZE * SIZE];
+    let mut pixels = [7, 9, 128, encode_wetness(0.5)].repeat(SIZE * SIZE);
+    let mut local = false;
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        None,
+    );
+    wet[SIZE * 12 + 4] = 0.0;
+    wet[SIZE * 15 + 9] = 1.0;
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        Some([0, 12, SIZE as u32, 4]),
+    );
+    assert!(local);
+    assert!(pixels.chunks_exact(4).all(|p| p[0] == 7 && p[1] == 9));
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.5, &mut local),
+        None,
+    );
+    assert_eq!(
+        update_wetness_pixels(&mut pixels, &points, &wet, 0.75, &mut local),
+        Some([0, 0, SIZE as u32, SIZE as u32]),
+    );
+}
+
+#[test]
+fn legacy_texture_rain_does_not_enable_procedural_wipers() {
+    for quality in 0..=2 {
+        for texture_rain in [false, true] {
+            assert!(!procedural_wipers_enabled(true, quality, texture_rain));
+            assert_eq!(
+                procedural_wipers_enabled(false, quality, texture_rain),
+                quality > 0 && !texture_rain
+            );
+        }
+    }
+}

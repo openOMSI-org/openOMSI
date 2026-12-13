@@ -188,6 +188,24 @@ fn ttc_force(p: &CrowdParams, x: DVec2, v: DVec2, xo: DVec2, vo: DVec2, r: f64) 
 /// Advance all walkers by `dt`: velocities follow the wishes with avoidance, positions
 /// integrate, contacts are resolved. `blocks` only concern the ground (space 0).
 pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: f64) {
+    // Small crowds and mostly fixed passengers do not justify waking helpers.
+    // The estimate is deliberately conservative until gameplay profiling is available.
+    let helpers = if walkers.len() >= 64 {
+        let moving = walkers.iter().filter(|w| !w.fixed).count();
+        omsi_cfg::par::helpers_for(moving as f64 * 10e-6, 0.5e-3).min(4)
+    } else {
+        0
+    };
+    step_with_helpers(walkers, blocks, params, dt, helpers);
+}
+
+fn step_with_helpers(
+    walkers: &mut [Walker],
+    blocks: &[Block],
+    params: &CrowdParams,
+    dt: f64,
+    helpers: usize,
+) {
     if dt <= 0.0 || walkers.is_empty() {
         return;
     }
@@ -197,9 +215,12 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
     }
     let reach = (params.sense / CELL).ceil() as i32;
     let mut new_vel = vec![DVec2::ZERO; walkers.len()];
-    for (i, me) in walkers.iter().enumerate() {
+    // Every force reads the same pre-integration snapshot. No worker mutates a
+    // walker; each writes a disjoint velocity, with the original neighbour order.
+    let velocity = |i: usize| {
+        let me = &walkers[i];
         if me.fixed {
-            continue;
+            return DVec2::ZERO;
         }
         let mut force = (me.want - me.vel) / params.relax;
         let mut avoid = DVec2::ZERO;
@@ -261,8 +282,22 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
         if vl > cap {
             v *= cap / vl;
         }
-        new_vel[i] = v;
+        v
+    };
+    if helpers == 0 {
+        for (i, v) in new_vel.iter_mut().enumerate() {
+            *v = velocity(i);
+        }
+    } else {
+        const CHUNK: usize = 16;
+        let mut chunks: Vec<_> = new_vel.chunks_mut(CHUNK).enumerate().collect();
+        omsi_cfg::par::frame_each(&mut chunks, helpers, |(chunk, values)| {
+            for (offset, v) in values.iter_mut().enumerate() {
+                *v = velocity(*chunk * CHUNK + offset);
+            }
+        });
     }
+    // Integration and contact resolution retain their original serial order.
     for (i, w) in walkers.iter_mut().enumerate() {
         if w.fixed {
             continue;
@@ -708,6 +743,38 @@ mod tests {
             fixed: false,
             ghost: false,
             corridor: None,
+        }
+    }
+
+    #[test]
+    fn parallel_avoidance_matches_serial_contacts() {
+        let mut serial: Vec<_> = (0..96)
+            .map(|i| {
+                let mut w = walker(
+                    (i % 12) as f64 * 0.6,
+                    (i / 12) as f64 * 0.6,
+                    DVec2::new(if i % 2 == 0 { 0.8 } else { -0.8 }, 0.2),
+                );
+                w.fixed = i % 7 == 0;
+                w.ghost = i % 11 == 0;
+                w
+            })
+            .collect();
+        let mut parallel = serial.clone();
+        let blocks = [Block {
+            center: DVec2::new(4.0, 5.0),
+            half: DVec2::new(1.0, 2.0),
+            heading: 0.2,
+            vel: DVec2::ZERO,
+        }];
+        let params = CrowdParams::default();
+        for _ in 0..20 {
+            step_with_helpers(&mut serial, &blocks, &params, 1.0 / 30.0, 0);
+            step_with_helpers(&mut parallel, &blocks, &params, 1.0 / 30.0, 3);
+            for (a, b) in serial.iter().zip(&parallel) {
+                assert_eq!(a.pos, b.pos);
+                assert_eq!(a.vel, b.vel);
+            }
         }
     }
 

@@ -22,6 +22,35 @@ fn encode_wetness(wet: f32) -> u8 {
     (wet * (247.0 / 2.0) + 8.0).round() as u8
 }
 
+/// Rewrite the mask's wetness channels and return the range of changed rows.
+/// Depth channels stay untouched; unchanged rows need no GPU upload.
+fn update_wetness_pixels(
+    pixels: &mut [u8],
+    points: &[Vec3],
+    wet: &[f32],
+    unwiped: f32,
+    local: &mut bool,
+) -> Option<[u32; 4]> {
+    *local = false;
+    let uniform = (unwiped * 255.0).round() as u8;
+    let mut first = SIZE;
+    let mut last = 0;
+    for (i, (&point, &wet)) in points.iter().zip(wet).enumerate() {
+        let valid = point.is_finite();
+        *local |= valid && wet != unwiped;
+        let alpha = encode_wetness(if valid { wet } else { unwiped });
+        let pixel = &mut pixels[i * 4..i * 4 + 4];
+        if pixel[3] != alpha || pixel[2] != uniform {
+            let row = i / SIZE;
+            first = first.min(row);
+            last = last.max(row);
+            pixel[2] = uniform;
+            pixel[3] = alpha;
+        }
+    }
+    (first < SIZE).then(|| [0, first as u32, SIZE as u32, (last + 1 - first) as u32])
+}
+
 fn advance_wetness(wet: f32, rate: f32, dt: f32) -> f32 {
     let ridge = (wet - 1.0).max(0.0);
     let mut base = wet.min(1.0);
@@ -129,13 +158,42 @@ pub struct WindowWipers {
     snow_pane_cover: f32,
 }
 
+// Both the material uploader and the wiper initializer must make the same choice.
+// Vanilla and Vanilla+ keep the authored, script-driven texture rain. Enhanced
+// uses procedural films at Medium/High unless the legacy override is set.
+pub(crate) fn procedural_wipers_enabled(
+    plain_graphics: bool,
+    rain_quality: u8,
+    texture_rain: bool,
+) -> bool {
+    !plain_graphics && rain_quality > 0 && !texture_rain
+}
+
 impl WindowWipers {
     pub fn new(
         renderer: &Renderer,
         scene: &mut Scene,
         vehicle: &VehicleInstance,
         render: &crate::VehicleRender,
+        rain_quality: u8,
     ) -> Self {
+        // This choice is made with the vehicle materials at spawn. Retain an
+        // empty instance in the legacy mode so a live quality change does not
+        // attach procedural masks to materials built for texture rain.
+        if !procedural_wipers_enabled(
+            renderer.options.no_enhanced || renderer.options.classic_only,
+            rain_quality,
+            omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
+        ) {
+            return Self {
+                blades: Vec::new(),
+                films: Vec::new(),
+                snow_panes: Vec::new(),
+                time: vehicle.host.clock.run_time,
+                runoff: Vec::new(),
+                snow_pane_cover: 1.0,
+            };
+        }
         let instances = &render.instances;
         // (the blades are found once per type: `omsi_sim::vehicle::wiper_blades`, which the
         // road dirt's wiper fields use too)
@@ -589,25 +647,20 @@ impl WindowWipers {
                 }
                 film.paint_due = true;
             }
-            let mut changed = false;
             if film.local || previous_wetness != film.unwiped {
-                film.local = false;
-                let unwiped = (film.unwiped * 255.0).round() as u8;
-                for (i, (&point, wet)) in film.points.iter().zip(&film.wet).enumerate() {
-                    film.local |= point.is_finite() && *wet != film.unwiped;
-                    let alpha = encode_wetness(if point.is_finite() {
-                        *wet
+                if let Some(rect) = update_wetness_pixels(
+                    &mut film.image.rgba,
+                    &film.points,
+                    &film.wet,
+                    film.unwiped,
+                    &mut film.local,
+                ) {
+                    if rect[3] == SIZE as u32 {
+                        renderer.update_texture(scene, film.texture, &film.image);
                     } else {
-                        film.unwiped
-                    });
-                    let pixel = &mut film.image.rgba[i * 4..i * 4 + 4];
-                    changed |= pixel[3] != alpha || pixel[2] != unwiped;
-                    pixel[2] = unwiped;
-                    pixel[3] = alpha;
+                        renderer.update_texture_rect(scene, film.texture, &film.image, rect);
+                    }
                 }
-            }
-            if changed {
-                renderer.update_texture(scene, film.texture, &film.image);
             }
             let inst = instances[film.mesh];
             renderer.set_material(
