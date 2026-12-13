@@ -220,6 +220,7 @@ impl TrafficSim {
             player_signal_age: f32::MAX,
             player_signalling: 0.0,
             player_beam_on: 0.0,
+            thanks: Default::default(),
             player_waved: 0.0,
             way_users: Vec::new(),
             others: Vec::new(),

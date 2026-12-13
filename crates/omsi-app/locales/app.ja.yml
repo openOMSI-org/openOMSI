@@ -3670,5 +3670,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · 情報バー"
 
 "Missing font replacement": "不足フォントの代替"
+"From a computer, with a USB cable": "パソコンからUSBケーブルで"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "USBケーブルでスマートフォンをパソコンに接続し、スマートフォンで「ファイル転送」を選びます。"
+"On the computer, open the phone's internal storage.": "パソコンでスマートフォンの内部ストレージを開きます。"
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "OMSI 2 フォルダをUSBドライブまたはSDカードにコピーし、スマートフォンに接続します。"
+"With a file manager, copy it into openOMSI in the internal storage.": "ファイルマネージャーで、内部ストレージの openOMSI にコピーします。"
+"Sign in with the Steam app": "Steamアプリでサインイン"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "このスマートフォンでSteamアプリが開きます。そこでサインインを承認してから戻ってください。"
+"Scan a QR code from another phone instead": "代わりに別のスマートフォンでQRコードを読み取る"
 
+"Lower texture quality to save video memory": "ビデオメモリ節約のためテクスチャ品質を下げる"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "オン: グラフィックカードのメモリが不足すると、空きを作るためにテクスチャがぼやけます。小さなグラフィックカードでビデオメモリ不足を防げることがありますが、テクスチャはぼやけます。オフ: テクスチャは常に最高品質のままです。"
 "Community photo by: \"{author}\"": "コミュニティ写真：「{author}」"
+"Passenger compartment to 20 °C": "客室を20 °Cに"
+"Passenger compartment set to 20 °C": "客室を20 °Cに設定しました"

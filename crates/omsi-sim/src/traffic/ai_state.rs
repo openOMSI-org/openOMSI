@@ -31,6 +31,8 @@ pub struct AiState {
     pub length: f32,
     pub rng: u64,
     pub blinker: i32,
+    /// Seconds of hazard flashes left, a thank-you to the player who let it go (#3437).
+    pub thanks: f32,
     pub braking: bool,
     /// Seconds the brake lights have been on (they stay on at least `BRAKE_LIGHT_MIN`).
     pub brake_lamp: f32,
@@ -396,6 +398,7 @@ impl AiState {
             length: 5.0,
             rng: seed | 1,
             blinker: 0,
+            thanks: 0.0,
             braking: false,
             brake_lamp: 0.0,
             odometer: 0.0,
@@ -1029,6 +1032,9 @@ impl AiState {
             let within = (self.speed * 4.0).clamp(25.0, 60.0);
             self.turn_ahead(net, within).map(|t| t.0).unwrap_or(0)
         };
+        if self.thanks > 0.0 {
+            self.blinker = 3;
+        }
     }
 
     /// Advance along the network. `obstacle` = distance from the car's origin to the rear of

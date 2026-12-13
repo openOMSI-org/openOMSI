@@ -706,7 +706,13 @@ impl VehiclePrefetch {
         if omsi_render::gl_backend() {
             return;
         }
-        let names = vehicle_texture_names(&self.root, vt, scheme);
+        // (a dedicated server draws nothing: its meshes only, see `World::vehicle_texture`)
+        let pictures = !omsi_render::no_device(&self.gpu.0);
+        let names = if pictures {
+            vehicle_texture_names(&self.root, vt, scheme)
+        } else {
+            Vec::new()
+        };
         let texture = |(name, dirs): &(String, Vec<PathBuf>)| {
             let refs: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
             let Some(path) = omsi_texture::find_texture(name, &refs) else {
@@ -740,7 +746,12 @@ impl VehiclePrefetch {
             names.iter().for_each(texture);
         }
         // [matl_bumpmap] height maps, kept under their own key
-        for (name, dirs) in vehicle_bump_names(&self.root, vt, scheme) {
+        let bumps = if pictures {
+            vehicle_bump_names(&self.root, vt, scheme)
+        } else {
+            Vec::new()
+        };
+        for (name, dirs) in bumps {
             let refs: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
             let Some(path) = omsi_texture::find_texture(&name, &refs) else {
                 continue;

@@ -3325,5 +3325,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · แถบข้อมูล"
 
 "Missing font replacement": "แทนที่แบบอักษรที่หายไป"
+"From a computer, with a USB cable": "จากคอมพิวเตอร์ ด้วยสาย USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "เชื่อมต่อโทรศัพท์กับคอมพิวเตอร์ด้วยสาย USB แล้วเลือกการถ่ายโอนไฟล์บนโทรศัพท์"
+"On the computer, open the phone's internal storage.": "บนคอมพิวเตอร์ ให้เปิดที่เก็บข้อมูลภายในของโทรศัพท์"
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "คัดลอกโฟลเดอร์ OMSI 2 ลงไดรฟ์ USB หรือการ์ด SD แล้วเสียบเข้ากับโทรศัพท์"
+"With a file manager, copy it into openOMSI in the internal storage.": "ใช้ตัวจัดการไฟล์คัดลอกโฟลเดอร์ไปไว้ใน openOMSI ในที่เก็บข้อมูลภายใน"
+"Sign in with the Steam app": "ลงชื่อเข้าใช้ด้วยแอป Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "แอป Steam จะเปิดบนโทรศัพท์เครื่องนี้: อนุมัติการลงชื่อเข้าใช้ที่นั่น แล้วกลับมาที่นี่"
+"Scan a QR code from another phone instead": "สแกนคิวอาร์โค้ดจากโทรศัพท์เครื่องอื่นแทน"
 
+"Lower texture quality to save video memory": "ลดคุณภาพเท็กซ์เจอร์เพื่อประหยัดหน่วยความจำวิดีโอ"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "เปิด: เมื่อการ์ดจอมีหน่วยความจำไม่พอ เท็กซ์เจอร์จะถูกทำให้เบลอลงเพื่อเพิ่มพื้นที่ การเปิดอาจช่วยไม่ให้หน่วยความจำวิดีโอหมดบนการ์ดจอขนาดเล็ก แลกกับเท็กซ์เจอร์ที่เบลอ ปิด: เท็กซ์เจอร์คงคุณภาพเต็มเสมอ"
 "Community photo by: \"{author}\"": "ภาพจากชุมชนโดย: “{author}”"
+"Passenger compartment to 20 °C": "ห้องผู้โดยสารเป็น 20 °C"
+"Passenger compartment set to 20 °C": "ตั้งห้องผู้โดยสารเป็น 20 °C แล้ว"

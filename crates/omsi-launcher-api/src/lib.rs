@@ -99,6 +99,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
     let crash = p
         .previous_run_crash()
         .map(|(what, tail)| crash_json(&what, &tail));
+    let content_dir = core::content_dir();
     Ok(json!({
         "crash": crash,
         "version": omsi_platform::VERSION,
@@ -107,7 +108,8 @@ fn bootstrap(p: &dyn Platform) -> Answer {
         "root": root.as_ref().ok(),
         "root_error": root.as_ref().err().map(err),
         "game": core::game_binary().map(|p| p.to_string_lossy().to_string()),
-        "content_dir": core::content_dir().map(|p| p.to_string_lossy().to_string()),
+        "content_dir": content_dir.as_ref().map(|p| p.to_string_lossy().to_string()),
+        "free_bytes": content_dir.as_deref().and_then(core::install::free_space),
         "data_dir": core::data_dir().to_string_lossy(),
         "cache_dir": core::cache_dir().to_string_lossy(),
         "folders": folders::view(),

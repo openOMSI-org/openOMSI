@@ -4768,5 +4768,17 @@
 "Validating graphics pipelines": "圖像"
 
 "Missing font replacement": "替換缺少的字型"
+"From a computer, with a USB cable": "從電腦以 USB 傳輸線複製"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "用 USB 傳輸線把手機連接到電腦，並在手機上選擇「檔案傳輸」。"
+"On the computer, open the phone's internal storage.": "在電腦上開啟手機的內部儲存空間。"
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "把 OMSI 2 資料夾複製到 USB 隨身碟或 SD 卡，然後插到手機上。"
+"With a file manager, copy it into openOMSI in the internal storage.": "用檔案管理員把它複製到內部儲存空間的 openOMSI 中。"
+"Sign in with the Steam app": "用 Steam 應用程式登入"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Steam 應用程式會在這支手機上開啟：在那裡核准登入，然後回到這裡。"
+"Scan a QR code from another phone instead": "改用另一支手機掃描 QR 碼"
 
+"Lower texture quality to save video memory": "降低材質品質以節省顯示記憶體"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "開啟：顯示卡記憶體不足時，材質會變模糊以騰出空間。開啟後可避免小顯示記憶體的顯示卡耗盡記憶體，但材質會變模糊。關閉：材質始終保持完整畫質。"
 "Community photo by: \"{author}\"": "社群照片：「{author}」"
+"Passenger compartment to 20 °C": "乘客車廂設為 20 °C"
+"Passenger compartment set to 20 °C": "乘客車廂已設為 20 °C"

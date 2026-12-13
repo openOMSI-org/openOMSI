@@ -3617,5 +3617,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · सूचना बार"
 
 "Missing font replacement": "गुम फ़ॉन्ट का प्रतिस्थापन"
+"From a computer, with a USB cable": "कंप्यूटर से, USB केबल द्वारा"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "फ़ोन को USB केबल से कंप्यूटर से जोड़ें और फ़ोन पर फ़ाइल ट्रांसफ़र चुनें।"
+"On the computer, open the phone's internal storage.": "कंप्यूटर पर फ़ोन की आंतरिक स्टोरेज खोलें।"
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "OMSI 2 फ़ोल्डर को USB ड्राइव या SD कार्ड पर कॉपी करें, फिर उसे फ़ोन से जोड़ें।"
+"With a file manager, copy it into openOMSI in the internal storage.": "फ़ाइल मैनेजर से उसे आंतरिक स्टोरेज में openOMSI में कॉपी करें।"
+"Sign in with the Steam app": "Steam ऐप से साइन इन करें"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Steam ऐप इसी फ़ोन पर खुलता है: वहाँ साइन-इन मंज़ूर करें, फिर यहाँ लौटें।"
+"Scan a QR code from another phone instead": "इसके बजाय किसी दूसरे फ़ोन से QR कोड स्कैन करें"
 
+"Lower texture quality to save video memory": "वीडियो मेमोरी बचाने के लिए टेक्सचर की गुणवत्ता घटाएँ"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "चालू: जब ग्राफ़िक्स कार्ड की मेमोरी कम पड़ती है, तो जगह बनाने के लिए टेक्सचर धुंधले कर दिए जाते हैं। इसे चालू करने से छोटे ग्राफ़िक्स कार्ड पर वीडियो मेमोरी खत्म होने से बचा जा सकता है, पर टेक्सचर धुंधले होंगे। बंद: टेक्सचर हमेशा पूरी गुणवत्ता में रहते हैं।"
 "Community photo by: \"{author}\"": "समुदाय की फ़ोटो: “{author}”"
+"Passenger compartment to 20 °C": "यात्री डिब्बा 20 °C पर"
+"Passenger compartment set to 20 °C": "यात्री डिब्बा 20 °C पर सेट किया गया"

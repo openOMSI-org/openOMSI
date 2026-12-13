@@ -733,6 +733,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "fullscreen" => s.fullscreen,
         "vsync" => s.vsync,
         "texture_compression" => s.texture_compression,
+        "texture_vram_saver" => s.texture_vram_saver,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
         "precision_zoom" => s.precision_zoom,
@@ -1234,6 +1235,13 @@ fn toggle_set_graphics_and_controls(
         "texture_compression" => {
             app.settings.texture_compression = on;
             Some(("texture_compression", bit))
+        }
+        "texture_vram_saver" => {
+            app.settings.texture_vram_saver = on;
+            if let Some(w) = app.world.as_ref() {
+                w.set_texture_memory_saver(on);
+            }
+            Some(("texture_vram_saver", bit))
         }
         "driver" => {
             app.settings.driver = on;

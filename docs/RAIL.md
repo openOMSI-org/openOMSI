@@ -395,6 +395,9 @@ With the flag, everything comes from the vehicle's own file and the map:
 * **Slip-angle tyres.** Side forces come from the slip angle (relaxation length 0.9 tyre radii,
   cornering stiffness 14 per radian of load, friction ellipse with the longitudinal force),
   instead of OMSI's "follows its wheels" rule.
+* **Sliding wheels.** A locked or spinning wheel rubs mu N against the way it slides, along and
+  across together, and its own turning takes the same force back. A rear axle locked on ice
+  swaps ends at the rate a single-track model with the same data gives, not faster.
 * **Braked tyres that stand.** A braked tyre that stands holds on to its point of the road on the
   spring of its tread (twice as stiff along the tyre as across) and slides only beyond its grip, so
   a parked bus neither creeps nor turns with its wheels turned. With the setting off, a braked bus
