@@ -707,6 +707,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "announce_approach" => s.announce_approach,
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
+        "ssao_cheap" => s.ssao_cheap,
         "detail_textures" => s.detail_textures,
         "clouds" => s.clouds,
         "ray_tracing" => s.ray_tracing_on,
@@ -728,6 +729,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "fullscreen" => s.fullscreen,
         "vsync" => s.vsync,
         "texture_compression" => s.texture_compression,
+        "gpu_texture_compression" => s.gpu_texture_compression,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
         "precision_zoom" => s.precision_zoom,
@@ -1144,6 +1146,10 @@ fn toggle_set_graphics_and_controls(
             app.settings.ssao = on;
             Some(("ssao", bit))
         }
+        "ssao_cheap" => {
+            app.settings.ssao_cheap = on;
+            Some(("ssao_cheap", bit))
+        }
         "detail_textures" => {
             app.settings.detail_textures = on;
             Some(("detail_textures", bit))
@@ -1240,6 +1246,14 @@ fn toggle_set_graphics_and_controls(
         "texture_compression" => {
             app.settings.texture_compression = on;
             Some(("texture_compression", bit))
+        }
+        "gpu_texture_compression" => {
+            app.settings.gpu_texture_compression = on;
+            app.service_msg = Some((
+                omsi_ui::tr("Takes effect when the game starts the next time").into_owned(),
+                5.0,
+            ));
+            Some(("gpu_texture_compression", bit))
         }
         "driver" => {
             app.settings.driver = on;
