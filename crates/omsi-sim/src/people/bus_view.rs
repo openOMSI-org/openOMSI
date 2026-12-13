@@ -36,6 +36,9 @@ pub struct PlayerBusView {
     pub route: Option<SetRoute>,
     /// What depends on the passenger cabin (none without one: nobody rides it).
     pub cabin: Option<CabinView>,
+    /// How often the player has honked (`VehicleHost::honks`): waiting passengers make
+    /// room (#3440).
+    pub honks: u32,
 }
 
 /// The parts of [`PlayerBusView`] that go with the bus's passenger cabin.
@@ -136,6 +139,7 @@ impl PeopleSim {
             act_busstop: v.str_var("act_busstop").to_string(),
             route,
             cabin,
+            honks: v.host.honks,
         }
     }
 }

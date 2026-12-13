@@ -111,6 +111,7 @@ pub mod entry_doors;
 pub mod pose_facts;
 #[rustfmt::skip]
 pub mod money;
+pub mod make_room;
 #[rustfmt::skip]
 pub mod world;
 #[cfg(test)]

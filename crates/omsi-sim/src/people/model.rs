@@ -374,6 +374,9 @@ pub struct PeopleSim {
     /// The chance (0 to 0.1, set by the app) that a validator rejects a passenger's first
     /// scan of a valid ticket (#1435); a second try fails a fifth as often.
     pub stamp_reject: f32,
+    /// The player's honks seen, and how many waiting passengers stand back (`make_room`).
+    pub honks_seen: u32,
+    pub rooms: usize,
     /// The game's folder (the ticket pack's voices are found from it).
     pub root: std::path::PathBuf,
     /// What passengers said since the app last collected it (see `take_voice_lines`).

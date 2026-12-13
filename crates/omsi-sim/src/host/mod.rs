@@ -104,6 +104,8 @@ pub struct VehicleHost {
     pub auto_clutch: f32,
     pub no_sound: f32,
     pub fired_triggers: Vec<String>,
+    /// How often the driver has pressed the horn (the people waiting make room, #3440).
+    pub honks: u32,
     /// Mirrors accept sound events from their owner, never from their local scripts.
     pub remote_sound_triggers: bool,
     /// Enabled by LAN for vehicles this machine owns. Independent of local audio drains.
