@@ -54,7 +54,7 @@ pub(super) struct Trips {
 }
 
 /// What tells one trip from the next without laying it out: the line, the terminus, how many
-/// stops and the first and the last of them with their departures.
+/// stops and every one of them with its departure.
 fn trip_key(host: &omsi_sim::VehicleHost) -> u64 {
     let mut h = 0xcbf2_9ce4_8422_2325u64;
     let mut eat = |bytes: &[u8]| {
@@ -65,13 +65,15 @@ fn trip_key(host: &omsi_sim::VehicleHost) -> u64 {
     eat(host.tt_line.as_bytes());
     eat(&host.tt_terminus_index.to_le_bytes());
     eat(&(host.tt_stops.len() as u32).to_le_bytes());
-    for i in [0, host.tt_stops.len().saturating_sub(1)] {
-        if let Some(s) = host.tt_stops.get(i) {
-            eat(s.0.as_bytes());
-            eat(&s.1.to_bits().to_le_bytes());
-            eat(&s.2.to_bits().to_le_bytes());
-        }
-        eat(&host.tt_stop_ids.get(i).copied().unwrap_or(0).to_le_bytes());
+    // (every stop, not only the ends: a trip may change one in the middle, #4821 review)
+    for s in &host.tt_stops {
+        eat(s.0.as_bytes());
+        eat(&s.1.to_bits().to_le_bytes());
+        eat(&s.2.to_bits().to_le_bytes());
+    }
+    eat(&(host.tt_stop_ids.len() as u32).to_le_bytes());
+    for id in &host.tt_stop_ids {
+        eat(&id.to_le_bytes());
     }
     h
 }
