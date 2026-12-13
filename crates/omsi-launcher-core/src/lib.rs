@@ -26,6 +26,7 @@ pub mod input_profiles;
 pub mod install;
 pub mod instances;
 pub mod map_uses;
+mod milezero_settings;
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
@@ -3647,6 +3648,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["cross_platform_launcher"] = json!(false);
     v["discord_app_id"] = json!("");
     voice_defaults(&mut v);
+    milezero_settings::defaults(&mut v);
     v["remote_cockpit"] = json!(false);
     v["remote_cockpit_port"] = json!(8642);
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
@@ -3877,6 +3879,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
                 v[&k] = json!(val.parse::<f64>().unwrap_or(0.0))
             }
+            "milezero_volume" => v[&k] = json!(milezero_settings::volume(&val)),
             "pax_density" => {
                 v[&k] = json!(
                     val.trim_end_matches('%')
@@ -4560,6 +4563,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "nav_surface"
             | "nav_3d"
             | "nav_widget"
+            | "milezero"
             | "get_up"
             | "time_sync"
             | "metar_sync"
@@ -5478,6 +5482,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("ambient", true),
         f("vol_ambient", 0.8).clamp(0.0, 1.0)
     ));
+    text.push_str(&milezero_settings::to_text(v));
     text.push_str(&format!(
         "radio_speaker={}\nradio_hiss={}\nradio_dropouts={}\n",
         f("radio_speaker", 0.0).clamp(0.0, 1.0),
