@@ -156,6 +156,44 @@ fn reacquire(dev: &IDirectInputDevice8W, ff: bool) -> bool {
     }
 }
 
+/// What taking a force feedback device again does to it: a trait, so that the order of the
+/// steps, and what a refusal leaves out, are tested without a wheel.
+trait TakeAgain {
+    /// Unacquired, its own centring switched off, acquired; false when Windows refuses.
+    fn take(&mut self) -> bool;
+    /// The steering force, stopped by taking the device, is started again.
+    fn start_force(&mut self);
+    /// The shaking stopped with it: its next amplitude starts it anew.
+    fn reset_vibration(&mut self);
+}
+
+/// Take `device` again for its forces; false when it has to be reopened instead.
+fn take_device_again(device: &mut impl TakeAgain) -> bool {
+    if !device.take() {
+        return false;
+    }
+    device.start_force();
+    device.reset_vibration();
+    true
+}
+
+impl TakeAgain for Device {
+    fn take(&mut self) -> bool {
+        reacquire(&self.dev, true)
+    }
+
+    fn start_force(&mut self) {
+        self.ff_error_logged = false;
+        if let Some(e) = self.ff.as_ref() {
+            let _ = unsafe { e.Start(1, 0) };
+        }
+    }
+
+    fn reset_vibration(&mut self) {
+        self.vib_last = (0, 0);
+    }
+}
+
 fn pov_dirs(pov: u32) -> [bool; 4] {
     if pov == u32::MAX || pov & 0xFFFF == 0xFFFF {
         return [false; 4];
@@ -944,7 +982,7 @@ impl DirectInput {
         let mut taken = 0;
         let mut reopen = Vec::new();
         for d in self.devices.iter_mut().filter(|d| d.ff.is_some()) {
-            if !reacquire(&d.dev, true) {
+            if !take_device_again(d) {
                 log::warn!(
                     "{}: DirectInput could not take the device again after the window {change} focus; reopening it",
                     d.name
@@ -953,12 +991,6 @@ impl DirectInput {
                 continue;
             }
             taken += 1;
-            d.ff_error_logged = false;
-            if let Some(e) = d.ff.as_ref() {
-                let _ = unsafe { e.Start(1, 0) };
-            }
-            // (taking the device stopped the shaking: its next amplitude starts it again)
-            d.vib_last = (0, 0);
         }
         if taken > 0 {
             log::info!(

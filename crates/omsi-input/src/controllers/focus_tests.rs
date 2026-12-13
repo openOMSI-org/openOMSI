@@ -76,3 +76,21 @@ fn focus_return_or_the_setting_off_ends_the_waiting() {
     c.set_background(false);
     assert!(!c.away_retake_due(left + Duration::from_secs(5)));
 }
+
+/// Clicking away again and again, or back before the first delay: each loss of the focus
+/// starts the waiting over, and nothing is left of the one before.
+#[test]
+fn each_focus_loss_starts_the_waiting_over() {
+    let mut c = Controllers::with_devices(no_hardware(), Vec::new());
+    c.set_background(true);
+    c.set_focus(true);
+    let start = Instant::now();
+    let at = |ms| start + Duration::from_millis(ms);
+    c.focus_left_at(start);
+    c.focus_returned();
+    c.focus_left_at(at(400));
+    assert!(!c.away_retake_due(at(600)));
+    assert!(c.away_retake_due(at(900)));
+    assert!(c.away_retake_due(at(2900)));
+    assert!(!c.away_retake_due(at(4000)));
+}

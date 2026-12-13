@@ -298,3 +298,42 @@ fn a_button_down_at_the_first_read_is_no_press() {
         ]
     );
 }
+
+/// A stand-in for a wheel: what was done to it, in order.
+#[derive(Default)]
+struct FakeWheel {
+    refuses: bool,
+    done: Vec<&'static str>,
+}
+
+impl TakeAgain for FakeWheel {
+    fn take(&mut self) -> bool {
+        self.done.push("take");
+        !self.refuses
+    }
+
+    fn start_force(&mut self) {
+        self.done.push("force");
+    }
+
+    fn reset_vibration(&mut self) {
+        self.done.push("vibration");
+    }
+}
+
+#[test]
+fn a_wheel_taken_again_has_its_force_and_shaking_started_anew() {
+    let mut wheel = FakeWheel::default();
+    assert!(take_device_again(&mut wheel));
+    assert_eq!(wheel.done, ["take", "force", "vibration"]);
+}
+
+#[test]
+fn a_wheel_that_cannot_be_taken_is_left_for_reopening() {
+    let mut wheel = FakeWheel {
+        refuses: true,
+        ..Default::default()
+    };
+    assert!(!take_device_again(&mut wheel));
+    assert_eq!(wheel.done, ["take"]);
+}
