@@ -26,6 +26,7 @@ pub mod input_profiles;
 pub mod install;
 pub mod instances;
 pub mod map_uses;
+mod milezero_settings;
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
@@ -3517,12 +3518,6 @@ fn voice_defaults(v: &mut Value) {
     v["voice_all_off"] = json!(false);
 }
 
-// The MileZero radio card: off until switched on, its stream at 80 % when it plays.
-fn milezero_defaults(v: &mut Value) {
-    v["milezero"] = json!(false);
-    v["milezero_volume"] = json!(0.8);
-}
-
 // Keep independent opt-in defaults shared by desktop and phone settings.
 fn passenger_defaults(v: &mut Value) {
     v["passenger_connections"] = json!(false);
@@ -3653,7 +3648,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["cross_platform_launcher"] = json!(false);
     v["discord_app_id"] = json!("");
     voice_defaults(&mut v);
-    milezero_defaults(&mut v);
+    milezero_settings::defaults(&mut v);
     v["remote_cockpit"] = json!(false);
     v["remote_cockpit_port"] = json!(8642);
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
@@ -3884,15 +3879,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
                 v[&k] = json!(val.parse::<f64>().unwrap_or(0.0))
             }
-            "milezero_volume" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .map(|x| x.clamp(0.0, 1.0))
-                        .unwrap_or(0.8)
-                )
-            }
+            "milezero_volume" => v[&k] = json!(milezero_settings::volume(&val)),
             "pax_density" => {
                 v[&k] = json!(
                     val.trim_end_matches('%')
@@ -5495,11 +5482,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("ambient", true),
         f("vol_ambient", 0.8).clamp(0.0, 1.0)
     ));
-    text.push_str(&format!(
-        "milezero={}\nmilezero_volume={}\n",
-        b("milezero", false),
-        f("milezero_volume", 0.8).clamp(0.0, 1.0)
-    ));
+    text.push_str(&milezero_settings::to_text(v));
     text.push_str(&format!(
         "radio_speaker={}\nradio_hiss={}\nradio_dropouts={}\n",
         f("radio_speaker", 0.0).clamp(0.0, 1.0),
@@ -6016,7 +5999,3 @@ mod passenger_settings_tests;
 
 #[cfg(test)]
 mod renderer_migration_tests;
-
-#[cfg(test)]
-#[path = "milezero_settings_tests.rs"]
-mod milezero_settings_tests;

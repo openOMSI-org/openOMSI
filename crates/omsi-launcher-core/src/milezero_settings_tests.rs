@@ -1,4 +1,5 @@
-use super::*;
+use crate::{settings_from_text, settings_to_text};
+use serde_json::json;
 
 /// The MileZero switch and its volume come off by default at 80 %, are read from the file,
 /// written once each, and kept within 0..1.

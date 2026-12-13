@@ -181,7 +181,6 @@ impl ApplicationHandler for App {
             }
             WindowEvent::Focused(false) => {
                 self.finish_vr_nav_edit();
-                self.milezero_drag_end();
                 self.input.window_focused = false;
                 self.input.touch.clear_camera_arrows();
                 if let Some(ctl) = self.input.controllers.as_mut() {
