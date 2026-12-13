@@ -4772,3 +4772,17 @@
 "Validating graphics pipelines": "Gráficos"
 
 "Missing font replacement": "Substituir tipos de letra em falta"
+"From a computer, with a USB cable": "A partir de um computador, com um cabo USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Ligue o telemóvel ao computador com um cabo USB e escolha Transferência de ficheiros no telemóvel."
+"On the computer, open the phone's internal storage.": "No computador, abra o armazenamento interno do telemóvel."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Copie a pasta OMSI 2 para uma pen USB ou um cartão SD e ligue-o ao telemóvel."
+"With a file manager, copy it into openOMSI in the internal storage.": "Com um gestor de ficheiros, copie-a para openOMSI no armazenamento interno."
+"Sign in with the Steam app": "Iniciar sessão com a app Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "A app Steam abre neste telemóvel: aprove lá o início de sessão e depois volte."
+"Scan a QR code from another phone instead": "Ler antes um código QR a partir de outro telemóvel"
+
+"Lower texture quality to save video memory": "Reduzir a qualidade das texturas para poupar memória de vídeo"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Ligado: quando a placa gráfica fica sem memória, as texturas ficam mais desfocadas para libertar espaço. Ligar pode evitar ficar sem memória de vídeo em placas gráficas pequenas, à custa de texturas desfocadas. Desligado: as texturas mantêm sempre a qualidade total."
+"Community photo by: \"{author}\"": "Fotografia da comunidade por: «{author}»"
+"Passenger compartment to 20 °C": "Compartimento de passageiros a 20 °C"
+"Passenger compartment set to 20 °C": "Compartimento de passageiros posto a 20 °C"

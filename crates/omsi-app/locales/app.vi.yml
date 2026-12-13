@@ -3327,3 +3327,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Thanh thông tin"
 
 "Missing font replacement": "Thay thế phông chữ bị thiếu"
+"From a computer, with a USB cable": "Từ máy tính, bằng cáp USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Kết nối điện thoại với máy tính bằng cáp USB và chọn Truyền tệp trên điện thoại."
+"On the computer, open the phone's internal storage.": "Trên máy tính, mở bộ nhớ trong của điện thoại."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Sao chép thư mục OMSI 2 vào ổ USB hoặc thẻ SD, rồi cắm vào điện thoại."
+"With a file manager, copy it into openOMSI in the internal storage.": "Dùng trình quản lý tệp sao chép thư mục vào openOMSI trong bộ nhớ trong."
+"Sign in with the Steam app": "Đăng nhập bằng ứng dụng Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Ứng dụng Steam mở trên điện thoại này: hãy chấp thuận đăng nhập ở đó rồi quay lại."
+"Scan a QR code from another phone instead": "Thay vào đó, quét mã QR từ điện thoại khác"
+
+"Lower texture quality to save video memory": "Giảm chất lượng texture để tiết kiệm bộ nhớ video"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Bật: khi card đồ họa thiếu bộ nhớ, texture sẽ bị làm mờ đi để giải phóng chỗ. Bật có thể tránh hết bộ nhớ video trên card đồ họa nhỏ, đổi lại texture bị mờ. Tắt: texture luôn giữ chất lượng đầy đủ."
+"Community photo by: \"{author}\"": "Ảnh cộng đồng của: “{author}”"
+"Passenger compartment to 20 °C": "Khoang hành khách về 20 °C"
+"Passenger compartment set to 20 °C": "Đã đặt khoang hành khách về 20 °C"

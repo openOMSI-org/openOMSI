@@ -3327,3 +3327,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Bar maklumat"
 
 "Missing font replacement": "Gantian fon yang hilang"
+"From a computer, with a USB cable": "Dari komputer, dengan kabel USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Sambungkan telefon ke komputer dengan kabel USB dan pilih Pemindahan fail pada telefon."
+"On the computer, open the phone's internal storage.": "Pada komputer, buka storan dalaman telefon."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Salin folder OMSI 2 ke pemacu USB atau kad SD, kemudian pasangkannya pada telefon."
+"With a file manager, copy it into openOMSI in the internal storage.": "Dengan pengurus fail, salin ke openOMSI dalam storan dalaman."
+"Sign in with the Steam app": "Log masuk dengan aplikasi Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Aplikasi Steam dibuka pada telefon ini: luluskan log masuk di sana, kemudian kembali."
+"Scan a QR code from another phone instead": "Imbas kod QR daripada telefon lain sebaliknya"
+
+"Lower texture quality to save video memory": "Kurangkan kualiti tekstur untuk menjimatkan memori video"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Hidup: apabila kad grafik kekurangan memori, tekstur dikaburkan untuk memberi ruang. Menghidupkannya boleh mengelakkan kehabisan memori video pada kad grafik kecil, dengan tekstur yang kabur. Mati: tekstur sentiasa mengekalkan kualiti penuh."
+"Community photo by: \"{author}\"": "Foto komuniti oleh: “{author}”"
+"Passenger compartment to 20 °C": "Ruang penumpang ke 20 °C"
+"Passenger compartment set to 20 °C": "Ruang penumpang ditetapkan ke 20 °C"

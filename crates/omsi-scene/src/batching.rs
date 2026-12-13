@@ -179,6 +179,8 @@ pub struct GpuCache {
     /// Pictures read on the thread that draws are read the quick way (a window's frames;
     /// an offscreen load compresses them at once).
     pub(super) fast_loads: bool,
+    /// No texture loses resolution to save video memory (see `World::set_texture_memory_saver`).
+    pub(super) keep_whole: bool,
     /// Textures that lost mip levels to the budget and are near again: read again whole.
     pub(super) wants_restore: Vec<PathBuf>,
     /// Scenery sign texts (`[texttexture]`) by what they show: (texture, material, users).
@@ -425,7 +427,11 @@ impl GpuCache {
                             // the size, a quarter of the memory - uploaded whole as RGBA, a
                             // map's first tiles took a gigabyte more than compressed, and
                             // cards with little memory ran out while the game was loading)
-                            Arc::new(omsi_texture::gpu::halved_for_now(i))
+                            Arc::new(if self.keep_whole {
+                                i
+                            } else {
+                                omsi_texture::gpu::halved_for_now(i)
+                            })
                         } else {
                             Arc::new(omsi_texture::gpu::halved_plain(&i).unwrap_or(i))
                         }

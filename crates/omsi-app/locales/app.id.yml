@@ -3327,3 +3327,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Bilah informasi"
 
 "Missing font replacement": "Pengganti font yang hilang"
+"From a computer, with a USB cable": "Dari komputer, dengan kabel USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Hubungkan ponsel ke komputer dengan kabel USB dan pilih Transfer file di ponsel."
+"On the computer, open the phone's internal storage.": "Di komputer, buka penyimpanan internal ponsel."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Salin folder OMSI 2 ke drive USB atau kartu SD, lalu colokkan ke ponsel."
+"With a file manager, copy it into openOMSI in the internal storage.": "Dengan pengelola file, salin ke openOMSI di penyimpanan internal."
+"Sign in with the Steam app": "Masuk dengan aplikasi Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Aplikasi Steam terbuka di ponsel ini: setujui proses masuk di sana, lalu kembali."
+"Scan a QR code from another phone instead": "Pindai kode QR dari ponsel lain sebagai gantinya"
+
+"Lower texture quality to save video memory": "Turunkan kualitas tekstur untuk menghemat memori video"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Aktif: saat kartu grafis kekurangan memori, tekstur dibuat lebih buram untuk memberi ruang. Mengaktifkannya dapat mencegah kehabisan memori video pada kartu grafis kecil, dengan harga tekstur yang buram. Nonaktif: tekstur selalu mempertahankan kualitas penuh."
+"Community photo by: \"{author}\"": "Foto komunitas oleh: “{author}”"
+"Passenger compartment to 20 °C": "Kabin penumpang ke 20 °C"
+"Passenger compartment set to 20 °C": "Kabin penumpang diatur ke 20 °C"

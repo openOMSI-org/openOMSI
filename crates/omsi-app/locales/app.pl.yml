@@ -3884,3 +3884,17 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Pasek informacji"
 
 "Missing font replacement": "Zastąp brakujące czcionki"
+"From a computer, with a USB cable": "Z komputera, kablem USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Podłącz telefon do komputera kablem USB i wybierz na telefonie Przesyłanie plików."
+"On the computer, open the phone's internal storage.": "Na komputerze otwórz pamięć wewnętrzną telefonu."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Skopiuj folder OMSI 2 na pendrive lub kartę SD i podłącz ją do telefonu."
+"With a file manager, copy it into openOMSI in the internal storage.": "Menedżerem plików skopiuj go do openOMSI w pamięci wewnętrznej."
+"Sign in with the Steam app": "Zaloguj się aplikacją Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Aplikacja Steam otworzy się na tym telefonie: zatwierdź tam logowanie i wróć."
+"Scan a QR code from another phone instead": "Zamiast tego zeskanuj kod QR innym telefonem"
+
+"Lower texture quality to save video memory": "Obniżaj jakość tekstur, aby oszczędzać pamięć wideo"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Włączone: gdy karcie graficznej brakuje pamięci, tekstury stają się bardziej rozmyte, by zrobić miejsce. Włączenie może zapobiec wyczerpaniu pamięci wideo na słabszych kartach graficznych, kosztem rozmytych tekstur. Wyłączone: tekstury zawsze zachowują pełną jakość."
+"Community photo by: \"{author}\"": "Zdjęcie społeczności: „{author}”"
+"Passenger compartment to 20 °C": "Przedział pasażerski na 20 °C"
+"Passenger compartment set to 20 °C": "Przedział pasażerski ustawiony na 20 °C"

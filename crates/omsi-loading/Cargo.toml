@@ -21,6 +21,7 @@ ureq.workspace = true
 webpki-roots = "1"
 
 omsi-render = { path = "../omsi-render", optional = true }
+omsi-ui = { path = "../omsi-ui" }
 wgpu = { workspace = true, optional = true }
 winit = { workspace = true, optional = true }
 
