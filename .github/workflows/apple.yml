@@ -38,7 +38,7 @@ env:
 
 jobs:
   build:
-    runs-on: macos-26
+    runs-on: xcode-27
     env:
       OPENOMSI_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       OPENOMSI_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -58,7 +58,7 @@ jobs:
       - name: Tools
         run: |
           brew install xcodegen
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
           xcodebuild -version
       - name: App Store Connect key
         if: ${{ github.event_name != 'pull_request' && env.OPENOMSI_ASC_KEY_ID != '' }}
