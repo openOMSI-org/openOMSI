@@ -25,6 +25,11 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   stop's kerb on its right bounces off it, and a face met across the wheel's path is driven onto.
   Collisions with objects are unchanged, and the realistic model (development only) keeps its own
   kerbs and walls.
+- **Realistic road model (development only): a sliding wheel rubs against its slide**: a locked
+  or spinning wheel's friction acts against the way it slides, and the wheel's own turning takes
+  the same force. With the parking brake pulled at 40 km/h on ice, the NL202 no longer spins like a
+  cardboard box (50 °/s before, 29 °/s now; a single-track model with its data: 30 °/s), a step
+  towards bringing the setting back. OMSI 2's road physics are unchanged.
 
 ## 0.3.60
 

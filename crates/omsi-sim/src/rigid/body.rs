@@ -705,6 +705,7 @@ impl RigidBody {
                     grip,
                     mu: self.friction * w.mu_scale,
                     v_long,
+                    slide_across: self.realistic.then(|| v_point.dot(right)),
                     lateral: true,
                     wheel: Some(i),
                 });
@@ -736,6 +737,7 @@ impl RigidBody {
                     grip: d.load,
                     mu: friction,
                     v_long: (velocity + omega_world.cross(r_world)).dot(body_fwd),
+                    slide_across: None,
                     lateral: false,
                     wheel: None,
                 });
@@ -750,12 +752,9 @@ impl RigidBody {
             let mut outer = force + contacts.iter().map(|c| c.base).sum::<Vec3>();
             let mut rolling_long = vec![0.0f32; contacts.len()];
             for (k, c) in contacts.iter().enumerate() {
-                // a slipping wheel passes on the sliding friction, whichever way the tyre
-                // slides over the road (the wheel's own speed against the ground's)
+                // a slipping wheel passes on the sliding friction (`Contact::sliding_pull`)
                 if let Some(w) = c.wheel.map(|i| &self.wheels[i]).filter(|w| w.slipping) {
-                    let mu_n = c.mu * c.grip;
-                    let slide = w.spin * w.radius - c.v_long;
-                    rolling_long[k] = mu_n * sign(slide);
+                    rolling_long[k] = c.sliding_pull(w.spin * w.radius - c.v_long, c.mu * c.grip);
                     outer += c.fwd * rolling_long[k];
                     continue;
                 }
@@ -1227,7 +1226,7 @@ impl RigidBody {
                 w.lat_defl = 0.0;
                 let before = longs.get(k).copied().unwrap_or(0.0);
                 let slide_long = w.spin * w.radius - v_lng;
-                let (along, across) = tyre::sliding(c.mu * c.grip, before, slide_long, v_lat);
+                let (along, across) = tyre::sliding(c.mu * c.grip, slide_long, v_lat);
                 // (the force along was handed on already: only the difference)
                 let f_world = c.fwd * (along - before) + c.right * across;
                 force += f_world;

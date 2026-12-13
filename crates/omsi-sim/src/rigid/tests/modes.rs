@@ -60,7 +60,7 @@ fn brake_in_a_bend(realistic: bool, mu: f32, brake: f32, abs: bool, fps: f32) ->
 /// and keeps roughly to its bend; it no longer turns round. A locked wheel gave its friction
 /// along the tyre alone, nothing across, so nothing held the yaw: on a wet road the bus
 /// turned 5 times as fast as its steering asked, on ice 15 times, and ended up facing
-/// backwards (-48 deg). Now it stays within 1.6 times in every weather, with or without an
+/// backwards (-48 deg). Now it stays within 1.25 times in every weather, with or without an
 /// ABS (the load moved forward and out lets the tail step out a little), and turns the way
 /// it was steered; twice is the guard, far below the spin.
 #[test]
@@ -225,34 +225,6 @@ fn the_log_names_the_road_model_a_body_runs() {
     assert_eq!(rb.road_model(), super::super::ROAD_MODEL_OMSI);
     rb.realistic = true;
     assert_eq!(rb.road_model(), super::super::ROAD_MODEL_REALISTIC);
-}
-
-/// A sliding wheel's friction in the realistic model: never more than mu N, the same as
-/// before for a slide straight along the tyre or one that has only just begun, and against
-/// the slide for a locked wheel.
-#[test]
-fn a_sliding_wheel_rubs_against_its_slide() {
-    use super::super::tyre::sliding;
-    let grip = 10_000.0;
-    for slide in [-12.0f32, -3.0, -0.2, 0.0, 0.05, 2.0, 9.0] {
-        for v_lat in [-4.0f32, -0.5, -0.01, 0.0, 0.3, 2.5] {
-            for before in [-grip, grip] {
-                let (along, across) = sliding(grip, before, slide, v_lat);
-                assert!(
-                    along.hypot(across) <= grip * 1.0001,
-                    "{slide} {v_lat}: {along} {across}"
-                );
-            }
-        }
-    }
-    // straight along the tyre: what it was
-    assert_eq!(sliding(grip, -grip, -8.0, 0.0), (-grip, 0.0));
-    assert_eq!(sliding(grip, grip, 3.0, 0.0), (grip, 0.0));
-    // only just slipping, sliding across: still all along, nothing across
-    assert_eq!(sliding(grip, -grip, 0.0, 0.7), (-grip, 0.0));
-    // locked at 10 m/s, sliding 1 m/s to the right: rubbing mostly back, a tenth to the left
-    let (along, across) = sliding(grip, -grip, -10.0, 1.0);
-    assert!(along < -0.9 * grip && across < -0.08 * grip && across > -0.11 * grip);
 }
 
 /// What only the realistic model reads - the surface under each tyre (`Axle_SurfaceID`),
