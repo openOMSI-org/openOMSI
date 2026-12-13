@@ -3324,7 +3324,7 @@
 
 "Missing font replacement": "Gantian fon yang hilang"
 "From a computer, with a USB cable": "Dari komputer, dengan kabel USB"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Sambungkan telefon dengan kabel USB dan pilih Pemindahan fail padanya, kemudian salin folder OMSI 2 ke openOMSI dalam storan dalamannya."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Atau dari kad SD: salin folder OMSI 2 dengan pengurus fail ke openOMSI dalam storan dalaman."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Sudah disalin? Tekan Simpan di bawah: folder ditemui dengan sendirinya. Masih tidak ditemui? Ia mesti mengandungi Omsi.exe, maps dan Vehicles; folder di tempat lain boleh ditaip di bawah."
-"No computer? Download OMSI 2 with your Steam account below.": "Tiada komputer? Muat turun OMSI 2 dengan akaun Steam anda di bawah."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Sambungkan telefon ke komputer dengan kabel USB dan pilih Pemindahan fail pada telefon."
+"On the computer, open the phone's internal storage.": "Pada komputer, buka storan dalaman telefon."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Salin folder OMSI 2 ke pemacu USB atau kad SD, kemudian pasangkannya pada telefon."
+"With a file manager, copy it into openOMSI in the internal storage.": "Dengan pengurus fail, salin ke openOMSI dalam storan dalaman."

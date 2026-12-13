@@ -3988,7 +3988,7 @@
 
 "Missing font replacement": "Ontbrekende lettertypen vervangen"
 "From a computer, with a USB cable": "Vanaf een computer, met een USB-kabel"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Sluit de telefoon aan met een USB-kabel en kies daarop Bestandsoverdracht, kopieer dan de map OMSI 2 naar openOMSI in de interne opslag."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Of vanaf een SD-kaart: kopieer de map OMSI 2 met een bestandsbeheerder naar openOMSI in de interne opslag."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Gekopieerd? Tik hieronder op Opslaan: de map wordt vanzelf gevonden. Nog steeds niet gevonden? Er moeten Omsi.exe, maps en Vehicles in staan; een map elders kan hieronder worden ingetypt."
-"No computer? Download OMSI 2 with your Steam account below.": "Geen computer? Download OMSI 2 hieronder met je Steam-account."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Sluit de telefoon met een USB-kabel aan op de computer en kies Bestandsoverdracht op de telefoon."
+"On the computer, open the phone's internal storage.": "Open op de computer de interne opslag van de telefoon."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Kopieer de map OMSI 2 naar een USB-stick of SD-kaart en sluit die aan op de telefoon."
+"With a file manager, copy it into openOMSI in the internal storage.": "Kopieer hem met een bestandsbeheerder naar openOMSI in de interne opslag."

@@ -3631,7 +3631,7 @@
 
 "Missing font replacement": "Náhrada chybějících písem"
 "From a computer, with a USB cable": "Z počítače, kabelem USB"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Připojte telefon kabelem USB a zvolte na něm Přenos souborů, potom zkopírujte složku OMSI 2 do openOMSI v jeho interním úložišti."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Nebo z karty SD: zkopírujte složku OMSI 2 správcem souborů do openOMSI v interním úložišti."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Zkopírováno? Stiskněte níže Uložit: složka se najde sama. Stále nenalezena? Musí obsahovat Omsi.exe, maps a Vehicles; složku jinde lze zadat níže."
-"No computer? Download OMSI 2 with your Steam account below.": "Nemáte počítač? Stáhněte OMSI 2 níže přes svůj účet Steam."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Připojte telefon k počítači kabelem USB a na telefonu zvolte Přenos souborů."
+"On the computer, open the phone's internal storage.": "Na počítači otevřete interní úložiště telefonu."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Zkopírujte složku OMSI 2 na USB disk nebo kartu SD a připojte ji k telefonu."
+"With a file manager, copy it into openOMSI in the internal storage.": "Správcem souborů ji zkopírujte do openOMSI v interním úložišti."

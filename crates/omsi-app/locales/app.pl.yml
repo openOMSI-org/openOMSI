@@ -3881,7 +3881,7 @@
 
 "Missing font replacement": "Zastąp brakujące czcionki"
 "From a computer, with a USB cable": "Z komputera, kablem USB"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Podłącz telefon kablem USB i wybierz na nim Przesyłanie plików, a potem skopiuj folder OMSI 2 do openOMSI w jego pamięci wewnętrznej."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Albo z karty SD: skopiuj folder OMSI 2 menedżerem plików do openOMSI w pamięci wewnętrznej."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Skopiowane? Naciśnij Zapisz poniżej: folder zostanie znaleziony sam. Nadal nie znaleziono? Musi zawierać Omsi.exe, maps i Vehicles; folder w innym miejscu można wpisać poniżej."
-"No computer? Download OMSI 2 with your Steam account below.": "Brak komputera? Pobierz OMSI 2 poniżej przez swoje konto Steam."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Podłącz telefon do komputera kablem USB i wybierz na telefonie Przesyłanie plików."
+"On the computer, open the phone's internal storage.": "Na komputerze otwórz pamięć wewnętrzną telefonu."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Skopiuj folder OMSI 2 na pendrive lub kartę SD i podłącz ją do telefonu."
+"With a file manager, copy it into openOMSI in the internal storage.": "Menedżerem plików skopiuj go do openOMSI w pamięci wewnętrznej."

@@ -4767,7 +4767,7 @@
 
 "Missing font replacement": "Замена недостајућих фонтова"
 "From a computer, with a USB cable": "Sa računara, USB kablom"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Povežite telefon USB kablom i na njemu izaberite Prenos datoteka, zatim kopirajte fasciklu OMSI 2 u openOMSI u njegovoj internoj memoriji."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Ili sa SD kartice: kopirajte fasciklu OMSI 2 menadžerom datoteka u openOMSI u internoj memoriji."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Kopirano? Pritisnite Sačuvaj ispod: fascikla se pronalazi sama. I dalje nije pronađena? Mora da sadrži Omsi.exe, maps i Vehicles; fascikla na drugom mestu može se upisati ispod."
-"No computer? Download OMSI 2 with your Steam account below.": "Nemate računar? Preuzmite OMSI 2 svojim Steam nalogom ispod."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Povežite telefon sa računarom USB kablom i na telefonu izaberite Prenos datoteka."
+"On the computer, open the phone's internal storage.": "Na računaru otvorite internu memoriju telefona."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Kopirajte fasciklu OMSI 2 na USB disk ili SD karticu, pa je povežite sa telefonom."
+"With a file manager, copy it into openOMSI in the internal storage.": "Menadžerom datoteka kopirajte je u openOMSI u internoj memoriji."

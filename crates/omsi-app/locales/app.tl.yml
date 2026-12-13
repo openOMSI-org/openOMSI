@@ -3323,7 +3323,7 @@
 
 "Missing font replacement": "Kapalit ng nawawalang font"
 "From a computer, with a USB cable": "Mula sa computer, gamit ang USB cable"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Ikonekta ang telepono gamit ang USB cable at piliin ang File transfer dito, pagkatapos ay kopyahin ang folder na OMSI 2 sa openOMSI sa internal storage nito."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "O mula sa SD card: kopyahin ang folder na OMSI 2 gamit ang file manager sa openOMSI sa internal storage."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Nakopya na? Pindutin ang I-save sa ibaba: kusang mahahanap ang folder. Hindi pa rin mahanap? Dapat nitong laman ang Omsi.exe, maps at Vehicles; ang folder na nasa ibang lugar ay maaaring i-type sa ibaba."
-"No computer? Download OMSI 2 with your Steam account below.": "Walang computer? I-download ang OMSI 2 gamit ang iyong Steam account sa ibaba."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Ikonekta ang telepono sa computer gamit ang USB cable at piliin ang File transfer sa telepono."
+"On the computer, open the phone's internal storage.": "Sa computer, buksan ang internal storage ng telepono."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Kopyahin ang folder na OMSI 2 sa USB drive o SD card, pagkatapos ay isaksak ito sa telepono."
+"With a file manager, copy it into openOMSI in the internal storage.": "Gamit ang file manager, kopyahin ito sa openOMSI sa internal storage."

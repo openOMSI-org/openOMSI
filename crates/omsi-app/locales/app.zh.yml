@@ -4007,7 +4007,7 @@
 
 "Missing font replacement": "替换缺失字体"
 "From a computer, with a USB cable": "从电脑通过 USB 数据线复制"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "用 USB 数据线连接手机，在手机上选择“文件传输”，然后把 OMSI 2 文件夹复制到内部存储的 openOMSI 中。"
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "或从 SD 卡复制：用文件管理器把 OMSI 2 文件夹复制到内部存储的 openOMSI 中。"
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "复制好了？点下方的保存：文件夹会被自动找到。还是找不到？文件夹里必须有 Omsi.exe、maps 和 Vehicles；放在别处的文件夹可以在下方填写路径。"
-"No computer? Download OMSI 2 with your Steam account below.": "没有电脑？在下方用你的 Steam 账户下载 OMSI 2。"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "用 USB 数据线把手机连接到电脑，并在手机上选择“文件传输”。"
+"On the computer, open the phone's internal storage.": "在电脑上打开手机的内部存储。"
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "把 OMSI 2 文件夹复制到U盘或 SD 卡，然后插到手机上。"
+"With a file manager, copy it into openOMSI in the internal storage.": "用文件管理器把它复制到内部存储的 openOMSI 中。"

@@ -2,7 +2,7 @@
 
 import { html, useState } from '../../vendor/preact-htm.js';
 import { S, useStore, set, toast } from '../store.js';
-import { t, bytes } from '../i18n.js';
+import { t } from '../i18n.js';
 import { call, onPhone } from '../api.js';
 import { Button, Card, Field, Input, Notice, PageHead } from '../ui.js';
 import { loadContent } from '../data.js';
@@ -53,7 +53,6 @@ export function SetupPage() {
   return html`
     <${PageHead} title="Setup" text="openOMSI plays the content of an OMSI 2 installation: the original game must be installed (Steam or another copy)." />
     <div class="stack" style="max-width:860px">
-      ${onPhone && !b.root && html`<${PhoneCopy} free=${b.free_bytes} />`}
       ${!b.root && html`<${Notice} kind="warn">${b.root_error || t('OMSI 2 was not found. Choose its folder below.')}</${Notice}>`}
       <${SteamCard} />
       <${Card} title="Folders">
@@ -92,32 +91,11 @@ export function SetupPage() {
           <dt>${t('Settings and logs')}</dt><dd class="selectable" style="text-align:left">${b.data_dir}</dd>
           <dt>${t('Game program')}</dt><dd class="selectable" style="text-align:left">${b.game || '-'}</dd>
         </dl>
-        <div class="row" style="margin-top:14px">
+        <div class="row wrap" style="margin-top:14px">
           ${b.content_dir && html`<${Button} small icon="folder" label="Open the content folder" onClick=${() => call('open_path', { path: b.content_dir })} />`}
           <${Button} small icon="folder" label="Open the settings folder" onClick=${() => call('open_path', { path: b.data_dir })} />
         </div>
       </${Card}>
     </div>
-  `;
-}
-
-function PhoneCopy({ free }) {
-  return html`
-    <${Notice}>${t('openOMSI plays the content of your own copy of OMSI 2 (Steam or another copy): the game itself is not included.')}</${Notice}>
-    <${Card} title="Copy OMSI 2 onto this device">
-      <div class="stack">
-        <div>${t('openOMSI needs the whole OMSI 2 folder of your computer: the one with Omsi.exe, maps and Vehicles in it.')}</div>
-        <${Notice}>${t('On Steam: right-click OMSI 2, then Manage, then Browse local files.')}</${Notice}>
-        <dl class="facts" style="grid-template-columns:auto 1fr">
-          <dt>${t('OMSI 2 folder')}</dt><dd class="selectable" style="text-align:left">openOMSI/OMSI 2</dd>
-          ${free > 0 && html`<dt>${t('Free space')}</dt><dd style="text-align:left">${bytes(free)}</dd>`}
-        </dl>
-        <b>${t('How to copy it')}</b>
-        <div><b>${t('From a computer, with a USB cable')}</b><div class="muted">${t('Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.')}</div></div>
-        <div><b>${t('From a USB drive')}</b><div class="muted">${t('Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.')}</div></div>
-        <div class="muted">${t('Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.')}</div>
-        <div class="muted">${t('No computer? Download OMSI 2 with your Steam account below.')}</div>
-      </div>
-    </${Card}>
   `;
 }

@@ -3615,7 +3615,7 @@
 
 "Missing font replacement": "Замена адсутных шрыфтоў"
 "From a computer, with a USB cable": "З камп'ютара, USB-кабелем"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Падключыце тэлефон USB-кабелем і выберыце на ім «Перадача файлаў», потым скапіюйце тэчку OMSI 2 у openOMSI ва ўнутранай памяці."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Або з SD-карты: скапіюйце тэчку OMSI 2 файлавым менеджарам у openOMSI ва ўнутранай памяці."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Скапіявалі? Націсніце «Захаваць» ніжэй: тэчка знойдзецца сама. Усё яшчэ не знойдзена? У ёй павінны быць Omsi.exe, maps і Vehicles; тэчку ў іншым месцы можна ўвесці ніжэй."
-"No computer? Download OMSI 2 with your Steam account below.": "Няма камп'ютара? Спампуйце OMSI 2 праз свой уліковы запіс Steam ніжэй."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Падключыце тэлефон да камп'ютара USB-кабелем і выберыце на тэлефоне «Перадача файлаў»."
+"On the computer, open the phone's internal storage.": "На камп'ютары адкрыйце ўнутраную памяць тэлефона."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Скапіюйце тэчку OMSI 2 на USB-назапашвальнік або SD-карту і падключыце яе да тэлефона."
+"With a file manager, copy it into openOMSI in the internal storage.": "Файлавым менеджарам скапіюйце яе ў openOMSI ва ўнутранай памяці."

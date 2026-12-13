@@ -3324,7 +3324,7 @@
 
 "Missing font replacement": "Thay thế phông chữ bị thiếu"
 "From a computer, with a USB cable": "Từ máy tính, bằng cáp USB"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Kết nối điện thoại bằng cáp USB và chọn Truyền tệp trên điện thoại, rồi sao chép thư mục OMSI 2 vào openOMSI trong bộ nhớ trong."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Hoặc từ thẻ SD: dùng trình quản lý tệp sao chép thư mục OMSI 2 vào openOMSI trong bộ nhớ trong."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Đã sao chép? Nhấn Lưu bên dưới: thư mục sẽ tự được tìm thấy. Vẫn không tìm thấy? Thư mục phải chứa Omsi.exe, maps và Vehicles; thư mục ở nơi khác có thể nhập bên dưới."
-"No computer? Download OMSI 2 with your Steam account below.": "Không có máy tính? Tải OMSI 2 bằng tài khoản Steam của bạn bên dưới."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Kết nối điện thoại với máy tính bằng cáp USB và chọn Truyền tệp trên điện thoại."
+"On the computer, open the phone's internal storage.": "Trên máy tính, mở bộ nhớ trong của điện thoại."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Sao chép thư mục OMSI 2 vào ổ USB hoặc thẻ SD, rồi cắm vào điện thoại."
+"With a file manager, copy it into openOMSI in the internal storage.": "Dùng trình quản lý tệp sao chép thư mục vào openOMSI trong bộ nhớ trong."

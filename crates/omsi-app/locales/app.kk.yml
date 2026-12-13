@@ -3614,7 +3614,7 @@
 
 "Missing font replacement": "Жоқ қаріптерді ауыстыру"
 "From a computer, with a USB cable": "Компьютерден, USB кабелімен"
-"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Телефонды USB кабелімен қосып, онда «Файл тасымалдау» режимін таңдаңыз, содан кейін OMSI 2 қалтасын ішкі жадтағы openOMSI ішіне көшіріңіз."
-"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Немесе SD картадан: OMSI 2 қалтасын файл менеджерімен ішкі жадтағы openOMSI ішіне көшіріңіз."
-"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Көшірдіңіз бе? Төмендегі «Сақтау» түймесін басыңыз: қалта өзі табылады. Әлі табылмады ма? Онда Omsi.exe, maps және Vehicles болуы керек; басқа жердегі қалтаны төменде енгізуге болады."
-"No computer? Download OMSI 2 with your Steam account below.": "Компьютер жоқ па? OMSI 2-ні төменде Steam тіркелгіңізбен жүктеп алыңыз."
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Телефонды компьютерге USB кабелімен қосып, телефонда «Файл тасымалдау» режимін таңдаңыз."
+"On the computer, open the phone's internal storage.": "Компьютерде телефонның ішкі жадын ашыңыз."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "OMSI 2 қалтасын USB жинақтағышқа немесе SD картаға көшіріп, оны телефонға қосыңыз."
+"With a file manager, copy it into openOMSI in the internal storage.": "Файл менеджерімен оны ішкі жадтағы openOMSI ішіне көшіріңіз."
