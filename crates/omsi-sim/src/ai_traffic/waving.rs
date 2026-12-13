@@ -25,6 +25,107 @@ impl TrafficSim {
     pub fn player_waving(&self) -> bool {
         self.player_waved > 0.0
     }
+
+    /// The thanks of the cars the player let go (#3437): while the player waves, the cars
+    /// near the bus and not yet in front of it are noted; one that pulls in front of the bus
+    /// within `THANKS_WITHIN` s flashes its hazards one to three times, with chance
+    /// `THANKS_CHANCE`. Called each frame after `note_high_beam`.
+    pub fn note_thanks(&mut self, dt: f32) {
+        let Some(player) = self.player else {
+            self.thanks.0.clear();
+            return;
+        };
+        let mut list = std::mem::take(&mut self.thanks.0);
+        if self.player_waving() {
+            for car in &self.cars {
+                let near = (car.vehicle.position - player.0).truncate().length() < THANKS_NEAR;
+                if near
+                    && !car.is_bus()
+                    && !self.in_front(car, &player)
+                    && !list.iter().any(|t| t.id == car.id)
+                {
+                    list.push(Thank {
+                        id: car.id,
+                        age: 0.0,
+                        left: None,
+                    });
+                }
+            }
+        }
+        list.retain_mut(|t| {
+            t.age += dt;
+            let Some(i) = self.cars.iter().position(|c| c.id == t.id) else {
+                return false;
+            };
+            match t.left {
+                None if t.age > THANKS_WITHIN => false,
+                None => {
+                    if !self.in_front(&self.cars[i], &player) {
+                        return true;
+                    }
+                    let roll = thanks_roll(t.id, self.time);
+                    if roll >= THANKS_CHANCE {
+                        return false;
+                    }
+                    let flashes = 1 + (roll / THANKS_CHANCE * 3.0).min(2.0) as u32;
+                    t.left = Some(flashes as f32 * FLASH_SECS);
+                    true
+                }
+                Some(left) => {
+                    let left = left - dt;
+                    self.cars[i].state.thanks = left.max(0.0);
+                    t.left = Some(left);
+                    left > 0.0
+                }
+            }
+        });
+        self.thanks.0 = list;
+    }
+
+    /// Whether `car` is in front of the player's bus, on its way and heading its way.
+    fn in_front(&self, car: &AiCar, player: &PlayerBox) -> bool {
+        let (centre, heading, half_len, _, _) = *player;
+        let h = heading.to_radians();
+        let fwd = DVec2::new(h.sin(), h.cos());
+        let rel = (car.vehicle.position - centre).truncate();
+        let along = rel.dot(fwd);
+        let side = rel.perp_dot(fwd).abs();
+        let dir = (car.state.way_point(&self.net, 3.0) - car.state.way_point(&self.net, 0.0))
+            .truncate()
+            .normalize_or_zero();
+        along > half_len as f64 + 1.0
+            && along < half_len as f64 + THANKS_NEAR
+            && side < 2.5
+            && dir.dot(fwd) > 0.85
+    }
+}
+
+/// How near the bus (m) a car the player waves at is, to thank for it.
+const THANKS_NEAR: f64 = 30.0;
+/// How long after the wave (s) a car still thanks once in front of the bus.
+const THANKS_WITHIN: f32 = 20.0;
+/// The chance that a car let go thanks at all.
+const THANKS_CHANCE: f32 = 0.6;
+/// One flash of the hazards (s): on and off.
+const FLASH_SECS: f32 = 0.8;
+
+/// A car the player let go: since when, and the seconds of hazards it has left once it thanks.
+#[derive(Clone, Copy, Debug)]
+pub struct Thank {
+    id: u64,
+    age: f32,
+    left: Option<f32>,
+}
+
+/// The cars that may thank the player (`TrafficSim::note_thanks`).
+#[derive(Clone, Debug, Default)]
+pub struct Thanks(Vec<Thank>);
+
+/// A number in [0, 1) from the car and the time, the same for the same car at the same time.
+fn thanks_roll(id: u64, time: f32) -> f32 {
+    let mut h = (id.rotate_left(32) ^ time.to_bits() as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    h ^= h >> 31;
+    (h >> 40) as f32 / (1u64 << 24) as f32
 }
 
 #[cfg(test)]
