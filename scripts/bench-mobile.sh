@@ -17,6 +17,7 @@
 # (nominal / none). BENCH_COOL=<seconds> waits that long before the start (default 0).
 #
 # BENCH_ENV="OMSI_GPU_TIMERS=1 OMSI_FIXED_SCALE=1": more OMSI_* switches for the run.
+# BENCH_INPUT="t=25 shot /abs/path/drive.png; t=27 key Escape": an input script (OMSI_INPUT).
 # BENCH_DEVICE: adb serial or devicectl device (default: the only one attached).
 # BENCH_APP: the Android package (org.openomsi.game; a pull request's build has its own) or
 # the iOS bundle id (org.openomsi.openomsi). BENCH_TRAFFIC, BENCH_TIME as bench-window.sh.
@@ -38,6 +39,7 @@ work="$(mktemp -d "${TMPDIR:-/tmp}/bench-mobile.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 printf 'OMSI_AUTOSTART=%s\nOMSI_PROFILE=1\nOMSI_PROFILE_JSON=%s\nOMSI_SEED=1\nOMSI_NO_UPDATE=1\n' "$duty" "$name" >"$work/env.txt"
 for kv in ${BENCH_ENV:-}; do echo "$kv" >>"$work/env.txt"; done
+[ -z "${BENCH_INPUT:-}" ] || echo "OMSI_INPUT=$BENCH_INPUT" >>"$work/env.txt"
 deadline=$(( secs + 600 ))
 
 case "$os" in
