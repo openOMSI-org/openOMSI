@@ -218,6 +218,18 @@ impl Offscreen<'_> {
             log::info!("server: stopping");
             return false;
         }
+        // what the server holds, every ten minutes: one that grew with every new bus until
+        // the kernel stopped it is told apart by which of these grows
+        if i > 0 && i.is_multiple_of(super::steps_in(600.0)) {
+            let (served, served_bytes) = omsi_lan::mods::vehicles::served_files_held();
+            log::info!(
+                "server memory: {:.0} MB in use; {} players' buses read and held; {served} files served last held ({:.0} MB); textures {:.0} MB",
+                crate::memory::process_memory().unwrap_or(0) as f64 / 1e6,
+                omsi_lan::remote_load::held(),
+                served_bytes as f64 / 1e6,
+                renderer.texture_bytes(scene) as f64 / 1e6,
+            );
+        }
         if i.is_multiple_of(super::steps_in(1.0)) {
             if let Some(l) = lan_off.as_mut() {
                 crate::server::enforce_vehicles(l);

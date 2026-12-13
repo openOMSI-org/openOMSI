@@ -390,6 +390,11 @@ impl World {
         name: &str,
         dirs: &[&Path],
     ) -> Option<TextureId> {
+        // (a dedicated server draws nothing: its players' buses were read, compressed and
+        // kept in pictures nobody saw, tens of MB a bus, see `omsi_render::no_device`)
+        if omsi_render::no_device(&renderer.device) {
+            return None;
+        }
         let path = omsi_texture::find_texture(name, dirs)?;
         if let Some(e) = tex_ids.get_mut(&path) {
             // (a copy read ahead for another set is not needed)
@@ -513,6 +518,10 @@ impl World {
         name: &str,
         dirs: &[&Path],
     ) -> Option<TextureId> {
+        // (nor its height maps, see `vehicle_texture`)
+        if omsi_render::no_device(&renderer.device) {
+            return None;
+        }
         let key = bump_key(&omsi_texture::find_texture(name, dirs)?);
         if let Some(e) = tex_ids.get_mut(&key) {
             self.vehicle_ready.lock().textures.remove(&key);
@@ -1014,7 +1023,8 @@ impl World {
             dyn_slots,
             ..
         } = up;
-        if !missing_tex.is_empty() {
+        // (a dedicated server reads no pictures at all: nothing is missing there)
+        if !missing_tex.is_empty() && !omsi_render::no_device(&renderer.device) {
             missing_tex.sort();
             missing_tex.dedup();
             log::warn!(
@@ -1230,7 +1240,8 @@ impl World {
             dirs_ref,
             subst: &subst,
             settings: &self.settings,
-            alpha_masks: &self.alpha_masks,
+            // (a dedicated server reads no pictures, see `vehicle_texture`)
+            alpha_masks: (!omsi_render::no_device(&renderer.device)).then_some(&*self.alpha_masks),
         };
         let sa = slot_alpha(&cx, &ov, tex, transmap);
         let SlotAlpha {
@@ -1728,7 +1739,7 @@ pub(crate) fn shadow_blob(is_shadow: bool, positions: &[glam::Vec3]) -> bool {
 /// One material slot of a vehicle mesh being uploaded (see [`World::vehicle_slot_material`]).
 #[derive(Clone, Copy)]
 struct SlotCx<'s> {
-    alpha_masks: &'s crate::vehicle_materials::AlphaMasks,
+    alpha_masks: Option<&'s crate::vehicle_materials::AlphaMasks>,
     vt: &'s omsi_sim::VehicleType,
     mesh_index: usize,
     vm: &'s omsi_sim::vehicle::VehicleMesh,
@@ -1851,7 +1862,7 @@ fn slot_alpha(
         &m.texture,
     ));
     let coverage =
-        omsi_texture::find_texture(&coverage_tex, dirs_ref).and_then(|p| cx.alpha_masks.get(&p));
+        omsi_texture::find_texture(&coverage_tex, dirs_ref).and_then(|p| cx.alpha_masks?.get(&p));
     // (an invisible cover: clear all over and writing its depth - no pane, it is
     // there to hide what comes after it, see `texture_is_clear`)
     let cover = declared_alpha == AlphaMode::Blend
