@@ -1335,27 +1335,30 @@ fn inner_streets(l: &Layers) -> Vec<Vec2> {
 /// then a box erosion, each in two passes).
 fn seal_hairlines(m: &[bool], n: usize, r: usize) -> Vec<bool> {
     // one pass of a box filter along rows or columns, from `src` into `dst`: a node is set when
-    // any node within r is (dilation, `want`), or when all are (erosion)
+    // any node within r is (dilation, `want`), or when all are (erosion); whole rows are combined
+    // at once, the window clipped at the grid's edge
     let pass = |src: &[bool], dst: &mut [bool], want: bool, horizontal: bool| {
+        let join = |d: &mut [bool], s: &[bool]| {
+            for (d, s) in d.iter_mut().zip(s) {
+                *d = if want { *d | *s } else { *d & *s };
+            }
+        };
+        dst.copy_from_slice(src);
         for y in 0..n {
-            for x in 0..n {
-                let (lo, hi) = if horizontal {
-                    (x.saturating_sub(r), (x + r).min(n - 1))
+            let row = y * n..(y + 1) * n;
+            for k in 1..=r.min(n.saturating_sub(1)) {
+                if horizontal {
+                    let (s, d) = (&src[row.clone()], &mut dst[row.clone()]);
+                    join(&mut d[..n - k], &s[k..]);
+                    join(&mut d[k..], &s[..n - k]);
                 } else {
-                    (y.saturating_sub(r), (y + r).min(n - 1))
-                };
-                let at = |k: usize| {
-                    if horizontal {
-                        src[y * n + k]
-                    } else {
-                        src[k * n + x]
+                    if y + k < n {
+                        join(&mut dst[row.clone()], &src[(y + k) * n..(y + k + 1) * n]);
                     }
-                };
-                dst[y * n + x] = if want {
-                    (lo..=hi).any(at)
-                } else {
-                    (lo..=hi).all(at)
-                };
+                    if y >= k {
+                        join(&mut dst[row.clone()], &src[(y - k) * n..(y - k + 1) * n]);
+                    }
+                }
             }
         }
     };
@@ -1462,6 +1465,10 @@ fn distance_to_outside(inside: &[bool], n: usize) -> Vec<f32> {
     const INF: f32 = 1e12;
     let mut f: Vec<f32> = inside.iter().map(|&i| if i { INF } else { 0.0 }).collect();
     let pass = |line: &mut [f32]| {
+        // (a line off the streets all along is at 0 already: most of a tile's are)
+        if line.iter().all(|d| *d == 0.0) {
+            return;
+        }
         let len = line.len();
         let mut v = vec![0usize; len];
         let mut z = vec![0.0f32; len + 1];
@@ -2207,6 +2214,58 @@ mod tests {
             class_by_color(Vec3::new(0.35, 0.5, 0.2)),
             layers::LAND_GRASS
         );
+    }
+
+    #[test]
+    fn sealing_and_distances_match_the_node_by_node_answer() {
+        // grids with empty rows and columns, streets at the edges, and every gap width
+        let mut seed = 7u32;
+        let mut next = || {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            seed >> 16
+        };
+        for n in [1usize, 2, 3, 6, 17] {
+            let m: Vec<bool> = (0..n * n)
+                .map(|k| k / n != n / 2 && k % n != 1 && next() % 3 != 0)
+                .collect();
+            for r in 0..4 {
+                let mut a = m.clone();
+                for (want, horizontal) in
+                    [(true, true), (true, false), (false, true), (false, false)]
+                {
+                    a = (0..n * n)
+                        .map(|k| {
+                            let (y, x) = (k / n, k % n);
+                            let c = if horizontal { x } else { y };
+                            let mut w = c.saturating_sub(r)..=(c + r).min(n - 1);
+                            let at = |i| {
+                                if horizontal {
+                                    a[y * n + i]
+                                } else {
+                                    a[i * n + x]
+                                }
+                            };
+                            if want { w.any(at) } else { w.all(at) }
+                        })
+                        .collect();
+                }
+                assert_eq!(seal_hairlines(&m, n, r), a, "n {n} r {r}");
+            }
+            let d = distance_to_outside(&m, n);
+            for (k, dk) in d.iter().enumerate() {
+                let near = (0..n * n)
+                    .filter(|&o| !m[o])
+                    .map(|o| {
+                        let (dx, dy) = (
+                            (k % n) as f32 - (o % n) as f32,
+                            (k / n) as f32 - (o / n) as f32,
+                        );
+                        (dx * dx + dy * dy).sqrt() * RIM_CELL
+                    })
+                    .fold(f32::INFINITY, f32::min);
+                assert_eq!(*dk, near.min(1e12f32.sqrt() * RIM_CELL), "n {n} node {k}");
+            }
+        }
     }
 
     #[test]
