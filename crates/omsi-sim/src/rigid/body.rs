@@ -384,7 +384,8 @@ impl RigidBody {
         let slices = (dt / 0.05).ceil().max(1.0) as usize;
         let mut impacts = Vec::new();
         for _ in 0..slices {
-            // (Omsi.exe's side rays, once a frame before its suspension: `ground_omsi`)
+            // (Omsi.exe's side rays before its suspension, `ground_omsi`: once a frame there,
+            // here once a slice - one slice a frame at 20 fps and above)
             if omsi_suspension() && !self.realistic {
                 self.steer_axles(steer);
                 self.side_rays(&|segment_start, segment_end| {
