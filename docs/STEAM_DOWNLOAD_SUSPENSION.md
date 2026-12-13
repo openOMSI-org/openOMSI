@@ -1,5 +1,7 @@
 # Native Steam download suspension
 
+> **Status (2026-12-13):** downloads are enabled again on `main` (`CONTENT_DOWNLOADS_ENABLED = true` in `crates/omsi-steam/src/lib.rs`, commit `27a2540e8`); see *Proposed reactivation* below. The rest of this page describes the suspension as it was.
+
 Merge order: **#4586 (attribution) → this PR → #4589 (mX removal)**. Each PR targets main and is intended for its own squash merge.
 
 Native QR sign-in, saved-token sessions, entitlement queries and content downloads are temporarily disabled pending Valve authorization. The Setup page shows the reason before offering authentication; stale launchers and direct API/CLI calls are also blocked before network connections or job creation. The native client code stays available for future reactivation.
