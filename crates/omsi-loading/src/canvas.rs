@@ -1,4 +1,4 @@
-use ab_glyph::{Font, FontRef, ScaleFont, point};
+use ab_glyph::{Font, FontRef, FontVec, GlyphId, PxScaleFont, ScaleFont, point};
 use image::{Rgba, RgbaImage};
 use std::time::Duration;
 
@@ -586,10 +586,20 @@ fn blend(pixel: &mut Rgba<u8>, rgb: [u8; 3], coverage: f32) {
     }
 }
 
+// Chinese, Japanese, Hindi... come from a system font, read only once such a text is drawn.
+fn fallback_face(inter: &FontRef<'_>, c: char) -> Option<&'static FontVec> {
+    omsi_ui::text::needs_fallback(inter, c)
+        .then(|| omsi_ui::text::fallback_font(c))
+        .flatten()
+}
+
 fn text_width(font: &FontRef<'_>, text: &str, size: f32) -> f32 {
     let scaled = font.as_scaled(size);
     text.chars()
-        .map(|c| scaled.h_advance(scaled.glyph_id(c)))
+        .map(|c| match fallback_face(font, c) {
+            Some(face) => face.as_scaled(size).h_advance(face.glyph_id(c)),
+            None => scaled.h_advance(scaled.glyph_id(c)),
+        })
         .sum()
 }
 
@@ -617,41 +627,89 @@ fn draw_text_faded(
     ink: [u8; 3],
     opacity: f32,
 ) {
-    let font = font.as_scaled(size.max(1.0));
+    let size = size.max(1.0);
+    let inter = font.as_scaled(size);
+    let right = left + max_width;
     let mut x = left;
     let mut previous = None;
     for ch in text.chars() {
-        let id = font.glyph_id(ch);
-        x += previous.map(|p| font.kern(p, id)).unwrap_or(0.0);
-        let advance = font.h_advance(id);
-        if x + advance > left + max_width {
-            break;
-        }
-        if let Some(glyph) =
-            font.outline_glyph(id.with_scale_and_position(font.scale(), point(x, baseline)))
-        {
-            let bounds = glyph.px_bounds();
-            glyph.draw(|gx, gy, coverage| {
-                let px = bounds.min.x as i32 + gx as i32;
-                let py = bounds.min.y as i32 + gy as i32;
-                if px >= 0 && py >= 0 && (px as u32) < image.width() && (py as u32) < image.height()
-                {
-                    blend(
-                        image.get_pixel_mut(px as u32, py as u32),
-                        ink,
-                        coverage * opacity,
-                    );
-                }
-            });
-        }
+        let advance = match fallback_face(font, ch) {
+            Some(face) => {
+                previous = None;
+                let id = face.glyph_id(ch);
+                draw_glyph(
+                    image,
+                    face.as_scaled(size),
+                    id,
+                    x,
+                    right,
+                    baseline,
+                    ink,
+                    opacity,
+                )
+            }
+            None => {
+                let id = inter.glyph_id(ch);
+                x += previous.map(|p| inter.kern(p, id)).unwrap_or(0.0);
+                previous = Some(id);
+                draw_glyph(image, inter, id, x, right, baseline, ink, opacity)
+            }
+        };
+        let Some(advance) = advance else { break };
         x += advance;
-        previous = Some(id);
     }
+}
+
+fn draw_glyph<F: Font>(
+    image: &mut RgbaImage,
+    font: PxScaleFont<&F>,
+    id: GlyphId,
+    x: f32,
+    right: f32,
+    baseline: f32,
+    ink: [u8; 3],
+    opacity: f32,
+) -> Option<f32> {
+    let advance = font.h_advance(id);
+    if x + advance > right {
+        return None;
+    }
+    if let Some(glyph) =
+        font.outline_glyph(id.with_scale_and_position(font.scale(), point(x, baseline)))
+    {
+        let bounds = glyph.px_bounds();
+        glyph.draw(|gx, gy, coverage| {
+            let px = bounds.min.x as i32 + gx as i32;
+            let py = bounds.min.y as i32 + gy as i32;
+            if px >= 0 && py >= 0 && (px as u32) < image.width() && (py as u32) < image.height() {
+                blend(
+                    image.get_pixel_mut(px as u32, py as u32),
+                    ink,
+                    coverage * opacity,
+                );
+            }
+        });
+    }
+    Some(advance)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn chinese_comes_from_a_system_font_not_inter_missing_glyph_box() {
+        if omsi_ui::text::fallback_font('中').is_none() {
+            return;
+        }
+        let inter = FontRef::try_from_slice(INTER).unwrap();
+        let draw = |text| {
+            let mut image = RgbaImage::new(64, 64);
+            draw_text(&mut image, &inter, text, 4.0, 48.0, 60.0, 40.0, INK);
+            image
+        };
+        assert_ne!(draw("中"), draw("\u{10FFFF}"));
+    }
 
     #[test]
     fn phase_and_backend_labels_use_the_interface_translator() {
