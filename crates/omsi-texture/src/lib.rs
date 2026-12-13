@@ -636,12 +636,17 @@ fn stays_inside(dir: &Path, name: &str) -> bool {
 fn find_texture_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
     let stem = Path::new(name).with_extension("");
     let dds = format!("{}.dds", stem.display());
-    let p = omsi_cfg::resolve_path(dir, &dds);
-    if omsi_cfg::vfs::is_file(&p) {
+    let file = |rel: &str| {
+        if omsi_cfg::surely_missing(dir, rel) {
+            return None;
+        }
+        let p = omsi_cfg::resolve_path(dir, rel);
+        omsi_cfg::vfs::is_file(&p).then_some(p)
+    };
+    if let Some(p) = file(&dds) {
         return Some(p);
     }
-    let p = omsi_cfg::resolve_path(dir, name);
-    if omsi_cfg::vfs::is_file(&p) {
+    if let Some(p) = file(name) {
         return Some(p);
     }
     // A DDS that is not there is missing, as in Omsi.exe: the stand-in only ever goes from
@@ -654,13 +659,10 @@ fn find_texture_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
     if asked_dds {
         return None;
     }
-    for ext in EXTENSIONS.into_iter().filter(|e| *e != "dds") {
-        let p = omsi_cfg::resolve_path(dir, &format!("{}.{}", stem.display(), ext));
-        if omsi_cfg::vfs::is_file(&p) {
-            return Some(p);
-        }
-    }
-    None
+    EXTENSIONS
+        .into_iter()
+        .filter(|e| *e != "dds")
+        .find_map(|ext| file(&format!("{}.{}", stem.display(), ext)))
 }
 
 /// Shared, thread-safe texture cache keyed by resolved path.

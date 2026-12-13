@@ -955,6 +955,26 @@ pub fn read_dir_merged(rel: &str) -> Vec<PathBuf> {
 /// The file a content file names (`rel`, relative to the folder `base`), found the way
 /// Windows finds it: see [`windows_components`] for the spelling rules, names compare without
 /// regard to case, and a mod's copy under a content root of higher priority comes first.
+/// Whether `rel` from `base` is in none of the places [`resolve_path`] looks, by the kept
+/// listings alone. A miss of a texture lookup probed each candidate on the disk two or three
+/// times: a winter map, with its season folders, spent 39 ms per name. False whenever the
+/// listings may not tell (`base` under no content root, files in memory or a sealed store).
+pub fn surely_missing(base: &Path, rel: &str) -> bool {
+    let roots = content_roots();
+    vfs::listings_cover_all(&roots) && missing_from_listings(base, rel, &roots)
+}
+
+fn missing_from_listings(base: &Path, rel: &str, roots: &[PathBuf]) -> bool {
+    let rel = windows_components(rel);
+    if owner_root(base, roots).is_none() || rel.contains(&"..") {
+        return false;
+    }
+    resolve_existing(base, &rel).is_none()
+        && !roots.iter().any(|r| {
+            mirrored_base(base, r, roots).is_some_and(|mb| resolve_existing(&mb, &rel).is_some())
+        })
+}
+
 pub fn resolve_path(base: &Path, rel: &str) -> PathBuf {
     let rel = windows_components(rel);
     let rel = rel.as_slice();
