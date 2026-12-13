@@ -148,6 +148,16 @@ fn rain_film_slot(
         })
 }
 
+impl SnowPane {
+    fn material(&self, liquid: bool, cover: f32) -> MaterialId {
+        if liquid || cover < 0.5 {
+            self.rain
+        } else {
+            self.snow
+        }
+    }
+}
+
 pub struct WindowWipers {
     blades: Vec<Blade>,
     films: Vec<Film>,
@@ -177,40 +187,34 @@ impl WindowWipers {
         render: &crate::VehicleRender,
         rain_quality: u8,
     ) -> Self {
-        // This choice is made with the vehicle materials at spawn. Retain an
-        // empty instance in the legacy mode so a live quality change does not
-        // attach procedural masks to materials built for texture rain.
-        if !procedural_wipers_enabled(
+        // Only procedural liquid films are optional. Every eligible pane still
+        // needs its snow material and manual snow clearing, even with texture rain.
+        let procedural = procedural_wipers_enabled(
             renderer.options.no_enhanced || renderer.options.classic_only,
             rain_quality,
             omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
-        ) {
-            return Self {
-                blades: Vec::new(),
-                films: Vec::new(),
-                snow_panes: Vec::new(),
-                time: vehicle.host.clock.run_time,
-                runoff: Vec::new(),
-                snow_pane_cover: 1.0,
-            };
-        }
+        );
         let instances = &render.instances;
         // (the blades are found once per type: `omsi_sim::vehicle::wiper_blades`, which the
         // road dirt's wiper fields use too)
-        let blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
-            .iter()
-            .map(|b| {
-                let previous = b
-                    .ends
-                    .map(|p| vehicle.mesh_transforms[b.mesh].transform_point3(p));
-                Blade {
-                    mesh: b.mesh,
-                    ends: b.ends,
-                    previous,
-                    current: previous,
-                }
-            })
-            .collect();
+        let blades: Vec<Blade> = if procedural {
+            omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
+                .iter()
+                .map(|b| {
+                    let previous = b
+                        .ends
+                        .map(|p| vehicle.mesh_transforms[b.mesh].transform_point3(p));
+                    Blade {
+                        mesh: b.mesh,
+                        ends: b.ends,
+                        previous,
+                        current: previous,
+                    }
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         let mut films = Vec::new();
         if !blades.is_empty() {
             for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
@@ -404,12 +408,17 @@ impl WindowWipers {
             films.iter().filter(|f| f.under).count()
                 + snow_panes.iter().filter(|p| p.under).count()
         );
+        let runoff = if films.is_empty() {
+            Vec::new()
+        } else {
+            vec![0.0; SIZE * SIZE]
+        };
         Self {
             blades,
             films,
             snow_panes,
             time: vehicle.host.clock.run_time,
-            runoff: vec![0.0; SIZE * SIZE],
+            runoff,
             snow_pane_cover: 1.0,
         }
     }
@@ -461,11 +470,7 @@ impl WindowWipers {
         }
         for pane in &self.snow_panes {
             let inst = instances[pane.mesh];
-            let material = if liquid || self.snow_pane_cover < 0.5 {
-                pane.rain
-            } else {
-                pane.snow
-            };
+            let material = pane.material(liquid, self.snow_pane_cover);
             if scene.instances[inst].materials.get(pane.slot) != Some(&material) {
                 renderer.set_material(scene, inst, pane.slot, material);
             }

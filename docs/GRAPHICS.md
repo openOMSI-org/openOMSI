@@ -201,7 +201,8 @@ turns it off when the graphics card is the limit.
 | **Low** | OMSI 2's texture rain (from the next bus loaded) | none | a quarter |
 
 Vanilla and Vanilla+ use the bus's original texture rain at every rain quality,
-without procedural player-window masks or their scene refraction. Rain quality
+without procedural player-window masks or their scene refraction. Settled window snow
+and manual snow clearing remain available. Rain quality
 still controls spray and falling streaks. Reload the bus after changing the
 material's rain policy.
 

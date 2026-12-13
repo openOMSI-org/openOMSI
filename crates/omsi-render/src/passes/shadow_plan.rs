@@ -11,8 +11,8 @@ fn traced_away_from_maps(rt_frame: bool, moon_shadows: bool, mirror_shadow_maps:
     rt_frame && !moon_shadows && !mirror_shadow_maps
 }
 
-fn precipitation_roof_needed(raining: bool, snowing: bool, quality: u8) -> bool {
-    (raining || snowing) && quality > 0
+fn precipitation_roof_needed(raining: bool, snowing: bool) -> bool {
+    raining || snowing
 }
 
 /// The shadow cascades of a frame (see `Renderer::plan_shadow_cache`).
@@ -253,9 +253,9 @@ impl Renderer {
                 .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
                 .snow_pipeline
                 .is_some();
-        let precip = (precipitation_roof_needed(raining, snowing, scene.rainfall.quality)
-            // Low precipitation quality keeps the existing vehicle-box shelter test and
-            // skips the extra scene traversal and depth pass (including on Vanilla).
+        // Preserve roof occlusion even at Low: quality changes particle density,
+        // not whether precipitation passes through solid shelter.
+        let precip = (precipitation_roof_needed(raining, snowing)
             && f.with_overlays
             && projection.is_none()
             && f.exclude_texture.is_none()
@@ -672,16 +672,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn low_precipitation_quality_skips_roofs_for_both_rain_and_snow() {
+    fn precipitation_needs_roof_occlusion_for_rain_and_snow() {
         for (raining, snowing) in [(true, false), (false, true), (true, true)] {
-            assert!(!precipitation_roof_needed(raining, snowing, 0));
-            for quality in [1, 2] {
-                assert!(precipitation_roof_needed(raining, snowing, quality));
-            }
+            assert!(precipitation_roof_needed(raining, snowing));
         }
-        for quality in [0, 1, 2] {
-            assert!(!precipitation_roof_needed(false, false, quality));
-        }
+        assert!(!precipitation_roof_needed(false, false));
     }
 
     /// The near cascade every other frame, the far one every fourth, never together.

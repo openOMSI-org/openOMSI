@@ -29,6 +29,14 @@ pub(super) fn object_meshes(
     // of this placement's own (see split_terrain_mapped); (level, mesh, id)
     let mut ground_meshes: Vec<(usize, usize, MeshId)> = Vec::new();
     if terrain_mapping {
+        // The shared GPU meshes use model-space deformation even without a provisional
+        // placement pose. The terrain split must use that same source.
+        let deformed = if warped.is_none() {
+            ot.deformed_meshes()
+        } else {
+            None
+        };
+        let warped = warped.or(deformed.as_deref());
         let mut parts: Vec<(usize, usize)> = terrain_slots.iter().map(|t| (t.0, t.1)).collect();
         parts.dedup();
         for (level, mi) in parts {

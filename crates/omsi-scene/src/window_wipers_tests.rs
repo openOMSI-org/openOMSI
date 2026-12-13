@@ -354,17 +354,32 @@ fn diagonal_blade_contact_uses_its_long_axis() {
 }
 
 #[test]
-fn manual_snow_removal_clears_snow_pane_cover() {
+fn manual_snow_removal_works_without_procedural_rain_masks() {
     let mut wipers = WindowWipers {
         blades: Vec::new(),
         films: Vec::new(),
-        snow_panes: Vec::new(),
+        snow_panes: vec![SnowPane {
+            mesh: 0,
+            slot: 0,
+            rain: 1,
+            snow: 2,
+            under: false,
+        }],
         time: 0.0,
         runoff: Vec::new(),
         snow_pane_cover: 1.0,
     };
+    let pane = &wipers.snow_panes[0];
+    assert_eq!(pane.material(false, wipers.snow_pane_cover), 2);
+    assert_eq!(pane.material(true, wipers.snow_pane_cover), 1);
     wipers.clear_snow();
     assert_eq!(wipers.snow_pane_cover, 0.0);
+    assert_eq!(
+        wipers.snow_panes[0].material(false, wipers.snow_pane_cover),
+        1
+    );
+    assert!(wipers.textures().next().is_none());
+    assert_eq!(wipers.materials().collect::<Vec<_>>(), [2]);
 }
 
 #[test]
