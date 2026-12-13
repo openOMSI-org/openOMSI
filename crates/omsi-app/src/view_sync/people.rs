@@ -1032,7 +1032,13 @@ impl PeopleView {
         } else {
             HashMap::new()
         };
-        for ((p, st), _) in frame.people.iter().zip(states.iter()).zip(&due).filter(|(_, go)| **go) {
+        for ((p, st), _) in frame
+            .people
+            .iter()
+            .zip(states.iter())
+            .zip(&due)
+            .filter(|(_, go)| **go)
+        {
             if belongings::needs_back(p) {
                 let ty = st.avatar.as_ref().unwrap_or(&p.ty);
                 self.kit
@@ -1056,7 +1062,7 @@ impl PeopleView {
                 omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi))
             };
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
-            belongings::pose(p, &ty, &mut bones, &mut st.worn, backs, dt);
+            belongings::pose(p, &ty, &mut bones, &mut st.worn.pose, backs, dt);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
@@ -1276,7 +1282,16 @@ impl PeopleView {
                 renderer.set_transform(scene, *inst, at, xf);
                 renderer.set_interior(scene, *inst, st.lit * 0.5);
             }
-            self.kit.place(renderer, scene, p, &mut st.worn, at, xf, st.lit * 0.5, &mut self.hidden);
+            self.kit.place(
+                renderer,
+                scene,
+                p,
+                &mut st.worn,
+                at,
+                xf,
+                st.lit * 0.5,
+                &mut self.hidden,
+            );
             if p.hidden.is_some()
                 && omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set()
                 && self.sync_frame % 30 == 0

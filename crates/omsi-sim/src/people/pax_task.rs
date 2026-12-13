@@ -70,14 +70,17 @@ impl PeopleSim {
                 let sp = stop
                     .zip(spot)
                     .and_then(|(s, k)| self.stops.get(&s).and_then(|s| s.spots.get(k)).cloned());
-                let stop_z = stop.and_then(|s| self.stops.get(&s)).map_or(0.0, |s| s.pos.z);
+                let stop_z = stop
+                    .and_then(|s| self.stops.get(&s))
+                    .map_or(0.0, |s| s.pos.z);
                 let stands = self.people[i].carry.stands();
                 let p = self.pax_mut(i).unwrap();
                 p.st = 0;
                 match sp {
                     // (no standing place was free: by the bench, in their chair or at their pram)
                     Some(sp) if sp.height != 0.0 && stands => {
-                        p.pos = DVec3::new(sp.pos.x, sp.pos.y, super::pax::place_floor(&sp, stop_z));
+                        p.pos =
+                            DVec3::new(sp.pos.x, sp.pos.y, super::pax::place_floor(&sp, stop_z));
                         p.yaw = sp.face.to_radians();
                         p.pax_state = 0.0;
                     }
@@ -261,14 +264,8 @@ impl PeopleSim {
                 }
                 // a free waiting place (sub_61fed0)
                 let stand = self.people[i].carry.stands();
-                if stand && self.waits_seated(i) {
-                    // put at a bench before anybody knew what they push
-                    let (s, k) = { let p = self.pax(i).unwrap(); (p.stop.unwrap(), p.spot.unwrap()) };
-                    let swap = self.take_spot(s, true);
-                    if swap.is_some() {
-                        self.free_spot(s, k);
-                        self.pax_mut(i).unwrap().spot = swap;
-                    }
+                if stand {
+                    self.stand_up_from_bench(i);
                 }
                 let spot = match (stop, self.pax(i).unwrap().spot) {
                     (_, Some(k)) => Some(k),

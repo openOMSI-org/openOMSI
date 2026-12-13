@@ -1,0 +1,66 @@
+use super::mesh::build;
+use super::*;
+
+#[test]
+fn every_piece_has_a_mesh_with_its_slots() {
+    for piece in [
+        Piece::Handbag,
+        Piece::ShoppingBag,
+        Piece::Briefcase,
+        Piece::Backpack,
+        Piece::Suitcase,
+        Piece::Cane,
+        Piece::Rollator,
+        Piece::Pram,
+        Piece::Wheelchair,
+    ] {
+        let m = build(piece);
+        assert!(!m.indices.is_empty(), "{piece:?}");
+        assert_eq!(m.positions.len(), m.normals.len());
+        assert_eq!(m.positions.len(), m.uvs.len());
+        assert!(m.indices.iter().all(|&i| (i as usize) < m.positions.len()));
+        assert!(m.ranges.iter().all(|r| r.2 < 4));
+        assert!(m.normals.iter().all(|n| (n.length() - 1.0).abs() < 1e-3));
+        // (a handful of draws a person: none of them heavy)
+        assert!(
+            m.indices.len() / 3 < 2500,
+            "{piece:?}: {} triangles",
+            m.indices.len() / 3
+        );
+    }
+}
+
+#[test]
+fn wheels_stand_on_the_floor() {
+    for piece in [
+        Piece::Suitcase,
+        Piece::Rollator,
+        Piece::Pram,
+        Piece::Wheelchair,
+    ] {
+        let low = build(piece)
+            .positions
+            .iter()
+            .map(|p| p.z)
+            .fold(f32::INFINITY, f32::min);
+        assert!(low.abs() < 0.012, "{piece:?}: lowest point {low}");
+    }
+}
+
+#[test]
+fn two_shopping_bags_take_both_hands() {
+    let [a, b] = pieces(Carry::ShoppingBags, 5);
+    assert_eq!(a, Some((Piece::ShoppingBag, 0)));
+    assert_eq!(b, Some((Piece::ShoppingBag, 1)));
+    assert_eq!(pieces(Carry::None, 5), [None, None]);
+}
+
+#[test]
+fn the_handle_reaches_the_hand() {
+    let sh = [Vec3::new(-0.18, 0.0, 1.43), Vec3::new(0.18, 0.0, 1.43)];
+    let reach = 0.6;
+    let (mid, y, z) = push_grips(sh, reach, PRAM_BAR, 0.19);
+    assert!(mid.abs() < 1e-6 && (z - PRAM_BAR).abs() < 1e-6);
+    let d = Vec3::new(0.19, y, z).distance(sh[1]);
+    assert!(d <= reach + 1e-4 && d > reach * 0.9, "{d}");
+}

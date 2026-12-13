@@ -34,6 +34,7 @@ mod contact_tests;
 
 pub mod avatar;
 mod bones;
+pub mod carried;
 pub mod clips;
 mod gesture;
 mod hail_look;

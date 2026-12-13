@@ -313,6 +313,22 @@ impl PeopleSim {
         spot.is_some_and(|sp| sp.height != 0.0)
     }
 
+    /// Moves `i` from a bench to a standing place, if one is free: put there before anybody
+    /// knew what they push.
+    pub fn stand_up_from_bench(&mut self, i: usize) {
+        if !self.waits_seated(i) {
+            return;
+        }
+        let (s, k) = {
+            let p = self.pax(i).unwrap();
+            (p.stop.unwrap(), p.spot.unwrap())
+        };
+        if let Some(swap) = self.take_spot(s, true) {
+            self.free_spot(s, k);
+            self.pax_mut(i).unwrap().spot = Some(swap);
+        }
+    }
+
     /// Whether the bus stands in the stop's box (the flag of its entry, sub_61ee18).
     pub fn in_stop_box(&self, stop: i64, bus: BusId) -> bool {
         self.stops
@@ -355,22 +371,32 @@ impl PeopleSim {
 
     /// A free standing place for somebody with a pram or a wheelchair: by a door of the bus
     /// (an exit, else an entry), else anywhere there is room to stand.
-    pub fn reserve_room(&mut self, bus: BusId, places: &[Seat], off: &[bool], cabin: &Cabin) -> Option<usize> {
+    pub fn reserve_room(
+        &mut self,
+        bus: BusId,
+        places: &[Seat],
+        off: &[bool],
+        cabin: &Cabin,
+    ) -> Option<usize> {
         let doors: Vec<Door> = cabin.exits.iter().chain(&cabin.entries).cloned().collect();
-        self.reserve_by_a_door(bus, places, off, &doors).or_else(|| {
-            let taken = self.seats.get(&bus);
-            let k = (0..places.len()).find(|&k| {
-                !places[k].seated
-                    && !off.get(k).copied().unwrap_or(false)
-                    && !taken.is_some_and(|t| t.get(k).copied().unwrap_or(false))
-            })?;
-            let seats = self.seats.entry(bus).or_insert_with(|| vec![false; places.len()]);
-            if seats.len() < places.len() {
-                seats.resize(places.len(), false);
-            }
-            seats[k] = true;
-            Some(k)
-        })
+        self.reserve_by_a_door(bus, places, off, &doors)
+            .or_else(|| {
+                let taken = self.seats.get(&bus);
+                let k = (0..places.len()).find(|&k| {
+                    !places[k].seated
+                        && !off.get(k).copied().unwrap_or(false)
+                        && !taken.is_some_and(|t| t.get(k).copied().unwrap_or(false))
+                })?;
+                let seats = self
+                    .seats
+                    .entry(bus)
+                    .or_insert_with(|| vec![false; places.len()]);
+                if seats.len() < places.len() {
+                    seats.resize(places.len(), false);
+                }
+                seats[k] = true;
+                Some(k)
+            })
     }
 
     pub fn reserve_by_a_door(
@@ -469,8 +495,8 @@ impl PeopleSim {
             .filter(|(k, t)| {
                 !**t && !(stand && s.spots[*k].height != 0.0)
                     && !elsewhere
-                    .iter()
-                    .any(|q| (*q - s.spots[*k].pos).truncate().length() < 0.4)
+                        .iter()
+                        .any(|q| (*q - s.spots[*k].pos).truncate().length() < 0.4)
             })
             .map(|(k, _)| k)
             .collect();

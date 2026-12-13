@@ -1255,7 +1255,12 @@ fn places_follow_their_own_variables() {
     let mut pathless = door.clone();
     pathless.point = None;
     assert_eq!(
-        h.reserve_by_a_door(BusId::Player, &cabin.seats, &[false; 4], std::slice::from_ref(&pathless)),
+        h.reserve_by_a_door(
+            BusId::Player,
+            &cabin.seats,
+            &[false; 4],
+            std::slice::from_ref(&pathless)
+        ),
         None,
         "nor one with no path to it"
     );

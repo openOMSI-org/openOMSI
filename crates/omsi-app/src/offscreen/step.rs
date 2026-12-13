@@ -658,9 +658,10 @@ impl Offscreen<'_> {
         // `drive_doors_switch=T`: a trigger a second before, as the stop brake (`bus_dooraft`)
         // that the SD200's and the NL202's doors wait for
         let setvar = |key: &str| {
-            args.setvar
-                .as_ref()
-                .and_then(|s| s.split(',').find_map(|kv| kv.strip_prefix(key).map(str::to_string)))
+            args.setvar.as_ref().and_then(|s| {
+                s.split(',')
+                    .find_map(|kv| kv.strip_prefix(key).map(str::to_string))
+            })
         };
         if let Some(at) = setvar("drive_doors_at=").and_then(|v| v.parse::<f32>().ok()) {
             let now = |at: f32| t_s >= at && t_s - dt < at;
