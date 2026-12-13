@@ -202,6 +202,20 @@ pub(crate) fn surface_size(window: &winit::window::Window) -> winit::dpi::Physic
     }
 }
 
+/// The game's frame limit (0: none) for the screen's refresh rate, where the system takes
+/// one (an iPhone's ProMotion screen); told again only when it changes.
+pub(crate) fn screen_rate(fps: u32) {
+    #[cfg(target_os = "ios")]
+    {
+        static TOLD: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(u32::MAX);
+        if TOLD.swap(fps, Ordering::Relaxed) != fps {
+            crate::apple::set_frame_rate(fps);
+        }
+    }
+    #[cfg(not(target_os = "ios"))]
+    let _ = fps;
+}
+
 /// The phone or tablet a profile was taken on and how hot it is now: a phone slows its chip
 /// down as it heats up, so two runs compare only at the same thermal state. Null on a computer.
 pub(crate) fn device_state() -> serde_json::Value {

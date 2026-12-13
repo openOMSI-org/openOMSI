@@ -16,6 +16,7 @@
 # measuring began and when it ended: compare only runs that began at the same thermal state
 # (nominal / none). BENCH_COOL=<seconds> waits that long before the start (default 0).
 #
+# BENCH_ENV="OMSI_GPU_TIMERS=1 OMSI_FIXED_SCALE=1": more OMSI_* switches for the run.
 # BENCH_DEVICE: adb serial or devicectl device (default: the only one attached).
 # BENCH_APP: the Android package (org.openomsi.game; a pull request's build has its own) or
 # the iOS bundle id (org.openomsi.openomsi). BENCH_TRAFFIC, BENCH_TIME as bench-window.sh.
@@ -27,6 +28,7 @@
 # (xcrun devicectl) and a build signed for that device.
 set -euo pipefail
 
+[ -z "${BENCH_SETTINGS:-}" ] || [ -f "$BENCH_SETTINGS" ] || { echo "no settings file: $BENCH_SETTINGS" >&2; exit 2; }
 [ $# -ge 2 ] || { sed -n '2,/^set -euo/p' "$0" | grep '^#' | sed 's/^# \{0,1\}//'; exit 2; }
 os="$1"; out="$2"; secs="${3:-135}"
 name="bench-$$.json"
@@ -35,6 +37,7 @@ duty=$(printf '{"map":"maps/Berlin-Spandau/global.cfg","bus":"Vehicles/MAN_NL_NG
 work="$(mktemp -d "${TMPDIR:-/tmp}/bench-mobile.XXXXXX")"
 trap 'rm -rf "$work"' EXIT
 printf 'OMSI_AUTOSTART=%s\nOMSI_PROFILE=1\nOMSI_PROFILE_JSON=%s\nOMSI_SEED=1\nOMSI_NO_UPDATE=1\n' "$duty" "$name" >"$work/env.txt"
+for kv in ${BENCH_ENV:-}; do echo "$kv" >>"$work/env.txt"; done
 deadline=$(( secs + 600 ))
 
 case "$os" in

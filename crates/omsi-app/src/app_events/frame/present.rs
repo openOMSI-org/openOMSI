@@ -854,6 +854,7 @@ impl App {
                 .unwrap_or(self.settings.max_fps)
         };
         let asked = max_fps;
+        crate::platform::screen_rate(if asked >= 1000 { 0 } else { asked });
         // 0 = the screen's refresh rate: frames the screen never shows only heat the
         // machine (with V-sync off and no limit an M4 drew 300 frames a second in the
         // depot and ran hot); 1000 and more = no limit at all

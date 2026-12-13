@@ -20,6 +20,7 @@ unsafe extern "C" {
     fn openomsi_swift_haptic(ms: u32);
     fn openomsi_swift_set_clipboard(text: *const c_char) -> i32;
     fn openomsi_swift_is_phone() -> i32;
+    fn openomsi_swift_frame_rate(fps: i32);
     /// The game window's safe area in pixels: left, top, right, bottom.
     fn openomsi_swift_safe_insets(out: *mut f32);
 }
@@ -86,6 +87,12 @@ pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
 
 pub(crate) fn is_phone() -> bool {
     unsafe { openomsi_swift_is_phone() != 0 }
+}
+
+/// The screen's refresh rate follows the game's frame limit (0: the screen's fastest).
+pub(crate) fn set_frame_rate(fps: u32) {
+    // SAFETY: a plain call into the app
+    unsafe { openomsi_swift_frame_rate(fps.min(i32::MAX as u32) as i32) }
 }
 
 /// The model's identifier (`iPhone16,1`), not its marketing name.

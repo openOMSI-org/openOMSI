@@ -15,6 +15,10 @@ final class GameHost {
     /// The game's window while it is on the scene.
     weak var gameWindow: UIWindow?
 
+    /// Asks the screen for its full refresh rate while the game runs: a ProMotion iPhone
+    /// shows a Metal layer's frames at 60 Hz unless something on screen asks for more.
+    private var refresh: CADisplayLink?
+    private var wantedRate = 60
     private let motion = CMMotionManager()
     private var tiltValue: Float = 0
     private var tiltSeen = false
@@ -30,9 +34,34 @@ final class GameHost {
         launcherWindow?.isHidden = true
         store.starting = false
         UIApplication.shared.isIdleTimerDisabled = true
+        if refresh == nil {
+            let link = CADisplayLink(target: GameHost.Tick.shared, selector: #selector(Tick.tick))
+            link.add(to: .main, forMode: .common)
+            refresh = link
+            frameRate(wantedRate)
+        }
+    }
+
+    /// (a display link holds its target strongly: a plain object, not the host)
+    final class Tick: NSObject {
+        static let shared = Tick()
+        @objc func tick() {}
+    }
+
+    /// The game's frame limit (0: none): the screen refreshes at that rate, or at its
+    /// fastest without one. A 60 fps limit on a 120 Hz screen woke off the screen's beat
+    /// and showed frames for 8, then 25 ms.
+    func frameRate(_ fps: Int) {
+        wantedRate = fps
+        guard let refresh else { return }
+        let top = Float(UIScreen.main.maximumFramesPerSecond)
+        let rate = fps > 0 ? min(Float(fps), top) : top
+        refresh.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, rate), maximum: rate, preferred: rate)
     }
 
     func detach(_ view: UIView) {
+        refresh?.invalidate()
+        refresh = nil
         if let w = view.window {
             w.isHidden = true
             w.windowScene = nil
@@ -143,6 +172,11 @@ func openomsiSwiftSafeInsets(_ out: UnsafeMutablePointer<Float>) {
         out[2] = Float(i.right) * s
         out[3] = 0
     }
+}
+
+@_cdecl("openomsi_swift_frame_rate")
+func openomsiSwiftFrameRate(_ fps: Int32) {
+    DispatchQueue.main.async { GameHost.shared.frameRate(Int(fps)) }
 }
 
 @_cdecl("openomsi_swift_is_phone")
