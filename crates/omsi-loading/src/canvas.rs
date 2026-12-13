@@ -8,6 +8,7 @@ const INTER: &[u8] = include_bytes!("../../../assets/fonts/InterVariable.ttf");
 const EMBEDDED_WORDMARK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wordmark.png"));
 const EMBEDDED_SHEET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mark.png"));
 const EMBEDDED_TIMINGS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mark-frames.json"));
+const CREDIT: &str = "Community photo by: \"{author}\"";
 const INK: [u8; 3] = [245, 245, 245];
 const MUTED: [u8; 3] = [167, 169, 174];
 const ACCENT: [u8; 3] = [255, 139, 39];
@@ -19,6 +20,7 @@ pub struct Canvas {
     backdrop: RgbaImage,
     backdrop_key: Option<(u64, bool)>,
     backdrop_credit: Option<String>,
+    credit_template: String,
     previous_backdrop: Option<(RgbaImage, Option<String>)>,
     font: FontRef<'static>,
     wordmark: RgbaImage,
@@ -44,6 +46,7 @@ impl Canvas {
             backdrop: RgbaImage::new(1, 1),
             backdrop_key: None,
             backdrop_credit: None,
+            credit_template: translate(CREDIT),
             previous_backdrop: None,
             font: FontRef::try_from_slice(INTER).expect("embedded openOMSI font"),
             wordmark,
@@ -121,7 +124,9 @@ impl Canvas {
             } else {
                 None
             };
-            self.backdrop_credit = current.and_then(|photo| photo.credit.clone());
+            self.backdrop_credit = current
+                .and_then(|photo| photo.credit.as_deref())
+                .map(|author| self.credit_template.replace("{author}", author));
             // Fill and darken in one pass, with no intermediate full-sized images.
             for (x, y, pixel) in self.backdrop.enumerate_pixels_mut() {
                 let (xf, yf) = (x as f32 / w, y as f32 / h);
@@ -587,20 +592,22 @@ fn blend(pixel: &mut Rgba<u8>, rgb: [u8; 3], coverage: f32) {
 }
 
 // Chinese, Japanese, Hindi... come from a system font, read only once such a text is drawn.
-fn fallback_face(inter: &FontRef<'_>, c: char) -> Option<&'static FontVec> {
+fn fallback_face(inter: &FontRef<'_>, lang: &str, c: char) -> Option<&'static FontVec> {
     omsi_ui::text::needs_fallback(inter, c)
-        .then(|| omsi_ui::text::fallback_font(c))
+        .then(|| omsi_ui::text::fallback_font_in(lang, c))
         .flatten()
 }
 
 fn text_width(font: &FontRef<'_>, text: &str, size: f32) -> f32 {
     let scaled = font.as_scaled(size);
-    text.chars()
-        .map(|c| match fallback_face(font, c) {
-            Some(face) => face.as_scaled(size).h_advance(face.glyph_id(c)),
-            None => scaled.h_advance(scaled.glyph_id(c)),
-        })
-        .sum()
+    omsi_ui::i18n::with_language(|lang| {
+        text.chars()
+            .map(|c| match fallback_face(font, lang, c) {
+                Some(face) => face.as_scaled(size).h_advance(face.glyph_id(c)),
+                None => scaled.h_advance(scaled.glyph_id(c)),
+            })
+            .sum()
+    })
 }
 
 fn draw_text(
@@ -630,34 +637,36 @@ fn draw_text_faded(
     let size = size.max(1.0);
     let inter = font.as_scaled(size);
     let right = left + max_width;
-    let mut x = left;
-    let mut previous = None;
-    for ch in text.chars() {
-        let advance = match fallback_face(font, ch) {
-            Some(face) => {
-                previous = None;
-                let id = face.glyph_id(ch);
-                draw_glyph(
-                    image,
-                    face.as_scaled(size),
-                    id,
-                    x,
-                    right,
-                    baseline,
-                    ink,
-                    opacity,
-                )
-            }
-            None => {
-                let id = inter.glyph_id(ch);
-                x += previous.map(|p| inter.kern(p, id)).unwrap_or(0.0);
-                previous = Some(id);
-                draw_glyph(image, inter, id, x, right, baseline, ink, opacity)
-            }
-        };
-        let Some(advance) = advance else { break };
-        x += advance;
-    }
+    omsi_ui::i18n::with_language(|lang| {
+        let mut x = left;
+        let mut previous = None;
+        for ch in text.chars() {
+            let advance = match fallback_face(font, lang, ch) {
+                Some(face) => {
+                    previous = None;
+                    let id = face.glyph_id(ch);
+                    draw_glyph(
+                        image,
+                        face.as_scaled(size),
+                        id,
+                        x,
+                        right,
+                        baseline,
+                        ink,
+                        opacity,
+                    )
+                }
+                None => {
+                    let id = inter.glyph_id(ch);
+                    x += previous.map(|p| inter.kern(p, id)).unwrap_or(0.0);
+                    previous = Some(id);
+                    draw_glyph(image, inter, id, x, right, baseline, ink, opacity)
+                }
+            };
+            let Some(advance) = advance else { break };
+            x += advance;
+        }
+    });
 }
 
 fn draw_glyph<F: Font>(
@@ -726,6 +735,7 @@ mod tests {
                 .iter()
                 .all(|label| label.starts_with("LOCALIZED "))
         );
+        assert_eq!(canvas.credit_template, format!("localized {CREDIT}"));
     }
 
     #[test]
