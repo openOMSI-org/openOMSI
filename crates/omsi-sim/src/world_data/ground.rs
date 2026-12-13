@@ -84,24 +84,47 @@ impl GroundTiles {
     }
 
     /// The nearest steep face of the splines and surface objects (a kerb's face, a platform's
-    /// edge) the segment from `segment_start` to `segment_end` (world) passes through: how far along (0..1) and its
-    /// normal, turned towards `segment_start` (see `DriveGrid::side_face`). The tile containing `segment_start`.
+    /// edge) the segment from `segment_start` to `segment_end` (world) passes through: how far
+    /// along (0..1) and its normal, turned towards `segment_start` (see `DriveGrid::side_face`).
+    /// Omsi.exe tests the ray against the meshes of the tiles round the vehicle's (0x7a033a -
+    /// 0x7a04d0), so a segment over a tile's edge meets the faces beyond it too: every tile the
+    /// segment's ends lie in, and the two at a corner it may cross between them.
     pub fn side_face(
         &self,
         segment_start: glam::DVec3,
         segment_end: glam::DVec3,
     ) -> Option<(f64, glam::Vec3)> {
-        let tile_key = tile_key(segment_start.x, segment_start.y);
-        let surface = self.surfaces.get(&tile_key)?;
-        let (start_local_x, start_local_y) = local(tile_key, segment_start.x, segment_start.y);
-        let (end_local_x, end_local_y) = local(tile_key, segment_end.x, segment_end.y);
-        surface
-            .drive
-            .side_face(
+        let start_key = tile_key(segment_start.x, segment_start.y);
+        let end_key = tile_key(segment_end.x, segment_end.y);
+        let mut tile_keys = [
+            start_key,
+            end_key,
+            (start_key.0, end_key.1),
+            (end_key.0, start_key.1),
+        ];
+        tile_keys.sort_unstable();
+        let mut nearest_hit: Option<(f64, glam::Vec3)> = None;
+        for (index, &tile_key) in tile_keys.iter().enumerate() {
+            if index > 0 && tile_keys[index - 1] == tile_key {
+                continue;
+            }
+            let Some(surface) = self.surfaces.get(&tile_key) else {
+                continue;
+            };
+            let (start_local_x, start_local_y) = local(tile_key, segment_start.x, segment_start.y);
+            let (end_local_x, end_local_y) = local(tile_key, segment_end.x, segment_end.y);
+            let hit = surface.drive.side_face(
                 glam::Vec3::new(start_local_x, start_local_y, segment_start.z as f32),
                 glam::Vec3::new(end_local_x, end_local_y, segment_end.z as f32),
-            )
-            .map(|(hit_fraction, face_normal)| (hit_fraction as f64, face_normal))
+            );
+            if let Some((hit_fraction, face_normal)) = hit {
+                let hit_fraction = hit_fraction as f64;
+                if nearest_hit.is_none_or(|(nearest, _)| hit_fraction < nearest) {
+                    nearest_hit = Some((hit_fraction, face_normal));
+                }
+            }
+        }
+        nearest_hit
     }
 
     /// The normal of the face at world (x, y) at height `z` (see `Ground::face_normal`): the
@@ -491,6 +514,49 @@ mod tests {
         let mut terrain = Terrain::flat();
         terrain.heights.iter_mut().for_each(|v| *v = h);
         (surface, terrain)
+    }
+
+    /// A 15 cm kerb's face standing on tile-local x = 0.2, y 100..110 (OMSI's x, height, z).
+    fn kerb_face_surface() -> TileSurface {
+        let x = "xof 0303txt 0032\nMesh {\n4;\n0.2;0;100;,\n0.2;0;110;,\n0.2;0.15;100;,\n0.2;0.15;110;;\n2;\n3;0,2,1;,\n3;1,2,3;;\n}\n";
+        let face = omsi_geometry::mesh_from_o3d(&omsi_o3d::xfile::parse_x(x.as_bytes()).unwrap());
+        let mut surface = TileSurface::new(128);
+        surface.add_drive_mesh(&face, &Mat4::IDENTITY, DVec3::ZERO, 0, 0);
+        surface.finish();
+        surface
+    }
+
+    /// A tyre's side ray that starts in one tile and ends in the next meets a kerb's face just
+    /// beyond the edge, as Omsi.exe's ray, tested against the tiles round the vehicle, does;
+    /// one wholly inside the first tile still finds it when the face lies there.
+    #[test]
+    fn the_side_ray_meets_a_face_across_a_tile_edge() {
+        let edge = tile_size();
+        let mut ground = GroundTiles::default();
+        ground
+            .surfaces
+            .insert((1, 0), Arc::new(kerb_face_surface()));
+        let start = DVec3::new(edge - 0.1, 105.0, 0.05);
+        let end = DVec3::new(edge + 0.4, 105.0, 0.05);
+        let (hit_fraction, face_normal) = ground
+            .side_face(start, end)
+            .expect("the face beyond the edge");
+        assert!((hit_fraction - 0.6).abs() < 1e-3, "{hit_fraction}");
+        assert!(
+            (face_normal - glam::Vec3::new(-1.0, 0.0, 0.0)).length() < 1e-3,
+            "{face_normal:?}"
+        );
+        // the same face in the first tile, the ray wholly in it
+        let mut ground = GroundTiles::default();
+        ground
+            .surfaces
+            .insert((0, 0), Arc::new(kerb_face_surface()));
+        let (hit_fraction, _) = ground
+            .side_face(DVec3::new(0.0, 105.0, 0.05), DVec3::new(0.5, 105.0, 0.05))
+            .expect("the face in the same tile");
+        assert!((hit_fraction - 0.4).abs() < 1e-3, "{hit_fraction}");
+        // and no face where neither tile has one
+        assert!(GroundTiles::default().side_face(start, end).is_none());
     }
 
     fn wheel(z: f32, h: f32) -> f64 {
