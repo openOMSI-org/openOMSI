@@ -780,14 +780,11 @@ pub(crate) fn dress_lighting(
     // (the box is in the model frame: a body a negative [boogies] turns round has it the
     // other way round on its path. Without a `[boundingbox]`, the model's box: the 71-623
     // tram declares none, and with no box at all its classic headlight lit its own front, #4559)
-    lighting.inside =
-        inside.and_then(|v| v.ty.body_box().map(|bb| (v.position, v.body_heading(), bb)));
-    lighting.inside_rotation = inside
-        .filter(|v| v.ty.body_box().is_some())
-        .map(|v| v.body_rotation());
-    lighting.pane_tilt = inside
-        .filter(|v| v.ty.body_box().is_some())
-        .map_or([0.0, 1.0, 0.0, 1.0], pane_tilt);
+    // (taken once: without a `[boundingbox]` it is folded from every mesh's box)
+    let boxed = inside.and_then(|v| v.ty.body_box().map(|bb| (v, bb)));
+    lighting.inside = boxed.map(|(v, bb)| (v.position, v.body_heading(), bb));
+    lighting.inside_rotation = boxed.map(|(v, _)| v.body_rotation());
+    lighting.pane_tilt = boxed.map_or([0.0, 1.0, 0.0, 1.0], |(v, _)| pane_tilt(v));
     let puddle_surface = lighting
         .inside
         .and_then(|(o, _, _)| world.and_then(|w| w.puddle_surface(o)));
