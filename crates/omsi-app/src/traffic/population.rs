@@ -903,6 +903,12 @@ impl Traffic {
             });
         }
         let id = self.place_car(vehicle, kind, lane, s, ty, seed, scheme, id, speed, bus);
+        // (the road's caution from the first step, not only from the next frame's weather)
+        if let Some(environment) = &self.script_environment {
+            if let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) {
+                car.state.caution = environment.caution();
+            }
+        }
         if self.sim.debug_population && kind == LaneKind::Street {
             let v = self.sim.viewer;
             let pos = self.sim.cars[self.sim.cars.len() - 1].vehicle.position;
