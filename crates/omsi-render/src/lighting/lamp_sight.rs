@@ -68,7 +68,7 @@ impl LampSight {
         let targets = [target(wgpu::TextureFormat::Rgba8Unorm, None)];
         let pipeline =
             no_vertex_pipeline("lamp sight", &pl, &module, "fs_sight", &targets).create(device);
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("lamp sight"),
             size: wgpu::Extent3d {
                 width: SIGHT_LAMPS as u32,

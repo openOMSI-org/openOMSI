@@ -24,7 +24,7 @@ import { MobileApp } from './mobile/mobile.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
 import { UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
-import { onPhone, onDrop } from './api.js';
+import { onPhone, onDrop, inTauri, call } from './api.js';
 
 // (the phone app, or `?phone` for a look at it in a browser)
 const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
@@ -123,6 +123,8 @@ addEventListener('resize', () => {
   fitting = setTimeout(fitWindow, 100);
 });
 render(html`<${App} />`, document.getElementById('app'));
+// (the launcher's watch for a window that stays empty waits for this first frame, #2713)
+if (inTauri) requestAnimationFrame(() => call('page_ready').catch(() => {}));
 watchGameEnds();
 onDrop(
   (paths) => {

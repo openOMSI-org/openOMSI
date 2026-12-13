@@ -974,6 +974,8 @@ impl Renderer {
                 0.0,
                 if lighting.low_clouds {
                     CLOUD_STEPS_LOW
+                } else if lighting.rain > 0.0 || lighting.snowfall > 0.0 {
+                    CLOUD_STEPS_PRECIP
                 } else {
                     CLOUD_STEPS
                 } as f32,
@@ -1026,8 +1028,7 @@ impl Renderer {
                 dimming.log2(),
                 lighting.cloud_density.clamp(0.0, 1.0),
             ],
-            // x the deck's optical depth (0 without one), y the storm
-            clouds_ext2: [st.deck_tau, st.input.storm, 0.0, 0.0],
+            clouds_ext2: clouds_ext2(st.deck_tau, st.input.storm, lighting.stars_twinkle),
             vol_fog,
             vol_fog2,
             precip_ext: crate::precip::precip_ext(lighting),
@@ -1070,10 +1071,20 @@ impl Renderer {
     }
 }
 
+/// `clouds_ext2`: x the deck's optical depth (0 without one), y the storm, z 1 while the stars
+/// twinkle and a shooting star crosses now and then (`Lighting::stars_twinkle`, #3642;
+/// sky_enhanced.wgsl `twinkle`, `shooting_star`).
+fn clouds_ext2(deck_tau: f32, storm: f32, stars: bool) -> [f32; 4] {
+    [deck_tau, storm, if stars { 1.0 } else { 0.0 }, 0.0]
+}
+
 /// Steps of the window's clouds' march through their layer (clouds_ss.wgsl
 /// `fs_cloud_trace`), and with the low cloud quality (`Lighting::low_clouds`).
-pub(crate) const CLOUD_STEPS: u32 = 56;
+pub(crate) const CLOUD_STEPS: u32 = 40;
+pub(crate) const CLOUD_STEPS_PRECIP: u32 = 56;
 pub(crate) const CLOUD_STEPS_LOW: u32 = 28;
+/// The window's trace: its four jittered rounds and the history smooth the coarser steps.
+pub(crate) const CLOUD_STEPS_WINDOW: u32 = 32;
 
 /// Face size of the enhanced sky cube (see `Probe::cube_view`): the reflections' sky and
 /// the mirrors', no longer the window's (whose clouds are traced per pixel).

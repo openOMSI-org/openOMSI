@@ -1050,6 +1050,22 @@ pub fn trip_terminus(
     Some((ti, route))
 }
 
+/// The line's number when its name does not begin with it but holds it as a word of its
+/// own: a line group's names ("OVR 739", "Rennsteig-739": 739) run the same routes of the
+/// depot file as a line named "739" (#3372). None for a name that begins with its number,
+/// a lettered line ("X10", "N 5": the letter is part of the number), or one with no such word.
+pub fn line_number_word(line: &str) -> Option<&str> {
+    let t = line.trim();
+    let mut words = t
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty());
+    let first = words.next()?;
+    if first.starts_with(|c: char| c.is_ascii_digit()) || first.chars().count() == 1 {
+        return None;
+    }
+    words.find(|w| w.chars().all(|c| c.is_ascii_digit()))
+}
+
 fn encoded_hof_line(line: &str) -> Option<u32> {
     let s = line.trim();
     let mut chars = s.chars();
@@ -1074,7 +1090,10 @@ fn encoded_hof_line(line: &str) -> Option<u32> {
 /// route's line string says (Grundorf's 7601 to Krankenhaus has "TML").
 pub fn routes_to(hof: &Hof, line: &str, codes: &[i32]) -> Vec<usize> {
     let trimmed = line.trim();
-    let line_digits: String = trimmed.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let mut line_digits: String = trimmed.chars().take_while(|c| c.is_ascii_digit()).collect();
+    if line_digits.is_empty() {
+        line_digits = line_number_word(trimmed).unwrap_or_default().to_string();
+    }
     let line_number = line_digits.parse::<u32>().ok();
     let encoded = encoded_hof_line(trimmed);
     hof.info_trips

@@ -126,6 +126,7 @@ impl GlareSight {
         count: u32,
         view_proj: Mat4,
         eye: Vec3,
+        timers: &mut crate::passes::PassTimers,
     ) {
         self.group = None;
         if count == 0 || !coronas.usage().contains(wgpu::BufferUsages::STORAGE) {
@@ -138,7 +139,7 @@ impl GlareSight {
             if room < rows {
                 return;
             }
-            let texture = device.create_texture(&wgpu::TextureDescriptor {
+            let texture = device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("glare sight"),
                 size: wgpu::Extent3d {
                     width: GLARE_SIGHT_ROW,
@@ -195,7 +196,11 @@ impl GlareSight {
                     },
                 })],
                 depth_stencil_attachment: None,
-                timestamp_writes: None,
+                timestamp_writes: crate::gpu::pass_timer(
+                    timers.set.as_ref(),
+                    &mut timers.timed,
+                    "glare sight",
+                ),
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
@@ -223,6 +228,7 @@ impl Renderer {
         scene: &Scene,
         f: &crate::passes::FrameCtx,
         vp_mat: Mat4,
+        timers: &mut crate::passes::PassTimers,
     ) {
         if !f.lead_view {
             return;
@@ -246,6 +252,7 @@ impl Renderer {
                 scene.corona_count,
                 vp_mat,
                 f.cam_rel,
+                timers,
             );
         }
     }

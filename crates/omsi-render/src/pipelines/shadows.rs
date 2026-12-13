@@ -31,7 +31,7 @@ pub(crate) fn build(
     cube: bool,
 ) -> Shadows {
     let depth_map = |label: &str, width: u32, height: u32| {
-        device.create_texture(&wgpu::TextureDescriptor {
+        device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
                 width,

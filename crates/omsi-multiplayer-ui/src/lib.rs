@@ -360,14 +360,25 @@ pub fn players(sh: &mut Panel<'_>, v: &View, area: Rect) {
         Some("search"),
     );
     let mut voice = v.voice;
+    // (#4386) the buses that could not be sent or fetched, tried again: beside the voice
+    let retry_w = (area.w / 2.0).min(200.0);
     if checkbox(
         &mut sh.ui,
         "pause-online-voice-all",
-        Rect::new(area.x, area.y + 48.0, area.w, 36.0),
+        Rect::new(area.x, area.y + 48.0, area.w - retry_w - 8.0, 36.0),
         &mut voice,
         &omsi_ui::tr("Listen to other players"),
     ) {
         sh.actions.push(Action::OnlineAction(0, "vall".into()));
+    }
+    if button(
+        sh,
+        "pause-online-retry-sync",
+        Rect::new(area.right() - retry_w, area.y + 48.0, retry_w, 36.0),
+        "Retry bus sync",
+        false,
+    ) {
+        sh.actions.push(Action::OnlineAction(0, "resync".into()));
     }
     let query = sh.state.search.trim().to_lowercase();
     let found: Vec<_> = v

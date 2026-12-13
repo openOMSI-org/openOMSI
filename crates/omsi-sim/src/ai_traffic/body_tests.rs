@@ -598,6 +598,173 @@ fn a_car_the_player_hits_stands_with_its_hazards_on_until_the_police_come() {
     assert_eq!(t.take_fled(), 0);
 }
 
+/// A contact of the bus with the car as the bus hands it on (vehicle/drive.rs): a crash -
+/// closing at 0.4 m/s or more, a kilojoule or more, not touching the frame before - with its
+/// energy, any lighter one as a push with none.
+#[allow(clippy::too_many_arguments)]
+fn contact(
+    key: i64,
+    t: &TrafficSim,
+    id: u64,
+    d: DVec2,
+    closing: f64,
+    bus_mass: f64,
+    car_mass: f64,
+    touching: bool,
+) -> crate::vehicle::DynamicImpact {
+    let energy = 0.5 * bus_mass * car_mass / (bus_mass + car_mass) * closing * closing;
+    let crash = closing >= crate::rigid::CRASH_SPEED as f64 && energy >= 1000.0 && !touching;
+    crate::vehicle::DynamicImpact {
+        obstacle_id: key,
+        point: car(t, id).vehicle.position,
+        push: d.extend(0.0),
+        speed: closing as f32,
+        energy: if crash { energy as f32 } else { 0.0 },
+        mass: bus_mass as f32,
+    }
+}
+
+/// A car the bus has knocked off its way is pushed on by a bus leaning on it at walking pace:
+/// every touch moves it off at the speed the two close at. Handed only the crashes - a
+/// kilojoule or more, which at walking pace the touches never are - the car stood as a wall
+/// once it had slid to a stop, and the bus froze against it or was thrown back.
+#[test]
+fn a_knocked_car_is_pushed_on_by_a_bus_leaning_on_it() {
+    let f = Fixture::new();
+    let lane = LaneBuilder::arc(DVec3::ZERO, 0.0, 1000.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    let mut t = traffic(
+        &f,
+        Network {
+            lanes: vec![lane],
+            ..Default::default()
+        },
+    );
+    let id = add_car(&mut t, &f, 0, 50.0, 42, Some(0.0));
+    for _ in 0..25 {
+        t.advance(0.02, None);
+    }
+    let start = car(&t, id).vehicle.position;
+    let h = car(&t, id).vehicle.body_heading().to_radians();
+    let d = DVec2::new(h.sin(), h.cos());
+    let (bus_mass, car_mass) = (12_000.0f64, car(&t, id).vehicle.physics.mass_kg as f64);
+    let key = -2 - id as i64;
+    let along = |t: &TrafficSim| (car(t, id).vehicle.position - start).truncate().dot(d);
+    // the blow that knocks it loose: 3 m/s
+    t.player_impacts(vec![contact(
+        key, &t, id, d, 3.0, bus_mass, car_mass, false,
+    )]);
+    assert!(car(&t, id).body.is_loose(), "knocked off its way");
+    for _ in 0..150 {
+        t.advance(0.02, None);
+    }
+    // then the bus creeps after it at 1 m/s (3.6 km/h), its front at the car's back
+    let (bus_v, dt) = (1.0f64, 0.02f32);
+    let mut bus_at = along(&t);
+    let from = bus_at;
+    let mut touching = false;
+    for _ in 0..500 {
+        let at = along(&t);
+        let seen = t
+            .boxes(car(&t, id).vehicle.position, 50.0)
+            .iter()
+            .find(|b| b.id == key)
+            .map_or(0.0, |b| b.velocity.dot(d));
+        let closing = bus_v - seen;
+        if bus_at >= at - 1e-3 && closing > 0.0 {
+            t.player_impacts(vec![contact(
+                key, &t, id, d, closing, bus_mass, car_mass, touching,
+            )]);
+            touching = true;
+        } else {
+            touching = false;
+        }
+        t.advance(dt, None);
+        bus_at = (bus_at + bus_v * dt as f64).min(along(&t));
+    }
+    // 10 s at 1 m/s: the bus went on most of 10 m, pushing the car ahead of it
+    let pushed = along(&t) - from;
+    assert!(
+        pushed > 7.0,
+        "the bus pushed the car {pushed:.2} m in 10 s at 1 m/s"
+    );
+    assert!(t.accident_open(), "the knock is the one accident");
+}
+
+/// A bus rolling into a standing car pushes it along: every contact is taken at the speed the
+/// two close at, as the bus's rigid body takes it, so the pair never ends up with more motion
+/// than it had. The car's box must report the speed it slides at after the first blow: seen
+/// as standing, each later touch was a fresh blow at the bus's full speed, added to a car
+/// already sliding off, and it flew ahead and back like a tennis ball.
+#[test]
+fn a_car_pushed_by_the_bus_never_gains_more_than_the_bus_gave() {
+    let f = Fixture::new();
+    let lane = LaneBuilder::arc(DVec3::ZERO, 0.0, 1000.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    let mut t = traffic(
+        &f,
+        Network {
+            lanes: vec![lane],
+            ..Default::default()
+        },
+    );
+    let id = add_car(&mut t, &f, 0, 50.0, 42, Some(0.0));
+    for _ in 0..25 {
+        t.advance(0.02, None);
+    }
+    let start = car(&t, id).vehicle.position;
+    let h = car(&t, id).vehicle.body_heading().to_radians();
+    let d = DVec2::new(h.sin(), h.cos());
+    let (bus_mass, car_mass) = (12_000.0f64, car(&t, id).vehicle.physics.mass_kg as f64);
+    let key = -2 - id as i64;
+    let along = |t: &TrafficSim| (car(t, id).vehicle.position - start).truncate().dot(d);
+    // the bus is a body coasting at 4 m/s with its front against the car's back
+    let (mut bus_v, mut bus_at, dt) = (4.0f64, 0.0f64, 0.02f32);
+    let (mut energy, mut car_v, mut fastest) = (0.5 * bus_mass * bus_v * bus_v, 0.0f64, 0.0f64);
+    let mut touching = false;
+    for _ in 0..400 {
+        let at = along(&t);
+        let seen = t
+            .boxes(car(&t, id).vehicle.position, 50.0)
+            .iter()
+            .find(|b| b.id == key)
+            .map_or(0.0, |b| b.velocity.dot(d));
+        let closing = bus_v - seen;
+        if bus_at >= at - 1e-3 && closing > 0.0 {
+            // the rigid body's blow on the bus (body.rs: `-(1 + e) vn / k_n`)
+            let e = if closing > 1.0 {
+                crate::rigid::RESTITUTION as f64
+            } else {
+                0.0
+            };
+            bus_v -= (1.0 + e) * closing / (1.0 / bus_mass + 1.0 / car_mass) / bus_mass;
+            t.player_impacts(vec![contact(
+                key, &t, id, d, closing, bus_mass, car_mass, touching,
+            )]);
+            touching = true;
+        } else {
+            touching = false;
+        }
+        t.advance(dt, None);
+        let now = along(&t);
+        bus_at = (bus_at + bus_v * dt as f64).min(now);
+        car_v = (now - at) / dt as f64;
+        fastest = fastest.max(car_v);
+        // a blow only ever takes motion away from the pair (and friction more)
+        let after = 0.5 * bus_mass * bus_v * bus_v + 0.5 * car_mass * car_v * car_v;
+        assert!(
+            after <= energy * 1.01 + 1.0,
+            "the push made motion: {after:.0} J from {energy:.0} J (bus {bus_v:.2} m/s, car {car_v:.2} m/s, closing seen {closing:.2})"
+        );
+        energy = after;
+    }
+    assert!(along(&t) > 1.0, "the car was pushed: {:.2} m", along(&t));
+    // one blow gives the car at most (1 + e) m_bus / (m_bus + m_car) of the bus's speed
+    let one_blow = 1.2 * bus_mass / (bus_mass + car_mass) * 4.0;
+    assert!(
+        fastest <= one_blow * 1.05,
+        "the car slid at {fastest:.2} m/s, one blow gives {one_blow:.2}"
+    );
+}
+
 /// A timetable route that steps from path 0 of a straight piece to path 1 of the next one,
 /// 3.75 m to the side and not linked (line 30 after Novostroyki on Chistogorsk, #3709): the
 /// route goes on along the next piece's path 0 and changes lane onto path 1 there. Stepped

@@ -4,16 +4,20 @@ use crate::passes::glass_picture_needed;
 mod classic_spot;
 mod depth_metadata;
 mod freetex_reload;
+mod skinning;
 
 /// The washer can wet a windscreen on a dry day. The film then has to be drawn over a copy
 /// of the clean frame; with no rain or road wetness to ask for one it fell back to the sky's
 /// irradiance and showed a pale rectangle (#4222).
 #[test]
 fn a_washed_pane_gets_a_glass_picture_without_rain() {
-    assert!(!glass_picture_needed(0.0, 0.0, false));
-    assert!(glass_picture_needed(0.002, 0.0, false));
-    assert!(glass_picture_needed(0.0, 0.03, false));
-    assert!(glass_picture_needed(0.0, 0.0, true));
+    assert!(!glass_picture_needed(0.0, 0.0, false, true));
+    assert!(glass_picture_needed(0.002, 0.0, false, true));
+    assert!(glass_picture_needed(0.0, 0.03, false, true));
+    assert!(glass_picture_needed(0.0, 0.0, true, true));
+    // (the classic pictures: only for a film shown, not for the rain or the wet road alone)
+    assert!(glass_picture_needed(0.0, 0.0, true, false));
+    assert!(!glass_picture_needed(0.8, 1.0, false, false));
 
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
@@ -2149,6 +2153,7 @@ mod own_light;
 mod pbr_maps;
 mod pipe_codes;
 mod prepass_reach;
+mod rain_over_screens;
 mod rebuild;
 mod snow_track_field;
 mod transparency;
@@ -2157,3 +2162,5 @@ mod vanilla_lighting;
 mod xr_culling;
 mod xr_diagnostics;
 mod xr_targets;
+
+mod adaptive_modes;

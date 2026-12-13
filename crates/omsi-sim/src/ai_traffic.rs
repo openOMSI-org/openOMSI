@@ -145,6 +145,9 @@ pub struct TrafficSim {
     pub groups: Vec<omsi_map::ailists::UnschedGroup>,
     /// The map has an `unsched_trafficdens.txt` (else the global.cfg curve applies).
     pub group_curves: bool,
+    /// Each group's curves by day of the week and holidays (`extended_trafficdens.txt`,
+    /// #2206), by its place in `groups`; empty without the file.
+    pub extended: Vec<Option<omsi_map::extended_dens::DensityGroup>>,
     /// Each group's place in `unsched_vehgroups.txt`, the number a path's `[rule]
     /// trafficdensity` names it by (None: the map has no such file, and every group drives
     /// wherever the lane's density lets traffic).
@@ -154,6 +157,7 @@ pub struct TrafficSim {
     /// the second, and so on. It applies on the paths without a rule for the group.
     pub uvg_defaults: Arc<Vec<i32>>,
     pub cars: Vec<AiCar>,
+    pub trolley_wires: Option<Arc<omsi_trolley::WireNet>>,
     /// The random cars out of range (see `DormantCar`).
     pub dormant: Vec<DormantCar>,
     /// `time` when the dormant cars last moved on.
@@ -199,6 +203,9 @@ pub struct TrafficSim {
     pub time_scale: f64,
     /// Day of the week (0 Monday … 6 Sunday) for the traffic density curves.
     pub weekday: i32,
+    /// Today is a public holiday, and in the school holidays (the map's `Holidays.txt`), for
+    /// the curves of `extended`.
+    pub holidays: (bool, bool),
     /// Street lights on → AI vehicles switch their lights on.
     pub night: bool,
     /// The light of the day, for the cars' `Envir_Brightness` (see `sync`).
@@ -230,6 +237,10 @@ pub struct TrafficSim {
     /// `model::personality` draws it, about 0.8 s). Below 1.0 a queue pulls away closer
     /// together; `model::scale_reaction` keeps it from going under `PULL_OUT_WAIT`.
     pub reaction_factor: f32,
+    /// The `ai_honk_factor` setting: a factor on the time a driver waits before he honks at
+    /// somebody who just stands in front of him, and between his later honks. 1.0 keeps the
+    /// drawn 20-45 s (15-30 s between repeats), a factor below 1.0 makes traffic honk sooner.
+    pub honk_factor: f32,
     /// `--no-timetable-buses`: the timetable runs for the player's duty, but puts no AI
     /// bus on the road (#1762).
     pub no_timetable_buses: bool,
@@ -285,6 +296,9 @@ pub struct TrafficSim {
     /// The player's tram or train on the rails, set before each `tick`: it asks the lights on
     /// the track ahead as an AI one does (they stayed red for the player).
     pub player_rail: Option<PlayerRail>,
+    /// The player's vehicle's sections (`lights::tail_parts`), set before each `tick`: the
+    /// lights of the lanes they stand on stay asked until the last has left (#3248).
+    pub player_tail: Vec<lights::TailPart>,
     /// The map's signalling blocks (`signals.cfg`) and its configured points.
     pub blocks: blocks::BlockSys,
     pub switch_board: blocks::SwitchBoard,

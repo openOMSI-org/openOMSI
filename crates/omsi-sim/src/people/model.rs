@@ -285,6 +285,9 @@ pub struct PeopleSim {
     pub desk_busy: Option<u32>,
     pub pardons: u8,
     pub pardon_max: u8,
+    /// The player's bus standing at a stop with its doors shut, and the exits open last
+    /// frame: who complains about it and when (#3462).
+    pub shut_doors: super::door_complaints::ShutDoors,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     pub ped: Option<PedNet>,
@@ -476,6 +479,9 @@ pub struct PeopleSim {
     /// Nobody walks to a bus that is still rolling in, nor to its shut doors: they wait at
     /// the stop until it stands still with a door open (#2757). Off as OMSI had it.
     pub board_when_stopped: bool,
+    /// With [`Self::board_when_stopped`]: the bus standing still is enough, its doors may
+    /// still be shut - they walk up while the driver opens them (#4331).
+    pub board_at_standstill: bool,
     /// The driver pressed the ticket key (`ticket_give`): sell the requested ticket.
     pub give_ticket: bool,
     /// The key that sells a ticket, as the HUD names it.

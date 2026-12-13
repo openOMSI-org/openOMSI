@@ -59,6 +59,55 @@ pub fn physical_memory() -> Option<u64> {
     }
 }
 
+/// Bytes of memory the system can give programs now without swapping (Linux and Android:
+/// `MemAvailable`; Windows: the physical memory available). None where it is not known.
+pub fn available_memory() -> Option<u64> {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        let text = std::fs::read_to_string("/proc/meminfo").ok()?;
+        kb_field(&text, "MemAvailable:").map(|kb| kb * 1024)
+    }
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};
+        let mut m = MEMORYSTATUSEX {
+            dwLength: std::mem::size_of::<MEMORYSTATUSEX>() as u32,
+            ..Default::default()
+        };
+        // SAFETY: a MEMORYSTATUSEX with its length set, as the call wants it
+        unsafe { GlobalMemoryStatusEx(&mut m) }.ok()?;
+        Some(m.ullAvailPhys)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "android", windows)))]
+    {
+        None
+    }
+}
+
+/// Bytes of memory this process holds in RAM (its resident set, `VmRSS`). Linux and Android
+/// only; None elsewhere.
+pub fn process_memory() -> Option<u64> {
+    #[cfg(any(target_os = "linux", target_os = "android"))]
+    {
+        let text = std::fs::read_to_string("/proc/self/status").ok()?;
+        kb_field(&text, "VmRSS:").map(|kb| kb * 1024)
+    }
+    #[cfg(not(any(target_os = "linux", target_os = "android")))]
+    {
+        None
+    }
+}
+
+/// The kB value of the `key` line of a `/proc` file (`MemAvailable:   123456 kB`).
+#[cfg_attr(
+    not(any(target_os = "linux", target_os = "android", test)),
+    allow(dead_code)
+)]
+fn kb_field(text: &str, key: &str) -> Option<u64> {
+    let line = text.lines().find(|l| l.starts_with(key))?;
+    line.split_whitespace().nth(1)?.parse().ok()
+}
+
 /// Give the heap's free pages back to the system, on a thread of its own (the allocator
 /// keeps what was freed for later, and it counts as the game's memory until then).
 pub fn release_free_memory() {
@@ -81,5 +130,21 @@ pub fn release_free_memory() {
                     );
                 }
             });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn proc_fields_are_read_in_kb() {
+        let meminfo =
+            "MemTotal:       32768000 kB\nMemFree:  100 kB\nMemAvailable:    2048000 kB\n";
+        assert_eq!(super::kb_field(meminfo, "MemAvailable:"), Some(2_048_000));
+        assert_eq!(super::kb_field(meminfo, "MemTotal:"), Some(32_768_000));
+        assert_eq!(
+            super::kb_field("VmRSS:\t  51200 kB\n", "VmRSS:"),
+            Some(51_200)
+        );
+        assert_eq!(super::kb_field(meminfo, "VmRSS:"), None);
     }
 }

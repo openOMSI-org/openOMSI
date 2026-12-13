@@ -548,6 +548,109 @@ pub(crate) fn sync_interior_lamps(
     }
 }
 
+/// The pending vehicle textures among `candidates` whose upload may wait: owned by this
+/// vehicle's own materials alone, and sampled by no visible instance, overlay or PBR map.
+/// Unknown usages (an instance or material that is not there) fail open: then none waits.
+///
+/// One pass over the scene's materials and instances for all of them: a pass for each
+/// texture cost tens of microseconds on a full map (4.7k materials, 4.2k instances), every
+/// frame, for every hidden display that keeps redrawing.
+fn private_textures_that_can_wait(
+    scene: &Scene,
+    instances: &[usize],
+    far: &[usize],
+    own_materials: &[omsi_render::MaterialId],
+    candidates: &[omsi_render::TextureId],
+) -> Vec<omsi_render::TextureId> {
+    const NONE: u32 = u32::MAX;
+    let mut candidates = candidates.to_vec();
+    candidates.sort_unstable();
+    candidates.dedup();
+    let Some(&top) = candidates.last() else {
+        return Vec::new();
+    };
+    // each candidate's place by texture id; `wait[k]` until a use of it is found
+    let mut slot = vec![NONE; top + 1];
+    for (k, &t) in candidates.iter().enumerate() {
+        slot[t] = k as u32;
+    }
+    let at = |t: Option<omsi_render::TextureId>| {
+        t.and_then(|t| slot.get(t).copied())
+            .filter(|&k| k != NONE)
+            .map(|k| k as usize)
+    };
+    let mut wait = vec![true; candidates.len()];
+    let mut owned = vec![false; candidates.len()];
+    // the textures a visible instance samples may not wait (none may if one is unknown)
+    let mark_visible = |i: usize, wait: &mut [bool], users: Option<&[bool]>| -> bool {
+        let Some(inst) = scene.instances.get(i) else {
+            return false;
+        };
+        if !inst.visible {
+            return true;
+        }
+        for &m in &inst.materials {
+            if users.is_some_and(|u| !u.get(m).copied().unwrap_or(true)) {
+                continue;
+            }
+            let Some(mat) = scene.materials.get(m) else {
+                return false;
+            };
+            for t in mat.textures() {
+                if let Some(k) = at(t) {
+                    wait[k] = false;
+                }
+            }
+        }
+        true
+    };
+    // the usual visible display needs only the vehicle's own instances
+    for (&id, maps) in &scene.pbr_maps {
+        for t in [Some(id), maps.normal, maps.orm] {
+            if let Some(k) = at(t) {
+                wait[k] = false;
+            }
+        }
+    }
+    for (id, _) in &scene.overlays {
+        if let Some(k) = at(Some(*id)) {
+            wait[k] = false;
+        }
+    }
+    for &i in instances.iter().chain(far) {
+        if !mark_visible(i, &mut wait, None) {
+            return Vec::new();
+        }
+    }
+    if !wait.contains(&true) {
+        return Vec::new();
+    }
+    // Do not defer a texture that other vehicles or future material switches could
+    // sample. Private ownership must be established, not assumed.
+    let mut users = vec![false; scene.materials.len()];
+    for (id, mat) in scene.materials.iter().enumerate() {
+        for t in mat.textures() {
+            if let Some(k) = at(t) {
+                users[id] = true;
+                if own_materials.contains(&id) {
+                    owned[k] = true;
+                } else {
+                    wait[k] = false;
+                }
+            }
+        }
+    }
+    for i in 0..scene.instances.len() {
+        if !mark_visible(i, &mut wait, Some(&users)) {
+            return Vec::new();
+        }
+    }
+    (0..candidates.len())
+        .filter(|&k| wait[k] && owned[k])
+        .map(|k| candidates[k])
+        .collect()
+}
+
 pub fn sync_vehicle_textures(
     renderer: &Renderer,
     scene: &mut Scene,
@@ -565,30 +668,67 @@ pub fn sync_vehicle_textures(
         |li| interior_lamp_on(&vehicle.ty, li, |n| vehicle.var(n)),
         render,
     );
-    for i in vehicle.update_text_textures() {
-        if let (Some(Some(tex)), Some(img)) = (
-            render.text_textures.get(i),
-            vehicle.text_textures[i].pending.take(),
-        ) {
-            let d = &vehicle.text_textures[i].def;
-            renderer.update_texture_mips(
-                scene,
-                *tex,
-                &Image {
-                    width: d.width.max(1) as u32,
-                    height: d.height.max(1) as u32,
-                    rgba: img,
-                    has_alpha: true,
-                },
-            );
+    // Coupled vehicles may share a texture whose material is switched later in
+    // this frame. Keep those uploads eager until all parts are synchronized.
+    let defer_private = vehicle.trailers.is_empty() && !render.shared_script;
+    let _ = vehicle.update_text_textures();
+    let scripts_due = !render.displays_far && *budget > 0;
+    let waiting = if defer_private {
+        let text = vehicle
+            .text_textures
+            .iter()
+            .zip(&render.text_textures)
+            .filter(|(t, _)| t.pending.is_some())
+            .filter_map(|(_, tex)| *tex);
+        let script = vehicle
+            .host
+            .script_textures
+            .iter()
+            .zip(&render.script_textures)
+            .filter(|(st, _)| scripts_due && st.has_pending_upload())
+            .filter_map(|(_, tex)| *tex);
+        let candidates: Vec<_> = text.chain(script).collect();
+        private_textures_that_can_wait(
+            scene,
+            &render.instances,
+            &render.far,
+            &render.own_materials,
+            &candidates,
+        )
+    } else {
+        Vec::new()
+    };
+    let mut rebound = Vec::new();
+    // A deferred image remains pending even if the string did not change again.
+    for (i, text) in vehicle.text_textures.iter_mut().enumerate() {
+        if text.pending.is_none() {
+            continue;
+        }
+        let Some(Some(tex)) = render.text_textures.get(i) else {
+            text.pending = None;
+            continue;
+        };
+        if waiting.contains(tex) {
+            continue;
+        }
+        if let Some(img) = text.pending.take() {
+            let d = &text.def;
+            let img = Image {
+                width: d.width.max(1) as u32,
+                height: d.height.max(1) as u32,
+                rgba: img,
+                has_alpha: true,
+            };
+            if renderer.update_texture_mips(scene, *tex, &img) {
+                rebound.push(*tex);
+            }
         }
     }
-    let mut rebound = Vec::new();
     for (i, st) in vehicle.host.script_textures.iter_mut().enumerate() {
         // (far away what the scripts redraw goes up every half second: `displays_far`)
         if !render.displays_far {
             if let Some(Some(tex)) = render.script_textures.get(i) {
-                if *budget == 0 {
+                if *budget == 0 || !st.has_pending_upload() || waiting.contains(tex) {
                     continue;
                 }
                 *budget = budget.saturating_sub(upload_script_texture(
@@ -667,3 +807,7 @@ mod freetex_path_tests {
         let _ = std::fs::remove_dir_all(root);
     }
 }
+
+#[cfg(test)]
+#[path = "vehicle_private_tests.rs"]
+mod private_texture_tests;

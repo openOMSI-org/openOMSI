@@ -30,7 +30,7 @@ impl Renderer {
         ) else {
             return;
         };
-        let Some(late) = p.late_motion.as_ref() else {
+        let (Some(late), Some(glass)) = (p.late_motion.as_ref(), t.late_glass_bg.as_ref()) else {
             return;
         };
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -56,16 +56,8 @@ impl Renderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        let glass = self.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("temporal late motion glass"),
-            layout: &p.glass_layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 1,
-                resource: wgpu::BindingResource::TextureView(&t.mask_view),
-            }],
-        });
         pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
-        pass.set_bind_group(2, &glass, &[]);
+        pass.set_bind_group(2, glass, &[]);
         pass.set_bind_group(3, bg, &[]);
         // (plain opaque parts only, prepass codes 0 and 1: a cut-out or transmap layer, the dirt
         // on a windscreen, left its depth in scattered texels, and the motion through the glass

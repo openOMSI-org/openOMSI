@@ -809,6 +809,12 @@ _version: 2
   en: "Cancel"
 "Content folder":
   en: "Content folder"
+"Cache folder":
+  en: "Cache folder"
+"Textures, map pictures and the shader cache: many files that may take gigabytes. Choose a folder on another drive to keep them off the system drive. Left empty, the settings folder's.":
+  en: "Textures, map pictures and the shader cache: many files that may take gigabytes. Choose a folder on another drive to keep them off the system drive. Left empty, the settings folder's."
+"Choose the cache folder":
+  en: "Choose the cache folder"
 "Reading...":
   en: "Reading..."
 "Archives used in place":
@@ -889,6 +895,10 @@ _version: 2
   en: "No quicksave yet (Ctrl+S saves one)"
 "This bus has no ticket desk camera":
   en: "This bus has no ticket desk camera"
+"Timetable camera":
+  en: "Timetable camera"
+"This bus has no timetable camera":
+  en: "This bus has no timetable camera"
 "Odometer":
   en: "Odometer"
 "Passenger":
@@ -1251,6 +1261,10 @@ _version: 2
   en: "Full lock at"
 "Cab wheel rotation":
   en: "Cab wheel rotation"
+"Cab wheel shake":
+  en: "Cab wheel shake"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor":
+  en: "How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.":
   en: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.":
@@ -3391,6 +3405,10 @@ _version: 2
   en: "Display cleared"
 "Destination set as typed":
   en: "Destination set as typed"
+"Destination found: {name}":
+  en: "Destination found: {name}"
+"{n} destinations begin with this: type on":
+  en: "{n} destinations begin with this: type on"
 "No vehicle to set a destination for":
   en: "No vehicle to set a destination for"
 "Move the vehicle here?":
@@ -4167,6 +4185,8 @@ _version: 2
   en: "ended"
 "{n} trips":
   en: "{n} trips"
+"Your duty: line {line}, tour {tour}":
+  en: "Your duty: line {line}, tour {tour}"
 "via {stop}":
   en: "via {stop}"
 "openOMSI {version} is available":
@@ -4643,6 +4663,8 @@ _version: 2
   en: "Notes: the end of a trip"
 "Notes: tickets and change":
   en: "Notes: tickets and change"
+"Notes: tickets and change on the right":
+  en: "Notes: tickets and change on the right"
 "The handbrake, the engine, a door: what keeps the bus standing":
   en: "The handbrake, the engine, a door: what keeps the bus standing"
 "What the bus's scripts write on the screen, the announcements among them":
@@ -4651,6 +4673,8 @@ _version: 2
   en: "The trip's end and the next one"
 "What a passenger asks for, what they paid and the change due":
   en: "What a passenger asks for, what they paid and the change due"
+"Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)":
+  en: "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too":
   en: "Cars on the map too"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars":
@@ -8373,6 +8397,10 @@ _version: 2
   en: "No groups"
 "Its own paint":
   en: "Its own paint"
+"The depot's file":
+  en: "The depot's file"
+"The depot file (.hof) the buses of this type show their destinations from":
+  en: "The depot file (.hof) the buses of this type show their destinations from"
 "Replace type":
   en: "Replace type"
 "Add bus":
@@ -8719,6 +8747,12 @@ _version: 2
   en: "Search players by name or vehicle"
 "Listen to other players":
   en: "Listen to other players"
+"Retry bus sync":
+  en: "Retry bus sync"
+"Bus sync: trying again":
+  en: "Bus sync: trying again"
+"Bus sync: every bus is here or on its way":
+  en: "Bus sync: every bus is here or on its way"
 "No matching players":
   en: "No matching players"
 "Yourself":
@@ -8898,6 +8932,10 @@ _version: 2
   en: "Yes"
 "Take control of this bus?":
   en: "Take control of this bus?"
+"Take this vehicle off the road?":
+  en: "Take this vehicle off the road?"
+"The vehicle was taken off the road":
+  en: "The vehicle was taken off the road"
 "The bus cannot be changed while a timetable is active":
   en: "The bus cannot be changed while a timetable is active"
 "The bus could not be taken over":
@@ -9284,6 +9322,24 @@ _version: 2
   en: "WebSocket host allow-list updated"
 "Not set":
   en: "Not set"
+"Keep vehicle controls while walking":
+  en: "Keep vehicle controls while walking"
+"Tyre dust":
+  en: "Tyre dust"
+"Cab camera left":
+  en: "Cab camera left"
+"Cab camera right":
+  en: "Cab camera right"
+"Fullscreen resolution":
+  en: "Fullscreen resolution"
+"Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once":
+  en: "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once"
+"At once":
+  en: "At once"
+"AI horn patience":
+  en: "AI horn patience"
+"How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing":
+  en: "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing"
 "No starred map":
   en: "No starred map"
 "Star a map to find it here.":
@@ -9358,6 +9414,30 @@ _version: 2
   en: "Door 8"
 "Door 9":
   en: "Door 9"
+"Give change: 0.01":
+  en: "Give change: 0.01"
+"Give change: 0.02":
+  en: "Give change: 0.02"
+"Give change: 0.05":
+  en: "Give change: 0.05"
+"Give change: 0.10":
+  en: "Give change: 0.10"
+"Give change: 0.20":
+  en: "Give change: 0.20"
+"Give change: 0.50":
+  en: "Give change: 0.50"
+"Give change: 1.00":
+  en: "Give change: 1.00"
+"Give change: 2.00":
+  en: "Give change: 2.00"
+"Give change: 5.00":
+  en: "Give change: 5.00"
+"Give change: 10.00":
+  en: "Give change: 10.00"
+"Give change: 20.00":
+  en: "Give change: 20.00"
+"Give change: 50.00":
+  en: "Give change: 50.00"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.":
   en: "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
@@ -9367,3 +9447,195 @@ _version: 2
   en: "In freezing weather the bus's panes grow a white film where the rain drops would be; a warm cabin and the defroster clear it again"
 "Flash high beams":
   en: "Flash high beams"
+"Every date (the map)":
+  en: "Every date (the map)"
+"Scenario {name}":
+  en: "Scenario {name}"
+"Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}.":
+  en: "Changes to the cars and depots hold only while the scenario {name} runs; line rules hold on every date. The lists shown are those of {date}."
+"The scenario has the lists of the map again.":
+  en: "The scenario has the lists of the map again."
+"The scenario {name} does not run on this date":
+  en: "The scenario {name} does not run on this date"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away":
+  en: "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away"
+"Second screen":
+  en: "Second screen"
+"A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).":
+  en: "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen)."
+"Open on another monitor":
+  en: "Open on another monitor"
+"Shadow distance":
+  en: "Shadow distance"
+"How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)":
+  en: "How far cars, trees and smaller things cast shadows: Normal 140 m, Far and Farthest up to 700 m (coarser there, and a little slower)"
+"Far":
+  en: "Far"
+"Farthest":
+  en: "Farthest"
+"Folders of this copy":
+  en: "Folders of this copy"
+"Settings folder":
+  en: "Settings folder"
+"Settings, logs and caches of this copy of openOMSI, so that several copies keep apart. Left empty, the usual one in your user folder.":
+  en: "Settings, logs and caches of this copy of openOMSI, so that several copies keep apart. Left empty, the usual one in your user folder."
+"Mods, saves and screenshots of this copy of openOMSI. Left empty, the one beside the program.":
+  en: "Mods, saves and screenshots of this copy of openOMSI. Left empty, the one beside the program."
+"Choose the settings folder":
+  en: "Choose the settings folder"
+"Choose the content folder":
+  en: "Choose the content folder"
+"Saved. openOMSI uses these folders from its next start.":
+  en: "Saved. openOMSI uses these folders from its next start."
+"{folder} cannot be written to":
+  en: "{folder} cannot be written to"
+
+"Random bus":
+  en: "Random bus"
+"A random bus of the ones shown, with one of its paints":
+  en: "A random bus of the ones shown, with one of its paints"
+"Announcements":
+  en: "Announcements"
+"How loud the stop announcements of the bus you drive are":
+  en: "How loud the stop announcements of the bus you drive are"
+"Automatic plate":
+  en: "Automatic plate"
+"Type a number plate":
+  en: "Type a number plate"
+"Own bus":
+  en: "Own bus"
+"How loud the bus you drive is: its engine, its drivetrain and its interior":
+  en: "How loud the bus you drive is: its engine, its drivetrain and its interior"
+"How loud the bus radio is, whatever the own bus slider says":
+  en: "How loud the bus radio is, whatever the own bus slider says"
+"Passengers set off once the bus stands still":
+  en: "Passengers set off once the bus stands still"
+"With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open":
+  en: "With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open"
+"Twinkling stars":
+  en: "Twinkling stars"
+"On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)":
+  en: "On clear dark nights the stars twinkle and now and then a shooting star crosses the sky (Enhanced graphics)"
+"The arrows' view stays":
+  en: "The arrows' view stays"
+"With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road":
+  en: "With a wheel and the arrows turning the head (Arrows switch the cameras off): the view stays where they leave it, as with the mouse, instead of coming back to the road"
+"Drag to turn the mobile camera":
+  en: "Drag to turn the mobile camera"
+"Mobile camera arrows":
+  en: "Mobile camera arrows"
+"Return camera when releasing an arrow":
+  en: "Return camera when releasing an arrow"
+"IBIS: line {line}, route {route}":
+  en: "IBIS: line {line}, route {route}"
+"Mirror panels with the indicators":
+  en: "Mirror panels with the indicators"
+"The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them":
+  en: "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"
+"No auto announce":
+  en: "No auto announce"
+"This bus's IBIS has no forward key, so the arrival announcements stay silent on it.":
+  en: "This bus's IBIS has no forward key, so the arrival announcements stay silent on it."
+
+"Sync sunrise and sunset with METAR":
+  en: "Sync sunrise and sunset with METAR"
+
+
+"Applying graphics settings":
+  en: "Applying graphics settings"
+
+
+"Building graphics pipelines":
+  en: "Building graphics pipelines"
+
+
+"Building lighting and scene resources":
+  en: "Building lighting and scene resources"
+
+
+"Building post-processing pipelines":
+  en: "Building post-processing pipelines"
+
+
+"Building presentation pipelines":
+  en: "Building presentation pipelines"
+
+
+"Building scene pipelines":
+  en: "Building scene pipelines"
+
+
+"Compiling shaders":
+  en: "Compiling shaders"
+
+
+"Detecting graphics adapters":
+  en: "Detecting graphics adapters"
+
+
+"Finishing the session":
+  en: "Finishing the session"
+
+
+"Initializing engine":
+  en: "Initializing engine"
+
+
+"Loading map":
+  en: "Loading map"
+
+
+"Loading map tiles":
+  en: "Loading map tiles"
+
+
+"Loading room":
+  en: "Loading room"
+
+
+"Loading the player's vehicle and audio":
+  en: "Loading the player's vehicle and audio"
+
+
+"Loading the saved vehicles":
+  en: "Loading the saved vehicles"
+
+
+"Loading traffic":
+  en: "Loading traffic"
+
+
+"Opening map":
+  en: "Opening map"
+
+
+"Preparing map scenery":
+  en: "Preparing map scenery"
+
+
+"Preparing passengers and navigation":
+  en: "Preparing passengers and navigation"
+
+
+"Preparing the session":
+  en: "Preparing the session"
+
+
+"Preparing the timetable":
+  en: "Preparing the timetable"
+
+
+"Restoring the game window":
+  en: "Restoring the game window"
+
+
+"Updating graphics pipelines":
+  en: "Updating graphics pipelines"
+
+
+"Validating graphics pipelines":
+  en: "Validating graphics pipelines"
+
+"Missing font replacement":
+  en: "Missing font replacement"
+

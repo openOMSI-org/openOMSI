@@ -209,7 +209,6 @@ openOMSI/
 ├── assets/        fonts, icons, logos
 ├── docker/        container images of the dedicated server
 ├── docs/          documentation (also published on the website)
-├── site/          the website
 ├── release/       health.json: released versions known to be broken
 └── VERSION        MAJOR.MINOR of the next release
 ```

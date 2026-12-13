@@ -263,6 +263,9 @@ pub struct Radio {
     playing: Option<Playing>,
     /// The radio's own sound (the settings' `radio_speaker`, `radio_hiss`, `radio_dropouts`).
     pub fx: omsi_audio::radio_fx::RadioFxParams,
+    /// The settings' radio volume (`vol_radio`, 0..1, #4039), over the radio's own volume and
+    /// its knob, apart from the bus's own sounds.
+    pub level: f32,
 }
 
 struct Playing {
@@ -443,6 +446,7 @@ impl Radio {
             power: false,
             playing: None,
             fx: Default::default(),
+            level: 1.0,
         }
     }
 
@@ -570,7 +574,7 @@ impl Radio {
             .var("SndVol_Radio")
             .map(|x| x.clamp(0.0, 2.0))
             .unwrap_or(1.0);
-        let gain = self.volume * knob;
+        let gain = self.volume * knob * self.level;
         let params = if inside {
             // from the driver's corner of the cab, half as far as it is, and following the
             // camera along the bus's own axes rather than jumping with it
@@ -778,6 +782,7 @@ mod tests {
             power: false,
             playing: None,
             fx: Default::default(),
+            level: 1.0,
         };
         assert_eq!(r.toggle_power(None), "Radio 1 plays One");
         assert!(r.power);
@@ -886,6 +891,7 @@ mod tests {
             power: false,
             playing: None,
             fx: Default::default(),
+            level: 1.0,
         };
         r.set_map(&dir, "maps/Mesto/global.cfg");
         let names: Vec<&str> = r.stations.iter().map(|s| s.0.as_str()).collect();

@@ -346,7 +346,6 @@ pub fn prepare_image_with(img: Image, o: GpuOptions) -> (TextureData, Prepared) 
     let mut shifts = info.psnr.0 >= MIN_PSNR_COLOUR
         && info.psnr.1 >= MIN_PSNR_ALPHA
         && swatch_shifts(&img.rgba, &blocks, img.width, img.height, format);
-    let mut repaired = false;
     if shifts {
         let mut fixed = blocks.clone();
         if let Some(d) = bc::repair_swatches(
@@ -361,17 +360,17 @@ pub fn prepare_image_with(img: Image, o: GpuOptions) -> (TextureData, Prepared) 
             ec += d;
             info.psnr.0 = psnr(ec, texels);
             shifts = swatch_shifts(&img.rgba, &blocks, img.width, img.height, format);
-            repaired = true;
         }
     }
-    if shifts || (repaired && info.psnr.0 < MIN_PSNR_COLOUR) {
+    let short = info.psnr.0 < MIN_PSNR_COLOUR || info.psnr.1 < MIN_PSNR_ALPHA;
+    if shifts || short {
         if let Some((t, psnr)) = bc7_texture(&img) {
             info.psnr = psnr;
             info.encoded = true;
             return (t, info);
         }
     }
-    if info.psnr.0 < MIN_PSNR_COLOUR || info.psnr.1 < MIN_PSNR_ALPHA || shifts {
+    if short || shifts {
         info.rejected = true;
         return (TextureData::from_image(img), info);
     }
@@ -982,6 +981,31 @@ mod tests {
         );
         assert_eq!(t.format, PixelFormat::Rgba8);
         assert!(info.rejected);
+    }
+
+    #[test]
+    fn a_picture_bc1_spoils_goes_bc7() {
+        // three colours a texel apart: no line between two end points holds them
+        let (w, h) = (128u32, 128u32);
+        let rgba: Vec<u8> = (0..w * h)
+            .flat_map(|i| {
+                [[200u8, 40, 40, 255], [40, 200, 40, 255], [40, 40, 200, 255]][(i % w % 3) as usize]
+            })
+            .collect();
+        let (t, info) = prepare_image_with(
+            Image {
+                width: w,
+                height: h,
+                rgba,
+                has_alpha: false,
+            },
+            GpuOptions {
+                bc: true,
+                compress: true,
+            },
+        );
+        assert_eq!(t.format, PixelFormat::Bc7, "{info:?}");
+        assert!(info.encoded && info.psnr.0 >= MIN_PSNR_COLOUR, "{info:?}");
     }
 
     #[test]

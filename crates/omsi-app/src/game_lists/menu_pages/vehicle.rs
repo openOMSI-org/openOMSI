@@ -21,6 +21,18 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Change the current destination",
             "dest",
         ));
+        if app.net.lan.is_none() && !server {
+            let value = app
+                .player
+                .as_ref()
+                .and_then(|p| p.vehicle.host.font_fallback.as_deref())
+                .map(str::to_owned)
+                .unwrap_or_else(|| omsi_ui::tr("Original").into_owned());
+            display.push((
+                row("Missing font replacement", 'o', &value, "", None),
+                "bus_font_fallback".into(),
+            ));
+        }
         display.push(opens(
             "Depot file (HOF)",
             "Change the current depot file (used for the timetable)",
