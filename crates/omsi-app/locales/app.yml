@@ -9298,8 +9298,12 @@ _version: 2
   en: "The Steam sign-in has expired: sign in again."
 "A Steam download is running already.":
   en: "A Steam download is running already."
-"On this phone: open the code's link in the Steam app instead.":
-  en: "On this phone: open the code's link in the Steam app instead."
+"Sign in with the Steam app":
+  en: "Sign in with the Steam app"
+"The Steam app opens on this phone: approve the sign-in there, then come back.":
+  en: "The Steam app opens on this phone: approve the sign-in there, then come back."
+"Scan a QR code from another phone instead":
+  en: "Scan a QR code from another phone instead"
 "Open in the Steam app":
   en: "Open in the Steam app"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).":
