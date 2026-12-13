@@ -486,6 +486,23 @@ impl Buses {
     pub(super) fn commit(&self, m: VehicleManifest) -> Result<(String, bool), String> {
         let m = m.validated()?;
         let fp = m.fingerprint();
+        // a protected (payware) bus, or one its author keeps back, is not kept, so never passed
+        // on (`guard`; its meshes read from the store, outside the lock)
+        if !self.is_kept(&fp) {
+            let store = self
+                .lock()
+                .as_ref()
+                .map(|v| v.store.clone())
+                .ok_or("no store")?;
+            if let Some(why) =
+                crate::mods::guard::came_kept(&m, &crate::mods::guard::Packs::installed(), |e| {
+                    store.read(e).ok()
+                })
+            {
+                log::info!("vehicles: {} is not kept: {why}", m.bus);
+                return Err(crate::mods::failure::says::KEPT_BACK.into());
+            }
+        }
         let mut g = self.lock();
         let v = g.as_mut().ok_or("no store")?;
         if v.manifests.iter().any(|(f, _)| *f == fp) {
