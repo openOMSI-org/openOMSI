@@ -309,6 +309,8 @@ pub struct TrafficSim {
     pub player_signalling: f32,
     pub player_beam_on: f32,
     pub player_waved: f32,
+    /// The cars a flash of the player's high beam let go, and how long ago (`waving::Thanks`).
+    pub thanks: waving::Thanks,
     /// The player's vehicle and the LAN players' as the junctions see them (`way_user_on`),
     /// as of this tick.
     pub way_users: Vec<WayUser>,
