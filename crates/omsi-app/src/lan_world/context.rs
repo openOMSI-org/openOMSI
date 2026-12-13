@@ -42,3 +42,74 @@ pub(crate) fn apply_ai_context(
         .collect();
     host.tt_stop_ids = context.stops.iter().map(|s| s.0).collect();
 }
+
+/// The host's laid-out trips of the AI cars it tells its clients about, by the car's id in
+/// the table (#4019): the trip (line, terminus, stops) is cloned, laid out and hashed only when
+/// the car's trip changes, not for every car in range on every 0.1 s tick for every client.
+#[derive(Default)]
+pub(super) struct Trips {
+    trips: std::collections::HashMap<u32, (u64, Option<omsi_net::ai_context::Trip>, f32)>,
+    clock: f32,
+    swept: f32,
+}
+
+/// What tells one trip from the next without laying it out: the line, the terminus, how many
+/// stops and the first and the last of them with their departures.
+fn trip_key(host: &omsi_sim::VehicleHost) -> u64 {
+    let mut h = 0xcbf2_9ce4_8422_2325u64;
+    let mut eat = |bytes: &[u8]| {
+        for b in bytes {
+            h = (h ^ *b as u64).wrapping_mul(0x100_0000_01b3);
+        }
+    };
+    eat(host.tt_line.as_bytes());
+    eat(&host.tt_terminus_index.to_le_bytes());
+    eat(&(host.tt_stops.len() as u32).to_le_bytes());
+    for i in [0, host.tt_stops.len().saturating_sub(1)] {
+        if let Some(s) = host.tt_stops.get(i) {
+            eat(s.0.as_bytes());
+            eat(&s.1.to_bits().to_le_bytes());
+            eat(&s.2.to_bits().to_le_bytes());
+        }
+        eat(&host.tt_stop_ids.get(i).copied().unwrap_or(0).to_le_bytes());
+    }
+    h
+}
+
+impl Trips {
+    /// Time passes; the trips of cars no client was told about for ten seconds go.
+    pub(super) fn tick(&mut self, dt: f32) {
+        self.clock += dt;
+        if self.clock - self.swept >= 1.0 {
+            self.swept = self.clock;
+            let now = self.clock;
+            self.trips.retain(|_, t| now - t.2 < 10.0);
+        }
+    }
+
+    /// Car `id`'s trip, laid out again only when it changed.
+    pub(super) fn of(
+        &mut self,
+        id: u32,
+        host: &omsi_sim::VehicleHost,
+    ) -> Option<&omsi_net::ai_context::Trip> {
+        let key = trip_key(host);
+        let now = self.clock;
+        let t = self.trips.entry(id).or_insert((key ^ 1, None, now));
+        if t.0 != key {
+            *t = (key, ai_context(host).trip(), now);
+        }
+        t.2 = now;
+        t.1.as_ref()
+    }
+}
+
+/// The values of a car's context that move while it runs (`omsi_net::ai_context::Live`).
+pub(super) fn live(host: &omsi_sim::VehicleHost) -> omsi_net::ai_context::Live {
+    omsi_net::ai_context::Live {
+        active: host.schedule_active,
+        index: host.tt_busstop_index,
+        delay: host.tt_delay,
+        system: host.system_values(),
+    }
+}
