@@ -1,7 +1,7 @@
 // The phone's first start without OMSI 2: what openOMSI needs and how to copy it onto the
 // phone, as the iPhone's onboarding (apple/Shared/Views/Onboarding.swift).
 
-import { html, useState, useEffect } from '../../vendor/preact-htm.js';
+import { html, useState, useEffect, useRef } from '../../vendor/preact-htm.js';
 import { S, set, remember } from '../store.js';
 import { t, bytes } from '../i18n.js';
 import { call } from '../api.js';
@@ -41,24 +41,34 @@ function Welcome({ next, choose }) {
 
 function Copy({ back, later, found }) {
   const [missing, setMissing] = useState([]);
-  // the same search as Setup's Save; the copy is looked for until it is complete
+  const live = useRef(true);
+  const busy = useRef(false);
+  // the same search as Setup's Save, one at a time; a search still running when the step is left saves and applies nothing
   const look = async () => {
-    if (document.hidden) return;
-    const there = await call('list_dir', { path: TARGET }).then(() => true, () => false);
-    const r = await call('config_save', { root: there ? TARGET : '', game: S.config?.game || '' }).catch(() => null);
-    if (!r) return;
-    if (!r.saved) return setMissing(r.missing || []);
-    setMissing([]);
-    if (!r.root) return;
-    set({ config: r.config, boot: { ...S.boot, root: r.root, root_error: r.root_error, game: r.game } });
-    loadContent();
-    found();
+    if (document.hidden || busy.current || !live.current) return;
+    busy.current = true;
+    try {
+      const there = await call('list_dir', { path: TARGET }).then(() => true, () => false);
+      if (!live.current) return;
+      const r = await call('config_save', { root: there ? TARGET : '', game: S.config?.game || '' }).catch(() => null);
+      if (!r || !live.current) return;
+      if (!r.saved) return setMissing(r.missing || []);
+      setMissing([]);
+      if (!r.root) return;
+      set({ config: r.config, boot: { ...S.boot, root: r.root, root_error: r.root_error, game: r.game } });
+      loadContent();
+      found();
+    } finally {
+      busy.current = false;
+    }
   };
   useEffect(() => {
+    live.current = true;
     look();
     const timer = setInterval(look, 3000);
     document.addEventListener('visibilitychange', look);
     return () => {
+      live.current = false;
       clearInterval(timer);
       document.removeEventListener('visibilitychange', look);
     };
