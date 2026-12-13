@@ -618,6 +618,7 @@ These are read outside the game's Rust code, so the list in `flags.rs` does not 
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_APPLE_PAGE` | text | iPhone/iPad launcher: open on a page without a person at it: a page name (`settings`, `games`, ...), `tab:more`, `picker:bus`, `sheet:trip` or `onboarding[:step]`. For the Simulator and CI. |
+| `OMSI_AUTOSTART` | JSON | Phone/tablet: start this duty once at launch, without the launcher page. The launcher's duty (`map`, `bus`, `time`, `traffic`, `weather` …) plus `"args"`, more of the game's command line (`["--exit-after", "135"]`). Set in `openOMSI/env.txt`; see `scripts/bench-mobile.sh`. |
 | `OMSI_APPLE_START` | number | iPhone/iPad launcher: press Start after this many seconds. |
 | `OMSI_APPLE_ORIENT` | `landscape` or `portrait` | iPhone/iPad: turn the screen that way, to check either layout on a Simulator. |
 | `OPENOMSI_LAUNCHER_SELFTEST` | `1` | Desktop launcher: the window stays hidden, the page checks itself (commands, pictures, font, every page), prints a report and the program exits. `0` or empty is off. |

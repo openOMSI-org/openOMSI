@@ -87,3 +87,46 @@ pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
 pub(crate) fn is_phone() -> bool {
     unsafe { openomsi_swift_is_phone() != 0 }
 }
+
+/// The model's identifier (`iPhone16,1`), not its marketing name.
+pub(crate) fn model() -> String {
+    let mut buf = [0u8; 64];
+    let mut len = buf.len();
+    let r = unsafe {
+        libc::sysctlbyname(
+            c"hw.machine".as_ptr(),
+            buf.as_mut_ptr().cast(),
+            &mut len,
+            std::ptr::null_mut(),
+            0,
+        )
+    };
+    if r != 0 {
+        return String::new();
+    }
+    String::from_utf8_lossy(&buf[..len])
+        .trim_end_matches('\0')
+        .to_string()
+}
+
+/// `ProcessInfo.thermalState` and whether Low Power Mode is on.
+pub(crate) fn thermal() -> (&'static str, bool) {
+    use objc2::runtime::AnyObject;
+    use objc2::{class, msg_send};
+    unsafe {
+        let info: *mut AnyObject = msg_send![class!(NSProcessInfo), processInfo];
+        if info.is_null() {
+            return ("unknown", false);
+        }
+        let state: isize = msg_send![info, thermalState];
+        let low: bool = msg_send![info, isLowPowerModeEnabled];
+        let name = match state {
+            0 => "nominal",
+            1 => "fair",
+            2 => "serious",
+            3 => "critical",
+            _ => "unknown",
+        };
+        (name, low)
+    }
+}

@@ -201,3 +201,23 @@ pub(crate) fn surface_size(window: &winit::window::Window) -> winit::dpi::Physic
         window.inner_size()
     }
 }
+
+/// The phone or tablet a profile was taken on and how hot it is now: a phone slows its chip
+/// down as it heats up, so two runs compare only at the same thermal state. Null on a computer.
+pub(crate) fn device_state() -> serde_json::Value {
+    #[cfg(target_os = "android")]
+    let (model, (thermal, saver)) = (
+        format!(
+            "{} {}",
+            crate::android::prop("ro.product.manufacturer"),
+            crate::android::prop("ro.product.model")
+        ),
+        crate::android::thermal(),
+    );
+    #[cfg(target_os = "ios")]
+    let (model, (thermal, saver)) = (crate::apple::model(), crate::apple::thermal());
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    return serde_json::json!({ "model": model, "thermal": thermal, "power_saver": saver });
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    serde_json::Value::Null
+}

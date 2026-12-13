@@ -233,7 +233,7 @@ impl log::Log for TeeLogger {
 
 /// A system property (`ro.product.model` ...), for the log's first lines.
 #[rustfmt::skip]
-fn prop(name: &str) -> String {
+pub(crate) fn prop(name: &str) -> String {
     unsafe extern "C" {
         fn __system_property_get(name: *const std::ffi::c_char, value: *mut std::ffi::c_char) -> i32;
     }
@@ -243,6 +243,44 @@ fn prop(name: &str) -> String {
         return String::new();
     }
     unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }.to_string_lossy().into_owned()
+}
+
+/// `AThermal_getCurrentThermalStatus` (Android 11 and later, looked up at run time: the app
+/// runs from Android 8) and whether the battery saver is on.
+#[rustfmt::skip]
+pub(crate) fn thermal() -> (&'static str, bool) {
+    type Acquire = unsafe extern "C" fn() -> *mut std::ffi::c_void;
+    type Status = unsafe extern "C" fn(*mut std::ffi::c_void) -> i32;
+    static MANAGER: std::sync::OnceLock<Option<(usize, Status)>> = std::sync::OnceLock::new();
+    let saver = with_activity(|env, activity| {
+        let service = env.new_string("power")?;
+        let power = env.call_method(activity, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &[(&service).into()])?.l()?;
+        env.call_method(&power, "isPowerSaveMode", "()Z", &[])?.z()
+    }).unwrap_or(false);
+    let found = MANAGER.get_or_init(|| unsafe {
+        let lib = libc::dlopen(c"libandroid.so".as_ptr(), libc::RTLD_NOW);
+        if lib.is_null() {
+            return None;
+        }
+        let (acquire, status) = (libc::dlsym(lib, c"AThermal_acquireManager".as_ptr()), libc::dlsym(lib, c"AThermal_getCurrentThermalStatus".as_ptr()));
+        if acquire.is_null() || status.is_null() {
+            return None;
+        }
+        let manager = std::mem::transmute::<*mut libc::c_void, Acquire>(acquire)();
+        (!manager.is_null()).then(|| (manager as usize, std::mem::transmute::<*mut libc::c_void, Status>(status)))
+    });
+    let Some((manager, status)) = *found else { return ("unknown", saver) };
+    let name = match unsafe { status(manager as *mut std::ffi::c_void) } {
+        0 => "none",
+        1 => "light",
+        2 => "moderate",
+        3 => "severe",
+        4 => "critical",
+        5 => "emergency",
+        6 => "shutdown",
+        _ => "unknown",
+    };
+    (name, saver)
 }
 
 /// When the app's previous run closed while a drive was going (a game started from the
@@ -377,6 +415,10 @@ impl Shell {
             self.spare = window;
             return;
         }
+        // (an OMSI_AUTOSTART duty waits for the page, which would otherwise come up over it)
+        if omsi_cfg::flags::OMSI_AUTOSTART.is_set() && !crate::android_launcher::page_ready() {
+            return;
+        }
         let Some(line) = omsi_launcher_lib::take_in_process_launch() else { return };
         // the first drive after a run that closed in the middle of one (a graphics driver
         // that took the process down) starts with safer graphics, and on OpenGL when that
@@ -434,6 +476,7 @@ impl Shell {
         let window = self.spare.take();
         app.create_window(event_loop, window);
         self.game = Some(Box::new(app));
+        crate::android_launcher::launched();
     }
 }
 

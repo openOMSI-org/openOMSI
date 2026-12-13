@@ -5805,7 +5805,65 @@ static IN_PROCESS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new
 
 /// The command line of a game the launcher asked for (taken once).
 pub fn take_in_process_launch() -> Option<Vec<String>> {
-    IN_PROCESS.lock().unwrap_or_else(|e| e.into_inner()).take()
+    let asked = IN_PROCESS.lock().unwrap_or_else(|e| e.into_inner()).take();
+    asked.or_else(|| {
+        static TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+        let json = omsi_cfg::flags::OMSI_AUTOSTART.var()?;
+        if !IN_PROCESS_GAMES || TAKEN.swap(true, std::sync::atomic::Ordering::Relaxed) {
+            return None;
+        }
+        match autostart_args(json) {
+            Ok(args) => {
+                log_to_file(&format!("OMSI_AUTOSTART: {}", args.join(" ")));
+                Some(args)
+            }
+            Err(e) => {
+                log_to_file(&format!("OMSI_AUTOSTART: {e:#}"));
+                None
+            }
+        }
+    })
+}
+
+fn autostart_args(json: &str) -> Result<Vec<String>> {
+    let (duty, extra) = autostart_duty(json)?;
+    let mut args = duty_args(&duty)?;
+    args.extend(extra);
+    Ok(args)
+}
+
+/// A duty as the launcher sends it, plus `"args"`: more of the game's command line
+/// (`["--exit-after", "135"]`).
+fn autostart_duty(json: &str) -> Result<(Duty, Vec<String>)> {
+    let mut v: Value = serde_json::from_str(json)?;
+    let extra = match v.as_object_mut().and_then(|o| o.remove("args")) {
+        Some(a) => serde_json::from_value(a)?,
+        None => Vec::new(),
+    };
+    Ok((serde_json::from_value(v)?, extra))
+}
+
+#[cfg(test)]
+mod autostart_tests {
+    #[test]
+    fn the_duty_and_its_extra_arguments_come_apart() {
+        let (d, extra) = super::autostart_duty(
+            r#"{"map":"maps/Berlin-Spandau/global.cfg","bus":"Vehicles/MAN_NL_NG/MAN_EN92_main.bus","time":"08:00","traffic":30,"args":["--exit-after","135"]}"#,
+        )
+        .unwrap();
+        assert_eq!(
+            (d.map.as_str(), d.time.as_str(), d.traffic),
+            ("maps/Berlin-Spandau/global.cfg", "08:00", Some(30))
+        );
+        assert_eq!(extra, ["--exit-after", "135"]);
+        assert!(
+            super::autostart_duty(r#"{"map":"m","bus":"b","time":"08:00"}"#)
+                .unwrap()
+                .1
+                .is_empty()
+        );
+        assert!(super::autostart_duty(r#"{"map":"m"}"#).is_err());
+    }
 }
 
 /// Whether games run inside the launcher's own process (a phone, an iPhone, an iPad: an app
