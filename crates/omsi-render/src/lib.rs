@@ -23,6 +23,7 @@ mod cookies;
 pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
 mod gpu_memory;
+pub mod mirror_occlusion;
 pub use gpu_memory::{Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
 mod device_selection;
 mod passes;
@@ -144,6 +145,7 @@ pub struct Renderer {
     pub adapter_name: String,
     camera_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
+    mirror_visibility: mirror_occlusion::Visibility,
     pass: PassPipelines,
     hdr_pass: Option<PassPipelines>,
     /// Enhanced colour/mask without desktop ray-reflection surface attachments.
@@ -167,6 +169,7 @@ pub struct Renderer {
     /// Plain opaque, alpha-tested, and the opaque portions of blended transmap materials;
     /// each has a two-sided and a culled variant.
     prepass_pipelines: [wgpu::RenderPipeline; 6],
+    solid_depth_pipelines: [wgpu::RenderPipeline; 2],
     /// Temporal upscaling: the prepass with motion vectors (made when it is asked for), the
     /// upscaler and its targets once the first frame started it, whether it could not, and
     /// whether the picture being drawn is the window's own (`render`: the one it is for).
@@ -283,6 +286,11 @@ pub struct Renderer {
     /// of the frame - a `write_buffer` per mesh made wgpu create a staging buffer for every
     /// one of them, forty a frame with a crowd at a stop.
     pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<u8>)>>,
+    /// Meshes posed on the GPU this frame, to be dispatched before the passes that draw
+    /// them (see `Renderer::pose_skinned_mesh`).
+    pending_skin: std::cell::RefCell<Vec<MeshId>>,
+    /// The skinning pass's layout and pipeline, made when the first mesh is skinned.
+    skin_pipelines: std::cell::OnceCell<crate::resources::SkinPipelines>,
     /// What a freed mesh and a freed material hold (see `free_mesh`), made once.
     freed: std::cell::OnceCell<Freed>,
     /// Enhanced+: the ray tracer (on a device with ray queries, see `RenderOptions::ray_tracing`).
@@ -393,6 +401,9 @@ pub struct RenderOptions {
     /// they are built where the texture layout supports them. Native desktop backends
     /// keep them available for switching modes in-game.
     pub no_enhanced: bool,
+    /// Fixed Vanilla session: omit PBR maps and specialize the classic shading module.
+    /// Changing this requires reloading scene materials as well as pipelines.
+    pub classic_only: bool,
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
@@ -456,6 +467,7 @@ impl Default for RenderOptions {
             shadow_blobs: true,
             reflections: true,
             no_enhanced: false,
+            classic_only: false,
             preview_only: false,
             ray_tracing: false,
             rt_gi: false,
@@ -907,3 +919,10 @@ mod tests;
 
 /// Panics caught on purpose (a driver wgpu cannot use): see `omsi_cfg::panic_guard`.
 pub use omsi_cfg::panic_guard::{catch, catching};
+
+impl Renderer {
+    /// Whether the fixed graphics session requires PBR texture maps.
+    pub fn pbr_maps_enabled(&self) -> bool {
+        !self.options.classic_only && !omsi_cfg::flags::OMSI_NO_PBR.is_set()
+    }
+}

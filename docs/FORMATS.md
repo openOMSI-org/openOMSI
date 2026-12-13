@@ -1618,3 +1618,7 @@ as UTF-16 with a byte-order mark.
 
 - `options.cfg`: the `[performance_*]` keys and others. openOMSI imports what it uses; see
   [Launcher and settings](LAUNCHER.md).
+
+### Replacement for missing vehicle fonts
+
+In single player, Vehicle options → Display → Missing font replacement lets the driver select an installed OMSI bitmap font by its internal name. Existing working fonts take priority. The choice is stored locally per vehicle file and can be reset to Original. Text textures refresh on the next update, including on coupled sections. Script textures may need the vehicle reloaded if the script cached a missing font index at initialization; explicitly sized matrix fonts only use a replacement with the same named cell size. No original content is changed.

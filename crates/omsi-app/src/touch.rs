@@ -16,6 +16,7 @@ use omsi_ui::paint::Align;
 use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
 use winit::event::{Touch as Finger, TouchPhase};
 
+mod camera;
 mod layout;
 mod paint;
 #[cfg(test)]
@@ -28,6 +29,8 @@ enum Btn {
     Pause,
     Camera,
     LookReset,
+    LookLeft,
+    LookRight,
     Map,
     Timetable,
     Panel,
@@ -60,6 +63,9 @@ enum Btn {
     Info,
     Navigator,
     InteriorCam,
+    /// The cab panel's shortcuts to the side cameras and back to the front (#571).
+    CabCamLeft,
+    CabCamRight,
     Screenshot,
     CloseMenu,
     /// On foot: down on the knees and up again (C).
@@ -97,6 +103,8 @@ impl Btn {
                 | Btn::VoiceRadio
                 | Btn::FlyUp
                 | Btn::FlyDown
+                | Btn::LookLeft
+                | Btn::LookRight
         )
     }
 }
@@ -195,6 +203,7 @@ pub struct Touch {
     pub(crate) voice_held: [bool; 2],
     panel: bool,
     hidden: bool,
+    camera_offset: f32,
     /// The two fingers of a pinch: their last distance.
     pinch: Option<f32>,
     /// Keys the stick holds (free camera, on foot).
@@ -252,6 +261,7 @@ impl Touch {
             voice_held: [false; 2],
             panel: false,
             hidden: false,
+            camera_offset: 0.0,
             pinch: None,
             stick_keys: Vec::new(),
             stick_at: None,
@@ -308,6 +318,7 @@ impl Touch {
 
     /// The window's graphics went away (a phone put the app in the background).
     pub fn drop_gpu(&mut self) {
+        self.clear_camera_arrows();
         self.gpu = None;
         self.shot_gpu = None;
         self.atlas = Atlas::new(1024);
@@ -708,7 +719,10 @@ impl App {
                 if self.input.touch.pinch.is_some() {
                     return self.touch_pinch();
                 }
-                if self.input.touch.fingers[k].moved {
+                if self.input.touch.fingers[k].moved
+                    && (self.settings.touch_camera_mode != "arrows"
+                        || !matches!(self.view.as_str(), "driver" | "outside" | "pax"))
+                {
                     // (degrees for a point dragged: a full turn is a few swipes)
                     let k = 0.28 / u * self.settings.look_sens;
                     // (the view turns the way the finger moves: taken the other way round,
@@ -946,7 +960,7 @@ impl App {
                 if self.menus.chooser.is_some() {
                     self.tap_key(event_loop, KeyCode::Escape, false, true);
                 } else {
-                    self.close_game_menu();
+                    self.close_game_menu_from_player();
                 }
             }
             Btn::Pause => self.toggle_pause(),
@@ -1035,7 +1049,9 @@ impl App {
                 };
                 self.touch_note(v);
             }
+            Btn::LookLeft | Btn::LookRight => {} // The held fingers are read every frame.
             Btn::LookReset => {
+                self.input.touch.clear_camera_arrows();
                 self.game_action("view_reset_direction");
                 self.cam.orbit = ORBIT_DEFAULT;
             }
@@ -1129,6 +1145,26 @@ impl App {
             Btn::VoiceRadio => self.input.touch.voice_held[1] = down,
             Btn::InteriorCam => {
                 self.game_action("view_interiorcam_plus");
+            }
+            Btn::CabCamLeft | Btn::CabCamRight => {
+                if down && self.view == "driver" {
+                    let right = b == Btn::CabCamRight;
+                    let next = self.player.as_ref().and_then(|p| p.next_cab_camera(right));
+                    let mut changed = false;
+                    if let (Some(p), Some(next)) = (self.player.as_mut(), next) {
+                        if p.cam_choice.0 != next {
+                            p.cam_choice.0 = next;
+                            changed = true;
+                        }
+                    }
+                    if changed {
+                        // (the held arrows' glance belongs to the camera left: as when the
+                        // view changes, it does not carry over - `sync_view_look` already
+                        // takes the new camera, so the frame would not see the change)
+                        self.input.touch.clear_camera_arrows();
+                        self.sync_view_look();
+                    }
+                }
             }
             Btn::Navigator => {
                 if let Some(n) = self.menus.navigator.as_mut() {

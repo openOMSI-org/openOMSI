@@ -220,6 +220,8 @@ pub struct Scene {
     /// Which scene this is, different for every one made (`Renderer::new_scene`): what keeps
     /// ids of the scene's meshes and instances can tell they belong to one replaced since.
     pub serial: u64,
+    /// Invalidates delayed mirror visibility when geometry or texture coverage changes.
+    pub(crate) visibility_revision: std::sync::atomic::AtomicU64,
     pub meshes: Vec<GpuMesh>,
     pub textures: Vec<GpuTexture>,
     /// Texture slot read by procedural rain films.
@@ -265,6 +267,8 @@ pub struct Scene {
     pub(crate) corona_sent: Vec<crate::lighting::GpuCorona>,
     /// The frame's draw list (see `Batch`), shared by the shadow, prepass and main passes.
     pub(crate) draw_buf: Option<GpuArray>,
+    /// Last uploaded draw indices, including mirror and other auxiliary views.
+    pub(crate) draw_sent: Vec<u32>,
     pub(crate) camera_bind_group: Option<wgpu::BindGroup>,
     /// Which snow track field `camera_bind_group` binds (see `LightRes::snow_track_made`).
     pub(crate) snow_track_seen: u32,

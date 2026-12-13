@@ -244,7 +244,11 @@ settings = settings
 content = D:\openOMSI-test\content
 ```
 
-`OMSI_USER_DIR` and `OMSI_CONTENT` win over the file. A game the launcher starts is given the
+`cache = <folder>` moves only the caches (textures, map pictures, the shader cache: the many
+files that may take gigabytes) out of the settings folder, e.g. off the system drive (the
+**Cache folder** of the Setup page).
+
+`OMSI_USER_DIR`, `OMSI_CONTENT` and `OMSI_CACHE_DIR` win over the file. A game the launcher starts is given the
 launcher's folders, also when the **Game program** is somewhere else.
 
 On a phone: copy the whole OMSI 2 folder into `openOMSI/OMSI 2` in the internal storage (see
@@ -539,7 +543,7 @@ The second column, **Radio stations**, edits your stations (see [Radio](RADIO.md
 | Connection chance (`passenger_transfer_percent`) | 0–100 % | 20 % |
 | Passengers signal approaching buses (`passenger_hailing`) | with natural animations | off |
 | Passengers react to full buses (`passenger_full_bus_reaction`) | | off |
-| Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, see below | off |
+| Passengers add weight to the bus (`passenger_mass`) | each rider's weight on the bus's physics, as in OMSI 2, see below | on |
 | Passenger weight (`passenger_weight_kg`) | for passengers whose `.hum` gives no `[mass]`, 40–120 kg | 75 kg |
 | Short rides stand by a door (`pax_short_rides_stand`) | | off |
 | Arrival announcements at the stop (`auto_announce`) | depot files with two recordings per stop | off |
@@ -580,7 +584,6 @@ OMSI's own options.
 | Collisions with vehicles (`collision_vehicles`) | impacts deform the struck AI vehicle where its model allows | on |
 | Collisions with objects (`collision_objects`) | walls, poles, bridges; off is OMSI's `no_collision` | on |
 | Collisions with people (`collision_pedestrians`) | | on |
-| Realistic road physics (`realistic_road_physics`) | | off |
 | Realistic damage (`realistic_damage`) | dents, scratches, broken glass, an engine that runs worse and smokes; off is as in OMSI 2 | on |
 | Start at the real time (`use_real_time`) | | off |
 | Start on today's date (`use_real_date`) | | off |
@@ -642,8 +645,8 @@ started from the command line.
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
 | Corner (`navigator_corner`) | top left, top right, bottom left, bottom right | bottom left |
 
-Bind *Show / hide the route arrows* on the **Controls** page to flip the dynamic arrows without
-opening the Alt menu.
+Bind *Show / hide the route arrows* on the **Controls** page to switch the dynamic and the map-placed
+arrows together without opening the Alt menu, as its **Route arrows** tile does.
 
 ### Updates, privacy and support
 

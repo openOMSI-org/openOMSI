@@ -156,6 +156,7 @@ export function BusPicker({ onClose, onTake, title = 'Choose a bus', yes = 'Take
               </div>
               ${transportRefusal(map, x) && html`<span title=${transportRefusal(map, x)}><${Icon} name="alert" size=${16} /></span>`}
               ${x.missing_packs?.length > 0 && html`<span title=${t('Parts missing')}><${Icon} name="alert" size=${16} /></span>`}
+              ${s.settings?.auto_announce && x.auto_announce === false && html`<${Tag} title=${t("This bus's IBIS has no forward key, so the arrival announcements stay silent on it.")}>${t('No auto announce')}</${Tag}>`}
               <button class=${'star' + (s.favourites.includes(favKey(x.file)) ? ' on' : '')} title=${t('Star')} onClick=${(e) => (e.stopPropagation(), toggleFavourite(x.file))}>
                 <${Icon} name="star" fill=${s.favourites.includes(favKey(x.file))} />
               </button>

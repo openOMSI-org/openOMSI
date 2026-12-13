@@ -934,6 +934,14 @@ impl App {
                     }
                 }
             }
+            // (#3719) a coin or note by its value, in the map's money
+            let change = (omsi_input::shortcuts::SHORTCUTS.iter())
+                .filter(|s| s.id.starts_with("give_change_"))
+                .find(|s| bound!(s.id))
+                .and_then(|s| omsi_input::shortcuts::change_value(s.id));
+            if let (Some(v), Some(p)) = (change, self.player.as_mut()) {
+                p.change_values.push(v);
+            }
             // I by default: every saloon light circuit of the bus at once (OMSI has a
             // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
             if self.view != "free"

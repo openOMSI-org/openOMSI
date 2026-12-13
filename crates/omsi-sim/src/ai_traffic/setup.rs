@@ -146,6 +146,7 @@ impl TrafficSim {
             group_uvg,
             uvg_defaults: Arc::new(uvg_defaults),
             cars: Vec::new(),
+            trolley_wires: None,
             dormant: Vec::new(),
             dormant_time: 0.0,
             lane_weight_sums: (0, Vec::new()),

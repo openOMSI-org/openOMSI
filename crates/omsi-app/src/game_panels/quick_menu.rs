@@ -37,7 +37,7 @@ pub(crate) const TILES: [(&str, &str, &str); 30] = [
     ("repair", "Repair", "omsi_repair"),
     ("refuel", "Refuel", "omsi_refuel"),
     ("wash", "Wash", "omsi_wash"),
-    ("arrows", "Dynamic route arrows", "omsi_arrows"),
+    ("arrows", "Route arrows", "omsi_arrows"),
     ("time", "Time", "omsi_time"),
     ("weather", "Weather", "omsi_weather"),
     ("controls", "Controls", "omsi_controls"),
@@ -109,7 +109,7 @@ impl TileState {
             .filter(|id| !offered.contains(id))
             .collect();
         let mut lit = Vec::new();
-        if app.settings.nav_dynamic_arrows {
+        if app.settings.route_arrows_shown() {
             lit.push("arrows");
         }
         if app.session.duty.is_some() {
@@ -351,14 +351,7 @@ fn start(app: &mut crate::App, id: &str, mouse: bool) {
     match id {
         "dest" => super::dest_form::open(app),
         "radio" => super::radio_panel::open(app),
-        "arrows" => {
-            crate::game_lists::option_do(
-                app,
-                "nav_dynamic_arrows",
-                "",
-                crate::game_lists::Move::Next,
-            );
-        }
+        "arrows" => app.toggle_route_arrows(),
         "time" | "weather" => {
             let tab = crate::game_lists::tab_of(
                 app,

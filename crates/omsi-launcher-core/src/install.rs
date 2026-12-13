@@ -989,6 +989,17 @@ use source::*;
 // ---------------------------------------------------------------------------------------
 // the job
 
+/// The mod `name` is noted with the folders this install `created`, and the files it replaced,
+/// put aside in `originals`, wait with it. Returns `mods::record_over`'s warning.
+fn note_as_mod(content: &Path, name: &str, created: &[String], originals: &Path) -> Option<String> {
+    use crate::mods::{self, replaced};
+    let mut own = replaced::in_place(content, name);
+    own.extend(created.iter().cloned());
+    let warning = mods::record_over(content, name, created, &replaced::files(originals));
+    replaced::keep(content, name, originals, &own);
+    warning
+}
+
 fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
     // (the unit tests leave the user's own data folder alone)
     let data_dir = if cfg!(test) {
@@ -1309,9 +1320,14 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
             } else {
                 case_path(content, &m.dest)
             };
-            if !m.aside && !dest.exists() && m.dest.contains('/') {
+            if !m.aside && m.dest.contains('/') {
                 if let Ok(rel) = dest.strip_prefix(content) {
-                    created.push(rel.to_string_lossy().replace('\\', "/"));
+                    let rel = rel.to_string_lossy().replace('\\', "/");
+                    if !dest.exists()
+                        || crate::mods::replaced::only_versions(content, &source_name, &rel)
+                    {
+                        created.push(rel);
+                    }
                 }
             }
             // (into a folder all mods share - Fonts, Texture, Sounds: what of it is this mod's,
@@ -1379,10 +1395,9 @@ fn run(job: &Job, content: &Path, root: Option<&Path>) -> Result<()> {
         }
     }
     // (noted as one mod: its own folders, see `mods`)
-    let mut own = crate::mods::replaced::in_place(content, &source_name);
-    own.extend(created.iter().cloned());
-    crate::mods::record(content, &source_name, &created);
-    crate::mods::replaced::keep(content, &source_name, &originals, &own);
+    if let Some(w) = note_as_mod(content, &source_name, &created, &originals) {
+        job.set(move |p| p.warnings.push(w));
+    }
     let summary = match (installed_items.is_empty(), aside_items.is_empty()) {
         (false, true) => trf(
             "installed {items} - it is in the lists now",
@@ -1672,7 +1687,9 @@ fn place_archive(job: &Job, content: &Path, src: &Path, plan: &Plan) -> Result<(
     if !cfg!(test) {
         crate::mount_archive(&dest);
     }
-    crate::mods::record(content, &name, &[format!("{ARCHIVES}/{name}")]);
+    if let Some(w) = crate::mods::record(content, &name, &[format!("{ARCHIVES}/{name}")]) {
+        job.set(move |p| p.warnings.push(w));
+    }
     let items: Vec<String> = plan
         .maps
         .iter()

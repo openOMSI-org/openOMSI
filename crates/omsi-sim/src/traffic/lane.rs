@@ -105,6 +105,9 @@ pub struct Lane {
     /// "already past the crossing" test for such a pair, 0x718013). Spandau sets it on T
     /// junctions whose paths run side by side rather than cleanly across each other.
     pub crossing_problem: bool,
+    /// A stop sign stands at its start (#1941, `mark_stop_signs`): a driver comes to a halt
+    /// at the line before going on, whether anybody comes or not.
+    pub stop_sign: bool,
     /// Part of a roundabout's ring (see `rings::find_rings`).
     pub ring: bool,
     /// What a rail lane's track is: tram or railway, third rail, tunnel (see `rail::track`).
@@ -447,6 +450,7 @@ impl LaneBuilder {
             priority: DEFAULT_PRIORITY,
             blocks: Vec::new(),
             crossing_problem: false,
+            stop_sign: false,
             ring: false,
             track: None,
             third_rails: Vec::new(),

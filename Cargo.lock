@@ -1138,6 +1138,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "ctor"
+version = "0.10.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "83cf0d42651b16c6dfe68685716d18480d18a9c39c62d76e8cf3eb6ed5d8bcbf"
+dependencies = [
+ "dtor",
+]
+
+[[package]]
 name = "ctutils"
 version = "0.4.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1445,6 +1454,12 @@ name = "dpi"
 version = "0.1.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
+
+[[package]]
+name = "dtor"
+version = "0.8.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "edf234dd1594d6dd434a8fb8cada51ddbbc593e40e4a01556a0b31c62da2775b"
 
 [[package]]
 name = "dynify"
@@ -2995,7 +3010,7 @@ checksum = "743fb55ba31b18fb1ecef6bdc9aa2743314978ac084044301a7eee33fb99a20d"
 [[package]]
 name = "naga"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -3591,6 +3606,7 @@ dependencies = [
  "omsi-launcher-api",
  "omsi-launcher-core",
  "omsi-launcher-model",
+ "omsi-loading",
  "omsi-map",
  "omsi-mapdraw",
  "omsi-model",
@@ -3866,6 +3882,7 @@ dependencies = [
  "omsi-map",
  "omsi-model",
  "omsi-net",
+ "omsi-script",
  "omsi-timetable",
  "omsi-vehicle",
  "rayon",
@@ -3898,6 +3915,27 @@ dependencies = [
  "omsi-weather",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "omsi-loading"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "fastrand",
+ "image",
+ "log",
+ "omsi-render",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "softbuffer",
+ "tempfile",
+ "ureq",
+ "webpki-roots 1.0.10",
+ "wgpu",
+ "winit",
 ]
 
 [[package]]
@@ -5503,9 +5541,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash 0.2.0",
  "indexmap",
@@ -5686,6 +5724,37 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "dd538fb6910ac1099850255cf94a94df6551fbdd602454387d0adb2d1ca6dead"
 dependencies = [
  "serde",
+]
+
+[[package]]
+name = "softbuffer"
+version = "0.4.8"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aac18da81ebbf05109ab275b157c22a653bb3c12cf884450179942f81bcbf6c3"
+dependencies = [
+ "as-raw-xcb-connection",
+ "bytemuck",
+ "fastrand",
+ "js-sys",
+ "memmap2",
+ "ndk 0.9.0",
+ "objc2 0.6.5",
+ "objc2-core-foundation",
+ "objc2-core-graphics",
+ "objc2-foundation 0.3.2",
+ "objc2-quartz-core 0.3.2",
+ "raw-window-handle",
+ "redox_syscall 0.5.18",
+ "rustix 1.1.6",
+ "tiny-xlib",
+ "tracing",
+ "wasm-bindgen",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-sys",
+ "web-sys",
+ "windows-sys 0.61.2",
+ "x11rb",
 ]
 
 [[package]]
@@ -6243,6 +6312,19 @@ dependencies = [
  "arrayref",
  "bytemuck",
  "strict-num",
+]
+
+[[package]]
+name = "tiny-xlib"
+version = "0.2.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a90a0ca3ee6a69f2ad28fd11621a4c3f03b371f366be500b64df260c4ffbafb4"
+dependencies = [
+ "as-raw-xcb-connection",
+ "ctor",
+ "libloading 0.8.9",
+ "pkg-config",
+ "tracing",
 ]
 
 [[package]]
@@ -6982,7 +7064,7 @@ checksum = "a28ac98ddc8b9274cb41bb4d9d4d5c425b6020c50c46f25559911905610b4a88"
 [[package]]
 name = "wgpu"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "arrayvec",
  "bitflags 2.13.2",
@@ -7010,7 +7092,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "arrayvec",
  "bit-set",
@@ -7042,7 +7124,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-apple"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "wgpu-hal",
 ]
@@ -7050,7 +7132,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-emscripten"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "wgpu-hal",
 ]
@@ -7058,7 +7140,7 @@ dependencies = [
 [[package]]
 name = "wgpu-core-deps-windows-linux-android"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "wgpu-hal",
 ]
@@ -7066,7 +7148,7 @@ dependencies = [
 [[package]]
 name = "wgpu-hal"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -7119,7 +7201,7 @@ dependencies = [
 [[package]]
 name = "wgpu-naga-bridge"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "naga",
  "wgpu-types",
@@ -7128,7 +7210,7 @@ dependencies = [
 [[package]]
 name = "wgpu-types"
 version = "29.0.4"
-source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=2c7697d2c41b49bd56771df049d367c3d43e1b00#2c7697d2c41b49bd56771df049d367c3d43e1b00"
+source = "git+https://github.com/openOMSI-org/wgpu-openomsi?rev=dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a#dd80c534c452e3ab6f8fb6056af02ab4cdd2a10a"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",

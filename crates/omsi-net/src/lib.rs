@@ -156,7 +156,9 @@ pub use wire::{
 /// game of 16 drew the map's buses without numbers and with another depot's signs.
 /// 18: the AI script context pages only the static trip; `schedule_active` rides in the
 /// header, so a timetable bus's context no longer restarts while it runs (#3957).
-pub const PROTOCOL: u32 = 18;
+/// 19: the AI script context carries 25 system values (a 136-byte header under its own magic,
+/// `ai_context::MAGIC`): a game of 18 would drop the whole context, so it is turned away (#4352).
+pub const PROTOCOL: u32 = 19;
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -2786,7 +2788,12 @@ impl LanSession {
                 self.on_string_ack(&data, from);
                 continue;
             }
-            if data[0] == ai_context::MAGIC {
+            // One gate for the game and the dedicated server alike: legacy 124-byte packets
+            // (the old magic) and truncated ones never reach the AI-context decoder.
+            if data.first() == Some(&ai_context::LEGACY_MAGIC) {
+                continue;
+            }
+            if ai_context::is_ours(&data) {
                 if self.role == Role::Client && self.connected && self.ai_context_in.len() < 1024 {
                     self.ai_context_in.push(data);
                 }

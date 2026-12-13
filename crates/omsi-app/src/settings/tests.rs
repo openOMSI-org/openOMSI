@@ -1228,7 +1228,7 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
     );
     assert_eq!((clamped.road_glare, clamped.traffic_headlights), (0.0, 2.0));
     assert_eq!(clamped.nightmap_glow, 4.0);
-    assert_eq!(clamped.brightness, 1.5);
+    assert_eq!(clamped.brightness, 2.0);
     let invalid = Settings::from_text(
         "road_glare=NaN\ntraffic_headlights=inf\nnightmap_glow=NaN\nbrightness=NaN\n",
     );
@@ -1239,12 +1239,12 @@ fn graphics_brightness_defaults_clamp_and_roundtrip() {
     ui["road_glare"] = serde_json::json!(0.3);
     ui["traffic_headlights"] = serde_json::json!(1.6);
     ui["nightmap_glow"] = serde_json::json!(1.25);
-    ui["brightness"] = serde_json::json!(0.75);
+    ui["brightness"] = serde_json::json!(1.75);
     let game = Settings::from_text(&omsi_launcher_lib::settings_to_text(&ui, None));
     assert!((game.road_glare - 0.3).abs() < 0.0001);
     assert!((game.traffic_headlights - 1.6).abs() < 0.0001);
     assert!((game.nightmap_glow - 1.25).abs() < 0.0001);
-    assert!((game.brightness - 0.75).abs() < 0.0001);
+    assert!((game.brightness - 1.75).abs() < 0.0001);
 }
 
 #[test]
@@ -1334,6 +1334,18 @@ fn display_units_and_clock_format_survive_launcher_and_game_saves() {
         "24h"
     );
     assert_eq!(Settings::from_text("").time_format, "24h");
+}
+
+#[test]
+fn tyre_dust_is_opt_in_and_survives_a_save() {
+    assert!(!Settings::default().tyre_dust);
+    let on = Settings {
+        tyre_dust: true,
+        ..Default::default()
+    };
+    assert!(Settings::from_text(&on.to_text()).tyre_dust);
+    assert!(Settings::from_text("tyre_dust=1\n").tyre_dust);
+    assert!(!Settings::from_text("tyre_dust=0\n").tyre_dust);
 }
 
 /// The `mouse_hold` key is offered in the settings pages and old files must load and be written

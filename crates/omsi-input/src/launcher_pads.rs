@@ -53,7 +53,7 @@ impl Pads {
 fn run(rx: Receiver<(Value, Reply)>, paths: Paths) {
     let mut window: Option<Option<isize>> = None;
     let mut io: Option<Devices> = None;
-    let mut pressed: Vec<(String, usize)> = Vec::new();
+    let mut pressed: Vec<Pressed> = Vec::new();
     let mut rests = crate::auto_setup::Rests::default();
     let mut saved: Vec<DeviceCfg> = Vec::new();
     let mut asked = Instant::now();
@@ -122,15 +122,22 @@ fn run(rx: Receiver<(Value, Reply)>, paths: Paths) {
     }
 }
 
-fn poll(d: &mut Devices, pressed: &mut Vec<(String, usize)>) {
-    pressed.extend(
-        d.poll()
-            .into_iter()
-            .filter(|(_, _, down)| *down)
-            .map(|(name, n, _)| (name, n)),
-    );
+/// A button pressed since the launcher last asked: the device's name, the button and the
+/// device's GUID, so the launcher can tell two devices of the same name apart (sent as
+/// `[name, button, guid]`).
+type Pressed = (String, usize, Option<String>);
+
+fn poll(d: &mut Devices, pressed: &mut Vec<Pressed>) {
+    pressed.extend(downs(d.poll_events()));
     let over = pressed.len().saturating_sub(64);
     pressed.drain(..over);
+}
+
+fn downs(events: Vec<(String, Option<String>, usize, bool)>) -> impl Iterator<Item = Pressed> {
+    events
+        .into_iter()
+        .filter(|(_, _, _, down)| *down)
+        .map(|(name, guid, n, _)| (name, n, guid))
 }
 
 fn load(saved: &mut Vec<DeviceCfg>, read_root: fn() -> std::path::PathBuf) -> Value {
@@ -181,7 +188,7 @@ fn off(req: &Value) -> Vec<String> {
 
 fn state(
     d: &Devices,
-    pressed: Vec<(String, usize)>,
+    pressed: Vec<Pressed>,
     rests: &crate::auto_setup::Rests,
     saved: &[DeviceCfg],
     off: &[String],
@@ -216,6 +223,7 @@ fn connected_json(d: &Devices, c: &Connected, auto: Option<&DeviceCfg>) -> Value
     json!({
         "auto": auto.map(|a| json!({ "device": device_json(a), "what": crate::auto_setup::describe(a) })),
         "name": c.name,
+        "guid": c.guid,
         "axes": c.axes,
         "buttons": c.buttons,
         "gamepad": c.gamepad,
@@ -232,6 +240,7 @@ fn connected_json(d: &Devices, c: &Connected, auto: Option<&DeviceCfg>) -> Value
 fn device_json(d: &DeviceCfg) -> Value {
     json!({
         "name": d.name,
+        "guid": d.guid,
         "second": d.second,
         "axes": (0..8).map(|a| json!([Func::code(d.axes[a].map(|x| x.0)), d.axes[a].is_some_and(|x| x.1), d.axis_flags[a]])).collect::<Vec<_>>(),
         "buttons": d.buttons,
@@ -259,6 +268,12 @@ fn device_from(v: &Value) -> Result<DeviceCfg, String> {
         .ok_or("a device without a name")?;
     let mut d = DeviceCfg {
         name: name.to_string(),
+        guid: v
+            .get("guid")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|g| !g.is_empty() && !g.contains(['\r', '\n', '[', ']']))
+            .map(str::to_string),
         second: v
             .get("second")
             .and_then(Value::as_str)
@@ -416,6 +431,30 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_press_keeps_the_guid_of_its_device() {
+        let events = vec![
+            ("Button Box".to_string(), Some("{a}".to_string()), 3, true),
+            ("Button Box".to_string(), Some("{b}".to_string()), 3, true),
+            ("Button Box".to_string(), Some("{a}".to_string()), 3, false),
+            ("Pad".to_string(), None, 1, true),
+        ];
+        let got: Vec<Pressed> = downs(events).collect();
+        assert_eq!(
+            got,
+            vec![
+                ("Button Box".to_string(), 3, Some("{a}".to_string())),
+                ("Button Box".to_string(), 3, Some("{b}".to_string())),
+                ("Pad".to_string(), 1, None),
+            ]
+        );
+        assert_eq!(
+            json!(got[0]),
+            json!(["Button Box", 3, "{a}"]),
+            "the page reads [name, button, guid]"
+        );
+    }
+
+    #[test]
     fn a_device_goes_to_the_page_and_back_unchanged() {
         let text = "[ctrl]\r\nLogitech G25 Racing Wheel USB\r\n1\r\n\r\n[axis]\r\n0\r\n0\r\n1\r\n9\r\n2\r\n1\r\n-1\r\n0\r\n-1\r\n0\r\n3\r\n17\r\n-1\r\n0\r\n-1\r\n0\r\n\r\n[buttons]\r\n3\r\nhorn\r\n0\r\n\r\n0\r\nblinker_left_set\r\n0\r\n\r\n[FFScale]\r\n0.800\r\n1.200\r\n\r\n[openOMSI.FFInvert]\r\n1\r\n\r\n[openOMSI.Latching]\r\n3\r\n";
         let devices = controllers::parse_cfg(&format!("{text}\r\n[openOMSI.WheelAxis]\r\n0\r\n"));
@@ -497,5 +536,39 @@ mod tests {
     fn latching_buttons_past_the_list_are_dropped() {
         let v = json!({ "name": "Wheel", "buttons": [["horn", "0"], ["", "0"]], "latching": [1, 1, 5] });
         assert_eq!(device_from(&v).unwrap().latching, vec![1]);
+    }
+
+    #[test]
+    fn guid_round_trips_through_launcher_json() {
+        let d = DeviceCfg {
+            name: "Side Panel".into(),
+            guid: Some("11111111-2222-3333-4444-555555555555".into()),
+            ..Default::default()
+        };
+        let v = device_json(&d);
+        assert_eq!(v["guid"], "11111111-2222-3333-4444-555555555555");
+        let parsed = device_from(&v).unwrap();
+        assert_eq!(parsed.guid, d.guid);
+        let spaced =
+            json!({ "name": "Side Panel", "guid": "  11111111-2222-3333-4444-555555555555  " });
+        assert_eq!(device_from(&spaced).unwrap().guid, d.guid);
+
+        let bad = json!({ "name": "Side Panel", "guid": "bad\n[section]" });
+        assert_eq!(device_from(&bad).unwrap().guid, None);
+    }
+
+    #[test]
+    fn launcher_guid_rejects_empty_control_and_bracket_values() {
+        for raw in [
+            "",
+            "   ",
+            "panel\rdetail",
+            "panel\ndetail",
+            "[ctrl]",
+            "panel]",
+        ] {
+            let v = json!({ "name": "Side Panel", "guid": raw });
+            assert_eq!(device_from(&v).unwrap().guid, None, "{raw:?}");
+        }
     }
 }

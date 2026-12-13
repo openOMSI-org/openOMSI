@@ -215,22 +215,7 @@ impl App {
             "pax_door_request" => self.request_passenger_door(),
             // the menu Esc opens (a controller has no Esc): pressed again, it closes the menu
             // and whatever list it had open, as leaving them with Esc does
-            "open_menu" => {
-                if self.menus.game_menu.is_some() || self.menus.chooser.is_some() {
-                    if self.menus.key_capture.is_some() {
-                        self.cancel_key_capture();
-                    }
-                    self.menus.chooser = None;
-                    self.menus.admin_list = None;
-                    self.menus.list_kind = None;
-                    self.menus.dropdown = None;
-                    if self.menus.game_menu.is_some() {
-                        self.close_game_menu();
-                    }
-                } else {
-                    self.open_game_menu();
-                }
-            }
+            "open_menu" => self.toggle_game_menu(),
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
             "headlight_flash" => self.tap_headlight_flash(),
@@ -672,14 +657,18 @@ impl App {
         }
     }
 
-    /// The same switch the Alt quick menu's arrows tile flips, without opening the menu (#3118).
+    /// The Alt quick menu's arrows tile, and its key (#3118): the dynamic and the map-placed arrows
+    /// together.
     pub(crate) fn toggle_route_arrows(&mut self) {
-        crate::game_lists::option_do(
-            self,
-            "nav_dynamic_arrows",
-            "",
-            crate::game_lists::Move::Next,
-        );
+        let shown = self.settings.route_arrows_shown();
+        for (id, on) in [
+            ("nav_dynamic_arrows", self.settings.nav_dynamic_arrows),
+            ("nav_map_arrows", self.settings.nav_map_arrows),
+        ] {
+            if on == shown {
+                crate::game_lists::option_do(self, id, "", crate::game_lists::Move::Next);
+            }
+        }
     }
 
     pub(crate) fn toggle_cruise(&mut self) {

@@ -389,7 +389,7 @@ pub fn attach_pbr(renderer: &Renderer, scene: &mut Scene, path: &Path, id: Textu
     if is_snow_picture(path) {
         scene.snow_textures.insert(id);
     }
-    if omsi_cfg::flags::OMSI_NO_PBR.is_set() {
+    if !renderer.pbr_maps_enabled() {
         return;
     }
     let files = omsi_texture::pbr::find(path);
@@ -507,12 +507,6 @@ pub(super) fn text_material(
     slot_ov: &[&MaterialDef],
     slot_mat: Option<&omsi_o3d::Material>,
 ) -> MaterialId {
-    let extra = material_extra(slot_ov, None, None, [0.0; 4]);
-    let plain = MaterialExtra::default();
-    let border_only = MaterialExtra {
-        border: extra.border,
-        ..plain.clone()
-    };
     renderer
         .address_next
         .set(tex_addressing(slot_ov.iter().copied()));
@@ -528,8 +522,17 @@ pub(super) fn text_material(
         None,
         None,
         emissive,
-        border_only,
+        text_extra(slot_ov),
     )
+}
+
+pub(super) fn text_extra(slot_ov: &[&MaterialDef]) -> MaterialExtra {
+    let slot = material_extra(slot_ov, None, None, [0.0; 4]);
+    MaterialExtra {
+        border: slot.border,
+        no_z_write: slot.no_z_write,
+        ..Default::default()
+    }
 }
 
 /// The emissive colour of a text texture's slot (see `text_material`).
@@ -549,10 +552,12 @@ pub(super) fn text_material_key(
     slot_ov: &[&MaterialDef],
     slot_mat: Option<&omsi_o3d::Material>,
 ) -> String {
-    let border = material_extra(slot_ov, None, None, [0.0; 4]).border;
+    let extra = text_extra(slot_ov);
     format!(
-        "{base}|{:?}|{border:?}|{:?}",
+        "{base}|{:?}|{:?}|{}|{:?}",
         tex_addressing(slot_ov.iter().copied()),
+        extra.border,
+        extra.no_z_write,
         text_emissive(slot_ov, slot_mat)
     )
 }

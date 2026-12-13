@@ -47,6 +47,15 @@ pub(crate) struct RejectedRun {
 pub(crate) const RECOVERED_FRAMES: u32 = REJECTED_FRAMES * 5;
 
 impl RejectedRun {
+    /// A flood following an OOM requests the first rebuild immediately, rather
+    /// than declaring the device lost before its allocations can be recovered.
+    pub(crate) fn frame_with_count(&mut self, refused: u64) -> Rejected {
+        if refused >= INVALID_FLOOD && !self.rebuilt {
+            self.run = REJECTED_FRAMES - 1;
+        }
+        self.frame(refused > 0)
+    }
+
     /// One frame more: whether the device refused any of its work.
     pub(crate) fn frame(&mut self, refused: bool) -> Rejected {
         if !refused {
@@ -164,10 +173,17 @@ pub(crate) fn install(
                 }
                 w.1 += 1;
                 if w.1 >= INVALID_FLOOD {
-                    let mut l = lost.lock().unwrap_or_else(|p| p.into_inner());
-                    if l.is_none() {
-                        log::error!("the graphics device is taken for lost: {} errors about invalid GPU resources in {:.1} s (the first of them: {text})", w.1, now.duration_since(w.0).as_secs_f32());
-                        *l = Some(format!("Unknown: {} errors about invalid GPU resources in a few seconds", w.1));
+                    if out_of_memory_within(OUT_OF_MEMORY_SPELL) {
+                        // Give the bounded rejected-frame recovery a chance to
+                        // rebuild invalid allocations. A real device-loss callback
+                        // still takes precedence.
+                        refused.fetch_max(INVALID_FLOOD, std::sync::atomic::Ordering::Relaxed);
+                    } else {
+                        let mut l = lost.lock().unwrap_or_else(|p| p.into_inner());
+                        if l.is_none() {
+                            log::error!("the graphics device is taken for lost: {} errors about invalid GPU resources in {:.1} s (the first of them: {text})", w.1, now.duration_since(w.0).as_secs_f32());
+                            *l = Some(format!("Unknown: {} errors about invalid GPU resources in a few seconds", w.1));
+                        }
                     }
                 }
             }
@@ -313,6 +329,16 @@ mod rt_blame_tests {
             assert_eq!(r.frame(true), Rejected::Fine);
         }
         assert_eq!(r.frame(true), Rejected::Lost);
+    }
+
+    #[test]
+    fn oom_invalid_flood_gets_one_bounded_rebuild() {
+        let mut r = RejectedRun::default();
+        assert_eq!(r.frame_with_count(INVALID_FLOOD), Rejected::Rebuild);
+        for _ in 1..REJECTED_FRAMES {
+            assert_eq!(r.frame_with_count(INVALID_FLOOD), Rejected::Fine);
+        }
+        assert_eq!(r.frame_with_count(INVALID_FLOOD), Rejected::Lost);
     }
 
     #[test]

@@ -520,7 +520,6 @@ pub(crate) const TRAFFIC: [usize; 10] = [0, 10, 20, 30, 50, 80, 120, 160, 220, 3
 /// `traffic` alike (#1327).
 pub(crate) const TRAFFIC_MAX: usize = 120;
 const PAX: [f32; 6] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0];
-const VOLUME: [f32; 6] = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
 /// The pedal strengths the options step through (see `settings::pedal_curve`).
 const PEDAL: [f32; 7] = [0.5, 0.7, 0.85, 1.0, 1.25, 1.5, 2.0];
 
@@ -809,6 +808,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
             return out;
         }
         ListKind::Lines => {
+            // (#3444) the duty driven: its trips beside it, without ending it
+            out.extend(duty_row(app));
             if let Some(sch) = crate::duty_book::timetable(app) {
                 let mut lines: Vec<&omsi_timetable::Line> = sch
                     .data
@@ -1374,6 +1375,8 @@ pub(crate) fn menu_extras(
                     time: None,
                 })
             });
+            // (#3444) the duty driven: every trip of its tour
+            let preview = schedule.and_then(|s| duty_preview(s, action)).or(preview);
             (MenuKind::Lines, head("Line and tour..."), preview)
         }
         ListKind::Tours(line_name, pick) => {
@@ -1706,6 +1709,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
             if matches!(mv, Move::Next) {
                 match verb {
+                    "bus_font_fallback" => {}
                     "custom_number_edit" => {
                         if app.menus.menu_edit_number {
                             app.apply_number_edit();
@@ -1766,6 +1770,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::Lines => match verb {
             "line" => Some(ListKind::Tours(arg.to_string(), None)),
+            "mine" => Some(ListKind::Lines),
             "free" => {
                 end_duty(app);
                 None

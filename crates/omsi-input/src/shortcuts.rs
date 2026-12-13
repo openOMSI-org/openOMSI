@@ -70,7 +70,28 @@ pub const SHORTCUTS: &[Shortcut] = &[
     Shortcut { id: "door_7", label: "Door 7", default: "Shift+7" },
     Shortcut { id: "door_8", label: "Door 8", default: "Shift+8" },
     Shortcut { id: "door_9", label: "Door 9", default: "Shift+9" },
+    // (#3719: a coin or note of the map's money by its value, whatever the bus's cash desk
+    // script hands out; unbound until the player gives them keys)
+    Shortcut { id: "give_change_0001", label: "Give change: 0.01", default: "" },
+    Shortcut { id: "give_change_0002", label: "Give change: 0.02", default: "" },
+    Shortcut { id: "give_change_0005", label: "Give change: 0.05", default: "" },
+    Shortcut { id: "give_change_0010", label: "Give change: 0.10", default: "" },
+    Shortcut { id: "give_change_0020", label: "Give change: 0.20", default: "" },
+    Shortcut { id: "give_change_0050", label: "Give change: 0.50", default: "" },
+    Shortcut { id: "give_change_0100", label: "Give change: 1.00", default: "" },
+    Shortcut { id: "give_change_0200", label: "Give change: 2.00", default: "" },
+    Shortcut { id: "give_change_0500", label: "Give change: 5.00", default: "" },
+    Shortcut { id: "give_change_1000", label: "Give change: 10.00", default: "" },
+    Shortcut { id: "give_change_2000", label: "Give change: 20.00", default: "" },
+    Shortcut { id: "give_change_5000", label: "Give change: 50.00", default: "" },
 ];
+
+/// The value a `give_change_<cents>` shortcut hands out (`give_change_0050`: 0.50).
+pub fn change_value(id: &str) -> Option<f32> {
+    let cents = id.strip_prefix("give_change_")?;
+    (cents.len() == 4).then_some(())?;
+    Some(cents.parse::<u32>().ok()? as f32 / 100.0)
+}
 
 /// A key and its Shift / Ctrl / Alt bits, as the game's input layer knows them.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -301,6 +322,20 @@ mod tests {
         assert!(!b.matches("where_am_i", scan("F11"), 0));
         assert!(b.chord("mirror_aim").is_none());
         assert!(b.chord("get_up").is_none());
+        assert!(b.chord("give_change_0050").is_none());
+    }
+
+    #[test]
+    fn a_change_shortcut_names_its_value() {
+        assert_eq!(change_value("give_change_0050"), Some(0.5));
+        assert_eq!(change_value("give_change_2000"), Some(20.0));
+        assert_eq!(change_value("give_change_50"), None);
+        assert_eq!(change_value("change_switch"), None);
+        let ids: Vec<_> = SHORTCUTS
+            .iter()
+            .filter_map(|s| change_value(s.id))
+            .collect();
+        assert_eq!(ids.len(), 12);
     }
 
     #[test]

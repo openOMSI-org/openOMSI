@@ -73,6 +73,15 @@ impl Money {
         all
     }
 
+    /// The coin or note of the currency worth `value` (#3719: a change key by value),
+    /// None when the currency has none.
+    pub fn piece_of(&self, value: f32) -> Option<usize> {
+        self.denominations()
+            .into_iter()
+            .find(|(_, v)| (v - value).abs() < 0.001)
+            .map(|(i, _)| i)
+    }
+
     /// `value` in as few pieces as the currency allows, largest first; None when it cannot
     /// be paid exactly with them (a fraction smaller than the smallest coin).
     fn exact_pieces(all: &[(usize, f32)], value: f32) -> Option<Vec<usize>> {
@@ -295,6 +304,15 @@ mod tests {
         m.placed.push((3, Mat4::IDENTITY, 4, true, None));
         assert!(m.change_left_coins(3.0).is_empty());
         assert!(m.change_left_coins(2.9).is_empty());
+    }
+
+    #[test]
+    fn a_change_key_by_value_finds_that_coin_or_note() {
+        let m = money_with_currency(&[0.05, 0.1, 0.2, 0.5, 1.0, 2.0], &[5.0, 10.0]);
+        assert_eq!(m.piece_of(0.2), Some(2));
+        assert_eq!(m.piece_of(2.0), Some(5));
+        assert_eq!(m.piece_of(10.0), Some(7));
+        assert_eq!(m.piece_of(0.25), None, "no such coin on this map");
     }
 
     fn money_with_currency(coins: &[f32], bills: &[f32]) -> Money {
