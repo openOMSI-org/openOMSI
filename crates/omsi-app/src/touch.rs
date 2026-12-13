@@ -59,6 +59,8 @@ enum Btn {
     /// The Q key, held: the bus's announcement or microphone, whatever its keys put there
     /// (#2107: a phone had no way to play the stop announcement).
     Announce,
+    /// The IBIS this many stops on, back when negative (#4529).
+    Stop(i32),
     Tilt,
     Info,
     Navigator,
@@ -1142,6 +1144,7 @@ impl App {
                 self.vehicle_action("ticket_give", false);
             }
             Btn::Announce => self.tap_key(event_loop, KeyCode::KeyQ, false, down),
+            Btn::Stop(by) => self.ibis_step(by),
             Btn::VoiceNearby => self.input.touch.voice_held[0] = down,
             Btn::VoiceRadio => self.input.touch.voice_held[1] = down,
             Btn::InteriorCam => {

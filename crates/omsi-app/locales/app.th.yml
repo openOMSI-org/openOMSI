@@ -3337,3 +3337,7 @@
 "Community photo by: \"{author}\"": "ภาพจากชุมชนโดย: “{author}”"
 "Passenger compartment to 20 °C": "ห้องผู้โดยสารเป็น 20 °C"
 "Passenger compartment set to 20 °C": "ตั้งห้องผู้โดยสารเป็น 20 °C แล้ว"
+"Previous stop": "ป้ายก่อนหน้า"
+"IBIS: previous stop": "IBIS: ป้ายก่อนหน้า"
+"IBIS: next stop": "IBIS: ป้ายถัดไป"
+"This bus has no IBIS stop to change": "รถบัสคันนี้ไม่มีป้าย IBIS ให้เปลี่ยน"

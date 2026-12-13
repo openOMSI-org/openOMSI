@@ -9664,3 +9664,11 @@ _version: 2
   en: "Passenger compartment to 20 °C"
 "Passenger compartment set to 20 °C":
   en: "Passenger compartment set to 20 °C"
+"Previous stop":
+  en: "Previous stop"
+"IBIS: previous stop":
+  en: "IBIS: previous stop"
+"IBIS: next stop":
+  en: "IBIS: next stop"
+"This bus has no IBIS stop to change":
+  en: "This bus has no IBIS stop to change"
