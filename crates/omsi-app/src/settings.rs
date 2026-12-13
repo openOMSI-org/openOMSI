@@ -695,7 +695,8 @@ pub struct Settings {
 impl Default for Settings {
     fn default() -> Self {
         // a phone's graphics chip and battery: 2x MSAA (cheap on a tiled GPU), no
-        // ambient occlusion, a smaller shadow map and mirrors, a shorter view
+        // ambient occlusion, a smaller shadow map and mirrors redrawn less often, a shorter view,
+        // no procedural ground grain
         if crate::platform::MOBILE { Self::phone() } else { Self::desktop() }
     }
 }
@@ -746,7 +747,7 @@ impl Settings {
         self.ui_theme == "light"
     }
     pub(crate) fn phone() -> Self {
-        Self { msaa: 2, anisotropy: 4, ssao: false, shadow_size: 1024, mirror_size: 128, max_fps: 60, max_obj_dist: 900.0, pax_density: 0.7, navigator_corner: "top-center".into(), ..Self::desktop() }
+        Self { msaa: 2, anisotropy: 4, ssao: false, shadow_size: 1024, mirror_size: 128, max_fps: 60, max_obj_dist: 900.0, pax_density: 0.7, navigator_corner: "top-center".into(), mirror_refresh: "eco".into(), detail_textures: false, ..Self::desktop() }
     }
     /// The defaults of a computer.
     fn desktop() -> Self {

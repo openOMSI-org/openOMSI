@@ -92,7 +92,13 @@ ios)
   trap restore EXIT
   sleep "${BENCH_COOL:-0}"
   xcrun devicectl device copy to "${dev[@]}" "${box[@]}" --source "$work/env.txt" --destination Documents/env.txt >/dev/null
-  xcrun devicectl device process launch "${dev[@]}" --terminate-existing "$app" >/dev/null
+  # (a locked phone refuses the launch; Low Power Mode locks it after 30 s: wait for it to be unlocked)
+  for ((t = 0; ; t += 5)); do
+    err=$(xcrun devicectl device process launch "${dev[@]}" --terminate-existing "$app" 2>&1 >/dev/null) && break
+    grep -q Locked <<<"$err" && ((t < 600)) || { echo "$err" >&2; exit 1; }
+    ((t == 0)) && echo "the phone is locked: unlock it to start the run" >&2
+    sleep 5
+  done
   for ((t = 0; t < deadline; t += 10)); do
     xcrun devicectl device copy from "${dev[@]}" "${box[@]}" --source "Documents/$name" --destination "$out.json" >/dev/null 2>&1 && break
     sleep 10

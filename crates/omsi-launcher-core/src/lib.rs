@@ -3611,6 +3611,15 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // deep as the macro may go)
     v["audio_surround"] = json!(false);
     graphics_and_interface_defaults(&mut v);
+    v["touch_door_mode"] = json!("standard");
+    v["touch_pedal_length"] = json!(1.0);
+    v["touch_pedal_deadzone"] = json!(0.15);
+    v["touch_on_foot_hud"] = json!(false);
+    // (the game's menus switch these: saved through this page's writer, unknown they were dropped)
+    for k in ["full_tank", "trip_summary"] {
+        v[k] = json!(true);
+    }
+    display_defaults(&mut v);
     if phone {
         for (k, d) in [
             ("msaa", json!(2)),
@@ -3622,19 +3631,12 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             ("max_obj_dist", json!("900")),
             ("pax_density", json!(0.7)),
             ("navigator_corner", json!("top-center")),
+            ("mirror_refresh", json!("eco")),
+            ("detail_textures", json!(false)),
         ] {
             v[k] = d;
         }
     }
-    v["touch_door_mode"] = json!("standard");
-    v["touch_pedal_length"] = json!(1.0);
-    v["touch_pedal_deadzone"] = json!(0.15);
-    v["touch_on_foot_hud"] = json!(false);
-    // (the game's menus switch these: saved through this page's writer, unknown they were dropped)
-    for k in ["full_tank", "trip_summary"] {
-        v[k] = json!(true);
-    }
-    display_defaults(&mut v);
     // Only fresh installs opt in; existing settings files retain enabled plugins.
     v["disable_plugins"] = json!(text.is_none());
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)
