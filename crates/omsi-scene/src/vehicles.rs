@@ -275,6 +275,7 @@ impl World {
                             self.freetex_reloads.forget(e.0);
                             own_textures.push(e.0);
                             shared.remove(p);
+                            gpu.forget_vehicle_restore(p);
                         }
                     }
                 }
@@ -296,6 +297,7 @@ impl World {
                             self.freetex_reloads.forget(e.0);
                             own_textures.push(e.0);
                             shared.remove(&p);
+                            gpu.forget_vehicle_restore(&p);
                         }
                     }
                 }
@@ -432,6 +434,8 @@ impl World {
         // the scenery's do: an articulated bus of big PNG and TGA textures put up whole as
         // RGBA took gigabytes for a moment, and a card with 3 GB lost its device while the
         // bus was loading, every start again, #921)
+        let full_size = (img.width, img.height);
+        let full_bytes = img.gpu_bytes();
         let img = if worth {
             Arc::new(omsi_texture::gpu::halved_for_now(
                 Arc::try_unwrap(img).unwrap_or_else(|a| (*a).clone()),
@@ -446,6 +450,9 @@ impl World {
             let id = gpu.add_data(renderer, scene, &img);
             if worth {
                 gpu.wants_upgrade.push(path.clone());
+                if scene.texture_size_of(id) != Some(full_size) || scene.texture_bytes_of(id) == 0 {
+                    gpu.track_vehicle_restore(&path, id, full_size, full_bytes);
+                }
             }
             id
         };
@@ -1161,7 +1168,7 @@ impl World {
         let rain_layer = vm.overrides.iter().filter(of_slot).any(|o| {
             o.alphascale
                 .as_deref()
-                .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("rain_window"))
+                .is_some_and(omsi_sim::vehicle::is_rain_layer)
         });
         let tex = if is_null_texture(&m.texture)
             || text_base.is_some()
@@ -1327,7 +1334,7 @@ impl World {
             || script_slot.is_some()
             || freetex
             || vt.texchange(&m.texture).is_some();
-        let (color, emissive, extra) = slot_extra(
+        let (color, emissive, mut extra) = slot_extra(
             &cx,
             &ov,
             &sa,
@@ -1342,6 +1349,12 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
+        extra.roof_hatch = extra.rain_film
+            && vm.overrides.iter().filter(of_slot).any(|o| {
+                o.alphascale
+                    .as_deref()
+                    .is_some_and(omsi_sim::vehicle::is_roof_hatch_layer)
+            });
         // Text textures repeat like any other (Direct3D's default): the D-series
         // Annax meshes address their lines at v = -0.85..-0.39, and clamped they
         // showed nothing but the empty top row. Number plates, whose UVs run far

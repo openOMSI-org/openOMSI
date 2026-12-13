@@ -25,7 +25,7 @@ struct PostParams {
     // tunnel, a dark cab) the eye makes up. Nothing anchors it as white anchors a surplus (a
     // snow field stays white), so it follows far more of it than of a surplus.
     // y strength of the glow around surfaces lit by a night map (the main view only);
-    // z, w unused.
+    // z user brightness after exposure metering, w unused.
     e: vec4<f32>,
     // The colour grade of the moment (lighting/grade.rs `ColorGrade`, from the sun's height and
     // the weather): f xyz the white balance's gains on the scene light, w the saturation;
@@ -423,7 +423,7 @@ fn grade_scene(c: vec3<f32>) -> vec3<f32> {
 fn grade_display(e: vec3<f32>) -> vec3<f32> {
     let hi = e * mix(vec3<f32>(1.0), p.h.xyz, e * e);
     let shade = (vec3<f32>(1.0) - hi) * (vec3<f32>(1.0) - hi);
-    return clamp(hi + p.g.xyz * shade, vec3<f32>(0.0), vec3<f32>(1.0));
+    return clamp(hi + p.g.xyz * shade * min(p.e.z, 1.0), vec3<f32>(0.0), vec3<f32>(1.0));
 }
 
 // What a misted pane shows of what lies behind it: half the light its film scatters is
@@ -496,7 +496,7 @@ fn tone_of(x: vec3<f32>, ev: f32) -> vec3<f32> {
     if (p.c.y > 0.0) {
         c = night_vision(c, p.c.y, p.c.z);
     }
-    c = tone_curve(grade_scene(c) * exp2(ev), max(p.d.w, 0.5));
+    c = tone_curve(grade_scene(c) * p.e.z * exp2(ev), max(p.d.w, 0.5));
     return grade_display(to_srgb(clamp(c, vec3<f32>(0.0), vec3<f32>(1.0))));
 }
 
@@ -532,7 +532,7 @@ fn graded(in: VsOut) -> vec3<f32> {
         if (p.c.y > 0.0) {
             c = night_vision(c, p.c.y, p.c.z);
         }
-        c = filmic_grade(grade_scene(c) * exp2(exposure_ev()));
+        c = filmic_grade(grade_scene(c) * p.e.z * exp2(exposure_ev()));
         // the lens: the corners a little darker
         let q = in.uv * 2.0 - vec2<f32>(1.0);
         c = c * (1.0 - p.d.y * pow(clamp(dot(q, q) * 0.5, 0.0, 1.0), 1.6));

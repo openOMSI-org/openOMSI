@@ -285,6 +285,9 @@ pub struct PeopleSim {
     pub desk_busy: Option<u32>,
     pub pardons: u8,
     pub pardon_max: u8,
+    /// The player's bus standing at a stop with its doors shut, and the exits open last
+    /// frame: who complains about it and when (#3462).
+    pub shut_doors: super::door_complaints::ShutDoors,
     /// The first populate put people at the stops; later stops fill on foot when in sight.
     pub started: bool,
     pub ped: Option<PedNet>,
@@ -294,6 +297,8 @@ pub struct PeopleSim {
     pub served_stop: Option<i64>,
     /// Timetable buses at a stop: id → (stop, time the visit began).
     pub ai_visits: HashMap<u64, (i64, f64)>,
+    /// (#4118) The timetable buses given their riders: id → how many are still to be seated.
+    pub ai_riders_due: HashMap<u64, usize>,
     /// When each bus last had a door open (the passengers' clock).
     pub last_door_open: HashMap<BusId, f64>,
     /// The buses coming to or listed at a stop near the player, for somebody running up late
@@ -476,6 +481,9 @@ pub struct PeopleSim {
     /// Nobody walks to a bus that is still rolling in, nor to its shut doors: they wait at
     /// the stop until it stands still with a door open (#2757). Off as OMSI had it.
     pub board_when_stopped: bool,
+    /// With [`Self::board_when_stopped`]: the bus standing still is enough, its doors may
+    /// still be shut - they walk up while the driver opens them (#4331).
+    pub board_at_standstill: bool,
     /// The driver pressed the ticket key (`ticket_give`): sell the requested ticket.
     pub give_ticket: bool,
     /// The key that sells a ticket, as the HUD names it.
@@ -570,6 +578,24 @@ pub fn map_human_types(root: &Path, list: &[String]) -> Vec<Arc<HumanType>> {
 // A malformed/imported population setting must not request millions of rendered agents.
 // Ordinary OMSI budgets (including the default 200) remain unchanged below this ceiling.
 pub const MAX_LOCAL_PEOPLE: usize = 4096;
+
+/// (#4118) How near the eye a timetable bus is first given its riders (m).
+pub(crate) const AI_RIDER_REACH: f64 = 120.0;
+/// (#4118) How many riders are seated in the timetable buses in one frame.
+pub(crate) const AI_RIDERS_PER_FRAME: usize = 2;
+
+/// (#4118) A frame's seating of timetable riders, shared by its buses: how many may still sit
+/// down, and the room left under the riders' cap (counted once, when first needed).
+pub(crate) struct RiderSeating {
+    pub(crate) budget: usize,
+    pub(crate) room: Option<usize>,
+}
+
+impl RiderSeating {
+    pub(crate) fn new(budget: usize) -> Self {
+        RiderSeating { budget, room: None }
+    }
+}
 
 pub fn bounded_people_limit(configured: usize) -> usize {
     configured.clamp(1, MAX_LOCAL_PEOPLE)

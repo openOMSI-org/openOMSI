@@ -288,6 +288,8 @@ impl World {
         let index = self.index();
         // where the tile's objects stand, published with the tile's (`WorldData::objects`)
         let mut placed_at: Vec<(i64, omsi_sim::world_data::Place)> = Vec::new();
+        // the tile's stop signs (#1941, `omsi_sim::traffic::mark_stop_signs`)
+        let mut stop_signs: Vec<(DVec3, f64)> = Vec::new();
         for (oi, (o, fp)) in st.objects.iter().zip(res.poses.iter()).enumerate() {
             let Some(Pose { pos, rot: xf }) = *fp else {
                 continue;
@@ -332,6 +334,9 @@ impl World {
             // stop put on a road is found by its id)
             if o.map_object || o.instance == 0 {
                 placed_at.push((o.id, (pos, [heading, 0.0, 0.0])));
+            }
+            if first_load && omsi_sim::traffic::is_stop_sign(&ot.sco.path.to_string_lossy()) {
+                stop_signs.push((pos, heading));
             }
             if o.parked && !held {
                 state.parked_count += 1;
@@ -565,6 +570,7 @@ impl World {
         self.data
             .update(|d| Arc::make_mut(&mut d.objects).place(key, placed_at));
         if first_load {
+            omsi_sim::traffic::mark_stop_signs(&mut lanes, &stop_signs);
             // (together: see `TrafficArrival::Tile`)
             self.traffic_inbox
                 .push(omsi_sim::world_data::TrafficArrival::Tile {

@@ -888,10 +888,12 @@ impl App {
             && self.menus.game_menu.is_none()
             && !self.mouse_steering_now()
         {
-            if let Some(id) = crate::game_panels::take_control::bus_under_cursor(self) {
-                if crate::game_panels::take_control::ask(self, id) {
-                    return;
-                }
+            // (a timetable bus: take control of it; any other AI vehicle: take it off the
+            // road, #1453)
+            match crate::game_panels::take_control::vehicle_under_cursor(self) {
+                Some((id, true)) if crate::game_panels::take_control::ask(self, id) => return,
+                Some((id, false)) if crate::game_panels::remove_car::ask(self, id) => return,
+                _ => {}
             }
             if self
                 .player
@@ -1235,13 +1237,13 @@ impl App {
     }
 
     /// The MileZero volume set from the cursor's place `x` along the card's slider, in
-    /// the options' steps of 5 % (kept when the slider is let go).
+    /// the options' steps of 1 % (kept when the slider is let go).
     fn milezero_volume_at(&mut self, x: f32) {
         let Some(t) = self.ui.as_ref().and_then(|u| u.mz.volume) else {
             return;
         };
         let k = ((x - t[0]) / (t[2] - t[0]).max(1.0)).clamp(0.0, 1.0);
-        self.settings.milezero_volume = (k * 20.0).round() / 20.0;
+        self.settings.milezero_volume = (k * 100.0).round() / 100.0;
     }
 
     /// A key pressed while a MileZero song request is being typed: true when it was taken.

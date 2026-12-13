@@ -188,6 +188,40 @@ fn own_vehicle_blocks(p: vec3<f32>, l: vec3<f32>) -> bool {
     return t1 > t0;
 }
 
+// Light loops share the receiver's transform instead of rotating it for every lamp.
+fn own_vehicle_blocks_local(p_local: vec3<f32>, l: vec3<f32>) -> bool {
+    if (camera.inside_c.w < 1.5) {
+        return false;
+    }
+    let a = fn_box_local(l);
+    let h = camera.inside_b.yzw - vec3<f32>(0.15);
+    if (all(abs(a) < h)) {
+        return false;
+    }
+    let d = p_local - a;
+    var t0 = 0.0;
+    var t1 = 1.0;
+    for (var k = 0; k < 3; k = k + 1) {
+        let o = a[k];
+        let dk = d[k];
+        let hk = h[k];
+        if (abs(dk) < 1e-6) {
+            if (abs(o) >= hk) {
+                return false;
+            }
+        } else {
+            let lo = (-hk - o) / dk;
+            let hi = (hk - o) / dk;
+            t0 = max(t0, min(lo, hi));
+            t1 = min(t1, max(lo, hi));
+            if (t1 <= t0) {
+                return false;
+            }
+        }
+    }
+    return t1 > t0;
+}
+
 // 1 where the weather reaches the point. The cab test above reaches 0.6 m below the
 // vehicle's box so that the floor stays dry, and that takes in the road under the bus as
 // well: the snow on it vanished in a bus-shaped patch of bare asphalt (which read as the

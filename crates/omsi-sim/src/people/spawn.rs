@@ -98,11 +98,13 @@ impl PeopleSim {
             desk_busy: None,
             pardons: 0,
             pardon_max: 0,
+            shut_doors: Default::default(),
             started: false,
             ped: None,
             bodies: BodyOps::default(),
             served_stop: None,
             ai_visits: HashMap::new(),
+            ai_riders_due: HashMap::new(),
             last_door_open: HashMap::new(),
             runner_rolls: HashMap::new(),
             holds: Vec::new(),
@@ -170,6 +172,7 @@ impl PeopleSim {
             no_ticket: false,
             fares_no_ticket: 0,
             board_when_stopped: false,
+            board_at_standstill: false,
             boarding: "auto".into(),
             rear_door_boarding: false,
             stand_chance: 0.05,
@@ -843,27 +846,95 @@ impl PeopleSim {
     /// `--riders n`: n passengers already in their places in the player's bus (a test
     /// start; OMSI's buses start empty), without a destination - they ride 1..20 km.
     pub fn seed_riders(&mut self, n: usize, bus: &VehicleInstance, world: &dyn World) {
+        self.seed_riders_in(BusId::Player, n, bus, world);
+    }
+
+    /// (#4118) The riders a timetable bus has aboard: a few of its places taken (none to six
+    /// in ten), each rider going on for a short way - they get off at the stops ahead, and
+    /// the bus is let go of once they have. Decided once, when the bus first comes within
+    /// `AI_RIDER_REACH` of the eye (`from_eye`), where its riders can be seen; seated a few
+    /// a frame (`seating`, shared by the frame's buses), as every rider is a body of its own
+    /// to draw; and never more riders in all the timetable buses than a tenth of the pool, so
+    /// they cost little more than the people at the stops do. A bus with nobody left to seat,
+    /// or a frame whose seats are all given, costs nothing more; the riders aboard are counted
+    /// once a frame, only when somebody may sit down.
+    pub(crate) fn seat_ai_riders(
+        &mut self,
+        id: u64,
+        bus: &VehicleInstance,
+        from_eye: f64,
+        seating: &mut RiderSeating,
+        world: &dyn World,
+    ) {
+        let due = match self.ai_riders_due.get(&id) {
+            Some(&due) => due,
+            None if from_eye <= AI_RIDER_REACH => {
+                let Some(cabin) = self.cabin_for(bus) else {
+                    return;
+                };
+                (self.rand_f() * 0.6 * cabin.seats.len() as f64).round() as usize
+            }
+            None => return,
+        };
+        if due == 0 || seating.budget == 0 {
+            // (a new bus is still marked as decided, even while the frame's seats are given)
+            self.ai_riders_due.entry(id).or_insert(due);
+            return;
+        }
+        let cap = bounded_people_limit(self.max_people) / 10;
+        let room = *seating
+            .room
+            .get_or_insert_with(|| cap.saturating_sub(self.ai_riders()));
+        // (what the cap leaves out is not seated later, in sight)
+        let want = due.min(seating.budget);
+        let n = want.min(room);
+        let left = if n < want { 0 } else { due - n };
+        self.ai_riders_due.insert(id, left);
+        if n > 0 {
+            seating.budget -= n;
+            seating.room = Some(room - n);
+            self.seed_riders_in(BusId::Ai(id), n, bus, world);
+        }
+    }
+
+    /// The riders aboard the timetable buses now.
+    fn ai_riders(&self) -> usize {
+        self.people
+            .iter()
+            .filter(|p| matches!(&p.state, State::Pax(x) if matches!(x.inside, Some(BusId::Ai(_)))))
+            .count()
+    }
+
+    /// n riders already in their places in a bus, without a destination: the player's (a
+    /// saved game's or a test's riders, 1..20 km) or a timetable bus's (0.5..5 km).
+    fn seed_riders_in(&mut self, id: BusId, n: usize, bus: &VehicleInstance, world: &dyn World) {
         let Some(cabin) = self.cabin_for(bus) else {
             return;
         };
         let trailers = part_frames(bus, &cabin);
         let rot = bus.body_rotation();
         let off = places_off(bus, &cabin);
+        let km = self.odometer.get(&id).copied().unwrap_or(0.0);
         for _ in 0..n {
-            let Some(k) = self.reserve_place(BusId::Player, &cabin.seats, &off) else {
+            let Some(k) = self.reserve_place(id, &cabin.seats, &off) else {
                 break;
             };
             let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
             let r = self.rand_f() as f32;
             let mut pax = Pax::new(walk, self.rand_f());
-            pax.bus = Some(BusId::Player);
-            pax.inside = Some(BusId::Player);
+            pax.bus = Some(id);
+            pax.inside = Some(id);
             pax.seat = Some(k);
-            pax.ride_km = r * 19.0 + 1.0;
+            pax.km_start = km;
+            pax.ride_km = match id {
+                BusId::Player => r * 19.0 + 1.0,
+                BusId::Ai(_) => r * 4.5 + 0.5,
+            };
+            pax.restored = id == BusId::Player;
             pax.task = Task::InBusToPlace;
             let at = train_point(bus.position, &rot, &trailers, cabin.seats[k].pos);
             let Some(i) = self.spawn(world, at, bus.heading, State::Pax(Box::new(pax))) else {
-                self.free_seat(BusId::Player, k);
+                self.free_seat(id, k);
                 break;
             };
             let s = cabin.seats[k].clone();
@@ -880,8 +951,38 @@ impl PeopleSim {
                 }
                 p.yaw = (s.rot as f64).to_radians();
             }
-            self.people[i].place = Place::Bus(BusId::Player, s.pos);
+            self.people[i].place = Place::Bus(id, s.pos);
         }
+    }
+
+    /// A destination for a rider put aboard by a saved game: one of the stops left on the
+    /// player's trip (from the one it is due at on), as likely as people get off there - the
+    /// draw a person waiting at a stop makes. None: no duty, or nobody gets off anywhere ahead.
+    pub(crate) fn restored_dest(&mut self, world: &dyn World) -> Option<String> {
+        let (trip, next, done) = self.duty.as_ref()?;
+        if *done {
+            return None;
+        }
+        let ahead: Vec<(String, f32)> = trip
+            .stops
+            .iter()
+            .skip(*next)
+            .filter(|s| s.2)
+            .map(|s| (s.1.clone(), world.stop_exit_weight(s.0)))
+            .filter(|s| s.1 > 0.0)
+            .collect();
+        let total: f32 = ahead.iter().map(|s| s.1).sum();
+        if total <= 0.0 {
+            return None;
+        }
+        let mut r = self.rand_f() as f32 * total;
+        for (name, w) in &ahead {
+            r -= w;
+            if r <= 0.0 {
+                return Some(name.clone());
+            }
+        }
+        ahead.last().map(|s| s.0.clone())
     }
 
     /// Give back what a person holds (a waiting place, a seat) before they change plans.

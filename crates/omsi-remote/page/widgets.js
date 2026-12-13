@@ -642,6 +642,20 @@ function pack(widgets, cols, orient, minRows) {
   return rows;
 }
 
+/** The second screen (#1417): the navigator's map and the timetable, for a browser window on
+ * another monitor of the computer that runs the game (the game menu's Remote cockpit opens it). */
+function secondScreenLayout() {
+  const at = (w, l, p) => Object.assign(w, { pos: { l, p } });
+  const widgets = [
+    at(widget("map", {}), [0, 0, 8, 7], [0, 0, 4, 7]),
+    at(widget("display", { show: "time" }), [8, 0, 2, 1], [0, 7, 2, 1]),
+    at(widget("display", { show: "delay" }), [10, 0, 2, 1], [2, 7, 2, 1]),
+    at(widget("display", { show: "nextStop" }), [8, 1, 4, 1], [0, 8, 4, 1]),
+    at(widget("stops", {}), [8, 2, 4, 5], [0, 9, 4, 4]),
+  ];
+  return { v: 1, theme: "night", accent: "#f5a623", pages: [{ name: "Second screen", widgets, grid: { l: [12, 7], p: [4, 13] } }] };
+}
+
 function defaultLayout(state) {
   const doors = Math.max(1, Math.min(6, R.doorways(state).length));
   const at = (w, l, p) => Object.assign(w, { pos: { l, p } });

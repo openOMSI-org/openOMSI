@@ -144,6 +144,10 @@ pub struct Pax {
     /// to get off. The stop and its request distance are settled when that leg begins.
     pub stop_request_random: f64,
     pub stop_request_at: Option<(i64, f64)>,
+    /// Put aboard without a destination by a saved game (`seed_riders`): one is drawn from
+    /// the stops left on the player's trip once there is a duty (`restored_dest`). Riding
+    /// 1..20 km instead, they stayed aboard where everybody gets off (#4406).
+    pub restored: bool,
     /// The place reserved in the bus (+0x610).
     pub seat: Option<usize>,
     /// +0x61c, the ticket (1-based, +0x61d) and its price (+0x620), what was paid (+0x624),
@@ -244,6 +248,7 @@ impl Pax {
             km_start: 0.0,
             stop_request_random,
             stop_request_at: None,
+            restored: false,
             seat: None,
             ticket: TICKET_NONE,
             ticket_id: 0,

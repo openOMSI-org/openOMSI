@@ -82,6 +82,19 @@ model starts three weeks back), with the climate of the season and the latitude.
 It sets everything a weather sets: visibility, wind, temperature, rain or snow, and the wet road,
 in every graphics mode. Enhanced also takes its cloud amounts and its air.
 
+## Wet roads
+
+Rain soaks the roads in a few minutes. When it stops, they dry the way real roads do: faster in
+warm, dry air, in sunshine and in wind, slower under cloud, at night and in damp air. A middling
+day (15 °C, 60 % humidity, a light wind, some sun) dries a soaked road in about twenty minutes; a
+summer noon in under ten; a damp, cloudy night takes hours. At 0 °C and below the water stays and
+freezes (black ice). Melting snow leaves the road wet. Drying follows the game's clock: it stops
+while paused and speeds up with the time speed. The puddles, the tyres' spray, the road dirt on
+the vehicles, the grip and the tyre sounds all follow how wet the road is.
+
+With `OMSI_DEBUG_RAIN=1` the log shows the road's wetness every ten seconds of game time, and how
+long the weather of the moment takes to dry it.
+
 ## Season
 
 The **Season** choice in **Day & weather**:
@@ -200,3 +213,7 @@ folder overrides it.
   points. A spawn point belongs to one group at most. Spawn points in no group are no weather
   anchors.
 - Unknown fields, invalid GPS, empty groups and duplicate assignments are rejected.
+
+### Solar synchronization with METAR
+
+In single player, **World → Weather → Sync sunrise and sunset with METAR** uses the selected ICAO station's latitude and longitude for the sky instead of the map's coordinates. Station metadata is retrieved asynchronously. The map's time zone and daylight-saving rules and the simulated date and time are retained. The option does not change the clock or require continuous METAR weather synchronization. If the station cannot be resolved, the map's solar position is retained. Switching the option off restores the map's location. The option is off by default and is not applied in multiplayer.

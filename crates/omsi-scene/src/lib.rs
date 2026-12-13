@@ -34,6 +34,7 @@ pub mod camera_arm;
 pub mod driver;
 pub mod lights;
 pub mod mapgen;
+pub mod memory_recovery;
 pub mod money;
 pub mod plugin_cables;
 pub mod plugin_meshes;

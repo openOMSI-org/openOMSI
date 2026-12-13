@@ -165,6 +165,7 @@ pub static TEXTS: &[&str] = &[
     "Saved on the computer that runs the game, for every device.",
     "Screenshot",
     "Search",
+    "Second screen",
     "Set the line",
     "Short press",
     "Shows",

@@ -88,7 +88,10 @@ impl Renderer {
         // depth before cutouts/blends saved more hidden shading than the pass cost.
         let msaa_prepass = plan.msaa_prepass(self, f);
         let presurface_prefill = plan.presurface_prefill(self, f);
+        // GL replays commands through one context; splitting the render pass adds
+        // framebuffer transitions and attachment reloads without parallel GPU execution.
         let parts = if !cfg!(any(target_os = "macos", target_os = "ios"))
+            && !crate::gl_backend()
             && main_bundles.len() >= 2
             && f.env.main_split
         {
@@ -221,7 +224,7 @@ impl Renderer {
                 // ambient occlusion, the fog and the rain films read the prepass's
                 // texture - so unless that is the buffer drawn into, a tile-based GPU
                 // need not flush a full-size (multisampled) depth buffer back)
-                depth_store: if share_depth {
+                depth_store: if share_depth || self.mirror_visibility.recording {
                     wgpu::StoreOp::Store
                 } else {
                     wgpu::StoreOp::Discard
@@ -240,21 +243,6 @@ impl Renderer {
                             label: Some("main part"),
                         })
                 });
-                // (OMSI_GPU_TIMERS: the first part timed too - the sky and the first bundles;
-                // ahead of every other timed pass, it was counted nowhere)
-                let stamp = if first {
-                    pass_timer(
-                        timers.set.as_ref(),
-                        &mut timers.timed,
-                        if f.with_overlays || f.xr_view {
-                            "main part"
-                        } else {
-                            "mirror part"
-                        },
-                    )
-                } else {
-                    None
-                };
                 self.encode_main_part(
                     &mut part,
                     scene,
@@ -263,7 +251,7 @@ impl Renderer {
                     &mt,
                     &main_bundles[g * per_part..((g + 1) * per_part).min(main_bundles.len())],
                     first,
-                    stamp,
+                    timers,
                 );
                 main_parts.push(part);
             }
@@ -365,7 +353,7 @@ impl Renderer {
         mt: &MainTargets,
         bundles: &[wgpu::RenderBundle],
         first: bool,
-        stamp: Option<wgpu::RenderPassTimestampWrites<'_>>,
+        timers: &mut PassTimers,
     ) {
         let MainTargets {
             draw_view,
@@ -434,6 +422,20 @@ impl Renderer {
                     },
                 }),
         ];
+        // Time the first part as well as the final part of the main pass.
+        let stamp = if first {
+            pass_timer(
+                timers.set.as_ref(),
+                &mut timers.timed,
+                if f.with_overlays || f.xr_view {
+                    "main part"
+                } else {
+                    "mirror part"
+                },
+            )
+        } else {
+            None
+        };
         let mut pass = part.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("main part"),
             color_attachments: if part_colors[2].is_some() {
@@ -461,6 +463,16 @@ impl Renderer {
         });
         pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
         if first {
+            let prefill_timer = if presurface_prefill || prefill.is_some() {
+                section_timer(
+                    &self.device,
+                    timers.set.as_ref(),
+                    &mut timers.timed,
+                    "subpass: main prefill",
+                )
+            } else {
+                None
+            };
             let sky_late = prefill.is_some() && f.exclude_texture.is_none();
             if !sky_late {
                 self.encode_sky(&mut pass, scene, sky_pipe);
@@ -473,6 +485,7 @@ impl Renderer {
                     &plan.main_batches[..plan.presurface_batch_end],
                     |pipe| main_pipeline(pp, pipe),
                 );
+                section_stamp(&mut pass, prefill_timer, false);
                 self.encode_prefill(
                     &mut pass,
                     scene,
@@ -480,16 +493,27 @@ impl Renderer {
                     &plan.msaa_safe_batches,
                     self.prepass_msaa_pipelines.as_ref().unwrap(),
                 );
+                section_stamp(&mut pass, prefill_timer, true);
             }
             if let Some((batches, pipes)) = prefill {
+                section_stamp(&mut pass, prefill_timer, false);
                 self.encode_prefill(&mut pass, scene, f, batches, pipes);
                 encode_masked(&mut pass, scene, masked);
+                section_stamp(&mut pass, prefill_timer, true);
             }
             if sky_late {
                 self.encode_sky(&mut pass, scene, sky_pipe);
             }
         }
+        let draw_timer = section_timer(
+            &self.device,
+            timers.set.as_ref(),
+            &mut timers.timed,
+            "subpass: main first draws",
+        );
+        section_stamp(&mut pass, draw_timer, false);
         pass.execute_bundles(bundles.iter());
+        section_stamp(&mut pass, draw_timer, true);
     }
 
     /// The main pass (the last part of a split one).
@@ -621,6 +645,16 @@ impl Renderer {
         // goes first, over the cleared depth, as it always did; and where a texture is left
         // out of the picture its depth is still in the prefill, with the sky to show there).
         let prefill = prefill.filter(|_| parts == 1);
+        let prefill_timer = if parts == 1 && (presurface_prefill || prefill.is_some()) {
+            section_timer(
+                &self.device,
+                timers.set.as_ref(),
+                &mut timers.timed,
+                "subpass: main prefill",
+            )
+        } else {
+            None
+        };
         let sky_late = prefill.is_some() && f.exclude_texture.is_none();
         if parts == 1 && !sky_late {
             self.encode_sky(&mut pass, scene, sky_pipe);
@@ -637,14 +671,29 @@ impl Renderer {
             // At 1x an excavation still prevents sharing the earlier prepass depth.
             // Refill ordinary scenery here, after its floor and cover have been coloured.
             let pipes = self.prefill_pipelines(f.eye_color).unwrap();
+            section_stamp(&mut pass, prefill_timer, false);
             self.encode_prefill(&mut pass, scene, f, &plan.msaa_safe_batches, pipes);
+            section_stamp(&mut pass, prefill_timer, true);
         } else if let Some((batches, pipes)) = prefill {
+            section_stamp(&mut pass, prefill_timer, false);
             self.encode_prefill(&mut pass, scene, f, batches, pipes);
             encode_masked(&mut pass, scene, masked);
+            section_stamp(&mut pass, prefill_timer, true);
             if sky_late {
                 self.encode_sky(&mut pass, scene, sky_pipe);
             }
         }
+        let draw_timer = section_timer(
+            &self.device,
+            timers.set.as_ref(),
+            &mut timers.timed,
+            if parts > 1 {
+                "subpass: main remaining draws"
+            } else {
+                "subpass: main draws"
+            },
+        );
+        section_stamp(&mut pass, draw_timer, false);
         if bundles.is_empty() {
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             encode_batches(
@@ -663,7 +712,16 @@ impl Renderer {
             // a bundle leaves the pass without bind groups
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
         }
+        section_stamp(&mut pass, draw_timer, true);
+        let late_timer = section_timer(
+            &self.device,
+            timers.set.as_ref(),
+            &mut timers.timed,
+            "subpass: main overlays",
+        );
+        section_stamp(&mut pass, late_timer, false);
         self.encode_main_late(&mut pass, scene, f, plan, pp);
+        section_stamp(&mut pass, late_timer, true);
     }
 
     /// What the main pass draws after the batches: the smoke, the snowfall, the coronas

@@ -378,7 +378,36 @@ impl TrafficSim {
         }
         blocked
     }
+
+    /// Whether a bus has the stand where a layover bus is to be put out at `pos`, on one of
+    /// `lanes`, before its first stop `stop`: a bus slower than `STAND_STILL` on those lanes,
+    /// within `STAND_REACH`, whose next stop is that one too. A stand shared by four lines
+    /// had five buses queueing in the road for a quarter of an hour (#2593); a line waiting
+    /// at its own stop a few metres on kept every other line's buses off their stands until
+    /// they left, and they popped up behind it at their departure (#3484).
+    ///
+    /// A bus with no stop left (its trip done, standing where it set down until its tour's
+    /// next trip) has no stop to tell it apart, and the stand stays its own: not counted, a
+    /// layover bus was put out on top of it. So does any bus when there is no `stop`.
+    pub fn stand_taken(&self, lanes: &[usize], pos: glam::DVec3, stop: Option<i64>) -> bool {
+        self.cars.iter().any(|c| {
+            c.is_bus()
+                && !c.gone
+                && c.state.speed.abs() < STAND_STILL
+                && lanes.contains(&c.state.lane)
+                && (c.vehicle.position - pos).length() < STAND_REACH
+                && match stop {
+                    Some(stop) => c.next_stop_is(stop) || c.no_stop_ahead(),
+                    None => true,
+                }
+        })
+    }
 }
+
+/// A bus slower than this (m/s) within this far (m) of a layover bus's stand, on the
+/// stand's lanes, has the stand (`stand_taken`).
+pub const STAND_STILL: f32 = 0.5;
+pub const STAND_REACH: f64 = 30.0;
 
 #[cfg(test)]
 mod tests {

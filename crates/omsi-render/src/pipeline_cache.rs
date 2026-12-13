@@ -1,9 +1,9 @@
 //! The driver's compiled pipelines kept between runs (`~/.openomsi/cache/pipelines-*.bin`).
 //!
-//! Vulkan and OpenGL (the fork's `PIPELINE_CACHE` for program binaries: ANGLE, phones) compile
-//! every pipeline from the shader text at each start; with the cache the second start takes the
-//! driver's binaries instead - seconds on a phone's GL driver. Metal and Direct3D 12 keep their
-//! own caches and do not offer the feature. Data from another driver or GPU is refused by wgpu
+//! Vulkan, OpenGL (including ANGLE) and supported Direct3D 12 adapters expose
+//! `PIPELINE_CACHE` through the wgpu fork. DX12 retains compiled FXC/DXC shaders
+//! and native PSO blobs; other backends retain their existing driver cache behavior.
+//! Metal uses its own system caches. Data from another driver or GPU is refused by wgpu
 //! (`fallback`), so a driver update only costs one slow start. OMSI_NO_PIPELINE_CACHE=1 leaves it
 //! out.
 
@@ -42,12 +42,9 @@ pub(crate) fn wanted(adapter: &wgpu::Adapter) -> wgpu::Features {
 }
 
 fn path(info: &wgpu::AdapterInfo) -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    let home = PathBuf::from(home);
-    home.is_absolute().then(|| {
-        home.join(".openomsi/cache")
-            .join(file_name(info.backend, info.vendor, info.device))
-    })
+    let dir = omsi_cfg::folders::cache_dir()?;
+    dir.is_absolute()
+        .then(|| dir.join(file_name(info.backend, info.vendor, info.device)))
 }
 
 // (one file per GPU: a laptop's two GPUs would throw each other's data away)

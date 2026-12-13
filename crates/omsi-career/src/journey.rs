@@ -5,7 +5,7 @@
 
 use crate::career::{EARLY_DEPARTURE, LATE_ARRIVAL};
 use omsi_sim::timetable_run::{PlannedTrip, PlayerDuty};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 /// The time to open the doors before the summary takes the mouse (s).
 const SUMMARY_DELAY: f32 = 5.0;
@@ -247,6 +247,9 @@ pub struct Journey {
     ready: Option<TripSummary>,
     last: Option<TripSummary>,
     still: f32,
+    /// A saved game's log (`saved_text`) waiting for the duty it was saved on: the first
+    /// `note` takes it up into the duty's own log (#4638).
+    resume: Option<String>,
 }
 
 impl Journey {
@@ -301,7 +304,83 @@ impl Journey {
             ready: None,
             last: None,
             still: 0.0,
+            resume: None,
         }
+    }
+
+    /// The log as a saved game keeps it beside its situation (#4638): the duty's line and
+    /// tour and every stop reached, by its trip in the tour, with the times and the
+    /// odometer. A game continued from a save began an empty log, and the trip's summary
+    /// said "Not served" at every stop before the save.
+    pub fn saved_text(&self) -> String {
+        if let Some(t) = &self.resume {
+            return t.clone();
+        }
+        let stops: Vec<serde_json::Value> = self
+            .rows
+            .iter()
+            .filter(|r| r.served() || r.odo.is_some())
+            .map(|r| {
+                serde_json::json!({
+                    "trip": self.key.2 + r.trip,
+                    "stop": r.stop,
+                    "arrived": r.arrived,
+                    "left": r.left,
+                    "odometer": r.odo,
+                })
+            })
+            .collect();
+        serde_json::json!({ "line": self.key.0, "tour": self.key.1, "stops": stops }).to_string()
+    }
+
+    /// A saved game's log (`saved_text`), waiting to be taken up by the duty it was saved on.
+    pub fn from_saved(text: &str) -> Option<Journey> {
+        let v: serde_json::Value = serde_json::from_str(text).ok()?;
+        let line = v["line"].as_str()?.to_string();
+        let tour = v["tour"].as_str()?.to_string();
+        Some(Journey {
+            // (no duty starts at this trip: the first `note` makes the duty's own log)
+            key: (line, tour, usize::MAX),
+            head: String::new(),
+            trips: Vec::new(),
+            rows: Vec::new(),
+            dir: PathBuf::new(),
+            path: None,
+            ready: None,
+            last: None,
+            still: 0.0,
+            resume: Some(text.to_string()),
+        })
+    }
+
+    /// Take up the stops of a saved log (`saved_text`) of the same line and tour, the ones
+    /// of the trips this log has. How many.
+    fn take_up(&mut self, text: &str) -> usize {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(text) else {
+            return 0;
+        };
+        if v["line"].as_str() != Some(self.key.0.as_str())
+            || v["tour"].as_str() != Some(self.key.1.as_str())
+        {
+            return 0;
+        }
+        let mut n = 0;
+        for s in v["stops"].as_array().into_iter().flatten() {
+            let (Some(trip), Some(stop)) = (s["trip"].as_u64(), s["stop"].as_u64()) else {
+                continue;
+            };
+            // (a game continued from a save counts its trips from the one under way then)
+            let Some(t) = (trip as usize).checked_sub(self.key.2) else {
+                continue;
+            };
+            if let Some(r) = self.row((t, stop as usize)) {
+                r.arrived = s["arrived"].as_f64();
+                r.left = s["left"].as_f64();
+                r.odo = s["odometer"].as_f64();
+                n += 1;
+            }
+        }
+        n
     }
 
     /// The odometer (km) at the stop the bus has just come to or left, if it has none yet.
@@ -566,12 +645,18 @@ pub fn note(
         let dir = omsi_cfg::content_dir()
             .unwrap_or_else(|| root.to_path_buf())
             .join("Journeys");
-        *slot = Some(Journey::new(
+        let resume = slot.take().and_then(|j| j.resume);
+        let mut j = Journey::new(
             (duty.line.clone(), duty.tour.clone(), duty.first_trip),
             &duty.trips,
             &head(),
             dir,
-        ));
+        );
+        if let Some(t) = resume {
+            let n = j.take_up(&t);
+            log::info!("journey log: {n} stops taken up from the saved game");
+        }
+        *slot = Some(j);
     }
     let Some(j) = slot.as_mut() else { return };
     let left = served.is_some_and(|s| j.left(due, s));
@@ -587,6 +672,37 @@ pub fn note(
     if left || arrived {
         j.write();
     }
+}
+
+/// The file beside a saved situation `osn` that keeps its journey's log (#4638).
+pub fn saved_path(osn: &Path) -> PathBuf {
+    let mut name = osn
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    name.push(".journey");
+    osn.with_file_name(name)
+}
+
+/// Keep a journey's log (`Journey::saved_text`) beside the situation `osn`. None: the
+/// situation has no duty's log, and one an older save left there goes.
+pub fn save_beside(osn: &Path, text: Option<&str>) {
+    let path = saved_path(osn);
+    match text {
+        Some(t) => {
+            if let Err(e) = std::fs::write(&path, t) {
+                log::warn!("journey log: {}: {e}", path.display());
+            }
+        }
+        None => {
+            let _ = std::fs::remove_file(&path);
+        }
+    }
+}
+
+/// The journey's log kept beside the situation `osn`, waiting for its duty.
+pub fn saved_beside(osn: &Path) -> Option<Journey> {
+    Journey::from_saved(&std::fs::read_to_string(saved_path(osn)).ok()?)
 }
 
 /// The log's first line: the driver, the map, the bus and the game's date.
@@ -977,5 +1093,74 @@ mod tests {
             text.contains("Trip 2  |  5 to Muzealna  |  08:20:00") && !text.contains("Trip 1"),
             "{text}"
         );
+    }
+
+    /// #4638: a game continued from a save keeps the stops served before it. It began an
+    /// empty log, and the trip's summary said "Not served" at each of them.
+    #[test]
+    fn a_continued_game_keeps_the_stops_served_before_the_save() {
+        let trips = [
+            trip(&[("Depot", 0.0), ("Market", 60.0), ("Muzealna", 120.0)]),
+            trip(&[("Muzealna", 600.0), ("Market", 660.0), ("Depot", 720.0)]),
+        ];
+        let mut before = Journey::new(("5".into(), "1".into(), 0), &trips, "Test", PathBuf::new());
+        before.left((0, 0), (0.0, 5.0));
+        before.left((0, 1), (30.0, 40.0));
+        before.arrived((0, 2), 50.0);
+        before.left((1, 0), (0.0, 10.0));
+        before.odometer((1, 0), 12.5);
+        before.arrived((1, 1), 20.0);
+        before.odometer((1, 1), 13.1);
+        let saved = before.saved_text();
+
+        // the game continued: its duty begins at the trip under way, the tour's second
+        let mut slot = Journey::from_saved(&saved);
+        assert_eq!(
+            slot.as_ref().map(|j| j.saved_text()),
+            Some(saved.clone()),
+            "a log not yet taken up is saved again as it was"
+        );
+        let duty = PlayerDuty::new("5".into(), "1".into(), trips[1..].to_vec(), 0, 1, false);
+        note(&mut slot, &duty, (0, 1), None, 0.0, Path::new(""), || {
+            "Test".into()
+        });
+        let j = slot.as_mut().expect("the duty's log");
+        j.arrived((0, 2), 15.0);
+        j.odometer((0, 2), 13.8);
+        j.trip_ended(0, None, km);
+        let s = j.take_summary().expect("the trip's summary");
+        let status: Vec<&str> = s.rows.iter().map(|r| r[4].as_str()).collect();
+        assert_eq!(status, ["On time", "On time", "On time"], "{s:?}");
+        assert_eq!(s.served, (3, 3));
+        assert_eq!(
+            s.rows[0][2],
+            hms(610.0),
+            "departed from the first stop before the save"
+        );
+        assert_eq!(s.rows[1][2], hms(680.0));
+        assert_eq!(s.rows[0][5], km(12.5));
+        assert!(s.km.is_some_and(|k| (k - 1.3).abs() < 1e-9), "{:?}", s.km);
+    }
+
+    /// A saved log goes only to the line and tour it was saved on.
+    #[test]
+    fn a_saved_log_is_not_taken_up_by_another_duty() {
+        let trips = [trip(&[("First", 0.0), ("Last", 60.0)])];
+        let mut before = Journey::new(("5".into(), "1".into(), 0), &trips, "Test", PathBuf::new());
+        before.left((0, 0), (0.0, 0.0));
+        let saved = before.saved_text();
+        for (line, tour) in [("7", "1"), ("5", "2")] {
+            let mut slot = Journey::from_saved(&saved);
+            let duty = PlayerDuty::new(line.into(), tour.into(), trips.to_vec(), 0, 0, false);
+            note(&mut slot, &duty, (0, 0), None, 0.0, Path::new(""), || {
+                "Test".into()
+            });
+            let j = slot.as_mut().expect("the duty's log");
+            j.arrived((0, 1), 0.0);
+            j.trip_ended(0, None, km);
+            let s = j.take_summary().expect("the trip's summary");
+            assert_eq!(s.served, (1, 2), "line {line} tour {tour}");
+        }
+        assert!(Journey::from_saved("not a log").is_none());
     }
 }

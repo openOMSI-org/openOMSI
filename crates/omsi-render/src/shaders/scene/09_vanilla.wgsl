@@ -1,5 +1,10 @@
+// Fixed Vanilla sessions specialize this constant before creating the shader module.
+// Keep the default for shared renderers and Vanilla+.
+const CLASSIC_PBR_ENABLED: bool = true;
+
 @fragment
-fn fs_main(in: FsIn) -> @location(0) vec4<f32> {
+fn fs_main(packed: SceneInput) -> @location(0) vec4<f32> {
+    let in = unpack_scene_varyings(packed);
     var unused = 0.0;
     return shade_vanilla(in, &unused, camera.cam_pos.xyz);
 }
@@ -18,7 +23,8 @@ fn road_puddle_coverage(world: vec3<f32>, normal: vec3<f32>, wet: f32) -> f32 {
 }
 
 @fragment
-fn fs_vanilla_reflections(in: FsIn) -> EnhancedOut {
+fn fs_vanilla_reflections(packed: SceneInput) -> EnhancedOut {
+    let in = unpack_scene_varyings(packed);
     var weight = 0.0;
     let c = shade_vanilla(in, &weight, camera.cam_pos.xyz);
     let coverage = select(c.a, 0.0, in.params2.w > 1.5);
@@ -45,7 +51,7 @@ fn shade_vanilla(in: FsIn, puddle_weight: ptr<function, f32>, eye: vec3<f32>) ->
     if (RICH && material.pbr.x > 3.5 && material.extra.x < 0.5) {
         duv = parallax_uv(duv, in.world, safe_normal(in.normal), normalize(eye - in.world));
     }
-    var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x), duv);
+    var tex = diffuse_border(textureSampleBias(t_diffuse, s_diffuse, duv, camera.lod.x + road_mip_bias(in.params2.w, material.extra.x > 0.5)), duv);
     if (RICH && is_snow_pane()) {
         // (as the enhanced picture lays it, `glass_snow_with`: no cabin air here, so no
         // defroster, and the height on the glass by the bus's level frame)
@@ -560,7 +566,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     let dist = length(v);
     let vn = v / max(dist, 1e-4);
     let in_cab = inside_vehicle(camera.cam_pos.xyz) * near_player_vehicle(in.world) > 0.5;
-    let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab);
+    let g = glass_water(in.world, in.local, in.normal, water, camera.post.y, in_cab, roof_hatch());
     let frost = glass_frost_at(in);
     if (g.cover <= 0.001 && g.mist <= 0.001 && g.veil <= 0.001 && frost <= 0.001) {
         return vec4<f32>(0.0);
@@ -647,7 +653,7 @@ fn glass_film_classic(in: FsIn, water: f32) -> vec4<f32> {
     return vec4<f32>(min(col, vec3<f32>(1.5)), a);
 }
 
-// --- PBR in the plain pictures (Vanilla and Vanilla+): a PBR set beside the diffuse texture
+// --- PBR in Vanilla+ (Vanilla bypasses this lighting model): a PBR set beside the diffuse texture
 // (`foo_nn.png`, `foo_orm.png` and the rest, see omsi_texture::pbr) and the material's PBR
 // factors (`[matl_metallic]`, `[matl_roughness]`, ..., `PbrFactors`), read as Enhanced reads
 // them (enhanced/04_shade.wgsl). A material with none of them is drawn exactly as before:

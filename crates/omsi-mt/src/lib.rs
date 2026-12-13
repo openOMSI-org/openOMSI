@@ -60,8 +60,7 @@ fn set_status(s: impl Into<String>) {
 }
 
 fn data_dir() -> Option<PathBuf> {
-    let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-    Some(PathBuf::from(home).join(".openomsi"))
+    omsi_cfg::folders::user_dir()
 }
 
 fn model_dir() -> Option<PathBuf> {
@@ -73,7 +72,7 @@ fn model_dir() -> Option<PathBuf> {
 }
 
 fn cache_file(lang: &str) -> Option<PathBuf> {
-    Some(data_dir()?.join("cache").join(format!("mt-{lang}.json")))
+    Some(omsi_cfg::folders::cache_dir()?.join(format!("mt-{lang}.json")))
 }
 
 /// NLLB's name of an interface language.

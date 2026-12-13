@@ -14,6 +14,7 @@
 mod admin;
 mod admin_panel;
 mod auto_announce;
+mod cab_wheel_shake;
 mod player_list;
 mod voice_chat;
 use omsi_platform::discord;
@@ -730,7 +731,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
     } else {
         crate::steam::Steam::start()
     };
-    let instance = graphics_instance();
     let vr_nav_profiles = crate::vr_navigator::Profiles::load(crate::vr_navigator::profiles_path().as_deref());
     let ui = ui::Ui::new();
     let rain = rain::Rain::new();
@@ -752,7 +752,11 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
     App {
         args,
         gfx: GfxState {
-            instance,
+            instance: None,
+            bootstrap: None,
+            loading: omsi_loading::LoadingScreenController::new(omsi_cfg::folders::user_dir()).with_cache_dir(omsi_cfg::folders::cache_chosen()).with_tip_translator(|tip| omsi_ui::tr(tip).into_owned()),
+            map_opening: None,
+            session_build: None,
             surface: None,
             streamer: None,
             spanned: false,
@@ -832,6 +836,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         menus: MenuState {
             list_dirty: false,
             graphics_before: None,
+            graphics_apply: None,
             page_titles: Default::default(),
             online_weather: Default::default(),
             chooser: None,
@@ -874,7 +879,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             hud_resize: None,
             notices: Vec::new(),
             note_watch: Default::default(),
-            loading: Default::default(),
             menu_edit: None, load_request: None,
             menu_edit_icao: false,
             menu_edit_ws_host: None,
@@ -931,6 +935,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         started,
         view,
         input: InputState {
+            wheel_shake: Default::default(),
             cursor: (0.0, 0.0),
             window_focused: false,
             input_away: false,

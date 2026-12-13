@@ -128,6 +128,10 @@ pub(crate) fn hopeless(fp: &str) -> bool {
     viewer().hopeless(fp)
 }
 
+pub(crate) fn retry_failed() -> usize {
+    viewer().retry_failed()
+}
+
 pub(crate) fn audit(fp: &str, root: &Path, reads: &[PathBuf]) -> Vec<PathBuf> {
     viewer().audit(fp, root, reads)
 }
@@ -190,6 +194,26 @@ impl Viewer {
             }
             _ => false,
         }
+    }
+
+    /// The player asked for their buses again (#4386, the Online menu's Retry bus sync):
+    /// every bus that could not be had, and is not settled for the session, is asked for
+    /// again on the next frame, its failures counted from nothing (so one given up is tried
+    /// once more). The pieces it had stay (`pieces`): it goes on where it stopped. A
+    /// download under way, and a bus here, are left as they are. How many are asked again.
+    pub(crate) fn retry_failed(&self) -> usize {
+        let now = std::time::Instant::now();
+        // (asked long enough ago for `may_retry`, whatever the failure: `retry_after` never
+        // waits longer than `RETRY`)
+        let due = now.checked_sub(RETRY).unwrap_or(now);
+        let mut n = 0;
+        for (w, at, fails) in self.wanted().values_mut() {
+            if matches!(w, Wanted::Failed(why) if !why.settled()) {
+                (*at, *fails) = (due, 0);
+                n += 1;
+            }
+        }
+        n
     }
 
     /// `fp` was asked for at `at` (a test's way to have asked long ago).

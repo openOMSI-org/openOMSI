@@ -127,10 +127,9 @@ impl Renderer {
         let refused = self
             .errors
             .refused_submits
-            .swap(0, std::sync::atomic::Ordering::Relaxed)
-            > 0;
+            .swap(0, std::sync::atomic::Ordering::Relaxed);
         let mut run = self.errors.rejected.get();
-        let verdict = run.frame(refused);
+        let verdict = run.frame_with_count(refused);
         self.errors.rejected.set(run);
         match verdict {
             crate::pipelines::errors::Rejected::Fine => {}
@@ -333,7 +332,7 @@ impl Renderer {
         let ao_on = with_overlays
             && self.rt.is_none()
             && self.options.ssao
-            && self.ssao_pipeline.is_some()
+            && self.plain_ssao_pipeline.is_some()
             && !env.no_ao;
         // the enhanced path's shading is costly: the depth prepass keeps it to the visible
         // surface (without multisampling, see `share_depth`)

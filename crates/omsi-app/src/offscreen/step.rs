@@ -321,6 +321,7 @@ impl Offscreen<'_> {
                 player.as_ref(),
                 &renderer.options,
             );
+            steps::traffic_day(t, world, run_clock);
             let daylight = omsi_sim::Daylight::compute(run_clock, envir.as_ref());
             steps::set_ai_environment(
                 t,
@@ -431,6 +432,7 @@ impl Offscreen<'_> {
                 c.vehicle.host.capture_sound_triggers = capture;
             }
             t.table_on = capture;
+            crate::trolley_net::Source::prepare_ai(t, world);
             steps::traffic_tick(
                 t,
                 world,
@@ -969,7 +971,7 @@ impl Offscreen<'_> {
             // a low hourly density at the start time)
             // (a dedicated server's own passenger density, which its admins may change)
             let density = srv_admin.passenger_density.unwrap_or(settings.pax_density);
-            steps::humans_by_hour(h, world, run_clock.time, density, duty.as_ref());
+            steps::humans_by_hour(h, world, run_clock, density, duty.as_ref());
             // populate stops near every LAN player every 2 seconds, as app_events.rs
             // does every 2 s near the local player.  At startup `center` is ZERO (no
             // player bus on a headless server), so stops on the actual map - which can
@@ -1231,6 +1233,8 @@ impl Offscreen<'_> {
             ref weather,
             ref humans_off,
             ref settings,
+            ref run_clock,
+            ref envir,
             ..
         } = *self;
         if let Some(p) = player.as_ref() {
@@ -1257,17 +1261,31 @@ impl Offscreen<'_> {
         // for its detail: the followed car's, else the player's bus): the puddles and the wet
         // asphalt the renderer draws (none under snow, OMSI_WETNESS as the picture takes it).
         // A dedicated server's picture (a 64x36 offscreen one) is never looked at: no spray
-        // to throw for every AI car in the rain
+        // to throw for every AI car in the rain. Dry dirt and snow as in the window (#1620)
         let spray_wet = puddles::road_wetness(*wetness, weather.snow);
         let snowing = weather.snow || weather.snow_on_road || precip_of(weather).0 == 2;
         omsi_sim::particles::set_road_water(
             (!snowing).then(|| puddles::road_water_hook(world, spray_wet)),
         );
         let server = crate::server::SERVER_MODE.load(std::sync::atomic::Ordering::Relaxed);
-        if !server
-            && (spray_wet > 0.0 || !spray.is_empty())
-            && !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()
-        {
+        let rain_quality = world.settings.rain_quality();
+        let work = steps::offscreen_spray_work(
+            server,
+            settings.tyre_dust,
+            snowing,
+            spray_wet,
+            !spray.is_empty(),
+            || {
+                steps::any_dusty_tyre(
+                    world,
+                    player.as_ref(),
+                    traffic.as_ref(),
+                    remotes_off,
+                    rain_quality,
+                )
+            },
+        );
+        if let Some(dust) = work.filter(|_| !omsi_cfg::flags::OMSI_NO_SPRAY.is_set()) {
             let eye = traffic
                 .as_ref()
                 .and_then(|t| follow_id(args, Some(t)).and_then(|id| follow_camera(Some(t), id)))
@@ -1287,10 +1305,20 @@ impl Offscreen<'_> {
                 steps::spray_wind(weather),
                 world,
                 spray_wet,
-                world.settings.rain_quality(),
+                rain_quality,
+                dust,
             );
         }
-        *wetness = crate::weather_setup::road_wetness(precip_of(weather).1, dt as f64, *wetness);
+        // (the air and the sun dry the road as in the window; no snow cover kept here to melt)
+        let sun = omsi_sim::Daylight::compute(run_clock, envir.as_ref()).altitude_deg;
+        let air = crate::weather_setup::DryingAir::of(weather, sun);
+        *wetness = crate::weather_setup::road_wetness(
+            precip_of(weather).1,
+            dt as f64,
+            *wetness,
+            &air,
+            0.0,
+        );
         let (v, eye) = (
             omsi_scene::road_snow::vehicles(
                 player.as_ref().map(|p| &p.vehicle),
