@@ -317,6 +317,8 @@ pub struct PersonFrame {
     pub hail_reaction_enabled: bool,
     /// `OMSI_CHECK_TPOSE`: the person's label and state, and a passenger's details.
     pub debug: Option<[String; 2]>,
+    /// What they carry or move with (drawn by the view).
+    pub carry: crate::people::Carry,
 }
 
 impl crate::people::PeopleSim {
@@ -410,6 +412,7 @@ impl crate::people::PeopleSim {
                     hail_full: hail.is_some_and(|(_, _, _, full)| full),
                     hail_signal_enabled: self.visual_hailing,
                     hail_reaction_enabled: self.visual_full_bus_reaction,
+                    carry: p.carry,
                     debug: debug.then(|| {
                         let pax = match &p.state {
                             crate::people::State::Pax(x) => format!(

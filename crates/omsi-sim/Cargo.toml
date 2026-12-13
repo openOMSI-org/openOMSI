@@ -23,6 +23,7 @@ glam.workspace = true
 log.workspace = true
 anyhow.workspace = true
 hashbrown.workspace = true
+serde_json.workspace = true
 rayon.workspace = true
 parking_lot = { workspace = true }
 arc-swap.workspace = true

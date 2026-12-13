@@ -230,6 +230,12 @@ impl PeopleSim {
         std::mem::take(&mut self.ai_stop_requests)
     }
 
+    /// Timetable buses whose rider with a pram or a wheelchair pressed the pram button, for
+    /// the traffic to fire `door_kinderwagenwunsch` on.
+    pub fn take_ai_pram_requests(&mut self) -> Vec<u64> {
+        std::mem::take(&mut self.ai_pram_requests)
+    }
+
     /// A line for the HUD about something that just happened.
     pub fn take_message(&mut self) -> Option<String> {
         self.message.take()

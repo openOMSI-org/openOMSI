@@ -212,6 +212,8 @@ pub struct Pax {
     /// Late for a bus pulling in to the stop: walking up to it, then hurrying for it (see
     /// `runners`).
     pub late: Option<Late>,
+    /// When they last pressed the pram button (`PeopleSim::press_pram_button`).
+    pub pram_pressed: f64,
 }
 
 impl Pax {
@@ -286,6 +288,7 @@ impl Pax {
             bad_at: [0.0; 3],
             moved: 0.0,
             late: None,
+            pram_pressed: f64::NEG_INFINITY,
         }
     }
 

@@ -117,6 +117,8 @@ impl PeopleSim {
             under_bus: hashbrown::HashSet::new(),
             stop_request: false,
             ai_stop_requests: Vec::new(),
+            pram_request: false,
+            ai_pram_requests: Vec::new(),
             tickets_sold: 0,
             ticket_cash: 0.0,
             sales: Vec::new(),
@@ -166,6 +168,7 @@ impl PeopleSim {
             free_drive_fill: crate::people::free_drive::FreeDriveFill::Auto,
             transfer_percent: 0.0,
             visual_hailing: false,
+            belongings: false,
             visual_full_bus_reaction: false,
             bad_driving: true,
             entry_doors: Default::default(),
@@ -604,6 +607,8 @@ impl PeopleSim {
         let age = ty.def.age.map(|a| a as f32).unwrap_or(40.0);
         let id = self.next_id;
         self.next_id += 1;
+        let carry = self.pick_carry(id, &ty, age);
+        let pace = pace * carry.pace();
         // (the meshes and instances come when the view catches up: `view_sync::apply_people`)
         self.bodies.ops.push(BodyOp::Spawn {
             id,
@@ -653,6 +658,7 @@ impl PeopleSim {
             why: "",
             puppet: None,
             remote: false,
+            carry,
         });
         Some(self.people.len() - 1)
     }
@@ -937,6 +943,20 @@ impl PeopleSim {
                 self.free_seat(id, k);
                 break;
             };
+            let mut k = k;
+            if self.people[i].carry.needs_space() && cabin.seats[k].seated {
+                // a pram or a wheelchair stands by a door; no such place free, they have neither
+                match self.reserve_room(id, &cabin.seats, &off, &cabin) {
+                    Some(by_door) => {
+                        self.free_seat(id, k);
+                        k = by_door;
+                        if let Some(p) = self.pax_mut(i) {
+                            p.seat = Some(k);
+                        }
+                    }
+                    None => self.people[i].carry = Carry::None,
+                }
+            }
             let s = cabin.seats[k].clone();
             let seatheight = self.people[i].ty.def.seat_height;
             if let Some(p) = self.pax_mut(i) {

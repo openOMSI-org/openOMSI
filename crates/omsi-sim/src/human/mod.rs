@@ -34,10 +34,12 @@ mod contact_tests;
 
 pub mod avatar;
 mod bones;
+pub mod carried;
 pub mod clips;
 mod gesture;
 mod hail_look;
 mod hail_motion;
+pub mod hold;
 pub use gesture::accessory_hail_arm;
 pub use hail_look::{FullBusHail, HailLook, hail_look_target, visual_hail_action};
 pub use hail_motion::HailWrist;

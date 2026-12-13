@@ -454,6 +454,9 @@ pub(crate) fn humans_after_step(
         for id in h.take_ai_stop_requests() {
             t.sim.request_stop(id);
         }
+        for id in h.take_ai_pram_requests() {
+            t.sim.request_pram(id);
+        }
     }
 }
 

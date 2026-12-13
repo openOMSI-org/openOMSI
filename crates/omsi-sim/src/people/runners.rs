@@ -507,7 +507,7 @@ impl PeopleSim {
             .iter_mut()
             .find(|p| p.id == pid && matches!(p.state, State::Strolling(_)))
         {
-            p.pace = pace;
+            p.pace = pace * p.carry.pace();
         }
     }
 
@@ -605,7 +605,8 @@ impl PeopleSim {
                 return Err("no room for anybody more");
             };
             self.people[i].activity = Activity::Walk;
-            self.people[i].pace = pace;
+            self.people[i].carry = self.people[i].carry.for_runner();
+            self.people[i].pace = pace * self.people[i].carry.pace();
             let way = if sign == beyond { "beyond" } else { "before" };
             trace!(
                 "t={:.1} pax {} put out {dist:.0} m along the pavement {way} stop {id} for {:?}, {d_bus:.0} m off",
@@ -705,7 +706,7 @@ impl PeopleSim {
             );
             return None;
         };
-        let k = self.take_spot(id)?;
+        let k = self.take_spot(id, false)?;
         let walk = 1.1 + (self.rand_f() as f32 * 2.0 - 1.0) * 0.2;
         let run = lerp(RUNNER_SPEED, self.rand_f() as f32);
         let mut pax = Pax::new(walk, self.rand_f());
@@ -747,6 +748,7 @@ impl PeopleSim {
                     self.free_spot(id, k);
                     return None;
                 };
+                self.people[i].carry = self.people[i].carry.for_runner();
                 i
             }
         };
@@ -782,7 +784,8 @@ impl PeopleSim {
         if p.puppet.is_some() || p.remote || !matches!(p.state, State::Strolling(_)) {
             return false;
         }
-        (p.position - pave).truncate().length() < RUNNER_NEAR
+        p.carry.hurries()
+            && (p.position - pave).truncate().length() < RUNNER_NEAR
             && (p.position.z - pave.z).abs() < 3.0
             && !crosses_street(net, p.position.truncate(), pave.truncate())
     }
