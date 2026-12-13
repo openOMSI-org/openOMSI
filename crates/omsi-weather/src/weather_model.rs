@@ -31,6 +31,7 @@
 //!   particles swell (a milky sky, softer distances) - which is why the evening after rain
 //!   is crystal clear with a pale sunset, and a sultry evening in a high ends in red.
 
+use crate::conditions::standing_water;
 use omsi_content::weather::Weather;
 mod observations;
 pub use observations::Observations;
@@ -380,16 +381,25 @@ impl WeatherModel {
         let (doy, _) = sun_at(clock.year, m.hours, place);
         m.temp = m.climate_temp(doy);
         m.q = q_sat(m.temp) * 0.7;
-        while m.hours < hours {
-            m.step(clock.year, place, (hours - m.hours).min(1.0) as f32);
+        // (counted in whole hours, and the clock set at the end: the f32 steps never land on
+        // `hours` exactly, and chasing it left a gap too small to step, the loop spinning for
+        // good - natural weather hung the loading on some start times, #4630)
+        let mut left = SPIN_UP_HOURS;
+        while left > 0.0 {
+            let dt = left.min(1.0);
+            m.step(clock.year, place, dt as f32);
+            left -= dt;
         }
+        m.hours = hours;
         m
     }
 
-    /// Carry the state forward by `dt` hours (steps of at most ten minutes).
+    /// Carry the state forward by `dt` hours (steps of at most ten minutes). All of it: a
+    /// frame's few milliseconds of game time count too, or the weather stood still at a high
+    /// frame rate.
     pub fn step(&mut self, year: i32, place: &omsi_sim::daylight::SunPlace, dt: f32) {
         let mut left = dt;
-        while left > 1e-6 {
+        while left > 0.0 {
             let h = left.min(1.0 / 6.0);
             self.step_once(year, place, h);
             left -= h;
@@ -642,7 +652,11 @@ impl WeatherModel {
             pressure: 1013.0 + p,
             clouds: (kind.into(), lcl.max(200.0)),
             precip,
-            ground_wet: [self.ground_wet * 255.0, 255.0, 115.0],
+            ground_wet: [
+                self.ground_wet * 255.0,
+                255.0,
+                standing_water(self.ground_wet),
+            ],
             snow: self.snow_cover > 0.3 || (self.precip > 0.05 && self.temp < 1.5),
             snow_on_road: (self.snow_depth > 2.0 && self.temp < 0.5)
                 || (self.precip > 0.3 && self.temp < 0.0),
@@ -677,6 +691,62 @@ mod tests {
             m.step(year, &place(), 0.5);
             f(&m, k as f64 * 0.5);
         }
+    }
+
+    #[test]
+    fn natural_weather_tracks_road_wetness_in_puddles() {
+        let clock = omsi_sim::SimClock::default();
+        let mut model = WeatherModel::new(&clock, &place(), &None);
+        for (wetness, expected) in [(0.0, 0.0), (0.5, 57.5), (1.0, 115.0)] {
+            model.ground_wet = wetness;
+            assert_eq!(model.weather().ground_wet[2], expected);
+        }
+    }
+
+    #[test]
+    fn the_spin_up_ends_on_the_start_time() {
+        // (5 January 2007 at these minutes spun for good: the loading hung, #4630)
+        for minute in [2, 3, 6, 10, 21 * 60 + 47] {
+            let clock = omsi_sim::SimClock {
+                year: 2007,
+                day_of_year: 5,
+                time: minute as f64 * 60.0,
+                ..Default::default()
+            };
+            let start = 4.0 * 24.0 + place().solar_hours(&clock);
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                let _ = tx.send(WeatherModel::new(&clock, &place(), &None).hours);
+            });
+            let hours = rx
+                .recv_timeout(std::time::Duration::from_secs(20))
+                .unwrap_or_else(|_| panic!("the spin-up for minute {minute} does not end"));
+            assert_eq!(hours, start, "minute {minute}");
+        }
+    }
+
+    #[test]
+    fn a_fast_frame_rate_moves_the_weather_on_too() {
+        // a second of game time in frames of 1/500 s, each far below a millionth of an hour
+        let clock = omsi_sim::SimClock {
+            year: 2007,
+            day_of_year: 5,
+            ..Default::default()
+        };
+        let (mut frames, mut once) = (
+            WeatherModel::new(&clock, &place(), &None),
+            WeatherModel::new(&clock, &place(), &None),
+        );
+        for _ in 0..500 {
+            frames.step(2007, &place(), 1.0 / 500.0 / 3600.0);
+        }
+        once.step(2007, &place(), 1.0 / 3600.0);
+        assert!(
+            (frames.hours - once.hours).abs() < 1e-9,
+            "{} after the frames, {} at once",
+            frames.hours,
+            once.hours
+        );
     }
 
     #[test]

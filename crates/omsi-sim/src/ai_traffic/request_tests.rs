@@ -356,3 +356,64 @@ fn a_car_turning_onto_the_cross_traffics_path_does_not_ask_its_light() {
         );
     }
 }
+
+/// A light stays asked while the rear sections of the player's vehicle still stand on its
+/// path, after the front has left it (#3248): an articulated bus, a train's last car - the
+/// barrier no longer comes down on them.
+#[test]
+fn the_players_rear_sections_keep_the_light_asked() {
+    let f = Fixture::new();
+    let run = |net: Network, tail: Vec<lights::TailPart>, rail: bool| {
+        let mut t = traffic(&f, net);
+        t.lights = vec![program(Some(0.0))];
+        if rail {
+            t.player_rail = Some(PlayerRail {
+                lane: 2,
+                s: 30.0,
+                along: true,
+                train: true,
+            });
+        }
+        t.player_tail = tail;
+        let p = t.net.lanes[2].at(30.0).0;
+        t.tick(0.02, Some((p, 0.0, 6.0, 1.25, 5.0)));
+        t.lights[0].request[0]
+    };
+    let front = DVec3::new(0.0, 40.0, 0.0);
+    // the bus's front 30 m past the light's path: only its rear section on the path asks
+    let rear_on = vec![(front, 0.0, 6.0), (DVec3::new(0.0, 8.0, 0.0), 0.0, 6.0)];
+    let rear_off = vec![(front, 0.0, 6.0), (DVec3::new(0.0, 25.0, 0.0), 0.0, 6.0)];
+    assert!(run(road_to_light(120.0), rear_on, false));
+    assert!(!run(road_to_light(120.0), rear_off, false));
+    // a train's last car on the crossing, standing either way along the track
+    let car = |heading: f64| {
+        vec![
+            (front, 0.0, 10.0),
+            (DVec3::new(0.0, 4.0, 0.0), heading, 10.0),
+        ]
+    };
+    assert!(run(track_to_crossing(200.0), car(0.0), true));
+    assert!(run(track_to_crossing(200.0), car(180.0), true));
+}
+
+/// An AI car whose front has just driven off the light's path asks it until its rear has.
+#[test]
+fn an_ai_cars_rear_on_the_path_keeps_the_light_asked() {
+    let f = Fixture::new();
+    let run = |s: f32| {
+        let mut t = traffic(&f, road_to_light(120.0));
+        t.lights = vec![program(Some(0.0))];
+        let ty = f.ty.clone();
+        let id = place_front(&mut t, &ty, LaneKind::Street, 2, 150.0, 0.0, 0x33);
+        let c = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+        c.state.s = s;
+        c.vehicle.position = t.net.lanes[2].at(s).0;
+        c.vehicle.heading = 0.0;
+        let rear = c.state.rear;
+        (asked(&mut t), rear)
+    };
+    let (on, rear) = run(0.5);
+    assert!(rear > 1.0, "the fixture car is {rear} m behind its origin");
+    assert!(on, "the car's rear was still on the light's path");
+    assert!(!run(rear + 3.0).0, "the whole car has left the path");
+}

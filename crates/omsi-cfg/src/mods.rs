@@ -4,13 +4,14 @@ use crate::add_content_root_before;
 
 /// The `Mods` subfolders of the content folder that the launcher keeps for its own
 /// bookkeeping (an installed pack's notes, the inbox, packs held back, the switched-off
-/// ones): they are not mods to mount.
-const MODS_OWN: [&str; 6] = [
+/// ones, the files a mod replaced): they are not mods to mount.
+const MODS_OWN: [&str; 7] = [
     "installed",
     "waiting",
     "plugins-not-enabled",
     "uninstalled",
     "disabled",
+    "replaced",
     ".installed-records",
 ];
 

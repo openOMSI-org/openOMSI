@@ -23,6 +23,7 @@ mod cookies;
 pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
 mod gpu_memory;
+pub mod mirror_occlusion;
 pub use gpu_memory::{Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
 mod device_selection;
 mod passes;
@@ -113,6 +114,8 @@ struct PostPipelines {
     /// Straight into the target, or gamma-encoded for FXAA.
     tonemap: wgpu::RenderPipeline,
     tonemap_encoded: wgpu::RenderPipeline,
+    /// The tone map's table of colours for this frame's grade and exposure.
+    tone_lut: wgpu::RenderPipeline,
     fxaa: wgpu::RenderPipeline,
     /// The picture as absolute radiance at half size, for the next frame's bounced light.
     history: wgpu::RenderPipeline,
@@ -142,6 +145,7 @@ pub struct Renderer {
     pub adapter_name: String,
     camera_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
+    mirror_visibility: mirror_occlusion::Visibility,
     pass: PassPipelines,
     hdr_pass: Option<PassPipelines>,
     /// Enhanced colour/mask without desktop ray-reflection surface attachments.
@@ -165,6 +169,7 @@ pub struct Renderer {
     /// Plain opaque, alpha-tested, and the opaque portions of blended transmap materials;
     /// each has a two-sided and a culled variant.
     prepass_pipelines: [wgpu::RenderPipeline; 6],
+    solid_depth_pipelines: [wgpu::RenderPipeline; 2],
     /// Temporal upscaling: the prepass with motion vectors (made when it is asked for), the
     /// upscaler and its targets once the first frame started it, whether it could not, and
     /// whether the picture being drawn is the window's own (`render`: the one it is for).
@@ -281,6 +286,11 @@ pub struct Renderer {
     /// of the frame - a `write_buffer` per mesh made wgpu create a staging buffer for every
     /// one of them, forty a frame with a crowd at a stop.
     pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<u8>)>>,
+    /// Meshes posed on the GPU this frame, to be dispatched before the passes that draw
+    /// them (see `Renderer::pose_skinned_mesh`).
+    pending_skin: std::cell::RefCell<Vec<MeshId>>,
+    /// The skinning pass's layout and pipeline, made when the first mesh is skinned.
+    skin_pipelines: std::cell::OnceCell<crate::resources::SkinPipelines>,
     /// What a freed mesh and a freed material hold (see `free_mesh`), made once.
     freed: std::cell::OnceCell<Freed>,
     /// Enhanced+: the ray tracer (on a device with ray queries, see `RenderOptions::ray_tracing`).
@@ -373,6 +383,10 @@ pub struct RenderOptions {
     /// Only the meshes the models mark `[shadow]` cast sun shadows, as in OMSI 2 (else every
     /// solid mesh does).
     pub omsi_shadow_casters: bool,
+    /// How far the shadows of smaller things reach (#3053): 0 as before (beyond the near
+    /// cascade's 140 m only what is 6 m across or more casts a shadow), 1 far (2 m: cars,
+    /// trees, houses), 2 farthest (0.6 m: posts, people) - into the far cascade's 700 m.
+    pub distant_shadows: u8,
     /// Draw the models' `[isshadow]` shadow meshes - OMSI's flat blob under a vehicle,
     /// standing in for the sky light the body keeps off the road (see [`Instance::blob`]).
     /// Off, the sun shadow map is all the shading under a vehicle, and the blob (which
@@ -387,6 +401,9 @@ pub struct RenderOptions {
     /// they are built where the texture layout supports them. Native desktop backends
     /// keep them available for switching modes in-game.
     pub no_enhanced: bool,
+    /// Fixed Vanilla session: omit PBR maps and specialize the classic shading module.
+    /// Changing this requires reloading scene materials as well as pipelines.
+    pub classic_only: bool,
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
@@ -446,9 +463,11 @@ impl Default for RenderOptions {
             mirror_shadows: false,
             mirror_particles: false,
             omsi_shadow_casters: false,
+            distant_shadows: 0,
             shadow_blobs: true,
             reflections: true,
             no_enhanced: false,
+            classic_only: false,
             preview_only: false,
             ray_tracing: false,
             rt_gi: false,
@@ -587,6 +606,8 @@ fn color_targets_for(
 pub const SHADOW_RANGE: f32 = 140.0;
 /// Half size of the far cascade (m): coarser, but reaches the whole visible street.
 pub const SHADOW_RANGE_FAR: f32 = 700.0;
+/// The smallest mesh (bounding radius, m) the far cascade draws, by `distant_shadows`.
+pub const SHADOW_FAR_MIN_RADIUS: [f32; 3] = [6.0, 2.0, 0.6];
 /// Half size of the close cascade around the camera (m). The near cascade's texel is
 /// 280 m / 2048 = 14 cm, and a moving bus's shadow edge stepped from texel to texel: the
 /// shadow trembled while driving. The close map (the right half of the near map's atlas)
@@ -856,8 +877,12 @@ fn scene_scale_within(s: f32, max_scene: Option<(u32, u32)>, width: u32, height:
 /// Is `p` inside a vehicle's `[boundingbox]` (origin, heading in degrees, w l h cx cy cz)?
 /// The same box the shader keeps the weather out of, without its margins.
 fn point_in_vehicle_box(p: DVec3, (origin, heading, bb): &(DVec3, f64, [f32; 6])) -> bool {
-    let d = (p - *origin).as_vec3();
-    let (sh, ch) = (*heading as f32).to_radians().sin_cos();
+    point_in_turned_box(p, *origin, (*heading as f32).to_radians().sin_cos(), bb)
+}
+
+/// `point_in_vehicle_box` with the heading's sine and cosine given.
+fn point_in_turned_box(p: DVec3, origin: DVec3, (sh, ch): (f32, f32), bb: &[f32; 6]) -> bool {
+    let d = (p - origin).as_vec3();
     let x = d.x * ch - d.y * sh - bb[3];
     let y = d.x * sh + d.y * ch - bb[4];
     let z = d.z - bb[5];
@@ -894,3 +919,10 @@ mod tests;
 
 /// Panics caught on purpose (a driver wgpu cannot use): see `omsi_cfg::panic_guard`.
 pub use omsi_cfg::panic_guard::{catch, catching};
+
+impl Renderer {
+    /// Whether the fixed graphics session requires PBR texture maps.
+    pub fn pbr_maps_enabled(&self) -> bool {
+        !self.options.classic_only && !omsi_cfg::flags::OMSI_NO_PBR.is_set()
+    }
+}

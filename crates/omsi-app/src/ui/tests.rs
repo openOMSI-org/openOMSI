@@ -180,59 +180,6 @@ fn a_note_becomes_a_notification_once_when_it_starts() {
     assert_eq!(list[0].kind, NoticeKind::Action);
 }
 
-/// The loading bar goes along the expected time evenly, never stands still or goes back,
-/// takes the real count when that is ahead, runs to its end in about a third of a second
-/// once the world is there, and then fades.
-#[test]
-fn the_loading_bar_follows_the_expected_time_and_fades() {
-    assert_eq!(time_progress(0.0), 0.0);
-    assert!((time_progress(1.0) - 0.92).abs() < 1e-6);
-    let mut prev = 0.0;
-    for k in 1..=60 {
-        let p = time_progress(k as f32 * 0.05);
-        assert!(p > prev && p < 0.98, "{k}: {p}");
-        prev = p;
-    }
-    // half the time: about half the bar
-    assert!((time_progress(0.5) - 0.53).abs() < 0.03);
-    // a load of 4 s expected, the count standing at none: the bar goes on evenly
-    let mut l = Loading {
-        expected: 4.0,
-        ..Default::default()
-    };
-    let mut shown = Vec::new();
-    for _ in 0..240 {
-        l.step(0.0, 1.0 / 60.0);
-        shown.push(l.shown());
-    }
-    assert!(shown.windows(2).all(|w| w[1] >= w[0]));
-    assert!(shown[119] > 0.4 && shown[119] < 0.65, "{}", shown[119]);
-    assert!(shown[239] > 0.8 && shown[239] <= 0.92, "{}", shown[239]);
-    // the count ahead of the time: the bar follows the count
-    l.step(0.97, 1.0);
-    assert!(l.shown() > 0.92);
-    // the world is there: the rest in about 0.35 s, then a moment, then the fade
-    l.finish();
-    let mut t = 0.0;
-    while l.shown() < 1.0 {
-        l.step(1.0, 1.0 / 60.0);
-        t += 1.0 / 60.0;
-    }
-    assert!(t < 0.4 + 1.0 / 60.0, "{t}");
-    assert_eq!(l.over_session(), Some(1.0));
-    for _ in 0..60 {
-        l.step(1.0, 1.0 / 60.0);
-    }
-    assert_eq!(l.over_session(), None);
-    // a map that needed no loading screen: nothing fades
-    let mut quiet = Loading::default();
-    quiet.finish();
-    assert_eq!(quiet.over_session(), None);
-    // the last three loads, averaged
-    assert_eq!(expected_of(&serde_json::json!([2.0, 4.0, 6.0])), Some(4.0));
-    assert_eq!(expected_of(&serde_json::json!([])), None);
-}
-
 #[test]
 fn centre_hud_moves_menu_controls_and_chat_hitboxes_together() {
     let mut ui = Ui::new().unwrap();

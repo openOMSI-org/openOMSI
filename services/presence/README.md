@@ -28,4 +28,4 @@ requests a day, each ping one. That holds about 650 players at once around the c
 in practice: nobody plays all day); over it Cloudflare answers everything with error 1027
 until midnight UTC. Workers Paid (5 USD a month, 10 million requests) lifts the limit. The address
 `wrangler deploy` prints goes into `SERVICE` in `crates/omsi-app/src/presence.rs`, the badge in
-`README.md` and `PRESENCE` in `site/app.js`.
+`README.md` and `PRESENCE` in the website ([openOMSI-Website](https://github.com/openOMSI-org/openOMSI-Website): `src/config.mjs`, `static/js/dynamic.js`).

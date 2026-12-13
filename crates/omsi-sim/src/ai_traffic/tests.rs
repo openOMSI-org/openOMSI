@@ -39,6 +39,43 @@ mod reaction_factor_tests {
 }
 
 #[cfg(test)]
+mod honk_factor_tests {
+    use super::horn::{patience, repeat, scale_honk};
+
+    #[test]
+    fn one_keeps_the_drawn_patience() {
+        for seed in [1, 7, 42] {
+            let drawn = patience(seed, 1.0, false);
+            assert_eq!(scale_honk(1.0, 1.0), 1.0);
+            assert_eq!(scale_honk(drawn, 1.0), drawn);
+        }
+    }
+
+    #[test]
+    fn a_smaller_setting_makes_the_first_and_later_honks_sooner() {
+        let first = patience(7, scale_honk(1.0, 0.5), false);
+        assert!((first - patience(7, 1.0, false) * 0.5).abs() < 1e-6);
+        let again = repeat(7, scale_honk(1.0, 2.0), 3);
+        assert!((again - repeat(7, 1.0, 3) * 2.0).abs() < 1e-6);
+    }
+
+    #[test]
+    fn a_timetable_bus_still_waits_longer_at_every_setting() {
+        for setting in [0.25, 1.0, 4.0] {
+            let f = scale_honk(1.0, setting);
+            assert!(patience(9, f, true) > patience(9, f, false));
+        }
+    }
+
+    #[test]
+    fn a_bad_setting_changes_nothing() {
+        for setting in [f32::NAN, f32::INFINITY, 0.0, -1.0] {
+            assert_eq!(scale_honk(0.8, setting), 0.8);
+        }
+    }
+}
+
+#[cfg(test)]
 mod parked_lane_tests {
     use super::control::impact_zones;
     use super::*;

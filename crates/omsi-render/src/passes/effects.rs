@@ -56,19 +56,12 @@ impl Renderer {
             );
         if puddles_on {
             // (the vehicle the camera is in is drawn into the puddles' picture as well)
-            let all: Vec<Batch>;
-            let batches = if cab_batches.is_empty() {
-                main_batches
-            } else {
-                all = main_batches.iter().chain(cab_batches).cloned().collect();
-                &all
-            };
             self.encode_puddle_reflections(
                 encoder,
                 width,
                 height,
                 scene,
-                batches,
+                [main_batches, cab_batches],
                 &plan.list,
                 lighting,
                 camera,
@@ -139,12 +132,12 @@ impl Renderer {
         }
         if enhanced && prepass_on && with_overlays && masked_frame && (fog_lamps || shafts || glare)
         {
-            if let (Some(pipes), Some(ao), Some(cam_bg)) = (
-                self.lights.fog_lamps_pipeline.as_ref(),
+            if let (Some(fog), Some(ao), Some(cam_bg)) = (
+                self.lights.fog_lamps.as_ref(),
                 self.targets.ao.as_ref(),
                 scene.camera_bind_group.as_ref(),
             ) {
-                if let Some(fog_bg) = ao.fog_bg.as_ref() {
+                if let Some(fog_targets) = ao.fog.as_ref() {
                     // (how much of the weather's extinction is mist and fog - droplets of some
                     // ten micrometres, which scatter a lamp's light into a halo and its beam
                     // into a cone - rather than rain: a raindrop of a millimetre sends what it
@@ -181,8 +174,7 @@ impl Renderer {
                             droplets,
                         ],
                     };
-                    self.queue
-                        .write_buffer(&self.lights.fog_lamps_buf, 0, bytemuck::bytes_of(&u));
+                    self.queue.write_buffer(&fog.buf, 0, bytemuck::bytes_of(&u));
                     let h = &self.targets.hdr_targets[&(width, height)];
                     let view = h
                         .puddles
@@ -190,7 +182,10 @@ impl Renderer {
                         .filter(|_| puddles_on)
                         .map_or(&h.view, |p| &p.view);
                     for (k, (target, load)) in [
-                        (&ao.fog_view, wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)),
+                        (
+                            &fog_targets.view,
+                            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        ),
                         (view, wgpu::LoadOp::Load),
                     ]
                     .into_iter()
@@ -217,12 +212,12 @@ impl Renderer {
                             multiview_mask: None,
                         });
                         if k == 0 && glare_only {
-                            let size = ao.fog_view.texture().size();
+                            let size = fog_targets.view.texture().size();
                             pass.set_scissor_rect(0, size.height - 1, 1, 1);
                         }
-                        pass.set_pipeline(&pipes[k]);
+                        pass.set_pipeline(&fog.pipeline[k]);
                         pass.set_bind_group(0, cam_bg, &[]);
-                        pass.set_bind_group(1, &fog_bg[k], &[]);
+                        pass.set_bind_group(1, &fog_targets.groups[k], &[]);
                         pass.draw(0..3, 0..1);
                     }
                 }
@@ -265,12 +260,14 @@ impl Renderer {
         encoder: &mut wgpu::CommandEncoder,
         scene: &Scene,
         f: &FrameCtx,
-        rain_batches: &[Batch],
+        plan: &DrawPlan,
         puddles_on: bool,
     ) {
+        let rain_batches = &plan.rain_batches;
         let (width, height, masked_frame) = (f.width, f.height, f.masked_frame);
         let scene_view = f.scene_view();
-        if f.glass_on {
+        // (no film in sight - the camera outside, the films culled: no copy to make)
+        if f.glass_on && !rain_batches.is_empty() {
             let hdr = masked_frame.then(|| &self.targets.hdr_targets[&(width, height)]);
             let view = hdr.map_or(scene_view, |h| {
                 h.puddles
@@ -344,6 +341,7 @@ impl Renderer {
                         },
                     }),
             ];
+            self.encode_solid_blends(encoder, scene, &plan.cab_batches);
             let pipes = &self
                 .main_pass(f.enhanced, f.reflection_frame, f.eye_color)
                 .rain_pipelines;
@@ -371,6 +369,43 @@ impl Renderer {
             pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
             encode_batches(&mut pass, scene, rain_batches, |pipe| &pipes[pipe as usize]);
         }
+    }
+
+    fn encode_solid_blends(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        scene: &Scene,
+        cab_batches: &[Batch],
+    ) {
+        let solid = |b: &Batch| {
+            pipe_kind(b.pipe) == PIPE_BLEND
+                && scene
+                    .materials
+                    .get(b.material as usize)
+                    .is_some_and(|m| !m.uniform.is_glass_pane())
+        };
+        if !cab_batches.iter().any(solid) {
+            return;
+        }
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("solid blends depth"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.targets.ao.as_ref().unwrap().depth_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            timestamp_writes: None,
+            occlusion_query_set: None,
+            multiview_mask: None,
+        });
+        pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
+        encode_batches_filtered(&mut pass, scene, cab_batches, solid, |pipe| {
+            &self.solid_depth_pipelines[usize::from(pipe & 2 != 0)]
+        });
     }
 
     /// The classic graphics' picture with the puddles' reflections, presented (and the

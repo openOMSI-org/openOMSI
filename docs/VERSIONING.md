@@ -94,6 +94,13 @@ The workflow has an **only** input (`windows`, `macos`, `linux` or `android`) to
 of one platform, for a fix only that platform needs. Such a beta never gets the other
 platforms' files, so it cannot be promoted.
 
+For an Android correction between full versions, choose **only: android** and fill in
+**Android-only hotfix summary** (`android_hotfix_notes`). The first hotfix after 0.3.60
+appears on GitHub as **openOMSI 0.3.60a (Android)**. Its tag and app version use
+`0.3.60.1` so existing Beta updaters can order it between 0.3.60 and 0.3.61. Further
+hotfixes increment the fourth number. The next full release is still 0.3.61. The hotfix
+uses the release APK signing key and the usual signed update manifest.
+
 ### Promote a beta to stable
 
 When a beta has been tested and nothing blocks it (about once a week, sooner for an urgent fix):
@@ -216,8 +223,9 @@ See [Troubleshooting](TROUBLESHOOTING.md) for what players can do themselves.
 
 ## The website
 
-`.github/workflows/pages.yml` builds `site/` from the Markdown files in `docs/` and publishes
-it to GitHub Pages (https://openomsi.org/) whenever they change on `main`.
+The website (https://openomsi.org/) lives in its own repository, [openOMSI-Website](https://github.com/openOMSI-org/openOMSI-Website).
+It is built from the Markdown files in `docs/` here. `.github/workflows/website.yml` asks it to
+rebuild when `docs/` or the logos change on `main`, and on every release event.
 
 - A documentation change is one edit in `docs/`. The build splits long documents into
   chapters, makes the menu, the search index and the links, and fails on a broken link.

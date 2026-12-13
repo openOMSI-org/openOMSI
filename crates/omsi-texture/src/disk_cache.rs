@@ -93,7 +93,8 @@ impl DiskCache {
                 if omsi_cfg::flags::OMSI_NO_TEXTURE_CACHE.is_set() {
                     return None;
                 }
-                if cfg!(target_os = "ios") {
+                // (a chosen cache folder first, #2906; else iOS keeps caches in its own place)
+                if cfg!(target_os = "ios") && omsi_cfg::folders::cache_chosen().is_none() {
                     let container = PathBuf::from(std::env::var_os("OPENOMSI_CONTAINER")?);
                     return container.is_absolute().then(|| {
                         DiskCache::new(
@@ -102,15 +103,9 @@ impl DiskCache {
                         )
                     });
                 }
-                let home = PathBuf::from(
-                    std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?,
-                );
-                home.is_absolute().then(|| {
-                    DiskCache::new(
-                        home.join(".openomsi").join("cache").join("textures"),
-                        DEFAULT_CAP,
-                    )
-                })
+                let dir = omsi_cfg::folders::cache_dir()?;
+                dir.is_absolute()
+                    .then(|| DiskCache::new(dir.join("textures"), DEFAULT_CAP))
             })
             .as_ref()
     }
