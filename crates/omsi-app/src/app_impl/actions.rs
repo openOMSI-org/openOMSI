@@ -657,14 +657,18 @@ impl App {
         }
     }
 
-    /// The same switch the Alt quick menu's arrows tile flips, without opening the menu (#3118).
+    /// The Alt quick menu's arrows tile, and its key (#3118): the dynamic and the map-placed arrows
+    /// together.
     pub(crate) fn toggle_route_arrows(&mut self) {
-        crate::game_lists::option_do(
-            self,
-            "nav_dynamic_arrows",
-            "",
-            crate::game_lists::Move::Next,
-        );
+        let shown = self.settings.route_arrows_shown();
+        for (id, on) in [
+            ("nav_dynamic_arrows", self.settings.nav_dynamic_arrows),
+            ("nav_map_arrows", self.settings.nav_map_arrows),
+        ] {
+            if on == shown {
+                crate::game_lists::option_do(self, id, "", crate::game_lists::Move::Next);
+            }
+        }
     }
 
     pub(crate) fn toggle_cruise(&mut self) {

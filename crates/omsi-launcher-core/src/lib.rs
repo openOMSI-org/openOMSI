@@ -84,6 +84,11 @@ pub fn data_dir() -> PathBuf {
     d
 }
 
+/// The cache folder (`cache` in the settings folder, or the one chosen for it, #2906).
+pub fn cache_dir() -> PathBuf {
+    omsi_cfg::folders::cache_of(&data_dir())
+}
+
 fn config_path() -> PathBuf {
     data_dir().join("launcher.json")
 }
@@ -2715,7 +2720,13 @@ pub fn ibis_info(
         })
         .with_context(|| i18n::tr("no depot file next to the bus"))?;
     let hof = &hof;
-    let line_digits: String = line.chars().take_while(|c| c.is_ascii_digit()).collect();
+    let mut line_digits: String = line.chars().take_while(|c| c.is_ascii_digit()).collect();
+    // (a line group's name, "OVR 739": the routes of line 739, as the game types them, #3372)
+    if line_digits.is_empty() {
+        line_digits = omsi_vehicle::hof::line_number_word(line)
+            .unwrap_or_default()
+            .to_string();
+    }
     let mut routes = Vec::new();
     for t in &hof.info_trips {
         let matches = t.line.trim().eq_ignore_ascii_case(line.trim())
@@ -3824,6 +3835,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["steer_look_response"] = json!(0.25);
     v["head_idle"] = json!(0.0);
     v["head_idle_pace"] = json!(1.0);
+    // (the game's menu sets it: the cab wheel shaken for the eye, #3555)
+    v["cab_wheel_shake"] = json!(0.0);
     // updates from the GitHub releases: looked for when the launcher starts (and during a
     // session, said over the navigator), installed after asking (or at once); and whether
     // the game is counted on the website's "playing now"
@@ -4481,6 +4494,15 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .filter(|x| x.is_finite())
                         .map(|x| x.clamp(0.5, 2.0))
                         .unwrap_or(1.0)
+                )
+            }
+            "cab_wheel_shake" => {
+                v[&k] = json!(
+                    val.parse::<f64>()
+                        .ok()
+                        .filter(|x| x.is_finite())
+                        .map(|x| x.clamp(0.0, 2.0))
+                        .unwrap_or(0.0)
                 )
             }
             "pedal_throttle" | "pedal_brake" => {
@@ -5379,7 +5401,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("pax_stop_numbers_exact", false)
     ));
     text.push_str(&format!("others_detail={}\n", b("others_detail", false)));
-    text.push_str(&format!("look_sens={}\nlook_smoothing_ms={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ntime_sync={}\nmetar_sync={}\nmetar_sun_sync={}\nmetar_station={}\n", f("look_sens", 1.0).clamp(0.1, 2.0), f("look_smoothing_ms", 0.0).clamp(0.0, 200.0), f("steer_look_angle", 30.0).clamp(0.0, 60.0), f("steer_look_response", 0.25).clamp(0.05, 1.0), f("head_idle", 0.0).clamp(0.0, 1.0), f("head_idle_pace", 1.0).clamp(0.5, 2.0), b("time_sync", false), b("metar_sync", false), b("metar_sun_sync", false), v.get("metar_station").and_then(|x| x.as_str()).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()));
+    text.push_str(&format!("look_sens={}\nlook_smoothing_ms={}\nsteer_look_angle={}\nsteer_look_response={}\nhead_idle={}\nhead_idle_pace={}\ncab_wheel_shake={}\ntime_sync={}\nmetar_sync={}\nmetar_sun_sync={}\nmetar_station={}\n", f("look_sens", 1.0).clamp(0.1, 2.0), f("look_smoothing_ms", 0.0).clamp(0.0, 200.0), f("steer_look_angle", 30.0).clamp(0.0, 60.0), f("steer_look_response", 0.25).clamp(0.05, 1.0), f("head_idle", 0.0).clamp(0.0, 1.0), f("head_idle_pace", 1.0).clamp(0.5, 2.0), f("cab_wheel_shake", 0.0).clamp(0.0, 2.0), b("time_sync", false), b("metar_sync", false), b("metar_sun_sync", false), v.get("metar_station").and_then(|x| x.as_str()).unwrap_or("").chars().filter(|c| c.is_ascii_alphabetic()).take(4).collect::<String>().to_ascii_uppercase()));
     text.push_str(&format!(
         "pad_steer_smooth={}\n",
         f("pad_steer_smooth", 120.0).clamp(0.0, 300.0)
@@ -5630,7 +5652,7 @@ pub fn bus_preview(bus: &str, paint: &str) -> Result<String> {
         .chars()
         .map(|ch| if ch.is_ascii_alphanumeric() { ch } else { '_' })
         .collect();
-    let out = data_dir().join("cache").join(format!("{key}.glb"));
+    let out = cache_dir().join(format!("{key}.glb"));
     let bus_path = resolve_content(bus)?;
     // a bus inside an archive used in place changes with the archive
     let bus_path = omsi_cfg::vfs::archive_of(&bus_path).unwrap_or(bus_path);

@@ -180,7 +180,7 @@ fn opaque_mirror_texture(scene: &Scene, id: TextureId) -> bool {
             && !m.no_z_check
             && m.z_bias == 0
             && m.transmap.is_none()
-            && m.uniform.emissive[3] <= 0.5
+            && !m.uniform.is_glass_pane()
             && m.uniform.wipe_bounds[2] == 0.0
             && m.uniform.wipe_bounds[3] >= 0.0
     });

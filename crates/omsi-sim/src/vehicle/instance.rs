@@ -107,7 +107,10 @@ impl VehicleInstance {
             state.str_vars[i as usize] = h.name.clone();
         }
         let before_paint = scheme_values(&ty, &var_index, &state.vars);
-        let mut put = |name: &str, v: f32| {
+        let put = |state: &mut State,
+                   var_index: &mut HashMap<String, omsi_script::VarId>,
+                   name: &str,
+                   v: f32| {
             let key = name.to_ascii_lowercase();
             match var_index.get(&key) {
                 Some(id) => state.vars[*id as usize] = v,
@@ -120,12 +123,8 @@ impl VehicleInstance {
         };
         if let Some(scheme) = host.paint_scheme {
             let scheme = scheme.filter(|i| *i < ty.paint_schemes.len());
-            put("Colorscheme", scheme.map(|i| i as f32).unwrap_or(-1.0));
-            if let Some(i) = scheme {
-                for (var, v) in &ty.paint_schemes[i].set_vars {
-                    put(var, *v);
-                }
-            }
+            let index = scheme.map(|i| i as f32).unwrap_or(-1.0);
+            put(&mut state, &mut var_index, "Colorscheme", index);
         }
         // What the player chose for this vehicle (the launcher's onboard computer: an IBIS
         // unit, a ticket printer): over the repaint's [setvar]s, and before {init}, which
@@ -133,13 +132,23 @@ impl VehicleInstance {
         // kept over the scheme's each frame too (see `scheme_overrides`), as --setvar's is.
         let chosen_vars = host.initial_vars.clone();
         for (name, value) in &chosen_vars {
-            put(name, *value);
+            put(&mut state, &mut var_index, name, *value);
         }
         if let Some(i) = var_index.get("schedule_active") {
             state.vars[*i as usize] = host.schedule_active;
         }
         vm.run_init(&program, &mut state, &mut host);
         let paint_base = unpainted_values(&program, before_paint, &var_index, &state.vars);
+        let scheme = host.paint_scheme.flatten();
+        if let Some(s) = scheme.and_then(|i| ty.paint_schemes.get(i)) {
+            for (name, v) in &s.set_vars {
+                let chosen = chosen_vars
+                    .iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case(name));
+                let v = chosen.map_or(*v, |(_, c)| *c);
+                put(&mut state, &mut var_index, name, v);
+            }
+        }
         let mut animators: Vec<MeshAnimator> = ty
             .meshes
             .iter()
@@ -272,6 +281,7 @@ impl VehicleInstance {
             animators,
             cab_wheel_rotation: 0,
             cab_wheel: Default::default(),
+            cab_wheel_shake: 0.0,
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_props: vec![MeshProps::default(); n],
             physics,

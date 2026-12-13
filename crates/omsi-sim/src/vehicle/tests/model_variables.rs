@@ -656,3 +656,50 @@ fn multiple_animation_only_variables_bind_and_animate_together() {
     assert_ne!(v.mesh_transforms[0], glam::Mat4::IDENTITY);
     assert_ne!(v.mesh_transforms[1], glam::Mat4::IDENTITY);
 }
+
+#[test]
+fn a_paint_display_setvar_does_not_switch_the_electrics_on() {
+    let dir = std::env::temp_dir().join(format!("omsi_setvar_power_{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let script = dir.join("display.osc");
+    std::fs::write(
+        &script,
+        "{init}\n(L.L.display) (S.L.wanted)\n(L.L.Colorscheme) (S.L.scheme_at_init)\n{end}\n\
+         {frame}\n(L.L.wanted) (L.L.fitted) = !\n{if}\n1 (S.L.elec_busbar_main_sw)\n{endif}\n\
+         (L.L.elec_busbar_main_sw) !\n{if}\n(L.L.display) (S.L.fitted) (S.L.wanted)\n{endif}\n{end}\n\
+         {trigger:main}\n1 (S.L.elec_busbar_main_sw)\n{end}\n",
+    )
+    .unwrap();
+    let vars = dir.join("vars.txt");
+    std::fs::write(
+        &vars,
+        "display\nwanted\nfitted\nelec_busbar_main_sw\nColorscheme\nscheme_at_init\n",
+    )
+    .unwrap();
+    let program = omsi_script::compile(&omsi_script::CompileInput {
+        scripts: vec![script],
+        varlists: vec![vars],
+        ..Default::default()
+    });
+    std::fs::remove_dir_all(&dir).ok();
+    assert!(program.errors.is_empty(), "{:?}", program.errors);
+    let mut ty = diagnostic_type(false);
+    ty.program = Arc::new(program);
+    ty.paint_schemes = vec![PaintScheme {
+        set_vars: vec![("display".into(), 4.0)],
+        ..Default::default()
+    }];
+    let mut host = VehicleHost::new(Default::default());
+    host.paint_scheme = Some(Some(0));
+    let mut v = VehicleInstance::new(Arc::new(ty), host);
+    assert_eq!(v.var("display"), Some(4.0));
+    assert_eq!(v.var("scheme_at_init"), Some(0.0));
+    for _ in 0..3 {
+        v.update(1.0 / 30.0);
+    }
+    assert_eq!(v.var("elec_busbar_main_sw"), Some(0.0), "spawned cold");
+    assert_eq!(v.var("fitted"), Some(4.0), "with the paint's own display");
+    assert!(v.trigger("main"));
+    v.update(1.0 / 30.0);
+    assert_eq!(v.var("elec_busbar_main_sw"), Some(1.0));
+}

@@ -151,6 +151,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | --- | --- | --- |
 | `OMSI_ROOT` | folder; default: found automatically | The OMSI 2 installation folder. Tests that need real content also use it as content root. |
 | `OMSI_CONTENT` | folder; default: beside the game | The content folder (mods, archives, screenshots). Android and iOS set it at runtime. |
+| `OMSI_CACHE_DIR` | folder; default `cache` in the settings folder | The cache folder (textures, map pictures, the shader cache), instead of the settings folder's or the one `openomsi-folders.cfg` beside the program names (see [LAUNCHER.md](LAUNCHER.md)). |
 | `OMSI_USER_DIR` | folder; default `~/.openomsi` | The settings folder (settings, logs, caches), instead of `~/.openomsi` or the one `openomsi-folders.cfg` beside the program names (see [LAUNCHER.md](LAUNCHER.md)). |
 | `OMSI_CONTENT_ZIP` | paths, separated like `PATH` | Extra content archives, as `--content-zip`. |
 | `OMSI_AMBIENCE_DIR` | folder | Folder of the ambience recordings (with its `pack.json`), instead of `ambience` beside the program or in `~/.openomsi`. |
@@ -584,6 +585,8 @@ comparing the two.
 | `OMSI_SERIAL_PIPELINES` | flag | Compile the renderer's pipelines one after the other on one thread, as before (A/B). |
 | `OMSI_SHADOW_FAR_EVERY_FRAME` | flag | Redraw the far shadow map every frame. |
 | `OMSI_SHADOW_NEAR_EVERY_FRAME` | flag | Redraw the near shadow map every frame. |
+| `OMSI_SKIN_CPU` | flag | Skin people on the CPU again and upload their vertices, as before the GPU skinning (A/B). |
+| `OMSI_SKIN_GPU` | flag | Skin people on the GPU even where the automatic choice keeps them on the CPU (A/B: integrated graphics, original animation). |
 | `OMSI_SKY_CUBE_EVERY_FRAME` | flag | Enhanced: redraw a slice of the sky cube every frame again, not at most 60 a second (A/B). |
 
 ### World, traffic and physics

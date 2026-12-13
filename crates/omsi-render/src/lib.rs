@@ -169,6 +169,7 @@ pub struct Renderer {
     /// Plain opaque, alpha-tested, and the opaque portions of blended transmap materials;
     /// each has a two-sided and a culled variant.
     prepass_pipelines: [wgpu::RenderPipeline; 6],
+    solid_depth_pipelines: [wgpu::RenderPipeline; 2],
     /// Temporal upscaling: the prepass with motion vectors (made when it is asked for), the
     /// upscaler and its targets once the first frame started it, whether it could not, and
     /// whether the picture being drawn is the window's own (`render`: the one it is for).
@@ -285,6 +286,11 @@ pub struct Renderer {
     /// of the frame - a `write_buffer` per mesh made wgpu create a staging buffer for every
     /// one of them, forty a frame with a crowd at a stop.
     pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<u8>)>>,
+    /// Meshes posed on the GPU this frame, to be dispatched before the passes that draw
+    /// them (see `Renderer::pose_skinned_mesh`).
+    pending_skin: std::cell::RefCell<Vec<MeshId>>,
+    /// The skinning pass's layout and pipeline, made when the first mesh is skinned.
+    skin_pipelines: std::cell::OnceCell<crate::resources::SkinPipelines>,
     /// What a freed mesh and a freed material hold (see `free_mesh`), made once.
     freed: std::cell::OnceCell<Freed>,
     /// Enhanced+: the ray tracer (on a device with ray queries, see `RenderOptions::ray_tracing`).

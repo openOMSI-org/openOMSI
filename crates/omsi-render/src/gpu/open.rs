@@ -1159,6 +1159,7 @@ impl Renderer {
             ao_layout: ssao.layout,
             ao_buf: ssao.buf,
             prepass_pipelines: prepass.pipelines,
+            solid_depth_pipelines: prepass.solid,
             temporal_pipes,
             temporal: None,
             temporal_failed: false,
@@ -1223,6 +1224,8 @@ impl Renderer {
                     .ok()
             },
             pending_meshes: Default::default(),
+            pending_skin: Default::default(),
+            skin_pipelines: std::cell::OnceCell::new(),
             freed: std::cell::OnceCell::new(),
             rt,
             mesh_pages: false,

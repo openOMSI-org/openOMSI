@@ -114,7 +114,7 @@ struct Store {
 static STORE: Mutex<Option<Store>> = Mutex::new(None);
 
 fn store_path() -> PathBuf {
-    crate::data_dir().join("cache").join("content-index.json")
+    crate::cache_dir().join("content-index.json")
 }
 
 fn with_store<R>(f: impl FnOnce(&mut Store) -> R) -> R {

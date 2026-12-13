@@ -525,6 +525,7 @@ impl SceneBase {
 /// The depth-only pass's pipelines and depth prefilling inside the main pass.
 pub(crate) struct Prepass {
     pub pipelines: [wgpu::RenderPipeline; 6],
+    pub solid: [wgpu::RenderPipeline; 2],
     /// (drawn in the enhanced main pass, see `encode_prefill`)
     pub msaa_pipelines: Option<[wgpu::RenderPipeline; 6]>,
     pub eye_pipelines: Option<[wgpu::RenderPipeline; 6]>,
@@ -546,6 +547,8 @@ pub(crate) struct PaneMaskPipelines {
     pub prefill: [wgpu::RenderPipeline; 2],
 }
 
+const PREPASS_SOLID: u8 = 3;
+
 pub(crate) fn prepass(
     device: &wgpu::Device,
     scene: &SceneBase,
@@ -561,6 +564,10 @@ pub(crate) fn prepass(
         make_prepass(1, true),
         make_prepass(2, false),
         make_prepass(2, true),
+    ];
+    let solid = [
+        make_prepass(PREPASS_SOLID, false),
+        make_prepass(PREPASS_SOLID, true),
     ];
     // Apple views with cutout/blended draws also need these pipelines: their
     // visibility depends on shading, unlike opaque hidden-surface removal.
@@ -588,6 +595,7 @@ pub(crate) fn prepass(
         .then(|| pane_mask(device, scene, msaa));
     Prepass {
         pipelines,
+        solid,
         msaa_pipelines,
         eye_pipelines,
         pane_mask,
@@ -694,6 +702,7 @@ fn prepass_builder<'a>(
             1 if in_main && samples > 1 => "fs_depth_cover",
             1 => "fs_depth_test",
             2 => "fs_depth_transmap",
+            PREPASS_SOLID => "fs_depth_solid",
             _ => unreachable!(),
         };
         depth_pipeline(

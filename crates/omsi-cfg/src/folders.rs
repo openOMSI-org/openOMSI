@@ -7,7 +7,11 @@
 //! ```text
 //! settings = D:\openOMSI-test\settings
 //! content = D:\openOMSI-test\content
+//! cache = E:\openOMSI-cache
 //! ```
+//!
+//! `cache` moves only the caches (textures, map pictures, the shader cache: the many files,
+//! #2906) out of the settings folder, e.g. to another drive than the system's.
 //!
 //! A relative path is taken from the program's folder (`settings = settings` makes a portable
 //! copy). `OMSI_USER_DIR` and `OMSI_CONTENT` still win over the file. The file is read once,
@@ -24,6 +28,7 @@ pub const FILE: &str = "openomsi-folders.cfg";
 pub struct Folders {
     pub settings: Option<PathBuf>,
     pub content: Option<PathBuf>,
+    pub cache: Option<PathBuf>,
 }
 
 impl Folders {
@@ -44,6 +49,7 @@ impl Folders {
             match key.trim().to_ascii_lowercase().as_str() {
                 "settings" => f.settings = Some(path),
                 "content" => f.content = Some(path),
+                "cache" => f.cache = Some(path),
                 _ => {}
             }
         }
@@ -55,7 +61,12 @@ impl Folders {
         let mut out = String::from(
             "# openOMSI's own folders for this installation (written by the launcher's Setup)\n",
         );
-        for (key, p) in [("settings", &self.settings), ("content", &self.content)] {
+        let all = [
+            ("settings", &self.settings),
+            ("content", &self.content),
+            ("cache", &self.cache),
+        ];
+        for (key, p) in all {
             if let Some(p) = p {
                 out.push_str(&format!("{key} = {}\n", p.display()));
             }
@@ -108,7 +119,7 @@ pub fn configured() -> &'static Folders {
 pub fn save(f: &Folders) -> std::io::Result<PathBuf> {
     let dir = program_dir().ok_or_else(|| std::io::Error::other("no program folder"))?;
     let path = dir.join(FILE);
-    if f.settings.is_none() && f.content.is_none() {
+    if f.settings.is_none() && f.content.is_none() && f.cache.is_none() {
         match std::fs::remove_file(&path) {
             Err(e) if e.kind() != std::io::ErrorKind::NotFound => return Err(e),
             _ => {}
@@ -135,6 +146,34 @@ pub fn user_dir() -> Option<PathBuf> {
     Some(PathBuf::from(home).join(".openomsi"))
 }
 
+/// The cache folder (#2906): `OMSI_CACHE_DIR`, else the one `openomsi-folders.cfg` names,
+/// else `cache` in the settings folder.
+pub fn cache_dir() -> Option<PathBuf> {
+    cache_chosen().or_else(|| Some(user_dir()?.join("cache")))
+}
+
+/// The cache folder when one was chosen (`OMSI_CACHE_DIR` or `openomsi-folders.cfg`): it
+/// wins also where the platform otherwise keeps caches a place of its own (iOS's
+/// `Library/Caches`).
+pub fn cache_chosen() -> Option<PathBuf> {
+    if let Some(d) = crate::flags::OMSI_CACHE_DIR
+        .live_os()
+        .filter(|d| !d.is_empty())
+    {
+        return Some(PathBuf::from(d));
+    }
+    configured().cache.clone()
+}
+
+/// The cache folder of the settings folder `base`: [`cache_dir`] when it is this
+/// installation's settings folder, else `cache` in it (another copy's, a test's).
+pub fn cache_of(base: &Path) -> PathBuf {
+    match (user_dir(), cache_dir()) {
+        (Some(u), Some(c)) if u == base => c,
+        _ => base.join("cache"),
+    }
+}
+
 /// The content folder chosen for this installation: `OMSI_CONTENT`, else the one
 /// `openomsi-folders.cfg` names. None: the usual one beside the program.
 pub fn content_override() -> Option<PathBuf> {
@@ -153,6 +192,9 @@ pub fn for_child() -> Vec<(&'static str, PathBuf)> {
     }
     if let Some(d) = content_override().filter(|_| configured().content.is_some()) {
         env.push(("OMSI_CONTENT", d));
+    }
+    if let Some(d) = cache_dir().filter(|_| configured().cache.is_some()) {
+        env.push(("OMSI_CACHE_DIR", d));
     }
     env
 }
@@ -193,7 +235,12 @@ mod tests {
         let f = Folders {
             settings: Some(PathBuf::from("/a/settings")),
             content: None,
+            cache: Some(PathBuf::from("/e/cache")),
         };
         assert_eq!(Folders::parse(&f.to_text(), base), f);
+        assert_eq!(
+            Folders::parse("cache = cache\n", base).cache,
+            Some(base.join("cache"))
+        );
     }
 }

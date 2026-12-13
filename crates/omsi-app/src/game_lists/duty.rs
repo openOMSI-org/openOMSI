@@ -85,6 +85,74 @@ pub(super) fn tour_trip_name(
         .map(|tt| tt.trip.clone())
 }
 
+/// The player's duty on the Lines page (#3444): its row, whose action names the tour and the
+/// trip of it driven now (counted from the tour's first, as `Schedule::tour_trip_stops`).
+pub(super) fn duty_row(app: &App) -> Option<(String, String)> {
+    let d = app.session.duty.as_ref()?;
+    let label = omsi_ui::tr("Your duty: line {line}, tour {tour}")
+        .replace("{line}", d.line.trim())
+        .replace("{tour}", d.tour.trim());
+    let now = d.first_trip + d.trip_index;
+    Some((label, format!("mine {now}\u{1}{}\u{1}{}", d.line, d.tour)))
+}
+
+/// Every trip of the duty's tour (#3444), for the duty's row: where it starts, where it goes
+/// and when it leaves; the trips driven ticked, the one driven now marked. The duty goes on.
+pub(super) fn duty_preview(
+    sch: &crate::schedule::Schedule,
+    action: &str,
+) -> Option<crate::ui::Preview> {
+    let (now, line, tour) = duty_of(action)?;
+    let n = sch.tour_trip_count(line, tour);
+    let rows = duty_rows(n, now, |k| sch.tour_trip_stops(line, tour, k));
+    let tr = |t: &str| omsi_ui::tr(t).into_owned();
+    Some(crate::ui::Preview {
+        title: format!(
+            "{} {} \u{B7} {} {}",
+            tr("Line"),
+            line.trim(),
+            tr("Tour"),
+            tour.trim()
+        ),
+        meta: tr("{n} trips").replace("{n}", &n.to_string()),
+        rows,
+        chosen: None,
+        button: None,
+        time: None,
+    })
+}
+
+/// The trip driven now, the line and the tour a duty's row names (`duty_row`).
+fn duty_of(action: &str) -> Option<(usize, &str, &str)> {
+    let mut parts = action.strip_prefix("mine ")?.split('\u{1}');
+    Some((parts.next()?.parse().ok()?, parts.next()?, parts.next()?))
+}
+
+/// A row for each of `n` trips (`stops` of trip `k`: as `Schedule::tour_trip_stops`): its
+/// first stop and its last, and when it leaves; ticked before `now`, marked at it.
+fn duty_rows(
+    n: usize,
+    now: usize,
+    stops: impl Fn(usize) -> Vec<(usize, usize, String, f64)>,
+) -> Vec<(String, String)> {
+    (0..n)
+        .filter_map(|k| {
+            let stops = stops(k);
+            let (first, last) = (stops.first()?, stops.last()?);
+            let mark = match k.cmp(&now) {
+                std::cmp::Ordering::Less => "\u{2713} ",
+                std::cmp::Ordering::Equal => "\u{25B6} ",
+                std::cmp::Ordering::Greater => "",
+            };
+            let when = crate::units::ClockFormat::now().time(first.3, false);
+            Some((
+                format!("{mark}{}  \u{203A}  {}", first.2.trim(), last.2.trim()),
+                when,
+            ))
+        })
+        .collect()
+}
+
 /// Numbers compared as numbers where they are ("5" before "13", "N30" after "M49").
 pub(super) fn natural(a: &str, b: &str) -> std::cmp::Ordering {
     let key = |s: &str| {
@@ -382,6 +450,54 @@ mod listed_tests {
         assert!(
             !listed_at(start, end, 2.0 * 3600.0, false, true),
             "after its last trip"
+        );
+    }
+}
+
+#[cfg(test)]
+mod duty_trips_tests {
+    /// (#3444) the duty's row names the trip driven now, the line and the tour; the rows say
+    /// each trip's first and last stop and its time, the ones driven ticked.
+    #[test]
+    fn the_duty_lists_its_trips_with_the_one_driven_now() {
+        assert_eq!(super::duty_of("mine 1\u{1}59\u{1}2"), Some((1, "59", "2")));
+        assert_eq!(super::duty_of("line 59"), None);
+        let trip = |k: usize| {
+            let (a, b) = if k % 2 == 0 {
+                ("Bahnhof", "Krankenhaus")
+            } else {
+                ("Krankenhaus", "Bahnhof")
+            };
+            vec![
+                (k, 0, a.to_string(), 21_600.0 + k as f64 * 1800.0),
+                (k, 1, "Markt".into(), 0.0),
+                (k, 2, b.to_string(), 0.0),
+            ]
+        };
+        let rows = super::duty_rows(3, 1, trip);
+        assert_eq!(rows.len(), 3);
+        assert!(
+            rows[0].0.starts_with('\u{2713}')
+                && rows[0].0.contains("Bahnhof  \u{203A}  Krankenhaus"),
+            "{:?}",
+            rows[0]
+        );
+        assert!(
+            rows[1].0.starts_with('\u{25B6}')
+                && rows[1].0.contains("Krankenhaus  \u{203A}  Bahnhof"),
+            "{:?}",
+            rows[1]
+        );
+        assert!(!rows[2].0.starts_with('\u{2713}') && !rows[2].0.starts_with('\u{25B6}'));
+        assert!(
+            rows[1].1.contains("06") && rows[1].1.contains("30"),
+            "{:?}",
+            rows[1].1
+        );
+        // a trip without stops (the timetable does not know it) is left out
+        assert_eq!(
+            super::duty_rows(2, 0, |k| if k == 0 { Vec::new() } else { trip(k) }).len(),
+            1
         );
     }
 }

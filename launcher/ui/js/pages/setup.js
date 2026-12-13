@@ -16,10 +16,11 @@ export function SetupPage() {
   const [busy, setBusy] = useState(false);
   const [settingsDir, setSettingsDir] = useState(b.folders?.settings || '');
   const [contentDir, setContentDir] = useState(b.folders?.content || '');
+  const [cacheDir, setCacheDir] = useState(b.folders?.cache || '');
   // (#3172: the folders of this copy, in openomsi-folders.cfg beside the program)
   const saveFolders = async () => {
     try {
-      await call('folders_save', { settings: settingsDir, content: contentDir });
+      await call('folders_save', { settings: settingsDir, content: contentDir, cache: cacheDir });
       toast(t('Saved. openOMSI uses these folders from its next start.'), 'ok');
     } catch (e) {
       toast(t(e.message), 'error');
@@ -76,6 +77,9 @@ export function SetupPage() {
           </${Field}>
           <${Field} label="Content folder" help="Mods, saves and screenshots of this copy of openOMSI. Left empty, the one beside the program.">
             <div class="row"><div class="grow"><${Input} value=${contentDir} placeholder=${b.content_dir || 'Automatic'} onInput=${setContentDir} /></div><${Button} icon="folder" label="Browse…" onClick=${() => browse('pick_folder', 'Choose the content folder', setContentDir)} /></div>
+          </${Field}>
+          <${Field} label="Cache folder" help="Textures, map pictures and the shader cache: many files that may take gigabytes. Choose a folder on another drive to keep them off the system drive. Left empty, the settings folder's.">
+            <div class="row"><div class="grow"><${Input} value=${cacheDir} placeholder=${b.cache_dir || 'Automatic'} onInput=${setCacheDir} /></div><${Button} icon="folder" label="Browse…" onClick=${() => browse('pick_folder', 'Choose the cache folder', setCacheDir)} /></div>
           </${Field}>
           <div><${Button} kind="primary" icon="check" label="Save" onClick=${saveFolders} /></div>
         </div>

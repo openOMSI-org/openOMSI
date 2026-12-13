@@ -145,6 +145,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("light_shadows", "Light has shadows", "Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame").filter(|_| shown("light_shadows")),
         switch_row(app, "cloud_shadows", "Cloud shadows and light shafts", "Enhanced: the clouds' shadow moving over the land and the sun's shafts through the gaps of a broken sky").filter(|_| shown("cloud_shadows")), switch_row(app, "light_glow", "Glow of lights", "Enhanced: the glare round bright lights and the lamps' halo in the night air").filter(|_| shown("light_glow")), switch_row(app, "volumetric_fog", "Volumetric fog", "Enhanced: fog you can see the light in - the sun's shafts, drifting banks of mist, the clouds' shadows in the air").filter(|_| shown("volumetric_fog")),
         pick("rain_quality", "Rain quality", "Lower is faster: the drops on the glass painted less often, less spray and fewer streaks; Low shows OMSI 2's own rain on the glass (from the next bus loaded)"),
+        switch_row(app, "tyre_dust", "Tyre dust", "Off by default, as in OMSI 2; on, wheels on dirt, grass or gravel throw dry dust when the road is dry and the rain quality is above Low"),
         pick("vehicle_smoke", "Vehicle smoke", "Controls the vehicles' smoke particles, not scenery effects or glowing particles."),
         pick("puddles", if shown("ray_tracing") { "Real-Time Reflections" } else { "Puddles" }, "The wet roads' reflections in the rain: Low only near the bus and in fewer rays, much cheaper; Off none (the reflections on paint and glass stay)").filter(|_| app.settings.reflections > 0.0),
         switch_row(app, "rain_lights", "Lights on in a downpour", "By day in a heavy rain some of the houses' windows are lit, as it gets dark enough to switch the light on"),
@@ -300,6 +301,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "wheel_range", "Wheel rotation", "The steering wheel's own rotation, lock to lock", &|v| format!("{v:.0}°")),
         slider_row(app, "wheel_lock", "Full lock at", "How far the wheel turns for the vehicle's full lock", &|v| if v < 45.0 { "OMSI".to_string() } else { format!("{v:.0}°") }),
         slider_row(app, "cab_wheel_rotation", "Cab wheel rotation", "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.", &|v| if v < 90.0 { omsi_ui::tr("Automatic").into_owned() } else { format!("{v:.0}°") }),
+        slider_row(app, "cab_wheel_shake", "Cab wheel shake", "How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor", &|v| if v <= 0.0 { omsi_ui::tr("Off").into_owned() } else { format!("{:.0}%", v * 100.0) }),
         slider_row(app, "pedal_t", "Throttle pedal strength", "Adjust how strongly pedal input affects the throttle", &|v| format!("x{v}")),
         slider_row(app, "pedal_b", "Brake pedal strength", "Adjust how strongly pedal input affects the brake", &|v| format!("x{v}")),
         switch_row(app, "blinker_cancel", "Indicators cancel themselves", "The bus's script turns the indicator off after a turn; off: it stays on until you turn it off"),
@@ -499,11 +501,6 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
     let mut tools: Vec<(String, String)> = Vec::new();
     if !client {
         let t = app.clock.time;
-        let now = format!(
-            "{:02}:{:02}",
-            ((t / 3600.0) as i64).rem_euclid(24),
-            ((t / 60.0) as i64) % 60
-        );
         time.extend(switch_row(
             app,
             "time_sync",
@@ -513,10 +510,9 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
         if app.real_time_locked() {
             let (d, m) = app.clock.day_month();
             let text = format!(
-                "{:04}-{m:02}-{d:02}  {}:{:02}",
+                "{:04}-{m:02}-{d:02}  {}",
                 app.clock.year,
-                now,
-                (t as i64) % 60
+                crate::units::ClockFormat::now().time(t, true)
             );
             time.push((
                 row(
@@ -534,7 +530,7 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                 Some(d) => {
                     let mut c: Vec<char> = d.chars().collect();
                     c.resize(6, '_');
-                    let typed = format!("{}{}:{}{}:{}{}", c[0], c[1], c[2], c[3], c[4], c[5]);
+                    let typed = format!("{}{}:{}{}:{}{} (24h)", c[0], c[1], c[2], c[3], c[4], c[5]);
                     time.push((
                         row(
                             "Exact time",
@@ -547,7 +543,7 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                     ));
                 }
                 None => {
-                    let secs = format!("{}:{:02}", now, (t as i64) % 60);
+                    let secs = crate::units::ClockFormat::now().time(t, true);
                     time.push((
                         row(
                             "Exact time",
@@ -565,7 +561,7 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                 "hour",
                 "Hour",
                 "Set the hour of the day directly",
-                &|v| format!("{:02}", v as i64),
+                &|v| crate::units::ClockFormat::now().time(v as f64 * 3600.0, false),
             ));
             time.extend(slider_row(
                 app,
@@ -591,15 +587,15 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                     &format!("clock_shift {secs}"),
                 ));
             }
-            for (name, hm, secs) in [
-                ("Morning", "06:00", 6 * 3600),
-                ("Noon", "12:00", 12 * 3600),
-                ("Evening", "18:00", 18 * 3600),
-                ("Night", "23:00", 23 * 3600),
+            for (name, secs) in [
+                ("Morning", 6 * 3600),
+                ("Noon", 12 * 3600),
+                ("Evening", 18 * 3600),
+                ("Night", 23 * 3600),
             ] {
                 time.push(button(
                     name,
-                    hm,
+                    &crate::units::ClockFormat::now().time(secs as f64, false),
                     "Jump to this time of day.",
                     &format!("clock_set {secs}"),
                 ));

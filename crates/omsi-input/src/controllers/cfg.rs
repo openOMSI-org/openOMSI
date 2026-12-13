@@ -5,6 +5,9 @@ use super::{FfTune, Func};
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DeviceCfg {
     pub name: String,
+    /// `[openOMSI.GUID]`: unique DirectInput/system instance GUID for disambiguating
+    /// identical USB devices (None for legacy OMSI 2 entries matched by name).
+    pub guid: Option<String>,
     /// The line after the name (kept as the file has it).
     pub second: String,
     /// Per DirectInput axis: the function and whether it runs the other way.
@@ -221,6 +224,15 @@ pub fn parse_cfg(text: &str) -> Vec<DeviceCfg> {
                 }
                 i += 2;
             }
+            "[openOMSI.GUID]" => {
+                if let Some(d) = out.last_mut() {
+                    let g = lines.get(i + 1).unwrap_or(&"").trim();
+                    if !g.is_empty() && !g.starts_with('[') {
+                        d.guid = Some(g.to_string());
+                    }
+                }
+                i += 2;
+            }
             _ => i += 1,
         }
     }
@@ -270,6 +282,9 @@ pub fn cfg_text(devices: &[DeviceCfg]) -> String {
             .filter(|l| *l != tune_lines(FfTune::default()))
         {
             t.push_str(&format!("[openOMSI.FFTuning]\r\n{lines}\r\n"));
+        }
+        if let Some(guid) = d.guid.as_deref().map(str::trim).filter(|g| !g.is_empty()) {
+            t.push_str(&format!("[openOMSI.GUID]\r\n{guid}\r\n\r\n"));
         }
         if let Some(axis) = d.wheel_axis {
             t.push_str(&format!("[openOMSI.WheelAxis]\r\n{axis}\r\n\r\n"));

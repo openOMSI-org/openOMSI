@@ -26,7 +26,7 @@ fn running() -> bool {
 
 pub fn status() -> Status {
     let base = crate::data_dir();
-    let local = cache_budget::usage(&base.join("cache"), Kind::Local);
+    let local = cache_budget::usage(&omsi_cfg::folders::cache_of(&base), Kind::Local);
     let lan = cache_budget::usage(&base.join("lan-store"), Kind::ClientLan);
     Status {
         local_bytes: local.bytes,
@@ -59,7 +59,7 @@ pub fn cleanup(scope: &str, clear: bool) -> Result<Status, String> {
     let mut reclaimed_lan = 0;
     if matches!(scope, "local" | "both") {
         let u = cache_budget::trim(
-            &base.join("cache"),
+            &omsi_cfg::folders::cache_of(&base),
             Kind::Local,
             if clear { 0 } else { cache_budget::LOCAL_LIMIT },
         );

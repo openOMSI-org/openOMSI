@@ -24,7 +24,7 @@ omsi-render = { path = "../omsi-render", optional = true }
 wgpu = { workspace = true, optional = true }
 winit = { workspace = true, optional = true }
 
-[target.'cfg(any(windows, target_os = "linux", target_os = "android"))'.dependencies]
+[target.'cfg(any(windows, target_os = "linux"))'.dependencies]
 softbuffer = { version = "0.4.8", default-features = false, features = ["x11", "x11-dlopen", "wayland", "wayland-dlopen"], optional = true }
 
 [dev-dependencies]

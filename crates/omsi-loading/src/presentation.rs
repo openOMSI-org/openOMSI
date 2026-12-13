@@ -1,7 +1,9 @@
 //! Loading visuals and their operation-scoped resources.
 
 mod gpu;
-#[cfg(any(windows, target_os = "linux", target_os = "android"))]
+// Android's software drawing can keep its native window connected to the CPU producer
+// after softbuffer is dropped. Let WGPU own the window from its first frame there.
+#[cfg(any(windows, target_os = "linux"))]
 mod native;
 
 use crate::{Backgrounds, Canvas, GraphicsBackend, LoadingVisualState, Phase, Progress};
@@ -21,9 +23,12 @@ struct Active {
 pub struct LoadingScreenController {
     active: Option<Active>,
     user_dir: Option<std::path::PathBuf>,
+    /// The cache folder chosen for this installation (#2906), when it is not
+    /// `<user_dir>/cache`.
+    cache_dir: Option<std::path::PathBuf>,
     tip_translator: Option<fn(&str) -> String>,
     surface: Option<gpu::Presenter>,
-    #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+    #[cfg(any(windows, target_os = "linux"))]
     native: Option<native::Presenter>,
 }
 
@@ -33,6 +38,13 @@ impl LoadingScreenController {
             user_dir,
             ..Self::default()
         }
+    }
+
+    /// Keep the downloaded loading pictures in this cache folder rather than in
+    /// `<user_dir>/cache` (#2906).
+    pub fn with_cache_dir(mut self, cache_dir: Option<std::path::PathBuf>) -> Self {
+        self.cache_dir = cache_dir;
+        self
     }
 
     pub fn with_tip_translator(mut self, translate: fn(&str) -> String) -> Self {
@@ -99,7 +111,7 @@ impl LoadingScreenController {
     pub fn finish(&mut self) {
         self.active = None;
         self.surface = None;
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             self.native = None;
         }
@@ -107,7 +119,7 @@ impl LoadingScreenController {
 
     /// Release the software drawable before configuring the WGPU swap chain.
     pub fn release_native(&mut self) {
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             self.native = None;
         }
@@ -117,7 +129,7 @@ impl LoadingScreenController {
     }
 
     pub fn start_native(&mut self, window: std::sync::Arc<winit::window::Window>) -> bool {
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux"))]
         {
             let size = surface_size(&window);
             if size.width == 0
@@ -135,7 +147,7 @@ impl LoadingScreenController {
             };
             self.native.is_some()
         }
-        #[cfg(not(any(windows, target_os = "linux", target_os = "android")))]
+        #[cfg(not(any(windows, target_os = "linux")))]
         {
             let _ = window;
             false
@@ -143,9 +155,11 @@ impl LoadingScreenController {
     }
 
     pub fn present_native(&mut self, window: &winit::window::Window) -> bool {
-        #[cfg(any(windows, target_os = "linux", target_os = "android"))]
+        #[cfg(any(windows, target_os = "linux"))]
         if let (Some(native), Some(active)) = (&mut self.native, &mut self.active) {
-            if let Some(pixels) = active.frame(window, self.user_dir.as_ref()) {
+            if let Some(pixels) =
+                active.frame(window, self.user_dir.as_ref(), self.cache_dir.as_ref())
+            {
                 match native.present(pixels, window) {
                     Ok(drawn) => return drawn,
                     Err(error) => log::debug!("loading screen: native present: {error}"),
@@ -167,7 +181,8 @@ impl LoadingScreenController {
         let Some(active) = &mut self.active else {
             return false;
         };
-        let Some(pixels) = active.frame(window, self.user_dir.as_ref()) else {
+        let Some(pixels) = active.frame(window, self.user_dir.as_ref(), self.cache_dir.as_ref())
+        else {
             return false;
         };
         self.surface
@@ -200,6 +215,7 @@ impl Active {
         &mut self,
         window: &winit::window::Window,
         user_dir: Option<&std::path::PathBuf>,
+        cache_dir: Option<&std::path::PathBuf>,
     ) -> Option<&image::RgbaImage> {
         let now = Instant::now();
         if self
@@ -226,7 +242,7 @@ impl Active {
         );
         // The first frame starts with a solid background, then decoding begins off-thread.
         if self.backgrounds.is_none() {
-            self.backgrounds = Some(Backgrounds::new(user_dir.cloned(), now));
+            self.backgrounds = Some(Backgrounds::new(user_dir.cloned(), cache_dir.cloned(), now));
         }
         Some(pixels)
     }

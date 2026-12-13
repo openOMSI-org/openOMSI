@@ -63,6 +63,9 @@ enum Btn {
     Info,
     Navigator,
     InteriorCam,
+    /// The cab panel's shortcuts to the side cameras and back to the front (#571).
+    CabCamLeft,
+    CabCamRight,
     Screenshot,
     CloseMenu,
     /// On foot: down on the knees and up again (C).
@@ -1142,6 +1145,26 @@ impl App {
             Btn::VoiceRadio => self.input.touch.voice_held[1] = down,
             Btn::InteriorCam => {
                 self.game_action("view_interiorcam_plus");
+            }
+            Btn::CabCamLeft | Btn::CabCamRight => {
+                if down && self.view == "driver" {
+                    let right = b == Btn::CabCamRight;
+                    let next = self.player.as_ref().and_then(|p| p.next_cab_camera(right));
+                    let mut changed = false;
+                    if let (Some(p), Some(next)) = (self.player.as_mut(), next) {
+                        if p.cam_choice.0 != next {
+                            p.cam_choice.0 = next;
+                            changed = true;
+                        }
+                    }
+                    if changed {
+                        // (the held arrows' glance belongs to the camera left: as when the
+                        // view changes, it does not carry over - `sync_view_look` already
+                        // takes the new camera, so the frame would not see the change)
+                        self.input.touch.clear_camera_arrows();
+                        self.sync_view_look();
+                    }
+                }
             }
             Btn::Navigator => {
                 if let Some(n) = self.menus.navigator.as_mut() {
