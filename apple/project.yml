@@ -38,7 +38,11 @@ targets:
     sources:
       - Shared
       - iOS
-      - Resources
+      - path: Resources
+        excludes: [AppIcon.icon]
+      - path: Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: iOS/Info.plist
@@ -62,7 +66,11 @@ targets:
     sources:
       - Shared
       - macOS
-      - Resources
+      - path: Resources
+        excludes: [AppIcon.icon]
+      - path: Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: macOS/Info.plist

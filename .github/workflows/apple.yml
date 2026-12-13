@@ -23,6 +23,7 @@ env:
 jobs:
   ios:
     runs-on: macos-26
+    environment: app-store
     env:
       OPENOMSI_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       OPENOMSI_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
