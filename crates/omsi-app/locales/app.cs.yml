@@ -3661,3 +3661,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Náhradní písmo bylo použito. Pokud displej zůstane prázdný, znovu načtěte vozidlo."
 "Validators reject a valid ticket": "Označovače odmítnou platnou jízdenku"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Pravděpodobnost, že cestující musí platnou jízdenku označit znovu; druhé odmítnutí je vzácnější a pak ji ukáže řidiči"
+"Timetable buses ahead of time never wait on their way": "Linkové autobusy v předstihu nikdy nečekají po cestě"

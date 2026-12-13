@@ -3354,3 +3354,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Font pengganti diterapkan. Muat ulang kendaraan ini jika layarnya tetap kosong."
 "Validators reject a valid ticket": "Validator menolak tiket yang sah"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Peluang penumpang harus memindai ulang tiket yang sah; penolakan kedua lebih jarang, lalu ia menunjukkannya ke pengemudi"
+"Timetable buses ahead of time never wait on their way": "Bus jadwal yang terlalu cepat tidak pernah menunggu di jalan"

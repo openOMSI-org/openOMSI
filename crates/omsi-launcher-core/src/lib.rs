@@ -3700,6 +3700,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // an early timetable bus waits only at the stops the timetable times (off: at every
     // stop, as in OMSI; #1773)
     v["ai_wait_timed_stops_only"] = json!(false);
+    // nor at those: an early bus waits only at its layover and its last stop (#4557)
+    v["ai_never_wait_early"] = json!(false);
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
@@ -4637,6 +4639,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mirror_shadows"
             | "mirror_particles"
             | "ai_wait_timed_stops_only"
+            | "ai_never_wait_early"
             | "ibis_auto_stop"
             | "pax_bad_driving"
             | "pax_no_ticket"
@@ -5497,8 +5500,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("radio_dropouts", 0.0).clamp(0.0, 1.0)
     ));
     text.push_str(&format!(
-        "ai_wait_timed_stops_only={}\ntrip_summary={}\nfull_tank={}\n",
+        "ai_wait_timed_stops_only={}\nai_never_wait_early={}\ntrip_summary={}\nfull_tank={}\n",
         b("ai_wait_timed_stops_only", false),
+        b("ai_never_wait_early", false),
         b("trip_summary", true),
         b("full_tank", true)
     ));

@@ -4805,3 +4805,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Ersatzschrift angewendet. Lade dieses Fahrzeug neu, falls die Anzeige leer bleibt."
 "Validators reject a valid ticket": "Entwerter lehnen gültige Fahrkarten ab"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Die Wahrscheinlichkeit, dass ein Fahrgast eine gültige Fahrkarte erneut entwerten muss; eine zweite Ablehnung ist seltener, dann zeigt er sie dem Fahrer"
+"Timetable buses ahead of time never wait on their way": "Fahrplanbusse mit Vorsprung warten unterwegs nie"

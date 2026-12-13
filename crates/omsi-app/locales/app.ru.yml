@@ -4827,3 +4827,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Шрифт замены применён. Перезагрузите транспорт, если табло остаётся пустым."
 "Validators reject a valid ticket": "Валидаторы отклоняют действительный билет"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Вероятность, что пассажиру придётся снова приложить действительный билет; второй отказ реже, тогда он показывает билет водителю"
+"Timetable buses ahead of time never wait on their way": "Автобусы по расписанию, идущие с опережением, никогда не ждут в пути"

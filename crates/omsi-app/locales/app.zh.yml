@@ -4037,3 +4037,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "已应用替代字体。如果显示屏仍为空白，请重新加载此车辆。"
 "Validators reject a valid ticket": "验票机拒绝有效车票"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "乘客需要再刷一次有效车票的概率；第二次被拒较少见，之后他会把票给司机看"
+"Timetable buses ahead of time never wait on their way": "提前的时刻表公交沿途从不等候"

@@ -9698,3 +9698,5 @@ _version: 2
   en: "Validators reject a valid ticket"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver":
   en: "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver"
+"Timetable buses ahead of time never wait on their way":
+  en: "Timetable buses ahead of time never wait on their way"

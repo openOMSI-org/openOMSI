@@ -4797,3 +4797,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "შემცვლელი შრიფტი გამოყენებულია. თუ ტაბლო კვლავ ცარიელია, ხელახლა ჩატვირთეთ ეს მანქანა."
 "Validators reject a valid ticket": "ვალიდატორები უარყოფენ მოქმედ ბილეთს"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "ალბათობა, რომ მგზავრს მოქმედი ბილეთის ხელახლა დასკანერება მოუწევს; მეორე უარი უფრო იშვიათია, მაშინ ის მძღოლს აჩვენებს"
+"Timetable buses ahead of time never wait on their way": "განრიგის ავტობუსები, რომლებიც უსწრებენ, გზაზე არასდროს ელოდებიან"

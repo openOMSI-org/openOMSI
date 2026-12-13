@@ -3646,3 +3646,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "वैकल्पिक फ़ॉन्ट लागू किया गया। अगर डिस्प्ले खाली रहे तो इस वाहन को फिर से लोड करें।"
 "Validators reject a valid ticket": "वैलिडेटर वैध टिकट अस्वीकार करते हैं"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "संभावना कि यात्री को वैध टिकट फिर से स्कैन करना पड़े; दूसरी बार अस्वीकार होना दुर्लभ है, तब वह इसे चालक को दिखाता है"
+"Timetable buses ahead of time never wait on their way": "समय से आगे चल रही समय-सारिणी बसें रास्ते में कभी इंतज़ार नहीं करतीं"
