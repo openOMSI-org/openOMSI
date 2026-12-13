@@ -428,7 +428,7 @@ impl PeopleSim {
                 })
                 .collect();
             let mut visits = HashMap::new();
-            let mut rider_budget = AI_RIDERS_PER_FRAME;
+            let mut rider_seating = RiderSeating::new(AI_RIDERS_PER_FRAME);
             for c in t
                 .cars
                 .iter()
@@ -493,7 +493,7 @@ impl PeopleSim {
                 // (#4118) a timetable bus comes into sight with riders aboard, not empty
                 // (on a LAN guest they are the host's, `mirror`)
                 if c.is_bus() && !self.mirror && !self.avatar_only {
-                    self.seat_ai_riders(c.id, &c.vehicle, from_eye, &mut rider_budget, world);
+                    self.seat_ai_riders(c.id, &c.vehicle, from_eye, &mut rider_seating, world);
                 }
                 let (half, centre) = bb_of(&c.vehicle);
                 let trailers = part_frames(&c.vehicle, &cabin);

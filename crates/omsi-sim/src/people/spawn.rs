@@ -853,15 +853,17 @@ impl PeopleSim {
     /// in ten), each rider going on for a short way - they get off at the stops ahead, and
     /// the bus is let go of once they have. Decided once, when the bus first comes within
     /// `AI_RIDER_REACH` of the eye (`from_eye`), where its riders can be seen; seated a few
-    /// a frame (`budget`, shared by the frame's buses), as every rider is a body of its own to
-    /// draw; and never more riders in all the timetable buses than a tenth of the pool, so
-    /// they cost little more than the people at the stops do.
+    /// a frame (`seating`, shared by the frame's buses), as every rider is a body of its own
+    /// to draw; and never more riders in all the timetable buses than a tenth of the pool, so
+    /// they cost little more than the people at the stops do. A bus with nobody left to seat,
+    /// or a frame whose seats are all given, costs nothing more; the riders aboard are counted
+    /// once a frame, only when somebody may sit down.
     pub(crate) fn seat_ai_riders(
         &mut self,
         id: u64,
         bus: &VehicleInstance,
         from_eye: f64,
-        budget: &mut usize,
+        seating: &mut RiderSeating,
         world: &dyn World,
     ) {
         let due = match self.ai_riders_due.get(&id) {
@@ -874,13 +876,23 @@ impl PeopleSim {
             }
             None => return,
         };
-        let room = (bounded_people_limit(self.max_people) / 10).saturating_sub(self.ai_riders());
+        if due == 0 || seating.budget == 0 {
+            // (a new bus is still marked as decided, even while the frame's seats are given)
+            self.ai_riders_due.entry(id).or_insert(due);
+            return;
+        }
+        let cap = bounded_people_limit(self.max_people) / 10;
+        let room = *seating
+            .room
+            .get_or_insert_with(|| cap.saturating_sub(self.ai_riders()));
         // (what the cap leaves out is not seated later, in sight)
-        let n = due.min(*budget).min(room);
-        let left = if n < due.min(*budget) { 0 } else { due - n };
+        let want = due.min(seating.budget);
+        let n = want.min(room);
+        let left = if n < want { 0 } else { due - n };
         self.ai_riders_due.insert(id, left);
         if n > 0 {
-            *budget -= n;
+            seating.budget -= n;
+            seating.room = Some(room - n);
             self.seed_riders_in(BusId::Ai(id), n, bus, world);
         }
     }

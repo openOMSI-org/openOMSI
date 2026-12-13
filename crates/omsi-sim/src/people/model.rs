@@ -584,6 +584,19 @@ pub(crate) const AI_RIDER_REACH: f64 = 120.0;
 /// (#4118) How many riders are seated in the timetable buses in one frame.
 pub(crate) const AI_RIDERS_PER_FRAME: usize = 2;
 
+/// (#4118) A frame's seating of timetable riders, shared by its buses: how many may still sit
+/// down, and the room left under the riders' cap (counted once, when first needed).
+pub(crate) struct RiderSeating {
+    pub(crate) budget: usize,
+    pub(crate) room: Option<usize>,
+}
+
+impl RiderSeating {
+    pub(crate) fn new(budget: usize) -> Self {
+        RiderSeating { budget, room: None }
+    }
+}
+
 pub fn bounded_people_limit(configured: usize) -> usize {
     configured.clamp(1, MAX_LOCAL_PEOPLE)
 }
