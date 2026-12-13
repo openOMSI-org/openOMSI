@@ -366,3 +366,13 @@ fn manual_snow_removal_clears_snow_pane_cover() {
     wipers.clear_snow();
     assert_eq!(wipers.snow_pane_cover, 0.0);
 }
+
+#[test]
+fn legacy_texture_rain_does_not_enable_procedural_wipers() {
+    assert!(!procedural_wipers_enabled(0, false));
+    assert!(procedural_wipers_enabled(1, false));
+    assert!(procedural_wipers_enabled(2, false));
+    for quality in 0..=2 {
+        assert!(!procedural_wipers_enabled(quality, true));
+    }
+}
