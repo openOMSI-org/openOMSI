@@ -455,6 +455,9 @@ pub struct Navigator {
     /// The other (AI) vehicles are drawn on the maps (the `nav_ai` setting).
     pub show_ai: bool,
     pub show_cars: bool,
+    /// The timetable's buses all over the map on the city map, not only the traffic's near
+    /// the bus (the `nav_ai_all` setting, #3082).
+    pub show_ai_all: bool,
     /// The map's own surface (`Maps/<Map>/openomsi-realmap`), once read, and a number that changes
     /// when it arrives (the meshes are built again).
     surface: Option<std::sync::Arc<omsi_map::package::Package>>,
@@ -676,6 +679,7 @@ impl Navigator {
             remote_pic: Default::default(),
             show_ai: true,
             show_cars: true,
+            show_ai_all: true,
             surface: None,
             surface_version: 0,
             show_surface: true,
