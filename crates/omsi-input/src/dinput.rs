@@ -156,44 +156,6 @@ fn reacquire(dev: &IDirectInputDevice8W, ff: bool) -> bool {
     }
 }
 
-/// What taking a force feedback device again does to it: a trait, so that the order of the
-/// steps, and what a refusal leaves out, are tested without a wheel.
-trait TakeAgain {
-    /// Unacquired, its own centring switched off, acquired; false when Windows refuses.
-    fn take(&mut self) -> bool;
-    /// The steering force, stopped by taking the device, is started again.
-    fn start_force(&mut self);
-    /// The shaking stopped with it: its next amplitude starts it anew.
-    fn reset_vibration(&mut self);
-}
-
-/// Take `device` again for its forces; false when it has to be reopened instead.
-fn take_device_again(device: &mut impl TakeAgain) -> bool {
-    if !device.take() {
-        return false;
-    }
-    device.start_force();
-    device.reset_vibration();
-    true
-}
-
-impl TakeAgain for Device {
-    fn take(&mut self) -> bool {
-        reacquire(&self.dev, true)
-    }
-
-    fn start_force(&mut self) {
-        self.ff_error_logged = false;
-        if let Some(e) = self.ff.as_ref() {
-            let _ = unsafe { e.Start(1, 0) };
-        }
-    }
-
-    fn reset_vibration(&mut self) {
-        self.vib_last = (0, 0);
-    }
-}
-
 fn pov_dirs(pov: u32) -> [bool; 4] {
     if pov == u32::MAX || pov & 0xFFFF == 0xFFFF {
         return [false; 4];
@@ -967,39 +929,6 @@ impl DirectInput {
         }
     }
 
-    /// A change of window while the devices are kept (background mode: `set_focus` sees no
-    /// change, so nothing is let go or taken again). With another window in front, Windows
-    /// gives a force feedback wheel its own centring spring back, and the effect playing does
-    /// not notice: a G29 stayed stiff until the game was restarted, where in foreground mode
-    /// the return took it again and it was light. Take the force feedback devices again the
-    /// same way: centring off, the steering force started again, the shaking started anew
-    /// with its next amplitude. Asked for shortly after the window leaves the front and when
-    /// it returns; `change` ("lost" or "regained") names which for the log.
-    pub fn take_again(&mut self, change: &str) {
-        if !self.ff || !self.background || !self.focused {
-            return;
-        }
-        let mut taken = 0;
-        let mut reopen = Vec::new();
-        for d in self.devices.iter_mut().filter(|d| d.ff.is_some()) {
-            if !take_device_again(d) {
-                log::warn!(
-                    "{}: DirectInput could not take the device again after the window {change} focus; reopening it",
-                    d.name
-                );
-                reopen.push((d.guid, d.name.clone()));
-                continue;
-            }
-            taken += 1;
-        }
-        if taken > 0 {
-            log::info!(
-                "game controllers: window {change} focus; {taken} force feedback device(s) taken again, centring off"
-            );
-        }
-        self.reopen_devices(reopen);
-    }
-
     pub fn set_background(&mut self, on: bool) {
         let on = on || BACKGROUND.get() == Some(&(self.hwnd.0 as isize));
         if self.background == on {
@@ -1709,5 +1638,6 @@ impl Drop for DirectInput {
     }
 }
 
+mod retake;
 #[cfg(test)]
 mod tests;

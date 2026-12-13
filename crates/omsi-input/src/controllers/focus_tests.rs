@@ -94,3 +94,17 @@ fn each_focus_loss_starts_the_waiting_over() {
     assert!(c.away_retake_due(at(2900)));
     assert!(!c.away_retake_due(at(4000)));
 }
+
+/// What the app calls: leaving starts the waiting in background mode only, returning ends it.
+#[test]
+fn the_window_leaving_and_returning_starts_and_ends_the_waiting() {
+    let mut c = Controllers::with_devices(no_hardware(), Vec::new());
+    c.set_background(true);
+    c.window_focus(false, true);
+    assert!(c.away.is_some());
+    c.window_focus(true, true);
+    assert!(c.away.is_none());
+    c.set_background(false);
+    c.window_focus(false, false);
+    assert!(c.away.is_none());
+}

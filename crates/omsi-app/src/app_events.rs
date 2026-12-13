@@ -174,10 +174,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(true) => {
                 self.input.window_focused = true;
                 if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(true);
-                    // (kept while away in background mode, a force feedback wheel came
-                    // back with its own centring spring on: it is taken again)
-                    ctl.focus_returned();
+                    ctl.window_focus(true, self.settings.ctrl_background);
                 }
                 self.input_back();
             }
@@ -186,10 +183,7 @@ impl ApplicationHandler for App {
                 self.input.window_focused = false;
                 self.input.touch.clear_camera_arrows();
                 if let Some(ctl) = self.input.controllers.as_mut() {
-                    ctl.set_focus(self.settings.ctrl_background);
-                    // (kept in background mode, a force feedback wheel gets its own centring
-                    // spring back with another window in front: it is taken again shortly)
-                    ctl.focus_left();
+                    ctl.window_focus(false, self.settings.ctrl_background);
                 }
                 #[cfg(windows)]
                 {

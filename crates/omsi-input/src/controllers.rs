@@ -18,8 +18,9 @@
 use crate::gamepad_profile::{self, PadKind};
 use gilrs::{Axis, EventType, Gilrs};
 use std::path::Path;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
+mod focus;
 mod held;
 use held::HeldButtons;
 mod identity;
@@ -410,34 +411,6 @@ impl Devices {
         if let Some(d) = self.di.as_ref() {
             d.refresh();
         }
-    }
-
-    /// Release foreground wheel effects when the game loses focus.
-    pub fn set_focus(&mut self, focused: bool) {
-        #[cfg(all(target_os = "linux", target_pointer_width = "64"))]
-        if !focused {
-            self.calibration_wheel = None;
-        }
-        #[cfg(windows)]
-        {
-            self.focused = focused;
-            if let Some(d) = self.di.as_mut() {
-                d.set_focus(focused);
-            }
-        }
-        #[cfg(not(windows))]
-        let _ = focused;
-    }
-
-    /// Take the force feedback wheels again around a change of window while they are kept
-    /// (background mode), see `DirectInput::take_again`. `change` names it for the log.
-    pub fn take_again(&mut self, change: &str) {
-        #[cfg(windows)]
-        if let Some(d) = self.di.as_mut() {
-            d.take_again(change);
-        }
-        #[cfg(not(windows))]
-        let _ = change;
     }
 
     pub fn set_background(&mut self, on: bool) {
@@ -1367,11 +1340,6 @@ fn gamepad_triggers(axes: &mut Vec<(usize, f32)>, left: f32, right: f32) {
     }
 }
 
-/// How long after the window left the front, with the controllers kept (background mode),
-/// the force feedback wheels are taken again. Nothing tells the game when Windows turns a
-/// wheel's own centring spring back on: once soon after the change, and once more later.
-const AWAY_RETAKES: [Duration; 2] = [Duration::from_millis(500), Duration::from_millis(2500)];
-
 pub struct Controllers {
     /// When the window left the front in background mode, and how many of `AWAY_RETAKES`
     /// have been done since.
@@ -1506,69 +1474,11 @@ impl Controllers {
         self.devices.refresh();
     }
 
-    pub fn set_focus(&mut self, focused: bool) {
-        if self.focused == focused {
-            return;
-        }
-        self.focused = focused;
-        self.devices.set_focus(focused);
-        if !focused {
-            self.steer = None;
-            self.held.release_momentary(&mut self.actions);
-            self.raw_buttons.clear();
-            self.raw_button_guids.clear();
-            self.ff_source_logged = None;
-        }
-    }
-
     pub fn set_background(&mut self, on: bool) {
         if self.background != on {
             self.background = on;
             self.devices.set_background(on);
         }
-    }
-
-    /// The game's window is in front again. In foreground mode `set_focus` already let the
-    /// devices go and took them again; in background mode they were kept through the
-    /// absence, while a force feedback wheel got its own centring spring back - take the
-    /// wheels again here. True when they were asked to.
-    pub fn focus_returned(&mut self) -> bool {
-        self.away = None;
-        if !self.background || !self.focused {
-            return false;
-        }
-        self.devices.take_again("regained");
-        true
-    }
-
-    /// The game's window has left the front. In background mode the devices are kept, but a
-    /// force feedback wheel gets its own centring spring back with another window in front:
-    /// `poll` takes the wheels again shortly after, see `AWAY_RETAKES`.
-    pub fn focus_left(&mut self) {
-        self.focus_left_at(Instant::now());
-    }
-
-    fn focus_left_at(&mut self, now: Instant) {
-        self.away = (self.background && self.focused).then_some((now, 0));
-    }
-
-    /// Whether the wheels are to be taken again at `now`, with the window away: once for
-    /// each of `AWAY_RETAKES` (those a long frame passed together count as one).
-    fn away_retake_due(&mut self, now: Instant) -> bool {
-        let Some((left, done)) = self.away else {
-            return false;
-        };
-        if !self.background || !self.focused {
-            self.away = None;
-            return false;
-        }
-        let gone = now.saturating_duration_since(left);
-        let passed = AWAY_RETAKES.iter().filter(|after| gone >= **after).count();
-        if passed <= done {
-            return false;
-        }
-        self.away = (passed < AWAY_RETAKES.len()).then_some((left, passed));
-        true
     }
 
     /// Update parsed per-axis dead zones only when the raw setting string changes.
