@@ -19,6 +19,12 @@ pub struct MirrorGlass {
     pub dv: glam::Vec3,
     /// How much of the picture the mesh uses.
     pub uv_area: f32,
+    /// Corner at (umin, vmin) in the bus frame; with `du`/`dv` it forms the
+    /// glass's quad (the centroid is not the UV box's centre).
+    pub uv_corner: glam::Vec3,
+    /// UV extents per axis (`uv_area` is the product).
+    pub uv_w: f32,
+    pub uv_h: f32,
     /// The mesh this glass was read from (dedupe when a vehicle is re-uploaded).
     pub mesh: String,
     /// Its material slot in that mesh.
@@ -182,6 +188,7 @@ impl World {
         let mut best_aspect: Option<(f64, f32)> = None;
         for (part, group) in groups.iter().enumerate() {
             let (mut tu, mut tv, mut area) = (0.0f64, 0.0f64, 0.0f64);
+            let (mut ubar, mut vbar) = (0.0f64, 0.0f64);
             let (mut umin, mut umax, mut vmin, mut vmax) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
             // the glass's middle and the way the texture's axes lie on it, in the bus's frame
             let (mut centre, mut vertices) = (glam::Vec3::ZERO, 0.0f32);
@@ -222,6 +229,8 @@ impl World {
                 // covered surface does not
                 centre += (a + b + c) * (w / 3.0) as f32;
                 vertices += w as f32;
+                ubar += ((ua.x + ub.x + uc.x) / 3.0) as f64 * w;
+                vbar += ((ua.y + ub.y + uc.y) / 3.0) as f64 * w;
                 du += t * w as f32;
                 dv += v * w as f32;
                 tu += t.length() as f64 * w;
@@ -243,6 +252,9 @@ impl World {
             // coordinates all in one place: such a surface fails the checks above, or
             // uses next to none of the picture)
             let uv_area = (umax - umin) * (vmax - vmin);
+            let uv_corner = centre / area as f32
+                - (du / area as f32) * ((ubar / area) as f32 - umin)
+                - (dv / area as f32) * ((vbar / area) as f32 - vmin);
             let cand = MirrorGlass {
                 mesh: mesh_file.to_string(),
                 slot: slot as u32,
@@ -260,6 +272,9 @@ impl World {
                 du: du * ((umax - umin) / area as f32),
                 dv: dv * ((vmax - vmin) / area as f32),
                 uv_area,
+                uv_corner,
+                uv_w: umax - umin,
+                uv_h: vmax - vmin,
             };
             let mut g = self.mirror_glass.lock();
             if g.len() <= i {
@@ -288,5 +303,110 @@ impl World {
             }
             g[i] = aspect;
         }
+    }
+}
+
+#[cfg(test)]
+mod noted_glass_tests {
+    use super::*;
+    use glam::{DVec3, Mat4, Vec2, Vec3};
+
+    fn noted(
+        positions: Vec<Vec3>,
+        uvs: Vec<Vec2>,
+        indices: Vec<u32>,
+        tag: &str,
+    ) -> Vec<MirrorGlass> {
+        let dir = std::env::temp_dir().join(format!("openomsi-glass-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("global.cfg"), "[name]\nGlass\n").unwrap();
+        let world = World::open(&dir, &dir.join("global.cfg"), 20261001).unwrap();
+        let n = indices.len() as u32;
+        let data = MeshData {
+            positions,
+            uvs,
+            ranges: vec![(0, n, 0)],
+            indices,
+            ..Default::default()
+        };
+        world.note_mirror_aspect(0, &data, 0, "glass.o3d", Vec::new());
+        world.mirror_glass.lock()[0].clone()
+    }
+
+    #[test]
+    fn a_triangular_glass_keeps_its_far_corner() {
+        // (0,0,0) (2,0,0) (0,0,2) at UV (0,0) (1,0) (0,1): a quad around the
+        // centroid reaches only x=1.67, cutting off the x=2 corner
+        let g = noted(
+            vec![
+                Vec3::ZERO,
+                Vec3::new(2.0, 0.0, 0.0),
+                Vec3::new(0.0, 0.0, 2.0),
+            ],
+            vec![Vec2::ZERO, Vec2::X, Vec2::Y],
+            vec![0, 1, 2],
+            "tri",
+        );
+        assert_eq!(g.len(), 1);
+        let corners = crate::camera_util::mirror_glass_corners(&g[0], DVec3::ZERO, Mat4::IDENTITY);
+        let max_x = corners.iter().map(|c| c.x).fold(f64::MIN, f64::max);
+        assert!((max_x - 2.0).abs() < 1e-4, "corners {corners:?}");
+        let cam = omsi_render::Camera {
+            position: DVec3::new(2.0, -5.0, 0.0),
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 30.0,
+            near: 0.1,
+            far: 100.0,
+        };
+        assert!(crate::camera_util::mirror_quad_in_view(&corners, &cam, 1.0));
+    }
+
+    #[test]
+    fn a_partly_split_glass_is_seen_by_its_parts_together() {
+        // one glass: a quad sharing indices, plus a triangle at duplicated
+        // positions (no shared indices with the quad)
+        let g = noted(
+            vec![
+                Vec3::new(0.0, 0.0, 0.0),
+                Vec3::new(1.0, 0.0, 0.0),
+                Vec3::new(1.0, 0.0, 1.0),
+                Vec3::new(0.0, 0.0, 1.0),
+                Vec3::new(1.0, 0.0, 1.0),
+                Vec3::new(2.0, 0.0, 1.0),
+                Vec3::new(2.0, 0.0, 0.0),
+            ],
+            vec![
+                Vec2::new(0.0, 0.0),
+                Vec2::new(0.5, 0.0),
+                Vec2::new(0.5, 1.0),
+                Vec2::new(0.0, 1.0),
+                Vec2::new(0.5, 1.0),
+                Vec2::new(1.0, 1.0),
+                Vec2::new(1.0, 0.0),
+            ],
+            vec![0, 1, 2, 0, 2, 3, 4, 6, 5],
+            "split",
+        );
+        assert_eq!(g.len(), 2, "the split-off triangle is its own surface");
+        // a camera seeing only the right-hand part sees the glass
+        let cam = omsi_render::Camera {
+            position: DVec3::new(1.8, -5.0, 0.5),
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 20.0,
+            near: 0.1,
+            far: 100.0,
+        };
+        let seen = g.iter().any(|glass| {
+            crate::camera_util::mirror_quad_in_view(
+                &crate::camera_util::mirror_glass_corners(glass, DVec3::ZERO, Mat4::IDENTITY),
+                &cam,
+                1.0,
+            )
+        });
+        assert!(seen);
     }
 }

@@ -89,6 +89,43 @@ fn mirror_leaves_out(main_view: bool, inside: bool, r: f32, z: f32) -> bool {
     !inside && !main_view && r <= 100.0 && z - r > MIRROR_REACH
 }
 
+type FrustumView = (Mat4, f32, f32, f32, f32, f32, f32);
+
+fn frustum_views(origin: DVec3, cameras: &[Camera], aspect: f32) -> Vec<FrustumView> {
+    cameras
+        .iter()
+        .map(|cam| {
+            let cam_rel = (cam.position - origin).as_vec3();
+            let view = Mat4::look_to_rh(cam_rel, cam.forward(), cam.up());
+            let tan_y = (cam.fov_deg.to_radians() * 0.5).tan();
+            let tan_x = tan_y * aspect;
+            (
+                view,
+                tan_x,
+                tan_y,
+                1.0 / (1.0 + tan_x * tan_x).sqrt(),
+                1.0 / (1.0 + tan_y * tan_y).sqrt(),
+                cam.near,
+                cam.depth_far(),
+            )
+        })
+        .collect()
+}
+
+fn sphere_seen(views: &[FrustumView], c: Vec3, r: f32) -> bool {
+    views
+        .iter()
+        .any(|&(view, tan_x, tan_y, cos_x, cos_y, near, far)| {
+            let v = view.transform_point3(c);
+            let z = -v.z;
+            v.length() <= r
+                || (z + r >= near
+                    && z - r <= far
+                    && v.x.abs() <= z * tan_x + r / cos_x
+                    && v.y.abs() <= z * tan_y + r / cos_y)
+        })
+}
+
 impl Renderer {
     /// The instances the camera sees: (instance, distance along the view direction, the
     /// camera is inside its bounds).
@@ -385,37 +422,8 @@ impl Renderer {
         cameras: &[Camera],
         aspect: f32,
     ) -> Vec<usize> {
-        let views: Vec<(Mat4, f32, f32, f32, f32, f32, f32)> = cameras
-            .iter()
-            .map(|cam| {
-                let cam_rel = (cam.position - scene.render_origin).as_vec3();
-                let view = Mat4::look_to_rh(cam_rel, cam.forward(), cam.up());
-                let tan_y = (cam.fov_deg.to_radians() * 0.5).tan();
-                let tan_x = tan_y * aspect;
-                (
-                    view,
-                    tan_x,
-                    tan_y,
-                    1.0 / (1.0 + tan_x * tan_x).sqrt(),
-                    1.0 / (1.0 + tan_y * tan_y).sqrt(),
-                    cam.near,
-                    cam.depth_far(),
-                )
-            })
-            .collect();
-        let seen = |c: Vec3, r: f32| {
-            views
-                .iter()
-                .any(|&(view, tan_x, tan_y, cos_x, cos_y, near, far)| {
-                    let v = view.transform_point3(c);
-                    let z = -v.z;
-                    v.length() <= r
-                        || (z + r >= near
-                            && z - r <= far
-                            && v.x.abs() <= z * tan_x + r / cos_x
-                            && v.y.abs() <= z * tan_y + r / cos_y)
-                })
-        };
+        let views = frustum_views(scene.render_origin, cameras, aspect);
+        let seen = |c: Vec3, r: f32| sphere_seen(&views, c, r);
         let blocks = Self::cull_blocks(scene);
         let block_ok: Vec<bool> = match &blocks {
             Some(bl) => bl.iter().map(|&(c, r)| seen(c, r)).collect(),
@@ -537,7 +545,47 @@ impl Renderer {
 
 #[cfg(test)]
 mod tests {
-    use super::mirror_leaves_out;
+    use super::*;
+
+    #[test]
+    fn the_union_broadphase_keeps_what_any_single_view_keeps() {
+        let cam = |yaw: f32| Camera {
+            position: DVec3::ZERO,
+            yaw,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 60.0,
+            near: 0.1,
+            far: 450.0,
+        };
+        let (a, b) = (cam(0.0), cam(90.0));
+        let both = frustum_views(DVec3::ZERO, &[a, b], 1.6);
+        let only =
+            |c: &Camera, aspect: f32| frustum_views(DVec3::ZERO, std::slice::from_ref(c), aspect);
+        // (point, radius): front of A, front of B only, A's wide-aspect edge,
+        // past far but within depth_far, past depth_far, behind both
+        let pts = [
+            (Vec3::new(0.0, 10.0, 0.0), 0.5),
+            (Vec3::new(10.0, 0.0, 0.0), 0.5),
+            (Vec3::new(8.5, 10.0, 0.0), 0.1),
+            (Vec3::new(0.0, 5000.0, 0.0), 1.0),
+            (Vec3::new(0.0, 26000.0, 0.0), 1.0),
+            (Vec3::new(0.0, -10.0, 0.0), 0.5),
+        ];
+        for (p, r) in pts {
+            assert_eq!(
+                sphere_seen(&both, p, r),
+                sphere_seen(&only(&a, 1.6), p, r) || sphere_seen(&only(&b, 1.6), p, r),
+                "{p:?}"
+            );
+        }
+        // the wide edge point is kept at the mirrors' aspect, dropped at 1.0
+        assert!(sphere_seen(&only(&a, 1.6), pts[2].0, pts[2].1));
+        assert!(!sphere_seen(&only(&a, 1.0), pts[2].0, pts[2].1));
+        // past `far` (450) but within `depth_far`: kept; past depth_far: dropped
+        assert!(sphere_seen(&both, pts[3].0, pts[3].1));
+        assert!(!sphere_seen(&both, pts[4].0, pts[4].1));
+    }
 
     #[test]
     fn mirrors_leave_out_only_small_far_objects() {

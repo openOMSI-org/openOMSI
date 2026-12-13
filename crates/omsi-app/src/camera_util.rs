@@ -380,6 +380,10 @@ pub(crate) fn render_mirrors(
                 .unwrap_or_default()
         })
         .collect();
+    let glass_uv: Vec<Vec<(f32, f32)>> = glass_shown
+        .iter()
+        .map(|shown| shown.iter().map(|g| (g.uv_w, g.uv_h)).collect())
+        .collect();
     // a mirror whose every glass candidate sits on a mesh variant this bus does not draw
     // (see `pick_mirror_glass`): its picture belongs to another variant, so it is never
     // in view - not by its (absent) quad, and not by the sphere fallback either
@@ -481,6 +485,7 @@ pub(crate) fn render_mirrors(
         &draw,
         &textures,
         &quads,
+        &glass_uv,
         &places,
         &views,
         &radii,
@@ -517,6 +522,7 @@ fn apply_mirror_tiers(
     draw: &[usize],
     textures: &[Option<omsi_render::TextureId>],
     quads: &[Vec<Vec<DVec3>>],
+    glass_uv: &[Vec<(f32, f32)>],
     places: &[DVec3],
     views: &[Camera],
     radii: &[f32],
@@ -524,12 +530,7 @@ fn apply_mirror_tiers(
     on_screen: &[(usize, f32)],
     lighting: &mut omsi_render::Lighting,
 ) {
-    // Dynamic mirror sizes: each drawn mirror's texture is sized to its glass's
-    // footprint on screen (the largest of: in the main view, inside another drawn
-    // mirror, on a screen panel), capped at the `mirror_size` setting. Resizing
-    // happens here, before any of this frame's passes are encoded. A mirror with no
-    // measurement (no main view - VR, triple screen, offscreen - and no panel) keeps
-    // its current size. Shrinking waits out the hysteresis below.
+    // No primary measurement -> no resize (see `mirror_desired_tier`).
     let ceiling = world.settings.mirror_size().clamp(64, 2048);
     let mut tier_below = world.mirror_tier_below.lock();
     for &i in draw {
@@ -540,42 +541,44 @@ fn apply_mirror_tiers(
             continue;
         };
         let current = size.0.max(size.1);
-        let footprint_in = |cam: &Camera, aspect: f32, px: (u32, u32)| {
+        // Texture need in `cam`, per glass by UV share (sphere: footprint).
+        let need_in = |cam: &Camera, aspect: f32, px: (u32, u32)| -> Option<f32> {
             if quads[i].is_empty() {
                 let c = places[i];
                 let r = radii[i] as f64;
-                // the diamond around the mirror's place, in perimeter order
                 let pts = [
                     c + cam.right().as_dvec3() * r,
                     c + cam.up().as_dvec3() * r,
                     c - cam.right().as_dvec3() * r,
                     c - cam.up().as_dvec3() * r,
                 ];
-                mirror_footprint_px(&pts, cam, aspect, px)
+                mirror_footprint_px(&pts, cam, aspect, px).map(|(w, h)| w.max(h))
             } else {
-                // the largest visible part of any of the mirror's glasses
                 quads[i]
                     .iter()
-                    .filter_map(|q| mirror_footprint_px(q, cam, aspect, px))
+                    .zip(glass_uv.get(i).map_or(&[][..], |v| v))
+                    .filter_map(|(q, &(uw, uh))| {
+                        mirror_footprint_px(q, cam, aspect, px)
+                            .map(|(w, h)| mirror_need(w, h, uw, uh))
+                    })
                     .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
             }
         };
-        let mut measured: Option<f32> = None;
-        let mut consider = |m: Option<f32>| {
+        let mut primary_need: Option<f32> = None;
+        let mut consider = |slot: &mut Option<f32>, m: Option<f32>| {
             if let Some(m) = m.filter(|m| *m > 0.0) {
-                measured = Some(measured.map_or(m, |x: f32| x.max(m)));
+                *slot = Some(slot.map_or(m, |x: f32| x.max(m)));
             }
         };
         for &(k, panel_px) in on_screen {
             if k == i {
-                consider(Some(panel_px));
+                consider(&mut primary_need, Some(panel_px));
             }
         }
         if let Some((cam, aspect, px)) = &view {
-            consider(footprint_in(cam, *aspect, *px));
+            consider(&mut primary_need, need_in(cam, *aspect, *px));
         }
-        // inside another drawn mirror (the interior mirror showing the door ones):
-        // that picture's size is where this glass is seen there
+        let mut other: Option<f32> = None;
         for &j in draw {
             if j == i {
                 continue;
@@ -586,12 +589,23 @@ fn apply_mirror_tiers(
             let Some(sz) = renderer.render_texture_size(scene, tj) else {
                 continue;
             };
-            consider(footprint_in(&views[j], MIRROR_ASPECT, sz));
+            consider(&mut other, need_in(&views[j], MIRROR_ASPECT, sz));
         }
-        let Some(foot) = measured else {
+        let other_need = other.unwrap_or(0.0);
+        let Some(desired) = mirror_desired_tier(
+            primary_need,
+            other_need,
+            current,
+            ceiling,
+            quads[i].is_empty(),
+        ) else {
+            if tier_below.len() <= i {
+                tier_below.resize(i + 1, None);
+            }
+            tier_below[i] = None;
             continue;
         };
-        let desired = mirror_tier(foot, ceiling);
+        let foot = primary_need.unwrap_or(0.0).max(other_need);
         if tier_below.len() <= i {
             tier_below.resize(i + 1, None);
         }

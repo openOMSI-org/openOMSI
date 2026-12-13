@@ -277,17 +277,45 @@ const MIRROR_TIER_SS: f32 = 1.75;
 /// shrinks (hysteresis against reallocating on every head turn). Growing is immediate.
 const MIRROR_TIER_HOLD: std::time::Duration = std::time::Duration::from_millis(750);
 
-/// The size tier for a footprint of `foot` pixels (its larger side): the next power of
-/// two covering `foot * MIRROR_TIER_SS`, clamped to `[64, ceiling]`. The `mirror_size`
-/// setting is the ceiling, not the size: at 2048 a cab mirror whose glass is 200 px on
-/// screen is drawn at 512, not 2048.
-pub fn mirror_tier(foot: f32, ceiling: u32) -> u32 {
-    let need = foot * MIRROR_TIER_SS;
+/// Texture size a `foot_w` x `foot_h` footprint needs when the glass uses UV
+/// extents `uv_w` x `uv_h`: `max(foot_w/uv_w, foot_h/uv_h)`. Unknown coverage
+/// (extent <= 0) is INFINITY.
+pub fn mirror_need(foot_w: f32, foot_h: f32, uv_w: f32, uv_h: f32) -> f32 {
+    if uv_w <= 0.0 || uv_h <= 0.0 {
+        return f32::INFINITY;
+    }
+    (foot_w / uv_w).max(foot_h / uv_h)
+}
+
+/// The size tier for a texture need of `need` pixels: the next power of two
+/// covering `need * MIRROR_TIER_SS`, clamped to `[64, ceiling]`. The
+/// `mirror_size` setting is the ceiling, not the size: at 2048 a cab mirror
+/// whose glass is 200 px on screen (using the whole picture) is drawn at 512,
+/// not 2048.
+pub fn mirror_tier(need: f32, ceiling: u32) -> u32 {
+    let need = need * MIRROR_TIER_SS;
     let mut t = 64u32;
     while (t as f32) < need && t < ceiling {
         t *= 2;
     }
     t.min(ceiling).max(64)
+}
+
+/// Desired tier from measured needs, or None: without a primary need (main
+/// view or panel) there is no resize at all. Unknown UV coverage never shrinks.
+pub fn mirror_desired_tier(
+    primary_need: Option<f32>,
+    other_need: f32,
+    current: u32,
+    ceiling: u32,
+    uv_unknown: bool,
+) -> Option<u32> {
+    let desired = mirror_tier(primary_need?.max(other_need), ceiling);
+    Some(if uv_unknown {
+        desired.max(current)
+    } else {
+        desired
+    })
 }
 
 /// Whether a mirror's texture may resize from `current` to `desired` now, and the
@@ -366,17 +394,14 @@ pub fn mirror_clipped_ndc(points: &[DVec3], cam: &Camera, aspect: f32) -> Vec<gl
         .collect()
 }
 
-/// Screen footprint (larger side, pixels) of the polygon `points` projected into `cam`
-/// at `px` pixels: the bounding box of its clipped part, so a glass half off-screen
-/// counts its visible part. None when the clipped polygon is empty - fully outside the
-/// picture or behind the camera (clamping points instead would invent a phantom
-/// height for a glass wholly to one side).
+/// Screen footprint (width, height px) of `points` in `cam`: bbox of the clipped
+/// part. None when the clipped polygon is empty.
 pub fn mirror_footprint_px(
     points: &[DVec3],
     cam: &Camera,
     aspect: f32,
     px: (u32, u32),
-) -> Option<f32> {
+) -> Option<(f32, f32)> {
     let clipped = mirror_clipped_ndc(points, cam, aspect);
     let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
     for p in &clipped {
@@ -390,20 +415,18 @@ pub fn mirror_footprint_px(
     }
     let w = (x1 - x0) * 0.5 * px.0.max(1) as f32;
     let h = (y1 - y0) * 0.5 * px.1.max(1) as f32;
-    let m = w.max(h);
-    (m > 0.0).then_some(m)
+    (w > 0.0 && h > 0.0).then_some((w, h))
 }
 
-/// The four corners of a mirror's glass in world space. `du`/`dv` are how far the
-/// position moves across the part of the picture the glass uses, so the corners are
-/// at centre ± du/2 ± dv/2 (in the leading vehicle's frame, then placed).
+/// The glass's four corners in world space: affine corners of its UV bbox from
+/// `uv_corner` along `du`/`dv`, placed in the vehicle frame.
 pub fn mirror_glass_corners(g: &crate::MirrorGlass, pos: DVec3, rot: glam::Mat4) -> Vec<DVec3> {
     // in perimeter order: the visibility and footprint tests clip this polygon
     let mut out = Vec::with_capacity(4);
-    for (su, sv) in [(-0.5f32, -0.5f32), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)] {
+    for (su, sv) in [(0.0f32, 0.0f32), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)] {
         out.push(
             pos + rot
-                .transform_vector3(g.centre + g.du * su + g.dv * sv)
+                .transform_vector3(g.uv_corner + g.du * su + g.dv * sv)
                 .as_dvec3(),
         );
     }
@@ -638,9 +661,10 @@ mod mirror_footprint_tests {
             .iter()
             .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
             .collect();
-        // clipped bbox x -1..0, y -0.5..0.5: the larger side is half the width
+        // clipped bbox x -1..0, y -0.5..0.5: half the width, the full height
         let foot = mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)).unwrap();
-        assert!((foot - 500.0).abs() < 1.0, "footprint {foot}");
+        assert!((foot.0 - 500.0).abs() < 1.0, "footprint {foot:?}");
+        assert!((foot.1 - 500.0).abs() < 1.0, "footprint {foot:?}");
     }
 
     #[test]
@@ -655,6 +679,53 @@ mod mirror_footprint_tests {
         // a ceiling that is not a power of two caps exactly, never above it
         assert_eq!(mirror_tier(400.0, 1000), 1000);
         assert_eq!(mirror_tier(100_000.0, 1024), 1024);
+    }
+
+    #[test]
+    fn a_cropped_uv_glass_needs_the_texture_for_its_share_of_the_picture() {
+        // the whole picture (uv 0..1): footprint alone decides, as before
+        assert_eq!(mirror_tier(mirror_need(200.0, 200.0, 1.0, 1.0), 2048), 512);
+        // a 200 px glass over UV 0..0.2 both axes: only a fifth of a 512 texture
+        // covers it (~102 px) - the need is 200 / 0.2 = 1000 px, so the ceiling
+        assert_eq!(mirror_tier(mirror_need(200.0, 200.0, 0.2, 0.2), 2048), 2048);
+        // cropped on one axis only: that axis drives the size
+        assert_eq!(mirror_tier(mirror_need(200.0, 100.0, 0.2, 1.0), 2048), 2048);
+        assert_eq!(
+            mirror_tier(mirror_need(100.0, 200.0, 1.0, 0.25), 2048),
+            2048
+        );
+        // a quarter share on the small axis but a small footprint: still fits
+        assert_eq!(mirror_tier(mirror_need(36.0, 36.0, 0.5, 0.5), 2048), 128);
+        // unknown coverage (no glass noted): infinite need, never a shrink basis
+        assert!(mirror_need(200.0, 200.0, 0.0, 1.0).is_infinite());
+        assert!(mirror_need(200.0, 200.0, 1.0, 0.0).is_infinite());
+    }
+
+    #[test]
+    fn without_a_primary_measurement_a_mirror_never_resizes() {
+        // seen only as 5 px inside another mirror (VR/triple: no primary view):
+        // no shrink to 64, and no grow from a large secondary need either
+        assert_eq!(mirror_desired_tier(None, 5.0, 512, 2048, false), None);
+        assert_eq!(mirror_desired_tier(None, 800.0, 512, 2048, false), None);
+        // a primary need of 5 px does allow the shrink path
+        assert_eq!(
+            mirror_desired_tier(Some(5.0), 0.0, 512, 2048, false),
+            Some(64)
+        );
+        // a larger secondary need wins over a small primary one
+        assert_eq!(
+            mirror_desired_tier(Some(5.0), 200.0, 512, 2048, false),
+            Some(512)
+        );
+        // unknown UV coverage floors at the current size
+        assert_eq!(
+            mirror_desired_tier(Some(5.0), 0.0, 512, 2048, true),
+            Some(512)
+        );
+        assert_eq!(
+            mirror_desired_tier(Some(800.0), 0.0, 512, 2048, true),
+            Some(2048)
+        );
     }
 
     #[test]
