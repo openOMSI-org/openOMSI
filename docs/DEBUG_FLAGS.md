@@ -534,6 +534,7 @@ comparing the two.
 | `OMSI_NO_AO` | flag | No ambient occlusion pass. |
 | `OMSI_NO_AO_REACH` | flag | The depth prepass that only the ambient occlusion needs draws the far scenery too, past the occlusion's reach (A/B). |
 | `OMSI_NO_BEAM_SHADOWS` | flag | Enhanced: the headlamps' and street lamps' beams in fog, rain and snow are not cut by what stands in them (the old picture). |
+| `OMSI_PHONE_SHADOWS` | flag | The phones' sun shadow filter on a computer: one hardware 2x2 comparison instead of the soft tent (A/B). |
 | `OMSI_NO_BOUNDS_CACHE` | flag | No cache of instance bounds. |
 | `OMSI_NO_BUMP` | flag | No bump maps. |
 | `OMSI_NO_BUNDLES` | flag | Record the main pass directly instead of from render bundles. |
