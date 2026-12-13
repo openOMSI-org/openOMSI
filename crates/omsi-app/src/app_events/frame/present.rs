@@ -540,6 +540,28 @@ impl App {
         );
     }
 
+    /// How fast the mirrors may be redrawn in turns: uncapped in VR and in
+    /// `every` mode (and whenever the every-frame HUD panels are up), off when
+    /// no mirrors are shown, else the refresh setting's rate.
+    fn mirror_hz(
+        vr_active: bool,
+        mirrors_shown: bool,
+        refresh: &str,
+        hud_every: bool,
+    ) -> Option<f32> {
+        if vr_active {
+            None
+        } else if !mirrors_shown {
+            Some(0.0)
+        } else if refresh == "every" || hud_every {
+            None
+        } else if refresh == "full" {
+            Some(MIRROR_MAX_HZ_FULL)
+        } else {
+            Some(MIRROR_MAX_HZ_ECO)
+        }
+    }
+
     /// The bus's mirrors redrawn, in turn, within their budget.
     fn frame_mirrors(&mut self, raw_dt: f32, lighting: &omsi_render::Lighting) {
         // the performance line counts this frame's mirror pictures, panel draws
@@ -583,19 +605,12 @@ impl App {
                     .player
                     .as_ref()
                     .is_some_and(|p| (p.vehicle.position - cam.position).length() < 12.0));
-        self.gfx.sim_view.people.mirror_hz = if vr_active {
-            None
-        } else if !mirrors_shown {
-            Some(0.0)
-        } else if self.settings.mirror_refresh == "every"
-            || (self.settings.mirror_hud_every_frame && self.gfx.mirror_hud.active())
-        {
-            None
-        } else if self.settings.mirror_refresh == "full" {
-            Some(MIRROR_MAX_HZ_FULL)
-        } else {
-            Some(MIRROR_MAX_HZ_ECO)
-        };
+        self.gfx.sim_view.people.mirror_hz = Self::mirror_hz(
+            vr_active,
+            mirrors_shown,
+            &self.settings.mirror_refresh,
+            self.settings.mirror_hud_every_frame && self.gfx.mirror_hud.active(),
+        );
         // With `mirror_hud_every_frame` the mirror panels in the cab (Ctrl+M) are drawn every
         // frame, whatever the refresh setting, seen in the glass or not: a driving aid on the
         // screen, not a small picture far off. The other mirrors take their turns below without

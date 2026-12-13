@@ -163,21 +163,13 @@ fn a_mirror_takes_the_glass_its_bus_variant_shows() {
     let mut small = glass(0.1, 3.0, 2.0);
     small.mesh = "small.o3d".to_string();
     let cands2 = vec![cands[1].clone(), small];
-    assert_eq!(
-        pick_mirror_glass(&cands2, |name| (name == "variant").then_some(2.0))
-            .unwrap()
-            .centre
-            .x,
-        2.0
-    );
-    // both surfaces of a double mirror (one slot, two parts) are shown together:
-    // the picture(s) they share must redraw while either glass is in view
-    let mut twin = glass(0.3, 4.0, 2.0);
+    let picked = pick_mirror_glass(&cands2, |n| (n == "variant").then_some(2.0));
+    assert_eq!(picked.unwrap().centre.x, 2.0);
+    let mut twin = cands[1].clone();
     twin.part = 1;
-    twin.mesh = cands[1].mesh.clone();
     let both = vec![cands[1].clone(), twin];
     assert_eq!(
-        shown_mirror_glasses(&both, |name| (name == "variant").then_some(2.0)).len(),
+        shown_mirror_glasses(&both, |n| (n == "variant").then_some(2.0)).len(),
         2
     );
 }

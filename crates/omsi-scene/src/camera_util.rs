@@ -268,6 +268,159 @@ pub fn mirror_root_visible(fixed: bool, panel: bool, in_view: bool, hidden: bool
     fixed || panel || (in_view && !hidden)
 }
 
+/// Oversampling for a mirror's size tier: the texture must cover the glass's screen
+/// footprint plus margin for filtering and for the part of the picture the glass does
+/// not use. 1.75 at 1080p puts a ~200 px interior mirror in the 512 tier, a ~150 px
+/// side mirror in 256-512.
+const MIRROR_TIER_SS: f32 = 1.75;
+/// How long a mirror's footprint must stay below the next tier down before its texture
+/// shrinks (hysteresis against reallocating on every head turn). Growing is immediate.
+const MIRROR_TIER_HOLD: std::time::Duration = std::time::Duration::from_millis(750);
+
+/// The size tier for a footprint of `foot` pixels (its larger side): the next power of
+/// two covering `foot * MIRROR_TIER_SS`, clamped to `[64, ceiling]`. The `mirror_size`
+/// setting is the ceiling, not the size: at 2048 a cab mirror whose glass is 200 px on
+/// screen is drawn at 512, not 2048.
+pub fn mirror_tier(foot: f32, ceiling: u32) -> u32 {
+    let need = foot * MIRROR_TIER_SS;
+    let mut t = 64u32;
+    while (t as f32) < need && t < ceiling {
+        t *= 2;
+    }
+    t.min(ceiling).max(64)
+}
+
+/// Whether a mirror's texture may resize from `current` to `desired` now, and the
+/// below-tier timestamp to keep afterwards (`MIRROR_TIER_HOLD` hysteresis): shrinking
+/// waits out the hold measured from when the footprint first fell below the tier;
+/// growing, staying, and a ceiling lowered under the current size apply at once and
+/// clear the timestamp. `now` is passed in so the hold is testable without sleeping.
+pub fn mirror_tier_due(
+    desired: u32,
+    current: u32,
+    ceiling: u32,
+    below_since: Option<std::time::Instant>,
+    now: std::time::Instant,
+) -> (bool, Option<std::time::Instant>) {
+    if desired < current && current <= ceiling {
+        let since = below_since.unwrap_or(now);
+        if now.duration_since(since) < MIRROR_TIER_HOLD {
+            (false, Some(since))
+        } else {
+            (true, None)
+        }
+    } else {
+        (true, None)
+    }
+}
+
+/// The polygon `points` (in perimeter order) projected into `cam` and clipped against
+/// the frustum, as NDC points: empty when nothing of it is in the picture. Clipping
+/// runs in homogeneous coordinates (Sutherland-Hodgman against `-w <= x, y, z <= w`),
+/// so points behind the camera need no special case - the x planes together already
+/// require `w >= 0` - and an edge crossing a picture corner enters the picture even
+/// when every corner, the centre and the edge midpoints miss it.
+pub fn mirror_clipped_ndc(points: &[DVec3], cam: &Camera, aspect: f32) -> Vec<glam::Vec2> {
+    let vp = cam.view_proj(aspect, cam.position);
+    let mut poly: Vec<glam::Vec4> = points
+        .iter()
+        .map(|&p| {
+            let rel = (p - cam.position).as_vec3();
+            vp * glam::Vec4::new(rel.x, rel.y, rel.z, 1.0)
+        })
+        .collect();
+    let planes: [fn(glam::Vec4) -> f32; 6] = [
+        |v| v.w + v.x,
+        |v| v.w - v.x,
+        |v| v.w + v.y,
+        |v| v.w - v.y,
+        |v| v.w + v.z,
+        |v| v.w - v.z,
+    ];
+    for plane in planes {
+        if poly.is_empty() {
+            break;
+        }
+        let mut out = Vec::with_capacity(poly.len() + 1);
+        let (mut prev, mut prev_d) = (*poly.last().unwrap(), plane(*poly.last().unwrap()));
+        for &cur in &poly {
+            let cur_d = plane(cur);
+            let crossing = |da: f32, db: f32| prev.lerp(cur, da / (da - db));
+            match (prev_d >= 0.0, cur_d >= 0.0) {
+                (true, true) => out.push(cur),
+                (true, false) => out.push(crossing(prev_d, cur_d)),
+                (false, true) => {
+                    out.push(crossing(prev_d, cur_d));
+                    out.push(cur);
+                }
+                (false, false) => {}
+            }
+            prev = cur;
+            prev_d = cur_d;
+        }
+        poly = out;
+    }
+    poly.iter()
+        .filter(|v| v.w.abs() > 1e-6)
+        .map(|v| glam::Vec2::new(v.x, v.y) / v.w)
+        .collect()
+}
+
+/// Screen footprint (larger side, pixels) of the polygon `points` projected into `cam`
+/// at `px` pixels: the bounding box of its clipped part, so a glass half off-screen
+/// counts its visible part. None when the clipped polygon is empty - fully outside the
+/// picture or behind the camera (clamping points instead would invent a phantom
+/// height for a glass wholly to one side).
+pub fn mirror_footprint_px(
+    points: &[DVec3],
+    cam: &Camera,
+    aspect: f32,
+    px: (u32, u32),
+) -> Option<f32> {
+    let clipped = mirror_clipped_ndc(points, cam, aspect);
+    let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    for p in &clipped {
+        x0 = x0.min(p.x);
+        x1 = x1.max(p.x);
+        y0 = y0.min(p.y);
+        y1 = y1.max(p.y);
+    }
+    if clipped.is_empty() {
+        return None;
+    }
+    let w = (x1 - x0) * 0.5 * px.0.max(1) as f32;
+    let h = (y1 - y0) * 0.5 * px.1.max(1) as f32;
+    let m = w.max(h);
+    (m > 0.0).then_some(m)
+}
+
+/// The four corners of a mirror's glass in world space. `du`/`dv` are how far the
+/// position moves across the part of the picture the glass uses, so the corners are
+/// at centre ± du/2 ± dv/2 (in the leading vehicle's frame, then placed).
+pub fn mirror_glass_corners(g: &crate::MirrorGlass, pos: DVec3, rot: glam::Mat4) -> Vec<DVec3> {
+    // in perimeter order: the visibility and footprint tests clip this polygon
+    let mut out = Vec::with_capacity(4);
+    for (su, sv) in [(-0.5f32, -0.5f32), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)] {
+        out.push(
+            pos + rot
+                .transform_vector3(g.centre + g.du * su + g.dv * sv)
+                .as_dvec3(),
+        );
+    }
+    out
+}
+
+/// Whether a mirror's glass actually crosses the picture of `view`: its quad clipped
+/// against the frustum (`mirror_clipped_ndc`) is non-empty. The real surface, not a
+/// sphere around the mirror: a sphere test kept mirrors "in view" long after their
+/// glass had left the picture (a head turn down still drew the mirrors overhead),
+/// because the slack of a ball around the camera's place is generous wherever the eye
+/// sits close to the glass. Clipping also catches a long edge crossing a picture
+/// corner when no corner, centre or edge midpoint is inside.
+pub fn mirror_quad_in_view(quad: &[DVec3], cam: &Camera, aspect: f32) -> bool {
+    !mirror_clipped_ndc(quad, cam, aspect).is_empty()
+}
+
 #[cfg(test)]
 mod tests {
     use glam::{DVec3, Mat4};
@@ -412,5 +565,119 @@ mod occluded_roots_tests {
             mirror_turn_plan(&roots, &plan, 0, |from, to| from == 0 && to == 1),
             vec![1, 0]
         );
+    }
+}
+
+#[cfg(test)]
+mod mirror_footprint_tests {
+    use super::*;
+
+    fn glass_camera() -> Camera {
+        Camera {
+            position: DVec3::ZERO,
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 60.0,
+            near: 0.1,
+            far: 3000.0,
+        }
+    }
+
+    /// The world point that projects to NDC `(x, y)` at the given forward distance:
+    /// with yaw 0 the camera looks along +y, `right()` is +x and `up()` is +z.
+    fn at_ndc(cam: &Camera, x: f32, y: f32, dist: f32) -> DVec3 {
+        let tan_y = (cam.fov_deg.to_radians() * 0.5).tan();
+        cam.position
+            + cam.forward().as_dvec3() * dist as f64
+            + cam.right().as_dvec3() * (x * dist * tan_y) as f64
+            + cam.up().as_dvec3() * (y * dist * tan_y) as f64
+    }
+
+    #[test]
+    fn a_glass_wholly_left_of_the_picture_has_no_footprint() {
+        let cam = glass_camera();
+        let quad: Vec<DVec3> = [(-3.0, -0.5), (-3.0, 0.5), (-2.0, 0.5), (-2.0, -0.5)]
+            .iter()
+            .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
+            .collect();
+        assert!(!mirror_quad_in_view(&quad, &cam, 1.0));
+        assert_eq!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)), None);
+    }
+
+    #[test]
+    fn a_long_edge_crossing_the_corner_puts_the_glass_in_view() {
+        let cam = glass_camera();
+        // a thin strip whose long edge enters the picture through the left side
+        // and leaves through the top, across the top-left corner: every corner,
+        // the centre and the edge midpoints are outside the NDC box, but the
+        // strip itself crosses the corner
+        let quad: Vec<DVec3> = [(-1.3, 0.575), (2.8, 4.075), (2.671, 4.227), (-1.429, 0.727)]
+            .iter()
+            .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
+            .collect();
+        assert!(mirror_quad_in_view(&quad, &cam, 1.0));
+        assert!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)).is_some());
+    }
+
+    #[test]
+    fn a_glass_behind_the_camera_is_not_in_view() {
+        let cam = glass_camera();
+        let quad: Vec<DVec3> = [(-0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)]
+            .iter()
+            .map(|&(x, y)| at_ndc(&cam, x, y, -10.0))
+            .collect();
+        assert!(!mirror_quad_in_view(&quad, &cam, 1.0));
+        assert_eq!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)), None);
+    }
+
+    #[test]
+    fn a_half_visible_glass_counts_its_visible_half() {
+        let cam = glass_camera();
+        let quad: Vec<DVec3> = [(-2.0, -0.5), (-2.0, 0.5), (0.0, 0.5), (0.0, -0.5)]
+            .iter()
+            .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
+            .collect();
+        // clipped bbox x -1..0, y -0.5..0.5: the larger side is half the width
+        let foot = mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)).unwrap();
+        assert!((foot - 500.0).abs() < 1.0, "footprint {foot}");
+    }
+
+    #[test]
+    fn a_tier_covers_the_footprint_with_oversampling() {
+        // 36 px * 1.75 = 63 still fits the 64 tier; 37 px needs the next one
+        assert_eq!(mirror_tier(0.0, 2048), 64);
+        assert_eq!(mirror_tier(36.0, 2048), 64);
+        assert_eq!(mirror_tier(37.0, 2048), 128);
+        // a ~200 px cab glass lands in the 512 tier, not at the ceiling
+        assert_eq!(mirror_tier(200.0, 2048), 512);
+        assert_eq!(mirror_tier(200.0, 256), 256, "the ceiling caps the tier");
+        // a ceiling that is not a power of two caps exactly, never above it
+        assert_eq!(mirror_tier(400.0, 1000), 1000);
+        assert_eq!(mirror_tier(100_000.0, 1024), 1024);
+    }
+
+    #[test]
+    fn a_shrink_waits_out_the_hold_but_growing_does_not() {
+        let t0 = std::time::Instant::now();
+        let at = |ms: u64| t0 + std::time::Duration::from_millis(ms);
+        // first sight below the tier: not due, and the hold starts now
+        assert_eq!(mirror_tier_due(128, 256, 2048, None, t0), (false, Some(t0)));
+        // still below at 749 ms: not due, timestamp kept
+        assert_eq!(
+            mirror_tier_due(128, 256, 2048, Some(t0), at(749)),
+            (false, Some(t0))
+        );
+        // at the hold's end the shrink applies and the timestamp clears
+        assert_eq!(
+            mirror_tier_due(128, 256, 2048, Some(t0), at(750)),
+            (true, None)
+        );
+        // growing applies at once and clears any pending shrink
+        assert_eq!(mirror_tier_due(512, 256, 2048, Some(t0), t0), (true, None));
+        // staying applies at once (a no-op resize) and clears the timestamp
+        assert_eq!(mirror_tier_due(256, 256, 2048, Some(t0), t0), (true, None));
+        // a ceiling lowered under the current size: shrink at once, no hold
+        assert_eq!(mirror_tier_due(256, 2048, 256, Some(t0), t0), (true, None));
     }
 }
