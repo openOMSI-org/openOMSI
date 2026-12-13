@@ -42,6 +42,21 @@ pub(crate) struct MouseGrab {
     /// Where the system holds the cursor while it is locked (the middle it was put in):
     /// let go, the cursor is there - its reports go on from there.
     pub(crate) held_at: Option<(f32, f32)>,
+    /// A clear cursor that hides the kept one on Windows (`blank_cursor`).
+    pub(crate) blank: Option<winit::window::CustomCursor>,
+    /// The kept cursor shows `blank` now (the cursor's kind waits until it is let go).
+    pub(crate) blanked: bool,
+}
+
+/// A clear cursor of one pixel. Windows clips a hidden cursor held in the window to the one
+/// pixel in its middle (winit), and the kept cursor never moved, so nothing steered: it is
+/// hidden by this cursor instead, and confined to the whole window (#4633).
+#[cfg(windows)]
+pub(crate) fn blank_cursor(
+    event_loop: &winit::event_loop::ActiveEventLoop,
+) -> Option<winit::window::CustomCursor> {
+    let source = winit::window::CustomCursor::from_rgba(vec![0u8; 4], 1, 1, 0, 0).ok()?;
+    Some(event_loop.create_custom_cursor(source))
 }
 
 /// A cursor event while the mouse steers.
@@ -395,8 +410,13 @@ impl App {
         if mode == GrabMode::Warp {
             let _ = win.set_cursor_grab(winit::window::CursorGrabMode::Confined);
         }
-        if mode != GrabMode::Plain {
-            win.set_cursor_visible(false);
+        match (&g.blank, mode) {
+            (Some(blank), GrabMode::Warp) => {
+                win.set_cursor(blank.clone());
+                g.blanked = true;
+            }
+            (_, GrabMode::Plain) => {}
+            _ => win.set_cursor_visible(false),
         }
         g.caught(mode, warped.then_some(centre));
         log::info!("mouse steering: cursor held ({mode:?})");
@@ -409,6 +429,9 @@ impl App {
             return;
         };
         let _ = win.set_cursor_grab(winit::window::CursorGrabMode::None);
+        if std::mem::take(&mut self.input.mouse_grab.blanked) {
+            win.set_cursor(super::hover::cursor_icon(self.input.cursor_kind));
+        }
         if mode == GrabMode::Plain {
             return;
         }
