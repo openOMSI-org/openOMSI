@@ -1323,7 +1323,7 @@ impl World {
         memo.in_use = usage;
         if gpu.keep_whole {
             memo.checked = Some(t0);
-            return 0;
+            return queue_whole_restores(&mut gpu, scene, (&pending, &player), any_dropped, t0);
         }
         if pass == BudgetPass::AfterStreaming && usage <= limit && !memo.resume {
             // (the bytes are all a forced look is for: the restores wait for the second's)
@@ -1877,16 +1877,6 @@ pub(super) fn mesh_bounds(m: &MeshData, xf: &Mat4, origin: DVec3) -> [f64; 4] {
         b[3] = b[3].max(w.y);
     }
     b
-}
-
-/// What all textures of the scene (`total`, bytes) hold beyond half of the graphics card's
-/// own memory (none on a card that shares the system's memory, whose size is not known).
-fn texture_overdraft(total: u64) -> u64 {
-    let vram_mb = omsi_render::ADAPTER_VRAM_MB.load(std::sync::atomic::Ordering::Relaxed);
-    if vram_mb == 0 {
-        return 0;
-    }
-    total.saturating_sub(vram_mb * 1_000_000 / 2)
 }
 
 /// Which look at the texture budget (see [`World::update_texture_budget`]).

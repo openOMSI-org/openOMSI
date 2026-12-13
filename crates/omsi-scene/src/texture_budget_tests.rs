@@ -132,6 +132,40 @@ fn with_the_memory_saver_off_no_texture_loses_a_level_however_far_over_the_budge
 }
 
 #[test]
+fn turning_the_memory_saver_off_brings_reduced_textures_back_whole() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (path, id) = scenery(&world, &renderer, &mut scene, "far.png", (4, 0));
+    let centers = [DVec3::new(150.0, 150.0, 0.0)];
+    world.set_texture_budget(500_000);
+    world.set_video_memory_limit(1);
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert!(scene.texture_size_of(id).is_some_and(|(w, _)| w < 1024));
+    assert!(world.gpu.lock().wants_restore.is_empty());
+    world.set_texture_memory_saver(false);
+    assert_eq!(
+        world.update_texture_budget(&renderer, &mut scene, &centers, true),
+        1
+    );
+    assert_eq!(
+        std::mem::take(&mut world.gpu.lock().wants_restore),
+        vec![path.clone()]
+    );
+    world
+        .upgrades_done
+        .lock()
+        .push((path.clone(), Arc::new(data(1024)), None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    assert_eq!(scene.texture_size_of(id), Some((1024, 1024)));
+    assert_eq!(world.gpu.lock().textures[&path].dropped, 0);
+    assert_eq!(
+        world.update_texture_budget(&renderer, &mut scene, &centers, true),
+        0
+    );
+}
+
+#[test]
 fn texture_budget_reserves_pending_restores_and_rechecks_finished_work() {
     let (_fixture, world) = Fixture::world();
     let renderer = renderer();

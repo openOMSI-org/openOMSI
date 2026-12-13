@@ -253,6 +253,41 @@ pub(super) fn queue_vehicle_restores(
     (queued, blocked)
 }
 
+/// The memory saver turned off during a drive: the reduced textures come back whole, room or
+/// not, at most 16 scenery and 8 vehicle textures a look so the uploads spread over seconds.
+pub(super) fn queue_whole_restores(
+    gpu: &mut GpuCache,
+    scene: &Scene,
+    (pending, player): (&hashbrown::HashSet<PathBuf>, &hashbrown::HashSet<PathBuf>),
+    any_reduced: bool,
+    now: std::time::Instant,
+) -> usize {
+    if !any_reduced {
+        return 0;
+    }
+    let due: Vec<PathBuf> = gpu
+        .textures
+        .iter()
+        .filter(|(p, e)| {
+            e.dropped > 0
+                && !e.tries.parked()
+                && e.retry_after.is_none_or(|t| t <= now)
+                && !pending.contains(*p)
+                && !gpu.wants_restore.contains(*p)
+        })
+        .take(16)
+        .map(|(p, _)| p.clone())
+        .collect();
+    let scenery = due.len();
+    for p in due {
+        if let Some(e) = gpu.textures.get_mut(&p) {
+            e.retry_after = None;
+        }
+        gpu.wants_restore.push(p);
+    }
+    scenery + queue_vehicle_restores(gpu, scene, pending, player, (u64::MAX, u64::MAX), now).0
+}
+
 /// A texture shrunk while its tiles were far that is near now comes back whole at once, room
 /// or not: the far ones give way for it in the seconds after. (Waiting for room left the
 /// buildings right in front of the bus blurred for good on a map that filled the budget -
@@ -650,4 +685,14 @@ impl World {
             room,
         )
     }
+}
+
+/// What all textures of the scene (`total`, bytes) hold beyond half of the graphics card's
+/// own memory (none on a card that shares the system's memory, whose size is not known).
+pub(super) fn texture_overdraft(total: u64) -> u64 {
+    let vram_mb = omsi_render::ADAPTER_VRAM_MB.load(std::sync::atomic::Ordering::Relaxed);
+    if vram_mb == 0 {
+        return 0;
+    }
+    total.saturating_sub(vram_mb * 1_000_000 / 2)
 }
