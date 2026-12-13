@@ -131,7 +131,7 @@ sim() {
     app="$dist/derived/Build/Products/Release-iphonesimulator/openOMSI.app"
     xcrun simctl boot "$device" 2>/dev/null || true
     xcrun simctl install "$device" "$app"
-    xcrun simctl launch "$device" io.github.turbo-devv.openomsi
+    xcrun simctl launch "$device" org.openomsi.openomsi
 }
 
 mac() {
@@ -172,6 +172,16 @@ asc_auth() {
     fi
 }
 
+# Export signing with a distribution certificate and profile installed beforehand
+# (OPENOMSI_IOS_PROFILE, the profile's name): cloud signing needs an Admin API key.
+ios_export_signing() {
+    if [ -n "${OPENOMSI_IOS_PROFILE:-}" ]; then
+        printf '<key>signingStyle</key><string>manual</string>\n<key>signingCertificate</key><string>Apple Distribution</string>\n<key>provisioningProfiles</key><dict><key>org.openomsi.openomsi</key><string>%s</string></dict>\n' "$OPENOMSI_IOS_PROFILE"
+    else
+        echo '<key>signingStyle</key><string>automatic</string>'
+    fi
+}
+
 ipa() {
     [ -n "$team" ] || { echo "An App Store build needs OPENOMSI_TEAM_ID" >&2; exit 1; }
     rust ios
@@ -184,7 +194,7 @@ ipa() {
 <plist version="1.0"><dict>
 <key>method</key><string>app-store-connect</string>
 <key>teamID</key><string>$team</string>
-<key>signingStyle</key><string>automatic</string>
+$(ios_export_signing)
 <key>destination</key><string>export</string>
 </dict></plist>
 EOF
