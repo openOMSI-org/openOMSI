@@ -3668,3 +3668,8 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · 情報バー"
 
 "Missing font replacement": "不足フォントの代替"
+"From a computer, with a USB cable": "パソコンからUSBケーブルで"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "USBケーブルでスマートフォンを接続し、スマートフォンで「ファイル転送」を選んでから、OMSI 2 フォルダを内部ストレージの openOMSI にコピーします。"
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "またはSDカードから：ファイルマネージャーで OMSI 2 フォルダを内部ストレージの openOMSI にコピーします。"
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "コピーしましたか？下の「保存」を押すと、フォルダは自動で見つかります。それでも見つからない場合：Omsi.exe、maps、Vehicles が入っている必要があります。別の場所のフォルダは下に入力できます。"
+"No computer? Download OMSI 2 with your Steam account below.": "パソコンがない場合は、下から Steam アカウントで OMSI 2 をダウンロードしてください。"

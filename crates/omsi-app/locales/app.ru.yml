@@ -4797,3 +4797,8 @@
 "Validating graphics pipelines": "Графика"
 
 "Missing font replacement": "Замена отсутствующих шрифтов"
+"From a computer, with a USB cable": "С компьютера, по USB-кабелю"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Подключите телефон USB-кабелем и выберите на нём «Передача файлов», затем скопируйте папку OMSI 2 в openOMSI во внутренней памяти."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Или с SD-карты: скопируйте папку OMSI 2 файловым менеджером в openOMSI во внутренней памяти."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Скопировали? Нажмите «Сохранить» ниже: папка найдётся сама. Всё ещё не найдена? В ней должны быть Omsi.exe, maps и Vehicles; папку в другом месте можно ввести ниже."
+"No computer? Download OMSI 2 with your Steam account below.": "Нет компьютера? Скачайте OMSI 2 через свой аккаунт Steam ниже."

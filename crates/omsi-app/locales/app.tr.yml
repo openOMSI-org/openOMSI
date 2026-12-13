@@ -3628,3 +3628,8 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Bilgi çubuğu"
 
 "Missing font replacement": "Eksik yazı tipini değiştir"
+"From a computer, with a USB cable": "Bilgisayardan, USB kablosuyla"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Telefonu USB kablosuyla bağlayın ve telefonda Dosya aktarımı'nı seçin, ardından OMSI 2 klasörünü dahili depolamadaki openOMSI içine kopyalayın."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Ya da bir SD karttan: OMSI 2 klasörünü bir dosya yöneticisiyle dahili depolamadaki openOMSI içine kopyalayın."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Kopyaladınız mı? Aşağıdan Kaydet'e basın: klasör kendiliğinden bulunur. Hâlâ bulunamadı mı? İçinde Omsi.exe, maps ve Vehicles olmalı; başka yerdeki bir klasör aşağıya yazılabilir."
+"No computer? Download OMSI 2 with your Steam account below.": "Bilgisayarınız yok mu? OMSI 2'yi aşağıdan Steam hesabınızla indirin."

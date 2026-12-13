@@ -4766,3 +4766,8 @@
 "Validating graphics pipelines": "Gráficos"
 
 "Missing font replacement": "Sustituir fuentes ausentes"
+"From a computer, with a USB cable": "Desde un ordenador, con un cable USB"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Conecta el teléfono con un cable USB y elige Transferencia de archivos en él; luego copia la carpeta OMSI 2 en openOMSI, en su almacenamiento interno."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "O desde una tarjeta SD: copia la carpeta OMSI 2 con un gestor de archivos en openOMSI, en el almacenamiento interno."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "¿Copiada? Pulsa Guardar abajo: la carpeta se encuentra sola. ¿Sigue sin encontrarse? Debe contener Omsi.exe, maps y Vehicles; una carpeta en otro lugar se puede escribir abajo."
+"No computer? Download OMSI 2 with your Steam account below.": "¿Sin ordenador? Descarga OMSI 2 con tu cuenta de Steam abajo."

@@ -3323,3 +3323,8 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Bilah informasi"
 
 "Missing font replacement": "Pengganti font yang hilang"
+"From a computer, with a USB cable": "Dari komputer, dengan kabel USB"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Hubungkan ponsel dengan kabel USB dan pilih Transfer file di ponsel, lalu salin folder OMSI 2 ke openOMSI di penyimpanan internalnya."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Atau dari kartu SD: salin folder OMSI 2 dengan pengelola file ke openOMSI di penyimpanan internal."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Sudah disalin? Tekan Simpan di bawah: folder ditemukan dengan sendirinya. Masih tidak ditemukan? Folder harus berisi Omsi.exe, maps, dan Vehicles; folder di tempat lain dapat diketik di bawah."
+"No computer? Download OMSI 2 with your Steam account below.": "Tidak punya komputer? Unduh OMSI 2 dengan akun Steam Anda di bawah."

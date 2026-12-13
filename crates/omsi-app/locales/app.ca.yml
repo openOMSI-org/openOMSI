@@ -4461,3 +4461,8 @@
 "Validating graphics pipelines": "Gràfics"
 
 "Missing font replacement": "Substitució de tipus de lletra absents"
+"From a computer, with a USB cable": "Des d'un ordinador, amb un cable USB"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Connecta el telèfon amb un cable USB i tria-hi Transferència de fitxers; després copia la carpeta OMSI 2 a openOMSI, al seu emmagatzematge intern."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "O des d'una targeta SD: copia la carpeta OMSI 2 amb un gestor de fitxers a openOMSI, a l'emmagatzematge intern."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Copiada? Prem Desa a sota: la carpeta es troba sola. Encara no es troba? Ha de contenir Omsi.exe, maps i Vehicles; una carpeta en un altre lloc es pot escriure a sota."
+"No computer? Download OMSI 2 with your Steam account below.": "Sense ordinador? Baixa OMSI 2 amb el teu compte de Steam a sota."

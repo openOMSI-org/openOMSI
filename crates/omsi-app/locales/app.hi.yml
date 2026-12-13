@@ -3615,3 +3615,8 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · सूचना बार"
 
 "Missing font replacement": "गुम फ़ॉन्ट का प्रतिस्थापन"
+"From a computer, with a USB cable": "कंप्यूटर से, USB केबल द्वारा"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "फ़ोन को USB केबल से जोड़ें और उस पर फ़ाइल ट्रांसफ़र चुनें, फिर OMSI 2 फ़ोल्डर को उसकी आंतरिक स्टोरेज में openOMSI में कॉपी करें।"
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "या SD कार्ड से: फ़ाइल मैनेजर से OMSI 2 फ़ोल्डर को आंतरिक स्टोरेज में openOMSI में कॉपी करें।"
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "कॉपी हो गया? नीचे सेव करें दबाएँ: फ़ोल्डर अपने आप मिल जाता है। फिर भी नहीं मिला? उसमें Omsi.exe, maps और Vehicles होने चाहिए; कहीं और रखा फ़ोल्डर नीचे लिखा जा सकता है।"
+"No computer? Download OMSI 2 with your Steam account below.": "कंप्यूटर नहीं है? नीचे अपने Steam खाते से OMSI 2 डाउनलोड करें।"

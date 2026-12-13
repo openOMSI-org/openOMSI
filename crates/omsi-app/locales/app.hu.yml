@@ -3616,3 +3616,8 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Információs sáv"
 
 "Missing font replacement": "Hiányzó betűtípusok helyettesítése"
+"From a computer, with a USB cable": "Számítógépről, USB-kábellel"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Csatlakoztasd a telefont USB-kábellel, és válaszd rajta a Fájlátvitel lehetőséget, majd másold az OMSI 2 mappát a belső tárhely openOMSI mappájába."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Vagy SD-kártyáról: másold az OMSI 2 mappát egy fájlkezelővel a belső tárhely openOMSI mappájába."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Átmásoltad? Nyomd meg lent a Mentés gombot: a mappát magától megtalálja. Még mindig nem található? Benne kell lennie az Omsi.exe-nek, a maps és a Vehicles mappának; máshol lévő mappa lent beírható."
+"No computer? Download OMSI 2 with your Steam account below.": "Nincs számítógéped? Töltsd le az OMSI 2-t lent a Steam-fiókoddal."

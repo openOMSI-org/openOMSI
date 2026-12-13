@@ -4766,3 +4766,8 @@
 "Validating graphics pipelines": "გრაფიკა"
 
 "Missing font replacement": "დაკარგული შრიფტების ჩანაცვლება"
+"From a computer, with a USB cable": "კომპიუტერიდან, USB კაბელით"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "შეაერთეთ ტელეფონი USB კაბელით და აირჩიეთ მასზე ფაილების გადაცემა, შემდეგ დააკოპირეთ OMSI 2 საქაღალდე შიდა მეხსიერებაში, openOMSI-ში."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "ან SD ბარათიდან: ფაილების მენეჯერით დააკოპირეთ OMSI 2 საქაღალდე შიდა მეხსიერებაში, openOMSI-ში."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "დააკოპირეთ? დააჭირეთ ქვემოთ შენახვას: საქაღალდე თავად მოიძებნება. ისევ ვერ მოიძებნა? მასში უნდა იყოს Omsi.exe, maps და Vehicles; სხვაგან მდებარე საქაღალდე შეგიძლიათ ქვემოთ ჩაწეროთ."
+"No computer? Download OMSI 2 with your Steam account below.": "კომპიუტერი არ გაქვთ? ჩამოტვირთეთ OMSI 2 თქვენი Steam ანგარიშით ქვემოთ."

@@ -3633,3 +3633,8 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Barra informazioni"
 
 "Missing font replacement": "Sostituisci i font mancanti"
+"From a computer, with a USB cable": "Da un computer, con un cavo USB"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Collega il telefono con un cavo USB e scegli Trasferimento file sul telefono, poi copia la cartella OMSI 2 in openOMSI nella sua memoria interna."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Oppure da una scheda SD: copia la cartella OMSI 2 con un file manager in openOMSI nella memoria interna."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Copiata? Premi Salva qui sotto: la cartella viene trovata da sola. Ancora non trovata? Deve contenere Omsi.exe, maps e Vehicles; una cartella altrove si può scrivere qui sotto."
+"No computer? Download OMSI 2 with your Steam account below.": "Niente computer? Scarica OMSI 2 con il tuo account Steam qui sotto."

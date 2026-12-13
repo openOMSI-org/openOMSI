@@ -3614,3 +3614,8 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Інфармацыйная панэль"
 
 "Missing font replacement": "Замена адсутных шрыфтоў"
+"From a computer, with a USB cable": "З камп'ютара, USB-кабелем"
+"Connect the phone with a USB cable and choose File transfer on it, then copy the OMSI 2 folder into openOMSI in its internal storage.": "Падключыце тэлефон USB-кабелем і выберыце на ім «Перадача файлаў», потым скапіюйце тэчку OMSI 2 у openOMSI ва ўнутранай памяці."
+"Or from an SD card: copy the OMSI 2 folder with a file manager into openOMSI in the internal storage.": "Або з SD-карты: скапіюйце тэчку OMSI 2 файлавым менеджарам у openOMSI ва ўнутранай памяці."
+"Copied? Press Save below: the folder is found by itself. Still not found? It must hold Omsi.exe, maps and Vehicles; a folder elsewhere can be typed in below.": "Скапіявалі? Націсніце «Захаваць» ніжэй: тэчка знойдзецца сама. Усё яшчэ не знойдзена? У ёй павінны быць Omsi.exe, maps і Vehicles; тэчку ў іншым месцы можна ўвесці ніжэй."
+"No computer? Download OMSI 2 with your Steam account below.": "Няма камп'ютара? Спампуйце OMSI 2 праз свой уліковы запіс Steam ніжэй."
