@@ -70,9 +70,17 @@ impl PeopleSim {
                 let sp = stop
                     .zip(spot)
                     .and_then(|(s, k)| self.stops.get(&s).and_then(|s| s.spots.get(k)).cloned());
+                let stop_z = stop.and_then(|s| self.stops.get(&s)).map_or(0.0, |s| s.pos.z);
+                let stands = self.people[i].carry.stands();
                 let p = self.pax_mut(i).unwrap();
                 p.st = 0;
                 match sp {
+                    // (no standing place was free: by the bench, in their chair or at their pram)
+                    Some(sp) if sp.height != 0.0 && stands => {
+                        p.pos = DVec3::new(sp.pos.x, sp.pos.y, super::pax::place_floor(&sp, stop_z));
+                        p.yaw = sp.face.to_radians();
+                        p.pax_state = 0.0;
+                    }
                     Some(sp) if sp.height != 0.0 => {
                         p.seat_h = sp.height;
                         p.pos = sp.pos - DVec3::Z * seatheight as f64;
@@ -205,6 +213,7 @@ impl PeopleSim {
                         }
                     }
                 }
+                self.press_pram_button(i, bn.id);
                 let seat = self.pax(i).unwrap().seat;
                 let all = bn.cabin.all_points();
                 let from = seat
@@ -251,9 +260,19 @@ impl PeopleSim {
                     p.ride_km = r * 19.0 + 1.0;
                 }
                 // a free waiting place (sub_61fed0)
+                let stand = self.people[i].carry.stands();
+                if stand && self.waits_seated(i) {
+                    // put at a bench before anybody knew what they push
+                    let (s, k) = { let p = self.pax(i).unwrap(); (p.stop.unwrap(), p.spot.unwrap()) };
+                    let swap = self.take_spot(s, true);
+                    if swap.is_some() {
+                        self.free_spot(s, k);
+                        self.pax_mut(i).unwrap().spot = swap;
+                    }
+                }
                 let spot = match (stop, self.pax(i).unwrap().spot) {
                     (_, Some(k)) => Some(k),
-                    (Some(s), None) => self.take_spot(s),
+                    (Some(s), None) => self.take_spot(s, stand),
                     _ => None,
                 };
                 let sp = stop
@@ -568,13 +587,20 @@ impl PeopleSim {
                             .collect();
                         let short =
                             self.short_rides_stand && short_ride(p.dest.as_deref(), p.ride_km);
-                        let place = if short {
+                        let place = if self.people[i].carry.needs_space() {
+                            self.reserve_room(bn.id, &bn.cabin.seats, &off, &bn.cabin)
+                        } else if short {
                             self.reserve_by_a_door(bn.id, &bn.cabin.seats, &off, &bn.cabin.exits)
                         } else {
                             None
                         };
                         if let Some(k) =
-                            place.or_else(|| self.reserve_place(bn.id, &bn.cabin.seats, &off))
+                            // a wheelchair needs a standing place: no room, it waits as for a full bus
+                            place.or_else(|| {
+                                (self.people[i].carry != Carry::Wheelchair)
+                                    .then(|| self.reserve_place(bn.id, &bn.cabin.seats, &off))
+                                    .flatten()
+                            })
                         {
                             let (tk, id) = self.decide_pax_ticket(i, bn);
                             let price = self
@@ -731,6 +757,9 @@ impl PeopleSim {
                         *r = true;
                     }
                 }
+            }
+            if bn.speed.abs() < 1.0 {
+                self.press_pram_button(i, bn.id);
             }
         }
         if p.seat.is_none() {
@@ -918,6 +947,10 @@ impl PeopleSim {
         self.pax_mut(i).unwrap().short = !may_leave;
         let out = p.st == 7 && bn.speed.abs() < 1.0 && may_leave;
         if !out {
+            // (the stock door scripts take the pram button only with the doors released)
+            if bn.speed.abs() < 1.0 {
+                self.press_pram_button(i, b);
+            }
             if reg.next.is_none() {
                 if bn.id == BusId::Player {
                     self.stop_request = true;

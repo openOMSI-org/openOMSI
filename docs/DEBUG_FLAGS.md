@@ -358,6 +358,8 @@ Hooks for automated tests, map checks and offscreen pictures. Most act only in a
 | `OMSI_CAM_SWEEP` | text | yaw[,jump]: the offscreen warm frames come from a camera turning yaw degrees a frame and ending in the picture's pose; with a jump (m), from a place that far to the side (a cut). For checking what reads the last frame. |
 | `OMSI_FOLLOW_CAM` | text | right,ahead,up,yaw,pitch: a camera in the followed car's frame. |
 | `OMSI_ORBIT_DIST` | number; default `18` | Offscreen: the outside camera's distance from the vehicle in metres. |
+| `OMSI_PROPS_DIR` | folder; default: `props` in the user folder | Folder of the models of what people carry (`<piece>.glb`). |
+| `OMSI_PAX_CARRY` | text | What every new person carries (`handbag`, `shoppingbag`, `shoppingbags`, `backpack`, `briefcase`, `suitcase`, `cane`, `rollator`, `pram`, `wheelchair`), or `all`: each of them in turn. |
 | `OMSI_PAX_CAM` | number | Offscreen `--view` pax: the n-th passenger camera. |
 | `OMSI_PHOTO` | text | Photo mode settings for a test, key=value by commas: orbit (dist, around, up), kmh (the bus moving), focal (mm), dof, fstop (f-number), focus (m; none: on the bus), motion, shutter (1/s), filter (0..10), vignette, grain, exposure (EV), aspect (0..7), grid (0..3), quality (0..3). |
 | `OMSI_WARM_FRAMES` | number; default `0` | Offscreen: frames drawn before the picture. |

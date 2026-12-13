@@ -257,6 +257,7 @@ impl PeopleSim {
     /// The movement part of the tick (sub_62a6a0, 0x62ad0b - 0x62b966).
     pub fn pax_move(&mut self, i: usize, dt: f32, dt_ms: f32, world: &dyn World, buses: &[BusNow], bus_ix: &HashMap<BusId, usize>) {
         let p0 = self.pax(i).unwrap().clone();
+        let carry_pace = self.people[i].carry.pace() as f32;
         let bn_in = p0.inside.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k]));
         let bn_t = p0.bus.and_then(|b| bus_ix.get(&b).map(|k| &buses[*k]));
         // the path point walked to is the target
@@ -411,7 +412,7 @@ impl PeopleSim {
                 let h = d.truncate().length();
                 slope = if h > 0.0 { d.z / h } else { f64::INFINITY };
             }
-            p.speed_des = if block < 2 { p.walk_speed } else { 0.0 };
+            p.speed_des = if block < 2 { p.walk_speed * carry_pace } else { 0.0 };
         } else if st == 3 || st == 7 {
             head_des = p.target_yaw;
         } else if st == 9 {

@@ -38,6 +38,7 @@ fn rider() -> Person {
         why: "",
         puppet: None,
         remote: false,
+        carry: Default::default(),
     }
 }
 

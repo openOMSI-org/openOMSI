@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 mod animation;
 mod avatars;
+mod belongings;
 pub(crate) use avatars::{set_hour, speak};
 
 /// About how long one person's pose and skinning takes (s), and the work worth a helper
@@ -84,6 +85,8 @@ pub(crate) struct PeopleView {
     pub(crate) trace: Option<std::io::BufWriter<std::fs::File>>,
     /// The tear-off ticket blocks of the player's bus (`money::TicketBlocks`).
     pub(crate) ticket_blocks: Option<crate::money::TicketBlocks>,
+    /// What people carry and move with (see `belongings`).
+    kit: belongings::Kit,
 }
 
 /// Local visual-only treatment for a compatible bus, separate from actual boarding.
@@ -279,6 +282,7 @@ impl PeopleView {
                     w
                 }),
             ticket_blocks: None,
+            kit: belongings::Kit::default(),
         }
     }
 
@@ -455,7 +459,10 @@ impl PeopleView {
     /// Person `id` has gone: their meshes hidden and kept for the next person of the type
     /// (`tkey`) dressed alike (`variant`).
     fn retire_meshes(&mut self, id: u32, tkey: usize, variant: usize) {
-        let person = self.people.remove(&id);
+        let mut person = self.people.remove(&id);
+        if let Some(p) = person.as_mut() {
+            self.kit.give_back(&mut p.worn, &mut self.hidden);
+        }
         // (an avatar's meshes go to the next person drawn with the same avatar)
         let (tkey, variant) = match person.as_ref().and_then(|p| p.avatar.as_ref()) {
             Some(a) => (Arc::as_ptr(a) as usize, 0),
@@ -806,6 +813,8 @@ pub(crate) struct PersonView {
     avatar_checked: bool,
     /// The content type and clothing the meshes were made for (type key, variant).
     made_as: (usize, usize),
+    /// What they carry, as drawn.
+    worn: belongings::Worn,
 }
 
 /// How far behind a seated person's anchor (the hip) the back may reach: what the seats of
@@ -1023,6 +1032,16 @@ impl PeopleView {
         } else {
             HashMap::new()
         };
+        for ((p, st), _) in frame.people.iter().zip(states.iter()).zip(&due).filter(|(_, go)| **go) {
+            if belongings::needs_back(p) {
+                let ty = st.avatar.as_ref().unwrap_or(&p.ty);
+                self.kit
+                    .backs
+                    .entry(Arc::as_ptr(ty) as usize)
+                    .or_insert_with(|| belongings::back_of(ty));
+            }
+        }
+        let backs = &self.kit.backs;
         let hour = avatars::hour();
         let frame_no = self.sync_frame;
         let pose_one = |(p, st): &mut (&PersonFrame, &mut PersonView)| {
@@ -1030,12 +1049,14 @@ impl PeopleView {
             let ty = st.avatar.clone().unwrap_or_else(|| p.ty.clone());
             let dt = st.since_posed_secs.max(sdt).min(0.25);
             // Preserve the OMSI-original pose unless the enhanced A/B mode is requested.
-            let mut bones = if enhanced && !p.puppet {
+            // (a wheelchair user sits in it: Omsi.exe's seated pose, whichever animation)
+            let mut bones = if enhanced && !p.puppet && !belongings::in_wheelchair(p) {
                 animation::bones(p, &ty, st, dt, world, &buses)
             } else {
                 omsi_sim::human::slots_from_omsi(&p.anim.bones(&ty.omsi))
             };
             apply_optional_bus_visual(p, st, &ty, &mut bones, enhanced, camera, dt);
+            belongings::pose(p, &ty, &mut bones, &mut st.worn, backs, dt);
             let (near, face_now, face_was) =
                 update_avatar_face(p, st, &ty, camera, dt, hour, frame_no);
             let PersonView {
@@ -1255,6 +1276,7 @@ impl PeopleView {
                 renderer.set_transform(scene, *inst, at, xf);
                 renderer.set_interior(scene, *inst, st.lit * 0.5);
             }
+            self.kit.place(renderer, scene, p, &mut st.worn, at, xf, st.lit * 0.5, &mut self.hidden);
             if p.hidden.is_some()
                 && omsi_cfg::flags::OMSI_DEBUG_FOOT.is_set()
                 && self.sync_frame % 30 == 0

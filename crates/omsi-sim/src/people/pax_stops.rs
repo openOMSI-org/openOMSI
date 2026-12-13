@@ -353,6 +353,26 @@ impl PeopleSim {
         Some(k)
     }
 
+    /// A free standing place for somebody with a pram or a wheelchair: by a door of the bus
+    /// (an exit, else an entry), else anywhere there is room to stand.
+    pub fn reserve_room(&mut self, bus: BusId, places: &[Seat], off: &[bool], cabin: &Cabin) -> Option<usize> {
+        let doors: Vec<Door> = cabin.exits.iter().chain(&cabin.entries).cloned().collect();
+        self.reserve_by_a_door(bus, places, off, &doors).or_else(|| {
+            let taken = self.seats.get(&bus);
+            let k = (0..places.len()).find(|&k| {
+                !places[k].seated
+                    && !off.get(k).copied().unwrap_or(false)
+                    && !taken.is_some_and(|t| t.get(k).copied().unwrap_or(false))
+            })?;
+            let seats = self.seats.entry(bus).or_insert_with(|| vec![false; places.len()]);
+            if seats.len() < places.len() {
+                seats.resize(places.len(), false);
+            }
+            seats[k] = true;
+            Some(k)
+        })
+    }
+
     pub fn reserve_by_a_door(
         &mut self,
         bus: BusId,
@@ -420,8 +440,8 @@ impl PeopleSim {
         }
     }
 
-    /// sub_61c8d8: a free waiting place of the stop, at random.
-    pub fn take_spot(&mut self, stop: i64) -> Option<usize> {
+    /// sub_61c8d8: a free waiting place of the stop, at random; `stand`: no seat.
+    pub fn take_spot(&mut self, stop: i64, stand: bool) -> Option<usize> {
         // Stops a few metres apart (both sides of a bus station's platform, a stop and its
         // copy for another line) find the same objects' places, and each kept its own list of
         // who stands where (as Omsi.exe's 0x61c8d8 does), so two or three people stood in
@@ -447,7 +467,8 @@ impl PeopleSim {
             .iter()
             .enumerate()
             .filter(|(k, t)| {
-                !**t && !elsewhere
+                !**t && !(stand && s.spots[*k].height != 0.0)
+                    && !elsewhere
                     .iter()
                     .any(|q| (*q - s.spots[*k].pos).truncate().length() < 0.4)
             })

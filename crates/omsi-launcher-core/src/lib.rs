@@ -3524,6 +3524,7 @@ fn passenger_defaults(v: &mut Value) {
     v["passenger_hailing"] = json!(false);
     v["passenger_full_bus_reaction"] = json!(false);
     v["pax_short_rides_stand"] = json!(false);
+    v["pax_belongings"] = json!(true);
     // (#4014: the riders' weight on the bus's physics, off by default)
     v["passenger_mass"] = json!(true);
     v["passenger_weight_kg"] = json!(75.0);
@@ -4631,6 +4632,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "passenger_mass"
             | "passenger_weight_fixed"
             | "pax_short_rides_stand"
+            | "pax_belongings"
             | "auto_announce"
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
@@ -5543,8 +5545,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("passenger_weight_spread", 0.0).clamp(0.0, 50.0)
     ));
     text.push_str(&format!(
-        "pax_short_rides_stand={}\n",
-        b("pax_short_rides_stand", false)
+        "pax_short_rides_stand={}\npax_belongings={}\n",
+        b("pax_short_rides_stand", false),
+        b("pax_belongings", true)
     ));
     let ed = entry_doors_setting(v.get("pax_entry_doors").and_then(|x| x.as_str()));
     text.push_str(&format!(

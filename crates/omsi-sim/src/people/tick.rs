@@ -404,6 +404,12 @@ impl PeopleSim {
                 }
             };
             let p = &mut self.people[i];
+            // (a wheelchair user sits all the time, in the wheelchair unless on a seat)
+            let input = if p.carry == Carry::Wheelchair && input.kind != 2 {
+                AnimInput { kind: 2, seat_height: belongings::WHEELCHAIR_SEAT, smooth: true, ..input }
+            } else {
+                input
+            };
             let ev = p.anim.advance(&p.ty.omsi, &input);
             // a foot down inside a vehicle: the link's step sound (outside there are none)
             if let (true, Some((bus, pack))) = (ev.step, footstep) {

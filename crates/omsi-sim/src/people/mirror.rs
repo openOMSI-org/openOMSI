@@ -289,6 +289,8 @@ impl PeopleSim {
         p.id = id;
         p.anim = OmsiAnim::default();
         p.remote = true;
+        let (ty, age) = (p.ty.clone(), p.age);
+        self.people[i].carry = self.pick_carry(id, &ty, age);
         self.mirror_set(id, pose);
         true
     }

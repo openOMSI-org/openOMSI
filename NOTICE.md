@@ -25,6 +25,7 @@ See [CONTRIBUTORS.md](CONTRIBUTORS.md) for community recognition and [dependency
 | Google Material Symbols | [Apache-2.0 notice](assets/icons/material/LICENSE.txt) |
 | Patched GLib | [License](launcher/patches/glib/LICENSE), [copyright](launcher/patches/glib/COPYRIGHT), [patch provenance](launcher/patches/README.md) |
 | HTM | [Apache-2.0 license](launcher/ui/vendor/htm-LICENSE.txt) |
+| Props pack (what passengers carry) | [Sketchfab models, CC BY 4.0, with their authors](tools/props/README.md#credits); `CREDITS.txt` in the pack |
 | jpeg-encoder | This software is based in part on the work of the Independent JPEG Group. |
 
 Vendor binaries retain their own terms. The applicable pinned SDK licenses, allowlists and packaging configuration must be checked for each release. This index does not grant a linking exception or establish compatibility with proprietary runtimes.

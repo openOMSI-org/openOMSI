@@ -1165,7 +1165,7 @@ fn places_follow_their_own_variables() {
     .unwrap();
     let ty = std::sync::Arc::new(crate::VehicleType::load(&dir, &dir.join("test.bus")).unwrap());
     let def = omsi_vehicle::Vehicle::load(&dir.join("test.bus")).unwrap();
-    let cabin = Cabin::load_train(&[(&def, Vec3::ZERO, f32::INFINITY, false)]).expect("cabin");
+    let mut cabin = Cabin::load_train(&[(&def, Vec3::ZERO, f32::INFINITY, false)]).expect("cabin");
     std::fs::remove_dir_all(&dir).ok();
     let mut v = VehicleInstance::new(ty, crate::VehicleHost::new(Default::default()));
     v.set_var("layout_long", 0.0);
@@ -1255,10 +1255,29 @@ fn places_follow_their_own_variables() {
     let mut pathless = door.clone();
     pathless.point = None;
     assert_eq!(
-        h.reserve_by_a_door(BusId::Player, &cabin.seats, &[false; 4], &[pathless]),
+        h.reserve_by_a_door(BusId::Player, &cabin.seats, &[false; 4], std::slice::from_ref(&pathless)),
         None,
         "nor one with no path to it"
     );
+    let exits = std::mem::take(&mut cabin.exits);
+    let entries = std::mem::replace(&mut cabin.entries, vec![pathless]);
+    let cab = &cabin;
+    let a = h.reserve_room(BusId::Player, &cabin.seats, &[false; 4], cab);
+    let b = h.reserve_room(BusId::Player, &cabin.seats, &[false; 4], cab);
+    assert_eq!(
+        (a.min(b), a.max(b)),
+        (Some(2), Some(3)),
+        "a pram stands even with no door reachable"
+    );
+    assert_eq!(
+        h.reserve_room(BusId::Player, &cabin.seats, &[false; 4], cab),
+        None,
+        "never on a seat"
+    );
+    cabin.exits = exits;
+    cabin.entries = entries;
+    h.free_seat(BusId::Player, 2);
+    h.free_seat(BusId::Player, 3);
     assert!(super::pax_task::short_ride(None, 2.0));
     assert!(!super::pax_task::short_ride(None, 5.0));
     assert!(

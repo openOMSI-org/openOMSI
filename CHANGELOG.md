@@ -13,6 +13,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dragging the view and looking for the reset button. They work beside the held camera arrows:
   a tap chooses a camera, holding an arrow looks around
   ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+- **Passengers with luggage and mobility aids**: some people now carry shopping bags, a handbag, a
+  backpack, a briefcase or a suitcase, and a few walk with a cane or a rollator, push a pram or
+  ride a wheelchair, each in one of several colours. They walk slower and do not run for the bus.
+  A pram or a wheelchair waits standing at the stop, rides in a standing place by a door, and
+  presses the bus's pram button (`door_kinderwagenwunsch`) to get off; a wheelchair lets a bus
+  with no standing place go by. On by default; the setting sits with the other passenger options.
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
 

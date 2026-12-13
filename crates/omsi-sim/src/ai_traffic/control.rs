@@ -412,6 +412,13 @@ impl TrafficSim {
             c.vehicle.trigger("int_haltewunsch");
         }
     }
+
+    /// A rider of the timetable bus `id` with a pram or a wheelchair pressed the pram button.
+    pub fn request_pram(&mut self, id: u64) {
+        if let Some(c) = self.cars.iter_mut().find(|c| c.id == id) {
+            c.vehicle.trigger(crate::people::belongings::PRAM_BUTTON);
+        }
+    }
 }
 
 pub(super) fn impact_zones(

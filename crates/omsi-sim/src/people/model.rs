@@ -163,6 +163,8 @@ pub struct Person {
     pub puppet: Option<Puppet>,
     /// LAN play: one of the host's people, drawn where the host says (`mirror_set`).
     pub remote: bool,
+    /// What they carry or move with (`belongings`).
+    pub carry: Carry,
 }
 
 impl Person {
@@ -325,6 +327,11 @@ pub struct PeopleSim {
     /// the app each frame): a bus's script responds to its own request, so the scripts
     /// that check `haltewunsch` (e.g. `NSAC_City_2Door.bus`) open the exit.
     pub ai_stop_requests: Vec<u64>,
+    /// A rider with a pram or a wheelchair pressed the pram button of the player's bus (the
+    /// app fires the stock door scripts' `door_kinderwagenwunsch`), and the timetable buses
+    /// whose riders did.
+    pub pram_request: bool,
+    pub ai_pram_requests: Vec<u64>,
     /// Tickets sold at the cash desk this session and what they were worth.
     pub tickets_sold: u32,
     /// How many of the sales above were fares paid without a ticket (#2742).
@@ -456,6 +463,9 @@ pub struct PeopleSim {
     pub transfer_percent: f32,
     /// Compute visual-only boarding signals when requested by this client.
     pub visual_hailing: bool,
+    /// People carry bags and suitcases, push prams, walk with canes and rollators and use
+    /// wheelchairs (`belongings`). Set by the app from the settings.
+    pub belongings: bool,
     /// Optional visual-only response to an approaching full bus.
     pub visual_full_bus_reaction: bool,
     pub bad_driving: bool,
