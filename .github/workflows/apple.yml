@@ -17,6 +17,10 @@ on:
         description: Upload the iPhone/iPad build to TestFlight and the Mac App Store build to App Store Connect
         type: boolean
         default: false
+      version:
+        description: Version to stamp on the build (empty = the version of the commit, scripts/version.sh). Apple versions follow the GitHub releases.
+        type: string
+        default: ''
   pull_request:
     paths:
       - 'apple/**'
@@ -35,6 +39,7 @@ permissions:
 
 env:
   CARGO_TERM_COLOR: always
+  OPENOMSI_VERSION: ${{ inputs.version }}
 
 jobs:
   build:
