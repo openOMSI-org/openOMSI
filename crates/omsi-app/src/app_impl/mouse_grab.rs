@@ -175,6 +175,26 @@ pub(crate) fn steer_reach(kmh: f32, sens: f32) -> f32 {
     ((kmh / 10.0).max(1.0) / sens.max(0.01)).max(1.0)
 }
 
+/// Whether the mouse's raw movement may steer (the cursor locked). Not on Windows: there the
+/// raw movement is the mouse's own counts, without the pointer speed and the "Enhance pointer
+/// precision" acceleration Windows gives the cursor, and Omsi.exe steers by the cursor - the
+/// same hand movement turned the wheel several times as far, a slow one most of all (#4633).
+/// winit locks the cursor on Windows too, so it is not asked to.
+const RAW_STEERS: bool = !cfg!(windows);
+
+/// How the cursor is held while the mouse steers: locked where `raw_steers` and the system
+/// `lock`s it, else kept in the window and put back in its middle when it could be moved
+/// there (`warped`), else left free.
+fn hold_mode(raw_steers: bool, lock: impl FnOnce() -> bool, warped: bool) -> GrabMode {
+    if raw_steers && lock() {
+        GrabMode::Locked
+    } else if warped {
+        GrabMode::Warp
+    } else {
+        GrabMode::Plain
+    }
+}
+
 impl App {
     /// Whether the mouse steers now: mouse steering on, a view of the bus, and the cursor not
     /// wanted for anything else (looking round, a menu, the plugins' panels, the window in
@@ -225,10 +245,12 @@ impl App {
             } else {
                 return;
             }
-            // (the cursor shows the four arrows where it stands; the steering's locked cursor
-            // stays hidden - it stands in the middle of the window, and the steering cross is
-            // the mouse's place meanwhile)
-            if self.input.look_lock == Some(true) {
+            // (the cursor shows the four arrows where it stands; the steering's held cursor
+            // stays hidden - it stands near the middle of the window, and the steering cross
+            // is the mouse's place meanwhile)
+            if self.input.look_lock == Some(true)
+                && self.input.mouse_grab.mode != Some(GrabMode::Warp)
+            {
                 win.set_cursor_visible(true);
                 self.set_cursor_kind(3);
             }
@@ -242,6 +264,13 @@ impl App {
                 if self.input.mouse_grab.mode == Some(GrabMode::Plain) && !self.settings.mouse_hold
                 {
                     self.confine_cursor();
+                }
+                // (the steering's kept cursor goes back in the window: the look's lock replaced
+                // its confinement)
+                if self.input.mouse_grab.mode == Some(GrabMode::Warp) {
+                    if let Some(win) = self.window.as_ref() {
+                        let _ = win.set_cursor_grab(winit::window::CursorGrabMode::Confined);
+                    }
                 }
             }
             Some(false) | None => {}
@@ -355,17 +384,17 @@ impl App {
                 centre.1 as f64,
             ))
             .is_ok();
-        let mode = if win
-            .set_cursor_grab(winit::window::CursorGrabMode::Locked)
-            .is_ok()
-        {
-            GrabMode::Locked
-        } else if warped {
+        let mode = hold_mode(
+            RAW_STEERS,
+            || {
+                win.set_cursor_grab(winit::window::CursorGrabMode::Locked)
+                    .is_ok()
+            },
+            warped,
+        );
+        if mode == GrabMode::Warp {
             let _ = win.set_cursor_grab(winit::window::CursorGrabMode::Confined);
-            GrabMode::Warp
-        } else {
-            GrabMode::Plain
-        };
+        }
         if mode != GrabMode::Plain {
             win.set_cursor_visible(false);
         }
@@ -494,9 +523,23 @@ impl App {
 
 #[cfg(test)]
 mod tests {
-    use super::{CursorStep, GrabMode, MouseGrab, steer_reach};
+    use super::{CursorStep, GrabMode, MouseGrab, RAW_STEERS, hold_mode, steer_reach};
 
     const SIZE: (f32, f32) = (1600.0, 900.0);
+
+    #[test]
+    fn windows_steers_by_the_cursor_not_the_raw_movement() {
+        // (#4633: the raw counts skip the pointer speed and its acceleration Omsi.exe steers by)
+        assert_eq!(RAW_STEERS, !cfg!(windows));
+        // not raw: the system is not even asked to lock the cursor
+        let no_lock = || -> bool { panic!("the cursor was locked") };
+        assert_eq!(hold_mode(false, no_lock, true), GrabMode::Warp);
+        assert_eq!(hold_mode(false, no_lock, false), GrabMode::Plain);
+        // raw: locked where the system can, else kept or left free as before
+        assert_eq!(hold_mode(true, || true, true), GrabMode::Locked);
+        assert_eq!(hold_mode(true, || false, true), GrabMode::Warp);
+        assert_eq!(hold_mode(true, || false, false), GrabMode::Plain);
+    }
 
     #[test]
     fn locked_movement_goes_on_past_the_window_edge_to_the_full_lock() {
