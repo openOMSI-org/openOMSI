@@ -691,15 +691,26 @@ impl World {
 impl VehiclePrefetch {
     /// Read what uploading `vt` in `scheme` will ask for and the GPU does not have.
     pub fn prefetch(&self, vt: &omsi_sim::VehicleType, scheme: Option<usize>) {
+        self.prefetch_on(vt, scheme, false);
+    }
+
+    /// [`VehiclePrefetch::prefetch`] with its textures read on the whole pool, for a loading
+    /// screen or the launcher's showroom, where no frame of a drive waits on the pool.
+    pub fn prefetch_wide(&self, vt: &omsi_sim::VehicleType, scheme: Option<usize>) {
+        self.prefetch_on(vt, scheme, true);
+    }
+
+    fn prefetch_on(&self, vt: &omsi_sim::VehicleType, scheme: Option<usize>, wide: bool) {
         // OpenGL has one adapter context; GPU uploads from this worker can time out while
         // the render thread holds it, so let the normal vehicle upload handle them.
         if omsi_render::gl_backend() {
             return;
         }
-        for (name, dirs) in vehicle_texture_names(&self.root, vt, scheme) {
+        let names = vehicle_texture_names(&self.root, vt, scheme);
+        let texture = |(name, dirs): &(String, Vec<PathBuf>)| {
             let refs: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
-            let Some(path) = omsi_texture::find_texture(&name, &refs) else {
-                continue;
+            let Some(path) = omsi_texture::find_texture(name, &refs) else {
+                return;
             };
             // what its alpha covers, which the upload reads to tell glass from bodywork
             // (`slot_alpha`): the whole picture decoded for it on the thread that draws was
@@ -708,10 +719,10 @@ impl VehiclePrefetch {
             if self.on_gpu.lock().contains_key(&path)
                 || self.ready.lock().textures.contains_key(&path)
             {
-                continue;
+                return;
             }
             let Some(data) = self.textures.get_gpu_path(&path) else {
-                continue;
+                return;
             };
             // on the GPU now, unless the GPU has to make its chain (the upload does that)
             if let Some(t) = omsi_render::prepare_texture(&self.gpu.0, &self.gpu.1, &data) {
@@ -722,6 +733,11 @@ impl VehiclePrefetch {
                     .entry(path)
                     .or_insert((t, data.format));
             }
+        };
+        if wide {
+            names.par_iter().for_each(texture);
+        } else {
+            names.iter().for_each(texture);
         }
         // [matl_bumpmap] height maps, kept under their own key
         for (name, dirs) in vehicle_bump_names(&self.root, vt, scheme) {
