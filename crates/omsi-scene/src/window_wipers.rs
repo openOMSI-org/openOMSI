@@ -197,24 +197,23 @@ impl WindowWipers {
         let instances = &render.instances;
         // (the blades are found once per type: `omsi_sim::vehicle::wiper_blades`, which the
         // road dirt's wiper fields use too)
-        let blades: Vec<Blade> = if procedural {
-            omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
-                .iter()
-                .map(|b| {
-                    let previous = b
-                        .ends
-                        .map(|p| vehicle.mesh_transforms[b.mesh].transform_point3(p));
-                    Blade {
-                        mesh: b.mesh,
-                        ends: b.ends,
-                        previous,
-                        current: previous,
-                    }
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+        // (found with texture rain too: the panes they sweep get no settled snow then)
+        let mut blades: Vec<Blade> = omsi_sim::vehicle::wiper_blades::blades(&vehicle.ty)
+            .iter()
+            .map(|b| {
+                let previous = b
+                    .ends
+                    .map(|p| vehicle.mesh_transforms[b.mesh].transform_point3(p));
+                Blade {
+                    mesh: b.mesh,
+                    ends: b.ends,
+                    previous,
+                    current: previous,
+                }
+            })
+            .collect();
+        // Panes the blades sweep, without procedural films: snow on them could not be wiped.
+        let mut swept: Vec<(usize, usize)> = Vec::new();
         let mut films = Vec::new();
         if !blades.is_empty() {
             for (mesh, vm) in vehicle.ty.meshes.iter().enumerate() {
@@ -246,6 +245,10 @@ impl WindowWipers {
                             p.distance_squared(a.lerp(c, t)) < 1.8 * 1.8
                         })
                     }) {
+                        continue;
+                    }
+                    if !procedural {
+                        swept.push((mesh, slot));
                         continue;
                     }
                     // (a mesh left out by OMSI_HIDE_MESH / OMSI_ONLY_MESH keeps an empty
@@ -343,6 +346,7 @@ impl WindowWipers {
             for slot in 0..vm.materials.len() {
                 if !rain_film_slot(vehicle, render, mesh, slot)
                     || films.iter().any(|f| f.mesh == mesh && f.slot == slot)
+                    || swept.contains(&(mesh, slot))
                 {
                     continue;
                 }
@@ -408,6 +412,9 @@ impl WindowWipers {
             films.iter().filter(|f| f.under).count()
                 + snow_panes.iter().filter(|p| p.under).count()
         );
+        if !procedural {
+            blades.clear();
+        }
         let runoff = if films.is_empty() {
             Vec::new()
         } else {
