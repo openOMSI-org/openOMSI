@@ -278,6 +278,9 @@ pub struct DriverFigure {
     base_lean: f32,
     /// Whether hands/arms should remain visible in cab (first-person) view behind settings.
     pub show_hands_in_cab: bool,
+    /// The body drawn in the cab view too, only the head folded away (#3893): the camera is
+    /// at the eyes, the rest of the seated figure sits clear of it.
+    pub show_body_in_cab: bool,
     /// Sits as Omsi.exe seats its people, instead of holding the wheel.
     original_pose: bool,
     /// The coupled part whose cab the figure sits in (the NF6D's rear cab, see
@@ -323,6 +326,34 @@ pub struct DriverFigure {
 /// numbered as in `omsi_sim::human` (thighs 0-1, shins 2-3, upper arms 4-5, forearms 6-7).
 const UPPER_ARM_SLOT: [usize; 2] = [4, 5];
 const FORE_ARM_SLOT: [usize; 2] = [6, 7];
+
+/// The head's bone slot (`omsi_sim::human`, `[setbone]` -12).
+const HEAD_SLOT: usize = 10;
+
+/// Fold the head of a skinned driver mesh onto its own centre: the vertices weighted mostly to
+/// the head's bone, so its triangles close to a point there (#3893). In the cab view the
+/// camera is at the eyes; the rest of the seated figure stays as posed.
+fn fold_head(m: &omsi_sim::human::HumanMesh, pos: &mut [Vec3]) {
+    let count = pos.len().min(m.skin.len());
+    let head = |i: usize| {
+        let inf = &m.skin[i];
+        (0..inf.n.max(1) as usize)
+            .filter(|&j| inf.slot[j] as usize == HEAD_SLOT)
+            .map(|j| if inf.n <= 1 { 1.0 } else { inf.weight[j] })
+            .sum::<f32>()
+            > 0.5
+    };
+    let (sum, n) = (0..count)
+        .filter(|&i| head(i))
+        .fold((Vec3::ZERO, 0u32), |(s, n), i| (s + pos[i], n + 1));
+    if n == 0 {
+        return;
+    }
+    let centre = sum / n as f32;
+    for i in (0..count).filter(|&i| head(i)) {
+        pos[i] = centre;
+    }
+}
 
 /// A hand on the rim: the point it holds, as an angle on the wheel (the angle seen from the
 /// seat less the wheel's), or its way to a new hold.
@@ -560,6 +591,7 @@ impl DriverFigure {
             lean: 0.0,
             base_lean: 0.0,
             show_hands_in_cab: false,
+            show_body_in_cab: false,
             original_pose: false,
             shown: false,
             settled: false,
@@ -734,7 +766,7 @@ impl DriverFigure {
 
         // (in the cab with the hands shown: the figure is drawn in the window's picture too,
         // with everything but the hands folded away, see the skinning below)
-        let force_visible_in_cab = mirror_only && self.show_hands_in_cab;
+        let force_visible_in_cab = mirror_only && (self.show_hands_in_cab || self.show_body_in_cab);
         for (_, inst) in &self.meshes {
             renderer.set_mirror_only(
                 scene,
@@ -964,7 +996,9 @@ impl DriverFigure {
             // Keep the hands and forearms in the cab. Collapse each upper arm onto its
             // posed elbow so the joining triangles close there instead of stretching back
             // towards the shoulder. Other views use the complete, freshly skinned figure.
-            if mirror_only && self.show_hands_in_cab {
+            if mirror_only && self.show_body_in_cab {
+                fold_head(m, pos);
+            } else if mirror_only && self.show_hands_in_cab {
                 let (hand_of, arm_of) = (&self.hand_of[k], &self.arm_of[k]);
                 let count = pos.len().min(hand_of.len()).min(arm_of.len());
                 for i in 0..count {

@@ -3670,3 +3670,5 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Tato mapa není ve složce s obsahem (pochází z původní složky OMSI 2), proto se zde nemaže."
 "Delete the map": "Smazat mapu"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Čte se z archivu {file} a smaže se celý archiv: odejdou i všechny ostatní mapy a vozidla v něm."
+"Driver's body in the cab view": "Tělo řidiče v pohledu z kabiny"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Ukáže tělo řidiče pod vámi v pohledu řidiče, skrytá je jen hlava; vnitřní zrcátko ho pak ukazuje bez hlavy"

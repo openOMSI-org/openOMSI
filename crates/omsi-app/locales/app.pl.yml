@@ -3920,3 +3920,5 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Tej mapy nie ma w folderze z zawartością (pochodzi z oryginalnego folderu OMSI 2), więc nie można jej tu usunąć."
 "Delete the map": "Usuń mapę"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Jest czytana z archiwum {file}, a usuwane jest całe archiwum: znikają też wszystkie inne mapy i pojazdy w nim."
+"Driver's body in the cab view": "Ciało kierowcy w widoku z kabiny"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Pokazuje ciało kierowcy pod tobą w widoku kierowcy, ukryta jest tylko głowa; lusterko wewnętrzne pokazuje go wtedy bez głowy"

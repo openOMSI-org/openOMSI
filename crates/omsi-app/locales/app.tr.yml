@@ -3668,3 +3668,5 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Bu harita içerik klasöründe değil (orijinal OMSI 2 klasöründen geliyor), bu yüzden burada silinmez."
 "Delete the map": "Haritayı sil"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "{file} arşivinden okunuyor ve arşivin tamamı siliniyor: içindeki diğer tüm haritalar ve araçlar da gidiyor."
+"Driver's body in the cab view": "Kabin görünümünde sürücünün gövdesi"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Sürücü görünümünde altınızda sürücünün gövdesini gösterir, yalnızca baş gizlenir; iç dikiz aynası onu o zaman başsız gösterir"

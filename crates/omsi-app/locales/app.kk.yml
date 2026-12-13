@@ -3653,3 +3653,5 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Бұл карта мазмұн қалтасында емес (ол түпнұсқа OMSI 2 қалтасынан), сондықтан мұнда жойылмайды."
 "Delete the map": "Картаны жою"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Ол {file} архивінен оқылады және бүкіл архив жойылады: ішіндегі басқа карталар мен көліктердің бәрі де кетеді."
+"Driver's body in the cab view": "Кабина көрінісіндегі жүргізушінің денесі"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Жүргізуші көрінісінде астыңызда жүргізушінің денесін көрсетеді, тек басы жасырылады; ішкі айна оны бассыз көрсетеді"
