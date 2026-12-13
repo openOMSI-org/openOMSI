@@ -4218,3 +4218,4 @@
 
 "Lower texture quality to save video memory": "Sänk texturkvaliteten för att spara videominne"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "På: när grafikkortet får ont om minne blir texturerna suddigare för att göra plats. Att slå på det kan hindra att videominnet tar slut på små grafikkort, till priset av suddiga texturer. Av: texturerna behåller alltid full kvalitet."
+"Community photo by: \"{author}\"": "Communityfoto av: ”{author}”"

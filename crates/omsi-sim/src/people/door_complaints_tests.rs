@@ -116,3 +116,25 @@ fn a_door_shut_on_somebody_getting_off_gets_an_angry_word_at_once() {
         "{said:?}"
     );
 }
+
+#[test]
+fn each_line_once_a_stop() {
+    let (mut h, buses, bus_ix) = standing_shut("once", 1.0);
+    let said = run(&mut h, &buses, &bus_ix, 60.0);
+    let lines: Vec<&str> = said.iter().map(|(_, l)| l.as_str()).collect();
+    assert_eq!(lines, ["Pardon_1", "Pardon_2", "Pardon_3"], "{said:?}");
+}
+
+#[test]
+fn somebody_waiting_for_another_line_keeps_quiet() {
+    let (mut h, buses, bus_ix) = standing_shut("other", 1.0);
+    h.stops.get_mut(&77).unwrap().lines =
+        vec![("2".into(), ["Elsewhere".to_string()].into_iter().collect())];
+    if let State::Pax(x) = &mut h.people[0].state {
+        x.bus = None;
+        x.line = Some(0);
+    }
+    // (only a rider of the player's bus has a dialog line: count what was said)
+    run(&mut h, &buses, &bus_ix, 60.0);
+    assert_eq!(h.shut_doors.said, 0);
+}

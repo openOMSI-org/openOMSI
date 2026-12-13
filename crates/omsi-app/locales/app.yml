@@ -9648,3 +9648,5 @@ _version: 2
   en: "Lower texture quality to save video memory"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.":
   en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."
+"Community photo by: \"{author}\"":
+  en: "Community photo by: \"{author}\""

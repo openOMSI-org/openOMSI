@@ -3621,3 +3621,4 @@
 
 "Lower texture quality to save video memory": "Textúraminőség csökkentése a videomemória kíméléséért"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Be: ha a videokártyának kevés a memóriája, a textúrák elmosódottabbak lesznek, hogy hely szabaduljon fel. Bekapcsolva kis videokártyákon megelőzheti a videomemória elfogyását, elmosódott textúrák árán. Ki: a textúrák mindig teljes minőségűek maradnak."
+"Community photo by: \"{author}\"": "Közösségi fotó: „{author}”"

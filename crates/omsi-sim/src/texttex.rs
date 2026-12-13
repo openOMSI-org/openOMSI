@@ -670,7 +670,10 @@ mod tests {
         assert_eq!((left(&per_line, 1), left(&per_line, 3)), (8, 9));
 
         let padded_single_line = state.image("AB   ");
-        assert_eq!(left(&padded_single_line, 2), 8);
+        assert_eq!(left(&padded_single_line, 2), 7);
+
+        let padded_line_number = state.image(&format!("AB{}", " ".repeat(8)));
+        assert_eq!(left(&padded_line_number, 2), 4);
 
         let single_menu_item = state.image(&format!("  AB{}", " ".repeat(33)));
         assert_eq!(left(&single_menu_item, 2), 2);

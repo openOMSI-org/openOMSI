@@ -3328,3 +3328,4 @@
 
 "Lower texture quality to save video memory": "Giảm chất lượng texture để tiết kiệm bộ nhớ video"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Bật: khi card đồ họa thiếu bộ nhớ, texture sẽ bị làm mờ đi để giải phóng chỗ. Bật có thể tránh hết bộ nhớ video trên card đồ họa nhỏ, đổi lại texture bị mờ. Tắt: texture luôn giữ chất lượng đầy đủ."
+"Community photo by: \"{author}\"": "Ảnh cộng đồng của: “{author}”"

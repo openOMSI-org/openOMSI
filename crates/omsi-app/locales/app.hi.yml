@@ -3620,3 +3620,4 @@
 
 "Lower texture quality to save video memory": "वीडियो मेमोरी बचाने के लिए टेक्सचर की गुणवत्ता घटाएँ"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "चालू: जब ग्राफ़िक्स कार्ड की मेमोरी कम पड़ती है, तो जगह बनाने के लिए टेक्सचर धुंधले कर दिए जाते हैं। इसे चालू करने से छोटे ग्राफ़िक्स कार्ड पर वीडियो मेमोरी खत्म होने से बचा जा सकता है, पर टेक्सचर धुंधले होंगे। बंद: टेक्सचर हमेशा पूरी गुणवत्ता में रहते हैं।"
+"Community photo by: \"{author}\"": "समुदाय की फ़ोटो: “{author}”"

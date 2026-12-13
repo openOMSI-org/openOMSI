@@ -3633,3 +3633,4 @@
 
 "Lower texture quality to save video memory": "Video belleğinden tasarruf için doku kalitesini düşür"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Açık: ekran kartının belleği azaldığında, yer açmak için dokular bulanıklaştırılır. Açmak, küçük ekran kartlarında video belleğinin tükenmesini önleyebilir, bedeli bulanık dokulardır. Kapalı: dokular her zaman tam kalitesini korur."
+"Community photo by: \"{author}\"": "Topluluk fotoğrafı: “{author}”"

@@ -3328,3 +3328,4 @@
 
 "Lower texture quality to save video memory": "Turunkan kualitas tekstur untuk menghemat memori video"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Aktif: saat kartu grafis kekurangan memori, tekstur dibuat lebih buram untuk memberi ruang. Mengaktifkannya dapat mencegah kehabisan memori video pada kartu grafis kecil, dengan harga tekstur yang buram. Nonaktif: tekstur selalu mempertahankan kualitas penuh."
+"Community photo by: \"{author}\"": "Foto komunitas oleh: “{author}”"

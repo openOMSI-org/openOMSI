@@ -3718,3 +3718,4 @@
 
 "Lower texture quality to save video memory": "Знижувати якість текстур для економії відеопам'яті"
 "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Увімк.: коли відеокарті бракує пам'яті, текстури стають розмитішими, щоб звільнити місце. Увімкнення може вберегти слабкі відеокарти від нестачі відеопам'яті ціною розмитих текстур. Вимк.: текстури завжди зберігають повну якість."
+"Community photo by: \"{author}\"": "Фото спільноти: «{author}»"
