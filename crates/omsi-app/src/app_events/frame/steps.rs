@@ -780,10 +780,8 @@ pub(crate) fn dress_lighting(
     // (the box is in the model frame: a body a negative [boogies] turns round has it the
     // other way round on its path. Without a `[boundingbox]`, the model's box: the 71-623
     // tram declares none, and with no box at all its classic headlight lit its own front, #4559)
-    lighting.inside = inside.and_then(|v| {
-        v.ty.body_box()
-            .map(|bb| (v.position, v.body_heading(), bb))
-    });
+    lighting.inside =
+        inside.and_then(|v| v.ty.body_box().map(|bb| (v.position, v.body_heading(), bb)));
     lighting.inside_rotation = inside
         .filter(|v| v.ty.body_box().is_some())
         .map(|v| v.body_rotation());
@@ -798,7 +796,16 @@ pub(crate) fn dress_lighting(
     lighting.puddle_parts = inside
         .into_iter()
         .flat_map(|v| &v.trailers)
-        .filter_map(|t| t.ty.body_box().map(|bb| (t.position, t.heading, bb)))
+        .filter_map(|t| {
+            // (a part coupled the other way round stands turned about its own origin, as in
+            // `omsi_scene::rain::vehicle_boxes`: the model's box is off its middle)
+            let heading = if t.reversed {
+                t.heading + 180.0
+            } else {
+                t.heading
+            };
+            t.ty.body_box().map(|bb| (t.position, heading, bb))
+        })
         .take(3)
         .collect();
     lighting.detail = settings.detail_textures;

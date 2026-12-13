@@ -98,7 +98,9 @@ fn a_vehicle_without_a_bounding_box_is_known_by_its_models_box() {
         Some(&v),
         &crate::settings::Settings::default(),
     );
-    let (o, h, bb) = l.inside.expect("the model's box stands in for the missing one");
+    let (o, h, bb) = l
+        .inside
+        .expect("the model's box stands in for the missing one");
     assert_eq!((o, h), (v.position, v.body_heading()));
     let want = [2.4, 12.2, 3.2, 0.0, -0.4, 1.7];
     for (got, want) in bb.iter().zip(want) {
