@@ -884,6 +884,8 @@ impl PeopleSim {
                 } else {
                     pp.sub = 2;
                     pp.reach = false;
+                    // (the count belongs to this boarding: the next ticket starts afresh)
+                    pp.scan_fails = 0;
                 }
             } else if p.sub == 2 && p.timer <= 0.0 {
                 self.route_to_place(i, bn);
