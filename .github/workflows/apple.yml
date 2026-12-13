@@ -39,6 +39,8 @@ env:
 jobs:
   build:
     runs-on: xcode-27
+    # The signing secrets live in the protected app-store environment; pull requests build unsigned.
+    environment: ${{ github.event_name != 'pull_request' && 'app-store' || '' }}
     env:
       OPENOMSI_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       OPENOMSI_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
