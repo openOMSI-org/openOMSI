@@ -3616,5 +3616,13 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Інфармацыйная панэль"
 
 "Missing font replacement": "Замена адсутных шрыфтоў"
+"From a computer, with a USB cable": "З камп'ютара, USB-кабелем"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Падключыце тэлефон да камп'ютара USB-кабелем і выберыце на тэлефоне «Перадача файлаў»."
+"On the computer, open the phone's internal storage.": "На камп'ютары адкрыйце ўнутраную памяць тэлефона."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Скапіюйце тэчку OMSI 2 на USB-назапашвальнік або SD-карту і падключыце яе да тэлефона."
+"With a file manager, copy it into openOMSI in the internal storage.": "Файлавым менеджарам скапіюйце яе ў openOMSI ва ўнутранай памяці."
+"Sign in with the Steam app": "Увайсці праз праграму Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Праграма Steam адкрыецца на гэтым тэлефоне: пацвердзіце там уваход і вярніцеся."
+"Scan a QR code from another phone instead": "Замест гэтага адсканаваць QR-код з іншага тэлефона"
 
 "Community photo by: \"{author}\"": "Фота супольнасці: «{author}»"

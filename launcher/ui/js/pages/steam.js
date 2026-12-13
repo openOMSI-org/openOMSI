@@ -45,6 +45,7 @@ function ActiveSteamCard() {
   const [lang, setLang] = useState(FROM_ISO[language()] || 'english');
   const [dlc, setDlc] = useState(null);
   const [folder, setFolder] = useState('');
+  const [showQr, setShowQr] = useState(false);
 
   // the status twice a second while something runs, every few seconds otherwise
   useEffect(() => {
@@ -112,25 +113,39 @@ function ActiveSteamCard() {
   };
 
   let body;
-  if (st.login === 'waiting' || st.login === 'scanned') {
-    body = html`<div class=${onPhone ? 'stack' : 'row'} style="align-items:flex-start;gap:20px">
-      <div style="width:220px;height:220px;background:#fff;border-radius:8px;padding:6px;display:grid;place-items:center">
-        ${st.qr ? html`<div style="width:100%;height:100%" dangerouslySetInnerHTML=${{ __html: st.qr }} />` : html`<${Spinner} />`}
-      </div>
+  const qr = html`<div style="width:220px;height:220px;background:#fff;border-radius:8px;padding:6px;display:grid;place-items:center">
+    ${st.qr ? html`<div style="width:100%;height:100%" dangerouslySetInnerHTML=${{ __html: st.qr }} />` : html`<${Spinner} />`}
+  </div>`;
+  const scan = html`<div>${t('Open the Steam app on your phone, tap the Steam Guard button, then on the QR code button, and point it at this code. The code changes now and then; the one shown is always the right one.')}</div>`;
+  const cancel = html`<div><${Button} small label="Cancel" onClick=${() => call('steam_login_cancel').then(setSt)} /></div>`;
+  if ((st.login === 'waiting' || st.login === 'scanned') && onPhone) {
+    // (the Steam app is most likely on this very phone: its link first, the QR code for another one)
+    body = html`<div class="stack">
+      ${st.login === 'scanned'
+        ? html`<${Notice} icon="check">${t('Scanned. Approve the sign-in in the Steam app.')}</${Notice}>`
+        : html`${st.qr_url
+            ? html`<div class="stack" style="gap:8px">
+                <div><${Button} kind="primary" icon="link" label="Open in the Steam app" onClick=${() => call('open_url', { url: st.qr_url })} /></div>
+                <div class="muted small">${t('The Steam app opens on this phone: approve the sign-in there, then come back.')}</div>
+              </div>`
+            : html`<${Spinner} />`}
+          <div><${Button} small label="Scan a QR code from another phone instead" onClick=${() => setShowQr(!showQr)} /></div>
+          ${showQr && html`${qr}${scan}`}`}
+      ${cancel}
+    </div>`;
+  } else if (st.login === 'waiting' || st.login === 'scanned') {
+    body = html`<div class="row" style="align-items:flex-start;gap:20px">
+      ${qr}
       <div class="stack grow">
-        ${st.login === 'scanned'
-          ? html`<${Notice} icon="check">${t('Scanned. Approve the sign-in in the Steam app.')}</${Notice}>`
-          : html`<div>${t('Open the Steam app on your phone, tap the Steam Guard button, then on the QR code button, and point it at this code. The code changes now and then; the one shown is always the right one.')}</div>
-            ${onPhone && st.qr_url && html`<div class="hint">${t("On this phone: open the code's link in the Steam app instead.")}</div>
-              <div><${Button} small icon="link" label="Open in the Steam app" onClick=${() => call('open_url', { url: st.qr_url })} /></div>`}`}
-        <div><${Button} small label="Cancel" onClick=${() => call('steam_login_cancel').then(setSt)} /></div>
+        ${st.login === 'scanned' ? html`<${Notice} icon="check">${t('Scanned. Approve the sign-in in the Steam app.')}</${Notice}>` : scan}
+        ${cancel}
       </div>
     </div>`;
   } else if (!st.account) {
     body = html`<div class="stack">
       <div>${t('Sign in with the Steam app on your phone: the OMSI 2 and the DLC on your account are downloaded from Steam into a folder of their own. No password is typed into openOMSI.')}</div>
       ${st.login === 'failed' && html`<${Notice} kind="danger">${st.login_error}</${Notice}>`}
-      <div><${Button} kind="primary" icon="download" label="Sign in with a QR code" onClick=${signIn} /></div>
+      <div><${Button} kind="primary" icon="download" label=${onPhone ? 'Sign in with the Steam app' : 'Sign in with a QR code'} onClick=${signIn} /></div>
     </div>`;
   } else {
     body = html`<div class="stack">

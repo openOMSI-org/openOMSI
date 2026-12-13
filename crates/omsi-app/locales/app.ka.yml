@@ -4768,5 +4768,13 @@
 "Validating graphics pipelines": "გრაფიკა"
 
 "Missing font replacement": "დაკარგული შრიფტების ჩანაცვლება"
+"From a computer, with a USB cable": "კომპიუტერიდან, USB კაბელით"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "შეაერთეთ ტელეფონი კომპიუტერთან USB კაბელით და ტელეფონზე აირჩიეთ ფაილების გადაცემა."
+"On the computer, open the phone's internal storage.": "კომპიუტერზე გახსენით ტელეფონის შიდა მეხსიერება."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "დააკოპირეთ OMSI 2 საქაღალდე USB დისკზე ან SD ბარათზე და შეაერთეთ ის ტელეფონთან."
+"With a file manager, copy it into openOMSI in the internal storage.": "ფაილების მენეჯერით დააკოპირეთ ის შიდა მეხსიერებაში, openOMSI-ში."
+"Sign in with the Steam app": "შესვლა Steam აპით"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Steam აპი ამ ტელეფონზე გაიხსნება: იქ დაადასტურეთ შესვლა და დაბრუნდით."
+"Scan a QR code from another phone instead": "სანაცვლოდ QR კოდის სკანირება სხვა ტელეფონიდან"
 
 "Community photo by: \"{author}\"": "საზოგადოების ფოტო: „{author}“"
