@@ -131,7 +131,7 @@ sim() {
     app="$dist/derived/Build/Products/Release-iphonesimulator/openOMSI.app"
     xcrun simctl boot "$device" 2>/dev/null || true
     xcrun simctl install "$device" "$app"
-    xcrun simctl launch "$device" io.github.turbo-devv.openomsi
+    xcrun simctl launch "$device" org.openomsi.openomsi
 }
 
 mac() {
