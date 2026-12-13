@@ -193,6 +193,16 @@ pub struct Manifest {
 // checks (both sides)
 
 /// Is `path` something a session may bring? Returns the reason when not.
+/// Files the system leaves in folders (thumbnail caches, folder settings): never listed for a
+/// transfer. Not refused either: a bus an older game lists with one still comes whole.
+const SYSTEM_FILES: &[&str] = &["thumbs.db", "ehthumbs.db", "desktop.ini", ".ds_store"];
+
+/// Is `path` a file worth sending: not refused, not one the system leaves (`SYSTEM_FILES`)?
+pub(crate) fn listed_path(path: &str) -> bool {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    refuse_path(path).is_none() && !SYSTEM_FILES.iter().any(|f| name.eq_ignore_ascii_case(f))
+}
+
 pub fn refuse_path(path: &str) -> Option<String> {
     if path.is_empty() || path.len() > 400 {
         return Some("empty or too long".into());
@@ -227,9 +237,6 @@ pub fn refuse_path(path: &str) -> Option<String> {
         return Some("plugins are never taken from another machine".into());
     }
     let name = comps.last().unwrap().to_ascii_lowercase();
-    if name == "thumbs.db" {
-        return Some("Windows thumbnail caches are not shared".into());
-    }
     if let Some((_, ext)) = name.rsplit_once('.') {
         if REFUSED.contains(&ext) {
             return Some(format!(".{ext} files are never taken from another machine"));
@@ -657,7 +664,7 @@ pub fn session_files(
     }
     let mut list: Vec<(String, PathBuf)> = files
         .into_values()
-        .filter(|(rel, _)| refuse_path(rel).is_none())
+        .filter(|(rel, _)| listed_path(rel))
         .collect();
     list.sort_by(|a, b| a.0.cmp(&b.0));
     missing.sort();
@@ -1709,7 +1716,18 @@ mod tests {
         assert!(refuse_path("Vehicles/LiAZ/Model/model.cfg").is_none());
         assert!(refuse_path("Sceneryobjects/X/texture/a.dds").is_none());
         assert!(refuse_path("Vehicles/X/model/data.db").is_none());
-        assert!(refuse_path("Vehicles/X/model/thumbs.db.dds").is_none());
+        // (system files are left out of lists, not refused: an older game's bus comes whole)
+        for system in [
+            "maps/x/Thumbs.db",
+            "Vehicles/X/Texture/THUMBS.DB",
+            "Vehicles/X/desktop.ini",
+            "Vehicles/X/.DS_Store",
+        ] {
+            assert!(refuse_path(system).is_none(), "{system}");
+            assert!(!listed_path(system), "{system}");
+        }
+        assert!(listed_path("Vehicles/X/model/data.db"));
+        assert!(listed_path("Vehicles/X/model/thumbs.db.dds"));
         for bad in [
             "../etc/passwd",
             "maps/../../x.cfg",
@@ -1723,9 +1741,6 @@ mod tests {
             "maps/x/a.sh",
             "maps/x/lib.dylib",
             "maps/x/pack.zip",
-            "maps/x/Thumbs.db",
-            "Vehicles/X/Texture/THUMBS.DB",
-            "Sceneryobjects/X/texture/tHuMbS.dB",
             "Startup/x.cfg",
             "x.cfg",
             "maps//x.cfg",
