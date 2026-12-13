@@ -1187,7 +1187,9 @@ impl Navigator {
             base.min(480.0)
         };
         // (the widget's own size on top: `nav_size`, dragged at its corner)
-        let pw = (base * f.ui_scale * self.size.clamp(0.6, 2.0))
+        // (a phone's a little smaller: it sits over the windscreen)
+        let touch_size = if f.touch { 0.85 } else { 1.0 };
+        let pw = (base * f.ui_scale * self.size.clamp(0.6, 2.0) * touch_size)
             .min((sh * 0.7).max(300.0) * self.size.clamp(1.0, 2.0))
             .min(sw * 0.92)
             .round();

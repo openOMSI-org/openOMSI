@@ -140,10 +140,14 @@ impl App {
             .player
             .as_ref()
             .map(|p| p.vehicle.physics.velocity_kmh().abs());
-        let speed = speed.map(|v| crate::units::Units::now().speed_text(v));
+        // (the navigator shows the speed already: one speed on the screen)
+        let speed = speed
+            .filter(|_| !self.menus.navigator.as_ref().is_some_and(|n| n.enabled))
+            .map(|v| crate::units::Units::now().speed_text(v));
         let lock_angle = touch_lock_angle(&self.settings);
         // (the buttons' backgrounds follow the interface's opacity; their icons stay solid)
         let panel_bg = PANEL_BG.alpha(crate::ui::backdrop(self.settings.ui_opacity));
+        let wheel_bg = PANEL_BG.alpha(crate::ui::backdrop(self.settings.ui_opacity) * 0.3);
         let (w, h) = self.input.touch.size;
         let t = &mut self.input.touch;
         let u = t.u;
@@ -170,12 +174,13 @@ impl App {
                 // every part is drawn once, side by side, never one see-through shape over
                 // another (that showed as darker patches where they crossed)
                 use std::f32::consts::{FRAC_PI_2, PI, TAU};
-                let (rim_in, hub) = (r - 12.0 * u, 16.0 * u);
-                let part = Color::rgba(230, 230, 230, if t.steering { 0.95 } else { 0.8 });
-                pt.circle(c, rim_in, panel_bg);
+                // (light and see-through: the cab and the road stay visible behind it)
+                let (rim_in, hub) = (r - 9.0 * u, 11.0 * u);
+                let part = Color::rgba(240, 240, 240, if t.steering { 0.85 } else { 0.55 });
+                pt.circle(c, rim_in, wheel_bg);
                 // the spokes turn with the wheel (to the settings' lock, see `touch_lock_angle`)
                 let a0 = t.steer * lock_angle;
-                let half = 3.5 * u;
+                let half = 2.5 * u;
                 for k in 0..3 {
                     let a = a0 + FRAC_PI_2 + k as f32 * TAU / 3.0 + PI;
                     let d = Vec2::new(a.cos(), a.sin());

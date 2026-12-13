@@ -71,6 +71,15 @@ fn the_navigator_keeps_where_it_was_dragged_on_a_phone_and_clear_of_the_informat
         n.panel_origin(screen, size, false, Some([311.0, 20.0, 898.0, 69.0]), None),
         (13.0, 457.0)
     );
+    // a gap between the phone's buttons wide enough: in its top right, beside the road ahead
+    assert_eq!(
+        n.panel_origin(screen, size, true, None, Some([150.0, 1000.0, 60.0])),
+        (700.0, 13.0)
+    );
+    assert_eq!(
+        n.panel_origin(screen, size, true, None, Some([400.0, 600.0, 60.0])),
+        (490.0, 67.0)
+    );
     n.corner = "top-left".into();
     assert_eq!(
         n.panel_origin(screen, size, false, Some([330.0, 20.0, 950.0, 69.0]), None),

@@ -292,7 +292,11 @@ impl Navigator {
         let right = self.corner.contains("right");
         let top = self.corner.contains("top") || touch;
         // ("top-center": a phone's, between its on-screen buttons)
-        let x0 = if self.corner.contains("center") || touch {
+        // (a phone's in the top right of the gap between its buttons, off the road ahead)
+        let in_gap = gap.filter(|g| touch && g[1] - g[0] >= pw);
+        let x0 = if let Some([_, r, _]) = in_gap {
+            (r - pw).round()
+        } else if self.corner.contains("center") || touch {
             ((sw - pw) * 0.5).round()
         } else if right {
             sw - margin - pw

@@ -183,17 +183,19 @@ impl App {
     ) -> (f32, f32, f32, bool, bool, bool) {
         // (the buttons shrink to fit the screen's width: on a narrow phone the two groups ran
         // into each other where the free camera and walking, with a larger `u`, had them)
-        let arrows = self.settings.touch_camera_mode != "drag"
+        // (the arrows only where dragging cannot turn the head: the rest of the bar's old
+        // buttons - pause, look ahead, the screenshot - are in the cab panel)
+        let arrows = self.settings.touch_camera_mode == "arrows"
             && !self.input.touch.hidden
             && self.player.is_some()
             && matches!(self.view.as_str(), "driver" | "outside" | "pax");
-        let count = if arrows { 6.0 } else { 4.0 }
+        let count = if arrows { 4.0 } else { 2.0 }
             + if self.input.touch.hidden {
                 1.0
             } else if self.session.duty.is_some() {
-                5.0
-            } else {
                 4.0
+            } else {
+                3.0
             };
         let fit = ((w - 2.0 * pad - 8.0 * u) / (count * 52.0 * u))
             .clamp(if arrows { 0.35 } else { 0.72 }, 1.0);
@@ -201,21 +203,8 @@ impl App {
         let y = pad + r;
         let step = r * 2.0 + 10.0 * u * fit;
         let mut x = pad + r;
-        for (btn, icon) in [
-            (Btn::Menu, "menu"),
-            (Btn::Pause, if self.paused { "play_arrow" } else { "pause" }),
-            (Btn::Camera, "videocam"),
-            (Btn::LookReset, "360"),
-        ] {
-            push(
-                b,
-                btn,
-                rb(x, y, r),
-                icon,
-                "",
-                btn == Btn::Pause && self.paused,
-                true,
-            );
+        for (btn, icon) in [(Btn::Menu, "menu"), (Btn::Camera, "videocam")] {
+            push(b, btn, rb(x, y, r), icon, "", false, true);
             x += step;
         }
         if arrows {
@@ -283,16 +272,6 @@ impl App {
                 true,
             );
         }
-        x -= step;
-        push(
-            b,
-            Btn::Screenshot,
-            rb(x, y, r),
-            "photo_camera",
-            "",
-            false,
-            true,
-        );
         self.input.touch.info_room = Some(info_room(w, pad, left_end, x - r, pad + r * 2.0, u));
         self.input.touch.top_gap = Some([left_end + 6.0 * u, x - r - 6.0 * u, pad + r * 2.0]);
         (r, left_end, x - r, hidden, driving, free)
@@ -609,9 +588,12 @@ impl App {
                 true,
             );
         }
-        // the indicators and the horn beside the wheel
+        // the indicators and the horn in a row beside the wheel, along the bottom (above the
+        // wheel they covered the left mirror in the driver's view)
         let ir = 23.0 * u;
-        let iy = self.input.touch.wheel_c.y - self.input.touch.wheel_r - 14.0 * u - ir;
+        let iy = h - pad - ir;
+        let ix = self.input.touch.wheel_c.x + self.input.touch.wheel_r + 18.0 * u + ir;
+        let istep = ir * 2.0 + 8.0 * u;
         let blink = p
             .vehicle
             .var("lights_sw_blinker")
@@ -621,50 +603,29 @@ impl App {
             .vehicle
             .var("lights_sw_warnblinker")
             .is_some_and(|v| v > 0.5);
-        push(
-            b,
-            Btn::BlinkLeft,
-            rb(
-                self.input.touch.wheel_c.x - self.input.touch.wheel_r + ir,
-                iy,
-                ir,
-            ),
-            "turn_left",
-            "",
-            blink == 1,
-            true,
-        );
-        push(
-            b,
-            Btn::Hazard,
-            rb(self.input.touch.wheel_c.x, iy, ir),
-            "warning",
-            "",
-            warn,
-            true,
-        );
-        push(
-            b,
-            Btn::BlinkRight,
-            rb(
-                self.input.touch.wheel_c.x + self.input.touch.wheel_r - ir,
-                iy,
-                ir,
-            ),
-            "turn_right",
-            "",
-            blink == 2,
-            true,
-        );
+        for (k, (btn, icon, on)) in [
+            (Btn::BlinkLeft, "turn_left", blink == 1),
+            (Btn::Hazard, "warning", warn),
+            (Btn::BlinkRight, "turn_right", blink == 2),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            push(
+                b,
+                btn,
+                rb(ix + k as f32 * istep, iy, ir),
+                icon,
+                "",
+                on,
+                true,
+            );
+        }
         let hr = 26.0 * u;
         push(
             b,
             Btn::Horn,
-            rb(
-                self.input.touch.wheel_c.x + self.input.touch.wheel_r + 18.0 * u + hr,
-                h - pad - hr,
-                hr,
-            ),
+            rb(ix + 2.0 * istep + ir + 14.0 * u + hr, h - pad - hr, hr),
             "campaign",
             "",
             false,
@@ -686,6 +647,12 @@ impl App {
         let p = self.player.as_ref().unwrap();
         let t = &self.input.touch;
         let items: Vec<(Btn, &'static str, &str, bool)> = vec![
+            (
+                Btn::Pause,
+                if self.paused { "play_arrow" } else { "pause" },
+                if self.paused { "Resume" } else { "Pause" },
+                self.paused,
+            ),
             (
                 Btn::Battery,
                 "power_settings_new",
@@ -748,6 +715,7 @@ impl App {
             ),
             (Btn::CabCamLeft, "arrow_back", "Cab camera left", false),
             (Btn::CabCamRight, "arrow_forward", "Cab camera right", false),
+            (Btn::LookReset, "360", "Look ahead", false),
             (Btn::FreeCam, "videocam", "Free camera", false),
             (
                 Btn::Navigator,
@@ -756,6 +724,7 @@ impl App {
                 self.menus.navigator.as_ref().is_some_and(|n| n.enabled),
             ),
             (Btn::Info, "info", "Information bar", self.menus.info_bar),
+            (Btn::Screenshot, "photo_camera", "Screenshot", false),
             (Btn::Tilt, "screen_rotation", "Tilt steering", t.tilt),
         ];
         // (the talk buttons only where voice chat is on, in a session)
