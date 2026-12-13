@@ -192,7 +192,7 @@ impl Renderer {
                 ..options
             },
         };
-        let most = gpu_memory::ceiling(&info, vram);
+        let most = gpu_memory::ceiling(&info, vram, options.cheap_ao());
         update_ceiling(|c| {
             *c = Some(if intel_vulkan_safe {
                 gpu_memory::Ceiling {

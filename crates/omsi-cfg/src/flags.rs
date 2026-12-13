@@ -386,7 +386,6 @@ flags! {
     OMSI_NOZCHECK_BIAS: Bool, Switch, Use, "off", "The old reading of [matl_noZcheck] (A/B).";
     OMSI_NO_ADAPTIVE_GPU_TIMERS: Bool, Debug, Use, "off", "Disable automatic shadow-budget GPU timing (explicit profiling still works).";
     OMSI_NO_ANIMPARENT: Bool, Switch, Use, "off", "Every mesh animated on its own, without [animparent] (A/B).";
-    OMSI_SSAO_CHEAP: Bool, Switch, Use, "off", "Opt into quarter-resolution, eight-sample SSAO when enabled; permits Cheap AO on modest non-GL GPUs.";
     OMSI_NO_AO: Bool, Switch, Frame, "off", "No ambient occlusion pass.";
     OMSI_NO_AO_REACH: Bool, Switch, Frame, "off", "The depth prepass that only the ambient occlusion needs draws the far scenery too, past the occlusion's reach (A/B).";
     OMSI_NO_ATTACH_FALLBACK: Bool, Switch, Use, "off", "Drop attachments that have no fallback instead of placing them (A/B).";
@@ -521,6 +520,7 @@ flags! {
     OMSI_SKIP_PIPE: Text, Test, Frame, "-", "Pipeline kinds to leave out of the main pass (comma-separated numbers).";
     OMSI_SKY_CUBE_EVERY_FRAME: Bool, Switch, Frame, "off", "Enhanced: redraw a slice of the sky cube every frame again, not at most 60 a second (A/B).";
     OMSI_SPOT_SELECT: Num, Test, Use, "-", "Turn on spotlight n (headlight pictures).";
+    OMSI_SSAO_CHEAP: Bool, Switch, Use, "off", "Opt into quarter-resolution, eight-sample SSAO when enabled; permits Cheap AO on modest non-GL GPUs.";
     OMSI_STEAM_TRACE: Bool, Debug, Use, "off", "Print the Steam connection's packets to stderr (the launcher's OMSI 2 download).";
     OMSI_STORM: Text, Tuning, Use, "-", "activity[,azimuth]: a thunderstorm of this activity (0..1) over the place whatever the weather; with an azimuth (degrees, 0 east, 90 north) the flash stands frozen there at its first stroke (for checks).";
     OMSI_SURFACE_BIAS: Num, Tuning, Use, "-24", "Depth bias of road surfaces.";

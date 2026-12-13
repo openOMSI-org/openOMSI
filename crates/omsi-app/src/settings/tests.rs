@@ -1397,3 +1397,12 @@ fn the_mirror_panels_following_the_indicators_is_off_at_first_and_kept() {
     let text = omsi_launcher_lib::settings_to_text(&launcher, None);
     assert!(super::Settings::from_text(&text).mirror_hud_blinkers);
 }
+
+#[test]
+fn cheap_ssao_is_opt_in_and_round_trips_through_settings() {
+    let default = Settings::from_text("");
+    assert!(!default.ssao_cheap);
+    let settings = Settings::from_text("graphics=vanilla_plus\nssao=1\nssao_cheap=1\n");
+    assert!(settings.ssao_cheap);
+    assert!(Settings::from_text(&settings.to_text()).ssao_cheap);
+}

@@ -363,13 +363,14 @@ impl Ceiling {
     }
 }
 
-pub(super) fn ceiling(info: &wgpu::AdapterInfo, vram: Option<u64>) -> Ceiling {
+pub(super) fn ceiling(info: &wgpu::AdapterInfo, vram: Option<u64>, cheap_ao: bool) -> Ceiling {
     ceiling_for(
         info.backend,
         info.device_type,
         &info.name,
         vram,
         amd_opengl_on_windows(info),
+        cheap_ao,
     )
 }
 
@@ -379,6 +380,7 @@ fn ceiling_for(
     name: &str,
     vram: Option<u64>,
     amd_gl: bool,
+    cheap_ao: bool,
 ) -> Ceiling {
     let ssao = backend != wgpu::Backend::Gl;
     let sample_counts = 1 | 2 | 4 | 8;
@@ -402,7 +404,7 @@ fn ceiling_for(
         },
         Picture::Modest => Ceiling {
             msaa: msaa.min(2),
-            ssao: ssao && omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set(),
+            ssao: ssao && cheap_ao,
             shadow_size: 2048,
             sample_counts,
             puddle_reflections: true,
@@ -461,7 +463,7 @@ pub(super) fn lighter_picture(
                 "{}: {} MB of its own - SSAO {}, at most 2x MSAA and 2048 shadow maps (OMSI_FULL_GPU=1 keeps the settings)",
                 info.name,
                 vram.unwrap_or(0),
-                if options.ssao && omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set() {
+                if options.ssao && options.cheap_ao() {
                     "cheap"
                 } else {
                     "off"
@@ -469,7 +471,7 @@ pub(super) fn lighter_picture(
             );
             RenderOptions {
                 msaa: options.msaa.min(2),
-                ssao: options.ssao && omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set(),
+                ssao: options.ssao && options.cheap_ao(),
                 shadow_size: options.shadow_size.min(2048),
                 street_light: options.street_light.or(Some(false)),
                 ..options
@@ -868,7 +870,7 @@ mod tests {
 
     #[test]
     fn the_ceiling_of_a_chip_is_what_its_lighter_picture_allows() {
-        let c = |b, d, v, amd| ceiling_for(b, d, "", v, amd);
+        let c = |b, d, v, amd| ceiling_for(b, d, "", v, amd, false);
         let all = 1 | 2 | 4 | 8;
         assert_eq!(
             c(Backend::Vulkan, DeviceType::DiscreteGpu, Some(20421), false),

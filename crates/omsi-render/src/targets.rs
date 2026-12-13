@@ -251,7 +251,7 @@ impl Renderer {
     }
 
     pub(crate) fn ensure_ao(&mut self, w: u32, h: u32, bounce: bool) -> bool {
-        let (divisor, samples) = ao_sampling(omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set());
+        let (divisor, samples) = ao_sampling(self.options.cheap_ao());
         if self
             .targets
             .ao
@@ -804,6 +804,9 @@ mod ao_sampling_tests {
         assert_eq!(ao_sampling(false), (2, 12));
         assert_eq!(ao_sampling(true), (4, 8));
         let (divisor, _) = ao_sampling(true);
-        assert_eq!((1921u32.div_ceil(divisor), 1081u32.div_ceil(divisor)), (481, 271));
+        assert_eq!(
+            (1921u32.div_ceil(divisor), 1081u32.div_ceil(divisor)),
+            (481, 271)
+        );
     }
 }
