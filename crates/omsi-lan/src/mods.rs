@@ -227,6 +227,9 @@ pub fn refuse_path(path: &str) -> Option<String> {
         return Some("plugins are never taken from another machine".into());
     }
     let name = comps.last().unwrap().to_ascii_lowercase();
+    if name == "thumbs.db" {
+        return Some("Windows thumbnail caches are not shared".into());
+    }
     if let Some((_, ext)) = name.rsplit_once('.') {
         if REFUSED.contains(&ext) {
             return Some(format!(".{ext} files are never taken from another machine"));
@@ -1705,6 +1708,8 @@ mod tests {
         assert!(refuse_path("maps/Ahlheim/global.cfg").is_none());
         assert!(refuse_path("Vehicles/LiAZ/Model/model.cfg").is_none());
         assert!(refuse_path("Sceneryobjects/X/texture/a.dds").is_none());
+        assert!(refuse_path("Vehicles/X/model/data.db").is_none());
+        assert!(refuse_path("Vehicles/X/model/thumbs.db.dds").is_none());
         for bad in [
             "../etc/passwd",
             "maps/../../x.cfg",
@@ -1718,6 +1723,9 @@ mod tests {
             "maps/x/a.sh",
             "maps/x/lib.dylib",
             "maps/x/pack.zip",
+            "maps/x/Thumbs.db",
+            "Vehicles/X/Texture/THUMBS.DB",
+            "Sceneryobjects/X/texture/tHuMbS.dB",
             "Startup/x.cfg",
             "x.cfg",
             "maps//x.cfg",
