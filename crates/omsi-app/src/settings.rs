@@ -760,6 +760,10 @@ impl Settings {
         self.perf_overlay != "off"
     }
 
+    pub(crate) fn route_arrows_shown(&self) -> bool {
+        self.nav_dynamic_arrows || self.nav_map_arrows
+    }
+
     /// The launcher setting, with the old environment switch kept for existing VR runs.
     pub fn vr_requested(&self) -> bool {
         cfg!(windows) && (self.vr || omsi_cfg::flags::OMSI_OPENXR.is_set())

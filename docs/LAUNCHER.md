@@ -645,8 +645,8 @@ started from the command line.
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
 | Corner (`navigator_corner`) | top left, top right, bottom left, bottom right | bottom left |
 
-Bind *Show / hide the route arrows* on the **Controls** page to flip the dynamic arrows without
-opening the Alt menu.
+Bind *Show / hide the route arrows* on the **Controls** page to switch the dynamic and the map-placed
+arrows together without opening the Alt menu, as its **Route arrows** tile does.
 
 ### Updates, privacy and support
 

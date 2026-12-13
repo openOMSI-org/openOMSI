@@ -13,6 +13,8 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   dragging the view and looking for the reset button. They work beside the held camera arrows:
   a tap chooses a camera, holding an arrow looks around
   ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+- **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
+  ones and the ones the map's author placed. It switched the dynamic ones only.
 
 ## 0.3.60
 
