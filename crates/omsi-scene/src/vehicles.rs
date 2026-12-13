@@ -96,7 +96,8 @@ impl World {
     }
 
     /// Off: no texture loses resolution to save video memory - none halved while it waits for
-    /// its compressed whole, none shrunk by the budget, the budget kept on an out-of-memory error.
+    /// its compressed whole, none shrunk by the budget; upgrades still wait for the card's hard
+    /// room, and a real out-of-memory error turns it back on (see `react_to_out_of_memory`).
     pub fn set_texture_memory_saver(&self, on: bool) {
         self.gpu.lock().keep_whole = !on;
     }

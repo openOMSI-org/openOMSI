@@ -23,6 +23,19 @@ pub(super) fn fit_upgrade(data: &Arc<TextureData>, allowed: u64) -> Option<Arc<T
     Some(upload)
 }
 
+/// Kept whole, an upgrade goes up whole within the card's hard room, or waits (None).
+pub(super) fn upgrade_within(
+    data: &Arc<TextureData>,
+    allowed: u64,
+    keep_whole: bool,
+) -> Option<Arc<TextureData>> {
+    if keep_whole {
+        (data.gpu_bytes() <= allowed).then(|| data.clone())
+    } else {
+        fit_upgrade(data, allowed)
+    }
+}
+
 /// Avoid allocating another scenery texture unless it adds detail or saves storage.
 /// A compression upgrade at the same resolution is still worthwhile.
 pub(super) fn texture_upgrade_worthwhile(

@@ -143,6 +143,7 @@ fn turning_the_memory_saver_off_brings_reduced_textures_back_whole() {
     world.update_texture_budget(&renderer, &mut scene, &centers, true);
     assert!(scene.texture_size_of(id).is_some_and(|(w, _)| w < 1024));
     assert!(world.gpu.lock().wants_restore.is_empty());
+    world.set_video_memory_limit(0);
     world.set_texture_memory_saver(false);
     assert_eq!(
         world.update_texture_budget(&renderer, &mut scene, &centers, true),
@@ -163,6 +164,52 @@ fn turning_the_memory_saver_off_brings_reduced_textures_back_whole() {
         world.update_texture_budget(&renderer, &mut scene, &centers, true),
         0
     );
+}
+
+#[test]
+fn a_real_out_of_memory_error_cuts_the_budget_even_with_textures_kept_whole() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (_, far) = scenery(&world, &renderer, &mut scene, "far.png", (4, 0));
+    let centers = [DVec3::new(150.0, 150.0, 0.0)];
+    world.set_texture_budget(1_000_000_000);
+    world.set_texture_memory_saver(false);
+    crate::memory_recovery::cut_after_out_of_memory(&world, 500_000);
+    assert_eq!(world.texture_budget_bytes(), 500_000);
+    assert!(!world.keeps_textures_whole());
+    assert!(world.update_texture_budget(&renderer, &mut scene, &centers, true) > 0);
+    assert!(scene.texture_size_of(far).is_some_and(|(w, _)| w < 1024));
+}
+
+#[test]
+fn with_textures_kept_whole_an_upgrade_without_hard_room_waits_and_nothing_shrinks() {
+    let (_fixture, world) = Fixture::world();
+    let renderer = renderer();
+    let mut scene = renderer.new_scene();
+    let (path, id) = scenery(&world, &renderer, &mut scene, "half.png", (0, 0));
+    let (_, other) = scenery(&world, &renderer, &mut scene, "other.png", (4, 0));
+    let original = Arc::new(data(1024));
+    assert!(renderer.drop_top_levels(&mut scene, id, 1));
+    world
+        .gpu
+        .lock()
+        .textures
+        .get_mut(&path)
+        .unwrap()
+        .record_upload(&original, &scene);
+    world.set_texture_budget(500_000);
+    world.set_video_memory_limit(1);
+    world.set_texture_memory_saver(false);
+    world
+        .upgrades_done
+        .lock()
+        .push((path.clone(), original, None));
+    world.apply_texture_upgrades(&renderer, &mut scene, None);
+    let centers = [DVec3::new(150.0, 150.0, 0.0)];
+    world.update_texture_budget(&renderer, &mut scene, &centers, true);
+    assert_eq!(scene.texture_size_of(id), Some((512, 512)));
+    assert_eq!(scene.texture_size_of(other), Some((1024, 1024)));
 }
 
 #[test]
