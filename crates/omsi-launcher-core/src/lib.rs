@@ -3736,6 +3736,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
         ("hands_in_cab", json!(false)),
+        ("body_in_cab", json!(false)),
         ("driver_like_omsi", json!(false)),
         ("alt_view", json!(true)),
         ("precision_zoom", json!(false)),
@@ -4096,6 +4097,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "head_movement"
             | "driverview_smooth"
             | "hands_in_cab"
+            | "body_in_cab"
             | "driver_like_omsi"
             | "alt_view"
             | "precision_zoom" => v[&k] = json!(b(val)),
@@ -5051,7 +5053,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
-        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
+        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\nbody_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
         n("maintenance", 0).clamp(0, 4),
         n("ai_unsched_factor", 100).clamp(0, 300),
         n("ai_reaction", 100).clamp(25, 200),
@@ -5069,6 +5071,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("head_movement", true),
         b("driverview_smooth", true),
         b("hands_in_cab", false),
+        b("body_in_cab", false),
         b("driver_like_omsi", false),
         b("alt_view", true),
         b("precision_zoom", false),
