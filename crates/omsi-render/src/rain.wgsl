@@ -326,9 +326,14 @@ fn rain_drop(vid: u32, k: u32) -> RainOutE {
     let blur = sqrt(d * d + 0.0015 * 0.0015);
     let w = blur * px_per_m;
     let spread = clamp(6.0 * max(w, 1.0) / max(len, 1.0), 0.1, 1.0);
-    let cover = min(w, 1.0) * (d / blur) * spread * fade * near * rp.view.z * clamp(sqrt(d / 0.002), 0.5, 1.4);
-    let hw = max(0.5 * w, 0.4);
-    let pad = hw + 1.5;
+    // Short projected streaks must fade instead of accumulating as bright, round flakes.
+    let hw = clamp(0.5 * w, 0.35, 1.25);
+    let streak_share = min(1.0, len / max(2.0 * hw, 1.0));
+    let cover = min(w, 1.0) * (d / blur) * spread * fade * near * rp.view.z * clamp(sqrt(d / 0.002), 0.5, 1.4) * streak_share;
+    if (cover < 0.002) {
+        return out;
+    }
+    let pad = hw + 1.0;
     let clip = mix(ct, ch, c.y);
     let off = across * c.x * pad + dir * (c.y * 2.0 - 1.0) * pad;
     out.clip = vec4<f32>(clip.xy + off / half_px * clip.w, clip.zw);
@@ -398,10 +403,13 @@ fn rain_veil(vid: u32, panel: u32) -> RainOutE {
         return out;
     }
     out.clip = camera.view_proj * vec4<f32>(v.xyz, 1.0);
-    out.uv = c;
+    // (the gusts' sweep at the corners, a wave 70 m long laid linearly over a panel: per
+    // fragment it was a fifth of the veil's cost)
+    let g = precip_gust(v.xy + camera.world_origin.xy, rp.wind.w, rp.wind.xy, rp.ext.z);
+    out.uv = vec2<f32>(clamp(1.0 + 0.6 * g.y, 0.7, 1.3), 0.0);
     // (the rain's streaks are seen beyond the drops only in a fair rain, and as a veil in a
     // heavy one; the further rings stand for more rain behind them)
-    out.shape = vec4<f32>(0.0, 0.0, pow(rp.fall.x, 1.5) * 0.085 * (0.8 + 0.2 * ring), 2.0);
+    out.shape = vec4<f32>(0.0, 0.0, pow(rp.fall.x, 1.5) * 0.085 * select(0.8, 1.6, ring > 0.5), 2.0);
     out.pos = v.xyz;
     out.seed = vec4<f32>(0.0, v.w, ring, 0.0);
     return out;
@@ -411,7 +419,7 @@ fn drop_alpha(in: RainOutE) -> f32 {
     let hw = in.shape.x;
     let len = in.shape.y;
     // across: a soft line, as a lens draws a thin one - at least a pixel's blur
-    let s = max(hw * 0.85, 0.6);
+    let s = max(hw * 0.85, 0.45);
     let across = exp(-0.5 * in.uv.x * in.uv.x / (s * s));
     // along: the drop's way, its ends rounded as wide as the drop
     let e = hw + 0.7;
@@ -463,7 +471,7 @@ fn veil_rain_alpha(in: RainOutE) -> f32 {
     let d = in.pos - camera.cam_pos.xyz;
     let theta = atan2(d.y, d.x);
     let t = rp.wind.w;
-    let tang = vec2<f32>(-sin(theta), cos(theta));
+    let tang = vec2<f32>(-d.y, d.x) / max(length(d.xy), 1e-3);
     let fall = 7.0;
     // (the wind slants the streaks: so many metres sideways for each metre of fall)
     let slant = dot(rp.wind.xy, tang) / fall;
@@ -489,8 +497,7 @@ fn veil_rain_alpha(in: RainOutE) -> f32 {
     }
     // the gusts sweep through it as a little denser sheets (at the full swing of 0.3 to 1.9 they
     // stood in the sky as broad pale bands, sliding across it)
-    let g = precip_gust(in.pos.xy + camera.world_origin.xy, t, rp.wind.xy, rp.ext.z);
-    let sweep = clamp(1.0 + 0.6 * g.y, 0.7, 1.3);
+    let sweep = in.uv.x;
     // (thinned out towards the ground, where the panel meets it in a line, and above the
     // horizon: the veil is the far rain seen edgewise along the ground - looked up at, its
     // panels and their tops stood round the eye as a ring of grey sheets in the sky; what the

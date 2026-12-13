@@ -39,6 +39,11 @@ To change any key, open the launcher's **Controls** page (see
 The tables list the default keys: OMSI 2's own `keyboard.cfg` plus openOMSI's additions. "Num"
 means the numeric keypad. A bus can use only some of them, and a mod bus may add its own.
 
+One key can do several things: give the same key to more than one action on the Controls page
+(it marks them *Same key*), and the key does all of them, in the game's list and the bus's alike.
+A controller button can do the same with **Add another action** under Game controllers, for
+example both front door leaves on one button.
+
 ### Driving
 
 | Key | What it does |
@@ -344,18 +349,21 @@ driving.
 ### Passenger weight
 
 With **Settings → Gameplay → Passengers add weight to the bus** on, every passenger adds their
-weight to the bus while they ride. The bus then pulls away more slowly when it is full, needs
-longer to stop, climbs more slowly, and sits lower on its springs. Where the riders stand or sit
-counts as well: a crowd at the back moves the centre of gravity back and loads the rear axle more
-than the front one. In an articulated bus each section carries its own riders.
+weight to the bus while they ride, as in OMSI 2 (it weighs a vehicle as its `[mass]` plus
+the humans aboard). The bus then pulls away more slowly when it is full, needs longer to stop,
+climbs more slowly, and sits lower on its springs. As in OMSI 2 the riders change the bus's mass
+alone: its centre of gravity and moments of inertia stay what its `.bus` file gives, wherever
+they stand or sit. In an articulated bus each section carries its own riders.
 
 - A passenger's weight is the `[mass]` of their `.hum` file (in tonnes, as OMSI writes it:
   `0.075` is 75 kg). A file without one counts as **Passenger weight** (75 kg unless changed).
 - In `settings.cfg`, `passenger_weight_fixed=1` gives everybody **Passenger weight** whatever
   their file says, and `passenger_weight_spread` (percent) varies each person's weight either
   way by up to that much, the same for one person for the whole ride.
-- The setting is off by default: the bus then weighs what its `.bus` file says, as openOMSI has
-  always done, whoever rides.
+- The setting is on by default, as OMSI 2 always weighs its passengers. A `settings.cfg` from
+  before settings version 6 says `passenger_mass=0` only because the launcher wrote that default
+  for everybody, so it is read as on; turned off again, it stays off. Off, the bus weighs what
+  its `.bus` file says, whoever rides.
 - It applies to the bus you drive. Timetable (AI) buses keep their file's weight.
 
 ### Skipping a stop
@@ -437,6 +445,14 @@ wheel zooms, the buttons centre on the bus. `Esc` or a click outside closes it.
 The navigator's options (corner, size, widget, 2D, 3D buildings, arrows, AI vehicles) are in
 **Settings → General → Navigator** (see [Launcher and settings](LAUNCHER.md#general-settings)). A map can
 bring water, green land and rail for the navigator, see [Map packages](MAP_PACKAGE.md).
+
+### On another monitor
+
+The navigator's map and the timetable can have a window of their own on a second monitor:
+in the game menu open **Remote cockpit**, switch it on and press **Open on another monitor**. A
+browser window opens with the map (route, next turn, speed) and the stops with their times; drag
+it to the other monitor and press F11 for full screen. It is the remote cockpit's page in a
+layout of its own, so it works the same from a tablet beside the screen.
 
 ## HUD and notes
 

@@ -1,5 +1,10 @@
-//! Rigid-body vehicle dynamics after Omsi.exe's own (0x7e2574; OMSI uses ODE only for the
-//! objects a crash knocks over): a six-degree-of-freedom body with mass,
+//! Rigid-body vehicle dynamics replicating OMSI 2.2.032's. There a vehicle is a rigid body
+//! (single precision, the world in tonnes) with the file's `[mass]` and `[momentofintertia]`
+//! and its centre of gravity at the body origin, under a gravity of -9.81. The wheels,
+//! springs, grip, drive and brakes are OMSI's own forces on that body, not a physics
+//! engine's; the engine's contacts are only the crashes' (a friction limit of 7 kN per
+//! contact rather than a coefficient; bounce 0.4 above 0.1 m/s; 12 contacts).
+//! What is modelled here: a six-degree-of-freedom body with mass,
 //! `[momentofintertia]` and `[schwerpunkt]`, wheels on spring/damper suspensions
 //! (`achse_feder`, `achse_daempfer`, `achse_maxforce`, measured where the tyres stand
 //! between `achse_minwidth` and `achse_maxwidth`, pushing from `achse_maxwidth`), every axle
@@ -24,14 +29,20 @@ use crate::collision::Obb;
 use glam::{DVec2, DVec3, Quat, Vec2, Vec3};
 use omsi_vehicle::Vehicle;
 
+mod anchor;
 mod body;
+mod ground_omsi;
 pub mod load;
 pub mod realism;
+mod settle;
+mod stand;
+mod surface;
 #[cfg(test)]
 mod tests;
 mod tyre;
 
-use tyre::{track_walls, tread_step, tyre_line};
+use ground_omsi::{omsi_split, omsi_strut};
+use tyre::{track_walls, tread_step, tyre_force, tyre_line};
 
 /// How far a wheel may hang below its unloaded position (m).
 pub const DROOP: f32 = 0.15;
@@ -129,6 +140,20 @@ pub trait Ground: Send + Sync {
     /// it looked up (the tiles under the vehicle) until it is dropped.
     fn session(&self) -> Box<dyn Fn(f64, f64, f64) -> GroundProbe + '_> {
         Box::new(move |x, y, top| self.probe(x, y, top))
+    }
+
+    /// The nearest steep face (a kerb's face, a platform's edge) the segment from `segment_start` to `segment_end`
+    /// (world) passes through: how far along it (0..1) and the face's normal, turned towards
+    /// `segment_start`. None where the ground knows no such faces.
+    fn side_face(&self, _segment_start: DVec3, _segment_end: DVec3) -> Option<(f64, Vec3)> {
+        None
+    }
+
+    /// The normal of the face at world (x, y) whose height there is `z` (the face itself, not
+    /// a texture's relief over it). None where the ground does not know its faces; OMSI 2's
+    /// model then reads the normal off the heights round the point.
+    fn face_normal(&self, _world_x: f64, _world_y: f64, _face_height: f64) -> Option<Vec3> {
+        None
     }
 }
 
@@ -231,11 +256,19 @@ pub struct RigidWheel {
     pub surface_mix: f32,
     pub mu_scale: f32,
     pub rough: f32,
+    /// What the texture under the tyre says of water on it, as OMSI adds it to the surface
+    /// byte: [`SURFACE_MOISTURE`](crate::vehicle::weather::SURFACE_MOISTURE) for `[moisture]`
+    /// (or `[puddles]`), [`SURFACE_PUDDLES`](crate::vehicle::weather::SURFACE_PUDDLES) for
+    /// `[puddles]`. Set by the map each frame; nothing without one.
+    pub surface_flags: u8,
     /// Horizontal push (N) of a step the tyre climbs or a wall it stands against.
     pub step_force: f32,
     /// How far the contact patch lags behind the wheel across (m, positive to the right): the
     /// tyre's lateral deflection, which the slip-angle model turns into a side force.
     pub lat_defl: f32,
+    /// The point of the road a braked standing tyre's patch sticks to (world), if it does,
+    /// and the body's point that stood on it then (body frame, from the centre of gravity).
+    pub anchor: Option<(DVec3, Vec3)>,
 }
 
 fn sign(x: f32) -> f32 {
@@ -431,6 +464,9 @@ struct Contact {
     drive: f32,
     /// What the brake (and the rolling resistance) can hold.
     brake: f32,
+    /// The brake is on (not only the rolling resistance): a standing tyre sticks to the road
+    /// (`anchor`), a standing body is held (`stand`).
+    braked: bool,
     grip: f32,
     /// Friction coefficient of this tyre on this road.
     mu: f32,
@@ -487,9 +523,10 @@ pub struct CoupledPart {
     pub driven_wheels: usize,
     pub radius: f32,
     pub driven_load: f32,
-    /// What its brakes and its rolling resistance hold (N), and the static load on all its
-    /// wheels (N).
+    /// What its brakes and its rolling resistance hold (N), of that its rolling resistance
+    /// alone (N), and the static load on all its wheels (N).
     pub brake: f32,
+    pub rolling: f32,
     pub load: f32,
     /// The weight it hangs on the coupling (N), pressing the body down there.
     pub joint_load: f32,
@@ -498,6 +535,10 @@ pub struct CoupledPart {
     pub spin: f32,
     pub slipping: bool,
     pub inertia_inv: f32,
+    /// What the joint pushes this body with at the coupling, across the part's axis (world,
+    /// N): the reaction of swinging the part round on its own tyres, as OMSI's joint hands it
+    /// to the body in front (see `vehicle::trailer::Swing`).
+    pub side: Vec3,
 }
 
 impl CoupledPart {
@@ -597,6 +638,9 @@ pub struct RigidBody {
     /// the grip of all its tyres and no wheel spins or locks - or sliding, each tyre giving
     /// at most its own grip until the sideways speed at every tyre is under 0.1 m/s again.
     pub holding: bool,
+    /// Whether OMSI 2's model held the body standing in its last substep (`stand`): Omsi.exe's
+    /// third state of `+0x1d8`, in which its side ray bounces nothing (0x7e29b9).
+    pub stood: bool,
     pub rolling_resistance: f32,
     /// Body-frame acceleration of the last step (m/s²), for `A_Trans_*`.
     pub accel_body: Vec3,
@@ -623,6 +667,11 @@ pub struct RigidBody {
     pub wind: Vec3,
     /// How wet the road is, 0 dry .. 1 wet .. 2 under snow (the host's `street_cond`).
     pub wetness: f32,
+    /// The weather as OMSI's tyre friction reads it. Set (by the vehicle, every frame), the
+    /// OMSI 2 model gives each tyre OMSI's grip for the surface under it
+    /// ([`omsi_tyre_mu`](crate::vehicle::weather::omsi_tyre_mu)) in place of `friction`; None
+    /// (a bare body, as the tests build one), every tyre holds `friction`.
+    pub ground: Option<crate::vehicle::weather::GroundWeather>,
     /// Distance driven along the road (m, signed): where on the road's unevenness the
     /// body's origin is. An axle at `y` metres from the origin is at `road_s + y`.
     pub road_s: f64,
@@ -638,7 +687,9 @@ pub struct RigidBody {
 
 static REALISTIC: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether new bodies take the realistic road model (the setting; `OMSI_REALISTIC_ROAD=1` too).
+/// Whether new bodies take the realistic road model. The game sets it off: the setting
+/// "Realistic road physics" is withdrawn and only the developer flag `OMSI_REALISTIC_ROAD=1`
+/// still selects that model.
 pub fn set_realistic_default(on: bool) {
     REALISTIC.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -646,4 +697,39 @@ pub fn set_realistic_default(on: bool) {
 pub fn realistic_default() -> bool {
     REALISTIC.load(std::sync::atomic::Ordering::Relaxed)
         || omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set()
+}
+
+/// Which road model new bodies take and why, for the log: OMSI 2's, or the realistic one
+/// when the developer flag `OMSI_REALISTIC_ROAD=1` (or a caller of `set_realistic_default`)
+/// asks for it.
+pub fn road_model_choice() -> String {
+    let setting = REALISTIC.load(std::sync::atomic::Ordering::Relaxed);
+    let forced = omsi_cfg::flags::OMSI_REALISTIC_ROAD.is_set();
+    let model = if setting || forced {
+        ROAD_MODEL_REALISTIC
+    } else {
+        ROAD_MODEL_OMSI
+    };
+    if forced {
+        format!("{model} (developer flag OMSI_REALISTIC_ROAD=1)")
+    } else if setting {
+        format!("{model} (selected by the caller)")
+    } else {
+        format!("{model} (the only model the game offers)")
+    }
+}
+
+/// The names the log gives the two road models.
+pub const ROAD_MODEL_OMSI: &str = "OMSI 2 original physics";
+pub const ROAD_MODEL_REALISTIC: &str = "realistic road physics";
+
+impl RigidBody {
+    /// The road model this body runs (see [`RigidBody::realistic`]).
+    pub fn road_model(&self) -> &'static str {
+        if self.realistic {
+            ROAD_MODEL_REALISTIC
+        } else {
+            ROAD_MODEL_OMSI
+        }
+    }
 }

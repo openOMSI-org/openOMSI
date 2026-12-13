@@ -139,7 +139,7 @@ struct SettingsPage: View {
                 SettingSelect(label: "Shadows cast by", key: "shadow_casters", options: [("all", "Every solid mesh"), ("omsi", "[shadow] meshes, as OMSI")])
                 SettingToggle(label: "Detail texturing up close", key: "detail_textures", fallback: true)
             }
-            SettingSlider(label: "Brightness", key: "brightness", range: 0 ... 1.5, step: 0.05, fallback: 1) { String(format: "%.0f %%", $0 * 100) }
+            SettingSlider(label: "Brightness", key: "brightness", range: 0 ... 2, step: 0.05, fallback: 1) { String(format: "%.0f %%", $0 * 100) }
             if enhanced {
                 SettingToggle(label: "Ground bump from texture", key: "ground_bump", fallback: false)
                 SettingSlider(label: "Night brightness", key: "night_brightness", range: 0 ... 3, step: 0.25, fallback: 0) { $0 < 0.01 ? off : String(format: "+%.2f", $0) }
@@ -369,7 +369,7 @@ struct SettingsPage: View {
     // --- sound -----------------------------------------------------------------------------
 
     private func volume(_ label: LocalizedStringKey, _ key: String, _ fallback: Double) -> some View {
-        SettingSlider(label: label, key: key, range: 0 ... 1, step: 0.05, fallback: fallback, round: 0.01) { pct($0) }
+        SettingSlider(label: label, key: key, range: 0 ... 1, step: 0.01, fallback: fallback, round: 0.01) { pct($0) }
     }
 
     private var sound: some View {

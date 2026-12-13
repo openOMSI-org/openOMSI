@@ -71,6 +71,15 @@ fn days_j2000(clock: &SimClock, place: &SunPlace) -> f64 {
 /// for the map clock at `place`: a low-precision lunar theory (the main terms of the
 /// longitude and latitude, about half a degree), which is all a sky needs.
 pub fn moon_position(clock: &SimClock, place: &SunPlace) -> (f64, f64, f64) {
+    moon_position_at(clock, place, place.lat_deg, place.lon_deg)
+}
+
+fn moon_position_at(
+    clock: &SimClock,
+    place: &SunPlace,
+    lat_deg: f64,
+    lon_deg: f64,
+) -> (f64, f64, f64) {
     let d = days_j2000(clock, place);
     let rad = |x: f64| x.to_radians();
     let l = 218.316 + 13.176_396 * d;
@@ -82,8 +91,8 @@ pub fn moon_position(clock: &SimClock, place: &SunPlace) -> (f64, f64, f64) {
     let ra = (lon.sin() * eps.cos() - lat.tan() * eps.sin()).atan2(lon.cos());
     let dec = (lat.sin() * eps.cos() + lat.cos() * eps.sin() * lon.sin()).asin();
     let gmst = 280.460_618_37 + 360.985_647_366_29 * d;
-    let ha = rad(gmst + place.lon_deg) - ra;
-    let phi = rad(place.lat_deg);
+    let ha = rad(gmst + lon_deg) - ra;
+    let phi = rad(lat_deg);
     let sin_alt = phi.sin() * dec.sin() + phi.cos() * dec.cos() * ha.cos();
     let alt = sin_alt.clamp(-1.0, 1.0).asin();
     let az = (-ha.sin()).atan2(dec.tan() * phi.cos() - phi.sin() * ha.cos());
@@ -153,19 +162,15 @@ impl SunPlace {
     }
 }
 
-static PLACE: std::sync::RwLock<Option<std::sync::Arc<SunPlace>>> = std::sync::RwLock::new(None);
-
+static PLACE: std::sync::LazyLock<std::sync::RwLock<std::sync::Arc<SunPlace>>> =
+    std::sync::LazyLock::new(std::sync::RwLock::default);
 /// The loaded map's place (see [`SunPlace`]); every sun position is computed for it.
 pub fn set_place(p: SunPlace) {
-    *PLACE.write().unwrap_or_else(|e| e.into_inner()) = Some(std::sync::Arc::new(p));
+    *PLACE.write().unwrap_or_else(|e| e.into_inner()) = std::sync::Arc::new(p);
 }
 
 pub fn place() -> std::sync::Arc<SunPlace> {
-    PLACE
-        .read()
-        .unwrap_or_else(|e| e.into_inner())
-        .clone()
-        .unwrap_or_default()
+    PLACE.read().unwrap_or_else(|e| e.into_inner()).clone()
 }
 
 /// The obliquity of the ecliptic Omsi.exe works with (radians, 23.44 degrees).
@@ -185,17 +190,21 @@ const OMSI_OBLIQUITY: f64 = 0.409_087_723_374_950_9;
 ///   used as an angle in radians: 22.8 degrees at the solstices, not 23.4, so the midsummer
 ///   sun stands about 0.65 degrees lower than the real one and the midwinter sun higher.
 pub fn sun_position(clock: &SimClock, place: &SunPlace) -> (f64, f64) {
+    sun_position_at(clock, place, place.lat_deg, place.lon_deg)
+}
+
+fn sun_position_at(clock: &SimClock, place: &SunPlace, lat_deg: f64, lon_deg: f64) -> (f64, f64) {
     use std::f64::consts::PI;
     let doy = clock.day_of_year;
     let gmst_hours = (doy * 24) as f64 / 365.0 + 6.69 + clock.time / 3600.0
         - place.timezone
         - place.dst_hours(clock);
-    let local_sidereal = gmst_hours * 2.0 * PI / 24.0 + place.lon_deg.to_radians();
+    let local_sidereal = gmst_hours * 2.0 * PI / 24.0 + lon_deg.to_radians();
     let ecliptic = ((doy - 80) * 2) as f64 * PI / 365.0;
     let right_ascension = (OMSI_OBLIQUITY.cos() * ecliptic.sin()).atan2(ecliptic.cos());
     let decl = OMSI_OBLIQUITY.sin() * ecliptic.sin();
     let h = local_sidereal - right_ascension;
-    let lat = place.lat_deg.to_radians();
+    let lat = lat_deg.to_radians();
     let sin_alt = decl.sin() * lat.sin() + decl.cos() * h.cos() * lat.cos();
     let alt = sin_alt.clamp(-1.0, 1.0).asin();
     // (Omsi.exe's azimuth counts from the south towards the west; from the north here)
@@ -244,7 +253,21 @@ fn stops(colors: &[[f32; 3]; 5], twilight: (f32, f32), alt: f32) -> Vec3 {
 
 impl Daylight {
     pub fn compute(clock: &SimClock, envir: Option<&Envir>) -> Daylight {
-        let (alt, az) = sun_position(clock, &place());
+        Self::compute_with_location(clock, envir, None)
+    }
+
+    /// Use an optional station's coordinates for this calculation only, without changing
+    /// the map's clock, climate location or another scene's sky.
+    pub fn compute_with_location(
+        clock: &SimClock,
+        envir: Option<&Envir>,
+        coordinates: Option<(f64, f64)>,
+    ) -> Daylight {
+        let map = place();
+        let (lat_deg, lon_deg) = coordinates
+            .filter(|(lat, lon)| lat.abs() <= 90.0 && lon.abs() <= 180.0)
+            .unwrap_or((map.lat_deg, map.lon_deg));
+        let (alt, az) = sun_position_at(clock, &map, lat_deg, lon_deg);
         let (sa, ca) = (alt.to_radians().sin() as f32, alt.to_radians().cos() as f32);
         let (saz, caz) = (az.to_radians().sin() as f32, az.to_radians().cos() as f32);
         let sun_dir = Vec3::new(ca * saz, ca * caz, sa).normalize_or_zero();
@@ -306,8 +329,7 @@ impl Daylight {
         let sun = omsi_sun_share(alt);
         let daylight_sum = weather.daylight_sum(a, b, c, weather.cloud_share().unwrap_or(sun));
         let sky_light = weather.daylight_sum(a, b, c, sun);
-        let here = place();
-        let (m_alt, m_az, moon_illum) = moon_position(clock, &here);
+        let (m_alt, m_az, moon_illum) = moon_position_at(clock, &map, lat_deg, lon_deg);
         let (ma, mz) = (m_alt.to_radians(), m_az.to_radians());
         let moon_dir = Vec3::new(
             (ma.cos() * mz.sin()) as f32,
@@ -335,7 +357,7 @@ impl Daylight {
             moon_dir,
             moon_illum: moon_illum as f32,
             day_of_year: clock.day_of_year as f32,
-            lat_deg: here.lat_deg as f32,
+            lat_deg: lat_deg as f32,
             day_seed,
         }
     }
@@ -544,6 +566,70 @@ mod tests {
         c.time = 13.12 * 3600.0;
         let (_, az) = sun_position(&c, &SunPlace::default());
         assert!(az > 195.0, "no DST: az {az:.1}");
+    }
+
+    #[test]
+    fn station_coordinates_use_the_maps_time_zone_and_dst() {
+        let map = SunPlace {
+            dst: vec![(19890326, 19890924, 2.0, 3.0, 1.0)],
+            ..SunPlace::default()
+        };
+        let clock = SimClock {
+            year: 1989,
+            day_of_year: 172,
+            time: 13.12 * 3600.0,
+            ..Default::default()
+        };
+        let (lat, lon) = (-12.9, -38.3);
+        let station = SunPlace {
+            lat_deg: lat,
+            lon_deg: lon,
+            ..map.clone()
+        };
+        assert_eq!(
+            sun_position_at(&clock, &map, lat, lon),
+            sun_position(&clock, &station)
+        );
+        assert_eq!(
+            moon_position_at(&clock, &map, lat, lon),
+            moon_position(&clock, &station)
+        );
+        assert_ne!(sun_position(&clock, &map), sun_position(&clock, &station));
+    }
+
+    #[test]
+    fn latitude_changes_sunrise_and_sunset_even_at_the_same_longitude() {
+        let place = |lat: f64| {
+            let cfg = omsi_cfg::CfgFile::from_str(
+                "timezone.txt",
+                &format!("[timezone]\n-3\n[location]\n{lat}\n-45\n"),
+            );
+            let tz = omsi_map::TimeZone::parse(&cfg);
+            let mut place = SunPlace::default();
+            place.locate(tz.offset_hours as f64, tz.lat_lon());
+            assert_eq!(place.lat_deg, lat);
+            place
+        };
+        let north = place(45.0);
+        let south = place(-45.0);
+        let at = |hour: f64, doy: i32, place: &SunPlace| {
+            sun_position(
+                &SimClock {
+                    day_of_year: doy,
+                    time: hour * 3600.0,
+                    ..Default::default()
+                },
+                place,
+            )
+            .0
+        };
+        // June: the northern morning and evening are lit, the southern ones are not.
+        for hour in [5.0, 19.0] {
+            assert!(at(hour, 172, &north) > 0.0);
+            assert!(at(hour, 172, &south) < 0.0);
+            assert!(at(hour, 355, &north) < 0.0);
+            assert!(at(hour, 355, &south) > 0.0);
+        }
     }
 
     #[test]

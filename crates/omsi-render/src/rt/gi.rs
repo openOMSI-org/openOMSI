@@ -286,7 +286,7 @@ impl RayTracer {
         }
         let mk = |label: &str, (w, h): (u32, u32)| {
             device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width: w,

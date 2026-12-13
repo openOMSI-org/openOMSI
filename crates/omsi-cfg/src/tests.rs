@@ -343,6 +343,7 @@ fn a_mod_folder_in_mods_is_a_content_root_of_its_own() {
     w("Mods/installed/Vehicles/Old/old.bus", b"old");
     w("Mods/waiting/Vehicles/Waiting/w.bus", b"w");
     w("Mods/disabled/Off/Vehicles/Off/off.bus", b"off");
+    w("Mods/replaced/Over/Fonts/a.oft", b"original");
     w("Mods/README.txt", b"readme");
 
     let roots = mod_dirs(&content);

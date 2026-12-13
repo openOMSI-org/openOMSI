@@ -396,13 +396,20 @@ impl VehicleInstance {
             }
         }
         // ground under each wheel: height, terrain pitch and bank of the body
+        // A vehicle on rails keeps the height, pitch and bank the track gave it: the game puts
+        // it back on the rails after this step anyway, and the scripts run in between. Set
+        // down on the highest surface under its wheels, a tram under a contact wire laid as a
+        // flat spline at wire height (`PrzewodJezdny.sli` on Poznan Tram and Golczewo) rose
+        // almost to the wire for its scripts, its pantograph's `GetHeightAbovePoint` started
+        // over the wire and found it out of reach, and the pantograph never rose (#4559).
+        let rail_pose = self.on_rails();
         let (mut z_sum, mut n_z) = (0.0, 0);
         let (mut zf, mut zr, mut zl, mut zrr, mut nf, mut nr, mut nl, mut nrr) =
             (0.0, 0.0, 0.0, 0.0, 0, 0, 0, 0);
         let (sh, ch) = (h.sin(), h.cos());
         let wheelbase = self.physics.wheelbase as f64;
         let mut track = 2.0f64;
-        if let Some(g) = &self.ground {
+        if let (Some(g), false) = (&self.ground, rail_pose) {
             for axle in &self.physics.wheels {
                 for w in axle {
                     let (lat, long) = (w.lat as f64, w.long as f64);
@@ -459,8 +466,10 @@ impl VehicleInstance {
         let pitch_target = pitch_terrain as f32 - a_long * 0.45;
         let bank_target = bank_terrain as f32 - a_lat * 0.6;
         let k = (dt / 0.35).min(1.0);
-        self.pitch += (pitch_target - self.pitch) * k;
-        self.bank += (bank_target - self.bank) * k;
+        if !rail_pose {
+            self.pitch += (pitch_target - self.pitch) * k;
+            self.bank += (bank_target - self.bank) * k;
+        }
         // suspension travel per wheel (m): weight transfer from the same accelerations
         for (ai, axle) in self.physics.wheels.iter_mut().enumerate() {
             let rest = self.rest_sag.get(ai).map(|r| r.0).unwrap_or(0.0);
@@ -541,7 +550,8 @@ impl VehicleInstance {
         };
         self.trailers
             .iter()
-            .map(|t| {
+            .enumerate()
+            .map(|(k, t)| {
                 let dir = dir_of(t);
                 let def = &t.ty.def;
                 let driven: Vec<usize> = def
@@ -568,6 +578,7 @@ impl VehicleInstance {
                         .map(|&id| self.get(id).max(0.0))
                         .sum::<f32>()
                         + def.rolling_resistance.max(0.0),
+                    rolling: def.rolling_resistance.max(0.0),
                     load: (0..def.axles.len()).map(wheel_load).sum(),
                     // (the people in it hang on the coupling in the share its own weight does)
                     joint_load: t.joint_load * (1.0 + t.load_kg / def.mass_kg().max(500.0)),
@@ -578,6 +589,9 @@ impl VehicleInstance {
                         .map(|&a| def.axles[a].inertia_inv)
                         .filter(|i| *i > 0.0)
                         .unwrap_or(crate::rigid::DEFAULT_INERTIA_INV),
+                    // (the part behind the first pushes that one, which runs on the line its
+                    // wheels draw and takes no force: only the first part's push reaches here)
+                    side: if k == 0 { t.joint_side } else { Vec3::ZERO },
                 }
             })
             .collect()
@@ -638,7 +652,9 @@ impl VehicleInstance {
                     .map(|w| (w.rotation_deg, w.turned))
                     .collect()
             });
-            rb.step(dt, m_wheel, brakes, steer, probe);
+            // (and the steep faces the tyres' sides meet, which OMSI 2's model reads as
+            // Omsi.exe does: `rigid::ground_omsi`)
+            rb.step_sided(dt, m_wheel, brakes, steer, probe, self.contact.as_deref());
             // (the turning of the rear sections' driven wheels goes on in the next step)
             for (t, d) in self.trailers.iter_mut().zip(&rb.coupled) {
                 (t.drive_spin, t.drive_slipping) = (d.spin, d.slipping);
@@ -730,21 +746,18 @@ impl VehicleInstance {
                     || (o.mass > 0.0 && self.touching.contains(&o.id))
                 {
                     self.scrape(hit.point, into, slide);
+                    // a car the bus leans on is still pushed: handed the push with no energy,
+                    // it moves off at the speed the two close at, with no accident, dent or
+                    // script. Kept back, a car the bus was pushing stood as a wall once its
+                    // first blow had set it sliding at the bus's own speed - the bus froze
+                    // against it or was thrown back.
+                    if hit.speed > 0.0 {
+                        self.hand_on(&rb, o, hit, 0.0);
+                    }
                     continue;
                 }
                 self.take_hit(hit.point, into, hit.speed, hit.energy, slide);
-                if o.mass > 0.0 && o.id <= -2 {
-                    let point =
-                        rb.position + rb.orientation.mul_vec3(hit.point - rb.cog).as_dvec3();
-                    self.dynamic_impacts.push(DynamicImpact {
-                        obstacle_id: o.id,
-                        point,
-                        push: hit.push.as_dvec3(),
-                        speed: hit.speed,
-                        energy: hit.energy,
-                        mass: self.physics.mass_kg,
-                    });
-                }
+                self.hand_on(&rb, o, hit, hit.energy);
                 energy += hit.energy;
                 if worst.map(|w| hit.energy > w.energy).unwrap_or(true) {
                     worst = Some(*hit);

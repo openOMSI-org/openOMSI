@@ -24,20 +24,21 @@ pub(crate) fn panel(name: &str, pal: Palette) -> Panel {
     )
 }
 
-/// (the `[boundingbox]`, as the collisions take it)
-pub(crate) fn bus_under_cursor(app: &crate::App) -> Option<u64> {
+/// The AI vehicle under the cursor, the nearest the ray meets (the `[boundingbox]`, as the
+/// collisions take it), and whether it is a timetable bus.
+pub(crate) fn vehicle_under_cursor(app: &crate::App) -> Option<(u64, bool)> {
     let (o, d, _) = app.cursor_ray_now()?;
     let d = d.as_dvec3();
     let t = app.session.traffic.as_ref()?;
-    let mut best: Option<(u64, f64)> = None;
-    for c in t.cars.iter().filter(|c| !c.gone && c.is_bus()) {
+    let mut best: Option<(u64, bool, f64)> = None;
+    for c in t.cars.iter().filter(|c| !c.gone) {
         for b in omsi_sim::ai_traffic::model::vehicle_bodies(&c.vehicle) {
-            if let Some(hit) = ray_box(&b, o, d).filter(|h| best.is_none_or(|x| *h < x.1)) {
-                best = Some((c.id, hit));
+            if let Some(hit) = ray_box(&b, o, d).filter(|h| best.is_none_or(|x| *h < x.2)) {
+                best = Some((c.id, c.is_bus(), hit));
             }
         }
     }
-    best.map(|b| b.0)
+    best.map(|b| (b.0, b.1))
 }
 
 fn ray_box(b: &omsi_sim::collision::Obb, o: glam::DVec3, d: glam::DVec3) -> Option<f64> {

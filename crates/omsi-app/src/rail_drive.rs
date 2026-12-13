@@ -115,6 +115,10 @@ fn search_point(at: DVec3, placed_z: f64) -> DVec3 {
 pub(crate) fn placed(p: &mut Player, z: f64) {
     p.rail_placed_z = z;
     p.rail = None;
+    // Off its track until `attach` finds one: the vehicle step sets a vehicle on rails down
+    // on the ground no more (#4559), so one moved where no track is would stay at the height
+    // it was put at.
+    p.vehicle.set_rail_env(None);
 }
 
 /// The rail lane to put a vehicle at `pos` on: the nearest one within `reach` that runs
@@ -897,6 +901,27 @@ fn blinker_of(v: &omsi_sim::VehicleInstance) -> u8 {
     }
 }
 
+/// The rail network a rail-bound vehicle is driven on this frame. Only a vehicle its track
+/// drives keeps the height the track gives it (#4559): without a network (or not rail-bound)
+/// it is off its rails, and the vehicle step sets it down on the ground.
+fn driven_on<'a>(p: &mut Player, net: Option<&'a Network>) -> Option<&'a Network> {
+    let net = net.filter(|_| p.rail_bound);
+    if net.is_none() {
+        p.vehicle.set_rail_env(None);
+    }
+    net
+}
+
+/// `attach`, leaving the vehicle off its rails (set down on the ground) while no track is
+/// found for it.
+fn attach_or_off(p: &mut Player, net: &Network) -> Option<RailDrive> {
+    let r = attach(p, net, 3000.0);
+    if r.is_none() {
+        p.vehicle.set_rail_env(None);
+    }
+    r
+}
+
 /// One frame of a rail-bound player vehicle after its own update: onto the track (first),
 /// then along it by the distance its speed covered.
 pub(crate) fn frame(
@@ -906,12 +931,9 @@ pub(crate) fn frame(
     scenery: &mut omsi_sim::scenery::SceneryState,
     dt: f32,
 ) {
-    if !p.rail_bound {
-        return;
-    }
-    let Some(net) = net else { return };
+    let Some(net) = driven_on(p, net) else { return };
     if p.rail.is_none() {
-        if let Some(mut r) = attach(p, net, 3000.0) {
+        if let Some(mut r) = attach_or_off(p, net) {
             r.advance(p, net, world, scenery, dt, 0.0, 0, 0);
             p.rail = Some(r);
         }

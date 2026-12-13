@@ -127,13 +127,14 @@ pub fn compute_mesh_props(ty: &VehicleType, var: &dyn Fn(&str) -> Option<f32>) -
                         .parse::<f32>()
                         .ok()
                         .or_else(|| var(v))
+                        .or_else(|| {
+                            is_roof_hatch_layer(v)
+                                .then(|| var(ROOF_HATCH_FALLBACK))
+                                .flatten()
+                        })
                         .unwrap_or(0.0);
                     if let Some(slot) = override_slot(&vm.materials, m) {
-                        let boost = if v.trim().to_ascii_lowercase().starts_with("rain_window") {
-                            1.8
-                        } else {
-                            1.0
-                        };
+                        let boost = if is_rain_layer(v) { 1.8 } else { 1.0 };
                         props.slot_alpha[slot] = (x * boost).clamp(0.0, 1.0);
                     }
                 }
@@ -254,12 +255,14 @@ impl PropsPlan {
                         plan.light.push((slot, source(v)));
                     }
                     if let Some(name) = m.alphascale.as_deref() {
-                        let boost = if name.trim().to_ascii_lowercase().starts_with("rain_window") {
-                            1.8
-                        } else {
-                            1.0
+                        let boost = if is_rain_layer(name) { 1.8 } else { 1.0 };
+                        let src = match source(name) {
+                            PropSource::Missing if is_roof_hatch_layer(name) => {
+                                source(ROOF_HATCH_FALLBACK)
+                            }
+                            s => s,
                         };
-                        plan.alpha.push((slot, source(name), boost));
+                        plan.alpha.push((slot, src, boost));
                     }
                     if let Some(i) = m.texcoord_trans_x.as_deref().and_then(var) {
                         plan.uv_x.push((slot, i));

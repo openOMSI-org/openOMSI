@@ -143,7 +143,7 @@ impl GpuArray {
                 "{label}: {texels} values do not fit a texture of {ARRAY_TEX_WIDTH} x {max_rows}; the rest are not drawn"
             );
         }
-        let texture = device.create_texture(&wgpu::TextureDescriptor {
+        let texture = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
                 width: ARRAY_TEX_WIDTH,
@@ -743,3 +743,34 @@ pub(crate) struct GpuErrors {
     /// The frames refused in a row (kept through a rebuild, see `Renderer::rebuild_in_place`).
     pub(crate) rejected: std::cell::Cell<crate::pipelines::errors::RejectedRun>,
 }
+
+pub(crate) trait TrackedTexture {
+    fn tracked_texture(&self, desc: &wgpu::TextureDescriptor) -> wgpu::Texture;
+}
+
+impl TrackedTexture for wgpu::Device {
+    fn tracked_texture(&self, d: &wgpu::TextureDescriptor) -> wgpu::Texture {
+        if omsi_cfg::flags::OMSI_GPU_TEXTURES.is_set() {
+            let s = d.size;
+            let bytes =
+                crate::resources::texture_bytes(d.format, s.width, s.height, d.mip_level_count)
+                    * d.sample_count as u64
+                    * s.depth_or_array_layers as u64;
+            log::info!(
+                "gpu texture {}: {}x{}x{} {:?} mips {} x{} = {} KB",
+                d.label.unwrap_or("unnamed"),
+                s.width,
+                s.height,
+                s.depth_or_array_layers,
+                d.format,
+                d.mip_level_count,
+                d.sample_count,
+                bytes >> 10
+            );
+        }
+        self.create_texture(d)
+    }
+}
+
+mod shadow_budget;
+pub(crate) use shadow_budget::ShadowBudget;

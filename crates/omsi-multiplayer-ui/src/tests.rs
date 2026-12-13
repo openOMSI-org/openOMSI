@@ -98,6 +98,7 @@ fn online_voice_and_time_controls_dispatch_existing_actions() {
     let v = session();
     for (tab, id, action) in [
         (0, "pause-online-voice-all", "vall"),
+        (0, "pause-online-retry-sync", "resync"),
         (1, "online-time-preset-12", "clock 43200"),
         (1, "online-speed-4", "speed 4"),
         (1, "online-next-weather", "weather next"),

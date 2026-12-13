@@ -9,11 +9,9 @@ pub(super) fn usable(asked: Option<Temporal>, info: &wgpu::AdapterInfo) -> Optio
     let windows =
         cfg!(windows) && matches!(info.backend, wgpu::Backend::Dx12 | wgpu::Backend::Vulkan);
     let (can, needed) = match t.upscaler {
-        TemporalUpscaler::Dlss => (
-            windows && omsi_cfg::upscaler_files::rtx_candidate(info.vendor, &info.name),
-            "DirectX 12 or Vulkan on Windows and an NVIDIA RTX card are needed",
-        ),
-        TemporalUpscaler::Fsr3 => (windows, "DirectX 12 or Vulkan on Windows is needed"),
+        TemporalUpscaler::Dlss | TemporalUpscaler::Fsr3 => {
+            (windows, "DirectX 12 or Vulkan on Windows is needed")
+        }
         TemporalUpscaler::MetalFx => (
             cfg!(target_os = "macos") && info.backend == wgpu::Backend::Metal,
             "Metal on a Mac is needed",
@@ -35,12 +33,17 @@ pub(super) fn dlss_vulkan(
     temporal: Option<Temporal>,
     adapter: &wgpu::Adapter,
     info: &wgpu::AdapterInfo,
+    has_surface: bool,
 ) -> (Option<Temporal>, Option<Vec<&'static CStr>>) {
     let Some(t) = temporal
         .filter(|t| t.upscaler == TemporalUpscaler::Dlss && info.backend == wgpu::Backend::Vulkan)
     else {
         return (temporal, None);
     };
+    if !has_surface {
+        log::warn!("dlss upscaling is off on Vulkan without a presentation surface");
+        return (None, None);
+    }
     let wanted = match crate::temporal::dlss_vulkan_extensions() {
         Ok(e) => e,
         Err(e) => {
