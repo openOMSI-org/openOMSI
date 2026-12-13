@@ -377,6 +377,7 @@ pub struct PeopleSim {
     /// The player's honks seen, and how many waiting passengers stand back (`make_room`).
     pub honks_seen: u32,
     pub rooms: usize,
+    pub room_clock: f64,
     /// The game's folder (the ticket pack's voices are found from it).
     pub root: std::path::PathBuf,
     /// What passengers said since the app last collected it (see `take_voice_lines`).

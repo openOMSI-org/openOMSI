@@ -28,8 +28,11 @@ pub struct Room {
 }
 
 impl PeopleSim {
-    /// The passengers' answer to the player's horn, called each step with the player's bus.
-    pub(super) fn make_room(&mut self, dt: f32, bus: Option<&PlayerBusView>) {
+    /// The passengers' answer to the player's horn, called once each step with the player's
+    /// bus (`gather_buses`); the step's time from the people's clock.
+    pub(super) fn make_room(&mut self, bus: Option<&PlayerBusView>) {
+        let dt = (self.time - self.room_clock).clamp(0.0, 1.0) as f32;
+        self.room_clock = self.time;
         if let Some(b) = bus.filter(|b| b.honks != self.honks_seen) {
             self.honks_seen = b.honks;
             self.honked_at(b);

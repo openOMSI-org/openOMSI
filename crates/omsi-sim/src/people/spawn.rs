@@ -166,6 +166,7 @@ impl PeopleSim {
             stamp_reject: 0.0,
             honks_seen: 0,
             rooms: 0,
+            room_clock: 0.0,
             free_drive_fill: crate::people::free_drive::FreeDriveFill::Auto,
             transfer_percent: 0.0,
             visual_hailing: false,

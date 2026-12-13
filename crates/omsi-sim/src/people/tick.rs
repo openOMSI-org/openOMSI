@@ -124,7 +124,6 @@ impl PeopleSim {
             }
         }
         stage!("populate");
-        self.make_room(dt, bus);
         let mut buses = self.gather_buses(world, bus, traffic);
         for b in &buses {
             if b.entry_open.iter().chain(b.exit_open.iter()).any(|o| *o) {
