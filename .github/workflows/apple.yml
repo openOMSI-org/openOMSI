@@ -1,80 +1,97 @@
-# Release branch for the iPhone and iPad build of v0.3.60.
+# openOMSI for iPhone, iPad and Mac as Apple's stores take it (scripts/build-apple.sh):
+# the .ipa for the App Store (TestFlight first), the Mac app signed with the Developer ID and
+# notarised, and the Mac App Store package. Started by hand until the App Store listing is
+# ready; pull requests only build for the Simulator and unsigned for the Mac.
+#
+# Secrets (Settings → Secrets and variables → Actions):
+#   APPLE_TEAM_ID                  the Apple Developer team (10 characters)
+#   ASC_KEY_ID, ASC_ISSUER_ID      an App Store Connect API key (Users and Access → Integrations),
+#   ASC_KEY_P8_BASE64              role App Manager, and its .p8 file in base64
+# With the key, xcodebuild makes the certificates and profiles itself (automatic signing).
 name: Apple
 
 on:
   workflow_dispatch:
     inputs:
       upload:
-        description: Upload the signed iPhone and iPad build to App Store Connect
+        description: Upload the iPhone/iPad build to TestFlight and the Mac App Store build to App Store Connect
         type: boolean
         default: false
+      version:
+        description: Version to stamp on the build (empty = the version of the commit, scripts/version.sh). Apple versions follow the GitHub releases.
+        type: string
+        default: ''
+  pull_request:
+    paths:
+      - 'apple/**'
+      - 'crates/omsi-app/src/ios.rs'
+      - 'crates/omsi-app/src/apple.rs'
+      - 'crates/omsi-app/src/apple_bridge.rs'
+      - 'scripts/build-apple.sh'
+      - '.github/workflows/apple.yml'
 
 concurrency:
   group: apple-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
 
 env:
   CARGO_TERM_COLOR: always
-  OPENOMSI_VERSION: '0.3.60'
+  OPENOMSI_VERSION: ${{ inputs.version }}
 
 jobs:
-  ios:
-    runs-on: macos-26
-    environment: app-store
+  build:
+    runs-on: xcode-27
+    # The signing secrets live in the protected app-store environment; pull requests build unsigned.
+    environment: ${{ github.event_name != 'pull_request' && 'app-store' || '' }}
     env:
       OPENOMSI_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
       OPENOMSI_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
       OPENOMSI_ASC_ISSUER: ${{ secrets.ASC_ISSUER_ID }}
+      OPENOMSI_MAC_ARCHS: arm64 x86_64
     steps:
-      - name: Check App Store Connect configuration
-        env:
-          KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
-        run: |
-          set -eu
-          missing=0
-          for name in OPENOMSI_TEAM_ID OPENOMSI_ASC_KEY_ID OPENOMSI_ASC_ISSUER KEY; do
-            if [ -z "$(printenv "$name")" ]; then
-              case "$name" in
-                OPENOMSI_TEAM_ID) secret=APPLE_TEAM_ID ;;
-                OPENOMSI_ASC_KEY_ID) secret=ASC_KEY_ID ;;
-                OPENOMSI_ASC_ISSUER) secret=ASC_ISSUER_ID ;;
-                KEY) secret=ASC_KEY_P8_BASE64 ;;
-              esac
-              echo "::error::GitHub Actions secret $secret is missing."
-              missing=1
-            fi
-          done
-          if [ "$missing" -ne 0 ]; then
-            exit 1
-          fi
-          umask 077
-          mkdir -p "$RUNNER_TEMP/asc"
-          key_file="$RUNNER_TEMP/asc/AuthKey_$OPENOMSI_ASC_KEY_ID.p8"
-          printf '%s' "$KEY" | base64 -D > "$key_file"
-          openssl pkey -in "$key_file" -noout
-          printf 'OPENOMSI_ASC_KEY=%s\n' "$key_file" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-apple-ios
+          targets: aarch64-apple-ios, aarch64-apple-ios-sim, aarch64-apple-darwin, x86_64-apple-darwin
       - uses: Swatinem/rust-cache@v2
         with:
           key: apple
-          save-if: false
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - name: Tools
         run: |
           brew install xcodegen
-          sudo xcode-select -s "$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)"
-      - name: Distribution certificate and App Store profile
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_27*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: App Store Connect key
+        if: ${{ github.event_name != 'pull_request' && env.OPENOMSI_ASC_KEY_ID != '' }}
+        env:
+          KEY: ${{ secrets.ASC_KEY_P8_BASE64 }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/asc"
+          echo "$KEY" | base64 --decode > "$RUNNER_TEMP/asc/AuthKey.p8"
+          echo "OPENOMSI_ASC_KEY=$RUNNER_TEMP/asc/AuthKey.p8" >> "$GITHUB_ENV"
+      - name: iOS Simulator build (a check)
+        if: ${{ github.event_name == 'pull_request' }}
+        run: |
+          scripts/build-apple.sh rust ios-sim
+          scripts/build-apple.sh project
+          xcodebuild -project apple/openOMSI.xcodeproj -scheme openOMSI-iOS -configuration Release -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' OPENOMSI_RUST_TARGET="$PWD/target" OPENOMSI_SKIP_RUST=1 CODE_SIGNING_ALLOWED=NO build
+      - name: Signing certificates and profiles
+        if: ${{ github.event_name != 'pull_request' }}
         env:
           P12: ${{ secrets.APPLE_DIST_P12_BASE64 }}
           P12_PASSWORD: ${{ secrets.APPLE_DIST_P12_PASSWORD }}
           PROFILE: ${{ secrets.APPLE_IOS_PROFILE_BASE64 }}
+          MAC_P12_PASSWORD: ${{ secrets.APPLE_MAC_P12_PASSWORD }}
+          DEVELOPER_ID_P12: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          MAC_INSTALLER_P12: ${{ secrets.APPLE_MAC_INSTALLER_P12_BASE64 }}
+          MAC_STORE_PROFILE: ${{ secrets.APPLE_MAC_STORE_PROFILE_BASE64 }}
         run: |
           set -eu
           umask 077
@@ -83,21 +100,47 @@ jobs:
           security create-keychain -p "$kc_pw" "$kc"
           security set-keychain-settings -lut 3600 "$kc"
           security unlock-keychain -p "$kc_pw" "$kc"
-          printf '%s' "$P12" | base64 -D > "$RUNNER_TEMP/dist.p12"
-          security import "$RUNNER_TEMP/dist.p12" -k "$kc" -P "$P12_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+          import() {
+            printf '%s' "$1" | base64 -D > "$RUNNER_TEMP/cert.p12"
+            security import "$RUNNER_TEMP/cert.p12" -k "$kc" -P "$2" -T /usr/bin/codesign -T /usr/bin/security -T /usr/bin/productbuild
+            rm "$RUNNER_TEMP/cert.p12"
+          }
+          import "$P12" "$P12_PASSWORD"
+          import "$DEVELOPER_ID_P12" "$MAC_P12_PASSWORD"
+          import "$MAC_INSTALLER_P12" "$MAC_P12_PASSWORD"
           security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$kc_pw" "$kc" >/dev/null
           security list-keychains -d user -s "$kc" $(security list-keychains -d user | tr -d '"')
-          rm "$RUNNER_TEMP/dist.p12"
           for dir in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
             mkdir -p "$dir"
             printf '%s' "$PROFILE" | base64 -D > "$dir/openomsi-app-store.mobileprovision"
+            printf '%s' "$MAC_STORE_PROFILE" | base64 -D > "$dir/openomsi-mac-app-store.provisionprofile"
           done
           echo "OPENOMSI_IOS_PROFILE=openOMSI App Store" >> "$GITHUB_ENV"
-      - name: Archive and sign the iOS app
+          echo "OPENOMSI_MAC_STORE_PROFILE=openOMSI Mac App Store" >> "$GITHUB_ENV"
+      - name: iPhone and iPad (.ipa)
+        if: ${{ github.event_name != 'pull_request' }}
         run: scripts/build-apple.sh ipa
-      - name: Upload the iOS app to App Store Connect
+      # before the Mac steps, so a Mac signing failure does not hold back the iPhone and iPad build
+      - name: Upload the iPhone and iPad build to TestFlight
+        if: ${{ inputs.upload }}
+        run: xcrun altool --upload-app -f dist/apple/openOMSI.ipa -t ios --apiKey "$OPENOMSI_ASC_KEY_ID" --apiIssuer "$OPENOMSI_ASC_ISSUER" --p8-file-path "$OPENOMSI_ASC_KEY"
+      - name: Mac (Developer ID, notarised)
+        run: scripts/build-apple.sh mac
+      - name: Mac App Store
+        if: ${{ github.event_name != 'pull_request' }}
+        run: scripts/build-apple.sh mac-store
+      - name: Upload the Mac App Store build to App Store Connect
         if: ${{ inputs.upload }}
         run: |
-          xcrun altool --upload-app -f dist/apple/openOMSI.ipa -t ios \
-            --apiKey "$OPENOMSI_ASC_KEY_ID" --apiIssuer "$OPENOMSI_ASC_ISSUER" \
-            --p8-file-path "$OPENOMSI_ASC_KEY"
+          xcrun altool --upload-app -f dist/apple/store/openOMSI.pkg -t macos --apiKey "$OPENOMSI_ASC_KEY_ID" --apiIssuer "$OPENOMSI_ASC_ISSUER" --p8-file-path "$OPENOMSI_ASC_KEY"
+      - name: Package
+        run: |
+          mkdir -p out
+          v="$(sh scripts/version.sh)"
+          [ -f dist/apple/openOMSI.ipa ] && cp dist/apple/openOMSI.ipa "out/openOMSI-$v-ios.ipa" || true
+          ditto -c -k --keepParent dist/apple/openOMSI.app "out/openOMSI-$v-macos-universal.zip"
+      - uses: actions/upload-artifact@v7
+        with:
+          retention-days: 14
+          name: apple
+          path: out/*
