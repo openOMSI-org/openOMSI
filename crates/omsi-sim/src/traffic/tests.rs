@@ -2410,4 +2410,9 @@ fn a_cautious_driver_goes_slower_and_further_back() {
         acc: 0.0,
     });
     assert!(accel(0.75, lead) < accel(1.0, lead));
+    // the time gap kept: a third longer under snow
+    let mut car = AiState::new(0, 0.0, 7);
+    let dry = car.envelope().headway;
+    car.caution = 0.75;
+    assert!((car.envelope().headway - dry / 0.75).abs() < 1e-5);
 }
