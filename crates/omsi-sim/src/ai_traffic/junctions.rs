@@ -17,36 +17,8 @@ pub const COURTESY_WAIT: f32 = 20.0;
 /// this (m/s): in a queue, not in flowing traffic.
 pub const COURTESY_SPEED: f32 = 6.0;
 
-/// A driver who has waited beyond the courtesy threshold may be let into a slow queue,
-/// including when already inside a junction. A queued follower is not a waiter in its own
-/// right; a car already admitted on courtesy keeps that status while it holds its claim.
-fn is_long_waiter(queued: bool, wait: f32, courtesy: bool, committed: bool) -> bool {
-    (!queued && wait > COURTESY_WAIT) || (courtesy && committed)
-}
-
-/// A long-waiting car already inside a junction may take a safe gap in a slow queue,
-/// even when the crossing is part of a ring. At the entry, ring traffic keeps priority.
-fn long_waiter_may_be_let_in(long_waiter: bool, ring_entry: bool, inside: bool) -> bool {
-    long_waiter && (!ring_entry || inside)
-}
-
-/// A stopped queue on the ring keeps priority over traffic entering it, but must not
-/// indefinitely hold a vehicle already inside the junction: that vehicle is judged by
-/// the ordinary arrival/gap rules (and still yields to traffic physically in its path).
-fn ring_queue_blocks(
-    ring_lane: bool,
-    approach_ring: bool,
-    speed: f32,
-    distance: f32,
-    inside: bool,
-    long_waiter: bool,
-) -> bool {
-    ring_lane
-        && !approach_ring
-        && speed < 0.3
-        && distance < 10.0
-        && !long_waiter_may_be_let_in(long_waiter, true, inside)
-}
+mod courtesy;
+use courtesy::{is_long_waiter, long_waiter_may_be_let_in, ring_queue_blocks};
 
 #[cfg(test)]
 mod long_waiter_tests;
