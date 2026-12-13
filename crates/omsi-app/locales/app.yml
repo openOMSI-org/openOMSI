@@ -9686,3 +9686,7 @@ _version: 2
   en: "IBIS: next stop"
 "This bus has no IBIS stop to change":
   en: "This bus has no IBIS stop to change"
+"Lighten the picture when the card is slow":
+  en: "Lighten the picture when the card is slow"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate":
+  en: "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"

@@ -4791,3 +4791,5 @@
 "IBIS: previous stop": "IBIS: претходна станица"
 "IBIS: next stop": "IBIS: следећа станица"
 "This bus has no IBIS stop to change": "Овај аутобус нема IBIS станицу за промену"
+"Lighten the picture when the card is slow": "Олакшај слику када картица не стиже"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Укључено: ако картица не стиже ни на најмањој скали рендеровања, за ову вожњу се искључују амбијентална оклузија и генерисање фрејмова. Искључено: ваша графичка подешавања остају каква јесу, колико год да је број фрејмова низак"

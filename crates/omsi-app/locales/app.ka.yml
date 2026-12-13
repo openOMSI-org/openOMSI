@@ -4791,3 +4791,5 @@
 "IBIS: previous stop": "IBIS: წინა გაჩერება"
 "IBIS: next stop": "IBIS: შემდეგი გაჩერება"
 "This bus has no IBIS stop to change": "ამ ავტობუსს არ აქვს შესაცვლელი IBIS გაჩერება"
+"Lighten the picture when the card is slow": "სურათის შემსუბუქება, როცა ვიდეობარათი ვერ ასწრებს"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "ჩართული: თუ ბარათი ყველაზე მცირე რენდერის მასშტაბზეც ვერ ასწრებს, მგზავრობის დროს ითიშება ambient occlusion და კადრების გენერაცია. გამორთული: გრაფიკის პარამეტრები რჩება როგორც არის, რაც არ უნდა დაბალი იყოს კადრების სიხშირე"

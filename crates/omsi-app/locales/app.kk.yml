@@ -3638,3 +3638,5 @@
 "IBIS: previous stop": "IBIS: алдыңғы аялдама"
 "IBIS: next stop": "IBIS: келесі аялдама"
 "This bus has no IBIS stop to change": "Бұл автобуста өзгертетін IBIS аялдамасы жоқ"
+"Lighten the picture when the card is slow": "Бейнекарта үлгермегенде суретті жеңілдету"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Қосулы: бейнекарта ең кіші рендер масштабында да үлгермесе, сапар бойы ambient occlusion мен кадр генерациясы өшіріледі. Өшірулі: кадр жиілігі қаншалықты төмен болса да, графика баптаулары өзгермейді"

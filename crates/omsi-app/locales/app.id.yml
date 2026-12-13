@@ -3348,3 +3348,5 @@
 "IBIS: previous stop": "IBIS: halte sebelumnya"
 "IBIS: next stop": "IBIS: halte berikutnya"
 "This bus has no IBIS stop to change": "Bus ini tidak punya halte IBIS untuk diubah"
+"Lighten the picture when the card is slow": "Ringankan gambar saat kartu grafis lambat"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Aktif: kartu yang tetap tertinggal bahkan pada skala render terkecil akan mematikan ambient occlusion dan frame generation selama perjalanan. Nonaktif: pengaturan grafis tetap seperti yang Anda atur, serendah apa pun frame rate-nya"

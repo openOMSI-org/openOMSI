@@ -3641,3 +3641,5 @@
 "IBIS: previous stop": "IBIS: előző megálló"
 "IBIS: next stop": "IBIS: következő megálló"
 "This bus has no IBIS stop to change": "Ennek a busznak nincs módosítható IBIS-megállója"
+"Lighten the picture when the card is slow": "Kép könnyítése, ha a kártya lassú"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Be: ha a kártya a legkisebb renderelési méretnél sem bírja, az út idejére kikapcsol a környezeti takarás és a képkocka-generálás. Ki: a grafikai beállítások maradnak, bármilyen alacsony a képkockasebesség"

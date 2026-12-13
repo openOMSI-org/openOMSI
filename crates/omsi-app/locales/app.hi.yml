@@ -3640,3 +3640,5 @@
 "IBIS: previous stop": "IBIS: पिछला स्टॉप"
 "IBIS: next stop": "IBIS: अगला स्टॉप"
 "This bus has no IBIS stop to change": "इस बस में बदलने के लिए कोई IBIS स्टॉप नहीं है"
+"Lighten the picture when the card is slow": "कार्ड धीमा होने पर चित्र हल्का करें"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "चालू: सबसे छोटे रेंडर स्केल पर भी कार्ड पीछे रहे तो इस ड्राइव के लिए एम्बिएंट ऑक्लूजन और फ्रेम जनरेशन बंद हो जाते हैं। बंद: फ्रेम रेट कितना भी कम हो, आपकी ग्राफ़िक्स सेटिंग्स जैसी हैं वैसी रहती हैं"

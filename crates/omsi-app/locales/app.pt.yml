@@ -4793,3 +4793,5 @@
 "IBIS: previous stop": "IBIS: parada anterior"
 "IBIS: next stop": "IBIS: próxima parada"
 "This bus has no IBIS stop to change": "Este ônibus não tem parada do IBIS para mudar"
+"Lighten the picture when the card is slow": "Aliviar a imagem quando a placa de vídeo está lenta"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Ligado: se a placa não acompanhar nem na menor escala de renderização, a oclusão ambiente e a geração de quadros são desligadas durante a viagem. Desligado: suas configurações gráficas ficam como estão, por mais baixa que seja a taxa de quadros"
