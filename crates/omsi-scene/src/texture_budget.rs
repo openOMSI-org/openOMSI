@@ -414,6 +414,34 @@ impl World {
             .load(std::sync::atomic::Ordering::Relaxed)
     }
 
+    /// The minute's status line in game.log: the budget, what fills the card (the driver's
+    /// count where it tells one) and how many textures are below their full size.
+    pub fn texture_budget_summary(&self, renderer: &Renderer, scene: &Scene) -> String {
+        let mb = |b: u64| b as f64 / 1e6;
+        let video = self
+            .video_memory_limit
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let in_use = self.budget_checked.lock().in_use;
+        let card = renderer.gpu_memory(scene);
+        let (reduced, whole) = {
+            let g = self.gpu.lock();
+            let scenery = g.textures.values().filter(|e| e.dropped > 0).count();
+            (scenery + g.vehicle_restores.len(), g.keep_whole)
+        };
+        format!(
+            "texture budget {:.0} of {:.0} MB, card {:.0} of {:.0} MB (textures {:.0}, meshes {:.0}, rest {:.0}{}), {reduced} textures reduced{}",
+            mb(in_use),
+            mb(self.texture_budget_bytes()),
+            mb(card.total()),
+            mb(card.cap(video)),
+            mb(card.textures),
+            mb(card.meshes),
+            mb(card.other),
+            if card.measured { "" } else { " worked out" },
+            if whole { ", kept whole" } else { "" }
+        )
+    }
+
     /// Whether the textures were over their budget, or the card over the video memory, at the
     /// budget's last look (see [`World::update_texture_budget`]): the time to let go of what
     /// nobody draws rather than make the rest smaller.

@@ -3882,3 +3882,6 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Pasek informacji"
 
 "Missing font replacement": "Zastąp brakujące czcionki"
+
+"Lower texture quality to save video memory": "Obniżaj jakość tekstur, aby oszczędzać pamięć wideo"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Włączone: gdy karcie graficznej brakuje pamięci, tekstury stają się bardziej rozmyte, by zrobić miejsce. Włączenie może zapobiec wyczerpaniu pamięci wideo na słabszych kartach graficznych, kosztem rozmytych tekstur. Wyłączone: tekstury zawsze zachowują pełną jakość."

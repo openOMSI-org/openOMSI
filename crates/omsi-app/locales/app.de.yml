@@ -4776,3 +4776,6 @@
 "Validating graphics pipelines": "Grafik"
 
 "Missing font replacement": "Ersatz für fehlende Schriftarten"
+
+"Lower texture quality to save video memory": "Texturqualität senken, um Grafikspeicher zu sparen"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "An: Wird der Speicher der Grafikkarte knapp, werden Texturen unschärfer, um Platz zu schaffen. Das kann auf kleinen Grafikkarten verhindern, dass der Grafikspeicher ausgeht, kostet aber scharfe Texturen. Aus: Texturen behalten immer ihre volle Qualität."

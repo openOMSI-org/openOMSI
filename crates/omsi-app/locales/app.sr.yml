@@ -4768,3 +4768,6 @@
 "Validating graphics pipelines": "Grafika"
 
 "Missing font replacement": "Замена недостајућих фонтова"
+
+"Lower texture quality to save video memory": "Смањи квалитет текстура ради уштеде видео меморије"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Укључено: када графичкој картици понестане меморије, текстуре постају мутније да би се ослободило место. Укључивање може спречити да слабијим графичким картицама понестане видео меморије, по цену мутних текстура. Искључено: текстуре увек задржавају пун квалитет."

@@ -3616,3 +3616,6 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Інфармацыйная панэль"
 
 "Missing font replacement": "Замена адсутных шрыфтоў"
+
+"Lower texture quality to save video memory": "Зніжаць якасць тэкстур дзеля эканоміі відэапамяці"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Укл.: калі відэакарце не хапае памяці, тэкстуры становяцца больш размытымі, каб вызваліць месца. Уключэнне можа ўберагчы слабыя відэакарты ад недахопу відэапамяці коштам размытых тэкстур. Выкл.: тэкстуры заўсёды захоўваюць поўную якасць."

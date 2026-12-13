@@ -3635,3 +3635,6 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Barra informazioni"
 
 "Missing font replacement": "Sostituisci i font mancanti"
+
+"Lower texture quality to save video memory": "Ridurre la qualità delle texture per risparmiare memoria video"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Attivo: quando la scheda grafica è a corto di memoria, le texture diventano più sfocate per fare spazio. Attivarlo può evitare di esaurire la memoria video sulle schede grafiche piccole, a costo di texture sfocate. Disattivo: le texture mantengono sempre la qualità piena."

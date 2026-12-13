@@ -4768,3 +4768,6 @@
 "Validating graphics pipelines": "Graphismes"
 
 "Missing font replacement": "Remplacer les polices manquantes"
+
+"Lower texture quality to save video memory": "Baisser la qualité des textures pour économiser la mémoire vidéo"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Activé : quand la carte graphique manque de mémoire, les textures deviennent plus floues pour faire de la place. L'activer peut éviter de manquer de mémoire vidéo sur les petites cartes graphiques, au prix de textures floues. Désactivé : les textures gardent toujours leur pleine qualité."

@@ -44,7 +44,8 @@ fn out_of_memory_event(
 }
 
 /// When the card ran out of memory since the last look: fewer textures from now on (see
-/// [`out_of_memory_cut`]). Whether the budget was cut.
+/// [`out_of_memory_cut`]), unless they are kept whole (`World::set_texture_memory_saver`).
+/// Whether the card ran out of memory.
 pub fn react_to_out_of_memory(
     world: &crate::World,
     renderer: &omsi_render::Renderer,
@@ -58,6 +59,12 @@ pub fn react_to_out_of_memory(
     ) else {
         return false;
     };
+    if world.keeps_textures_whole() {
+        log::warn!(
+            "the graphics card ran out of memory: textures kept whole (the texture memory saver is off)"
+        );
+        return true;
+    }
     world.set_texture_budget(less);
     log::warn!(
         "the graphics card ran out of memory: textures kept to {:.0} MB from now on",

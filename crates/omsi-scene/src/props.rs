@@ -965,6 +965,7 @@ impl World {
             .load(std::sync::atomic::Ordering::Relaxed);
         let mut uploaded_bytes = 0u64;
         let upload_cap = upgrade_upload_cap(self.texture_budget_bytes());
+        let keep_whole = self.gpu.lock().keep_whole;
         loop {
             if deadline
                 .map(|d| std::time::Instant::now() >= d)
@@ -1046,7 +1047,9 @@ impl World {
             };
             let before = scene.texture_bytes_of(id);
             let player_texture = vid.is_some() && self.player_textures.lock().contains(&path);
-            let allowed = if player_texture {
+            let allowed = if keep_whole {
+                u64::MAX
+            } else if player_texture {
                 // Player textures are exempt from the soft texture budget, not the
                 // card's hard allocation bound (the old image is still resident).
                 card_near_room(video_limit, card)
@@ -1318,6 +1321,10 @@ impl World {
             texture_usage
         };
         memo.in_use = usage;
+        if gpu.keep_whole {
+            memo.checked = Some(t0);
+            return 0;
+        }
         if pass == BudgetPass::AfterStreaming && usage <= limit && !memo.resume {
             // (the bytes are all a forced look is for: the restores wait for the second's)
             return 0;

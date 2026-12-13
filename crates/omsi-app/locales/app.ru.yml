@@ -4799,3 +4799,6 @@
 "Validating graphics pipelines": "Графика"
 
 "Missing font replacement": "Замена отсутствующих шрифтов"
+
+"Lower texture quality to save video memory": "Снижать качество текстур ради экономии видеопамяти"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.": "Вкл.: когда видеокарте не хватает памяти, текстуры становятся более размытыми, чтобы освободить место. Включение может уберечь слабые видеокарты от нехватки видеопамяти ценой размытых текстур. Выкл.: текстуры всегда сохраняют полное качество."
