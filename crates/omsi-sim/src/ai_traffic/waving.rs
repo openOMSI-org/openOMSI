@@ -32,7 +32,12 @@ impl TrafficSim {
     /// `THANKS_CHANCE`. Called each frame after `note_high_beam`.
     pub fn note_thanks(&mut self, dt: f32) {
         let Some(player) = self.player else {
-            self.thanks.0.clear();
+            // (no bus: the thanks end, and a car already flashing stops at once)
+            for t in std::mem::take(&mut self.thanks.0) {
+                if let Some(car) = self.cars.iter_mut().find(|c| c.id == t.id) {
+                    car.state.thanks = 0.0;
+                }
+            }
             return;
         };
         let mut list = std::mem::take(&mut self.thanks.0);
