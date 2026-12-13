@@ -636,8 +636,9 @@ fn stays_inside(dir: &Path, name: &str) -> bool {
 fn find_texture_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
     let stem = Path::new(name).with_extension("");
     let dds = format!("{}.dds", stem.display());
-    let file = |rel: &str| {
-        if omsi_cfg::surely_missing(dir, rel) {
+    let mut seen = omsi_cfg::ListingsSeen::default();
+    let mut file = |rel: &str| {
+        if omsi_cfg::surely_missing(dir, rel, &mut seen) {
             return None;
         }
         let p = omsi_cfg::resolve_path(dir, rel);
