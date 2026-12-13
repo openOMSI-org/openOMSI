@@ -659,8 +659,12 @@ pub struct RigidBody {
     /// third state of `+0x1d8`, in which its side ray bounces nothing (0x7e29b9).
     pub stood: bool,
     pub rolling_resistance: f32,
-    /// Body-frame acceleration of the last step (m/s²), for `A_Trans_*`.
+    /// Body-frame acceleration of the last step (m/s²): the specific force, gravity's 9.81
+    /// m/s² standing (the wheels' springs).
     pub accel_body: Vec3,
+    /// The body's velocity (world) at the end of the vehicle's last frame, for `A_Trans_*`
+    /// (`vehicle::update::frame_acceleration`); None after [`RigidBody::place`].
+    pub last_frame_velocity: Option<Vec3>,
     pub friction: f32,
     /// Wheels a face stopped during the last step, one entry per wheel.
     pub wheel_impacts: Vec<Impact>,
