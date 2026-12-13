@@ -3632,5 +3632,13 @@
 "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop": "Shift+Y · Informační lišta"
 
 "Missing font replacement": "Náhrada chybějících písem"
+"From a computer, with a USB cable": "Z počítače, kabelem USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Připojte telefon k počítači kabelem USB a na telefonu zvolte Přenos souborů."
+"On the computer, open the phone's internal storage.": "Na počítači otevřete interní úložiště telefonu."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Zkopírujte složku OMSI 2 na USB disk nebo kartu SD a připojte ji k telefonu."
+"With a file manager, copy it into openOMSI in the internal storage.": "Správcem souborů ji zkopírujte do openOMSI v interním úložišti."
+"Sign in with the Steam app": "Přihlásit se aplikací Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Na tomto telefonu se otevře aplikace Steam: schvalte v ní přihlášení a vraťte se."
+"Scan a QR code from another phone instead": "Místo toho naskenovat QR kód z jiného telefonu"
 
 "Community photo by: \"{author}\"": "Fotografie komunity: „{author}“"

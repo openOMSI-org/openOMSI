@@ -4770,5 +4770,13 @@
 "Validating graphics pipelines": "Gráficos"
 
 "Missing font replacement": "Substituir fontes ausentes"
+"From a computer, with a USB cable": "De um computador, com um cabo USB"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Conecte o celular ao computador com um cabo USB e escolha Transferência de arquivos no celular."
+"On the computer, open the phone's internal storage.": "No computador, abra o armazenamento interno do celular."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Copie a pasta OMSI 2 para um pendrive ou cartão SD e conecte-o ao celular."
+"With a file manager, copy it into openOMSI in the internal storage.": "Com um gerenciador de arquivos, copie-a para openOMSI no armazenamento interno."
+"Sign in with the Steam app": "Entrar com o app da Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "O app da Steam abre neste celular: aprove o login lá e depois volte."
+"Scan a QR code from another phone instead": "Escanear um código QR de outro celular"
 
 "Community photo by: \"{author}\"": "Foto da comunidade por: “{author}”"

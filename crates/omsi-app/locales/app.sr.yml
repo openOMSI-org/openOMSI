@@ -4768,5 +4768,13 @@
 "Validating graphics pipelines": "Grafika"
 
 "Missing font replacement": "Замена недостајућих фонтова"
+"From a computer, with a USB cable": "Sa računara, USB kablom"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.": "Povežite telefon sa računarom USB kablom i na telefonu izaberite Prenos datoteka."
+"On the computer, open the phone's internal storage.": "Na računaru otvorite internu memoriju telefona."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.": "Kopirajte fasciklu OMSI 2 na USB disk ili SD karticu, pa je povežite sa telefonom."
+"With a file manager, copy it into openOMSI in the internal storage.": "Menadžerom datoteka kopirajte je u openOMSI u internoj memoriji."
+"Sign in with the Steam app": "Prijavite se aplikacijom Steam"
+"The Steam app opens on this phone: approve the sign-in there, then come back.": "Aplikacija Steam se otvara na ovom telefonu: tamo odobrite prijavu, pa se vratite."
+"Scan a QR code from another phone instead": "Umesto toga skenirajte QR kod sa drugog telefona"
 
 "Community photo by: \"{author}\"": "Фотографија заједнице: „{author}“"

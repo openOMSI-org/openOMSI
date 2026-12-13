@@ -91,7 +91,7 @@ export function SetupPage() {
           <dt>${t('Settings and logs')}</dt><dd class="selectable" style="text-align:left">${b.data_dir}</dd>
           <dt>${t('Game program')}</dt><dd class="selectable" style="text-align:left">${b.game || '-'}</dd>
         </dl>
-        <div class="row" style="margin-top:14px">
+        <div class="row wrap" style="margin-top:14px">
           ${b.content_dir && html`<${Button} small icon="folder" label="Open the content folder" onClick=${() => call('open_path', { path: b.content_dir })} />`}
           <${Button} small icon="folder" label="Open the settings folder" onClick=${() => call('open_path', { path: b.data_dir })} />
         </div>
