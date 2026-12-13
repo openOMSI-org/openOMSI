@@ -3697,3 +3697,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "オン：最小のレンダースケールでも追いつかない場合、この運転中はアンビエントオクルージョンとフレーム生成をオフにします。オフ：フレームレートがどれだけ低くてもグラフィック設定はそのままです"
 "Rescan installed fonts": "インストール済みフォントを再検索"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "代替フォントを適用しました。表示器が空白のままの場合は車両を再読み込みしてください。"
+"Validators reject a valid ticket": "改札機が有効な切符を読み取らない"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "乗客が有効な切符をもう一度読み取らせる必要がある確率。2回目の拒否はまれで、その場合は運転士に見せます"

@@ -389,7 +389,8 @@ pub(crate) fn humans_after_step(
     // validators used: the bus's `ev_Stamper` sound (every validator, as in OMSI 2) and
     // `ev_StamperN` for the one used, with the script triggers `PAX_Stamper_Used` and
     // `PAX_StamperN_Used`
-    for (bus, stamper) in h.take_stamped() {
+    // (#1435: a rejected scan has `ev_Stamper_Reject` and `PAX_Stamper(N)_Rejected` instead)
+    for (bus, stamper, ok) in h.take_stamped() {
         let vehicle = match bus {
             None => player.as_deref_mut().map(|p| &mut p.vehicle),
             Some(id) => traffic
@@ -398,11 +399,20 @@ pub(crate) fn humans_after_step(
                 .map(|c| &mut c.vehicle),
         };
         let Some(v) = vehicle else { continue };
-        v.host.fired_triggers.push("ev_Stamper".into());
-        v.trigger("PAX_Stamper_Used");
+        let (sound, done) = if ok {
+            ("", "Used")
+        } else {
+            ("_Reject", "Rejected")
+        };
+        v.host
+            .fired_triggers
+            .push(format!("ev_Stamper{sound}").into());
+        v.trigger(&format!("PAX_Stamper_{done}"));
         if let Some(k) = stamper {
-            v.host.fired_triggers.push(format!("ev_Stamper{k}").into());
-            v.trigger(&format!("PAX_Stamper{k}_Used"));
+            v.host
+                .fired_triggers
+                .push(format!("ev_Stamper{k}{sound}").into());
+            v.trigger(&format!("PAX_Stamper{k}_{done}"));
         }
     }
     for (bus, event) in h.take_sale_events() {

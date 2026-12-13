@@ -422,6 +422,7 @@ const gameplay = {
         { type: 'toggle', key: 'pax_board_at_standstill', label: 'Passengers set off once the bus stands still', help: 'With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open', when: (s) => !!s.pax_board_when_stopped },
         { type: 'toggle', key: 'pax_no_ticket', label: 'Pay without a ticket' },
         { type: 'slider', key: 'pax_late_tolerance_min', label: 'Accepted lateness', min: 0, max: 30, step: 1, def: 5, format: (v) => `${v} min` },
+        { type: 'slider', key: 'pax_stamp_reject_percent', label: 'Validators reject a valid ticket', min: 0, max: 10, step: 0.5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Never'), help: 'The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver' },
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },
         { type: 'select', key: 'standing_chance', label: 'Standing passengers', options: [['0', 'Never'], ['5', '5%'], ['10', '10%'], ['25', '25%'], ['50', '50%'], ['100', 'Always']] },
         { type: 'select', key: 'passenger_animation', label: 'Passenger animations', options: [['original', 'Original OMSI'], ['enhanced', 'Natural (procedural)']] },

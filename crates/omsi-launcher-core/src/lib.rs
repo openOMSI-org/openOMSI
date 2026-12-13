@@ -3694,6 +3694,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
+    v["pax_stamp_reject_percent"] = json!(0.0);
     v["pax_free_drive"] = json!("auto");
     v["pax_board_at_standstill"] = json!(false);
     v["pax_board_when_stopped"] = json!(false);
@@ -4642,14 +4643,18 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
             k if k.starts_with("announce_") => set_announce_setting(&mut v, &k, val),
-            "pax_late_tolerance_min" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .unwrap_or(5.0)
-                        .clamp(0.0, 120.0)
-                )
+            "pax_late_tolerance_min" | "pax_stamp_reject_percent" => {
+                let (def, max) = if k == "pax_late_tolerance_min" {
+                    (5.0, 120.0)
+                } else {
+                    (0.0, 10.0)
+                };
+                let x = val
+                    .parse::<f64>()
+                    .ok()
+                    .filter(|x| x.is_finite())
+                    .unwrap_or(def);
+                v[&k] = json!(x.clamp(0.0, max))
             }
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
@@ -5505,8 +5510,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("ibis_auto_stop={}\n", b("ibis_auto_stop", false)));
     text.push_str(&format!("pax_bad_driving={}\n", b("pax_bad_driving", true)));
     text.push_str(&format!(
-        "pax_late_tolerance_min={}\n",
-        f("pax_late_tolerance_min", 5.0).clamp(0.0, 120.0)
+        "pax_late_tolerance_min={}\npax_stamp_reject_percent={}\n",
+        f("pax_late_tolerance_min", 5.0).clamp(0.0, 120.0),
+        f("pax_stamp_reject_percent", 0.0).clamp(0.0, 10.0)
     ));
     text.push_str(&format!(
         "pax_free_drive={}\n",

@@ -3659,3 +3659,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Zapnuto: když karta nestíhá ani při nejmenším měřítku vykreslování, vypne se na dobu jízdy ambient occlusion a generování snímků. Vypnuto: vaše grafická nastavení zůstanou, jak jsou, ať je snímková frekvence jakkoli nízká"
 "Rescan installed fonts": "Znovu vyhledat nainstalovaná písma"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Náhradní písmo bylo použito. Pokud displej zůstane prázdný, znovu načtěte vozidlo."
+"Validators reject a valid ticket": "Označovače odmítnou platnou jízdenku"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Pravděpodobnost, že cestující musí platnou jízdenku označit znovu; druhé odmítnutí je vzácnější a pak ji ukáže řidiči"

@@ -4803,3 +4803,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "An: Schafft die Karte es selbst bei der kleinsten Renderskalierung nicht, werden Umgebungsverdeckung und Frame Generation für die Fahrt ausgeschaltet. Aus: Deine Grafikeinstellungen bleiben, wie sie sind, egal wie niedrig die Bildrate ist"
 "Rescan installed fonts": "Installierte Schriftarten neu einlesen"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Ersatzschrift angewendet. Lade dieses Fahrzeug neu, falls die Anzeige leer bleibt."
+"Validators reject a valid ticket": "Entwerter lehnen gültige Fahrkarten ab"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Die Wahrscheinlichkeit, dass ein Fahrgast eine gültige Fahrkarte erneut entwerten muss; eine zweite Ablehnung ist seltener, dann zeigt er sie dem Fahrer"

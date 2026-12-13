@@ -4797,3 +4797,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Ligado: se a placa não acompanhar nem na menor escala de renderização, a oclusão ambiente e a geração de quadros são desligadas durante a viagem. Desligado: suas configurações gráficas ficam como estão, por mais baixa que seja a taxa de quadros"
 "Rescan installed fonts": "Atualizar lista de fontes instaladas"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Fonte substituta aplicada. Recarregue este veículo se o letreiro continuar vazio."
+"Validators reject a valid ticket": "Os validadores recusam uma passagem válida"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "A chance de um passageiro ter de validar de novo uma passagem válida; uma segunda recusa é mais rara, e então ele a mostra ao motorista"

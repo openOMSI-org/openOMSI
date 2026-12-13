@@ -3742,3 +3742,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Увімкнено: якщо відеокарта не встигає навіть за найменшого масштабу рендерингу, на час поїздки вимикаються ambient occlusion і генерація кадрів. Вимкнено: ваші налаштування графіки лишаються як є, хоч би якою низькою була частота кадрів"
 "Rescan installed fonts": "Повторно знайти встановлені шрифти"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Шрифт заміни застосовано. Перезавантажте транспорт, якщо табло залишається порожнім."
+"Validators reject a valid ticket": "Валідатори відхиляють дійсний квиток"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Імовірність, що пасажирові доведеться знову прикласти дійсний квиток; друга відмова рідша, тоді він показує квиток водієві"

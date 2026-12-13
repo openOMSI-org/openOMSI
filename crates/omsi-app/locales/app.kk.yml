@@ -3642,3 +3642,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Қосулы: бейнекарта ең кіші рендер масштабында да үлгермесе, сапар бойы ambient occlusion мен кадр генерациясы өшіріледі. Өшірулі: кадр жиілігі қаншалықты төмен болса да, графика баптаулары өзгермейді"
 "Rescan installed fonts": "Орнатылған қаріптерді қайта іздеу"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Алмастыру қарпі қолданылды. Табло бос қалса, осы көлікті қайта жүктеңіз."
+"Validators reject a valid ticket": "Валидаторлар жарамды билетті қабылдамайды"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Жолаушының жарамды билетті қайта сканерлеу ықтималдығы; екінші бас тарту сирек, сонда ол жүргізушіге көрсетеді"
