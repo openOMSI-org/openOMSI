@@ -99,6 +99,7 @@ pub mod pax_task;
 pub mod pax_driver;
 #[rustfmt::skip]
 pub mod runners;
+pub mod door_complaints;
 #[rustfmt::skip]
 pub mod ticket_hook;
 // What the renderer has to follow, the money on the desk and what the people need of the map.
@@ -151,6 +152,12 @@ mod free_drive_tests;
 #[cfg(test)]
 #[rustfmt::skip]
 mod board_when_stopped_tests;
+#[cfg(test)]
+mod door_complaints_tests;
+#[cfg(test)]
+mod restored_riders_tests;
+#[cfg(test)]
+mod runner_thanks_tests;
 
 use avatar::*;
 use cabin::*;

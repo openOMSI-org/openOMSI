@@ -226,6 +226,8 @@ pub struct Lighting {
     pub low_clouds: bool,
     /// How much brighter the night is shown, in exposure steps after sunset (the settings' 0 .. 3).
     pub night_brightness: f32,
+    /// Exposure-independent scene brightness for Enhanced rendering (1 = unchanged).
+    pub brightness: f32,
     pub reflection_strength: f32,
     /// Enhanced: direct road and ground sunlight glare, 1 = original appearance.
     pub road_glare: f32,
@@ -238,6 +240,9 @@ pub struct Lighting {
     /// Windy trees (the `windy_trees` setting): the foliage of trees bends and sways in
     /// `wind` (see shader.wgsl `tree_sway`).
     pub windy_trees: bool,
+    /// The stars twinkle and a shooting star crosses the clear night sky now and then (the
+    /// `stars_twinkle` setting, #3642; sky_enhanced.wgsl `twinkle`, `shooting_star`).
+    pub stars_twinkle: bool,
     /// Towards the moon (world space) and how much of its disc is lit (0 new .. 1 full):
     /// the enhanced night's moonlight and the moon in its sky.
     pub moon_dir: Vec3,
@@ -343,6 +348,7 @@ impl Default for Lighting {
             fog_base: None,
             envir_tint: [Vec3::ONE; 3],
             night_brightness: 0.0,
+            brightness: 1.0,
             reflection_strength: 1.0,
             road_glare: 1.0,
             puddles: 2,
@@ -351,6 +357,7 @@ impl Default for Lighting {
             low_clouds: false,
             glass_wind: Vec3::ZERO,
             windy_trees: false,
+            stars_twinkle: false,
             moon_dir: Vec3::new(0.0, -0.5, -0.866),
             moon_illum: 0.0,
             day_of_year: 150.0,

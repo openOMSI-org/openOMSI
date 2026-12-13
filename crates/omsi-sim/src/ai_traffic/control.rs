@@ -198,6 +198,43 @@ impl TrafficSim {
         }
     }
 
+    /// Put timetable bus `ci` standing at `s` on `lane`, where its tour's next trip begins a
+    /// few metres from where its last one ended with no road between them. False when
+    /// another vehicle stands there.
+    pub fn hop(&mut self, ci: usize, lane: usize, s: f32) -> bool {
+        let at = self.net.lanes[lane].at(s).0;
+        let room = self.cars[ci].state.length.max(12.0) as f64;
+        let near = |p: DVec3| (p - at).truncate().length() < room;
+        let mut others = self.cars.iter().enumerate().filter(|(j, _)| *j != ci);
+        if others.any(|(_, c)| near(c.vehicle.position))
+            || self
+                .player
+                .iter()
+                .chain(&self.others_now)
+                .any(|b| near(b.0))
+        {
+            return false;
+        }
+        let kind = motion_kind(self.net.lanes[lane].kind);
+        let (net, car) = (&self.net, &mut self.cars[ci]);
+        let st = &mut car.state;
+        st.lane = lane;
+        st.s = s;
+        st.speed = 0.0;
+        st.acc = 0.0;
+        st.lateral = 0.0;
+        st.lateral_target = 0.0;
+        st.lateral_ramp = (0.0, 0.0, 0.0, 1.0);
+        st.change = None;
+        st.planned_next = None;
+        st.prev_lane = None;
+        st.ahead.clear();
+        st.route.clear();
+        st.route_index = 0;
+        car.body = place_body(net, &car.state, &mut car.vehicle, kind);
+        true
+    }
+
     /// Let timetable bus `ci` go at the end of its trip: it drives on as other traffic and
     /// is taken off as soon as nobody sees it.
     pub fn release(&mut self, ci: usize) {
@@ -254,7 +291,10 @@ impl TrafficSim {
                 // bulldozer. Use the model heading so reversed vehicles and buses agree
                 // with their visible body and impact zones.
                 let h = c.vehicle.body_heading().to_radians();
-                let v = glam::DVec2::new(h.sin(), h.cos()) * c.state.speed as f64;
+                // (and the slide a blow gave it: a pushed car seen standing took every
+                // later touch as a fresh blow at the bus's full speed and flew off)
+                let v = glam::DVec2::new(h.sin(), h.cos()) * c.state.speed as f64
+                    + c.body.impact_velocity();
                 let (mass, id) = (c.vehicle.physics.mass_kg, c.id);
                 let rear = c.vehicle.trailers.iter().filter_map(move |t| {
                     t.ty.def
@@ -304,9 +344,12 @@ impl TrafficSim {
             let Some(car) = self.cars.iter_mut().find(|car| car.id == id) else {
                 continue;
             };
-            if car.body.is_loose() {
+            // (a push with no energy - the bus leaning on the car - moves it and is no accident)
+            let crash = impact.energy > 0.0;
+            if crash && car.body.is_loose() {
                 self.accident.hit_again(car.id, player, seq);
-            } else if !self.mirror
+            } else if crash
+                && !self.mirror
                 && !car.vehicle.ty.def.fixed
                 && car.body.kind == crate::ai_motion::MotionKind::Road
                 && self.accident.may_knock(player, seq)

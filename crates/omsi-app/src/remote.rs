@@ -71,6 +71,7 @@ impl App {
             );
             if r.phone_steers {
                 a.steering = Some(d.steering);
+                a.physical_wheel = None;
             }
             a.stick = false;
             a.throttle = Some(a.throttle.unwrap_or(0.0).max(d.throttle));
@@ -108,7 +109,7 @@ impl App {
         let request = match c {
             Command::Action { name, down } => {
                 match omsi_sim::engine_action(&name) {
-                    Some(a) => p.axes.set(a, down),
+                    Some(a) => p.engine_key(a, down),
                     None => {
                         p.action(&name, down);
                     }

@@ -73,8 +73,8 @@ fn present(dir: &Path, upscaler: &str) -> bool {
         .any(|api| !files(upscaler, api).is_empty() && missing(dir, upscaler, api).is_empty())
 }
 
-/// An adapter DLSS may run on: NVIDIA's (PCI vendor 0x10de) with RTX in its name. A candidate,
-/// not a promise: NVIDIA's runtime still checks the card and its driver when it starts.
+/// The launcher's preliminary check for DLSS frame generation. The runtime checks
+/// the selected adapter and driver when the game starts.
 pub fn rtx_candidate(vendor: u32, name: &str) -> bool {
     vendor == 0x10de && name.to_ascii_uppercase().contains("RTX")
 }
@@ -121,19 +121,19 @@ fn adapters() -> Vec<(u32, String)> {
 }
 
 /// Apple's MetalFX temporal scaler: a Mac with Apple silicon on macOS 13 or newer. A candidate,
-/// as an RTX card is for DLSS: the scaler itself is asked when the game starts it.
+/// until the game tries to start the scaler.
 pub fn metalfx_present() -> bool {
     cfg!(all(target_os = "macos", target_arch = "aarch64")) && Path::new(METALFX).is_dir()
 }
 
 pub fn available(dir: &Path) -> Vec<&'static str> {
-    offered(dir, cfg!(windows), rtx_present(), metalfx_present())
+    offered(dir, cfg!(windows), metalfx_present())
 }
 
-fn offered(dir: &Path, windows: bool, rtx: bool, metalfx: bool) -> Vec<&'static str> {
+fn offered(dir: &Path, windows: bool, metalfx: bool) -> Vec<&'static str> {
     let files = ["dlss", "fsr3"]
         .into_iter()
-        .filter(|u| windows && present(dir, u) && (*u != "dlss" || rtx));
+        .filter(|u| windows && present(dir, u));
     files.chain(metalfx.then_some("metalfx")).collect()
 }
 
@@ -345,15 +345,15 @@ mod tests {
     fn an_upscaler_needs_all_of_its_files() {
         let dir = scratch("all");
         assert_eq!(missing(&dir, "fsr3", Api::Dx12), FSR3_DX12);
-        assert!(offered(&dir, true, true, false).is_empty());
+        assert!(offered(&dir, true, false).is_empty());
         std::fs::write(dir.join(FSR3_DX12[0]), b"").unwrap();
         assert_eq!(missing(&dir, "fsr3", Api::Dx12), [FSR3_DX12[1]]);
-        assert!(offered(&dir, true, true, false).is_empty());
+        assert!(offered(&dir, true, false).is_empty());
         std::fs::write(dir.join(FSR3_DX12[1]), b"").unwrap();
         assert!(missing(&dir, "fsr3", Api::Dx12).is_empty());
         assert_eq!(missing(&dir, "fsr3", Api::Vulkan), FSR3_VULKAN);
-        assert_eq!(offered(&dir, true, false, false), ["fsr3"]);
-        assert!(offered(&dir, false, true, false).is_empty(), "Windows only");
+        assert_eq!(offered(&dir, true, false), ["fsr3"]);
+        assert!(offered(&dir, false, false).is_empty(), "Windows only");
         assert_eq!(missing(&dir, "dlss", Api::Vulkan), DLSS);
         let _ = std::fs::remove_dir_all(&dir);
     }
@@ -364,7 +364,7 @@ mod tests {
         for f in FSR3_VULKAN {
             std::fs::write(dir.join(f), b"").unwrap();
         }
-        assert_eq!(offered(&dir, true, false, false), ["fsr3"]);
+        assert_eq!(offered(&dir, true, false), ["fsr3"]);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -374,19 +374,19 @@ mod tests {
         for file in ["libxess.dll", "libxess_fg.dll", "libxell.dll"] {
             std::fs::write(dir.join(file), b"").unwrap();
         }
-        assert!(offered(&dir, true, true, false).is_empty());
+        assert!(offered(&dir, true, false).is_empty());
         assert_eq!(frame_generation_word("xess"), "off");
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
-    fn dlss_only_with_an_rtx_card() {
+    fn dlss_is_offered_with_its_runtime_on_windows() {
         let dir = scratch("rtx");
         for f in DLSS.iter().chain(&FSR3_DX12) {
             std::fs::write(dir.join(f), b"").unwrap();
         }
-        assert_eq!(offered(&dir, true, true, false), ["dlss", "fsr3"]);
-        assert_eq!(offered(&dir, true, false, false), ["fsr3"]);
+        assert_eq!(offered(&dir, true, false), ["dlss", "fsr3"]);
+        assert!(offered(&dir, false, false).is_empty());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -395,14 +395,14 @@ mod tests {
     #[test]
     fn metalfx_needs_no_files_and_only_a_mac_has_it() {
         let dir = scratch("metalfx");
-        assert_eq!(offered(&dir, false, false, true), ["metalfx"]);
-        assert!(offered(&dir, false, false, false).is_empty());
+        assert_eq!(offered(&dir, false, true), ["metalfx"]);
+        assert!(offered(&dir, false, false).is_empty());
         for f in DLSS.iter().chain(&FSR3_DX12) {
             std::fs::write(dir.join(f), b"").unwrap();
         }
-        assert_eq!(offered(&dir, true, true, false), ["dlss", "fsr3"]);
+        assert_eq!(offered(&dir, true, false), ["dlss", "fsr3"]);
         assert_eq!(
-            offered(&dir, false, true, true),
+            offered(&dir, false, true),
             ["metalfx"],
             "the DLLs are of no use on a Mac"
         );

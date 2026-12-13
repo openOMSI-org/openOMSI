@@ -289,6 +289,24 @@ impl Renderer {
         super::dlssg::abandon();
     }
 
+    pub(crate) fn present_surface(
+        &mut self,
+        surface: &wgpu::Surface<'_>,
+        frame: wgpu::SurfaceTexture,
+    ) {
+        #[cfg(windows)]
+        if let Some(Runtime::Dlss(dlss)) = self.temporal.as_mut().map(|state| &mut state.runtime) {
+            if let Err(err) = dlss.present(surface, &self.queue, frame) {
+                log::warn!("DLSS upscaling is off after a Vulkan presentation error: {err:#}");
+                self.temporal_failed = true;
+            }
+            return;
+        }
+        #[cfg(not(windows))]
+        let _ = surface;
+        frame.present();
+    }
+
     pub(crate) fn temporal_start(&mut self) -> bool {
         if self.temporal_failed {
             if self.temporal.take().is_some() {

@@ -189,7 +189,7 @@ pub(crate) fn driver_eye(p: &Player) -> DVec3 {
             p.vehicle.camera_world(c).0
                 + p.vehicle
                     .body_rotation()
-                    .transform_vector3(p.head_offset() + p.seat)
+                    .transform_vector3(p.head_offset() + p.seat_now())
                     .as_dvec3()
         }
         None => p.vehicle.position + DVec3::Z * 2.0,
@@ -333,14 +333,40 @@ pub(crate) fn render_mirrors(
         mirror_in_view(views[i].position, radius(i), view)
             || mirror_in_view(places[i], MIRROR_MIN_RADIUS, view)
     };
+    // Only direct-view roots may be culled. Fixed cameras, HUD panels and the
+    // dependency closure below retain their original update rules.
+    let hidden = if !matches!(pick, MirrorPick::Only(_)) {
+        view.as_ref()
+            .map(|(camera, aspect)| {
+                let candidates: Vec<_> = textures
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| {
+                        cams.get(*i).is_some_and(|c| !c.0.fixed) && !on_screen.contains(i)
+                    })
+                    .filter_map(|(_, texture)| *texture)
+                    .collect();
+                renderer.occluded_mirror_textures(scene, &candidates, camera, *aspect)
+            })
+            .unwrap_or_default()
+    } else {
+        Vec::new()
+    };
     let seen: Vec<usize> = match pick {
         MirrorPick::Only(set) => (0..cams.len()).filter(|i| set.contains(i)).collect(),
         MirrorPick::All(skip) | MirrorPick::Turn(_, skip) => (0..cams.len())
             .filter(|i| !skip.contains(i))
             .filter(|&i| {
-                cams[i].0.fixed
-                    || on_screen.contains(&i)
-                    || view.as_ref().map(|v| in_view(i, v)).unwrap_or(true)
+                mirror_root_visible(
+                    cams[i].0.fixed,
+                    on_screen.contains(&i),
+                    view.as_ref().map(|v| in_view(i, v)).unwrap_or(true),
+                    textures
+                        .get(i)
+                        .copied()
+                        .flatten()
+                        .is_some_and(|t| hidden.contains(&t)),
+                )
             })
             .collect(),
     };

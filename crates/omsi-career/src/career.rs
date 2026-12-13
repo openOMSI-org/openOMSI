@@ -623,11 +623,9 @@ impl Career {
         line: Option<&str>,
         tour: Option<&str>,
     ) -> std::io::Result<()> {
-        let home = std::env::var_os("HOME")
-            .or_else(|| std::env::var_os("USERPROFILE"))
-            .map(PathBuf::from)
-            .unwrap_or_default();
-        let dir = home.join(".openomsi").join("sessions");
+        let dir = omsi_cfg::folders::user_dir()
+            .unwrap_or_default()
+            .join("sessions");
         std::fs::create_dir_all(&dir)?;
         let now = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)

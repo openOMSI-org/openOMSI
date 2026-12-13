@@ -49,7 +49,7 @@ impl Ui {
         };
         let dl = self.text.label_op(r, scene, &dtext, (13.0 * s).round() as u32 | BOLD, hud::text(dcol), 1.0);
         let dx = (x + w - pad - 7.0 * s - dl.w as f32).round();
-        self.text.rounded(r, scene, [dx - 7.0 * s, cy - dl.h as f32 * 0.5 - 2.0 * s, dx + dl.w as f32 + 7.0 * s, cy + dl.h as f32 * 0.5 + 2.0 * s], hud::RADIUS * s, hud::tint(dcol, 41));
+        self.text.rounded(r, scene, [dx - 7.0 * s, cy - dl.h as f32 * 0.5 - 2.0 * s, dx + dl.w as f32 + 7.0 * s, cy + dl.h as f32 * 0.5 + 2.0 * s], hud::RADIUS * s, self.hud.shade(self.hud.ink, 0.12, self.text.backdrop));
         scene.overlays.push((dl.tex, [dx, (cy - dl.h as f32 * 0.5).round(), dx + dl.w as f32, (cy - dl.h as f32 * 0.5).round() + dl.h as f32]));
         let tx = x + pad + sw + 10.0 * s;
         let term = clip_to(&self.text, &t.terminus, 15.0 * s, dx - 10.0 * s - tx);

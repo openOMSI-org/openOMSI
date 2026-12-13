@@ -22,6 +22,8 @@ const App = {
   retry: 0,
   frame: 0,
   qrPin: null,
+  // (#1417: opened as the second screen of the computer that runs the game - `#screen=second`)
+  second: /(^#|&)screen=second\b/.test(location.hash),
   pairing: false,
   pending: null,
   saving: null,
@@ -89,7 +91,7 @@ const App = {
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
       const pin = (location.hash.match(/pin=(\d{6})/) || [])[1];
-      if (pin) { this.qrPin = pin; history.replaceState(null, "", location.pathname); }
+      if (pin) { this.qrPin = pin; history.replaceState(null, "", location.pathname + (this.second ? "#screen=second" : "")); }
       if (this.token) ws.send(JSON.stringify({ t: "hello", token: this.token }));
       else if (this.qrPin) this.pairWith(this.qrPin);
       else if (this.pairing && $("pin").value.replace(/\D/g, "").length === 6) this.pair();
@@ -196,7 +198,7 @@ const App = {
         }
         this.state.doorways = R.doorways(this.state);
         if ("paused" in m) $("paused").hidden = !m.paused;
-        if (this.vehicle && !this.layout && this.state.vehicle && !Editor.active) { this.layout = defaultLayout(this.state); this.scope = "default"; this.render(); }
+        if (this.vehicle && !this.layout && this.state.vehicle && !Editor.active) { this.layout = this.ownLayout(); this.scope = "default"; this.render(); }
         this.schedule();
         break;
     }
@@ -210,10 +212,12 @@ const App = {
     this.status("on", "Connected");
     const sameBus = !!(this.vehicle && m.key && this.vehicle.key === m.key);
     this.vehicle = m.key ? m : null;
-    this.scope = m.layout ? m.layout.scope : null;
-    this.layout = m.layout ? normalize(m.layout.data) : null;
+    // (the second screen keeps its own layout: the bus's saved one is a phone's)
+    const saved = this.second ? null : m.layout;
+    this.scope = saved ? saved.scope : null;
+    this.layout = saved ? normalize(saved.data) : null;
     if (this.layout && !this.layout.pages.length) this.layout = null;
-    if (!this.layout && this.vehicle && this.state.vehicle) { this.layout = defaultLayout(this.state); this.scope = "default"; }
+    if (!this.layout && this.vehicle && this.state.vehicle) { this.layout = this.ownLayout(); this.scope = "default"; }
     $("vehicle-name").textContent = m.name || "";
     $("empty").hidden = !!m.key;
     this.render(sameBus);
@@ -249,9 +253,15 @@ const App = {
     }
   },
 
+  /** The layout when the bus has none saved: the second screen's, else the default one. */
+  ownLayout() {
+    return this.second ? secondScreenLayout() : defaultLayout(this.state);
+  },
+
   translateStatic() {
     for (const e of document.querySelectorAll("[data-t]")) e.textContent = R.T(e.dataset.t);
     $("btn-edit").title = R.T("Edit the layout");
+    $("btn-edit").hidden = this.second;
     $("btn-full").title = R.T("Full screen");
     $("btn-awake").title = R.T("Keep the screen on");
     this.status(...this.conn);

@@ -3,7 +3,7 @@
 use super::*;
 
 mod environment;
-use environment::option_set_environment;
+use environment::{option_set_environment, set_connection_percent};
 
 // Built-in steering profiles. These are gameplay tuning choices, not vehicle-specific
 // factory specifications. Profile 5 is a read-only indication of custom slider values.
@@ -125,6 +125,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "steer_look_angle" => s.steer_look_angle,
         "steer_look_response" => s.steer_look_response,
         "head_idle" => s.head_idle,
+        "cab_wheel_shake" => s.cab_wheel_shake,
         "head_idle_pace" => s.head_idle_pace,
         "head_tracking_yaw_sens" => s.head_tracking_yaw_sens,
         "head_tracking_pitch_sens" => s.head_tracking_pitch_sens,
@@ -384,10 +385,6 @@ pub(super) fn option_set(
             }
             Some(("vol_traction", app.settings.vol_traction.to_string()))
         }
-        "vol_ambient" => {
-            app.settings.vol_ambient = (v * 100.0).round() / 100.0;
-            Some(("vol_ambient", app.settings.vol_ambient.to_string()))
-        }
         "radio_speaker" | "radio_hiss" | "radio_dropouts" => Some(crate::radio::set_fx_setting(
             &mut app.settings.radio_fx,
             verb,
@@ -431,13 +428,17 @@ pub(super) fn option_set(
                 app.settings.steer_look_response.to_string(),
             ))
         }
-        "head_idle" => {
-            app.settings.head_idle = (v * 100.0).round() / 100.0;
-            Some(("head_idle", app.settings.head_idle.to_string()))
-        }
-        "head_idle_pace" => {
-            app.settings.head_idle_pace = (v * 100.0).round() / 100.0;
-            Some(("head_idle_pace", app.settings.head_idle_pace.to_string()))
+        // (in hundredths)
+        "vol_ambient" | "cab_wheel_shake" | "head_idle" | "head_idle_pace" => {
+            let s = &mut app.settings;
+            let (key, slot) = match verb {
+                "vol_ambient" => ("vol_ambient", &mut s.vol_ambient),
+                "cab_wheel_shake" => ("cab_wheel_shake", &mut s.cab_wheel_shake),
+                "head_idle" => ("head_idle", &mut s.head_idle),
+                _ => ("head_idle_pace", &mut s.head_idle_pace),
+            };
+            *slot = (v * 100.0).round() / 100.0;
+            Some((key, slot.to_string()))
         }
         // the seat: kept for this bus (`bus_seats`), not for every bus (#1355)
         "head_tracking_yaw_sens" => {
@@ -581,7 +582,7 @@ fn toggle_head_tracking_invert(
 fn set_graphics_brightness(app: &mut App, verb: &str, v: f32) -> Option<(&'static str, String)> {
     match verb {
         "brightness" => {
-            app.settings.brightness = v.clamp(0.0, 1.5);
+            app.settings.brightness = v.clamp(0.0, 2.0);
             Some(("brightness", app.settings.brightness.to_string()))
         }
         "road_glare" => {
@@ -640,6 +641,11 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
             .navigator
             .as_ref()
             .map_or(s.nav_ai_cars, |n| n.show_cars),
+        "nav_ai_all" => app
+            .menus
+            .navigator
+            .as_ref()
+            .map_or(s.nav_ai_all, |n| n.show_ai_all),
         "nav_surface" => app
             .menus
             .navigator
@@ -662,7 +668,6 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "cam_smooth" => s.driverview_smooth,
         "coll_objects" => s.collision_objects,
         "coll_vehicles" => s.collision_vehicles,
-        "realistic_road" => s.realistic_road_physics,
         "realistic_damage" => s.realistic_damage,
         "mouse" => app.input.mouse_drive,
         "mouse_right" => s.mouse_right_off,
@@ -715,11 +720,13 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "light_glow" => s.light_glow,
         "volumetric_fog" => s.volumetric_fog,
         "windy_trees" => s.windy_trees,
+        "stars_twinkle" => s.stars_twinkle,
         "rain_lights" => s.rain_lights,
         "detailed_trees" => s.detailed_trees,
         "road_snow" => s.road_snow,
         "procedural_dirt" => s.procedural_dirt,
         "mirror_hud_every_frame" => s.mirror_hud_every_frame,
+        "mirror_hud_blinkers" => s.mirror_hud_blinkers,
         "mirror_shadows" => s.mirror_shadows,
         "mirror_particles" => s.mirror_particles,
         "ambient" => s.ambient,
@@ -746,6 +753,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "right_stick_look" => s.right_stick_look,
         "ctrl_background" => s.ctrl_background,
         "arrows_switch_cams" => s.arrows_switch_cams,
+        "arrow_look_stays" => s.arrow_look_stays,
         "old_steering" => s.old_steering,
         "red_steer_spd" => s.red_steer_spd,
         "momentary_gears" => s.momentary_gears,
@@ -853,40 +861,29 @@ fn toggle_set_gameplay(
             app.settings.navigator = on;
             Some(("navigator", bit))
         }
-        "nav_ai" => {
+        // the navigator's switches: the setting, and the navigator at once
+        "nav_ai" | "nav_ai_cars" | "nav_ai_all" | "nav_surface" | "nav_classic_2d" | "nav_3d" => {
+            let s = &mut app.settings;
+            let (key, slot) = match id {
+                "nav_ai" => ("nav_ai", &mut s.nav_ai),
+                "nav_ai_cars" => ("nav_ai_cars", &mut s.nav_ai_cars),
+                "nav_ai_all" => ("nav_ai_all", &mut s.nav_ai_all),
+                "nav_surface" => ("nav_surface", &mut s.nav_surface),
+                "nav_classic_2d" => ("nav_classic_2d", &mut s.nav_classic_2d),
+                _ => ("nav_3d", &mut s.nav_3d),
+            };
+            *slot = on;
             if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_ai = on;
+                *match key {
+                    "nav_ai" => &mut n.show_ai,
+                    "nav_ai_cars" => &mut n.show_cars,
+                    "nav_ai_all" => &mut n.show_ai_all,
+                    "nav_surface" => &mut n.show_surface,
+                    "nav_classic_2d" => &mut n.classic_2d,
+                    _ => &mut n.show_3d,
+                } = on;
             }
-            app.settings.nav_ai = on;
-            Some(("nav_ai", bit))
-        }
-        "nav_ai_cars" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_cars = on;
-            }
-            app.settings.nav_ai_cars = on;
-            Some(("nav_ai_cars", bit))
-        }
-        "nav_surface" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_surface = on;
-            }
-            app.settings.nav_surface = on;
-            Some(("nav_surface", bit))
-        }
-        "nav_classic_2d" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.classic_2d = on;
-            }
-            app.settings.nav_classic_2d = on;
-            Some(("nav_classic_2d", bit))
-        }
-        "nav_3d" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_3d = on;
-            }
-            app.settings.nav_3d = on;
-            Some(("nav_3d", bit))
+            Some((key, bit))
         }
         "nav_widget" => {
             if let Some(n) = app.menus.navigator.as_mut() {
@@ -931,15 +928,6 @@ fn toggle_set_gameplay(
             app.settings.realistic_damage = on;
             omsi_sim::vehicle::set_realistic_damage(on);
             Some(("realistic_damage", bit))
-        }
-        "realistic_road" => {
-            app.settings.realistic_road_physics = on;
-            omsi_sim::rigid::set_realistic_default(on);
-            // (the bus on the road now: its tyres change over at once)
-            if let Some(rb) = app.player.as_mut().and_then(|p| p.vehicle.rigid.as_mut()) {
-                rb.realistic = on;
-            }
-            Some(("realistic_road_physics", bit))
         }
         "mouse" => {
             // (as the O key does it: switched off from the menu, the brake the mouse held
@@ -1448,7 +1436,9 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
             if let Some((k, v)) = toggle_set(app, verb, on) {
                 remember_setting(k, &v);
             }
-            sync_live(app);
+            if verb != "metar_sun_sync" {
+                sync_live(app);
+            }
             app.menus.list_dirty = true;
         }
         return true;
@@ -1471,26 +1461,4 @@ pub(crate) fn option_do(app: &mut App, verb: &str, arg: &str, mv: Move) -> bool 
         return true;
     }
     false
-}
-
-fn set_connection_percent(app: &mut App, value: f32) -> Option<(&'static str, String)> {
-    if !value.is_finite() {
-        return None;
-    }
-    app.settings.passenger_transfer_percent = value.round().clamp(0.0, 100.0);
-    if let Some(humans) = app.session.humans.as_mut() {
-        humans.transfer_percent = if app
-            .args
-            .passenger_connections_allowed(app.net.lan.is_some())
-            && app.settings.passenger_connections
-        {
-            app.settings.passenger_transfer_percent
-        } else {
-            0.0
-        };
-    }
-    Some((
-        "passenger_transfer_percent",
-        app.settings.passenger_transfer_percent.to_string(),
-    ))
 }

@@ -10,7 +10,7 @@ openOMSI runs on iPhone, iPad and Mac with a launcher made for Apple's systems. 
 | Mac | macOS 15 or newer |
 | All | A complete copy of a PC installation of OMSI 2 |
 
-One App ID covers iPhone, iPad and Mac, so one purchase covers all three.
+One App ID covers iPhone, iPad and Mac. The app is free and holds no game content: it plays your own copy of OMSI 2, which you copy onto the device (about 4 GB without add-ons, check the free space first).
 
 ## Put OMSI 2 on an iPhone or iPad
 

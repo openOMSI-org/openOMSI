@@ -944,7 +944,7 @@ impl Navigator {
                 }
             }
         }
-        if self.show_ai {
+        if self.show_ai && self.show_ai_all {
             for v in self.live_vehicles().into_iter().filter(|v| !v.rail) {
                 transit.push((v.pos, v.heading, Some(v.line.clone())));
             }

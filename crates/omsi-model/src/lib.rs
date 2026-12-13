@@ -44,6 +44,8 @@ pub struct Animation {
     pub offset: f32,
     pub delay: f32,
     pub max_speed: f32,
+    /// Whether this rotation may show the explicitly configured physical wheel.
+    pub cab_wheel: bool,
 }
 
 impl Default for Animation {
@@ -56,6 +58,7 @@ impl Default for Animation {
             offset: 0.0,
             delay: 0.0,
             max_speed: 0.0,
+            cab_wheel: false,
         }
     }
 }
@@ -779,6 +782,7 @@ impl Model {
             ("offset", Some(v)) => a.offset = v,
             ("delay", Some(v)) => a.delay = v,
             ("maxspeed", Some(v)) => a.max_speed = v,
+            ("openomsi_cab_wheel", _) => a.cab_wheel = true,
             _ => {}
         }
     }
@@ -1577,6 +1581,7 @@ pub const ANIM_TOKENS: &[&str] = &[
     "offset",
     "delay",
     "maxspeed",
+    "openomsi_cab_wheel",
     "||",
 ];
 
@@ -2107,6 +2112,15 @@ mod tests {
             (a.kind, a.variable.as_str()),
             (Some(AnimKind::Trans), "Axle_Suspension_1_R")
         );
+    }
+
+    #[test]
+    fn cab_wheel_marker_is_local_to_one_animation() {
+        let text = "[mesh]\nwheel.o3d\n[newanim]\nanim_rot\nAxle_Steering_0_L\n1450\nopenomsi_cab_wheel\n[newanim]\nanim_rot\nAxle_Steering_0_L\n1450\n";
+        let model = Model::parse(&CfgFile::from_str("model.cfg", text));
+        let animations = &model.meshes[0].animations;
+        assert_eq!(animations[0].variable, animations[1].variable);
+        assert_ne!(animations[0], animations[1]);
     }
 
     /// The EN92's ignition key: indented origin lines are free text, the column-0 ones count;

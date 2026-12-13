@@ -114,11 +114,11 @@ fn auxiliary_adapter_state_device_open_does_not_publish_metadata_body() {
         .unwrap();
         let name = "auxiliary-fallback-must-not-be-written";
         let before = fallback_path().and_then(|p| std::fs::read(p).ok());
-        fallback_store(name, Some((1, true)));
+        fallback_store(name, Some((1, true)), false);
         assert_eq!(fallback_path().and_then(|p| std::fs::read(p).ok()), before);
         assert!(ceiling().is_some());
         assert_eq!(published(), published_before);
-        assert!(fallback_load("auxiliary must not load fallbacks").is_none());
+        assert!(fallback_load("auxiliary must not load fallbacks", false).is_none());
         assert_eq!(ADAPTER_TEXTURE_MB.load(Relaxed), texture);
         assert_eq!(ADAPTER_VRAM_MB.load(Relaxed), vram);
         assert_eq!(

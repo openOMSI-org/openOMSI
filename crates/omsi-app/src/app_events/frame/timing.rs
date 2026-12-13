@@ -48,29 +48,9 @@ impl App {
         // summary, the personnel file and the LAN goodbye are not lost
         // the card ran out of memory: fewer textures (the finest levels of the far
         // ones go), before the driver gives the device up
-        let settling = self
-            .perf
-            .texture_cut_at
-            .is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(2));
-        if self
-            .renderer
-            .as_ref()
-            .is_some_and(|r| r.take_out_of_memory())
-            && !settling
-        {
-            if let Some(w) = self.world.as_ref() {
-                self.perf.texture_cut_at = Some(Instant::now());
-                let now = w.texture_budget_bytes();
-                let less = if now == 0 {
-                    600_000_000
-                } else {
-                    (now * 3 / 5).max(300_000_000)
-                };
-                w.set_texture_budget(less);
-                log::warn!(
-                    "the graphics card ran out of memory: textures kept to {:.0} MB from now on",
-                    less as f64 / 1e6
-                );
+        if let (Some(r), Some(w)) = (self.renderer.as_mut(), self.world.as_ref()) {
+            if crate::memory::react_to_out_of_memory(w, r, &mut self.perf.texture_cut_at) {
+                r.trim_idle_render_targets();
             }
         }
         if let Some(why) = self.renderer.as_ref().and_then(|r| r.device_lost()) {
@@ -339,6 +319,16 @@ impl App {
         raw_dt: f32,
     ) -> bool {
         self.tick_room_switch(raw_dt);
+        if self.net.room.loading() {
+            self.gfx.loading.update(
+                omsi_loading::Phase::Room,
+                omsi_ui::tr("Loading room"),
+                omsi_ui::tr("Opening the room's map and content"),
+                omsi_loading::Progress::Indeterminate,
+            );
+            self.present_loading();
+            return false;
+        }
         // (the cursor over the game menu: a hand over what can be clicked)
         if self.menus.game_menu.is_some() {
             let kind = self.menu_cursor_kind();
@@ -387,7 +377,7 @@ impl App {
                         &lighting,
                     );
                     win.pre_present_notify();
-                    s.present(&r.device, &r.queue, frame);
+                    s.present_with_renderer(r, frame);
                 }
             }
             return false;

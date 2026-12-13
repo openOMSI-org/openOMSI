@@ -35,6 +35,9 @@ pub(super) struct GroundParts {
     pub contours: Option<f32>,
     /// Tall buildings can project into the view from beyond the ground footprint.
     pub house_reach: Option<f64>,
+    /// The map's own land around the roads - its woods, water and houses - is drawn (the
+    /// `nav_surface` setting with the package's surface: off left them standing, #3082).
+    pub land: bool,
 }
 
 /// What a build makes, relative to `anchor`: the ground, and the houses' shadows, standing
@@ -199,7 +202,7 @@ pub(super) fn build(
             parts.contours.is_some(),
         ));
     }
-    if let Some(md) = parts.md.as_deref() {
+    if let Some(md) = parts.md.as_deref().filter(|_| parts.land) {
         md.build_land(&mut p, anchor, anchor, reach, pal, look);
     }
     if let (Some(layers), Some(k)) = (layers.as_ref(), parts.contours) {
@@ -210,7 +213,7 @@ pub(super) fn build(
         painter(MAX_HOUSE_VERTS),
         painter(MAX_HOUSE_VERTS),
     );
-    if let (Some(models), Some(md)) = (houses, parts.md.as_deref()) {
+    if let (Some(models), Some(md), true) = (houses, parts.md.as_deref(), parts.land) {
         md.build_houses(
             &mut sh,
             &mut so,
@@ -272,6 +275,7 @@ impl MapGround {
                 surface: package.map(Arc::new),
                 contours: None,
                 house_reach: None,
+                land: true,
             },
         }
     }
@@ -415,6 +419,7 @@ impl Navigator {
             surface: self.surface.clone().filter(|_| self.show_surface),
             contours,
             house_reach: None,
+            land: self.show_surface,
         }
     }
 }

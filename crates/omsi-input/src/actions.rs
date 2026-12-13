@@ -101,6 +101,21 @@ pub fn game_chord_bound(
         .any(|b| b.scan_code == scan && b.matches(chord) && (vr || !is_vr_action(&b.action)))
 }
 
+/// The actions of the [game] entries `on_key` (the entries that take one key), each once and
+/// in the file's order. A key given several of them does all of them, as a key of the bus
+/// and a controller's button do: only the first one used to fire (#1686).
+pub fn key_actions<'a>(
+    on_key: impl IntoIterator<Item = &'a omsi_content::KeyBinding>,
+) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    for b in on_key {
+        if !b.action.is_empty() && !out.iter().any(|a| a.eq_ignore_ascii_case(&b.action)) {
+            out.push(b.action.clone());
+        }
+    }
+    out
+}
+
 /// True when `code` + modifiers triggers pause (configured `sim_pause`, or plain `P` if unconfigured and free).
 pub fn is_pause_key(
     game_keys: &[omsi_content::KeyBinding],
@@ -315,5 +330,27 @@ mod tests {
             winit::keyboard::KeyCode::Numpad0
         ));
         assert!(!is_cruise_fallback(&bound, winit::keyboard::KeyCode::KeyC));
+    }
+
+    /// Two [game] actions on one key both fire, in the file's order; one entered twice (or
+    /// in another case), and an entry with no action, count once and not at all (#1686).
+    #[test]
+    fn a_key_with_several_game_actions_does_them_all() {
+        let entry = |action: &str| omsi_content::KeyBinding {
+            action: action.into(),
+            scan_code: 30,
+            modifier: 0,
+        };
+        let on_key = [
+            entry("view_reset_all_directions"),
+            entry(""),
+            entry("radio_power"),
+            entry("View_Reset_All_Directions"),
+        ];
+        assert_eq!(
+            key_actions(&on_key),
+            ["view_reset_all_directions", "radio_power"]
+        );
+        assert!(key_actions(&[]).is_empty());
     }
 }

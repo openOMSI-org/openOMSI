@@ -132,16 +132,22 @@ export function Notes({ kind, file }) {
   return html`<textarea class="input" rows="3" style="width:100%" placeholder=${t('Your own note, kept on this computer')} value=${text} onInput=${(e) => save(e.currentTarget.value)}></textarea>`;
 }
 
-/** HH:MM typed in 24 hours (the timetables' clock, whatever the system's locale says). */
+let timeLists = 0;
+
+/** HH:MM in the Time format setting (24 hours, or 12 with AM/PM); either is accepted when typed. */
 export function TimeInput({ minutes, onChange, disabled }) {
-  const [text, setText] = useState(hhmm(minutes));
-  useEffect(() => setText(hhmm(minutes)), [minutes]);
+  const fmt = S.settings?.time_format;
+  const [list] = useState(() => `half-hours-${++timeLists}`);
+  const show = (m) => clockTime(m, fmt);
+  const [text, setText] = useState(show(minutes));
+  useEffect(() => setText(show(minutes)), [minutes, fmt]);
   const commit = () => {
-    const m = /^\s*(\d{1,2})\s*[:.\s]?\s*(\d{2})?\s*$/.exec(text);
-    const h = m ? Number(m[1]) : NaN;
+    const m = /^\s*(\d{1,2})\s*[:.\s]?\s*(\d{2})?\s*(?:([ap])\.?\s*m?\.?)?\s*$/i.exec(text);
+    let h = m ? Number(m[1]) : NaN;
     const mi = m ? Number(m[2] || 0) : NaN;
+    if (m?.[3]) h = h >= 1 && h <= 12 ? (h % 12) + (/p/i.test(m[3]) ? 12 : 0) : NaN;
     if (h >= 0 && h < 24 && mi >= 0 && mi < 60) onChange(h * 60 + mi);
-    else setText(hhmm(minutes));
+    else setText(show(minutes));
   };
   // the mouse wheel turns the clock: a minute over the minutes, an hour over the hours (#2351)
   const wheel = (e) => {
@@ -154,7 +160,8 @@ export function TimeInput({ minutes, onChange, disabled }) {
     const step = (d < 0 ? 1 : -1) * (hours ? 60 : 1);
     onChange((((minutes + step) % 1440) + 1440) % 1440);
   };
-  return html`<input class="input num" value=${text} disabled=${disabled} maxlength="5" placeholder="09:00" title=${t('The mouse wheel turns the hours (left) or the minutes (right)')} onWheel=${wheel} onInput=${(e) => setText(e.currentTarget.value)} onBlur=${commit} onKeyDown=${(e) => e.key === 'Enter' && e.currentTarget.blur()} />`;
+  return html`<input class="input num" value=${text} disabled=${disabled} maxlength="8" placeholder=${show(540)} list=${list} title=${t('The mouse wheel turns the hours (left) or the minutes (right)')} onWheel=${wheel} onInput=${(e) => setText(e.currentTarget.value)} onBlur=${commit} onKeyDown=${(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+    <datalist id=${list}>${Array.from({ length: 48 }, (_, i) => html`<option value=${show(i * 30)} />`)}</datalist>`;
 }
 
 /** A month to click a day in (#2351, #1625): the week starts on Monday, as the timetables'. */

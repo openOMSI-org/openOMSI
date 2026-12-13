@@ -437,6 +437,80 @@ fn a_number_in_alphascale_is_the_scale_itself() {
     }
 }
 
+/// A roof hatch's rain film (`Rain_Roofhatch_Norm_Wetness`, #3490) is a rain film as the
+/// windows' are, scaled up as theirs; on a bus whose scripts have no variable for it, it
+/// follows the windows' `Rain_Window_Norm_Wetness`.
+#[test]
+fn a_roof_hatch_film_follows_its_own_wetness_or_the_windows() {
+    assert!(
+        is_rain_layer("Rain_Roofhatch_Norm_Wetness") && is_rain_layer(" rain_window_front_wetness")
+    );
+    assert!(is_roof_hatch_layer(" RAIN_ROOFHATCH_NORM_WETNESS "));
+    assert!(!is_roof_hatch_layer("Rain_Window_Norm_Wetness") && !is_rain_layer("envir_brightness"));
+    let cfg = "[mesh]\nglass.o3d\n\
+        [matl]\nwin.tga\n0\n[matl_alpha]\n2\n[alphascale]\nRain_Window_Norm_Wetness\n\
+        [matl]\nhatch.tga\n0\n[matl_alpha]\n2\n[alphascale]\nRain_Roofhatch_Norm_Wetness\n";
+    let mut ty = coupling_test_type(None);
+    let ty = Arc::get_mut(&mut ty).unwrap();
+    ty.model = Model::parse(&omsi_cfg::CfgFile::from_str("glass.cfg", cfg));
+    ty.meshes.push(VehicleMesh {
+        def_index: 0,
+        data: MeshData::default(),
+        file: PathBuf::new(),
+        stamp: 0,
+        materials: ["win.tga", "hatch.tga"]
+            .into_iter()
+            .map(|texture| omsi_o3d::Material {
+                texture: texture.into(),
+                ..Default::default()
+            })
+            .collect(),
+        overrides: Vec::new(),
+        pivot: Mat4::IDENTITY,
+        viewpoint: 0,
+        skin: Vec::new(),
+        keep_winding: false,
+    });
+    let run = |names: &[&str], vars: &[f32]| {
+        let index: HashMap<String, omsi_script::VarId> = names
+            .iter()
+            .enumerate()
+            .map(|(i, n)| (n.to_ascii_lowercase(), i as omsi_script::VarId))
+            .collect();
+        let mut plan = PropsPlan::default();
+        plan.refresh(ty, &index);
+        let mut got = Vec::new();
+        plan.apply(vars, &mut got);
+        let want = compute_mesh_props(ty, &|name| {
+            index
+                .get(&name.to_ascii_lowercase())
+                .map(|&i| vars[i as usize])
+        });
+        assert_eq!(
+            got[0].slot_alpha, want[0].slot_alpha,
+            "the plan and the direct way agree"
+        );
+        got[0].slot_alpha.clone()
+    };
+    // (both scaled up by 1.8 as the windows' films are)
+    let round = |v: Vec<f32>| {
+        v.iter()
+            .map(|x| (x * 100.0).round() / 100.0)
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        round(run(&["Rain_Window_Norm_Wetness"], &[0.3])),
+        vec![0.54, 0.54]
+    );
+    assert_eq!(
+        round(run(
+            &["Rain_Window_Norm_Wetness", "Rain_Roofhatch_Norm_Wetness"],
+            &[0.3, 0.1]
+        )),
+        vec![0.54, 0.18]
+    );
+}
+
 /// A `[matl_lightmap]` whose variable the bus does not have is always on (Omsi.exe's
 /// index -1, 0x7fe4e7); one on a variable at 0.3 is off.
 #[test]
