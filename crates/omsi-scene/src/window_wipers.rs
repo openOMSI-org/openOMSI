@@ -129,11 +129,15 @@ pub struct WindowWipers {
     snow_pane_cover: f32,
 }
 
-// Keep the procedural film policy identical to the vehicle material's rain
-// quality gate. Low and the legacy texture-rain override do not need a
-// second simulation of drops and wiper masks.
-fn procedural_wipers_enabled(rain_quality: u8, texture_rain: bool) -> bool {
-    rain_quality > 0 && !texture_rain
+// Both the material uploader and the wiper initializer must make the same choice.
+// Vanilla and Vanilla+ keep the authored, script-driven texture rain. Enhanced
+// uses procedural films at Medium/High unless the legacy override is set.
+pub(crate) fn procedural_wipers_enabled(
+    plain_graphics: bool,
+    rain_quality: u8,
+    texture_rain: bool,
+) -> bool {
+    !plain_graphics && rain_quality > 0 && !texture_rain
 }
 
 impl WindowWipers {
@@ -147,7 +151,11 @@ impl WindowWipers {
         // This choice is made with the vehicle materials at spawn. Retain an
         // empty instance in the legacy mode so a live quality change does not
         // attach procedural masks to materials built for texture rain.
-        if !procedural_wipers_enabled(rain_quality, omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set()) {
+        if !procedural_wipers_enabled(
+            renderer.options.no_enhanced || renderer.options.classic_only,
+            rain_quality,
+            omsi_cfg::flags::OMSI_TEXTURE_RAIN.is_set(),
+        ) {
             return Self {
                 blades: Vec::new(),
                 films: Vec::new(),
