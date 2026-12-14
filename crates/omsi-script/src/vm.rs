@@ -251,10 +251,7 @@ impl Vm {
     /// Run all distinct init blocks with one shared setup budget and fresh stacks.
     pub fn run_init(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
         self.budget = MAX_INIT_OPS;
-        for &b in &p.init {
-            self.stacks.clear();
-            self.run_block(p, b, state, host);
-        }
+        self.run_entries(p, &p.init, state, host);
     }
 
     /// Run the `{frame}` blocks on one budget (`MAX_OPS`): a vehicle's frame.
@@ -277,9 +274,31 @@ impl Vm {
         host: &mut dyn Host,
     ) {
         self.budget = MAX_OPS;
-        for &b in blocks {
+        self.run_entries(p, blocks, state, host);
+    }
+
+    fn run_entries(
+        &mut self,
+        p: &Program,
+        blocks: &[BlockId],
+        state: &mut State,
+        host: &mut dyn Host,
+    ) {
+        // The common single-entry case does not need fall-through bookkeeping.
+        if let [b] = blocks {
             self.stacks.clear();
-            self.run_block(p, b, state, host);
+            self.run_block(p, *b, state, host);
+            return;
+        }
+        // Compiler entries are in source order, and fall-through visits consecutive
+        // block IDs at this depth. No per-frame allocation or bytecode scan is needed.
+        let mut last = None;
+        for &b in blocks {
+            if last.is_some_and(|id| b <= id) {
+                continue;
+            }
+            self.stacks.clear();
+            last = Some(self.run_block_to_end(p, b, state, host));
         }
     }
 
@@ -319,12 +338,22 @@ impl Vm {
         state: &mut State,
         host: &mut dyn Host,
     ) {
+        self.run_block_to_end(p, block, state, host);
+    }
+
+    fn run_block_to_end(
+        &mut self,
+        p: &Program,
+        block: BlockId,
+        state: &mut State,
+        host: &mut dyn Host,
+    ) -> BlockId {
         if self.depth >= MAX_DEPTH {
             log::warn!(
                 "script macro recursion too deep in {}",
                 p.blocks[block as usize].name
             );
-            return;
+            return block;
         }
         self.depth += 1;
         let mut block = block;
@@ -385,6 +414,7 @@ impl Vm {
             }
         }
         self.depth -= 1;
+        block
     }
 }
 
