@@ -15,9 +15,11 @@
 //! away but not all of it (a speed hold still leaves what its last pass did not reach). The
 //! spring to the point of the road holds where the tyre stands, whatever is left.
 //!
-//! The spring is the tyre's own: the stiffness of the patch its side force comes from
-//! (`tyre::patch_stiffness`, its cornering stiffness over its relaxation length, at its load),
-//! along the tyre twice that (`ALONG`). The damper is the one that patch has at a standstill.
+//! The spring is the tyre's own: across, the stiffness of the patch its side force comes from
+//! (`tyre::patch_stiffness`, its axle side's cornering stiffness over its relaxation length,
+//! at its load); along the tyre twice what the patch gave across before the axle's compliance
+//! (`ALONG`, `tyre::tread_spring_before_compliance`). The damper is the one that patch has at
+//! a standstill.
 //! Both are solved as a soft constraint over the substep (the spring and the damper taken
 //! implicitly, after Catto's soft constraints and ODE's ERP and CFM), so that a stiff tyre
 //! stays stable at any substep. What the tyre holds along and across together is no more than
@@ -149,7 +151,9 @@ impl RigidBody {
             w.anchor.get_or_insert((tread, rot.inverse().mul_vec3(c.r)));
             let e = self.stuck_by(i, rot).unwrap_or(Vec3::ZERO);
             let w = &self.wheels[i];
-            let stiff = tyre::patch_stiffness(c.grip, w.max_force, w.radius);
+            let stiff = tyre::patch_stiffness(c.grip, w);
+            let stiff_along =
+                ALONG * tyre::tread_spring_before_compliance(c.grip, w.max_force, w.radius);
             let spring = |k: f32, e: f32| soft(k, tyre::standstill_damper(k, self.mass / n), e, h);
             let lever = |dir: Vec3| {
                 let rn = rot
@@ -174,7 +178,7 @@ impl RigidBody {
             }
             let held = (longs.get(k).copied().unwrap_or(0.0) - c.drive) * h;
             let limit = c.brake.min(c.mu * c.grip) * h;
-            let ((rn, inv), (gamma, bias)) = (lever(c.fwd), spring(ALONG * stiff, e.dot(c.fwd)));
+            let ((rn, inv), (gamma, bias)) = (lever(c.fwd), spring(stiff_along, e.dot(c.fwd)));
             along.push(Along {
                 k,
                 rn,
@@ -182,7 +186,7 @@ impl RigidBody {
                 held,
                 lo: -limit - held,
                 hi: limit - held,
-                stiff: ALONG * stiff,
+                stiff: stiff_along,
                 gamma,
                 bias,
             });
