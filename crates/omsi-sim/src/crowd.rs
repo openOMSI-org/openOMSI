@@ -188,11 +188,18 @@ fn ttc_force(p: &CrowdParams, x: DVec2, v: DVec2, xo: DVec2, vo: DVec2, r: f64) 
 /// Advance all walkers by `dt`: velocities follow the wishes with avoidance, positions
 /// integrate, contacts are resolved. `blocks` only concern the ground (space 0).
 pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: f64) {
+    if dt <= 0.0 || walkers.is_empty() {
+        return;
+    }
     // Small crowds and mostly fixed passengers do not justify waking helpers.
-    // The estimate is deliberately conservative until gameplay profiling is available.
-    let helpers = if walkers.len() >= 64 {
+    // Leave low-load scenes serial until profiling establishes the crossover.
+    let helpers = if walkers.len() >= 128 {
         let moving = walkers.iter().filter(|w| !w.fixed).count();
-        omsi_cfg::par::helpers_for(moving as f64 * 10e-6, 0.5e-3).min(4)
+        if moving >= 128 {
+            omsi_cfg::par::helpers_for(moving as f64 * 10e-6, 0.5e-3).min(4)
+        } else {
+            0
+        }
     } else {
         0
     };
@@ -289,11 +296,20 @@ fn step_with_helpers(
             *v = velocity(i);
         }
     } else {
-        const CHUNK: usize = 16;
-        let mut chunks: Vec<_> = new_vel.chunks_mut(CHUNK).enumerate().collect();
-        omsi_cfg::par::frame_each(&mut chunks, helpers, |(chunk, values)| {
+        // Keep job descriptors on the stack. Sixteen chunks leave work for helpers
+        // to steal without a second allocation on every crowd update.
+        const JOBS: usize = 16;
+        let chunk_size = new_vel.len().div_ceil(JOBS);
+        let mut remaining = new_vel.as_mut_slice();
+        let mut chunks: [(usize, &mut [DVec2]); JOBS] = std::array::from_fn(|i| {
+            let len = chunk_size.min(remaining.len());
+            let (values, tail) = std::mem::take(&mut remaining).split_at_mut(len);
+            remaining = tail;
+            (i * chunk_size, values)
+        });
+        omsi_cfg::par::frame_each(&mut chunks, helpers, |(start, values)| {
             for (offset, v) in values.iter_mut().enumerate() {
-                *v = velocity(*chunk * CHUNK + offset);
+                *v = velocity(*start + offset);
             }
         });
     }
