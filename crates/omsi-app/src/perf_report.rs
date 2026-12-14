@@ -20,6 +20,7 @@ pub(crate) struct ProfileMark {
     render: BTreeMap<&'static str, f64>,
     /// Per GPU pass: the milliseconds measured in all and the frames measured.
     gpu: BTreeMap<String, (f64, u32)>,
+    device: Value,
 }
 
 impl ProfileMark {
@@ -32,6 +33,7 @@ impl ProfileMark {
                 .into_iter()
                 .map(|(k, ms, n)| (k, (ms * n as f64, n)))
                 .collect(),
+            device: crate::platform::device_state(),
         }
     }
 }
@@ -242,6 +244,10 @@ pub(crate) fn report(
         "version": crate::startup::VERSION, "build": crate::startup::BUILD,
         "os": std::env::consts::OS, "architecture": std::env::consts::ARCH,
         "adapter": r.adapter_name,
+        "device": {
+            "at_warmup_end": perf.profile_mark.as_ref().map(|m| m.device.clone()),
+            "at_end": crate::platform::device_state(),
+        },
         "warmup_seconds": 15,
         "run": {
             "map": args.map, "bus": args.bus, "seconds": args.exit_after,

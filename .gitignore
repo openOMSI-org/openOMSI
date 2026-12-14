@@ -24,6 +24,4 @@ docker/server/config/
 docker/server/.env
 docker/server/content/
 
-# Website: generated output and cache
-/site/dist
-/site/.cache
+__pycache__/

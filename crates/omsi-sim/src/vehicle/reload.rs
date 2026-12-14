@@ -78,9 +78,21 @@ impl VehicleInstance {
             rb.kappa = old.kappa;
             rb.holding = old.holding;
             rb.accel_body = old.accel_body;
+            rb.last_frame_velocity = old.last_frame_velocity;
             rb.coupled = old.coupled;
             rb.spawned_inside = old.spawned_inside;
             rb.wheel_walls = old.wheel_walls;
+            // The road model and what the road and the weather are now are the session's,
+            // not the file's: the body made anew took the default model, the dry road's
+            // grip until the next frame's weather, and dropped the player's tag-axle
+            // steering for good.
+            rb.realistic = old.realistic;
+            rb.friction = old.friction;
+            rb.wetness = old.wetness;
+            rb.air_density = old.air_density;
+            rb.wind = old.wind;
+            rb.road_s = old.road_s;
+            rb.set_tag_axle_steering(old.tag_axle_steering);
             for (i, (n, o)) in rb.wheels.iter_mut().zip(&old.wheels).enumerate() {
                 n.spring_factor = self.spring_factor(i / 2, i % 2);
                 n.spin = o.spin;
@@ -132,6 +144,7 @@ impl VehicleInstance {
         );
         self.animators = animators;
         // (the cab wheel scaled again: the new animators have the model's factors)
+        self.cab_wheel = Default::default();
         self.apply_cab_wheel_rotation();
         Ok(())
     }
@@ -210,6 +223,21 @@ mod tests {
         VehicleInstance::new(ty, VehicleHost::new(Default::default()))
     }
 
+    /// A bus file read again keeps the velocity of the last frame's end, so a reloaded moving
+    /// bus reads no jump in `A_Trans_*`.
+    #[test]
+    fn reloading_a_vehicle_keeps_the_last_frame_velocity() {
+        let mut vehicle = bus();
+        vehicle.enable_rigid_body();
+        let body = vehicle.rigid.as_mut().unwrap();
+        body.velocity = Vec3::new(0.0, 5.0, 0.0);
+        body.last_frame_velocity = Some(Vec3::new(0.0, 5.0, 0.0));
+        let definition = vehicle.ty.def.clone();
+        vehicle.reload_definition(definition).unwrap();
+        let body = vehicle.rigid.as_ref().unwrap();
+        assert_eq!(body.last_frame_velocity, Some(Vec3::new(0.0, 5.0, 0.0)));
+    }
+
     #[test]
     fn a_bus_file_read_again_keeps_the_motion_and_takes_the_new_sizes() {
         let mut v = bus();
@@ -248,6 +276,36 @@ mod tests {
         def.axles.pop();
         assert!(v.reload_definition(def).is_err());
         assert_eq!(v.ty.def.axles.len(), 2);
+    }
+
+    /// The road model, the road's grip in this weather and the player's tag-axle steering
+    /// are the session's: a `.bus` file read again keeps them, whichever model is the
+    /// default for new bodies.
+    #[test]
+    fn a_bus_file_read_again_keeps_the_road_model_and_the_weather() {
+        for realistic in [false, true] {
+            let mut v = bus();
+            v.enable_rigid_body();
+            let rb = v.rigid.as_mut().unwrap();
+            rb.realistic = realistic;
+            rb.friction = 0.3;
+            rb.wetness = 1.4;
+            rb.wind = Vec3::new(3.0, 0.0, 0.0);
+            let tag = crate::rigid::TagAxleSteering {
+                axle: 1,
+                multiplier: 0.5,
+                fade_start_kmh: 20.0,
+                fade_end_kmh: 40.0,
+            };
+            rb.set_tag_axle_steering(Some(tag));
+            let def = v.ty.def.clone();
+            v.reload_definition(def).unwrap();
+            let rb = v.rigid.as_ref().unwrap();
+            assert_eq!(rb.realistic, realistic);
+            assert_eq!((rb.friction, rb.wetness), (0.3, 1.4));
+            assert_eq!(rb.wind, Vec3::new(3.0, 0.0, 0.0));
+            assert_eq!(rb.tag_axle_steering, Some(tag));
+        }
     }
 
     #[test]

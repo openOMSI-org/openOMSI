@@ -733,3 +733,85 @@ fn a_holder_kept_short_of_its_point_serves_from_there_after_a_long_wait() {
 }
 
 const SERVE_HERE_LONG_TEST: f32 = 2.5;
+
+/// A timetable bus stuck in the road gives up after `GIVE_UP_STOOD_BUS` (90 s), the one
+/// holding a queue rather than the queue; a car after `GIVE_UP_STOOD`; nobody at a red light (#4035).
+#[test]
+fn a_stuck_timetable_bus_gives_up_but_not_in_line_or_at_its_trip_end() {
+    let long = GIVE_UP_STOOD_BUS + 1.0;
+    assert!(
+        gives_up(long, true, false, false, false),
+        "stuck in the road"
+    );
+    assert!(
+        !gives_up(GIVE_UP_STOOD_BUS - 1.0, true, false, false, false),
+        "not before its time"
+    );
+    assert!(
+        !gives_up(long, false, false, false, false),
+        "a car stands longer than a bus"
+    );
+    assert!(!gives_up(long, true, true, false, false), "end of its trip");
+    assert!(
+        !gives_up(long, true, false, true, false),
+        "in line behind another vehicle"
+    );
+    assert!(!gives_up(long, true, false, false, true), "at a red light");
+    assert!(
+        gives_up(GIVE_UP_STOOD + 1.0, false, false, true, false),
+        "a car"
+    );
+    assert!(
+        !gives_up(GIVE_UP_STOOD + 1.0, false, false, false, true),
+        "a car at a light"
+    );
+}
+
+/// A bus waiting out its layover at its stop has the stand of that stop, not that of another
+/// line's stop a few metres away: there the other line's layover bus is put out as well
+/// instead of popping up behind it at its departure time (#3484).
+#[test]
+fn a_waiting_bus_has_the_stand_of_its_own_stop_only() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    let bus = add_bus(&mut t, &f, 1, 200.0, 8.0, 600.0);
+    run(&mut t, &[bus], 60.0, |_, _| {});
+    let c = car(&t, bus);
+    assert!(
+        c.state.speed.abs() < 0.5,
+        "still driving at {:.1} m/s",
+        c.state.speed
+    );
+    // a stand 15 m behind where it waits
+    let behind = t.net.lanes[0].at(c.state.s - 15.0).0;
+    assert!(t.stand_taken(&[0], behind, Some(STOP_ID)), "its own stop");
+    assert!(
+        !t.stand_taken(&[0], behind, Some(STOP_ID + 1)),
+        "another line's stop"
+    );
+    assert!(
+        t.stand_taken(&[0], behind, None),
+        "no stop to tell: any bus counts"
+    );
+    assert!(!t.stand_taken(&[1], behind, Some(STOP_ID)), "another lane");
+}
+
+/// A bus at the end of its trip, standing where it set down until its tour's next trip, has
+/// no stop left to tell it apart: it still has the stand, and no layover bus is put out on
+/// top of it (#4709 review).
+#[test]
+fn a_bus_with_no_stop_left_has_the_stand() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    let bus = add_bus(&mut t, &f, 1, 200.0, 0.0, 600.0);
+    let k = t.cars.iter().position(|c| c.id == bus).unwrap();
+    t.cars[k].bus.as_mut().unwrap().stops.clear();
+    let c = car(&t, bus);
+    assert!(c.no_stop_ahead());
+    let behind = t.net.lanes[0].at(c.state.s - 15.0).0;
+    assert!(t.stand_taken(&[0], behind, Some(STOP_ID + 1)));
+    assert!(
+        !t.stand_taken(&[1], behind, Some(STOP_ID + 1)),
+        "another lane"
+    );
+}

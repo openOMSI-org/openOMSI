@@ -84,6 +84,8 @@ pub struct World {
     pub timetable_boards: Mutex<StopBoards>,
     /// The map's `Holidays.txt`, read when first asked.
     pub calendar: std::sync::OnceLock<omsi_map::Calendar>,
+    /// The map's `extended_trafficdens.txt` (#2206), read when first asked.
+    pub extended_density: std::sync::OnceLock<Option<omsi_map::extended_dens::ExtendedDensity>>,
     /// The number plates of `registrations.txt` (the active chrono scenarios' first, the
     /// latest before, then the map's own: the original), read when first asked; blank lines
     /// are kept as empty plates (#1751).

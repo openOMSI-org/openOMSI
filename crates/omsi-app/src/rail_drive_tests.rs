@@ -74,3 +74,66 @@ fn a_train_backing_into_points_keeps_to_the_branch_its_rear_end_takes() {
         "the indicator chooses the branch backing too: {branches:?}"
     );
 }
+
+/// A vehicle moved (the admin's move) is off its track until it is attached to one again:
+/// on rails the vehicle step leaves its height to the track (#4559), and one moved where no
+/// track is would otherwise stay at the height it was put at.
+#[test]
+fn a_vehicle_moved_is_off_its_track_until_it_finds_one() {
+    let mut p = crate::spawn::test_player(
+        crate::schedule::tests::script_test_vehicle("", "", ""),
+        vec![],
+    );
+    p.vehicle.set_rail_env(Some(omsi_sim::vehicle::RailEnv {
+        grade: 0.0,
+        radius: f32::INFINITY,
+        in_tunnel: false,
+        wire: None,
+        third_rail: None,
+    }));
+    placed(&mut p, 12.0);
+    assert!(p.vehicle.rail_env().is_none());
+    assert_eq!(p.rail_placed_z, 12.0);
+}
+
+/// A vehicle its track does not drive this frame (no rail network, or none of its lanes
+/// within reach) is off its rails, so the vehicle step sets it down on the ground rather
+/// than leaving it at the height of its last frame on the track.
+#[test]
+fn a_vehicle_its_track_does_not_drive_is_off_its_rails() {
+    let mut p = crate::spawn::test_player(
+        crate::schedule::tests::script_test_vehicle("", "", ""),
+        vec![],
+    );
+    p.rail_bound = true;
+    let on_rails = |p: &mut Player| {
+        p.vehicle.set_rail_env(Some(omsi_sim::vehicle::RailEnv {
+            grade: 0.0,
+            radius: f32::INFINITY,
+            in_tunnel: false,
+            wire: None,
+            third_rail: None,
+        }))
+    };
+    let net = Network::default();
+
+    on_rails(&mut p);
+    assert!(driven_on(&mut p, Some(&net)).is_some());
+    assert!(
+        p.vehicle.rail_env().is_some(),
+        "a network keeps it on its rails"
+    );
+
+    assert!(driven_on(&mut p, None).is_none());
+    assert!(p.vehicle.rail_env().is_none(), "no rail network");
+
+    on_rails(&mut p);
+    p.rail_bound = false;
+    assert!(driven_on(&mut p, Some(&net)).is_none());
+    assert!(p.vehicle.rail_env().is_none(), "not rail-bound");
+
+    on_rails(&mut p);
+    p.rail_bound = true;
+    assert!(attach_or_off(&mut p, &net).is_none());
+    assert!(p.vehicle.rail_env().is_none(), "no track within reach");
+}

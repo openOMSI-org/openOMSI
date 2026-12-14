@@ -78,7 +78,7 @@ impl World {
         use rayon::prelude::*;
         let p = self.vehicle_prefetch(renderer);
         sets.par_iter()
-            .for_each(|(vt, scheme)| p.prefetch(vt, *scheme));
+            .for_each(|(vt, scheme)| p.prefetch_wide(vt, *scheme));
         self.textures.held_bytes()
             + self
                 .vehicle_ready
@@ -93,6 +93,18 @@ impl World {
     /// compressed afterwards on the workers (a window: no frame waits for a compression).
     pub fn set_fast_texture_loads(&self, on: bool) {
         self.gpu.lock().fast_loads = on;
+    }
+
+    /// Off: no texture loses resolution to save video memory - none halved while it waits for
+    /// its compressed whole, none shrunk by the budget; upgrades still wait for the card's hard
+    /// room, and a real out-of-memory error turns it back on (see `react_to_out_of_memory`).
+    pub fn set_texture_memory_saver(&self, on: bool) {
+        self.gpu.lock().keep_whole = !on;
+    }
+
+    /// Whether textures keep their full resolution whatever the memory (the saver is off).
+    pub fn keeps_textures_whole(&self) -> bool {
+        self.gpu.lock().keep_whole
     }
 
     /// Drop what was read ahead for vehicle sets and not uploaded.
@@ -275,6 +287,7 @@ impl World {
                             self.freetex_reloads.forget(e.0);
                             own_textures.push(e.0);
                             shared.remove(p);
+                            gpu.forget_vehicle_restore(p);
                         }
                     }
                 }
@@ -296,6 +309,7 @@ impl World {
                             self.freetex_reloads.forget(e.0);
                             own_textures.push(e.0);
                             shared.remove(&p);
+                            gpu.forget_vehicle_restore(&p);
                         }
                     }
                 }
@@ -388,6 +402,11 @@ impl World {
         name: &str,
         dirs: &[&Path],
     ) -> Option<TextureId> {
+        // (a dedicated server draws nothing: its players' buses were read, compressed and
+        // kept in pictures nobody saw, tens of MB a bus, see `omsi_render::no_device`)
+        if omsi_render::no_device(&renderer.device) {
+            return None;
+        }
         let path = omsi_texture::find_texture(name, dirs)?;
         if let Some(e) = tex_ids.get_mut(&path) {
             // (a copy read ahead for another set is not needed)
@@ -432,7 +451,11 @@ impl World {
         // the scenery's do: an articulated bus of big PNG and TGA textures put up whole as
         // RGBA took gigabytes for a moment, and a card with 3 GB lost its device while the
         // bus was loading, every start again, #921)
-        let img = if worth {
+        let full_size = (img.width, img.height);
+        let full_bytes = img.gpu_bytes();
+        let img = if worth && self.gpu.lock().keep_whole {
+            img
+        } else if worth {
             Arc::new(omsi_texture::gpu::halved_for_now(
                 Arc::try_unwrap(img).unwrap_or_else(|a| (*a).clone()),
             ))
@@ -446,6 +469,9 @@ impl World {
             let id = gpu.add_data(renderer, scene, &img);
             if worth {
                 gpu.wants_upgrade.push(path.clone());
+                if scene.texture_size_of(id) != Some(full_size) || scene.texture_bytes_of(id) == 0 {
+                    gpu.track_vehicle_restore(&path, id, full_size, full_bytes);
+                }
             }
             id
         };
@@ -506,6 +532,10 @@ impl World {
         name: &str,
         dirs: &[&Path],
     ) -> Option<TextureId> {
+        // (nor its height maps, see `vehicle_texture`)
+        if omsi_render::no_device(&renderer.device) {
+            return None;
+        }
         let key = bump_key(&omsi_texture::find_texture(name, dirs)?);
         if let Some(e) = tex_ids.get_mut(&key) {
             self.vehicle_ready.lock().textures.remove(&key);
@@ -1007,7 +1037,8 @@ impl World {
             dyn_slots,
             ..
         } = up;
-        if !missing_tex.is_empty() {
+        // (a dedicated server reads no pictures at all: nothing is missing there)
+        if !missing_tex.is_empty() && !omsi_render::no_device(&renderer.device) {
             missing_tex.sort();
             missing_tex.dedup();
             log::warn!(
@@ -1161,7 +1192,7 @@ impl World {
         let rain_layer = vm.overrides.iter().filter(of_slot).any(|o| {
             o.alphascale
                 .as_deref()
-                .is_some_and(|v| v.trim().to_ascii_lowercase().starts_with("rain_window"))
+                .is_some_and(omsi_sim::vehicle::is_rain_layer)
         });
         let tex = if is_null_texture(&m.texture)
             || text_base.is_some()
@@ -1223,7 +1254,8 @@ impl World {
             dirs_ref,
             subst: &subst,
             settings: &self.settings,
-            alpha_masks: &self.alpha_masks,
+            // (a dedicated server reads no pictures, see `vehicle_texture`)
+            alpha_masks: (!omsi_render::no_device(&renderer.device)).then_some(&*self.alpha_masks),
         };
         let sa = slot_alpha(&cx, &ov, tex, transmap);
         let SlotAlpha {
@@ -1327,7 +1359,7 @@ impl World {
             || script_slot.is_some()
             || freetex
             || vt.texchange(&m.texture).is_some();
-        let (color, emissive, extra) = slot_extra(
+        let (color, emissive, mut extra) = slot_extra(
             &cx,
             &ov,
             &sa,
@@ -1342,6 +1374,12 @@ impl World {
             (script_slot, script_trans, rain_layer, transmap.is_some()),
             &lm_white,
         );
+        extra.roof_hatch = extra.rain_film
+            && vm.overrides.iter().filter(of_slot).any(|o| {
+                o.alphascale
+                    .as_deref()
+                    .is_some_and(omsi_sim::vehicle::is_roof_hatch_layer)
+            });
         // Text textures repeat like any other (Direct3D's default): the D-series
         // Annax meshes address their lines at v = -0.85..-0.39, and clamped they
         // showed nothing but the empty top row. Number plates, whose UVs run far
@@ -1715,7 +1753,7 @@ pub(crate) fn shadow_blob(is_shadow: bool, positions: &[glam::Vec3]) -> bool {
 /// One material slot of a vehicle mesh being uploaded (see [`World::vehicle_slot_material`]).
 #[derive(Clone, Copy)]
 struct SlotCx<'s> {
-    alpha_masks: &'s crate::vehicle_materials::AlphaMasks,
+    alpha_masks: Option<&'s crate::vehicle_materials::AlphaMasks>,
     vt: &'s omsi_sim::VehicleType,
     mesh_index: usize,
     vm: &'s omsi_sim::vehicle::VehicleMesh,
@@ -1838,7 +1876,7 @@ fn slot_alpha(
         &m.texture,
     ));
     let coverage =
-        omsi_texture::find_texture(&coverage_tex, dirs_ref).and_then(|p| cx.alpha_masks.get(&p));
+        omsi_texture::find_texture(&coverage_tex, dirs_ref).and_then(|p| cx.alpha_masks?.get(&p));
     // (an invisible cover: clear all over and writing its depth - no pane, it is
     // there to hide what comes after it, see `texture_is_clear`)
     let cover = declared_alpha == AlphaMode::Blend

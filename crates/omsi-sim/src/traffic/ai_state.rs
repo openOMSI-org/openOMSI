@@ -31,6 +31,8 @@ pub struct AiState {
     pub length: f32,
     pub rng: u64,
     pub blinker: i32,
+    /// Seconds of hazard flashes left, a thank-you to the player who let it go (#3437).
+    pub thanks: f32,
     pub braking: bool,
     /// Seconds the brake lights have been on (they stay on at least `BRAKE_LIGHT_MIN`).
     pub brake_lamp: f32,
@@ -81,6 +83,8 @@ pub struct AiState {
     /// away and `decel` how hard they like to brake.
     pub desire: f32,
     pub headway: f32,
+    /// How the road holds them back: 1 dry, less on a wet or snowy road (slower, further back).
+    pub caution: f32,
     pub min_gap: f32,
     pub accept_gap: f32,
     pub reaction: f32,
@@ -396,6 +400,7 @@ impl AiState {
             length: 5.0,
             rng: seed | 1,
             blinker: 0,
+            thanks: 0.0,
             braking: false,
             brake_lamp: 0.0,
             odometer: 0.0,
@@ -417,6 +422,7 @@ impl AiState {
             lat_accel: 2.8,
             desire: 1.0,
             headway: 1.4,
+            caution: 1.0,
             min_gap: 2.0,
             accept_gap: 4.0,
             reaction: 0.7,
@@ -1029,6 +1035,9 @@ impl AiState {
             let within = (self.speed * 4.0).clamp(25.0, 60.0);
             self.turn_ahead(net, within).map(|t| t.0).unwrap_or(0)
         };
+        if self.thanks > 0.0 {
+            self.blinker = 3;
+        }
     }
 
     /// Advance along the network. `obstacle` = distance from the car's origin to the rear of
@@ -1085,7 +1094,7 @@ impl AiState {
             } else {
                 l.speed_limit_kmh * self.desire
             };
-            wanted.min(self.max_speed_kmh).max(3.0) / 3.6
+            wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {
@@ -1132,7 +1141,13 @@ impl AiState {
         };
         let mut out = acc;
         if let Some(l) = lead {
-            let idm = acc + interaction(l.gap, l.speed.max(0.0), self.min_gap, self.headway);
+            let idm = acc
+                + interaction(
+                    l.gap,
+                    l.speed.max(0.0),
+                    self.min_gap,
+                    self.headway / self.caution,
+                );
             // The constant-acceleration heuristic (the "ACC" variant of the model): how hard
             // the driver has to brake if the car ahead keeps doing what it does. A car that
             // has just cut in close ahead but drives almost as fast calls for a firm brake
@@ -1179,7 +1194,7 @@ impl AiState {
             ordinary_brake: self.ordinary_brake,
             emergency_brake: self.emergency_brake,
             jerk: self.jerk,
-            headway: self.headway,
+            headway: self.headway / self.caution,
             standstill_gap: self.min_gap,
             reaction: self.reaction,
         }

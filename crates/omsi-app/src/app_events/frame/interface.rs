@@ -179,8 +179,6 @@ impl App {
                 scene.overlays.clear();
             }
         }
-        // the loading screen fading over the first pictures, over all of the interface
-        self.frame_loading_fade();
         // the pause menu, drawn with the launcher's toolkit over all of it
         self.frame_shell(dt);
         self.perf.profile.add(
@@ -270,6 +268,26 @@ impl App {
                 text,
                 NoticeKind::Success,
             );
+        }
+        // the IBIS codes of the trip under way while the driver types it by hand (no Shift+U),
+        // as the launcher showed them before the start (#3443)
+        if let (Some(d), Some(p)) = (
+            self.session
+                .duty
+                .as_ref()
+                .filter(|_| self.settings.notes_trip),
+            self.player.as_mut().filter(|p| !p.duty_typed),
+        ) {
+            if let Some((line, route)) = d.trips.get(d.trip_index).and_then(|t| p.ibis_hint(t)) {
+                let text = omsi_ui::tr("IBIS: line {line}, route {route}")
+                    .replacen("{line}", line, 1)
+                    .replacen("{route}", route, 1);
+                say(
+                    format!("ibis codes {}", d.trip_index),
+                    text,
+                    NoticeKind::Info,
+                );
+            }
         }
         // the game's messages (a setting saved, a key to press, the bus not loaded): one
         // card each, while the message stands
@@ -386,55 +404,6 @@ impl App {
         (lines, ticket_notes, tooltip)
     }
 
-    /// The loading screen after the world is there: its bar runs to the end, then it fades
-    /// over the session's first pictures (`ui::Loading`).
-    fn frame_loading_fade(&mut self) {
-        if self.menus.loading.over_session().is_none() {
-            return;
-        }
-        // (by its own clock: the frame's time is held short for the simulation, and the
-        // session's first frames are slow)
-        let dt = self.menus.loading.tick();
-        self.menus.loading.step(1.0, dt);
-        let Some(opacity) = self.menus.loading.over_session() else {
-            return;
-        };
-        let (Some(r), Some(scene), Some(ui), Some(s)) = (
-            self.renderer.as_ref(),
-            self.scene.as_mut(),
-            self.ui.as_mut(),
-            self.gfx.surface.as_ref(),
-        ) else {
-            return;
-        };
-        let dpi = self
-            .window
-            .as_ref()
-            .map(|w| w.scale_factor() as f32)
-            .unwrap_or(1.0);
-        let scale = dpi
-            * ui::size_factor(
-                s.config.height as f32,
-                dpi,
-                self.settings.ui_scale,
-                self.settings.ui_scale_window,
-            );
-        let title = std::mem::take(&mut self.menus.loading.title);
-        ui.loading_screen(
-            r,
-            scene,
-            s.config.width as f32,
-            s.config.height as f32,
-            scale,
-            &title,
-            self.menus.loading.shown(),
-            opacity,
-            self.menus.loading.clock(),
-            self.menus.loading.tip(),
-        );
-        self.menus.loading.title = title;
-    }
-
     /// The navigator and OMSI 2's dynamic route arrows.
     fn frame_navigator(
         &mut self,
@@ -508,9 +477,10 @@ impl App {
                 }
             }
             // the timetable's vehicles the traffic does not drive, where the timetable has them
+            // (the city map's; none at all with `nav_ai_all` off, #3082)
             if let (Some(sch), true) = (
                 self.session.schedule.as_ref(),
-                nav.show_ai && (nav.enabled || nav.map_open()),
+                nav.show_ai && nav.show_ai_all && (nav.enabled || nav.map_open()),
             ) {
                 let cars: Vec<(DVec3, String)> =
                     match self.session.traffic.as_ref().filter(|_| nav.live_due(dt)) {
@@ -815,6 +785,13 @@ impl App {
                     title: song.title,
                     artist: song.artist,
                     dj: song.dj,
+                    sender: self
+                        .session
+                        .career
+                        .driver
+                        .as_ref()
+                        .map(|d| d.name.trim().to_string())
+                        .filter(|n| !n.is_empty() && !m.anonymous),
                     duration: song.duration,
                     light: self.settings.is_light_theme(),
                     art: song.cover,
@@ -822,9 +799,10 @@ impl App {
                     playing: m.is_playing(),
                     loading: m.loading(),
                     quality: m.quality(),
+                    volume: self.settings.milezero_volume,
                     typing: m.typing.clone(),
                     status: m.request_status(),
-                    hover: over || m.typing.is_some(),
+                    hover: over || m.typing.is_some() || m.dragging,
                 }
             });
             let mz_gap = if mz_view.is_some() { ui.mz.extent } else { 0.0 };

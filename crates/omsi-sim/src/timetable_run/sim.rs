@@ -29,6 +29,7 @@ pub use boards::AiBusRow;
 pub use choice::{depot_file, pool_depot};
 pub use dispatch::{TOUR_ENTRY_LANES, tour_entry};
 pub use place::Placing;
+pub use take_on::{TourWay, tour_way};
 
 /// What the timetable needs of the loaded map: its folders, the AI lists, the tiles, the
 /// date and the places of the stops. The world snapshot (`crate::world_data::WorldData`)
@@ -340,8 +341,6 @@ pub struct ScheduleSim {
     /// Per departure: for a night trip of yesterday's tour (`Departure::yesterday`), the
     /// same trip as tonight's (24:30), and the other way round.
     night_twin: Vec<Option<usize>>,
-    /// The weekday bit of the next day (night tours run on into it).
-    next_day_bit: i32,
     /// Where today's midnight lies on the traffic's clock (`Traffic::day_time` counts on past
     /// 24:00): a departure leaves at `day_base + time` (`dep_time`), and the date moves on
     /// when the clock passes the next midnight.

@@ -1,4 +1,4 @@
-use super::{DIRECT_DOOR_GROUPS, direct_door_buttons, touch_lock_angle};
+use super::{DIRECT_DOOR_GROUPS, direct_door_buttons, touch_lock_angle, touch_steer_gain};
 
 #[test]
 fn direct_door_buttons_are_independent_zero_one_and_combined_two_three() {
@@ -52,8 +52,8 @@ fn the_panels_buttons_fit_the_screen() {
         (800.0, 360.0, 0.9),
         (320.0, 568.0, 0.85),
     ] {
-        let rects = super::panel_rects(14, w, h, 14.0 * u, 21.0 * u, u);
-        assert_eq!(rects.len(), 14);
+        let rects = super::panel_rects(16, w, h, 14.0 * u, 21.0 * u, u);
+        assert_eq!(rects.len(), 16);
         for r in &rects {
             assert!(
                 r.x >= 0.0 && r.right() <= w + 0.5,
@@ -65,8 +65,8 @@ fn the_panels_buttons_fit_the_screen() {
             );
         }
     }
-    let portrait = super::panel_rects(14, 360.0, 800.0, 12.6, 18.9, 0.9);
-    let wide = super::panel_rects(14, 820.0, 1180.0, 18.9, 28.35, 1.35);
+    let portrait = super::panel_rects(16, 360.0, 800.0, 12.6, 18.9, 0.9);
+    let wide = super::panel_rects(16, 820.0, 1180.0, 18.9, 28.35, 1.35);
     assert!(
         portrait.iter().filter(|r| r.y == portrait[0].y).count()
             < wide.iter().filter(|r| r.y == wide[0].y).count()
@@ -138,4 +138,48 @@ fn the_screen_wheel_turns_as_the_wheel_settings_say() {
         }),
         270.0
     );
+}
+
+#[test]
+fn the_screen_wheel_calms_down_at_speed() {
+    assert_eq!(touch_steer_gain(0.0), 1.0);
+    assert!((touch_steer_gain(50.0) - 0.41).abs() < 0.01);
+    assert!(touch_steer_gain(50.0) < touch_steer_gain(20.0));
+    assert_eq!(touch_steer_gain(-30.0), touch_steer_gain(30.0));
+    assert_eq!(touch_steer_gain(f32::NAN), 1.0);
+}
+
+/// The controls painted last are drawn again while nothing they are painted from changed
+/// (painting them anew every frame cost 0.2 ms, #1519), and painted anew once it did.
+#[test]
+fn the_painted_controls_are_kept_until_something_changes() {
+    use omsi_ui::Color;
+    let mut t = super::Touch::new();
+    let bg = Color::rgba(20, 20, 20, 0.5);
+    t.painter.circle(glam::Vec2::ZERO, 10.0, bg);
+    let len = t.painter.verts.len();
+    t.painted = Some(super::paint::Painted {
+        look: t.look(1.0, bg, None),
+        buttons: t.buttons.clone(),
+        len,
+    });
+    // the cursor of the last frame, painted after the controls, goes
+    t.painter.circle(glam::Vec2::ONE, 4.0, bg);
+    let now = t.look(1.0, bg, None);
+    assert!(t.kept(&now));
+    assert_eq!(t.painter.verts.len(), len);
+    t.steer = 0.5;
+    let now = t.look(1.0, bg, None);
+    assert!(!t.kept(&now));
+    assert!(t.painted.is_none());
+    // a note that came up is painted, whatever else stayed
+    t.steer = 0.0;
+    t.painted = Some(super::paint::Painted {
+        look: t.look(1.0, bg, None),
+        buttons: t.buttons.clone(),
+        len,
+    });
+    t.note = Some(("Gear".into(), 1.0));
+    let now = t.look(1.0, bg, None);
+    assert!(!t.kept(&now));
 }

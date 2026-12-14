@@ -18,7 +18,34 @@ pub(super) fn lighting(
     daylight: omsi_sim::Daylight,
 ) -> omsi_render::Lighting {
     if let Some(w) = cx.weather.weather.as_ref() {
-        *cx.weather.wetness = road_wetness(precip_of(w).1, dt as f64, *cx.weather.wetness);
+        // (on the game's clock: still while paused, faster with the time sped up)
+        let secs = if *cx.clock.paused {
+            0.0
+        } else {
+            dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
+        };
+        let rate = precip_of(w).1;
+        // the snow cover that thawed since the last frame leaves its water on the road: the
+        // cover `Rain::tick` advanced, so the road's water matches the snow that is drawn
+        let melt = cx.weather.rain.take_melted();
+        let air = DryingAir::of(w, daylight.altitude_deg);
+        *cx.weather.wetness = road_wetness(rate, secs as f64, *cx.weather.wetness, &air, melt);
+        // (once every ten seconds of the game's time)
+        static LOGGED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
+        let tens = (cx.clock.clock.time / 10.0).floor() as i64;
+        if omsi_cfg::flags::OMSI_DEBUG_RAIN.is_set()
+            && LOGGED.swap(tens, std::sync::atomic::Ordering::Relaxed) != tens
+        {
+            log::info!(
+                "road wetness {:.3} (rain {rate:.2}, melt {melt:.4}; dries in {:.0} s: {:.1} °C, {:.1} g/m³, wind {:.1} m/s, sun {:.2})",
+                *cx.weather.wetness,
+                1.0 / air.drying_rate().max(1e-9),
+                air.temp,
+                air.abs_hum,
+                air.wind,
+                air.sun
+            );
+        }
     }
     let inside = match cx
         .net
@@ -501,7 +528,7 @@ impl App {
                 if self.settings.vsync {
                     win.pre_present_notify();
                 }
-                s.present(&r.device, &r.queue, frame);
+                s.present_with_renderer(r, frame);
             }
             None => {
                 let _ = omsi_render::wait_gpu(&r.device, None);
@@ -533,7 +560,13 @@ impl App {
         // street jerked past in them - up to two a frame then (each costs a
         // few milliseconds of the frame).
         if let (Some(p), Some(w)) = (self.player.as_ref(), self.world.as_ref()) {
-            steps::mirror_hud_sync(&mut self.gfx.mirror_hud, w, p, self.settings.mirror_hud);
+            steps::mirror_hud_sync(
+                &mut self.gfx.mirror_hud,
+                w,
+                p,
+                self.settings.mirror_hud,
+                self.settings.mirror_hud_blinkers,
+            );
         }
         r.options.mirror_enhanced = self.settings.mirror_quality == "enhanced";
         #[cfg(windows)]
@@ -574,6 +607,12 @@ impl App {
         } else {
             panel_cams.clear();
         }
+        r.begin_mirror_visibility_frame(
+            s.config.width,
+            s.config.height,
+            !vr_active && !self.settings.triple.enabled && self.settings.mirror_size != 0,
+            lighting,
+        );
         let every_frame = self.settings.mirror_hud_every_frame;
         let (skip, on_screen): (&[usize], &[usize]) = if every_frame {
             (&panel_cams, &[])
@@ -815,6 +854,12 @@ impl App {
                 .unwrap_or(self.settings.max_fps)
         };
         let asked = max_fps;
+        // (a chip at its smallest render scale still short of the limit: the screen at its
+        // fastest, a late frame shows one short refresh later)
+        crate::platform::screen_rate(
+            if asked >= 1000 { 0 } else { asked },
+            self.perf.governor_low > 0,
+        );
         // 0 = the screen's refresh rate: frames the screen never shows only heat the
         // machine (with V-sync off and no limit an M4 drew 300 frames a second in the
         // depot and ran hot); 1000 and more = no limit at all
@@ -1072,6 +1117,11 @@ impl App {
         let frames = crate::perf_report::frame_summary(&self.perf.frame_times);
         log::info!("{}", crate::perf_report::log_line(&frames));
         if let Some(path) = omsi_cfg::flags::OMSI_PROFILE_JSON.var() {
+            // (a phone has no working directory to speak of: a relative path is in the content folder)
+            let file = match std::env::var_os("OMSI_CONTENT") {
+                Some(c) if crate::platform::MOBILE => std::path::Path::new(&c).join(path),
+                _ => std::path::PathBuf::from(path),
+            };
             let report = crate::perf_report::report(
                 crate::perf_report::Run {
                     perf: &self.perf,
@@ -1086,10 +1136,13 @@ impl App {
             );
             match serde_json::to_vec_pretty(&report)
                 .map_err(anyhow::Error::from)
-                .and_then(|b| Ok(std::fs::write(path, b)?))
+                .and_then(|b| Ok(std::fs::write(&file, b)?))
             {
-                Ok(()) => log::info!("profile: the summary is in {path}"),
-                Err(e) => log::warn!("profile: the summary could not be written to {path}: {e}"),
+                Ok(()) => log::info!("profile: the summary is in {}", file.display()),
+                Err(e) => log::warn!(
+                    "profile: the summary could not be written to {}: {e}",
+                    file.display()
+                ),
             }
         }
     }
@@ -1101,7 +1154,10 @@ fn pace_until(frame_start: Instant, period: std::time::Duration) {
     static NEXT: parking_lot::Mutex<Option<(Instant, Duration)>> = parking_lot::Mutex::new(None);
     static LATE_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1_000_000);
     let mut next = NEXT.lock();
-    let deadline = next_deadline(*next, frame_start, Instant::now(), period);
+    let deadline = on_screen_beat(
+        next_deadline(*next, frame_start, Instant::now(), period),
+        period,
+    );
     *next = Some((deadline, period));
     drop(next);
     let late = LATE_NS.load(std::sync::atomic::Ordering::Relaxed);
@@ -1119,6 +1175,37 @@ fn pace_until(frame_start: Instant, period: std::time::Duration) {
     }
     while Instant::now() < deadline {
         std::thread::yield_now();
+    }
+}
+
+/// The deadline moved to the screen's nearest refresh, where the screen refreshes faster
+/// than the limit (a 60 fps limit on a 120 Hz iPhone or iPad): deadlines off its beat
+/// drifted against it and frames showed for 8, then 25 ms.
+fn on_screen_beat(deadline: Instant, period: std::time::Duration) -> Instant {
+    #[cfg(target_os = "ios")]
+    if let Some((at, beat)) = crate::apple::screen_beat() {
+        if beat * 3 / 2 < period {
+            return snap_to_beat(deadline, at, beat);
+        }
+    }
+    let _ = period;
+    deadline
+}
+
+/// `deadline` moved to the nearest of the instants `at + k * beat`.
+fn snap_to_beat(deadline: Instant, at: Instant, beat: std::time::Duration) -> Instant {
+    if beat.is_zero() {
+        return deadline;
+    }
+    let b = beat.as_nanos();
+    if deadline >= at {
+        let d = deadline.duration_since(at).as_nanos();
+        let k = (d + b / 2) / b;
+        at + std::time::Duration::from_nanos((k * b) as u64)
+    } else {
+        let d = at.duration_since(deadline).as_nanos();
+        let k = (d + b / 2) / b;
+        at - std::time::Duration::from_nanos((k * b) as u64)
     }
 }
 
@@ -1146,8 +1233,21 @@ fn next_deadline(
 
 #[cfg(test)]
 mod pace_tests {
-    use super::next_deadline;
+    use super::{next_deadline, snap_to_beat};
     use std::time::{Duration, Instant};
+
+    /// A deadline goes to the screen's nearest refresh, before or after the last one seen.
+    #[test]
+    fn deadlines_keep_to_the_screens_beat() {
+        let us = |x: u64| Duration::from_micros(x);
+        let at = Instant::now() + us(100_000);
+        let beat = us(8_333);
+        assert_eq!(snap_to_beat(at + us(16_000), at, beat), at + us(16_666));
+        assert_eq!(snap_to_beat(at + us(13_000), at, beat), at + us(16_666));
+        assert_eq!(snap_to_beat(at + us(11_000), at, beat), at + us(8_333));
+        assert_eq!(snap_to_beat(at - us(9_000), at, beat), at - us(8_333));
+        assert_eq!(snap_to_beat(at + us(5), at, Duration::ZERO), at + us(5));
+    }
 
     /// Frames of uneven length keep to deadlines a period apart; a little late is made up,
     /// a long frame starts the count anew; a new limit starts from the frame's start.

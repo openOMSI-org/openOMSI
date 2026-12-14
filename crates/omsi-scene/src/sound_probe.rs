@@ -3,8 +3,9 @@
 use super::*;
 
 impl World {
-    /// OMSI's `[surface]` id under a tyre whose contact is at `at` (see
-    /// `TileSurface::surface_under`); `None` where no tile is loaded.
+    /// OMSI's surface byte under a tyre whose contact is at `at` (see
+    /// `TileSurface::surface_under`): the `[surface]` id in the low five bits, the texture's
+    /// water flags above (`surface_byte`); `None` where no tile is loaded.
     pub fn surface_under(&self, at: DVec3) -> Option<u8> {
         let key = tile_key(at.x, at.y);
         let (lx, ly) = (

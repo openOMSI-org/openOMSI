@@ -554,9 +554,9 @@ impl Showroom {
                 for _ in 0..3 {
                     vehicle.update(1.0 / 30.0);
                 }
-                prefetch.prefetch(&vt, scheme);
+                prefetch.prefetch_wide(&vt, scheme);
                 for t in &vehicle.trailers {
-                    prefetch.prefetch(&t.ty, scheme.filter(|i| *i < t.ty.paint_schemes.len()));
+                    prefetch.prefetch_wide(&t.ty, scheme.filter(|i| *i < t.ty.paint_schemes.len()));
                 }
                 Ok(Ready {
                     look: l2,
@@ -583,6 +583,7 @@ impl Showroom {
             clouds: None,
             model: None,
             look: args.session_settings,
+            ..Default::default()
         };
         let world = r.world;
         // (the panes wear this weather's snow as the bus goes onto the GPU)
@@ -891,6 +892,7 @@ impl Showroom {
                 clouds: None,
                 model: None,
                 look: args.session_settings,
+                ..Default::default()
             };
             s.lighting = lighting_for(&args, &s.weather, &sky);
             self.fresh_light = true;

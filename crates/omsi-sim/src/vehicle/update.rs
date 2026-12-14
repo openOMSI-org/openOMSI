@@ -133,10 +133,22 @@ impl VehicleInstance {
         // what is coupled to this vehicle (the train scripts light their ends by it: a head
         // lamp only where nothing is coupled, the tail lamps at the last car)
         self.set_coupling_evs();
-        // and for the tyres' grip
-        let mu = road_grip(self.host.street_cond, self.host.temperature);
+        // and for the tyres' grip: OMSI's for each tyre's surface in the OMSI 2 model (the
+        // body's own for what is coupled to it), the estimate by the weather alone in the
+        // realistic one
+        let ground = crate::vehicle::weather::GroundWeather::of(&self.host);
         if let Some(rb) = self.rigid.as_mut() {
-            rb.friction = mu;
+            if rb.realistic {
+                rb.ground = None;
+                rb.friction = road_grip_for(
+                    self.host.street_cond,
+                    self.host.temperature,
+                    self.host.snow_on_road,
+                );
+            } else {
+                rb.ground = Some(ground);
+                rb.friction = crate::vehicle::weather::omsi_body_mu(&ground);
+            }
         }
     }
 
@@ -255,8 +267,21 @@ impl VehicleInstance {
 
     /// Run one simulation frame: physics, scripts, then animations.
     pub fn update(&mut self, dt: f32) {
+        self.update_with_physical_wheel(dt, None);
+    }
+
+    /// The regular simulation step, with the physical axis that supplied this tick's steering.
+    pub fn update_with_physical_wheel(&mut self, dt: f32, wheel: Option<(u64, f32)>) {
         self.host.clock.advance(dt);
         self.step_physics(dt);
+        let rot = self.body_rotation();
+        let (yaw, pitch, roll) = glam::Quat::from_mat4(&rot).to_euler(glam::EulerRot::ZXY);
+        self.host.vehicle_angles = [roll, pitch, yaw];
+        // The road under the tyres, not the body's pitch alone: braking dives the nose
+        // without changing the gradient. `particle_ground` is the plane the wheels stand on
+        // in the body frame (the driven vehicle's fitted contacts; an AI copy's rest plane,
+        // so no ground lookups and no allocation for every car on the map).
+        self.host.road_gradient = road_gradient(rot, self.particle_ground()[2]);
         self.update_ground_probe();
         self.run_collision_trigger();
         self.update_dirt(dt);
@@ -272,7 +297,7 @@ impl VehicleInstance {
         self.apply_scheme_vars_each_frame();
         self.show_radio_text();
         self.clear_pax_requests();
-        self.update_visuals(dt);
+        self.update_visuals_with_physical_wheel(dt, wheel);
     }
 
     pub(super) fn run_collision_trigger(&mut self) {
@@ -555,6 +580,8 @@ impl VehicleInstance {
         } else {
             self.vm.run_frame_ai(&p, &mut self.state, &mut self.host);
         }
+        // Apply the native poles after scripted AI poses, before updating animations.
+        self.step_ai_trolley(dt);
         self.clear_pax_requests();
         // (the scheme's [setvar]s after the scripts as well, and what another game pinned
         // after those: see `apply_scheme_vars_each_frame`)
@@ -839,11 +866,18 @@ pub(super) fn ai_wheel_rpm(speed: f32, diameter: f32) -> f32 {
     }
 }
 
-/// The body-frame acceleration the scripts see as `A_Trans_*` (Omsi.exe 0x7d5124: the
-/// velocity's change over the frame, rotated into the body): `accel_body`, the specific force
-/// an accelerometer would read, less gravity's share in the body frame.
-pub(super) fn scripts_acceleration(accel_body: Vec3, orientation: Quat) -> Vec3 {
-    accel_body - orientation.inverse().mul_vec3(Vec3::new(0.0, 0.0, 9.81))
+/// The body-frame acceleration the scripts see as `A_Trans_*`: the change of the body's
+/// velocity over the frame, `velocity_change` (world) over `dt`, turned into the body frame with
+/// its rotation at the frame's end, as Omsi.exe has it (the vehicle's update from 0x7d5124:
+/// (velocity − last velocity) × 1000 / frame ms, turned with the vehicle's rotation,
+/// 0x7d5260–0x7d52b7; the velocity is the physics body's, copied at 0x7afe00–0x7afe1e). So 0
+/// standing, on the level or on a grade, and 0 cruising.
+pub(super) fn frame_acceleration(velocity_change: Vec3, dt: f32, orientation: Quat) -> Vec3 {
+    if dt > 0.0 {
+        orientation.inverse().mul_vec3(velocity_change / dt)
+    } else {
+        Vec3::ZERO
+    }
 }
 
 /// What a road vehicle's `PrecipRate` says, from what falls (`rain`, its strength 0..1):
@@ -861,5 +895,43 @@ mod glass_rate_tests {
     fn dry_glass_dries_at_omsis_rate() {
         assert_eq!(super::glass_precip_rate(0.0), -0.05);
         assert!(super::glass_precip_rate(0.5) > 0.0);
+    }
+}
+
+/// The road's gradient along the body (rad, uphill positive) for the scripts'
+/// `GetRoadGradient*`: the slope `slope` of the wheels' contact plane along the body's length
+/// (body frame, `contact_plane()[2]`) turned into the world with the body's rotation `rot`.
+/// On a steady hill the body is pitched with the road and the plane is flat under it, so the
+/// body's pitch carries the slope; a nose dive under braking tilts the plane the other way
+/// and cancels out.
+pub(super) fn road_gradient(rot: Mat4, slope: f32) -> f32 {
+    let along = rot.transform_vector3(Vec3::new(0.0, 1.0, slope));
+    (along.z / along.length().max(1e-6)).clamp(-1.0, 1.0).asin()
+}
+
+#[cfg(test)]
+mod gradient_tests {
+    use super::*;
+
+    /// A body standing pitched on a steady 5 % hill, its wheels flat under it, reads the
+    /// hill (#4352): the gradient is in the world, not relative to the body.
+    #[test]
+    fn a_steady_hill_reads_its_gradient() {
+        let hill = 0.05f32.atan();
+        let rot = coupling::body_rotation(30.0, hill.to_degrees(), 0.0, false);
+        assert!((road_gradient(rot, 0.0) - hill).abs() < 1e-4);
+        assert!(((road_gradient(rot, 0.0).tan() * 100.0) - 5.0).abs() < 1e-2);
+    }
+
+    /// Braking dives the nose 2 degrees on level road: the contacts tilt the other way in
+    /// the body frame and the gradient stays 0. Reversed, the hill reads downhill.
+    #[test]
+    fn a_nose_dive_is_no_gradient() {
+        let dive = -2f32;
+        let rot = coupling::body_rotation(0.0, dive, 0.0, false);
+        let slope = (-dive).to_radians().tan();
+        assert!(road_gradient(rot, slope).abs() < 1e-4);
+        let up = coupling::body_rotation(0.0, 3.0, 0.0, true);
+        assert!(road_gradient(up, 0.0) < 0.0);
     }
 }

@@ -3,10 +3,14 @@
 //! first (that moves its renders); the rest is the timetable's.
 
 use super::*;
+use glam::DVec3;
 
 impl ScheduleSim {
     /// The tour's bus `ci` (in `traffic`), at the end of its previous trip, takes departure `i`
-    /// on, placed by `p` (`ScheduleSim::place_departure`).
+    /// on, placed by `p` (`ScheduleSim::place_departure`), by `way` (`tour_way`). `seen`: a
+    /// player would see it jump to a `TourWay::Hop` (the game tells, as only it knows what
+    /// hides it).
+    #[allow(clippy::too_many_arguments)]
     pub fn take_trip_on(
         &mut self,
         i: usize,
@@ -14,6 +18,8 @@ impl ScheduleSim {
         p: Placing,
         traffic: &mut TrafficSim,
         day_time: f64,
+        way: TourWay,
+        seen: bool,
     ) -> Placed {
         let Placing {
             trip_name,
@@ -35,63 +41,55 @@ impl ScheduleSim {
         );
         place_stops(&traffic.net, &section, 0, &mut stops, &ty, rail);
         // the tour's bus that has just finished its trip takes this one on from where
-        // it stands: the section itself when it stands on it, else the shortest way
-        // from its lane onto one of the section's first lanes (round a terminal loop)
-        let (lane0, s0) = (traffic.cars[ci].state.lane, traffic.cars[ci].state.s);
-        let net = &traffic.net;
-        let (prefix, from) = match tour_entry(&section, lane0) {
-            Some(r) => (Vec::new(), r),
-            None => {
-                let mut best: Option<(f32, Vec<usize>, usize)> = None;
-                for t in 0..section.len().min(TOUR_ENTRY_LANES) {
-                    if let Some(p) = net.shortest_path(lane0, section[t]) {
-                        let len = p[..p.len() - 1]
-                            .iter()
-                            .map(|&l| net.lanes[l].length())
-                            .sum::<f32>()
-                            - s0;
-                        if len < 400.0 && best.as_ref().map(|b| len < b.0).unwrap_or(true) {
-                            best = Some((len, p, t));
-                        }
-                    }
-                }
-                match best {
-                    Some((_, p, t)) => (p[..p.len() - 1].to_vec(), t),
-                    None => {
-                        log::debug!(
-                            "trip {trip_name}: the tour's bus has no way from where it stands"
+        // it stands, the way `tour_way` found
+        let (lane0, mut s0) = (traffic.cars[ci].state.lane, traffic.cars[ci].state.s);
+        let (prefix, from) = match way {
+            TourWay::Drive(prefix, from) => (prefix, from),
+            // in sight of a player, a bus with no way but across a stand waits for them to
+            // look away rather than jump before their eyes; still seen at the departure, it
+            // goes as before (#3955 review)
+            TourWay::Hop(..) if seen && day_time < departure => {
+                self.tour_hold
+                    .insert(traffic.cars[ci].id, day_time + HOP_RETRY);
+                return Placed::Early;
+            }
+            TourWay::Hop(t, _) if !seen && traffic.hop(ci, section[t], 0.0) => {
+                s0 = 0.0;
+                (Vec::new(), t)
+            }
+            _ => {
+                let net = &traffic.net;
+                log::debug!("trip {trip_name}: the tour's bus has no way from where it stands");
+                if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
+                    let ln = &net.lanes[lane0];
+                    log::info!(
+                        "trip {trip_name}: tour bus on lane {lane0} {:?} at s {s0:.1} of {:.1}, ({:.1}, {:.1}) -> ({:.1}, {:.1}), next {:?}",
+                        ln.key,
+                        ln.length(),
+                        ln.start().x,
+                        ln.start().y,
+                        ln.end().x,
+                        ln.end().y,
+                        ln.next
+                    );
+                    for &l in section.iter().take(4) {
+                        let ln = &net.lanes[l];
+                        log::info!(
+                            "  trip lane {l} {:?} len {:.1} ({:.1}, {:.1}) -> ({:.1}, {:.1}) prev? next {:?}",
+                            ln.key,
+                            ln.length(),
+                            ln.start().x,
+                            ln.start().y,
+                            ln.end().x,
+                            ln.end().y,
+                            ln.next
                         );
-                        if omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set() {
-                            let ln = &net.lanes[lane0];
-                            log::info!(
-                                "trip {trip_name}: tour bus on lane {lane0} {:?} at s {s0:.1} of {:.1}, ({:.1}, {:.1}) -> ({:.1}, {:.1}), next {:?}",
-                                ln.key,
-                                ln.length(),
-                                ln.start().x,
-                                ln.start().y,
-                                ln.end().x,
-                                ln.end().y,
-                                ln.next
-                            );
-                            for &l in section.iter().take(4) {
-                                let ln = &net.lanes[l];
-                                log::info!(
-                                    "  trip lane {l} {:?} len {:.1} ({:.1}, {:.1}) -> ({:.1}, {:.1}) prev? next {:?}",
-                                    ln.key,
-                                    ln.length(),
-                                    ln.start().x,
-                                    ln.start().y,
-                                    ln.end().x,
-                                    ln.end().y,
-                                    ln.next
-                                );
-                            }
-                        }
-                        return Placed::Drop;
                     }
                 }
+                return Placed::Drop;
             }
         };
+        let net = &traffic.net;
         let route: Vec<usize> = prefix
             .iter()
             .copied()
@@ -183,6 +181,71 @@ impl ScheduleSim {
     }
 }
 
+/// How far from the tour's bus the next trip may begin for it to be put there (`TourWay::Hop`):
+/// a stand's other side, not another part of the map.
+const HOP_REACH: f64 = 60.0;
+
+/// How long (s) a tour's bus whose jump would be seen waits before it looks again.
+const HOP_RETRY: f64 = 2.0;
+
+/// How the tour's bus gets onto its next trip from where it stands (`tour_way`).
+pub enum TourWay {
+    /// The lanes up to the trip's section (none when it stands on it), and the lane of the
+    /// section it joins.
+    Drive(Vec<usize>, usize),
+    /// No way, but the start of the section's lane `.0` lies within `HOP_REACH`, at `.1`
+    /// (London's termini): the bus may be put there where nobody sees it.
+    Hop(usize, DVec3),
+    /// Neither: the bus is let go.
+    Lost,
+}
+
+/// How the tour's bus `ci` gets onto the next trip's `section` from where it stands: the
+/// section itself when it stands on it, else the shortest way from its lane onto one of the
+/// section's first lanes (round a terminal loop), else across a stand (`TourWay::Hop`). The
+/// game asks it first, so that it looks for a player who would see the bus jump only when
+/// there is a jump: the sight tests cost, and a tour's hand-over has a way almost always.
+pub fn tour_way(traffic: &TrafficSim, ci: usize, section: &[usize]) -> TourWay {
+    let car = &traffic.cars[ci];
+    let (lane0, s0) = (car.state.lane, car.state.s);
+    if let Some(r) = tour_entry(section, lane0) {
+        return TourWay::Drive(Vec::new(), r);
+    }
+    let net = &traffic.net;
+    let mut best: Option<(f32, Vec<usize>, usize)> = None;
+    for t in 0..section.len().min(TOUR_ENTRY_LANES) {
+        if let Some(p) = net.shortest_path(lane0, section[t]) {
+            let len = p[..p.len() - 1]
+                .iter()
+                .map(|&l| net.lanes[l].length())
+                .sum::<f32>()
+                - s0;
+            if len < 400.0 && best.as_ref().map(|b| len < b.0).unwrap_or(true) {
+                best = Some((len, p, t));
+            }
+        }
+    }
+    if let Some((_, p, t)) = best {
+        return TourWay::Drive(p[..p.len() - 1].to_vec(), t);
+    }
+    // a stand whose arrival track ends a few metres from where the next trip begins, with
+    // no road between: the bus stands its layover at the trip's start. Let go, it drove off
+    // and vanished, and another bus came out a minute before the departure (#3955).
+    if car.is_rail() {
+        return TourWay::Lost;
+    }
+    let at = car.vehicle.position;
+    section
+        .iter()
+        .take(TOUR_ENTRY_LANES)
+        .enumerate()
+        .map(|(t, &l)| (t, net.lanes[l].start()))
+        .map(|(t, p)| (t, p, (p - at).truncate().length()))
+        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .filter(|&(.., d)| d < HOP_REACH)
+        .map_or(TourWay::Lost, |(t, p, _)| TourWay::Hop(t, p))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -198,6 +261,20 @@ mod tests {
     const SET_DOWN: f32 = 100.0;
     /// The way up (500 m at `DRIVE_UP_SPEED`) and `DRIVE_UP_AHEAD`.
     const LEAVE_AT: f64 = DEPART - 100.0 - DRIVE_UP_AHEAD;
+
+    /// `take_trip_on` (departure 1) by the way `tour_way` finds; `seen`: a player would see
+    /// the bus jump.
+    fn take_on(
+        sim: &mut ScheduleSim,
+        ci: usize,
+        p: Placing,
+        traffic: &mut TrafficSim,
+        t: f64,
+        seen: bool,
+    ) -> Placed {
+        let way = tour_way(traffic, ci, &p.section);
+        sim.take_trip_on(1, ci, p, traffic, t, way, seen)
+    }
 
     fn tour_sim() -> ScheduleSim {
         let mut sim = schedule();
@@ -286,7 +363,14 @@ mod tests {
         let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
         let t = DEPART - 900.0;
         assert!(matches!(
-            sim.take_trip_on(1, ci, placing(SET_DOWN + 500.0), &mut traffic, t),
+            take_on(
+                &mut sim,
+                ci,
+                placing(SET_DOWN + 500.0),
+                &mut traffic,
+                t,
+                false
+            ),
             Placed::Early
         ));
         assert!(
@@ -308,7 +392,14 @@ mod tests {
         );
 
         assert!(matches!(
-            sim.take_trip_on(1, ci, placing(SET_DOWN + 500.0), &mut traffic, LEAVE_AT),
+            take_on(
+                &mut sim,
+                ci,
+                placing(SET_DOWN + 500.0),
+                &mut traffic,
+                LEAVE_AT,
+                false
+            ),
             Placed::Spawned
         ));
         sim.taken_on(1);
@@ -329,12 +420,13 @@ mod tests {
         let (mut traffic, mut sim) = (road(&f), tour_sim());
         let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
         assert!(matches!(
-            sim.take_trip_on(
-                1,
+            take_on(
+                &mut sim,
                 ci,
                 placing(SET_DOWN + 500.0),
                 &mut traffic,
-                LEAVE_AT + 30.0
+                LEAVE_AT + 30.0,
+                false
             ),
             Placed::Spawned
         ));
@@ -348,12 +440,13 @@ mod tests {
         let (mut traffic, mut sim) = (road(&f), tour_sim());
         let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
         assert!(matches!(
-            sim.take_trip_on(
-                1,
+            take_on(
+                &mut sim,
                 ci,
                 placing(SET_DOWN + 10.0),
                 &mut traffic,
-                DEPART - 900.0
+                DEPART - 900.0,
+                false
             ),
             Placed::Spawned
         ));
@@ -385,16 +478,152 @@ mod tests {
         let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Rail, SET_DOWN);
         assert!(traffic.cars[ci].is_rail());
         assert!(matches!(
-            sim.take_trip_on(
-                1,
+            take_on(
+                &mut sim,
                 ci,
                 placing(SET_DOWN + 500.0),
                 &mut traffic,
-                DEPART - 900.0
+                DEPART - 900.0,
+                false
             ),
             Placed::Spawned
         ));
         assert!(!sim.tour_held(id, DEPART - 900.0));
+    }
+
+    /// The 10:30 trip on the southbound lane (1), which begins 3.5 m beside the end of the
+    /// northbound one with no road between them, as at a London stand.
+    fn placing_back(first: f32) -> Placing {
+        Placing {
+            section: vec![1],
+            slots: vec![Slot::Lane(1)],
+            ..placing(first)
+        }
+    }
+
+    /// At the end of its arrival lane, the bus is put at the next trip's start a few metres
+    /// away and stands its layover there, rather than being let go to drive off (#3955).
+    #[test]
+    fn a_tour_bus_with_no_way_stands_its_layover_at_the_next_trips_start_nearby() {
+        let f = Fixture::new();
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        assert!(traffic.net.shortest_path(0, 1).is_none(), "no road between");
+        let t = DEPART - 300.0;
+        assert!(matches!(
+            take_on(&mut sim, ci, placing_back(2.0), &mut traffic, t, false),
+            Placed::Spawned
+        ));
+        let c = &traffic.cars[ci];
+        assert_eq!((c.id, c.state.lane, c.state.s), (id, 1, 0.0));
+        let start = traffic.net.lanes[1].start();
+        assert!((c.vehicle.position - start).truncate().length() < 1.0);
+        assert!(c.state.speed == 0.0 && !c.gone && !c.trip_done());
+        let b = c.bus.as_ref().unwrap();
+        assert!(b.layover, "it waits for its departure there");
+    }
+
+    /// Next trips elsewhere on the map, or a stand taken by another bus: let go as before.
+    #[test]
+    fn a_tour_bus_with_no_way_far_from_its_next_trip_or_with_it_taken_is_let_go() {
+        let f = Fixture::new();
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 300.0);
+        assert!(matches!(
+            take_on(
+                &mut sim,
+                ci,
+                placing_back(2.0),
+                &mut traffic,
+                DEPART - 300.0,
+                false
+            ),
+            Placed::Drop
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 0);
+
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        let start = traffic.net.lanes[1].start();
+        traffic.player = Some((start, 180.0, 6.0, 1.3, 0.0));
+        assert!(matches!(
+            take_on(
+                &mut sim,
+                ci,
+                placing_back(2.0),
+                &mut traffic,
+                DEPART - 300.0,
+                false
+            ),
+            Placed::Drop
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 0);
+    }
+
+    /// A jump a player would see waits: the bus stands where it is and looks again a little
+    /// later, until nobody sees it; still seen at the departure, it is let go as before
+    /// (#3955 review).
+    #[test]
+    fn a_tour_bus_whose_jump_would_be_seen_waits_for_nobody_to_look() {
+        let f = Fixture::new();
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        let t = DEPART - 300.0;
+        assert!(matches!(
+            take_on(&mut sim, ci, placing_back(2.0), &mut traffic, t, true),
+            Placed::Early
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 0, "it has not moved");
+        assert!(sim.tour_held(id, t + 1.0) && !sim.tour_held(id, t + 3.0));
+        assert!(matches!(
+            take_on(
+                &mut sim,
+                ci,
+                placing_back(2.0),
+                &mut traffic,
+                t + 3.0,
+                false
+            ),
+            Placed::Spawned
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 1, "unseen, it is put there");
+
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        assert!(matches!(
+            take_on(
+                &mut sim,
+                ci,
+                placing_back(2.0),
+                &mut traffic,
+                DEPART + 1.0,
+                true
+            ),
+            Placed::Drop
+        ));
+        assert_eq!(traffic.cars[ci].state.lane, 0);
+    }
+
+    /// Only a bus with no way but across a stand makes the game look for a player who would
+    /// see it: one with a way to its next trip, the usual hand-over, costs no sight test
+    /// (#3955 review, the p99 frame time).
+    #[test]
+    fn only_a_tour_bus_with_no_way_asks_who_sees_it() {
+        let f = Fixture::new();
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
+        let p = placing(SET_DOWN + 500.0);
+        assert!(matches!(
+            tour_way(&traffic, ci, &p.section),
+            TourWay::Drive(..)
+        ));
+        let (mut traffic, mut sim) = (road(&f), tour_sim());
+        let (_, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, 1495.0);
+        let p = placing_back(2.0);
+        let TourWay::Hop(t, _) = tour_way(&traffic, ci, &p.section) else {
+            panic!("no hop")
+        };
+        assert_eq!(p.section[t], 1, "to the next trip's start");
     }
 
     /// The hold goes with the bus and with a change of the clock.
@@ -405,7 +634,14 @@ mod tests {
         let (id, ci) = done_bus(&mut sim, &mut traffic, &f, LaneKind::Street, SET_DOWN);
         let t = DEPART - 900.0;
         assert!(matches!(
-            sim.take_trip_on(1, ci, placing(SET_DOWN + 500.0), &mut traffic, t),
+            take_on(
+                &mut sim,
+                ci,
+                placing(SET_DOWN + 500.0),
+                &mut traffic,
+                t,
+                false
+            ),
             Placed::Early
         ));
         sim.forget_car(id);
@@ -413,7 +649,14 @@ mod tests {
 
         sim.bus_runs(id, 0);
         assert!(matches!(
-            sim.take_trip_on(1, ci, placing(SET_DOWN + 500.0), &mut traffic, t),
+            take_on(
+                &mut sim,
+                ci,
+                placing(SET_DOWN + 500.0),
+                &mut traffic,
+                t,
+                false
+            ),
             Placed::Early
         ));
         sim.restart_clock(t + 3600.0, 1);

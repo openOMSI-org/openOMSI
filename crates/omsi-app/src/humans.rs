@@ -87,6 +87,7 @@ impl Humans {
         self.late_tolerance = (late_min.max(0.0) as f64 * 60.0).max(0.0);
         self.free_drive_fill = FreeDriveFill::from_setting(&s.pax_free_drive);
         self.board_when_stopped = s.pax_board_when_stopped;
+        self.board_at_standstill = s.pax_board_at_standstill;
         self.boarding = s.boarding.clone();
         self.rear_door_boarding = s.rear_door_boarding;
         self.stand_chance = s.standing_chance;

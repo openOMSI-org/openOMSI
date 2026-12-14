@@ -839,16 +839,15 @@ impl Traffic {
     ) -> u64 {
         let mut host = omsi_sim::VehicleHost::new(omsi_sim::SimClock::default());
         host.font_lib = Some(world.fonts.clone());
-        if let Some((values, wind, street)) = &self.script_environment {
-            host.apply_ai_globals(values);
-            host.wind = *wind;
-            host.street_cond = *street;
+        if let Some(environment) = &self.script_environment {
+            host.apply_ai_globals(&environment.values);
+            environment.apply_road(&mut host);
         }
         if let Some(b) = &bus {
             host.hof = b.hof.clone();
             b.timetable.install(&mut host, b.stops.first());
         }
-        // random paint scheme / advert (its variables there for the scripts' {init})
+        // random paint scheme / advert (its number there for the scripts' {init})
         let scheme = match scheme {
             Some(s) => s,
             None if ty.paint_schemes.is_empty() => None,
@@ -904,6 +903,12 @@ impl Traffic {
             });
         }
         let id = self.place_car(vehicle, kind, lane, s, ty, seed, scheme, id, speed, bus);
+        // (the road's caution from the first step, not only from the next frame's weather)
+        if let Some(environment) = &self.script_environment {
+            if let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) {
+                car.state.caution = environment.caution();
+            }
+        }
         if self.sim.debug_population && kind == LaneKind::Street {
             let v = self.sim.viewer;
             let pos = self.sim.cars[self.sim.cars.len() - 1].vehicle.position;

@@ -78,7 +78,7 @@ impl Player {
             return;
         };
         d.show_hands_in_cab = hands;
-        d.set_original_pose(like_omsi);
+        d.set_original_pose(like_omsi && !(mirror_only && hands));
         let cab = self.vehicle.driving_cab();
         if cab != d.cab {
             let seated = match cab {
@@ -156,7 +156,7 @@ impl Player {
             + self
                 .vehicle
                 .body_rotation()
-                .transform_vector3(self.head_offset() + self.seat + EYE_NUDGE)
+                .transform_vector3(self.head_offset() + self.seat_now() + EYE_NUDGE)
                 .as_dvec3();
         Camera {
             position: eye,
@@ -250,6 +250,15 @@ impl Player {
                 .sum::<usize>()
     }
 
+    /// The seat as Settings moved it, for the driver camera chosen now: the standard one,
+    /// looking ahead, alone (#1621, as AUXI's seat positioning does). The other driver
+    /// cameras - the mirrors', the doors', the ticket desk's - keep the places the bus
+    /// gives them: moved with the seat, a seat set right for the road left the eye too
+    /// high for the left mirror.
+    pub(crate) fn seat_now(&self) -> Vec3 {
+        seat_of_view(self.cam_choice.0, self.seat)
+    }
+
     /// The chosen driver camera's place among all of the bus's (the front's from its first,
     /// then each coupled part's): the choice counts from the front's `[set_camera_std]`, and
     /// the keys only go on into the next part past the front's last camera and back from
@@ -263,6 +272,18 @@ impl Player {
             self.vehicle.ty.def.cameras_driver.len(),
             self.cam_choice.0,
             self.driver_camera_count(),
+        )
+    }
+
+    /// The choice the cab panel's left or right arrow takes, and None when the bus has only
+    /// the standard view (#571).
+    pub(crate) fn next_cab_camera(&self, right: bool) -> Option<usize> {
+        cab_camera_choice(
+            self.vehicle.ty.def.camera_std,
+            self.vehicle.ty.def.cameras_driver.len(),
+            self.cam_choice.0,
+            self.driver_camera_count(),
+            right,
         )
     }
 
@@ -412,7 +433,7 @@ impl Player {
                     eye + self
                         .vehicle
                         .body_rotation()
-                        .transform_vector3(self.head_offset() + self.seat + EYE_NUDGE)
+                        .transform_vector3(self.head_offset() + self.seat_now() + EYE_NUDGE)
                         .as_dvec3()
                 } else {
                     eye
@@ -561,13 +582,44 @@ pub(crate) fn sync_vehicle_transforms(
 /// The place among all `total` driver cameras of the bus (the front's `front` first) of the
 /// choice `choice` counted from the front's standard camera `std` (see
 /// [`Player::driver_camera_slot`]).
+/// The seat's offset for driver camera `choice` (counted from the standard camera).
+fn seat_of_view(choice: usize, seat: Vec3) -> Vec3 {
+    if choice == 0 { seat } else { Vec3::ZERO }
+}
+
 fn driver_camera_slot(std: usize, front: usize, choice: usize, total: usize) -> usize {
     (std % front.max(1) + choice) % total.max(1)
 }
 
+/// The choice the cab panel's left and right arrows take (#571): camera 2 to the left (or the
+/// next one when that is the standard view), the front part's last camera to the right, and
+/// back to the standard view when the same arrow is pressed again. Both stay among the front
+/// part's own cameras, never a coupled part's: a front with only the standard view has nowhere
+/// to go.
+fn cab_camera_choice(
+    std: usize,
+    front: usize,
+    current: usize,
+    count: usize,
+    right: bool,
+) -> Option<usize> {
+    let front = front.min(count);
+    let std_slot = std % front.max(1);
+    let mut sides = (0..front).filter(|&slot| slot != std_slot);
+    let slot = if right {
+        sides.next_back()
+    } else {
+        // camera 2 or the one after it, else the first (the standard view is camera 2)
+        let after = sides.clone().find(|&slot| slot >= 1);
+        after.or_else(|| sides.next())
+    }?;
+    let target = (slot + count - std_slot) % count;
+    Some(if current == target { 0 } else { target })
+}
+
 #[cfg(test)]
 mod tests {
-    use super::driver_camera_slot;
+    use super::{cab_camera_choice, driver_camera_slot};
 
     /// An articulated bus with eleven cameras in front, the standard one the second, and one
     /// in the rear section (as the Urbino IV's). The key to the left of the standard camera takes the front's
@@ -582,5 +634,69 @@ mod tests {
         // a bus on its own as before: counted round its own cameras
         assert_eq!(driver_camera_slot(3, 5, 4, 5), 2);
         assert_eq!(driver_camera_slot(0, 0, 0, 0), 0);
+    }
+
+    /// The cab panel's arrows jump to the side cameras and back, without walking through
+    /// every camera in between (#571).
+    #[test]
+    fn the_cab_panel_arrows_toggle_the_front_and_the_side_cameras() {
+        let choice = |current, count, right| cab_camera_choice(0, count, current, count, right);
+        assert_eq!(choice(0, 10, false), Some(1), "left: camera 2");
+        assert_eq!(choice(1, 10, false), Some(0), "left again: front");
+        assert_eq!(choice(0, 10, true), Some(9), "right: camera 10");
+        assert_eq!(choice(9, 10, true), Some(0), "right again: front");
+        assert_eq!(choice(4, 10, false), Some(1), "from another camera");
+        assert_eq!(choice(0, 1, true), None, "a single camera has no side view");
+    }
+
+    #[test]
+    fn cab_camera_choice_accounts_for_nonzero_camera_std() {
+        // Bus with camera_std = 1 and five front cameras: the standard view is slot 1,
+        // the front's last is slot 4 (choice 3), and the next camera to the left is slot 2.
+        let right_choice = cab_camera_choice(1, 5, 0, 5, true).unwrap();
+        assert_eq!(driver_camera_slot(1, 5, right_choice, 5), 4);
+        assert_eq!(cab_camera_choice(1, 5, right_choice, 5, true), Some(0));
+
+        let left_choice = cab_camera_choice(1, 5, 2, 5, false).unwrap();
+        assert_eq!(
+            driver_camera_slot(1, 5, left_choice, 5),
+            2,
+            "past the standard camera, not the standard camera itself"
+        );
+        assert_eq!(cab_camera_choice(1, 5, left_choice, 5, false), Some(0));
+
+        // An articulated bus: the rear section's camera is not the right arrow's target.
+        let articulated_right = cab_camera_choice(1, 11, 0, 12, true).unwrap();
+        assert_eq!(driver_camera_slot(1, 11, articulated_right, 12), 10);
+        assert_eq!(
+            cab_camera_choice(1, 11, 0, 12, false),
+            Some(1),
+            "left steps past the standard camera"
+        );
+    }
+
+    /// Two front cameras, the standard one the second, and one on the trailer: both arrows
+    /// take the front's first camera, neither the trailer's nor the standard view.
+    #[test]
+    fn cab_panel_arrows_stay_on_the_front_with_two_front_cameras() {
+        for right in [false, true] {
+            let choice = cab_camera_choice(1, 2, 0, 3, right).unwrap();
+            assert_eq!(driver_camera_slot(1, 2, choice, 3), 0, "right: {right}");
+            assert_eq!(cab_camera_choice(1, 2, choice, 3, right), Some(0));
+        }
+        // only the standard view in front: the trailer's camera is not a side view
+        assert_eq!(cab_camera_choice(0, 1, 0, 2, false), None);
+        assert_eq!(cab_camera_choice(0, 1, 0, 2, true), None);
+        assert_eq!(cab_camera_choice(0, 0, 0, 0, true), None);
+    }
+
+    /// (#1621) The seat moves the view ahead alone: the mirrors' and the other driver
+    /// cameras stay where the bus has them.
+    #[test]
+    fn the_seat_moves_the_view_ahead_alone() {
+        let seat = glam::Vec3::new(0.05, -0.1, 0.08);
+        assert_eq!(super::seat_of_view(0, seat), seat);
+        assert_eq!(super::seat_of_view(1, seat), glam::Vec3::ZERO);
+        assert_eq!(super::seat_of_view(10, seat), glam::Vec3::ZERO);
     }
 }

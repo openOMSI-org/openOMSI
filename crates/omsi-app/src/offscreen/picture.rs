@@ -375,6 +375,7 @@ impl Offscreen<'_> {
                 nav.schedule = omsi_cfg::flags::OMSI_NAV_SCHEDULE.is_set();
                 nav.show_ai = settings.nav_ai;
                 nav.show_cars = settings.nav_ai_cars;
+                nav.show_ai_all = settings.nav_ai_all;
                 nav.show_surface = settings.nav_surface;
                 nav.light = settings.is_light_theme();
                 nav.show_3d = settings.nav_3d;
@@ -727,7 +728,7 @@ impl Offscreen<'_> {
                 .parse::<u8>()
                 .unwrap_or(settings.mirror_hud);
             let mut panels = crate::mirror_hud::MirrorHud::default();
-            steps::mirror_hud_sync(&mut panels, world, p, mode);
+            steps::mirror_hud_sync(&mut panels, world, p, mode, settings.mirror_hud_blinkers);
             if mode != 0 {
                 panels.enabled = true;
                 if panels.panels.is_empty() {

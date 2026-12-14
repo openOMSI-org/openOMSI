@@ -41,7 +41,7 @@ impl Renderer {
                         .chain(main_parts)
                         .map(|e| std::sync::Mutex::new(Some(e)))
                         .collect();
-                let start = std::time::Instant::now();
+                let start = profiling.then(std::time::Instant::now);
                 let done = run_parts(Some(pool), jobs.len(), |k| {
                     let e = jobs[k]
                         .lock()
@@ -52,33 +52,30 @@ impl Renderer {
                     (c, secs, std::thread::current().id() == caller)
                 });
                 // (what this thread spent waiting: the whole less the encoders it finished itself)
-                let own: f64 = done.iter().filter(|d| d.2).map(|d| d.1).sum();
-                let wait = if profiling {
+                let wait = start.map_or(0.0, |start| {
+                    let own: f64 = done.iter().filter(|d| d.2).map(|d| d.1).sum();
                     (start.elapsed().as_secs_f64() - own).max(0.0)
-                } else {
-                    0.0
-                };
+                });
                 let mut done = done.into_iter();
                 let (commands, main_secs, _) = done.next().expect("the picture's encoder");
-                let (shadow_commands, shadow_secs, _) = done.next().expect("the shadows' encoder");
-                let (prepass_commands, prepass_secs, _) =
-                    done.next().expect("the prepass's encoder");
-                let (part_commands, part_secs): (Vec<wgpu::CommandBuffer>, Vec<f64>) =
-                    done.map(|d| (d.0, d.1)).unzip();
+                let shadow = done.next().expect("the shadows' encoder");
+                let (shadow_commands, shadow_secs, _) = shadow;
+                let prepass = done.next().expect("the prepass's encoder");
+                let (prepass_commands, prepass_secs, _) = prepass;
+                let mut part_secs = 0.0;
+                let part_commands: Vec<wgpu::CommandBuffer> = done
+                    .map(|(commands, secs, _)| {
+                        part_secs += secs;
+                        commands
+                    })
+                    .collect();
                 debug_assert_eq!(part_commands.len(), parts);
                 (
                     shadow_commands,
                     prepass_commands,
                     part_commands,
                     commands,
-                    [
-                        shadow_secs,
-                        prepass_secs,
-                        main_secs,
-                        wait,
-                        0.0,
-                        part_secs.iter().sum(),
-                    ],
+                    [shadow_secs, prepass_secs, main_secs, wait, 0.0, part_secs],
                 )
             } else if big {
                 std::thread::scope(|scope| {
@@ -90,18 +87,23 @@ impl Renderer {
                         .map(|e| scope.spawn(move || finish(e)))
                         .collect();
                     let (commands, main_secs) = finish(encoder);
-                    let wait = std::time::Instant::now();
+                    let wait = profiling.then(std::time::Instant::now);
                     let (shadow_commands, shadow_secs) =
                         shadow.join().expect("command encoding thread");
-                    let shadow_wait = wait.elapsed().as_secs_f64();
-                    let wait = std::time::Instant::now();
+                    let shadow_wait = wait.map_or(0.0, |t| t.elapsed().as_secs_f64());
+                    let wait = profiling.then(std::time::Instant::now);
                     let (prepass_commands, prepass_secs) =
                         prepass.join().expect("command encoding thread");
-                    let (part_commands, part_secs): (Vec<_>, Vec<f64>) = parts
+                    let mut part_secs = 0.0;
+                    let part_commands = parts
                         .into_iter()
-                        .map(|h| h.join().expect("command encoding thread"))
-                        .unzip();
-                    let prepass_wait = wait.elapsed().as_secs_f64();
+                        .map(|h| {
+                            let (commands, secs) = h.join().expect("command encoding thread");
+                            part_secs += secs;
+                            commands
+                        })
+                        .collect();
+                    let prepass_wait = wait.map_or(0.0, |t| t.elapsed().as_secs_f64());
                     (
                         shadow_commands,
                         prepass_commands,
@@ -113,29 +115,29 @@ impl Renderer {
                             main_secs,
                             shadow_wait,
                             prepass_wait,
-                            part_secs.iter().sum(),
+                            part_secs,
                         ],
                     )
                 })
             } else {
                 let (shadow, shadow_secs) = finish(shadow_encoder);
                 let (prepass, prepass_secs) = finish(prepass_encoder);
-                let (parts, part_secs): (Vec<_>, Vec<f64>) =
-                    main_parts.into_iter().map(finish).unzip();
+                let mut part_secs = 0.0;
+                let parts = main_parts
+                    .into_iter()
+                    .map(|encoder| {
+                        let (commands, secs) = finish(encoder);
+                        part_secs += secs;
+                        commands
+                    })
+                    .collect();
                 let (main, main_secs) = finish(encoder);
                 (
                     shadow,
                     prepass,
                     parts,
                     main,
-                    [
-                        shadow_secs,
-                        prepass_secs,
-                        main_secs,
-                        0.0,
-                        0.0,
-                        part_secs.iter().sum(),
-                    ],
+                    [shadow_secs, prepass_secs, main_secs, 0.0, 0.0, part_secs],
                 )
             };
         if self.profiling {

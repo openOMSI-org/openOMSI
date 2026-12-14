@@ -6,6 +6,7 @@
 //! the game's renderer - it is asked through `Platform`.
 
 mod addons;
+mod folders;
 pub mod i18n;
 mod plugin_catalog;
 mod steam;
@@ -98,6 +99,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
     let crash = p
         .previous_run_crash()
         .map(|(what, tail)| crash_json(&what, &tail));
+    let content_dir = core::content_dir();
     Ok(json!({
         "crash": crash,
         "version": omsi_platform::VERSION,
@@ -106,8 +108,11 @@ fn bootstrap(p: &dyn Platform) -> Answer {
         "root": root.as_ref().ok(),
         "root_error": root.as_ref().err().map(err),
         "game": core::game_binary().map(|p| p.to_string_lossy().to_string()),
-        "content_dir": core::content_dir().map(|p| p.to_string_lossy().to_string()),
+        "content_dir": content_dir.as_ref().map(|p| p.to_string_lossy().to_string()),
+        "free_bytes": content_dir.as_deref().and_then(core::install::free_space),
         "data_dir": core::data_dir().to_string_lossy(),
+        "cache_dir": core::cache_dir().to_string_lossy(),
+        "folders": folders::view(),
         "settings": settings,
         "language": core::language_iso(&lang),
         "languages": languages,
@@ -1034,6 +1039,11 @@ fn list_dir(path: Option<String>, archives: bool) -> Answer {
     }))
 }
 
+/// The AI Lists' layer (#3523): empty for the map, else a scenario's folder below `Chrono`.
+fn layer(args: &Value) -> Result<String, String> {
+    Ok(arg::<Option<String>>(args, "layer")?.unwrap_or_default())
+}
+
 pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
     answer(cmd, args, p).map_err(|e| core::i18n::tr(&e))
 }
@@ -1043,6 +1053,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "bootstrap" => bootstrap(p),
         "translations" => translations(arg::<String>(args, "lang")?),
         "config_save" => config_save(arg::<String>(args, "root")?, arg::<String>(args, "game")?),
+        "folders_save" => folders::save(args),
         "steam_status" => steam::status(),
         "steam_login" => steam::login(),
         "steam_login_cancel" => steam::login_cancel(),
@@ -1110,21 +1121,26 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
             core::ai_lists::vehicles(arg::<Option<bool>>(args, "refresh")?.unwrap_or(false))
                 .map_err(err)?,
         ),
-        "ai_vehicle_paints" => {
-            to_json(core::ai_lists::paints(&arg::<String>(args, "file")?).map_err(err)?)
+        "ai_vehicle_paints" | "ai_vehicle_hofs" => {
+            let list =
+                [core::ai_lists::paints, core::ai_lists::hofs][cmd.ends_with("hofs") as usize];
+            to_json(list(&arg::<String>(args, "file")?).map_err(err)?)
         }
-        "ai_lists" => {
-            core::ai_lists::view(&arg::<String>(args, "map")?, &arg::<String>(args, "date")?)
-                .map_err(err)
-        }
+        "ai_lists" => core::ai_lists::view(
+            &arg::<String>(args, "map")?,
+            &arg::<String>(args, "date")?,
+            &layer(args)?,
+        )
+        .map_err(err),
         "ai_lists_save" => core::ai_lists::save(
             &arg::<String>(args, "map")?,
             &arg::<String>(args, "date")?,
+            &layer(args)?,
             &arg::<Vec<core::ai_lists::GroupJson>>(args, "groups")?,
             &arg::<Vec<core::ai_lists::RuleJson>>(args, "rules")?,
         )
         .map_err(err),
-        "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?)
+        "ai_lists_reset" => core::ai_lists::reset(&arg::<String>(args, "map")?, &layer(args)?)
             .map(|_| json!({}))
             .map_err(err),
         "addons" => addons::list(),

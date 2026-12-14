@@ -142,8 +142,9 @@ impl World {
         names.sort();
         names.dedup();
         // find the files without the lock, then keep what the GPU does not have yet
+        // (on the pool: nothing is memoised at a start; serial, a winter first batch took 3.8 s)
         let found: Vec<(PathBuf, (String, Vec<PathBuf>))> = names
-            .into_iter()
+            .into_par_iter()
             .filter_map(|(name, dirs)| {
                 let dirs_ref: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
                 omsi_texture::find_texture(&name, &dirs_ref).map(|path| (path, (name, dirs)))

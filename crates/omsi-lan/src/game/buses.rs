@@ -17,11 +17,7 @@ fn mods_route(host: std::net::SocketAddr, session: u64) -> Option<std::net::Sock
     {
         return Some(host);
     }
-    let base = joined_url
-        .or_else(|| omsi_net::bridge::lookup_tunnel(session).and_then(|u| omsi_net::ws::ws_url(&u)))
-        // (joined straight over UDP: the host's own web port, as for the start's fetch)
-        .or_else(|| crate::gateway::host_web_gateway(host))?;
-    let tcp_url = format!("{}/tcp", base.strip_suffix("/ws").unwrap_or(&base));
+    let tcp_url = crate::gateway::mods_tunnel(host, session)?;
     match omsi_net::ws::tcp_forward(&tcp_url) {
         Ok(local) => {
             log::info!("LAN mods: the host's TCP port is out of reach; through {tcp_url}");
@@ -70,6 +66,17 @@ pub(super) fn tick(
                 .filter(|c| omsi_net::is_fingerprint(c))
                 .collect();
             crate::mods::vehicles::in_use(fps.iter().map(|s| s.as_str()));
+            // (what the players who left fetched is let go: it was held for good)
+            crate::mods::vehicles::forget_served();
+        }
+    }
+    // the other players' buses nobody drives any more, read off the frame, let go
+    {
+        static LET_GO: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+        let mut at = LET_GO.lock().unwrap_or_else(|e| e.into_inner());
+        if at.is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {
+            *at = Some(Instant::now());
+            crate::remote_load::let_go();
         }
     }
     // (a joining game knows its host for the buses by content, however its start went)

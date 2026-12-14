@@ -81,6 +81,7 @@ impl App {
                 world.set_fast_texture_loads(true);
                 world.set_texture_budget(texture_budget(video));
                 world.set_video_memory_limit(video);
+                world.set_texture_memory_saver(self.settings.texture_vram_saver);
                 self.gfx.streamer = Some(tiles::Streamer::new(
                     world.clone(),
                     &start_centers(&self.args, &camera, Some(&world)),
@@ -203,7 +204,7 @@ impl App {
         self.sound.voices_waiting.clear();
         if let Some(audio) = self.sound.audio.as_ref() {
             self.sound.radio.stop(audio);
-            self.sound.milezero.update(audio, false);
+            self.sound.milezero.update(audio, false, 0.0);
         }
         self.integrations.plugin_voices.clear();
         self.sound.audio = None;
