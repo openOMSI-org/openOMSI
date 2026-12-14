@@ -54,6 +54,16 @@ fn load() -> Option<omsi_company::Store> {
         .ok()
 }
 
+/// Writes down what the host saw of its members (see `omsi_company::record_visits_in`).
+fn record(company: &str, visits: &[(String, bool, u64)]) {
+    let Some(path) = companies_path().filter(|_| !visits.is_empty()) else {
+        return;
+    };
+    if let Err(e) = omsi_company::record_visits_in(&path, company, visits) {
+        log::warn!("company: the visits could not be written down: {e}");
+    }
+}
+
 impl App {
     /// Called once a frame while the session runs.
     pub(crate) fn company_tick(&mut self) {
@@ -154,6 +164,8 @@ impl App {
         if door.reloaded.elapsed() >= RELOAD {
             door.reloaded = Instant::now();
             let id = door.gate.company().id.clone();
+            // (the time the members have been here, written down every few seconds)
+            record(&id, &door.gate.stays());
             if let Some(c) = load().and_then(|s| s.get(&id).cloned()) {
                 for gone in door.gate.update(c) {
                     let name = door.gate.company().name.clone();
@@ -170,12 +182,7 @@ impl App {
         let here: HashSet<u32> = peers.iter().map(|p| p.0).collect();
         door.waiting.retain(|id, _| here.contains(id));
         door.duty_given.retain(|id| here.contains(id));
-        let ids: Vec<u32> = door.gate.admitted_ids();
-        for id in ids {
-            if !here.contains(&id) {
-                door.gate.left(id);
-            }
-        }
+        record(&door.gate.company().id.clone(), &door.gate.sweep(&here));
         for (id, has_info, bus) in peers {
             if !has_info {
                 continue;
@@ -241,6 +248,10 @@ impl App {
                 Outcome::In(t, a) => {
                     log::info!("company: {} is in", a.name);
                     lan.command(from, &t);
+                    record(&door.gate.company().id, &[(a.key.clone(), true, 0)]);
+                    if let Some(text) = omsi_company::gate::welcome(door.gate.company(), &a.key) {
+                        lan.command(from, &format!("notify welcome 12 info {text}"));
+                    }
                 }
             }
             return;

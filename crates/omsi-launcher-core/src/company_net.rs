@@ -566,6 +566,18 @@ pub fn join_cancel(job: u64) {
     }
 }
 
+/// Asks the owner of joined company `id` for their newer copy again, with the code and the name
+/// it came in with; the job to follow (as `join_start`'s).
+pub fn member_refresh(id: &str) -> Result<u64> {
+    let store = crate::company::load()?;
+    let Some((code, name)) = store.invite_of(id) else {
+        bail!(
+            "This computer does not have the invitation code of this company: ask in again with it"
+        );
+    };
+    join_start(&code, &name)
+}
+
 fn run_join(job: &Job, code: &str, name: &str) {
     if let Err(e) = try_join(job, code, name) {
         if !job.cancel.load(Ordering::Relaxed) {
@@ -618,7 +630,11 @@ fn try_join(job: &Job, code: &str, name: &str) -> Result<()> {
         match reply {
             Reply::Granted(g) => {
                 let (company, membership) = *g;
-                let id = crate::company::update(|s| s.keep_joined(company, membership))?;
+                let id = crate::company::update(|s| {
+                    let id = s.keep_joined(company, membership)?;
+                    s.remember_invite(&id, code);
+                    Ok(id)
+                })?;
                 job.set(|s| {
                     s.phase = "joined";
                     s.id = id;

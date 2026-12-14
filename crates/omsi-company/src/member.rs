@@ -31,11 +31,50 @@ pub struct Assignment {
     pub line: String,
     /// A [`FleetEntry`](super::FleetEntry)'s id.
     pub bus: String,
+    /// The member's shift: the days of the week they are due (Monday is bit 0, as a line's
+    /// `days`; 0 is no shift) between `start` and `end`, in minutes from midnight. A shift
+    /// is told to the member; it does not keep them out of a session.
+    #[serde(skip_serializing_if = "is_zero_days")]
+    pub days: u8,
+    #[serde(skip_serializing_if = "is_zero_minutes")]
+    pub start: u16,
+    #[serde(skip_serializing_if = "is_zero_minutes")]
+    pub end: u16,
+}
+
+fn is_zero_days(n: &u8) -> bool {
+    *n == 0
+}
+
+fn is_zero_minutes(n: &u16) -> bool {
+    *n == 0
 }
 
 impl Assignment {
     pub fn is_empty(&self) -> bool {
-        self.line.is_empty() && self.bus.is_empty()
+        self.line.is_empty() && self.bus.is_empty() && self.days == 0
+    }
+
+    /// The shift in words, as "Mon-Fri 06:00-14:00" (`names`: the seven day names from
+    /// Monday); empty when there is none.
+    pub fn shift_text(&self, names: &[&str; 7]) -> String {
+        if self.days == 0 {
+            return String::new();
+        }
+        let on: Vec<usize> = (0..7).filter(|d| self.days >> d & 1 == 1).collect();
+        let days = match (on.first(), on.last()) {
+            (Some(&a), Some(&b)) if b - a + 1 == on.len() && on.len() > 2 => {
+                format!("{}-{}", names[a], names[b])
+            }
+            _ => on.iter().map(|&d| names[d]).collect::<Vec<_>>().join(", "),
+        };
+        format!(
+            "{days} {:02}:{:02}-{:02}:{:02}",
+            self.start / 60,
+            self.start % 60,
+            self.end / 60,
+            self.end % 60
+        )
     }
 }
 

@@ -1117,3 +1117,140 @@ fn a_gate_needs_a_company_signed_by_its_owner() {
     let id = s.create("Never opened").unwrap();
     assert!(gate::Gate::new(s.get(&id).unwrap().clone()).is_none());
 }
+
+#[test]
+fn a_member_keeps_the_code_they_came_in_with_to_ask_again() {
+    let (s, id, c) = staffed();
+    let m = Membership::issue(
+        &s.key_of(&id).unwrap(),
+        &id,
+        &key(2).public(),
+        "Bob",
+        Role::Driver,
+        1,
+    );
+    let mut theirs = Store::default();
+    let joined = theirs.keep_joined(c, m).unwrap();
+    assert!(theirs.invite_of(&joined).is_none());
+    theirs.remember_invite(&joined, "EMP-AAAA-BBBB-CCCC-DDDD");
+    let (code, name) = theirs.invite_of(&joined).unwrap();
+    assert_eq!(
+        (code.as_str(), name.as_str()),
+        ("EMP-AAAA-BBBB-CCCC-DDDD", "Bob")
+    );
+    // one code a company; a company that is not one joined keeps none; leaving forgets it
+    theirs.remember_invite(&joined, "EMP-ZZZZ-BBBB-CCCC-DDDD");
+    assert_eq!(theirs.invites.len(), 1);
+    theirs.remember_invite("nothing", "EMP-AAAA-BBBB-CCCC-DDDD");
+    assert_eq!(theirs.invites.len(), 1);
+    assert!(theirs.remove(&joined));
+    assert!(theirs.invites.is_empty());
+    // the code stays out of a debug print
+    let shown = format!(
+        "{:?}",
+        Invite {
+            id: "x".into(),
+            code: "secret".into()
+        }
+    );
+    assert!(!shown.contains("secret"));
+}
+
+#[test]
+fn a_shift_is_kept_signed_and_told_in_words() {
+    let (mut s, id, _) = staffed();
+    let bob = key(2).public();
+    let before = s.get(&id).unwrap().revision;
+    // Monday to Friday, 06:00 to 14:00
+    s.set_shift(&id, &bob, 0b0011111, 360, 840).unwrap();
+    let c = s.get(&id).unwrap();
+    assert_eq!(c.revision, before + 1);
+    assert!(c.verify_seal());
+    let a = &c.members.iter().find(|m| m.key == bob).unwrap().assignment;
+    let names = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    assert_eq!(a.shift_text(&names), "Mon-Fri 06:00-14:00");
+    // the line and the bus given before stay
+    assert!(!a.line.is_empty() && !a.bus.is_empty());
+    // days that are not in a row are listed; none is no shift
+    s.set_shift(&id, &bob, 0b1010001, 0, 1439).unwrap();
+    let a = &s.get(&id).unwrap().members[0].assignment;
+    assert_eq!(a.shift_text(&names), "Mon, Fri, Sun 00:00-23:59");
+    s.set_shift(&id, &bob, 0, 300, 400).unwrap();
+    let a = &s.get(&id).unwrap().members[0].assignment;
+    assert_eq!((a.days, a.start, a.end), (0, 0, 0));
+    assert_eq!(a.shift_text(&names), "");
+    // minutes past the day are cut; a stranger and a joined company are refused
+    s.set_shift(&id, &bob, 1, 5000, 9000).unwrap();
+    assert_eq!(s.get(&id).unwrap().members[0].assignment.end, 1439);
+    assert!(s.set_shift(&id, &key(9).public(), 1, 0, 60).is_err());
+    assert!(s.set_shift("nothing", &bob, 1, 0, 60).is_err());
+}
+
+#[test]
+fn a_company_signed_without_shifts_still_holds_after_they_were_added() {
+    let (mut s, id, _) = staffed();
+    let text = serde_json::to_string(&s.get(&id).unwrap().members).unwrap();
+    // (a shift not given is not written, so what was signed before is what is signed now)
+    assert!(!text.contains("\"days\"") && !text.contains("\"start\""));
+    s.set_shift(&id, &key(2).public(), 1, 60, 120).unwrap();
+    let text = serde_json::to_string(&s.get(&id).unwrap().members).unwrap();
+    assert!(text.contains("\"days\":1"));
+}
+
+#[test]
+fn a_host_writes_down_what_it_saw_of_its_members() {
+    let (mut s, id, _) = staffed();
+    let bob = key(2).public();
+    s.record_visit(&id, &bob, true, 0, 1000);
+    s.record_visit(&id, &bob, false, 600, 1600);
+    s.record_visit(&id, &bob, true, 0, 5000);
+    s.record_visit(&id, &bob, false, 60, 5060);
+    let v = s.visits_of(&id);
+    assert_eq!(v.len(), 1);
+    assert_eq!((v[0].sessions, v[0].seconds, v[0].last), (2, 660, 5060));
+    // the owner, a stranger and a company that is not here are not written down
+    let owner = s.get(&id).unwrap().owner.clone();
+    s.record_visit(&id, &owner, true, 5, 1);
+    s.record_visit(&id, &key(9).public(), true, 5, 1);
+    s.record_visit("nothing", &bob, true, 5, 1);
+    assert_eq!(s.visits_of(&id).len(), 1);
+    // it never reaches the page's company, the export or the signed text
+    let text = serde_json::to_string(&s.get(&id).unwrap()).unwrap();
+    assert!(!text.contains("seconds") && !text.contains("sessions"));
+    // taking the company away takes what was seen of it
+    assert!(s.remove(&id));
+    assert!(s.history.is_empty());
+}
+
+#[test]
+fn a_member_is_welcomed_with_what_the_owner_gave_them() {
+    let (mut s, id, _) = staffed();
+    let bob = key(2).public();
+    s.set_shift(&id, &bob, 0b0011111, 360, 840).unwrap();
+    let c = s.get(&id).unwrap();
+    let text = gate::welcome(c, &bob).unwrap();
+    assert!(text.starts_with("Grand Paris Bus: line 42"), "{text}");
+    assert!(text.contains("bus a.bus #7") && text.contains("shift Mon-Fri 06:00-14:00"));
+    assert!(text.chars().count() <= 120);
+    // nobody who is not a member, and a member given nothing, is told anything
+    assert!(gate::welcome(c, &key(9).public()).is_none());
+    s.assign(&id, &bob, "", "").unwrap();
+    s.set_shift(&id, &bob, 0, 0, 0).unwrap();
+    assert!(gate::welcome(s.get(&id).unwrap(), &bob).is_none());
+}
+
+#[test]
+fn visits_are_written_into_the_file() {
+    let dir = std::env::temp_dir().join(format!("omsi-company-visits-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("companies.json");
+    let (s, id, _) = staffed();
+    save_to(&path, &s).unwrap();
+    let bob = key(2).public();
+    record_visits_in(&path, &id, &[(bob.clone(), true, 0)]).unwrap();
+    record_visits_in(&path, &id, &[(bob.clone(), false, 90)]).unwrap();
+    let back = load_from(&path).unwrap();
+    let v = back.visits_of(&id);
+    assert_eq!((v[0].sessions, v[0].seconds), (1, 90));
+    let _ = std::fs::remove_dir_all(&dir);
+}

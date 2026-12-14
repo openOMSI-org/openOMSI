@@ -20,7 +20,7 @@ mod store;
 
 pub use logo::{LOGO_MAX_BYTES, LOGO_MAX_SIDE, check_logo};
 pub use member::{Assignment, InviteMode, Member, Membership, Role};
-pub use store::{load_from, save_to, update_in};
+pub use store::{load_from, record_visits_in, save_to, update_in};
 
 use anyhow::{Result, bail};
 use serde::{Deserialize, Serialize};
@@ -150,6 +150,42 @@ pub struct Store {
     /// This player's own key, the one they ask into other people's companies with: 64 hex
     /// digits, made the first time it is needed.
     pub member_seed: String,
+    /// The invitation codes this player asked into companies with, to ask again for the
+    /// owner's newer copy. They stay in this file, like the keys.
+    pub invites: Vec<Invite>,
+    /// What the sessions this computer hosted for its own companies saw of each member. The
+    /// host sees it itself, so it is not a member's word. It stays here: the signed company
+    /// and the export hold none of it.
+    pub history: Vec<Visits>,
+}
+
+/// What a host saw of one member of a company of its own.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Visits {
+    pub company: String,
+    /// The member's public key.
+    pub key: String,
+    /// How many times they came into a session of the company.
+    pub sessions: u32,
+    /// Seconds they stayed in them, all together.
+    pub seconds: u64,
+    /// When they were last seen (seconds since 1970).
+    pub last: u64,
+}
+
+/// The invitation code a player came into a company with.
+#[derive(Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Invite {
+    pub id: String,
+    pub code: String,
+}
+
+impl std::fmt::Debug for Invite {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "Invite({})", self.id)
+    }
 }
 
 /// The owner's key and invitation code of one company.
@@ -340,6 +376,13 @@ impl Company {
             }
             m.id = keys::member_id(&m.key);
             m.name = short_text(&m.name, MEMBER_NAME_MAX)?;
+            m.assignment.days &= 0x7f;
+            m.assignment.start = m.assignment.start.min(1439);
+            m.assignment.end = m.assignment.end.min(1439);
+            if m.assignment.days == 0 {
+                m.assignment.start = 0;
+                m.assignment.end = 0;
+            }
             for id in [&mut m.assignment.line, &mut m.assignment.bus] {
                 if id.len() > 32 || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
                     id.clear();
@@ -540,7 +583,66 @@ impl Store {
         let n = self.companies.len();
         self.companies.retain(|c| c.id != id);
         self.secrets.retain(|s| s.id != id);
+        self.invites.retain(|i| i.id != id);
+        self.history.retain(|v| v.company != id);
         self.companies.len() != n
+    }
+
+    /// A host saw member `key` of own company `id`: `came` when they have just come in, and
+    /// `seconds` more that they stayed (`now`: seconds since 1970). Somebody who is not a
+    /// member of a company of this computer is not written down.
+    pub fn record_visit(&mut self, id: &str, key: &str, came: bool, seconds: u64, now: u64) {
+        let is_member = self
+            .get(id)
+            .is_some_and(|c| c.is_own() && c.members.iter().any(|m| m.key == key));
+        if !is_member {
+            return;
+        }
+        let at = match self
+            .history
+            .iter()
+            .position(|v| v.company == id && v.key == key)
+        {
+            Some(at) => at,
+            None => {
+                self.history.push(Visits {
+                    company: id.to_string(),
+                    key: key.to_string(),
+                    ..Default::default()
+                });
+                self.history.len() - 1
+            }
+        };
+        let v = &mut self.history[at];
+        v.sessions = v.sessions.saturating_add(u32::from(came));
+        v.seconds = v.seconds.saturating_add(seconds);
+        v.last = now;
+    }
+
+    /// What was seen of the members of company `id`.
+    pub fn visits_of(&self, id: &str) -> Vec<&Visits> {
+        self.history.iter().filter(|v| v.company == id).collect()
+    }
+
+    /// Keeps the code `code` that joined company `id` (one the player is a member of), to ask
+    /// again with.
+    pub fn remember_invite(&mut self, id: &str, code: &str) {
+        let joined = self.get(id).is_some_and(|c| c.membership.is_some());
+        if !joined || code.is_empty() || code.len() > 64 {
+            return;
+        }
+        self.invites.retain(|i| i.id != id);
+        self.invites.push(Invite {
+            id: id.to_string(),
+            code: code.to_string(),
+        });
+    }
+
+    /// The code company `id` was joined with, and the name the player went by there.
+    pub fn invite_of(&self, id: &str) -> Option<(String, String)> {
+        let name = self.get(id)?.membership.as_ref()?.name.clone();
+        let code = self.invites.iter().find(|i| i.id == id)?.code.clone();
+        Some((code, name))
     }
 
     /// This player's key for asking into companies; made from `seed` the first time.
@@ -616,10 +718,28 @@ impl Store {
             .iter_mut()
             .find(|m| m.key == key)
             .ok_or_else(|| anyhow::anyhow!("This member is not in the company"))?;
-        m.assignment = Assignment {
-            line: line.to_string(),
-            bus: bus.to_string(),
-        };
+        m.assignment.line = line.to_string();
+        m.assignment.bus = bus.to_string();
+        self.touch(id)?;
+        Ok(())
+    }
+
+    /// Gives member `key` of own company `id` a shift: the `days` (a week's bits, 0: none)
+    /// between `start` and `end` (minutes from midnight); the company is signed again.
+    pub fn set_shift(&mut self, id: &str, key: &str, days: u8, start: u16, end: u16) -> Result<()> {
+        let c = self.get_mut(id).ok_or_else(not_there)?;
+        if !c.is_own() {
+            bail!("This company is its owner's: only the owner changes it");
+        }
+        let m = c
+            .members
+            .iter_mut()
+            .find(|m| m.key == key)
+            .ok_or_else(|| anyhow::anyhow!("This member is not in the company"))?;
+        m.assignment.days = days & 0x7f;
+        m.assignment.start = start;
+        m.assignment.end = end;
+        c.sanitize()?;
         self.touch(id)?;
         Ok(())
     }

@@ -54,3 +54,19 @@ pub fn save_to(p: &Path, s: &Store) -> Result<()> {
     std::fs::write(&tmp, serde_json::to_vec_pretty(s)?)?;
     std::fs::rename(&tmp, p).with_context(|| format!("writing {}", p.display()))
 }
+
+/// Writes down what a host saw of members of own company `company` in the file at `path` (see
+/// [`Store::record_visit`]): each is (the member's key, came in just now, more seconds they
+/// stayed), as of now.
+pub fn record_visits_in(path: &Path, company: &str, visits: &[(String, bool, u64)]) -> Result<()> {
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    update_in(path, |s| {
+        for (key, came, seconds) in visits {
+            s.record_visit(company, key, *came, *seconds, now);
+        }
+        Ok(())
+    })
+}

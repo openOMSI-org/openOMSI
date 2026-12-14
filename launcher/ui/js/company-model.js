@@ -113,3 +113,32 @@ export const memberName = (profile) => String(profile || '').trim().slice(0, 32)
 export function people(c) {
   return [{ key: c.owner || 'owner', name: '', owner: true }, ...(c.members || []).map((m) => ({ key: m.key, id: m.id, name: m.name, owner: false, assignment: m.assignment || { line: '', bus: '' } }))];
 }
+
+/** A member's shift in words ("Mon-Fri 06:00-14:00"); empty when they have none. */
+export function shiftText(a, names) {
+  if (!a || !a.days) return '';
+  return `${daysSummary(a.days, names)} ${toTime(a.start)}-${toTime(a.end)}`;
+}
+
+/** A time kept, "4 h 20 min" (a minute at the least once there is any). */
+export function stayed(seconds) {
+  const s = Math.max(0, Math.floor(Number(seconds) || 0));
+  if (s === 0) return '0 min';
+  const m = Math.max(1, Math.round(s / 60));
+  return m >= 60 ? `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')} min` : `${m} min`;
+}
+
+/** What the host saw of a member, by their key: {key: {sessions, seconds, last}}. */
+export const visitsByKey = (list) => Object.fromEntries((list || []).map((v) => [v.key, v]));
+
+/** What a member of a joined company was given: their own line, bus and shift. */
+export function myPart(c) {
+  const key = c.membership?.member;
+  const m = (c.members || []).find((x) => x.key === key);
+  const a = m?.assignment || {};
+  return {
+    line: (c.lines || []).find((l) => l.id === a.line) || null,
+    bus: (c.fleet || []).find((f) => f.id === a.bus) || null,
+    shift: a.days ? a : null,
+  };
+}

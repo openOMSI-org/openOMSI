@@ -157,6 +157,23 @@ Under **Members**, the owner chooses for each person a **line** and a **bus** of
 *Any*). The company is signed again; an open company hands out the new one, and members get it
 the next time they ask in with the code.
 
+### Shifts, history and keeping up to date
+
+- **Shift.** For each member the owner can also turn on the days of the week they are due and
+  the hours (**Shift**). It is signed with the company, shown to the member under **Your part**
+  and told to them when they come into a session of the company ("Grand Paris Bus: line 42,
+  bus Citaro #7, shift Mon-Fri 06:00-14:00"). It does not keep anyone out of a session.
+- **History.** The computer that hosts a company's sessions writes down, for each member, how
+  many sessions they came into, how long they stayed and when they were last seen, and **Members**
+  shows it to the owner. It is what the host itself saw, not what a player says about
+  themselves, so it holds no driving record (distance, ratings): a driver's own career stays
+  in their personnel file. It is kept in the host's `companies.json` and in no copy of the
+  company a member has, nor in an export.
+- **Update from the owner.** A member's copy of the company is the one they were given when they
+  came in. **Update from the owner** (on the company's page) asks the owner's computer for the
+  newest one with the code they came in with; the owner's company must be open. If the owner has
+  taken them out, the owner has to let them in again.
+
 ### Playing as a company
 
 On the page where you choose the play mode, **Company of this session** (shown when you host or

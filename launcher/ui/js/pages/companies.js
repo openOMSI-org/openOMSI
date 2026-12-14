@@ -13,7 +13,7 @@ import { BusPicker } from './bus-picker.js';
 import { NameDialog } from './depot.js';
 import {
   WEEK, hasDay, toggleDay, toTime, fromTime, daysSummary, fitLogo, coverCrop, logoUrl, numberOptions, otherNumbers, newLine,
-  isOwn, hostingLabel, joinLine, joinDone, memberName, people,
+  isOwn, hostingLabel, joinLine, joinDone, memberName, people, shiftText, stayed, visitsByKey, myPart,
 } from '../company-model.js';
 
 const FLEET_MAX = 200;
@@ -218,6 +218,25 @@ function Members({ c }) {
   const [ask, confirm] = useConfirm();
   const own = isOwn(c);
   const list = people(c);
+  const [seen, setSeen] = useState({});
+  // (what this computer's sessions saw of each member: only the owner has it)
+  useEffect(() => {
+    if (own) call('company_history', { id: c.id }).then((v) => setSeen(visitsByKey(v))).catch(() => {});
+  }, [c.id, c.revision]);
+  const days = weekNames('narrow');
+  const long = weekNames('long');
+  const shift = async (m, patch) => {
+    const a = m.assignment || {};
+    const next = { days: a.days || 0, start: a.start || 0, end: a.end || 0, ...patch };
+    // (the first day turned on brings a working day's hours)
+    if (!a.days && next.days && !next.end) Object.assign(next, { start: 360, end: 840 });
+    try {
+      await call('company_shift', { id: c.id, key: m.key, ...next });
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    loadCompanies();
+  };
   const assign = async (m, patch) => {
     const given = { line: m.assignment?.line || '', bus: m.assignment?.bus || '', ...patch };
     try {
@@ -240,7 +259,7 @@ function Members({ c }) {
     <div class="stack">
       ${list.map((m) => html`<div class="row company-person">
         <${Icon} name=${m.owner ? 'badge' : 'person'} />
-        <div class="grow" style="min-width:0"><div class="ellipsis">${m.owner ? t('The owner') : m.name}</div>${!m.owner && html`<div class="muted small">${m.id}</div>`}</div>
+        <div class="grow" style="min-width:0"><div class="ellipsis">${m.owner ? t('The owner') : m.name}</div>${!m.owner && html`<div class="muted small">${m.id}</div>`}${own && !m.owner && seen[m.key] && html`<div class="muted small">${t('{sessions} sessions, {time} here, last {date}', { sessions: seen[m.key].sessions, time: stayed(seen[m.key].seconds), date: new Date(seen[m.key].last * 1000).toLocaleDateString() })}</div>`}</div>
         ${own && !m.owner && html`<${Button} small kind="danger" icon="trash" title="Take out of the company" onClick=${() => remove(m)} />`}
         ${own && !m.owner && (c.lines.length > 0 || c.fleet.length > 0) && html`<div class="company-given">
           <${Select} raw value=${m.assignment?.line || ''} title="Line given"
@@ -249,6 +268,14 @@ function Members({ c }) {
           <${Select} raw value=${m.assignment?.bus || ''} title="Bus given"
             options=${[['', t('Any bus')], ...c.fleet.map((f) => [f.id, `${f.number ? `#${f.number} ` : ''}${f.name || busName(f.bus)}`])]}
             onChange=${(bus) => assign(m, { bus })} />
+          <div class="company-shift">
+            <span class="muted small">${t('Shift')}</span>
+            <div class="company-days" role="group">
+              ${days.map((d, i) => html`<button type="button" class=${'company-day' + (hasDay(m.assignment?.days || 0, i) ? ' on' : '')} title=${long[i]} aria-pressed=${hasDay(m.assignment?.days || 0, i)} onClick=${() => shift(m, { days: toggleDay(m.assignment?.days || 0, i) })}>${d}</button>`)}
+            </div>
+            ${(m.assignment?.days || 0) > 0 && html`<input class="input" type="time" value=${toTime(m.assignment.start)} onChange=${(e) => { const v = fromTime(e.currentTarget.value); if (v != null) shift(m, { start: v }); }} />
+              <input class="input" type="time" value=${toTime(m.assignment.end)} onChange=${(e) => { const v = fromTime(e.currentTarget.value); if (v != null) shift(m, { end: v }); }} />`}
+          </div>
         </div>`}
       </div>`)}
       ${list.length === 1 && html`<div class="muted small">${t('Nobody has joined yet.')}</div>`}
@@ -272,8 +299,38 @@ function MemberView({ c }) {
     loadCompanies();
   };
   const names = weekNames();
+  const mine = myPart(c);
+  const [updating, setUpdating] = useState(false);
+  // (the owner's newer copy, asked for again with the code this player came in with)
+  const refresh = async () => {
+    setUpdating(true);
+    try {
+      const job = await call('company_member_refresh', { id: c.id });
+      for (let i = 0; i < 40; i++) {
+        await new Promise((r) => setTimeout(r, 1500));
+        const st = await call('company_join_status', { job });
+        if (st.phase === 'joined') {
+          await loadCompanies();
+          toast(t('The company is up to date.'), 'ok');
+          break;
+        }
+        if (st.phase === 'waiting' || st.phase === 'denied') {
+          call('company_join_cancel', { job }).catch(() => {});
+          toast(t('The owner has to let you in again: you may have been taken out.'), 'error');
+          break;
+        }
+        if (st.phase === 'failed') {
+          toast(t(st.message), 'error');
+          break;
+        }
+      }
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    setUpdating(false);
+  };
   return html`<div class="company-detail stack">
-    <${Card} title=${c.name}>
+    <${Card} title=${c.name} actions=${html`<${Button} small icon="refresh" label="Update from the owner" disabled=${updating} onClick=${refresh} />`}>
       <div class="stack">
         <div class="company-logo-row">
           <${Picture} class="company-logo" src=${logoUrl(c.logo)} icon="users" style=${c.logo ? '' : `color:${c.color}`} />
@@ -283,6 +340,12 @@ function MemberView({ c }) {
           </div>
         </div>
         ${c.description && html`<p class="dim">${c.description}</p>`}
+        ${(mine.line || mine.bus || mine.shift) && html`<div class="stack" style="gap:4px">
+          <b>${t('Your part')}</b>
+          ${mine.line && html`<div class="small">${t('Line')}: ${mine.line.line}${mine.line.tour ? ` / ${mine.line.tour}` : ''} - ${mapName(mine.line.map)}</div>`}
+          ${mine.bus && html`<div class="small">${t('Bus')}: ${mine.bus.name || busName(mine.bus.bus)}${mine.bus.number ? ` #${mine.bus.number}` : ''}</div>`}
+          ${mine.shift && html`<div class="small">${t('Shift')}: ${shiftText(mine.shift, names)}</div>`}
+        </div>`}
         <${Notice}>${t('This company is its owner’s: only the owner changes it. To get the owner’s latest changes, ask in again with the invitation code.')}</${Notice}>
       </div>
     </${Card}>

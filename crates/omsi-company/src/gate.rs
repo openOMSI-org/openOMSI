@@ -15,6 +15,7 @@
 //! company the owner signed. The key proves who asks; the company says what they may.
 
 use std::collections::HashMap;
+use std::time::Instant;
 
 use crate::{Company, Given, keys};
 
@@ -60,6 +61,8 @@ pub struct Gate {
     company: Company,
     asking: HashMap<u32, Ask>,
     inside: HashMap<u32, Admitted>,
+    /// When each one inside was last counted (see [`Gate::stays`]).
+    counted: HashMap<u32, Instant>,
 }
 
 impl Gate {
@@ -69,6 +72,7 @@ impl Gate {
             company,
             asking: HashMap::new(),
             inside: HashMap::new(),
+            counted: HashMap::new(),
         })
     }
 
@@ -121,6 +125,39 @@ impl Gate {
     pub fn left(&mut self, peer: u32) {
         self.asking.remove(&peer);
         self.inside.remove(&peer);
+        self.counted.remove(&peer);
+    }
+
+    /// How long each member inside has stayed since the last call, as visits to write down
+    /// (see `record_visits_in`): their key, `false` (they did not come in just now), the seconds.
+    pub fn stays(&mut self) -> Vec<(String, bool, u64)> {
+        let mut out = Vec::new();
+        for (peer, a) in &self.inside {
+            if let Some(t) = self.counted.get_mut(peer) {
+                out.push((a.key.clone(), false, t.elapsed().as_secs()));
+                *t = Instant::now();
+            }
+        }
+        out
+    }
+
+    /// The players inside who are not in `here` any more are forgotten; what they stayed since
+    /// they were last counted comes back as visits (see [`Gate::stays`]).
+    pub fn sweep(&mut self, here: &std::collections::HashSet<u32>) -> Vec<(String, bool, u64)> {
+        let gone: Vec<u32> = self
+            .inside
+            .keys()
+            .filter(|p| !here.contains(p))
+            .copied()
+            .collect();
+        let mut out = Vec::new();
+        for peer in gone {
+            if let (Some(a), Some(t)) = (self.inside.get(&peer), self.counted.get(&peer)) {
+                out.push((a.key.clone(), false, t.elapsed().as_secs()));
+            }
+            self.left(peer);
+        }
+        out
     }
 
     /// A command from player number `peer` (`company-...`); `nonce` is a fresh number the
@@ -215,6 +252,7 @@ impl Gate {
                     bus: g.bus.map(|f| f.id.clone()).unwrap_or_default(),
                 };
                 self.inside.insert(peer, a.clone());
+                self.counted.insert(peer, Instant::now());
                 Outcome::In(format!("company-ok {}", a.name), a)
             }
             _ => {
@@ -267,4 +305,38 @@ impl Pass<'_> {
             format!("company-sig 1 {}", &sig[64..]),
         ])
     }
+}
+
+/// What a member is told when they come in: the line, the bus and the shift the owner chose.
+pub fn welcome(c: &Company, key: &str) -> Option<String> {
+    let m = c.members.iter().find(|m| m.key == key)?;
+    let given = c.given_to(key);
+    let mut parts = Vec::new();
+    if let Some(l) = given.line {
+        parts.push(if l.tour.is_empty() {
+            format!("line {}", l.line)
+        } else {
+            format!("line {} tour {}", l.line, l.tour)
+        });
+    }
+    if let Some(f) = given.bus {
+        let file = f.bus.rsplit('/').next().unwrap_or(&f.bus);
+        parts.push(if f.number.is_empty() {
+            format!("bus {file}")
+        } else {
+            format!("bus {file} #{}", f.number)
+        });
+    }
+    let days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+    let shift = m.assignment.shift_text(&days);
+    if !shift.is_empty() {
+        parts.push(format!("shift {shift}"));
+    }
+    // (a command is one line of at most 160 characters)
+    (!parts.is_empty()).then(|| {
+        format!("{}: {}", c.name, parts.join(", "))
+            .chars()
+            .take(120)
+            .collect()
+    })
 }

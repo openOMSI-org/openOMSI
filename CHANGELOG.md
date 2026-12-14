@@ -23,6 +23,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   hosted with *Company of this session* keeps only its members (each proves their key to the host),
   sends away a member who drives another bus than the one given, and gives a member their line as a
   duty. The network protocol does not change (`--company <id>`).
+- **Shifts, history and updates for companies**: the owner can give each member days and hours
+  (a shift), told to them in the session; the host keeps, for each member, how many sessions they
+  came into, how long they stayed and when they were last seen; and a member can *Update from the
+  owner* to get the newest copy of the company.
 - **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
   *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
   be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same

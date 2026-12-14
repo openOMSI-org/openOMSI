@@ -84,7 +84,7 @@ test('a new line runs on weekdays from six to ten', () => {
   assert.equal(toTime(l.end), '22:00');
 });
 
-import { isOwn, hostingLabel, joinLine, joinDone, memberName, people } from '../ui/js/company-model.js';
+import { isOwn, hostingLabel, joinLine, joinDone, memberName, people, shiftText, stayed, visitsByKey, myPart } from '../ui/js/company-model.js';
 
 test('a company joined with an invitation is not the player\'s own', () => {
   assert.equal(isOwn({ membership: null }), true);
@@ -127,4 +127,36 @@ test('the people of a company list the owner first', () => {
   const list = people({ owner: 'k0', members: [{ key: 'k1', id: 'i1', name: 'Bob' }] });
   assert.deepEqual(list.map((p) => [p.owner, p.name]), [[true, ''], [false, 'Bob']]);
   assert.equal(people({}).length, 1);
+});
+
+test('a shift is told in words and a stay in hours', () => {
+  const names = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  assert.equal(shiftText({ days: 31, start: 360, end: 840 }, names), 'Mon-Fri 06:00-14:00');
+  assert.equal(shiftText({ days: 0, start: 0, end: 0 }, names), '');
+  assert.equal(shiftText(null, names), '');
+  assert.equal(stayed(0), '0 min');
+  assert.equal(stayed(20), '1 min');
+  assert.equal(stayed(660), '11 min');
+  assert.equal(stayed(4 * 3600 + 20 * 60), '4 h 20 min');
+  assert.equal(stayed(3600), '1 h 00 min');
+  assert.equal(stayed(-5), '0 min');
+});
+
+test('what the host saw is looked up by key and a member finds their own part', () => {
+  const by = visitsByKey([{ key: 'k1', sessions: 2, seconds: 60, last: 5 }]);
+  assert.equal(by.k1.sessions, 2);
+  assert.deepEqual(visitsByKey(null), {});
+  const c = {
+    membership: { member: 'k1' },
+    lines: [{ id: 'l1', line: '42' }],
+    fleet: [{ id: 'f1', bus: 'a.bus' }],
+    members: [{ key: 'k1', assignment: { line: 'l1', bus: 'f1', days: 1, start: 0, end: 60 } }, { key: 'k2', assignment: { line: '', bus: '' } }],
+  };
+  const mine = myPart(c);
+  assert.equal(mine.line.line, '42');
+  assert.equal(mine.bus.bus, 'a.bus');
+  assert.equal(mine.shift.days, 1);
+  const none = myPart({ ...c, membership: { member: 'k2' } });
+  assert.deepEqual([none.line, none.bus, none.shift], [null, null, null]);
+  assert.deepEqual(myPart({ lines: [], fleet: [] }), { line: null, bus: null, shift: null });
 });
