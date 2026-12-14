@@ -121,7 +121,7 @@ struct JoinByCode: View {
                         Text("Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.").font(.inter(13)).foregroundStyle(Theme.muted)
                         Text("Sessions and servers are run by players, not by openOMSI. The host receives your driver name, network address, chat and voice, and may keep logs.").font(.inter(13)).foregroundStyle(Theme.muted)
                     }
-                    Field("Session code", help: String(localized: "Paste the complete code from your friend. Leading and trailing spaces are removed.")) {
+                    Field("Session code", help: String(localized: "Paste the complete code from your friend.")) {
                         HStack(spacing: 8) {
                             InputField(prompt: "OMSI-XXXX-XXXX-...", text: $code, mono: true) { confirm() }
                             Button { confirm() } label: { Label(host != nil ? "Check again" : "Confirm session", systemImage: "magnifyingglass") }
