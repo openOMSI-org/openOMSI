@@ -3667,3 +3667,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "{mod} moduyla geldi ve bu modun kurduğu her şey onunla birlikte silinir: {n} klasör ve dosya."
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Bu harita içerik klasöründe değil (orijinal OMSI 2 klasöründen geliyor), bu yüzden burada silinmez."
 "Delete the map": "Haritayı sil"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "{file} arşivinden okunuyor ve arşivin tamamı siliniyor: içindeki diğer tüm haritalar ve araçlar da gidiyor."

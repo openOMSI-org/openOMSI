@@ -3362,3 +3362,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Dumating ito kasama ng mod na {mod}, at lahat ng in-install ng mod na iyon ay mabubura rin: {n} folder at file."
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Wala ang mapang ito sa content folder (galing ito sa orihinal na folder ng OMSI 2), kaya hindi ito binubura rito."
 "Delete the map": "Burahin ang mapa"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Binabasa ito mula sa archive na {file}, at buong archive ang mabubura: kasama ring mawawala ang lahat ng ibang mapa at sasakyan dito."

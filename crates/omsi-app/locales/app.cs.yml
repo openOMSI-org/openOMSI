@@ -3669,3 +3669,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Přišla s modem {mod} a vše, co tento mod nainstaloval, bude smazáno s ní: {n} složek a souborů."
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Tato mapa není ve složce s obsahem (pochází z původní složky OMSI 2), proto se zde nemaže."
 "Delete the map": "Smazat mapu"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Čte se z archivu {file} a smaže se celý archiv: odejdou i všechny ostatní mapy a vozidla v něm."

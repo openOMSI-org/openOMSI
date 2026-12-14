@@ -20,9 +20,13 @@ export function useMapRemove() {
     if (!owner) return toast(t('This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.'), 'error');
     const plan = await call('mod_remove_preview', { id: owner.id }).catch(fail);
     if (!plan) return;
+    // (a map read from an archive goes with the whole archive)
+    const archive = owner.paths.find((p) => /^archives\//i.test(p));
     const text = [
       t('{name} is deleted from the content folder.', { name }),
-      owner.paths.length > 1 && t('It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.', { mod: owner.name, n: owner.paths.length }),
+      archive
+        ? t('It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.', { file: archive.split('/').pop() })
+        : owner.paths.length > 1 && t('It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.', { mod: owner.name, n: owner.paths.length }),
       plan.freed.length > 0 && t('Folders of objects and splines that no other map uses go with it: {n}, {size}.', { n: plan.freed.length, size: bytes(plan.bytes) }),
       plan.kept.length > 0 && t('Folders of objects and splines that another map still uses stay: {n}.', { n: plan.kept.length }),
     ].filter(Boolean);

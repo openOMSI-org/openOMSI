@@ -3363,3 +3363,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "แผนที่นี้มากับม็อด {mod} และทุกอย่างที่ม็อดนั้นติดตั้งจะถูกลบไปด้วย: {n} โฟลเดอร์และไฟล์"
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "แผนที่นี้ไม่ได้อยู่ในโฟลเดอร์เนื้อหา (มาจากโฟลเดอร์ OMSI 2 ต้นฉบับ) จึงไม่ถูกลบที่นี่"
 "Delete the map": "ลบแผนที่"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "แผนที่นี้อ่านจากไฟล์บีบอัด {file} และไฟล์บีบอัดทั้งไฟล์จะถูกลบ แผนที่และยานพาหนะอื่นทั้งหมดในนั้นจะหายไปด้วย"

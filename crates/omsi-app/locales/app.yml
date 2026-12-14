@@ -9714,3 +9714,5 @@ _version: 2
   en: "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here."
 "Delete the map":
   en: "Delete the map"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.":
+  en: "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too."

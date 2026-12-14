@@ -4805,3 +4805,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "ის მოვიდა მოდთან {mod} ერთად და ყველაფერი, რაც ამ მოდმა დააყენა, მასთან ერთად წაიშლება: {n} საქაღალდე და ფაილი."
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "ეს რუკა შიგთავსის საქაღალდეში არ არის (ის ორიგინალური OMSI 2 საქაღალდიდანაა), ამიტომ აქ არ წაიშლება."
 "Delete the map": "რუკის წაშლა"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "ის იკითხება არქივიდან {file} და იშლება მთელი არქივი: მასში არსებული ყველა სხვა რუკა და მანქანაც მიდის."

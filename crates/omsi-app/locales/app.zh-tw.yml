@@ -4805,3 +4805,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "它隨模組 {mod} 一起安裝，該模組安裝的所有內容都會一併刪除：{n} 個資料夾和檔案。"
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "此地圖不在內容資料夾中（來自原版 OMSI 2 資料夾），因此不會在此刪除。"
 "Delete the map": "刪除地圖"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "此地圖從壓縮檔 {file} 讀取，整個壓縮檔都會被刪除：其中的其他地圖與車輛也會一併刪除。"

@@ -3654,3 +3654,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "यह मॉड {mod} के साथ आया था, और उस मॉड ने जो कुछ इंस्टॉल किया वह भी साथ में हट जाएगा: {n} फ़ोल्डर और फ़ाइलें।"
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "यह मैप कंटेंट फ़ोल्डर में नहीं है (यह मूल OMSI 2 फ़ोल्डर से है), इसलिए यहाँ नहीं हटाया जाता।"
 "Delete the map": "मैप हटाएँ"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "यह नक्शा आर्काइव {file} से पढ़ा जाता है, और पूरा आर्काइव हटा दिया जाता है: उसमें मौजूद बाकी सभी नक्शे और वाहन भी हट जाते हैं।"

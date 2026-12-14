@@ -4807,3 +4807,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Veio com o mod {mod}, e tudo o que esse mod instalou é eliminado com ele: {n} pastas e ficheiros."
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Este mapa não está na pasta de conteúdo (vem da pasta original do OMSI 2), por isso não é eliminado aqui."
 "Delete the map": "Eliminar o mapa"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "É lido do arquivo {file}, e o arquivo inteiro é eliminado: todos os outros mapas e veículos nele também vão."

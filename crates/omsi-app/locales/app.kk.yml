@@ -3652,3 +3652,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Ол {mod} модымен келді, және сол мод орнатқанның бәрі онымен бірге жойылады: {n} қалта мен файл."
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Бұл карта мазмұн қалтасында емес (ол түпнұсқа OMSI 2 қалтасынан), сондықтан мұнда жойылмайды."
 "Delete the map": "Картаны жою"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Ол {file} архивінен оқылады және бүкіл архив жойылады: ішіндегі басқа карталар мен көліктердің бәрі де кетеді."

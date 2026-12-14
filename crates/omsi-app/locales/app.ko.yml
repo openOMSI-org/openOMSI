@@ -3414,3 +3414,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "이 맵은 모드 {mod}와 함께 설치되었으며, 그 모드가 설치한 모든 것이 함께 삭제됩니다: 폴더와 파일 {n}개."
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "이 맵은 콘텐츠 폴더에 없으므로(원본 OMSI 2 폴더의 맵) 여기서 삭제되지 않습니다."
 "Delete the map": "맵 삭제"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "이 맵은 아카이브 {file}에서 읽히므로 아카이브 전체가 삭제됩니다. 그 안의 다른 맵과 차량도 모두 함께 삭제됩니다."

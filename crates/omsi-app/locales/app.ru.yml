@@ -4835,3 +4835,4 @@
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Она пришла с модом {mod}, и всё, что установил этот мод, будет удалено вместе с ней: {n} папок и файлов."
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Этой карты нет в папке контента (она из оригинальной папки OMSI 2), поэтому здесь она не удаляется."
 "Delete the map": "Удалить карту"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Она читается из архива {file}, и удаляется весь архив: вместе с ним уходят все другие карты и транспорт в нём."
