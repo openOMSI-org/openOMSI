@@ -279,8 +279,12 @@ fn ride_frame(
     cam: Option<(glam::DVec3, f32)>,
 ) -> Option<(glam::DVec3, f32)> {
     let bus = ride.drawn.take().or(sim).filter(|_| riding);
+    // (another bus - the player switched, or the bus was replaced - starts the ride anew
+    // from where the switch put the camera)
     let moved = match (bus, ride.last, cam) {
-        (Some(now), Some(before), Some((p, y))) => Some(ride_along(p, y, before, now)),
+        (Some(now), Some(before), Some((p, y))) if now.0 == before.0 => {
+            Some(ride_along(p, y, (before.1, before.2), (now.1, now.2)))
+        }
         _ => None,
     };
     ride.last = bus;
@@ -288,7 +292,7 @@ fn ride_frame(
 }
 
 pub(super) fn pose_of(p: &crate::player::Player) -> crate::app::BusPose {
-    (p.vehicle.position, p.vehicle.heading)
+    (p.uid, p.vehicle.position, p.vehicle.heading)
 }
 
 /// A camera at `pos` looking along `yaw` (degrees, clockwise from north) carried along
@@ -699,8 +703,12 @@ mod tests {
         // simulation's pose moves 0.24 m, each frame the drawn one 0.06 m
         for frame in 0..40 {
             let t = frame as f64 / 200.0;
-            let sim = (DVec3::new(0.0, 12.0 * (t * 50.0).floor() / 50.0, 0.0), 0.0);
-            ride.drawn = Some((DVec3::new(0.0, 12.0 * t, 0.0), 0.0));
+            let sim = (
+                1,
+                DVec3::new(0.0, 12.0 * (t * 50.0).floor() / 50.0, 0.0),
+                0.0,
+            );
+            ride.drawn = Some((1, DVec3::new(0.0, 12.0 * t, 0.0), 0.0));
             if let Some(m) = ride_frame(&mut ride, Some(sim), true, Some(cam)) {
                 cam = m;
             }
@@ -708,11 +716,37 @@ mod tests {
             assert!((off - side).length() < 1e-9, "frame {frame}: {off:?}");
         }
         // without a drawn pose (a paused game) it follows the simulation's
-        let sim = (DVec3::new(0.0, 100.0, 0.0), 0.0);
+        let sim = (1, DVec3::new(0.0, 100.0, 0.0), 0.0);
         let m = ride_frame(&mut ride, Some(sim), true, Some(cam)).unwrap();
         assert!((m.0 - DVec3::new(-10.0, 100.0, 3.0)).length() < 1e-9);
         // not riding, it stays and forgets the bus
         assert!(ride_frame(&mut ride, Some(sim), false, Some(m)).is_none() && ride.last.is_none());
+    }
+
+    /// Switching to another bus while riding: the camera stays where the switch put it,
+    /// beside the new bus, and rides on with that bus from there (#633).
+    #[test]
+    fn switching_buses_starts_the_ride_anew() {
+        use glam::DVec3;
+        let mut ride = crate::app::FreeRide::default();
+        let a = |y: f64| (1, DVec3::new(0.0, y, 0.0), 0.0);
+        // riding with bus 1 going north
+        let cam = (DVec3::new(-10.0, 0.0, 3.0), 90.0);
+        assert!(ride_frame(&mut ride, Some(a(0.0)), true, Some(cam)).is_none());
+        let cam = ride_frame(&mut ride, Some(a(1.0)), true, Some(cam)).unwrap();
+        // the switch puts the camera beside bus 2, 2 km away and heading east
+        let b = |x: f64| (2, DVec3::new(2000.0 + x, 500.0, 0.0), 90.0);
+        let beside = (DVec3::new(2000.0, 510.0, 3.0), 180.0);
+        assert!(ride_frame(&mut ride, Some(b(0.0)), true, Some(beside)).is_none());
+        assert_eq!(ride.last, Some(b(0.0)), "the new bus remembered");
+        // and from there it rides with bus 2 only
+        let m = ride_frame(&mut ride, Some(b(5.0)), true, Some(beside)).unwrap();
+        assert!(
+            (m.0 - DVec3::new(2005.0, 510.0, 3.0)).length() < 1e-9,
+            "{m:?}"
+        );
+        assert!((m.1 - 180.0).abs() < 1e-4);
+        assert!((cam.0 - DVec3::new(-10.0, 1.0, 3.0)).length() < 1e-9);
     }
 
     /// Let go, the glance comes back to the road; with `arrow_look_stays` it stays (#3007).

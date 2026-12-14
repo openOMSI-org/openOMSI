@@ -690,7 +690,8 @@ pub(crate) struct Pumping {
 }
 
 /// A bus's place and heading.
-pub(crate) type BusPose = (glam::DVec3, f64);
+/// The bus (its `uid`, so a ride never carries over to another one), its place and heading.
+pub(crate) type BusPose = (u64, glam::DVec3, f64);
 
 /// The bus the free camera rides with (#633).
 #[derive(Default, Clone, Copy)]
