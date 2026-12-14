@@ -78,7 +78,7 @@ impl World {
         use rayon::prelude::*;
         let p = self.vehicle_prefetch(renderer);
         sets.par_iter()
-            .for_each(|(vt, scheme)| p.prefetch(vt, *scheme));
+            .for_each(|(vt, scheme)| p.prefetch_wide(vt, *scheme));
         self.textures.held_bytes()
             + self
                 .vehicle_ready
