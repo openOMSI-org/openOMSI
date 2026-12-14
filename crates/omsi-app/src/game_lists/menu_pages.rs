@@ -132,6 +132,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         pick("shadow_size", "Shadow map", later).filter(|_| s.shadows),
         switch_row(app, "ssao", "Ambient occlusion", later).filter(|_| shown("ssao")),
         switch_row(app, "ssao_cheap", "Lightweight ambient occlusion (SSAO)", "Takes effect when the game starts the next time").filter(|_| shown("ssao") && s.ssao && !s.ray_tracing()),
+        switch_row(app, "auto_lighten", "Lighten the picture when the card is slow", "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| s.shadows),
         switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")), switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| shown("ground_bump")),
         slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),

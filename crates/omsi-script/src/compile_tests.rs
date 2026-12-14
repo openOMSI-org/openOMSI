@@ -141,10 +141,9 @@ fn unterminated_multiline_string_reports_an_error_and_keeps_later_blocks() {
     assert_eq!(p.frame.len(), 1);
 }
 
-/// Omsi.exe sub_5d1db8 keeps one entry of each kind, the first header's: identical or
-/// distinct, a second `{init}` / `{frame}` / `{frame_ai}` is never an entry of its own.
+/// openOMSI accepts distinct entry blocks while suppressing identical bodies.
 #[test]
-fn a_script_keeps_only_its_first_entry_block_of_each_kind() {
+fn a_script_preserves_distinct_entry_blocks_of_each_kind() {
     for kind in ["init", "frame", "frame_ai"] {
         let entries = |p: &Program| match kind {
             "init" => p.init.clone(),
@@ -158,14 +157,23 @@ fn a_script_keeps_only_its_first_entry_block_of_each_kind() {
         let distinct = program_of(&format!(
             "{{{kind}}}\n1 (S.L.a)\n{{end}}\n{{{kind}}}\n2 (S.L.b)\n{{end}}\n"
         ));
-        let first = entries(&distinct);
-        assert_eq!(first.len(), 1, "{kind}");
-        assert_eq!(distinct.blocks[first[0] as usize].line, 1, "{kind}");
-        // (one with its macro calls, as the SKM6126's: the later ones never run)
+        let all = entries(&distinct);
+        assert_eq!(all.len(), 2, "{kind}");
+        assert_eq!(distinct.blocks[all[0] as usize].line, 1, "{kind}");
+        assert_eq!(distinct.blocks[all[1] as usize].line, 4, "{kind}");
+        // Identical macro calls must not run twice.
         let calls = program_of(&format!(
             "{{{kind}}}\n(M.L.m)\n{{end}}\n{{{kind}}}\n(M.L.m)\n{{end}}\n{{macro:m}}\n1 (S.L.a)\n{{end}}\n"
         ));
         assert_eq!(entries(&calls).len(), 1, "{kind}");
+        let different_calls = program_of(&format!(
+            "{{{kind}}}\n(M.L.m)\n{{end}}\n{{{kind}}}\n(M.L.n)\n{{end}}\n{{macro:m}}\n1 (S.L.a)\n{{end}}\n{{macro:n}}\n2 (S.L.b)\n{{end}}\n"
+        ));
+        assert_eq!(entries(&different_calls).len(), 2, "{kind}");
+        let strings = program_of(&format!(
+            "{{{kind}}}\n\"one\"\n{{end}}\n{{{kind}}}\n\"one\"\n{{end}}\n{{{kind}}}\n\"two\"\n{{end}}\n"
+        ));
+        assert_eq!(entries(&strings).len(), 2, "{kind}");
     }
     let stacked = program_of("{frame}\n{frame}\n3 (S.L.c)\n{end}\n");
     assert_eq!(stacked.frame.len(), 1);
@@ -256,4 +264,40 @@ fn a_macro_call_resolves_regardless_of_definition_order() {
     assert_eq!(frame[0], Op::Macro(p.macro_block("above").unwrap()));
     assert_eq!(frame[1], Op::Macro(p.macro_block("below").unwrap()));
     assert!(p.errors.is_empty(), "{:?}", p.errors);
+}
+
+#[test]
+fn undeclared_strings_follow_the_existing_variable_fallback_policy() {
+    let dir = std::env::temp_dir().join(format!("omsi-string-fallback-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let osc = dir.join("strings.osc");
+    std::fs::write(
+        &osc,
+        "{init}\n\"destination\" (S.$.Route) (L.$.route) (S.$.Copy)\n{end}\n",
+    )
+    .unwrap();
+    let input = CompileInput {
+        builtin_str_vars: vec!["ident".into()],
+        scripts: vec![osc],
+        ..Default::default()
+    };
+    let strict = compile(&input);
+    assert_eq!(strict.errors.len(), 3);
+    assert!(strict.str_var("route").is_none());
+    let p = compile(&CompileInput {
+        declare_unknown: true,
+        ..input
+    });
+    assert!(p.errors.is_empty(), "{:?}", p.errors);
+    assert_eq!(p.str_var("ident"), Some(0));
+    let route = p.str_var("route").unwrap();
+    assert_eq!(p.str_var("Route"), Some(route));
+    let mut state = crate::State::new(&p);
+    crate::Vm::new().run_init(&p, &mut state, &mut crate::NullHost);
+    assert_eq!(state.str_vars[route as usize], "destination");
+    assert_eq!(
+        state.str_vars[p.str_var("copy").unwrap() as usize],
+        "destination"
+    );
+    std::fs::remove_dir_all(dir).ok();
 }

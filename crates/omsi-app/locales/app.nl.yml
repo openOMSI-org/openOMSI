@@ -4012,3 +4012,5 @@
 "IBIS: previous stop": "IBIS: vorige halte"
 "IBIS: next stop": "IBIS: volgende halte"
 "This bus has no IBIS stop to change": "Deze bus heeft geen IBIS-halte om te wijzigen"
+"Lighten the picture when the card is slow": "Beeld verlichten als de videokaart het niet bijhoudt"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Aan: houdt de kaart het zelfs op de kleinste renderschaal niet bij, dan gaan ambient occlusion en frame generation voor de rit uit. Uit: je grafische instellingen blijven zoals ze zijn, hoe laag de framerate ook is"

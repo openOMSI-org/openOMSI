@@ -3348,3 +3348,5 @@
 "IBIS: previous stop": "IBIS: ป้ายก่อนหน้า"
 "IBIS: next stop": "IBIS: ป้ายถัดไป"
 "This bus has no IBIS stop to change": "รถบัสคันนี้ไม่มีป้าย IBIS ให้เปลี่ยน"
+"Lighten the picture when the card is slow": "ลดภาระภาพเมื่อการ์ดจอทำงานไม่ทัน"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "เปิด: หากการ์ดจอยังทำงานไม่ทันแม้ที่สเกลการเรนเดอร์เล็กที่สุด จะปิด ambient occlusion และการสร้างเฟรมระหว่างการขับนี้ ปิด: การตั้งค่ากราฟิกของคุณคงเดิม ไม่ว่าอัตราเฟรมจะต่ำเพียงใด"

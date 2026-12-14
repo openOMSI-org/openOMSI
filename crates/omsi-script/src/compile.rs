@@ -40,7 +40,7 @@ pub struct Program {
     pub names: Vec<String>,
     pub curves: Vec<Curve>,
     pub blocks: Vec<Block>,
-    /// The entry blocks: at most one of each kind, the set's first (see `register`).
+    /// Distinct entry blocks in script order, an openOMSI compatibility extension.
     pub init: Vec<BlockId>,
     pub frame: Vec<BlockId>,
     pub frame_ai: Vec<BlockId>,
@@ -553,7 +553,36 @@ pub fn compile(input: &CompileInput) -> Program {
             }
         }
     }
+    // Resolve macro calls before comparing bodies: placeholders alone cannot distinguish
+    // calls to different macros. Keep entry order and never register the same body twice.
+    dedup_entries(&p.blocks, &p.strings, &mut p.init);
+    dedup_entries(&p.blocks, &p.strings, &mut p.frame);
+    dedup_entries(&p.blocks, &p.strings, &mut p.frame_ai);
     p
+}
+
+fn dedup_entries(blocks: &[Block], strings: &[String], entries: &mut Vec<BlockId>) {
+    let mut kept = Vec::<BlockId>::with_capacity(entries.len());
+    for id in entries.drain(..) {
+        let ops = &blocks[id as usize].ops;
+        let duplicate = kept.iter().any(|&prev| {
+            let other = &blocks[prev as usize].ops;
+            ops.len() == other.len()
+                && ops.iter().zip(other).all(|(a, b)| match (a, b) {
+                    (Op::PushStr(a), Op::PushStr(b)) => {
+                        strings[*a as usize] == strings[*b as usize]
+                    }
+                    (Op::Push(a), Op::Push(b)) | (Op::Const(a), Op::Const(b)) => {
+                        a.to_bits() == b.to_bits()
+                    }
+                    _ => a == b,
+                })
+        });
+        if !duplicate {
+            kept.push(id);
+        }
+    }
+    *entries = kept;
 }
 
 struct Compiler<'a> {
@@ -565,7 +594,7 @@ struct Compiler<'a> {
     missing_curve: Option<u32>,
     declare_unknown: bool,
     /// Not 0 when the last block runs on into the next (0x80), with the entry kinds (1 init,
-    /// 2 frame, 4 frame_ai) whose code runs on into it.
+    /// 2 frame, 4 frame_ai) whose code is guaranteed to run on into it.
     reached: u8,
 }
 
@@ -902,6 +931,12 @@ impl<'a> Compiler<'a> {
 
     fn finish_block(&mut self, mut kinds: Vec<BlockKind>, block: Block, falls: bool) {
         let id = self.p.blocks.len() as BlockId;
+        // A conditional early end can bypass the final FallThrough. In that case
+        // later entry headers must remain schedulable if the earlier entry exits.
+        let may_exit = falls
+            && block.ops.iter().any(|op| {
+                matches!(op, Op::Jump(t) | Op::JumpIfZero(t) if *t as usize >= block.ops.len())
+            });
         self.p.blocks.push(block);
         kinds.dedup();
         let mut own = 0;
@@ -913,30 +948,25 @@ impl<'a> Compiler<'a> {
                 _ => 0,
             };
             own |= bit;
-            // a `{frame}` the `{frame}` above runs on into runs there, not twice a frame
+            // Unconditional fall-through needs no separate entry.
             if bit & self.reached == 0 {
                 self.register(kind, id);
             }
         }
-        self.reached = if falls { 0x80 | self.reached | own } else { 0 };
+        self.reached = if !falls {
+            0
+        } else if may_exit {
+            0x80
+        } else {
+            0x80 | self.reached | own
+        };
     }
 
     fn register(&mut self, kind: BlockKind, id: BlockId) {
         match kind {
-            // Omsi.exe keeps one entry block of each kind: sub_5d1db8 walks the word chain of
-            // all the set's files (in `[script]` order) from the last word back to the first
-            // and overwrites the `{init}` / `{frame}` / `{frame_ai}` entry (the compares at
-            // 0x5d2844 / 0x5d2863 / 0x5d2883) at each such header it meets, so the first header
-            // of a kind wins. A later one is only reached by a block running on into it: the
-            // SKM6126's hidden extra `{frame}` blocks ran its timers twice a frame (#1101).
-            BlockKind::Init if self.p.init.is_empty() => self.p.init.push(id),
-            BlockKind::Frame if self.p.frame.is_empty() => self.p.frame.push(id),
-            BlockKind::FrameAi if self.p.frame_ai.is_empty() => self.p.frame_ai.push(id),
-            BlockKind::Init | BlockKind::Frame | BlockKind::FrameAi => {
-                log::debug!(
-                    "a later {{init}}/{{frame}}/{{frame_ai}} header is ignored, as in OMSI"
-                );
-            }
+            BlockKind::Init => self.p.init.push(id),
+            BlockKind::Frame => self.p.frame.push(id),
+            BlockKind::FrameAi => self.p.frame_ai.push(id),
             BlockKind::Macro(n) => {
                 self.p.macros.insert(n, id);
             }
@@ -1028,6 +1058,13 @@ impl<'a> Compiler<'a> {
             },
             (b'L', b'$') => match self.p.str_var(&lname) {
                 Some(id) => Some(Op::LoadStr(id)),
+                None if self.declare_unknown => {
+                    log::debug!(
+                        "{}:{line}: string variable \"{name}\" declared as the script uses it",
+                        file.display()
+                    );
+                    Some(Op::LoadStr(self.p.declare_str_var(name)))
+                }
                 None => {
                     self.err(
                         file,
@@ -1042,6 +1079,13 @@ impl<'a> Compiler<'a> {
             },
             (b'S', b'$') => match self.p.str_var(&lname) {
                 Some(id) => Some(Op::StoreStr(id)),
+                None if self.declare_unknown => {
+                    log::debug!(
+                        "{}:{line}: string variable \"{name}\" declared as the script uses it",
+                        file.display()
+                    );
+                    Some(Op::StoreStr(self.p.declare_str_var(name)))
+                }
                 None => {
                     self.err(
                         file,

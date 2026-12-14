@@ -4937,6 +4937,15 @@ fn pax_voices(v: &Value) -> &'static str {
     }
 }
 
+fn gpu_texture_settings(v: &Value) -> String {
+    let b = |key: &str, default: bool| v.get(key).and_then(|x| x.as_bool()).unwrap_or(default) as u8;
+    format!(
+        "gpu_texture_compression={}\nssao_cheap={}\n",
+        b("gpu_texture_compression", true),
+        b("ssao_cheap", false)
+    )
+}
+
 pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     // a number, also as the string a select gives
@@ -5336,11 +5345,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&resolution_setting_line(v, "resolution"));
     text.push_str(&resolution_setting_line(v, "fullscreen_resolution"));
-    text.push_str(&format!(
-        "gpu_texture_compression={}\nssao_cheap={}\n",
-        b("gpu_texture_compression", true),
-        b("ssao_cheap", false)
-    ));
+    text.push_str(&gpu_texture_settings(v));
     text.push_str(&format!(
         "cloud_quality={}\n",
         cloud_quality(
