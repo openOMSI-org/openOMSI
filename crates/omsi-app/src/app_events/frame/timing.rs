@@ -231,7 +231,11 @@ impl App {
                 }
                 if let (Some(r), true) = (self.renderer.as_mut(), free) {
                     let s = r.dynamic_scale();
-                    let mut step = render_scale_step(fps, wait_share);
+                    let aim = crate::platform::MOBILE.then(|| match self.settings.max_fps {
+                        1..=60 => self.settings.max_fps as f32,
+                        _ => 60.0,
+                    });
+                    let mut step = render_scale_step(fps, wait_share, aim);
                     // (up only after two readings in a row ask for it, 10 s: a step down
                     // takes the wait for the card away, and the next reading alone asked
                     // to go up again - a step up and down every 10 s, each one new targets

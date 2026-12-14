@@ -11,6 +11,23 @@ use crate::*;
 /// samplers fails the whole module ("Conflicting samplers").
 pub(crate) fn scene_shader_source(gl: bool) -> String {
     let source = scene_shader_for(gl, array_path());
+    // Phones: one hardware 2x2 compare instead of the 4-gather tent, half the GPU time on an A20 Pro.
+    let source = if cfg!(any(target_os = "android", target_os = "ios"))
+        || omsi_cfg::flags::OMSI_PHONE_SHADOWS.is_set()
+    {
+        let s = stub_body(
+            &source,
+            "fn shadow_tent_near(uv: vec2<f32>, size: f32, origin: vec2<f32>, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {",
+            "let dims = vec2<f32>(2.0, 1.0) * shadow_map_size();\n    return textureSampleCompareLevel(t_shadow, s_shadow, (origin + uv * size) / dims, z - bias);",
+        );
+        stub_body(
+            &s,
+            "fn shadow_tent_far(uv: vec2<f32>, size: f32, z: f32, slope: vec2<f32>, widen: f32, bias: f32) -> f32 {",
+            "let dims = vec2<f32>(shadow_map_size(), camera.lamp_atlas.z);\n    return textureSampleCompareLevel(t_shadow_far, s_shadow, uv * size / dims, z - bias);",
+        )
+    } else {
+        source
+    };
     if !gl
         && AMD_VULKAN.load(std::sync::atomic::Ordering::Relaxed)
         && omsi_cfg::flags::OMSI_CLASSIC_UNPACKED_VARYINGS.is_set()

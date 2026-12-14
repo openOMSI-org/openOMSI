@@ -54,6 +54,16 @@ fn bridge(name: &str, args: &[&str]) {
     std::mem::forget(class);
 }
 
+/// Whether the page has called in yet: until then it cannot be told to step aside.
+pub(crate) fn page_ready() -> bool {
+    BRIDGE.get().is_some()
+}
+
+/// A session started without the page (`OMSI_AUTOSTART`): it steps aside.
+pub(crate) fn launched() {
+    bridge("launched", &[]);
+}
+
 /// The session ended: the launcher page comes back (and hears that no game runs any more).
 pub(crate) fn session_ended() {
     bridge("sessionEnded", &[]);
