@@ -145,7 +145,13 @@ impl App {
         if self.perf.total_frames > 60 {
             if raw_dt > 0.05 {
                 self.perf.spikes += 1;
-                if profiling {
+                // a player's log says where a slow frame went too, at most every 10 s
+                let due = self
+                    .perf
+                    .stutter_logged
+                    .is_none_or(|t| t.elapsed().as_secs() >= 10);
+                if profiling || due {
+                    self.perf.stutter_logged = Some(Instant::now());
                     // where the slow frame went: the stages that took more than 2 ms,
                     // and what no stage accounts for (waiting for the window, the
                     // system, other processes)
@@ -167,11 +173,12 @@ impl App {
                         .map(|(k, v)| format!("{k} {:.0}", v * 1000.0))
                         .collect();
                     log::info!(
-                        "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms)",
+                        "stutter: frame {} took {:.0} ms ({}; outside the stages {:.0} ms; view {})",
                         self.perf.total_frames,
                         raw_dt * 1000.0,
                         list.join(", "),
-                        (raw_dt as f64 - staged).max(0.0) * 1000.0
+                        (raw_dt as f64 - staged).max(0.0) * 1000.0,
+                        self.view
                     );
                 }
             }
