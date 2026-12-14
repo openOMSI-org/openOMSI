@@ -489,11 +489,15 @@ impl RailDrive {
             (pos, heading, 0.0)
         };
 
+        // the track's cant (#4615): the car leans with it, the right side lower for a positive
+        // bank the way the lane runs - the other way along, the left
+        let lane_bank = net.lanes[self.lane].bank_at(self.s);
+        let track_bank = if self.along { lane_bank } else { -lane_bank };
         let v = &mut p.vehicle;
         v.position = pos;
         v.heading = heading;
         v.pitch = pitch;
-        v.bank = 0.0;
+        v.bank = track_bank;
         // the body rides on its springs: it leans out of bends, as every car does in Omsi.exe;
         // with the realistic physics it also dips under braking and bounces
         v.rail_sway = true;
@@ -508,7 +512,7 @@ impl RailDrive {
             let out = self
                 .body
                 .step(&params, dt, v.physics.speed, a_long, yaw.clamp(-1.0, 1.0));
-            v.bank = out.roll_deg * omsi_sim::rail::ROLL_SHOWN;
+            v.bank = track_bank + out.roll_deg * omsi_sim::rail::ROLL_SHOWN;
             if omsi_sim::rail::realistic() {
                 v.pitch += out.pitch_deg;
                 v.position.z += out.heave as f64;
