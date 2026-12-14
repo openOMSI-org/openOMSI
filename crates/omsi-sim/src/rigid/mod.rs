@@ -213,7 +213,9 @@ pub struct RigidWheel {
     /// angle, a rear axle a few centimetres off `[rot_pnt_long]` counted as steered, and its
     /// kerb hits kicked the force-feedback wheel. A steerable tag axle further back is not
     /// counted as steered here, while OMSI 2 jolts the steering for any axle more than 1 m off
-    /// the turning line: on such vehicles this is not exact OMSI 2 parity.
+    /// the turning line: on such vehicles this is not exact OMSI 2 parity, by intent: such an
+    /// axle is turned by its own hydraulics or, self-steering, by the road, not by the steering
+    /// linkage, so its kerb hit does not reach the steering wheel.
     pub steered: bool,
     /// The wheel's steering angle this step (rad, positive to the right): every axle points
     /// at the turning centre on the `[rot_pnt_long]` line, atan((long - rot_pnt_long) x
