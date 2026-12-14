@@ -531,7 +531,7 @@ struct ModsPage: View {
         let finished = store.snapshot.jobs.contains { !running($0) }
         return Card("Installs", actions: finished ? AnyView(Button("Clear finished") { _ = try? Bridge.api("mods_clear_finished"); store.act("mods") }.buttonStyle(.launcher(.ghost, small: true))) : nil) {
             if store.snapshot.jobs.isEmpty {
-                Text("Nothing installed since the launcher started. Big archives are checked against the free disk space before anything is unpacked; a cancelled or failed install leaves nothing behind.").font(.inter(13.5)).foregroundStyle(Theme.muted)
+                Text("Nothing has been installed since the launcher started.").font(.inter(13.5)).foregroundStyle(Theme.muted)
             }
             ForEach(store.snapshot.jobs) { j in
                 VStack(alignment: .leading, spacing: 6) {
