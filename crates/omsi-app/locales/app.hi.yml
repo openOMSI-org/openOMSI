@@ -3649,3 +3649,8 @@
 "Timetable buses ahead of time never wait on their way": "समय से आगे चल रही समय-सारिणी बसें रास्ते में कभी इंतज़ार नहीं करतीं"
 "Bus drivers differ in how long they queue for a stop": "बस चालक स्टॉप की कतार में अलग-अलग देर तक रुकते हैं"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "हर चालक भीड़ वाले स्टॉप की कतार में अपने धैर्य जितना इंतज़ार करता है, फिर बस जहाँ खड़ी है वहीं दरवाज़े खोल देता है; देर से चल रही बस कम इंतज़ार करती है"
+"Delete this map?": "यह मैप हटाएँ?"
+"{name} is deleted from the content folder.": "{name} कंटेंट फ़ोल्डर से हटा दिया जाएगा।"
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "यह मॉड {mod} के साथ आया था, और उस मॉड ने जो कुछ इंस्टॉल किया वह भी साथ में हट जाएगा: {n} फ़ोल्डर और फ़ाइलें।"
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "यह मैप कंटेंट फ़ोल्डर में नहीं है (यह मूल OMSI 2 फ़ोल्डर से है), इसलिए यहाँ नहीं हटाया जाता।"
+"Delete the map": "मैप हटाएँ"

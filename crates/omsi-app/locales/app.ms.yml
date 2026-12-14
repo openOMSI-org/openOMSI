@@ -3358,3 +3358,8 @@
 "Nothing has been installed since the launcher started.": "Tiada apa-apa dipasang sejak pelancar dimulakan."
 "Bus drivers differ in how long they queue for a stop": "Pemandu bas menunggu dalam barisan perhentian dengan tempoh berbeza"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Setiap pemandu menunggu dalam barisan perhentian yang sesak selagi dia sabar, kemudian membuka pintu di tempat bas berhenti; bas yang lewat menunggu lebih singkat"
+"Delete this map?": "Padam peta ini?"
+"{name} is deleted from the content folder.": "{name} dipadam daripada folder kandungan."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Ia datang bersama mod {mod}, dan semua yang dipasang oleh mod itu turut dipadam: {n} folder dan fail."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Peta ini tiada dalam folder kandungan (ia daripada folder OMSI 2 asal), jadi ia tidak dipadam di sini."
+"Delete the map": "Padam peta"

@@ -3914,3 +3914,8 @@
 "Timetable buses ahead of time never wait on their way": "Autobusy rozkładowe przed czasem nigdy nie czekają po drodze"
 "Bus drivers differ in how long they queue for a stop": "Kierowcy autobusów różnie czekają w kolejce do przystanku"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Każdy kierowca czeka w kolejce do zatłoczonego przystanku tyle, ile ma cierpliwości, a potem otwiera drzwi tam, gdzie stoi; spóźniony autobus czeka krócej"
+"Delete this map?": "Usunąć tę mapę?"
+"{name} is deleted from the content folder.": "{name} zostanie usunięta z folderu z zawartością."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Pochodzi z moda {mod} i wszystko, co ten mod zainstalował, zostanie usunięte razem z nią: {n} folderów i plików."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Tej mapy nie ma w folderze z zawartością (pochodzi z oryginalnego folderu OMSI 2), więc nie można jej tu usunąć."
+"Delete the map": "Usuń mapę"

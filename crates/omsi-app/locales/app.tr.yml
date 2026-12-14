@@ -3662,3 +3662,8 @@
 "Timetable buses ahead of time never wait on their way": "Tarifeden önde giden otobüsler yolda asla beklemez"
 "Bus drivers differ in how long they queue for a stop": "Otobüs şoförleri durak kuyruğunda farklı süreler bekler"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Her şoför kalabalık bir durağın kuyruğunda sabrı yettiğince bekler, sonra otobüsün durduğu yerde kapıları açar; geciken otobüs daha az bekler"
+"Delete this map?": "Bu harita silinsin mi?"
+"{name} is deleted from the content folder.": "{name} içerik klasöründen silinir."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "{mod} moduyla geldi ve bu modun kurduğu her şey onunla birlikte silinir: {n} klasör ve dosya."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Bu harita içerik klasöründe değil (orijinal OMSI 2 klasöründen geliyor), bu yüzden burada silinmez."
+"Delete the map": "Haritayı sil"

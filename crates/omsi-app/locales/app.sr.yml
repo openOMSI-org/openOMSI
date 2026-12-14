@@ -4800,3 +4800,8 @@
 "Timetable buses ahead of time never wait on their way": "Аутобуси по реду вожње који иду пре времена никад не чекају успут"
 "Bus drivers differ in how long they queue for a stop": "Возачи аутобуса различито дуго чекају у реду за стајалиште"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Сваки возач чека у реду за препуно стајалиште колико му трпљење дозвољава, а онда отвара врата где аутобус стоји; аутобус који касни чека краће"
+"Delete this map?": "Обрисати ову мапу?"
+"{name} is deleted from the content folder.": "{name} се брише из фасцикле са садржајем."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Дошла је са модом {mod}, и све што је тај мод инсталирао брише се са њом: {n} фасцикли и датотека."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Ова мапа није у фасцикли са садржајем (потиче из оригиналне фасцикле OMSI 2), па се овде не брише."
+"Delete the map": "Обриши мапу"

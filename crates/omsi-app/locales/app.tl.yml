@@ -3357,3 +3357,8 @@
 "Nothing has been installed since the launcher started.": "Wala pang na-install mula nang magsimula ang launcher."
 "Bus drivers differ in how long they queue for a stop": "Iba-iba ang tagal ng paghihintay ng mga drayber ng bus sa pila sa hintuan"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Bawat drayber ay naghihintay sa pila sa mataong hintuan hangga't kaya ng pasensya niya, saka binubuksan ang pinto kung saan nakatigil ang bus; mas maikli ang hintay ng bus na huli"
+"Delete this map?": "Burahin ang mapang ito?"
+"{name} is deleted from the content folder.": "Buburahin ang {name} mula sa content folder."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Dumating ito kasama ng mod na {mod}, at lahat ng in-install ng mod na iyon ay mabubura rin: {n} folder at file."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Wala ang mapang ito sa content folder (galing ito sa orihinal na folder ng OMSI 2), kaya hindi ito binubura rito."
+"Delete the map": "Burahin ang mapa"

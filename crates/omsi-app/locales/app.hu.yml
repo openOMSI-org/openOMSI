@@ -3650,3 +3650,8 @@
 "Timetable buses ahead of time never wait on their way": "A menetrend szerinti buszok sietés esetén útközben sosem várnak"
 "Bus drivers differ in how long they queue for a stop": "A buszsofőrök különböző ideig várnak a megálló előtti sorban"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Minden sofőr addig vár a zsúfolt megálló előtti sorban, ameddig a türelme engedi, aztán ott nyit ajtót, ahol a busz áll; a késő busz kevesebbet vár"
+"Delete this map?": "Törlöd ezt a térképet?"
+"{name} is deleted from the content folder.": "{name} törlődik a tartalommappából."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "A(z) {mod} moddal érkezett, és minden, amit ez a mod telepített, vele együtt törlődik: {n} mappa és fájl."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Ez a térkép nincs a tartalommappában (az eredeti OMSI 2 mappából származik), ezért itt nem törlődik."
+"Delete the map": "Térkép törlése"

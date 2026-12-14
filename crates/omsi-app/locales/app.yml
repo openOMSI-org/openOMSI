@@ -9704,3 +9704,13 @@ _version: 2
   en: "Bus drivers differ in how long they queue for a stop"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less":
   en: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less"
+"Delete this map?":
+  en: "Delete this map?"
+"{name} is deleted from the content folder.":
+  en: "{name} is deleted from the content folder."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.":
+  en: "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.":
+  en: "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here."
+"Delete the map":
+  en: "Delete the map"

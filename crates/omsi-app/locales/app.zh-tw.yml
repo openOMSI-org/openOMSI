@@ -4800,3 +4800,8 @@
 "Timetable buses ahead of time never wait on their way": "提早的時刻表公車沿途從不等候"
 "Bus drivers differ in how long they queue for a stop": "公車司機在站前排隊時等待的時間各不相同"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "每位司機在擁擠的車站前排隊，等到失去耐心為止，然後在車停的地方開門；誤點的車等得更短"
+"Delete this map?": "刪除此地圖？"
+"{name} is deleted from the content folder.": "{name} 將從內容資料夾中刪除。"
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "它隨模組 {mod} 一起安裝，該模組安裝的所有內容都會一併刪除：{n} 個資料夾和檔案。"
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "此地圖不在內容資料夾中（來自原版 OMSI 2 資料夾），因此不會在此刪除。"
+"Delete the map": "刪除地圖"
