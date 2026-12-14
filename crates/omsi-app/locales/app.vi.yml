@@ -3352,3 +3352,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Bật: nếu card vẫn không theo kịp ngay cả ở tỷ lệ kết xuất nhỏ nhất, ambient occlusion và tạo khung hình sẽ tắt trong chuyến lái. Tắt: thiết lập đồ họa của bạn giữ nguyên, dù tốc độ khung hình thấp đến đâu"
 "Rescan installed fonts": "Quét lại phông chữ đã cài đặt"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Đã áp dụng phông chữ thay thế. Hãy tải lại xe này nếu bảng hiển thị vẫn trống."
+"Validators reject a valid ticket": "Máy soát vé từ chối vé hợp lệ"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Khả năng hành khách phải quét lại vé hợp lệ; lần từ chối thứ hai hiếm hơn, khi đó họ đưa vé cho tài xế xem"

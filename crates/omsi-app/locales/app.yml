@@ -9694,3 +9694,7 @@ _version: 2
   en: "Rescan installed fonts"
 "Font replacement applied. Reload this vehicle if its display stays blank.":
   en: "Font replacement applied. Reload this vehicle if its display stays blank."
+"Validators reject a valid ticket":
+  en: "Validators reject a valid ticket"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver":
+  en: "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver"

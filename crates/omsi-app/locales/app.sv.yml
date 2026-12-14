@@ -4242,3 +4242,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "På: hinner kortet inte med ens vid den minsta renderingsskalan stängs ambient occlusion och bildgenerering av under körningen. Av: dina grafikinställningar ligger kvar som de är, hur låg bildfrekvensen än är"
 "Rescan installed fonts": "Sök efter installerade typsnitt igen"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Ersättningstypsnittet har valts. Ladda om fordonet om skylten förblir tom."
+"Validators reject a valid ticket": "Validerare avvisar en giltig biljett"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Risken att en passagerare måste validera en giltig biljett igen; ett andra avslag är ovanligare, och då visar hen den för föraren"

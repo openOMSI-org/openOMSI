@@ -4795,3 +4795,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "開啟：顯示卡即使在最小渲染比例下仍跟不上時，本次駕駛會關閉環境光遮蔽與畫格生成。關閉：無論畫格率多低，你的圖形設定都保持不變"
 "Rescan installed fonts": "重新掃描已安裝的字型"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "已套用替代字型。如果顯示器仍然空白，請重新載入此車輛。"
+"Validators reject a valid ticket": "驗票機拒絕有效車票"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "乘客需要再刷一次有效車票的機率；第二次被拒較少見，之後他會把票給司機看"

@@ -3657,3 +3657,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Açık: kart en küçük render ölçeğinde bile yetişemezse sürüş boyunca ortam kapatma ve kare üretimi kapatılır. Kapalı: kare hızı ne kadar düşük olursa olsun grafik ayarlarınız olduğu gibi kalır"
 "Rescan installed fonts": "Yüklü yazı tiplerini yeniden tara"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Yedek yazı tipi uygulandı. Ekranı boş kalırsa bu aracı yeniden yükleyin."
+"Validators reject a valid ticket": "Validatörler geçerli bileti reddeder"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Bir yolcunun geçerli bileti yeniden okutması gerekme olasılığı; ikinci ret daha nadirdir ve o zaman bileti sürücüye gösterir"

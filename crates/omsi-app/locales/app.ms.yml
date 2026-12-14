@@ -3352,3 +3352,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Hidup: kad yang masih tidak mampu walaupun pada skala render terkecil akan mematikan ambient occlusion dan penjanaan bingkai untuk perjalanan ini. Mati: tetapan grafik anda kekal seperti ditetapkan, walau serendah mana kadar bingkai"
 "Rescan installed fonts": "Imbas semula fon yang dipasang"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Fon gantian digunakan. Muat semula kenderaan ini jika paparannya masih kosong."
+"Validators reject a valid ticket": "Pengesah menolak tiket yang sah"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Peluang penumpang perlu mengimbas semula tiket yang sah; penolakan kedua lebih jarang, lalu dia menunjukkannya kepada pemandu"

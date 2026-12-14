@@ -4016,3 +4016,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Aan: houdt de kaart het zelfs op de kleinste renderschaal niet bij, dan gaan ambient occlusion en frame generation voor de rit uit. Uit: je grafische instellingen blijven zoals ze zijn, hoe laag de framerate ook is"
 "Rescan installed fonts": "Geïnstalleerde lettertypen opnieuw zoeken"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Vervangend lettertype toegepast. Laad dit voertuig opnieuw als het display leeg blijft."
+"Validators reject a valid ticket": "Ontwaarders weigeren een geldig kaartje"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "De kans dat een reiziger een geldig kaartje opnieuw moet scannen; een tweede weigering is zeldzamer, dan laat hij het aan de bestuurder zien"

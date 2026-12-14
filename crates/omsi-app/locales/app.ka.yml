@@ -4795,3 +4795,5 @@
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "ჩართული: თუ ბარათი ყველაზე მცირე რენდერის მასშტაბზეც ვერ ასწრებს, მგზავრობის დროს ითიშება ambient occlusion და კადრების გენერაცია. გამორთული: გრაფიკის პარამეტრები რჩება როგორც არის, რაც არ უნდა დაბალი იყოს კადრების სიხშირე"
 "Rescan installed fonts": "დაყენებული შრიფტების ხელახლა ძიება"
 "Font replacement applied. Reload this vehicle if its display stays blank.": "შემცვლელი შრიფტი გამოყენებულია. თუ ტაბლო კვლავ ცარიელია, ხელახლა ჩატვირთეთ ეს მანქანა."
+"Validators reject a valid ticket": "ვალიდატორები უარყოფენ მოქმედ ბილეთს"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "ალბათობა, რომ მგზავრს მოქმედი ბილეთის ხელახლა დასკანერება მოუწევს; მეორე უარი უფრო იშვიათია, მაშინ ის მძღოლს აჩვენებს"
