@@ -52,18 +52,21 @@ impl TrafficSim {
         ts: &TickScene,
         (stop_at, why): (Option<f32>, (&'static str, f32)),
     ) -> (Option<f32>, (&'static str, f32)) {
-        let honked = self.player_honked && ts.player.is_some_and(|p| self.honked_at(i, &p));
-        let rate = self.double_parking.clamp(0.0, 1.0) * RATE_AT_FULL;
-        let roll = park_roll(self.cars[i].id, self.time);
-        let net = &self.net;
-        let car = &mut self.cars[i];
-        if car.double_park.is_none() {
-            car.state.hazards = false;
-            if rate > 0.0 && roll < rate * ts.dt && may_stop(car, net) {
-                car.double_park = start(car, net, park_roll(car.id ^ 0x5EED, self.time));
+        // (the option off, nothing for a car that is not double-parked: no roll either)
+        if self.cars[i].double_park.is_none() {
+            let rate = self.double_parking.clamp(0.0, 1.0) * RATE_AT_FULL;
+            if rate > 0.0 && park_roll(self.cars[i].id, self.time) < rate * ts.dt {
+                let (net, time) = (&self.net, self.time);
+                let car = &mut self.cars[i];
+                if may_stop(car, net) {
+                    car.double_park = start(car, net, park_roll(car.id ^ 0x5EED, time));
+                }
             }
             return (stop_at, why);
         }
+        let honked = self.player_honked && ts.player.is_some_and(|p| self.honked_at(i, &p));
+        let net = &self.net;
+        let car = &mut self.cars[i];
         let Some(mut dp) = car.double_park else {
             return (stop_at, why);
         };
