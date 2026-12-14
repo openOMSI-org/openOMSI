@@ -11,6 +11,7 @@ use glam::{Vec2, Vec3};
 use crate::atlas::{Atlas, Sprite};
 use crate::text::{Fonts, Weight};
 
+mod antialias;
 mod ground_budget;
 
 #[repr(C)]
@@ -144,10 +145,34 @@ pub enum Align {
     Right,
 }
 
+/// Points per corner for a corner of `rad` pixels.
+pub(crate) fn corner_n(rad: f32) -> usize {
+    ((rad * 0.6) as usize).clamp(3, 12)
+}
+
 /// The outline of a rounded box (clockwise in screen space), `n` points per corner.
 pub fn rounded_outline(r: Rect, radius: f32) -> Vec<Vec2> {
+    rounded_outline_n(r, radius, None)
+}
+
+/// The same with the points per corner given: the edge band's inset and outset outlines
+/// then have the same point count as the true one (`antialias` module). A forced count
+/// with a radius under half a pixel collapses each corner onto its arc centre, which
+/// is the plain rectangle the band needs.
+pub(crate) fn rounded_outline_n(r: Rect, radius: f32, forced: Option<usize>) -> Vec<Vec2> {
     let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
-    if rad < 0.5 {
+    let n = forced.unwrap_or_else(|| corner_n(rad));
+    rounded_outline_with_segments(r, radius, n, forced.is_none())
+}
+
+fn rounded_outline_with_segments(
+    r: Rect,
+    radius: f32,
+    n: usize,
+    plain_if_small: bool,
+) -> Vec<Vec2> {
+    let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
+    if rad < 0.5 && plain_if_small {
         return vec![
             Vec2::new(r.x, r.y),
             Vec2::new(r.right(), r.y),
@@ -155,7 +180,6 @@ pub fn rounded_outline(r: Rect, radius: f32) -> Vec<Vec2> {
             Vec2::new(r.x, r.bottom()),
         ];
     }
-    let n = ((rad * 0.6) as usize).clamp(3, 12);
     let corners = [
         (Vec2::new(r.right() - rad, r.y + rad), -90.0f32),
         (Vec2::new(r.right() - rad, r.bottom() - rad), 0.0),
@@ -320,22 +344,13 @@ impl Painter {
     }
 
     pub fn rounded(&mut self, r: Rect, radius: f32, c: Color) {
-        let o = rounded_outline(r, radius);
-        let m = r.center();
-        for k in 0..o.len() {
-            self.tri(m, o[k], o[(k + 1) % o.len()], c, c, c);
-        }
+        self.rounded_aa(r, radius, &|_| c);
     }
 
     /// A rounded box shaded from `top` to `bottom`.
     pub fn rounded_gradient(&mut self, r: Rect, radius: f32, top: Color, bottom: Color) {
-        let o = rounded_outline(r, radius);
-        let m = r.center();
         let col = |p: Vec2| top.mix(bottom, ((p.y - r.y) / r.h.max(1.0)).clamp(0.0, 1.0));
-        for k in 0..o.len() {
-            let (a, b) = (o[k], o[(k + 1) % o.len()]);
-            self.tri(m, a, b, col(m), col(a), col(b));
-        }
+        self.rounded_aa(r, radius, &col);
     }
 
     /// The band between two outlines of the same number of points.
@@ -381,38 +396,13 @@ impl Painter {
     }
 
     pub fn circle(&mut self, center: Vec2, radius: f32, c: Color) {
-        let n = ((radius * 0.9) as usize).clamp(12, 72);
-        for k in 0..n {
-            let a0 = std::f32::consts::TAU * k as f32 / n as f32;
-            let a1 = std::f32::consts::TAU * (k + 1) as f32 / n as f32;
-            self.tri(
-                center,
-                center + Vec2::new(a0.cos(), a0.sin()) * radius,
-                center + Vec2::new(a1.cos(), a1.sin()) * radius,
-                c,
-                c,
-                c,
-            );
-        }
+        self.circle_aa(center, radius, c);
     }
 
     /// A ring between `r0` and `r1`, from angle `a0` to `a1` (radians, 0 = right,
     /// clockwise on screen) - a full circle for 0..TAU.
     pub fn arc(&mut self, center: Vec2, r0: f32, r1: f32, a0: f32, a1: f32, c: Color) {
-        let n = (((a1 - a0).abs() * r1 * 0.35) as usize).clamp(6, 96);
-        for k in 0..n {
-            let t0 = a0 + (a1 - a0) * k as f32 / n as f32;
-            let t1 = a0 + (a1 - a0) * (k + 1) as f32 / n as f32;
-            let (d0, d1) = (Vec2::new(t0.cos(), t0.sin()), Vec2::new(t1.cos(), t1.sin()));
-            let (i0, o0, i1, o1) = (
-                center + d0 * r0,
-                center + d0 * r1,
-                center + d1 * r0,
-                center + d1 * r1,
-            );
-            self.tri(i0, o0, o1, c, c, c);
-            self.tri(i0, o1, i1, c, c, c);
-        }
+        self.arc_aa(center, r0, r1, a0, a1, c);
     }
 
     /// A line `w` pixels wide with round ends.
