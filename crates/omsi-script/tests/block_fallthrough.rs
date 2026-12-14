@@ -128,20 +128,19 @@ fn block_words_are_case_sensitive() {
     assert_eq!(count(&p, &st), [1.0, 1.0, 0.0, 0.0]);
 }
 
-/// Omsi.exe sub_5d1db8 keeps the first `{init}` / `{frame}` of the whole set (the words of
-/// all files in `[script]` order): a second one in a later file, as the SKM6126's hidden AI
-/// script adds, never runs, so its timers run once a frame (issue #1101).
+/// Distinct entry blocks across script files run in order. Identical bodies do not.
 #[test]
-fn only_the_sets_first_init_and_frame_run() {
+fn distinct_init_frame_and_ai_entries_run_once_in_order() {
     let p = program(&[
-        "{init}\n(L.L.f) 1 + (S.L.f)\n{end}\n{frame}\n(M.L.tick)\n{end}\n",
-        "{init}\n(L.L.f) 10 + (S.L.f)\n{end}\n{frame}\n(M.L.tick) (L.L.b) 1 + (S.L.b)\n{end}\n{frame}\n(M.L.tick) (L.L.c) 1 + (S.L.c)\n{end}\n",
+        "{init}\n1 (S.L.f)\n{end}\n{frame}\n(M.L.tick)\n{end}\n{frame_ai}\n1 (S.L.b)\n{end}\n",
+        "{init}\n(L.L.f) 10 + (S.L.f)\n{end}\n{frame}\n(M.L.tick)\n{end}\n{frame}\n(L.L.a) 10 * (S.L.a)\n{end}\n{frame_ai}\n(L.L.b) 2 + (S.L.b)\n{end}\n",
         "{macro:tick}\n(L.L.a) 1 + (S.L.a)\n{end}\n",
     ]);
-    assert_eq!((p.init.len(), p.frame.len()), (1, 1));
+    assert_eq!((p.init.len(), p.frame.len(), p.frame_ai.len()), (2, 2, 2));
     let mut vm = Vm::new();
     let mut st = State::new(&p);
     vm.run_init(&p, &mut st, &mut NullHost);
     vm.run_frame(&p, &mut st, &mut NullHost);
-    assert_eq!(count(&p, &st), [1.0, 0.0, 0.0, 1.0]);
+    vm.run_frame_ai(&p, &mut st, &mut NullHost);
+    assert_eq!(count(&p, &st), [10.0, 3.0, 0.0, 11.0]);
 }
