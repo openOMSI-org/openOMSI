@@ -2,6 +2,11 @@
 
 use super::*;
 
+// CC0 art by looneybits (assets/touch/LICENSE.txt)
+const WHEEL_PNG: &[u8] = include_bytes!("../../../../assets/touch/wheel.png");
+const GAS_PNG: &[u8] = include_bytes!("../../../../assets/touch/gas.png");
+const BRAKE_PNG: &[u8] = include_bytes!("../../../../assets/touch/brake.png");
+
 impl App {
     /// The photo mode's buttons: the camera's own, and its settings in a sheet the button
     /// opens (the driving controls are not shown).
@@ -147,11 +152,14 @@ impl App {
         let lock_angle = touch_lock_angle(&self.settings);
         // (the buttons' backgrounds follow the interface's opacity; their icons stay solid)
         let panel_bg = PANEL_BG.alpha(crate::ui::backdrop(self.settings.ui_opacity));
-        let wheel_bg = PANEL_BG.alpha(crate::ui::backdrop(self.settings.ui_opacity) * 0.3);
+        // (smoked glass: the road and the cab show through every control)
+        let glass = PANEL_BG.alpha(crate::ui::backdrop(self.settings.ui_opacity) * 0.3);
         let (w, h) = self.input.touch.size;
         let t = &mut self.input.touch;
         let u = t.u;
-        let now = t.look(lock_angle, panel_bg, speed.clone());
+        // (the indicators' and hazards' buttons flash with them, about 80 times a minute)
+        let flash = (self.started.elapsed().as_secs_f32() * 2.7) as u32 % 2 == 0;
+        let now = t.look(lock_angle, panel_bg, speed.clone(), flash);
         if t.kept(&now) {
             return;
         }
@@ -171,32 +179,22 @@ impl App {
             if !t.tilt {
                 let c = t.wheel_c;
                 let r = t.wheel_r;
-                // every part is drawn once, side by side, never one see-through shape over
-                // another (that showed as darker patches where they crossed)
-                use std::f32::consts::{FRAC_PI_2, PI, TAU};
-                // (light and see-through: the cab and the road stay visible behind it)
-                let (rim_in, hub) = (r - 9.0 * u, 11.0 * u);
-                let part = Color::rgba(240, 240, 240, if t.steering { 0.85 } else { 0.55 });
-                pt.circle(c, rim_in, wheel_bg);
-                // the spokes turn with the wheel (to the settings' lock, see `touch_lock_angle`)
+                // a ghost of a wheel, solid while it is held
+                use std::f32::consts::FRAC_PI_2;
                 let a0 = t.steer * lock_angle;
-                let half = 2.5 * u;
-                for k in 0..3 {
-                    let a = a0 + FRAC_PI_2 + k as f32 * TAU / 3.0 + PI;
-                    let d = Vec2::new(a.cos(), a.sin());
-                    let n = Vec2::new(-d.y, d.x) * half;
-                    // from the hub's edge to the rim's inner edge
-                    let (p0, p1) = (
-                        c + d * hub,
-                        c + d * (rim_in * rim_in - half * half).max(0.0).sqrt(),
+                let px = (r * 2.0).round().max(8.0) as u32;
+                if let Some(sp) = atlas.picture("touch_wheel", WHEEL_PNG, px, px) {
+                    let k = if t.steering { 0.7 } else { 0.16 };
+                    pt.sprite_turned(
+                        sp,
+                        c,
+                        Vec2::splat(r * 2.0),
+                        a0,
+                        Color::rgba(255, 255, 255, k),
                     );
-                    pt.convex(&[p0 + n, p1 + n, p1 - n, p0 - n], part);
                 }
-                pt.circle(c, hub, part);
-                // the rim, with the top mark in its gap
                 let top = a0 - FRAC_PI_2;
-                pt.arc(c, rim_in, r, top + 0.12, top + TAU - 0.12, part);
-                pt.arc(c, rim_in, r, top - 0.12, top + 0.12, PANEL_ON);
+                pt.arc(c, r * 0.87, r * 0.99, top - 0.05, top + 0.05, PANEL_ON);
             } else {
                 pt.text(
                     atlas,
@@ -209,52 +207,49 @@ impl App {
                     DIM,
                 );
             }
-            for (r, v, name) in [
-                (t.clutch_r, t.clutch, "CLUTCH"),
-                (t.brake_r, t.brake, "BRAKE"),
-                (t.throttle_r, t.throttle, "GAS"),
+            for (r, v, png, name, fill) in [
+                (
+                    t.clutch_r,
+                    t.clutch,
+                    BRAKE_PNG,
+                    "touch_clutch",
+                    Color::rgba(90, 150, 230, 0.5),
+                ),
+                (
+                    t.brake_r,
+                    t.brake,
+                    BRAKE_PNG,
+                    "touch_brake",
+                    Color::rgba(222, 78, 68, 0.5),
+                ),
+                (
+                    t.throttle_r,
+                    t.throttle,
+                    GAS_PNG,
+                    "touch_gas",
+                    Color::rgba(104, 190, 118, 0.5),
+                ),
             ] {
                 if r.w <= 0.0 {
                     continue;
                 }
-                pt.rounded(r, 12.0 * u, panel_bg);
+                let size = (r.w.round().max(4.0) as u32, r.h.round().max(4.0) as u32);
+                if let Some(sp) = atlas.picture(name, png, size.0, size.1) {
+                    pt.sprite(
+                        sp,
+                        Vec2::new(r.x, r.y),
+                        Vec2::new(r.w, r.h),
+                        Color::rgba(255, 255, 255, 0.1),
+                    );
+                }
                 if v > 0.0 {
-                    let fill = Rect::new(r.x, r.bottom() - r.h * v, r.w, r.h * v);
-                    pt.rounded(
-                        fill,
-                        12.0 * u,
-                        match name {
-                            "GAS" => Color::rgba(104, 190, 118, 0.75),
-                            "CLUTCH" => Color::rgba(90, 150, 230, 0.75),
-                            _ => Color::rgba(222, 78, 68, 0.75),
-                        },
-                    );
+                    let fill_r = Rect::new(r.x, r.bottom() - r.h * v, r.w, r.h * v);
+                    pt.rounded(fill_r, 8.0 * u, fill);
                 }
-                pt.rounded_border(r, 12.0 * u, 2.0 * u, Color::rgba(230, 230, 230, 0.35));
-                // the pedal's ribs
-                for k in 1..5 {
-                    let y = r.y + r.h * k as f32 / 5.0;
-                    pt.line(
-                        Vec2::new(r.x + 12.0 * u, y),
-                        Vec2::new(r.right() - 12.0 * u, y),
-                        2.0 * u,
-                        Color::rgba(230, 230, 230, 0.18),
-                    );
-                }
-                pt.text(
-                    atlas,
-                    fonts,
-                    &omsi_ui::tr(name),
-                    11.0 * u,
-                    Weight::Bold,
-                    Vec2::new(r.center().x, r.bottom() - 10.0 * u),
-                    Align::Center,
-                    DIM,
-                );
             }
             if let Some(s) = speed {
-                let at = Vec2::new(w * 0.5, h - 22.0 * u);
-                let tw = fonts.width(&s, 20.0 * u, Weight::Bold);
+                let at = Vec2::new(w * 0.5, h - 20.0 * u);
+                let tw = fonts.width(&s, 17.0 * u, Weight::Bold);
                 pt.rounded(
                     Rect::new(
                         at.x - tw * 0.5 - 12.0 * u,
@@ -262,14 +257,14 @@ impl App {
                         tw + 24.0 * u,
                         34.0 * u,
                     ),
-                    10.0 * u,
-                    panel_bg,
+                    12.0 * u,
+                    glass,
                 );
                 pt.text(
                     atlas,
                     fonts,
                     &s,
-                    20.0 * u,
+                    17.0 * u,
                     Weight::Bold,
                     at,
                     Align::Center,
@@ -326,56 +321,76 @@ impl App {
             }
         }
         // the buttons
+        let hub = t.wheel_r * 0.3;
         for b in t.buttons.iter() {
+            // (the horn is the wheel's hub)
+            if b.btn == Btn::Horn && b.rect.center().distance(t.wheel_c) < hub {
+                continue;
+            }
             let pressed = now.held.contains(&b.btn);
+            // what is on shows in its own colour: the brakes red and amber, the indicators
+            // flashing green, the hazards red, the gear engaged white
+            let (on_bg, on_fg) = match b.btn {
+                Btn::ParkingBrake => (Color::rgba(214, 58, 48, 0.92), TEXT),
+                Btn::StopBrake => (
+                    Color::rgba(240, 166, 58, 0.92),
+                    Color::rgba(20, 20, 20, 1.0),
+                ),
+                Btn::BlinkLeft | Btn::BlinkRight if now.flash => {
+                    (Color::rgba(62, 186, 96, 0.92), TEXT)
+                }
+                Btn::BlinkLeft | Btn::BlinkRight => (glass, Color::rgba(98, 214, 124, 1.0)),
+                Btn::Hazard if now.flash => (Color::rgba(214, 58, 48, 0.92), TEXT),
+                Btn::Hazard => (glass, Color::rgba(255, 110, 92, 1.0)),
+                Btn::Gear(..) => (
+                    Color::rgba(240, 240, 240, 0.9),
+                    Color::rgba(20, 20, 20, 1.0),
+                ),
+                _ => (PANEL_ON, Color::rgba(20, 20, 20, 1.0)),
+            };
             let bg = if b.on {
-                PANEL_ON
+                on_bg
             } else if pressed {
-                Color::rgba(90, 94, 100, 0.85)
+                Color::rgba(90, 94, 100, 0.7)
             } else {
-                panel_bg
+                glass
             };
-            let fg = if b.on {
-                Color::rgba(20, 20, 20, 1.0)
-            } else {
-                TEXT
-            };
+            let fg = if b.on { on_fg } else { TEXT.alpha(0.8) };
+            let edge = Color::rgba(255, 255, 255, 0.09);
             if b.round {
-                let c = b.rect.center();
-                let r = b.rect.w * 0.5 * if pressed { 0.94 } else { 1.0 };
-                pt.circle(c, r, bg);
-                pt.arc(
-                    c,
-                    r - 1.5 * u,
-                    r,
-                    0.0,
-                    std::f32::consts::TAU,
-                    Color::rgba(255, 255, 255, 0.16),
-                );
-                pt.icon(atlas, b.icon, c, r * 1.15, fg);
+                let rect = if pressed {
+                    b.rect.inset(b.rect.w * 0.03)
+                } else {
+                    b.rect
+                };
+                let radius = rect.w * 0.3;
+                pt.rounded(rect, radius, bg);
+                pt.rounded_border(rect, radius, 1.0 * u, edge);
+                let c = rect.center();
+                pt.icon(atlas, b.icon, c, rect.w * 0.55, fg);
                 if !b.label.is_empty() {
                     // (the door's number)
-                    let at = c + Vec2::new(r * 0.62, r * 0.62);
-                    pt.circle(at, 9.0 * u, Color::rgba(20, 20, 20, 0.9));
+                    let at = Vec2::new(rect.right() - 7.0 * u, rect.bottom() - 7.0 * u);
                     pt.text(
                         atlas,
                         fonts,
                         &b.label,
-                        11.0 * u,
+                        10.0 * u,
                         Weight::Bold,
-                        at + Vec2::new(0.0, 4.0 * u),
+                        at + Vec2::new(0.0, 3.5 * u),
                         Align::Center,
-                        TEXT,
+                        fg,
                     );
                 }
             } else {
                 pt.rounded(b.rect, 10.0 * u, bg);
+                pt.rounded_border(b.rect, 10.0 * u, 1.0 * u, edge);
                 if b.icon.is_empty() {
                     pt.text_in(
                         atlas,
                         fonts,
                         &b.label,
-                        17.0 * u,
+                        15.0 * u,
                         Weight::Bold,
                         b.rect,
                         Align::Center,
@@ -437,7 +452,13 @@ impl App {
 
 impl Touch {
     /// What the controls are painted from this frame (`Look`).
-    pub(super) fn look(&self, lock_angle: f32, panel_bg: Color, speed: Option<String>) -> Look {
+    pub(super) fn look(
+        &self,
+        lock_angle: f32,
+        panel_bg: Color,
+        speed: Option<String>,
+        flash: bool,
+    ) -> Look {
         let held = self
             .fingers
             .iter()
@@ -457,6 +478,11 @@ impl Touch {
             rects: [self.throttle_r, self.brake_r, self.clutch_r],
             stick: (self.stick_c, self.stick_r, self.stick_at),
             held,
+            // (a frame of its own only while something flashes)
+            flash: flash
+                && self.buttons.iter().any(|b| {
+                    b.on && matches!(b.btn, Btn::BlinkLeft | Btn::BlinkRight | Btn::Hazard)
+                }),
         }
     }
 
@@ -505,6 +531,7 @@ pub(super) struct Look {
     rects: [Rect; 3],
     stick: (Vec2, f32, Option<(Vec2, Vec2)>),
     held: Vec<Btn>,
+    flash: bool,
 }
 
 pub(super) struct Painted {

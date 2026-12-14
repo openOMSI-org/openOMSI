@@ -449,6 +449,30 @@ impl Painter {
         ]);
     }
 
+    /// A sprite of the atlas centred on `center`, turned by `angle` (radians, clockwise on
+    /// the screen), tinted `c`.
+    pub fn sprite_turned(&mut self, s: Sprite, center: Vec2, size: Vec2, angle: f32, c: Color) {
+        let (sin, cos) = angle.sin_cos();
+        let at = |dx: f32, dy: f32| center + Vec2::new(dx * cos - dy * sin, dx * sin + dy * cos);
+        let (hx, hy) = (size.x * 0.5, size.y * 0.5);
+        let v = |p: Vec2, u: f32, w: f32| Vertex {
+            pos: [p.x, p.y, 0.0],
+            uv: [u, w],
+            color: c.0,
+            mode: [0.0, 1.0],
+            ..Default::default()
+        };
+        let (a, b, cc, d) = (at(-hx, -hy), at(hx, -hy), at(hx, hy), at(-hx, hy));
+        self.verts.extend([
+            v(a, s.uv[0], s.uv[1]),
+            v(b, s.uv[2], s.uv[1]),
+            v(cc, s.uv[2], s.uv[3]),
+            v(a, s.uv[0], s.uv[1]),
+            v(cc, s.uv[2], s.uv[3]),
+            v(d, s.uv[0], s.uv[3]),
+        ]);
+    }
+
     /// Text on the baseline at `at` (pixels): returns its width.
     #[allow(clippy::too_many_arguments)]
     pub fn text(

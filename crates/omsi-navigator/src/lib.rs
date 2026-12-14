@@ -372,6 +372,9 @@ pub struct Navigator {
     /// room the window leaves it across and down (`navigator_corner = at x,y`); None: the
     /// corner.
     pub at: Option<[f32; 2]>,
+    /// Dragged in this session: a phone's buttons round the top right corner otherwise
+    /// keep it there, whatever place was saved under its old layout.
+    dragged: bool,
     /// A press on the navigator: where it was (cursor and the panel's top-left) and whether
     /// it has moved far enough to be a drag rather than a click.
     panel_drag: Option<([f32; 2], [f32; 2], bool)>,
@@ -640,6 +643,7 @@ impl Navigator {
             opacity: opacity.clamp(0.2, 1.0),
             corner: corner.to_string(),
             at: placed_at(corner),
+            dragged: false,
             panel_drag: None,
             panel_room: [0.0; 2],
             city: CityMap::default(),

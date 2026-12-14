@@ -217,7 +217,16 @@ impl App {
             }
         }
         let left_end = x - step + r;
-        let mut x = w - pad - r;
+        // (the navigator has the top right corner: the right group sits left of it)
+        let nav_w = self
+            .menus
+            .navigator
+            .as_ref()
+            .filter(|n| n.enabled && !self.input.touch.hidden)
+            .map(|n| n.panel_width())
+            .filter(|nw| *nw > 0.0)
+            .map_or(0.0, |nw| nw + 8.0 * u);
+        let mut x = w - pad - r - nav_w;
         let hidden = self.input.touch.hidden;
         push(
             b,
@@ -273,7 +282,8 @@ impl App {
             );
         }
         self.input.touch.info_room = Some(info_room(w, pad, left_end, x - r, pad + r * 2.0, u));
-        self.input.touch.top_gap = Some([left_end + 6.0 * u, x - r - 6.0 * u, pad + r * 2.0]);
+        // (open to the right: the navigator's corner is the whole screen's, past the safe area)
+        self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         (r, left_end, x - r, hidden, driving, free)
     }
 
@@ -380,9 +390,12 @@ impl App {
         u: f32,
     ) {
         let gy = self.touch_layout_wheel_and_pedals(b, w, h, pad, u);
-        self.touch_layout_doors_and_signals(b, h, pad, u, gy);
+        // (the cab panel lies over the driving buttons: they are away while it is open)
         if self.input.touch.panel {
+            b.retain(|x| !matches!(x.btn, Btn::Gear(..)));
             self.touch_layout_cab_panel(b, w, h, pad, r, u);
+        } else {
+            self.touch_layout_doors_and_signals(b, h, pad, u, gy);
         }
     }
 
@@ -402,8 +415,9 @@ impl App {
         };
         // --- the wheel, bottom left
         self.input.touch.wheel_r = 78.0 * u;
+        // (room on its left for the left indicator)
         self.input.touch.wheel_c = Vec2::new(
-            pad + self.input.touch.wheel_r + 6.0 * u,
+            pad + self.input.touch.wheel_r + 30.0 * u,
             h - pad - self.input.touch.wheel_r,
         );
         // --- the pedals, bottom right
@@ -588,12 +602,15 @@ impl App {
                 true,
             );
         }
-        // the indicators and the horn in a row beside the wheel, along the bottom (above the
-        // wheel they covered the left mirror in the driver's view)
-        let ir = 23.0 * u;
-        let iy = h - pad - ir;
-        let ix = self.input.touch.wheel_c.x + self.input.touch.wheel_r + 18.0 * u + ir;
-        let istep = ir * 2.0 + 8.0 * u;
+        // the indicators on an arc round the wheel's top, either side of the hazards (as its
+        // stalks: left on the left, right on the right); the horn is the wheel's hub
+        let (wc, wr) = (self.input.touch.wheel_c, self.input.touch.wheel_r);
+        let (ir, hr) = (21.0 * u, 18.0 * u);
+        let on_arc = |deg: f32, r: f32| {
+            let (sin, cos) = deg.to_radians().sin_cos();
+            let d = wr + r + 6.0 * u;
+            Vec2::new(wc.x + d * sin, wc.y - d * cos)
+        };
         let blink = p
             .vehicle
             .var("lights_sw_blinker")
@@ -603,29 +620,18 @@ impl App {
             .vehicle
             .var("lights_sw_warnblinker")
             .is_some_and(|v| v > 0.5);
-        for (k, (btn, icon, on)) in [
-            (Btn::BlinkLeft, "turn_left", blink == 1),
-            (Btn::Hazard, "warning", warn),
-            (Btn::BlinkRight, "turn_right", blink == 2),
-        ]
-        .into_iter()
-        .enumerate()
-        {
-            push(
-                b,
-                btn,
-                rb(ix + k as f32 * istep, iy, ir),
-                icon,
-                "",
-                on,
-                true,
-            );
+        for (btn, deg, r, icon, on) in [
+            (Btn::BlinkLeft, -40.0, ir, "turn_left", blink == 1),
+            (Btn::Hazard, 0.0, hr, "warning", warn),
+            (Btn::BlinkRight, 40.0, ir, "turn_right", blink == 2),
+        ] {
+            let c = on_arc(deg, r);
+            push(b, btn, rb(c.x, c.y, r), icon, "", on, true);
         }
-        let hr = 26.0 * u;
         push(
             b,
             Btn::Horn,
-            rb(ix + 2.0 * istep + ir + 14.0 * u + hr, h - pad - hr, hr),
+            rb(wc.x, wc.y, wr * 0.25),
             "campaign",
             "",
             false,

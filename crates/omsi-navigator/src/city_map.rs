@@ -292,10 +292,9 @@ impl Navigator {
         let right = self.corner.contains("right");
         let top = self.corner.contains("top") || touch;
         // ("top-center": a phone's, between its on-screen buttons)
-        // (a phone's in the top right of the gap between its buttons, off the road ahead)
-        let in_gap = gap.filter(|g| touch && g[1] - g[0] >= pw);
-        let x0 = if let Some([_, r, _]) = in_gap {
-            (r - pw).round()
+        // (a phone's in the top right corner, off the road ahead; its buttons leave it room)
+        let x0 = if touch && gap.is_some() {
+            sw - margin - pw
         } else if self.corner.contains("center") || touch {
             ((sw - pw) * 0.5).round()
         } else if right {
@@ -321,13 +320,21 @@ impl Navigator {
         // middle it covered, #1138)
         let room = [(sw - pw).max(0.0), (sh - ph).max(0.0)];
         self.panel_room = room;
-        match self.at {
+        let saved = self
+            .at
+            .filter(|_| self.dragged || !(touch && gap.is_some()));
+        match saved {
             Some(a) => (
                 (a[0].clamp(0.0, 1.0) * room[0]).round(),
                 (a[1].clamp(0.0, 1.0) * room[1]).round(),
             ),
             None => (x0, y0),
         }
+    }
+
+    /// How wide the small navigator was drawn last (0 when it was not).
+    pub fn panel_width(&self) -> f32 {
+        (self.panel_rect[2] - self.panel_rect[0]).max(0.0)
     }
 
     /// The mouse button went down on the small navigator: a click opens the city map, a
@@ -375,6 +382,7 @@ impl Navigator {
             }
         };
         self.at = Some([share(rect[0] + dx, room[0]), share(rect[1] + dy, room[1])]);
+        self.dragged = true;
         true
     }
 

@@ -944,7 +944,9 @@ impl App {
                 chat_size: self.settings.chat_size,
                 tags,
                 notices: &self.menus.notices,
-                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap),
+                // (with the on-screen controls in the corners: the top middle, over nothing)
+                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap)
+                    .filter(|_| !crate::platform::touch_controls()),
                 milezero: mz_view.as_ref(),
                 nav_rect: notice_rect,
             };

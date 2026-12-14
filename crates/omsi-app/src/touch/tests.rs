@@ -159,27 +159,35 @@ fn the_painted_controls_are_kept_until_something_changes() {
     t.painter.circle(glam::Vec2::ZERO, 10.0, bg);
     let len = t.painter.verts.len();
     t.painted = Some(super::paint::Painted {
-        look: t.look(1.0, bg, None),
+        look: t.look(1.0, bg, None, false),
         buttons: t.buttons.clone(),
         len,
     });
     // the cursor of the last frame, painted after the controls, goes
     t.painter.circle(glam::Vec2::ONE, 4.0, bg);
-    let now = t.look(1.0, bg, None);
+    let now = t.look(1.0, bg, None, false);
     assert!(t.kept(&now));
     assert_eq!(t.painter.verts.len(), len);
     t.steer = 0.5;
-    let now = t.look(1.0, bg, None);
+    let now = t.look(1.0, bg, None, false);
     assert!(!t.kept(&now));
     assert!(t.painted.is_none());
     // a note that came up is painted, whatever else stayed
     t.steer = 0.0;
     t.painted = Some(super::paint::Painted {
-        look: t.look(1.0, bg, None),
+        look: t.look(1.0, bg, None, false),
         buttons: t.buttons.clone(),
         len,
     });
     t.note = Some(("Gear".into(), 1.0));
-    let now = t.look(1.0, bg, None);
+    let now = t.look(1.0, bg, None, false);
     assert!(!t.kept(&now));
+}
+
+#[test]
+fn a_see_through_control_is_blended_in_linear_light_in_a_picture() {
+    // white at a fifth, premultiplied and sRGB-encoded (124), over mid grey (128)
+    let mut base = vec![128, 128, 128, 255];
+    super::composite(&mut base, &[124, 124, 124, 51]);
+    assert!((160..=168).contains(&base[0]), "{}", base[0]);
 }
