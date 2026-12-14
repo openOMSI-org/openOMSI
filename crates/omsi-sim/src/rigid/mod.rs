@@ -211,7 +211,9 @@ pub struct RigidWheel {
     /// `drive.rs` takes it). Every other axle also aims at the turning centre (`steer`), but
     /// that is the body's geometry, not the steering linkage: set each step from a non-zero
     /// angle, a rear axle a few centimetres off `[rot_pnt_long]` counted as steered, and its
-    /// kerb hits kicked the force-feedback wheel.
+    /// kerb hits kicked the force-feedback wheel. A steerable tag axle further back is not
+    /// counted as steered here, while OMSI 2 jolts the steering for any axle more than 1 m off
+    /// the turning line: on such vehicles this is not exact OMSI 2 parity.
     pub steered: bool,
     /// The wheel's steering angle this step (rad, positive to the right): every axle points
     /// at the turning centre on the `[rot_pnt_long]` line, atan((long - rot_pnt_long) x
