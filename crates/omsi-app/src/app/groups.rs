@@ -482,6 +482,8 @@ pub(crate) struct MenuState {
     /// Original graphics values until the player confirms or cancels.
     pub(crate) graphics_before: Option<crate::game_lists::GraphicsBefore>,
     pub(crate) graphics_apply: Option<crate::game_lists::GraphicsApply>,
+    /// The resume-time confirmation popup over the pause menu: `Some(apply)` is its chosen button.
+    pub(crate) graphics_popup: Option<bool>,
     /// The open settings window's page titles, kept for a moment (asked every frame, see
     /// `game_lists::page_titles`).
     pub(crate) page_titles: std::cell::RefCell<crate::game_lists::TitlesCache>,
