@@ -697,9 +697,9 @@ impl Renderer {
         let mut road_light_end = 0u32;
         let mut replaced_cells: Vec<usize> = Vec::new();
         // A rejected candidate must not scan the entire full cell again.
-        let mut weakest = vec![0u8; cells];
-        let mut priority_counts = vec![0u8; cells];
-        let mut replaced = vec![false; cells];
+        let mut rank = std::mem::take(&mut scene.grid_rank);
+        rank.clear();
+        rank.resize(cells, [0; 3]);
         let weakest_of = |strength: &[f32], base: usize| {
             (0..cap)
                 .min_by(|&a, &b| strength[base + a].total_cmp(&strength[base + b]))
@@ -788,7 +788,7 @@ impl Renderer {
                     let base = cell * LIGHT_CELL_CAP;
                     // A vehicle's light keeps its place ahead of the map's lamps: they cannot
                     // push it past the point where the classic shader stops for a road.
-                    let s = if spot && (priority_counts[cell] as usize) < cap / 2 {
+                    let s = if spot && (rank[cell][1] as usize) < cap / 2 {
                         f32::MAX
                     } else {
                         cell_strength(l.intensity, l.color, l.radius, d2)
@@ -799,20 +799,20 @@ impl Renderer {
                         }
                         grid[base + n] = idx;
                         strength[base + n] = s;
-                        update_priority_count(&mut priority_counts[cell], 0.0, s);
+                        update_priority_count(&mut rank[cell][1], 0.0, s);
                         counts[cell] += 1;
                         if n + 1 == cap {
-                            weakest[cell] = weakest_of(&strength, base);
+                            rank[cell][0] = weakest_of(&strength, base);
                         }
-                    } else if strength[base + weakest[cell] as usize] < s {
+                    } else if strength[base + rank[cell][0] as usize] < s {
                         // Keep the same light ranking and first-minimum tie breaking.
-                        let k = weakest[cell] as usize;
+                        let k = rank[cell][0] as usize;
                         grid[base + k] = idx;
-                        update_priority_count(&mut priority_counts[cell], strength[base + k], s);
+                        update_priority_count(&mut rank[cell][1], strength[base + k], s);
                         strength[base + k] = s;
-                        weakest[cell] = weakest_of(&strength, base);
-                        if !replaced[cell] {
-                            replaced[cell] = true;
+                        rank[cell][0] = weakest_of(&strength, base);
+                        if rank[cell][2] == 0 {
+                            rank[cell][2] = 1;
                             replaced_cells.push(cell);
                         }
                     } else if omsi_cfg::flags::OMSI_DEBUG_LIGHT_GRID.is_set() {
@@ -856,6 +856,7 @@ impl Renderer {
         self.lights.cookies.append(&mut gpu_lights);
         scene.grid_counts = counts;
         scene.grid_strength = strength;
+        scene.grid_rank = rank;
         // An empty grid contributes no light. Interior lamps use separate
         // indices, and all grid shaders already treat a zero cell size as off.
         // Still clear and upload the buffers normally to keep reactivation safe.
