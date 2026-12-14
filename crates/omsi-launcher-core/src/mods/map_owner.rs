@@ -15,7 +15,7 @@ pub fn of_file(file: &str) -> anyhow::Result<Option<Mod>> {
     Ok(of(&content, folder))
 }
 
-/// The mod a map of the content folder belongs to (#4375): the one that owns `Maps/<folder>`
+/// The mod a map of the content folder belongs to (#4375): the one that owns `maps/<folder>`
 /// or a folder under it, or the archive the map is read from. None for a map of the
 /// original OMSI 2 folder.
 pub fn of(content: &Path, folder: &str) -> Option<Mod> {
@@ -54,15 +54,15 @@ mod tests {
                 .unwrap()
                 .as_nanos()
         ));
-        for d in ["Maps/Hill Town", "Maps/Loose", "Sceneryobjects/Hill"] {
+        for d in ["maps/Hill Town", "maps/Loose", "Sceneryobjects/Hill"] {
             std::fs::create_dir_all(c.join(d)).unwrap();
         }
-        std::fs::write(c.join("Maps/Hill Town/global.cfg"), b"x").unwrap();
-        std::fs::write(c.join("Maps/Loose/global.cfg"), b"x").unwrap();
+        std::fs::write(c.join("maps/Hill Town/global.cfg"), b"x").unwrap();
+        std::fs::write(c.join("maps/Loose/global.cfg"), b"x").unwrap();
         super::super::record(
             &c,
             "HillTown.zip",
-            &["Maps/Hill Town".into(), "Sceneryobjects/Hill".into()],
+            &["maps/Hill Town".into(), "Sceneryobjects/Hill".into()],
         );
         let hill = of(&c, "hill town").expect("the mod of Hill Town");
         assert_eq!(hill.name, "HillTown.zip");
