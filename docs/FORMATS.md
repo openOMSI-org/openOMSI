@@ -1157,6 +1157,10 @@ A `$` word that is not a string operator compiles to nothing, silently (a lone `
 ### Blocks and flow
 
 - Blocks: `{init}`, `{frame}`, `{frame_ai}`, `{macro:name}`, `{trigger:name}` ... `{end}`.
+- As an openOMSI extension, distinct `{init}`, `{frame}` and `{frame_ai}` entry blocks run in
+  script order across files. Identical compiled entry bodies are deduplicated within each kind;
+  a block already reached by fall-through is not independently scheduled. Each phase shares
+  its existing VM instruction budget.
 - Only `{end}` ends a block. A block without it runs on into the next block's code, across
   script files too (the Opel Manta's `antrieb_frame` into `calc_eng_M`), through the words
   before the next file's first header, at the same macro depth.
