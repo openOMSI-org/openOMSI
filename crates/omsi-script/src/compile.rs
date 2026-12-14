@@ -1028,6 +1028,13 @@ impl<'a> Compiler<'a> {
             },
             (b'L', b'$') => match self.p.str_var(&lname) {
                 Some(id) => Some(Op::LoadStr(id)),
+                None if self.declare_unknown => {
+                    log::debug!(
+                        "{}:{line}: string variable \"{name}\" declared as the script uses it",
+                        file.display()
+                    );
+                    Some(Op::LoadStr(self.p.declare_str_var(name)))
+                }
                 None => {
                     self.err(
                         file,
@@ -1042,6 +1049,13 @@ impl<'a> Compiler<'a> {
             },
             (b'S', b'$') => match self.p.str_var(&lname) {
                 Some(id) => Some(Op::StoreStr(id)),
+                None if self.declare_unknown => {
+                    log::debug!(
+                        "{}:{line}: string variable \"{name}\" declared as the script uses it",
+                        file.display()
+                    );
+                    Some(Op::StoreStr(self.p.declare_str_var(name)))
+                }
                 None => {
                     self.err(
                         file,
