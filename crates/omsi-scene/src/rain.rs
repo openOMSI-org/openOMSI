@@ -74,11 +74,12 @@ pub struct Rain {
     melted: f32,
 }
 
-/// The boxes a vehicle keeps the weather out of: its own `[boundingbox]` and each coupled
-/// part's (an articulated bus's rear section is a part of its own, with its own box:
-/// without it, it rained in the rear saloon, #777).
+/// The boxes a vehicle keeps the weather out of: its own `[boundingbox]` (else its model's,
+/// as a tram's `.ovh` mostly has none) and each coupled part's (an articulated bus's rear
+/// section is a part of its own, with its own box: without it, it rained in the rear
+/// saloon, #777).
 pub fn vehicle_boxes(v: &omsi_sim::VehicleInstance) -> Vec<(DVec3, f64, [f32; 6])> {
-    let front = v.ty.def.bounding_box.map(|bb| (v.position, v.heading, bb));
+    let front = v.ty.body_box().map(|bb| (v.position, v.heading, bb));
     let parts = v.trailers.iter().filter_map(|t| {
         // a part coupled the other way round stands turned about its own origin
         let heading = if t.reversed {
@@ -86,7 +87,7 @@ pub fn vehicle_boxes(v: &omsi_sim::VehicleInstance) -> Vec<(DVec3, f64, [f32; 6]
         } else {
             t.heading
         };
-        t.ty.def.bounding_box.map(|bb| (t.position, heading, bb))
+        t.ty.body_box().map(|bb| (t.position, heading, bb))
     });
     front.into_iter().chain(parts).collect()
 }
