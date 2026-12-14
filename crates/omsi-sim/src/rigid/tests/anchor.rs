@@ -464,6 +464,7 @@ fn a_standing_body_is_held_within_its_tyres_grip_along_and_across_together() {
             grip: load,
             mu,
             v_long: 0.0,
+            slide_across: None,
             lateral: true,
             wheel: Some(i),
         })

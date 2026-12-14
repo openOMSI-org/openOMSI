@@ -1,4 +1,4 @@
-use super::{DIRECT_DOOR_GROUPS, direct_door_buttons, touch_lock_angle};
+use super::{DIRECT_DOOR_GROUPS, direct_door_buttons, touch_lock_angle, touch_steer_gain};
 
 #[test]
 fn direct_door_buttons_are_independent_zero_one_and_combined_two_three() {
@@ -138,6 +138,15 @@ fn the_screen_wheel_turns_as_the_wheel_settings_say() {
         }),
         270.0
     );
+}
+
+#[test]
+fn the_screen_wheel_calms_down_at_speed() {
+    assert_eq!(touch_steer_gain(0.0), 1.0);
+    assert!((touch_steer_gain(50.0) - 0.41).abs() < 0.01);
+    assert!(touch_steer_gain(50.0) < touch_steer_gain(20.0));
+    assert_eq!(touch_steer_gain(-30.0), touch_steer_gain(30.0));
+    assert_eq!(touch_steer_gain(f32::NAN), 1.0);
 }
 
 /// The controls painted last are drawn again while nothing they are painted from changed

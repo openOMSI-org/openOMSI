@@ -66,6 +66,17 @@ pub(super) fn tick(
                 .filter(|c| omsi_net::is_fingerprint(c))
                 .collect();
             crate::mods::vehicles::in_use(fps.iter().map(|s| s.as_str()));
+            // (what the players who left fetched is let go: it was held for good)
+            crate::mods::vehicles::forget_served();
+        }
+    }
+    // the other players' buses nobody drives any more, read off the frame, let go
+    {
+        static LET_GO: std::sync::Mutex<Option<Instant>> = std::sync::Mutex::new(None);
+        let mut at = LET_GO.lock().unwrap_or_else(|e| e.into_inner());
+        if at.is_none_or(|t| t.elapsed() > Duration::from_secs(60)) {
+            *at = Some(Instant::now());
+            crate::remote_load::let_go();
         }
     }
     // (a joining game knows its host for the buses by content, however its start went)

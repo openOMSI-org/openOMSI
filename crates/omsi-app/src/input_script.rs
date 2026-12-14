@@ -939,9 +939,8 @@ impl App {
                 .filter(|s| s.id.starts_with("give_change_"))
                 .find(|s| bound!(s.id))
                 .and_then(|s| omsi_input::shortcuts::change_value(s.id));
-            if let (Some(v), Some(p)) = (change, self.player.as_mut()) {
-                p.change_values.push(v);
-            }
+            let cabin = bound!("cabin_temperature");
+            self.shortcut_services(change, cabin);
             // I by default: every saloon light circuit of the bus at once (OMSI has a
             // key for each: 7, 8, 9 - see Player::toggle_saloon_lights).
             if self.view != "free"
@@ -1727,6 +1726,7 @@ impl App {
             }
         }
         self.input.dragging = false;
+        self.milezero_drag_end();
         self.input.drag_delta = (0.0, 0.0);
         self.input.buttons_held = (false, false);
         self.input.both_drag = None;

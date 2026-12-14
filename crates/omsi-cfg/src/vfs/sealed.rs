@@ -305,6 +305,10 @@ fn mount_store(
     mount.to_path_buf()
 }
 
+pub(crate) fn any_mounted() -> bool {
+    !SEALED.read().unwrap().is_empty()
+}
+
 /// Take the store mounted at `mount` away.
 pub fn unmount_sealed(mount: &Path) {
     SEALED.write().unwrap().retain(|x| x.path != mount);

@@ -5,7 +5,7 @@ const groups = {
     ['lighting', 'Lighting', 'ray_tracing shadow_size ssao shadows shadow_casters shadow_distance brightness night_brightness nightmap_glow shadow_blobs reflections road_glare traffic_headlights street_light light_shadows light_glow puddles'],
     ['weather', 'Weather & effects', 'clouds cloud_quality cloud_shadows rain_quality vehicle_smoke window_frost windy_trees stars_twinkle detailed_trees road_snow'],
     ['mirrors', 'Mirrors', 'mirror_*'],
-    ['resources', 'World & memory', '#World_&_memory view_distance max_obj_dist min_obj_size video_memory texture_compression gpu_texture_compression @optimise'],
+    ['resources', 'World & memory', '#World_&_memory view_distance max_obj_dist min_obj_size video_memory texture_vram_saver texture_compression gpu_texture_compression @optimise'],
     ['profiles', 'Profiles', '#Profiles @profiles'],
   ],
   driving: [
@@ -27,7 +27,7 @@ const groups = {
   ],
   sound: [
     ['volume', 'Volume', 'volume vol_* doppler ambient pax_voices'],
-    ['radio', 'Radio stations', 'radio_* @radio'],
+    ['radio', 'Radio stations', 'milezero* radio_* @radio'],
     ['voice', 'Voice chat in multiplayer', '#Voice_chat_in_multiplayer voice_*'],
   ],
   gameplay: [

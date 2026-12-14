@@ -3,6 +3,23 @@
 use super::*;
 
 impl App {
+    /// The shortcuts that act on the player's bus at once: `change`, a coin or note to hand
+    /// out (#3719); `cabin`, the passenger compartment set to 20 °C (#1266, for the OMSI 2
+    /// tools that expect a key for it), its humidity kept as `set_cabin_temperature` does.
+    pub(crate) fn shortcut_services(&mut self, change: Option<f32>, cabin: bool) {
+        let Some(p) = self.player.as_mut() else {
+            return;
+        };
+        if let Some(v) = change {
+            p.change_values.push(v);
+        }
+        if cabin {
+            p.vehicle.set_cabin_temperature(20.0);
+            let msg = omsi_ui::tr("Passenger compartment set to 20 °C").into_owned();
+            self.service_msg = Some((msg, 3.0));
+        }
+    }
+
     /// One of the depot services of the game menu: "refuel", "wash" or "repair", asked for
     /// by `by` (the `service` event's).
     pub(crate) fn run_service(&mut self, kind: &str, by: &'static str) {

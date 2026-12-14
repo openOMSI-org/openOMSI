@@ -1254,3 +1254,34 @@ fn a_bus_too_large_to_fetch_is_not_fetched() {
     assert!(manifest(&fp).is_none(), "nothing of it kept");
     let _ = std::fs::remove_dir_all(&store);
 }
+
+#[test]
+fn files_served_last_are_let_go_once_nobody_asks_for_them() {
+    let store = temp("served-idle");
+    let kept = Buses::default();
+    kept.open_in(&store).unwrap();
+    let (a, b) = (vec![1u8; 3000], vec![2u8; 5000]);
+    let (ea, eb) = (
+        entry("Vehicles/Idle/a.dat", &a),
+        entry("Vehicles/Idle/b.dat", &b),
+    );
+    kept.put(&ea, &a).unwrap();
+    kept.put(&eb, &b).unwrap();
+    assert_eq!(kept.served(&ea.sha256).as_deref(), Some(&a));
+    assert_eq!(kept.served(&eb.sha256).as_deref(), Some(&b));
+    // (asked for a moment ago: held)
+    assert_eq!(
+        kept.forget_served(std::time::Duration::from_secs(3600)),
+        (0, 0)
+    );
+    // (nobody asks any more: let go, both, with their bytes)
+    assert_eq!(kept.forget_served(std::time::Duration::ZERO), (2, 8000));
+    assert_eq!(
+        kept.forget_served(std::time::Duration::ZERO),
+        (0, 0),
+        "nothing is left to let go"
+    );
+    // (and a file asked for again is read from the store again)
+    assert_eq!(kept.served(&ea.sha256).as_deref(), Some(&a));
+    let _ = std::fs::remove_dir_all(&store);
+}

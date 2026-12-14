@@ -1,7 +1,35 @@
 # Radio
 
-openOMSI plays internet radio through the bus's own radio, with no plugin needed. This page says
-which buses play it, how to set your stations, and what to do when nothing plays.
+openOMSI has radio built in, with no plugin needed: MileZero, the station made for simulator
+drivers, and any internet station you like through the bus's own radio.
+
+## MileZero
+
+[MileZero](https://milezero.live) is an internet radio station for simulator and gaming
+audiences, built into openOMSI with its own card beside the navigator, separate from the bus's
+radio. It plays whatever bus you drive, with or without a radio in the cab.
+
+**Settings → Sound → Radio stations → MileZero integration** turns it on before you drive (in the
+game: **Options → Sound**). The card then shows the song, the artist, the presenter and the cover.
+Hover over it to open it:
+
+- **Play / pause**: the stream starts paused, until you press play.
+- **Request**: type a song and press Enter to send it to the studio (Esc cancels).
+- **Volume**: drag the slider, or click anywhere along it. It is kept for the next game.
+
+The same volume is the **MileZero volume** slider under the switch in the launcher and in the
+game's options, 80 % at first. The stream's quality follows your connection: it steps down when
+the sound keeps stopping and back up once it plays smoothly again.
+
+| Key | What it does | Default |
+| --- | --- | --- |
+| `milezero` | the MileZero card over the navigator | off |
+| `milezero_volume` | how loud the MileZero stream plays, 0 to 1 | 0.8 |
+
+## Not your thing?
+
+Play your own stations instead, through the bus's own radio. The rest of this page says which
+buses play them, how to set your stations, and what to do when nothing plays.
 
 OMSI 2 plays no music itself: a bus's radio only sets variables that radio plugins turn into
 sound. openOMSI reads those variables and plays the stream.

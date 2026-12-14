@@ -133,6 +133,7 @@ impl SessionSetup {
             n.arrows = settings.nav_dynamic_arrows;
             n.show_ai = settings.nav_ai;
             n.show_cars = settings.nav_ai_cars;
+            n.show_ai_all = settings.nav_ai_all;
             n.show_surface = settings.nav_surface;
             n.light = settings.is_light_theme();
             n.show_3d = settings.nav_3d;

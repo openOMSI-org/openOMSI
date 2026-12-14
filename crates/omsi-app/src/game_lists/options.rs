@@ -103,6 +103,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "vol_scenery" => s.vol_scenery,
         "vol_traction" => s.vol_traction,
         "vol_ambient" => s.vol_ambient,
+        "milezero_volume" => s.milezero_volume,
         "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
             *crate::radio::fx_setting(&mut s.radio_fx.clone(), verb).1
         }
@@ -385,6 +386,7 @@ pub(super) fn option_set(
             }
             Some(("vol_traction", app.settings.vol_traction.to_string()))
         }
+        "milezero_volume" => Some(crate::radio::set_milezero_volume(&mut app.settings, v)),
         "radio_speaker" | "radio_hiss" | "radio_dropouts" => Some(crate::radio::set_fx_setting(
             &mut app.settings.radio_fx,
             verb,
@@ -641,6 +643,11 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
             .navigator
             .as_ref()
             .map_or(s.nav_ai_cars, |n| n.show_cars),
+        "nav_ai_all" => app
+            .menus
+            .navigator
+            .as_ref()
+            .map_or(s.nav_ai_all, |n| n.show_ai_all),
         "nav_surface" => app
             .menus
             .navigator
@@ -730,6 +737,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "vsync" => s.vsync,
         "texture_compression" => s.texture_compression,
         "gpu_texture_compression" => s.gpu_texture_compression,
+        "texture_vram_saver" => s.texture_vram_saver,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
         "precision_zoom" => s.precision_zoom,
@@ -858,40 +866,29 @@ fn toggle_set_gameplay(
             app.settings.navigator = on;
             Some(("navigator", bit))
         }
-        "nav_ai" => {
+        // the navigator's switches: the setting, and the navigator at once
+        "nav_ai" | "nav_ai_cars" | "nav_ai_all" | "nav_surface" | "nav_classic_2d" | "nav_3d" => {
+            let s = &mut app.settings;
+            let (key, slot) = match id {
+                "nav_ai" => ("nav_ai", &mut s.nav_ai),
+                "nav_ai_cars" => ("nav_ai_cars", &mut s.nav_ai_cars),
+                "nav_ai_all" => ("nav_ai_all", &mut s.nav_ai_all),
+                "nav_surface" => ("nav_surface", &mut s.nav_surface),
+                "nav_classic_2d" => ("nav_classic_2d", &mut s.nav_classic_2d),
+                _ => ("nav_3d", &mut s.nav_3d),
+            };
+            *slot = on;
             if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_ai = on;
+                *match key {
+                    "nav_ai" => &mut n.show_ai,
+                    "nav_ai_cars" => &mut n.show_cars,
+                    "nav_ai_all" => &mut n.show_ai_all,
+                    "nav_surface" => &mut n.show_surface,
+                    "nav_classic_2d" => &mut n.classic_2d,
+                    _ => &mut n.show_3d,
+                } = on;
             }
-            app.settings.nav_ai = on;
-            Some(("nav_ai", bit))
-        }
-        "nav_ai_cars" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_cars = on;
-            }
-            app.settings.nav_ai_cars = on;
-            Some(("nav_ai_cars", bit))
-        }
-        "nav_surface" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_surface = on;
-            }
-            app.settings.nav_surface = on;
-            Some(("nav_surface", bit))
-        }
-        "nav_classic_2d" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.classic_2d = on;
-            }
-            app.settings.nav_classic_2d = on;
-            Some(("nav_classic_2d", bit))
-        }
-        "nav_3d" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_3d = on;
-            }
-            app.settings.nav_3d = on;
-            Some(("nav_3d", bit))
+            Some((key, bit))
         }
         "nav_widget" => {
             if let Some(n) = app.menus.navigator.as_mut() {
@@ -1254,6 +1251,13 @@ fn toggle_set_graphics_and_controls(
                 5.0,
             ));
             Some(("gpu_texture_compression", bit))
+        }
+        "texture_vram_saver" => {
+            app.settings.texture_vram_saver = on;
+            if let Some(w) = app.world.as_ref() {
+                w.set_texture_memory_saver(on);
+            }
+            Some(("texture_vram_saver", bit))
         }
         "driver" => {
             app.settings.driver = on;

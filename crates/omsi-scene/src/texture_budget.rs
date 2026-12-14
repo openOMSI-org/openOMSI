@@ -23,6 +23,19 @@ pub(super) fn fit_upgrade(data: &Arc<TextureData>, allowed: u64) -> Option<Arc<T
     Some(upload)
 }
 
+/// Kept whole, an upgrade goes up whole within the card's hard room, or waits (None).
+pub(super) fn upgrade_within(
+    data: &Arc<TextureData>,
+    allowed: u64,
+    keep_whole: bool,
+) -> Option<Arc<TextureData>> {
+    if keep_whole {
+        (data.gpu_bytes() <= allowed).then(|| data.clone())
+    } else {
+        fit_upgrade(data, allowed)
+    }
+}
+
 /// Avoid allocating another scenery texture unless it adds detail or saves storage.
 /// A compression upgrade at the same resolution is still worthwhile.
 pub(super) fn texture_upgrade_worthwhile(
@@ -253,6 +266,41 @@ pub(super) fn queue_vehicle_restores(
     (queued, blocked)
 }
 
+/// The memory saver turned off during a drive: the reduced textures come back whole, room or
+/// not, at most 16 scenery and 8 vehicle textures a look so the uploads spread over seconds.
+pub(super) fn queue_whole_restores(
+    gpu: &mut GpuCache,
+    scene: &Scene,
+    (pending, player): (&hashbrown::HashSet<PathBuf>, &hashbrown::HashSet<PathBuf>),
+    any_reduced: bool,
+    now: std::time::Instant,
+) -> usize {
+    if !any_reduced {
+        return 0;
+    }
+    let due: Vec<PathBuf> = gpu
+        .textures
+        .iter()
+        .filter(|(p, e)| {
+            e.dropped > 0
+                && !e.tries.parked()
+                && e.retry_after.is_none_or(|t| t <= now)
+                && !pending.contains(*p)
+                && !gpu.wants_restore.contains(*p)
+        })
+        .take(16)
+        .map(|(p, _)| p.clone())
+        .collect();
+    let scenery = due.len();
+    for p in due {
+        if let Some(e) = gpu.textures.get_mut(&p) {
+            e.retry_after = None;
+        }
+        gpu.wants_restore.push(p);
+    }
+    scenery + queue_vehicle_restores(gpu, scene, pending, player, (u64::MAX, u64::MAX), now).0
+}
+
 /// A texture shrunk while its tiles were far that is near now comes back whole at once, room
 /// or not: the far ones give way for it in the seconds after. (Waiting for room left the
 /// buildings right in front of the bus blurred for good on a map that filled the budget -
@@ -412,6 +460,34 @@ impl World {
     pub fn texture_budget_bytes(&self) -> u64 {
         self.texture_limit
             .load(std::sync::atomic::Ordering::Relaxed)
+    }
+
+    /// The minute's status line in game.log: the budget, what fills the card (the driver's
+    /// count where it tells one) and how many textures are below their full size.
+    pub fn texture_budget_summary(&self, renderer: &Renderer, scene: &Scene) -> String {
+        let mb = |b: u64| b as f64 / 1e6;
+        let video = self
+            .video_memory_limit
+            .load(std::sync::atomic::Ordering::Relaxed);
+        let in_use = self.budget_checked.lock().in_use;
+        let card = renderer.gpu_memory(scene);
+        let (reduced, whole) = {
+            let g = self.gpu.lock();
+            let scenery = g.textures.values().filter(|e| e.dropped > 0).count();
+            (scenery + g.vehicle_restores.len(), g.keep_whole)
+        };
+        format!(
+            "texture budget {:.0} of {:.0} MB, card {:.0} of {:.0} MB (textures {:.0}, meshes {:.0}, rest {:.0}{}), {reduced} textures reduced{}",
+            mb(in_use),
+            mb(self.texture_budget_bytes()),
+            mb(card.total()),
+            mb(card.cap(video)),
+            mb(card.textures),
+            mb(card.meshes),
+            mb(card.other),
+            if card.measured { "" } else { " worked out" },
+            if whole { ", kept whole" } else { "" }
+        )
     }
 
     /// Whether the textures were over their budget, or the card over the video memory, at the
@@ -622,4 +698,14 @@ impl World {
             room,
         )
     }
+}
+
+/// What all textures of the scene (`total`, bytes) hold beyond half of the graphics card's
+/// own memory (none on a card that shares the system's memory, whose size is not known).
+pub(super) fn texture_overdraft(total: u64) -> u64 {
+    let vram_mb = omsi_render::ADAPTER_VRAM_MB.load(std::sync::atomic::Ordering::Relaxed);
+    if vram_mb == 0 {
+        return 0;
+    }
+    total.saturating_sub(vram_mb * 1_000_000 / 2)
 }

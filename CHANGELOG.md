@@ -8,6 +8,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
+  *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
+  be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same
+  slider is in the game's Sound options, and the MileZero card has its own: hover over the card
+  and drag it, or click anywhere along it; the volume is kept for the next game. Before, the
+  stream always played at full loudness. The Radio page of the documentation now opens with MileZero.
+- **MileZero song requests carry the driver's name**: a request from the MileZero card reaches the studio as the driver who sent it, for example `Richie (openOMSI)`, instead of just `openOMSI`. The request box shows the name before it is sent, and Tab sends it anonymously.
 - **Cab camera shortcuts on touch screens**: the cab panel now has left and right arrows that
   jump to the side cameras and back to the front, so a junction can be checked without
   dragging the view and looking for the reset button. They work beside the held camera arrows:
@@ -15,6 +22,27 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
 - **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
   ones and the ones the map's author placed. It switched the dynamic ones only.
+- ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
+  forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
+
+### Fixes
+
+- **OMSI 2's road physics reads the ground as Omsi.exe does**: a wheel stands on the highest face
+  up to 3 m over one point under it, and the face's normal splits the spring's force, so a kerb is
+  driven onto without the tyre hanging at its edge and a chamfer or a ramp pushes the bus down its
+  slope. A face stops a wheel only through Omsi.exe's sideways ray: a tyre running nearly along a
+  stop's kerb on its right bounces off it, and a face met across the wheel's path is driven onto.
+  Collisions with objects are unchanged, and the realistic model (development only) keeps its own
+  kerbs and walls.
+- **Realistic road model (development only): a sliding wheel rubs against its slide**: a locked
+  or spinning wheel's friction acts against the way it slides, and the wheel's own turning takes
+  the same force. With the parking brake pulled at 40 km/h on ice, the NL202 no longer spins like a
+  cardboard box (50 °/s before, 29 °/s now; a single-track model with its data: 30 °/s), a step
+  towards bringing the setting back. OMSI 2's road physics are unchanged.
+- **A bus standing braked on a grade no longer reports an acceleration to its scripts**:
+  `A_Trans_*` is the change of the body's velocity over the frame, as in OMSI 2, so it reads 0
+  standing still on a slope. It reported the grade's pull instead (−0.59 m/s² on 6 %): the stock
+  scripts that read it (the rattle and the swinging driver's door) saw a phantom acceleration.
 
 ## 0.3.60
 

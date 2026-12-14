@@ -162,6 +162,23 @@ fn on_foot_touch_hud_defaults_off_and_round_trips() {
     );
 }
 
+/// The texture memory saver is off unless the file turns it on, and the launcher writes it.
+#[test]
+fn the_texture_memory_saver_is_off_until_turned_on() {
+    assert!(!Settings::from_text("msaa=2\n").texture_vram_saver);
+    let on = Settings {
+        texture_vram_saver: true,
+        ..Default::default()
+    };
+    assert_eq!(Settings::from_text(&on.to_text()), on);
+    let launcher = omsi_launcher_lib::settings_from_text(Some("texture_vram_saver=1\n"));
+    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+    assert!(Settings::from_text(&text).texture_vram_saver);
+    let text =
+        omsi_launcher_lib::settings_to_text(&omsi_launcher_lib::settings_from_text(None), None);
+    assert!(!Settings::from_text(&text).texture_vram_saver);
+}
+
 /// DXT/BC on the GPU: on unless the file says off; the launcher and the game start
 /// from the same defaults for the graphics settings.
 #[test]
@@ -1366,6 +1383,24 @@ fn mouse_hold_is_read_and_written_back() {
         );
     }
     assert!(!Settings::from_text("mouse_hold=off\n").mouse_hold);
+}
+
+/// The MileZero volume starts at 80 % and is read within 0..1 (#milezero volume slider).
+#[test]
+fn the_milezero_volume_is_read_within_its_range() {
+    assert_eq!(super::Settings::default().milezero_volume, 0.8);
+    assert_eq!(
+        super::Settings::from_text("milezero_volume=0.25\n").milezero_volume,
+        0.25
+    );
+    assert_eq!(
+        super::Settings::from_text("milezero_volume=3\n").milezero_volume,
+        1.0
+    );
+    assert_eq!(
+        super::Settings::from_text("milezero_volume=x\n").milezero_volume,
+        0.8
+    );
 }
 
 /// The arrows' view staying where it was turned (#3007) is off at first and kept through the

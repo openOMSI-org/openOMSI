@@ -57,6 +57,29 @@ pub(in crate::mods) fn served(sha: &str) -> Option<Arc<Vec<u8>>> {
     buses().served(sha)
 }
 
+/// The files served last held now (`served`): how many, and their bytes.
+pub(super) fn served_held() -> (usize, usize) {
+    let c = buses()
+        .served_last
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    (c.len(), c.iter().map(|(_, d, _)| d.len()).sum())
+}
+
+/// Let go of the files served last that nobody asked for in `SERVED_IDLE` (asked once a
+/// minute): they were held for good, up to `SERVED_BYTES`, after the players who fetched
+/// them had left.
+pub(crate) fn forget_served() {
+    let (files, bytes) = buses().forget_served(SERVED_IDLE);
+    if files > 0 {
+        log::info!(
+            "vehicles: {files} files served last let go ({:.1} MB), nobody asked for them in {} s",
+            bytes as f64 / 1048576.0,
+            SERVED_IDLE.as_secs()
+        );
+    }
+}
+
 pub(in crate::mods) fn missing_pieces(e: &Entry) -> Vec<u64> {
     buses().missing_pieces(e)
 }
@@ -115,6 +138,9 @@ pub(super) const FINISH_WAIT: std::time::Duration =
 
 /// At most this many bytes of the files served last are kept unsealed (`served`).
 pub(super) const SERVED_BYTES: usize = 512 << 20;
+/// A file served last that nobody has asked for this long is let go (`forget_served`): a
+/// bus is fetched piece after piece, seconds apart at most.
+pub(super) const SERVED_IDLE: std::time::Duration = std::time::Duration::from_secs(120);
 
 pub(super) const ANNOUNCE_GRACE: std::time::Duration = std::time::Duration::from_secs(2);
 
@@ -349,8 +375,9 @@ impl Buses {
         let last = || self.served_last.lock().unwrap_or_else(|e| e.into_inner());
         {
             let mut c = last();
-            if let Some(k) = c.iter().position(|(s, _)| *s == sha) {
-                let hit = c.remove(k)?;
+            if let Some(k) = c.iter().position(|(s, _, _)| *s == sha) {
+                let mut hit = c.remove(k)?;
+                hit.2 = std::time::Instant::now();
                 let data = hit.1.clone();
                 c.push_front(hit);
                 return Some(data);
@@ -359,18 +386,37 @@ impl Buses {
         // (one file opened at a time: asked for a hundred times at once, each a GB, they were
         // all read into memory together)
         let _one = self.opening.lock().unwrap_or_else(|e| e.into_inner());
-        if let Some((_, d)) = last().iter().find(|(s, _)| *s == sha) {
+        if let Some((_, d, _)) = last().iter().find(|(s, _, _)| *s == sha) {
             return Some(d.clone());
         }
         let data = Arc::new(self.blob(&sha)?);
         let mut c = last();
-        c.push_front((sha, data.clone()));
+        c.push_front((sha, data.clone(), std::time::Instant::now()));
         let mut total = 0;
-        c.retain(|(_, d)| {
+        c.retain(|(_, d, _)| {
             total += d.len();
             total <= SERVED_BYTES || Arc::ptr_eq(d, &data)
         });
         Some(data)
+    }
+
+    /// Let go of the files served last that nobody has asked for in `idle`: how many, and
+    /// their bytes.
+    pub(super) fn forget_served(&self, idle: std::time::Duration) -> (usize, usize) {
+        let mut c = self.served_last.lock().unwrap_or_else(|e| e.into_inner());
+        let (mut files, mut bytes) = (0, 0);
+        c.retain(|(_, d, at)| {
+            let keep = at.elapsed() < idle;
+            if !keep {
+                files += 1;
+                bytes += d.len();
+            }
+            keep
+        });
+        if c.is_empty() {
+            c.shrink_to_fit();
+        }
+        (files, bytes)
     }
 
     /// The pieces of `e` not here (`pieces`): none when the file is kept whole.
