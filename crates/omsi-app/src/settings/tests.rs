@@ -1410,6 +1410,9 @@ fn cheap_ssao_is_opt_in_and_round_trips_through_settings() {
     ui["ssao_cheap"] = serde_json::json!(true);
     let saved = omsi_launcher_lib::settings_to_text(&ui, None);
     assert!(Settings::from_text(&saved).render_options().ssao_cheap);
-    assert_eq!(omsi_launcher_lib::settings_from_text(Some(&saved))["ssao_cheap"], true);
+    assert_eq!(
+        omsi_launcher_lib::settings_from_text(Some(&saved))["ssao_cheap"],
+        true
+    );
     assert!(omsi_launcher_lib::GRAPHICS_PROFILE_KEYS.contains(&"ssao_cheap"));
 }
