@@ -3355,3 +3355,4 @@
 "Validators reject a valid ticket": "เครื่องตรวจตั๋วปฏิเสธตั๋วที่ใช้ได้"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "โอกาสที่ผู้โดยสารต้องสแกนตั๋วที่ใช้ได้อีกครั้ง การปฏิเสธครั้งที่สองเกิดน้อยกว่า แล้วเขาจะแสดงตั๋วให้คนขับดู"
 "Timetable buses ahead of time never wait on their way": "รถเมล์ตามตารางที่มาก่อนเวลาจะไม่รอระหว่างทาง"
+"Nothing has been installed since the launcher started.": "ยังไม่มีการติดตั้งอะไรตั้งแต่เปิดตัวเรียกใช้งาน"
