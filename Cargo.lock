@@ -3615,6 +3615,7 @@ dependencies = [
  "omsi-navigator",
  "omsi-net",
  "omsi-o3d",
+ "omsi-pause-ui",
  "omsi-photo",
  "omsi-platform",
  "omsi-plugin",
