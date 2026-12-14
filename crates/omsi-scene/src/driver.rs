@@ -38,6 +38,7 @@
 //! the gear lever the lone hand pushes the wheel round as far as it can and then takes it again
 //! further back (palming it), rather than letting the rim slide through it.
 
+use cab_fold::{fold_head, omsi_seat_fold};
 use glam::{DVec3, Mat4, Vec3};
 use omsi_render::{AlphaMode, MeshId, Renderer, Scene};
 use omsi_sim::human::{
@@ -47,6 +48,7 @@ use omsi_sim::human::{
 use omsi_sim::human_omsi::{AnimInput, OmsiAnim};
 use std::sync::Arc;
 
+mod cab_fold;
 mod car;
 mod rig;
 pub use car::{DriverCar, PartCar, SnapshotBus};
@@ -283,6 +285,8 @@ pub struct DriverFigure {
     pub show_body_in_cab: bool,
     /// Sits as Omsi.exe seats its people, instead of holding the wheel.
     original_pose: bool,
+    /// That seated figure was skinned with its head folded (the cab view with the body).
+    omsi_folded: bool,
     /// The coupled part whose cab the figure sits in (the NF6D's rear cab, see
     /// `VehicleInstance::active_cab`); None at the leading vehicle's wheel.
     pub cab: Option<usize>,
@@ -326,34 +330,6 @@ pub struct DriverFigure {
 /// numbered as in `omsi_sim::human` (thighs 0-1, shins 2-3, upper arms 4-5, forearms 6-7).
 const UPPER_ARM_SLOT: [usize; 2] = [4, 5];
 const FORE_ARM_SLOT: [usize; 2] = [6, 7];
-
-/// The head's bone slot (`omsi_sim::human`, `[setbone]` -12).
-const HEAD_SLOT: usize = 10;
-
-/// Fold the head of a skinned driver mesh onto its own centre: the vertices weighted mostly to
-/// the head's bone, so its triangles close to a point there (#3893). In the cab view the
-/// camera is at the eyes; the rest of the seated figure stays as posed.
-fn fold_head(m: &omsi_sim::human::HumanMesh, pos: &mut [Vec3]) {
-    let count = pos.len().min(m.skin.len());
-    let head = |i: usize| {
-        let inf = &m.skin[i];
-        (0..inf.n.max(1) as usize)
-            .filter(|&j| inf.slot[j] as usize == HEAD_SLOT)
-            .map(|j| if inf.n <= 1 { 1.0 } else { inf.weight[j] })
-            .sum::<f32>()
-            > 0.5
-    };
-    let (sum, n) = (0..count)
-        .filter(|&i| head(i))
-        .fold((Vec3::ZERO, 0u32), |(s, n), i| (s + pos[i], n + 1));
-    if n == 0 {
-        return;
-    }
-    let centre = sum / n as f32;
-    for i in (0..count).filter(|&i| head(i)) {
-        pos[i] = centre;
-    }
-}
 
 /// A hand on the rim: the point it holds, as an angle on the wheel (the angle seen from the
 /// seat less the wheel's), or its way to a new hold.
@@ -593,6 +569,7 @@ impl DriverFigure {
             show_hands_in_cab: false,
             show_body_in_cab: false,
             original_pose: false,
+            omsi_folded: false,
             shown: false,
             settled: false,
             slide: 0.0,
@@ -722,7 +699,7 @@ impl DriverFigure {
         self.floor + Vec3::new(h.sin(), h.cos(), 0.0) * self.slide
     }
 
-    fn sit_as_omsi(&mut self, renderer: &Renderer, scene: &mut Scene) {
+    fn sit_as_omsi(&mut self, renderer: &Renderer, scene: &mut Scene, fold: bool) {
         let mut anim = OmsiAnim::default();
         anim.advance(
             &self.ty.omsi,
@@ -739,9 +716,13 @@ impl DriverFigure {
         for (k, m) in self.ty.meshes.iter().enumerate() {
             let (pos, nrm) = &mut self.skins[k];
             skin(m, &bones, pos, nrm);
+            if fold {
+                fold_head(m, pos);
+            }
             renderer.update_mesh(scene, self.meshes[k].0, pos, nrm, &m.data.uvs);
         }
         self.settled = true;
+        self.omsi_folded = fold;
     }
 
     /// Turn the hands with the wheel, pose, skin and place the figure; `show` false hides it,
@@ -783,8 +764,9 @@ impl DriverFigure {
             return;
         }
         if self.original_pose {
-            if !self.settled {
-                self.sit_as_omsi(renderer, scene);
+            let want = (mirror_only, self.show_body_in_cab);
+            if let Some(fold) = omsi_seat_fold(self.settled, self.omsi_folded, want) {
+                self.sit_as_omsi(renderer, scene, fold);
             }
             self.place(renderer, scene, v, render);
             return;
