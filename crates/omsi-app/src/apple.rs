@@ -20,7 +20,10 @@ unsafe extern "C" {
     fn openomsi_swift_haptic(ms: u32);
     fn openomsi_swift_set_clipboard(text: *const c_char) -> i32;
     fn openomsi_swift_is_phone() -> i32;
-    fn openomsi_swift_frame_rate(fps: i32);
+    fn openomsi_swift_frame_rate(fps: i32, short: i32);
+    /// The screen's last refresh, the time to the next and the time now (seconds); 0 before
+    /// the first refresh.
+    fn openomsi_swift_beat(out: *mut f64) -> i32;
     /// The game window's safe area in pixels: left, top, right, bottom.
     fn openomsi_swift_safe_insets(out: *mut f32);
 }
@@ -89,10 +92,24 @@ pub(crate) fn is_phone() -> bool {
     unsafe { openomsi_swift_is_phone() != 0 }
 }
 
-/// The screen's refresh rate follows the game's frame limit (0: the screen's fastest).
-pub(crate) fn set_frame_rate(fps: u32) {
+/// The screen's refresh rate follows the game's frame limit (0: the screen's fastest); a
+/// chip `short` of the limit has the screen at its fastest under it.
+pub(crate) fn set_frame_rate(fps: u32, short: bool) {
     // SAFETY: a plain call into the app
-    unsafe { openomsi_swift_frame_rate(fps.min(i32::MAX as u32) as i32) }
+    unsafe { openomsi_swift_frame_rate(fps.min(i32::MAX as u32) as i32, short as i32) }
+}
+
+/// The screen's last refresh as an `Instant`, and the time between refreshes.
+pub(crate) fn screen_beat() -> Option<(std::time::Instant, std::time::Duration)> {
+    let mut v = [0.0f64; 3];
+    // SAFETY: three writable f64s
+    if unsafe { openomsi_swift_beat(v.as_mut_ptr()) } == 0 {
+        return None;
+    }
+    let now = std::time::Instant::now();
+    let ago = std::time::Duration::try_from_secs_f64((v[2] - v[0]).max(0.0)).ok()?;
+    let period = std::time::Duration::try_from_secs_f64(v[1]).ok()?;
+    Some((now.checked_sub(ago)?, period))
 }
 
 /// The model's identifier (`iPhone16,1`), not its marketing name.
