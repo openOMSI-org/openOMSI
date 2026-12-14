@@ -803,8 +803,8 @@ _version: 2
   en: "The Mods folder"
 "Installs":
   en: "Installs"
-"Nothing installed since the launcher started. Big archives are checked against the free disk space before anything is unpacked; a cancelled or failed install leaves nothing behind.":
-  en: "Nothing installed since the launcher started. Big archives are checked against the free disk space before anything is unpacked; a cancelled or failed install leaves nothing behind."
+"Nothing has been installed since the launcher started.":
+  en: "Nothing has been installed since the launcher started."
 "Cancel":
   en: "Cancel"
 "Content folder":
@@ -5955,8 +5955,8 @@ _version: 2
   en: "Confirm session"
 "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.":
   en: "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet."
-"Paste the complete code from your friend. Leading and trailing spaces are removed.":
-  en: "Paste the complete code from your friend. Leading and trailing spaces are removed."
+"Paste the complete code from your friend.":
+  en: "Paste the complete code from your friend."
 "Checking the session...":
   en: "Checking the session..."
 "Could not read the session details":
@@ -7251,8 +7251,8 @@ _version: 2
   en: "Mouse 5"
 "Public servers":
   en: "Public servers"
-"Servers whose owners chose to list them. Names, messages and pictures are checked here before they are shown.":
-  en: "Servers whose owners chose to list them. Names, messages and pictures are checked here before they are shown."
+"Servers whose owners chose to list them.":
+  en: "Servers whose owners chose to list them."
 "Show the public list":
   en: "Show the public list"
 "The public list could not be loaded: {err}":
