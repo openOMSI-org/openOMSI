@@ -85,6 +85,7 @@ impl PeopleSim {
         let fwd = DVec3::new(h.sin(), h.cos(), 0.0);
         let right = DVec3::new(h.cos(), -h.sin(), 0.0);
         let half_len = b.bounding_box.map_or(6.0, |x| (x[1].abs() * 0.5) as f64);
+        let (mut near, mut back_now) = (0, 0);
         for i in 0..self.people.len() {
             let Some(p) = self.pax(i) else { continue };
             if p.task != Task::WaitingForBus || p.st != 0 || p.pax_state == 2.0 {
@@ -96,6 +97,7 @@ impl PeopleSim {
             if side.abs() > NEAR_SIDE || rel.dot(fwd).abs() > half_len + NEAR_ENDS {
                 continue;
             }
+            near += 1;
             // a quarter not yet, a third a little, the rest a good step
             let roll = room_roll(i, b.honks.1);
             let step = if roll < 0.25 {
@@ -118,7 +120,12 @@ impl PeopleSim {
             };
             self.pax_mut(i).unwrap().kerb_room = Some(room);
             self.rooms += 1;
+            back_now += 1;
         }
+        log::info!(
+            "people: horn {} - {near} waiting beside the bus, {back_now} stepping back",
+            b.honks.1
+        );
     }
 }
 

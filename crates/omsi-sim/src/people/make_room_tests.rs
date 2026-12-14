@@ -97,3 +97,83 @@ fn a_passenger_boarding_is_left_alone() {
     step(&mut people, &view, 0.1);
     assert!(people.pax(0).unwrap().kerb_room.is_none());
 }
+
+/// A crowd at the stop: `beside` waiting passengers along the bus's right side, within reach
+/// of the horn, and `others` waiting farther off, for the people pool `make_room` walks.
+fn crowd(tag: &str, beside: usize, others: usize) -> (PeopleSim, PlayerBusView, Vec<DVec3>) {
+    let (mut people, view, _) = beside_the_bus(tag);
+    let h = view.heading.to_radians();
+    let (fwd, right) = (
+        DVec3::new(h.sin(), h.cos(), 0.0),
+        DVec3::new(h.cos(), -h.sin(), 0.0),
+    );
+    for k in 1..beside + others {
+        let (mut more, _, _) = beside_the_bus(&format!("{tag}_{k}"));
+        people.people.push(more.people.pop().unwrap());
+    }
+    let mut homes = Vec::new();
+    for i in 0..people.people.len() {
+        let at = if i < beside {
+            let (row, col) = (i % 4, i / 4);
+            view.position + right * (1.5 + row as f64) + fwd * (col as f64 * 0.7 - 8.0)
+        } else {
+            view.position + right * 40.0 + fwd * (i as f64 * 0.5)
+        };
+        people.pax_mut(i).unwrap().pos = at;
+        homes.push(at);
+    }
+    (people, view, homes)
+}
+
+/// A crowded stop exercises the whole path: most of the people beside the bus step back
+/// over six honks, those farther off are left alone, and all of them are back in their
+/// places once the horn has been quiet for a while. Prints the cost of a people step with
+/// the crowd stepping back (run with `--release -- --nocapture` for the figure).
+#[test]
+fn a_crowd_steps_back_and_returns() {
+    let (beside, others) = (24, 76);
+    let (mut people, mut view, homes) = crowd("make_room_crowd", beside, others);
+    let mut spent = std::time::Duration::ZERO;
+    let mut steps = 0;
+    for n in 1..=6 {
+        view.honks = (1, n);
+        for _ in 0..10 {
+            let t = std::time::Instant::now();
+            step(&mut people, &view, 0.1);
+            spent += t.elapsed();
+            steps += 1;
+        }
+    }
+    let back = (0..beside)
+        .filter(|&i| people.pax(i).unwrap().kerb_room.is_some())
+        .count();
+    assert!(back * 4 >= beside * 3, "{back} of {beside} stepped back");
+    assert_eq!(people.rooms, back);
+    for i in beside..beside + others {
+        assert!(
+            people.pax(i).unwrap().kerb_room.is_none(),
+            "{i} is not beside the bus"
+        );
+        assert!((people.pax(i).unwrap().pos - homes[i]).truncate().length() < 1e-9);
+    }
+    for _ in 0..200 {
+        let t = std::time::Instant::now();
+        step(&mut people, &view, 0.1);
+        spent += t.elapsed();
+        steps += 1;
+    }
+    for (i, home) in homes.iter().enumerate() {
+        let p = people.pax(i).unwrap();
+        assert!(p.kerb_room.is_none(), "{i} still away");
+        assert!(
+            (p.pos - *home).truncate().length() < 1e-6,
+            "{i} not back in place"
+        );
+    }
+    assert_eq!(people.rooms, 0);
+    eprintln!(
+        "make_room with {back} of {} people stepping back and returning: {:.2} µs a step over {steps} steps",
+        beside + others,
+        spent.as_secs_f64() * 1e6 / steps as f64
+    );
+}
