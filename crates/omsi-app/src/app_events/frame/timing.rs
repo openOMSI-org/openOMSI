@@ -198,7 +198,10 @@ impl App {
                     .perf
                     .generation_since
                     .is_some_and(|t| t.elapsed().as_secs_f32() >= GENERATION_SETTLE);
-                if self.perf.generation_too_slow < GENERATION_SLOW_READINGS && settled {
+                if self.perf.generation_too_slow < GENERATION_SLOW_READINGS
+                    && settled
+                    && self.settings.auto_lighten
+                {
                     self.perf.generation_too_slow = if fps < 30.0 {
                         self.perf.generation_too_slow + 1
                     } else {
@@ -284,7 +287,7 @@ impl App {
                         if self.perf.generation_since.is_none() {
                             self.perf.governor_low += 1;
                         }
-                        if self.perf.governor_low >= 2 && fps < 30.0 {
+                        if lightens(self.settings.auto_lighten, self.perf.governor_low, fps) {
                             self.perf.governor_low = 0;
                             // (SSAO, for this drive only; the sun's shadows stay as set:
                             // turned off here, every tree and object stopped casting one
@@ -399,5 +402,29 @@ impl App {
             return false;
         }
         true
+    }
+}
+
+/// Whether a slow card's picture is made lighter now (`Renderer::lighten`): two readings in a
+/// row at the smallest render scale under 30 frames a second, unless the player keeps the
+/// graphics as set (`auto_lighten` off, #4569).
+pub(super) fn lightens(auto_lighten: bool, low_readings: u32, fps: f32) -> bool {
+    auto_lighten && low_readings >= 2 && fps < 30.0
+}
+
+#[cfg(test)]
+mod lighten_tests {
+    #[test]
+    fn a_slow_card_keeps_the_players_graphics_when_asked() {
+        assert!(super::lightens(true, 2, 20.0));
+        assert!(
+            !super::lightens(true, 1, 20.0),
+            "one slow reading is not enough"
+        );
+        assert!(!super::lightens(true, 2, 45.0), "fast enough");
+        assert!(
+            !super::lightens(false, 5, 10.0),
+            "the player keeps the graphics as set"
+        );
     }
 }

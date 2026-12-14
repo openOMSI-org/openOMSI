@@ -3348,3 +3348,5 @@
 "IBIS: previous stop": "IBIS: điểm dừng trước"
 "IBIS: next stop": "IBIS: điểm dừng tiếp theo"
 "This bus has no IBIS stop to change": "Xe buýt này không có điểm dừng IBIS để thay đổi"
+"Lighten the picture when the card is slow": "Giảm tải hình ảnh khi card đồ họa chậm"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Bật: nếu card vẫn không theo kịp ngay cả ở tỷ lệ kết xuất nhỏ nhất, ambient occlusion và tạo khung hình sẽ tắt trong chuyến lái. Tắt: thiết lập đồ họa của bạn giữ nguyên, dù tốc độ khung hình thấp đến đâu"

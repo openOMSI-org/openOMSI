@@ -3655,3 +3655,5 @@
 "IBIS: previous stop": "IBIS: předchozí zastávka"
 "IBIS: next stop": "IBIS: další zastávka"
 "This bus has no IBIS stop to change": "Tento autobus nemá v IBIS zastávku ke změně"
+"Lighten the picture when the card is slow": "Odlehčit obraz, když karta nestíhá"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Zapnuto: když karta nestíhá ani při nejmenším měřítku vykreslování, vypne se na dobu jízdy ambient occlusion a generování snímků. Vypnuto: vaše grafická nastavení zůstanou, jak jsou, ať je snímková frekvence jakkoli nízká"

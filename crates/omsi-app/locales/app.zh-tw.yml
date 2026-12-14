@@ -4791,3 +4791,5 @@
 "IBIS: previous stop": "IBIS：上一站"
 "IBIS: next stop": "IBIS：下一站"
 "This bus has no IBIS stop to change": "這輛巴士沒有可更改的 IBIS 站點"
+"Lighten the picture when the card is slow": "顯示卡跟不上時降低畫面負擔"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "開啟：顯示卡即使在最小渲染比例下仍跟不上時，本次駕駛會關閉環境光遮蔽與畫格生成。關閉：無論畫格率多低，你的圖形設定都保持不變"

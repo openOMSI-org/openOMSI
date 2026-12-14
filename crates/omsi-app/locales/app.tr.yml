@@ -3653,3 +3653,5 @@
 "IBIS: previous stop": "IBIS: önceki durak"
 "IBIS: next stop": "IBIS: sonraki durak"
 "This bus has no IBIS stop to change": "Bu otobüsün değiştirilecek IBIS durağı yok"
+"Lighten the picture when the card is slow": "Ekran kartı yetişemediğinde görüntüyü hafiflet"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Açık: kart en küçük render ölçeğinde bile yetişemezse sürüş boyunca ortam kapatma ve kare üretimi kapatılır. Kapalı: kare hızı ne kadar düşük olursa olsun grafik ayarlarınız olduğu gibi kalır"

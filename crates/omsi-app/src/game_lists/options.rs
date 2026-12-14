@@ -714,6 +714,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "announce_approach" => s.announce_approach,
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
+        "auto_lighten" => s.auto_lighten,
         "detail_textures" => s.detail_textures,
         "clouds" => s.clouds,
         "ray_tracing" => s.ray_tracing_on,
@@ -1140,6 +1141,10 @@ fn toggle_set_graphics_and_controls(
         "ssao" => {
             app.settings.ssao = on;
             Some(("ssao", bit))
+        }
+        "auto_lighten" => {
+            app.settings.auto_lighten = on;
+            Some(("auto_lighten", bit))
         }
         "detail_textures" => {
             app.settings.detail_textures = on;
