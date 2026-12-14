@@ -21,6 +21,7 @@ pub mod control;
 pub mod deadlock;
 pub mod density;
 pub mod dormant;
+pub mod double_park;
 pub mod emergency;
 #[cfg(test)]
 mod emergency_tests;
@@ -313,6 +314,14 @@ pub struct TrafficSim {
     pub player_signalling: f32,
     pub player_beam_on: f32,
     pub player_waved: f32,
+    /// How often cars stop in the road with their hazards on (0 never, 1 the most;
+    /// `double_park`), and whether the player honked since the last frame (set before
+    /// each `tick`).
+    pub double_parking: f32,
+    pub player_honked: bool,
+    /// The player's horn presses as last seen (the count of the bus driven, see
+    /// `player_honked`).
+    pub horn_seen: (u64, u32),
     /// The cars a flash of the player's high beam let go, and how long ago (`waving::Thanks`).
     pub thanks: waving::Thanks,
     /// The player's vehicle and the LAN players' as the junctions see them (`way_user_on`),

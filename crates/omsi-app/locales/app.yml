@@ -9716,3 +9716,7 @@ _version: 2
   en: "Delete the map"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.":
   en: "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too."
+"Cars double-parked with their hazards on":
+  en: "Cars double-parked with their hazards on"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little":
+  en: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little"

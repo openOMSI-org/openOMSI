@@ -33,6 +33,8 @@ pub struct AiState {
     pub blinker: i32,
     /// Seconds of hazard flashes left, a thank-you to the player who let it go (#3437).
     pub thanks: f32,
+    /// Hazards on while it stands in the road (`ai_traffic::double_park`).
+    pub hazards: bool,
     pub braking: bool,
     /// Seconds the brake lights have been on (they stay on at least `BRAKE_LIGHT_MIN`).
     pub brake_lamp: f32,
@@ -279,7 +281,7 @@ const STANDSTILL_SLACK: f32 = 0.75;
 /// maximum again: right at the boundary the channel went on and off every step.
 const EMERGENCY_HYSTERESIS: f32 = 0.5;
 /// Gap a car leaves before a stop line or a stop point (m).
-const STOP_LINE_GAP: f32 = 0.6;
+pub const STOP_LINE_GAP: f32 = 0.6;
 /// The brake lights go on when the driver brakes harder than this (m/s²) and off again only
 /// once he brakes less than `BRAKE_LIGHT_OFF`, after `BRAKE_LIGHT_MIN` seconds at least: easing
 /// off a little is the throttle let go, not the brake. Lit at every -0.6 the command crossed,
@@ -401,6 +403,7 @@ impl AiState {
             rng: seed | 1,
             blinker: 0,
             thanks: 0.0,
+            hazards: false,
             braking: false,
             brake_lamp: 0.0,
             odometer: 0.0,
@@ -1035,7 +1038,7 @@ impl AiState {
             let within = (self.speed * 4.0).clamp(25.0, 60.0);
             self.turn_ahead(net, within).map(|t| t.0).unwrap_or(0)
         };
-        if self.thanks > 0.0 {
+        if self.thanks > 0.0 || self.hazards {
             self.blinker = 3;
         }
     }

@@ -3364,3 +3364,5 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "แผนที่นี้ไม่ได้อยู่ในโฟลเดอร์เนื้อหา (มาจากโฟลเดอร์ OMSI 2 ต้นฉบับ) จึงไม่ถูกลบที่นี่"
 "Delete the map": "ลบแผนที่"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "แผนที่นี้อ่านจากไฟล์บีบอัด {file} และไฟล์บีบอัดทั้งไฟล์จะถูกลบ แผนที่และยานพาหนะอื่นทั้งหมดในนั้นจะหายไปด้วย"
+"Cars double-parked with their hazards on": "รถจอดซ้อนคันเปิดไฟฉุกเฉิน"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "บางครั้งรถจะจอดสักพักในช่องทางชิดขอบ บีบแตรอยู่ข้างหลัง แล้วมันจะขับไปหรือขยับไปข้างหน้าเล็กน้อย"

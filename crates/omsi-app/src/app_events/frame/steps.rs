@@ -52,6 +52,10 @@ pub(crate) fn traffic_tick(
         );
         // (the cars it let go thank it with their hazards, #3437)
         t.note_thanks(dt);
+        // (a car double-parked ahead hears the horn, #2372; another bus counts afresh)
+        let horn = player.map_or((0, 0), |p| (p.uid, p.horn_presses));
+        t.player_honked = horn.0 == t.horn_seen.0 && horn.1 != t.horn_seen.1;
+        t.horn_seen = horn;
         // (the lanes under the player's rear sections keep their lights asked, #3248)
         t.player_tail = player
             .map(|p| {
