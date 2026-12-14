@@ -453,6 +453,15 @@ impl PeopleSim {
             })
             .map(|(k, _)| k)
             .collect();
+        // A bus station's bays share their shelters and benches, so those due first took every
+        // place and the bay of a line leaving now had none: nobody waited there, at the
+        // terminals only. A stop with nobody yet takes one place of its own anyway, standing
+        // by the people of the next bay rather than leaving its bus empty.
+        let free = if free.is_empty() && s.taken.iter().all(|t| !*t) {
+            (0..s.taken.len()).collect()
+        } else {
+            free
+        };
         if free.is_empty() {
             return None;
         }
@@ -469,3 +478,7 @@ pub(crate) mod brt_tests;
 #[cfg(test)]
 #[path = "visual_hail_tests.rs"]
 mod visual_hail_tests;
+
+#[cfg(test)]
+#[path = "shared_spots_tests.rs"]
+mod shared_spots_tests;

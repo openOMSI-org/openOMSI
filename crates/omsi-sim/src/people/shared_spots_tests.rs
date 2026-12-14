@@ -1,0 +1,47 @@
+//! The bays of a bus station share their waiting places: each bay with a bus due still gets
+//! somebody waiting (`take_spot`).
+
+use super::*;
+
+fn bay(h: &mut PeopleSim, id: i64, spots: &[DVec3]) {
+    let world = crate::world_data::WorldData::default();
+    let mut stop = h.build_pax_stop(&world, None, id, DVec3::ZERO, 0.0, "Terminal");
+    stop.spots = spots
+        .iter()
+        .map(|p| WaitSpot {
+            pos: *p,
+            face: 0.0,
+            height: 0.0,
+        })
+        .collect();
+    stop.taken = vec![false; spots.len()];
+    h.stops.insert(id, stop);
+}
+
+#[test]
+fn a_bay_whose_places_a_neighbour_took_still_gets_one_person() {
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    let places = [DVec3::new(2.0, 0.0, 0.0), DVec3::new(4.0, 0.0, 0.0)];
+    bay(&mut h, 1, &places);
+    bay(&mut h, 2, &places);
+    assert!(h.take_spot(1).is_some());
+    assert!(h.take_spot(1).is_some());
+    assert!(h.take_spot(1).is_none(), "its own places are all taken");
+    // the bay next to it shares both places, yet its line's bus has somebody waiting
+    assert!(h.take_spot(2).is_some());
+    // but only one: nobody else stands in one another
+    assert!(h.take_spot(2).is_none());
+}
+
+#[test]
+fn a_free_place_is_still_preferred_to_a_shared_one() {
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    bay(&mut h, 1, &[DVec3::new(2.0, 0.0, 0.0)]);
+    bay(
+        &mut h,
+        2,
+        &[DVec3::new(2.0, 0.0, 0.0), DVec3::new(9.0, 0.0, 0.0)],
+    );
+    assert_eq!(h.take_spot(1), Some(0));
+    assert_eq!(h.take_spot(2), Some(1), "the place nobody stands at");
+}
