@@ -1519,6 +1519,39 @@ fn graphics_back(app: &App, kind: &ListKind) -> Option<ListKind> {
     }
 }
 
+fn back_from_kind(app: &mut App, kind: &ListKind) -> Option<ListKind> {
+    if let Some(next) = graphics_back(app, kind) {
+        return Some(next);
+    }
+    match kind {
+        ListKind::Tours(..) => Some(ListKind::Lines),
+        ListKind::Events => Some(ListKind::Keyboard(0)),
+        ListKind::Keyboard(_) => Some(ListKind::Controls),
+        ListKind::Drivers
+        | ListKind::Numbers
+        | ListKind::Liveries
+        | ListKind::SwitchTo
+        | ListKind::Destinations
+        | ListKind::RouteNumbers
+        | ListKind::Hofs
+        | ListKind::Spots
+        | ListKind::PlaceMaker
+        | ListKind::Vehicle(_)
+        | ListKind::PlaceType(_)
+        | ListKind::PlaceLivery(_)
+        | ListKind::PlaceHof(..)
+        | ListKind::PlacePlate(..) => Some(ListKind::World(0)),
+        ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
+        ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
+        ListKind::AdminConfirm(_, target) => Some(ListKind::AdminPlayer(*target)),
+        ListKind::GraphicsConfirm(tab) => {
+            cancel_graphics_changes(app);
+            Some(ListKind::Options(*tab))
+        }
+        _ => None,
+    }
+}
+
 /// Handle the two buttons of the graphics confirmation.
 fn graphics_confirmation_action(
     app: &mut App,
@@ -1553,36 +1586,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         return crate::player_list::back(kind);
     }
     if action == "back" {
-        if let Some(next) = graphics_back(app, kind) {
-            return Some(next);
-        }
-        return match kind {
-            ListKind::Tours(..) => Some(ListKind::Lines),
-            ListKind::Events => Some(ListKind::Keyboard(0)),
-            ListKind::Keyboard(_) => Some(ListKind::Controls),
-            ListKind::Drivers
-            | ListKind::Numbers
-            | ListKind::Liveries
-            | ListKind::SwitchTo
-            | ListKind::Destinations
-            | ListKind::RouteNumbers
-            | ListKind::Hofs
-            | ListKind::Spots
-            | ListKind::PlaceMaker
-            | ListKind::Vehicle(_)
-            | ListKind::PlaceType(_)
-            | ListKind::PlaceLivery(_)
-            | ListKind::PlaceHof(..)
-            | ListKind::PlacePlate(..) => Some(ListKind::World(0)),
-            ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
-            ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
-            ListKind::AdminConfirm(_, t) => Some(ListKind::AdminPlayer(*t)),
-            ListKind::GraphicsConfirm(tab) => {
-                cancel_graphics_changes(app);
-                Some(ListKind::Options(*tab))
-            }
-            _ => None,
-        };
+        return back_from_kind(app, kind);
     }
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
     match kind {

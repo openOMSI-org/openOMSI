@@ -47,13 +47,21 @@ impl App {
     /// Looking round with the mouse goes by the cursor's way in the window (a view of the
     /// bus); on foot and with the free camera it keeps the raw mouse movement.
     pub(crate) fn cursor_looks(&self) -> bool {
-        held_mouse_look_allowed(
-            self.input.mouse_look,
-            self.paused,
-            self.menus.game_menu.is_some(),
-        ) && self.player.is_some()
+        self.mouse_look_allowed(self.input.mouse_look)
+            && self.player.is_some()
             && self.menus.game_menu.is_none()
             && !matches!(self.view.as_str(), "foot" | "free")
+    }
+
+    pub(crate) fn mouse_look_allowed(&self, held: bool) -> bool {
+        held_mouse_look_allowed(held, self.paused, self.menus.game_menu.is_some())
+    }
+
+    pub(crate) fn raw_mouse_motion_look(&mut self, delta: (f64, f64)) -> bool {
+        self.input.window_focused
+            && (self.photo.as_ref().is_some_and(|photo| photo.looking)
+                || self.mouse_look_allowed(self.input.mouse_look))
+            && self.look_raw(delta.0 as f32, delta.1 as f32)
     }
 
     /// The right button alone zooms, as in Omsi.exe (TForm_main.Panel1MouseMove 0x82c5f8:
