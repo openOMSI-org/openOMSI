@@ -191,3 +191,40 @@ fn a_see_through_control_is_blended_in_linear_light_in_a_picture() {
     super::composite(&mut base, &[124, 124, 124, 51]);
     assert!((160..=168).contains(&base[0]), "{}", base[0]);
 }
+
+/// The cab panel over the wheel and pedals: they no longer drive, and let go of what they
+/// held (a touch outside the panel accelerated through the hidden pedals).
+#[test]
+fn the_open_cab_panel_puts_the_wheel_and_pedals_away() {
+    let mut t = super::Touch::new();
+    t.wheel_r = 70.0;
+    t.throttle_r = omsi_ui::paint::Rect::new(700.0, 200.0, 60.0, 150.0);
+    t.brake_r = omsi_ui::paint::Rect::new(620.0, 250.0, 70.0, 100.0);
+    t.throttle = 0.8;
+    t.steering = true;
+    t.put_driving_away();
+    assert_eq!((t.wheel_r, t.throttle_r.w, t.brake_r.w), (0.0, 0.0, 0.0));
+    assert_eq!((t.throttle, t.brake), (0.0, 0.0));
+    assert!(!t.steering);
+}
+
+/// The horn at the wheel's hub is the wheel's; with tilt steering there is no wheel, and the
+/// horn is drawn as a button of its own where it still sounds.
+#[test]
+fn the_horn_stays_visible_with_tilt_steering() {
+    let t = super::Touch {
+        wheel_c: glam::Vec2::new(100.0, 300.0),
+        ..super::Touch::new()
+    };
+    let horn = super::Button {
+        btn: super::Btn::Horn,
+        rect: omsi_ui::paint::Rect::new(85.0, 285.0, 30.0, 30.0),
+        icon: "campaign",
+        label: String::new(),
+        on: false,
+        round: true,
+    };
+    use super::paint::horn_is_the_hub;
+    assert!(horn_is_the_hub(&horn, t.wheel_c, false, 20.0));
+    assert!(!horn_is_the_hub(&horn, t.wheel_c, true, 20.0));
+}

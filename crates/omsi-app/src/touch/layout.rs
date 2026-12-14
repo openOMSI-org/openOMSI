@@ -393,6 +393,7 @@ impl App {
         // (the cab panel lies over the driving buttons: they are away while it is open)
         if self.input.touch.panel {
             b.retain(|x| !matches!(x.btn, Btn::Gear(..)));
+            self.input.touch.put_driving_away();
             self.touch_layout_cab_panel(b, w, h, pad, r, u);
         } else {
             self.touch_layout_doors_and_signals(b, h, pad, u, gy);
@@ -777,5 +778,31 @@ impl App {
         {
             push(b, btn, rect, icon, label, on, false);
         }
+    }
+}
+
+impl super::Touch {
+    /// The wheel and the pedals away under the open cab panel: not drawn, so not touched
+    /// either, and what they held let go.
+    pub(super) fn put_driving_away(&mut self) {
+        self.wheel_r = 0.0;
+        self.throttle_r = Rect::default();
+        self.brake_r = Rect::default();
+        self.clutch_r = Rect::default();
+        for f in &mut self.fingers {
+            if matches!(
+                f.role,
+                super::Role::Wheel(..)
+                    | super::Role::Throttle
+                    | super::Role::Brake
+                    | super::Role::Clutch
+            ) {
+                f.role = super::Role::Look;
+            }
+        }
+        self.steering = false;
+        self.throttle = 0.0;
+        self.brake = 0.0;
+        self.clutch = 0.0;
     }
 }

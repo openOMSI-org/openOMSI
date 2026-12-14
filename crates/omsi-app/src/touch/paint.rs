@@ -324,7 +324,7 @@ impl App {
         let hub = t.wheel_r * 0.3;
         for b in t.buttons.iter() {
             // (the horn is the wheel's hub)
-            if b.btn == Btn::Horn && b.rect.center().distance(t.wheel_c) < hub {
+            if horn_is_the_hub(b, t.wheel_c, t.tilt, hub) {
                 continue;
             }
             let pressed = now.held.contains(&b.btn);
@@ -536,4 +536,10 @@ fn on_colours(btn: Btn, flash: bool, glass: Color) -> (Color, Color) {
         Btn::Gear(..) => (Color::rgba(240, 240, 240, 0.9), dark),
         _ => (PANEL_ON, dark),
     }
+}
+
+/// The horn button is the drawn wheel's hub (painted there by the wheel); with tilt steering
+/// there is no wheel and it is a button of its own.
+pub(super) fn horn_is_the_hub(b: &super::Button, wheel_c: Vec2, tilt: bool, hub: f32) -> bool {
+    b.btn == Btn::Horn && !tilt && b.rect.center().distance(wheel_c) < hub
 }
