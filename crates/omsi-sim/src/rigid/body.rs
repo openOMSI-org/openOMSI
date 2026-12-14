@@ -75,6 +75,7 @@ impl RigidBody {
                     radius: r,
                     driven: a.driven,
                     steered: (a.long - front_long).abs() < 0.01,
+                    twin_tyres: tyre::runs_twin_tyres(a, (a.long - front_long).abs() < 0.01),
                     steer: 0.0,
                     tyre_k,
                     tyre_c,
@@ -1236,7 +1237,7 @@ impl RigidBody {
             }
             let w = &mut self.wheels[i];
             let n_tyre = c.grip;
-            let k_y = tyre::patch_stiffness(n_tyre, w.max_force, w.radius);
+            let k_y = tyre::patch_stiffness(n_tyre, w);
             let sigma = tyre::RELAXATION * w.radius.max(0.2);
             // damping: at a standstill only (at speed the lag in the deflection damps it)
             let c_y = tyre::standstill_damper(k_y, self.mass / n);
