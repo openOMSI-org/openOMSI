@@ -40,6 +40,11 @@ impl Painter {
 
     /// A rounded box: the fan at the true edge shrunk by half a pixel, plus its edge band.
     pub(crate) fn rounded_aa(&mut self, r: Rect, radius: f32, col: ColFn) {
+        // an empty box was zero-area geometry before the band existed; the band
+        // alone would draw a ghost pill where a control shrank to nothing
+        if r.w <= 0.0 || r.h <= 0.0 {
+            return;
+        }
         let h = self.aa_half();
         let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
         let n = corner_n(rad);
@@ -51,6 +56,9 @@ impl Painter {
 
     /// A disc: the fan shrunk by half a pixel, plus its edge band.
     pub(crate) fn circle_aa(&mut self, center: Vec2, radius: f32, c: Color) {
+        if radius <= 0.0 {
+            return;
+        }
         let h = self.aa_half();
         let n = ((radius * 0.9) as usize).clamp(12, 72);
         let ring = |r: f32| {
@@ -69,6 +77,9 @@ impl Painter {
 
     /// A ring sector: edge bands on both radial edges, plain across the ends.
     pub(crate) fn arc_aa(&mut self, center: Vec2, r0: f32, r1: f32, a0: f32, a1: f32, c: Color) {
+        if r0 < 0.0 || r1 <= r0 || a0 == a1 {
+            return;
+        }
         let h = self.aa_half();
         let n = (((a1 - a0).abs() * r1 * 0.35) as usize).clamp(6, 96);
         let ring = |r: f32| {
@@ -257,6 +268,27 @@ mod tests {
             !mid.is_empty(),
             "no intermediate pixel down the pill's top edge"
         );
+    }
+
+    /// Zero-size primitives were zero-area (nothing drawn) before the edge band;
+    /// the band must not invent a ghost dot or frame for them.
+    #[test]
+    fn zero_dimensions_draw_nothing() {
+        let mut p = Painter::new();
+        p.circle(Vec2::new(10.5, 10.5), 0.0, Color::WHITE);
+        p.rounded_border(Rect::new(10.5, 10.5, 100.0, 40.0), 8.0, 0.0, Color::WHITE);
+        p.rounded(Rect::new(10.5, 10.5, 0.0, 40.0), 8.0, Color::WHITE);
+        p.rounded(Rect::new(10.5, 10.5, 100.0, 0.0), 8.0, Color::WHITE);
+        p.arc(Vec2::ZERO, 10.0, 10.0, 0.0, 3.0, Color::WHITE);
+        p.arc(Vec2::ZERO, 10.0, 12.0, 1.0, 1.0, Color::WHITE);
+        assert!(
+            p.verts.is_empty(),
+            "zero geometry drew {} vertices",
+            p.verts.len()
+        );
+        // and the same shapes at a real size still draw
+        p.circle(Vec2::new(10.5, 10.5), 5.0, Color::WHITE);
+        assert!(!p.verts.is_empty());
     }
 
     #[test]
