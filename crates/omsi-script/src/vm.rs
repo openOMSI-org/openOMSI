@@ -221,7 +221,7 @@ const MAX_DEPTH: u32 = 64;
 /// stock scripts take thousands a frame; a run cut short leaves its variables as they are.
 const MAX_OPS: u64 = 2_000_000;
 
-/// Instructions one `{init}` block may take: it runs once, as the vehicle is set up, so a long
+/// Instructions all `{init}` blocks together may take: they run once at setup, so a long
 /// one only delays that. GPM's Citaro C2 looks up its depot file from its `{init}` (its AFR4
 /// printer's `ReadHof`) in 4.4 million; cut at `MAX_OPS`, its destination sign, IBIS and
 /// climate were never set up. Triggers run while driving and keep `MAX_OPS`.
@@ -248,19 +248,21 @@ impl Vm {
         (r as f32) / ((1u64 << 24) as f32)
     }
 
-    /// Run the `{init}` block (a set has one: its first, see `Program::init`).
+    /// Run all distinct init blocks with one shared setup budget and fresh stacks.
     pub fn run_init(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
+        self.budget = MAX_INIT_OPS;
         for &b in &p.init {
-            self.run_top(p, b, state, host);
+            self.stacks.clear();
+            self.run_block(p, b, state, host);
         }
     }
 
-    /// Run the `{frame}` block on one budget (`MAX_OPS`): a vehicle's frame.
+    /// Run the `{frame}` blocks on one budget (`MAX_OPS`): a vehicle's frame.
     pub fn run_frame(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
         self.run_frame_blocks(p, &p.frame, state, host);
     }
 
-    /// Run the `{frame_ai}` block (falls back to nothing when absent), on one budget too.
+    /// Run the `{frame_ai}` blocks (falls back to nothing when absent), on one budget too.
     pub fn run_frame_ai(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
         self.run_frame_blocks(p, &p.frame_ai, state, host);
     }
@@ -308,16 +310,6 @@ impl Vm {
             }
             None => false,
         }
-    }
-
-    /// Run a block the engine calls (not a macro) on empty stacks. The stock bus stop
-    /// display builds its text with `$+` onto whatever lies below on the string stack and
-    /// leaves the result there: kept from frame to frame, every frame's text was appended to
-    /// the last one's.
-    fn run_top(&mut self, p: &Program, block: BlockId, state: &mut State, host: &mut dyn Host) {
-        self.stacks.clear();
-        self.budget = MAX_INIT_OPS;
-        self.run_block(p, block, state, host);
     }
 
     pub fn run_block(
@@ -884,8 +876,7 @@ mod tests {
         );
     }
 
-    /// A script set with a `{frame}` in each of 50 files, each of which would run for ever,
-    /// runs the first only (as Omsi.exe) and takes no more than one budget.
+    /// Distinct frames across files share one budget, even if every frame is expensive.
     #[test]
     fn many_frame_blocks_share_one_budget() {
         let dir = std::env::temp_dir().join(format!("omsi_script_frames_{}", std::process::id()));
@@ -895,7 +886,7 @@ mod tests {
         let mut scripts = Vec::new();
         for k in 0..50 {
             let f = dir.join(format!("f{k}.osc"));
-            std::fs::write(&f, "{frame}\n(M.L.m0)\n{end}\n").unwrap();
+            std::fs::write(&f, format!("{{frame}}\n{k} (M.L.m0)\n{{end}}\n")).unwrap();
             scripts.push(f);
         }
         // Put the shared macro chain in the last file.
@@ -909,7 +900,7 @@ mod tests {
             ..Default::default()
         });
         assert!(p.errors.is_empty(), "{:?}", p.errors);
-        assert_eq!(p.frame.len(), 1);
+        assert_eq!(p.frame.len(), 50);
         let mut vm = Vm::new();
         let mut st = State::new(&p);
         vm.run_frame(&p, &mut st, &mut NullHost);
