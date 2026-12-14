@@ -214,7 +214,7 @@ impl Default for Vm {
 
 const MAX_DEPTH: u32 = 64;
 
-/// Instructions one vehicle's frame (its `{frame}` or `{frame_ai}` block), or
+/// Instructions one vehicle's frame (all its `{frame}` or `{frame_ai}` blocks), or
 /// one trigger, may take, macros included. The language has no loops, but
 /// a macro that calls itself a few times over, 64 deep, would run for ever - a script that
 /// came from another machine (a host's mods, another player's bus) would stop this game. The
@@ -862,13 +862,17 @@ mod tests {
     }
 
     #[test]
-    fn an_init_block_that_would_run_for_ever_is_cut_short() {
-        let p = prog(&doubling_chain("init"));
+    fn init_blocks_share_one_budget_even_when_one_would_run_forever() {
+        let mut source = doubling_chain("init");
+        source.push_str("{init}\n1 (S.L.b)\n{end}\n");
+        let p = prog(&source);
+        assert_eq!(p.init.len(), 2);
         let mut vm = Vm::new();
         let mut st = State::new(&p);
         let t0 = std::time::Instant::now();
         vm.run_init(&p, &mut st, &mut NullHost);
         assert!(st.get(p.var("a").unwrap()) > 1000.0);
+        assert_eq!(st.get(p.var("b").unwrap()), 0.0);
         assert!(
             t0.elapsed() < std::time::Duration::from_secs(10),
             "{:?}",
