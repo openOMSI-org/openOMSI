@@ -144,3 +144,25 @@ fn distinct_init_frame_and_ai_entries_run_once_in_order() {
     vm.run_frame_ai(&p, &mut st, &mut NullHost);
     assert_eq!(count(&p, &st), [10.0, 3.0, 0.0, 11.0]);
 }
+
+#[test]
+fn conditional_early_end_does_not_lose_an_independent_entry_or_run_it_twice() {
+    for kind in ["init", "frame", "frame_ai"] {
+        let first = format!(
+            "{{{kind}}}\n(L.L.a) 1 + (S.L.a)\n(L.L.c) {{if}} {{end}} {{endif}}\n"
+        );
+        let second = format!("{{{kind}}}\n(L.L.b) 1 + (S.L.b)\n{{end}}\n");
+        let p = program(&[&first, &second]);
+        for condition in [0.0, 1.0] {
+            let mut vm = Vm::new();
+            let mut st = State::new(&p);
+            st.vars[p.var("c").unwrap() as usize] = condition;
+            match kind {
+                "init" => vm.run_init(&p, &mut st, &mut NullHost),
+                "frame" => vm.run_frame(&p, &mut st, &mut NullHost),
+                _ => vm.run_frame_ai(&p, &mut st, &mut NullHost),
+            }
+            assert_eq!(count(&p, &st), [1.0, 1.0, condition, 0.0], "{kind}");
+        }
+    }
+}
