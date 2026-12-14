@@ -3354,3 +3354,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "ใช้แบบอักษรทดแทนแล้ว หากป้ายยังว่างอยู่ ให้โหลดรถคันนี้ใหม่"
 "Validators reject a valid ticket": "เครื่องตรวจตั๋วปฏิเสธตั๋วที่ใช้ได้"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "โอกาสที่ผู้โดยสารต้องสแกนตั๋วที่ใช้ได้อีกครั้ง การปฏิเสธครั้งที่สองเกิดน้อยกว่า แล้วเขาจะแสดงตั๋วให้คนขับดู"
+"Timetable buses ahead of time never wait on their way": "รถเมล์ตามตารางที่มาก่อนเวลาจะไม่รอระหว่างทาง"

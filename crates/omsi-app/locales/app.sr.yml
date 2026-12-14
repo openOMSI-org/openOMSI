@@ -4797,3 +4797,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Заменски фонт је примењен. Поново учитајте возило ако дисплеј остане празан."
 "Validators reject a valid ticket": "Валидатори одбијају важећу карту"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Вероватноћа да путник мора поново да поништи важећу карту; друго одбијање је ређе и тада је показује возачу"
+"Timetable buses ahead of time never wait on their way": "Аутобуси по реду вожње који иду пре времена никад не чекају успут"

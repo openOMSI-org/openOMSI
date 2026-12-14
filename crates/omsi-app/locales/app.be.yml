@@ -3645,3 +3645,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Шрыфт замены ўжыты. Перазагрузіце транспарт, калі табло застаецца пустым."
 "Validators reject a valid ticket": "Кампосцеры адхіляюць сапраўдны білет"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Імавернасць, што пасажыру давядзецца прыкласці сапраўдны білет яшчэ раз; другая адмова радзейшая, і тады ён паказвае білет кіроўцу"
+"Timetable buses ahead of time never wait on their way": "Аўтобусы па раскладзе, якія спяшаюцца, не чакаюць па дарозе"

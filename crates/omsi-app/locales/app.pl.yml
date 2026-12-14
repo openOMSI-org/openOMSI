@@ -3911,3 +3911,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Zastosowano czcionkę zastępczą. Wczytaj pojazd ponownie, jeśli wyświetlacz nadal jest pusty."
 "Validators reject a valid ticket": "Kasowniki odrzucają ważny bilet"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Szansa, że pasażer musi skasować ważny bilet jeszcze raz; drugie odrzucenie jest rzadsze, wtedy pokazuje bilet kierowcy"
+"Timetable buses ahead of time never wait on their way": "Autobusy rozkładowe przed czasem nigdy nie czekają po drodze"

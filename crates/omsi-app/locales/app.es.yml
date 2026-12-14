@@ -4797,3 +4797,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Fuente de sustitución aplicada. Recarga este vehículo si el letrero sigue vacío."
 "Validators reject a valid ticket": "Las validadoras rechazan un billete válido"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "La probabilidad de que un pasajero tenga que volver a validar un billete válido; un segundo rechazo es más raro, y entonces se lo enseña al conductor"
+"Timetable buses ahead of time never wait on their way": "Los autobuses de horario adelantados nunca esperan por el camino"

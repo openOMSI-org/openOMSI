@@ -4244,3 +4244,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Ersättningstypsnittet har valts. Ladda om fordonet om skylten förblir tom."
 "Validators reject a valid ticket": "Validerare avvisar en giltig biljett"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Risken att en passagerare måste validera en giltig biljett igen; ett andra avslag är ovanligare, och då visar hen den för föraren"
+"Timetable buses ahead of time never wait on their way": "Tidtabellsbussar som ligger före väntar aldrig på vägen"

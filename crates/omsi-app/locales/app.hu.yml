@@ -3647,3 +3647,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Helyettesítő betűtípus alkalmazva. Töltsd újra a járművet, ha a kijelző üres marad."
 "Validators reject a valid ticket": "A jegykezelők elutasítják az érvényes jegyet"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Annak esélye, hogy az utasnak újra kell kezeltetnie az érvényes jegyét; a második elutasítás ritkább, ekkor megmutatja a sofőrnek"
+"Timetable buses ahead of time never wait on their way": "A menetrend szerinti buszok sietés esetén útközben sosem várnak"

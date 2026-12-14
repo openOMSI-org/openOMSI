@@ -354,6 +354,16 @@ const STOP_REACH: f32 = 80.0;
 const SKIP_DECIDE: f32 = 50.0;
 const EARLY_STOP_SHORT: f64 = 20.0;
 
+/// Where an early timetable bus waits for its departure: `timed_only` (the
+/// `ai_wait_timed_stops_only` setting) only where `waits_here` says so, else at every stop it
+/// serves, as Omsi.exe does; `never` (the `ai_never_wait_early` setting, #4557) at none on its
+/// way, only at its layover and the trip's last stop (`skips_early_wait`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct EarlyWaits {
+    pub timed_only: bool,
+    pub never: bool,
+}
+
 /// What the service needs of the world this frame.
 pub struct Ctx<'a> {
     pub net: &'a Network,
@@ -372,9 +382,8 @@ pub struct Ctx<'a> {
     /// nobody knows - no passengers run - and every stop is served).
     pub wanted: Option<bool>,
     pub debug: bool,
-    /// `TrafficSim::timed_waits_only`: an early bus waits only where `waits_here` says so
-    /// (off: at every stop it serves, as Omsi.exe does).
-    pub timed_waits_only: bool,
+    /// Where an early bus waits for its departure (`TrafficSim::early_waits`).
+    pub early_waits: EarlyWaits,
     /// The traffic's time (s), what the berths are timed by.
     pub time: f32,
     /// The front stop's berth as the traffic stands (`TrafficSim::berth_scene`).
@@ -601,6 +610,13 @@ impl BusService {
         !timed_only || self.waits_here(layover, rail, early)
     }
 
+    /// Whether an early bus drives on from a stop on its way without waiting for its
+    /// departure (the `ai_never_wait_early` setting): not at its layover nor at the trip's
+    /// last stop, where it stands until its time as before.
+    fn skips_early_wait(&self, never: bool, layover: bool) -> bool {
+        never && !layover && !self.standing_at_last_stop()
+    }
+
     fn stop_wait(&self, depart: f64, now: f64, timed_only: bool, layover: bool, rail: bool) -> f64 {
         let timed_stop = self.waits_here(layover, rail, depart - now);
         if !self.holds_for_departure(timed_only, layover, rail, depart - now) {
@@ -642,7 +658,18 @@ impl BusService {
         // a time on holds the bus for it; elsewhere its time is the running time shared out,
         // and an early bus serves and drives on. Without it (the default) the bus waits at
         // every stop it serves, as in Omsi.exe
-        let wait = self.stop_wait(depart, ctx.day_time, ctx.timed_waits_only, layover, rail);
+        // (with `ai_never_wait_early` not even there: an early bus serves and drives on)
+        let wait = if self.skips_early_wait(ctx.early_waits.never, layover) {
+            0.0
+        } else {
+            self.stop_wait(
+                depart,
+                ctx.day_time,
+                ctx.early_waits.timed_only,
+                layover,
+                rail,
+            )
+        };
         self.leave_at = ctx.day_time + wait;
         self.arrived_at = ctx.day_time;
         self.boarding = boarding_time(ctx.id);

@@ -4797,3 +4797,4 @@
 "Font replacement applied. Reload this vehicle if its display stays blank.": "Police de remplacement appliquée. Rechargez ce véhicule si son afficheur reste vide."
 "Validators reject a valid ticket": "Les valideurs refusent un titre valable"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "La probabilité qu'un passager doive valider à nouveau un titre valable ; un second refus est plus rare, et il le montre alors au conducteur"
+"Timetable buses ahead of time never wait on their way": "Les bus du planning en avance n'attendent jamais en route"
