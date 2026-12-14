@@ -4938,7 +4938,7 @@ fn pax_voices(v: &Value) -> &'static str {
 }
 
 fn gpu_texture_settings(v: &Value) -> String {
-    let b = |key: &str, default: bool| v.get(key).and_then(|x| x.as_bool()).unwrap_or(default) as u8;
+    let b = |k: &str, d: bool| v.get(k).and_then(|x| x.as_bool()).unwrap_or(d) as u8;
     format!(
         "gpu_texture_compression={}\nssao_cheap={}\n",
         b("gpu_texture_compression", true),
