@@ -6,6 +6,7 @@
 //! the game's renderer - it is asked through `Platform`.
 
 mod addons;
+mod companies;
 mod folders;
 pub mod i18n;
 mod plugin_catalog;
@@ -1049,6 +1050,9 @@ pub fn call(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
 }
 
 fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
+    if let Some(done) = companies::dispatch(cmd, args) {
+        return done;
+    }
     match cmd {
         "bootstrap" => bootstrap(p),
         "translations" => translations(arg::<String>(args, "lang")?),
