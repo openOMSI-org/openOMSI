@@ -59,6 +59,8 @@ enum Btn {
     /// The Q key, held: the bus's announcement or microphone, whatever its keys put there
     /// (#2107: a phone had no way to play the stop announcement).
     Announce,
+    /// The IBIS this many stops on, back when negative (#4529).
+    Stop(i32),
     Tilt,
     Info,
     Navigator,
@@ -631,8 +633,10 @@ impl App {
                     } else if da < -std::f32::consts::PI {
                         da += std::f32::consts::TAU;
                     }
+                    let gain =
+                        touch_steer_gain(self.player.as_ref().map_or(0.0, |p| p.axes.speed_kmh));
                     self.input.touch.steer = (self.input.touch.steer
-                        + da / touch_lock_angle(&self.settings))
+                        + da * gain / touch_lock_angle(&self.settings))
                     .clamp(-1.0, 1.0);
                 }
                 self.input.touch.fingers[k].role = Role::Wheel(a, d.length());
@@ -1141,6 +1145,7 @@ impl App {
                 self.vehicle_action("ticket_give", false);
             }
             Btn::Announce => self.tap_key(event_loop, KeyCode::KeyQ, false, down),
+            Btn::Stop(by) => self.ibis_step(by),
             Btn::VoiceNearby => self.input.touch.voice_held[0] = down,
             Btn::VoiceRadio => self.input.touch.voice_held[1] = down,
             Btn::InteriorCam => {
@@ -1191,10 +1196,11 @@ impl App {
         if !self.input.touch.enabled {
             return;
         }
+        let gain = touch_steer_gain(self.player.as_ref().map_or(0.0, |p| p.axes.speed_kmh));
         let t = &mut self.input.touch;
         if t.tilt {
             if let Some(s) = crate::platform::tilt_steering() {
-                t.steer = s;
+                t.steer = s * gain;
             }
         } else if !t.steering {
             // let go: back as the bus's wheel comes back by itself with the keys - the castor's
@@ -1428,6 +1434,14 @@ fn touch_lock_angle(s: &crate::settings::Settings) -> f32 {
         s.wheel_range
     };
     (lock_to_lock.clamp(90.0, 2880.0) * 0.5).to_radians()
+}
+
+/// The share of a finger's or the tilt's turn the bus gets: a wheel's turn bends the path harder at speed.
+fn touch_steer_gain(speed_kmh: f32) -> f32 {
+    let v = (speed_kmh.is_finite())
+        .then(|| speed_kmh.abs().min(100.0))
+        .unwrap_or(0.0);
+    1.0 / (1.0 + v / 35.0)
 }
 
 /// Convert a vertical finger drag (physical pixels, down positive) to the

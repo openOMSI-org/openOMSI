@@ -1,0 +1,90 @@
+// Run the phone onboarding's Copy step with the bridge held, to check a stale folder search.
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import vm from 'node:vm';
+
+const source = await readFile(new URL('../ui/js/mobile/onboarding.js', import.meta.url), 'utf8');
+
+async function copyStep() {
+  const calls = [];
+  const pending = [];
+  const effects = [];
+  let wake = null;
+  const services = {
+    html: (strings, ...values) => ({ strings, values }),
+    useState: (initial) => [initial, () => {}],
+    useRef: (current) => ({ current }),
+    useEffect: (fn) => effects.push(fn),
+    S: { config: {}, boot: { content_dir: '/storage/emulated/10/openOMSI' } },
+    set: (patch) => calls.push(['set', patch]),
+    remember: () => {},
+    t: (text) => text,
+    bytes: String,
+    call: (cmd, args) => {
+      calls.push([cmd, args]);
+      if (cmd === 'list_dir') return new Promise((resolve, reject) => pending.push({ resolve, reject }));
+      return Promise.resolve({ saved: true, root: args.root, config: {} });
+    },
+    loadContent: () => calls.push(['loadContent']),
+  };
+  const document = {
+    hidden: false,
+    addEventListener: (_, fn) => { wake = fn; },
+    removeEventListener: () => {},
+  };
+  const context = vm.createContext({ console, document, setInterval: () => 1, clearInterval: () => {} });
+  const module = new vm.SourceTextModule(source + '\nexport { Copy };', { context });
+  const imports = new Map();
+  for (const match of source.matchAll(/import\s*\{([^}]+)\}\s*from\s*['"]([^'"]+)['"]/g)) {
+    imports.set(match[2], match[1].split(',').map((name) => name.trim()));
+  }
+  await module.link((specifier) => {
+    const names = imports.get(specifier);
+    return new vm.SyntheticModule(names, function () {
+      for (const name of names) this.setExport(name, services[name] ?? (() => null));
+    }, { context });
+  });
+  await module.evaluate();
+  let foundCount = 0;
+  module.namespace.Copy({ back: () => {}, later: () => {}, found: () => foundCount++ });
+  const cleanup = effects[0]();
+  return { calls, pending, cleanup, wake: () => wake(), found: () => foundCount };
+}
+
+const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test('a search still running when the step is left saves nothing', async () => {
+  const step = await copyStep();
+  assert.equal(step.pending.length, 1);
+  step.cleanup();
+  step.pending[0].resolve();
+  await settle();
+  assert.deepEqual(step.calls.map((c) => c[0]), ['list_dir']);
+  assert.equal(step.found(), 0);
+});
+
+test('a second search waits for the first one', async () => {
+  const step = await copyStep();
+  step.wake();
+  assert.equal(step.pending.length, 1);
+  step.pending[0].resolve();
+  await settle();
+  assert.deepEqual(step.calls.map((c) => c[0]), ['list_dir', 'config_save', 'set', 'loadContent']);
+  assert.equal(step.found(), 1);
+});
+
+test('no folder yet: nothing is saved', async () => {
+  const step = await copyStep();
+  step.pending[0].reject(new Error('missing'));
+  await settle();
+  assert.deepEqual(step.calls.map((c) => c[0]), ['list_dir']);
+});
+
+test('the folder is looked for in the content folder', async () => {
+  const step = await copyStep();
+  step.pending[0].resolve();
+  await settle();
+  assert.equal(step.calls[0][1].path, '/storage/emulated/10/openOMSI/OMSI 2');
+  assert.equal(step.calls[1][1].root, '/storage/emulated/10/openOMSI/OMSI 2');
+});

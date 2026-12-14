@@ -213,8 +213,7 @@ fn a_tile_done_in_place_keeps_the_menu_open_on_its_page() {
             .is_some_and(|q| q.page == 1),
         "the menu stays, as in OMSI 2"
     );
-    assert!(app.settings.nav_dynamic_arrows);
-    assert!(!app.settings.nav_map_arrows);
+    assert!(app.settings.nav_dynamic_arrows && app.settings.nav_map_arrows);
     click(&mut app, "time");
     assert!(app.menus.game_panels.quick.is_none(), "a list takes over");
 }
@@ -235,18 +234,31 @@ fn the_page_arrow_turns_the_page_and_keeps_the_menu() {
     );
 }
 
-/// The new key action flips the same switch as the arrows tile, without opening the menu and
-/// without touching the map arrows (#3118).
+/// The key action does what the arrows tile does, without opening the menu (#3118): both kinds of
+/// arrows off while either shows, else both on.
 #[test]
-fn the_route_arrows_key_toggles_the_dynamic_arrows_setting() {
+fn the_route_arrows_key_switches_both_kinds_of_arrows() {
     let mut app = app();
-    let before = app.settings.nav_dynamic_arrows;
-    let map_arrows = app.settings.nav_map_arrows;
-    assert!(app.game_action("view_toggle_route_arrows"));
-    assert_eq!(app.settings.nav_dynamic_arrows, !before);
-    assert!(app.game_action("view_toggle_route_arrows"));
-    assert_eq!(app.settings.nav_dynamic_arrows, before);
-    assert_eq!(app.settings.nav_map_arrows, map_arrows);
+    for (dynamic, map, after) in [
+        (false, false, true),
+        (true, true, false),
+        (true, false, false),
+        (false, true, false),
+    ] {
+        app.settings.nav_dynamic_arrows = dynamic;
+        app.settings.nav_map_arrows = map;
+        assert_eq!(
+            TileState::of(&app).lit.contains(&"arrows"),
+            dynamic || map,
+            "the tile is lit while either shows"
+        );
+        assert!(app.game_action("view_toggle_route_arrows"));
+        assert_eq!(
+            (app.settings.nav_dynamic_arrows, app.settings.nav_map_arrows),
+            (after, after),
+            "from {dynamic}, {map}"
+        );
+    }
     assert!(app.menus.game_panels.quick.is_none());
 }
 

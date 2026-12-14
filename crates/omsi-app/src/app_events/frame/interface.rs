@@ -477,9 +477,10 @@ impl App {
                 }
             }
             // the timetable's vehicles the traffic does not drive, where the timetable has them
+            // (the city map's; none at all with `nav_ai_all` off, #3082)
             if let (Some(sch), true) = (
                 self.session.schedule.as_ref(),
-                nav.show_ai && (nav.enabled || nav.map_open()),
+                nav.show_ai && nav.show_ai_all && (nav.enabled || nav.map_open()),
             ) {
                 let cars: Vec<(DVec3, String)> =
                     match self.session.traffic.as_ref().filter(|_| nav.live_due(dt)) {
@@ -784,6 +785,13 @@ impl App {
                     title: song.title,
                     artist: song.artist,
                     dj: song.dj,
+                    sender: self
+                        .session
+                        .career
+                        .driver
+                        .as_ref()
+                        .map(|d| d.name.trim().to_string())
+                        .filter(|n| !n.is_empty() && !m.anonymous),
                     duration: song.duration,
                     light: self.settings.is_light_theme(),
                     art: song.cover,
@@ -791,9 +799,10 @@ impl App {
                     playing: m.is_playing(),
                     loading: m.loading(),
                     quality: m.quality(),
+                    volume: self.settings.milezero_volume,
                     typing: m.typing.clone(),
                     status: m.request_status(),
-                    hover: over || m.typing.is_some(),
+                    hover: over || m.typing.is_some() || m.dragging,
                 }
             });
             let mz_gap = if mz_view.is_some() { ui.mz.extent } else { 0.0 };

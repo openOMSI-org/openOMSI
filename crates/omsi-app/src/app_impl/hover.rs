@@ -231,15 +231,12 @@ impl App {
     pub(crate) fn set_cursor_kind(&mut self, kind: u8) {
         if kind != self.input.cursor_kind {
             self.input.cursor_kind = kind;
+            // (the mouse steering's blank cursor stays until the cursor is let go: shown then)
+            if self.input.mouse_grab.blanked {
+                return;
+            }
             if let Some(w) = self.window.as_ref() {
-                w.set_cursor(match kind {
-                    5 => winit::window::CursorIcon::Grabbing,
-                    4 => winit::window::CursorIcon::NsResize,
-                    3 => winit::window::CursorIcon::Move,
-                    2 => winit::window::CursorIcon::Crosshair,
-                    1 => winit::window::CursorIcon::Pointer,
-                    _ => winit::window::CursorIcon::Default,
-                });
+                w.set_cursor(cursor_icon(kind));
             }
         }
     }
@@ -269,6 +266,18 @@ impl App {
                 .enumerate()
                 .any(|(i, r)| inside(r) && !self.menu_item_off(i + u.menu_start));
         if clickable { 1 } else { 0 }
+    }
+}
+
+/// The system cursor for a cursor `kind` (`App::set_cursor_kind`).
+pub(crate) fn cursor_icon(kind: u8) -> winit::window::CursorIcon {
+    match kind {
+        5 => winit::window::CursorIcon::Grabbing,
+        4 => winit::window::CursorIcon::NsResize,
+        3 => winit::window::CursorIcon::Move,
+        2 => winit::window::CursorIcon::Crosshair,
+        1 => winit::window::CursorIcon::Pointer,
+        _ => winit::window::CursorIcon::Default,
     }
 }
 

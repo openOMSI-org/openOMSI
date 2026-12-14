@@ -20,14 +20,14 @@ const FADE_TIME: Duration = Duration::from_millis(750);
 
 pub(super) struct Background {
     pub(super) image: RgbaImage,
-    pub(super) author: Option<String>,
+    pub(super) credit: Option<String>,
 }
 
 trait BackgroundProvider {
     fn next_image(&mut self) -> Option<Background>;
 }
 
-fn photo_author(path: &Path) -> Option<String> {
+fn photo_credit(path: &Path) -> Option<String> {
     let stem = path.file_stem()?.to_str()?.trim();
     let author = stem.strip_suffix("_1").unwrap_or(stem).trim_end();
     (!author.is_empty()).then(|| author.to_owned())
@@ -65,7 +65,7 @@ impl BackgroundProvider for LocalBackgroundProvider {
             if let Some(image) = read_image(&path) {
                 return Some(Background {
                     image,
-                    author: photo_author(&path),
+                    credit: photo_credit(&path),
                 });
             }
             log::debug!("loading screen: skipping background {}", path.display());
@@ -99,7 +99,7 @@ impl BackgroundProvider for EmbeddedBackgroundProvider {
             if let Some(image) = format_of(path).and_then(|format| decode(data, format)) {
                 return Some(Background {
                     image,
-                    author: photo_author(path),
+                    credit: photo_credit(path),
                 });
             }
             log::debug!("loading screen: skipping bundled background {name}");
@@ -148,7 +148,7 @@ struct Worker {
 }
 
 impl Worker {
-    fn start(root: Option<PathBuf>) -> Option<Self> {
+    fn start(root: Option<PathBuf>, cache: Option<PathBuf>) -> Option<Self> {
         if root.is_none() && BUNDLED.is_empty() {
             return None;
         }
@@ -174,7 +174,9 @@ impl Worker {
                         None if !using_local => {
                             let online_or_cached = root.as_deref().and_then(|root| {
                                 community
-                                    .get_or_insert_with(|| community::Community::new(root))
+                                    .get_or_insert_with(|| {
+                                        community::Community::new(root, cache.as_deref())
+                                    })
                                     .next_image(&stop)
                             });
                             if online_or_cached.is_some() {
@@ -219,8 +221,9 @@ pub struct Backgrounds {
 }
 
 impl Backgrounds {
-    pub fn new(root: Option<PathBuf>, now: Instant) -> Self {
-        let worker = Worker::start(root);
+    /// `cache`: the cache folder when one was chosen (#2906), else `<root>/cache`.
+    pub fn new(root: Option<PathBuf>, cache: Option<PathBuf>, now: Instant) -> Self {
+        let worker = Worker::start(root, cache);
         Self {
             waiting: worker.is_some(),
             worker,
@@ -289,7 +292,7 @@ mod tests {
             results
                 .send(Some(Background {
                     image: RgbaImage::from_pixel(1, 1, image::Rgba([number, 0, 0, 255])),
-                    author: None,
+                    credit: None,
                 }))
                 .unwrap();
             let (photo, _, _) = photos.frame(now);
@@ -313,7 +316,7 @@ mod tests {
     fn bundled_photos_decode_and_have_display_names() {
         for &(name, data) in BUNDLED {
             let path = Path::new(name);
-            assert!(photo_author(path).is_some(), "{name}");
+            assert!(photo_credit(path).is_some(), "{name}");
             assert!(
                 format_of(path)
                     .and_then(|format| decode(data, format))
@@ -333,7 +336,7 @@ mod tests {
             ("mikedyson__1.webp", "mikedyson_"),
             ("nick_azul.jpeg", "nick_azul"),
         ] {
-            assert_eq!(photo_author(Path::new(name)), Some(nick.to_owned()),);
+            assert_eq!(photo_credit(Path::new(name)), Some(nick.to_owned()),);
         }
     }
 

@@ -31,6 +31,7 @@ use omsi_vehicle::Vehicle;
 
 mod anchor;
 mod body;
+mod ground_omsi;
 pub mod load;
 pub mod realism;
 mod settle;
@@ -40,7 +41,8 @@ mod surface;
 mod tests;
 mod tyre;
 
-use tyre::{track_walls, tread_step, tyre_line};
+use ground_omsi::{omsi_split, omsi_strut};
+use tyre::{track_walls, tread_step, tyre_force, tyre_line};
 
 /// How far a wheel may hang below its unloaded position (m).
 pub const DROOP: f32 = 0.15;
@@ -138,6 +140,20 @@ pub trait Ground: Send + Sync {
     /// it looked up (the tiles under the vehicle) until it is dropped.
     fn session(&self) -> Box<dyn Fn(f64, f64, f64) -> GroundProbe + '_> {
         Box::new(move |x, y, top| self.probe(x, y, top))
+    }
+
+    /// The nearest steep face (a kerb's face, a platform's edge) the segment from `segment_start` to `segment_end`
+    /// (world) passes through: how far along it (0..1) and the face's normal, turned towards
+    /// `segment_start`. None where the ground knows no such faces.
+    fn side_face(&self, _segment_start: DVec3, _segment_end: DVec3) -> Option<(f64, Vec3)> {
+        None
+    }
+
+    /// The normal of the face at world (x, y) whose height there is `z` (the face itself, not
+    /// a texture's relief over it). None where the ground does not know its faces; OMSI 2's
+    /// model then reads the normal off the heights round the point.
+    fn face_normal(&self, _world_x: f64, _world_y: f64, _face_height: f64) -> Option<Vec3> {
+        None
     }
 }
 
@@ -343,8 +359,9 @@ impl RigidWheel {
     /// One substep of the wheel's turning:
     /// a gripping wheel turns with the ground and starts to slip when what it has to pass
     /// on (`f_long`, before the friction circle cut it) is more than the road takes; a
-    /// slipping one turns by its drive, its brake and the sliding friction, locks when the
-    /// brake stops it, and grips again when its speed crosses the ground's.
+    /// slipping one turns by its drive, its brake and the sliding friction (the pull the body
+    /// gets, `Contact::sliding_pull`), locks when the brake stops it, and grips again when its
+    /// speed crosses the ground's.
     fn advance_spin(&mut self, c: &Contact, f_long_wanted: f32, friction: f32, h: f32) {
         let r = self.radius.max(0.05);
         let ground = c.v_long / r;
@@ -374,7 +391,7 @@ impl RigidWheel {
             let slide_before = self.spin * r - c.v_long;
             if self.locked {
                 // it turns again when the road's pull and the drive beat the brake
-                if (sign(-c.v_long) * mu_n - c.drive).abs() > c.brake {
+                if (c.sliding_pull(-c.v_long, mu_n) - c.drive).abs() > c.brake {
                     self.locked = false;
                 } else {
                     self.spin = 0.0;
@@ -384,7 +401,7 @@ impl RigidWheel {
                 let before = self.spin;
                 self.spin += h
                     * self.inertia_inv
-                    * (c.drive - sign(self.spin) * c.brake - sign(slide_before) * mu_n);
+                    * (c.drive - sign(self.spin) * c.brake - c.sliding_pull(slide_before, mu_n));
                 if before != 0.0 && sign(before) != sign(self.spin) && c.brake > 0.0 {
                     self.spin = 0.0;
                     self.locked = true;
@@ -455,10 +472,26 @@ struct Contact {
     /// Friction coefficient of this tyre on this road.
     mu: f32,
     v_long: f32,
+    /// The tyre's speed across the road (m/s, to its right) when it slides by the realistic
+    /// model's friction against the slide (`tyre::sliding`); None in OMSI 2's model, whose
+    /// sliding tyre passes mu N along whatever it slides across.
+    slide_across: Option<f32>,
     /// Takes side forces (a coupled part's joint does not).
     lateral: bool,
     /// The wheel it is (None: a coupled part's joint).
     wheel: Option<usize>,
+}
+
+impl Contact {
+    /// The pull along the tyre the road gives a wheel that slides `slide` m/s (its speed at
+    /// the tread less the road's) with `grip` (mu N): the body takes it, and the wheel's
+    /// turning takes it back - one force, two ends.
+    fn sliding_pull(&self, slide: f32, grip: f32) -> f32 {
+        match self.slide_across {
+            Some(slide_across) => tyre::sliding(grip, slide, slide_across).0,
+            None => sign(slide) * grip,
+        }
+    }
 }
 
 /// `achse_inertia_inv` where a `[newachse]` does not say (OMSI LoadFromFile: 0.002).
@@ -622,9 +655,16 @@ pub struct RigidBody {
     /// the grip of all its tyres and no wheel spins or locks - or sliding, each tyre giving
     /// at most its own grip until the sideways speed at every tyre is under 0.1 m/s again.
     pub holding: bool,
+    /// Whether OMSI 2's model held the body standing in its last substep (`stand`): Omsi.exe's
+    /// third state of `+0x1d8`, in which its side ray bounces nothing (0x7e29b9).
+    pub stood: bool,
     pub rolling_resistance: f32,
-    /// Body-frame acceleration of the last step (m/s²), for `A_Trans_*`.
+    /// Body-frame acceleration of the last step (m/s²): the specific force, gravity's 9.81
+    /// m/s² standing (the wheels' springs).
     pub accel_body: Vec3,
+    /// The body's velocity (world) at the end of the vehicle's last frame, for `A_Trans_*`
+    /// (`vehicle::update::frame_acceleration`); None after [`RigidBody::place`].
+    pub last_frame_velocity: Option<Vec3>,
     pub friction: f32,
     /// Wheels a face stopped during the last step, one entry per wheel.
     pub wheel_impacts: Vec<Impact>,

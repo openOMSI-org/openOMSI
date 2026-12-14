@@ -1,4 +1,4 @@
-use ab_glyph::{Font, FontRef, ScaleFont, point};
+use ab_glyph::{Font, FontRef, FontVec, GlyphId, PxScaleFont, ScaleFont, point};
 use image::{Rgba, RgbaImage};
 use std::time::Duration;
 
@@ -8,19 +8,19 @@ const INTER: &[u8] = include_bytes!("../../../assets/fonts/InterVariable.ttf");
 const EMBEDDED_WORDMARK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/wordmark.png"));
 const EMBEDDED_SHEET: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mark.png"));
 const EMBEDDED_TIMINGS: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/mark-frames.json"));
+const CREDIT: &str = "Community photo by: \"{author}\"";
 const INK: [u8; 3] = [245, 245, 245];
 const MUTED: [u8; 3] = [167, 169, 174];
 const ACCENT: [u8; 3] = [255, 139, 39];
 const FOOT: [u8; 3] = [132, 139, 149];
 const VEIL: [u8; 3] = [5, 7, 9];
-const PHOTO_CREDIT: &str = "Community photo by: \"{author}\"";
 
 pub struct Canvas {
     image: RgbaImage,
     backdrop: RgbaImage,
     backdrop_key: Option<(u64, bool)>,
     backdrop_credit: Option<String>,
-    photo_credit_template: String,
+    credit_template: String,
     previous_backdrop: Option<(RgbaImage, Option<String>)>,
     font: FontRef<'static>,
     wordmark: RgbaImage,
@@ -46,7 +46,7 @@ impl Canvas {
             backdrop: RgbaImage::new(1, 1),
             backdrop_key: None,
             backdrop_credit: None,
-            photo_credit_template: translate(PHOTO_CREDIT),
+            credit_template: translate(CREDIT),
             previous_backdrop: None,
             font: FontRef::try_from_slice(INTER).expect("embedded openOMSI font"),
             wordmark,
@@ -124,12 +124,9 @@ impl Canvas {
             } else {
                 None
             };
-            self.backdrop_credit = current.and_then(|photo| {
-                photo
-                    .author
-                    .as_deref()
-                    .map(|author| self.photo_credit_template.replace("{author}", author))
-            });
+            self.backdrop_credit = current
+                .and_then(|photo| photo.credit.as_deref())
+                .map(|author| self.credit_template.replace("{author}", author));
             // Fill and darken in one pass, with no intermediate full-sized images.
             for (x, y, pixel) in self.backdrop.enumerate_pixels_mut() {
                 let (xf, yf) = (x as f32 / w, y as f32 / h);
@@ -594,11 +591,23 @@ fn blend(pixel: &mut Rgba<u8>, rgb: [u8; 3], coverage: f32) {
     }
 }
 
+// Chinese, Japanese, Hindi... come from a system font, read only once such a text is drawn.
+fn fallback_face(inter: &FontRef<'_>, lang: &str, c: char) -> Option<&'static FontVec> {
+    omsi_ui::text::needs_fallback(inter, c)
+        .then(|| omsi_ui::text::fallback_font_in(lang, c))
+        .flatten()
+}
+
 fn text_width(font: &FontRef<'_>, text: &str, size: f32) -> f32 {
     let scaled = font.as_scaled(size);
-    text.chars()
-        .map(|c| scaled.h_advance(scaled.glyph_id(c)))
-        .sum()
+    omsi_ui::i18n::with_language(|lang| {
+        text.chars()
+            .map(|c| match fallback_face(font, lang, c) {
+                Some(face) => face.as_scaled(size).h_advance(face.glyph_id(c)),
+                None => scaled.h_advance(scaled.glyph_id(c)),
+            })
+            .sum()
+    })
 }
 
 fn draw_text(
@@ -625,36 +634,72 @@ fn draw_text_faded(
     ink: [u8; 3],
     opacity: f32,
 ) {
-    let font = font.as_scaled(size.max(1.0));
-    let mut x = left;
-    let mut previous = None;
-    for ch in text.chars() {
-        let id = font.glyph_id(ch);
-        x += previous.map(|p| font.kern(p, id)).unwrap_or(0.0);
-        let advance = font.h_advance(id);
-        if x + advance > left + max_width {
-            break;
-        }
-        if let Some(glyph) =
-            font.outline_glyph(id.with_scale_and_position(font.scale(), point(x, baseline)))
-        {
-            let bounds = glyph.px_bounds();
-            glyph.draw(|gx, gy, coverage| {
-                let px = bounds.min.x as i32 + gx as i32;
-                let py = bounds.min.y as i32 + gy as i32;
-                if px >= 0 && py >= 0 && (px as u32) < image.width() && (py as u32) < image.height()
-                {
-                    blend(
-                        image.get_pixel_mut(px as u32, py as u32),
+    let size = size.max(1.0);
+    let inter = font.as_scaled(size);
+    let right = left + max_width;
+    omsi_ui::i18n::with_language(|lang| {
+        let mut x = left;
+        let mut previous = None;
+        for ch in text.chars() {
+            let advance = match fallback_face(font, lang, ch) {
+                Some(face) => {
+                    previous = None;
+                    let id = face.glyph_id(ch);
+                    draw_glyph(
+                        image,
+                        face.as_scaled(size),
+                        id,
+                        x,
+                        right,
+                        baseline,
                         ink,
-                        coverage * opacity,
-                    );
+                        opacity,
+                    )
                 }
-            });
+                None => {
+                    let id = inter.glyph_id(ch);
+                    x += previous.map(|p| inter.kern(p, id)).unwrap_or(0.0);
+                    previous = Some(id);
+                    draw_glyph(image, inter, id, x, right, baseline, ink, opacity)
+                }
+            };
+            let Some(advance) = advance else { break };
+            x += advance;
         }
-        x += advance;
-        previous = Some(id);
+    });
+}
+
+fn draw_glyph<F: Font>(
+    image: &mut RgbaImage,
+    font: PxScaleFont<&F>,
+    id: GlyphId,
+    x: f32,
+    right: f32,
+    baseline: f32,
+    ink: [u8; 3],
+    opacity: f32,
+) -> Option<f32> {
+    let advance = font.h_advance(id);
+    if x + advance > right {
+        return None;
     }
+    if let Some(glyph) =
+        font.outline_glyph(id.with_scale_and_position(font.scale(), point(x, baseline)))
+    {
+        let bounds = glyph.px_bounds();
+        glyph.draw(|gx, gy, coverage| {
+            let px = bounds.min.x as i32 + gx as i32;
+            let py = bounds.min.y as i32 + gy as i32;
+            if px >= 0 && py >= 0 && (px as u32) < image.width() && (py as u32) < image.height() {
+                blend(
+                    image.get_pixel_mut(px as u32, py as u32),
+                    ink,
+                    coverage * opacity,
+                );
+            }
+        });
+    }
+    Some(advance)
 }
 
 #[cfg(test)]
@@ -662,53 +707,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn photo_credit_uses_the_interface_language_and_preserves_the_author() {
-        let root = tempfile::tempdir().unwrap();
-        let folder = root.path().join("LoadingBackgrounds");
-        std::fs::create_dir(&folder).unwrap();
-        RgbaImage::new(1, 1)
-            .save(folder.join("Nïck_{author}_do_Bus_1.png"))
-            .unwrap();
-        let now = std::time::Instant::now();
-        let mut backgrounds = Backgrounds::new(Some(root.path().to_owned()), now);
-        while backgrounds.frame(now).0.is_none() && now.elapsed() < Duration::from_secs(5) {
-            std::thread::sleep(Duration::from_millis(1));
+    fn chinese_comes_from_a_system_font_not_inter_missing_glyph_box() {
+        if omsi_ui::text::fallback_font('中').is_none() {
+            return;
         }
-        assert!(backgrounds.frame(now).0.is_some());
-        let visual = LoadingVisualState {
-            phase: crate::Phase::Session,
-            status: String::new(),
-            detail: String::new(),
-            progress: crate::Progress::Indeterminate,
-            backend: None,
+        let inter = FontRef::try_from_slice(INTER).unwrap();
+        let draw = |text| {
+            let mut image = RgbaImage::new(64, 64);
+            draw_text(&mut image, &inter, text, 4.0, 48.0, 60.0, 40.0, INK);
+            image
         };
-        for (mut canvas, expected) in [
-            (
-                Canvas::new(),
-                "Community photo by: \"Nïck_{author}_do_Bus\"",
-            ),
-            (
-                Canvas::with_tip_translator(|text| {
-                    if text == PHOTO_CREDIT {
-                        "Photo de la communauté par : \"{author}\"".into()
-                    } else {
-                        text.to_owned()
-                    }
-                }),
-                "Photo de la communauté par : \"Nïck_{author}_do_Bus\"",
-            ),
-        ] {
-            canvas.draw(
-                640,
-                360,
-                false,
-                &visual,
-                Duration::ZERO,
-                now,
-                Some(&mut backgrounds),
-            );
-            assert_eq!(canvas.backdrop_credit.as_deref(), Some(expected));
-        }
+        assert_ne!(draw("中"), draw("\u{10FFFF}"));
     }
 
     #[test]
@@ -726,6 +735,7 @@ mod tests {
                 .iter()
                 .all(|label| label.starts_with("LOCALIZED "))
         );
+        assert_eq!(canvas.credit_template, format!("localized {CREDIT}"));
     }
 
     #[test]

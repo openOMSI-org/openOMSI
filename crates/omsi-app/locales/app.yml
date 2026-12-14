@@ -809,6 +809,12 @@ _version: 2
   en: "Cancel"
 "Content folder":
   en: "Content folder"
+"Cache folder":
+  en: "Cache folder"
+"Textures, map pictures and the shader cache: many files that may take gigabytes. Choose a folder on another drive to keep them off the system drive. Left empty, the settings folder's.":
+  en: "Textures, map pictures and the shader cache: many files that may take gigabytes. Choose a folder on another drive to keep them off the system drive. Left empty, the settings folder's."
+"Choose the cache folder":
+  en: "Choose the cache folder"
 "Reading...":
   en: "Reading..."
 "Archives used in place":
@@ -1255,6 +1261,10 @@ _version: 2
   en: "Full lock at"
 "Cab wheel rotation":
   en: "Cab wheel rotation"
+"Cab wheel shake":
+  en: "Cab wheel shake"
+"How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor":
+  en: "How much the steering wheel in the cab shakes with the road's jolts and the bus's own shaking - what a force feedback wheel would let you feel, for steering with the mouse, the keys or a wheel without a motor"
 "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation.":
   en: "How far the steering wheel in the cab turns, lock to lock. Automatic = as the bus's own model; set it to your wheel's rotation so both turn alike. Some mod buses animate their wheel from a script of their own and keep their own rotation."
 "How far the steering wheel in the cab turns, lock to lock; 0 = as the bus's own model (Automatic). Set it to your wheel's rotation so both turn alike.":
@@ -3395,6 +3405,10 @@ _version: 2
   en: "Display cleared"
 "Destination set as typed":
   en: "Destination set as typed"
+"Destination found: {name}":
+  en: "Destination found: {name}"
+"{n} destinations begin with this: type on":
+  en: "{n} destinations begin with this: type on"
 "No vehicle to set a destination for":
   en: "No vehicle to set a destination for"
 "Move the vehicle here?":
@@ -3791,6 +3805,16 @@ _version: 2
   en: "openOMSI plays the content of an OMSI 2 installation: the original game must be installed (Steam or another copy)."
 "OMSI 2 was not found. Choose its folder below.":
   en: "OMSI 2 was not found. Choose its folder below."
+"From a computer, with a USB cable":
+  en: "From a computer, with a USB cable"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.":
+  en: "Connect the phone to the computer with a USB cable and choose File transfer on the phone."
+"On the computer, open the phone's internal storage.":
+  en: "On the computer, open the phone's internal storage."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.":
+  en: "Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone."
+"With a file manager, copy it into openOMSI in the internal storage.":
+  en: "With a file manager, copy it into openOMSI in the internal storage."
 "The folder with Omsi.exe, maps and Vehicles. Left empty, the usual places are searched (Steam libraries, Wine bottles).":
   en: "The folder with Omsi.exe, maps and Vehicles. Left empty, the usual places are searched (Steam libraries, Wine bottles)."
 "Browse…":
@@ -4171,6 +4195,8 @@ _version: 2
   en: "ended"
 "{n} trips":
   en: "{n} trips"
+"Your duty: line {line}, tour {tour}":
+  en: "Your duty: line {line}, tour {tour}"
 "via {stop}":
   en: "via {stop}"
 "openOMSI {version} is available":
@@ -4661,6 +4687,10 @@ _version: 2
   en: "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too":
   en: "Cars on the map too"
+"Every timetable bus of the map":
+  en: "Every timetable bus of the map"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses":
+  en: "On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars":
   en: "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars"
 "Get up from the seat (on foot)":
@@ -6607,6 +6637,12 @@ _version: 2
   en: "MileZero integration"
 "The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection":
   en: "The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection"
+"MileZero volume":
+  en: "MileZero volume"
+"How loud the MileZero stream plays":
+  en: "How loud the MileZero stream plays"
+"Not your thing? Play your own stations":
+  en: "Not your thing? Play your own stations"
 "Loading":
   en: "Loading"
 "Request":
@@ -6617,8 +6653,12 @@ _version: 2
   en: "On air: {}"
 "{} · auto quality":
   en: "{} · auto quality"
-"Type a song and press Enter (Esc cancels)":
-  en: "Type a song and press Enter (Esc cancels)"
+"Type a song: Enter sends, Tab: name on or off":
+  en: "Type a song: Enter sends, Tab: name on or off"
+"as {}":
+  en: "as {}"
+"anonymous":
+  en: "anonymous"
 "Sending the request ...":
   en: "Sending the request ..."
 "Request sent":
@@ -8381,6 +8421,10 @@ _version: 2
   en: "No groups"
 "Its own paint":
   en: "Its own paint"
+"The depot's file":
+  en: "The depot's file"
+"The depot file (.hof) the buses of this type show their destinations from":
+  en: "The depot file (.hof) the buses of this type show their destinations from"
 "Replace type":
   en: "Replace type"
 "Add bus":
@@ -8727,6 +8771,12 @@ _version: 2
   en: "Search players by name or vehicle"
 "Listen to other players":
   en: "Listen to other players"
+"Retry bus sync":
+  en: "Retry bus sync"
+"Bus sync: trying again":
+  en: "Bus sync: trying again"
+"Bus sync: every bus is here or on its way":
+  en: "Bus sync: every bus is here or on its way"
 "No matching players":
   en: "No matching players"
 "Yourself":
@@ -8906,6 +8956,10 @@ _version: 2
   en: "Yes"
 "Take control of this bus?":
   en: "Take control of this bus?"
+"Take this vehicle off the road?":
+  en: "Take this vehicle off the road?"
+"The vehicle was taken off the road":
+  en: "The vehicle was taken off the road"
 "The bus cannot be changed while a timetable is active":
   en: "The bus cannot be changed while a timetable is active"
 "The bus could not be taken over":
@@ -9258,8 +9312,12 @@ _version: 2
   en: "The Steam sign-in has expired: sign in again."
 "A Steam download is running already.":
   en: "A Steam download is running already."
-"On this phone: open the code's link in the Steam app instead.":
-  en: "On this phone: open the code's link in the Steam app instead."
+"Sign in with the Steam app":
+  en: "Sign in with the Steam app"
+"The Steam app opens on this phone: approve the sign-in there, then come back.":
+  en: "The Steam app opens on this phone: approve the sign-in there, then come back."
+"Scan a QR code from another phone instead":
+  en: "Scan a QR code from another phone instead"
 "Open in the Steam app":
   en: "Open in the Steam app"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).":
@@ -9384,6 +9442,30 @@ _version: 2
   en: "Door 8"
 "Door 9":
   en: "Door 9"
+"Give change: 0.01":
+  en: "Give change: 0.01"
+"Give change: 0.02":
+  en: "Give change: 0.02"
+"Give change: 0.05":
+  en: "Give change: 0.05"
+"Give change: 0.10":
+  en: "Give change: 0.10"
+"Give change: 0.20":
+  en: "Give change: 0.20"
+"Give change: 0.50":
+  en: "Give change: 0.50"
+"Give change: 1.00":
+  en: "Give change: 1.00"
+"Give change: 2.00":
+  en: "Give change: 2.00"
+"Give change: 5.00":
+  en: "Give change: 5.00"
+"Give change: 10.00":
+  en: "Give change: 10.00"
+"Give change: 20.00":
+  en: "Give change: 20.00"
+"Give change: 50.00":
+  en: "Give change: 50.00"
 
 "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead.":
   en: "Steam content downloads are temporarily disabled pending Valve authorization. Import an existing legitimate OMSI 2 installation instead."
@@ -9403,6 +9485,8 @@ _version: 2
   en: "The scenario has the lists of the map again."
 "The scenario {name} does not run on this date":
   en: "The scenario {name} does not run on this date"
+"{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away":
+  en: "{name}: {paths} of its earlier version could not be moved and stay in {folder} - switching the mod off stops until they are moved away"
 "Second screen":
   en: "Second screen"
 "A second monitor: the navigator's map and the timetable in a browser window, to move onto the other monitor (F11: full screen).":
@@ -9583,9 +9667,30 @@ _version: 2
 "Missing font replacement":
   en: "Missing font replacement"
 
+
+"Lower texture quality to save video memory":
+  en: "Lower texture quality to save video memory"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.":
+  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."
+"Community photo by: \"{author}\"":
+  en: "Community photo by: \"{author}\""
+"Passenger compartment to 20 °C":
+  en: "Passenger compartment to 20 °C"
+"Passenger compartment set to 20 °C":
+  en: "Passenger compartment set to 20 °C"
+"Previous stop":
+  en: "Previous stop"
+"IBIS: previous stop":
+  en: "IBIS: previous stop"
+"IBIS: next stop":
+  en: "IBIS: next stop"
+"This bus has no IBIS stop to change":
+  en: "This bus has no IBIS stop to change"
+"Lighten the picture when the card is slow":
+  en: "Lighten the picture when the card is slow"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate":
+  en: "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"
 "Rescan installed fonts":
   en: "Rescan installed fonts"
 "Font replacement applied. Reload this vehicle if its display stays blank.":
   en: "Font replacement applied. Reload this vehicle if its display stays blank."
-"Community photo by: \"{author}\"":
-  en: "Community photo by: \"{author}\""

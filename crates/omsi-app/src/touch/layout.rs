@@ -726,6 +726,8 @@ impl App {
             (Btn::SaloonLights, "highlight", "Saloon lights", false),
             (Btn::Ticket, "confirmation_number", "Sell ticket", false),
             (Btn::Announce, "campaign", "Announcement (Q)", false),
+            (Btn::Stop(-1), "skip_previous", "Previous stop", false),
+            (Btn::Stop(1), "skip_next", "Next stop", false),
             (
                 Btn::VoiceNearby,
                 "record_voice_over",

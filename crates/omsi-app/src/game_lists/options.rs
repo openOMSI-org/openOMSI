@@ -103,6 +103,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "vol_scenery" => s.vol_scenery,
         "vol_traction" => s.vol_traction,
         "vol_ambient" => s.vol_ambient,
+        "milezero_volume" => s.milezero_volume,
         "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
             *crate::radio::fx_setting(&mut s.radio_fx.clone(), verb).1
         }
@@ -125,6 +126,7 @@ pub(super) fn option_now(app: &App, verb: &str, arg: &str) -> Option<f32> {
         "steer_look_angle" => s.steer_look_angle,
         "steer_look_response" => s.steer_look_response,
         "head_idle" => s.head_idle,
+        "cab_wheel_shake" => s.cab_wheel_shake,
         "head_idle_pace" => s.head_idle_pace,
         "head_tracking_yaw_sens" => s.head_tracking_yaw_sens,
         "head_tracking_pitch_sens" => s.head_tracking_pitch_sens,
@@ -384,10 +386,7 @@ pub(super) fn option_set(
             }
             Some(("vol_traction", app.settings.vol_traction.to_string()))
         }
-        "vol_ambient" => {
-            app.settings.vol_ambient = (v * 100.0).round() / 100.0;
-            Some(("vol_ambient", app.settings.vol_ambient.to_string()))
-        }
+        "milezero_volume" => Some(crate::radio::set_milezero_volume(&mut app.settings, v)),
         "radio_speaker" | "radio_hiss" | "radio_dropouts" => Some(crate::radio::set_fx_setting(
             &mut app.settings.radio_fx,
             verb,
@@ -431,13 +430,17 @@ pub(super) fn option_set(
                 app.settings.steer_look_response.to_string(),
             ))
         }
-        "head_idle" => {
-            app.settings.head_idle = (v * 100.0).round() / 100.0;
-            Some(("head_idle", app.settings.head_idle.to_string()))
-        }
-        "head_idle_pace" => {
-            app.settings.head_idle_pace = (v * 100.0).round() / 100.0;
-            Some(("head_idle_pace", app.settings.head_idle_pace.to_string()))
+        // (in hundredths)
+        "vol_ambient" | "cab_wheel_shake" | "head_idle" | "head_idle_pace" => {
+            let s = &mut app.settings;
+            let (key, slot) = match verb {
+                "vol_ambient" => ("vol_ambient", &mut s.vol_ambient),
+                "cab_wheel_shake" => ("cab_wheel_shake", &mut s.cab_wheel_shake),
+                "head_idle" => ("head_idle", &mut s.head_idle),
+                _ => ("head_idle_pace", &mut s.head_idle_pace),
+            };
+            *slot = (v * 100.0).round() / 100.0;
+            Some((key, slot.to_string()))
         }
         // the seat: kept for this bus (`bus_seats`), not for every bus (#1355)
         "head_tracking_yaw_sens" => {
@@ -640,6 +643,11 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
             .navigator
             .as_ref()
             .map_or(s.nav_ai_cars, |n| n.show_cars),
+        "nav_ai_all" => app
+            .menus
+            .navigator
+            .as_ref()
+            .map_or(s.nav_ai_all, |n| n.show_ai_all),
         "nav_surface" => app
             .menus
             .navigator
@@ -706,6 +714,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "announce_approach" => s.announce_approach,
         "collision_pedestrians" => s.collision_pedestrians,
         "ssao" => s.ssao,
+        "auto_lighten" => s.auto_lighten,
         "detail_textures" => s.detail_textures,
         "clouds" => s.clouds,
         "ray_tracing" => s.ray_tracing_on,
@@ -727,6 +736,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "fullscreen" => s.fullscreen,
         "vsync" => s.vsync,
         "texture_compression" => s.texture_compression,
+        "texture_vram_saver" => s.texture_vram_saver,
         "driver" => s.driver,
         "alt_view" => s.alt_view,
         "precision_zoom" => s.precision_zoom,
@@ -855,40 +865,29 @@ fn toggle_set_gameplay(
             app.settings.navigator = on;
             Some(("navigator", bit))
         }
-        "nav_ai" => {
+        // the navigator's switches: the setting, and the navigator at once
+        "nav_ai" | "nav_ai_cars" | "nav_ai_all" | "nav_surface" | "nav_classic_2d" | "nav_3d" => {
+            let s = &mut app.settings;
+            let (key, slot) = match id {
+                "nav_ai" => ("nav_ai", &mut s.nav_ai),
+                "nav_ai_cars" => ("nav_ai_cars", &mut s.nav_ai_cars),
+                "nav_ai_all" => ("nav_ai_all", &mut s.nav_ai_all),
+                "nav_surface" => ("nav_surface", &mut s.nav_surface),
+                "nav_classic_2d" => ("nav_classic_2d", &mut s.nav_classic_2d),
+                _ => ("nav_3d", &mut s.nav_3d),
+            };
+            *slot = on;
             if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_ai = on;
+                *match key {
+                    "nav_ai" => &mut n.show_ai,
+                    "nav_ai_cars" => &mut n.show_cars,
+                    "nav_ai_all" => &mut n.show_ai_all,
+                    "nav_surface" => &mut n.show_surface,
+                    "nav_classic_2d" => &mut n.classic_2d,
+                    _ => &mut n.show_3d,
+                } = on;
             }
-            app.settings.nav_ai = on;
-            Some(("nav_ai", bit))
-        }
-        "nav_ai_cars" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_cars = on;
-            }
-            app.settings.nav_ai_cars = on;
-            Some(("nav_ai_cars", bit))
-        }
-        "nav_surface" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_surface = on;
-            }
-            app.settings.nav_surface = on;
-            Some(("nav_surface", bit))
-        }
-        "nav_classic_2d" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.classic_2d = on;
-            }
-            app.settings.nav_classic_2d = on;
-            Some(("nav_classic_2d", bit))
-        }
-        "nav_3d" => {
-            if let Some(n) = app.menus.navigator.as_mut() {
-                n.show_3d = on;
-            }
-            app.settings.nav_3d = on;
-            Some(("nav_3d", bit))
+            Some((key, bit))
         }
         "nav_widget" => {
             if let Some(n) = app.menus.navigator.as_mut() {
@@ -1143,6 +1142,10 @@ fn toggle_set_graphics_and_controls(
             app.settings.ssao = on;
             Some(("ssao", bit))
         }
+        "auto_lighten" => {
+            app.settings.auto_lighten = on;
+            Some(("auto_lighten", bit))
+        }
         "detail_textures" => {
             app.settings.detail_textures = on;
             Some(("detail_textures", bit))
@@ -1239,6 +1242,13 @@ fn toggle_set_graphics_and_controls(
         "texture_compression" => {
             app.settings.texture_compression = on;
             Some(("texture_compression", bit))
+        }
+        "texture_vram_saver" => {
+            app.settings.texture_vram_saver = on;
+            if let Some(w) = app.world.as_ref() {
+                w.set_texture_memory_saver(on);
+            }
+            Some(("texture_vram_saver", bit))
         }
         "driver" => {
             app.settings.driver = on;

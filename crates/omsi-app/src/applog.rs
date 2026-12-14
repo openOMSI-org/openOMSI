@@ -208,9 +208,13 @@ impl App {
         let time = self.clock.time;
         let gpu = match (self.renderer.as_ref(), self.scene.as_ref()) {
             (Some(r), Some(sc)) => format!(
-                ", GPU memory: textures {:.0} MB, meshes {:.0} MB",
+                ", GPU memory: textures {:.0} MB, meshes {:.0} MB{}",
                 r.texture_bytes(sc) as f64 / 1e6,
-                r.mesh_bytes(sc) as f64 / 1e6
+                r.mesh_bytes(sc) as f64 / 1e6,
+                self.world
+                    .as_ref()
+                    .map(|w| format!(", {}", w.texture_budget_summary(r, sc)))
+                    .unwrap_or_default()
             ),
             _ => String::new(),
         };

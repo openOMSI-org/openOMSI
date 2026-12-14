@@ -151,6 +151,7 @@ when the game closes or after `--exit-after`. `OMSI_BENCH` works on offscreen ru
 | --- | --- | --- |
 | `OMSI_ROOT` | folder; default: found automatically | The OMSI 2 installation folder. Tests that need real content also use it as content root. |
 | `OMSI_CONTENT` | folder; default: beside the game | The content folder (mods, archives, screenshots). Android and iOS set it at runtime. |
+| `OMSI_CACHE_DIR` | folder; default `cache` in the settings folder | The cache folder (textures, map pictures, the shader cache), instead of the settings folder's or the one `openomsi-folders.cfg` beside the program names (see [LAUNCHER.md](LAUNCHER.md)). |
 | `OMSI_USER_DIR` | folder; default `~/.openomsi` | The settings folder (settings, logs, caches), instead of `~/.openomsi` or the one `openomsi-folders.cfg` beside the program names (see [LAUNCHER.md](LAUNCHER.md)). |
 | `OMSI_CONTENT_ZIP` | paths, separated like `PATH` | Extra content archives, as `--content-zip`. |
 | `OMSI_AMBIENCE_DIR` | folder | Folder of the ambience recordings (with its `pack.json`), instead of `ambience` beside the program or in `~/.openomsi`. |
@@ -533,6 +534,7 @@ comparing the two.
 | `OMSI_NO_AO` | flag | No ambient occlusion pass. |
 | `OMSI_NO_AO_REACH` | flag | The depth prepass that only the ambient occlusion needs draws the far scenery too, past the occlusion's reach (A/B). |
 | `OMSI_NO_BEAM_SHADOWS` | flag | Enhanced: the headlamps' and street lamps' beams in fog, rain and snow are not cut by what stands in them (the old picture). |
+| `OMSI_PHONE_SHADOWS` | flag | The phones' sun shadow filter on a computer: one hardware 2x2 comparison instead of the soft tent (A/B). |
 | `OMSI_NO_BOUNDS_CACHE` | flag | No cache of instance bounds. |
 | `OMSI_NO_BUMP` | flag | No bump maps. |
 | `OMSI_NO_BUNDLES` | flag | Record the main pass directly instead of from render bundles. |
@@ -617,6 +619,7 @@ These are read outside the game's Rust code, so the list in `flags.rs` does not 
 | Variable | Values / default | What it does |
 | --- | --- | --- |
 | `OMSI_APPLE_PAGE` | text | iPhone/iPad launcher: open on a page without a person at it: a page name (`settings`, `games`, ...), `tab:more`, `picker:bus`, `sheet:trip` or `onboarding[:step]`. For the Simulator and CI. |
+| `OMSI_AUTOSTART` | JSON | Phone/tablet: start this duty once at launch, without the launcher page. The launcher's duty (`map`, `bus`, `time`, `traffic`, `weather` …) plus `"args"`, more of the game's command line (`["--exit-after", "135"]`). Set in `openOMSI/env.txt`; see `scripts/bench-mobile.sh`. |
 | `OMSI_APPLE_START` | number | iPhone/iPad launcher: press Start after this many seconds. |
 | `OMSI_APPLE_ORIENT` | `landscape` or `portrait` | iPhone/iPad: turn the screen that way, to check either layout on a Simulator. |
 | `OPENOMSI_LAUNCHER_SELFTEST` | `1` | Desktop launcher: the window stays hidden, the page checks itself (commands, pictures, font, every page), prints a report and the program exits. `0` or empty is off. |

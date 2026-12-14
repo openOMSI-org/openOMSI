@@ -244,7 +244,11 @@ settings = settings
 content = D:\openOMSI-test\content
 ```
 
-`OMSI_USER_DIR` and `OMSI_CONTENT` win over the file. A game the launcher starts is given the
+`cache = <folder>` moves only the caches (textures, map pictures, the shader cache: the many
+files that may take gigabytes) out of the settings folder, e.g. off the system drive (the
+**Cache folder** of the Setup page).
+
+`OMSI_USER_DIR`, `OMSI_CONTENT` and `OMSI_CACHE_DIR` win over the file. A game the launcher starts is given the
 launcher's folders, also when the **Game program** is somewhere else.
 
 On a phone: copy the whole OMSI 2 folder into `openOMSI/OMSI 2` in the internal storage (see
@@ -368,6 +372,7 @@ lower graphics defaults (2x MSAA, 4x anisotropic, no ambient occlusion, 1024 sha
 | Shadows in the mirrors (`mirror_shadows`) | | off |
 | Smoke and spray in the mirrors (`mirror_particles`) | | off |
 | Video memory (`video_memory`) | Automatic (nine tenths of the card), or 1 to 16 GB | Automatic |
+| Lower texture quality to save video memory (`texture_vram_saver`) | on: textures turn blurry when the card runs short of memory, which can spare a small card from running out; off: they always keep their full quality | off |
 | Compress textures on loading (`texture_compression`) | | on |
 | DXT/BC textures stay compressed on the GPU (`gpu_texture_compression`) | off: for a driver that mishandles them, at 4–8 times the memory | on |
 
@@ -641,8 +646,8 @@ started from the command line.
 | Navigator size (`nav_size`) | 60–200 % | 100 % |
 | Corner (`navigator_corner`) | top left, top right, bottom left, bottom right | bottom left |
 
-Bind *Show / hide the route arrows* on the **Controls** page to flip the dynamic arrows without
-opening the Alt menu.
+Bind *Show / hide the route arrows* on the **Controls** page to switch the dynamic and the map-placed
+arrows together without opening the Alt menu, as its **Route arrows** tile does.
 
 ### Updates, privacy and support
 
@@ -701,6 +706,7 @@ menus.
 | `info_bar` | OMSI's information bar (`Shift+Y`), as last left | off |
 | `mouse_steering` | mouse steering as last left (`O`) | off |
 | `milezero` | the MileZero radio card over the navigator | off |
+| `milezero_volume` | how loud the MileZero stream plays, 0 to 1 | 0.8 |
 | `pax_no_ticket` | the fare is paid without a ticket | off |
 | `pax_late_tolerance_min` | minutes late before boarders complain; 0 off; a map's `[pax_late_tolerance_min]` overrides it | 5 |
 | `pax_free_drive` | stops fill in free drive: `auto`, `on`, `off` | `auto` |

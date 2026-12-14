@@ -403,7 +403,10 @@ pub struct Navigator {
             Network,
             HashMap<i64, DVec3>,
             Streets,
-            Option<omsi_map::package::Package>,
+            (
+                Option<omsi_map::package::Package>,
+                Option<omsi_map::package::Package>,
+            ),
             NameHints,
         )>,
     >,
@@ -455,9 +458,15 @@ pub struct Navigator {
     /// The other (AI) vehicles are drawn on the maps (the `nav_ai` setting).
     pub show_ai: bool,
     pub show_cars: bool,
+    /// The timetable's buses all over the map on the city map, not only the traffic's near
+    /// the bus (the `nav_ai_all` setting, #3082).
+    pub show_ai_all: bool,
     /// The map's own surface (`Maps/<Map>/openomsi-realmap`), once read, and a number that changes
     /// when it arrives (the meshes are built again).
     surface: Option<std::sync::Arc<omsi_map::package::Package>>,
+    /// The lines panel's lines read from the map's timetable, where the package has none or
+    /// there is no package (`timetable_lines`, #3005).
+    timetable_lines: Option<std::sync::Arc<omsi_map::package::Package>>,
     surface_version: u64,
     /// The surface is drawn (the `nav_surface` setting).
     pub show_surface: bool,
@@ -676,7 +685,9 @@ impl Navigator {
             remote_pic: Default::default(),
             show_ai: true,
             show_cars: true,
+            show_ai_all: true,
             surface: None,
+            timetable_lines: None,
             surface_version: 0,
             show_surface: true,
             show_contours: false,
@@ -737,6 +748,13 @@ impl Navigator {
                 // (the map's package: Maps/<Map>/openomsi-realmap, if it has one)
                 let surface = omsi_map::package::Package::open(&world.map_dir);
                 let m = world.navigation_map();
+                let lines = (surface.as_ref().is_none_or(|s| s.lines().is_empty()))
+                    .then(|| {
+                        timetable_lines::timetable_package(&world.map_dir, |id| {
+                            m.places.get(&id).copied()
+                        })
+                    })
+                    .flatten();
                 let mut net = Network {
                     lanes: m.lanes,
                     ..Default::default()
@@ -745,7 +763,7 @@ impl Navigator {
                 confirm_road_surfaces(&mut net, &m.road_surfaces);
                 probe_lanes(&net);
                 let streets = build_streets(&net, &m.signs, &m.names);
-                let _ = tx.send((net, m.places, streets, surface, (m.signs, m.names)));
+                let _ = tx.send((net, m.places, streets, (surface, lines), (m.signs, m.names)));
             })
             .ok();
         self.building = Some(rx);
@@ -981,7 +999,7 @@ impl Navigator {
         self.day_clock = (f.time, f.weekday);
         if let Some(rx) = self.building.as_ref() {
             match rx.try_recv() {
-                Ok((net, pos, streets, surface, hints)) => {
+                Ok((net, pos, streets, (surface, lines), hints)) => {
                     self.name_hints = hints;
                     log::info!(
                         "navigator: the map's road network is there ({} lanes, {} streets named)",
@@ -990,6 +1008,8 @@ impl Navigator {
                     );
                     self.streets = Some(std::sync::Arc::new(streets));
                     self.set_surface(surface);
+                    self.timetable_lines = lines.map(std::sync::Arc::new);
+                    self.surface_version += 1;
                     self.global = Some(std::sync::Arc::new(net));
                     self.stop_pos = std::sync::Arc::new(pos);
                     self.global_version += 1;
@@ -1369,6 +1389,7 @@ mod orient;
 mod place;
 mod relief;
 mod surface;
+mod timetable_lines;
 pub use omsi_mapdraw as mapmesh;
 pub use omsi_mapdraw::style;
 mod panel;

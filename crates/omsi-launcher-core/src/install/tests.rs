@@ -1,5 +1,6 @@
 use super::*;
 
+mod reinstall_off;
 mod replaced_stack;
 
 fn entries(names: &[&str]) -> Vec<Entry> {
@@ -1035,8 +1036,10 @@ fn a_replacing_mod_installed_again_while_off_keeps_the_original() {
     assert_eq!(size(), Some(10));
     install_all(&dir, &content, &[("Over", over)]);
     assert_eq!(size(), Some(20));
-    // (deleted rather than switched off: a mod installed again while off still has its old
-    // folders in Mods/disabled, in the way of switching it off - not a replaced file's matter)
+    mods::set_enabled(&content, &mod_id(&content, "Over"), false).unwrap();
+    assert_eq!(size(), Some(10), "switched off: the original is back");
+    mods::set_enabled(&content, &mod_id(&content, "Over"), true).unwrap();
+    assert_eq!(size(), Some(20));
     mods::remove(&content, &mod_id(&content, "Over")).unwrap();
     assert_eq!(size(), Some(10), "the original survived the second install");
     let _ = std::fs::remove_dir_all(&dir);

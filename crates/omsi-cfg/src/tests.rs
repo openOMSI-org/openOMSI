@@ -424,3 +424,77 @@ fn a_mod_folder_with_one_top_level_name_is_its_own_root() {
     );
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// A name the listings of every root lack is missing without a look on the disk, read as
+/// Windows reads it (any case, either separator); a name a higher root's copy of the folder
+/// has, a path with `..` or one outside the roots is left to the disk; a file that came
+/// after the listing was taken is found once the content is marked changed.
+#[test]
+fn a_name_no_listing_holds_is_surely_missing() {
+    let dir = std::env::temp_dir().join(format!("omsi-surely-missing-{}", std::process::id()));
+    let (install, modded) = (dir.join("install"), dir.join("mod"));
+    let w = |f: PathBuf| {
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, b"x").unwrap();
+    };
+    let tex = |root: &Path| {
+        root.join("Sceneryobjects")
+            .join("SurelyMissing")
+            .join("Texture")
+    };
+    w(tex(&install).join("Ampel.BMP"));
+    w(tex(&modded).join("Winter").join("b.dds"));
+    let roots = [modded.clone(), install.clone()];
+    let base = tex(&install);
+    let missing =
+        |rel: &str| missing_from_listings(&base, rel, &roots, &mut ListingsSeen::default());
+    // folders made a moment ago: their listings may lack what is still being written
+    assert!(!missing("c.bmp"));
+    age_folders(&dir);
+    content_changed();
+    assert!(!missing("Ampel.BMP"));
+    assert!(!missing("ampel.bmp"));
+    assert!(!missing("winter/B.DDS"));
+    assert!(!missing("Winter\\b.dds"));
+    assert!(missing("Winter/ampel.bmp"));
+    assert!(missing("WinterSnow\\ampel.bmp"));
+    assert!(missing("c.bmp"));
+    assert!(!missing("../Texture/c.bmp"));
+    assert!(!missing_from_listings(
+        &dir.join("elsewhere"),
+        "c.bmp",
+        &roots,
+        &mut ListingsSeen::default()
+    ));
+    // the disk answers the same for every name the listings call missing
+    for rel in ["Winter/ampel.bmp", "c.bmp"] {
+        assert!(!resolve_path(&base, rel).exists(), "{rel}");
+    }
+    // a file that came after the listing, with no `content_changed`: its folder changed, and
+    // the disk is asked
+    w(base.join("c.bmp"));
+    assert!(!missing("C.bmp"));
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// Sets every folder under `dir` an hour back, as content installed long before a start.
+fn age_folders(dir: &Path) {
+    let then = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+    for e in std::fs::read_dir(dir).unwrap().flatten() {
+        if e.file_type().unwrap().is_dir() {
+            age_folders(&e.path());
+        }
+    }
+    #[cfg(windows)]
+    let f = {
+        use std::os::windows::fs::OpenOptionsExt;
+        // FILE_FLAG_BACKUP_SEMANTICS: a folder opened as a file
+        std::fs::OpenOptions::new()
+            .write(true)
+            .custom_flags(0x0200_0000)
+            .open(dir)
+    };
+    #[cfg(not(windows))]
+    let f = std::fs::File::open(dir);
+    f.unwrap().set_modified(then).unwrap();
+}

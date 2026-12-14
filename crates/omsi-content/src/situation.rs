@@ -119,7 +119,7 @@ impl Situation {
             }
             t.push_str(&format!("\r\n[vars]\r\n{}\r\n", v.vars.len()));
             for (n, x) in &v.vars {
-                t.push_str(&format!("{n}\r\n{x:.6}\r\n"));
+                t.push_str(&format!("{n}\r\n{x}\r\n"));
             }
             t.push_str(&format!("\r\n[stringvars]\r\n{}\r\n", v.string_vars.len()));
             for (n, x) in &v.string_vars {
@@ -132,7 +132,7 @@ impl Situation {
                     c.vars.len()
                 ));
                 for (n, x) in &c.vars {
-                    t.push_str(&format!("{n}\r\n{x:.6}\r\n"));
+                    t.push_str(&format!("{n}\r\n{x}\r\n"));
                 }
                 t.push_str(&format!("{}\r\n", c.string_vars.len()));
                 for (n, x) in &c.string_vars {
@@ -312,5 +312,33 @@ mod tests {
             (loaded.name.as_str(), loaded.name_chosen),
             ("Slot 3: Depot run, 09:00", true)
         );
+    }
+
+    #[test]
+    fn situation_round_trips_tiny_script_variables() {
+        let path =
+            std::env::temp_dir().join(format!("omsi_situation_tiny_{}.osn", std::process::id()));
+        let tiny = 1.5e-7f64;
+        let sit = Situation {
+            vehicles: vec![SituationVehicle {
+                file: "Vehicles/Test.bus".into(),
+                vars: vec![
+                    ("Matrix_Fehlerpixel".into(), tiny),
+                    ("even_tinier".into(), 1e-12),
+                    ("ordinary".into(), 591295.5),
+                ],
+                ..Default::default()
+            }],
+            ..Default::default()
+        };
+        sit.save(&path).unwrap();
+        let loaded = Situation::load(&path).unwrap();
+        std::fs::remove_file(path).unwrap();
+        let vars = &loaded.vehicles[0].vars;
+        assert_eq!(vars[0].1, tiny);
+        assert_ne!(vars[0].1, 0.0);
+        assert_eq!(vars[1].1, 1e-12);
+        assert_eq!(vars[2].1, 591295.5);
+        assert_eq!(loaded.vehicles, sit.vehicles);
     }
 }

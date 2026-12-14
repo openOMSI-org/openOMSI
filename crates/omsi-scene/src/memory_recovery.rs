@@ -44,7 +44,7 @@ fn out_of_memory_event(
 }
 
 /// When the card ran out of memory since the last look: fewer textures from now on (see
-/// [`out_of_memory_cut`]). Whether the budget was cut.
+/// [`out_of_memory_cut`]). Whether the card ran out of memory.
 pub fn react_to_out_of_memory(
     world: &crate::World,
     renderer: &omsi_render::Renderer,
@@ -58,12 +58,24 @@ pub fn react_to_out_of_memory(
     ) else {
         return false;
     };
+    cut_after_out_of_memory(world, less);
+    true
+}
+
+/// A real out-of-memory error is answered whatever the quality setting: with textures kept
+/// whole the budget comes back for the rest of the drive, as the card has shown it is full.
+pub(crate) fn cut_after_out_of_memory(world: &crate::World, less: u64) {
+    if world.keeps_textures_whole() {
+        world.set_texture_memory_saver(true);
+        log::warn!(
+            "the graphics card ran out of memory: textures may lose resolution again for the rest of this drive, although \"Lower texture quality to save video memory\" is off"
+        );
+    }
     world.set_texture_budget(less);
     log::warn!(
         "the graphics card ran out of memory: textures kept to {:.0} MB from now on",
         less as f64 / 1e6
     );
-    true
 }
 
 /// The most looks at the texture budget between two steps of a loading stage: one look makes
