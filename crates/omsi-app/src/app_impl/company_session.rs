@@ -65,6 +65,9 @@ fn record(company: &str, visits: &[(String, bool, u64)]) {
 }
 
 impl App {
+    pub(crate) fn company_allows(&self, peer: u32) -> bool {
+        self.net.company.host.as_ref().is_some_and(|door| door.gate.admitted(peer).is_some())
+    }
     /// Called once a frame while the session runs.
     pub(crate) fn company_tick(&mut self) {
         let Some(id) = self.args.company.clone() else {
@@ -74,8 +77,15 @@ impl App {
             return;
         };
         if !self.net.company.started {
+            if let Err(error) = self.company_start(&id, role) {
+                log::error!("company: {error}");
+                self.service_msg = Some((error, 10.0));
+                self.net.company.started = true;
+                self.net.lan = None;
+                crate::lan::close_public_gateway();
+                return;
+            }
             self.net.company.started = true;
-            self.company_start(&id, role);
         }
         if role == omsi_net::Role::Host {
             self.company_door_tick();
@@ -84,14 +94,9 @@ impl App {
         }
     }
 
-    fn company_start(&mut self, id: &str, role: omsi_net::Role) {
-        let Some(store) = load() else {
-            return;
-        };
-        let Some(company) = store.get(id).cloned() else {
-            log::warn!("company: {id} is not among the companies on this computer");
-            return;
-        };
+    fn company_start(&mut self, id: &str, role: omsi_net::Role) -> Result<(), String> {
+        let store = load().ok_or_else(|| "Could not read the companies on this computer.".to_string())?;
+        let company = store.get(id).cloned().ok_or_else(|| format!("Company {id} was not found on this computer."))?;
         if role == omsi_net::Role::Host {
             let name = company.name.clone();
             match Gate::new(company) {
@@ -108,10 +113,7 @@ impl App {
                         duty_given: HashSet::new(),
                     });
                 }
-                None => log::warn!(
-                    "company: {} is not signed by its owner (open it once in the launcher): the session is not limited to it",
-                    name
-                ),
+                None => return Err(format!("{} is not signed by its owner. Open it in the launcher before hosting.", name)),
             }
         } else {
             // (the owner's own key, or the one this player asked in with)
@@ -126,9 +128,10 @@ impl App {
                         said_as: None,
                     })
                 }
-                None => log::warn!("company: this computer has no key for {}", company.name),
+                None => return Err(format!("This computer has no membership key for {}.", company.name)),
             }
         }
+        Ok(())
     }
 
     /// A member's game: say who we are when the host's number for us is known.

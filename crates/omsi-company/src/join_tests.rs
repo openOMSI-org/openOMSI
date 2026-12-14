@@ -1254,3 +1254,42 @@ fn visits_are_written_into_the_file() {
     assert_eq!((v[0].sessions, v[0].seconds), (1, 90));
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn launcher_edits_and_host_visits_from_two_processes_are_preserved() {
+    const WORKER: &str = "OMSI_COMPANY_CONCURRENT_WORKER";
+    if let Ok(spec) = std::env::var(WORKER) {
+        let (kind, path, id) = serde_json::from_str::<(String, String, String)>(&spec).unwrap();
+        let path = std::path::Path::new(&path);
+        for i in 0..12 {
+            if kind == "host" {
+                record_visits_in(path, &id, &[(key(2).public(), true, 30)]).unwrap();
+            } else {
+                update_in(path, |store| {
+                    store.get_mut(&id).unwrap().description = format!("edit {i}");
+                    Ok(())
+                }).unwrap();
+            }
+        }
+        return;
+    }
+    let dir = std::env::temp_dir().join(format!("omsi-company-writers-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let path = dir.join("companies.json");
+    let (store, id, _) = staffed();
+    save_to(&path, &store).unwrap();
+    let exe = std::env::current_exe().unwrap();
+    let spawn = |kind| std::process::Command::new(&exe)
+        .args(["--exact", "join_tests::launcher_edits_and_host_visits_from_two_processes_are_preserved"])
+        .env(WORKER, serde_json::to_string(&(kind, path.to_string_lossy(), &id)).unwrap())
+        .spawn().unwrap();
+    let mut host = spawn("host");
+    let mut launcher = spawn("launcher");
+    assert!(host.wait().unwrap().success());
+    assert!(launcher.wait().unwrap().success());
+    let back = load_from(&path).unwrap();
+    assert_eq!(back.visits_of(&id)[0].sessions, 12);
+    assert_eq!(back.visits_of(&id)[0].seconds, 360);
+    assert_eq!(back.get(&id).unwrap().description, "edit 11");
+    let _ = std::fs::remove_dir_all(&dir);
+}

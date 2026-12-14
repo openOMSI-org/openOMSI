@@ -298,13 +298,12 @@ fn a_broken_file_is_an_error_not_an_empty_list() {
 }
 
 #[test]
-fn a_hand_edited_company_that_cannot_be_made_right_is_kept_as_it_is() {
+fn a_hand_edited_company_that_cannot_be_made_right_is_rejected() {
     let p = tmp("hand");
     std::fs::write(
         &p,
         r#"{"schema":1,"companies":[{"id":"x","name":"A","fleet":[{"bus":"a.bus","number":"1"},{"bus":"b.bus","number":"1"}]}]}"#,
     )
     .unwrap();
-    // (two buses with one number: sanitising fails, and the fleet is not lost)
-    assert_eq!(load_from(&p).unwrap().companies[0].fleet.len(), 2);
+    assert!(load_from(&p).unwrap_err().to_string().contains("invalid company at index 0"));
 }

@@ -168,7 +168,9 @@ the next time they ask in with the code.
   shows it to the owner. It is what the host itself saw, not what a player says about
   themselves, so it holds no driving record (distance, ratings): a driver's own career stays
   in their personnel file. It is kept in the host's `companies.json` and in no copy of the
-  company a member has, nor in an export.
+  company a member has, nor in an export. The owner can see this history in the launcher on
+  the host computer. It is retained until the owner deletes the company there, which also
+  removes its history. It is not sent to other members.
 - **Update from the owner.** A member's copy of the company is the one they were given when they
   came in. **Update from the owner** (on the company's page) asks the owner's computer for the
   newest one with the code they came in with; the owner's company must be open. If the owner has
