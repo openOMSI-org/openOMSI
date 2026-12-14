@@ -226,7 +226,7 @@ export function ModsPage() {
         </${Card}>
         <${Card} title="Installs" actions=${jobs.some((j) => !jobRunning(j)) && html`<${Button} small kind="ghost" label="Clear finished" onClick=${() => call('mods_clear_finished').then(pollNow).catch((e) => toast(t(e.message), 'error'))} />`}>
           ${jobs.length === 0
-            ? html`<p class="muted small">${t('Nothing installed since the launcher started. Big archives are checked against the free disk space before anything is unpacked; a cancelled or failed install leaves nothing behind.')}</p>`
+            ? html`<p class="muted small">${t('Nothing has been installed since the launcher started.')}</p>`
             : html`<div class="stack">${jobs.map((j) => html`<${Job} j=${j} />`)}</div>`}
         </${Card}>
         ${status && html`<${Card} title="The Mods folder">
