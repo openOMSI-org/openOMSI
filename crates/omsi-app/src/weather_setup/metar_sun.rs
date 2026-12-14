@@ -41,7 +41,7 @@ pub(crate) fn selected_station(
         let (kind, value) = w.trim().split_once(':')?;
         if kind.eq_ignore_ascii_case("metar") {
             Some(value)
-        } else if kind == "metar-report" {
+        } else if kind.eq_ignore_ascii_case("metar-report") {
             value.split_whitespace().next()
         } else {
             None
