@@ -158,7 +158,7 @@ test("only the owner unlists, and the answer never says whether there was an ent
   const { dir, clock } = service();
   const k = await newKey(), other = await newKey();
   await register(dir, clock, k);
-  const ts = Math.floor(clock.t / 1000);
+  const ts = Math.floor(clock.t / 1000) + 1;
   const bad = await other.sign("unlist.v1", unlistMessage(HASH, ts));
   assert.deepEqual(await dir.unlist({ hash: HASH, key: other.pub, ts, sig: bad }), { status: 204 });
   assert.equal(dir.resolve(HASH, "x").status, 200);
@@ -171,6 +171,24 @@ test("only the owner unlists, and the answer never says whether there was an ent
   assert.deepEqual(await dir.unlist({ hash: "c".repeat(64), key: k.pub, ts, sig: good }), { status: 204 });
   assert.equal((await dir.unlist(null)).status, 400);
   assert.equal((await dir.unlist({ hash: "x" })).status, 400);
+});
+
+test("signed updates stay ordered after unlisting and object reload", async () => {
+  const storage = new Memory();
+  const clock = { t: 1_700_000_000_000 };
+  const key = await newKey();
+  const first = new Directory(new EntryStore(storage), { now: () => clock.t });
+  const firstTs = Math.floor(clock.t / 1000);
+  assert.equal((await register(first, clock, key)).status, 200);
+  const unlistTs = firstTs + 1;
+  const sig = await key.sign("unlist.v1", unlistMessage(HASH, unlistTs));
+  assert.equal((await first.unlist({ hash: HASH, key: key.pub, ts: unlistTs, sig })).status, 204);
+  const restored = new EntryStore(storage);
+  await restored.load();
+  const second = new Directory(restored, { now: () => clock.t });
+  assert.equal((await register(second, clock, key, { ts: firstTs })).status, 409);
+  assert.equal((await register(second, clock, key, { ts: unlistTs })).status, 409);
+  assert.equal((await register(second, clock, key, { ts: unlistTs + 1 })).status, 200);
 });
 
 test("limits: an address holds a few companies, lookups are rationed, the service has a size", async () => {

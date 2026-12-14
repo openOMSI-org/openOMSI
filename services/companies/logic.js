@@ -99,12 +99,14 @@ export class Limiter {
 // object evicted from memory loses what it held there, so every change is written and the
 // memory is only the copy the object reads from.
 export const ENTRY_PREFIX = "entry:";
+const REPLAY_PREFIX = "replay:";
 
 export class EntryStore {
-  constructor(storage) { this.storage = storage; this.map = new Map(); }
+  constructor(storage) { this.storage = storage; this.map = new Map(); this.replay = new Map(); }
   async load() {
     this.map.clear();
     for (const e of (await this.storage.list({ prefix: ENTRY_PREFIX })).values()) this.map.set(e.hash, e);
+    this.replay = await this.storage.list({ prefix: REPLAY_PREFIX });
   }
   get size() { return this.map.size; }
   get(hash) { return this.map.get(hash); }
@@ -112,6 +114,20 @@ export class EntryStore {
   [Symbol.iterator]() { return this.map[Symbol.iterator](); }
   save(e) { this.map.set(e.hash, e); return this.storage.put(ENTRY_PREFIX + e.hash, e); }
   delete(hash) { this.map.delete(hash); return this.storage.delete(ENTRY_PREFIX + hash); }
+  lastSigned(hash) { return this.replay.get(REPLAY_PREFIX + hash)?.ts ?? 0; }
+  async recordSigned(hash, ts, now) {
+    const record = { ts, expires: now + SKEW_S * 2000 };
+    await this.storage.put(REPLAY_PREFIX + hash, record);
+    this.replay.set(REPLAY_PREFIX + hash, record);
+  }
+  async pruneSigned(now) {
+    for (const [key, record] of this.replay) {
+      if (record.expires < now) {
+        await this.storage.delete(key);
+        this.replay.delete(key);
+      }
+    }
+  }
 }
 
 // The service itself, apart from the runtime: `register` (also the beat), `unlist`, `resolve`.
@@ -128,7 +144,7 @@ export class Directory {
 
   forget(now) {
     for (const [hash, e] of [...this.entries]) if (e.beat < now - TTL_MS) this.entries.delete(hash).catch(() => {});
-    if (now - this.swept > 60000) { this.beats.sweep(now); this.resolves.sweep(now); this.swept = now; }
+    if (now - this.swept > 60000) { this.beats.sweep(now); this.resolves.sweep(now); this.entries.pruneSigned(now).catch(() => {}); this.swept = now; }
   }
 
   // body: {hash, key, address, ts, sig}; `source` is the sender, as `sourceKey` makes it.
@@ -147,11 +163,13 @@ export class Directory {
     // nobody else can move it)
     if (old && old.key !== key) return { status: 409, body: { error: "this code is taken" } };
     if (old && now - old.beat < MIN_BEAT_MS) return { status: 429, body: { error: "too fast: one beat a minute" } };
+    if (ts <= this.entries.lastSigned(hash)) return { status: 409, body: { error: "the signed update is not newer" } };
     if (!old) {
       if ([...this.entries.values()].filter((e) => e.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} companies per address` } };
       if (this.entries.size >= MAX_ENTRIES) return { status: 503, body: { error: "the service is full" } };
     }
-    await this.entries.save({ hash, key, address, source, registered: old ? old.registered : now, beat: now });
+    await this.entries.save({ hash, key, address, source, ts, registered: old ? old.registered : now, beat: now });
+    await this.entries.recordSigned(hash, ts, now);
     return { status: 200, body: { ttl: TTL_MS / 1000, interval: 60 } };
   }
 
@@ -161,7 +179,10 @@ export class Directory {
     const { hash, key, ts, sig } = body;
     if (!isHash(hash) || !isKey(key) || !fresh(ts, now)) return { status: 400, body: { error: "not a request" } };
     const e = this.entries.get(hash);
-    if (e && e.key === key && (await this.verify(key, "unlist.v1", unlistMessage(hash, ts), sig))) await this.entries.delete(hash);
+    if (e && e.key === key && ts > this.entries.lastSigned(hash) && (await this.verify(key, "unlist.v1", unlistMessage(hash, ts), sig))) {
+      await this.entries.recordSigned(hash, ts, now);
+      await this.entries.delete(hash);
+    }
     // (the same answer whatever there was: nobody learns which codes exist)
     return { status: 204 };
   }
