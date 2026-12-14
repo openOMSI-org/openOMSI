@@ -572,6 +572,9 @@ fn dedup_entries(blocks: &[Block], strings: &[String], entries: &mut Vec<BlockId
                     (Op::PushStr(a), Op::PushStr(b)) => {
                         strings[*a as usize] == strings[*b as usize]
                     }
+                    (Op::Push(a), Op::Push(b)) | (Op::Const(a), Op::Const(b)) => {
+                        a.to_bits() == b.to_bits()
+                    }
                     _ => a == b,
                 })
         });
@@ -591,7 +594,7 @@ struct Compiler<'a> {
     missing_curve: Option<u32>,
     declare_unknown: bool,
     /// Not 0 when the last block runs on into the next (0x80), with the entry kinds (1 init,
-    /// 2 frame, 4 frame_ai) whose code runs on into it.
+    /// 2 frame, 4 frame_ai) whose code is guaranteed to run on into it.
     reached: u8,
 }
 
@@ -928,6 +931,12 @@ impl<'a> Compiler<'a> {
 
     fn finish_block(&mut self, mut kinds: Vec<BlockKind>, block: Block, falls: bool) {
         let id = self.p.blocks.len() as BlockId;
+        // A conditional early end can bypass the final FallThrough. In that case
+        // later entry headers must remain schedulable if the earlier entry exits.
+        let may_exit = falls
+            && block.ops.iter().any(|op| {
+                matches!(op, Op::Jump(t) | Op::JumpIfZero(t) if *t as usize >= block.ops.len())
+            });
         self.p.blocks.push(block);
         kinds.dedup();
         let mut own = 0;
@@ -939,12 +948,18 @@ impl<'a> Compiler<'a> {
                 _ => 0,
             };
             own |= bit;
-            // a `{frame}` the `{frame}` above runs on into runs there, not twice a frame
+            // Unconditional fall-through needs no separate entry.
             if bit & self.reached == 0 {
                 self.register(kind, id);
             }
         }
-        self.reached = if falls { 0x80 | self.reached | own } else { 0 };
+        self.reached = if !falls {
+            0
+        } else if may_exit {
+            0x80
+        } else {
+            0x80 | self.reached | own
+        };
     }
 
     fn register(&mut self, kind: BlockKind, id: BlockId) {
