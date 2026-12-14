@@ -218,6 +218,15 @@ function Members({ c }) {
   const [ask, confirm] = useConfirm();
   const own = isOwn(c);
   const list = people(c);
+  const assign = async (m, patch) => {
+    const given = { line: m.assignment?.line || '', bus: m.assignment?.bus || '', ...patch };
+    try {
+      await call('company_assign', { id: c.id, key: m.key, ...given });
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    loadCompanies();
+  };
   const remove = async (m) => {
     if (!(await ask({ title: 'Take out of the company', text: t('{name} leaves the company. They can ask in again with the code.', { name: m.name }), yes: 'Take out', danger: true }))) return;
     try {
@@ -233,6 +242,14 @@ function Members({ c }) {
         <${Icon} name=${m.owner ? 'badge' : 'person'} />
         <div class="grow" style="min-width:0"><div class="ellipsis">${m.owner ? t('The owner') : m.name}</div>${!m.owner && html`<div class="muted small">${m.id}</div>`}</div>
         ${own && !m.owner && html`<${Button} small kind="danger" icon="trash" title="Take out of the company" onClick=${() => remove(m)} />`}
+        ${own && !m.owner && (c.lines.length > 0 || c.fleet.length > 0) && html`<div class="company-given">
+          <${Select} raw value=${m.assignment?.line || ''} title="Line given"
+            options=${[['', t('Any line')], ...c.lines.map((l) => [l.id, `${l.line}${l.tour ? ` / ${l.tour}` : ''} - ${mapName(l.map)}`])]}
+            onChange=${(line) => assign(m, { line })} />
+          <${Select} raw value=${m.assignment?.bus || ''} title="Bus given"
+            options=${[['', t('Any bus')], ...c.fleet.map((f) => [f.id, `${f.number ? `#${f.number} ` : ''}${f.name || busName(f.bus)}`])]}
+            onChange=${(bus) => assign(m, { bus })} />
+        </div>`}
       </div>`)}
       ${list.length === 1 && html`<div class="muted small">${t('Nobody has joined yet.')}</div>`}
     </div>

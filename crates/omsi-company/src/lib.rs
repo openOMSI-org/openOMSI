@@ -8,6 +8,7 @@
 //! Nothing here knows the game's `App`, the renderer or the network.
 
 mod base64;
+pub mod gate;
 pub mod http;
 mod id;
 pub mod invite;
@@ -18,7 +19,7 @@ pub mod member;
 mod store;
 
 pub use logo::{LOGO_MAX_BYTES, LOGO_MAX_SIDE, check_logo};
-pub use member::{InviteMode, Member, Membership, Role};
+pub use member::{Assignment, InviteMode, Member, Membership, Role};
 pub use store::{load_from, save_to, update_in};
 
 use anyhow::{Result, bail};
@@ -95,6 +96,13 @@ impl Default for Company {
             membership: None,
         }
     }
+}
+
+/// What a member was given: the line and the bus, when the company still has them.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Given<'a> {
+    pub line: Option<&'a LineRule>,
+    pub bus: Option<&'a FleetEntry>,
 }
 
 /// One vehicle of the company's fleet.
@@ -332,6 +340,11 @@ impl Company {
             }
             m.id = keys::member_id(&m.key);
             m.name = short_text(&m.name, MEMBER_NAME_MAX)?;
+            for id in [&mut m.assignment.line, &mut m.assignment.bus] {
+                if id.len() > 32 || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+                    id.clear();
+                }
+            }
             members.push(m);
         }
         self.members = members;
@@ -355,6 +368,16 @@ impl Company {
         self.members.clear();
         self.invite_mode = InviteMode::default();
         self.membership = None;
+    }
+
+    /// What member `key` was given to drive, as the company's own line and bus (an id that
+    /// is no longer in the company is none).
+    pub fn given_to(&self, key: &str) -> Given<'_> {
+        let m = self.members.iter().find(|m| m.key == key);
+        Given {
+            line: m.and_then(|m| self.lines.iter().find(|l| l.id == m.assignment.line)),
+            bus: m.and_then(|m| self.fleet.iter().find(|f| f.id == m.assignment.bus)),
+        }
     }
 
     /// Whether the owner's changes are this computer's to make: it is not a company joined
@@ -573,6 +596,31 @@ impl Store {
         if self.secret(id).is_some() {
             self.seal(id)?;
         }
+        Ok(())
+    }
+
+    /// Gives member `key` of own company `id` a line and a bus of the company (ids; empty is
+    /// none); the company is signed again.
+    pub fn assign(&mut self, id: &str, key: &str, line: &str, bus: &str) -> Result<()> {
+        let c = self.get_mut(id).ok_or_else(not_there)?;
+        if !c.is_own() {
+            bail!("This company is its owner's: only the owner changes it");
+        }
+        if (!line.is_empty() && !c.lines.iter().any(|l| l.id == line))
+            || (!bus.is_empty() && !c.fleet.iter().any(|f| f.id == bus))
+        {
+            bail!("This line or bus is not in the company any more");
+        }
+        let m = c
+            .members
+            .iter_mut()
+            .find(|m| m.key == key)
+            .ok_or_else(|| anyhow::anyhow!("This member is not in the company"))?;
+        m.assignment = Assignment {
+            line: line.to_string(),
+            bus: bus.to_string(),
+        };
+        self.touch(id)?;
         Ok(())
     }
 

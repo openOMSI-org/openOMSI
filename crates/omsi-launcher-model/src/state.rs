@@ -942,6 +942,8 @@ impl State {
             session_buses: Some(c.session_buses.clone())
                 .filter(|b| c.lan_mode == "host" && !b.trim().is_empty())
                 .map(|b| b.trim().to_string()),
+            // (the native launcher does not choose a company for a session yet)
+            company: None,
             lan_name: None,
             season: Some(c.season.clone()).filter(|s| s != "auto").map(|s| {
                 super::season::launcher_choice(&s, &c.phase)

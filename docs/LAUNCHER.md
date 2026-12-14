@@ -151,7 +151,31 @@ company and the certificate that says they are in) is signed by the owner: they 
 the member's computer. The company's file keeps the owner's key and the code in `companies.json`;
 an export holds neither.
 
-This is part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072); putting a company to use in a multiplayer session (its lines and buses for each member) is not part of it.
+### Giving members a line and a bus
+
+Under **Members**, the owner chooses for each person a **line** and a **bus** of the company (or
+*Any*). The company is signed again; an open company hands out the new one, and members get it
+the next time they ask in with the code.
+
+### Playing as a company
+
+On the page where you choose the play mode, **Company of this session** (shown when you host or
+join, and you have a company):
+
+- **Hosting**, only the company's members may stay. A player proves they are a member by signing a
+  number the host makes for them with the key they asked in with, so a copied name or code is no
+  use; the host knows what they may do from the company the owner signed, never from what the
+  player says. A player who does not show it within 20 seconds, or whom the owner took out of the
+  company, is sent away. A member given a bus who drives another is sent away and told which; one
+  given a line (with a tour) gets it as a duty when they arrive. The owner stays free of both.
+- **Joining**, the game answers the host as the member you are of that company.
+
+The host reads the companies on its computer again every 10 seconds, so what the owner changes
+(a member taken out, another bus) applies to the people already in. The session's network
+protocol is unchanged: a game that does not know companies, joining a company's session, is sent
+away after 20 seconds with the reason. A session of a company is still hosted by one of the
+players (the owner or a member who has the company); a dedicated server does not read companies
+yet. Livery and fleet number of a member's bus are not forced yet: they are the player's.
 
 ## Servers
 

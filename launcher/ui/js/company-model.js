@@ -111,5 +111,5 @@ export const memberName = (profile) => String(profile || '').trim().slice(0, 32)
 
 /** The company's members as a list for the page: the owner first. */
 export function people(c) {
-  return [{ key: c.owner || 'owner', name: '', owner: true }, ...(c.members || []).map((m) => ({ key: m.key, id: m.id, name: m.name, owner: false }))];
+  return [{ key: c.owner || 'owner', name: '', owner: true }, ...(c.members || []).map((m) => ({ key: m.key, id: m.id, name: m.name, owner: false, assignment: m.assignment || { line: '', bus: '' } }))];
 }

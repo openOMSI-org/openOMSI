@@ -22,6 +22,23 @@ pub enum InviteMode {
     Open,
 }
 
+/// What the owner has given a member to drive: a line of the company's and a bus of its
+/// fleet, each by the id it has in the company; empty is none.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Assignment {
+    /// A [`LineRule`](super::LineRule)'s id.
+    pub line: String,
+    /// A [`FleetEntry`](super::FleetEntry)'s id.
+    pub bus: String,
+}
+
+impl Assignment {
+    pub fn is_empty(&self) -> bool {
+        self.line.is_empty() && self.bus.is_empty()
+    }
+}
+
 /// A member in the company's list (signed with the company).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -34,6 +51,10 @@ pub struct Member {
     pub name: String,
     pub role: Role,
     pub joined: u64,
+    /// Left out of the signed text while it is empty: a company signed before there were
+    /// assignments still holds.
+    #[serde(skip_serializing_if = "Assignment::is_empty")]
+    pub assignment: Assignment,
 }
 
 /// What a member holds to show that the owner took them in: signed by the owner.

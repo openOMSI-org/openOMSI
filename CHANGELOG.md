@@ -19,6 +19,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   company, signed by its owner, and can read it. It needs the owner's computer open only while
   somebody asks in. A small address service (`services/companies`) tells the code's holders where
   the owner's computer is and knows nothing else.
+- **Sessions of a company**: the owner gives each member a line and a bus of the company; a session
+  hosted with *Company of this session* keeps only its members (each proves their key to the host),
+  sends away a member who drives another bus than the one given, and gives a member their line as a
+  duty. The network protocol does not change (`--company <id>`).
 - **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
   *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
   be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same

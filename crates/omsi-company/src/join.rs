@@ -334,6 +334,7 @@ impl Host {
             name: name.to_string(),
             role: Role::Driver,
             joined: now,
+            ..Default::default()
         });
         self.company.seal(&self.key);
         self.changed = true;

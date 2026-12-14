@@ -3597,6 +3597,7 @@ dependencies = [
  "omsi-audio",
  "omsi-career",
  "omsi-cfg",
+ "omsi-company",
  "omsi-content",
  "omsi-geometry",
  "omsi-guard",

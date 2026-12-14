@@ -844,3 +844,276 @@ fn a_member_is_taken_out_of_a_closed_company_and_a_stranger_cannot_replace_it() 
     assert!(theirs.keep_joined(forged, m2).is_err());
     assert_eq!(theirs.get(&c.id).unwrap().name, "Grand Paris Bus");
 }
+
+#[test]
+fn the_owner_gives_a_member_a_line_and_a_bus() {
+    let (mut s, id) = owned();
+    s.get_mut(&id)
+        .unwrap()
+        .apply(&json!({
+            "fleet": [{"bus": "Vehicles/a/a.bus", "paint": "Red", "number": "7"}],
+            "lines": [{"map": "maps/Grundorf", "line": "42", "days": 31, "start": 360, "end": 1320}],
+            "invite_mode": "open"
+        }))
+        .unwrap();
+    s.touch(&id).unwrap();
+    let owner = s.get(&id).unwrap().owner.clone();
+    let mut host = host_of(&s, &id);
+    ask(&mut host, 2, "Bob", &owner, 0);
+    s.keep_signed(host.take_changed().unwrap()).unwrap();
+    let bob = key(2).public();
+    let (line, bus) = {
+        let c = s.get(&id).unwrap();
+        (c.lines[0].id.clone(), c.fleet[0].id.clone())
+    };
+    let before = s.get(&id).unwrap().revision;
+    s.assign(&id, &bob, &line, &bus).unwrap();
+    let c = s.get(&id).unwrap();
+    assert_eq!(c.revision, before + 1);
+    assert!(c.verify_seal());
+    let given = c.given_to(&bob);
+    assert_eq!(given.line.unwrap().line, "42");
+    assert_eq!(given.bus.unwrap().number, "7");
+    // somebody who is not a member was given nothing
+    let none = c.given_to(&key(9).public());
+    assert!(none.line.is_none() && none.bus.is_none());
+    // refused: another company's ids, a stranger, an unknown line
+    assert!(s.assign(&id, &bob, "nope", "").is_err());
+    assert!(s.assign(&id, &bob, "", "nope").is_err());
+    assert!(s.assign(&id, &key(9).public(), &line, &bus).is_err());
+    assert!(s.assign("nothing", &bob, "", "").is_err());
+    // taken back
+    s.assign(&id, &bob, "", "").unwrap();
+    assert!(s.get(&id).unwrap().given_to(&bob).bus.is_none());
+    // a line taken out of the company leaves the member with none of it
+    s.assign(&id, &bob, &line, "").unwrap();
+    s.get_mut(&id)
+        .unwrap()
+        .apply(&json!({"lines": []}))
+        .unwrap();
+    assert!(s.get(&id).unwrap().given_to(&bob).line.is_none());
+}
+
+#[test]
+fn a_company_signed_before_assignments_still_holds() {
+    let (mut s, id) = owned();
+    s.get_mut(&id).unwrap().members.push(Member {
+        key: key(2).public(),
+        name: "Bob".into(),
+        ..Default::default()
+    });
+    s.seal(&id).unwrap();
+    // (an empty assignment is not written: the signed text is what it was)
+    let text = serde_json::to_string(&s.get(&id).unwrap().members).unwrap();
+    assert!(!text.contains("assignment"));
+    assert!(s.get(&id).unwrap().verify_seal());
+}
+
+#[test]
+fn a_joined_company_cannot_be_given_assignments() {
+    let (mut s, id) = owned();
+    s.get_mut(&id)
+        .unwrap()
+        .apply(&json!({"invite_mode": "open"}))
+        .unwrap();
+    s.touch(&id).unwrap();
+    let owner = s.get(&id).unwrap().owner.clone();
+    let mut host = host_of(&s, &id);
+    let (_, _, r) = ask(&mut host, 2, "Bob", &owner, 0);
+    let Reply::Granted(g) = r else { panic!() };
+    let (c, m) = *g;
+    let mut theirs = Store::default();
+    let joined = theirs.keep_joined(c, m).unwrap();
+    assert!(theirs.assign(&joined, &key(2).public(), "", "").is_err());
+}
+
+/// An owned open company with Bob (key 2) let in, given line "42" and bus "7"; returns the
+/// store, the company's id and the company as the owner signed it.
+fn staffed() -> (Store, String, Company) {
+    let (mut s, id) = owned();
+    s.get_mut(&id)
+        .unwrap()
+        .apply(&json!({
+            "fleet": [{"bus": "Vehicles/a/a.bus", "paint": "Red", "number": "7"}],
+            "lines": [{"map": "maps/Grundorf", "line": "42", "days": 31, "start": 360, "end": 1320}],
+            "invite_mode": "open"
+        }))
+        .unwrap();
+    s.touch(&id).unwrap();
+    let owner = s.get(&id).unwrap().owner.clone();
+    let mut host = host_of(&s, &id);
+    ask(&mut host, 2, "Bob", &owner, 0);
+    s.keep_signed(host.take_changed().unwrap()).unwrap();
+    let (line, bus) = {
+        let c = s.get(&id).unwrap();
+        (c.lines[0].id.clone(), c.fleet[0].id.clone())
+    };
+    s.assign(&id, &key(2).public(), &line, &bus).unwrap();
+    let c = s.get(&id).unwrap().clone();
+    (s, id, c)
+}
+
+fn say(o: Outcome) -> String {
+    match o {
+        Outcome::Say(t) => t,
+        other => panic!("{other:?}"),
+    }
+}
+
+/// Walks the player through the door as a real game would; returns what the host answered.
+fn walk(gate: &mut gate::Gate, k: &keys::Key, company: &str, peer: u32, now: u64) -> Outcome {
+    let pass = gate::Pass { company, key: k };
+    let asked = say(gate.command(peer, &pass.hello(), now, [7; 16]));
+    let [a, b] = pass.answer(&asked, peer).expect("an answer");
+    assert!(a.len() <= 160 && b.len() <= 160);
+    assert_eq!(gate.command(peer, &a, now, [0; 16]), gate::Outcome::Quiet);
+    gate.command(peer, &b, now, [0; 16])
+}
+
+use super::gate::{self, Outcome};
+
+#[test]
+fn a_member_proves_their_key_and_is_given_what_the_company_says() {
+    let (_, id, c) = staffed();
+    let mut gate = gate::Gate::new(c).expect("signed");
+    let out = walk(&mut gate, &key(2), &id, 5, 100);
+    let Outcome::In(text, a) = out else {
+        panic!("{out:?}")
+    };
+    assert_eq!(text, "company-ok Bob");
+    assert!(!a.owner);
+    assert!(!a.line.is_empty() && !a.bus.is_empty());
+    let g = gate.given(5).unwrap();
+    assert_eq!(g.line.unwrap().line, "42");
+    assert_eq!(g.bus.unwrap().number, "7");
+    // gone with the player
+    gate.left(5);
+    assert!(gate.admitted(5).is_none());
+}
+
+#[test]
+fn the_owner_is_let_in_with_nothing_given() {
+    let (s, id, c) = staffed();
+    let owner = s.key_of(&id).unwrap();
+    let mut gate = gate::Gate::new(c).unwrap();
+    let Outcome::In(_, a) = walk(&mut gate, &owner, &id, 3, 0) else {
+        panic!()
+    };
+    assert!(a.owner && a.line.is_empty() && a.bus.is_empty());
+}
+
+#[test]
+fn strangers_and_other_companies_are_turned_away() {
+    let (_, id, c) = staffed();
+    let mut gate = gate::Gate::new(c).unwrap();
+    // a key the company does not list
+    let pass = gate::Pass {
+        company: &id,
+        key: &key(9),
+    };
+    assert!(say(gate.command(4, &pass.hello(), 0, [1; 16])).starts_with("company-no"));
+    // another company's id
+    let pass = gate::Pass {
+        company: "other",
+        key: &key(2),
+    };
+    assert!(say(gate.command(4, &pass.hello(), 0, [1; 16])).starts_with("company-no"));
+    // not a key at all, and words that are not the door's
+    assert!(
+        say(gate.command(4, &format!("company-hi {id} nope"), 0, [1; 16]))
+            .starts_with("company-no")
+    );
+    assert_eq!(gate.command(4, "chat hello", 0, [1; 16]), Outcome::Quiet);
+    assert!(gate.admitted(4).is_none());
+}
+
+#[test]
+fn an_answer_is_for_one_seat_one_asking_and_one_key() {
+    let (_, id, c) = staffed();
+    let mut gate = gate::Gate::new(c).unwrap();
+    let k = key(2);
+    let pass = gate::Pass {
+        company: &id,
+        key: &k,
+    };
+    let asked = say(gate.command(5, &pass.hello(), 0, [7; 16]));
+    // the answer was made for seat 6: a player at seat 5 cannot use it
+    let [a, b] = pass.answer(&asked, 6).unwrap();
+    gate.command(5, &a, 0, [0; 16]);
+    assert!(say(gate.command(5, &b, 0, [0; 16])).starts_with("company-no"));
+    assert!(gate.admitted(5).is_none());
+    // a signature of another key over the right words
+    let asked = say(gate.command(5, &pass.hello(), 0, [8; 16]));
+    let thief = gate::Pass {
+        company: &id,
+        key: &key(9),
+    };
+    let [a, b] = thief.answer(&asked, 5).unwrap();
+    gate.command(5, &a, 0, [0; 16]);
+    assert!(say(gate.command(5, &b, 0, [0; 16])).starts_with("company-no"));
+    // the answer to the old asking does not pass the new one
+    let first = say(gate.command(5, &pass.hello(), 0, [1; 16]));
+    let old = pass.answer(&first, 5).unwrap();
+    let _second = say(gate.command(5, &pass.hello(), 0, [2; 16]));
+    gate.command(5, &old[0], 0, [0; 16]);
+    assert!(say(gate.command(5, &old[1], 0, [0; 16])).starts_with("company-no"));
+    // an answer with nobody asking, a second half alone, and one that came too late
+    assert!(
+        say(gate.command(
+            6,
+            "company-sig 1 ".to_string().as_str().trim_end(),
+            0,
+            [0; 16]
+        ))
+        .starts_with("company-no")
+    );
+    let asked = say(gate.command(7, &pass.hello(), 0, [3; 16]));
+    let [a, b] = pass.answer(&asked, 7).unwrap();
+    gate.command(7, &a, gate::ASK_TTL + 5, [0; 16]);
+    assert!(say(gate.command(7, &b, gate::ASK_TTL + 5, [0; 16])).starts_with("company-no"));
+}
+
+#[test]
+fn the_pass_does_not_answer_what_the_host_did_not_ask() {
+    let k = key(2);
+    let pass = gate::Pass {
+        company: "c",
+        key: &k,
+    };
+    assert!(pass.answer("company-ask zz", 1).is_none());
+    assert!(pass.answer("company-ask 00", 1).is_none());
+    assert!(pass.answer("hello", 1).is_none());
+    assert!(pass.hello().len() <= 160);
+}
+
+#[test]
+fn a_member_taken_out_leaves_and_a_changed_assignment_is_given_again() {
+    let (mut s, id, c) = staffed();
+    let mut gate = gate::Gate::new(c).unwrap();
+    walk(&mut gate, &key(2), &id, 5, 0);
+    // the owner takes the bus away: the next company says none
+    s.assign(&id, &key(2).public(), "", "").unwrap();
+    let gone = gate.update(s.get(&id).unwrap().clone());
+    assert!(gone.is_empty());
+    assert!(gate.admitted(5).unwrap().bus.is_empty());
+    // the owner takes the member out: the door sends them away
+    s.remove_member(&id, &key(2).public()).unwrap();
+    let gone = gate.update(s.get(&id).unwrap().clone());
+    assert_eq!(gone, vec![5]);
+    assert!(gate.admitted(5).is_none());
+    // a company that is not the owner's (or is another) is not taken
+    let mut forged = s.get(&id).unwrap().clone();
+    forged.name = "Other".into();
+    assert!(gate.update(forged).is_empty());
+    assert_eq!(gate.company().name, s.get(&id).unwrap().name);
+}
+
+#[test]
+fn a_gate_needs_a_company_signed_by_its_owner() {
+    let (_, _, mut c) = staffed();
+    c.name = "Changed after signing".into();
+    assert!(gate::Gate::new(c).is_none());
+    let (mut s, _) = owned();
+    let id = s.create("Never opened").unwrap();
+    assert!(gate::Gate::new(s.get(&id).unwrap().clone()).is_none());
+}
