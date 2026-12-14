@@ -166,6 +166,8 @@ pub(crate) struct PerfState {
     pub(crate) log_state: crate::applog::LogState,
     /// Frames longer than 50 ms (stutters) and the worst frame, for the exit summary.
     pub(crate) spikes: u32,
+    /// When a stutter's stages were last written to the log without profiling.
+    pub(crate) stutter_logged: Option<Instant>,
     pub(crate) worst_ms: f32,
     /// The frame-rate governor's two-second window.
     /// Window seconds, frames, and time waiting on presentation/GPU in that window.
@@ -215,6 +217,7 @@ impl PerfState {
             fps_t,
             log_state: Default::default(),
             spikes: 0,
+            stutter_logged: None,
             worst_ms: 0.0,
             governor: (0.0, 0, 0.0),
             governor_low: 0,

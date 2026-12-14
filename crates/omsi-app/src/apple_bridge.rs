@@ -720,13 +720,19 @@ fn act(s: &mut State, a: &Value) -> anyhow::Result<Value> {
                 None,
                 "launcher",
             );
-            let out = core::data_dir().join("support").join(format!(
-                "openOMSI-support-{}.json",
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_secs())
-                    .unwrap_or(0)
-            ));
+            // iOS: in Documents, the folder the Files app shows, so that a player can send it
+            let folder = std::env::var_os("OMSI_CONTENT")
+                .filter(|_| cfg!(target_os = "ios"))
+                .map(std::path::PathBuf::from);
+            let out = folder
+                .unwrap_or_else(|| core::data_dir().join("support"))
+                .join(format!(
+                    "openOMSI-support-{}.zip",
+                    std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .map(|d| d.as_secs())
+                        .unwrap_or(0)
+                ));
             if let Some(d) = out.parent() {
                 std::fs::create_dir_all(d)?;
             }
