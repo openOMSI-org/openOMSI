@@ -78,11 +78,14 @@ ios)
   xcrun devicectl device copy from "${dev[@]}" "${box[@]}" --source Documents/env.txt --destination "$work/env.prev" >/dev/null 2>&1 && had=1
   cfg="Library/Application Support/openOMSI/.openomsi/settings.cfg"
   if [ -n "${BENCH_SETTINGS:-}" ]; then
-    xcrun devicectl device copy from "${dev[@]}" "${box[@]}" --source "$cfg" --destination "$work/settings.prev" >/dev/null
+    # (a device that never saved its settings has none: it gets an empty one back, the defaults)
+    xcrun devicectl device copy from "${dev[@]}" "${box[@]}" --source "$cfg" --destination "$work/settings.prev" >/dev/null 2>&1 \
+      || : >"$work/settings.none"
     xcrun devicectl device copy to "${dev[@]}" "${box[@]}" --source "$BENCH_SETTINGS" --destination "$cfg" >/dev/null
   fi
   restore() {
     [ -s "$work/settings.prev" ] && xcrun devicectl device copy to "${dev[@]}" "${box[@]}" --source "$work/settings.prev" --destination "$cfg" >/dev/null
+    [ -e "$work/settings.none" ] && xcrun devicectl device copy to "${dev[@]}" "${box[@]}" --source "$work/settings.none" --destination "$cfg" >/dev/null
     if [ "$had" = 1 ]; then
       xcrun devicectl device copy to "${dev[@]}" "${box[@]}" --source "$work/env.prev" --destination Documents/env.txt >/dev/null
     else
