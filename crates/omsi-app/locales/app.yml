@@ -9690,3 +9690,7 @@ _version: 2
   en: "Lighten the picture when the card is slow"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate":
   en: "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"
+"Rescan installed fonts":
+  en: "Rescan installed fonts"
+"Font replacement applied. Reload this vehicle if its display stays blank.":
+  en: "Font replacement applied. Reload this vehicle if its display stays blank."

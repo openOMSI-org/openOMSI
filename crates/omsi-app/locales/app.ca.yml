@@ -4488,3 +4488,5 @@
 "This bus has no IBIS stop to change": "Aquest autobús no té cap parada d'IBIS per canviar"
 "Lighten the picture when the card is slow": "Alleugerir la imatge quan la targeta va lenta"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Activat: si la targeta no arriba ni a l'escala de renderització més petita, s'apaguen l'oclusió ambiental i la generació de fotogrames durant el trajecte. Desactivat: la configuració gràfica es manté tal com és, per baixa que sigui la freqüència de fotogrames"
+"Rescan installed fonts": "Torna a cercar les fonts instal·lades"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Font de substitució aplicada. Torna a carregar aquest vehicle si el rètol continua buit."

@@ -4795,3 +4795,5 @@
 "This bus has no IBIS stop to change": "Este autocarro não tem paragem do IBIS para mudar"
 "Lighten the picture when the card is slow": "Aliviar a imagem quando a placa gráfica é lenta"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Ligado: se a placa não acompanhar nem na escala de renderização mais pequena, a oclusão ambiente e a geração de fotogramas são desligadas durante a viagem. Desligado: as definições gráficas ficam como estão, por mais baixa que seja a taxa de fotogramas"
+"Rescan installed fonts": "Atualizar lista de tipos de letra instalados"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Tipo de letra de substituição aplicado. Recarregue este veículo se o letreiro continuar vazio."

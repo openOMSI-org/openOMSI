@@ -3695,3 +3695,5 @@
 "This bus has no IBIS stop to change": "このバスには変更できるIBISの停留所がありません"
 "Lighten the picture when the card is slow": "グラフィックカードが追いつかないとき画質を下げる"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "オン：最小のレンダースケールでも追いつかない場合、この運転中はアンビエントオクルージョンとフレーム生成をオフにします。オフ：フレームレートがどれだけ低くてもグラフィック設定はそのままです"
+"Rescan installed fonts": "インストール済みフォントを再検索"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "代替フォントを適用しました。表示器が空白のままの場合は車両を再読み込みしてください。"

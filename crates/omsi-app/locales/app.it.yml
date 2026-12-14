@@ -3660,3 +3660,5 @@
 "This bus has no IBIS stop to change": "Questo autobus non ha una fermata IBIS da cambiare"
 "Lighten the picture when the card is slow": "Alleggerisci l'immagine quando la scheda è lenta"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Attivo: se la scheda non regge nemmeno alla scala di rendering più piccola, occlusione ambientale e generazione di fotogrammi vengono disattivate per il viaggio. Disattivo: le impostazioni grafiche restano come sono, per quanto basso sia il frame rate"
+"Rescan installed fonts": "Cerca di nuovo i caratteri installati"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Carattere sostitutivo applicato. Ricarica questo veicolo se il display rimane vuoto."

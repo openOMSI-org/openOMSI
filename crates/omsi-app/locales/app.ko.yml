@@ -3401,3 +3401,5 @@
 "This bus has no IBIS stop to change": "이 버스에는 바꿀 IBIS 정류장이 없습니다"
 "Lighten the picture when the card is slow": "그래픽카드가 느릴 때 화질 낮추기"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "켜짐: 가장 작은 렌더 배율에서도 그래픽카드가 따라가지 못하면 이번 주행 동안 앰비언트 오클루전과 프레임 생성을 끕니다. 꺼짐: 프레임률이 아무리 낮아도 그래픽 설정은 그대로 유지됩니다"
+"Rescan installed fonts": "설치된 글꼴 다시 검색"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "대체 글꼴을 적용했습니다. 표시기가 계속 비어 있으면 차량을 다시 불러오세요."

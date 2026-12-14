@@ -4240,3 +4240,5 @@
 "This bus has no IBIS stop to change": "Den här bussen har ingen IBIS-hållplats att ändra"
 "Lighten the picture when the card is slow": "Lätta upp bilden när grafikkortet inte hinner med"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "På: hinner kortet inte med ens vid den minsta renderingsskalan stängs ambient occlusion och bildgenerering av under körningen. Av: dina grafikinställningar ligger kvar som de är, hur låg bildfrekvensen än är"
+"Rescan installed fonts": "Sök efter installerade typsnitt igen"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Ersättningstypsnittet har valts. Ladda om fordonet om skylten förblir tom."
