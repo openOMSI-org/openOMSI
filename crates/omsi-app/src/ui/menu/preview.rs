@@ -1,6 +1,3 @@
-//! The timetable pane beside the menu's list: the trip's times between arrows, then the
-//! stops to start from with the button that starts the trip, or the tour's trips.
-
 use super::*;
 use omsi_render::{Renderer, Scene, TextureId};
 
@@ -77,7 +74,7 @@ impl Ui {
         let rpx = (13.0 * s) as u32;
         let lh = 24.0 * s;
         let mut top = cy + 10.0 * s;
-        top = self.draw_preview_time_nav(r, scene, f, p, px0, px1, pad, top, s);
+        top = self.draw_preview_time_nav(r, scene, f, p, px0, px1, pad, top, s, &over);
         let n = p.rows.len();
         if let (Some(chosen), Some(button)) = (p.chosen, p.button.as_ref()) {
             // the stops to start from: the one chosen marked, a click chooses another
@@ -255,7 +252,6 @@ impl Ui {
             }
         }
     }
-    /// The tour, and the time of the trip, each between arrows that step through them.
     #[allow(clippy::too_many_arguments)]
     fn draw_preview_time_nav(
         &mut self,
@@ -268,13 +264,8 @@ impl Ui {
         pad: f32,
         mut top: f32,
         s: f32,
+        over: &dyn Fn([f32; 4]) -> bool,
     ) -> f32 {
-        let over = |rect: [f32; 4]| {
-            f.cursor.0 >= rect[0]
-                && f.cursor.0 <= rect[2]
-                && f.cursor.1 >= rect[1]
-                && f.cursor.1 <= rect[3]
-        };
         // the tour, and the time of the trip, each between arrows that step through them
         let nav_rows: Vec<(&String, f32, usize)> =
             p.time.iter().map(|t| (t, 20.0f32, 0usize)).collect();

@@ -1,6 +1,3 @@
-//! A settings window (options, vehicle, world): a sidebar of pages on the left, the rows
-//! of the page shown on the right.
-
 use super::*;
 use omsi_render::{Renderer, Scene};
 
@@ -92,7 +89,7 @@ impl Ui {
                 && f.cursor.1 <= rect[3]
         };
         self.draw_settings_sidebar(
-            r, scene, f, titles, active, side_w, x, y, h, header_h, pad, tin, s,
+            r, scene, f, titles, active, side_w, x, y, h, header_h, pad, tin, s, &over,
         );
         // the scroll bar of a long page
         let scrolls = items.len() > rows;
@@ -151,9 +148,8 @@ impl Ui {
             let value = parts.next().unwrap_or("");
             let desc = parts.next().unwrap_or("");
             let frac: Option<f32> = parts.next().and_then(|p| p.parse().ok());
-            let (left, ctl) = self.settings_row_control(
-                r, scene, id, k, kind, value, frac, a, s, px, cy, nx, rx, rect,
-            );
+            let (left, ctl) =
+                self.settings_row_control(r, scene, id, k, kind, value, frac, a, s, px, rx, rect);
             let avail = left - 16.0 * s - nx;
             if desc.is_empty() {
                 let n = clip_to(&self.text, name, px as f32, avail);
@@ -198,12 +194,10 @@ impl Ui {
             .filter(|d| d.row >= start && d.row < start + rows && !d.items.is_empty())
         {
             self.draw_settings_dropdown(
-                r, scene, f, dd, y, h, pad, header_h, row_h, start, cx0, cx1, s,
+                r, scene, f, dd, y, h, header_h, row_h, start, cx0, cx1, s, &over,
             );
         }
     }
-    /// A drop-down over a row (the weather preset, the clouds): the entries under the
-    /// row's value as a select's in a page - over it where there is no room under.
     #[allow(clippy::too_many_arguments)]
     fn draw_settings_dropdown(
         &mut self,
@@ -213,20 +207,15 @@ impl Ui {
         dd: &super::super::DropdownView,
         y: f32,
         h: f32,
-        pad: f32,
         header_h: f32,
         row_h: f32,
         start: usize,
         cx0: f32,
         cx1: f32,
         s: f32,
+        over: &dyn Fn([f32; 4]) -> bool,
     ) {
-        let over = |rect: [f32; 4]| {
-            f.cursor.0 >= rect[0]
-                && f.cursor.0 <= rect[2]
-                && f.cursor.1 >= rect[1]
-                && f.cursor.1 <= rect[3]
-        };
+        let pad = PAD * s;
         let ry = y + header_h + row_h * (dd.row - start) as f32;
         let row_b = ry + row_h - 4.0 * s;
         let item_h = (36.0 * s).min(row_h);
@@ -329,8 +318,6 @@ impl Ui {
         }
     }
 
-    /// A settings row's control (a switch, a slider, a stepper, a button): what it drew,
-    /// and the rectangle it took for its clicks if any.
     #[allow(clippy::too_many_arguments)]
     fn settings_row_control(
         &mut self,
@@ -344,11 +331,10 @@ impl Ui {
         a: f32,
         s: f32,
         px: u32,
-        cy: f32,
-        nx: f32,
         rx: f32,
         rect: [f32; 4],
     ) -> (f32, Option<[f32; 4]>) {
+        let (cy, nx) = ((rect[1] + rect[3]) * 0.5, rect[0] + TEXT_IN * s);
         let mut ctl: Option<[f32; 4]> = None;
         let left: f32 = match kind {
             // a switch
@@ -515,8 +501,6 @@ impl Ui {
         (left, ctl)
     }
 
-    /// The sidebar: the pages, the chosen and the hovered fading, and the way back at
-    /// its foot - nothing where the window has no sidebar.
     #[allow(clippy::too_many_arguments)]
     fn draw_settings_sidebar(
         &mut self,
@@ -533,13 +517,8 @@ impl Ui {
         pad: f32,
         tin: f32,
         s: f32,
+        over: &dyn Fn([f32; 4]) -> bool,
     ) {
-        let over = |rect: [f32; 4]| {
-            f.cursor.0 >= rect[0]
-                && f.cursor.0 <= rect[2]
-                && f.cursor.1 >= rect[1]
-                && f.cursor.1 <= rect[3]
-        };
         // the sidebar: the pages, and the way back at its foot
         if side_w > 0.0 {
             let (sx0, sx1) = (x + pad, x + side_w);

@@ -436,7 +436,6 @@ pub struct Frame<'a> {
     pub menu_kbd: bool,
     /// The drop-down open over a row of the settings window.
     pub dropdown: Option<DropdownView<'a>>,
-    /// The graphics popup (old interface only), its chosen button.
     pub graphics_popup: Option<bool>,
 }
 

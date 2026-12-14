@@ -703,7 +703,7 @@ impl Ui {
         let right = list_r - if scrolls { 20.0 * s } else { pad };
         self.draw_menu_rows(
             r, scene, f, sep, kind, sel, items, nl, start, rows, x, y, h, header_h, row_h, right,
-            pad, tin, px, list_r, keys, s, &back_txt,
+            pad, tin, px, list_r, s, &over,
         );
         if back_footer {
             // ("Back" pinned to the bottom of the list: the rects of the lines
@@ -748,9 +748,6 @@ impl Ui {
         self.menu_overlay_range = overlay_start..scene.overlays.len();
     }
 
-    /// The menu's lines, lit and labelled: a timetable line on its sign, a list's codes
-    /// in a column, a tour by its number, the rest plain - a line that opens a list gets
-    /// its arrow, "Resume" the key for it.
     #[allow(clippy::too_many_arguments)]
     fn draw_menu_rows(
         &mut self,
@@ -774,16 +771,11 @@ impl Ui {
         tin: f32,
         px: u32,
         list_r: f32,
-        keys: bool,
         s: f32,
-        back_txt: &str,
+        over: &dyn Fn([f32; 4]) -> bool,
     ) {
-        let over = |rect: [f32; 4]| {
-            f.cursor.0 >= rect[0]
-                && f.cursor.0 <= rect[2]
-                && f.cursor.1 >= rect[1]
-                && f.cursor.1 <= rect[3]
-        };
+        let keys = !f.vr && !crate::platform::touch_controls();
+        let back_txt = omsi_ui::tr("Back").into_owned();
         let any_hovered = over([x, y, list_r, y + h]);
         let line_pre = format!("{} ", omsi_ui::tr("Line"));
         let tour_pre = format!("{} ", omsi_ui::tr("Tour"));
@@ -819,7 +811,7 @@ impl Ui {
             let off = kind == MenuKind::Game && f.menu_disabled.contains(&id);
             let lit = !off && (over(rect) || (k == sel && f.menu_kbd && !any_hovered));
             let danger = id == "quit";
-            let is_back = id == "back" && label == back_txt;
+            let is_back = id == "back" && label == back_txt.as_str();
             // a thin line between the groups: the everyday lines apart from the rarer ones
             // (none in the other lists: "Back" there stands apart under them, without a line)
             let apart = k > start

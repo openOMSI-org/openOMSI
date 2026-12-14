@@ -4,6 +4,17 @@
 use super::*;
 
 impl App {
+    pub(crate) fn graphics_popup_click(&mut self) {
+        let hit = self
+            .ui
+            .as_ref()
+            .and_then(|u| crate::ui::popup_choice_at(&u.popup_rects, self.input.cursor));
+        match hit {
+            Some(Some(apply)) => crate::game_lists::graphics_popup_choice(self, apply),
+            Some(None) => crate::game_lists::dismiss_graphics_popup(self),
+            None => {}
+        }
+    }
     fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32)> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();

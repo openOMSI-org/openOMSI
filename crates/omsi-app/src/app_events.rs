@@ -851,21 +851,6 @@ impl App {
             cam.position += (f * amount * 4.0).as_dvec3();
         }
     }
-
-    /// The graphics popup's click (old interface, in a headset): a button under the cursor
-    /// answers it (apply, discard, or keep editing); elsewhere nothing happens.
-    fn graphics_popup_click(&mut self) {
-        let hit = self
-            .ui
-            .as_ref()
-            .and_then(|u| crate::ui::popup_choice_at(&u.popup_rects, self.input.cursor));
-        match hit {
-            Some(Some(apply)) => crate::game_lists::graphics_popup_choice(self, apply),
-            Some(None) => crate::game_lists::dismiss_graphics_popup(self),
-            None => {}
-        }
-    }
-
     /// The left mouse button (or a finger's tap) where the cursor is.
     pub(crate) fn left_button(&mut self, event_loop: &ActiveEventLoop, pressed: bool) {
         if self.has_process_permission_prompt() {
@@ -957,13 +942,10 @@ impl App {
                 }
                 return;
             }
-
-            // the graphics popup (old interface, in a headset) takes the click; elsewhere nothing
             if self.menus.graphics_popup.is_some() {
                 self.graphics_popup_click();
                 return;
             }
-
             // an open drop-down takes the click: an entry is chosen, anywhere else closes it
             if self.menus.dropdown.is_some() {
                 let inside = |r: &[f32; 4]| {
