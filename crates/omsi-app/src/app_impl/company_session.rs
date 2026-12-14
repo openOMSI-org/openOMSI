@@ -64,6 +64,7 @@ impl App {
             return;
         };
         let Some(role) = self.net.lan.as_ref().map(|l| l.role) else {
+            self.net.company = CompanyNet::default();
             return;
         };
         if !self.net.company.started {
