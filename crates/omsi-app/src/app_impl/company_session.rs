@@ -55,6 +55,9 @@ fn load() -> Option<omsi_company::Store> {
 }
 
 impl App {
+    pub(crate) fn company_allows(&self, peer: u32) -> bool {
+        self.net.company.host.as_ref().is_some_and(|door| door.gate.admitted(peer).is_some())
+    }
     /// Called once a frame while the session runs.
     pub(crate) fn company_tick(&mut self) {
         let Some(id) = self.args.company.clone() else {
@@ -68,6 +71,8 @@ impl App {
                 log::error!("company: {error}");
                 self.service_msg = Some((error, 10.0));
                 self.net.company.started = true;
+                self.net.lan = None;
+                crate::lan::close_public_gateway();
                 return;
             }
             self.net.company.started = true;
