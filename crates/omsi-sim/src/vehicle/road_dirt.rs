@@ -1,15 +1,15 @@
 //! The road dirt a vehicle gathers as it drives (openOMSI, #1386): what its wheels throw up
 //! from a wet road, the film the air behind it lays on its back, the dust of dry roads and
 //! the slush and salt of a winter road, each by how far and how fast it drove in what weather,
-//! and what the rain washes off again. The enhanced picture lays it over the vehicle where
-//! each lands (`omsi_render::VehicleDirt`, the `procedural_dirt` setting); OMSI's own
-//! `Dirt_Norm` is kept as it was.
+//! and what the rain washes off again. Every picture (Vanilla, Vanilla+, Enhanced) lays it
+//! over the vehicle where each lands (`omsi_render::VehicleDirt`, the `procedural_dirt`
+//! setting); OMSI's own `Dirt_Norm` is kept as it was.
 
 static PROCEDURAL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// Whether the enhanced picture draws the road dirt (the `procedural_dirt` setting, and an
-/// enhanced picture to draw it): then it takes the place of the vehicles' own dirt overlays
-/// (`[alphascale] Dirt_Norm`), which are hidden - one of the two shows, never both.
+/// Whether the picture draws the road dirt (the `procedural_dirt` setting): then it takes the place of the vehicles' own dirt overlays
+/// (`[alphascale] Dirt_Norm`, and `Dirt_Wiped` on a windscreen's wiper field), which are
+/// hidden - one of the two shows, never both.
 pub fn set_procedural_dirt(on: bool) {
     PROCEDURAL.store(on, std::sync::atomic::Ordering::Relaxed);
 }
@@ -24,6 +24,14 @@ pub fn procedural_dirt() -> bool {
 /// its own dirt instead of standing there washed clean.
 pub fn procedural_for(def: &omsi_vehicle::Vehicle, drawn: bool) -> bool {
     procedural_dirt() && !def.procedural_dirt_off && drawn
+}
+
+/// How opaque one of the body's own dirt overlays is: `own` is what its variable asks for
+/// (`Dirt_Norm`, or `Dirt_Wiped` on a windscreen's wiper field). Where the road dirt is
+/// drawn every overlay goes, the wiper field's too: it showed as a sharp hazy patch beside
+/// the road dirt round it (#4425).
+pub(super) fn own_overlay(procedural: bool, own: f32) -> f32 {
+    if procedural { 0.0 } else { own.clamp(0.0, 1.0) }
 }
 
 /// How dirty the parts of a body are (0..1 each), and of what.
@@ -71,7 +79,54 @@ const WASH_SPRAY_SECS: f32 = 5400.0;
 /// A wet body dries in ten minutes or so.
 const DRY_SECS: f32 = 600.0;
 
+/// What the vehicle drives through, and what the wheels and the air lay on in it (per second,
+/// on the scale of `SPRAY_SECS`, `FILM_SECS` and `DUST_SECS`).
+struct Sources {
+    speed: f32,
+    wet_road: f32,
+    snowy: f32,
+    off: f32,
+    dry: f32,
+    spray: f32,
+    film: f32,
+    dust: f32,
+}
+
+impl Sources {
+    /// For a vehicle that gathers dirt `rate` times as fast as any.
+    fn of(w: &DirtWeather, rate: f32) -> Sources {
+        let rate = if rate.is_finite() { rate.max(0.0) } else { 1.0 };
+        let speed = (w.kmh.abs() / 50.0).clamp(0.0, 2.0);
+        let wet_road = w.street.clamp(0.0, 1.0).max(w.precip.clamp(0.0, 1.0) * 0.8);
+        let snowy = (w.street - 1.0).clamp(0.0, 1.0);
+        let off = w.offroad.clamp(0.0, 1.0);
+        let dry = (1.0 - wet_road) * (1.0 - snowy);
+        // what the wheels throw up: water and grime off a wet road, slush off a snowy one
+        // (the most of all), mud off wet ground
+        let spray = speed * (wet_road + 1.5 * snowy + 3.0 * off * wet_road.max(0.3));
+        let film = speed * (wet_road + snowy);
+        let dust = speed * (dry + 4.0 * off * dry);
+        Sources {
+            speed,
+            wet_road,
+            snowy,
+            off,
+            dry,
+            spray: spray * rate,
+            film: film * rate,
+            dust: dust * rate,
+        }
+    }
+}
+
 impl RoadDirt {
+    /// How fast the dirt settles on clean glass in `w` (per second; `rate` as in `step_at`):
+    /// a wiper's field soils over again at it (`WiperSweep::clear`).
+    pub fn settle_rate(w: DirtWeather, rate: f32) -> f32 {
+        let s = Sources::of(&w, rate);
+        s.spray / SPRAY_SECS + s.film / FILM_SECS + s.dust / DUST_SECS
+    }
+
     /// The road dirt of a body that comes back with OMSI's `Dirt_Norm` of `dirt` (a saved
     /// situation, a depot bus): spread as driving leaves it, so a bus parked dirty comes back
     /// dirty. A new vehicle starts clean.
@@ -105,21 +160,19 @@ impl RoadDirt {
         if !(dt > 0.0) {
             return;
         }
-        let rate = if rate.is_finite() { rate.max(0.0) } else { 1.0 };
-        let speed = (w.kmh.abs() / 50.0).clamp(0.0, 2.0);
-        let wet_road = w.street.clamp(0.0, 1.0).max(w.precip.clamp(0.0, 1.0) * 0.8);
-        let snowy = (w.street - 1.0).clamp(0.0, 1.0);
-        let off = w.offroad.clamp(0.0, 1.0);
-        let dry = (1.0 - wet_road) * (1.0 - snowy);
-        // what the wheels throw up: water and grime off a wet road, slush off a snowy one
-        // (the most of all), mud off wet ground
-        let spray = speed * (wet_road + 1.5 * snowy + 3.0 * off * wet_road.max(0.3));
-        let film = speed * (wet_road + snowy);
-        let dust = speed * (dry + 4.0 * off * dry);
+        let Sources {
+            speed,
+            wet_road,
+            snowy,
+            off,
+            dry,
+            spray,
+            film,
+            dust,
+        } = Sources::of(&w, rate);
         let gain = |x: &mut f32, rate: f32, secs: f32| {
             *x += (1.0 - *x) * (1.0 - (-dt * rate / secs).exp());
         };
-        let (spray, film, dust) = (spray * rate, film * rate, dust * rate);
         let laid = spray / SPRAY_SECS + film / FILM_SECS + dust / DUST_SECS;
         gain(&mut self.spray, spray, SPRAY_SECS);
         gain(&mut self.film, film, FILM_SECS);
@@ -155,6 +208,16 @@ impl RoadDirt {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_road_dirt_hides_every_own_overlay() {
+        // (Dirt_Norm and a wiper field's Dirt_Wiped alike)
+        for own in [0.0, 0.8, 1.0] {
+            assert_eq!(own_overlay(true, own), 0.0);
+            assert_eq!(own_overlay(false, own), own);
+        }
+        assert_eq!(own_overlay(false, 1.7), 1.0);
+    }
 
     fn drive(minutes: f32, w: DirtWeather) -> RoadDirt {
         let mut d = RoadDirt::default();

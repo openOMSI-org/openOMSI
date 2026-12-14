@@ -251,6 +251,8 @@ fn a_look_waits_for_the_one_running_unless_the_channel_changed() {
         asset_url: String::new(),
         size: 0,
         sha256: None,
+        manifest_url: None,
+        signed_files: None,
     };
     for switched in [false, true] {
         assert!(check_waits(
@@ -365,6 +367,8 @@ fn a_broken_download_goes_on_where_it_stopped() {
         asset_url: format!("http://127.0.0.1:{port}/file.zip"),
         size: data.len() as u64,
         sha256: Some(sha),
+        manifest_url: None,
+        signed_files: None,
     };
     let to = std::env::temp_dir().join(&r.asset_name);
     let _ = std::fs::remove_file(&to);

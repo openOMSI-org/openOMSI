@@ -1,318 +1,11 @@
-//! Collision damage on a vehicle instance: cracks over its broken glass and dents in its
-//! body meshes (copies of its own), from the hits the simulation recorded.
+//! Collision damage on a vehicle instance, from the hits the simulation recorded: cracks
+//! over its broken glass, scratches over its paint (overlays lying on its meshes), dents
+//! in its body and panes fallen out (copies of its own meshes). The shapes themselves are
+//! `omsi_geometry::damage`'s.
 use crate::scene::*;
+use omsi_geometry::damage::{self as shape, Glass};
 use omsi_render::{Renderer, Scene};
-
-fn closest_point_on_triangle(
-    p: glam::Vec3,
-    a: glam::Vec3,
-    b: glam::Vec3,
-    c: glam::Vec3,
-) -> glam::Vec3 {
-    let ab = b - a;
-    let ac = c - a;
-    let ap = p - a;
-    let d1 = ab.dot(ap);
-    let d2 = ac.dot(ap);
-    if d1 <= 0.0 && d2 <= 0.0 {
-        return a;
-    }
-    let bp = p - b;
-    let d3 = ab.dot(bp);
-    let d4 = ac.dot(bp);
-    if d3 >= 0.0 && d4 <= d3 {
-        return b;
-    }
-    let vc = d1 * d4 - d3 * d2;
-    if vc <= 0.0 && d1 >= 0.0 && d3 <= 0.0 {
-        return a + ab * (d1 / (d1 - d3));
-    }
-    let cp = p - c;
-    let d5 = ab.dot(cp);
-    let d6 = ac.dot(cp);
-    if d6 >= 0.0 && d5 <= d6 {
-        return c;
-    }
-    let vb = d5 * d2 - d1 * d6;
-    if vb <= 0.0 && d2 >= 0.0 && d6 <= 0.0 {
-        return a + ac * (d2 / (d2 - d6));
-    }
-    let va = d3 * d6 - d5 * d4;
-    if va <= 0.0 && d4 - d3 >= 0.0 && d5 - d6 >= 0.0 {
-        return b + (c - b) * ((d4 - d3) / ((d4 - d3) + (d5 - d6)));
-    }
-    let denom = 1.0 / (va + vb + vc);
-    a + ab * (vb * denom) + ac * (vc * denom)
-}
-
-#[cfg(test)]
-fn point_in_triangle_2d(p: glam::Vec2, tri: [glam::Vec2; 3]) -> bool {
-    let cross = |a: glam::Vec2, b: glam::Vec2, c: glam::Vec2| (b - a).perp_dot(c - a);
-    let (area, a, b, c) = (
-        cross(tri[0], tri[1], tri[2]),
-        cross(tri[0], tri[1], p),
-        cross(tri[1], tri[2], p),
-        cross(tri[2], tri[0], p),
-    );
-    area.abs() > 1e-8 && (a * area >= -1e-6 && b * area >= -1e-6 && c * area >= -1e-6)
-}
-
-fn clip_polygon_to_triangle(
-    polygon: &[glam::Vec2],
-    triangle: [glam::Vec2; 3],
-) -> Vec<glam::Vec2> {
-    let orientation = (triangle[1] - triangle[0])
-        .perp_dot(triangle[2] - triangle[0])
-        .signum();
-    if orientation == 0.0 {
-        return Vec::new();
-    }
-    let mut clipped = polygon.to_vec();
-    for edge in 0..3 {
-        if clipped.is_empty() {
-            break;
-        }
-        let edge_start = triangle[edge];
-        let edge_end = triangle[(edge + 1) % 3];
-        let signed_distance = |point: glam::Vec2| {
-            (edge_end - edge_start).perp_dot(point - edge_start) * orientation
-        };
-        let input = std::mem::take(&mut clipped);
-        let mut previous = *input.last().expect("non-empty polygon");
-        let mut previous_distance = signed_distance(previous);
-        for current in input {
-            let current_distance = signed_distance(current);
-            let previous_inside = previous_distance >= -1e-6;
-            let current_inside = current_distance >= -1e-6;
-            if previous_inside != current_inside {
-                let denominator = previous_distance - current_distance;
-                if denominator.abs() > 1e-8 {
-                    let t = (previous_distance / denominator).clamp(0.0, 1.0);
-                    clipped.push(previous.lerp(current, t));
-                }
-            }
-            if current_inside {
-                clipped.push(current);
-            }
-            previous = current;
-            previous_distance = current_distance;
-        }
-    }
-    clipped
-}
-
-#[allow(clippy::too_many_arguments)]
-fn push_clipped_crack_segment(
-    mesh: &mut omsi_geometry::MeshData,
-    start: glam::Vec3,
-    end: glam::Vec3,
-    axis_x: glam::Vec3,
-    axis_y: glam::Vec3,
-    impact: glam::Vec3,
-    triangles: &[[glam::Vec2; 3]],
-    normal: glam::Vec3,
-    width: f32,
-    slot: u32,
-    normal_offset: f32,
-) {
-    let project = |point: glam::Vec3| {
-        glam::Vec2::new((point - impact).dot(axis_x), (point - impact).dot(axis_y))
-    };
-    let (a, b) = (project(start), project(end));
-    let side = (b - a).perp().normalize_or_zero() * (width * 0.5);
-    if side.length_squared() < 1e-10 {
-        return;
-    }
-    let strip = [a + side, b + side, b - side, a - side];
-    for triangle in triangles {
-        let polygon = clip_polygon_to_triangle(&strip, *triangle);
-        if polygon.len() < 3 {
-            continue;
-        }
-        let area = polygon
-            .iter()
-            .enumerate()
-            .map(|(i, p)| p.perp_dot(polygon[(i + 1) % polygon.len()]))
-            .sum::<f32>()
-            .abs();
-        if area < 1e-10 {
-            continue;
-        }
-        let base = mesh.positions.len() as u32;
-        for point in &polygon {
-            mesh.positions.push(
-                impact + axis_x * point.x + axis_y * point.y + normal * normal_offset,
-            );
-            mesh.normals.push(normal);
-            mesh.uvs.push(glam::Vec2::ZERO);
-        }
-        let first = mesh.indices.len() as u32;
-        for i in 1..polygon.len() - 1 {
-            mesh.indices.extend([base, base + i as u32, base + i as u32 + 1]);
-        }
-        mesh.ranges
-            .push((first, mesh.indices.len() as u32 - first, slot));
-    }
-}
-
-fn glass_crack_mesh(
-    pane: &omsi_geometry::MeshData,
-    mesh_index: usize,
-    impact: glam::Vec3,
-    energy: f32,
-) -> omsi_geometry::MeshData {
-    let mut nearest: Option<(f32, glam::Vec3, glam::Vec3)> = None;
-    for tri in pane.indices.chunks_exact(3) {
-        let [a, b, c] = [tri[0] as usize, tri[1] as usize, tri[2] as usize];
-        let (Some(&a), Some(&b), Some(&c)) = (
-            pane.positions.get(a),
-            pane.positions.get(b),
-            pane.positions.get(c),
-        ) else {
-            continue;
-        };
-        let normal = (b - a).cross(c - a).normalize_or_zero();
-        let closest = closest_point_on_triangle(impact, a, b, c);
-        let distance = closest.distance_squared(impact);
-        if normal.length_squared() > 0.5
-            && nearest.map(|n| distance < n.0).unwrap_or(true)
-        {
-            nearest = Some((distance, closest, normal));
-        }
-    }
-    let Some((_, plane_point, normal)) = nearest else {
-        return omsi_geometry::MeshData::default();
-    };
-    let impact = plane_point;
-    let reference = if normal.z.abs() < 0.9 { glam::Vec3::Z } else { glam::Vec3::Y };
-    let axis_x = normal.cross(reference).normalize_or_zero();
-    let axis_y = normal.cross(axis_x).normalize_or_zero();
-    let pane_triangles = pane
-        .indices
-        .chunks_exact(3)
-        .filter_map(|indices| {
-            let [a, b, c] = [indices[0] as usize, indices[1] as usize, indices[2] as usize];
-            let (a, b, c) = (
-                *pane.positions.get(a)?,
-                *pane.positions.get(b)?,
-                *pane.positions.get(c)?,
-            );
-            let tri_normal = (b - a).cross(c - a).normalize_or_zero();
-            if tri_normal.dot(normal).abs() < 0.95
-                || [a, b, c].iter().any(|p| (*p - impact).dot(normal).abs() > 0.015)
-            {
-                return None;
-            }
-            Some([
-                glam::Vec2::new((a - impact).dot(axis_x), (a - impact).dot(axis_y)),
-                glam::Vec2::new((b - impact).dot(axis_x), (b - impact).dot(axis_y)),
-                glam::Vec2::new((c - impact).dot(axis_x), (c - impact).dot(axis_y)),
-            ])
-        })
-        .collect::<Vec<_>>();
-    if pane_triangles.is_empty() {
-        return omsi_geometry::MeshData::default();
-    }
-    let pane_radius = pane_triangles
-        .iter()
-        .flat_map(|tri| tri.iter())
-        .map(|p| p.length())
-        .fold(0.0f32, f32::max)
-        .min(0.65);
-    let radius = pane_radius.min((energy / 20_000.0).sqrt() * 0.2);
-    if radius <= 0.01 {
-        return omsi_geometry::MeshData::default();
-    }
-
-    let mut mesh = omsi_geometry::MeshData {
-        one_sided: false,
-        ..Default::default()
-    };
-    let mut seed = (mesh_index as u32).wrapping_add(0x9e37_79b9);
-    let mut rand = || {
-        seed ^= seed << 13;
-        seed ^= seed >> 17;
-        seed ^= seed << 5;
-        seed as f32 / u32::MAX as f32
-    };
-    let rays = 8;
-    for ray in 0..rays {
-        let angle = std::f32::consts::TAU * (ray as f32 / rays as f32) + (rand() - 0.5) * 0.09;
-        let distance = radius * (0.55 + rand() * 0.35);
-        let mut points = Vec::new();
-        for segment in 0..3 {
-            let t = (segment + 1) as f32 / 3.0;
-            let wobble = (rand() - 0.5) * radius * 0.035;
-            let at = impact
-                + axis_x * (angle.cos() * distance * t + angle.sin() * wobble)
-                + axis_y * (angle.sin() * distance * t - angle.cos() * wobble);
-            points.push(at);
-        }
-        let mut prev = impact;
-        for (part, next) in points.iter().copied().enumerate() {
-            push_clipped_crack_segment(
-                &mut mesh,
-                prev,
-                next,
-                axis_x,
-                axis_y,
-                impact,
-                &pane_triangles,
-                normal,
-                0.0018,
-                0,
-                0.00035,
-            );
-            push_clipped_crack_segment(
-                &mut mesh,
-                prev,
-                next,
-                axis_x,
-                axis_y,
-                impact,
-                &pane_triangles,
-                normal,
-                0.00055,
-                1,
-                0.00055,
-            );
-            if part == 1 && ray % 3 == 0 {
-                let branch_angle = angle + if rand() > 0.5 { 0.8 } else { -0.8 };
-                let branch_end = next
-                    + axis_x * (branch_angle.cos() * radius * 0.18)
-                    + axis_y * (branch_angle.sin() * radius * 0.18);
-                push_clipped_crack_segment(
-                    &mut mesh,
-                    next,
-                    branch_end,
-                    axis_x,
-                    axis_y,
-                    impact,
-                    &pane_triangles,
-                    normal,
-                    0.0015,
-                    0,
-                    0.00035,
-                );
-                push_clipped_crack_segment(
-                    &mut mesh,
-                    next,
-                    branch_end,
-                    axis_x,
-                    axis_y,
-                    impact,
-                    &pane_triangles,
-                    normal,
-                    0.00045,
-                    1,
-                    0.00055,
-                );
-            }
-            prev = next;
-        }
-    }
-    mesh
-}
+use omsi_sim::vehicle::{BodyMark, BrokenGlass};
 
 pub fn sync_vehicle_damage(
     renderer: &Renderer,
@@ -320,28 +13,60 @@ pub fn sync_vehicle_damage(
     vehicle: &mut omsi_sim::VehicleInstance,
     render: &mut VehicleRender,
 ) {
-    place_cracks(renderer, scene, render, vehicle.position, |m| vehicle.mesh_local_transform(m));
+    let local = |m: usize| vehicle.mesh_local_transform(m);
+    place_cracks(renderer, scene, render, vehicle.position, local);
     for glass in vehicle.take_broken_glass() {
-        let Some(transform) = vehicle.mesh_transforms.get(glass.mesh) else { continue };
-        let impact = transform.inverse().transform_point3(glass.point);
+        let Some(transform) = vehicle.mesh_transforms.get(glass.mesh) else {
+            continue;
+        };
+        let glass = BrokenGlass {
+            point: transform.inverse().transform_point3(glass.point),
+            ..glass
+        };
         let local = vehicle.mesh_local_transform(glass.mesh);
-        add_crack(renderer, scene, render, &vehicle.ty, vehicle.position, glass.mesh, impact, glass.energy, local);
+        add_crack(
+            renderer,
+            scene,
+            render,
+            &vehicle.ty,
+            vehicle.position,
+            &glass,
+            local,
+        );
     }
-    for dent in vehicle.take_damage_dents() {
-        add_dent(renderer, scene, render, &vehicle.ty, &dent);
+    for mark in vehicle.take_body_marks() {
+        let local = |m: usize| vehicle.mesh_local_transform(m);
+        add_mark(
+            renderer,
+            scene,
+            render,
+            &vehicle.ty,
+            vehicle.position,
+            &mark,
+            local,
+        );
     }
 }
 
-/// The glass cracks a vehicle has, where its panes are (`local`: a mesh's transform
-/// relative to `position`) and shown with them.
-pub(crate) fn place_cracks(renderer: &Renderer, scene: &mut Scene, render: &VehicleRender, position: glam::DVec3, local: impl Fn(usize) -> glam::Mat4) {
+/// The overlays a vehicle has (cracks, scratches), where its meshes are (`local`: a mesh's
+/// transform relative to `position`) and shown with them.
+pub(crate) fn place_cracks(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &VehicleRender,
+    position: glam::DVec3,
+    local: impl Fn(usize) -> glam::Mat4,
+) {
     for &(mesh, instance, _) in &render.glass_cracks {
         renderer.set_transform(scene, instance, position, local(mesh));
-        // shown with the pane it lies on: a bus's inner and outer window meshes (one for the
+        // shown with the mesh it lies on: a bus's inner and outer window meshes (one for the
         // cab view, one for outside) both crack, and drawn always, both crack stars showed
-        let visible = render.instances.get(mesh).is_none_or(|&i| scene.instances[i].visible);
-        // (a crack has its two materials: their alpha is copied onto the stack, not into a
-        // fresh vector for every crack of every car each frame)
+        let visible = render
+            .instances
+            .get(mesh)
+            .is_none_or(|&i| scene.instances[i].visible);
+        // (an overlay has its three materials: their alpha is copied onto the stack, not
+        // into a fresh vector for every overlay of every car each frame)
         let own = &scene.instances[instance].slot_alpha;
         let mut buf = [1.0f32; 4];
         if own.len() <= buf.len() {
@@ -355,53 +80,282 @@ pub(crate) fn place_cracks(renderer: &Renderer, scene: &mut Scene, render: &Vehi
     }
 }
 
-/// A pane of mesh `mesh` cracked at `impact` (in the mesh's frame) with `energy`: its crack
+/// An overlay's three materials (`omsi_geometry::damage`'s slots: dark, bright, frost),
+/// lit as the surface they lie on: a crack shows by the light it scatters, and drawn unlit
+/// its pale lines glowed at night.
+fn overlay_materials(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &mut VehicleRender,
+    colors: [[f32; 4]; 3],
+) -> Vec<omsi_render::MaterialId> {
+    let mats: Vec<_> = colors
+        .into_iter()
+        .map(|c| renderer.add_material(scene, None, omsi_render::AlphaMode::Blend, c, false))
+        .collect();
+    render.own_materials.extend(mats.iter().copied());
+    mats
+}
+
+/// A pane of mesh `glass.mesh` broken at `glass.point` (in the mesh's frame): its crack
 /// overlay made (`local`: the mesh's transform relative to `position`).
-#[allow(clippy::too_many_arguments)]
 pub(crate) fn add_crack(
     renderer: &Renderer,
     scene: &mut Scene,
     render: &mut VehicleRender,
     ty: &omsi_sim::VehicleType,
     position: glam::DVec3,
-    mesh: usize,
-    impact: glam::Vec3,
-    energy: f32,
+    glass: &BrokenGlass,
     local: glam::Mat4,
 ) {
-    let Some(pane) = ty.mesh_data(mesh) else { return };
-    let data = glass_crack_mesh(&pane, mesh, impact, energy);
+    let Some(pane) = ty.mesh_data(glass.mesh) else {
+        return;
+    };
+    let data = shape::glass_crack_mesh(&pane, glass.seed, glass.point, glass.energy, glass.glass);
     if data.indices.is_empty() {
         return;
     }
-    // (lit, as the pane they lie on: a crack shows by the light it scatters, and drawn
-    // unlit its pale lines glowed at night)
-    let dark = renderer.add_material(
-        scene,
-        None,
-        omsi_render::AlphaMode::Blend,
-        [0.025, 0.095, 0.13, 1.0],
-        false,
-    );
-    let bright = renderer.add_material(
-        scene,
-        None,
-        omsi_render::AlphaMode::Blend,
-        [0.72, 0.94, 1.0, 1.0],
-        false,
-    );
-    render.own_materials.extend([dark, bright]);
+    let colors = match glass.glass {
+        Glass::Laminated => [
+            [0.025, 0.095, 0.13, 1.0],
+            [0.72, 0.94, 1.0, 1.0],
+            [0.86, 0.93, 0.95, 0.55],
+        ],
+        // (the crumbs' faces catch the light all over: the pane goes milky)
+        Glass::Tempered => [
+            [0.05, 0.11, 0.13, 0.9],
+            [0.82, 0.93, 0.96, 0.85],
+            [0.8, 0.88, 0.9, 0.38],
+        ],
+    };
+    let mats = overlay_materials(renderer, scene, render, colors);
     let id = renderer.add_mesh(scene, &data);
-    let instance = renderer.add_instance(scene, id, position, local, vec![dark, bright]);
-    render.glass_cracks.push((mesh, instance, id));
+    let instance = renderer.add_instance(scene, id, position, local, mats);
+    render.glass_cracks.push((glass.mesh, instance, id));
 }
 
-pub(crate) fn carry_damage(renderer: &Renderer, scene: &mut Scene, from: &mut VehicleRender, to: &mut VehicleRender) {
+/// What a vehicle's body took: a dent, a scratch, a pane fallen out, or all of it mended.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn add_mark(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &mut VehicleRender,
+    ty: &omsi_sim::VehicleType,
+    position: glam::DVec3,
+    mark: &BodyMark,
+    local: impl Fn(usize) -> glam::Mat4,
+) {
+    match mark {
+        BodyMark::Dent(d) => {
+            let Some((id, data)) = own_copy(renderer, scene, render, ty, d.mesh) else {
+                return;
+            };
+            let rest = omsi_scene::gpu_mesh_of(ty, d.mesh);
+            if shape::apply_dent(data, rest.as_ref(), &d.dent) {
+                renderer.update_mesh(scene, id, &data.positions, &data.normals, &data.uvs);
+            }
+        }
+        BodyMark::Scratch(s) => {
+            add_scratch(renderer, scene, render, ty, position, s, local(s.mesh));
+        }
+        BodyMark::PaneLost { mesh, point } => lose_pane(renderer, scene, render, ty, *mesh, *point),
+        BodyMark::Repaired => repair(renderer, scene, render),
+    }
+}
+
+/// A scratch on mesh `s.mesh`, added to that mesh's scratch layer (one overlay a mesh,
+/// made anew with each scratch it takes).
+fn add_scratch(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &mut VehicleRender,
+    ty: &omsi_sim::VehicleType,
+    position: glam::DVec3,
+    s: &omsi_sim::vehicle::VehicleScratch,
+    local: glam::Mat4,
+) {
+    // (on the body as it is now: a dented panel is scratched where it was pushed to)
+    let dented = render.damaged.iter().find(|(m, _, _)| *m == s.mesh);
+    let fresh = match dented {
+        Some((_, _, data)) => shape::scratch_mesh(data, &s.scratch),
+        None => match ty.mesh_data(s.mesh) {
+            Some(data) => shape::scratch_mesh(&data, &s.scratch),
+            None => return,
+        },
+    };
+    if fresh.indices.is_empty() {
+        return;
+    }
+    let layer = render.glass_cracks.iter().position(|&(m, instance, _)| {
+        m == s.mesh && render.scratch_layers.iter().any(|(i, _)| *i == instance)
+    });
+    match layer {
+        Some(k) => {
+            let (_, instance, old) = render.glass_cracks[k];
+            let Some(data) = render
+                .scratch_layers
+                .iter_mut()
+                .find(|(i, _)| *i == instance)
+                .map(|(_, d)| d)
+            else {
+                return;
+            };
+            // (a layer grown past what is worth drawing takes no more)
+            if data.positions.len() > 120_000 {
+                return;
+            }
+            append(data, &fresh);
+            let id = renderer.add_mesh(scene, data);
+            renderer.set_instance_mesh(scene, instance, id);
+            renderer.free_mesh(scene, old);
+            render.glass_cracks[k].2 = id;
+        }
+        None => {
+            // bare metal, gouged paint, the scuffed band round them
+            let colors = [
+                [0.11, 0.1, 0.09, 0.85],
+                [0.74, 0.74, 0.72, 0.92],
+                [0.5, 0.49, 0.47, 0.3],
+            ];
+            let mats = overlay_materials(renderer, scene, render, colors);
+            let id = renderer.add_mesh(scene, &fresh);
+            let instance = renderer.add_instance(scene, id, position, local, mats);
+            render.glass_cracks.push((s.mesh, instance, id));
+            render.scratch_layers.push((instance, fresh));
+        }
+    }
+}
+
+/// `more`'s faces added to `mesh`, slot by slot.
+fn append(mesh: &mut omsi_geometry::MeshData, more: &omsi_geometry::MeshData) {
+    let mut by_slot: Vec<(u32, Vec<u32>)> = Vec::new();
+    let mut take = |m: &omsi_geometry::MeshData, base: u32| {
+        for &(first, count, slot) in &m.ranges {
+            let list = match by_slot.iter_mut().find(|(s, _)| *s == slot) {
+                Some((_, l)) => l,
+                None => {
+                    by_slot.push((slot, Vec::new()));
+                    &mut by_slot.last_mut().expect("just pushed").1
+                }
+            };
+            let range = first as usize..(first + count) as usize;
+            list.extend(m.indices[range].iter().map(|i| i + base));
+        }
+    };
+    take(mesh, 0);
+    take(more, mesh.positions.len() as u32);
+    mesh.positions.extend_from_slice(&more.positions);
+    mesh.normals.extend_from_slice(&more.normals);
+    mesh.uvs.extend_from_slice(&more.uvs);
+    by_slot.sort_by_key(|(s, _)| *s);
+    mesh.indices.clear();
+    mesh.ranges.clear();
+    for (slot, list) in by_slot {
+        let first = mesh.indices.len() as u32;
+        mesh.ranges.push((first, list.len() as u32, slot));
+        mesh.indices.extend(list);
+    }
+}
+
+/// Nothing to draw: one triangle of no size.
+fn nothing() -> omsi_geometry::MeshData {
+    omsi_geometry::MeshData {
+        positions: vec![glam::Vec3::ZERO; 3],
+        normals: vec![glam::Vec3::Z; 3],
+        uvs: vec![glam::Vec2::ZERO; 3],
+        ranges: vec![(0, 3, 0)],
+        indices: vec![0, 1, 2],
+        one_sided: false,
+    }
+}
+
+/// A shattered pane fell out: the pane of mesh `mesh` round `point` (the mesh's frame) and
+/// the cracks over it are not drawn any more; the mesh's other windows stay.
+fn lose_pane(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &mut VehicleRender,
+    ty: &omsi_sim::VehicleType,
+    mesh: usize,
+    point: glam::Vec3,
+) {
+    let Some(&instance) = render.instances.get(mesh) else {
+        return;
+    };
+    let current = match render.damaged.iter().find(|(m, _, _)| *m == mesh) {
+        Some((_, _, data)) => Some(data.clone()),
+        None => omsi_scene::gpu_mesh_of(ty, mesh),
+    };
+    let Some(current) = current else {
+        return;
+    };
+    let mut left = shape::without_pane(&current, point);
+    if left.indices.is_empty() {
+        left = nothing();
+    }
+    let id = renderer.add_mesh(scene, &left);
+    match render.damaged.iter().position(|(m, _, _)| *m == mesh) {
+        Some(k) => {
+            let old = render.damaged[k].1;
+            renderer.set_instance_mesh(scene, instance, id);
+            renderer.free_mesh(scene, old);
+            render.damaged[k] = (mesh, id, left);
+        }
+        None => {
+            let original = scene.instances[instance].mesh;
+            render.damage_originals.push((mesh, original));
+            renderer.set_instance_mesh(scene, instance, id);
+            render.damaged.push((mesh, id, left));
+        }
+    }
+    // (a mesh's glass breaks once: its cracks are those of this pane)
+    for k in 0..render.glass_cracks.len() {
+        let (m, crack, old) = render.glass_cracks[k];
+        if m != mesh || render.scratch_layers.iter().any(|(i, _)| *i == crack) {
+            continue;
+        }
+        let id = renderer.add_mesh(scene, &nothing());
+        renderer.set_instance_mesh(scene, crack, id);
+        renderer.free_mesh(scene, old);
+        render.glass_cracks[k].2 = id;
+    }
+}
+
+/// Everything mended: the model's own meshes drawn again and the overlays gone.
+fn repair(renderer: &Renderer, scene: &mut Scene, render: &mut VehicleRender) {
+    for (mesh, original) in std::mem::take(&mut render.damage_originals) {
+        let Some(&instance) = render.instances.get(mesh) else {
+            continue;
+        };
+        renderer.set_instance_mesh(scene, instance, original);
+        if let Some(k) = render.damaged.iter().position(|(m, _, _)| *m == mesh) {
+            let (_, id, _) = render.damaged.remove(k);
+            renderer.free_mesh(scene, id);
+        }
+    }
+    for (_, instance, mesh) in std::mem::take(&mut render.glass_cracks) {
+        let materials = scene.instances[instance].materials.clone();
+        render.own_materials.retain(|m| !materials.contains(m));
+        renderer.remove_instance(scene, instance);
+        renderer.free_mesh(scene, mesh);
+    }
+    render.scratch_layers.clear();
+}
+
+pub(crate) fn carry_damage(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    from: &mut VehicleRender,
+    to: &mut VehicleRender,
+) {
     for (mesh, id, data) in std::mem::take(&mut from.damaged) {
         match to.instances.get(mesh) {
             Some(&instance) => {
                 renderer.set_instance_mesh(scene, instance, id);
                 to.damaged.push((mesh, id, data));
+                if let Some(k) = from.damage_originals.iter().position(|(m, _)| *m == mesh) {
+                    to.damage_originals.push(from.damage_originals.remove(k));
+                }
             }
             None => from.damaged.push((mesh, id, data)),
         }
@@ -412,47 +366,40 @@ pub(crate) fn carry_damage(renderer: &Renderer, scene: &mut Scene, from: &mut Ve
         to.own_materials.extend(materials.iter().copied());
         to.glass_cracks.push(crack);
     }
+    to.scratch_layers.append(&mut from.scratch_layers);
 }
 
-/// A dent taken: the mesh it is in pushed in round its point (a copy of the mesh of this
-/// vehicle's own, made at its first dent).
-pub(crate) fn add_dent(renderer: &Renderer, scene: &mut Scene, render: &mut VehicleRender, ty: &omsi_sim::VehicleType, dent: &omsi_sim::vehicle::VehicleDent) {
-    let Some(vm) = ty.meshes.get(dent.mesh) else { return };
-    if !vm.skin.is_empty() {
-        return;
+/// Mesh `mesh` drawn from a copy of this vehicle's own (made at its first damage), and the
+/// copy's CPU geometry.
+fn own_copy<'a>(
+    renderer: &Renderer,
+    scene: &mut Scene,
+    render: &'a mut VehicleRender,
+    ty: &omsi_sim::VehicleType,
+    mesh: usize,
+) -> Option<(omsi_render::MeshId, &'a mut omsi_geometry::MeshData)> {
+    if !ty.meshes.get(mesh)?.skin.is_empty() {
+        return None;
     }
-    let owned = render.damaged.iter().position(|(i, _, _)| *i == dent.mesh);
-    let (id, data) = if let Some(k) = owned {
-        let (_, id, data) = &mut render.damaged[k];
-        (*id, data)
-    } else {
-        let Some(&instance) = render.instances.get(dent.mesh) else { return };
-        // (as the first upload had it: the glass keeps its snow's coordinates in metres)
-        let Some(data) = omsi_scene::gpu_mesh_of(ty, dent.mesh) else { return };
-        if data.positions.is_empty() {
-            return;
+    let k = match render.damaged.iter().position(|(i, _, _)| *i == mesh) {
+        Some(k) => k,
+        None => {
+            let &instance = render.instances.get(mesh)?;
+            // (as the first upload had it: the glass keeps its snow's coordinates in metres)
+            let data = omsi_scene::gpu_mesh_of(ty, mesh)?;
+            if data.positions.is_empty() {
+                return None;
+            }
+            let original = scene.instances[instance].mesh;
+            render.damage_originals.push((mesh, original));
+            let id = renderer.add_mesh(scene, &data);
+            renderer.set_instance_mesh(scene, instance, id);
+            render.damaged.push((mesh, id, data));
+            render.damaged.len() - 1
         }
-        let id = renderer.add_mesh(scene, &data);
-        renderer.set_instance_mesh(scene, instance, id);
-        render.damaged.push((dent.mesh, id, data));
-        let (_, id, data) = render.damaged.last_mut().expect("just inserted damage mesh");
-        (*id, data)
     };
-
-    let radius = 0.55 + dent.depth;
-    let mut changed = false;
-    for p in &mut data.positions {
-        let distance = p.distance(dent.point);
-        if distance < radius {
-            let weight = (1.0 - distance / radius).powi(2);
-            *p += dent.push * (dent.depth * weight);
-            changed = true;
-        }
-    }
-    if changed {
-        omsi_geometry::compute_normals_d3d(data);
-        renderer.update_mesh(scene, id, &data.positions, &data.normals, &data.uvs);
-    }
+    let (_, id, data) = &mut render.damaged[k];
+    Some((*id, data))
 }
 
 #[cfg(test)]
@@ -460,47 +407,21 @@ mod vehicle_damage_tests {
     use super::*;
 
     #[test]
-    fn glass_cracks_are_colored_overlay_geometry_without_pane_holes() {
-        let pane = omsi_geometry::MeshData {
-            positions: vec![
-                glam::Vec3::new(0.0, -1.0, 0.0),
-                glam::Vec3::new(1.0, 1.0, 0.0),
-                glam::Vec3::new(-1.0, 1.0, 0.0),
-            ],
+    fn a_layer_takes_more_faces_slot_by_slot() {
+        let tri = |slot: u32, z: f32| omsi_geometry::MeshData {
+            positions: vec![glam::Vec3::new(0.0, 0.0, z); 3],
             normals: vec![glam::Vec3::Z; 3],
             uvs: vec![glam::Vec2::ZERO; 3],
-            ranges: vec![(0, 3, 0)],
+            ranges: vec![(0, 3, slot)],
             indices: vec![0, 1, 2],
-            one_sided: true,
+            one_sided: false,
         };
-        let impact = glam::Vec3::new(0.15, -0.6, 0.0);
-        let cracks = glass_crack_mesh(&pane, 7, impact, 20_000.0);
-        assert!(!cracks.indices.is_empty());
-        assert_eq!(cracks.indices.len() % 3, 0);
-        assert!(cracks.ranges.iter().all(|(_, count, slot)| *count >= 3 && *count % 3 == 0 && *slot <= 1));
-        assert!(cracks.ranges.iter().any(|(_, _, slot)| *slot == 0));
-        assert!(cracks.ranges.iter().any(|(_, _, slot)| *slot == 1));
-        assert!(cracks.positions.iter().all(|p| p.is_finite()));
-        let pane_triangle = [
-            glam::Vec2::new(0.0, -1.0),
-            glam::Vec2::new(1.0, 1.0),
-            glam::Vec2::new(-1.0, 1.0),
-        ];
-        assert!(cracks.positions.iter().all(|p| {
-            p.z >= 0.0
-                && p.z <= 0.001
-                && point_in_triangle_2d(glam::Vec2::new(p.x, p.y), pane_triangle)
-        }));
-        assert!(cracks.indices.len() < 1200, "{} vertices", cracks.indices.len());
-        let severe = glass_crack_mesh(&pane, 7, impact, 320_000.0);
-        let radius = |mesh: &omsi_geometry::MeshData| {
-            mesh.positions
-                .iter()
-                .map(|p| glam::Vec2::new(p.x - impact.x, p.y - impact.y).length())
-                .fold(0.0f32, f32::max)
-        };
-        assert!(radius(&severe) > radius(&cracks));
-        assert_eq!(pane.positions.len(), 3);
-        assert_eq!(pane.indices.len(), 3);
+        let mut layer = tri(1, 0.0);
+        append(&mut layer, &tri(0, 1.0));
+        append(&mut layer, &tri(1, 2.0));
+        assert_eq!(layer.positions.len(), 9);
+        assert_eq!(layer.ranges, [(0, 3, 0), (3, 6, 1)]);
+        assert_eq!(&layer.indices[..3], &[3, 4, 5]);
+        assert_eq!(&layer.indices[3..], &[0, 1, 2, 6, 7, 8]);
     }
 }

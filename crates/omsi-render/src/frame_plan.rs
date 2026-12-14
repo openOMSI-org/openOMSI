@@ -83,7 +83,8 @@ pub(crate) fn batch_items(
             instances: start..list.len() as u32,
         });
     };
-    if sort {
+    // A one-item or empty run needs no key allocation or sorting.
+    if sort && items.len() > 1 {
         let bits = |n: u32| u32::BITS - n.leading_zeros();
         let (mut look, mut mesh, mut range) = (0, 0, 0);
         for d in items.iter() {
@@ -233,12 +234,21 @@ pub(crate) fn state_changes(chunks: &[&[Batch]]) -> (usize, usize) {
 /// order would save in bind groups and cost in pipeline switches. A run ends where the
 /// pipeline code goes down (the next sorted call) or a blended batch comes.
 pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
-    let mut reordered: Vec<Batch> = Vec::with_capacity(batches.len());
+    // The estimate only reads pipe and material. Reuse one compact scratch run
+    // rather than clone every batch and allocate a second full draw list.
+    let mut run = Vec::new();
+    let (mut pipes, mut binds) = (0, 0);
+    let (mut prev_pipe, mut prev_material) = (u8::MAX, u32::MAX);
+    let mut count = |pipe: u8, material: u32| {
+        pipes += (pipe != prev_pipe) as usize;
+        binds += (material != prev_material) as usize;
+        (prev_pipe, prev_material) = (pipe, material);
+    };
     let mut k = 0;
     while k < batches.len() {
-        let sortable = |b: &Batch| b.pipe / 4 <= PIPE_ALPHA_TEST;
+        let sortable = |b: &Batch| pipe_kind(b.pipe) <= PIPE_ALPHA_TEST;
         if !sortable(&batches[k]) {
-            reordered.push(batches[k].clone());
+            count(batches[k].pipe, batches[k].material);
             k += 1;
             continue;
         }
@@ -247,11 +257,14 @@ pub(crate) fn state_changes_by_material(batches: &[Batch]) -> (usize, usize) {
         while k < batches.len() && sortable(&batches[k]) && batches[k].pipe >= batches[k - 1].pipe {
             k += 1;
         }
-        let mut run = batches[start..k].to_vec();
-        run.sort_by_key(|b| (b.pipe / 4, b.material, b.pipe));
-        reordered.extend(run);
+        run.clear();
+        run.extend(batches[start..k].iter().map(|b| (b.material, b.pipe)));
+        run.sort_unstable_by_key(|&(material, pipe)| (pipe_kind(pipe), material, pipe));
+        for &(material, pipe) in &run {
+            count(pipe, material);
+        }
     }
-    state_changes(&[&reordered])
+    (pipes, binds)
 }
 
 /// Main pass pipeline kinds (`pipe_code`): opaque, alpha-tested, blended, blended
@@ -359,12 +372,74 @@ pub(crate) fn horizontal_sort_distance(
     glam::Vec2::new(p.x, p.y).length()
 }
 
-/// A main-pass draw's pipeline: the kind, whether back faces are culled, and whether the
-/// raster depth bias applies (`[matl_Zbias]` and no-depth-check decals). The opaque
-/// and alpha-tested draws are batched in this order (kinds 0 and 1 first).
-pub(crate) fn pipe_code(kind: u8, cull: bool, surface: bool) -> u8 {
+/// A main-pass draw's pipeline: the kind, whether the shading leaves out the PBR and glass code
+/// (`no_pbr`, not for the depth-only surface kind), whether it lays the road dirt on vehicle
+/// parts (`dirt`, always for the shading with the PBR code), whether back faces are culled, and
+/// whether the raster depth bias applies (`[matl_Zbias]` and no-depth-check decals). The
+/// opaque and alpha-tested draws are batched in this order (kinds 0 and 1 first).
+pub(crate) fn pipe_code(kind: u8, no_pbr: bool, dirt: bool, cull: bool, surface: bool) -> u8 {
     debug_assert!(kind < PIPE_KINDS);
-    kind * 4 + (cull as u8) * 2 + surface as u8
+    debug_assert!(!no_pbr || kind != PIPE_SURFACE_DEPTH);
+    debug_assert!(no_pbr || dirt);
+    kind * 16
+        + (dirt as u8) * PIPE_DIRT
+        + (no_pbr as u8) * PIPE_PLAIN
+        + (cull as u8) * 2
+        + surface as u8
+}
+
+/// The bit of a pipeline code (`pipe_code`) for the shading without the PBR and glass code.
+pub(crate) const PIPE_PLAIN: u8 = 4;
+/// The bit of a pipeline code for the shading with the road dirt on vehicle parts.
+pub(crate) const PIPE_DIRT: u8 = 8;
+
+pub(crate) fn pipe_kind(pipe: u8) -> u8 {
+    pipe / 16
+}
+
+/// Whether `pipe` is the slot of the rich shading without the panes' weather (`WEATHER_GLASS`):
+/// a blended kind with neither the plain nor the dirt bit, a code `pipe_code` never gives (the
+/// rich shading always has the dirt).
+pub(crate) fn dry_glass_slot(pipe: u8) -> bool {
+    pipe & (PIPE_PLAIN | PIPE_DIRT) == 0
+        && matches!(
+            pipe_kind(pipe),
+            PIPE_BLEND | PIPE_BLEND_NO_WRITE | PIPE_TERRAIN_PAINT
+        )
+}
+
+/// Whether the panes have no weather the shader would draw: the rain on the traffic's windows
+/// (`pane_rain`, under 0.01 of road wetness) and the condensation on the player's
+/// (`glass_condensation`, every pane's film under 0.001).
+pub(crate) fn panes_dry(wetness: f32, condensation: [f32; 4]) -> bool {
+    wetness.clamp(0.0, 1.0) * 1.3 <= 0.01 && condensation[..3].iter().all(|&c| c <= 0.001)
+}
+
+/// While the panes are dry the rich blended draws take `dry_glass_slot`: that code, never run
+/// then, still cost the panes a third of their shading on Apple's GPUs (its registers).
+pub(crate) fn dry_glass(items: &mut [DrawItem], dry: bool) {
+    if !dry {
+        return;
+    }
+    for it in items {
+        if it.pipe & (PIPE_PLAIN | PIPE_DIRT) == PIPE_DIRT && dry_glass_slot(it.pipe & !PIPE_DIRT) {
+            it.pipe &= !PIPE_DIRT;
+        }
+    }
+}
+
+/// Whether the draw takes the shading with the road dirt: the rich shading always, the plain
+/// one only on a vehicle part while a body is dirty or the roads are wet (the drops on the
+/// bodies; the shader's own condition, from upload.rs).
+pub(crate) fn dirt_draw(plain: bool, vehicle_part: bool, dirt_on: bool) -> bool {
+    !plain || (vehicle_part && dirt_on)
+}
+
+/// Whether the draw takes the shading without the PBR and glass code: a material with no PBR
+/// data and no glass, for which the full shader gives the same picture (blended ones too: most
+/// of a night's blended draws are plain, and the full shader's registers cost them waves).
+pub(crate) fn plain_material(kind: u8, material: &Material, classic: bool) -> bool {
+    kind != PIPE_SURFACE_DEPTH && !material.uniform.is_rich_in(classic)
 }
 
 /// The pipeline of a main-pass batch (`DrawItem::pipe`).
@@ -574,4 +649,38 @@ pub(crate) struct ViewCulling {
     pub(crate) drawn: Vec<u64>,
     pub(crate) sizes: hashbrown::HashMap<[u64; 4], f32>,
     pub(crate) scratch: hashbrown::HashMap<[u64; 4], f32>,
+}
+
+impl MaterialUniform {
+    pub(crate) fn is_glass_pane(&self) -> bool {
+        self.emissive[3] > 0.5
+    }
+
+    /// Whether the shader's PBR or glass code reads anything of it: a PBR map flag or factor
+    /// bit, a pane (`emissive.w`, or what the enhanced shader takes for `glass`: blended,
+    /// no depth write, with an envmap or a transmap, not terrain nor a screen) or a snow pane
+    /// (`wipe_bounds.w`).
+    pub(crate) fn is_rich(&self) -> bool {
+        self.is_rich_in(false)
+    }
+
+    /// Vanilla does not need the PBR lighting variants. A diffuse base-colour
+    /// factor is still a material colour, not a lighting model; preserve it
+    /// (including glTF materials). Glass, water and snow keep the same variants.
+    pub(crate) fn is_rich_in(&self, classic: bool) -> bool {
+        let material_data = if classic {
+            (self.base_color[3] as u32 & 1) != 0
+        } else {
+            self.pbr.iter().any(|&f| f != 0.0) || self.base_color[3] != 0.0
+        };
+        material_data
+            || self.is_glass_pane()
+            || (self.params[0] > 1.5
+                && self.bump[2] > 0.5
+                && (self.params2[1] > 0.0 || self.params[2] > 0.5)
+                && self.extra[0] <= 0.5
+                && self.flags[0] < 0.5)
+            || self.wipe_bounds[2] != 0.0
+            || self.wipe_bounds[3] < 0.0
+    }
 }

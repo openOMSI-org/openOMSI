@@ -2,6 +2,10 @@
 
 use super::*;
 
+#[path = "font_fallback.rs"]
+mod font_fallback;
+pub(crate) use font_fallback::saved_font;
+
 /// The name of the weather in force (the file's name without its ending).
 /// The weather files (`Weather/*.owt`) of every content root, by name.
 pub(super) fn weather_files() -> Vec<String> {
@@ -49,6 +53,7 @@ pub(crate) fn dropdown_for(app: &App, row: usize, id: &str) -> Option<Dropdown> 
     }
     let mut current: Option<usize> = None;
     let items: Vec<(String, String)> = match id {
+        "bus_font_fallback" => font_fallback::choices(app, &mut current)?,
         "weather" => {
             let now = weather_name(app);
             weather_files()
@@ -169,6 +174,8 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
         return;
     }
     match verb {
+        "bus_font_fallback" => font_fallback::apply(app, arg),
+        "bus_font_refresh" => font_fallback::refresh(app),
         "wx" => {
             if app
                 .net
@@ -232,6 +239,18 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
                 }
                 remember_setting(key, value);
                 reload_settings(app);
+                // The custom fullscreen size rescales the picture without rebuilding it.
+                if cfg!(target_os = "macos") && key == "fullscreen_resolution" {
+                    let default_size = app.args.size == crate::cli::DEFAULT_SIZE;
+                    let cap = app.settings.fullscreen_scene_cap(
+                        app.gfx.spanned,
+                        default_size,
+                        crate::settings::Settings::resolution().filter(|_| default_size),
+                    );
+                    if let Some(r) = app.renderer.as_mut() {
+                        r.options.max_scene = cap;
+                    }
+                }
                 if key == "light_shadows"
                     && value == "all"
                     && app.renderer.as_ref().is_some_and(|r| !r.lamp_cube_maps())
@@ -408,6 +427,12 @@ pub(super) fn same_value(a: &str, b: &str) -> bool {
 
 pub(super) fn select_options(key: &str) -> Vec<(&'static str, &'static str)> {
     match key {
+        // (the wgpu game's own frame generation: its DLLs beside the game)
+        "frame_generation" => omsi_cfg::upscaler_files::frame_generation_menu(
+            &omsi_cfg::upscaler_files::wgpu_frame_generation_choices(
+                &omsi_cfg::upscaler_files::program_dir(),
+            ),
+        ),
         "ui_theme_pack" => crate::themes::choices()
             .iter()
             .map(|(id, name)| {
@@ -480,6 +505,23 @@ mod tests {
         );
     }
 
+    /// The "Realistic road physics" setting is withdrawn: a settings file an older build
+    /// saved with it on is still read, in every graphics mode, and writes it no more.
+    #[test]
+    fn a_saved_realistic_road_physics_is_no_longer_read_or_written() {
+        for mode in [
+            "vanilla",
+            "vanilla_plus",
+            "enhanced",
+            "enhanced_plus",
+            "auto",
+        ] {
+            let s = text_in_mode("realistic_road_physics=1\nmax_fps=144\n", mode);
+            assert_eq!(s.max_fps, 144, "{mode}: the rest of the file still reads");
+            assert!(!s.to_text().contains("realistic_road_physics"), "{mode}");
+        }
+    }
+
     #[test]
     fn reloading_other_settings_keeps_the_command_line_driving_layout() {
         use winit::keyboard::KeyCode;
@@ -512,7 +554,11 @@ pub(super) fn select_state(
     file: &serde_json::Value,
     key: &str,
 ) -> (Vec<(&'static str, &'static str)>, Option<usize>, String) {
-    let options = select_options(key);
+    let mut options = select_options(key);
+    // (NVIDIA's frame generation takes DLSS's inputs: offered with DLSS, as in the launcher)
+    if key == "frame_generation" && file.get("upscaler").and_then(|u| u.as_str()) != Some("dlss") {
+        options.retain(|o| !o.0.starts_with("dlss"));
+    }
     let cur = value_text(file.get(key).unwrap_or(&serde_json::Value::Null));
     let at = options.iter().position(|o| same_value(o.0, &cur));
     (options, at, cur)
@@ -729,11 +775,13 @@ pub(super) fn sync_live(app: &mut App) {
         n.arrows = s.nav_dynamic_arrows;
         n.light = s.is_light_theme();
     }
+    let map = app.world.as_deref().map(|w| &w.global);
     if let Some(h) = app.session.humans.as_mut() {
         h.apply_settings(
             s,
             app.args
                 .passenger_connections_allowed(app.net.lan.is_some()),
+            map,
         );
     }
 }

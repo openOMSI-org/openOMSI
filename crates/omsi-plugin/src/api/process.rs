@@ -5,7 +5,7 @@ mod lifetime_tests;
 mod permissions;
 mod worker;
 pub use grants::{ProcessGrant, ProcessGrants};
-pub use permissions::{ProcessDecision, ProcessPermissions, ProcessPrompt};
+pub use permissions::{ProcessDecision, ProcessPermissions, ProcessPrompt, PromptKind};
 use std::collections::BTreeMap;
 #[cfg(not(windows))]
 use std::process::Child;

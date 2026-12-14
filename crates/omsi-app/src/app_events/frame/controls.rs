@@ -39,6 +39,7 @@ impl App {
         ctl.ff_invert = self.settings.ff_invert;
         ctl.ff_enabled = self.settings.ff_enabled;
         ctl.ff_road = self.settings.ff_road_vib;
+        ctl.ff_impact = self.settings.ff_impact_vib;
         ctl.ff_engine = self.settings.ff_engine_vib;
         ctl.ff_fade = self.settings.ff_fade;
         ctl.steer_gain = if self.settings.wheel_lock >= 45.0 {
@@ -122,6 +123,15 @@ impl App {
             .map(|p| p.vehicle.physics.velocity_kmh())
             .unwrap_or(0.0);
         let wheel_bump = ctl.wheel_bump(driving.map(|p| &p.vehicle), kmh, dt);
+        let vib = (
+            driving
+                .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
+                .unwrap_or(0.0),
+            driving
+                .and_then(|p| p.vehicle.var("FF_Vib_Period"))
+                .unwrap_or(0.0),
+        );
+        let curb_kick = ctl.curb_kick(driving.and_then(|p| p.vehicle.rigid.as_ref()));
         ctl.feedback(crate::controllers::FfInput {
             on: driving.is_some(),
             kmh,
@@ -131,12 +141,9 @@ impl App {
                 .unwrap_or(0.0),
             wheel_bump,
             wheel_bump_age: 0.0,
-            vib_amp: driving
-                .and_then(|p| p.vehicle.var("FF_Vib_Amp"))
-                .unwrap_or(0.0),
-            vib_period: driving
-                .and_then(|p| p.vehicle.var("FF_Vib_Period"))
-                .unwrap_or(0.0),
+            curb_kick,
+            vib_amp: vib.0,
+            vib_period: vib.1,
             // what the bus is standing on and running on: the road's own grain
             // (`StreetCond`: 0 dry, 1 wet, 2 snow) and the engine
             street_cond: driving.map(|p| p.vehicle.host.street_cond).unwrap_or(0.0),
@@ -153,6 +160,15 @@ impl App {
             micro: 0.0,
             dt,
         });
+        // (#3555) the same shaking on the cab's wheel, for the eye
+        let on = driving.is_some();
+        let shake =
+            self.input
+                .wheel_shake
+                .step(on, vib, wheel_bump, self.settings.cab_wheel_shake, dt);
+        if let Some(p) = self.player.as_mut() {
+            p.vehicle.cab_wheel_shake = shake;
+        }
         crate::game_controller_menu::frame(self);
         // In the photo mode the wheel, the pedals and the joystick do nothing: its camera
         // listens to a gamepad of its own (`photo::pad`), and a wheel's axes and buttons went
@@ -306,6 +322,7 @@ impl App {
             *mb = crate::player::mouse_pedal(*mb, pedal_b, k);
             *fade = (*fade - dt).max(0.0);
             analog.steering = Some(*steer);
+            analog.physical_wheel = None;
             // OMSI_TRACE_STEER=<csv>: the mouse steering frame by frame
             if let Some(path) = omsi_cfg::flags::OMSI_TRACE_STEER.os() {
                 use std::io::Write;
@@ -359,6 +376,7 @@ impl App {
             // background the same, its throttle let go (`App::input_lost`): the
             // cursor wandering over other windows steered and drove the bus.
             analog.steering = Some(self.input.mouse_steer.0);
+            analog.physical_wheel = None;
             if self.settings.mouse_pedals {
                 analog.throttle = Some(self.input.mouse_pedals.0);
                 analog.brake = Some(self.input.mouse_pedals.1);
@@ -382,7 +400,7 @@ impl App {
         let mut actions = actions;
         {
             let menu_open = self.menus.game_menu.is_some() || self.menus.chooser.is_some();
-            let mut game: Vec<String> = Vec::new();
+            let mut game: Vec<(String, bool)> = Vec::new();
             actions.retain(|(name, down)| {
                 let n = name.to_ascii_lowercase();
                 // (with a menu open the buttons do nothing - but the one that opened it
@@ -417,25 +435,30 @@ impl App {
                 }
                 if gear_step(&n).is_some() {
                     if *down {
-                        game.push(n);
+                        game.push((n, *down));
                     }
+                    return false;
+                }
+                // the flash is held: its release ends it (#2184)
+                if n == "headlight_flash" {
+                    game.push((n, *down));
                     return false;
                 }
                 if crate::input_script::is_game_action(&n) {
                     if *down {
-                        game.push(n);
+                        game.push((n, *down));
                     }
                     return false;
                 }
                 true
             });
-            for n in game {
+            for (n, down) in game {
                 match gear_step(&n) {
                     Some(up) => {
                         self.shift_gear(up);
                     }
                     None => {
-                        self.game_action(&n);
+                        self.game_action_pressed(&n, down);
                     }
                 }
             }
@@ -470,7 +493,7 @@ impl App {
                     // a button on a pedal (the clutch, a throttle or brake button) works the
                     // pedal as its key does; `action` only fires the bus's triggers (#2029)
                     if let Some(a) = omsi_sim::engine_action(&name) {
-                        p.axes.set(a, down);
+                        p.engine_key(a, down);
                         continue;
                     }
                     p.action(&name, down);

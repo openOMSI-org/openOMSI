@@ -22,8 +22,8 @@ const check = {
     name: 'Test mod',
     counts: { vehicle: 1, object: 1 },
     items: [
-      { file: 'Vehicles/Test/test.bus', kind: 'vehicle', ok: true, summary: { name: 'Test bus' } },
-      { file: 'Sceneryobjects/Test/test.sco', kind: 'object', ok: true, summary: { name: 'Test object' } },
+      { file: 'Vehicles/Test/test.bus', kind: 'vehicle', ok: true, summary: { name: 'Test bus', triangles: 12345 } },
+      { file: 'Sceneryobjects/Test/test.sco', kind: 'object', ok: true, summary: { name: 'Test object', triangles: 700 } },
     ],
   },
   findings: [
@@ -32,13 +32,37 @@ const check = {
   ],
 };
 
+// One bus checked on its own: the summary carries the asset figures of issue #2710.
+const busCheck = {
+  ok: true,
+  errors: 0,
+  warnings: 0,
+  seconds: 0.2,
+  log_lines: 1,
+  file: 'Vehicles/Test/test.bus',
+  summary: {
+    kind: 'vehicle',
+    name: 'Test bus',
+    parts: ['test.bus'],
+    meshes: 2,
+    triangles: 12345,
+    materials: 20,
+    textures: 4,
+    heaviest_mesh: { file: 'bus.o3d', triangles: 9000, materials: 12 },
+    most_materials_mesh: { file: 'glass.o3d', materials: 20 },
+    heaviest_texture: { file: 'bus.png', bytes: 2048 },
+  },
+  findings: [],
+};
+
 export async function run(root) {
   const originalFetch = window.fetch;
   const report = [];
+  let reply = check;
   window.fetch = async (url, ...args) => {
     const cmd = /\/mock\/([^/.]+)\.json/.exec(String(url))?.[1];
     if (!cmd) return originalFetch(url, ...args);
-    if (cmd === 'content_check') return Response.json(check);
+    if (cmd === 'content_check') return Response.json(reply);
     if (cmd === 'mods_status') return Response.json({ installed: [] });
     if (cmd === 'game_log') return Response.json([]);
     return Response.json(true);
@@ -89,6 +113,28 @@ export async function run(root) {
     await click(filter('checked'), 'checked filter');
     assert(shows('BUS WARNING') && shows('OBJECT WARNING'), 'Clearing the kind shows every finding again');
     report.push('PASS clearing the kind clears the selected item');
+
+    assert(item('test.bus').textContent.includes('12345 triangles'), 'A folder item shows its triangle count');
+    report.push('PASS a folder item shows the triangle count');
+
+    // a bus on its own shows the heaviest mesh, most materials and largest texture file
+    reply = busCheck;
+    const pathInput = root.querySelector('input.input');
+    pathInput.value = 'C:/Test bus';
+    pathInput.dispatchEvent(new Event('input', { bubbles: true }));
+    await sleep(40);
+    await click(buttons().find((b) => b.textContent.trim() === 'Check'), 'Check button');
+    assert(shows('triangles: 12345'), 'Show the total triangle count');
+    assert(shows('heaviest mesh: bus.o3d (9000 triangles, 12 materials)'), 'Show the heaviest mesh');
+    assert(shows('most materials: glass.o3d (20 materials)'), 'Show the mesh with most materials');
+    assert(shows('heaviest texture: bus.png (2 KB)'), 'Show the largest texture file');
+    report.push('PASS a checked bus reports triangles and its heaviest assets');
+
+    // an older game binary has none of those fields: the summary still renders
+    reply = { ...busCheck, summary: { kind: 'vehicle', name: 'Old bus', meshes: 2 } };
+    await click(buttons().find((b) => b.textContent.trim() === 'Check'), 'Check button');
+    assert(shows('Old bus') && !shows('heaviest mesh:'), 'Missing asset fields must not break a summary');
+    report.push('PASS a summary from an older binary still renders');
 
     return `${report.join('\n')}\n${report.length} checks passed.`;
   } finally {

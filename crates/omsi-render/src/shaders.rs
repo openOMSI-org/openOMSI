@@ -38,6 +38,9 @@ pub(crate) const ENHANCED: &str = concat!(
     include_str!("shaders/enhanced/07_glass.wgsl"),
 );
 
+/// The compute pass that skins a human's mesh on the GPU (`render`).
+pub(crate) const SKIN: &str = include_str!("shaders/skin.wgsl");
+
 const SCENE_PARTS: [&str; 9] = [
     "shaders/scene/01_camera.wgsl",
     "shaders/scene/02_bindings.wgsl",
@@ -142,6 +145,46 @@ pub(crate) fn fsr1_raw_input(format: wgpu::TextureFormat) -> bool {
 #[cfg(test)]
 mod tests {
     #[test]
+    fn skin_shader_parses_and_validates() {
+        let module =
+            naga::front::wgsl::parse_str(super::SKIN).expect("the skinning WGSL must parse");
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .expect("the skinning WGSL must validate");
+    }
+
+    #[test]
+    fn classic_encoded_diffuse_elides_roundtrip_within_subpixel_precision() {
+        fn encode(c: f32) -> f32 {
+            let c = c.max(0.0);
+            if c <= 0.0031308 {
+                c * 12.92
+            } else {
+                1.055 * c.powf(1.0 / 2.4) - 0.055
+            }
+        }
+        fn decode(c: f32) -> f32 {
+            let c = c.max(0.0);
+            if c <= 0.04045 {
+                c / 12.92
+            } else {
+                ((c + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        for i in 0..=16384 {
+            let diffuse = i as f32 / 4096.0 - 0.5;
+            for specular in [0.0, 0.001, 0.02, 0.1, 0.5, 1.0] {
+                let previous = decode((encode(decode(diffuse)) + specular).min(1.0));
+                let current = decode((diffuse.max(0.0) + specular).min(1.0));
+                assert!((previous - current).abs() < 0.000002);
+            }
+        }
+    }
+
+    #[test]
     fn fsr1_shader_parses_and_validates() {
         // No GPU or OMSI installation required. Run even though FSR is off by default.
         // Both variants: an sRGB window (gamma 2.0 in and out) and one that is not.
@@ -172,7 +215,9 @@ mod tests {
     fn a_light_mapped_surface_keeps_addsmooths_day_night_factor() {
         let shader = super::ENHANCED.replace("\r\n", "\n");
         let lightmap = shader
-            .split_once("if (material.params2.x > 0.5 && !terrain && !glass) {")
+            .split_once(
+                "if (material.params2.x > 0.5 && !terrain && !glass && in.params2.x > 0.0) {",
+            )
             .expect("the enhanced shader must have a light-map branch")
             .1
             .split_once("    if (material.emissive.w < -1.5) {")
@@ -208,6 +253,124 @@ mod tests {
         text.bytes().fold(0xcbf2_9ce4_8422_2325, |h, b| {
             (h ^ b as u64).wrapping_mul(0x0100_0000_01b3)
         })
+    }
+
+    /// The hot-reload part list and the compiled constant must assemble to the very same
+    /// text as the size/hash recorded for `enhanced.wgsl`. A part left out of either list
+    /// would compile one shader and hot-load another, and the recorded hash would then say
+    /// nothing about what the renderer actually reads.
+    #[test]
+    fn enhanced_parts_rebuild_the_checksummed_module() {
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
+        let from_parts: String = super::ENHANCED_PARTS
+            .iter()
+            .map(|part| {
+                std::fs::read_to_string(root.join(part))
+                    .unwrap_or_else(|e| panic!("read {part}: {e}"))
+            })
+            .collect();
+        let from_parts = from_parts.replace("\r\n", "\n");
+        let compiled = super::ENHANCED.replace("\r\n", "\n");
+        assert_eq!(from_parts, compiled, "the part list must assemble ENHANCED");
+        assert_eq!(
+            (from_parts.len(), fnv1a(&from_parts)),
+            (164434, 6271803595506618394)
+        );
+    }
+
+    /// #3780: a mirror takes its wet film in the unlit branch, which returns before the
+    /// lit surface's dirt block. If the wetting ever slips past that return, a mirror out
+    /// in the rain keeps its dry picture while its body shines.
+    #[test]
+    fn mirror_early_return_applies_wet_film_before_it_leaves() {
+        let shader = super::ENHANCED.replace("\r\n", "\n");
+        let (_, after) = shader
+            .split_once("if (material.params.y > 0.5) {")
+            .expect("the enhanced shader must have an unlit early-return branch");
+        let branch = after
+            .split_once("    let outside = weather_outside_n(")
+            .expect("the unlit branch must end before the lit surface's weather")
+            .0;
+        assert!(
+            branch.contains("if (is_mirror) {"),
+            "only a mirror, not every unlit slot, takes the wet film"
+        );
+        for needle in [
+            "enh.dirt_n.x > 0.5",
+            "in.params2.w < -500.0",
+            "!terrain",
+            "(u32(material.params2.w + 0.5) & 32u) == 0u",
+            "dirt_wet = 0.0;",
+            "road_dirt(in.world, safe_normal(in.normal), false)",
+            "vnoise_f(drop_uv, 28.0, vec2<f32>(4.1, 7.3))",
+            "vnoise_f(drop_uv, 64.0, vec2<f32>(1.9, 5.7))",
+            "smoothstep(0.55, 0.8, beads)",
+            "t = t * mix(1.0, mix(0.92, 0.80, sheen), dirt_wet * 0.6);",
+        ] {
+            assert!(
+                branch.contains(needle),
+                "the mirror's wet film lost `{needle}`"
+            );
+        }
+        let wet_at = branch.find("dirt_wet = 0.0;").unwrap();
+        let sheen_at = branch
+            .find("t = t * mix(1.0, mix(0.92, 0.80, sheen), dirt_wet * 0.6);")
+            .unwrap();
+        let return_at = branch
+            .find("return vec4<f32>(c * aer.a + aer.rgb * pre, alpha);")
+            .expect("the unlit branch must return early");
+        assert!(
+            wet_at < sheen_at && sheen_at < return_at,
+            "the mirror must be wetted before its early return"
+        );
+    }
+
+    /// The wet film is for a vehicle's outside, not its panes, the ground, or a slot
+    /// marked `[matl_nodirt]`. The lit surface and the mirror's early return use the same
+    /// classification before asking `road_dirt` for the water on the surface.
+    #[test]
+    fn wet_film_classification_excludes_glass_terrain_and_nodirt_slots() {
+        let shader = super::ENHANCED.replace("\r\n", "\n");
+        let guard = "if (DIRT && enh.dirt_n.x > 0.5 && in.params2.w < -500.0 && !terrain && (u32(material.params2.w + 0.5) & 32u) == 0u) {";
+        let hits = shader
+            .match_indices(guard)
+            .map(|(i, _)| i)
+            .collect::<Vec<_>>();
+        assert_eq!(
+            hits.len(),
+            2,
+            "the mirror's early return and the lit surface must both gate the wet film"
+        );
+        let unlit_end = shader
+            .find("    let outside = weather_outside_n(")
+            .expect("the unlit branch must end before the lit surface's weather");
+        let mirror = hits
+            .iter()
+            .find(|&&i| i < unlit_end)
+            .expect("one wet-film guard belongs to the mirror");
+        let lit = hits
+            .iter()
+            .find(|&&i| i > unlit_end)
+            .expect("one wet-film guard belongs to the lit surface");
+        let mirror = &shader[*mirror..unlit_end];
+        assert!(
+            mirror.contains("road_dirt(in.world, safe_normal(in.normal), false)"),
+            "a mirror's pane is never dirtied as a window"
+        );
+        assert!(mirror.contains("if (dirt_wet > 0.0) {"));
+        let lit = &shader[*lit..];
+        let lit_end = lit
+            .find("    // specular antialiasing:")
+            .expect("the lit dirt block must end before the specular pass");
+        let lit = &lit[..lit_end];
+        assert!(
+            lit.contains("road_dirt(in.world, n, glass)"),
+            "the lit surface must pass its glass flag to road_dirt"
+        );
+        assert!(
+            lit.contains("if (dirt_wet > 0.0 && !glass) {"),
+            "a pane must not take the exterior wet film"
+        );
     }
 
     /// Regression: road glare has its own lane, not the ground-prepass switch.
@@ -279,6 +442,23 @@ mod tests {
     /// ignores, so the classic shader can stop at the first of them.
     /// And #3472: a light-mapped surface keeps ADDSMOOTH's night factor, only a display
     /// takes the display's lift.
+    /// And the wet panes' blur leaving non-finite reads out, an enhanced drop's view kept
+    /// near it as the classic one's (#4258, #4333).
+    /// And the road dirt in the classic pictures too, its look following the weather.
+    /// And the road dirt wiped off the glass the wipers have swept, its bodies picked by a grid.
+    /// And no road dirt deep inside the body on what does not face out of it (#4536).
+    /// And the RICH override: a material without PBR data or glass takes the plain shading.
+    /// And the DIRT override: the plain shading leaves out the road dirt off a vehicle part.
+    /// And both overrides in the enhanced shading too, and the condensation's frame scan
+    /// only where it can move the film's front.
+    /// And the FILM override: the rain films' pipelines compile nothing but the film.
+    /// And without `roof_dry`, which only ever returned 0.
+    /// And no rain on the traffic's panes under a snow cover, `glass_water` left out there.
+    /// And classic puddle captures leave Enhanced-only textures out.
+    /// And the vanilla fragment path back to main's bodies (the layer-4 Vulkan regression).
+    /// And a roof hatch's drops moved by the airstream alone, not by their weight (#3490).
+    /// And the GLASS and WEATHER_GLASS overrides: no glass code in the opaque pipelines, no
+    /// pane rain nor condensation in the dry panes' slot.
     /// (with Unix line ends: a Windows checkout may turn the parts' into CRLF, as it did the
     /// single files', and the 0.2.31 release's Windows test failed on that alone)
     #[test]
@@ -287,10 +467,10 @@ mod tests {
             super::SCENE.replace("\r\n", "\n"),
             super::ENHANCED.replace("\r\n", "\n"),
         );
-        assert_eq!((scene.len(), fnv1a(&scene)), (162818, 11875086275753959268));
+        assert_eq!((scene.len(), fnv1a(&scene)), (191020, 6699438592466939062));
         assert_eq!(
             (enhanced.len(), fnv1a(&enhanced)),
-            (144534, 8673936475531420474)
+            (164434, 6271803595506618394)
         );
     }
 }

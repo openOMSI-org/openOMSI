@@ -45,8 +45,8 @@ GET  /v1/servers/<id>/icon.png
 
 ## Deploy
 
-As `../presence`: `npx wrangler deploy` in this folder (Workers Builds on the repository, root
-directory `services/serverlist`). The address it prints is `DEFAULT_SERVICE` in
+As `../presence`: `.github/workflows/services.yml` deploys it from `main`, or `npx wrangler deploy`
+in this folder (at `https://servers.openomsi.org`). That address is `DEFAULT_SERVICE` in
 `crates/omsi-serverlist/src/lib.rs`; a server can name another with `public_list_url`.
 `node --test logic.test.mjs` tries the rules.
 

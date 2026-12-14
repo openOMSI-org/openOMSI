@@ -6,50 +6,205 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ## Unreleased
 
+### New and improved
+
+- **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
+  *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
+  be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same
+  slider is in the game's Sound options, and the MileZero card has its own: hover over the card
+  and drag it, or click anywhere along it; the volume is kept for the next game. Before, the
+  stream always played at full loudness. The Radio page of the documentation now opens with MileZero.
+- **MileZero song requests carry the driver's name**: a request from the MileZero card reaches the studio as the driver who sent it, for example `Richie (openOMSI)`, instead of just `openOMSI`. The request box shows the name before it is sent, and Tab sends it anonymously.
+- **Cab camera shortcuts on touch screens**: the cab panel now has left and right arrows that
+  jump to the side cameras and back to the front, so a junction can be checked without
+  dragging the view and looking for the reset button. They work beside the held camera arrows:
+  a tap chooses a camera, holding an arrow looks around
+  ([#571](https://github.com/openOMSI-org/openOMSI/issues/571)).
+- **The Alt menu's route arrows tile switches both kinds of arrows**, and so does its key: the dynamic
+  ones and the ones the map's author placed. It switched the dynamic ones only.
+- ***Driver sits as in OMSI 2* now gives the pose of OMSI 2**: the driver sits straight with the forearms
+  forward, in front of the wheel. The hands were down between the legs. The option stays off by default.
+
 ### Fixes
 
-- **Enhanced clouds no longer get more expensive with every pixel of a large window**: with
-  DLSS or FSR 3 they are traced from the window's size up to the pixels of a 2560x1440 one,
-  so a 4K or 5K window no longer pays for its full size in overcast and rainy weather
-  ([#4400](https://github.com/openOMSI-org/openOMSI/issues/4400)).
-- **Enhanced+ mirrors show the shadows of vehicles and solid scenery again**: solid casters are
-  no longer left out of the near and close shadow maps when mirror shadows are enabled, because
-  mirror pictures read those maps instead of tracing their own rays
-  ([#3157](https://github.com/openOMSI-org/openOMSI/issues/3157)).
-- **DLSS and AMD FSR 3 no longer shimmer on what stands still**: the motion of the last frame
-  is taken without the depth plane each part carries since 0.3.57, so a still picture has no
-  motion again ([#4221](https://github.com/openOMSI-org/openOMSI/issues/4221)).
-- **Mirror refresh settings cap every mirror picture again**: a mirror shown in another mirror is
-  drawn with the mirror that shows it, instead of also taking its own redraw turn. The pictures
-  drawn for another mirror now count against the Economical, Full and VR redraw budgets, so
-  mirrors no longer refresh faster than the setting allows, and the driver's view keeps its frame
-  rate with mirrors enabled
-  ([#4341](https://github.com/openOMSI-org/openOMSI/issues/4341)).
-- **Articulated buses' third axle now springs with the rest of the rear section**: a two-axle
-  rear section samples the road under both axles, instead of only the axle farthest from the
-  joint, so a bump under the third axle moves the body instead of leaving that spring rigid
-  ([#2945](https://github.com/openOMSI-org/openOMSI/issues/2945)).
-- **Enhanced+ reflections on polished curved metal**
-  ([#3144](https://github.com/openOMSI-org/openOMSI/issues/3144)): a ray meeting another traced
-  surface now restores the probe reflection the picture had there, so a headlamp's concave
-  reflector no longer wears black or grey patches that move with the camera.
-- **Passengers turn up on a duty with no trip due**: when the map's timetable has no trip due
-  anywhere at the chosen time or on that day, the stops fill by their own numbers again,
-  instead of leaving the whole map empty
-  ([#3841](https://github.com/openOMSI-org/openOMSI/issues/3841)).
-- **Mouse steering works the pedals again after it is switched off and on**: a cursor report
-  queued before the steering point was centred stays stale until the echo of that move arrives,
-  while the first deliberate move after it is counted - and a refused cursor move no longer
-  pretends the physical cursor reached the middle
-  ([#4346](https://github.com/openOMSI-org/openOMSI/issues/4346)).
-- **Android: buses and maps with HTML displays no longer crash the game**: the displays' scripts
-  now run on phones that tag their memory pointers, where the game stopped with "this platform
-  is not compatible with a nan-boxed `JsValueInner`"
-  ([#4382](https://github.com/openOMSI-org/openOMSI/issues/4382)).
-- **`[onlyone]` sounds no longer count towards the sound limit**: as in OMSI 2, a vehicle's or
-  object's `[onlyone]` entries are left out when `[sound_maxcount]` adds up the nearest sound
-  packs, so a bus with many of them no longer silences the traffic and the scenery sooner than
-  OMSI does.
+- **OMSI 2's road physics reads the ground as Omsi.exe does**: a wheel stands on the highest face
+  up to 3 m over one point under it, and the face's normal splits the spring's force, so a kerb is
+  driven onto without the tyre hanging at its edge and a chamfer or a ramp pushes the bus down its
+  slope. A face stops a wheel only through Omsi.exe's sideways ray: a tyre running nearly along a
+  stop's kerb on its right bounces off it, and a face met across the wheel's path is driven onto.
+  Collisions with objects are unchanged, and the realistic model (development only) keeps its own
+  kerbs and walls.
+- **Realistic road model (development only): a sliding wheel rubs against its slide**: a locked
+  or spinning wheel's friction acts against the way it slides, and the wheel's own turning takes
+  the same force. With the parking brake pulled at 40 km/h on ice, the NL202 no longer spins like a
+  cardboard box (50 °/s before, 29 °/s now; a single-track model with its data: 30 °/s), a step
+  towards bringing the setting back. OMSI 2's road physics are unchanged.
+- **A bus standing braked on a grade no longer reports an acceleration to its scripts**:
+  `A_Trans_*` is the change of the body's velocity over the frame, as in OMSI 2, so it reads 0
+  standing still on a slope. It reported the grade's pull instead (−0.59 m/s² on 6 %): the stock
+  scripts that read it (the rattle and the swinging driver's door) saw a phantom acceleration.
+
+## 0.3.60
+
+**Driving feels closer to OMSI 2.** Tyre grip now responds more accurately to the road
+surface and weather, buses stay put under braking, and articulated buses behave more
+naturally in turns. This beta also brings a new loading screen, rendering optimizations
+that reduce unnecessary work, lower memory use in testing, and fixes across the game.
+
+**0.3.60 marks the start of a shift in how we release openOMSI.** We aim to ship smaller,
+more frequent updates as testing allows, so players can get fixes sooner. We'll test each
+update before making it available.
+
+### Before you update
+
+- **wgpu is the only integrated renderer.** The experimental mX integration has been
+  temporarily removed. Your selected graphics API and player preferences are preserved.
+- **Road vehicles use the OMSI 2 physics model.** The experimental **Realistic road physics**
+  switch is no longer offered in the launcher or game options. A value saved by an older
+  build does not enable it; the experimental model remains available to developers only.
+- This is a beta. Keep a copy of important saves before updating. An original OMSI 2
+  installation is still required; openOMSI does not include OMSI 2 game content.
+
+### Loading screen
+
+- A redesigned loading screen replaces the old startup/loading presentation while keeping
+  the original openOMSI branding and an animated loading symbol.
+- Progress and status follow the work being done. Stages without a measurable total use an
+  indeterminate indicator instead of a made-up percentage.
+- Session preparation and heavy graphics changes use asynchronous loading, with the window
+  continuing to process events. Graphics confirmation and automatic reversion are preserved.
+- Translated loading tips return. Community photos rotate in a random order and credit their
+  authors; three photos are kept locally for offline use.
+- Loading-only decoded images and animation resources are released when the operation ends.
+
+### Rendering and memory
+
+- Reduced CPU-side rendering work and specialized shader paths for Vanilla, Vanilla+ and
+  Enhanced. Plain materials avoid work intended for more complex surfaces.
+- Improved recovery of nearby scenery textures and vehicle mipmaps, memory-pressure handling,
+  and the persistent DirectX 12 cache.
+- Windows tests recorded lower RAM and peak VRAM use with both Vulkan and DirectX 12.
+- Enhanced uses a cheaper glass path when panes are dry and clear. Daytime lighting avoids
+  unnecessary work from map lamps, and shadow handling is more consistent at low frame rates.
+- Road markings remain clearer at a distance with low anisotropic filtering. Corrections also
+  cover mirror refresh budgets, mirror shadows, polished-metal reflections and overbright
+  dashboards.
+- Mod materials can use their base colour, emissive light and PBR inputs in Vanilla and
+  Vanilla+ where supported by those modes. Procedural road dirt is available in the plain
+  modes too; wipers clear the appropriate glass areas and cabin floors/seats stay clean.
+- Added configurable night-map glow, Enhanced ground detail, driving motion blur, ultrawide
+  resolutions and an optional centred HUD area. Sun shadows can be switched independently
+  of the graphics preset. macOS also gains a fullscreen render-resolution setting.
+- Added FSR 3 and DLSS frame-generation paths for supported Windows x64 DirectX 12
+  configurations. Temporal motion fixes reduce shimmer on stationary surfaces with DLSS/FSR 3.
+- DLSS availability is left to NVIDIA Streamline rather than an extra game-side GPU-vendor
+  restriction. Showing the option does not guarantee support on a particular GPU. NVIDIA
+  DLSS binaries are not bundled; the launcher offers the explicit SDK download.
+- DirectX 12 can start without DXC again. The wgpu update includes a GLES program-cache
+  deadlock fix, and Vulkan presentation performs Streamline housekeeping.
+
+### Physics, collisions and vehicles
+
+- Tyres use OMSI 2-style grip for the surface beneath each wheel. Wetness, standing water,
+  snow and ice now produce more consistent results; snow without a wet film is not treated
+  as black ice.
+- Standing water follows rain and snowmelt and falls as the road dries. Puddle grip reads
+  the current wetness rather than only the conditions at session start.
+- A braked bus stays stopped without creeping, including with the wheels turned or on ice.
+  Suspension settling and excessive braking pitch have also been corrected.
+- Articulated buses no longer gain speed from their rear section while coasting through a
+  bend. Rear-section grip, sliding and joint forces have been improved.
+- Passenger weight is enabled by default, as in OMSI 2, and affects vehicle mass without
+  shifting the centre of gravity or moments of inertia.
+- A bus can push an AI car at low speed without repeatedly adding energy to it. Accidents
+  can knock traffic off its route, with the hazard-light/police flow and personnel record.
+- Configurable realistic damage adds dents, scratches, different windscreen/side-window
+  breakage and engine damage where the vehicle defines an engine location.
+- Other fixes cover articulated axle suspension, configurable tag-axle steering, vertical
+  kerb terrain spikes and missing destination-display fonts. Bus scripts can also read
+  traffic in the vehicle's blind spots.
+
+### Weather and lighting
+
+- Sunrise and sunset use map or METAR coordinates. The METAR solar-sync setting survives
+  restarting, and station/location lookups are cached.
+- Wet roads dry according to air conditions, sun and wind. Added frost on cold bus windows,
+  manual snow removal and configurable seasonal change dates.
+- Fixed natural-weather loading hangs at certain start times, condensation on mild dry
+  days and defroster behavior on buses with script-controlled cabin conditions.
+- Roof-hatch glass can read its own wetness value. Eligible pathless roads and painted asphalt
+  can opt into rain reflections, without making soil, grass and gravel reflective.
+- Clear night skies gain twinkling stars and occasional shooting stars.
+
+### Passengers, timetables and AI
+
+- Fixed passenger spawning when no timetable trip is due, unloading after restoring a save,
+  and preserving already-served stops when continuing a journey.
+- Passengers can thank the driver after running for a bus, complain about doors staying shut
+  or closing on them, and start moving to leave once the bus stops. Maps can configure the
+  lateness tolerance used for punctuality complaints.
+- Improved layovers near the next departure and stop-stand availability for other lines.
+  Stuck timetable buses can give up instead of blocking the road indefinitely.
+- Traffic density can vary by weekday and holiday. AI horn patience is configurable, and an
+  opt-in lane-change behavior lets cars move aside for a bus leaving a stop.
+- Fixed short crossing stop lines, lane transitions and traffic-light requests for articulated
+  vehicles. Traffic-light programs can vary with the time of day. AI trolleybus poles track
+  their contact wires more reliably.
+- AI/depot lists support more convenient multi-selection and Chrono editing. Vehicle placement
+  can ask for a number plate, and blank OMSI number plates are accepted.
+
+### Controls, interface and audio
+
+- Camera arrows support holding to look and an optional return. Players can keep the chosen
+  glance direction, and reboarding preserves the cab view's angle and zoom.
+- More game shortcuts can be rebound, including cruise control, route arrows and separate
+  timetable-window/camera actions. Multiple actions assigned to one key all run, and throttle
+  and steering keys reach vehicle script triggers correctly.
+- Added optional cab-wheel animation matching a physical steering wheel and a separate
+  impact-vibration strength setting.
+- Navigator/map and timetable views can be placed on another monitor. Ticket/change notes
+  can remain on the right, while timetable delay and manual IBIS entry notes are clearer.
+- Added 5.1 surround support and separate own-bus, radio and announcement volume controls.
+  Volume adjustment uses 1% steps and sound-pack budgeting adapts to the available resources.
+- Audio-device failures no longer flood the log and playback can recover. OMSI `[onlyone]`
+  sounds are excluded from the ordinary sound-pack limit.
+
+### Launcher, content and multiplayer
+
+- Maps can be starred, the bus picker can choose a random bus, and **Continue** is the primary
+  action when a last situation exists. The launcher also identifies buses whose arrival
+  announcements remain silent.
+- Settings and content folders can be selected per installation. Saving settings is more
+  robust when the system drive is full, and Linux has a fallback when the launcher page
+  fails to draw.
+- Native Steam downloads for owned OMSI 2 content are restored. Steamworks initialization
+  failures are logged without making non-fatal initialization errors fatal.
+- Mod replacement/uninstallation restores files belonging to another mod. Content roots and
+  override reporting have also been improved.
+- Dedicated-server traffic and lights run more smoothly with multiple players. Joining games
+  can bypass a dead tunnel when downloading host content; AI visibility follows the players
+  rather than only their parked vehicles.
+- Plugins gain additional APIs, including timetable-trip AI spawning, LAN-session details and
+  configurable WebSocket-feed access. Expanded plugin access covers meshes, lights, textures,
+  objects and traffic, with full access requiring explicit consent. Servers can opt into
+  exposing AI timetable-bus positions.
+- Model testing reports heavy meshes, material counts and large textures to help content
+  authors identify expensive assets.
+
+### Android and distribution
+
+- Vulkan is optional on Android, with an OpenGL ES fallback. Fixed crashes in HTML displays
+  on devices with tagged memory pointers and improved relaunching after an update.
+- Touch controls, photo controls and menus respect camera cut-outs/safe areas. The vehicle
+  HUD remains available on foot, and a selected mobile 30 FPS limit is retained.
+- Windows installer improvements include bundled WebView2 setup and an optional Inno Setup
+  package. The normal `-setup.exe` remains the default Windows installer.
+- New releases use a signed update manifest, archive-file hashes and `SHA256SUMS`. The release
+  workflow verifies the manifest signature before publication; the updater verifies downloads
+  before replacing installed files.
+
+Thanks to everyone who contributed code, reviews, screenshots and testing.
+[Full changes since 0.3.59](https://github.com/openOMSI-org/openOMSI/compare/v0.3.59...88e0a31dd520dabce50b77a64752af76103c2d0b).
 
 ## 0.3.59 - 2026-11-26
 

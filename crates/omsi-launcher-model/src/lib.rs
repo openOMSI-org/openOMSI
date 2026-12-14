@@ -12,5 +12,6 @@ pub mod host;
 pub mod mapview;
 mod route_line;
 mod season;
+pub mod setvar_presets;
 pub mod state;
 pub use state::crash_of;

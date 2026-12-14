@@ -9,6 +9,11 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("off", "Off"),
         ],
         "puddles" => vec![("high", "High"), ("low", "Low"), ("off", "Off")],
+        "shadow_distance" => vec![
+            ("normal", "Normal"),
+            ("far", "Far"),
+            ("farthest", "Farthest"),
+        ],
         "graphics" => vec![
             ("vanilla", "Vanilla (as OMSI 2)"),
             ("vanilla_plus", "Vanilla+"),
@@ -149,6 +154,7 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("wasd", "W A S D only"),
             ("arrows", "Arrow keys only"),
         ],
+        "fullscreen_resolution" => game_setting_options("resolution"),
         "resolution" => vec![
             ("auto", "Automatic"),
             ("1280x720", "1280 x 720"),
@@ -158,7 +164,9 @@ pub fn game_setting_options(key: &str) -> Vec<(&'static str, &'static str)> {
             ("1920x1080", "1920 x 1080"),
             ("1920x1200", "1920 x 1200"),
             ("2560x1440", "2560 x 1440"),
+            ("3440x1440", "3440 x 1440 (21:9)"),
             ("3840x2160", "3840 x 2160"),
+            ("5120x1440", "5120 x 1440 (32:9)"),
         ],
         "navigator_corner" => vec![
             ("top-left", "Top left"),

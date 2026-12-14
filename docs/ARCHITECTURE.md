@@ -105,15 +105,10 @@ The launcher window itself is `launcher/` (Tauri, a workspace of its own). The S
 | `tools/omsi-check` | Loads every content file of an install and reports failures |
 | `crates/omsi-plugin/demo` | A plugin with OMSI's plugin interface, for `omsi-plugin`'s tests |
 
-### The `-mx` crates
+### Renderer
 
-Every crate that draws has a second copy on mX, openOMSI's own graphics library: `omsi-app-mx`,
-`omsi-render-mx`, `omsi-scene-mx`, `omsi-ui-mx`, `omsi-navigator-mx`, `omsi-mapdraw-mx`,
-`omsi-photo-mx`, `omsi-plugin-ui-mx`, `omsi-multiplayer-ui-mx`, `omsi-settings-ui-mx`,
-`omsi-mt-mx` and `omsi-xr-mx`. The **mX Graphics** setting (`mx_graphics`, or `OMSI_MX` for one
-run) picks one stack at start: `omsi_app::run` hands over to `openomsi_game_mx::run`, and the
-other stack is never started. A change to a drawing crate must go into both copies. Status and
-plan: [Porting the renderer to mX](MX_PORT.md).
+wgpu is the only integrated renderer. Keep shared simulation and launcher components
+independent of the graphics backend.
 
 ## Mapping to the original
 

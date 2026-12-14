@@ -51,6 +51,8 @@ pub(crate) enum ListKind {
     Tours(String, Option<(String, usize, usize)>),
     Drivers,
     Numbers,
+    /// The map's `registrations.txt`, including its blank plates (#1751).
+    Plates,
     Liveries,
     Streets,
     /// The vehicles placed in the world, to take the wheel of one of them (#2026).
@@ -65,11 +67,12 @@ pub(crate) enum ListKind {
     /// The map's entry points (the launcher's "Start at"), to put the bus at.
     Spots,
     /// Placing a vehicle: its manufacturer, then its type (the manufacturer's key), its
-    /// livery, then its depot file (bus file; bus file and livery).
+    /// livery, its depot file (bus file; bus file and livery), then its plate (#3003).
     PlaceMaker,
     PlaceType(String),
     PlaceLivery(String),
     PlaceHof(String, String),
+    PlacePlate(String, String, String),
     /// Where to save the situation: a new slot, or one of the map's slots to save over (#2556).
     SaveSlots,
     LoadSaves,
@@ -515,7 +518,6 @@ pub(crate) const TRAFFIC: [usize; 10] = [0, 10, 20, 30, 50, 80, 120, 160, 220, 3
 /// `traffic` alike (#1327).
 pub(crate) const TRAFFIC_MAX: usize = 120;
 const PAX: [f32; 6] = [0.25, 0.5, 0.75, 1.0, 1.5, 2.0];
-const VOLUME: [f32; 6] = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
 /// The pedal strengths the options step through (see `settings::pedal_curve`).
 const PEDAL: [f32; 7] = [0.5, 0.7, 0.85, 1.0, 1.25, 1.5, 2.0];
 
@@ -597,6 +599,9 @@ impl App {
         let Some((game, index)) = self.menus.key_capture else {
             return;
         };
+        if shortcuts::capture(self, scan, chord, index) {
+            return;
+        }
         let mut cfg = keyboard_cfg(self);
         let list = if game {
             &mut cfg.game
@@ -690,7 +695,11 @@ fn keyboard_pages(app: &App) -> Vec<Page> {
             ));
         }
     }
-    vec![("Driving and bus", vehicle), ("Game and camera", game)]
+    vec![
+        ("Driving and bus", vehicle),
+        ("Game and camera", game),
+        ("App shortcuts", shortcuts::page(app)),
+    ]
 }
 
 pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
@@ -768,7 +777,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
             ];
         }
         ListKind::Keyboard(tab) => {
-            return keyboard_pages(app).swap_remove((*tab).min(1)).1;
+            return keyboard_pages(app).swap_remove((*tab).min(2)).1;
         }
         ListKind::Events => {
             let names = crate::describe::names(&app.args.root, &app.settings.language);
@@ -797,6 +806,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
             return out;
         }
         ListKind::Lines => {
+            // (#3444) the duty driven: its trips beside it, without ending it
+            out.extend(duty_row(app));
             if let Some(sch) = crate::duty_book::timetable(app) {
                 let mut lines: Vec<&omsi_timetable::Line> = sch
                     .data
@@ -1107,6 +1118,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 }
             }
         }
+        ListKind::PlacePlate(..) => out.extend(place_plate::rows(app)),
         ListKind::SwitchTo => {
             // (the nearest first; the line's action is its place in `placed`)
             let here = app
@@ -1179,6 +1191,7 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 out.push((tr("This bus has no list of fleet numbers"), "back".into()));
             }
         }
+        ListKind::Plates => out = plates::rows(app),
         ListKind::Liveries => out.extend(app.player.iter().flat_map(|p| {
             liveries::items(
                 p.vehicle.host.paint_scheme.flatten(),
@@ -1359,6 +1372,8 @@ pub(crate) fn menu_extras(
                     time: None,
                 })
             });
+            // (#3444) the duty driven: every trip of its tour
+            let preview = schedule.and_then(|s| duty_preview(s, action)).or(preview);
             (MenuKind::Lines, head("Line and tour..."), preview)
         }
         ListKind::Tours(line_name, pick) => {
@@ -1451,6 +1466,7 @@ pub(crate) fn menu_extras(
         }
         ListKind::Drivers => (MenuKind::List, head("Driver..."), None),
         ListKind::Numbers => (MenuKind::List, head("Fleet number..."), None),
+        ListKind::Plates => (MenuKind::List, head("Number plate..."), None),
         ListKind::Liveries => (MenuKind::List, head("Livery..."), None),
         ListKind::Streets => (MenuKind::List, head("Find a street..."), None),
         ListKind::SwitchTo => (MenuKind::List, head("Drive another vehicle..."), None),
@@ -1467,7 +1483,8 @@ pub(crate) fn menu_extras(
         ListKind::PlaceMaker
         | ListKind::PlaceType(_)
         | ListKind::PlaceLivery(_)
-        | ListKind::PlaceHof(..) => (MenuKind::List, head("Place a vehicle..."), None),
+        | ListKind::PlaceHof(..)
+        | ListKind::PlacePlate(..) => (MenuKind::List, head("Place a vehicle..."), None),
         ListKind::Admin
         | ListKind::AdminPlayer(_)
         | ListKind::AdminConfirm(..)
@@ -1552,9 +1569,11 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             | ListKind::Hofs
             | ListKind::Spots
             | ListKind::PlaceMaker
+            | ListKind::Vehicle(_)
             | ListKind::PlaceType(_)
             | ListKind::PlaceLivery(_)
-            | ListKind::PlaceHof(..) => Some(ListKind::World(0)),
+            | ListKind::PlaceHof(..)
+            | ListKind::PlacePlate(..) => Some(ListKind::World(0)),
             ListKind::AdminPlayers | ListKind::AdminClassic => Some(ListKind::Admin),
             ListKind::AdminPlayer(_) => Some(ListKind::AdminPlayers),
             ListKind::AdminConfirm(_, t) => Some(ListKind::AdminPlayer(*t)),
@@ -1642,6 +1661,27 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                         app.start_icao_edit();
                     }
                 }
+                "ws_host_1_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(0) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(0);
+                    }
+                }
+                "ws_host_2_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(1) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(1);
+                    }
+                }
+                "ws_host_3_edit" if step => {
+                    if app.menus.menu_edit_ws_host == Some(2) {
+                        app.apply_ws_host_edit();
+                    } else {
+                        app.start_ws_host_edit(2);
+                    }
+                }
                 "time_edit" | "clock_ontime" | "clock_set" | "clock_shift" if step => {
                     clock_lines::clock_action(app, verb, arg)
                 }
@@ -1685,6 +1725,36 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
             Some(kind.clone())
         }
+        ListKind::Vehicle(_) => {
+            if verb.starts_with("tag_") && option_do(app, verb, arg, mv) {
+                return Some(kind.clone());
+            }
+            if matches!(mv, Move::Next) {
+                match verb {
+                    "bus_font_fallback" => {}
+                    "bus_font_refresh" => dropdown_apply(app, "bus_font_refresh"),
+                    "custom_number_edit" => {
+                        if app.menus.menu_edit_number {
+                            app.apply_number_edit();
+                        } else {
+                            app.start_number_edit();
+                        }
+                    }
+                    "custom_ident_edit" => {
+                        if app.menus.menu_edit_ident {
+                            app.apply_ident_edit();
+                        } else {
+                            app.start_ident_edit();
+                        }
+                    }
+                    _ => {
+                        app.page_action(verb);
+                        return None;
+                    }
+                }
+            }
+            Some(kind.clone())
+        }
         ListKind::Controls => {
             if !matches!(mv, Move::Next) {
                 return Some(kind.clone());
@@ -1696,12 +1766,12 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             }
         }
         ListKind::Keyboard(_) => {
-            if !matches!(mv, Move::Next) {
+            if !matches!(mv, Move::Next | Move::Dec) {
                 return Some(kind.clone());
             }
             match verb {
-                "key_events" => Some(ListKind::Events),
-                "keybind" => {
+                "key_events" if matches!(mv, Move::Next) => Some(ListKind::Events),
+                "keybind" if matches!(mv, Move::Next) => {
                     let mut p = arg.split_whitespace();
                     let game = p.next() == Some("g");
                     if let Some(index) = p.next().and_then(|n| n.parse::<usize>().ok()) {
@@ -1709,6 +1779,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                     }
                     Some(kind.clone())
                 }
+                _ if shortcuts::run(app, verb, arg, mv) => Some(kind.clone()),
                 _ => Some(kind.clone()),
             }
         }
@@ -1722,6 +1793,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::Lines => match verb {
             "line" => Some(ListKind::Tours(arg.to_string(), None)),
+            "mine" => Some(ListKind::Lines),
             "free" => {
                 end_duty(app);
                 None
@@ -1826,25 +1898,15 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
             Some(ListKind::PlaceLivery(arg.to_string()))
         }
         ListKind::PlaceLivery(bus) => Some(ListKind::PlaceHof(bus.clone(), arg.to_string())),
-        ListKind::PlaceHof(bus, paint) => {
-            let (bus, mut paint, hof) = (bus.clone(), paint.clone(), arg.trim().to_string());
-            // "Random livery": one of the bus's liveries, drawn now (#2410: no livery asked
-            // for gave the model's own textures every time)
-            if paint == ORIGINAL_PAINT {
-                paint.clear();
-            } else if paint.trim().is_empty() {
-                let names = bus_def(app, &bus).map(|d| liveries(&d)).unwrap_or_default();
-                paint = pick_random(&names, fresh_seed())
-                    .cloned()
-                    .unwrap_or_default();
-            }
-            app.close_game_menu();
-            app.place_vehicle(
-                &bus,
-                Some(paint).filter(|p| !p.is_empty()),
-                Some(hof).filter(|h| !h.is_empty()),
-            );
-            None
+        // (then the plate, as OMSI 2 asks for it, #3003)
+        ListKind::PlaceHof(bus, paint) => Some(ListKind::PlacePlate(
+            bus.clone(),
+            paint.clone(),
+            arg.trim().to_string(),
+        )),
+        ListKind::PlacePlate(bus, paint, hof) => {
+            let (bus, paint, hof) = (bus.clone(), paint.clone(), hof.clone());
+            place_plate::run(app, (&bus, &paint, &hof), verb, arg)
         }
         ListKind::Destinations if verb == "routes" => Some(ListKind::RouteNumbers),
         ListKind::RouteNumbers if verb == "route_type" => {
@@ -1907,21 +1969,19 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         ListKind::Streets => show_street(app, arg),
         ListKind::Numbers => {
-            if let (Some((n, reg)), Some(p)) = (arg.split_once('\u{1}'), app.player.as_mut()) {
-                set_identity_to_player_vehicle(p, n, Some(reg));
-                app.service_msg = Some((
-                    omsi_ui::i18n::tr_fill("Fleet number {n}", &[("{n}", &n)]),
-                    3.0,
-                ));
-            }
+            plates::run_number(app, arg);
+            None
+        }
+        ListKind::Plates => {
+            plates::run_plate(app, action);
             None
         }
     }
 }
 
-/// Updates the fleet number and license plate of the player vehicle
-/// If `number` or `ident` is empty, leaves it unchanged; if `ident` is None, automatically
-/// generates a plate based on the number.
+/// Updates the fleet number and license plate of the player vehicle.
+/// An empty `number` leaves it unchanged; `ident` None generates one from the number, while
+/// Some("") writes an empty plate (#1751).
 pub(crate) fn set_identity_to_player_vehicle(
     p: &mut crate::player::Player,
     number: &str,
@@ -1933,14 +1993,12 @@ pub(crate) fn set_identity_to_player_vehicle(
             v.state.str_vars[i as usize] = number.to_string();
         }
     }
-    let ident = match ident {
-        Some(id) => id,
-        None => &v.ty.def.chosen_plate_of_number(&v.number()),
+    let plate = match ident {
+        Some(id) => id.to_string(),
+        None => v.ty.def.chosen_plate_of_number(&v.number()),
     };
-    if !ident.is_empty() {
-        if let Some(i) = v.ty.program.str_var("ident") {
-            v.state.str_vars[i as usize] = ident.to_string();
-        }
+    if let Some(i) = v.ty.program.str_var("ident") {
+        v.state.str_vars[i as usize] = plate;
     }
 }
 
@@ -1952,9 +2010,14 @@ mod graphics;
 mod liveries;
 mod menu_pages;
 mod options;
+#[cfg(test)]
+mod options_tests;
 pub(crate) mod place_names;
+pub(crate) mod place_plate;
+mod plates;
 mod rows;
 mod saves;
+mod shortcuts;
 mod streets;
 pub(crate) use dropdowns::*;
 pub(crate) use duty::*;

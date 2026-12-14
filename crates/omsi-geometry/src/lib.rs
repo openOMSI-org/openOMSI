@@ -6,6 +6,7 @@ use glam::{DVec2, DVec3, Mat4, Quat, Vec2, Vec3};
 use omsi_map::{MapSpline, Terrain, tile_size};
 use omsi_scenery::Spline;
 
+pub mod damage;
 mod ground_sound;
 mod hole_rims;
 pub use ground_sound::{GroundSound, LineKind, SoundLine, SoundSpot};

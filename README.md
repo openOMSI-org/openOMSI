@@ -7,12 +7,10 @@
 
 <p align="center">
   <a href="https://github.com/openOMSI-org/openOMSI/releases/latest"><img alt="Version" src="https://img.shields.io/github/v/release/openOMSI-org/openOMSI?label=version&color=f47f30&style=for-the-badge"></a>
-  <a href="https://openomsi.org/"><img alt="Playing now" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fopenomsi.savvabestbrother.workers.dev%2Fbadge&label=playing%20now&style=for-the-badge&logo=steam&logoColor=white"></a>
+  <a href="https://openomsi.org/"><img alt="Playing now" src="https://img.shields.io/endpoint?url=https%3A%2F%2Fpresence.openomsi.org%2Fbadge&label=playing%20now&style=for-the-badge&logo=steam&logoColor=white"></a>
   <a href="https://github.com/openOMSI-org/openOMSI/actions/workflows/release.yml"><img alt="Build" src="https://img.shields.io/github/actions/workflow/status/openOMSI-org/openOMSI/release.yml?branch=main&style=for-the-badge&label=build"></a>
   <a href="https://openomsi.org/"><img alt="Docs" src="https://img.shields.io/badge/docs-website-2d3138?style=for-the-badge"></a>
   <a href="https://discord.gg/openomsi"><img alt="Discord" src="https://img.shields.io/badge/discord-join%20us-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <a href="https://buymeacoffee.com/usonskyyy"><img alt="Buy me a coffee" src="https://img.shields.io/badge/buy%20me%20a%20coffee-support-ffdd00?style=for-the-badge&logo=buymeacoffee&logoColor=black"></a>
-  <a href="https://ko-fi.com/usonance"><img alt="Ko-fi" src="https://img.shields.io/badge/ko--fi-support-29abe0?style=for-the-badge&logo=kofi&logoColor=white"></a>
   <a href="LICENSE"><img alt="License" src="https://img.shields.io/github/license/openOMSI-org/openOMSI?style=for-the-badge"></a>
 </p>
 
@@ -46,7 +44,7 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
   overhead wire for trolleybuses ([docs/RAIL.md](docs/RAIL.md),
   [docs/TROLLEYBUS.md](docs/TROLLEYBUS.md)).
 * **Multiplayer** - LAN sessions and a dedicated server ([docs/SERVER.md](docs/SERVER.md)).
-* **Every platform** - Windows, macOS, Linux and Android; VR through OpenXR on Windows
+* **Every platform** - Windows, macOS, Linux, Android, iPhone and iPad; VR through OpenXR on Windows
   ([docs/VR.md](docs/VR.md)).
 * **More for modders** - PBR materials, larger textures, more lights, HTML textures, interface
   themes, and plugins in Lua or compiled `.oop` (Lua or WebAssembly), plus OMSI's own plugin
@@ -58,7 +56,6 @@ It loads the existing OMSI 2 maps, buses, scenery and mods as they are.
 | Project | What it is |
 | --- | --- |
 | [openOMSI](https://github.com/openOMSI-org/openOMSI) | the game and its launcher (this repository) |
-| [openMapper](https://github.com/openOMSI-org/openMapper) | a simple map editor: draw roads, place objects, shape the ground, drive the map in openOMSI ([docs/MAPPER.md](docs/MAPPER.md)) |
 | [openOMSI Plugins](https://github.com/openOMSI-org/openOMSI-Plugins) | the catalog of reviewed, open source Lua plugins |
 | [Development Tools](https://github.com/openOMSI-org/openOMSI-Development-Tools) | the plugin workbench: projects, API docs, the `.oop` compiler |
 | [Add-ons list](docs/ADDONS.md) | projects others make for openOMSI, shown on the launcher's *Add-ons* page |
@@ -76,6 +73,7 @@ The newest stable version is always at
 | macOS (Apple silicon / Intel), macOS 11+ | `openOMSI-<version>-macos-arm64.dmg` / `-macos-x64.dmg` - drag `openOMSI.app` onto Applications (or the `.zip`) |
 | Linux x64 / ARM64 | `openOMSI-<version>-linux-x64.zip` / `-linux-arm64.zip` - run `openomsi` |
 | Android 8.0+ (arm64) | `openOMSI-<version>-android-arm64.apk` - see [docs/ANDROID.md](docs/ANDROID.md) |
+| iPhone and iPad | coming soon on the App Store - see [docs/APPLE.md](docs/APPLE.md) |
 | Dedicated server | `openOMSI-<version>-server-<linux\|windows>-<x64\|arm64>.zip` - see [docs/SERVER.md](docs/SERVER.md) |
 
 `SHA256SUMS` in each release lists the checksums of all files.
@@ -104,8 +102,10 @@ You need **OMSI 2** installed (Steam or retail) with its stock content.
      **WebKitGTK 4.1** for the launcher window (`libwebkit2gtk-4.1-0` on Debian/Ubuntu,
      `webkit2gtk4.1` on Fedora, `webkit2gtk-4.1` on Arch; for the Steam Deck see
      [Troubleshooting](docs/TROUBLESHOOTING.md#linux-and-steam-deck)).
-   * **Android:** see [docs/ANDROID.md](docs/ANDROID.md) - the OMSI 2 folder is copied onto
-     the device first.
+   * **Android, iPhone and iPad:** openOMSI does not include the game: copy your own OMSI 2
+     folder (the one with `Omsi.exe`, `maps` and `Vehicles`, about 4 GB without add-ons) onto
+     the phone or tablet first - see [docs/ANDROID.md](docs/ANDROID.md) and
+     [docs/APPLE.md](docs/APPLE.md).
 3. **Find OMSI 2.** The launcher usually finds the installation by itself (Steam libraries and
    the usual folders). If not, open **Setup**, press **Browse…** beside *OMSI 2 folder*, pick
    the folder with `Omsi.exe`, `maps` and `Vehicles` in it (Steam:
@@ -161,13 +161,13 @@ The documentation is on the website, **https://openomsi.org/**, and in [`docs/`]
 | [Troubleshooting](docs/TROUBLESHOOTING.md) | performance, failed starts, logs, bug reports |
 | [Playing together](docs/MULTIPLAYER.md) | hosting and joining a session |
 | [Android](docs/ANDROID.md) | the mobile version: install, touch controls, building the APK |
+| [iPhone, iPad and Mac app](docs/APPLE.md) | install, copying OMSI 2 onto the device, building |
 | [Virtual reality](docs/VR.md) | OpenXR headsets on Windows |
 | [Dedicated server](docs/SERVER.md) | hosting a multiplayer session without a window |
 | [Modding](docs/MODDING.md) | what openOMSI allows beyond OMSI 2: more lights, larger textures, additions OMSI 2 ignores |
 | [PBR materials](docs/PBR.md) | normal, roughness, metalness and occlusion maps |
 | [Map packages](docs/MAP_PACKAGE.md) | optional surroundings a map can ship for the navigator and city map |
 | [Plugins](docs/PLUGINS.md) | Lua and WebAssembly plugins, `.oop` files, OMSI plugin DLLs ([API reference](docs/PLUGIN_API.md)) |
-| [openMapper](docs/MAPPER.md) | the map editor: install and five tutorials |
 | [Trams, metros and trains](docs/RAIL.md) | rail vehicles, tracks and stations |
 | [Transport modes](docs/TRANSPORT_MODES.md) | how a vehicle and a map say what kind of transport they are for |
 | [Trolleybuses](docs/TROLLEYBUS.md) | the overhead wire and the poles |
@@ -206,14 +206,13 @@ openOMSI/
 │                  formats, scripts, simulation, renderer, sound, network, plugins, launcher data)
 ├── launcher/      the launcher window (Tauri; web UI in launcher/ui)
 ├── android/       the Android app wrapper
-├── apple/         the iPhone, iPad and Mac app wrapper (SwiftUI, not released yet)
+├── apple/         the iPhone, iPad and Mac app wrapper (SwiftUI)
 ├── services/      the "playing now" counter
 ├── tools/         omsi-check (format coverage), avatar and ambience pack builders, voice chat plugin
 ├── scripts/       build scripts for every platform, version.sh, release notes
 ├── assets/        fonts, icons, logos
 ├── docker/        container images of the dedicated server
 ├── docs/          documentation (also published on the website)
-├── site/          the website
 ├── release/       health.json: released versions known to be broken
 └── VERSION        MAJOR.MINOR of the next release
 ```
@@ -223,15 +222,38 @@ openOMSI/
 Issues and pull requests are welcome - see [CONTRIBUTING.md](CONTRIBUTING.md); how the project is
 run, reviewed and released is in [GOVERNANCE.md](GOVERNANCE.md).
 
-## Support
+## Support openOMSI
 
-openOMSI is made in free time. If you enjoy it and want to help it along, you can buy me a
-coffee or support it on Ko-fi - thank you!
+openOMSI is an open-source community project. If you enjoy the project and would like
+to support the people developing and maintaining it, you can optionally buy one of
+our lead developers a coffee.
 
-<p>
-  <a href="https://buymeacoffee.com/usonskyyy"><img alt="Buy me a coffee" src="https://cdn.buymeacoffee.com/buttons/v2/default-yellow.png" height="48"></a>
-  <a href="https://ko-fi.com/usonance"><img alt="Support me on Ko-fi" src="https://storage.ko-fi.com/cdn/kofi2.png?v=3" height="48"></a>
-</p>
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="https://github.com/isaacsa2"><img src="https://github.com/isaacsa2.png?size=128" width="80" alt="isaacsa2"></a><br>
+      <strong><a href="https://github.com/isaacsa2">Isaac</a></strong><br>
+      Lead Developer · Organization Owner<br><br>
+      <a href="https://buymeacoffee.com/isaacsa2"><img alt="Buy Isaac a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black"></a>
+    </td>
+    <td align="center" width="50%">
+      <a href="https://github.com/thibautgnt"><img src="https://github.com/thibautgnt.png?size=128" width="80" alt="thibautgnt"></a><br>
+      <strong><a href="https://github.com/thibautgnt">Thibaut</a></strong><br>
+      Lead Developer<br><br>
+      <a href="https://buymeacoffee.com/thibautgenet"><img alt="Buy Thibaut a coffee" src="https://img.shields.io/badge/Buy%20me%20a%20coffee-FFDD00?style=for-the-badge&logo=buymeacoffee&logoColor=black"></a>
+    </td>
+  </tr>
+</table>
+
+**Support is entirely optional.** These links support the individual developers,
+not a shared project fund. Donations do not unlock features, grant privileges,
+or affect access to openOMSI. Reporting bugs, testing builds, translating and
+contributing code are equally welcome ways to help. Thank you to everyone who
+contributes to the project!
+
+## Help and community
+
+Questions, screenshots and mods are on [Discord](https://discord.gg/openomsi). Report bugs and request features through [GitHub Issues](https://github.com/openOMSI-org/openOMSI/issues).
 
 ## Acknowledgements
 
@@ -241,14 +263,17 @@ bugs and features that we then implemented in our own code. Thank you.
 
 ## License
 
+See [NOTICE.md](NOTICE.md) for the project attribution and third-party notice index, and [CONTRIBUTORS.md](CONTRIBUTORS.md) for contributor recognition.
+
 openOMSI is released under the [GNU Affero General Public License, version 3 only](LICENSE)
 (`AGPL-3.0-only`). The historical MIT copyright and permission notice is retained in
 `LICENSE`; earlier MIT releases keep their terms. Third-party files keep their own licenses.
 The launcher's bus preview encodes its pictures with
 [jpeg-encoder](https://crates.io/crates/jpeg-encoder): this software is based in part on the
 work of the Independent JPEG Group.
-The openOMSI name and original project logos are marks of `usonskyyyy`, who created
-the original codebase; see [TRADEMARKS.md](TRADEMARKS.md). The official organization is
+The original openOMSI codebase was created by `usonskyyyy`. For historical attribution,
+project identity and use of the name and logos, see [TRADEMARKS.md](TRADEMARKS.md).
+The official organization is
 [openOMSI.org (`openOMSI-org`)](https://github.com/openOMSI-org).
 OMSI and OMSI 2 are trademarks of their
 respective owners. openOMSI is an independent project and is not affiliated with them.

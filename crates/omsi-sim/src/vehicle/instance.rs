@@ -107,7 +107,10 @@ impl VehicleInstance {
             state.str_vars[i as usize] = h.name.clone();
         }
         let before_paint = scheme_values(&ty, &var_index, &state.vars);
-        let mut put = |name: &str, v: f32| {
+        let put = |state: &mut State,
+                   var_index: &mut HashMap<String, omsi_script::VarId>,
+                   name: &str,
+                   v: f32| {
             let key = name.to_ascii_lowercase();
             match var_index.get(&key) {
                 Some(id) => state.vars[*id as usize] = v,
@@ -120,12 +123,8 @@ impl VehicleInstance {
         };
         if let Some(scheme) = host.paint_scheme {
             let scheme = scheme.filter(|i| *i < ty.paint_schemes.len());
-            put("Colorscheme", scheme.map(|i| i as f32).unwrap_or(-1.0));
-            if let Some(i) = scheme {
-                for (var, v) in &ty.paint_schemes[i].set_vars {
-                    put(var, *v);
-                }
-            }
+            let index = scheme.map(|i| i as f32).unwrap_or(-1.0);
+            put(&mut state, &mut var_index, "Colorscheme", index);
         }
         // What the player chose for this vehicle (the launcher's onboard computer: an IBIS
         // unit, a ticket printer): over the repaint's [setvar]s, and before {init}, which
@@ -133,13 +132,23 @@ impl VehicleInstance {
         // kept over the scheme's each frame too (see `scheme_overrides`), as --setvar's is.
         let chosen_vars = host.initial_vars.clone();
         for (name, value) in &chosen_vars {
-            put(name, *value);
+            put(&mut state, &mut var_index, name, *value);
         }
         if let Some(i) = var_index.get("schedule_active") {
             state.vars[*i as usize] = host.schedule_active;
         }
         vm.run_init(&program, &mut state, &mut host);
         let paint_base = unpainted_values(&program, before_paint, &var_index, &state.vars);
+        let scheme = host.paint_scheme.flatten();
+        if let Some(s) = scheme.and_then(|i| ty.paint_schemes.get(i)) {
+            for (name, v) in &s.set_vars {
+                let chosen = chosen_vars
+                    .iter()
+                    .find(|(n, _)| n.eq_ignore_ascii_case(name));
+                let v = chosen.map_or(*v, |(_, c)| *c);
+                put(&mut state, &mut var_index, name, v);
+            }
+        }
         let mut animators: Vec<MeshAnimator> = ty
             .meshes
             .iter()
@@ -271,6 +280,8 @@ impl VehicleInstance {
             bank: 0.0,
             animators,
             cab_wheel_rotation: 0,
+            cab_wheel: Default::default(),
+            cab_wheel_shake: 0.0,
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_props: vec![MeshProps::default(); n],
             physics,
@@ -283,7 +294,8 @@ impl VehicleInstance {
             collision: None,
             dynamic_boxes: Vec::new(),
             dynamic_impacts: Vec::new(),
-            damage_dents: Vec::new(),
+            marks: Vec::new(),
+            damage: DamageState::default(),
             broken_glass: Vec::new(),
             glass_broken: vec![false; n],
             collided: false,
@@ -296,6 +308,7 @@ impl VehicleInstance {
             dirt: 0.0,
             road_dirt: RoadDirt::default(),
             road_dirt_drawn: Default::default(),
+            wiper_sweeps: Vec::new(),
             rigid: None,
             wheel_seats: None,
             ai_odometer: 0.0,
@@ -402,6 +415,34 @@ impl VehicleInstance {
             .iter()
             .map(|t| crate::texttex::TextTextureState::new(t.clone(), lib.get(&t.font, decode)))
             .collect();
+    }
+
+    /// Apply a replacement to missing fonts only; keep this bus's font table indices.
+    /// A script that saved a missing index in its init may need the vehicle reloaded.
+    pub fn set_font_fallback(&mut self, fallback: Option<String>) -> bool {
+        let Some(lib) = self.host.font_lib.clone() else {
+            return false;
+        };
+        let mut lib = lib.lock();
+        if let Some(name) = fallback.as_deref() {
+            if !lib.has_exact(name) || lib.load(name).is_none() {
+                return false;
+            }
+        }
+        self.host.font_fallback = fallback;
+        let fallback = self.host.font_fallback.as_deref();
+        for (name, atlas) in &mut self.host.fonts.entries {
+            *atlas = lib.load_script_font(name, fallback);
+        }
+        for texture in &mut self.text_textures {
+            texture.refresh_font(&mut lib, fallback);
+        }
+        for part in &mut self.trailers {
+            for texture in &mut part.text_textures {
+                texture.refresh_font(&mut lib, fallback);
+            }
+        }
+        true
     }
 
     /// Current text of a string variable (empty when it does not exist).

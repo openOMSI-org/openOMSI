@@ -839,16 +839,15 @@ impl Traffic {
     ) -> u64 {
         let mut host = omsi_sim::VehicleHost::new(omsi_sim::SimClock::default());
         host.font_lib = Some(world.fonts.clone());
-        if let Some((values, wind, street)) = &self.script_environment {
-            host.apply_ai_globals(values);
-            host.wind = *wind;
-            host.street_cond = *street;
+        if let Some(environment) = &self.script_environment {
+            host.apply_ai_globals(&environment.values);
+            environment.apply_road(&mut host);
         }
         if let Some(b) = &bus {
             host.hof = b.hof.clone();
             b.timetable.install(&mut host, b.stops.first());
         }
-        // random paint scheme / advert (its variables there for the scripts' {init})
+        // random paint scheme / advert (its number there for the scripts' {init})
         let scheme = match scheme {
             Some(s) => s,
             None if ty.paint_schemes.is_empty() => None,
@@ -904,6 +903,12 @@ impl Traffic {
             });
         }
         let id = self.place_car(vehicle, kind, lane, s, ty, seed, scheme, id, speed, bus);
+        // (the road's caution from the first step, not only from the next frame's weather)
+        if let Some(environment) = &self.script_environment {
+            if let Some(car) = self.sim.cars.iter_mut().find(|c| c.id == id) {
+                car.state.caution = environment.caution();
+            }
+        }
         if self.sim.debug_population && kind == LaneKind::Street {
             let v = self.sim.viewer;
             let pos = self.sim.cars[self.sim.cars.len() - 1].vehicle.position;
@@ -1181,7 +1186,65 @@ mod ai_plate_tests {
         let mut host = omsi_sim::VehicleHost::new(Default::default());
         host.initial_number = number;
         host.initial_ident = ident;
-        let v = omsi_sim::VehicleInstance::new(ty, host);
+        let v = omsi_sim::VehicleInstance::new(ty.clone(), host);
         assert_eq!(v.str_var("plate_shown"), "GRZ LI 14");
+        // A blank line of registrations.txt is an empty plate, not the player's one (#1751).
+        let (number, ident) = ai_identity(&ty, 7, |_| Some(String::new()), None);
+        assert_eq!(number, None);
+        assert_eq!(ident.as_deref(), Some(""));
+        let mut host = omsi_sim::VehicleHost::new(Default::default());
+        host.initial_number = number;
+        host.initial_ident = ident;
+        let v = omsi_sim::VehicleInstance::new(ty, host);
+        assert_eq!(v.str_var("plate_shown"), "");
+    }
+}
+
+impl Traffic {
+    /// A car a plugin asks for (`traffic.spawn`): on the street lane nearest `at`, of a type
+    /// the random traffic draws from whose file names `model` (any of them without), at
+    /// about `speed` km/h. Its id, or None without a lane or a type.
+    pub(crate) fn plugin_spawn(
+        &mut self,
+        world: &World,
+        at: glam::DVec3,
+        model: Option<&str>,
+        speed: Option<f32>,
+    ) -> Option<u64> {
+        let (lane, s, _) = self
+            .net
+            .nearest_lane(at, omsi_sim::traffic::LaneKind::Street)?;
+        let sets = self.random_sets();
+        let pick = match model {
+            Some(m) => {
+                let m = m.to_ascii_lowercase().replace('\\', "/");
+                sets.into_iter().find(|(t, _)| {
+                    t.def
+                        .path
+                        .to_string_lossy()
+                        .to_ascii_lowercase()
+                        .replace('\\', "/")
+                        .contains(&m)
+                })?
+            }
+            None => {
+                let i = (self.rand() as usize) % sets.len().max(1);
+                sets.into_iter().nth(i)?
+            }
+        };
+        let seed = self.rand();
+        Some(self.create_car(
+            world,
+            at,
+            omsi_sim::traffic::LaneKind::Street,
+            lane,
+            s,
+            pick.0,
+            seed,
+            Some(pick.1),
+            None,
+            speed.map(|k| k / 3.6),
+            None,
+        ))
     }
 }

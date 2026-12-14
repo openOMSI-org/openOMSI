@@ -179,12 +179,15 @@ pub(crate) fn info_of(cfg: &ServerCfg, _root: &Path) -> omsi_net::ws::ServerInfo
         weather: cfg.weather.clone().unwrap_or_default(),
         password: false,
         vehicles: cfg.vehicles.clone(),
+        plugins: cfg.plugins.clone(),
         // (announced once checked: `announce_fleet`)
         fleet: Vec::new(),
         fleet_version: 0,
         reached_at: String::new(),
         players_public: cfg.share_positions,
         player_list: Vec::new(),
+        ai_buses_public: cfg.share_ai,
+        ai_bus_list: Vec::new(),
         local_admin_password: cfg.admin_password.clone(),
         direct: Some(cfg.public_address.clone())
             .filter(|a| a != "off")
@@ -467,7 +470,8 @@ pub(crate) static SERVER_MODE: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 /// Every second of a server run: what the status page says (players, time, weather) and
-/// who is where (`GET /players`, when `share_positions` is on).
+/// who is where (`GET /players`, when `share_positions` is on; `GET /buses` tells the AI
+/// timetable buses when `share_ai` is on).
 pub(crate) fn tick_status(lan: &omsi_net::LanSession, time: f64, weather: &str) {
     let players = lan.peers().filter(|p| p.has_info).count();
     // (the admin's clock shift may take the time below 0 or past midnight: 23:08 had come

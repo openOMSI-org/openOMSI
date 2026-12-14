@@ -14,8 +14,7 @@ fn fixture_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/ibox_digit_entry")
 }
 
-/// Minimal original script (its `{frame}` first: a macro is called only from above its
-/// definition) that triggers the Aachen ibox compat recognition pattern
+/// Minimal original script that triggers the Aachen ibox compat recognition pattern
 /// (`GetRouteIndex` packing + stock `$IntToStr` / PIN mask + `clickspots_reset`).
 fn synthetic_ibox_script() -> String {
     r#"{frame}

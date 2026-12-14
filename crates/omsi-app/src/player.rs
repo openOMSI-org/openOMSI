@@ -3,12 +3,18 @@
 use super::*;
 use omsi_input::auto_shift::GateMemory;
 
+mod head_limits;
+use head_limits::{HEAD_BACK, HEAD_FORWARD, HEAD_SIDE, head_stop};
 mod cameras;
 pub(crate) mod cruise;
 mod doors;
+mod engine_key;
 mod gears;
+mod high_beam;
 mod ibis;
 mod mouse;
+#[cfg(test)]
+pub(crate) use mouse::ClickTarget;
 mod part_sounds;
 mod picking;
 mod rp_speed_limit;
@@ -181,6 +187,9 @@ pub(crate) struct Player {
     /// Coupled-part mesh currently pressed.  Articulated buses keep the rear controls in
     /// the trailer model, while their mouse events are still handled by the lead vehicle.
     pub(crate) pressed_trailer_mesh: Option<(usize, usize)>,
+    /// The `[mouseevent]` last pressed, while no frame has run since (see
+    /// `Player::settle_click`).
+    pub(crate) unframed_click: Option<mouse::UnframedClick>,
     /// Set while the camera looks at the bus from outside (F3): a switch behind a wall or a
     /// window of the bus is out of reach there, and is neither named, clicked nor turned.
     pub(crate) occlude_controls: bool,
@@ -205,9 +214,22 @@ pub(crate) struct Player {
     /// OMSI's `change_give` / `change_take` keys: hand the passenger
     /// at the desk all the change owed at once / take back what lies on the change tray.
     pub(crate) give_change: bool,
+    /// Coins and notes by value the change shortcuts asked for (#3719), handed out in the
+    /// map's money by the passengers' frame.
+    pub(crate) change_values: Vec<f32>,
     /// The triggers a controller button's door action (`door_<n>`, `doors_all`) fired, by
     /// action: let go, their `_off` is fired (see [`Player::door_key`]).
     pub(crate) door_buttons: hashbrown::HashMap<String, Vec<String>>,
+    /// Vehicle triggers with a matching `_off` pressed since the last frame: their `{frame}`
+    /// script must see the press before its release (#3905). A real frame clears this set, so
+    /// a held key gains no extra frame (#3800).
+    pub(crate) pending_trigger_frames: hashbrown::HashSet<String>,
+    /// Releases held until the next real frame, so the frame script runs with a positive
+    /// `Timegap` before the `_off` clears the flag (#3800, #3905).
+    pub(crate) queued_trigger_releases: Vec<QueuedTriggerRelease>,
+    /// A flash press ignored because the high beam was already on: its release must not
+    /// undo the bus's own high beam (#2184).
+    pub(crate) high_beam_flash_skipped: bool,
     /// Parts at the end of the train coupled by hand (they can be uncoupled; an articulated
     /// bus's own rear section cannot).
     pub(crate) hand_coupled: usize,
@@ -223,6 +245,8 @@ pub(crate) struct Player {
     pub(crate) held_keys: hashbrown::HashMap<i32, Vec<String>>,
     /// The held ones of them that are told every frame (see [`HeldRepeat`]).
     pub(crate) held_repeat: HeldRepeat,
+    /// The held pedal and wheel keys told every frame (see [`engine_key::EngineRepeat`]).
+    pub(crate) engine_repeat: engine_key::EngineRepeat,
     /// Where the driver's head is thrown by the bus's accelerations (vehicle frame, m):
     /// OMSI's `[driverview_moving]`.
     pub(crate) head: Vec3,
@@ -282,6 +306,9 @@ pub(crate) struct Player {
     /// The duty is typed into the IBIS by itself (after Shift+U or `--autostart`): a new
     /// trip of the duty is typed too.
     pub(crate) duty_typed: bool,
+    /// The IBIS codes the depot file gives a trip (its name, and line and route), for the
+    /// note that shows them while the driver types the trip by hand (#3443).
+    pub(crate) ibis_hint: Option<(ibis::HintKey, Option<(String, String)>)>,
     pub(crate) duty_trip_pending: bool,
     /// The duty's stop the IBIS was last given (#2267; None - never): `ibis_auto_stop` types it again as the bus serves them.
     pub(crate) ibis_shown: Option<usize>,
@@ -309,6 +336,8 @@ pub(crate) struct Player {
     pub(crate) trolley_view: Option<Box<omsi_scene::trolley_view::TrolleyView>>,
     /// The sparks of a rail vehicle's pantograph (see `omsi_scene::arc_fx`).
     pub(crate) panto_fx: omsi_scene::arc_fx::ArcFx,
+    /// Pedals and steering a plugin holds (`bus.hold_controls`), and the seconds left.
+    pub(crate) plugin_hold: Option<(omsi_plugin::HeldControls, f32)>,
     pub(crate) trolley_sound: omsi_audio::trolley::TrolleySound,
     /// The stop announcements the game presses the IBIS on for (see `auto_announce`).
     pub(crate) announce: crate::auto_announce::AutoAnnounce,
@@ -385,6 +414,16 @@ pub(crate) const ACTION_ALIASES: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// A key release held back until the next real vehicle frame (#4417).
+pub(crate) enum QueuedTriggerRelease {
+    /// A keyboard action: replay the release after the frame (including its script side effects).
+    Action(String),
+    /// A door key that fired several triggers: their `_off` triggers wait for the frame.
+    Door(Vec<String>),
+    /// The momentary high-beam flash: a tap is undone only after the frame saw it (#2184).
+    HighBeamFlash,
+}
+
 impl Player {
     /// Door key `n` (1 = the front door; 0 = all of them): the triggers fired. All the doors
     /// close the ones open when any is (leaving the others as they are) and else open them
@@ -446,6 +485,7 @@ impl Player {
         );
         for name in &fire {
             self.vehicle.trigger(name);
+            self.mark_momentary_trigger(name);
         }
         fire
     }
@@ -464,18 +504,74 @@ impl Player {
         );
         for name in &fired {
             self.vehicle.trigger(name);
+            self.mark_momentary_trigger(name);
         }
         fired
+    }
+
+    /// A trigger with a matching `_off` is a momentary button whose `{frame}` script turns the
+    /// press into an action. Remember it until the next real frame, so a release in the same
+    /// frame can let that script see the flag first (#3905).
+    fn mark_momentary_trigger(&mut self, name: &str) {
+        if self.vehicle.has_trigger(&format!("{name}_off")) {
+            let key = name.to_ascii_lowercase();
+            // A press again before the frame supersedes only that name's waiting release;
+            // other doors let go at the same time must still be released after the frame.
+            self.queued_trigger_releases = std::mem::take(&mut self.queued_trigger_releases)
+                .into_iter()
+                .filter_map(|r| match r {
+                    QueuedTriggerRelease::Action(n) => {
+                        (n != key).then_some(QueuedTriggerRelease::Action(n))
+                    }
+                    QueuedTriggerRelease::Door(names) => {
+                        let names: Vec<String> = names
+                            .into_iter()
+                            .filter(|n| !n.eq_ignore_ascii_case(&key))
+                            .collect();
+                        (!names.is_empty()).then_some(QueuedTriggerRelease::Door(names))
+                    }
+                    QueuedTriggerRelease::HighBeamFlash => {
+                        Some(QueuedTriggerRelease::HighBeamFlash)
+                    }
+                })
+                .collect();
+            self.pending_trigger_frames.insert(key);
+        }
+    }
+
+    /// Whether the named trigger was pressed since the last real frame: its release must wait
+    /// for that frame instead of running an extra one with `Timegap = 0` (#3800, #3905).
+    fn take_momentary_frame_marker(&mut self, name: &str) -> bool {
+        self.pending_trigger_frames
+            .remove(&name.to_ascii_lowercase())
+    }
+
+    /// Fire a queued `_off` after the real frame has seen the press.
+    fn fire_queued_trigger_off(&mut self, name: &str) {
+        let off = format!("{name}_off");
+        if self.vehicle.ty.program.trigger(&off).is_some() {
+            self.vehicle.trigger(&off);
+        }
     }
 
     /// A door key let go: the `_off` of the triggers it fired (the push buttons of the
     /// automatic doors are held between the two).
     pub(crate) fn door_key_off(&mut self, fired: &[String]) {
+        // Consume every released name, not just the first: several doors can be let go at once.
+        let mut tapped: Vec<String> = Vec::new();
         for name in fired {
-            let off = format!("{name}_off");
-            if self.vehicle.ty.program.trigger(&off).is_some() {
-                self.vehicle.trigger(&off);
+            if self.take_momentary_frame_marker(name) {
+                tapped.push(name.clone());
+            } else {
+                let off = format!("{name}_off");
+                if self.vehicle.ty.program.trigger(&off).is_some() {
+                    self.vehicle.trigger(&off);
+                }
             }
+        }
+        if !tapped.is_empty() {
+            self.queued_trigger_releases
+                .push(QueuedTriggerRelease::Door(tapped));
         }
     }
 
@@ -502,9 +598,26 @@ impl Player {
 
     /// Fire a keyboard action as a script trigger, falling back to the names the stock
     /// scripts use for it. Returns whether any script block ran.
+    pub(crate) fn clear_window_snow(&mut self) {
+        if let Some(wipers) = self.render.window_wipers.as_mut() {
+            wipers.clear_snow();
+        }
+        for trailer in &mut self.trailer_renders {
+            if let Some(wipers) = trailer.window_wipers.as_mut() {
+                wipers.clear_snow();
+            }
+        }
+    }
+
     pub(crate) fn action(&mut self, name: &str, pressed: bool) -> bool {
         if pressed {
             log::info!("action: {name}");
+        }
+        if name.eq_ignore_ascii_case("clear_window_snow") {
+            if pressed {
+                self.clear_window_snow();
+            }
+            return true;
         }
         if name.eq_ignore_ascii_case("blinker_left_toggle")
             || name.eq_ignore_ascii_case("blinker_right_toggle")
@@ -579,7 +692,20 @@ impl Player {
         } else {
             0
         };
-        if self.vehicle.trigger(&format!("{name}{suffix}")) {
+        let tapped = !pressed && self.take_momentary_frame_marker(name);
+        if tapped {
+            self.queued_trigger_releases
+                .push(QueuedTriggerRelease::Action(name.to_ascii_lowercase()));
+        }
+        let fired = if tapped {
+            false
+        } else {
+            self.vehicle.trigger(&format!("{name}{suffix}"))
+        };
+        if pressed && fired {
+            self.mark_momentary_trigger(name);
+        }
+        if fired {
             if headlights {
                 self.headlights_with_side_lights(lamps_before);
             }
@@ -858,6 +984,9 @@ impl Player {
 
     /// Handle a key: engine actions change the axes, everything else fires script triggers.
     pub(crate) fn key(&mut self, scan: i32, modifiers: i32, pressed: bool) {
+        // (the held keyboard.cfg entries among them: a pedal or wheel one is told every
+        // frame by `engine_key`, the others by `held_repeat`)
+        let mut held = Vec::new();
         let names: Vec<String> = if pressed {
             let n: Vec<String> = self
                 .bindings
@@ -866,7 +995,7 @@ impl Player {
                 .map(|b| b.action.clone())
                 .collect();
             self.held_keys.insert(scan, n.clone());
-            let repeat = self
+            let repeat: Vec<String> = self
                 .bindings
                 .iter()
                 .filter(|b| {
@@ -874,10 +1003,13 @@ impl Player {
                         && b.matches(modifiers)
                         && b.modifier & omsi_content::input::KEY_HOLD != 0
                 })
-                .filter(|b| omsi_sim::engine_action(&b.action).is_none())
                 .map(|b| b.action.clone())
                 .collect();
-            self.held_repeat.press(scan, repeat);
+            let (engine, other) = repeat
+                .into_iter()
+                .partition(|n| omsi_sim::engine_action(n).is_some());
+            held = engine;
+            self.held_repeat.press(scan, other);
             n
         } else {
             self.held_repeat.release(scan);
@@ -894,7 +1026,7 @@ impl Player {
         self.from_keyboard = true;
         for name in names {
             if let Some(a) = omsi_sim::engine_action(&name) {
-                self.axes.set(a, pressed);
+                self.engine_key_held(a, pressed, held.contains(&name));
             } else {
                 self.action(&name, pressed);
             }
@@ -1105,6 +1237,11 @@ impl Player {
                 3000.0 / 100.0,
                 2000.0 / 100.0,
             );
+            // (#3953) the head goes only as far as the seat lets it: back, the backrest
+            // stops it (a bus or car made to pull away hard threw the view back through
+            // the seat), and to the sides and forwards a seated driver's reach
+            let (px, vx) = head_stop(px, vx, -HEAD_SIDE, HEAD_SIDE);
+            let (py, vy) = head_stop(py, vy, -HEAD_BACK, HEAD_FORWARD);
             self.head.x = px;
             self.head_vel.x = vx;
             self.head.y = py;
@@ -1215,6 +1352,7 @@ impl Player {
         inside: bool,
         listener_follows_bus: bool,
         traction: f32,
+        allow_physical_wheel: bool,
     ) {
         self.tick_startup(dt);
         self.tick_auto_drag(dt);
@@ -1224,6 +1362,7 @@ impl Player {
                 self.vehicle.trigger(&name);
             }
         }
+        self.repeat_engine_keys();
         self.axes.speed_kmh = self.vehicle.physics.velocity_kmh();
         self.axes.lock_curvature = self.vehicle.ty.def.inv_min_turn_radius;
         self.axes.update(dt);
@@ -1252,21 +1391,56 @@ impl Player {
         if a.steering.is_some_and(|s| s.abs() > 0.02) {
             self.axes.steering = 0.0;
         }
-        self.vehicle.set_controls(omsi_sim::Controls {
+        // Use the same input arbitration for the controls and the cab animation.
+        let analog_steering = a.steering.filter(|s| analog_steers(*s, self.axes.steering));
+        let mut wheel = if allow_physical_wheel {
+            analog_steering.and(a.physical_wheel)
+        } else {
+            None
+        };
+        let mut controls = omsi_sim::Controls {
             throttle,
             brake,
             clutch: a.clutch.unwrap_or(self.axes.clutch).max(self.axes.clutch),
             // (a wheel at rest does not hold against the keys)
-            steering: match a.steering {
-                Some(s) if s.abs() > 0.02 || self.axes.steering == 0.0 => s,
-                _ => self.axes.steering,
-            },
-        });
+            steering: analog_steering.unwrap_or(self.axes.steering),
+        };
+        // (a plugin that holds them: an autopilot, a driving school)
+        if let Some((h, left)) = self.plugin_hold.as_mut() {
+            controls.throttle = h.throttle.unwrap_or(controls.throttle);
+            controls.brake = h.brake.unwrap_or(controls.brake);
+            controls.clutch = h.clutch.unwrap_or(controls.clutch);
+            if let Some(steering) = h.steering {
+                controls.steering = steering;
+                wheel = None;
+            }
+            *left -= dt;
+            if *left <= 0.0 {
+                self.plugin_hold = None;
+            }
+        }
+        self.vehicle.set_controls(controls);
         let (lever, mark) = (
             self.vehicle.var("lights_sw_blinker"),
             self.vehicle.host.trigger_mark(),
         );
-        self.vehicle.update(dt);
+        self.vehicle.update_with_physical_wheel(dt, wheel);
+        self.settle_click();
+        // The frame has now seen any flag a key pressed this frame set, with a real Timegap.
+        self.pending_trigger_frames.clear();
+        for release in std::mem::take(&mut self.queued_trigger_releases) {
+            match release {
+                QueuedTriggerRelease::Action(name) => {
+                    self.action(&name, false);
+                }
+                QueuedTriggerRelease::Door(names) => {
+                    for name in names {
+                        self.fire_queued_trigger_off(&name);
+                    }
+                }
+                QueuedTriggerRelease::HighBeamFlash => self.high_beam_flash(false),
+            };
+        }
         if let Some(keep) = kept_indicator(
             self.blinker_cancel,
             lever,
@@ -1744,3 +1918,13 @@ mod held_repeat_tests {
 
 #[cfg(test)]
 mod steering_view_tests;
+
+#[cfg(test)]
+mod momentary_trigger_tests;
+
+#[cfg(test)]
+mod engine_key_tests;
+
+fn analog_steers(analog: f32, keyboard: f32) -> bool {
+    analog.abs() > 0.02 || keyboard == 0.0
+}

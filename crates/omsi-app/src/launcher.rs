@@ -188,7 +188,7 @@ mod tests {
         let low = options("Low");
         assert_eq!((low.msaa, low.render_scale, low.anisotropy), (1, 0.75, 2));
         let medium = options("Medium");
-        assert_eq!((medium.msaa, medium.render_scale), (4, 1.0));
+        assert_eq!((medium.msaa, medium.render_scale), (2, 1.0));
         let ultra = options("Ultra");
         assert_eq!(
             (
@@ -256,8 +256,20 @@ mod tests {
             )
         );
         assert_eq!(
-            (game.max_obj_dist, game.pax_density, &game.navigator_corner),
-            (d.max_obj_dist, d.pax_density, &d.navigator_corner)
+            (
+                game.max_obj_dist,
+                game.pax_density,
+                &game.navigator_corner,
+                &game.mirror_refresh,
+                game.detail_textures
+            ),
+            (
+                d.max_obj_dist,
+                d.pax_density,
+                &d.navigator_corner,
+                &d.mirror_refresh,
+                d.detail_textures
+            )
         );
         assert_eq!(
             (

@@ -2,20 +2,28 @@
 
 use super::*;
 
-/// One timetable bus on the road, for outside tools (`telemetry` in `omsi-app`).
+/// One timetable bus on the road, for outside tools (`telemetry` and the web port's
+/// `GET /buses`).
 pub struct AiBusRow {
     pub id: u64,
+    /// Vehicle file (`Vehicles/…/….bus`), for a web map to know the bus.
+    pub bus: String,
     pub line: String,
     pub tour: String,
     pub trip: String,
     pub terminus: String,
     pub depart: f64,
     pub next_stop_id: Option<i64>,
+    /// Its index in the trip, -1 when the script has none yet.
+    pub next_stop_index: i32,
     pub at_stop: bool,
     pub trip_done: bool,
     pub delay_s: f64,
     pub x: f64,
     pub y: f64,
+    /// Degrees clockwise from north, and km/h.
+    pub heading: f64,
+    pub speed_kmh: f32,
     pub number: String,
 }
 
@@ -388,19 +396,34 @@ impl ScheduleSim {
             let d = &self.departures[i];
             let trip = &self.data.trips[d.trip];
             let pos = car.vehicle.position;
+            // A server's install path must not go out on the web port: name the bus the way
+            // the game does, relative to the content root that holds it. A path outside the
+            // roots has no such name, so keep only its file name.
+            let bus_path = &car.vehicle.ty.def.path;
+            let bus = omsi_cfg::content_relative(bus_path).unwrap_or_else(|| {
+                bus_path
+                    .file_name()
+                    .unwrap_or_default()
+                    .to_string_lossy()
+                    .replace('\\', "/")
+            });
             out.push(AiBusRow {
                 id: car.id,
+                bus,
                 line: self.display_line(i),
                 tour: d.tour.to_string(),
                 trip: trip.name.to_string(),
                 terminus: b.terminus.trim().to_string(),
                 depart: d.time,
                 next_stop_id: b.stops.front().map(|s| s.id),
+                next_stop_index: car.vehicle.host.tt_busstop_index,
                 at_stop: car.at_stop(),
                 trip_done: car.trip_done(),
                 delay_s: b.delay,
                 x: pos.x,
                 y: pos.y,
+                heading: car.vehicle.heading,
+                speed_kmh: car.vehicle.physics.velocity_kmh(),
                 number: car.vehicle.str_var("number").trim().to_string(),
             });
         }
@@ -566,6 +589,7 @@ pub(crate) mod tests {
             tour: "101 Mo-Do".into(),
             mask: -1,
             spawned: false,
+            one_off: false,
             yesterday: false,
         });
         sim.times = vec![vec![TripTimes {
@@ -609,6 +633,7 @@ pub(crate) mod tests {
             tour: "1".into(),
             mask: -1,
             spawned: false,
+            one_off: false,
             yesterday: false,
         });
         sim.times = vec![vec![TripTimes {
@@ -715,6 +740,7 @@ pub(crate) mod tests {
             mask,
             spawned: false,
             yesterday,
+            one_off: false,
         };
         sim.departures = vec![d(1800.0, true), d(82_800.0, false), d(88_200.0, false)];
         sim.night_twin = super::load::night_twins(&sim.departures);
@@ -825,6 +851,7 @@ pub(crate) mod tests {
                 tour: tour.into(),
                 mask,
                 spawned: false,
+                one_off: false,
                 yesterday: false,
             })
             .collect();
@@ -994,6 +1021,95 @@ pub(crate) mod tests {
         assert!(sim.pending.is_empty(), "put out early: {:?}", sim.pending);
         sim.queue_due(&world, &mut traffic, 51_600.0 + 0.5, 1.0);
         assert_eq!(sim.pending.iter().copied().collect::<Vec<_>>(), [1]);
+    }
+
+    #[test]
+    fn weekend_tours_are_offered_for_their_own_operating_day() {
+        struct FixtureDir(std::path::PathBuf);
+
+        impl Drop for FixtureDir {
+            fn drop(&mut self) {
+                let _ = std::fs::remove_dir_all(&self.0);
+            }
+        }
+
+        let path = std::env::temp_dir().join(format!("openomsi-4123-{}", std::process::id()));
+        std::fs::create_dir(&path).unwrap();
+        let _fixture = FixtureDir(path.clone());
+        let tt = path.join("TTData");
+        std::fs::create_dir_all(&tt).unwrap();
+        std::fs::write(
+            path.join("Holidays.txt"),
+            "[holiday]\n20261020\nTest public holiday\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tt.join("A.ttp"),
+            "[trip]\n\nWest\n5\n[profile]\nNormal\n10\n",
+        )
+        .unwrap();
+        std::fs::write(
+            tt.join("5.ttl"),
+            "[userallowed]\n[newtour]\n1\nBuses\n831\n[addtrip]\nA\n0\n720\n\
+             [newtour]\n2\nBuses\n960\n[addtrip]\nA\n0\n720\n\
+             [newtour]\n3\nBuses\n831\n[addtrip]\nA\n0\n1430\n[addtrip]\nA\n0\n1450\n\
+             [newtour]\n4\nBuses\n960\n[addtrip]\nA\n0\n1430\n[addtrip]\nA\n0\n1450\n",
+        )
+        .unwrap();
+        let world = EmptyWorld {
+            path,
+            ai: Default::default(),
+            positions: Default::default(),
+        };
+        let mut differences = Vec::new();
+        // Today selects an operating day, whereas the 24:10 trip may still be
+        // offered as the continuation of yesterday's tour.
+        for (day, today, previous_night) in [
+            (16, [true, false, true, false], [true, false]), // Friday
+            (17, [true, false, true, false], [true, false]), // Saturday
+            (18, [false, true, false, true], [true, false]), // Sunday
+            (19, [true, false, true, false], [false, true]), // Monday
+            (20, [false, true, false, true], [true, false]), // public holiday
+        ] {
+            let mut clock = crate::SimClock::default();
+            clock.set_date(2026, 10, day);
+            let sim = ScheduleSim::new(&world.path, &world, &clock);
+            let line = &sim.data.lines[0];
+            assert_eq!(line.tours.len(), 4);
+            for (i, tour) in line.tours.iter().enumerate() {
+                let yesterday = i >= 2 && previous_night[i - 2];
+                let plan = sim.tour_plan(&world, "5", &tour.number).unwrap();
+                let actual = (
+                    sim.tour_today(tour),
+                    sim.tour_from_yesterday(tour),
+                    plan.available,
+                );
+                let expected = (today[i], yesterday, today[i] || yesterday);
+                if actual != expected {
+                    differences.push(format!(
+                        "day {day}, tour {}: {actual:?}, expected {expected:?}",
+                        tour.number
+                    ));
+                }
+                if i >= 2 {
+                    assert_eq!(plan.trips[0].trip.departure, 85_800.0);
+                    assert_eq!(plan.trips[1].trip.departure, 87_000.0);
+                    assert_eq!(plan.trips.len(), 2);
+                    assert_eq!(
+                        sim.departures.iter().enumerate().any(|(j, dep)| {
+                            dep.tour == tour.number
+                                && dep.yesterday
+                                && dep.time == 600.0
+                                && sim.runs(j)
+                        }),
+                        yesterday,
+                        "day {day}: 00:10 continuation for {}",
+                        tour.number
+                    );
+                }
+            }
+        }
+        assert!(differences.is_empty(), "{}", differences.join("\n"));
     }
 
     #[test]

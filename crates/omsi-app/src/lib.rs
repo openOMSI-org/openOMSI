@@ -14,6 +14,7 @@
 mod admin;
 mod admin_panel;
 mod auto_announce;
+mod cab_wheel_shake;
 mod player_list;
 mod voice_chat;
 use omsi_platform::discord;
@@ -296,10 +297,6 @@ use world_load::*;
 #[rustfmt::skip]
 pub fn run() -> Result<()> {
     omsi_cfg::migrate_legacy_data_dir();
-    // mX Graphics on: the game is mX's from here on, wgpu is not touched
-    if startup::mx_graphics() {
-        return openomsi_game_mx::run();
-    }
     view_sync::install_sim_decoder();
     startup::install_scene_settings();
     omsi_launcher_lib::adopt_own_inputs();
@@ -604,6 +601,7 @@ pub(crate) fn make_app(mut args: Args, server_cfg: Option<server::ServerCfg>) ->
         omsi_platform::diagnostics::game_started();
     }
     let settings = settings::Settings::load();
+    omsi_plugin::ws::set_setting_hosts(&[settings.ws_host_1.clone(), settings.ws_host_2.clone(), settings.ws_host_3.clone()]);
     applog::log_system(&settings);
     if args.drive_keys.eq_ignore_ascii_case("simple")
         && !settings.drive_keys.eq_ignore_ascii_case("simple")
@@ -733,7 +731,6 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
     } else {
         crate::steam::Steam::start()
     };
-    let instance = graphics_instance();
     let vr_nav_profiles = crate::vr_navigator::Profiles::load(crate::vr_navigator::profiles_path().as_deref());
     let ui = ui::Ui::new();
     let rain = rain::Rain::new();
@@ -755,7 +752,11 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
     App {
         args,
         gfx: GfxState {
-            instance,
+            instance: None,
+            bootstrap: None,
+            loading: omsi_loading::LoadingScreenController::new(omsi_cfg::folders::user_dir()).with_cache_dir(omsi_cfg::folders::cache_chosen()).with_tip_translator(|tip| omsi_ui::tr(tip).into_owned()),
+            map_opening: None,
+            session_build: None,
             surface: None,
             streamer: None,
             spanned: false,
@@ -770,6 +771,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             window_hidden: false,
             route_arrows: Default::default(),
             plugin_cables: Default::default(),
+            plugin_meshes: Default::default(),
             hidden_frames: 0,
             stand_in: None,
             sim_view: Default::default(),
@@ -834,6 +836,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         menus: MenuState {
             list_dirty: false,
             graphics_before: None,
+            graphics_apply: None,
             page_titles: Default::default(),
             online_weather: Default::default(),
             chooser: None,
@@ -876,9 +879,9 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             hud_resize: None,
             notices: Vec::new(),
             note_watch: Default::default(),
-            loading: Default::default(),
             menu_edit: None, load_request: None,
             menu_edit_icao: false,
+            menu_edit_ws_host: None,
             menu_edit_number: false,
             menu_edit_ident: false,
             menu_edit_search: false,
@@ -932,11 +935,14 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
         started,
         view,
         input: InputState {
+            wheel_shake: Default::default(),
             cursor: (0.0, 0.0),
             window_focused: false,
             input_away: false,
             keys: Default::default(),
             door_key_triggers: Default::default(),
+            headlight_flash_scan: None,
+            headlight_flash_active: false,
             mouse_look: false,
             buttons_held: (false, false),
             mmb_held: false,

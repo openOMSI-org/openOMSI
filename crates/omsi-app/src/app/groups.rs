@@ -239,7 +239,11 @@ impl PerfState {
 /// bus mirrors, the window's visibility and what stands in for it, and the view sync's
 /// state.
 pub(crate) struct GfxState {
-    pub(crate) instance: wgpu::Instance,
+    pub(crate) instance: Option<wgpu::Instance>,
+    pub(crate) bootstrap: Option<super::WindowBootstrap>,
+    pub(crate) loading: omsi_loading::LoadingScreenController,
+    pub(crate) map_opening: Option<super::MapOpening>,
+    pub(crate) session_build: Option<super::SessionBuild>,
     pub(crate) surface: Option<SurfaceState<'static>>,
     /// Tile streaming around the camera (the window's default).
     pub(crate) streamer: Option<tiles::Streamer>,
@@ -267,6 +271,8 @@ pub(crate) struct GfxState {
     pub(crate) route_arrows: crate::route_arrows::RouteArrows,
     /// The plugins' cables in the scene (`omsi.cable`).
     pub(crate) plugin_cables: omsi_scene::plugin_cables::PluginCables,
+    /// The plugins' own meshes in the world (`omsi.mesh`).
+    pub(crate) plugin_meshes: omsi_scene::plugin_meshes::PluginMeshes,
     /// Frames the window was hidden for (they are not drawn).
     pub(crate) hidden_frames: u32,
     /// Stand-in for the window's frame while the window is hidden (OMSI_RENDER_OCCLUDED).
@@ -345,6 +351,11 @@ pub(crate) struct InputState {
     /// Door trigger groups currently held by the Shift+number shortcut. Keeping the
     /// release until physical key-up prevents latched button states and door chatter.
     pub(crate) door_key_triggers: hashbrown::HashMap<KeyCode, Vec<String>>,
+    /// The key or mouse button held for the momentary high-beam flash (#2184). Its release
+    /// ends the flash even when the chord has changed since the press.
+    pub(crate) headlight_flash_scan: Option<i32>,
+    /// Whether a full-beam flash is held, by a key, a button or a controller (#2184).
+    pub(crate) headlight_flash_active: bool,
     pub(crate) mouse_look: bool,
     /// The left and right mouse buttons held.
     pub(crate) buttons_held: (bool, bool),
@@ -381,6 +392,8 @@ pub(crate) struct InputState {
     pub(crate) headtrack_invert_last: Option<[bool; 6]>,
     /// Steering wheels, pedals, joysticks and gamepads (`Inputs/gamectrler.cfg`).
     pub(crate) controllers: Option<crate::controllers::Controllers>,
+    /// The cab wheel's shaking for a player without force feedback (#3555).
+    pub(crate) wheel_shake: crate::cab_wheel_shake::WheelShake,
     /// OMSI's mouse control (`toggel_mouse_ctrl`, O): the cursor's place steers (across) and
     /// works the pedals (up throttle, down brake).
     pub(crate) mouse_drive: bool,
@@ -468,6 +481,7 @@ pub(crate) struct MenuState {
     pub(crate) list_dirty: bool,
     /// Original graphics values until the player confirms or cancels.
     pub(crate) graphics_before: Option<crate::game_lists::GraphicsBefore>,
+    pub(crate) graphics_apply: Option<crate::game_lists::GraphicsApply>,
     /// The open settings window's page titles, kept for a moment (asked every frame, see
     /// `game_lists::page_titles`).
     pub(crate) page_titles: std::cell::RefCell<crate::game_lists::TitlesCache>,
@@ -508,6 +522,8 @@ pub(crate) struct MenuState {
     /// (loaded at the start of the next frame, where the event loop can end this session)
     pub(crate) load_request: Option<std::path::PathBuf>,
     pub(crate) menu_edit_icao: bool,
+    /// The WebSocket host allow-list being edited in the game options (0..2).
+    pub(crate) menu_edit_ws_host: Option<usize>,
     /// The fleet number being edited in the vehicle page
     pub(crate) menu_edit_number: bool,
     /// The plate being edited in the vehicle page
@@ -570,8 +586,6 @@ pub(crate) struct MenuState {
     pub(crate) notices: Vec<crate::ui::Notice>,
     /// What the game tells the driver to do, turned into notifications when it starts.
     pub(crate) note_watch: crate::ui::NoteWatch,
-    /// The loading screen at the session's start, and its fade over the first pictures.
-    pub(crate) loading: crate::ui::Loading,
 }
 
 /// The simulated session besides the map, the player's bus and the clock: the other

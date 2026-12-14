@@ -126,6 +126,14 @@ impl VehicleInstance {
 
     /// Animations and per-mesh material properties after the scripts ran.
     pub(super) fn update_visuals(&mut self, dt: f32) {
+        self.update_visuals_with_physical_wheel(dt, None);
+    }
+
+    pub(super) fn update_visuals_with_physical_wheel(
+        &mut self,
+        dt: f32,
+        wheel: Option<(u64, f32)>,
+    ) {
         // coupled vehicles come first, because they write the joint's angles this vehicle's
         // plates and bellows turn with (a frame late, the joint lagged behind the rear section)
         if !std::mem::take(&mut self.trailers_stepped) {
@@ -140,14 +148,17 @@ impl VehicleInstance {
                 std::mem::replace(&mut self.state.vars[id as usize], v),
             )
         });
+        let wheel = self.cab_wheel.step(wheel, self.physics.max_steer_deg, dt);
+        let shake = self.cab_wheel_shake;
         for (i, a) in self.animators.iter_mut().enumerate() {
-            self.mesh_transforms[i] = a.update(dt, &self.state.vars);
+            self.mesh_transforms[i] = a.update_shaken(dt, &self.state.vars, wheel, shake);
         }
         if let Some((id, v)) = raw {
             self.state.vars[id] = v;
         }
         crate::anim::apply_parents(&self.animators, &mut self.mesh_transforms);
         self.seat_wheels();
+        self.track_wipers(dt);
         if let Some(want) = omsi_cfg::flags::OMSI_DEBUG_ANIM.var() {
             for (i, m) in self.ty.meshes.iter().enumerate() {
                 let file = &self.ty.model.meshes[m.def_index].file;
@@ -191,8 +202,13 @@ impl VehicleInstance {
         // opaque full-body decal. Resolve these values explicitly for every vehicle.
         // (the overlays and their slots are found once, in the plan: every material of every
         // mesh was compared by name each frame of every AI vehicle)
+        let procedural = super::road_dirt::procedural_for(
+            &self.ty.def,
+            self.road_dirt_drawn
+                .load(std::sync::atomic::Ordering::Relaxed),
+        );
         for &(i, slot, wiped) in &self.props_plan.dirt {
-            let value = if wiped {
+            let own = if wiped {
                 PropSource::value(
                     self.props_plan
                         .dirt_wiped
@@ -201,18 +217,11 @@ impl VehicleInstance {
                     &self.state.vars,
                     0.0,
                 )
-            } else if super::road_dirt::procedural_for(
-                &self.ty.def,
-                self.road_dirt_drawn
-                    .load(std::sync::atomic::Ordering::Relaxed),
-            ) {
-                // (the road dirt of the enhanced picture takes its place: one or the other)
-                0.0
             } else {
                 self.dirt
             };
             if let Some(alpha) = self.mesh_props[i].slot_alpha.get_mut(slot) {
-                *alpha = value.clamp(0.0, 1.0);
+                *alpha = super::road_dirt::own_overlay(procedural, own);
             }
         }
         // the lamps come on and go out with their `timeconst`
@@ -280,6 +289,8 @@ impl VehicleInstance {
         for (t, f) in self.trailers.iter_mut().zip(part_fades) {
             t.light_fade = f;
         }
+        // the realistic damage's frame (its smoke and glass crumbs go with the particles)
+        self.update_damage(dt);
         // the particle systems ([smoke]: exhaust, boiling coolant, wheel spray) of the
         // vehicle and its coupled parts, which read the same scripts' variables
         if !self.particles.is_empty() || self.trailers.iter().any(|t| !t.particles.is_empty()) {

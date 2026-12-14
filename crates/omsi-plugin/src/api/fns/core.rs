@@ -679,7 +679,7 @@ pub static FNS: &[ApiFn] = &[
         "events",
         [p("event", "string"), p("fn", "function")],
         "the function",
-        "Adds a handler of an event (see the events); several may hear one event, in the order they were added.",
+        "Adds a handler of an event (see the events); several may hear one event, in the order they were added. `\"*\"` hears every event, with the event's name before its values: `omsi.on(\"*\", function(name, ...) end)`.",
         V5,
         None,
         false,

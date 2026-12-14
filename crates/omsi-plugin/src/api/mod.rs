@@ -16,10 +16,12 @@ pub mod docs;
 pub mod events;
 mod fns;
 pub mod json;
+pub mod meshes;
 pub mod paths;
 pub mod process;
 pub mod runtime;
 pub mod value;
+pub mod visuals;
 
 pub use runtime::{Binding, CallError, PluginState};
 pub use value::Value;
@@ -86,6 +88,11 @@ pub enum Perm {
     Lan,
     /// Launching native programs outside the plugin sandbox.
     Process,
+    /// Full access to the computer, outside the sandbox: the whole file system, any network
+    /// address (TCP, UDP, HTTP), shell commands, the environment, the full Lua standard
+    /// library with C modules, and native (`.dll`/`.so`/`.dylib`) plugins. The plugin asks for
+    /// it; only the player gives it, for one build of its code (see [`crate::native`]).
+    Native,
 }
 
 impl Perm {
@@ -104,6 +111,7 @@ impl Perm {
             Perm::NetworkRemote => "network_remote",
             Perm::Lan => "lan",
             Perm::Process => "process",
+            Perm::Native => "native",
         }
     }
 
@@ -111,7 +119,7 @@ impl Perm {
         Self::ALL.into_iter().find(|p| p.as_str() == s)
     }
 
-    pub const ALL: [Perm; 11] = [
+    pub const ALL: [Perm; 12] = [
         Perm::Ui,
         Perm::Storage,
         Perm::VehicleWrite,
@@ -123,6 +131,7 @@ impl Perm {
         Perm::NetworkRemote,
         Perm::Lan,
         Perm::Process,
+        Perm::Native,
     ];
 }
 
@@ -407,6 +416,12 @@ pub fn call_fn(ctx: &mut Ctx<'_>, f: &'static ApiFn, args: Vec<Value>) -> Result
     if f.perm == Perm::Process && !ctx.state().process_allowed {
         return Err(ApiError(format!(
             "omsi.{}: native process access is disabled; the player must opt in with OMSI_PLUGIN_PROCESS_ALLOW",
+            f.name
+        )));
+    }
+    if f.perm == Perm::Native && !ctx.state().native {
+        return Err(ApiError(format!(
+            "omsi.{}: the plugin has no full access: it asks for it (`--@full_access` or plugin.request_full_access), and only the player gives it, in the game's window or on the launcher's Plugins page",
             f.name
         )));
     }

@@ -171,6 +171,9 @@ pub struct Lighting {
     /// Procedural (fractal) detail texturing of the ground and roads up close - the
     /// `detail_textures` setting; independent of `enhanced`.
     pub detail: bool,
+    /// Enhanced path: fine relief from the ground texture where no normal map is supplied - the
+    /// `ground_bump` setting.
+    pub ground_bump: bool,
     /// Enhanced path: how closed the cloud cover is (0..1; `sun_intensity` already says
     /// how much sun comes through), how hard it rains (0..1), the height the weather's fog
     /// lies on (the ground under the player; `None` = just under the camera), and
@@ -190,6 +193,11 @@ pub struct Lighting {
     /// light they scatter is 1 - e^-depth): windscreen, side windows, rear window, and how
     /// far the defroster has cleared the windscreen (0..1; enhanced path).
     pub condensation: [f32; 4],
+    /// Frost on the player's bus's panes in freezing weather (0..1): the same film slots the
+    /// rain drops use, cleared as the cabin warms and the defroster blows.
+    pub glass_frost: f32,
+    /// How far the defroster has cleared the windscreen (0..1), for the frost's clear patch.
+    pub glass_defrost: f32,
     /// The pitch and roll of `inside` as sin, cos, sin, cos (its `body_rotation`'s): the
     /// condensation is laid on its panes in the bus's own frame, so it stays on the glass on
     /// a hill (#3958). Level: `[0, 1, 0, 1]`.
@@ -218,6 +226,8 @@ pub struct Lighting {
     pub low_clouds: bool,
     /// How much brighter the night is shown, in exposure steps after sunset (the settings' 0 .. 3).
     pub night_brightness: f32,
+    /// Exposure-independent scene brightness for Enhanced rendering (1 = unchanged).
+    pub brightness: f32,
     pub reflection_strength: f32,
     /// Enhanced: direct road and ground sunlight glare, 1 = original appearance.
     pub road_glare: f32,
@@ -230,6 +240,9 @@ pub struct Lighting {
     /// Windy trees (the `windy_trees` setting): the foliage of trees bends and sways in
     /// `wind` (see shader.wgsl `tree_sway`).
     pub windy_trees: bool,
+    /// The stars twinkle and a shooting star crosses the clear night sky now and then (the
+    /// `stars_twinkle` setting, #3642; sky_enhanced.wgsl `twinkle`, `shooting_star`).
+    pub stars_twinkle: bool,
     /// Towards the moon (world space) and how much of its disc is lit (0 new .. 1 full):
     /// the enhanced night's moonlight and the moon in its sky.
     pub moon_dir: Vec3,
@@ -307,6 +320,8 @@ impl Default for Lighting {
             snowfall: 0.0,
             wind: Vec3::ZERO,
             condensation: [0.0; 4],
+            glass_frost: 0.0,
+            glass_defrost: 0.0,
             pane_tilt: [0.0, 1.0, 0.0, 1.0],
             cabin_light: 0.0,
             lamp_shadows: false,
@@ -327,11 +342,13 @@ impl Default for Lighting {
             puddle_normal: Vec3::Z,
             puddle_parts: Vec::new(),
             detail: true,
+            ground_bump: false,
             overcast: 0.0,
             rain: 0.0,
             fog_base: None,
             envir_tint: [Vec3::ONE; 3],
             night_brightness: 0.0,
+            brightness: 1.0,
             reflection_strength: 1.0,
             road_glare: 1.0,
             puddles: 2,
@@ -340,6 +357,7 @@ impl Default for Lighting {
             low_clouds: false,
             glass_wind: Vec3::ZERO,
             windy_trees: false,
+            stars_twinkle: false,
             moon_dir: Vec3::new(0.0, -0.5, -0.866),
             moon_illum: 0.0,
             day_of_year: 150.0,

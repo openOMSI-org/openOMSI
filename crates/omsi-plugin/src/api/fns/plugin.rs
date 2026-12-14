@@ -500,6 +500,60 @@ pub static FNS: &[ApiFn] = &[
         }
     ),
     def!(
+        "plugin.request_full_access",
+        "plugin",
+        [],
+        "true, or false and why (`asked`, `denied`, `refused`, `not_allowed`)",
+        "Asks the player for full access to the computer and the game (the `native` permission): the game asks in its own window, and the plugin starts again with full access once the player allows it. A plugin that knows it needs it can declare it instead, with a `--@full_access` line among its first lines (an `.oop`: the `native` permission). A vehicle's or a scenery object's script can never have it.",
+        "unreleased",
+        None,
+        true,
+        |c, a| {
+            let s = c.state();
+            if s.native {
+                return Ok::<_, ApiError>(Value::List(vec![true.into(), Value::Nil]));
+            }
+            let Some(consent) = s.consent.as_mut() else {
+                return Ok(Value::List(vec![false.into(), "not_allowed".into()]));
+            };
+            consent.asked = true;
+            crate::native::decide(s);
+            if s.native {
+                // (allowed before: the sandboxed Lua it runs in gives way to the full one)
+                s.native = false;
+                if let Some(c) = s.consent.as_mut() {
+                    c.restart = true;
+                }
+                return Ok(Value::List(vec![false.into(), "restarting".into()]));
+            }
+            let why = s.consent.as_ref().map_or("not_allowed", |c| c.status);
+            Ok(Value::List(vec![false.into(), why.into()]))
+        }
+    ),
+    def!(
+        "plugin.full_access",
+        "plugin",
+        [],
+        "`{has, status, fingerprint}`",
+        "Whether the plugin has full access, and what became of its question: `status` is empty (it did not ask), `granted`, `dev`, `asked`, `denied`, `refused` or `error`; `fingerprint` names the build of its code the player is asked about.",
+        "unreleased",
+        None,
+        false,
+        |c, a| {
+            let s = c.state();
+            let (status, fp) = s
+                .consent
+                .as_ref()
+                .map(|c| (c.status, c.fingerprint.clone()))
+                .unwrap_or(("", None));
+            Value::map([
+                ("has", s.native.into()),
+                ("status", status.into()),
+                ("fingerprint", Value::opt(fp)),
+            ])
+        }
+    ),
+    def!(
         "plugin.errors",
         "plugin",
         [],

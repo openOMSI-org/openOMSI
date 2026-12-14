@@ -21,10 +21,11 @@ import { AddonsPage } from './pages/addons.js';
 import { TimetablePage } from './pages/timetable.js';
 import { SetupPage } from './pages/setup.js';
 import { MobileApp } from './mobile/mobile.js';
+import { Onboarding } from './mobile/onboarding.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
 import { UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
-import { onPhone, onDrop } from './api.js';
+import { onPhone, onDrop, inTauri, call } from './api.js';
 
 // (the phone app, or `?phone` for a look at it in a browser)
 const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
@@ -98,7 +99,7 @@ function App() {
   if (!s.ready) {
     return html`<div class="splash">${s.errors.boot ? html`<div class="notice danger" style="max-width:520px">${s.errors.boot}</div>` : html`<${Spinner} />`}</div>`;
   }
-  if (PHONE) return html`<${MobileApp} /><${GameEndDialogs} /><${UpdateDialog} /><${Toasts} />`;
+  if (PHONE) return html`${s.onboarding ? html`<${Onboarding} />` : html`<${MobileApp} />`}<${GameEndDialogs} /><${UpdateDialog} /><${Toasts} />`;
   const page = PAGES.find((x) => x && x[0] === s.page) || PAGES[0];
   const Page = page[3];
   const resting = !s.boot?.selftest && s.settings?.launcher_rest !== false && s.poll.instances?.length > 0 && !focused;
@@ -123,6 +124,8 @@ addEventListener('resize', () => {
   fitting = setTimeout(fitWindow, 100);
 });
 render(html`<${App} />`, document.getElementById('app'));
+// (the launcher's watch for a window that stays empty waits for this first frame, #2713)
+if (inTauri) requestAnimationFrame(() => call('page_ready').catch(() => {}));
 watchGameEnds();
 onDrop(
   (paths) => {

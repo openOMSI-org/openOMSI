@@ -71,7 +71,19 @@ fn mirror_updates(
     }
 }
 
-fn render_scale_step(fps: f32, slow_frame_wait_share: f32) -> f32 {
+/// `aim`: a phone's frame rate to hold (its limit, at most 60). A phone's wait for its GPU
+/// hides in the driver's calls, not in the wait measured here (an iPhone in Low Power Mode:
+/// 3 % at 49 fps, and 59 fps at 55 % of the size), so a phone goes by its frame rate alone.
+fn render_scale_step(fps: f32, slow_frame_wait_share: f32, aim: Option<f32>) -> f32 {
+    if let Some(aim) = aim {
+        return if fps < aim * 0.95 {
+            -0.15
+        } else if fps > aim * 0.985 {
+            0.15
+        } else {
+            0.0
+        };
+    }
     // (three levels, far apart, and a wide band between going down and up again: every
     // step makes the picture's targets anew - hundreds of MB with MSAA and HDR - and a
     // scale that went up and down by 5 % every two seconds stuttered at each change and
@@ -110,6 +122,19 @@ fn plugin_key_event(
     }
 }
 
+fn window_event_during_graphics_apply(event: &WindowEvent) -> bool {
+    matches!(
+        event,
+        WindowEvent::RedrawRequested
+            | WindowEvent::CloseRequested
+            | WindowEvent::Resized(_)
+            | WindowEvent::ScaleFactorChanged { .. }
+            | WindowEvent::Focused(_)
+            | WindowEvent::Occluded(_)
+            | WindowEvent::Destroyed
+    )
+}
+
 impl ApplicationHandler for App {
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         self.resumed_impl(event_loop);
@@ -119,6 +144,8 @@ impl ApplicationHandler for App {
     /// `resumed`), the fingers and the held keys are let go.
     fn suspended(&mut self, _event_loop: &ActiveEventLoop) {
         self.gfx.surface = None;
+        self.gfx.loading.release_native();
+        self.gfx.loading.reset_presenter();
         self.input.touch.drop_gpu();
         self.input_lost();
         self.save_last_situation();
@@ -129,6 +156,11 @@ impl ApplicationHandler for App {
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         if self.process_permission_event(event_loop, &event) {
+            return;
+        }
+        if (self.menus.graphics_apply.is_some() || self.gfx.session_build.is_some())
+            && !window_event_during_graphics_apply(&event)
+        {
             return;
         }
         match event {
@@ -151,6 +183,7 @@ impl ApplicationHandler for App {
             // (minimised or covered entirely, macOS and Wayland: the focus goes with it, and a
             // window merely covered by another may still be the one the player drives with)
             WindowEvent::Occluded(hidden) => self.gfx.window_hidden = hidden,
+            WindowEvent::CursorLeft { .. } => self.milezero_drag_end(),
             WindowEvent::Focused(true) => {
                 self.input.window_focused = true;
                 if let Some(ctl) = self.input.controllers.as_mut() {
@@ -161,6 +194,7 @@ impl ApplicationHandler for App {
             WindowEvent::Focused(false) => {
                 self.finish_vr_nav_edit();
                 self.input.window_focused = false;
+                self.input.touch.clear_camera_arrows();
                 if let Some(ctl) = self.input.controllers.as_mut() {
                     ctl.set_focus(self.settings.ctrl_background);
                 }
@@ -235,6 +269,11 @@ impl ApplicationHandler for App {
                         self.icao_edit_text(text);
                     }
                 }
+                if event.state == ElementState::Pressed && self.menus.menu_edit_ws_host.is_some() {
+                    if let Some(text) = event.text.as_deref() {
+                        self.ws_host_edit_text(text);
+                    }
+                }
                 if event.state == ElementState::Pressed && self.menus.menu_edit_number {
                     if let Some(text) = event.text.as_deref() {
                         self.number_edit_text(text);
@@ -251,6 +290,7 @@ impl ApplicationHandler for App {
                 if event.state == ElementState::Pressed
                     && self.menus.menu_edit.is_some()
                     && !self.menus.menu_edit_icao
+                    && self.menus.menu_edit_ws_host.is_none()
                     && (self.menus.menu_edit_search
                         || matches!(
                             self.menus.list_kind,
@@ -509,7 +549,11 @@ impl ApplicationHandler for App {
             WindowEvent::Touch(t) => self.on_touch(event_loop, t),
             // (while the renderer is still being built, the window's start goes on instead)
             WindowEvent::RedrawRequested => {
-                if !self.drive_window_start(event_loop) {
+                if !self.drive_window_start(event_loop)
+                    && !self.drive_map_opening(event_loop)
+                    && !self.drive_session_setup(event_loop)
+                    && !crate::game_lists::drive_graphics_apply(self, event_loop)
+                {
                     self.frame(event_loop);
                 }
             }
@@ -601,10 +645,27 @@ impl ApplicationHandler for App {
             return;
         }
         crate::game_lists::flush_settings(false);
+        if let Some(next) = self.gfx.loading.next_frame() {
+            let now = Instant::now();
+            if next > now {
+                event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(next));
+                return;
+            }
+        }
+        let loading = self.gfx.loading.next_frame().is_some();
+        let flow = if loading {
+            winit::event_loop::ControlFlow::WaitUntil(Instant::now() + omsi_loading::FRAME_INTERVAL)
+        } else {
+            winit::event_loop::ControlFlow::Wait
+        };
+        event_loop.set_control_flow(flow);
         // The window hidden until its first picture goes on from here: Windows sends no paint
         // message to a hidden window, so a redraw asked for never came and it was never shown.
         if self.starts_hidden() {
             self.drive_window_start(event_loop);
+            event_loop.set_control_flow(winit::event_loop::ControlFlow::WaitUntil(
+                Instant::now() + omsi_loading::FRAME_INTERVAL,
+            ));
             return;
         }
         if let Some(w) = &self.window {
@@ -1392,9 +1453,16 @@ mod governor_tests {
 
     #[test]
     fn cpu_stutters_do_not_reduce_picture_quality() {
-        assert!(render_scale_step(35.0, 0.1) > 0.0);
-        assert!(render_scale_step(35.0, 0.6) < 0.0);
-        assert!(render_scale_step(60.0, 0.6) > 0.0);
+        assert!(render_scale_step(35.0, 0.1, None) > 0.0);
+        assert!(render_scale_step(35.0, 0.6, None) < 0.0);
+        assert!(render_scale_step(60.0, 0.6, None) > 0.0);
+    }
+
+    #[test]
+    fn a_phone_holds_its_frame_limit() {
+        assert!(render_scale_step(49.0, 0.03, Some(60.0)) < 0.0);
+        assert_eq!(render_scale_step(59.0, 0.03, Some(60.0)), 0.0);
+        assert!(render_scale_step(59.9, 0.03, Some(60.0)) > 0.0);
     }
 }
 
@@ -1404,13 +1472,18 @@ mod info_tests {
 
     #[test]
     fn the_distance_driven_is_written_in_kilometres() {
-        assert_eq!(distance_driven(0.0), "0.0 km");
-        assert_eq!(distance_driven(12_345.0), "12.3 km");
+        // the unit is translated: in English under the lock of the tests that switch language
+        crate::with_test_language("ENG", || {
+            assert_eq!(distance_driven(0.0), "0.0 km");
+            assert_eq!(distance_driven(12_345.0), "12.3 km");
+        });
     }
 
     #[test]
     fn the_odometer_reads_kilometres_and_tenths() {
-        assert_eq!(odometer_value(75_556.639), "75556.6 km");
+        crate::with_test_language("ENG", || {
+            assert_eq!(odometer_value(75_556.639), "75556.6 km")
+        });
     }
 
     #[test]

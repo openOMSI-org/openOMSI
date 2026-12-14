@@ -352,3 +352,17 @@ fn diagonal_blade_contact_uses_its_long_axis() {
     assert!((ends[0].distance(ends[1]) - 0.8).abs() < 1e-4);
     assert!(ends.iter().all(|p| (p.y - 0.01).abs() < 1e-4));
 }
+
+#[test]
+fn manual_snow_removal_clears_snow_pane_cover() {
+    let mut wipers = WindowWipers {
+        blades: Vec::new(),
+        films: Vec::new(),
+        snow_panes: Vec::new(),
+        time: 0.0,
+        runoff: Vec::new(),
+        snow_pane_cover: 1.0,
+    };
+    wipers.clear_snow();
+    assert_eq!(wipers.snow_pane_cover, 0.0);
+}

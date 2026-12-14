@@ -84,6 +84,13 @@ struct Enhanced {
     // the vehicles' road dirt (vehicle_dirt.rs `pack_all`): x how many, then eight rows each
     dirt_n: vec4<f32>,
     dirt: array<vec4<f32>, 512>,
+    // the glass the vehicles' wipers have swept (vehicle_dirt.rs `WiperField::pack`):
+    // twenty-two rows each, a vehicle's dirt's kind row zw says which
+    wipe: array<vec4<f32>, 176>,
+    // which bodies' boxes reach each cell of a grid over them (vehicle_dirt.rs `DirtGrid`):
+    // xy its corner, z the cell's side, w the cells a side; two 32-bit masks a cell
+    dirt_grid: vec4<f32>,
+    dirt_cells: array<vec4<u32>, 128>,
 };
 @group(0) @binding(11) var<uniform> enh: Enhanced;
 @group(0) @binding(13) var s_lin: sampler;
@@ -170,7 +177,7 @@ fn hg_phase(c: f32, g: f32) -> f32 {
 // Optical depth of an exponentially thinning layer (extinction sigma at height 0, falling
 // off with k per metre) along a straight path of length dist from height h0 to h1.
 fn layer_depth(sigma: f32, k: f32, h0: f32, h1: f32, dist: f32) -> f32 {
-    if (sigma <= 0.0) {
+    if (sigma <= 0.0 || dist <= 0.0) {
         return 0.0;
     }
     let a = max(h0, 0.0);
@@ -194,10 +201,10 @@ fn air_of(dir: vec3<f32>, dist: f32, h0: f32, h1: f32, clear: f32) -> vec4<f32> 
     let tau_fog = layer_depth(enh.fog.x, enh.fog.y, h0, h1, dist);
     let tau_air = layer_depth(enh.fog.w * clear, 1.0 / 1500.0, h0, h1, dist);
     let tau = tau_fog + tau_air;
-    let t = exp(-tau);
     if (tau < 1e-5) {
         return vec4<f32>(0.0, 0.0, 0.0, 1.0);
     }
+    let t = exp(-tau);
     // clear air takes on the sky's own colour at the horizon in this direction (which
     // already holds the glow round the sun); a weather fog glows with the light around it
     // and brighter towards the sun

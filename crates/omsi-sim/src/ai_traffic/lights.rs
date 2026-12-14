@@ -3,7 +3,61 @@
 
 use super::*;
 
+/// A section of a vehicle for [`TrafficSim::tail_lights`]: its position, heading (deg)
+/// and how far its body reaches behind its position (m).
+pub type TailPart = (DVec3, f64, f32);
+
+/// The sections of `v` behind its front: its own rear, and each coupled section's middle
+/// and rear (an articulated bus's rear section, a towed trailer, a train's cars).
+pub fn tail_parts(v: &crate::VehicleInstance, rear: f32) -> Vec<TailPart> {
+    std::iter::once((v.position, v.heading, rear))
+        .chain(
+            v.trailers
+                .iter()
+                .map(|t| (t.position, t.heading, model::extents(&t.ty, 12.0).1)),
+        )
+        .collect()
+}
+
 impl TrafficSim {
+    /// The lights of the lanes a vehicle's sections still stand on (#3248): asked until its
+    /// last section has left a light's lane, not only while its front is on it - the
+    /// barrier closed on an articulated bus's rear section, a level crossing opened under a
+    /// train's last cars. The lane under each section's middle and rear, of `kind`; on the
+    /// rails either way along the track.
+    pub fn tail_lights(&self, parts: &[TailPart], kind: LaneKind) -> Vec<(usize, usize)> {
+        let mut out = Vec::new();
+        for &(pos, heading, rear) in parts {
+            let h = heading.to_radians();
+            let back = DVec3::new(h.sin(), h.cos(), 0.0) * rear.max(0.0) as f64;
+            for p in [pos, pos - back] {
+                let turns: &[f64] = if kind == LaneKind::Rail {
+                    &[0.0, 180.0]
+                } else {
+                    &[0.0]
+                };
+                let lane = turns
+                    .iter()
+                    .find_map(|t| self.net.lane_along(p, heading + t, kind, 2.5, 45.0));
+                if let Some(light) = lane.and_then(|(l, ..)| self.net.lanes[l].traffic_light) {
+                    if !out.contains(&light) {
+                        out.push(light);
+                    }
+                }
+            }
+        }
+        out
+    }
+
+    /// Ask the lights of [`Self::tail_lights`].
+    pub(super) fn request_tail(&mut self, parts: &[TailPart], kind: LaneKind) {
+        for (ci, li) in self.tail_lights(parts, kind) {
+            if let Some(r) = self.lights.get_mut(ci).and_then(|c| c.request.get_mut(li)) {
+                *r = true;
+            }
+        }
+    }
+
     pub fn red_ahead(&self, i: usize) -> Option<f32> {
         let st = &self.cars[i].state;
         let way = self.way_lanes(st, 200.0);
@@ -493,6 +547,16 @@ pub fn light_holds(aspect: Aspect, gap: f32) -> bool {
     matches!(aspect, Aspect::Red | Aspect::RedYellow | Aspect::Yellow) && gap > 0.0
 }
 
+/// The room a second stop line of a crossing object needs between it and the light the car
+/// went through to get there (m). Shorter than any vehicle: two lines closer together than
+/// this leave no room to stand between them, and the second lies under the car that crossed
+/// the first. A map tagged a stop-line stub of a fraction of a metre with another movement's
+/// light (New Territories East v2's Tai Po junction, `tp_road_FINAL` path 146 -> 200), and
+/// every car that came in on that stub's green was held mid-junction for the other light's
+/// red. A real second stop line has a lane to drive up in - the signalled footpath of a BRT
+/// lane.
+const SECOND_STOP_MIN_GAP: f32 = 3.0;
+
 /// The light that holds a car at the start of `way[k]`.
 ///
 /// A declared entry signal remains authoritative without scenery-object identity. Inside a
@@ -502,7 +566,8 @@ pub fn light_holds(aspect: Aspect, gap: f32) -> bool {
 /// cross traffic - a stop line in mid-junction nobody sees). Another light of the object
 /// on the car's own movement does hold: a second stop line of a turn, the one after a
 /// signalled footpath, which only the object's own paths lead to (the BRT lanes of Berlin
-/// ran through their second red).
+/// ran through their second red), unless there is no room between the two lines (see
+/// `SECOND_STOP_MIN_GAP`).
 pub fn entry_light(net: &Network, way: &[(usize, f32)], k: usize) -> Option<(usize, usize)> {
     let l = way[k].0;
     let light = net.lanes[l].traffic_light?;
@@ -520,12 +585,17 @@ pub fn entry_light(net: &Network, way: &[(usize, f32)], k: usize) -> Option<(usi
         .prev
         .get(l)
         .is_some_and(|p| !p.is_empty() && p.iter().all(|&x| object(x) == Some(here)));
-    for &(p, _) in way[..k].iter().rev() {
+    for (i, &(p, _)) in way[..k].iter().enumerate().rev() {
         if object(p) != Some(here) {
             break;
         }
         if let Some(passed) = net.lanes[p].traffic_light {
-            return (passed != light && inner).then_some(light);
+            if passed == light || !inner {
+                return None;
+            }
+            // (the ways' distances are to the lanes' lines: the room between the two)
+            let gap = way[k].1 - way[i].1;
+            return (gap >= SECOND_STOP_MIN_GAP).then_some(light);
         }
     }
     Some(light)

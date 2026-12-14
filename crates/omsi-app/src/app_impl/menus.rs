@@ -37,6 +37,38 @@ impl App {
         self.menus.menu_drag = None;
     }
 
+    pub(super) fn toggle_game_menu(&mut self) {
+        if self.menus.game_menu.is_some() || self.menus.chooser.is_some() {
+            if self.menus.key_capture.is_some() {
+                self.cancel_key_capture();
+            }
+            if self.menus.game_menu.is_some() {
+                self.close_game_menu_from_player();
+                if self.menus.game_menu.is_some() {
+                    return;
+                }
+            }
+            self.menus.chooser = None;
+            self.menus.admin_list = None;
+            self.menus.list_kind = None;
+            self.menus.dropdown = None;
+        } else {
+            self.open_game_menu();
+        }
+    }
+
+    /// A direct dismissal can ask the player to keep a live frame-limit edit.
+    pub(crate) fn close_game_menu_from_player(&mut self) {
+        if self.menus.game_menu.is_some()
+            && let Some(crate::game_lists::ListKind::Options(tab)) = self.menus.list_kind
+            && crate::game_lists::frame_limit_has_changed(self)
+        {
+            self.open_list(crate::game_lists::ListKind::GraphicsConfirm(tab));
+        } else {
+            self.close_game_menu();
+        }
+    }
+
     pub(crate) fn close_game_menu(&mut self) {
         self.shell.clear_bus_preview();
         self.shell.ui.dismiss_popups();
@@ -65,6 +97,11 @@ impl App {
         if self.menus.menu_edit_icao {
             crate::platform::text_input(self.window.as_deref(), false);
             self.menus.menu_edit_icao = false;
+            self.menus.menu_edit = None;
+        }
+        if self.menus.menu_edit_ws_host.is_some() {
+            crate::platform::text_input(self.window.as_deref(), false);
+            self.menus.menu_edit_ws_host = None;
             self.menus.menu_edit = None;
         }
         let was_open = self.menus.game_menu.take().is_some();
@@ -164,7 +201,7 @@ impl App {
             {
                 self.toggle_pause()
             }
-            KeyCode::Escape => self.close_game_menu(),
+            KeyCode::Escape => self.close_game_menu_from_player(),
             KeyCode::ArrowUp | KeyCode::KeyW => {
                 self.menus.game_menu = Some(self.pause_menu_step(sel, false))
             }
@@ -429,7 +466,7 @@ impl App {
             }
         }
         match id {
-            "resume" => self.close_game_menu(),
+            "resume" => self.close_game_menu_from_player(),
             "options" | "camera" => {
                 self.switch_pause_category(crate::shell::pause::navigation::Category::Settings)
             }
@@ -601,6 +638,7 @@ impl App {
             }
             // (the game's own panels, by name for the plugins and the input script)
             "view_editor" => crate::game_panels::view_editor::open(self),
+            "setvars" => crate::game_panels::setvar_editor::open(self),
             "refresh_now" => crate::admin::refresh_for_the_time(self),
             "mirror_hud_edit" => {
                 self.close_game_menu();
@@ -614,6 +652,7 @@ impl App {
             "quick_menu" => crate::game_panels::quick_menu::toggle(self),
             "driver" => self.open_list(crate::game_lists::ListKind::Drivers),
             "number" => self.open_list(crate::game_lists::ListKind::Numbers),
+            "plate" => self.open_list(crate::game_lists::ListKind::Plates),
             "livery" => self.open_list(crate::game_lists::ListKind::Liveries),
             "dest" => self.open_list(crate::game_lists::ListKind::Destinations),
             "hof" => self.open_list(crate::game_lists::ListKind::Hofs),

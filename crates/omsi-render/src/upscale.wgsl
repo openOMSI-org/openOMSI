@@ -10,6 +10,8 @@ struct Params {
     // linear light (it hands back the sRGB-encoded numbers it read, which the window's sRGB
     // target would encode once more)
     src: vec4<f32>,
+    // x: driving motion blur, 0 off .. 1 at full strength; yzw unused
+    motion: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> p: Params;
 @group(0) @binding(1) var t_src: texture_2d<f32>;
@@ -34,6 +36,22 @@ fn tap(uv: vec2<f32>) -> vec3<f32> {
     return textureSampleLevel(t_src, s_src, uv, 0.0).rgb;
 }
 
+// A shutter open while the bus drives: the world streaks away from the view's centre.
+// The HUD is drawn after this pass, so it stays sharp.
+fn motion_blur(uv: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
+    let amount = p.motion.x;
+    if (amount <= 0.0) {
+        return c;
+    }
+    let span = (uv - vec2<f32>(0.5)) * amount * 0.12;
+    var sum = c;
+    for (var i = 1u; i < 8u; i = i + 1u) {
+        let t = f32(i) / 8.0;
+        sum = sum + tap(uv + span * t) + tap(uv - span * t);
+    }
+    return sum / 15.0;
+}
+
 fn catmull_rom(uv: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let pos = uv * size;
     let t1 = floor(pos - 0.5) + 0.5;
@@ -47,16 +65,19 @@ fn catmull_rom(uv: vec2<f32>, size: vec2<f32>) -> vec3<f32> {
     let p0 = (t1 - 1.0) / size;
     let p3 = (t1 + 2.0) / size;
     let p12 = (t1 + w2 / w12) / size;
-    var c = tap(vec2<f32>(p0.x, p0.y)) * w0.x * w0.y;
-    c = c + tap(vec2<f32>(p12.x, p0.y)) * w12.x * w0.y;
-    c = c + tap(vec2<f32>(p3.x, p0.y)) * w3.x * w0.y;
-    c = c + tap(vec2<f32>(p0.x, p12.y)) * w0.x * w12.y;
-    c = c + tap(vec2<f32>(p12.x, p12.y)) * w12.x * w12.y;
-    c = c + tap(vec2<f32>(p3.x, p12.y)) * w3.x * w12.y;
-    c = c + tap(vec2<f32>(p0.x, p3.y)) * w0.x * w3.y;
-    c = c + tap(vec2<f32>(p12.x, p3.y)) * w12.x * w3.y;
-    c = c + tap(vec2<f32>(p3.x, p3.y)) * w3.x * w3.y;
-    return c;
+    // five taps: the four corners' weights (at most 0.0055 each) left out and the rest
+    // renormalised - the corners were four of the pass's thirteen reads at the screen's size
+    let wc = w12.x * w12.y;
+    let wn = w12.x * w0.y;
+    let ws = w12.x * w3.y;
+    let ww = w0.x * w12.y;
+    let we = w3.x * w12.y;
+    let c = tap(p12) * wc
+        + tap(vec2<f32>(p12.x, p0.y)) * wn
+        + tap(vec2<f32>(p12.x, p3.y)) * ws
+        + tap(vec2<f32>(p0.x, p12.y)) * ww
+        + tap(vec2<f32>(p3.x, p12.y)) * we;
+    return c / (wc + wn + ws + ww + we);
 }
 
 // FXAA as the Enhanced post pass does it (after Lottes' FXAA 3.11), on a picture with
@@ -189,11 +210,12 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
             let wgt = amp * (-1.0 / mix(8.0, 5.0, p.src.z));
             c = clamp((c + (n + s + w + e) * wgt) / (vec3<f32>(1.0) + 4.0 * wgt), vec3<f32>(0.0), vec3<f32>(1.0));
         }
+        c = motion_blur(in.uv, c);
         let lin = select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
         return vec4<f32>(lin, 1.0);
     }
     if (p.src.w > 0.5) {
-        return vec4<f32>(fxaa(in.uv, 1.0 / size), 1.0);
+        return vec4<f32>(motion_blur(in.uv, fxaa(in.uv, 1.0 / size)), 1.0);
     }
     let px = 1.0 / size;
     // the four texels around the point bound the filtered value (no ringing)
@@ -218,5 +240,5 @@ fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
         let wgt = amp * peak;
         col = clamp((col + (n + s + w + e) * wgt) / (vec3<f32>(1.0) + 4.0 * wgt), vec3<f32>(0.0), vec3<f32>(1.0));
     }
-    return vec4<f32>(col, 1.0);
+    return vec4<f32>(motion_blur(in.uv, col), 1.0);
 }

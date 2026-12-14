@@ -4,16 +4,20 @@ use crate::passes::glass_picture_needed;
 mod classic_spot;
 mod depth_metadata;
 mod freetex_reload;
+mod skinning;
 
 /// The washer can wet a windscreen on a dry day. The film then has to be drawn over a copy
 /// of the clean frame; with no rain or road wetness to ask for one it fell back to the sky's
 /// irradiance and showed a pale rectangle (#4222).
 #[test]
 fn a_washed_pane_gets_a_glass_picture_without_rain() {
-    assert!(!glass_picture_needed(0.0, 0.0, false));
-    assert!(glass_picture_needed(0.002, 0.0, false));
-    assert!(glass_picture_needed(0.0, 0.03, false));
-    assert!(glass_picture_needed(0.0, 0.0, true));
+    assert!(!glass_picture_needed(0.0, 0.0, false, true));
+    assert!(glass_picture_needed(0.002, 0.0, false, true));
+    assert!(glass_picture_needed(0.0, 0.03, false, true));
+    assert!(glass_picture_needed(0.0, 0.0, true, true));
+    // (the classic pictures: only for a film shown, not for the rain or the wet road alone)
+    assert!(glass_picture_needed(0.0, 0.0, true, false));
+    assert!(!glass_picture_needed(0.8, 1.0, false, false));
 
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
@@ -903,7 +907,8 @@ fn msaa_depth_prepass_preserves_layered_surfaces() {
     let base = renderer.add_terrain_material(&mut scene, None, None, None, 1.0, None, 1.0);
     let ground = quad(&renderer, &mut scene, 0.0, base);
     scene.instances[ground].render_phase = RenderPhase::Terrain;
-    let paint = renderer.add_terrain_layer_material(&mut scene, None, mask, None, 1.0, None, 1.0);
+    let paint =
+        renderer.add_terrain_layer_material(&mut scene, None, mask, None, 1.0, None, 1.0, false);
     let layer = quad(&renderer, &mut scene, 0.0, paint);
     scene.instances[layer].ground_layer = true;
     scene.instances[layer].render_phase = RenderPhase::Terrain;
@@ -1186,6 +1191,7 @@ fn terrain_paint_fast_path_preserves_composition() {
                 8.0,
                 None,
                 1.0,
+                false,
             );
             paint_materials.push(mat);
             let layer = quad(&renderer, &mut scene, [-6.0, 6.0, -6.0, 6.0], 0.0, mat);
@@ -1235,19 +1241,20 @@ fn terrain_paint_fast_path_preserves_composition() {
                 .unwrap();
             let pp = renderer.hdr_pass.as_mut().unwrap();
             let mut saved = Vec::new();
-            for variant in 0..4 {
-                let original = pp.pipelines[PIPE_BLEND_NO_WRITE as usize * 4 + variant].clone();
-                saved.push(std::mem::replace(
-                    &mut pp.pipelines[PIPE_TERRAIN_PAINT as usize * 4 + variant],
-                    original,
-                ));
+            for (no_pbr, dirt) in [(false, true), (true, false), (true, true)] {
+                for (cull, surface) in [(false, false), (false, true), (true, false), (true, true)]
+                {
+                    let slot = |kind| pipe_code(kind, no_pbr, dirt, cull, surface) as usize;
+                    let original = pp.pipelines[slot(PIPE_BLEND_NO_WRITE)].clone();
+                    let paint = slot(PIPE_TERRAIN_PAINT);
+                    saved.push((paint, std::mem::replace(&mut pp.pipelines[paint], original)));
+                }
             }
             let expected = renderer
                 .render_to_image(&mut scene, 64, 64, &camera, &lighting)
                 .unwrap();
-            for (variant, pipeline) in saved.into_iter().enumerate() {
-                renderer.hdr_pass.as_mut().unwrap().pipelines
-                    [PIPE_TERRAIN_PAINT as usize * 4 + variant] = pipeline;
+            for (slot, pipeline) in saved {
+                renderer.hdr_pass.as_mut().unwrap().pipelines[slot] = pipeline;
             }
             let delta = actual
                 .iter()
@@ -2135,14 +2142,18 @@ mod fog;
 mod fsr;
 mod instance_layout;
 mod lamp_shadows;
+mod late_motion;
 mod light;
 mod light_grid;
 mod light_maps;
 mod long_road;
 mod more;
 mod night_coverage;
+mod own_light;
 mod pbr_maps;
+mod pipe_codes;
 mod prepass_reach;
+mod rain_over_screens;
 mod rebuild;
 mod snow_track_field;
 mod transparency;
@@ -2151,3 +2162,5 @@ mod vanilla_lighting;
 mod xr_culling;
 mod xr_diagnostics;
 mod xr_targets;
+
+mod adaptive_modes;

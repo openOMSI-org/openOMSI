@@ -664,6 +664,13 @@ impl Renderer {
         order.extend(map_lamps);
         let mut road_light_end = 0u32;
         let mut replaced_cells: Vec<usize> = Vec::new();
+        // A rejected candidate must not scan the entire full cell again.
+        let mut weakest = vec![0u8; cells];
+        let weakest_of = |strength: &[f32], base: usize| {
+            (0..cap)
+                .min_by(|&a, &b| strength[base + a].total_cmp(&strength[base + b]))
+                .unwrap() as u8
+        };
         for (pos, &i) in order.iter().enumerate() {
             let l = &scene.lights[i];
             // Every light the grid reaches is in the list, the other path's too (a headlight
@@ -717,35 +724,41 @@ impl Renderer {
                     g.pos[3] = -marks;
                 }
             }
+            // Keep the same cell coverage and light ranking, but prepare the
+            // light's invariant data once, and the Y distance once per row.
+            let radius2 = l.radius * l.radius;
+            let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
             for y in (y0.max(0.0) as usize)..=(y1.min(side as f32 - 1.0) as usize) {
+                let row_y = origin[1] + (y as f32 + 0.5) * LIGHT_CELL;
+                let cy = (row_y - p.y).abs() - LIGHT_CELL * 0.5;
+                let dy2 = cy.max(0.0).powi(2);
+                if dy2 >= radius2 && !squares {
+                    continue;
+                }
                 for x in (x0.max(0.0) as usize)..=(x1.min(side as f32 - 1.0) as usize) {
-                    let cell = y * side + x;
-                    let n = counts[cell] as usize;
                     // (its light at the cell's middle, or at its nearest point when the
                     // light stands in the cell)
                     let cx = (origin[0] + (x as f32 + 0.5) * LIGHT_CELL - p.x)
                         .abs()
                         .max(0.0)
                         - LIGHT_CELL * 0.5;
-                    let cy = (origin[1] + (y as f32 + 0.5) * LIGHT_CELL - p.y)
-                        .abs()
-                        .max(0.0)
-                        - LIGHT_CELL * 0.5;
-                    let d2 = cx.max(0.0).powi(2) + cy.max(0.0).powi(2);
-                    if d2 >= l.radius * l.radius && !squares {
+                    let d2 = cx.max(0.0).powi(2) + dy2;
+                    if d2 >= radius2 && !squares {
                         continue;
                     }
+                    let cell = y * side + x;
+                    let n = counts[cell] as usize;
                     // (a spot - a headlight - counts as strong: it is the player's or a car's
                     // own light, which Omsi.exe gives a light of its own; past half the cell,
                     // a junction full of traffic would leave its street lamps out)
                     let base = cell * LIGHT_CELL_CAP;
                     // A vehicle's light keeps its place ahead of the map's lamps: they cannot
                     // push it past the point where the classic shader stops for a road.
-                    let spot = l.direction.length_squared() > 1e-6 || classic_road_light(l);
                     let s = if spot
                         && strength[base..base + n]
                             .iter()
                             .filter(|&&x| x == f32::MAX)
+                            .take(cap / 2)
                             .count()
                             < cap / 2
                     {
@@ -760,13 +773,15 @@ impl Renderer {
                         grid[base + n] = idx;
                         strength[base + n] = s;
                         counts[cell] += 1;
-                    } else if let Some(weakest) = (0..cap)
-                        .min_by(|&a, &b| strength[base + a].total_cmp(&strength[base + b]))
-                        .filter(|&k| strength[base + k] < s)
-                    {
-                        // a full cell keeps the lights that light it most, not the first ones
-                        grid[base + weakest] = idx;
-                        strength[base + weakest] = s;
+                        if n + 1 == cap {
+                            weakest[cell] = weakest_of(&strength, base);
+                        }
+                    } else if strength[base + weakest[cell] as usize] < s {
+                        // Keep the same light ranking and first-minimum tie breaking.
+                        let k = weakest[cell] as usize;
+                        grid[base + k] = idx;
+                        strength[base + k] = s;
+                        weakest[cell] = weakest_of(&strength, base);
                         replaced_cells.push(cell);
                     } else if omsi_cfg::flags::OMSI_DEBUG_LIGHT_GRID.is_set() {
                         log::info!(
@@ -794,7 +809,15 @@ impl Renderer {
             grid[base..base + n].sort_by_key(|&g| g >= road_light_end);
         }
         let tiles = if lamp_shadows && enhanced {
-            wants.tiles(scene, eye, own, &mut gpu_lights)
+            wants.tiles(
+                scene,
+                eye,
+                own,
+                &mut gpu_lights,
+                self.gpu_timers[1]
+                    .as_ref()
+                    .map_or(4, |t| t.shadow_budget.level()),
+            )
         } else {
             Vec::new()
         };
@@ -802,8 +825,16 @@ impl Renderer {
         self.lights.cookies.append(&mut gpu_lights);
         scene.grid_counts = counts;
         scene.grid_strength = strength;
+        // An empty grid contributes no light. Interior lamps use separate
+        // indices, and all grid shaders already treat a zero cell size as off.
+        // Still clear and upload the buffers normally to keep reactivation safe.
+        let cell_size = if scene.grid_filled.is_empty() {
+            0.0
+        } else {
+            LIGHT_CELL
+        };
         self.send_lights(scene, gpu_lights, grid);
-        ([origin[0], origin[1], LIGHT_CELL, side as f32], tiles)
+        ([origin[0], origin[1], cell_size, side as f32], tiles)
     }
 
     /// Send the frame's lights and their grid to the GPU: only what differs from what the
@@ -1119,21 +1150,23 @@ impl Renderer {
             for v in &mut bb[..3] {
                 *v += 1.0;
             }
-            (o, h, bb)
+            (o, (h as f32).to_radians().sin_cos(), bb)
         });
         let late = |c: &Corona| {
             cab.as_ref()
-                .is_some_and(|b| point_in_vehicle_box(c.position, b))
+                .is_some_and(|(o, sc, bb)| point_in_turned_box(c.position, *o, *sc, bb))
         };
-        let mut order: Vec<(bool, &Corona)> = scene
+        // (the sort key taken once: a rainy day lights some 4 000 of them)
+        let mut order: Vec<(u32, &Corona)> = scene
             .coronas
             .iter()
             .filter(|c| c.brightness > 0.001)
-            .map(|c| (late(c), c))
+            .map(|c| ((late(c) as u32) << 16 | c.texture as u32, c))
             .collect();
-        order.sort_by_key(|(l, c)| (*l, c.texture));
+        order.sort_by_key(|e| e.0);
         let mut runs: Vec<(u16, u32, u32, bool)> = Vec::new();
-        for (k, &(l, c)) in order.iter().enumerate() {
+        for (k, &(key, c)) in order.iter().enumerate() {
+            let l = key >> 16 != 0;
             match runs.last_mut() {
                 Some(r) if r.0 == c.texture && r.3 == l => r.2 += 1,
                 _ => runs.push((c.texture, k as u32, 1, l)),
@@ -1196,23 +1229,30 @@ impl Renderer {
         let bytes: &[u8] = bytemuck::cast_slice(&data);
         match &scene.corona_buf {
             Some(b) if b.size() as usize >= bytes.len() => {
-                if scene.corona_sent != bytes {
-                    self.queue.write_buffer(b, 0, bytes);
+                if bytemuck::cast_slice::<GpuCorona, u8>(&scene.corona_sent) == bytes {
+                    return;
                 }
+                self.queue.write_buffer(b, 0, bytes);
             }
             _ => {
                 let b = self.device.create_buffer(&wgpu::BufferDescriptor {
                     label: Some("coronas"),
                     size: (bytes.len() * 2) as u64,
-                    usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                    // (read as a storage buffer too, by the glare's sight test)
+                    usage: wgpu::BufferUsages::VERTEX
+                        | wgpu::BufferUsages::COPY_DST
+                        | if glare_sight_supported() {
+                            wgpu::BufferUsages::STORAGE
+                        } else {
+                            wgpu::BufferUsages::empty()
+                        },
                     mapped_at_creation: false,
                 });
                 self.queue.write_buffer(&b, 0, bytes);
                 scene.corona_buf = Some(b);
             }
         }
-        scene.corona_sent.clear();
-        scene.corona_sent.extend_from_slice(bytes);
+        scene.corona_sent = data;
     }
 }
 
@@ -1237,11 +1277,12 @@ pub(crate) struct LightRes {
     pub(crate) cookies: cookies::CookieAtlas,
     pub(crate) corona_layout: wgpu::BindGroupLayout,
     pub(crate) corona_sampler: wgpu::Sampler,
+    /// The corona pipelines' group 2 (`GlareSight`) and its one-texel stand-in.
+    pub(crate) glare_sight_layout: wgpu::BindGroupLayout,
+    pub(crate) glare_sight_none: wgpu::BindGroup,
     /// Enhanced: the lamps' light the fog scatters, added over the drawn picture (none on
     /// OpenGL and without storage buffers), its bind group layout and parameters.
-    pub(crate) fog_lamps_pipeline: Option<[wgpu::RenderPipeline; 2]>,
-    pub(crate) fog_lamps_layout: wgpu::BindGroupLayout,
-    pub(crate) fog_lamps_buf: wgpu::Buffer,
+    pub(crate) fog_lamps: Option<crate::pipelines::ssao::FogLamps>,
     /// Enhanced: the volumetric fog (`vol_fog`; none where its pipelines cannot be made).
     pub(crate) vol_fog: Option<crate::vol_fog::VolFog>,
     /// The tile light maps (`.map.LM.bmp`) of the 5x5 tiles around the camera, north up, and

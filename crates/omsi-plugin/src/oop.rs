@@ -93,6 +93,7 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
                 data_dir,
                 folder,
                 perms: Some(perms),
+                consent: None,
             }))
         }
         Kind::Lua => {
@@ -105,6 +106,7 @@ pub fn load(path: &Path) -> Result<Loaded, String> {
                 data_dir,
                 folder,
                 perms: Some(perms),
+                consent: None,
             }))
         }
         other => Err(format!(

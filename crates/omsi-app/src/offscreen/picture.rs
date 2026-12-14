@@ -111,7 +111,7 @@ impl Offscreen<'_> {
             Some(world),
             driven,
             driven,
-            cabin_air.appearance(),
+            cabin_air,
             settings,
             args.drive.unwrap_or(0.0) + service_seconds as f32,
             sky,
@@ -132,6 +132,10 @@ impl Offscreen<'_> {
             );
             let mut ci = crate::condensation::inputs_for(&p.vehicle, weather, people, 0);
             ci.engine = engine;
+            // (the bus's own heating script does not run over these minutes: its cabin
+            // temperature would stay where the picture's first frame left it, the street's,
+            // and no pane could mist; the model heats the cabin itself here)
+            ci.scripted = None;
             let mut cabin = crate::condensation::CabinAir::new();
             for _ in 0..(minutes * 60.0) as usize {
                 cabin.step(1.0, &ci);
@@ -371,6 +375,7 @@ impl Offscreen<'_> {
                 nav.schedule = omsi_cfg::flags::OMSI_NAV_SCHEDULE.is_set();
                 nav.show_ai = settings.nav_ai;
                 nav.show_cars = settings.nav_ai_cars;
+                nav.show_ai_all = settings.nav_ai_all;
                 nav.show_surface = settings.nav_surface;
                 nav.light = settings.is_light_theme();
                 nav.show_3d = settings.nav_3d;
@@ -723,7 +728,7 @@ impl Offscreen<'_> {
                 .parse::<u8>()
                 .unwrap_or(settings.mirror_hud);
             let mut panels = crate::mirror_hud::MirrorHud::default();
-            steps::mirror_hud_sync(&mut panels, world, p, mode);
+            steps::mirror_hud_sync(&mut panels, world, p, mode, settings.mirror_hud_blinkers);
             if mode != 0 {
                 panels.enabled = true;
                 if panels.panels.is_empty() {

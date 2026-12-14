@@ -32,8 +32,6 @@ omsi-o3d = { path = "../omsi-o3d" }
 omsi-texture = { path = "../omsi-texture" }
 omsi-geometry = { path = "../omsi-geometry" }
 omsi-render = { path = "../omsi-render" }
-# (the game on mX, with mX Graphics on: `startup::mx_graphics`)
-omsi-app-mx = { path = "../omsi-app-mx" }
 omsi-photo = { path = "../omsi-photo" }
 omsi-mt = { path = "../omsi-mt" }
 omsi-sim = { path = "../omsi-sim" }
@@ -71,6 +69,7 @@ omsi-soundscape = { path = "../omsi-soundscape" }
 omsi-world = { path = "../omsi-world" }
 omsi-scene = { path = "../omsi-scene" }
 omsi-ui = { path = "../omsi-ui" }
+omsi-loading = { path = "../omsi-loading", features = ["presentation"] }
 omsi-settings-ui = { path = "../omsi-settings-ui" }
 omsi-multiplayer-ui = { path = "../omsi-multiplayer-ui" }
 omsi-pause-ui = { path = "../omsi-pause-ui" }

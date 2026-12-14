@@ -224,6 +224,10 @@ This is obfuscation, not a lock: the decryption runs on your own computer.
 
 To see how much space multiplayer downloads take, or to clear them, open **Troubleshooting** → **Disk cache and multiplayer downloads**.
 
+### Plugins a server suggests
+
+A server can suggest plugins of the openOMSI plugin catalog. When you select it in the launcher, the launcher shows those you do not have, as the catalog describes them, and you may install them or go on without. They come from the catalog, never from the server, and run in the sandbox; a server can never give a plugin full access to your computer. See [Suggested plugins](SERVER.md#suggested-plugins).
+
 ### Other players' buses
 
 A server with `accept_uploads = 1` (the default) takes the bus of a player who joins with one it lacks, and passes it on to everybody.
@@ -273,6 +277,11 @@ The full list of flags is in [Command line](COMMAND_LINE.md).
 - Check that the session still runs and that the whole code was copied.
 - The host's firewall must allow UDP 27015-27024. On Windows, allow it for public networks too.
 - Some mobile and carrier networks change the port for every connection. Two such networks cannot be connected directly. The host can forward UDP 27015 on the router, both players can use a VPN, or you can play on a dedicated server.
+
+**"Host's mods could not be downloaded" (the other players' buses and the host's AI buses are missing)**
+- A joining game reaches the host's mods on TCP 27015, the same number as the session's UDP port. A router that forwards only UDP lets the game in, but not the mods: the host forwards TCP 27015 as well (or the port the host's game says it uses).
+- Without that, the mods go through the host's tunnel or a dedicated server's web port. A tunnel whose host side is gone is passed over, and the log says so (`LAN mods: the host's tunnel … does not answer`).
+- Buses and AI vehicles that are not installed on the joining game are left out of its world.
 
 **"both players need the same version"**
 The host and the joining game have different network protocol versions. Update both to the same openOMSI version.

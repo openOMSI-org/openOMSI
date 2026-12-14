@@ -75,8 +75,8 @@ pub fn saved_situations(map: &str) -> Vec<SavedSituation> {
 }
 
 /// Delete a saved situation of `map` (#2556): only one `saved_situations` lists for it - a
-/// slot, the quicksave made on it, its last situation - with the script textures saved
-/// beside it. Whether it was there to delete.
+/// slot, the quicksave made on it, its last situation - with the script textures and the
+/// journey's log saved beside it. Whether it was there to delete.
 pub fn delete_situation(map: &str, file: &Path) -> Result<bool> {
     if listed(map, file).is_none() {
         return Ok(false);
@@ -88,6 +88,13 @@ pub fn delete_situation(map: &str, file: &Path) -> Result<bool> {
         .unwrap_or_default();
     tex.push(".scripttex");
     let _ = std::fs::remove_dir_all(file.with_file_name(tex));
+    // (and the journey's log kept beside it, #4638)
+    let mut log = file
+        .file_name()
+        .map(|n| n.to_os_string())
+        .unwrap_or_default();
+    log.push(".journey");
+    let _ = std::fs::remove_file(file.with_file_name(log));
     Ok(true)
 }
 

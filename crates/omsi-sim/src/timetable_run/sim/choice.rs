@@ -507,6 +507,7 @@ mod tests {
             tour: "1".into(),
             mask: 1023,
             spawned: false,
+            one_off: false,
             yesterday: false,
         });
         let start = ((sim.tour_key(0) >> 21) % 2) as usize;

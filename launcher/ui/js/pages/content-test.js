@@ -6,7 +6,7 @@
 
 import { html, useState, useEffect, useMemo } from '../../vendor/preact-htm.js';
 import { useStore, toast } from '../store.js';
-import { t } from '../i18n.js';
+import { t, bytes } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
 import { Button, Card, Empty, Input, Search, Select, Spinner, Tabs, Tag, Notice, Toggle } from '../ui.js';
@@ -63,17 +63,26 @@ function SummaryTags({ sum, only, setOnly }) {
   // (a folder's counts are <button>s, not Tags, so they can be reached and pressed with the keyboard)
   const filter = (label, n, on, onClick, title) => html`<button class=${'tag tag-button' + (on ? ' accent' : '')} title=${title} onClick=${onClick}>${label}: ${n}</button>`;
   const textures = sum.textures != null && html`<${Tag} kind=${sum.textures_missing ? 'danger' : 'ok'}>${t('textures')}: ${sum.textures}${sum.textures_missing ? ` (${t('{n} missing', { n: sum.textures_missing })})` : ''}</${Tag}>`;
+  // (an older game binary has none of these; a missing field is simply not shown)
+  const measure = (n, unit, format) => n == null ? null : `${format ? format(n) : n}${unit ? ` ${t(unit)}` : ''}`;
+  const detail = (label, d, fields) => {
+    const values = d?.file == null ? [] : fields.map(([key, unit, format]) => measure(d[key], unit, format)).filter(Boolean);
+    return values.length ? html`<${Tag}>${t(label)}: ${d.file} (${values.join(', ')})</${Tag}>` : null;
+  };
+  const heaviestMesh = detail('heaviest mesh', sum.heaviest_mesh, [['triangles', 'triangles'], ['materials', 'materials']]);
+  const mostMaterials = detail('most materials', sum.most_materials_mesh, [['materials', 'materials']]);
+  const heaviestTexture = detail('heaviest texture', sum.heaviest_texture, [['bytes', null, bytes]]);
   switch (sum.kind) {
     case 'vehicle':
-      return html`${sum.parts?.length > 1 && tag('parts', sum.parts.length, 'accent')}${tag('meshes', sum.meshes)}${tag('materials', sum.materials)}${textures}${tag('paint schemes', sum.paint_schemes)}${tag('script variables', sum.variables)}`;
+      return html`${sum.parts?.length > 1 && tag('parts', sum.parts.length, 'accent')}${tag('meshes', sum.meshes)}${tag('triangles', sum.triangles)}${tag('materials', sum.materials)}${heaviestMesh}${mostMaterials}${textures}${heaviestTexture}${tag('paint schemes', sum.paint_schemes)}${tag('script variables', sum.variables)}`;
     case 'object':
-      return html`${tag('meshes', sum.meshes)}${tag('materials', sum.materials)}${textures}${tag('script variables', sum.variables)}${tag('paths', sum.paths)}`;
+      return html`${tag('meshes', sum.meshes)}${tag('triangles', sum.triangles)}${tag('materials', sum.materials)}${heaviestMesh}${mostMaterials}${textures}${heaviestTexture}${tag('script variables', sum.variables)}${tag('paths', sum.paths)}`;
     case 'spline':
       return html`${textures}${tag('profiles', sum.profiles)}${tag('paths', sum.paths)}`;
     case 'human':
-      return html`${tag('meshes', sum.meshes)}${textures}`;
+      return html`${tag('meshes', sum.meshes)}${tag('triangles', sum.triangles)}${heaviestMesh}${mostMaterials}${textures}${heaviestTexture}`;
     case 'mesh':
-      return html`${tag('materials', sum.materials)}${tag('vertices', sum.vertices)}`;
+      return html`${tag('triangles', sum.triangles)}${heaviestMesh}${mostMaterials}${tag('materials', sum.materials)}${tag('vertices', sum.vertices)}`;
     case 'map':
       return html`${tag('tiles', sum.tiles)}${sum.tiles_missing ? tag('tiles missing', sum.tiles_missing, 'danger') : ''}${tag('objects', sum.objects)}${tag('splines', sum.splines)}
         <${Tag} kind=${sum.files_missing ? 'danger' : 'ok'}>${t('not installed')}: ${sum.files_missing}</${Tag}>
@@ -98,7 +107,7 @@ function Items({ items, findings, part, setPart, only, setOnly }) {
       const [e, w] = counts(it.file);
       return html`<div class=${'list-item' + (part === of(it.file) ? ' on' : '')} onClick=${() => setPart(part === of(it.file) ? null : of(it.file))}>
         <${Tag} kind=${!it.ok || e ? 'danger' : w ? 'accent' : 'ok'}>${t(it.kind)}</${Tag}>
-        <div class="grow" style="min-width:0"><div class="title" style="word-break:break-word">${it.summary?.name || it.file}</div><div class="sub">${it.file}${e ? ` · ${t('{n} errors', { n: e })}` : ''}${w ? ` · ${t('{n} warnings', { n: w })}` : ''}</div></div>
+        <div class="grow" style="min-width:0"><div class="title" style="word-break:break-word">${it.summary?.name || it.file}</div><div class="sub">${it.file}${it.summary?.triangles != null ? ` · ${it.summary.triangles} ${t('triangles')}` : ''}${e ? ` · ${t('{n} errors', { n: e })}` : ''}${w ? ` · ${t('{n} warnings', { n: w })}` : ''}</div></div>
       </div>`;
     })}</div>
   </${Card}>`;

@@ -56,7 +56,7 @@ fn the_games_options_survive_a_save() {
         ("ff_enabled", json!(false)),
         ("head_tracking", json!(true)),
         ("collision_objects", json!(false)),
-        ("realistic_road_physics", json!(true)),
+        ("realistic_damage", json!(false)),
         ("driver_like_omsi", json!(true)),
         ("led_mips", json!(2.5)),
         ("led_glow", json!(11)),
@@ -67,6 +67,7 @@ fn the_games_options_survive_a_save() {
         ("mouse_pedal_strength", json!(1.75)),
         ("head_idle", json!(0.35)),
         ("head_idle_pace", json!(1.5)),
+        ("cab_wheel_shake", json!(1.2)),
         ("seat_y", json!(-0.1)),
         ("seat_pitch_deg", json!(8.0)),
     ] {
@@ -107,7 +108,7 @@ fn the_games_options_survive_a_save() {
         "ff_enabled",
         "head_tracking",
         "collision_objects",
-        "realistic_road_physics",
+        "realistic_damage",
         "driver_like_omsi",
         "led_mips",
         "led_glow",
@@ -118,6 +119,7 @@ fn the_games_options_survive_a_save() {
         "mouse_pedal_strength",
         "head_idle",
         "head_idle_pace",
+        "cab_wheel_shake",
         "seat_y",
         "seat_pitch_deg",
     ] {
@@ -555,7 +557,7 @@ fn vr_settings_round_trip() {
 
 #[test]
 fn triple_screen_settings_survive_launcher_save() {
-    let input = "triple_screen=1\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\n";
+    let input = "triple_screen=1\ntriple_span=0\ntriple_width_mm=620\ntriple_distance_mm=700\ntriple_bezel_mm=18\ntriple_left_angle_deg=50\ntriple_right_angle_deg=40\ntriple_eye_height_mm=60\nhud_safe_area=1\n";
     let values = settings_from_text(Some(input));
     let loaded = settings_from_text(Some(&settings_to_text(&values, Some(input))));
     for key in [
@@ -567,6 +569,7 @@ fn triple_screen_settings_survive_launcher_save() {
         "triple_left_angle_deg",
         "triple_right_angle_deg",
         "triple_eye_height_mm",
+        "hud_safe_area",
     ] {
         assert_eq!(loaded[key], values[key], "{key}");
     }
@@ -577,11 +580,13 @@ fn triple_screen_settings_survive_launcher_save() {
     assert_eq!(invalid["triple_distance_mm"], 650.0);
     assert_eq!(invalid["triple_bezel_mm"], 0.0);
     assert_eq!(values["triple_hud_center"], true);
+    assert_eq!(values["hud_safe_area"], true);
     let values = settings_from_text(Some(
-        "triple_screen=1\ntriple_hud_center=0\ntriple_fov_deg=75\nfov=50\n",
+        "triple_screen=1\ntriple_hud_center=0\nhud_safe_area=0\ntriple_fov_deg=75\nfov=50\n",
     ));
     let loaded = settings_from_text(Some(&settings_to_text(&values, None)));
     assert_eq!(loaded["triple_hud_center"], false);
+    assert_eq!(loaded["hud_safe_area"], false);
     assert_eq!(loaded["triple_fov_deg"], 75.0);
     assert_eq!(loaded["fov"], 50.0);
 }
@@ -732,17 +737,19 @@ fn the_wheels_tremble_settings_round_trip() {
     assert_eq!(
         (
             settings["ff_road_vib"].clone(),
+            settings["ff_impact_vib"].clone(),
             settings["ff_engine_vib"].clone(),
             settings["ff_fade"].clone()
         ),
-        (json!(1.0), json!(1.0), json!(0.28))
+        (json!(1.0), json!(1.0), json!(1.0), json!(0.28))
     );
     settings["ff_road_vib"] = json!(1.5);
+    settings["ff_impact_vib"] = json!(2.0);
     settings["ff_engine_vib"] = json!(0.0);
     settings["ff_fade"] = json!(0.5);
     let saved = settings_to_text(&settings, None);
     let loaded = settings_from_text(Some(&saved));
-    for key in ["ff_road_vib", "ff_engine_vib", "ff_fade"] {
+    for key in ["ff_road_vib", "ff_impact_vib", "ff_engine_vib", "ff_fade"] {
         assert_eq!(loaded[key], settings[key], "{key} was not saved");
     }
     // the launcher's own line, and a value past what a wheel can be set to
@@ -1132,6 +1139,11 @@ upscale_quality=native
         ),
         "{saved}"
     );
+    assert_eq!(page["frame_generation"], "off");
+    let page = super::settings_from_text(Some("frame_generation=dlss4x\n"));
+    assert!(super::settings_to_text(&page, None).contains("frame_generation=dlss4x\n"));
+    let page = super::settings_from_text(Some("frame_generation=nonsense\n"));
+    assert!(super::settings_to_text(&page, None).contains("frame_generation=off\n"));
     // (a Mac's upscaler is a word the page keeps too, not the standard one in its place)
     let mac = super::settings_from_text(Some("upscaler=MetalFX\n"));
     assert_eq!(mac["upscaler"].as_str(), Some("metalfx"));
@@ -1306,6 +1318,16 @@ fn whether_the_stops_passengers_wait_for_a_standing_bus_is_kept_in_the_settings_
             .lines()
             .any(|l| l.trim() == "pax_board_when_stopped=0")
     );
+    // (#4331) standing still is enough: off by default, kept both ways, read by the game
+    assert_eq!(fresh["pax_board_at_standstill"], serde_json::json!(false));
+    let still = super::settings_from_text(Some("pax_board_at_standstill=1\n"));
+    assert_eq!(still["pax_board_at_standstill"], serde_json::json!(true));
+    let text = super::settings_to_text(&still, None);
+    assert!(
+        text.lines()
+            .any(|l| l.trim() == "pax_board_at_standstill=1"),
+        "{text}"
+    );
 }
 
 #[test]
@@ -1338,4 +1360,22 @@ fn the_maps_own_passenger_numbers_reach_the_world_through_the_settings_file() {
                 .any(|l| l.trim() == "pax_stop_numbers_exact=0")
         );
     }
+}
+
+#[test]
+fn metar_sun_sync_survives_saving_settings() {
+    let mut values = settings_from_text(None);
+    assert_eq!(values["metar_sun_sync"], json!(false));
+    values["metar_sun_sync"] = json!(true);
+    let enabled = settings_to_text(&values, None);
+    let mut values = settings_from_text(Some(&enabled));
+    assert_eq!(values["metar_sun_sync"], json!(true));
+
+    values["metar_sun_sync"] = json!(false);
+    let disabled = settings_to_text(&values, Some(&enabled));
+    assert!(disabled.lines().any(|line| line == "metar_sun_sync=0"));
+    assert_eq!(
+        settings_from_text(Some(&disabled))["metar_sun_sync"],
+        json!(false)
+    );
 }

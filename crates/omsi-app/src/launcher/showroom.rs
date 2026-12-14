@@ -554,9 +554,9 @@ impl Showroom {
                 for _ in 0..3 {
                     vehicle.update(1.0 / 30.0);
                 }
-                prefetch.prefetch(&vt, scheme);
+                prefetch.prefetch_wide(&vt, scheme);
                 for t in &vehicle.trailers {
-                    prefetch.prefetch(&t.ty, scheme.filter(|i| *i < t.ty.paint_schemes.len()));
+                    prefetch.prefetch_wide(&t.ty, scheme.filter(|i| *i < t.ty.paint_schemes.len()));
                 }
                 Ok(Ready {
                     look: l2,
@@ -583,6 +583,7 @@ impl Showroom {
             clouds: None,
             model: None,
             look: args.session_settings,
+            ..Default::default()
         };
         let world = r.world;
         // (the panes wear this weather's snow as the bus goes onto the GPU)
@@ -891,6 +892,7 @@ impl Showroom {
                 clouds: None,
                 model: None,
                 look: args.session_settings,
+                ..Default::default()
             };
             s.lighting = lighting_for(&args, &s.weather, &sky);
             self.fresh_light = true;
@@ -916,7 +918,7 @@ impl Showroom {
 
 pub struct Quality {
     pub options: omsi_render::RenderOptions,
-    pub(super) light: (crate::startup::SessionSettings, bool, bool, u32),
+    pub(super) light: (crate::startup::SessionSettings, bool, bool, bool, u32),
     checked: std::time::Instant,
 }
 
@@ -930,6 +932,7 @@ impl Quality {
             crate::startup::SessionSettings::for_showroom(&s),
             s.shadows,
             s.detail_textures,
+            s.ground_bump,
             s.reflections.to_bits(),
         );
         Quality {
@@ -1200,11 +1203,13 @@ fn lighting_for(
         0.0,
         0.0,
         settings.shadows,
+        settings.brightness,
         sky,
     );
     l.shadows = settings.shadows && daylight.altitude_deg > 2.0;
     l.enhanced = super::showroom_enhanced(&settings);
     l.detail = settings.detail_textures;
+    l.ground_bump = settings.ground_bump;
     l.wetness = 0.0;
     l.snow = 0.0;
     l.fog_density = 0.0;

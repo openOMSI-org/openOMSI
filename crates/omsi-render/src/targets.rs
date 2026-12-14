@@ -79,8 +79,12 @@ pub(crate) struct AoTargets {
     pub(crate) blur_bg: wgpu::BindGroup,
     /// The lamps' light in the fog (`fog_lamps.wgsl`): worked out at half size into
     /// `fog_view`, then added onto the picture (bind groups of the two passes).
-    pub(crate) fog_view: wgpu::TextureView,
-    pub(crate) fog_bg: Option<[wgpu::BindGroup; 2]>,
+    pub(crate) fog: Option<FogTargets>,
+}
+
+pub(crate) struct FogTargets {
+    pub(crate) view: wgpu::TextureView,
+    pub(crate) groups: [wgpu::BindGroup; 2],
 }
 
 impl Renderer {
@@ -94,7 +98,7 @@ impl Renderer {
         }
         self.evict_targets();
         let raw_formats = [self.format.remove_srgb_suffix()];
-        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+        let tex = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("scaled scene"),
             size: wgpu::Extent3d {
                 width: w,
@@ -173,7 +177,7 @@ impl Renderer {
                 || v.texture().height() != height
                 || v.texture().format() != format
         }) {
-            let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+            let tex = self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("picture behind glass"),
                 size: wgpu::Extent3d {
                     width,
@@ -217,7 +221,7 @@ impl Renderer {
             (_, true) => {
                 let view = self
                     .device
-                    .create_texture(&wgpu::TextureDescriptor {
+                    .tracked_texture(&wgpu::TextureDescriptor {
                         label: Some("ground albedo"),
                         size: wgpu::Extent3d {
                             width: w,
@@ -254,7 +258,7 @@ impl Renderer {
             height: h,
             depth_or_array_layers: 1,
         };
-        let depth = self.device.create_texture(&wgpu::TextureDescriptor {
+        let depth = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("prepass depth"),
             size,
             mip_level_count: 1,
@@ -274,7 +278,7 @@ impl Renderer {
             depth_or_array_layers: 1,
         };
         let mk = |label: &str| {
-            self.device.create_texture(&wgpu::TextureDescriptor {
+            self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
                 size: half,
                 mip_level_count: 1,
@@ -304,7 +308,7 @@ impl Renderer {
         let hist = if bounce {
             mk("ssao history")
         } else {
-            self.device.create_texture(&wgpu::TextureDescriptor {
+            self.device.tracked_texture(&wgpu::TextureDescriptor {
                 label: Some("ssao history (unused)"),
                 size: wgpu::Extent3d {
                     width: 1,
@@ -351,46 +355,52 @@ impl Renderer {
         // the SSAO pass reads no AO texture, but the layout wants one: bind the blur target
         let ssao_bg = bg("ssao", &blur_view);
         let blur_bg = bg("ssao blur", &ao_view);
-        let fog_view = self
-            .device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("fog lamps"),
-                // (one row more: the sun's visibility, see fog_lamps.wgsl)
-                size: wgpu::Extent3d {
-                    height: half.height + 1,
-                    ..half
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: wgpu::TextureFormat::Rgba16Float,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
-                    | wgpu::TextureUsages::TEXTURE_BINDING,
-                view_formats: &[],
-            })
-            .create_view(&Default::default());
-        let fog_bg = self.lights.fog_lamps_pipeline.is_some().then(|| {
-            // (the half-size pass reads no result: the layout wants one, the AO's is bound)
-            [&ao_view, &fog_view].map(|read| {
-                self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+        let fog = self.lights.fog_lamps.as_ref().map(|fog| {
+            let fog_view = self
+                .device
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some("fog lamps"),
-                    layout: &self.lights.fog_lamps_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: self.lights.fog_lamps_buf.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::TextureView(&depth_view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 2,
-                            resource: wgpu::BindingResource::TextureView(read),
-                        },
-                    ],
+                    // (one row more: the sun's visibility, see fog_lamps.wgsl)
+                    size: wgpu::Extent3d {
+                        height: half.height + 1,
+                        ..half
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: wgpu::TextureFormat::Rgba16Float,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::TEXTURE_BINDING,
+                    view_formats: &[],
                 })
-            })
+                .create_view(&Default::default());
+            let groups = {
+                // (the half-size pass reads no result: the layout wants one, the AO's is bound)
+                [&ao_view, &fog_view].map(|read| {
+                    self.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("fog lamps"),
+                        layout: &fog.layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 0,
+                                resource: fog.buf.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 1,
+                                resource: wgpu::BindingResource::TextureView(&depth_view),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 2,
+                                resource: wgpu::BindingResource::TextureView(read),
+                            },
+                        ],
+                    })
+                })
+            };
+            FogTargets {
+                view: fog_view,
+                groups,
+            }
         });
         self.targets.ao = Some(AoTargets {
             size: (w, h),
@@ -402,8 +412,7 @@ impl Renderer {
             bounce,
             ssao_bg,
             blur_bg,
-            fog_view,
-            fog_bg,
+            fog,
         });
         true
     }
@@ -415,6 +424,29 @@ impl Renderer {
     /// asked for every frame they are drawn).
     pub(crate) fn evict_targets(&mut self) {
         self.evict_targets_unused_for(std::time::Duration::from_millis(250));
+    }
+
+    /// Drop idle size-keyed targets under memory pressure without changing render options.
+    pub fn trim_idle_render_targets(&mut self) {
+        self.evict_targets_unused_for(std::time::Duration::from_secs(1));
+    }
+
+    /// Reclaim stale size-keyed allocations before shrinking scene textures under pressure.
+    pub fn trim_targets_for_budget(&mut self, scene: &Scene, limit: u64) {
+        use std::time::Duration;
+        if self.targets.evicted_at.elapsed() < Duration::from_secs(1)
+            || !self
+                .targets
+                .target_use
+                .values()
+                .any(|t| t.elapsed() >= Duration::from_secs(1))
+        {
+            return;
+        }
+        let memory = self.gpu_memory(scene);
+        let cap = memory.cap(limit);
+        let pressure = cap > 0 && memory.total() >= cap.saturating_sub(128 << 20);
+        self.evict_targets_unused_for(Duration::from_secs(if pressure { 1 } else { 5 }));
     }
 
     fn evict_targets_unused_for(&mut self, stale: std::time::Duration) {
@@ -465,7 +497,7 @@ impl Renderer {
         };
         let make_color = || {
             self.device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some("msaa colour"),
                     size,
                     mip_level_count: 1,
@@ -483,7 +515,7 @@ impl Renderer {
             }
             return t.clone();
         }
-        let depth = self.device.create_texture(&wgpu::TextureDescriptor {
+        let depth = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("msaa depth"),
             size,
             mip_level_count: 1,
@@ -526,7 +558,7 @@ impl Renderer {
                     | wgpu::TextureUsages::COPY_SRC
             };
             self.device
-                .create_texture(&wgpu::TextureDescriptor {
+                .tracked_texture(&wgpu::TextureDescriptor {
                     label: Some(label),
                     size: wgpu::Extent3d {
                         width: tw.max(1),
@@ -669,7 +701,7 @@ impl Renderer {
                 return;
             }
         }
-        let tex = self.device.create_texture(&wgpu::TextureDescriptor {
+        let tex = self.device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some("depth"),
             size: wgpu::Extent3d {
                 width: w,

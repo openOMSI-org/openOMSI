@@ -1,0 +1,13 @@
+[package]
+name = "omsi-native-demo-plugin"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "A native (full access) openOMSI plugin in Rust, with a small SDK, for the tests of omsi-plugin and as an example"
+publish = false
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+serde_json.workspace = true

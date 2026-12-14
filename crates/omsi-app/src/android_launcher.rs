@@ -54,6 +54,16 @@ fn bridge(name: &str, args: &[&str]) {
     std::mem::forget(class);
 }
 
+/// Whether the page has called in yet: until then it cannot be told to step aside.
+pub(crate) fn page_ready() -> bool {
+    BRIDGE.get().is_some()
+}
+
+/// A session started without the page (`OMSI_AUTOSTART`): it steps aside.
+pub(crate) fn launched() {
+    bridge("launched", &[]);
+}
+
 /// The session ended: the launcher page comes back (and hears that no game runs any more).
 pub(crate) fn session_ended() {
     bridge("sessionEnded", &[]);
@@ -103,13 +113,6 @@ pub extern "system" fn Java_org_openomsi_game_LauncherBridge_call<'a>(
     cmd: JString<'a>,
     args: JString<'a>,
 ) -> jstring {
-    // mX Graphics: the mX game's copy of this bridge answers, so that its session and its
-    // bus preview are the ones the page talks to
-    if super::android::mx_selected() {
-        return openomsi_game_mx::android_launcher::Java_org_openomsi_game_LauncherBridge_call(
-            env, class, cmd, args,
-        );
-    }
     if BRIDGE.get().is_none() {
         if let Ok(g) = env.new_global_ref(&class) {
             let _ = BRIDGE.set(g);
@@ -138,13 +141,6 @@ pub extern "system" fn Java_org_openomsi_game_LauncherBridge_bytes<'a>(
     cmd: JString<'a>,
     args: JString<'a>,
 ) -> jbyteArray {
-    // mX Graphics: the mX game's copy of this bridge answers, so that its session and its
-    // bus preview are the ones the page talks to
-    if super::android::mx_selected() {
-        return openomsi_game_mx::android_launcher::Java_org_openomsi_game_LauncherBridge_bytes(
-            env, class, cmd, args,
-        );
-    }
     let cmd = take(&mut env, &cmd);
     let args: Value = serde_json::from_str(&take(&mut env, &args)).unwrap_or(Value::Null);
     let out = match omsi_launcher_api::call_bytes(&cmd, &args, &Phone) {

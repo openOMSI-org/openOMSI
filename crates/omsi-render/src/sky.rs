@@ -85,7 +85,7 @@ fn moon_map() -> Vec<Vec<u8>> {
 
 /// The moon's face as a texture, for both skies.
 pub(crate) fn moon_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> wgpu::TextureView {
-    let tex = device.create_texture(&wgpu::TextureDescriptor {
+    let tex = device.tracked_texture(&wgpu::TextureDescriptor {
         label: Some("moon"),
         size: wgpu::Extent3d {
             width: MOON_MAP_SIZE,
@@ -154,7 +154,7 @@ pub(crate) fn cloud_noise_textures(
         } else {
             1
         };
-        let tex = device.create_texture(&wgpu::TextureDescriptor {
+        let tex = device.tracked_texture(&wgpu::TextureDescriptor {
             label: Some(label),
             size: wgpu::Extent3d {
                 width: size,

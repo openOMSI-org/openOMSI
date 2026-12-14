@@ -156,7 +156,9 @@ pub use wire::{
 /// game of 16 drew the map's buses without numbers and with another depot's signs.
 /// 18: the AI script context pages only the static trip; `schedule_active` rides in the
 /// header, so a timetable bus's context no longer restarts while it runs (#3957).
-pub const PROTOCOL: u32 = 18;
+/// 19: the AI script context carries 25 system values (a 136-byte header under its own magic,
+/// `ai_context::MAGIC`): a game of 18 would drop the whole context, so it is turned away (#4352).
+pub const PROTOCOL: u32 = 19;
 /// (omsi-plugin's `MULTIPLAYER_PORTS` keeps `omsi.send` off this one and the `PORT_RANGE` after it.)
 pub const DEFAULT_PORT: u16 = 27015;
 /// Ports a host tries after the default one when that is taken (a second session on the
@@ -1363,6 +1365,9 @@ pub struct LanSession {
     /// Our own world: sent in hellos, welcomes and the host's clock messages (the game
     /// keeps its time up to date with `set_clock`).
     pub world: WorldInfo,
+    /// The world when this session began, never changed by the game: the host's join-time
+    /// snapshot for the plugin session view (a client reads the host's welcome instead).
+    join_world: WorldInfo,
     peers: HashMap<u32, Peer>,
     max_peers: usize,
     /// FIFO admission for joiners beyond the eight parallel loading slots.
@@ -1540,7 +1545,8 @@ impl LanSession {
             session: 0,
             session_required: false,
             strangers_told: false,
-            world,
+            world: world.clone(),
+            join_world: world,
             peers: HashMap::new(),
             max_peers: MAX_PEERS,
             waiting_joins: std::collections::VecDeque::new(),
@@ -1835,6 +1841,12 @@ impl LanSession {
         if let Some(w) = self.welcome.as_ref().map(|w| w.world.clone()) {
             self.compare_worlds(&w);
         }
+    }
+
+    /// The world when this session began, kept for the host's join-time plugin view:
+    /// unlike `world`, weather and date changes do not alter it.
+    pub fn join_world(&self) -> &WorldInfo {
+        &self.join_world
     }
 
     /// Chat lines and notices since the last call.
@@ -2776,7 +2788,12 @@ impl LanSession {
                 self.on_string_ack(&data, from);
                 continue;
             }
-            if data[0] == ai_context::MAGIC {
+            // One gate for the game and the dedicated server alike: legacy 124-byte packets
+            // (the old magic) and truncated ones never reach the AI-context decoder.
+            if data.first() == Some(&ai_context::LEGACY_MAGIC) {
+                continue;
+            }
+            if ai_context::is_ours(&data) {
                 if self.role == Role::Client && self.connected && self.ai_context_in.len() < 1024 {
                     self.ai_context_in.push(data);
                 }

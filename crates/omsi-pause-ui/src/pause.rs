@@ -129,7 +129,7 @@ pub fn draw(sh: &mut Shell, v: &PauseView) {
     }
     let size = sh.ui.size;
     let full = Rect::new(0.0, 0.0, size.x, size.y);
-    let panel = navigation_ui::frame_rect(size);
+    let panel = navigation_ui::frame_rect(size, sh.safe_insets);
     let bg = th().bg;
     let solid = !(sh.pause_hidden && v.list.is_none());
     sh.ui.solid(full);

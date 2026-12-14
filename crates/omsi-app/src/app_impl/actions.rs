@@ -71,6 +71,29 @@ impl App {
         ));
     }
 
+    /// The IBIS one stop back (`-1`) or on (`1`), as its own stop keys move it, both ways
+    /// (#4529: the phone's buttons, where the IBIS is hard to tap while driving). The duty
+    /// keeps its own next stop; the announcements follow the IBIS.
+    pub(crate) fn ibis_step(&mut self, by: i32) {
+        let Some(p) = self.player.as_mut() else {
+            return;
+        };
+        let mut moved = None;
+        for var in ["IBIS_busstop", "ibox_busstop"] {
+            if let Some(now) = p.vehicle.var(var).filter(|v| v.is_finite()) {
+                let to = (now.round() as i32 + by).max(0) as f32;
+                p.vehicle.set_var(var, to);
+                moved = Some(to);
+            }
+        }
+        let msg = match moved {
+            Some(_) if by < 0 => "IBIS: previous stop",
+            Some(_) => "IBIS: next stop",
+            None => "This bus has no IBIS stop to change",
+        };
+        self.service_msg = Some((omsi_ui::tr(msg).into_owned(), 2.0));
+    }
+
     #[cfg(windows)]
     fn vr_action(&mut self, name: &str) -> bool {
         if name == "vr_toggle_mode" {
@@ -166,6 +189,44 @@ impl App {
         self.service_msg = Some((msg, 3.0));
     }
 
+    /// The bus's timetable camera (`[view_schedule]`), or its ticket desk camera
+    /// (`[view_ticketselling]`): the driver's view switches to it, and back when it is on it
+    /// already. The timetable window is not touched (`view_set_schedule` does that, #3115).
+    /// False when there is no bus, or it has no such camera.
+    pub(crate) fn special_camera(&mut self, schedule: bool) -> bool {
+        let Some(p) = self.player.as_mut() else {
+            return false;
+        };
+        let def = &p.vehicle.ty.def;
+        let cam = if schedule {
+            def.view_schedule
+        } else {
+            def.view_ticketselling
+        };
+        let n = def.cameras_driver.len().max(1);
+        let all = p.driver_camera_count().max(1);
+        // (the choice counts from the standard camera, over the coupled parts'
+        // cameras as well: `Player::driver_camera_slot`)
+        if let Some(c) = cam
+            .filter(|c| *c < def.cameras_driver.len())
+            .map(|c| (c + all - def.camera_std % n) % all)
+        {
+            let back = p.cam_before_special.take();
+            if self.view == "driver" && p.cam_choice.0 == c {
+                p.cam_choice.0 = back.unwrap_or(0);
+            } else {
+                p.cam_before_special = Some(p.cam_choice.0);
+                p.cam_choice.0 = c;
+                self.view = "driver".into();
+            }
+            self.sync_view_look();
+            return true;
+        } else if !schedule {
+            self.service_msg = Some(("This bus has no ticket desk camera".into(), 3.0));
+        }
+        false
+    }
+
     /// One of OMSI's global key actions; false when it is not one this game does.
     pub(crate) fn game_action(&mut self, name: &str) -> bool {
         #[cfg(windows)]
@@ -177,24 +238,10 @@ impl App {
             "pax_door_request" => self.request_passenger_door(),
             // the menu Esc opens (a controller has no Esc): pressed again, it closes the menu
             // and whatever list it had open, as leaving them with Esc does
-            "open_menu" => {
-                if self.menus.game_menu.is_some() || self.menus.chooser.is_some() {
-                    if self.menus.key_capture.is_some() {
-                        self.cancel_key_capture();
-                    }
-                    self.menus.chooser = None;
-                    self.menus.admin_list = None;
-                    self.menus.list_kind = None;
-                    self.menus.dropdown = None;
-                    if self.menus.game_menu.is_some() {
-                        self.close_game_menu();
-                    }
-                } else {
-                    self.open_game_menu();
-                }
-            }
+            "open_menu" => self.toggle_game_menu(),
             "screenshot" => self.take_screenshot(),
             "flashlight" => self.toggle_flashlight(),
+            "headlight_flash" => self.tap_headlight_flash(),
             "cruise_control" => self.toggle_cruise(),
             "clean_screen" => self.toggle_clean_screen(),
             "get_up" => {
@@ -268,36 +315,10 @@ impl App {
                 if schedule {
                     self.menus.timetable = !self.menus.timetable;
                 }
-                if let Some(p) = self.player.as_mut() {
-                    let def = &p.vehicle.ty.def;
-                    let cam = if schedule {
-                        def.view_schedule
-                    } else {
-                        def.view_ticketselling
-                    };
-                    let n = def.cameras_driver.len().max(1);
-                    let all = p.driver_camera_count().max(1);
-                    // (the choice counts from the standard camera, over the coupled parts'
-                    // cameras as well: `Player::driver_camera_slot`)
-                    if let Some(c) = cam
-                        .filter(|c| *c < def.cameras_driver.len())
-                        .map(|c| (c + all - def.camera_std % n) % all)
-                    {
-                        let back = p.cam_before_special.take();
-                        if self.view == "driver" && p.cam_choice.0 == c {
-                            p.cam_choice.0 = back.unwrap_or(0);
-                        } else {
-                            p.cam_before_special = Some(p.cam_choice.0);
-                            p.cam_choice.0 = c;
-                            self.view = "driver".into();
-                        }
-                        self.sync_view_look();
-                    } else if !schedule {
-                        self.service_msg = Some(("This bus has no ticket desk camera".into(), 3.0));
-                    }
-                }
+                let _ = self.special_camera(schedule);
             }
             "view_toggle_informationdisplay" => self.set_info_bar(!self.menus.info_bar),
+            "view_toggle_route_arrows" => self.toggle_route_arrows(),
             // (Omsi.exe's camera reset, 0x7edde4, puts back the field of view with the
             // direction: the zoom goes as well, #244)
             "view_reset_direction" => {
@@ -503,6 +524,40 @@ impl App {
         true
     }
 
+    /// A plugin or VR binding has no held state: tap the flash unless a key already
+    /// holds it (#2184).
+    fn tap_headlight_flash(&mut self) {
+        if !self.input.headlight_flash_active {
+            self.game_action_pressed("headlight_flash", true);
+            self.game_action_pressed("headlight_flash", false);
+        }
+    }
+
+    /// A global action with a held state: the momentary full-beam flash (#2184). The bus's
+    /// own momentary handling defers a tapped release until the frame has seen the press.
+    /// A one-shot `game_action` call is turned into a press and release above; physical
+    /// devices call this with their held state.
+    pub(crate) fn game_action_pressed(&mut self, name: &str, pressed: bool) -> bool {
+        if name.eq_ignore_ascii_case("headlight_flash") {
+            if pressed {
+                if self.input.headlight_flash_active {
+                    return true;
+                }
+                if let Some(p) = self.player.as_mut() {
+                    self.input.headlight_flash_active = true;
+                    p.high_beam_flash(true);
+                }
+            } else if self.input.headlight_flash_active {
+                self.input.headlight_flash_active = false;
+                if let Some(p) = self.player.as_mut() {
+                    p.high_beam_flash(false);
+                }
+            }
+            return true;
+        }
+        pressed && self.game_action(name)
+    }
+
     pub(crate) fn shift_gear(&mut self, up: bool) -> bool {
         let names: &[&str] = if up {
             &[
@@ -622,6 +677,20 @@ impl App {
         if self.settings.info_bar != on {
             self.settings.info_bar = on;
             crate::game_lists::remember_setting("info_bar", if on { "1" } else { "0" });
+        }
+    }
+
+    /// The Alt quick menu's arrows tile, and its key (#3118): the dynamic and the map-placed arrows
+    /// together.
+    pub(crate) fn toggle_route_arrows(&mut self) {
+        let shown = self.settings.route_arrows_shown();
+        for (id, on) in [
+            ("nav_dynamic_arrows", self.settings.nav_dynamic_arrows),
+            ("nav_map_arrows", self.settings.nav_map_arrows),
+        ] {
+            if on == shown {
+                crate::game_lists::option_do(self, id, "", crate::game_lists::Move::Next);
+            }
         }
     }
 
@@ -760,5 +829,42 @@ mod camera_notice_tests {
                 assert_eq!(omsi_ui::tr(source), expected);
             }
         });
+    }
+}
+
+#[cfg(test)]
+mod flash_action_tests {
+    #[test]
+    fn a_game_action_taps_the_flash_and_leaves_no_held_high_beam() {
+        let mut app = crate::assemble_app(
+            <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
+            Default::default(),
+        );
+        let vehicle = crate::schedule::tests::script_test_vehicle(
+            "{trigger:kw_fernlicht_toggle}\n1 (S.L.beam)\n{end}\n\
+             {trigger:kw_fernlicht_toggle_off}\n0 (S.L.beam)\n{end}\n",
+            "beam\n",
+            "",
+        );
+        app.player = Some(crate::spawn::test_player(vehicle, vec![]));
+
+        assert!(app.game_action("headlight_flash"));
+        assert!(
+            !app.input.headlight_flash_active,
+            "a one-shot action must not leave the flash held"
+        );
+        let player = app.player.as_ref().unwrap();
+        assert_eq!(player.vehicle.var("beam"), Some(1.0));
+        assert_eq!(
+            player.queued_trigger_releases.len(),
+            1,
+            "the release waits for the next real frame"
+        );
+
+        app.player
+            .as_mut()
+            .unwrap()
+            .tick(1.0 / 60.0, None, true, false, 0.0, true);
+        assert_eq!(app.player.as_ref().unwrap().vehicle.var("beam"), Some(0.0));
     }
 }

@@ -9,10 +9,12 @@ use omsi_ui::paint::Align;
 use omsi_ui::theme::*;
 use omsi_ui::{Rect, Weight};
 
-pub(super) fn frame_rect(size: Vec2) -> Rect {
-    let w = (size.x - 24.0).max(0.0).min(1200.0);
+pub(super) fn frame_rect(size: Vec2, safe_insets: (f32, f32)) -> Rect {
+    let (left, right) = (safe_insets.0.max(0.0), safe_insets.1.max(0.0));
+    let safe_width = (size.x - left - right).max(0.0);
+    let w = (safe_width - 24.0).max(0.0).min(1200.0);
     let h = (size.y - 24.0).max(0.0).min(820.0);
-    Rect::new((size.x - w) * 0.5, (size.y - h) * 0.5, w, h)
+    Rect::new(left + (safe_width - w) * 0.5, (size.y - h) * 0.5, w, h)
 }
 
 fn ids<'a>(v: &'a PauseView<'a>) -> Vec<&'a str> {

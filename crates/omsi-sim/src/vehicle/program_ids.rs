@@ -8,15 +8,25 @@
 use super::*;
 use omsi_script::{StrVarId, VarId};
 
-/// The vehicle script's inputs to the window condensation model.
+/// The vehicle script's inputs to the window condensation model: its cabin temperature and
+/// its front blower. Not its humidity: `heizung.osc` and the scripts made from it breathe
+/// every passenger's air at 40 g/m3 into the saloon and let it out only through open doors
+/// and windows, with no leaks and nothing condensing anywhere, so with the doors shut it
+/// climbs past what air at 20 degC can hold (17 g/m3). Taken as the cabin's, it put the
+/// saloon at 100 % relative humidity and misted every pane colder than the air, on a mild
+/// dry day as well. Omsi.exe never drew condensation from it; the model keeps its own
+/// moisture balance (omsi-weather `CabinAir`).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ScriptedCabinAir {
     /// Cabin air temperature (°C).
     pub temperature: f32,
-    /// Absolute humidity (g/m³), when the script supplies a usable value.
-    pub humidity: Option<f32>,
     /// Outlet temperature (°C) while the front blower is feeding the glass.
     pub front_air: Option<f32>,
+    /// The scripts' front blower is one the engine reads (`heizung.osc`'s, the NLC's), so
+    /// `front_air` None means it is off. Otherwise the scripts keep the cabin's temperature
+    /// but their blower is unknown, and the built-in defroster blows while the engine runs:
+    /// taken as off, a fogged windscreen never cleared however hot the heating ran (#3675).
+    pub blower_known: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -80,15 +90,6 @@ impl VehicleInstance {
         let temperature = self
             .ev(Ev::CabinTemp)
             .filter(|t| t.is_finite() && *t > -100.0)?;
-        // The NLC script adds moisture in proportion to blower speed, even with nobody
-        // aboard. Keep its temperature and controls and use the condensation model's
-        // moisture balance for the glass.
-        let humidity = if ids.nlc_heater.is_some() {
-            None
-        } else {
-            self.ev(Ev::CabinAbsHum)
-                .filter(|h| h.is_finite() && *h >= 0.0)
-        };
         let at = |id: Option<VarId>| id.map(|i| self.state.vars[i as usize]);
         let front_air = at(ids.fan_heater_rate)
             .filter(|f| f.is_finite() && *f > 1e-3)
@@ -101,8 +102,9 @@ impl VehicleInstance {
             .filter(|t| t.is_finite());
         Some(ScriptedCabinAir {
             temperature,
-            humidity,
             front_air,
+            blower_known: ids.fan_heater_rate.is_some()
+                && (ids.fan_jet_target.is_some() || ids.nlc_heater.is_some()),
         })
     }
 
@@ -152,8 +154,8 @@ mod tests {
             v.scripted_cabin_air(),
             Some(ScriptedCabinAir {
                 temperature: 18.0,
-                humidity: None,
                 front_air: Some(40.0),
+                blower_known: true,
             })
         );
         assert_eq!(v.var("Cabinair_absHum"), Some(20.0));

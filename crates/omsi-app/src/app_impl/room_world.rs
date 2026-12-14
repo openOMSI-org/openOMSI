@@ -81,6 +81,7 @@ impl App {
                 world.set_fast_texture_loads(true);
                 world.set_texture_budget(texture_budget(video));
                 world.set_video_memory_limit(video);
+                world.set_texture_memory_saver(self.settings.texture_vram_saver);
                 self.gfx.streamer = Some(tiles::Streamer::new(
                     world.clone(),
                     &start_centers(&self.args, &camera, Some(&world)),
@@ -127,7 +128,8 @@ impl App {
         if self.session.humans.is_none() {
             let mut humans = humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
             // connections stay off in a room, as before
-            humans.apply_settings(&self.settings, false);
+            let map = self.world.as_deref().map(|w| &w.global);
+            humans.apply_settings(&self.settings, false, map);
             if let Some(p) = self.player.as_mut() {
                 humans.set_cabin(&mut p.vehicle);
                 humans.ticket_key = ticket_key_name(&self.args.root, &p.bindings);
@@ -202,7 +204,7 @@ impl App {
         self.sound.voices_waiting.clear();
         if let Some(audio) = self.sound.audio.as_ref() {
             self.sound.radio.stop(audio);
-            self.sound.milezero.update(audio, false);
+            self.sound.milezero.update(audio, false, 0.0);
         }
         self.integrations.plugin_voices.clear();
         self.sound.audio = None;

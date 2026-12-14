@@ -151,7 +151,7 @@ impl AutoAnnounce {
         }
         let at = d.at_stop();
         let left = self.at_stop.replace(at) == Some(true) && !at;
-        let status = self.layout_status(bus);
+        let status = self.layout_status(bus, d);
         let layout = status.and_then(LayoutStatus::two);
         self.pairs = layout.map_or(0, |l| l.pairs);
         if !self.noted && status == Some(LayoutStatus::Single) && route(bus).is_some() {
@@ -177,28 +177,42 @@ impl AutoAnnounce {
             }
         }
         if policy.approach && !at {
-            self.approach(bus, d, policy, now);
+            self.approach(bus, d, layout, policy, now);
         }
         self.press_step(bus, now);
         self.watch_step(bus, now);
     }
 
-    fn layout_status(&mut self, bus: &VehicleInstance) -> Option<LayoutStatus> {
+    fn layout_status(&mut self, bus: &VehicleInstance, d: &PlayerDuty) -> Option<LayoutStatus> {
         let route = route(bus)?;
-        self.layout_lookup(route, bus.host.hof.as_deref())
+        let stops: Vec<&str> = d
+            .trips
+            .get(d.trip_index)
+            .map(|t| t.stops.iter().map(|s| s.name.as_str()).collect())
+            .unwrap_or_default();
+        self.layout_lookup(route, bus.host.hof.as_deref(), &stops)
     }
 
     fn layout_lookup(
         &mut self,
         route: usize,
         hof: Option<&omsi_vehicle::Hof>,
+        stops: &[&str],
     ) -> Option<LayoutStatus> {
         if let Some((known, layout)) = self.layout {
             if known == route {
                 return layout;
             }
         }
-        let layout = hof.and_then(|h| announce::layout_status(h, route));
+        let layout = hof
+            .and_then(|h| announce::layout_status(h, route))
+            .map(|status| match status {
+                LayoutStatus::Two(l) => {
+                    let aligned = hof.map_or(l, |h| announce::align_layout(h, route, stops, l));
+                    LayoutStatus::Two(aligned)
+                }
+                other => other,
+            });
         self.layout = Some((route, layout));
         if let Some(LayoutStatus::Two(l)) = layout {
             log::info!(
@@ -264,9 +278,9 @@ impl AutoAnnounce {
             return;
         }
         // (a depot file of one recording per stop has no arrival half to add)
-        if !layout.is_some_and(|l| l.pairs > 0) {
+        let Some(layout) = layout.filter(|l| l.pairs > 0) else {
             return;
-        }
+        };
         let Some(stop) = d
             .trips
             .get(d.trip_index)
@@ -281,7 +295,7 @@ impl AutoAnnounce {
         let (Some(hof), Some(route)) = (bus.host.hof.clone(), route(bus)) else {
             return;
         };
-        let Some(entry) = announce::arrival_entry(&hof, route, &stop.name, d.next_stop) else {
+        let Some(entry) = layout.arrival_entry(&hof, route, &stop.name, d.next_stop) else {
             // (the depot file keeps no pair of recordings that this stop could be: said
             // once, so that a stop that stays silent can be looked up)
             self.announced = Some(d.next_stop);
@@ -310,10 +324,20 @@ impl AutoAnnounce {
     /// announcement (#4033): that stop's own "next stop is …" recording, pressed as the
     /// arrival one is at the stop. The distance is the city's option, or half the way from the
     /// stop before where the two stand closer together than twice it.
-    fn approach(&mut self, bus: &VehicleInstance, d: &PlayerDuty, policy: Policy, now: f64) {
+    fn approach(
+        &mut self,
+        bus: &VehicleInstance,
+        d: &PlayerDuty,
+        layout: Option<TwoRecordings>,
+        policy: Policy,
+        now: f64,
+    ) {
         if d.next_stop == 0 || self.approached == Some(d.next_stop) {
             return;
         }
+        let Some(layout) = layout.filter(|l| l.pairs > 0) else {
+            return;
+        };
         let Some((left, gap)) = d.leg_distances() else { return };
         if left > announce::approach_metres(policy.approach_m, gap) {
             return;
@@ -324,7 +348,7 @@ impl AutoAnnounce {
             return;
         }
         let (Some(hof), Some(route)) = (bus.host.hof.clone(), route(bus)) else { return };
-        let Some(entry) = announce::preview_entry(&hof, route, &stop.name, d.next_stop) else {
+        let Some(entry) = layout.preview_entry(&hof, route, &stop.name, d.next_stop) else {
             // (a depot file that keeps one recording per stop has no "next stop is …" half to
             // play on the way in: the scripts announce there as they always did)
             self.approached = Some(d.next_stop);

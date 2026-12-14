@@ -289,3 +289,23 @@ fn slash_command_queue_limit_reports_error_and_drops_excess() {
         Some(&"* plugin command queue is full".to_string())
     );
 }
+
+#[test]
+fn a_dedicated_server_runs_a_players_bus_scripts_every_fourth_step_with_their_time() {
+    let mut wait = (0, 0.0);
+    // a game: every step, with that step's time
+    assert_eq!(scripts_due(&mut wait, 0.016, false), Some(0.016));
+    assert_eq!(wait, (0, 0.0));
+    // a server: once every SERVER_SCRIPT_EVERY steps, with the time of all of them
+    let dt = 1.0 / 60.0;
+    let ran: Vec<Option<f32>> = (0..8).map(|_| scripts_due(&mut wait, dt, true)).collect();
+    let every = SERVER_SCRIPT_EVERY as usize;
+    for (i, r) in ran.iter().enumerate() {
+        if (i + 1) % every == 0 {
+            let t = r.expect("due");
+            assert!((t - dt * every as f32).abs() < 1e-6, "{t}");
+        } else {
+            assert_eq!(*r, None, "step {i}");
+        }
+    }
+}

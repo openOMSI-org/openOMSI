@@ -18,7 +18,34 @@ pub(super) fn lighting(
     daylight: omsi_sim::Daylight,
 ) -> omsi_render::Lighting {
     if let Some(w) = cx.weather.weather.as_ref() {
-        *cx.weather.wetness = road_wetness(precip_of(w).1, dt as f64, *cx.weather.wetness);
+        // (on the game's clock: still while paused, faster with the time sped up)
+        let secs = if *cx.clock.paused {
+            0.0
+        } else {
+            dt * crate::app_impl::time_speed(cx.common.settings, cx.net) as f32
+        };
+        let rate = precip_of(w).1;
+        // the snow cover that thawed since the last frame leaves its water on the road: the
+        // cover `Rain::tick` advanced, so the road's water matches the snow that is drawn
+        let melt = cx.weather.rain.take_melted();
+        let air = DryingAir::of(w, daylight.altitude_deg);
+        *cx.weather.wetness = road_wetness(rate, secs as f64, *cx.weather.wetness, &air, melt);
+        // (once every ten seconds of the game's time)
+        static LOGGED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(i64::MIN);
+        let tens = (cx.clock.clock.time / 10.0).floor() as i64;
+        if omsi_cfg::flags::OMSI_DEBUG_RAIN.is_set()
+            && LOGGED.swap(tens, std::sync::atomic::Ordering::Relaxed) != tens
+        {
+            log::info!(
+                "road wetness {:.3} (rain {rate:.2}, melt {melt:.4}; dries in {:.0} s: {:.1} °C, {:.1} g/m³, wind {:.1} m/s, sun {:.2})",
+                *cx.weather.wetness,
+                1.0 / air.drying_rate().max(1e-9),
+                air.temp,
+                air.abs_hum,
+                air.wind,
+                air.sun
+            );
+        }
     }
     let inside = match cx
         .net
@@ -38,7 +65,7 @@ pub(super) fn lighting(
         cx.world.world.as_deref(),
         inside,
         cx.player.player.as_ref().map(|p| &p.vehicle),
-        cx.weather.cabin_air.appearance(),
+        &cx.weather.cabin_air,
         cx.common.settings,
         cx.clock.clock.run_time as f32,
         &*cx.weather.sky,
@@ -60,23 +87,28 @@ impl App {
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
         if let (Some(s), Some(r)) = (self.gfx.surface.as_mut(), self.renderer.as_mut()) {
             s.set_glass(r, omsi_ui::theme::th().glass.is_some());
-            // (off for this drive once the frame rate check found it too slow, `frame_time`;
-            // switched off and on in the menu, it is tried again)
-            let asked = self.settings.frame_generation();
-            if !asked {
-                self.perf.generation_too_slow = 0;
+            // A Mac's frame generation (MetalFX), asked every frame: off for this drive once the
+            // frame rate check found it too slow, `frame_time`; switched off and on in the menu,
+            // it is tried again. (Windows' comes with the window's swap chain:
+            // `game_lists::graphics::switch_frame_generation`.)
+            #[cfg(target_os = "macos")]
+            {
+                let asked = self.settings.frame_generation();
+                if !asked {
+                    self.perf.generation_too_slow = 0;
+                }
+                let generation = s.set_frame_generation(
+                    r,
+                    asked && self.perf.generation_too_slow < GENERATION_SLOW_READINGS,
+                );
+                r.set_frame_generation(generation);
+                let making = r.frames_generated().is_some_and(|n| n > 0);
+                self.perf.generation_since = if making {
+                    self.perf.generation_since.or_else(|| Some(Instant::now()))
+                } else {
+                    None
+                };
             }
-            let generation = s.set_frame_generation(
-                r,
-                asked && self.perf.generation_too_slow < GENERATION_SLOW_READINGS,
-            );
-            r.set_frame_generation(generation);
-            let making = r.frames_generated().is_some_and(|n| n > 0);
-            self.perf.generation_since = if making {
-                self.perf.generation_since.or_else(|| Some(Instant::now()))
-            } else {
-                None
-            };
         }
         let shot = self.perf.shot.take();
         // (#1247: with the software cursor the game draws the arrow itself and the system's
@@ -122,6 +154,26 @@ impl App {
             // the photo mode's pictures (the window shows the developed photo)
             if self.photo.is_some() {
                 self.photo_render(lighting);
+            }
+            // Driving motion blur follows the player bus's own speed, not the weather's.
+            // Set after the photo and screenshot renders, so those stay unchanged.
+            let blur_amount = if self.settings.driving_motion_blur
+                && self.photo.is_none()
+                && !self.paused
+                && matches!(self.view.as_str(), "driver" | "pax" | "outside")
+            {
+                self.player
+                    .as_ref()
+                    .map(|p| {
+                        (p.vehicle.physics.speed.abs() / 30.0).clamp(0.0, 1.0)
+                            * self.settings.driving_motion_blur_intensity
+                    })
+                    .unwrap_or(0.0)
+            } else {
+                0.0
+            };
+            if let Some(r) = self.renderer.as_mut() {
+                r.set_driving_motion_blur(blur_amount);
             }
             let (frame, view, shown_nothing) = self.frame_acquire(&mut reconfigure);
             let presented = frame.is_some();
@@ -235,7 +287,7 @@ impl App {
         &mut self,
         reconfigure: &mut bool,
     ) -> (
-        Option<wgpu::SurfaceTexture>,
+        Option<omsi_render::WindowFrame>,
         Option<wgpu::TextureView>,
         bool,
     ) {
@@ -258,18 +310,18 @@ impl App {
             .map(|(a, b)| (a..b).contains(&self.started.elapsed().as_secs_f32()))
             .unwrap_or(false);
         let acquired = match s.acquire() {
-            wgpu::CurrentSurfaceTexture::Success(_)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(_)
+            omsi_render::Acquired::Success(_) | omsi_render::Acquired::Suboptimal(_)
                 if hidden_now =>
             {
-                wgpu::CurrentSurfaceTexture::Occluded
+                omsi_render::Acquired::Occluded
             }
             other => other,
         };
         let (frame, stand_in) = match acquired {
-            wgpu::CurrentSurfaceTexture::Success(frame)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => (Some(frame), None),
-            wgpu::CurrentSurfaceTexture::Occluded
+            omsi_render::Acquired::Success(frame) | omsi_render::Acquired::Suboptimal(frame) => {
+                (Some(frame), None)
+            }
+            omsi_render::Acquired::Occluded
                 if omsi_cfg::flags::OMSI_RENDER_OCCLUDED.is_set()
                     || omsi_cfg::flags::OMSI_HIDDEN_WINDOW.is_set() =>
             {
@@ -304,7 +356,7 @@ impl App {
                         .map(|t| t.create_view(&Default::default())),
                 )
             }
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+            omsi_render::Acquired::Outdated | omsi_render::Acquired::Lost => {
                 *reconfigure = true;
                 (None, None)
             }
@@ -329,7 +381,7 @@ impl App {
         raw_dt: f32,
         lighting: &omsi_render::Lighting,
         vr_nav_display: Option<crate::vr_navigator::Display>,
-        frame: Option<wgpu::SurfaceTexture>,
+        frame: Option<omsi_render::WindowFrame>,
         view: wgpu::TextureView,
     ) {
         #[cfg(not(windows))]
@@ -409,6 +461,9 @@ impl App {
                 }
             }
         }
+        // The separate glow belongs to the window's own picture only. The mirrors, the headset
+        // and any pictures taken this frame were drawn with the frame's `main_view` flag off.
+        r.set_nightmap_glow(self.settings.nightmap_glow);
         if photo {
             // (the developed photo covers the window: the screens draw it)
         } else if !mirrored && self.settings.triple.enabled && !self.settings.vr_requested() {
@@ -473,7 +528,7 @@ impl App {
                 if self.settings.vsync {
                     win.pre_present_notify();
                 }
-                s.present(&r.device, &r.queue, frame);
+                s.present_with_renderer(r, frame);
             }
             None => {
                 let _ = omsi_render::wait_gpu(&r.device, None);
@@ -505,7 +560,13 @@ impl App {
         // street jerked past in them - up to two a frame then (each costs a
         // few milliseconds of the frame).
         if let (Some(p), Some(w)) = (self.player.as_ref(), self.world.as_ref()) {
-            steps::mirror_hud_sync(&mut self.gfx.mirror_hud, w, p, self.settings.mirror_hud);
+            steps::mirror_hud_sync(
+                &mut self.gfx.mirror_hud,
+                w,
+                p,
+                self.settings.mirror_hud,
+                self.settings.mirror_hud_blinkers,
+            );
         }
         r.options.mirror_enhanced = self.settings.mirror_quality == "enhanced";
         #[cfg(windows)]
@@ -546,6 +607,12 @@ impl App {
         } else {
             panel_cams.clear();
         }
+        r.begin_mirror_visibility_frame(
+            s.config.width,
+            s.config.height,
+            !vr_active && !self.settings.triple.enabled && self.settings.mirror_size != 0,
+            lighting,
+        );
         let every_frame = self.settings.mirror_hud_every_frame;
         let (skip, on_screen): (&[usize], &[usize]) = if every_frame {
             (&panel_cams, &[])
@@ -787,6 +854,12 @@ impl App {
                 .unwrap_or(self.settings.max_fps)
         };
         let asked = max_fps;
+        // (a chip at its smallest render scale still short of the limit: the screen at its
+        // fastest, a late frame shows one short refresh later)
+        crate::platform::screen_rate(
+            if asked >= 1000 { 0 } else { asked },
+            self.perf.governor_low > 0,
+        );
         // 0 = the screen's refresh rate: frames the screen never shows only heat the
         // machine (with V-sync off and no limit an M4 drew 300 frames a second in the
         // depot and ran hot); 1000 and more = no limit at all
@@ -927,10 +1000,24 @@ impl App {
         }
         self.perf.total_frames += 1;
         if self.perf.fps_t.elapsed().as_secs_f32() >= 1.0 {
+            // (frame generation's count now, and the frames it made in this second)
+            let made = r.frames_generated();
+            self.perf.generated = (
+                made.unwrap_or(0),
+                made.map_or(0.0, |m| m.saturating_sub(self.perf.generated.0) as f32),
+            );
             if omsi_cfg::flags::OMSI_PROFILE.is_set() {
                 let secs = self.perf.fps_t.elapsed().as_secs_f32();
+                let made = made
+                    .map(|_| {
+                        format!(
+                            ", {:.1} more made by frame generation",
+                            self.perf.generated.1 / secs
+                        )
+                    })
+                    .unwrap_or_default();
                 log::info!(
-                    "profile interval: {:.1} fps over {secs:.2} s",
+                    "profile interval: {:.1} fps over {secs:.2} s{made}",
                     self.perf.frames as f32 / secs
                 );
             }
@@ -940,11 +1027,6 @@ impl App {
                 .map(|p| format!(" - {:.0} km/h", p.vehicle.physics.velocity_kmh()))
                 .unwrap_or_default();
             self.perf.fps = self.perf.frames as f32;
-            let made = self.renderer.as_ref().and_then(|r| r.frames_generated());
-            self.perf.generated = (
-                made.unwrap_or(0),
-                made.map_or(0.0, |m| m.saturating_sub(self.perf.generated.0) as f32),
-            );
             let title = format!(
                 "openOMSI - {} fps{speed} - {:.0},{:.0},{:.0} yaw {:.0}",
                 self.perf.frames,
@@ -1035,6 +1117,11 @@ impl App {
         let frames = crate::perf_report::frame_summary(&self.perf.frame_times);
         log::info!("{}", crate::perf_report::log_line(&frames));
         if let Some(path) = omsi_cfg::flags::OMSI_PROFILE_JSON.var() {
+            // (a phone has no working directory to speak of: a relative path is in the content folder)
+            let file = match std::env::var_os("OMSI_CONTENT") {
+                Some(c) if crate::platform::MOBILE => std::path::Path::new(&c).join(path),
+                _ => std::path::PathBuf::from(path),
+            };
             let report = crate::perf_report::report(
                 crate::perf_report::Run {
                     perf: &self.perf,
@@ -1049,10 +1136,13 @@ impl App {
             );
             match serde_json::to_vec_pretty(&report)
                 .map_err(anyhow::Error::from)
-                .and_then(|b| Ok(std::fs::write(path, b)?))
+                .and_then(|b| Ok(std::fs::write(&file, b)?))
             {
-                Ok(()) => log::info!("profile: the summary is in {path}"),
-                Err(e) => log::warn!("profile: the summary could not be written to {path}: {e}"),
+                Ok(()) => log::info!("profile: the summary is in {}", file.display()),
+                Err(e) => log::warn!(
+                    "profile: the summary could not be written to {}: {e}",
+                    file.display()
+                ),
             }
         }
     }
@@ -1064,7 +1154,10 @@ fn pace_until(frame_start: Instant, period: std::time::Duration) {
     static NEXT: parking_lot::Mutex<Option<(Instant, Duration)>> = parking_lot::Mutex::new(None);
     static LATE_NS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1_000_000);
     let mut next = NEXT.lock();
-    let deadline = next_deadline(*next, frame_start, Instant::now(), period);
+    let deadline = on_screen_beat(
+        next_deadline(*next, frame_start, Instant::now(), period),
+        period,
+    );
     *next = Some((deadline, period));
     drop(next);
     let late = LATE_NS.load(std::sync::atomic::Ordering::Relaxed);
@@ -1082,6 +1175,37 @@ fn pace_until(frame_start: Instant, period: std::time::Duration) {
     }
     while Instant::now() < deadline {
         std::thread::yield_now();
+    }
+}
+
+/// The deadline moved to the screen's nearest refresh, where the screen refreshes faster
+/// than the limit (a 60 fps limit on a 120 Hz iPhone or iPad): deadlines off its beat
+/// drifted against it and frames showed for 8, then 25 ms.
+fn on_screen_beat(deadline: Instant, period: std::time::Duration) -> Instant {
+    #[cfg(target_os = "ios")]
+    if let Some((at, beat)) = crate::apple::screen_beat() {
+        if beat * 3 / 2 < period {
+            return snap_to_beat(deadline, at, beat);
+        }
+    }
+    let _ = period;
+    deadline
+}
+
+/// `deadline` moved to the nearest of the instants `at + k * beat`.
+fn snap_to_beat(deadline: Instant, at: Instant, beat: std::time::Duration) -> Instant {
+    if beat.is_zero() {
+        return deadline;
+    }
+    let b = beat.as_nanos();
+    if deadline >= at {
+        let d = deadline.duration_since(at).as_nanos();
+        let k = (d + b / 2) / b;
+        at + std::time::Duration::from_nanos((k * b) as u64)
+    } else {
+        let d = at.duration_since(deadline).as_nanos();
+        let k = (d + b / 2) / b;
+        at - std::time::Duration::from_nanos((k * b) as u64)
     }
 }
 
@@ -1109,8 +1233,21 @@ fn next_deadline(
 
 #[cfg(test)]
 mod pace_tests {
-    use super::next_deadline;
+    use super::{next_deadline, snap_to_beat};
     use std::time::{Duration, Instant};
+
+    /// A deadline goes to the screen's nearest refresh, before or after the last one seen.
+    #[test]
+    fn deadlines_keep_to_the_screens_beat() {
+        let us = |x: u64| Duration::from_micros(x);
+        let at = Instant::now() + us(100_000);
+        let beat = us(8_333);
+        assert_eq!(snap_to_beat(at + us(16_000), at, beat), at + us(16_666));
+        assert_eq!(snap_to_beat(at + us(13_000), at, beat), at + us(16_666));
+        assert_eq!(snap_to_beat(at + us(11_000), at, beat), at + us(8_333));
+        assert_eq!(snap_to_beat(at - us(9_000), at, beat), at - us(8_333));
+        assert_eq!(snap_to_beat(at + us(5), at, Duration::ZERO), at + us(5));
+    }
 
     /// Frames of uneven length keep to deadlines a period apart; a little late is made up,
     /// a long frame starts the count anew; a new limit starts from the frame's start.

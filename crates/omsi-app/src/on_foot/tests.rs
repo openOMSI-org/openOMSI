@@ -32,6 +32,118 @@ fn walker() -> OnFoot {
     }
 }
 
+/// Getting back into the bus after a walk restores the cab's angle and zoom, while taking
+/// the wheel of a *different* placed bus starts that bus with its own camera state (#3922).
+/// The test goes through the callers the fix changes, so a reset added back into either of
+/// them makes it fail.
+#[test]
+fn reboarding_restores_the_look_but_a_new_bus_starts_fresh() {
+    use clap::Parser;
+
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
+    let new_bus = || {
+        crate::spawn::test_player(
+            crate::schedule::tests::script_test_vehicle("", "", ""),
+            vec![],
+        )
+    };
+    app.player = Some(new_bus());
+    app.session.placed.push(new_bus());
+    app.view = "driver".into();
+    app.cam.look = (25.0, -8.0);
+    app.cam.look_smooth = (25.0, -8.0);
+    app.cam.look_view = "driver#0".into();
+    app.cam.view_zoom.insert("driver".into(), 0.7);
+    app.cam.cam_zooms.insert("driver#0".into(), 0.7);
+
+    // Walking puts the cab's angle aside; the walker looks straight ahead meanwhile.
+    app.session.on_foot = Some(walker());
+    app.view = "foot".into();
+    crate::app_impl::sync_view_look(&mut app.cam, &app.view, app.player.as_ref());
+    assert_eq!(app.cam.look, (0.0, 0.0));
+
+    {
+        let mut player = crate::app::PlayerPart {
+            player: &mut app.player,
+            placed: &mut app.session.placed,
+            seat_bus: &mut app.session.seat_bus,
+            safe_pose: &mut app.session.safe_pose,
+            safe_age: &mut app.session.safe_age,
+            pumping: &mut app.session.pumping,
+        };
+        let mut people = crate::app::PeoplePart {
+            humans: &mut app.session.humans,
+            humans_populate_t: &mut app.session.humans_populate_t,
+            on_foot: &mut app.session.on_foot,
+        };
+        let mut view = crate::app::ViewPart {
+            camera: &mut app.camera,
+            cam: &mut app.cam,
+            view: &mut app.view,
+        };
+        let mut ui = crate::app::UiPart {
+            ui: &mut app.ui,
+            photo: &mut app.photo,
+            photo_settings: &mut app.photo_settings,
+            devtools: &mut app.devtools,
+            service_msg: &mut app.service_msg,
+        };
+        super::sit_at_the_wheel(&mut people, &mut view, &mut ui, &player);
+    }
+    assert_eq!(app.view, "driver");
+    assert_eq!(app.cam.look, (25.0, -8.0), "the cab angle comes back");
+    assert_eq!(app.cam.view_zoom.get("driver"), Some(&0.7), "and its zoom");
+
+    // Taking the other bus is a vehicle change: it must not inherit the first bus's look.
+    app.cam.look = (25.0, -8.0);
+    app.cam.look_view = "driver#0".into();
+    app.cam.view_zoom.insert("driver".into(), 0.7);
+    {
+        let mut player = crate::app::PlayerPart {
+            player: &mut app.player,
+            placed: &mut app.session.placed,
+            seat_bus: &mut app.session.seat_bus,
+            safe_pose: &mut app.session.safe_pose,
+            safe_age: &mut app.session.safe_age,
+            pumping: &mut app.session.pumping,
+        };
+        let mut people = crate::app::PeoplePart {
+            humans: &mut app.session.humans,
+            humans_populate_t: &mut app.session.humans_populate_t,
+            on_foot: &mut app.session.on_foot,
+        };
+        let mut view = crate::app::ViewPart {
+            camera: &mut app.camera,
+            cam: &mut app.cam,
+            view: &mut app.view,
+        };
+        let mut ui = crate::app::UiPart {
+            ui: &mut app.ui,
+            photo: &mut app.photo,
+            photo_settings: &mut app.photo_settings,
+            devtools: &mut app.devtools,
+            service_msg: &mut app.service_msg,
+        };
+        super::take_placed(
+            0,
+            &mut player,
+            &mut people,
+            &mut view,
+            &mut ui,
+            &app.sound,
+            &app.settings,
+        );
+    }
+    assert_eq!(
+        app.cam.look,
+        (0.0, 0.0),
+        "the new bus starts straight ahead"
+    );
+    assert_eq!(app.cam.look_smooth, (0.0, 0.0));
+    assert!(!app.cam.view_looks.keys().any(|k| k.starts_with("driver#")));
+    assert_eq!(app.cam.view_zoom.get("driver"), None);
+}
+
 /// The bus's sound fades in as the eyes come in through its wall, inside its box (and
 /// a coupled part's), and not at all from outside.
 #[test]
@@ -264,4 +376,139 @@ fn touch_sit_is_only_offered_standing_inside_a_bus() {
     f.cam = FootCam::First;
     f.transit = Some(Transit::walk(DVec3::ZERO, DVec3::X, None));
     assert!(!f.can_touch_sit());
+}
+
+/// The LAN walker position must follow the bus, not the old boarding point.
+#[test]
+fn walker_pose_follows_moving_bus() {
+    use omsi_sim::people::cabin::{BusNow, Cabin, Seat};
+    use omsi_sim::people::pax::Takes;
+    use omsi_sim::people::{PeopleSim, remote_bus_id};
+
+    let mut app = crate::assemble_app(
+        <crate::cli::Args as clap::Parser>::parse_from(["openomsi"]),
+        Default::default(),
+    );
+
+    let owner = 7;
+    let bus = BusId::Ai(remote_bus_id(owner));
+    let local = glam::Vec3::new(0.5, 2.0, 1.0);
+
+    let cabin = Arc::new(Cabin {
+        data: Default::default(),
+        graph: omsi_sim::crowd::PathGraph::new(vec![local], &[]),
+        links: Vec::new(),
+        link_pack: Vec::new(),
+        step_packs: Vec::new(),
+        entries: Vec::new(),
+        exits: Vec::new(),
+        desk: None,
+        seats: vec![Seat {
+            pos: local + glam::Vec3::Z * 0.45,
+            floor: local,
+            rot: 0.0,
+            seated: true,
+            height: 0.45,
+            omsi_seat: 0,
+            switch_var: None,
+            taken_var: None,
+            group: 0,
+        }],
+        parts: Vec::new(),
+        groups: 1,
+        point_group: vec![0],
+        link_room: Vec::new(),
+        routes: Vec::new(),
+        stampers: Vec::new(),
+        sale: None,
+        money_point: None,
+        money_var: None,
+        change_point: None,
+    });
+
+    let mut people = PeopleSim::new(std::path::Path::new("/nonexistent"), 0);
+
+    Arc::make_mut(&mut people.last_buses).push(BusNow {
+        id: bus,
+        cabin,
+        pos: DVec3::ZERO,
+        rot: glam::Mat4::IDENTITY,
+        heading: 0.0,
+        speed: 10.0,
+        entry_open: Vec::new(),
+        exit_open: Vec::new(),
+        walk_open: None,
+        interior: 0.0,
+        air: Default::default(),
+        half: DVec2::new(1.25, 6.0),
+        centre: DVec2::ZERO,
+        accel: DVec2::ZERO,
+        trailers: Vec::new(),
+        terminus: None,
+        takes: Takes::Nobody,
+        next_stop: None,
+        places_off: Vec::new(),
+        served: None,
+        route: None,
+    });
+
+    app.session.humans = Some(crate::humans::Humans { sim: people });
+
+    let mut f = walker();
+    f.pos = local.as_dvec3();
+    f.seat = Some((bus, 0));
+    f.cam = FootCam::Free;
+    app.session.on_foot = Some(f);
+
+    let before = app.walker_pose().unwrap();
+    assert_eq!(before.x, 0.5);
+
+    // Move the remote bus without updating OnFoot::pos.
+    let humans = app.session.humans.as_mut().unwrap();
+    Arc::make_mut(&mut humans.sim.last_buses)[0].pos = DVec3::new(2000.0, 300.0, 10.0);
+
+    let pose = app.walker_pose().unwrap();
+    assert_eq!(pose.x, 2000.5);
+    assert_eq!(pose.y, 302.0);
+    assert_eq!(pose.z, 11.0);
+    assert!(pose.seated);
+
+    let aboard = pose.aboard.unwrap();
+    assert_eq!(aboard.owner, owner);
+    assert_eq!(aboard.seat, Some(0));
+
+    // Standing inside the same moving bus must also work.
+    let f = app.session.on_foot.as_mut().unwrap();
+    f.seat = None;
+    f.inside = Some((bus, local));
+
+    let pose = app.walker_pose().unwrap();
+    assert_eq!(pose.x, 2000.5);
+    assert_eq!(pose.y, 302.0);
+    assert_eq!(pose.z, 11.0);
+    assert!(!pose.seated);
+
+    let aboard = pose.aboard.unwrap();
+    assert_eq!(aboard.owner, owner);
+    assert_eq!(aboard.seat, None);
+
+    // Without the bus snapshot, keep the original walker position.
+    let humans = app.session.humans.as_mut().unwrap();
+    Arc::make_mut(&mut humans.sim.last_buses).clear();
+
+    let pose = app.walker_pose().unwrap();
+    assert_eq!(pose.x, 0.5);
+    assert_eq!(pose.y, 2.0);
+    assert_eq!(pose.z, 1.0);
+
+    // Walking outside must retain the original vertical offset.
+    let f = app.session.on_foot.as_mut().unwrap();
+    f.inside = None;
+    f.lift = 0.25;
+
+    let pose = app.walker_pose().unwrap();
+    assert_eq!(pose.x, 0.5);
+    assert_eq!(pose.y, 2.0);
+    assert_eq!(pose.z, 1.25);
+    assert!(pose.aboard.is_none());
 }

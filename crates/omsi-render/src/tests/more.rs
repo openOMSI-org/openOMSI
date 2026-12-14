@@ -474,6 +474,7 @@ fn vanilla_gl_build_omits_unused_enhanced_resources() {
             no_enhanced: true,
             ..Default::default()
         },
+        &|_| {},
     );
     assert!(renderer.hdr_pass.is_none());
     assert!(renderer.tone.probe.is_none());
@@ -971,29 +972,6 @@ fn surface_depth_coverage_excludes_glass_and_terrain_masks() {
 }
 
 #[test]
-fn pipeline_codes_cover_the_table() {
-    // every kind x culling x depth bias has its own pipeline, and the opaque and
-    // alpha-tested codes sort before the blended ones
-    let mut seen = std::collections::HashSet::new();
-    for kind in 0..PIPE_KINDS {
-        for cull in [false, true] {
-            for surface in [false, true] {
-                let code = pipe_code(kind, cull, surface);
-                assert!((code as usize) < PIPE_KINDS as usize * 4);
-                assert!(seen.insert(code));
-                assert_eq!(
-                    code < pipe_code(PIPE_BLEND, false, false),
-                    kind < PIPE_BLEND
-                );
-            }
-        }
-    }
-    assert_eq!(seen.len(), PIPE_KINDS as usize * 4);
-    assert_eq!(pipe_code(PIPE_OPAQUE, false, false), 0);
-    assert!(pipe_code(PIPE_ALPHA_TEST, true, true) < pipe_code(PIPE_BLEND_NO_WRITE, false, false));
-}
-
-#[test]
 fn nearest_by_origin_picks_the_closest_mesh_of_each_object() {
     // A long bus (one origin) has a window 3 m from the camera and another 14 m away;
     // ranking the whole object by its shared origin (here 8 m) instead of its nearest
@@ -1064,8 +1042,10 @@ fn shaders_validate_and_match_the_uniforms() {
     use wgpu::naga;
     let modules = [
         ("scene", scene_shader_source(false)),
+        ("scene DX12", scene_shader_dx12(ArrayPath::Storage)),
         ("scene opaque", scene_shader_source(false)),
         ("scene terrain paint", scene_shader_source(false)),
+        ("scene film", scene_shader_source(false)),
         ("sky", sky_shader_source()),
         ("corona", corona_shader_source()),
         ("fog lamps", fog_lamps_shader_source()),
@@ -1087,6 +1067,10 @@ fn shaders_validate_and_match_the_uniforms() {
         ("mip", include_str!("../mip.wgsl").to_string()),
         ("xr_ui", include_str!("../xr_ui.wgsl").to_string()),
         ("lamp sight", include_str!("../lamp_sight.wgsl").to_string()),
+        (
+            "glare sight",
+            include_str!("../glare_sight.wgsl").to_string(),
+        ),
         // Enhanced+: the scene's pass with its reflection targets, the ray tracing
         (
             "scene (Enhanced+)",
@@ -1121,6 +1105,8 @@ fn shaders_validate_and_match_the_uniforms() {
         ("RainParams", std::mem::size_of::<RainUniform>()),
         ("PuddleParams", std::mem::size_of::<puddles::Uniform>()),
         ("Sight", std::mem::size_of::<SightUniform>()),
+        ("GlareSightU", crate::lighting::GLARE_SIGHT_UNIFORM_SIZE),
+        ("SightCorona", std::mem::size_of::<GpuCorona>()),
         (
             "VehicleReflection",
             std::mem::size_of::<puddles::VehicleUniform>(),
@@ -1154,6 +1140,9 @@ fn shaders_validate_and_match_the_uniforms() {
         if *name == "scene terrain paint" {
             constants.insert("TERRAIN_PAINT".into(), 1.0);
         }
+        if *name == "scene film" {
+            constants.insert("FILM".into(), 1.0);
+        }
         if name.starts_with("scene ") || *name == "temporal motion" {
             constants.insert("DETAILED_TREES".into(), 1.0);
         }
@@ -1181,6 +1170,29 @@ fn shaders_validate_and_match_the_uniforms() {
             };
             naga::back::spv::write_vec(&module, &info, &Default::default(), Some(&pipeline))
                 .unwrap_or_else(|e| panic!("{name}/{}: Vulkan: {e:?}", entry.name));
+        }
+        // DX12's actual source also needs HLSL coverage: WGSL/SPIR-V success alone
+        // does not exercise semantic allocation, flat interpolation or precise position.
+        if matches!(*name, "scene" | "scene DX12") {
+            for model in [
+                naga::back::hlsl::ShaderModel::V5_1,
+                naga::back::hlsl::ShaderModel::V6_0,
+                naga::back::hlsl::ShaderModel::V6_8,
+            ] {
+                for entry in &module.entry_points {
+                    let options = naga::back::hlsl::Options {
+                        shader_model: model,
+                        ..Default::default()
+                    };
+                    let pipeline = naga::back::hlsl::PipelineOptions {
+                        entry_point: Some((entry.stage, entry.name.clone())),
+                    };
+                    let mut output = String::new();
+                    naga::back::hlsl::Writer::new(&mut output, &options, &pipeline)
+                        .write(&module, &info, None)
+                        .unwrap_or_else(|e| panic!("{name}/{} {model:?}: HLSL: {e:?}", entry.name));
+                }
+            }
         }
         let mut layouter = naga::proc::Layouter::default();
         layouter.update(module.to_ctx()).expect("layout");
@@ -1404,23 +1416,39 @@ fn the_corona_shader_translates_to_glsl() {
 }
 
 /// The Enhanced lamp core keeps the sprite's own outline (#3802). Taking the centre
-/// sample with `max(lit, shape)` replaced a shaped picture with a centred dot. Both
-/// renderers must keep the bitmap-shaped core.
+/// sample with `max(lit, shape)` replaced a shaped picture with a centred dot. The
+/// renderer must keep the bitmap-shaped core.
 #[test]
 fn the_enhanced_lamp_core_follows_the_sprite() {
-    for (name, src) in [
-        ("wgpu", include_str!("../corona.wgsl")),
-        (
-            "mX",
-            include_str!("../../../omsi-render-mx/src/corona.wgsl"),
-        ),
-    ] {
+    for (name, src) in [("wgpu", include_str!("../corona.wgsl"))] {
         assert!(
             src.contains("shape = mix(shape * (core + 0.22), shape, wet);")
                 && !src.contains("core * max(lit, shape)"),
             "{name} corona shader lost the sprite's shape"
         );
     }
+}
+
+/// A lamp's glare is drawn by how much of the lamp is in sight (glare_sight.wgsl), not
+/// depth-tested as a quad moved towards the eye by its whole radius: in 0.3.59 that cut the
+/// quad along every facade beside a street lamp, a bright slab with a hard diagonal edge.
+/// The sight's rows must be the same in the shaders and the Rust side.
+#[test]
+fn the_glare_goes_by_the_lamps_sight() {
+    for (name, src) in [("wgpu", include_str!("../corona.wgsl"))] {
+        assert!(
+            src.contains("textureLoad(t_glare_sight, at, 0).r")
+                && !src.contains("let push = min(size, dist * 0.9);"),
+            "{name} corona shader depth-tests the glare quad again"
+        );
+        let row = format!(
+            "const GLARE_SIGHT_ROW: u32 = {}u;",
+            crate::lighting::GLARE_SIGHT_ROW
+        );
+        assert!(src.contains(&row), "{name} corona shader: the sight's rows");
+    }
+    let row = format!("const ROW: u32 = {}u;", crate::lighting::GLARE_SIGHT_ROW);
+    assert!(include_str!("../glare_sight.wgsl").contains(&row));
 }
 
 /// Where the device cannot read storage buffers in a vertex shader, or none at all, the
@@ -1778,7 +1806,7 @@ fn metering_defaults_are_gentle() {
 fn half_floats_read_back() {
     for v in [0.0f32, 1.0, -2.5, 0.5, 1e-3, -3.46] {
         assert!(
-            (half_to_f32(atmosphere::f16_bits(v)) - v).abs() <= v.abs() * 1e-3 + 1e-6,
+            (atmosphere::half_to_f32(atmosphere::f16_bits(v)) - v).abs() <= v.abs() * 1e-3 + 1e-6,
             "{v}"
         );
     }

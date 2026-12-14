@@ -23,6 +23,8 @@ pub(crate) use move_here::ask as ask_move;
 mod preview;
 pub(crate) mod quick_menu;
 pub(crate) mod remote_panel;
+pub(crate) mod remove_car;
+pub(crate) mod setvar_editor;
 pub(crate) mod trip_summary;
 pub(crate) mod view_editor;
 
@@ -50,9 +52,12 @@ pub(crate) struct GamePanels {
     pub(crate) view: Option<view_editor::ViewEditor>,
     pub(crate) radio: Option<radio_panel::RadioPanel>,
     pub(crate) remote: Option<remote_panel::RemotePanel>,
+    pub(crate) setvars: Option<setvar_editor::SetvarEditor>,
     /// Where the map camera's click asks to move the bus to.
     pub(crate) move_to: Option<glam::DVec3>,
     pub(crate) take: Option<u64>,
+    /// The AI vehicle the map camera's click asks to take off the road (#1453).
+    pub(crate) remove: Option<u64>,
     /// The phone's keyboard was asked up for a field of the panels or the LAN chat line.
     keyboard: bool,
 }
@@ -68,7 +73,9 @@ impl GamePanels {
             || self.radio.is_some()
             || self.move_to.is_some()
             || self.take.is_some()
+            || self.remove.is_some()
             || self.remote.is_some()
+            || self.setvars.is_some()
     }
 
     /// Whether the panels have the mouse.
@@ -269,14 +276,17 @@ impl crate::App {
                 "view" => view_editor::click(self, el),
                 "move" => move_here::click(self, el),
                 "take" => take_control::click(self, el),
+                "remove" => remove_car::click(self, el),
                 "radio" => radio_panel::click(self, el),
                 "remote" => remote_panel::click(self, el),
+                "setvars" => setvar_editor::click(self, el),
                 _ => {}
             }
         }
         for c in changes {
             match c.panel.as_str() {
                 "view" => view_editor::change(self, &c.element, &c.value),
+                "setvars" => setvar_editor::change(self, &c.element, &c.value),
                 "dest" => dest_form::change(self, &c.element, &c.value),
                 "multiplayer" => {}
                 _ => {}
@@ -316,6 +326,7 @@ impl crate::App {
             }
         }
         take_control::forget_gone(self);
+        remove_car::forget_gone(self);
         let panels: Vec<(&str, Option<Panel>)> = vec![
             (
                 "view",
@@ -361,6 +372,14 @@ impl crate::App {
                     .map(|n| take_control::panel(&n, pal)),
             ),
             (
+                "remove",
+                self.menus
+                    .game_panels
+                    .remove
+                    .and_then(|id| remove_car::name_of(self, id))
+                    .map(|n| remove_car::panel(&n, pal)),
+            ),
+            (
                 "radio",
                 self.menus
                     .game_panels
@@ -375,6 +394,14 @@ impl crate::App {
                     .remote
                     .as_ref()
                     .map(|r| r.panel(self, pal)),
+            ),
+            (
+                "setvars",
+                self.menus
+                    .game_panels
+                    .setvars
+                    .as_ref()
+                    .map(|e| e.panel(pal)),
             ),
         ];
         let gp = &mut self.menus.game_panels;
@@ -499,7 +526,9 @@ impl crate::App {
                 || gp.dest.is_some()
                 || gp.move_to.is_some()
                 || gp.take.is_some()
-                || gp.remote.is_some();
+                || gp.remove.is_some()
+                || gp.remote.is_some()
+                || gp.setvars.is_some();
         };
         match (pr.kind, pr.element.as_deref()) {
             (crate::plugin_ui::HitKind::Slider, Some(el)) => {
@@ -565,10 +594,12 @@ impl crate::App {
         if gp.quick.take().is_some()
             || gp.move_to.take().is_some()
             || gp.take.take().is_some()
+            || gp.remove.take().is_some()
             || gp.dest.take().is_some()
             || gp.trip.take().is_some()
             || gp.radio.take().is_some()
             || gp.remote.take().is_some()
+            || gp.setvars.take().is_some()
         {
             return true;
         }

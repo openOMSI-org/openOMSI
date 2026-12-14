@@ -509,7 +509,7 @@ impl App {
         let Some(p) = self.player.as_mut() else {
             return;
         };
-        p.axes.release_all();
+        p.release_engine_keys();
         // the people's animation carries the walker: without passengers, a crowd of one
         if self.session.humans.is_none() {
             let mut h = crate::humans::Humans::new(&self.args.root, &mut self.gfx.sim_view.people);
@@ -1330,10 +1330,26 @@ impl App {
         } else {
             f.heading as f32
         };
+        // Resolve the walker's current world position while aboard a moving bus.
+        let pos = self
+            .session
+            .humans
+            .as_ref()
+            .and_then(|h| {
+                let (bus, local) = match (f.seat, f.inside) {
+                    (Some((b, k)), _) => (b, h.seat_floor(b, k)?),
+                    (None, Some((b, l))) => (b, l),
+                    _ => return None,
+                };
+
+                h.cabin_world(bus, local).map(|(at, _)| at)
+            })
+            .filter(|at| at.is_finite())
+            .unwrap_or(f.pos);
         Some(omsi_net::Walker {
-            x: f.pos.x,
-            y: f.pos.y,
-            z: f.pos.z + f.lift,
+            x: pos.x,
+            y: pos.y,
+            z: pos.z + f.lift,
             heading: f.heading as f32,
             speed: f.vel.length() as f32,
             course,

@@ -149,6 +149,23 @@ impl ParticleSet {
         self.emitters.is_empty()
     }
 
+    /// Add an emitter after the model's own (the realistic damage's smoke and glass
+    /// crumbs); its index. It may be attached to none of them: the model's own keep their
+    /// indices.
+    pub fn push(&mut self, def: ParticleSystemDef) -> usize {
+        self.emitters.push(Emitter {
+            def: ParticleSystemDef {
+                attach: None,
+                ..def
+            },
+            particles: Vec::new(),
+            carry: 0.0,
+            burst_done: false,
+            ended: Vec::new(),
+        });
+        self.emitters.len() - 1
+    }
+
     /// Live particles of every emitter, and whether each glows (`--PS_emissive--`) and its
     /// picture.
     pub fn particles(&self) -> impl Iterator<Item = (&Particle, &ParticleSystemDef)> {

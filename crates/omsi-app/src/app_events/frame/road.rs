@@ -34,11 +34,26 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         cx.gfx.scene.as_mut(),
     ) {
         let center = cx
-            .player
-            .player
+            .people
+            .on_foot
             .as_ref()
-            .map(|p| p.vehicle.position)
-            .or(cx.view.camera.as_ref().map(|c| c.position))
+            .map(|f| {
+                if f.seat.is_none() && f.inside.is_none() {
+                    return f.pos;
+                }
+
+                let aboard = cx.people.humans.as_ref().and_then(|h| {
+                    let (bus, local) = f
+                        .seat
+                        .and_then(|(bus, seat)| h.seat_floor(bus, seat).map(|local| (bus, local)))
+                        .or(f.inside)?;
+                    h.cabin_world(bus, local).map(|(at, _)| at)
+                });
+
+                aboard_traffic_center(aboard, f.pos, cx.view.camera.as_ref().map(|c| c.position))
+            })
+            .or_else(|| cx.player.player.as_ref().map(|p| p.vehicle.position))
+            .or_else(|| cx.view.camera.as_ref().map(|c| c.position))
             .unwrap_or(DVec3::ZERO);
         let aspect = cx
             .gfx
@@ -64,7 +79,12 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             cx.player.player.as_ref(),
             &r.options,
         );
-        let daylight = omsi_sim::Daylight::compute(&*cx.clock.clock, cx.weather.envir.as_ref());
+        steps::traffic_day(t, w, &*cx.clock.clock);
+        let daylight = omsi_sim::Daylight::compute_with_location(
+            &*cx.clock.clock,
+            cx.weather.envir.as_ref(),
+            cx.weather.sky.metar_sun.coordinates(),
+        );
         steps::set_ai_environment(
             t,
             cx.clock.clock,
@@ -147,7 +167,11 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         }
         // the AI's lights (and a bus's saloon lamps, which its scripts switch with
         // them): by Omsi.exe's daylight under the weather, below 0.75 (0x7d9128)
-        let daylight = omsi_sim::Daylight::compute(&*cx.clock.clock, cx.weather.envir.as_ref());
+        let daylight = omsi_sim::Daylight::compute_with_location(
+            &*cx.clock.clock,
+            cx.weather.envir.as_ref(),
+            cx.weather.sky.metar_sun.coordinates(),
+        );
         steps::set_ai_daylight(t, daylight);
         let __t2 = Instant::now();
         let rail = cx
@@ -158,6 +182,7 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             .map(|r| (r.lane, r.along));
         // (OMSI_SIM_THREAD: the step itself is made on the sim thread while the picture is
         // drawn, see `sim_thread`; here the rest of it, on the traffic the last one left)
+        crate::trolley_net::Source::prepare_ai(t, w);
         let step_dt = if !*cx.clock.paused && cx.traffic.pipeline.takes_traffic(t) {
             t.scripts_due = true;
             cx.traffic.pipeline.owe_traffic(
@@ -271,4 +296,36 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
             __t4.elapsed().as_secs_f64(),
         );
     }
+}
+
+fn aboard_traffic_center(aboard: Option<DVec3>, walker: DVec3, camera: Option<DVec3>) -> DVec3 {
+    aboard
+        .filter(|at| at.is_finite())
+        .or_else(|| walker.is_finite().then_some(walker))
+        .or(camera)
+        .unwrap_or(walker)
+}
+
+#[test]
+fn aboard_traffic_center_prefers_walker_over_camera() {
+    let seat = DVec3::new(100.0, 200.0, 0.0);
+    let walker = DVec3::new(150.0, 250.0, 0.0);
+    let camera = DVec3::new(5000.0, 5000.0, 0.0);
+    let invalid = DVec3::new(f64::NAN, 0.0, 0.0);
+
+    assert_eq!(
+        aboard_traffic_center(Some(seat), walker, Some(camera)),
+        seat
+    );
+
+    assert_eq!(aboard_traffic_center(None, walker, Some(camera)), walker);
+
+    assert_eq!(
+        aboard_traffic_center(Some(invalid), walker, Some(camera)),
+        walker
+    );
+
+    assert_eq!(aboard_traffic_center(None, invalid, Some(camera)), camera);
+
+    assert_eq!(aboard_traffic_center(None, walker, None), walker);
 }

@@ -115,6 +115,9 @@ impl World {
             let dirs = self.texture_dirs(&self.root, &st.dir);
             for t in &st.def.textures {
                 push(&t.file, &dirs, &mut names);
+                if !is_null_texture(&t.file) {
+                    push(&night_texture_name(&t.file), &dirs, &mut names);
+                }
             }
         }
         for (ot, tex, ..) in &p.trees {
@@ -139,8 +142,9 @@ impl World {
         names.sort();
         names.dedup();
         // find the files without the lock, then keep what the GPU does not have yet
+        // (on the pool: nothing is memoised at a start; serial, a winter first batch took 3.8 s)
         let found: Vec<(PathBuf, (String, Vec<PathBuf>))> = names
-            .into_iter()
+            .into_par_iter()
             .filter_map(|(name, dirs)| {
                 let dirs_ref: Vec<&Path> = dirs.iter().map(|d| d.as_path()).collect();
                 omsi_texture::find_texture(&name, &dirs_ref).map(|path| (path, (name, dirs)))
@@ -786,6 +790,7 @@ impl World {
             self.poles.lock().retain(|k, _| !poles.contains(k));
             self.help_arrows.lock().remove(&key);
             self.parked_objects.lock().retain(|_, p| p.tile != key);
+            self.parked_held.lock().drop_tile(key);
             self.departed_objects
                 .lock()
                 .retain(|_, (p, _, _)| p.tile != key);

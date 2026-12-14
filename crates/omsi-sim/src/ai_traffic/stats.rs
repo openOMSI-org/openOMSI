@@ -325,7 +325,11 @@ impl TrafficSim {
                 if !self.net.crossings[into].is_empty() && self.net.crossings[lane].is_empty() {
                     s.window.junction_entries += 1;
                 }
-                if let Some((ci, li)) = entry_light(&self.net, &[(lane, 0.0), (into, 0.0)], 1) {
+                if let Some((ci, li)) = entry_light(
+                    &self.net,
+                    &[(lane, 0.0), (into, self.net.lanes[lane].length())],
+                    1,
+                ) {
                     if let Some(ctl) = self.lights.get(ci) {
                         let red = matches!(
                             TrafficLightController::aspect(ctl.state(li)),

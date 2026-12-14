@@ -33,3 +33,21 @@ pub fn apply_season_date(args: &mut Args) {
         choice.mix().map(|m| (m.from, m.to, m.share))
     );
 }
+
+/// The plants' mix of looks for this session: a chosen season's phase, or, by date with
+/// `OMSI_VARIABLE_SEASONS`, the map's season dates spread over the days around them.
+/// Without either, OMSI's one look for the whole map stands.
+pub fn mix_on(
+    args: &Args,
+    global: &omsi_map::GlobalCfg,
+    day_of_year: i32,
+    year: i32,
+) -> Option<omsi_texture::SeasonMix> {
+    if let Some(choice) = args.season.as_deref().and_then(SeasonChoice::parse) {
+        return choice.mix();
+    }
+    if omsi_cfg::flags::OMSI_VARIABLE_SEASONS.is_set() {
+        return omsi_weather::variable_seasons::mix_on(&global.seasons, day_of_year, year);
+    }
+    None
+}

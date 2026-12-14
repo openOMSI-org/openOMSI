@@ -76,17 +76,30 @@ The release carries:
 | Files | Platforms |
 | --- | --- |
 | `openOMSI-<version>-<os>-<arch>.zip` | `windows-x64`, `windows-arm64`, `macos-arm64`, `macos-x64`, `linux-x64`, `linux-arm64` |
-| `openOMSI-<version>-windows-<arch>-setup.exe` | Windows installers (x64, ARM64) |
+| `openOMSI-<version>-windows-<arch>-setup.exe` | Windows installers (x64, ARM64), built with NSIS |
+| `openOMSI-<version>-windows-<arch>-innosetup.exe` | Optional Windows installers (x64, ARM64), built with Inno Setup |
 | `openOMSI-<version>-macos-<arch>.dmg` | macOS disk images (arm64, x64) |
 | `openOMSI-<version>-android-arm64.apk`, `openOMSI-android.apk` | Android |
 | `openOMSI-<version>-server-<os>-<arch>.zip` | Dedicated server: `linux-x64`, `linux-arm64`, `windows-x64`, `windows-arm64` |
+| `openOMSI-<version>-manifest.json`, `openOMSI-<version>-manifest.json.sig` | The signed manifest (see [Signed updates](#signed-updates)) |
 | `SHA256SUMS` | SHA-256 of every file above |
 
 The release notes come from this version's section of `CHANGELOG.md` (`scripts/release-notes.sh`).
 
+The `-setup.exe` is the default Windows installer. The `-innosetup.exe` files are only built when
+the workflow's **innosetup** input is selected; both install the same files in the same per-user
+folder, so only one of them should be used on a computer.
+
 The workflow has an **only** input (`windows`, `macos`, `linux` or `android`) to release a beta
 of one platform, for a fix only that platform needs. Such a beta never gets the other
 platforms' files, so it cannot be promoted.
+
+For an Android correction between full versions, choose **only: android** and fill in
+**Android-only hotfix summary** (`android_hotfix_notes`). The first hotfix after 0.3.60
+appears on GitHub as **openOMSI 0.3.60a (Android)**. Its tag and app version use
+`0.3.60.1` so existing Beta updaters can order it between 0.3.60 and 0.3.61. Further
+hotfixes increment the fourth number. The next full release is still 0.3.61. The hotfix
+uses the release APK signing key and the usual signed update manifest.
 
 ### Promote a beta to stable
 
@@ -122,8 +135,43 @@ To check a download by hand:
 sha256sum -c SHA256SUMS --ignore-missing
 ```
 
-The launcher's updater checks each archive against the SHA-256 that GitHub's API lists for it.
-When the API cannot be reached and it falls back to github.com, it relies on HTTPS alone.
+The launcher's updater checks each download against the release's signed manifest (below);
+the SHA-256 GitHub's API lists for the file must agree with it.
+
+### Signed updates
+
+Every release carries `openOMSI-<version>-manifest.json`: each file's size and SHA-256, and for
+each archive the SHA-256 of every file in it (`scripts/release/make-manifest.py`). The release
+job signs it with Ed25519 (`openOMSI-<version>-manifest.json.sig`, 64 bytes in hex) using the
+repository secret `OPENOMSI_UPDATE_SIGNING_KEY`, a PEM private key, and checks the signature
+against the public key built into the programs (`UPDATE_KEY` in
+`crates/omsi-platform/src/updater/signed.rs`). Without the secret, or with a key that does not
+match, the release job stops before anything is published.
+
+The updater installs a release newer than itself only when:
+
+1. the manifest is there and its signature holds against the built-in key;
+2. it names that version and this platform's file, with the size and SHA-256 GitHub lists;
+3. the downloaded file matches it;
+4. every file unpacked from it is listed with its SHA-256, and every listed file is there.
+
+Then the files are swapped in as before (the old ones set aside, put back on any failure, the
+new program's self-test first). This holds when the GitHub API cannot be reached too: the
+manifest is then fetched from github.com by its name. Going back to an older stable release
+(when the installed one is listed as broken) may take a release made before the manifests; it
+still needs GitHub's SHA-256.
+
+To make a new key pair (replacing the key means a release with the new public key first,
+signed with the old one):
+
+```bash
+openssl genpkey -algorithm ed25519 -out update-signing-key.pem
+openssl pkey -in update-signing-key.pem -pubout -outform DER | tail -c 32 | xxd -p -c 64
+```
+
+The second command prints the public key for `UPDATE_KEY`; the PEM file's text goes into the
+secret `OPENOMSI_UPDATE_SIGNING_KEY` (Settings, Secrets and variables, Actions). Keep the
+private key out of the repository.
 
 Before any update replaces the program, the new one must pass `openomsi --self-test` (it
 starts, prints its version and exits). A release that cannot even load on a computer is
@@ -175,8 +223,9 @@ See [Troubleshooting](TROUBLESHOOTING.md) for what players can do themselves.
 
 ## The website
 
-`.github/workflows/pages.yml` builds `site/` from the Markdown files in `docs/` and publishes
-it to GitHub Pages (https://openomsi.org/) whenever they change on `main`.
+The website (https://openomsi.org/) lives in its own repository, [openOMSI-Website](https://github.com/openOMSI-org/openOMSI-Website).
+It is built from the Markdown files in `docs/` here. `.github/workflows/website.yml` asks it to
+rebuild when `docs/` or the logos change on `main`, and on every release event.
 
 - A documentation change is one edit in `docs/`. The build splits long documents into
   chapters, makes the menu, the search index and the links, and fails on a broken link.

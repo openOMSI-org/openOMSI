@@ -23,50 +23,9 @@ static SAFER_TRIED: AtomicBool = AtomicBool::new(false);
 /// Where the app keeps what a person puts on the phone for it.
 pub const SHARED: &str = "/storage/emulated/0/openOMSI";
 
-/// mX Graphics, read once for the process: `android_main` and the launcher page's bridge
-/// (`android_launcher`) go to the same game, whichever of them asks first.
-static MX: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-
-/// Whether this process runs the game on mX (see [`MX`]); asked by the launcher page's
-/// bridge, which can be called before `android_main` has read the settings.
-pub(crate) fn mx_selected() -> bool {
-    *MX.get_or_init(|| files_dir().is_some_and(|home| crate::startup::mx_graphics_in(&home)))
-}
-
-/// The app's internal data folder (`Context.getFilesDir`, what `AndroidApp::internal_data_path`
-/// gives `android_main`), asked through JNI.
-fn files_dir() -> Option<PathBuf> {
-    use jni::objects::{JObject, JString};
-    let ctx = ndk_context::android_context();
-    // SAFETY: the VM and the activity ndk_context was given live as long as the program
-    let vm = unsafe { jni::JavaVM::from_raw(ctx.vm().cast()) }.ok()?;
-    let mut env = vm.attach_current_thread().ok()?;
-    let activity = std::mem::ManuallyDrop::new(unsafe { JObject::from_raw(ctx.context().cast()) });
-    let dir = env
-        .call_method(&*activity, "getFilesDir", "()Ljava/io/File;", &[])
-        .and_then(|v| v.l());
-    let path = dir.and_then(|d| {
-        env.call_method(&d, "getAbsolutePath", "()Ljava/lang/String;", &[])
-            .and_then(|v| v.l())
-    });
-    let Ok(path) = path else {
-        let _ = env.exception_clear();
-        return None;
-    };
-    let path: String = env.get_string(&JString::from(path)).ok()?.into();
-    Some(PathBuf::from(path))
-}
-
 #[unsafe(no_mangle)]
 #[rustfmt::skip]
 fn android_main(app: AndroidApp) {
-    // mX Graphics on: the game is mX's, wgpu is not touched
-    if *MX.get_or_init(|| {
-        app.internal_data_path()
-            .is_some_and(|home| crate::startup::mx_graphics_in(&home))
-    }) {
-        return openomsi_game_mx::android::android_main(app);
-    }
     crate::view_sync::install_sim_decoder();
     crate::startup::install_scene_settings();
     // an error is also written where a person finds it without a computer:
@@ -274,7 +233,7 @@ impl log::Log for TeeLogger {
 
 /// A system property (`ro.product.model` ...), for the log's first lines.
 #[rustfmt::skip]
-fn prop(name: &str) -> String {
+pub(crate) fn prop(name: &str) -> String {
     unsafe extern "C" {
         fn __system_property_get(name: *const std::ffi::c_char, value: *mut std::ffi::c_char) -> i32;
     }
@@ -284,6 +243,44 @@ fn prop(name: &str) -> String {
         return String::new();
     }
     unsafe { std::ffi::CStr::from_ptr(buf.as_ptr()) }.to_string_lossy().into_owned()
+}
+
+/// `AThermal_getCurrentThermalStatus` (Android 11 and later, looked up at run time: the app
+/// runs from Android 8) and whether the battery saver is on.
+#[rustfmt::skip]
+pub(crate) fn thermal() -> (&'static str, bool) {
+    type Acquire = unsafe extern "C" fn() -> *mut std::ffi::c_void;
+    type Status = unsafe extern "C" fn(*mut std::ffi::c_void) -> i32;
+    static MANAGER: std::sync::OnceLock<Option<(usize, Status)>> = std::sync::OnceLock::new();
+    let saver = with_activity(|env, activity| {
+        let service = env.new_string("power")?;
+        let power = env.call_method(activity, "getSystemService", "(Ljava/lang/String;)Ljava/lang/Object;", &[(&service).into()])?.l()?;
+        env.call_method(&power, "isPowerSaveMode", "()Z", &[])?.z()
+    }).unwrap_or(false);
+    let found = MANAGER.get_or_init(|| unsafe {
+        let lib = libc::dlopen(c"libandroid.so".as_ptr(), libc::RTLD_NOW);
+        if lib.is_null() {
+            return None;
+        }
+        let (acquire, status) = (libc::dlsym(lib, c"AThermal_acquireManager".as_ptr()), libc::dlsym(lib, c"AThermal_getCurrentThermalStatus".as_ptr()));
+        if acquire.is_null() || status.is_null() {
+            return None;
+        }
+        let manager = std::mem::transmute::<*mut libc::c_void, Acquire>(acquire)();
+        (!manager.is_null()).then(|| (manager as usize, std::mem::transmute::<*mut libc::c_void, Status>(status)))
+    });
+    let Some((manager, status)) = *found else { return ("unknown", saver) };
+    let name = match unsafe { status(manager as *mut std::ffi::c_void) } {
+        0 => "none",
+        1 => "light",
+        2 => "moderate",
+        3 => "severe",
+        4 => "critical",
+        5 => "emergency",
+        6 => "shutdown",
+        _ => "unknown",
+    };
+    (name, saver)
 }
 
 /// When the app's previous run closed while a drive was going (a game started from the
@@ -418,6 +415,10 @@ impl Shell {
             self.spare = window;
             return;
         }
+        // (an OMSI_AUTOSTART duty waits for the page, which would otherwise come up over it)
+        if omsi_cfg::flags::OMSI_AUTOSTART.is_set() && !crate::android_launcher::page_ready() {
+            return;
+        }
         let Some(line) = omsi_launcher_lib::take_in_process_launch() else { return };
         // the first drive after a run that closed in the middle of one (a graphics driver
         // that took the process down) starts with safer graphics, and on OpenGL when that
@@ -475,6 +476,7 @@ impl Shell {
         let window = self.spare.take();
         app.create_window(event_loop, window);
         self.game = Some(Box::new(app));
+        crate::android_launcher::launched();
     }
 }
 
@@ -707,6 +709,29 @@ fn call_activity_int(name: &str, arg: i32) -> Option<()> {
     Some(())
 }
 
+/// What the camera cut-out covers of the window's edges, in pixels (left, top, right,
+/// bottom), as `OmsiActivity.safeInsets` packs them. The window is drawn under the cut-out
+/// (the short edges'), so the controls and the menus are laid out beside it: with nothing
+/// said here a landscape phone's punch hole sat over the left-hand buttons. Asked of Java
+/// at most twice a second (the layout asks every frame).
+#[rustfmt::skip]
+pub(crate) fn safe_insets() -> (f32, f32, f32, f32) {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static LAST: Mutex<Option<(Instant, u64)>> = Mutex::new(None);
+    let now = Instant::now();
+    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
+    let packed = match *last {
+        Some((at, v)) if now.duration_since(at) < Duration::from_millis(500) => v,
+        _ => {
+            let v = with_activity(|env, activity| env.call_method(activity, "safeInsets", "()J", &[])?.j()).unwrap_or(0) as u64;
+            *last = Some((now, v));
+            v
+        }
+    };
+    crate::platform::unpack_insets(packed)
+}
+
 /// Ask for the microphone (voice chat) if it is not allowed yet.
 #[rustfmt::skip]
 pub(crate) fn request_microphone() {
@@ -748,7 +773,14 @@ fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> 
 #[rustfmt::skip]
 pub(crate) fn install_apk(path: &std::path::Path) -> anyhow::Result<()> {
     let p = path.to_string_lossy().to_string();
+    // the card the updated app puts up to be opened again (`OmsiActivity.Updated`), in the
+    // launcher's language: the new app writes it before any of its code has run
+    const NOTICE: &str = "Updated to openOMSI {version}";
+    let code = omsi_launcher_lib::get_settings().ok().and_then(|v| v["language"].as_str().map(str::to_string)).unwrap_or_default();
+    let notice = crate::_rust_i18n_try_translate(omsi_launcher_lib::language_iso(&code), NOTICE).map(|t| t.into_owned()).unwrap_or_else(|| NOTICE.to_string());
     with_activity(|env, activity| {
+        let n = env.new_string(&notice)?;
+        env.call_method(activity, "updateNotice", "(Ljava/lang/String;)V", &[(&n).into()])?;
         let s = env.new_string(&p)?;
         env.call_method(activity, "installApk", "(Ljava/lang/String;)V", &[(&s).into()])?;
         Ok(())

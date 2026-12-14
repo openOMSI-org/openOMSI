@@ -11,12 +11,15 @@ openOMSI runs three kinds of plugins.
 | Lua plugin | `.lua` | any text editor | Windows, macOS, Linux, Android |
 | Compiled plugin | `.oop` | the openOMSI Development Tools (Lua or Rust) | Windows, macOS, Linux, Android |
 | OMSI 2 plugin | `.opl` + DLL | as for OMSI 2 | Windows; macOS and Linux through Wine |
+| Native plugin | `.native.dll`, `.so`, `.dylib` | Rust or any language with a C interface | the system it was built for |
 
-**Lua plugins** are plain text. There is nothing to compile, and the game loads a plugin again within a second after you save its file. They reach the whole game through the plugin API: the player's bus, the duty and timetable, the map, AI traffic and people, weather and time, camera, input, sound, panels on the screen, storage, settings and the LAN session. That is about 310 functions and 65 events.
+**Lua plugins** are plain text. There is nothing to compile, and the game loads a plugin again within a second after you save its file. They reach the whole game through the plugin API: the player's bus, the duty and timetable, the map, AI traffic and people, weather and time, camera, input, sound, panels on the screen, storage, settings and the LAN session, and with full access the whole computer: files, network and programs. That is about 380 functions and 66 events.
 
 **Compiled plugins** (`.oop`, "openOMSI plugin") are build output, not sources. One file works on every system. The code is either Lua compiled into an obfuscated chunk, or WebAssembly (usually from Rust). They run in a sandbox with only the permissions they declare. See [Compiled plugins](#compiled-plugins).
 
 **OMSI 2 plugins** are the original game's `.opl` files with their DLLs, loaded unchanged. See [OMSI 2 DLL plugins](#omsi-2-dll-plugins).
+
+**Native plugins** are shared libraries with full access to the computer, for what the sandbox does not allow. Any plugin the player trusts can have that access too. See [Full access](#full-access).
 
 A vehicle can also carry its own scripts, which run as plugins while the player drives it. See [Scripts in a vehicle](#scripts-in-a-vehicle).
 
@@ -138,7 +141,7 @@ omsi.on("stop_arrive", function(name, id, number, delay)
 end)
 ```
 
-The [event list](PLUGIN_API.md#events) has all 65 events: the game's (a crash, a ticket sold, a trip done), state changes (a door opened, the engine started, the bus arrived at a stop, a new minute, a red light), panel clicks, messages from other plugins and from other players. An event the game has to work out by comparing two frames (doors, gears, stops, the light ahead) is only worked out while a plugin listens to it.
+The [event list](PLUGIN_API.md#events) has all 66 events: the game's (a crash, a ticket sold, a trip done), state changes (a door opened, the engine started, the bus arrived at a stop, a new minute, a red light), panel clicks, messages from other plugins and from other players. An event the game has to work out by comparing two frames (doors, gears, stops, the light ahead) is only worked out while a plugin listens to it.
 
 ### The plugin's life
 
@@ -464,7 +467,7 @@ Every change in the game sends the `setting(key, value)` event. `omsi.plugin.set
 
 ### Other players
 
-In a LAN game, `omsi.lan.send(player, text)` reaches the same plugin on another player's game (`0`: every other player). It arrives as `lan_message(from, text)`. Texts are short (120 characters, no `|`), about ten a second at most, carried in the session's own messages. A game without the plugin ignores them.
+In a LAN game, `omsi.lan.send(player, text)` reaches the same plugin on another player's game (`0`: every other player). It arrives as `lan_message(from, text)`. Texts are short (120 characters, no `|`), about ten a second at most, carried in the session's own messages. A game without the plugin ignores them. `omsi.lan.session()` reads the host's name, map, date, clock, weather and season as announced when this player joined; no plugin can change them. Both need the `lan` permission.
 
 ### Programs on this computer
 
@@ -494,7 +497,7 @@ To see what arrives, run `nc -lu 47800` in a terminal.
 
 `omsi.ws.open(url)` opens a read-only feed to a `wss://` address in one of three slots; `omsi.ws.state(slot)` says whether it is connecting, open, reconnecting, failed or closed; `omsi.ws.poll(slot)` takes the text messages that arrived (oldest first, at most 32 kept, each up to 64 KB); `omsi.ws.close(slot)` frees the slot. The connection runs on its own thread, so the game never waits, and a broken feed opens again after 5 seconds. Nothing is ever sent to the server.
 
-The player allows hosts in `websocket-hosts.txt` in the plugins folder: one host per line (`feeds.example.org`, or a whole `wss://feeds.example.org/live`), `#` starts a comment, at most the first three lines count. With no file, or an empty one, nothing is opened. A `ws://` address, a port of its own, a user name or password, a literal IP address (even when it is on the list), a redirect and a host not on the list are refused. These functions need the `network_remote` permission.
+The player allows hosts in the in-game options (Plugins page, up to 3 entries) and/or in `websocket-hosts.txt` in the plugins folder: one host per line (`feeds.example.org`, or a whole `wss://feeds.example.org/live`), `#` starts a comment. Settings entries and file entries are merged, at most 3 hosts total. With no allowed hosts, nothing is opened. A `ws://` address, a port of its own, a user name or password, a literal IP address (even when it is on the list), a redirect and a host not on the list are refused; so are `localhost`, `*.local`, `*.localhost` and single-label names. Removing a host closes feeds already open to it. These functions need the `network_remote` permission.
 
 ### The telemetry file
 
@@ -632,26 +635,29 @@ Scenery objects can also have Lua scripts, named with `[lua_script]` in the `.sc
 | `audio` | playing sounds |
 | `network_local` | `omsi.send` (UDP to this computer) |
 | `network_remote` | `omsi.ws` (read-only feeds to hosts the player allows) |
-| `lan` | sending in a LAN session |
+| `lan` | sending in a LAN session, reading the host's session details |
 | `process` | starting native helper programs |
+| `native` | full access to the computer (see [Full access](#full-access)) |
 
-- A plain `.lua` plugin has every permission.
+- A plain `.lua` plugin has every permission but `native`, which the player gives.
 - A compiled `.oop` has only the permissions it declares. A function that needs another one raises an error the plugin can catch. An unknown permission name grants nothing.
 - Vehicle scripts have only `ui`, `storage`, `vehicle_write` and `audio`.
 - Reading the game needs no permission.
-- `network_remote` also needs the player to allow each WebSocket host in `websocket-hosts.txt` in the plugins folder. Nothing is sent to those servers.
+- `network_remote` also needs the player to allow each WebSocket host in the in-game options or in `websocket-hosts.txt` in the plugins folder. Nothing is sent to those servers.
 - `process` also always needs the player's approval for each helper.
 
 `omsi.plugin.permissions()` lists what the plugin has. The [API reference](PLUGIN_API.md) names the permission of each function.
 
 ### The Lua sandbox
 
+The sandbox below holds for every plugin without full access. A plugin the player trusts leaves it: see [Full access](#full-access).
+
 A Lua plugin gets Lua 5.4 with the safe libraries only: `string`, `table`, `math`, `utf8`, `coroutine`, `require` for its own folder, and `os.clock`, `os.time`, `os.date`, `os.difftime`.
 
 - No `io`, no `os.execute` (not through `require("os")` either), no C modules, no `dofile` or `loadfile`.
 - No binary chunks anywhere. Plugin files, modules and `load` read text only, because Lua does not check compiled code. `string.dump` gives no code.
 - A plugin writes files only in its data folder, and reads only that and its own folder. `..` and absolute paths are refused.
-- It cannot reach the network except for read-only WebSocket feeds to hosts the player allowed in `websocket-hosts.txt`. `omsi.send` talks only to programs on this computer, on ports from 1024 up.
+- It cannot reach the network except for read-only WebSocket feeds to hosts the player allowed in the in-game options or in `websocket-hosts.txt`. `omsi.send` talks only to programs on this computer, on ports from 1024 up.
 - It holds at most 256 MB of memory.
 
 ### Errors and limits
@@ -664,7 +670,7 @@ A Lua plugin gets Lua 5.4 with the safe libraries only: `string`, `table`, `math
 
 ### Native helper programs
 
-`omsi.process.start("bin/helper.exe", args, options)` starts a program from the plugin's own folder. This is the only way out of the sandbox, so the player decides every time.
+`omsi.process.start("bin/helper.exe", args, options)` starts a program from the plugin's own folder. For a plugin without [full access](#full-access) this is the only way out of the sandbox, so the player decides every time.
 
 **The approval window.** The first time a plugin tries to start a helper, the game asks. The window shows the plugin's name, the program's file name and the number of arguments, with a safety warning. **Details** shows the full program path, the plugin's entry file, every argument and the working directory; **Hide details** folds them again. Opening the details never approves anything.
 
@@ -710,6 +716,208 @@ cargo run -p omsi-plugin --bin omsi-plugin-grant -- /plugins/example/plugin.lua 
 ```
 
 For an `.oop`, the entry is the archive and the folder is its extracted asset folder (or the archive's folder when it has no assets). Several entries go in the manifest's `grants` list. The game still re-checks every hash before each start. Grants from an older full-folder snapshot may need approval once more.
+
+## Full access
+
+A plugin can do anything a program on the computer can, once the player allows it: read and write any file, connect to any address, run any command, load C modules and native code. The game API stays the same; the sandbox and its limits go.
+
+### Asking for full access
+
+A plugin stays in the sandbox unless it asks, and asking is not having.
+
+| Plugin | How it asks |
+| --- | --- |
+| Lua file or folder | a line `--@full_access` among the first 30 lines of its entry file, or a call of `omsi.plugin.request_full_access()` |
+| compiled `.oop` | the `native` permission in its manifest |
+| native library | always (it is native code) |
+
+Scripts a vehicle or a scenery object brings can never have full access: they come with content, possibly from another player's game. A server can never give it either.
+
+### Giving a plugin full access
+
+Only the player gives it, in one of two places:
+
+- **In the game.** When a plugin asks, the game shows its own window (not a plugin panel, which could fake it): the plugin's name, its entry file under **Details**, the fingerprint of its code and what full access means. **Allow once** gives it until the game ends, **Always allow** keeps it, **Deny** keeps the plugin in the sandbox for this session. **Esc** denies; **Enter** never allows. The plugin starts again with full access once allowed.
+- **In the launcher.** The **Plugins** page marks each plugin that asks. **Allow full access** (after a warning) gives it for the code the last game checked; a plugin the game has not loaded yet cannot be given it there.
+
+The consent is bound to the plugin's code. It covers the entry file and, for a folder plugin, the code in its folder (Lua modules, native libraries, package files), as a SHA-256 fingerprint. A plugin whose code changes, an update from the catalog included, asks again. For a one-file plugin in the top-level plugins folder the fingerprint covers the other Lua files there too, because `require` can load them: put a plugin that asks for full access in a folder of its own.
+
+"Always allow" is kept in `~/.openomsi/native-plugins.txt`, never in the plugins folder, which downloads and catalog installs write into. A line names the plugin and the fingerprint of the code that was allowed:
+
+```text
+# Plugins with full access to this computer ...
+dispatcher/ sha256:4f1c...e9a0
+notes.lua sha256:77b2...0c41
+```
+
+To take access away, use **Take full access away** on the Plugins page, or remove the line. A line without a fingerprint gives nothing. A plugin can read whether it has full access with `omsi.plugin.full_access()`.
+
+**For developers.** While you work on a plugin its fingerprint changes with every save. Set the environment variable `OMSI_PLUGIN_FULL_ACCESS_DEV` to its name (as the launcher lists it, for example `myplugin/`; several separated by commas) to skip the question for that name on your machine. The game logs a warning for each such plugin. Never set it for plugins you did not write.
+
+Only give full access to plugins you trust as much as a program you install: they run with your account's rights.
+
+### What a plugin with full access gets
+
+| Part | What it can do |
+| --- | --- |
+| Lua | the whole standard library: `io`, all of `os` (`execute`, `remove`, `getenv`), `debug`, `dofile`, `loadfile`, binary chunks, and `require` of Lua and C modules from the plugin's folder (also `lib/`) and from Lua's own search paths |
+| Limits | no 50 ms limit per call and no memory limit (an endless loop now hangs the game) |
+| `omsi.fs` | read, write, list, copy, move and delete any file or folder; `~/` is the home folder, a relative path starts in the plugin's folder |
+| `omsi.net` | TCP clients and servers, UDP to and from any address (broadcast too), two-way WebSockets with `ws://` and `wss://` |
+| `omsi.http` | HTTP and HTTPS requests with any method, headers and body, on a thread (`http.request`) or waiting (`http.fetch`) |
+| `omsi.system` | run commands (`system.exec`, `system.spawn`), open files and web pages, the environment, the system's name and the wall clock |
+| WebAssembly | the same functions, and no limit on a call's work |
+
+Changing the game itself needs no full access: the game's own permissions cover it (see [The game's insides](#the-games-insides)).
+
+Everything that waits on the network or a program runs on its own thread: a call returns a handle at once, and the result comes to the function you gave in the next frames.
+
+```lua
+-- a small HTTP server: open http://localhost:8080 in a browser
+omsi.net.listen(8080, function(e)
+  if e.type == "accept" then
+    local body = omsi.json.encode({ speed = omsi.speed(), next_stop = omsi.duty.next_stop() })
+    omsi.net.send(e.handle, "HTTP/1.0 200 OK\r\nContent-Type: application/json\r\n\r\n" .. body)
+    omsi.net.close(e.handle)
+  end
+end)
+
+-- report each trip to a company server
+omsi.on("trip_done", function()
+  omsi.http.request({ url = "https://example.org/trips", method = "POST", body = omsi.json.encode(omsi.duty.get()) },
+    function(r) if not r.ok then omsi.warn("upload failed: " .. (r.error or r.status)) end end)
+end)
+
+-- any Lua C module, for example LuaSocket next to the plugin
+local socket = require("socket")
+```
+
+The full list is in the [API reference](PLUGIN_API.md#full-access).
+
+### Native plugins
+
+A native plugin is a shared library built for the player's system, loaded into the game. It has full access and can use its own threads, files and network as any program does, and it reaches the whole plugin API by name, as a WebAssembly plugin does. It is loaded only once the player allowed it, in the game's window or on the launcher's Plugins page; until then not one byte of it runs.
+
+| Where | Name |
+| --- | --- |
+| the plugins folder | `<Name>.native.dll` (Windows), `.so` (Linux, Android), `.dylib` (macOS) |
+| a plugin's own folder | `<Name>/plugin.native.dll`, `.so` or `.dylib` |
+
+Its data folder is `<Name>.data/` (or `<Name>/data/`), and its own folder is where relative paths start.
+
+A Rust plugin is a `cdylib`. The repository's example, `crates/omsi-plugin/native-demo`, has a small SDK (`sdk.rs`) to copy:
+
+```rust
+mod sdk;
+use serde_json::json;
+
+native_plugin!(|| {
+    sdk::on("stop_arrive", |args| sdk::log(&format!("arrived at {}", args[0])));
+    sdk::every(1.0, || {
+        let kmh = sdk::call("speed", json!([])).ok();
+        let _ = sdk::call("message", json!([format!("{kmh:?} km/h"), 1]));
+    });
+    // std works as in any program
+    std::thread::spawn(|| { /* a server, a serial port, a database */ });
+});
+```
+
+```bash
+cargo build -p omsi-native-demo-plugin --release
+```
+
+Copy `target/release/libomsi_native_demo_plugin.dylib` (or `.so`, or `omsi_native_demo_plugin.dll`) to the plugins folder as `NativeDemo.native.dylib` and start the game: it asks whether the plugin may load.
+
+**The C interface**, for other languages:
+
+```c
+typedef void (*openomsi_out)(void *user, const char *text, size_t len);
+typedef struct {
+    uint32_t abi;  /* 1 */
+    void *ctx;
+    int32_t (*call)(void *ctx, const char *name, size_t name_len,
+                    const char *args, size_t args_len, openomsi_out out, void *user);
+    void (*log)(void *ctx, int32_t level, const char *text, size_t len);
+} openomsi_host;
+
+uint32_t openomsi_native_abi(void);                         /* return 1 */
+int32_t  openomsi_native_start(const openomsi_host *host);  /* 0: started */
+void     openomsi_native_callback(const openomsi_host *host, uint64_t id,
+                                  const char *args, size_t len);  /* optional */
+void     openomsi_native_stop(const openomsi_host *host);   /* optional */
+```
+
+- `call` runs the API function `name` (`"var"`, `"ui.set"`, `"http.fetch"`) with a JSON array of arguments. It returns 0 and gives the result's JSON to `out`, or 1 and the error's text. The text is only valid during `out`.
+- Call it only from the thread the game calls the plugin on, during `start`, `callback` or `stop`. Other threads hand their results over to it, for example through a queue read in a `frame` handler.
+- A function argument is `{"$cb": id}` with an id the plugin chooses. The game calls it back through `openomsi_native_callback` with the arguments as a JSON array. Bytes are `{"$b64": "..."}`.
+- A callback that comes while the plugin is in a call of its own runs right after that call returns.
+- A crash in a native plugin is a crash of the game. Catch panics at the boundary, as the SDK does.
+
+## The game's insides
+
+A plugin of the plugins folder can reach into the game as far as its scenery and the bus's geometry. These change only the game, so they need the game's own permissions, not full access (a plain `.lua` plugin has them; an `.oop` declares them).
+
+| What | Functions | Permission |
+| --- | --- | --- |
+| every event at once | `omsi.on("*", function(name, ...) end)` | none |
+| every scenery object | `omsi.scene.objects(x, y, radius)`, then `object.var`, `object.set_var`, `object.trigger`, `object.set_mesh`, `object.set_visible` on any of them | `world_write` to change them |
+| the bus's meshes | `omsi.bus.meshes()`, `omsi.bus.mesh_get(i)` | none |
+| changing the bus's geometry | `omsi.bus.mesh_set(i, mesh)`, `omsi.bus.mesh_reset(i)` | `vehicle_write` |
+| meshes of your own in the world | `omsi.mesh.set(id, mesh)`, `omsi.mesh.remove(id)`, `omsi.mesh.clear()` | `ui` |
+| pictures for them: files or pixels the plugin draws | `omsi.texture.load(id, file)`, `omsi.texture.create(id, w, h, rgba)`, `omsi.texture.remove(id)` | `ui` |
+| lights in the world or on the bus | `omsi.light.set(id, light)`, `omsi.light.remove(id)` | `ui` |
+| move, turn, hide any scenery object, live | `omsi.object.place(id, {x, y, z, heading})`, `omsi.object.hide(id)`, `omsi.object.reset(id)` | `world_write` |
+| where a ray meets the ground | `omsi.scene.raycast(from, dir)` | none |
+| AI cars and people where you want them | `omsi.traffic.spawn(at, {model, speed})`, `omsi.people.spawn(at, to)` | `traffic_write` |
+| the bus's motion | `omsi.bus.set_velocity(v, spin)`, `omsi.bus.push(dv)` | `vehicle_write` |
+| driving the bus | `omsi.bus.hold_controls({throttle, brake, clutch, steering}, seconds)`, `omsi.bus.release_controls()` | `vehicle_write` |
+| workshop, dirt, another bus | `omsi.bus.service("refuel" / "wash" / "repair")`, `omsi.bus.set_dirt(x)`, `omsi.bus.change(file, paint)`, `omsi.game.vehicles()` | `vehicle_write` |
+
+A vehicle's or an object's script reaches only its own objects.
+
+```lua
+-- dent the bus's front a little where it hit something
+omsi.on("crash", function()
+  for _, m in ipairs(omsi.bus.meshes()) do
+    if m.file:find("front") then
+      local g = omsi.bus.mesh_get(m.index)
+      for i = 2, #g.positions, 3 do            -- y of each vertex
+        if g.positions[i] > 5 then g.positions[i] = g.positions[i] - 0.03 end
+      end
+      omsi.bus.mesh_set(m.index, { positions = g.positions })
+    end
+  end
+end)
+
+-- a yellow marker over the next stop
+local s = omsi.duty.next_stop()
+if s and s.x then
+  omsi.mesh.set("marker", {
+    origin = { s.x, s.y, (s.z or 0) + 4 },
+    positions = { -0.5, 0, 0,  0.5, 0, 0,  0, 0, -1 },
+    indices = { 0, 1, 2 },
+    color = { 1, 0.8, 0 },
+  })
+end
+```
+
+```lua
+-- an autopilot that keeps 30 km/h and a lamp over the bus
+omsi.light.set("roof", { frame = "bus", x = 0, y = 2, z = 3.5, radius = 15, color = { 1, 0.9, 0.7 } })
+function on_frame()
+  local kmh = omsi.speed() or 0
+  omsi.bus.hold_controls({ throttle = kmh < 30 and 0.5 or 0, brake = kmh > 33 and 0.3 or 0 })
+end
+
+-- a display you draw yourself: 64 x 32 pixels, shown on a quad over the stop
+local px = {}
+for i = 1, 64 * 32 do px[#px + 1] = string.char(255, 200, 0, 255) end
+omsi.texture.create("display", 64, 32, table.concat(px))
+omsi.mesh.set("display", { origin = { 100, 200, 3 }, texture = "display",
+  positions = { 0,0,0, 2,0,0, 2,0,1, 0,0,1 }, uvs = { 0,1, 1,1, 1,0, 0,0 }, indices = { 0,1,2, 0,2,3 } })
+```
+
+A changed bus mesh is a copy for this bus alone; collision dents go on from it, and it lasts until `bus.mesh_reset` or the player leaves the bus.
 
 ## Compiled plugins
 

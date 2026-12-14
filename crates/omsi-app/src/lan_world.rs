@@ -188,6 +188,9 @@ pub struct LanWorld {
     mirror: Mirror,
     ups: HashMap<u32, Upstream>,
     up_view: UpView,
+    /// Host: reusable buffers for world interest and relayed riders.
+    host_viewers: Vec<(u32, DVec3, f64)>,
+    host_vehicle_positions: Vec<(u32, DVec3)>,
     /// The next id a client's person gets here (far above our own people's).
     next_up_id: u32,
     epoch: Option<Instant>,
@@ -203,8 +206,103 @@ pub struct LanWorld {
     pub points: omsi_lan::game::points::PointsSync,
 }
 
-/// The line a timetable bus shows and the depot terminus it is set to, `#<index>` (host;
-/// `#-1` for none, so that a client still knows it is a timetable bus).
+/// World interest follows the person's actual position, not a bus left behind.
+/// The walker already carries world coordinates (including when aboard another bus).
+pub(crate) fn peer_view(pose: &omsi_net::Pose) -> Option<(DVec3, f64)> {
+    if let Some(view) = peer_walker_view(pose) {
+        return Some(view);
+    }
+    if pose.has_vehicle() {
+        let at = DVec3::new(pose.x, pose.y, pose.z);
+        if at.is_finite() && pose.heading.is_finite() {
+            return Some((at, pose.heading as f64));
+        }
+    }
+    None
+}
+
+fn peer_walker_view(pose: &omsi_net::Pose) -> Option<(DVec3, f64)> {
+    let w = pose.walker?;
+    let at = DVec3::new(w.x, w.y, w.z);
+    if at.is_finite() && w.heading.is_finite() {
+        return Some((at, w.heading as f64));
+    }
+    None
+}
+
+/// Avoid adding the vehicle twice when it is already a streaming centre.
+pub(crate) fn peer_streaming_center(
+    pose: &omsi_net::Pose,
+    has_remote_vehicle: bool,
+) -> Option<DVec3> {
+    if has_remote_vehicle {
+        peer_walker_view(pose).map(|(at, _)| at)
+    } else {
+        peer_view(pose).map(|(at, _)| at)
+    }
+}
+
+fn refresh_host_positions<'a>(
+    poses: impl IntoIterator<Item = &'a omsi_net::Pose>,
+    viewers: &mut Vec<(u32, DVec3, f64)>,
+    vehicle_positions: &mut Vec<(u32, DVec3)>,
+) {
+    viewers.clear();
+    vehicle_positions.clear();
+
+    for pose in poses {
+        if let Some((at, heading)) = peer_view(pose) {
+            viewers.push((pose.id, at, heading));
+        }
+
+        if pose.has_vehicle() {
+            vehicle_positions.push((pose.id, DVec3::new(pose.x, pose.y, pose.z)));
+        }
+    }
+}
+
+/// Gather other players' people and riders near the receiving player.
+fn gather_relayed_people(
+    ups: &HashMap<u32, Upstream>,
+    vehicle_positions: &[(u32, DVec3)],
+    id: u32,
+    at: DVec3,
+    others: &mut Vec<(PersonState, String)>,
+) {
+    for (peer, up) in ups {
+        if *peer == id {
+            continue;
+        }
+        let bus_near = vehicle_positions
+            .iter()
+            .any(|(pp, pos)| pp == peer && (*pos - at).truncate().length() < CAR_RADIUS);
+        for (pid, track) in &up.tracks {
+            let (Some(local), Some(last), Some(file)) =
+                (up.ids.get(pid), track.samples.last(), up.files.get(pid))
+            else {
+                continue;
+            };
+            let near = match last.v.place {
+                PersonPlace::Foot { x, y, .. } => {
+                    (DVec2::new(x, y) - at.truncate()).length() < PERSON_RADIUS
+                }
+                PersonPlace::Aboard { .. } => bus_near,
+            };
+            if !near {
+                continue;
+            }
+            let mut st = last.v;
+            st.id = RELAYED | ((local - (1 << 29)) & 0x3F_FFFF);
+            if let PersonPlace::Foot {
+                ref mut waiting, ..
+            } = st.place
+            {
+                *waiting = None;
+            }
+            others.push((st, file.clone()));
+        }
+    }
+}
 
 impl LanWorld {
     /// Once a frame, after `LanSession::tick`.
@@ -488,11 +586,16 @@ impl LanWorld {
         me: Option<DVec3>,
     ) {
         // where the players are: the world is kept around them too
-        let players: Vec<(u32, DVec3)> = lan
-            .peers()
-            .filter(|p| p.has_pose && p.pose.has_vehicle())
-            .map(|p| (p.pose.id, DVec3::new(p.pose.x, p.pose.y, p.pose.z)))
-            .collect();
+        refresh_host_positions(
+            lan.peers().filter(|p| p.has_pose).map(|p| &p.pose),
+            &mut self.host_viewers,
+            &mut self.host_vehicle_positions,
+        );
+
+        let viewers = &self.host_viewers;
+        let players: Vec<(u32, DVec3)> = viewers.iter().map(|&(id, at, _)| (id, at)).collect();
+        // The relayed passengers still belong to the actual vehicle, not its walker.
+        let vehicle_positions = &self.host_vehicle_positions;
         let centers: Vec<DVec3> = players.iter().map(|p| p.1).collect();
         if let Some(t) = traffic.as_deref_mut() {
             t.lan_centers = centers.clone();
@@ -500,12 +603,9 @@ impl LanWorld {
             // (the list is kept: no allocation a frame)
             t.lan_eyes.clear();
             t.lan_eyes.extend(
-                lan.peers()
-                    .filter(|p| p.has_pose && p.pose.has_vehicle())
-                    .map(|p| {
-                        let at = DVec3::new(p.pose.x, p.pose.y, p.pose.z);
-                        crate::traffic::Viewer::lan_player(at, p.pose.heading as f64)
-                    }),
+                viewers
+                    .iter()
+                    .map(|&(_, at, heading)| crate::traffic::Viewer::lan_player(at, heading)),
             );
         }
         if let Some(h) = humans.as_deref_mut() {
@@ -643,39 +743,7 @@ impl LanWorld {
                     ));
                 }
             }
-            for (peer, up) in &self.ups {
-                if *peer == id {
-                    continue;
-                }
-                let bus_near = players_at
-                    .iter()
-                    .any(|(pp, pos)| pp == peer && (*pos - at).truncate().length() < CAR_RADIUS);
-                for (pid, track) in &up.tracks {
-                    let (Some(local), Some(last), Some(file)) =
-                        (up.ids.get(pid), track.samples.last(), up.files.get(pid))
-                    else {
-                        continue;
-                    };
-                    let near = match last.v.place {
-                        PersonPlace::Foot { x, y, .. } => {
-                            (DVec2::new(x, y) - at.truncate()).length() < PERSON_RADIUS
-                        }
-                        PersonPlace::Aboard { .. } => bus_near,
-                    };
-                    if !near {
-                        continue;
-                    }
-                    let mut st = last.v;
-                    st.id = RELAYED | ((local - (1 << 29)) & 0x3F_FFFF);
-                    if let PersonPlace::Foot {
-                        ref mut waiting, ..
-                    } = st.place
-                    {
-                        *waiting = None;
-                    }
-                    others.push((st, file.clone()));
-                }
-            }
+            gather_relayed_people(&self.ups, vehicle_positions, id, at, &mut others);
             for (st, file) in others {
                 let key = (true, st.id);
                 seen.insert(key);

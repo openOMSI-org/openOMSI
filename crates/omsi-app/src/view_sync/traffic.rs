@@ -232,14 +232,36 @@ pub(crate) fn release_car_render(
 }
 
 impl Traffic {
-    pub fn precache_random(&mut self, world: &World, renderer: &Renderer, scene: &mut Scene) {
+    /// The random traffic's vehicle sets read and uploaded, a few at a time, with the texture
+    /// budget kept between them (`centers`: where the player starts, none for no budget; see
+    /// [`crate::memory::keep_texture_budget_while_loading`]).
+    pub fn precache_random(
+        &mut self,
+        world: &World,
+        renderer: &Renderer,
+        scene: &mut Scene,
+        centers: &[glam::DVec3],
+        cut_at: &mut Option<std::time::Instant>,
+    ) {
         let t0 = std::time::Instant::now();
         let sets = self.random_sets();
+        let mut shrunk = 0;
         for chunk in sets.chunks(3) {
             world.prefetch_vehicle_sets(renderer, chunk);
             for (ty, scheme) in chunk {
                 world.precache_vehicle(renderer, scene, ty, *scheme);
             }
+            shrunk += crate::memory::keep_texture_budget_while_loading(
+                world, renderer, scene, centers, cut_at,
+            );
+            // (the staging copies of the uploads let go before the next sets: see
+            // `Renderer::flush_uploads`)
+            renderer.flush_uploads();
+        }
+        if shrunk > 0 {
+            log::info!(
+                "traffic: {shrunk} textures made smaller or sent to be read again on the way to keep the texture budget"
+            );
         }
         world.forget_prefetched();
         for (ty, _) in &sets {
@@ -866,21 +888,27 @@ fn show_looks(
     let meshes = snap.meshes(body);
     let local = |m: usize| meshes.get(m).map_or(glam::Mat4::IDENTITY, |f| f.local);
     crate::view_sync::vehicle_damage::place_cracks(renderer, scene, render, body.position, local);
-    for (mesh, impact, energy, local) in &looks.cracks {
+    for (glass, local) in &looks.cracks {
         crate::view_sync::vehicle_damage::add_crack(
             renderer,
             scene,
             render,
             &looks.ty,
             body.position,
-            *mesh,
-            *impact,
-            *energy,
+            glass,
             *local,
         );
     }
-    for dent in &looks.dents {
-        crate::view_sync::vehicle_damage::add_dent(renderer, scene, render, &looks.ty, dent);
+    for mark in &looks.marks {
+        crate::view_sync::vehicle_damage::add_mark(
+            renderer,
+            scene,
+            render,
+            &looks.ty,
+            body.position,
+            mark,
+            local,
+        );
     }
     // a coupled part runs no scripts of its own: its plates, its displays and its
     // switched materials follow the leading vehicle's, as the player's own rear

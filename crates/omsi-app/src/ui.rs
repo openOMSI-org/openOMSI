@@ -13,7 +13,6 @@ mod chat;
 mod hud;
 pub(crate) use hud::{SIZE_KEYS, window_size};
 mod information_bar;
-mod loading;
 mod menu;
 mod perf_panel;
 mod text;
@@ -381,10 +380,11 @@ pub struct Frame<'a> {
     /// What the driver has to act on (why the bus does not move, a passenger's wish, the
     /// change due, a service done), top left.
     pub notes: &'a [String],
-    /// The frame rate, top right (the `show_fps` setting).
-    pub fps: Option<f32>,
-    /// The frames frame generation added to them in that second: the corner then reads `90 fps (45 + FG)`.
-    pub fps_generated: f32,
+    /// The ticket and change note, on the right for a head-tracked driver (`notes_tickets_right`).
+    /// Each line carries the kind it already had on the left, so the colour is kept.
+    pub ticket_notes: &'a [(String, NoticeKind)],
+    /// The frame rate, top right (the `show_fps` setting): its text (`fps_label`).
+    pub fps: Option<String>,
     pub perf: Option<&'a crate::perf_overlay::PerfOverlay>,
     pub perf_detailed: bool,
     pub perf_touch: Option<Option<f32>>,
@@ -497,14 +497,13 @@ pub struct Ui {
     /// navigator to keep out of its way.
     pub info_rect: Option<[f32; 4]>,
     perf: perf_panel::PerfPanel,
+    /// Where the performance panel ended this frame, for the notes on the right to stack below.
+    pub(super) perf_bottom: Option<f32>,
     /// The MileZero card (see `mz.rs`).
     pub mz: MzState,
     hud: hud::Hud,
     grips: [Option<([f32; 4], f32, f32)>; 3],
     caps: [f32; 3],
-    /// When the loading reached each mark of a theme's loading logo (by the loading screen's
-    /// clock): they pop in from then (`omsi_ui::icons::Stage`).
-    logo_marks: hashbrown::HashMap<String, f32>,
 }
 
 impl Ui {
@@ -599,11 +598,11 @@ impl Ui {
             images: Default::default(),
             info_rect: None,
             perf: Default::default(),
+            perf_bottom: None,
             mz: Default::default(),
             hud: hud::Hud::new(false),
             grips: [None; 3],
             caps: [f32::MAX; 3],
-            logo_marks: Default::default(),
         })
     }
 
@@ -617,15 +616,29 @@ impl Ui {
         // --- name tags above the other players' buses
         for ((x, y), name, sub, alpha) in &f.tags {
             let a = (alpha.clamp(0.0, 1.0) * 255.0) as u8;
-            let l = self.text.label(r, scene, name, (19.0 * s) as u32, [255, 255, 255, 220]);
+            let l = self
+                .text
+                .label(r, scene, name, (19.0 * s) as u32, [255, 255, 255, 220]);
             let x0 = x - l.w as f32 * 0.5;
             let y0 = y - l.h as f32;
             if a > 0 {
-                scene.overlays.push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
+                scene
+                    .overlays
+                    .push((l.tex, [x0, y0, x0 + l.w as f32, y0 + l.h as f32]));
                 if !sub.is_empty() {
-                    let m = self.text.label(r, scene, sub, (12.0 * s) as u32, [210, 225, 255, 200]);
+                    let m = self
+                        .text
+                        .label(r, scene, sub, (12.0 * s) as u32, [210, 225, 255, 200]);
                     let mx = x - m.w as f32 * 0.5;
-                    scene.overlays.push((m.tex, [mx, y0 + l.h as f32 - 3.0 * s, mx + m.w as f32, y0 + l.h as f32 - 3.0 * s + m.h as f32]));
+                    scene.overlays.push((
+                        m.tex,
+                        [
+                            mx,
+                            y0 + l.h as f32 - 3.0 * s,
+                            mx + m.w as f32,
+                            y0 + l.h as f32 - 3.0 * s + m.h as f32,
+                        ],
+                    ));
                 }
             }
         }
@@ -641,21 +654,47 @@ impl Ui {
             let x0 = 16.0 * s;
             // (below the on-screen buttons of a phone, which keep their size when the
             // interface is made smaller)
-            let y0 = if crate::platform::touch_controls() { (80.0 * f.scale.max(0.5) * f.ui_scale.max(1.0)).max(corner_top) } else { corner_top };
-            let lines: Vec<String> = f.notes.iter().filter(|n| !n.trim().is_empty()).take(8).map(|n| clip_to(&self.text, &omsi_ui::tr(n), px as f32, f.width * 0.6)).collect();
+            let y0 = if crate::platform::touch_controls() {
+                (80.0 * f.scale.max(0.5) * f.ui_scale.max(1.0)).max(corner_top)
+            } else {
+                corner_top
+            };
+            let lines: Vec<String> = f
+                .notes
+                .iter()
+                .filter(|n| !n.trim().is_empty())
+                .take(8)
+                .map(|n| clip_to(&self.text, &omsi_ui::tr(n), px as f32, f.width * 0.6))
+                .collect();
             if lines.is_empty() {
                 y0
             } else {
                 let lh = (px as f32 * 1.5).round();
                 let (pad_x, pad_y) = (12.0 * s, 8.0 * s);
-                let w = lines.iter().map(|t| self.text.width_raw(t, px as f32)).fold(0.0f32, f32::max) + pad_x * 2.0;
+                let w = lines
+                    .iter()
+                    .map(|t| self.text.width_raw(t, px as f32))
+                    .fold(0.0f32, f32::max)
+                    + pad_x * 2.0;
                 let y0 = self.below_info(x0, x0 + w, y0, s);
                 let h = pad_y * 2.0 + lh * lines.len() as f32;
-                self.hud_card(r, scene, [x0, y0, x0 + w, y0 + h], hud::RADIUS * s, self.text.backdrop, s);
+                self.hud_card(
+                    r,
+                    scene,
+                    [x0, y0, x0 + w, y0 + h],
+                    hud::RADIUS * s,
+                    self.text.backdrop,
+                    s,
+                );
                 for (i, t) in lines.iter().enumerate() {
-                    let l = self.text.label_op(r, scene, t, px, hud::text(self.hud.dim), 1.0);
+                    let l = self
+                        .text
+                        .label_op(r, scene, t, px, hud::text(self.hud.dim), 1.0);
                     let ly = (y0 + pad_y + lh * (i as f32 + 0.5) - l.h as f32 * 0.5).round();
-                    scene.overlays.push((l.tex, [x0 + pad_x, ly, x0 + pad_x + l.w as f32, ly + l.h as f32]));
+                    scene.overlays.push((
+                        l.tex,
+                        [x0 + pad_x, ly, x0 + pad_x + l.w as f32, ly + l.h as f32],
+                    ));
                 }
                 y0 + h
             }
@@ -672,7 +711,11 @@ impl Ui {
             let width = (460.0 * s).min(f.width * 0.6);
             let open = c.typing.is_some();
             let n = c.lines.len();
-            let end = n.saturating_sub(if open || self.chat.hovered { self.chat.scroll } else { 0 });
+            let end = n.saturating_sub(if open || self.chat.hovered {
+                self.chat.scroll
+            } else {
+                0
+            });
             let box_h = lh * CHAT_SHOWN as f32 + lh * 1.6;
             self.chat.rect = [x0 - 6.0 * s, y0 - 6.0 * s, x0 + width, y0 + box_h];
             self.chat.hovered = self.chat.contains(f.cursor.0, f.cursor.1);
@@ -689,11 +732,20 @@ impl Ui {
                 while i > 0 && rows.len() < CHAT_SHOWN {
                     i -= 1;
                     let line = &c.lines[i];
-                    let color = if line.starts_with("* ") { [255, 226, 140, 230] } else { [255, 255, 255, 230] };
+                    let color = if line.starts_with("* ") {
+                        [255, 226, 140, 230]
+                    } else {
+                        [255, 255, 255, 230]
+                    };
                     let line = self.chat.translations.line(line, &language, |key| {
-                        crate::_rust_i18n_try_translate(&language, key).map(|text| text.into_owned())
+                        crate::_rust_i18n_try_translate(&language, key)
+                            .map(|text| text.into_owned())
                     });
-                    for (k, t) in wrap_rows(line.as_ref(), width, indent, &measure).into_iter().enumerate().rev() {
+                    for (k, t) in wrap_rows(line.as_ref(), width, indent, &measure)
+                        .into_iter()
+                        .enumerate()
+                        .rev()
+                    {
                         if rows.len() == CHAT_SHOWN {
                             break;
                         }
@@ -705,20 +757,36 @@ impl Ui {
             let mut y = y0 + lh * (CHAT_SHOWN - rows.len()) as f32;
             for (dx, text, color) in rows {
                 let l = self.text.label_raw(r, scene, &text, px, color);
-                scene.overlays.push((l.tex, [x0 + dx, y, x0 + dx + l.w as f32, y + l.h as f32]));
+                scene
+                    .overlays
+                    .push((l.tex, [x0 + dx, y, x0 + dx + l.w as f32, y + l.h as f32]));
                 y += lh;
             }
             if show_box {
                 // the input box: shown when the cursor is over the chat or it is typed into
                 let by = y0 + lh * CHAT_SHOWN as f32 + lh * 0.2;
                 let bh = lh * 1.25;
-                self.hud_card(r, scene, [x0 - 4.0 * s, by, x0 + width, by + bh], bh * 0.5, self.text.backdrop, s);
+                self.hud_card(
+                    r,
+                    scene,
+                    [x0 - 4.0 * s, by, x0 + width, by + bh],
+                    bh * 0.5,
+                    self.text.backdrop,
+                    s,
+                );
                 self.chat.caret_t += dt;
-                let caret = if open && (self.chat.caret_t % 1.0) < 0.55 { "|" } else { "" };
+                let caret = if open && (self.chat.caret_t % 1.0) < 0.55 {
+                    "|"
+                } else {
+                    ""
+                };
                 let (text, color) = match c.typing {
                     Some(t) => (format!("{t}{caret}"), hud::text(self.hud.ink)),
                     None => match &c.open_key {
-                        Some(k) => (format!("Click here or press {} to chat", k), hud::text(self.hud.dim)),
+                        Some(k) => (
+                            format!("Click here or press {} to chat", k),
+                            hud::text(self.hud.dim),
+                        ),
                         // chat_open unbound: no "(unbound)" in the hint
                         None => ("Click here to chat".to_string(), hud::text(self.hud.dim)),
                     },
@@ -726,16 +794,37 @@ impl Ui {
                 let text = clip_left(&self.text, &text, px as f32, width - 10.0 * s);
                 let l = self.text.label(r, scene, &text, px, color);
                 let ty = by + (bh - l.h as f32) * 0.5;
-                scene.overlays.push((l.tex, [x0 + 2.0 * s, ty, x0 + 2.0 * s + l.w as f32, ty + l.h as f32]));
+                scene.overlays.push((
+                    l.tex,
+                    [x0 + 2.0 * s, ty, x0 + 2.0 * s + l.w as f32, ty + l.h as f32],
+                ));
                 if self.chat.scroll > 0 && (open || self.chat.hovered) {
-                    let m = self.text.label(r, scene, &omsi_ui::tr("{n} newer below").replace("{n}", &self.chat.scroll.to_string()), (11.0 * s) as u32, [200, 200, 200, 200]);
-                    scene.overlays.push((m.tex, [x0 + width - m.w as f32, by - m.h as f32, x0 + width, by]));
+                    let m = self.text.label(
+                        r,
+                        scene,
+                        &omsi_ui::tr("{n} newer below")
+                            .replace("{n}", &self.chat.scroll.to_string()),
+                        (11.0 * s) as u32,
+                        [200, 200, 200, 200],
+                    );
+                    scene.overlays.push((
+                        m.tex,
+                        [x0 + width - m.w as f32, by - m.h as f32, x0 + width, by],
+                    ));
                 }
             }
             if let Some(e) = c.error {
-                let l = self.text.label(r, scene, &format!("{}: {}", omsi_ui::tr("Not sent"), omsi_ui::tr(e)), (12.0 * s) as u32, [255, 150, 150, 220]);
+                let l = self.text.label(
+                    r,
+                    scene,
+                    &format!("{}: {}", omsi_ui::tr("Not sent"), omsi_ui::tr(e)),
+                    (12.0 * s) as u32,
+                    [255, 150, 150, 220],
+                );
                 let ey = y0 + box_h;
-                scene.overlays.push((l.tex, [x0, ey, x0 + l.w as f32, ey + l.h as f32]));
+                scene
+                    .overlays
+                    .push((l.tex, [x0, ey, x0 + l.w as f32, ey + l.h as f32]));
             }
         } else {
             self.chat.hovered = false;
@@ -744,27 +833,50 @@ impl Ui {
         // --- the notifications: cards over the navigator (under it when it is in a top
         // corner; at the top middle without it)
         self.draw_notices(r, scene, f, s);
-        if let Some(fps) = f.fps {
+        if let Some(fps) = f.fps.as_deref() {
             // (on a small flat card, as the other plates: over a bright sky bare text was hard to read)
-            let l = self.text.label_op(r, scene, &if f.fps_generated >= 1.0 { format!("{:.0} fps ({fps:.0} + FG)", fps + f.fps_generated) } else { format!("{fps:.0} fps") }, (12.0 * s).round() as u32, hud::text(self.hud.dim), 1.0);
+            let l = self.text.label_op(
+                r,
+                scene,
+                fps,
+                (12.0 * s).round() as u32,
+                hud::text(self.hud.dim),
+                1.0,
+            );
             let x = (f.width - l.w as f32 - 14.0 * s).round();
             let y = (10.0 * s).round();
-            self.hud_card(r, scene, [x - 8.0 * s, y, x + l.w as f32 + 8.0 * s, y + l.h as f32], hud::RADIUS * s, self.text.backdrop, s);
-            scene.overlays.push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
+            self.hud_card(
+                r,
+                scene,
+                [x - 8.0 * s, y, x + l.w as f32 + 8.0 * s, y + l.h as f32],
+                hud::RADIUS * s,
+                self.text.backdrop,
+                s,
+            );
+            scene
+                .overlays
+                .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
         }
         self.draw_perf(r, scene, f, s, dt);
+        // (the ticket note for head tracking sits under the performance panel only when it is
+        // drawn; the timetable and the tutorial keep their old corner otherwise)
+        let right_top = self.draw_right_notes(r, scene, f, s, corner_top, self.perf_bottom);
         let tutorial_w = (420.0 * s).min(f.width * 0.42);
         // --- the timetable window, on the right (left of a tutorial page, which has the
         // same corner)
         if let Some(t) = f.timetable.as_ref() {
-            let beside = if f.tutorial.is_some() { tutorial_w + 12.0 * s } else { 0.0 };
-            self.draw_timetable(r, scene, f, t, corner_top, beside, s);
+            let beside = if f.tutorial.is_some() {
+                tutorial_w + 12.0 * s
+            } else {
+                0.0
+            };
+            self.draw_timetable(r, scene, f, t, right_top, beside, s);
         }
         // --- a tutorial page, on the right
         if let Some((title, text, image, at, count)) = f.tutorial {
             let w = tutorial_w;
             let x = f.width - w - 16.0 * s;
-            let mut y = self.below_info(x, x + w, corner_top, s);
+            let mut y = self.below_info(x, x + w, right_top, s);
             let top = y;
             let pad = 14.0 * s;
             let mut items: Vec<(TextureId, [f32; 4])> = Vec::new();
@@ -786,7 +898,14 @@ impl Ui {
             let tp = (18.0 * s) as u32;
             if !title.is_empty() {
                 for line in wrap(&self.text, title, tp as f32, w - pad * 2.0) {
-                    let l = self.text.label_op(r, scene, &omsi_ui::tr(&line), tp, hud::text(self.hud.ink), 1.0);
+                    let l = self.text.label_op(
+                        r,
+                        scene,
+                        &omsi_ui::tr(&line),
+                        tp,
+                        hud::text(self.hud.ink),
+                        1.0,
+                    );
                     items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
                     y += l.h as f32;
                 }
@@ -799,19 +918,48 @@ impl Ui {
                     if y > max_y {
                         break 'text;
                     }
-                    let l = self.text.label_op(r, scene, &omsi_ui::tr(&line), bp, hud::text(self.hud.dim), 1.0);
+                    let l = self.text.label_op(
+                        r,
+                        scene,
+                        &omsi_ui::tr(&line),
+                        bp,
+                        hud::text(self.hud.dim),
+                        1.0,
+                    );
                     items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
                     y += l.h as f32 * 0.95;
                 }
                 y += 5.0 * s;
             }
             let tr = |t: &str| omsi_ui::tr(t).into_owned();
-            let foot = format!("{} {}/{}   |   {}   |   {}   |   {}", tr("Page"), at + 1, count, tr("Enter next"), tr("Page Up back"), tr("Ctrl+T hide"));
-            let l = self.text.label_op(r, scene, &foot, (12.0 * s) as u32, hud::text(self.hud.muted), 1.0);
+            let foot = format!(
+                "{} {}/{}   |   {}   |   {}   |   {}",
+                tr("Page"),
+                at + 1,
+                count,
+                tr("Enter next"),
+                tr("Page Up back"),
+                tr("Ctrl+T hide")
+            );
+            let l = self.text.label_op(
+                r,
+                scene,
+                &foot,
+                (12.0 * s) as u32,
+                hud::text(self.hud.muted),
+                1.0,
+            );
             y += 4.0 * s;
             items.push((l.tex, [x + pad, y, x + pad + l.w as f32, y + l.h as f32]));
             y += l.h as f32 + pad;
-            self.hud_card(r, scene, [x, top, x + w, y], hud::RADIUS * s, self.text.backdrop, s);
+            self.hud_card(
+                r,
+                scene,
+                [x, top, x + w, y],
+                hud::RADIUS * s,
+                self.text.backdrop,
+                s,
+            );
             scene.overlays.extend(items);
         }
         // --- the game menu and its lists, in the middle over a dimmed picture
@@ -822,12 +970,24 @@ impl Ui {
         // --- the mouse-over name, right of the cursor
         self.vr_tooltip_overlay = None;
         if let Some(t) = f.tooltip.as_ref().filter(|t| !t.is_empty()) {
-            let ink = if f.vr { [237, 237, 237, 0] } else { hud::text(self.hud.ink) };
-            let l = self.text.label_op(r, scene, &tooltip_label(t), (13.0 * s).round() as u32, ink, 1.0);
+            let ink = if f.vr {
+                [237, 237, 237, 0]
+            } else {
+                hud::text(self.hud.ink)
+            };
+            let l = self.text.label_op(
+                r,
+                scene,
+                &tooltip_label(t),
+                (13.0 * s).round() as u32,
+                ink,
+                1.0,
+            );
             let mut x = f.cursor.0.clamp(0.0, f.width) + 16.0 * s;
             let mut y = f.cursor.1 + 2.0 * s;
             if f.tooltip_above {
-                x = (f.cursor.0 - l.w as f32 * 0.5).clamp(5.0 * s, (f.width - l.w as f32 - 5.0 * s).max(5.0 * s));
+                x = (f.cursor.0 - l.w as f32 * 0.5)
+                    .clamp(5.0 * s, (f.width - l.w as f32 - 5.0 * s).max(5.0 * s));
                 y = (f.cursor.1 - 56.0 * s - l.h as f32).max(0.0);
             } else if x + l.w as f32 > f.width {
                 x = (f.cursor.0.clamp(0.0, f.width) - 8.0 * s - l.w as f32).max(5.0 * s);
@@ -839,15 +999,26 @@ impl Ui {
                 self.vr_tooltip_overlay = Some(scene.overlays.len());
             } else {
                 // (in a headset the text alone is placed in front of the eye)
-                self.hud_card(r, scene, [x - 9.0 * s, y, x + l.w as f32 + 9.0 * s, y + l.h as f32], hud::RADIUS * s, 1.0, s);
+                self.hud_card(
+                    r,
+                    scene,
+                    [x - 9.0 * s, y, x + l.w as f32 + 9.0 * s, y + l.h as f32],
+                    hud::RADIUS * s,
+                    1.0,
+                    s,
+                );
             }
-            scene.overlays.push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
+            scene
+                .overlays
+                .push((l.tex, [x, y, x + l.w as f32, y + l.h as f32]));
         }
         if let (Some((x, y)), false) = (f.steer_cross, f.vr) {
             // (the size of the system's crosshair cursor: 17 logical pixels)
             let tex = self.text.steer_cross(r, scene);
             let half = 8.5 * f.scale;
-            scene.overlays.push((tex, [x - half, y - half, x + half, y + half]));
+            scene
+                .overlays
+                .push((tex, [x - half, y - half, x + half, y + half]));
         }
         if f.vr {
             let pointer = self.text.vr_pointer(r, scene);
@@ -904,20 +1075,43 @@ impl Ui {
         let icon_px = (18.0 * s).round() as u32;
         let text_x = pad_l + icon_px as f32 + 10.0 * s;
         let pad_r = 16.0 * s;
-        let max_text = (340.0 * s).min(f.width - 32.0 * s - text_x - pad_r).max(80.0 * s);
+        let max_text = (340.0 * s)
+            .min(f.width - 32.0 * s - text_x - pad_r)
+            .max(80.0 * s);
         // where the stack stands: over a navigator in the lower half (growing up), under one
         // in the upper half, or at the top middle; on the navigator's side of the window
         let (up, mut y, place) = match f.notice_anchor {
             Some(a) => {
                 let left = (a[0] + a[2]) * 0.5 < f.width * 0.5;
-                let place = if left { (a[0].max(8.0 * s), 0) } else { (a[2].min(f.width - 8.0 * s), 2) };
-                if a[1] > f.height * 0.5 { (true, a[1] - gap, place) } else { (false, a[3] + gap, place) }
+                let place = if left {
+                    (a[0].max(8.0 * s), 0)
+                } else {
+                    (a[2].min(f.width - 8.0 * s), 2)
+                };
+                if a[1] > f.height * 0.5 {
+                    (true, a[1] - gap, place)
+                } else {
+                    (false, a[3] + gap, place)
+                }
             }
-            None => (false, self.below_info(f.width * 0.5 - 200.0 * s, f.width * 0.5 + 200.0 * s, 70.0 * s, s), (f.width * 0.5, 1)),
+            None => (
+                false,
+                self.below_info(
+                    f.width * 0.5 - 200.0 * s,
+                    f.width * 0.5 + 200.0 * s,
+                    70.0 * s,
+                    s,
+                ),
+                (f.width * 0.5, 1),
+            ),
         };
         // (growing up, the oldest stands by the navigator and the newest on top; growing
         // down, the newest first)
-        let order: Vec<Notice> = if up { f.notices.to_vec() } else { f.notices.iter().rev().cloned().collect() };
+        let order: Vec<Notice> = if up {
+            f.notices.to_vec()
+        } else {
+            f.notices.iter().rev().cloned().collect()
+        };
         for n in &order {
             let p = n.alpha();
             if p <= 0.0 {
@@ -933,8 +1127,14 @@ impl Ui {
                 rows.truncate(6);
                 rows[5].push('…');
             }
-            let tw = rows.iter().map(|t| self.text.width_raw(t, px as f32)).fold(0.0f32, f32::max);
-            let w = (text_x + tw + pad_r).max(220.0 * s).min(f.width - 16.0 * s).round();
+            let tw = rows
+                .iter()
+                .map(|t| self.text.width_raw(t, px as f32))
+                .fold(0.0f32, f32::max);
+            let w = (text_x + tw + pad_r)
+                .max(220.0 * s)
+                .min(f.width - 16.0 * s)
+                .round();
             let h = (pad_y * 2.0 + lh * rows.len() as f32).round();
             let top = if up { y - h } else { y };
             if top < 0.0 || top + h > f.height {
@@ -952,278 +1152,34 @@ impl Ui {
             let k = (p * 16.0).round() / 16.0;
             let (rgb, icon) = n.kind.look();
             self.hud_card(r, scene, [x0, ty, x0 + w, ty + h], hud::RADIUS * s, k, s);
-            if let Some(t) = self.text.icon(r, scene, icon, icon_px, [rgb[0], rgb[1], rgb[2], (255.0 * k) as u8]) {
+            if let Some(t) = self.text.icon(
+                r,
+                scene,
+                icon,
+                icon_px,
+                [rgb[0], rgb[1], rgb[2], (255.0 * k) as u8],
+            ) {
                 let iy = (ty + pad_y + lh * 0.5 - icon_px as f32 * 0.5).round();
                 let ix = (x0 + pad_l).round();
-                scene.overlays.push((t, [ix, iy, ix + icon_px as f32, iy + icon_px as f32]));
+                scene
+                    .overlays
+                    .push((t, [ix, iy, ix + icon_px as f32, iy + icon_px as f32]));
             }
             for (i, row) in rows.iter().enumerate() {
-                let l = self.text.label_op(r, scene, row, px, hud::text(self.hud.ink), k);
+                let l = self
+                    .text
+                    .label_op(r, scene, row, px, hud::text(self.hud.ink), k);
                 let cy = ty + pad_y + lh * (i as f32 + 0.5);
                 let ly = (cy - l.h as f32 * 0.5).round();
                 let lx = (x0 + text_x).round();
-                scene.overlays.push((l.tex, [lx, ly, lx + l.w as f32, ly + l.h as f32]));
+                scene
+                    .overlays
+                    .push((l.tex, [lx, ly, lx + l.w as f32, ly + l.h as f32]));
             }
             let slot = (h + gap) * p;
             y = if up { y - slot } else { y + slot };
         }
     }
-}
-
-/// How long the loading screen stands full once its bar is at the end, and how long it then
-/// takes to fade over the first pictures of the session (seconds).
-const LOADING_HOLD: f32 = 0.12;
-const LOADING_FADE: f32 = 0.5;
-
-/// The loading screen's own state. The start area's tiles are counted only as each is done,
-/// and most of a load the count stands at none, so the bar is driven by the time the load is
-/// expected to take (`LoadTimes`): it goes along that time to `LOADING_EXPECTED_AT` and on,
-/// slower, towards `LOADING_CREEP` if the load takes longer - never standing still, never going
-/// back - and takes the real count whenever that is ahead. Once the world is there it runs to
-/// its end in `LOADING_RUN` seconds, stands a moment, and the screen fades over the session's
-/// first pictures instead of being cut away.
-#[derive(Default)]
-pub struct Loading {
-    /// The map's name.
-    pub title: String,
-    /// How long this load is expected to take (seconds; 0: not known yet).
-    pub expected: f32,
-    /// The bar as shown (0 to 1).
-    shown: f32,
-    /// Seconds the loading screen has stood.
-    elapsed: f32,
-    /// Seconds the screen has been shown, the run and the fade too (the stripes, the tips).
-    clock: f32,
-    /// The tip shown first (a different one each start).
-    tip0: usize,
-    /// The world is there: how fast the bar runs to its end (a share a second).
-    run: Option<f32>,
-    /// The run has not had a frame yet: the time before it (the world being started, no
-    /// frame drawn) is not run through unseen.
-    run_fresh: bool,
-    /// Seconds since the bar came to its end.
-    out: f32,
-    /// The screen was shown at all (a map without streaming starts at once: nothing fades).
-    drawn: bool,
-    last: Option<std::time::Instant>,
-}
-
-/// The tips under the loading screen's "Tips", one at a time.
-pub const LOADING_TIPS: [&str; 9] = [
-    "Shift+U puts the bus into service: the electrics, the engine and the lights in one go",
-    "F1 is the driver's seat, F2 the passengers' view, F3 outside the bus and F4 the free camera",
-    "Esc opens the menu: the options, the line and tour, saving and the photo mode",
-    "Shift+N switches the navigator between the map, the map with the next stops, and off",
-    "Insert shows the timetable of your trip",
-    "Shift+M opens the city map",
-    "P pauses the game; Alt+S saves the situation",
-    "Shift+Y shows the information bar: the time, the speed, the temperatures and the next stop",
-    "Alt+U hides the whole interface for a clear view; press it again to bring it back",
-];
-/// How long a tip stands (seconds).
-const TIP_SECS: f32 = 6.0;
-
-/// Where the bar stands when the expected time is up, and how far it creeps on after it.
-const LOADING_EXPECTED_AT: f32 = 0.92;
-const LOADING_CREEP: f32 = 0.98;
-/// How long the bar takes from wherever it is to its end once the world is there (seconds).
-const LOADING_RUN: f32 = 0.35;
-/// The expected time of a map loaded for the first time (seconds).
-pub const LOADING_FIRST_GUESS: f32 = 8.0;
-
-/// The bar for `u` of the expected time gone by: nearly even along the time (a little quicker
-/// at first, a little slower towards the end) to `LOADING_EXPECTED_AT`, then on more and more
-/// slowly towards `LOADING_CREEP`.
-pub fn time_progress(u: f32) -> f32 {
-    let u = u.max(0.0);
-    if u <= 1.0 {
-        LOADING_EXPECTED_AT * u * (1.3 - 0.3 * u)
-    } else {
-        LOADING_EXPECTED_AT
-            + (LOADING_CREEP - LOADING_EXPECTED_AT) * (1.0 - 1.0 / (1.0 + (u - 1.0) * 3.0))
-    }
-}
-
-/// The bar shown after `dt` seconds on its way to `target`: an exponential approach (it
-/// slows as it gets near) held between a floor speed, so that it never stands just short of
-/// where it is going, and a ceiling, so that a sudden jump of the count is spread out (`ready`:
-/// a quicker approach).
-pub fn ease_progress(shown: f32, target: f32, ready: bool, dt: f32) -> f32 {
-    let target = target.clamp(0.0, 1.0);
-    let gap = target - shown;
-    if gap <= 0.0 {
-        return shown;
-    }
-    let (tau, floor, ceil) = if ready {
-        (0.1, 1.0, 3.5)
-    } else {
-        (0.35, 0.12, 1.2)
-    };
-    (shown + (gap / tau).clamp(floor, ceil) * dt.clamp(0.0, 0.1)).min(target)
-}
-
-impl Loading {
-    /// Seconds since the last frame of the loading screen (none before the first).
-    pub fn tick(&mut self) -> f32 {
-        let now = std::time::Instant::now();
-        let dt = self.last.map(|t| (now - t).as_secs_f32()).unwrap_or(0.0);
-        self.last = Some(now);
-        dt
-    }
-
-    /// A frame of the loading screen with the start area `real` of the way loaded.
-    pub fn step(&mut self, real: f32, dt: f32) {
-        if !self.drawn {
-            self.tip0 = std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map(|d| d.as_secs() as usize)
-                .unwrap_or(0);
-        }
-        self.drawn = true;
-        let dt = dt.clamp(0.0, 1.0);
-        self.clock += dt.min(0.1);
-        match self.run {
-            None => {
-                // (by the clock: the time is what the bar goes along, and what the next load
-                // of the map expects)
-                self.elapsed += dt;
-                let by_time = time_progress(self.elapsed / self.expected_secs());
-                // (the count, when it is ahead, eased: it comes in jumps)
-                let by_count =
-                    ease_progress(self.shown, real.clamp(0.0, 1.0) * LOADING_CREEP, false, dt);
-                self.shown = self.shown.max(by_time).max(by_count);
-            }
-            Some(_) if self.run_fresh => self.run_fresh = false,
-            Some(rate) => {
-                self.shown = (self.shown + rate * dt).min(1.0);
-                if self.shown >= 1.0 {
-                    // (a fade of a few steps at the least, however slow the frames are)
-                    self.out += dt.min(0.1);
-                }
-            }
-        }
-    }
-
-    fn expected_secs(&self) -> f32 {
-        if self.expected > 0.5 {
-            self.expected
-        } else {
-            LOADING_FIRST_GUESS
-        }
-    }
-
-    /// The world is there: the rest of the bar in `LOADING_RUN` seconds.
-    pub fn finish(&mut self) {
-        if self.run.is_none() {
-            self.run = Some(((1.0 - self.shown) / LOADING_RUN).max(0.5));
-            self.run_fresh = true;
-        }
-    }
-
-    /// Seconds the loading screen stood (the load's time, for `LoadTimes`).
-    pub fn elapsed(&self) -> f32 {
-        self.elapsed
-    }
-
-    /// The bar shown.
-    pub fn shown(&self) -> f32 {
-        self.shown
-    }
-
-    /// Seconds the screen has been shown (its stripes and tips go by it).
-    pub fn clock(&self) -> f32 {
-        self.clock
-    }
-
-    /// The tip shown now and how far it is faded in: a new one every `TIP_SECS`, fading
-    /// out and the next in.
-    pub fn tip(&self) -> (&'static str, f32) {
-        let n = (self.clock / TIP_SECS) as usize;
-        let t = self.clock - n as f32 * TIP_SECS;
-        let k = (t / 0.4).min((TIP_SECS - t) / 0.4).clamp(0.0, 1.0);
-        (LOADING_TIPS[(self.tip0 + n) % LOADING_TIPS.len()], k)
-    }
-
-    /// The screen still stands over the session's pictures: how opaque it is (none: it is
-    /// gone, or it never showed).
-    pub fn over_session(&self) -> Option<f32> {
-        if !(self.drawn && self.run.is_some()) {
-            return None;
-        }
-        let t = ((self.out - LOADING_HOLD) / LOADING_FADE).clamp(0.0, 1.0);
-        (t < 1.0).then(|| 1.0 - t * t * (3.0 - 2.0 * t))
-    }
-}
-
-/// How long the last loads of each map took (`~/.openomsi/cache/load-times.json`: the map's
-/// file → the last three loads in seconds), so that the loading bar can go along the time the
-/// next one will likely take.
-pub struct LoadTimes;
-
-impl LoadTimes {
-    fn path() -> Option<std::path::PathBuf> {
-        let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?;
-        Some(
-            std::path::PathBuf::from(home)
-                .join(".openomsi")
-                .join("cache")
-                .join("load-times.json"),
-        )
-    }
-
-    fn read() -> serde_json::Map<String, serde_json::Value> {
-        Self::path()
-            .and_then(|p| std::fs::read_to_string(p).ok())
-            .and_then(|t| serde_json::from_str(&t).ok())
-            .unwrap_or_default()
-    }
-
-    /// The expected time of loading `map`: the average of its last loads (none: never loaded).
-    pub fn expected(map: &str) -> Option<f32> {
-        expected_of(Self::read().get(map)?)
-    }
-
-    /// `map` took `secs` to load this time.
-    pub fn record(map: &str, secs: f32) {
-        let Some(p) = Self::path() else { return };
-        let mut all = Self::read();
-        let mut last: Vec<f32> = all
-            .get(map)
-            .and_then(|v| v.as_array())
-            .map(|a| {
-                a.iter()
-                    .filter_map(|x| x.as_f64())
-                    .map(|x| x as f32)
-                    .collect()
-            })
-            .unwrap_or_default();
-        last.push(secs);
-        let keep = last.len().saturating_sub(3);
-        last.drain(..keep);
-        let last: Vec<f64> = last
-            .iter()
-            .map(|x| (*x as f64 * 100.0).round() / 100.0)
-            .collect();
-        all.insert(map.to_string(), serde_json::json!(last));
-        if let Some(dir) = p.parent() {
-            let _ = std::fs::create_dir_all(dir);
-        }
-        if let Err(e) = std::fs::write(&p, serde_json::Value::Object(all).to_string()) {
-            log::warn!("load times: {} not written: {e}", p.display());
-        }
-    }
-}
-
-/// The average of the loads kept for a map.
-fn expected_of(v: &serde_json::Value) -> Option<f32> {
-    let t: Vec<f32> = v
-        .as_array()?
-        .iter()
-        .filter_map(|x| x.as_f64())
-        .map(|x| x as f32)
-        .filter(|x| x.is_finite() && *x > 0.0)
-        .collect();
-    (!t.is_empty()).then(|| t.iter().sum::<f32>() / t.len() as f32)
 }
 
 /// `text` broken into lines of at most `width` pixels, between words.

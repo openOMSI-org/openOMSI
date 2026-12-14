@@ -26,6 +26,7 @@ usage() {
 [ $# -ge 2 ] || usage
 OLD_BIN="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
 NEW_BIN="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
 shift 2
 [ $# -gt 0 ] && SCENARIOS=("$@")
 
@@ -79,13 +80,20 @@ make_release() { # <version> <bin or 'garbage'> <out dir> [name=content ...]
   for kv in "$@"; do printf '%s\n' "${kv#*=}" > "$stage/${kv%%=*}"; done
   local zip="$out/openOMSI-$v-$SUFFIX"
   (cd "$stage" && zip -qry "$zip" .)
-  python3 -I - "$v" "$zip" "$out/release-$v.json" <<'PY'
+  # its signed manifest, signed with this run's key (OMSI_UPDATE_KEY, see run_launcher)
+  local mdir="$out/manifest-$v" manifest="$out/openOMSI-$v-manifest.json"
+  rm -rf "$mdir"; mkdir -p "$mdir"; cp "$zip" "$mdir/"
+  python3 -I "$REPO/scripts/release/make-manifest.py" "$v" "$mdir" > "$manifest"
+  "$OPENSSL" pkeyutl -sign -rawin -inkey "$WORK/update-key.pem" -in "$manifest" | xxd -p -c 256 > "$manifest.sig"
+  python3 -I - "$v" "$zip" "$out/release-$v.json" "$manifest" <<'PY'
 import hashlib, json, os, sys
-v, z, out = sys.argv[1:4]
+v, z, out, m = sys.argv[1:5]
 data = open(z, "rb").read()
 json.dump({"tag_name": "v" + v, "html_url": "file://" + z, "body": "", "draft": False, "prerelease": False,
            "assets": [{"name": os.path.basename(z), "browser_download_url": "file://" + z, "size": len(data),
-                       "digest": "sha256:" + hashlib.sha256(data).hexdigest()}]}, open(out, "w"))
+                       "digest": "sha256:" + hashlib.sha256(data).hexdigest()},
+                      {"name": os.path.basename(m), "browser_download_url": "file://" + m,
+                       "size": os.path.getsize(m)}]}, open(out, "w"))
 PY
   echo "$out/release-$v.json"
 }
@@ -111,6 +119,7 @@ run_launcher() { # <dir> <home> [VAR=value ...]
   env -i PATH="$PATH" HOME="$home" TMPDIR="${TMPDIR:-/tmp}" \
     OMSI_ROOT="${OMSI_ROOT:-/nonexistent}" OMSI_BACKGROUND=1 OMSI_HIDDEN_WINDOW=1 \
     OMSI_GUARD_TEST_BREAK=1 OMSI_GUARD_DIALOG_FILE="$home/messages.txt" OMSI_HEALTH_URL="file://$WORK/health-empty.json" \
+    OMSI_UPDATE_KEY="$UPDATE_PUB" \
     "$@" "$(prog "$dir")" > "$home/first-start.log" 2>&1 &
   local t=0
   sleep 2
@@ -128,6 +137,11 @@ check() { # <description> <condition command...>
 }
 
 printf '{"bad": [], "message": ""}\n' > "$WORK/health-empty.json"
+# the key this run signs its releases' manifests with (OpenSSL 3: Ed25519 with -rawin)
+OPENSSL=openssl
+for o in /opt/homebrew/opt/openssl@3/bin/openssl /usr/local/opt/openssl@3/bin/openssl; do [ -x "$o" ] && OPENSSL="$o" && break; done
+"$OPENSSL" genpkey -algorithm ed25519 -out "$WORK/update-key.pem"
+UPDATE_PUB="$("$OPENSSL" pkey -in "$WORK/update-key.pem" -pubout -outform DER | tail -c 32 | xxd -p -c 64)"
 REL="$WORK/releases"; mkdir -p "$REL"
 # the releases the scenarios use
 REL_NEW_GOOD="$(make_release "$NEW_V" "$NEW_BIN" "$REL")"

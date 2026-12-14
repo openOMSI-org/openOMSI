@@ -19,6 +19,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: write
     env:
       VERSION: ${{ inputs.version }}
       GH_TOKEN: ${{ github.token }}
@@ -52,6 +53,10 @@ jobs:
               exit 1
             fi
           done
+          # (the updater installs no newer release without its signed manifest)
+          if ! printf '%s\n' "$files" | grep -qx "openOMSI-$VERSION-manifest.json.sig"; then
+            echo "::warning::v$VERSION has no signed manifest: launchers with the signed updater will not update to it"
+          fi
           for f in openOMSI-android.apk SHA256SUMS; do
             if ! printf '%s\n' "$files" | grep -qx "$f"; then
               echo "::error::v$VERSION has no $f"
@@ -71,3 +76,8 @@ jobs:
           sh scripts/release-notes.sh "$VERSION" "$stable" > notes.md
           gh release edit "v$VERSION" --prerelease=false --latest --notes-file notes.md
           echo "### openOMSI $VERSION is the stable release (after $stable)" >> "$GITHUB_STEP_SUMMARY"
+      # the App Store builds carry the same version as the GitHub release (approval in the app-store environment)
+      - name: Start the App Store build of v${{ inputs.version }}
+        run: |
+          gh workflow run apple.yml --ref "v$VERSION" -f upload=true -f version="$VERSION"
+          echo "Apple build of v$VERSION started: approve it in Actions → Apple" >> "$GITHUB_STEP_SUMMARY"

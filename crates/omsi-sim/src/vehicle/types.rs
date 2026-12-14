@@ -443,9 +443,21 @@ impl VehicleType {
         bus_file: &Path,
         keep_meshes: bool,
     ) -> Result<VehicleType> {
-        let def =
+        let mut def =
             Vehicle::load(bus_file).with_context(|| format!("loading {}", bus_file.display()))?;
         let dir = def.dir().to_path_buf();
+        // where the engine is, for the realistic damage: from its placed running sounds
+        // (the AI's own set when the vehicle has no other), unless the file says it
+        if def.damage.engine == omsi_vehicle::EnginePlace::Auto {
+            def.damage.engine_found = def
+                .sound
+                .as_ref()
+                .or(def.sound_ai.as_ref())
+                .and_then(|rel| {
+                    omsi_vehicle::SoundCfg::load(&omsi_cfg::resolve_path(&dir, rel)).ok()
+                })
+                .and_then(|cfg| omsi_vehicle::damage_spec::engine_from_sounds(&cfg));
+        }
         let model_rel = def.model.clone().context("vehicle has no [model]")?;
         let model_path = omsi_cfg::resolve_path(&dir, &model_rel);
         let mut model = Model::load(&model_path)
@@ -485,35 +497,7 @@ impl VehicleType {
                 let p = mesh_path(root, &dir, &model_dir, &md.file);
                 match omsi_o3d::load_mesh(&p) {
                     Ok(m) => {
-                        let skin: Vec<SkinBone> = if md.smooth_skin {
-                            m.bones
-                                .iter()
-                                .map(|b| {
-                                    let id = md
-                                        .bones
-                                        .iter()
-                                        .find(|(n, _)| n.trim().eq_ignore_ascii_case(b.name.trim()))
-                                        .map(|(_, id)| *id)
-                                        .filter(|id| *id >= 0);
-                                    SkinBone {
-                                        def_index: id.map(|id| start + id as usize),
-                                        weights: b
-                                            .weights
-                                            .iter()
-                                            .map(|w| (w.vertex, w.weight))
-                                            .collect(),
-                                    }
-                                })
-                                .collect()
-                        } else {
-                            Vec::new()
-                        };
-                        // (a mesh none of whose bones is bound moves as a rigid one)
-                        let skin = if skin.iter().any(|b| b.def_index.is_some()) {
-                            skin
-                        } else {
-                            Vec::new()
-                        };
+                        let skin = skin_bones(md, &m, start);
                         let pack = winding_pack(&p);
                         match omsi_geometry::positive_det_faces_forward(&m) {
                             Some(forward) => votes
@@ -1127,6 +1111,25 @@ pub(crate) fn raw_name(name: &str) -> String {
         })
         .collect()
 }
+
+/// An `[alphascale]` of a rain film on glass: `Rain_Window_…_Wetness`, or
+/// `Rain_Roofhatch_Norm_Wetness` on a roof hatch's glass, whose drops the airstream moves
+/// and nothing else (#3490).
+pub fn is_rain_layer(alphascale: &str) -> bool {
+    let v = alphascale.trim().to_ascii_lowercase();
+    v.starts_with("rain_window") || v.starts_with("rain_roofhatch")
+}
+
+/// The roof hatch's film (`Rain_Roofhatch_Norm_Wetness`, #3490).
+pub fn is_roof_hatch_layer(alphascale: &str) -> bool {
+    alphascale
+        .trim()
+        .eq_ignore_ascii_case("rain_roofhatch_norm_wetness")
+}
+
+/// A roof hatch's film follows the bus's own windows when its script has no variable of
+/// its own for it (#3490): what a bus written before the hatch's variable gives it.
+pub const ROOF_HATCH_FALLBACK: &str = "Rain_Window_Norm_Wetness";
 
 /// Index of the material slot a `[matl]` override refers to (texture name + nth occurrence).
 pub fn override_slot(materials: &[omsi_o3d::Material], o: &MaterialDef) -> Option<usize> {
@@ -1947,5 +1950,35 @@ mod legacy_trolley_tests {
         assert!(!shown(&model.meshes[2]));
         assert!(shown(&model.meshes[3]));
         assert!(!shown(&model.meshes[4]));
+    }
+}
+
+/// A smooth-skinned mesh's bones, each bound to the model's mesh of its name (`start`: the
+/// first mesh of the LOD), with its vertex weights. Empty for a rigid mesh, and for one none
+/// of whose bones is bound (it moves as a rigid one).
+fn skin_bones(md: &omsi_model::MeshDef, m: &omsi_o3d::Mesh, start: usize) -> Vec<SkinBone> {
+    if !md.smooth_skin {
+        return Vec::new();
+    }
+    let skin: Vec<SkinBone> = m
+        .bones
+        .iter()
+        .map(|b| {
+            let id = md
+                .bones
+                .iter()
+                .find(|(n, _)| n.trim().eq_ignore_ascii_case(b.name.trim()))
+                .map(|(_, id)| *id)
+                .filter(|id| *id >= 0);
+            SkinBone {
+                def_index: id.map(|id| start + id as usize),
+                weights: b.weights.iter().map(|w| (w.vertex, w.weight)).collect(),
+            }
+        })
+        .collect();
+    if skin.iter().any(|b| b.def_index.is_some()) {
+        skin
+    } else {
+        Vec::new()
     }
 }

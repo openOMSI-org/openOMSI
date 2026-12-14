@@ -485,6 +485,39 @@ pub fn update_server_players(list: Vec<omsi_net::ws::PlayerInfo>) {
     }
 }
 
+/// A server run: the AI timetable buses `GET /buses` lists now. Nothing is kept when the
+/// server does not share them (`share_ai = 0`).
+pub fn update_server_ai_buses(rows: &[omsi_sim::timetable_run::AiBusRow]) {
+    if let Ok(w) = WS_PATH.lock() {
+        if let Some(g) = w.as_ref().and_then(|w| w.gateway.as_ref()) {
+            if let Ok(mut i) = g.info.lock() {
+                if !i.ai_buses_public {
+                    return;
+                }
+                i.ai_bus_list = rows
+                    .iter()
+                    .map(|b| omsi_net::ws::AiBusInfo {
+                        id: b.id,
+                        bus: b.bus.clone(),
+                        line: b.line.clone(),
+                        tour: b.tour.clone(),
+                        destination: b.terminus.clone(),
+                        trip: b.trip.clone(),
+                        next_stop_id: b.next_stop_id,
+                        next_stop_index: b.next_stop_index,
+                        delay_s: b.delay_s,
+                        x: b.x,
+                        y: b.y,
+                        heading: b.heading,
+                        speed_kmh: b.speed_kmh,
+                        number: b.number.clone(),
+                    })
+                    .collect();
+            }
+        }
+    }
+}
+
 /// A dedicated server's administration on the web gateway: `/api/admin/…` and the panel
 /// (`omsi_admin::http`), answered from the hub on the gateway's threads.
 struct AdminApi {
@@ -722,6 +755,29 @@ mod tests {
             "Vehicles/MAN_SD200/MAN_SD77.bus"
         ));
     }
+}
+
+/// The `…/tcp` address the host's mods connection goes through when its TCP port is out of
+/// reach: the WebSocket this game came in through; else the host's tunnel, when its server
+/// answers there; else the host's own web port (`host_web_gateway`). A quick tunnel whose
+/// host side is gone answers Cloudflare's 502 to every request (#4229: the mods' connection
+/// was reset and the other players' buses never came), so it is asked for the host's status
+/// first and passed over when that does not come. (Can wait a few seconds.)
+pub(crate) fn mods_tunnel(host: std::net::SocketAddr, session: u64) -> Option<String> {
+    let tcp = |base: String| format!("{}/tcp", base.strip_suffix("/ws").unwrap_or(&base));
+    if let Some(url) = joined_url() {
+        return Some(tcp(url));
+    }
+    let tunnel = omsi_net::bridge::lookup_tunnel(session).and_then(|u| omsi_net::ws::ws_url(&u));
+    if let Some(url) = tunnel {
+        let answers = omsi_net::ws::http_base(&url)
+            .is_some_and(|b| omsi_net::ws::reachable(&b, Duration::from_secs(5)));
+        if answers {
+            return Some(tcp(url));
+        }
+        log::warn!("LAN mods: the host's tunnel {url} does not answer; trying its web port");
+    }
+    host_web_gateway(host).map(tcp)
 }
 
 /// The WebSocket gateway of a host joined straight over UDP (by code or address), when its TCP

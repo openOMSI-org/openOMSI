@@ -311,15 +311,9 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
             let direct = joined_url.is_none()
                 && std::net::TcpStream::connect_timeout(&host, Duration::from_secs(3)).is_ok();
             if !direct {
-                let base = joined_url
-                    .or_else(|| {
-                        omsi_net::bridge::lookup_tunnel(session)
-                            .and_then(|u| omsi_net::ws::ws_url(&u))
-                    })
-                    // (joined by code or address, straight over UDP: the host's own web port,
-                    // whose WebSockets carry the mods' TCP too, `crate::gateway::host_web_gateway`)
-                    .or_else(|| crate::gateway::host_web_gateway(host));
-                match base.map(|b| format!("{}/tcp", b.strip_suffix("/ws").unwrap_or(&b))) {
+                // (joined by code or address, straight over UDP: the host's tunnel when it
+                // answers, else its own web port, whose WebSockets carry the mods' TCP too)
+                match crate::gateway::mods_tunnel(host, session) {
                     Some(tcp_url) => match omsi_net::ws::tcp_forward(&tcp_url) {
                         Ok(local) => {
                             log::info!(
@@ -330,10 +324,13 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
                         Err(e) => log::warn!("LAN mods: {e}"),
                     },
                     None => {
-                        let why = "no reachable TCP mod channel or WebSocket relay";
+                        let port = host.port();
+                        let why = format!(
+                            "the host's TCP port {port} does not answer, and neither does a tunnel or web port of its (the host can forward TCP port {port} as well as UDP)"
+                        );
                         note(lan, format!("Host's mods could not be downloaded: {why}"));
                         if server_only {
-                            args.mod_fetch_error = Some(why.into());
+                            args.mod_fetch_error = Some(why);
                         }
                         return None;
                     }

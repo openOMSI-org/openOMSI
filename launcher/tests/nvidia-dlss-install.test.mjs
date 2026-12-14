@@ -40,16 +40,20 @@ test('installer downloads only official Streamline and verifies SDK hash and sig
   assert.match(packager, /O=NVIDIA Corporation/);
   assert.match(backend, /System32.*powershell\.exe/);
   assert.match(installer, /Move-Item -LiteralPath \$BackupFile/);
-  for (const name of ['sl.interposer.dll', 'sl.common.dll', 'sl.dlss.dll', 'nvngx_dlss.dll']) {
+  for (const name of ['sl.interposer.dll', 'sl.common.dll', 'sl.dlss.dll', 'nvngx_dlss.dll', 'sl.dlss_g.dll', 'nvngx_dlssg.dll', 'sl.reflex.dll', 'sl.pcl.dll']) {
     assert.ok(installer.includes(name), `installer needs ${name}`);
     assert.ok(backend.includes(name), `backend needs ${name}`);
   }
   assert.match(installer, /nvngx_dlss\.license\.txt/);
+  assert.match(installer, /reflex\.license\.txt/);
+  assert.match(packager, /bin\/x64\/reflex/);
 });
 
-test('installer is Windows only and checks RTX and the game folder', () => {
+test('installer is available in the Windows game folder regardless of adapter', () => {
   assert.match(backend, /#\[cfg\(windows\)\]/);
-  assert.match(backend, /omsi_cfg::upscaler_files::rtx_present\(\)/);
+  const install = backend.slice(backend.indexOf('pub fn install('));
+  assert.doesNotMatch(install, /rtx_present|requires an NVIDIA RTX GPU/);
+  assert.doesNotMatch(frontend, /status\??\.rtx/);
   assert.match(backend, /openomsi\.exe/);
   assert.match(installer, /-notmatch '--launcher-service'/);
   assert.match(installer, /Close openOMSI before installing/);

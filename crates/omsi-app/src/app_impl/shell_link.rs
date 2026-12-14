@@ -337,6 +337,9 @@ impl App {
             self.shell.logo_title.clone(),
             self.shell.logo_wide,
         );
+        let (left, _, right, _) = crate::platform::safe_insets();
+        let scale = scale.max(0.25);
+        context.safe_insets = (left / scale, right / scale);
         omsi_pause_ui::pause::draw(&mut context, &view);
         let actions = std::mem::take(&mut context.actions);
         self.shell

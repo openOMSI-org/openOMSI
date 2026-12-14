@@ -5,8 +5,7 @@ given day, chrono scenarios, which vehicle drives a tour, and how a bus finds it
 display. It is for map makers, and for players who want to know why a tour runs or does not.
 openOMSI reads the same files as OMSI 2 and follows its rules.
 
-To build a timetable in openMapper, see [Tutorial 3: lines and traffic](MAPPER_LINES.md). For routes on rails
-without tours, see [Routes without tours](TRANSPORT_FORMATS.md#routescfg).
+For routes on rails without tours, see [Routes without tours](TRANSPORT_FORMATS.md#routescfg).
 
 ## The parts of a timetable
 

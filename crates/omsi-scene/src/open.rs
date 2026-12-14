@@ -240,7 +240,11 @@ impl World {
             light_maps_generation: std::sync::atomic::AtomicU64::new(0),
             light_map_atlas: Mutex::new(None),
             parked_live: std::sync::atomic::AtomicUsize::new(0),
+            parked_held: Mutex::new(Default::default()),
             parked_max: super::host::open_settings().max_parked,
+            parked_spaces: std::sync::atomic::AtomicU64::new(0),
+            parked_tiles_seen: std::sync::atomic::AtomicU64::new(0),
+            parked_area: std::sync::atomic::AtomicUsize::new(0),
             signal_ids: signal_routes
                 .iter()
                 .flat_map(|r| std::iter::once(r.signal.0).chain(r.dist_signal))
@@ -271,6 +275,7 @@ impl World {
             sound_cfgs: Mutex::new(HashMap::new()),
             timetable_boards: Mutex::new(StopBoards::default()),
             calendar: std::sync::OnceLock::new(),
+            extended_density: std::sync::OnceLock::new(),
             registrations: std::sync::OnceLock::new(),
             start_clock: Mutex::new(omsi_sim::SimClock::default()),
         })
@@ -655,7 +660,7 @@ impl World {
                 let surface = def
                     .textures
                     .iter()
-                    .map(|t| surface_id(&t.file, &dirs))
+                    .map(|t| surface_byte(&t.file, &dirs))
                     .collect();
                 Arc::new(SplineType {
                     dir,

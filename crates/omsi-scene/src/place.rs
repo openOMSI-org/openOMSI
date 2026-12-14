@@ -276,6 +276,10 @@ impl World {
             Vec::new()
         };
         let mut parked_cars: Vec<(DVec3, f64)> = Vec::new();
+        // (the options' cap as a chance per space, as Omsi.exe fills its spaces: see
+        // `parked_share`)
+        let parked_chance =
+            self.parked_chance(st.objects.iter().filter(|o| o.parked).count(), first_load);
         let mut objects: Vec<PlacedObject> = Vec::new();
         let mut trees = Vec::new();
         let debug_objects = omsi_cfg::flags::OMSI_DEBUG_OBJECTS.is_set();
@@ -284,16 +288,20 @@ impl World {
         let index = self.index();
         // where the tile's objects stand, published with the tile's (`WorldData::objects`)
         let mut placed_at: Vec<(i64, omsi_sim::world_data::Place)> = Vec::new();
+        // the tile's stop signs (#1941, `omsi_sim::traffic::mark_stop_signs`)
+        let mut stop_signs: Vec<(DVec3, f64)> = Vec::new();
         for (oi, (o, fp)) in st.objects.iter().zip(res.poses.iter()).enumerate() {
             let Some(Pose { pos, rot: xf }) = *fp else {
                 continue;
             };
-            if o.parked
-                && self.parked_max > 0
-                && self.parked_live.load(std::sync::atomic::Ordering::Relaxed) as i64
-                    >= self.parked_max
-            {
+            if o.parked && !crate::parked_share::space_taken(o.key, parked_chance) {
                 continue;
+            }
+            // (chosen while the cap is full: placed hidden, it comes out as tiles go; the
+            // slot is taken in one step, since tiles are placed in parallel)
+            let held = o.parked && !self.reserve_parked();
+            if held {
+                self.parked_held.lock().hold(o.key, key);
             }
             if let (true, Placement::Ground { x, y, .. }) = (debug_float, &o.place) {
                 // how far the object stood off the ground when it was placed before the
@@ -327,12 +335,13 @@ impl World {
             if o.map_object || o.instance == 0 {
                 placed_at.push((o.id, (pos, [heading, 0.0, 0.0])));
             }
-            if o.parked {
-                state.parked_count += 1;
-                self.parked_live
-                    .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+            if first_load && omsi_sim::traffic::is_stop_sign(&ot.sco.path.to_string_lossy()) {
+                stop_signs.push((pos, heading));
             }
-            if o.parked && first_load {
+            if o.parked && !held {
+                state.parked_count += 1;
+            }
+            if o.parked && !held && first_load {
                 // on the ground: the lane match of the traffic is by distance in 3D
                 parked_cars.push((pos, heading));
             }
@@ -561,6 +570,7 @@ impl World {
         self.data
             .update(|d| Arc::make_mut(&mut d.objects).place(key, placed_at));
         if first_load {
+            omsi_sim::traffic::mark_stop_signs(&mut lanes, &stop_signs);
             // (together: see `TrafficArrival::Tile`)
             self.traffic_inbox
                 .push(omsi_sim::world_data::TrafficArrival::Tile {
@@ -769,11 +779,14 @@ impl World {
                     obb.id = o.key;
                     // (a car that has driven off leaves its space free)
                     let gone = o.parked && self.departed.lock().contains(&o.key);
-                    if !gone {
+                    if o.parked && !gone && self.parked_held.lock().is_held(o.key) {
+                        // (held back by the cap: its box comes with it, see `ParkedHold`)
+                        self.parked_held.lock().add_box(o.key, obb);
+                    } else if !gone {
                         state.obstacles.push(obb);
-                    }
-                    if o.parked && !gone {
-                        state.parked_boxes.push(obb);
+                        if o.parked {
+                            state.parked_boxes.push(obb);
+                        }
                     }
                     if omsi_cfg::flags::OMSI_DEBUG_COLLISION.is_set() {
                         log::info!(

@@ -8,7 +8,7 @@
 # process of its own).
 name: openOMSI
 options:
-  bundleIdPrefix: io.github.turbo-devv
+  bundleIdPrefix: org.openomsi
   createIntermediateGroups: true
   deploymentTarget:
     iOS: "18.0"
@@ -22,7 +22,7 @@ settings:
     DEVELOPMENT_TEAM: "${OPENOMSI_TEAM_ID}"
     CODE_SIGN_STYLE: Automatic
     PRODUCT_NAME: openOMSI
-    PRODUCT_BUNDLE_IDENTIFIER: io.github.turbo-devv.openomsi
+    PRODUCT_BUNDLE_IDENTIFIER: org.openomsi.openomsi
     SWIFT_OBJC_BRIDGING_HEADER: Shared/Bridge/openomsi.h
     # where cargo puts the game library (the repository's target folder unless the build says)
     OPENOMSI_RUST_TARGET: $(SRCROOT)/../target
@@ -38,7 +38,11 @@ targets:
     sources:
       - Shared
       - iOS
-      - Resources
+      - path: Resources
+        excludes: [AppIcon.icon]
+      - path: Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: iOS/Info.plist
@@ -62,7 +66,11 @@ targets:
     sources:
       - Shared
       - macOS
-      - Resources
+      - path: Resources
+        excludes: [AppIcon.icon]
+      - path: Resources/AppIcon.icon
+        type: file
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: macOS/Info.plist

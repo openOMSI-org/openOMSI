@@ -337,6 +337,7 @@ impl World {
             let gdirs: Vec<&Path> = ground_dirs.iter().map(|p| p.as_path()).collect();
             let gcfg = self.textures.cfg(&gt.texture, &gdirs);
             let wet = gcfg.wetness_kind();
+            let wet_opt_in = gcfg.wet && gcfg.sealed_surface();
             let m = renderer.add_terrain_layer_material(
                 scene,
                 layer_tex,
@@ -345,6 +346,7 @@ impl World {
                 gt.repeats(),
                 lm,
                 wet,
+                wet_opt_in,
             );
             let m = gpu.material(renderer, scene, m);
             tg.materials.push(m);
@@ -393,6 +395,7 @@ impl World {
                     });
                 let gdirs: Vec<&Path> = ground_dirs.iter().map(|p| p.as_path()).collect();
                 let cfg = self.textures.cfg(&gt.texture, &gdirs);
+                let wet_opt_in = cfg.wet && cfg.sealed_surface();
                 let m = renderer.add_terrain_layer_material(
                     scene,
                     layer_tex,
@@ -401,6 +404,7 @@ impl World {
                     gt.repeats(),
                     lm,
                     cfg.wetness_kind(),
+                    wet_opt_in,
                 );
                 let m = gpu.material(renderer, scene, m);
                 tg.materials.push(m);
@@ -468,10 +472,24 @@ impl World {
                 };
                 let dirs_ref: Vec<&Path> = dirs.iter().map(|p| p.as_path()).collect();
                 let cfg = self.textures.cfg(&t.file, &dirs_ref);
-                let wet = cfg.wetness_kind();
+                // Omsi.exe uses a mapped [path] as its cue for a wet road. Here it is
+                // explicit: `[wet]` in the .sli after this texture, or in the texture's
+                // .cfg sidecar. Soil, grass and gravel still soak it up rather than
+                // mirror it.
+                let opt_in = t.wet && cfg.sealed_surface();
+                let wet = cfg.wetness_kind().max(if opt_in { 0.5 } else { 0.0 });
                 if cfg.terrain_mapping {
                     sg.terrain.push(sg.materials.len());
                 }
+                // its copy in the `night` folder beside it, laid on it in the dark as on a
+                // scenery object: Omsi.exe lights a spline's night texture as well (the
+                // fairy lights strung along a spline stayed dark, #4136)
+                let night = Some(&t.file)
+                    .filter(|f| !is_null_texture(f))
+                    .map(|f| super::upload::night_texture_name(f))
+                    .filter(|rel| super::upload::night_texture_exists(rel, &dirs_ref))
+                    .and_then(|rel| gpu.texture(renderer, scene, &rel, &dirs, images))
+                    .map(|(id, _)| id);
                 // (lit at night by the tile's light map, as OMSI lights the roads)
                 renderer.light_map_next.set(true);
                 let m = renderer.add_material_extra(
@@ -481,7 +499,7 @@ impl World {
                     [1.0; 4],
                     false,
                     None,
-                    None,
+                    night,
                     None,
                     None,
                     [0.0; 3],
@@ -867,21 +885,29 @@ impl World {
                 .chain(&lod_instances)
                 .copied()
                 .collect();
-            if self.departed.lock().contains(&collision_key) {
-                for inst in &instances {
-                    hide_instance(renderer, scene, *inst);
+            let object = ParkedObject {
+                tile: key,
+                pos,
+                heading: Pose { pos, rot: xf }.heading(),
+                sco: ot.sco.path.clone(),
+                instances,
+            };
+            // (held back by the cap: hidden until it comes out, see `ParkedHold`)
+            let object = self.parked_held.lock().set_object(collision_key, object);
+            match object {
+                Some(object) if !self.departed.lock().contains(&collision_key) => {
+                    self.parked_objects.lock().insert(collision_key, object);
                 }
-            } else {
-                self.parked_objects.lock().insert(
-                    collision_key,
-                    ParkedObject {
-                        tile: key,
-                        pos,
-                        heading: Pose { pos, rot: xf }.heading(),
-                        sco: ot.sco.path.clone(),
-                        instances,
-                    },
-                );
+                Some(object) => {
+                    for inst in &object.instances {
+                        hide_instance(renderer, scene, *inst);
+                    }
+                }
+                None => {
+                    for inst in all_instances.iter().chain(&lod_instances) {
+                        hide_instance(renderer, scene, *inst);
+                    }
+                }
             }
         }
         if editable {

@@ -120,7 +120,7 @@ impl Mapped {
 
 const MAGIC: &[u8; 4] = b"OMML";
 /// Bumped whenever the generator changes what it makes: an older cache is read again.
-pub const VERSION: u32 = 19;
+pub const VERSION: u32 = 20;
 
 impl Layers {
     pub fn empty(origin: DVec2) -> Layers {
@@ -407,16 +407,15 @@ impl Reader<'_> {
 
 /// Where the layers of a map are kept: `~/.openomsi/cache/mapgen/<name>.bin`.
 pub fn cache_path(map_name: &str) -> Option<std::path::PathBuf> {
-    let base = if cfg!(target_os = "ios") {
+    // (a chosen cache folder first, #2906; else iOS keeps caches in its own place)
+    let base = if let Some(d) = omsi_cfg::folders::cache_chosen() {
+        d
+    } else if cfg!(target_os = "ios") {
         std::path::PathBuf::from(std::env::var_os("OPENOMSI_CONTAINER")?)
             .join("Library")
             .join("Caches")
     } else {
-        std::path::PathBuf::from(
-            std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE"))?,
-        )
-        .join(".openomsi")
-        .join("cache")
+        omsi_cfg::folders::cache_dir()?
     };
     let safe: String = map_name
         .chars()

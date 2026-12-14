@@ -23,6 +23,7 @@ mod cookies;
 pub use cookies::{COOKIE_LAYERS, Cookie};
 mod glass_mips;
 mod gpu_memory;
+pub mod mirror_occlusion;
 pub use gpu_memory::{Ceiling, GpuMemory, card_vram_mb, set_system_memory_mb};
 mod device_selection;
 mod passes;
@@ -30,7 +31,9 @@ use gpu_memory::adapter_vram_mb;
 use passes::{Encoders, FrameArgs, FrameEnv, PassTimers, StageClock};
 mod frame_plan;
 mod vehicle_dirt;
-pub use vehicle_dirt::{DIRT_VEHICLES, VehicleDirt};
+pub use vehicle_dirt::{
+    DIRT_VEHICLES, DIRT_VEHICLES_CLASSIC, VehicleDirt, WIPER_PLACES, WIPERS_PER_BODY, WiperField,
+};
 mod gpu;
 mod lighting;
 pub mod pipeline_cache;
@@ -111,6 +114,8 @@ struct PostPipelines {
     /// Straight into the target, or gamma-encoded for FXAA.
     tonemap: wgpu::RenderPipeline,
     tonemap_encoded: wgpu::RenderPipeline,
+    /// The tone map's table of colours for this frame's grade and exposure.
+    tone_lut: wgpu::RenderPipeline,
     fxaa: wgpu::RenderPipeline,
     /// The picture as absolute radiance at half size, for the next frame's bounced light.
     history: wgpu::RenderPipeline,
@@ -121,7 +126,7 @@ struct PostPipelines {
 struct PassPipelines {
     /// Single-sampled films, drawn after resolving the scene and its reflections.
     rain_pipelines: Vec<wgpu::RenderPipeline>,
-    /// Indexed by `pipe_code`: 4 depth/blend kinds x culled x depth-biased.
+    /// Indexed by `pipe_code`: the kinds x without the PBR code x culled x depth-biased.
     pipelines: Vec<wgpu::RenderPipeline>,
     corona_pipeline: wgpu::RenderPipeline,
     /// Smoke particles (`[smoke]`): the corona sprite alpha-blended with the smoke texture.
@@ -140,6 +145,7 @@ pub struct Renderer {
     pub adapter_name: String,
     camera_layout: wgpu::BindGroupLayout,
     material_layout: wgpu::BindGroupLayout,
+    mirror_visibility: mirror_occlusion::Visibility,
     pass: PassPipelines,
     hdr_pass: Option<PassPipelines>,
     /// Enhanced colour/mask without desktop ray-reflection surface attachments.
@@ -163,6 +169,7 @@ pub struct Renderer {
     /// Plain opaque, alpha-tested, and the opaque portions of blended transmap materials;
     /// each has a two-sided and a culled variant.
     prepass_pipelines: [wgpu::RenderPipeline; 6],
+    solid_depth_pipelines: [wgpu::RenderPipeline; 2],
     /// Temporal upscaling: the prepass with motion vectors (made when it is asked for), the
     /// upscaler and its targets once the first frame started it, whether it could not, and
     /// whether the picture being drawn is the window's own (`render`: the one it is for).
@@ -170,6 +177,10 @@ pub struct Renderer {
     temporal: Option<TemporalState>,
     temporal_failed: bool,
     temporal_window: bool,
+    /// Strength of the glow around nightmap-lit surfaces, from `Settings::nightmap_glow`. The
+    /// renderer keeps it separately from the lighting so a view that is not the player's own
+    /// (a mirror, a photo, an off-screen picture) can leave it out.
+    nightmap_glow: f32,
     temporal_kept: Option<temporal::Runtime>,
     /// The upscaler failed while the card was out of memory: the options it was drawn with,
     /// tried once more when the texture budget has had its time (`retry_upscaler`), its
@@ -177,7 +188,8 @@ pub struct Renderer {
     upscaler_retry: Option<(std::time::Instant, RenderOptions)>,
     /// That retry was made (there is no second).
     upscaler_retried: bool,
-    /// The window's frame generation, while it has one (`SurfaceState::set_frame_generation`).
+    /// The window's frame generation, while it has one: on Windows while its swap chain is
+    /// frame generation's, on a Mac `SurfaceState::set_frame_generation`'s.
     frame_generation: Option<temporal::FrameGeneration>,
     /// The frame's numbers, waiting for `temporal_present` at the end of it.
     temporal_pending: Option<TemporalFrame>,
@@ -229,7 +241,7 @@ pub struct Renderer {
     /// The addressing of the next material's textures (`[matl_texadress_*]`).
     pub address_next: std::cell::Cell<TexAddressing>,
     /// The vehicles' road dirt the enhanced picture lays over them (`set_vehicle_dirt`).
-    pub(crate) vehicle_dirt: std::cell::RefCell<Vec<VehicleDirt>>,
+    pub(crate) vehicle_dirt: vehicle_dirt::DirtState,
     /// The next material is lit at night by the tile light maps (`[LightMapMapping]`, the
     /// splines) instead of the map's lamps.
     pub light_map_next: std::cell::Cell<bool>,
@@ -248,6 +260,9 @@ pub struct Renderer {
     /// Draw the models' `[isshadow]` shadow blobs (see [`RenderOptions::shadow_blobs`]).
     /// Settable while the game runs, so the graphics list can switch it off at once.
     pub shadow_blobs: bool,
+    /// Driving motion blur of the window's next frames, 0 off .. 1 at full strength.
+    /// The app sets it from the player bus's speed each frame; the HUD is drawn afterwards.
+    pub(crate) driving_motion_blur: f32,
     /// GPU time per pass (OMSI_GPU_TIMERS, when the device has timestamp queries): the
     /// physical mirrors, desktop and each headset eye timed independently.
     gpu_timers: [Option<GpuTimers>; 4],
@@ -271,6 +286,11 @@ pub struct Renderer {
     /// of the frame - a `write_buffer` per mesh made wgpu create a staging buffer for every
     /// one of them, forty a frame with a crowd at a stop.
     pending_meshes: std::cell::RefCell<Vec<(MeshId, Vec<u8>)>>,
+    /// Meshes posed on the GPU this frame, to be dispatched before the passes that draw
+    /// them (see `Renderer::pose_skinned_mesh`).
+    pending_skin: std::cell::RefCell<Vec<MeshId>>,
+    /// The skinning pass's layout and pipeline, made when the first mesh is skinned.
+    skin_pipelines: std::cell::OnceCell<crate::resources::SkinPipelines>,
     /// What a freed mesh and a freed material hold (see `free_mesh`), made once.
     freed: std::cell::OnceCell<Freed>,
     /// Enhanced+: the ray tracer (on a device with ray queries, see `RenderOptions::ray_tracing`).
@@ -363,6 +383,10 @@ pub struct RenderOptions {
     /// Only the meshes the models mark `[shadow]` cast sun shadows, as in OMSI 2 (else every
     /// solid mesh does).
     pub omsi_shadow_casters: bool,
+    /// How far the shadows of smaller things reach (#3053): 0 as before (beyond the near
+    /// cascade's 140 m only what is 6 m across or more casts a shadow), 1 far (2 m: cars,
+    /// trees, houses), 2 farthest (0.6 m: posts, people) - into the far cascade's 700 m.
+    pub distant_shadows: u8,
     /// Draw the models' `[isshadow]` shadow meshes - OMSI's flat blob under a vehicle,
     /// standing in for the sky light the body keeps off the road (see [`Instance::blob`]).
     /// Off, the sun shadow map is all the shading under a vehicle, and the blob (which
@@ -377,6 +401,9 @@ pub struct RenderOptions {
     /// they are built where the texture layout supports them. Native desktop backends
     /// keep them available for switching modes in-game.
     pub no_enhanced: bool,
+    /// Fixed Vanilla session: omit PBR maps and specialize the classic shading module.
+    /// Changing this requires reloading scene materials as well as pipelines.
+    pub classic_only: bool,
     /// The launcher's preview (the showroom) in plain graphics: no enhanced pipelines,
     /// reflection probe or cloud noise are made for it, on any device.
     pub preview_only: bool,
@@ -436,9 +463,11 @@ impl Default for RenderOptions {
             mirror_shadows: false,
             mirror_particles: false,
             omsi_shadow_casters: false,
+            distant_shadows: 0,
             shadow_blobs: true,
             reflections: true,
             no_enhanced: false,
+            classic_only: false,
             preview_only: false,
             ray_tracing: false,
             rt_gi: false,
@@ -577,6 +606,8 @@ fn color_targets_for(
 pub const SHADOW_RANGE: f32 = 140.0;
 /// Half size of the far cascade (m): coarser, but reaches the whole visible street.
 pub const SHADOW_RANGE_FAR: f32 = 700.0;
+/// The smallest mesh (bounding radius, m) the far cascade draws, by `distant_shadows`.
+pub const SHADOW_FAR_MIN_RADIUS: [f32; 3] = [6.0, 2.0, 0.6];
 /// Half size of the close cascade around the camera (m). The near cascade's texel is
 /// 280 m / 2048 = 14 cm, and a moving bus's shadow edge stepped from texel to texel: the
 /// shadow trembled while driving. The close map (the right half of the near map's atlas)
@@ -698,6 +729,26 @@ impl Renderer {
         !refused_now
     }
 
+    /// The driving motion blur of the window's next frames: 0 off, 1 at full strength.
+    /// The app sets it from the player bus's speed each frame; the HUD stays sharp.
+    pub fn set_driving_motion_blur(&mut self, amount: f32) {
+        self.driving_motion_blur = if amount.is_finite() {
+            amount.clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+    }
+
+    /// This frame's blur amount, zero for mirrors, VR eyes and triple panels. Values below
+    /// 0.01 count as off, so FSR 1 stays on while the bus is nearly still.
+    pub(crate) fn driving_blur_amount(&self, window: bool) -> f32 {
+        if window && self.driving_motion_blur >= 0.01 {
+            self.driving_motion_blur
+        } else {
+            0.0
+        }
+    }
+
     /// FSR 1, its sharpening and the render scale as last asked for (`set_upscaler`; at the
     /// start, the settings'): a menu change of something else leaves the upscaler alone.
     pub fn upscaler_asked(&self) -> (bool, f32, f32) {
@@ -736,8 +787,22 @@ impl Renderer {
             && self.scene_size(width, height) != (width, height)
     }
 
-    /// The window's frame generation ([`SurfaceState::set_frame_generation`]): upscaled frames
-    /// hand it what it makes the in-between frames from.
+    /// The upscaler the window's picture goes through now, as the frame rate names it: DLSS or
+    /// FSR 3 while it runs, FSR 1 while it scales the picture up, else None (the standard one).
+    pub fn upscaler_in_use(&self, width: u32, height: u32) -> Option<&'static str> {
+        match self
+            .options
+            .temporal
+            .filter(|_| self.temporal_pipes.is_some() && !self.temporal_failed)
+        {
+            Some(t) => Some(t.upscaler.label()),
+            None => self.fsr_active(width, height).then_some("FSR 1"),
+        }
+    }
+
+    /// The window's frame generation: upscaled frames hand it what it makes the in-between
+    /// frames from (on Windows `switch_frame_generation`'s, on a Mac
+    /// [`SurfaceState::set_frame_generation`]'s).
     pub fn set_frame_generation(&mut self, frame_generation: Option<temporal::FrameGeneration>) {
         self.frame_generation = frame_generation;
     }
@@ -812,8 +877,12 @@ fn scene_scale_within(s: f32, max_scene: Option<(u32, u32)>, width: u32, height:
 /// Is `p` inside a vehicle's `[boundingbox]` (origin, heading in degrees, w l h cx cy cz)?
 /// The same box the shader keeps the weather out of, without its margins.
 fn point_in_vehicle_box(p: DVec3, (origin, heading, bb): &(DVec3, f64, [f32; 6])) -> bool {
-    let d = (p - *origin).as_vec3();
-    let (sh, ch) = (*heading as f32).to_radians().sin_cos();
+    point_in_turned_box(p, *origin, (*heading as f32).to_radians().sin_cos(), bb)
+}
+
+/// `point_in_vehicle_box` with the heading's sine and cosine given.
+fn point_in_turned_box(p: DVec3, origin: DVec3, (sh, ch): (f32, f32), bb: &[f32; 6]) -> bool {
+    let d = (p - origin).as_vec3();
     let x = d.x * ch - d.y * sh - bb[3];
     let y = d.x * sh + d.y * ch - bb[4];
     let z = d.z - bb[5];
@@ -850,3 +919,10 @@ mod tests;
 
 /// Panics caught on purpose (a driver wgpu cannot use): see `omsi_cfg::panic_guard`.
 pub use omsi_cfg::panic_guard::{catch, catching};
+
+impl Renderer {
+    /// Whether the fixed graphics session requires PBR texture maps.
+    pub fn pbr_maps_enabled(&self) -> bool {
+        !self.options.classic_only && !omsi_cfg::flags::OMSI_NO_PBR.is_set()
+    }
+}

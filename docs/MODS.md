@@ -155,5 +155,3 @@ copy before the installation. The original map is never written; delete the copy
 
 Splines are not edited here. The timetable is edited on the launcher's **Timetable** page. In a
 LAN session only the host edits the map, and the edits reach the other players.
-
-For bigger changes to a map use openMapper: [openMapper](MAPPER.md).

@@ -3,7 +3,7 @@
 mod common;
 
 use common::{Game, run};
-use omsi_plugin::{AiCar, InfoValue, KeyEvent, Light, TicketAsk, TicketKind};
+use omsi_plugin::{AiCar, InfoValue, KeyEvent, LanSessionInfo, Light, TicketAsk, TicketKind};
 
 /// Run `body` (Lua) in a plugin's first frame; it reports with `omsi.message`.
 fn check(tag: &str, body: &str, g: &mut Game) -> Vec<String> {
@@ -312,6 +312,14 @@ fn camera_input_and_sound() {
 fn the_game_lan_and_panels() {
     let mut g = Game::new();
     g.info = vec![("version", InfoValue::Text("0.2.22".into()))];
+    g.lan_session = Some(LanSessionInfo::new(
+        "RP|Host\n",
+        "maps/RP/global.cfg",
+        "2026-11-29",
+        36_000.0,
+        "Weather/rain|day.wth",
+        "autumn-late",
+    ));
     let out = check(
         "game",
         r##"
@@ -326,6 +334,9 @@ fn the_game_lan_and_panels() {
         assert(omsi.lan.active())
         local id, name, host = omsi.lan.me(); assert(id == 1 and name == "Host" and host)
         assert(omsi.lan.players()[1].name == "Anna")
+        local s = omsi.lan.session()
+        assert(s.host == "RP Host" and s.map == "maps/RP/global.cfg" and s.date == "2026-11-29")
+        assert(s.time == 36000 and s.weather == "Weather/rain day.wth" and s.season == "autumn-late")
         assert(omsi.lan.send(2, "hello"))
         assert(omsi.lan.send(0, "all"))
         local ok, why = omsi.lan.send(2, string.rep("x", 121)); assert(not ok and why:find("120"))

@@ -1,8 +1,10 @@
 use super::*;
+use omsi_plugin::api::process::PromptKind;
 
 fn example() -> ProcessPrompt {
     ProcessPrompt {
         id: 7,
+        kind: Default::default(),
         plugin: "Example plugin".into(),
         entry: "C:/Games/openOMSI/Plugins/Example/main.lua".into(),
         file: "C:/Games/openOMSI/Plugins/Example/RenderHelper.exe".into(),
@@ -211,4 +213,38 @@ fn details_toggle_never_approves_and_each_request_starts_collapsed() {
     );
     assert!(!shell.process_dialog.expanded);
     shell.finish();
+}
+
+#[test]
+fn full_access_text_is_localized_and_names_the_risk() {
+    let prompt = ProcessPrompt {
+        id: 8,
+        kind: PromptKind::FullAccess,
+        plugin: "Example plugin".into(),
+        entry: "C:/Games/openOMSI/Plugins/Example/main.lua".into(),
+        file: "C:/Games/openOMSI/Plugins/Example/main.lua".into(),
+        args: vec!["sha256:00ff".into()],
+        cwd: None,
+    };
+    for language in crate::_rust_i18n_available_locales() {
+        let translate = |key: &str| {
+            assert!(!key.contains("Example") && !key.contains("00ff"));
+            crate::_rust_i18n_try_translate(&language, key)
+                .expect(key)
+                .into_owned()
+        };
+        let text = dialog::content(&prompt, true, translate);
+        assert!(
+            text.contains("Example plugin") && text.contains("sha256:00ff"),
+            "{language}"
+        );
+        for key in [
+            dialog::FULL_TITLE,
+            dialog::FULL_WARNING,
+            dialog::FULL_CHOICES,
+            "Code fingerprint:",
+        ] {
+            assert!(!translate(key).trim().is_empty(), "{language}: {key}");
+        }
+    }
 }

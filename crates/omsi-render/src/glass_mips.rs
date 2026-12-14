@@ -32,13 +32,21 @@ fn vs_main(@builtin(vertex_index) i: u32) -> VsOut {
 fn fs_main(in: VsOut) -> @location(0) vec4<f32> {
     let texel = 1.0 / vec2<f32>(textureDimensions(t_src));
     var sum = vec4<f32>(0.0);
+    var n = 0.0;
     for (var k = 0; k < 4; k = k + 1) {
         let o = vec2<f32>(f32(k & 1) * 2.0 - 1.0, f32(k >> 1u) * 2.0 - 1.0) * texel;
-        sum = sum + textureSampleLevel(t_src, s_src, in.uv + o, 0.0);
+        let s = textureSampleLevel(t_src, s_src, in.uv + o, 0.0);
+        // (a non-finite read - a NaN off a broken surface, an overflow of the half-float
+        // picture - is left out and the others carry the texel: zeroing the whole texel drew
+        // a black square that grew with every level, and the drops through it came out
+        // black. Tested on the bits: Direct3D's and Vulkan's compilers may fold `x == x`.)
+        let e = bitcast<vec4<u32>>(s) & vec4<u32>(0x7f800000u);
+        if (all(e != vec4<u32>(0x7f800000u))) {
+            sum = sum + clamp(s, vec4<f32>(-60000.0), vec4<f32>(60000.0));
+            n = n + 1.0;
+        }
     }
-    // (a non-finite texel - a NaN off a broken surface - must not spread over the blur)
-    let c = sum * 0.25;
-    return select(vec4<f32>(0.0), c, (c == c) & (abs(c) < vec4<f32>(65000.0)));
+    return select(vec4<f32>(0.0), sum / max(n, 1.0), n > 0.0);
 }
 "#;
 

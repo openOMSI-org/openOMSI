@@ -10,10 +10,13 @@ pub(crate) mod data;
 pub(crate) mod duty;
 pub(crate) mod game;
 pub(crate) mod hof;
+pub(crate) mod insides;
 pub(crate) mod map;
 pub(crate) mod media;
+pub(crate) mod native;
 pub(crate) mod object;
 pub(crate) mod plugin;
+pub(crate) mod powers;
 pub(crate) mod process;
 pub(crate) mod scene;
 pub(crate) mod storage;
@@ -41,6 +44,9 @@ pub static GROUPS: &[&[ApiFn]] = &[
     storage::FNS,
     util::FNS,
     ws::FNS,
+    native::FNS,
+    insides::FNS,
+    powers::FNS,
 ];
 
 /// What a function body may give back: a value, something that becomes one, or an error.

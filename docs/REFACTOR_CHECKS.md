@@ -171,9 +171,6 @@ percentiles, every stage in milliseconds, CPU time per frame).
 > **Tip:** Stage times hold still between runs far better than frame times. Still take several
 > runs of each binary, on one machine, and compare the medians.
 
-`tools/mx_port/bench_wgpu_vs_mx.py` compares wgpu and mX builds offscreen (see
-[Porting the renderer to mX](MX_PORT.md)).
-
 ## Tests with the original install
 
 Tests that read the original OMSI 2 install are `#[ignore]`d, so CI shows them as ignored instead
@@ -206,6 +203,8 @@ scripts/size-budget.sh --list     # every file with its longest function
   300 lines.
 - Functions are recorded by crate and name, so moving one to another file of its crate keeps its
   allowance.
+- In CI (`--base` the merged-into main), a PR fails only on what it grows. An entry main already
+  has over its limit is a warning, and only a PR that grows it further fails.
 - `--update` only lowers sizes. Raising one is a reviewer's decision: edit `size-budget.txt` by
   hand in the same pull request and say why.
 

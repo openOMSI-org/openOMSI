@@ -49,7 +49,8 @@ pub(crate) struct MaterialUniform {
 
 /// A material's own light (openOMSI `[matl_emissive]`, see `omsi_model::Emission`), as the
 /// enhanced picture draws it: in HDR, so that it blooms by its brightness and keeps its
-/// colour however bright. The classic picture does not draw it.
+/// colour however bright. The plain pictures lay it on as a light map, held at white
+/// (09_vanilla.wgsl `own_light`).
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct EmissionLight {
     /// Its colour (linear rgb): the temperature's where the material gives one.
@@ -216,13 +217,20 @@ pub struct Material {
 impl Material {
     /// Whether the material samples texture `id`.
     pub fn uses_texture(&self, id: TextureId) -> bool {
-        self.texture == Some(id)
-            || self.nightmap == Some(id)
-            || self.lightmap == Some(id)
-            || self.envmap.map(|e| e.0) == Some(id)
-            || self.transmap.map(|t| t.0) == Some(id)
-            || self.env_mask == Some(id)
-            || self.bump.map(|b| b.0) == Some(id)
+        self.textures().contains(&Some(id))
+    }
+
+    /// Every texture slot the material samples (`None` for an empty slot).
+    pub fn textures(&self) -> [Option<TextureId>; 7] {
+        [
+            self.texture,
+            self.nightmap,
+            self.lightmap,
+            self.envmap.map(|e| e.0),
+            self.transmap.map(|t| t.0),
+            self.env_mask,
+            self.bump.map(|b| b.0),
+        ]
     }
 
     /// `[matl_transmap]` was given, its file there or not (the shader's
@@ -294,6 +302,10 @@ pub struct MaterialExtra {
     /// The film of water on a window (`[alphascale] Rain_Window_…`): drawn as drops that sit,
     /// gather and run down the glass instead of the texture sliding down as a whole.
     pub rain_film: bool,
+    /// The rain film is a roof hatch's (`[alphascale] Rain_Roofhatch_Norm_Wetness`, #3490):
+    /// no runner goes down it by its weight; the airstream alone moves its drops, from
+    /// still at a standstill to running back over it at speed. `sway.w` -1 for the shader.
+    pub roof_hatch: bool,
     /// The map's water (`texture/water.tga`): Enhanced draws it as water - a smooth surface
     /// mirroring the sky more the flatter it is seen, rippled by small waves.
     pub water: bool,
@@ -304,9 +316,10 @@ pub struct MaterialExtra {
     /// OMSI 2 shows a tree standing right under a street lamp dark; Vanilla+ and Enhanced
     /// still light them.
     pub tree: bool,
-    /// 1 when the texture's `.cfg` sidecar carries `[moisture]`/`[puddles]`: the road of a
-    /// junction or crossing object gets wet and collects puddles like a spline's.
+    /// Wetness from `[moisture]`/`[puddles]` on a junction or crossing object; `[wet]`
+    /// paint opts its brush mask to weight the film (`extra.x` 1.5).
     pub moisture: f32,
+    pub wet_opt_in: bool,
     /// `[matl_transmap]` was given, whether or not its file is there: Omsi.exe raises the
     /// material's transmap flag before it reads the name (0x7fbbf4), and with it the
     /// `[matl_envmap]` reflection goes by the texture's alpha instead of the factor.
@@ -340,9 +353,10 @@ pub struct MaterialExtra {
     /// the light map's slot (the shaders sample it as `t_light`) and the light is the
     /// material's own colour; this is its strength in the shader's terms (the .cfg value
     /// x0.25, the LED panels' `Lighting::led_glow` scale; 0 = the keyword is not there).
-    /// Only the enhanced picture draws it, as an emission like an LED panel's dots; its
-    /// halo comes from its brightness as any light's does. `params2.x` is left off, so the
-    /// classic picture draws the material as if the keyword were not there.
+    /// The enhanced picture draws it as an emission like an LED panel's dots; its halo comes
+    /// from its brightness as any light's does. `params2.x` is left off, so the plain
+    /// pictures do not take the mask for a light map: they add the glow themselves
+    /// (09_vanilla.wgsl `own_light`).
     pub glow: f32,
     /// `[led_glow_effect]` (an openOMSI extension): the share (0..1) of the `Led glow`
     /// setting an LED panel's dots burn with; `None` the whole of it. With the keyword
@@ -524,7 +538,11 @@ impl Renderer {
         material: MaterialId,
     ) {
         if let Some(m) = scene.instances[instance].materials.get_mut(slot) {
+            let changed = *m != material;
             *m = material;
+            if changed {
+                scene.invalidate_mirror_visibility();
+            }
             scene.update_active_film(instance);
         }
     }
@@ -773,6 +791,7 @@ impl Renderer {
         repeats: f32,
         nightmap: Option<TextureId>,
         moisture: f32,
+        wet_opt_in: bool,
     ) -> MaterialId {
         // The brush mask includes fully transparent road cutouts. Those fragments must
         // never write biased terrain depth over the splines drawn in the next phase:
@@ -793,6 +812,7 @@ impl Renderer {
             moisture,
             MaterialExtra {
                 no_z_write: true,
+                wet_opt_in,
                 ..MaterialExtra::default()
             },
         )
@@ -940,7 +960,7 @@ impl Renderer {
                 },
             ],
             extra: [
-                if terrain.is_some() { 1.0 } else { 0.0 },
+                terrain.map_or(0.0, |_| 1.0 + extra.wet_opt_in as u32 as f32 * 0.5),
                 terrain.map(|t| t.0).unwrap_or(1.0),
                 terrain.map(|t| t.1).unwrap_or(1.0),
                 match (nightmap.is_some(), extra.night_switched) {
@@ -951,8 +971,8 @@ impl Renderer {
             ],
             params2: [
                 // ([matl_glow]'s mask rides in the light map's slot, but the material is
-                // not a light-mapped one: `params2.x` stays off so the classic picture is as
-                // it was - the enhanced one draws the glow, see `MaterialExtra::glow`)
+                // not a light-mapped one: `params2.x` stays off - both pictures draw the glow
+                // from `glow` instead, see `MaterialExtra::glow`)
                 // (nor is one whose emission texture rides there, `EmissionLight::textured`)
                 if lightmap.is_some()
                     && extra.glow <= 0.0
@@ -969,13 +989,8 @@ impl Renderer {
                 // night texture supplies a clear vehicle material's coverage; bit 32: no road
                 // dirt (`[matl_nodirt]`)
                 (if env_mask.is_some() { 1.0 } else { 0.0 })
-                    + if extra.transmap_declared || transmap.is_some() {
-                        2.0
-                    } else {
-                        0.0
-                    }
-                    + if extra.metal_ok { 4.0 } else { 0.0 }
-                    + if extra.solid { 8.0 } else { 0.0 }
+                    + (extra.transmap_declared || transmap.is_some()) as u32 as f32 * 2.0
+                    + (extra.metal_ok as u32 * 4 + extra.solid as u32 * 8) as f32
                     + if extra.no_dirt { 32.0 } else { 0.0 }
                     + if extra.night_alpha
                         && alpha == AlphaMode::Blend
@@ -1051,7 +1066,10 @@ impl Renderer {
                     },
                 ]
             },
-            sway: extra.sway.map_or([0.0; 4], |s| [1.0, s[0], s[1], s[2]]),
+            sway: extra.sway.map_or(
+                [0.0, 0.0, 0.0, if extra.roof_hatch { -1.0 } else { 0.0 }],
+                |s| [1.0, s[0], s[1], s[2]],
+            ),
             // (no mask bound - its file missing - no glow: the slot would shine all over)
             // (y: an LED panel's share of its glow, see `MaterialExtra::led_glow`)
             glow: [

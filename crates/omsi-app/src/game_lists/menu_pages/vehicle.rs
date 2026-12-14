@@ -21,6 +21,7 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Change the current destination",
             "dest",
         ));
+        display.extend(font_rows(app));
         display.push(opens(
             "Depot file (HOF)",
             "Change the current depot file (used for the timetable)",
@@ -30,6 +31,11 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             "Fleet number",
             "Change the vehicle's current fleet number",
             "number",
+        ));
+        display.push(opens(
+            "Number plate",
+            "Choose one of the map's number plates",
+            "plate",
         ));
         if app.net.lan.is_none()
             && !app
@@ -45,6 +51,14 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
                 "Livery",
                 "Repaint the vehicle you drive where it stands: same bus, same passengers",
                 "livery",
+            ));
+        }
+        if !server {
+            display.push(button(
+                "Setvars",
+                "Edit",
+                "Change this bus's variables - its equipment and options - and save named presets",
+                "setvars",
             ));
         }
         display.push((
@@ -269,4 +283,40 @@ pub(super) fn vehicle_pages(app: &App) -> Vec<Page> {
             },
         ),
     ]
+}
+
+fn font_rows(app: &App) -> Vec<(String, String)> {
+    if app.net.lan.is_some() || crate::input_script::on_server(&app.args) {
+        return Vec::new();
+    }
+    let mut rows = Vec::new();
+    let value = app
+        .player
+        .as_ref()
+        .and_then(|p| p.vehicle.host.font_fallback.as_deref())
+        .map(str::to_owned)
+        .unwrap_or_else(|| omsi_ui::tr("Original").into_owned());
+    rows.push((
+        row(
+            "Missing font replacement",
+            'o',
+            &value,
+            "Missing font replacement",
+            None,
+        ),
+        "bus_font_fallback".into(),
+    ));
+    rows.push(button(
+        "Rescan installed fonts",
+        "Refresh now",
+        "Rescan installed fonts",
+        "bus_font_refresh",
+    ));
+    rows.push(button(
+        "Reload this vehicle",
+        "Reload",
+        "Read the vehicle's files again (.bus, model and sound configuration, scripts) and drive it from here",
+        "reload",
+    ));
+    rows
 }

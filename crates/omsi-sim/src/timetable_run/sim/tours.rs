@@ -183,6 +183,107 @@ impl ScheduleSim {
         n
     }
 
+    /// Add a one-off departure for trip `trip` (from 1 in the order the tour leaves) at
+    /// `day_time`, so that a plugin can put an extra bus on an existing trip. It uses the
+    /// tour's vehicle and starts at the trip's beginning, but has no next trip to take on.
+    /// Its state lives in this timetable only; the bus itself is put on the road by the app.
+    pub fn extra_departure(
+        &mut self,
+        line: &str,
+        tour: &str,
+        trip: usize,
+        day_time: f64,
+    ) -> Result<usize, String> {
+        if !day_time.is_finite() {
+            return Err("the game clock is not set".into());
+        }
+        let (line, tour) = (line.trim(), tour.trim());
+        let pos = trip.checked_sub(1).ok_or("a trip number is from 1")?;
+        let l = self
+            .data
+            .lines
+            .iter()
+            .find(|l| l.name.trim().eq_ignore_ascii_case(line.trim()))
+            .ok_or_else(|| format!("no line {line}"))?;
+        // The trip numbers below come from `tour_stops`, so pick the tour the same way
+        // it does: the one available today first, then any tour with that number.
+        let t = l
+            .tours
+            .iter()
+            .find(|t| t.number.eq_ignore_ascii_case(tour) && self.tour_available(t))
+            .or_else(|| l.tours.iter().find(|t| t.number.eq_ignore_ascii_case(tour)))
+            .ok_or_else(|| format!("no tour {tour} of line {line}"))?;
+        // Number trips the way `duty.start` and `timetable.tour` do: the order the tour's
+        // known trips are listed in, skipping references the timetable does not have.
+        let mut numbers = Vec::new();
+        for (k, _, _, _) in self.tour_stops(line, tour) {
+            if numbers.last() != Some(&k) {
+                numbers.push(k);
+            }
+        }
+        let wanted = *numbers
+            .get(pos)
+            .ok_or_else(|| format!("the tour has {} trips", numbers.len()))?;
+        let mut k = 0;
+        let mut chosen = None;
+        for tt in &t.trips {
+            let Some(ti) = self.data.trips.iter().position(|x| x.is_named(&tt.trip)) else {
+                continue;
+            };
+            if k == wanted {
+                chosen = Some((ti, tt.profile));
+                break;
+            }
+            k += 1;
+        }
+        let (ti, profile) = chosen.ok_or("the tour's trip is not in the timetable")?;
+        let profile = usize::try_from(profile)
+            .unwrap_or(0)
+            .min(self.times[ti].len().saturating_sub(1));
+        let i = self.departures.len();
+        self.departures.push(Departure {
+            time: day_time - self.day_base,
+            trip: ti,
+            profile,
+            line: l.name.clone(),
+            ai_group: t.ai_group.clone(),
+            tour: t.number.clone(),
+            mask: 1023,
+            spawned: true,
+            one_off: true,
+            yesterday: false,
+        });
+        if self.trip_departures.len() <= ti {
+            self.trip_departures.resize(ti + 1, Vec::new());
+        }
+        self.trip_departures[ti].push(i);
+        self.tour_prev.push(None);
+        self.tour_next.push(None);
+        self.night_twin.push(None);
+        Ok(i)
+    }
+
+    /// Drop a one-off departure that did not get a bus (only ever the last one).
+    pub fn discard_extra_departure(&mut self, i: usize) {
+        if i + 1 != self.departures.len() {
+            return;
+        }
+        if let Some(ti) = self.departures.pop().map(|d| d.trip) {
+            if let Some(pos) = self.trip_departures[ti].iter().rposition(|&d| d == i) {
+                self.trip_departures[ti].remove(pos);
+            }
+        }
+        self.tour_prev.pop();
+        self.tour_next.pop();
+        self.night_twin.pop();
+        self.car_departure.retain(|_, d| *d != i);
+        self.waiting.retain(|&d| d != i);
+        self.awaiting.remove(&i);
+        self.startup.remove(&i);
+        self.retry_at.remove(&i);
+        self.later_layover.remove(&i);
+    }
+
     /// The position (in order of departure, as `tour_trip_stops` counts) of the trip of a
     /// tour that is under way or next to leave at `now` (seconds of the day).
     pub fn tour_trip_now(&self, line: &str, tour: &str, now: f64) -> usize {
@@ -337,6 +438,7 @@ impl ScheduleSim {
                 .filter(|&i| {
                     of(&self.departures[i], t)
                         && self.departures[i].time > self.last_tod
+                        && !self.departures[i].one_off
                         && !self.is_player_tour(i)
                 })
                 .collect();
@@ -679,6 +781,7 @@ mod tests {
             tour: "1".into(),
             mask: 1023,
             spawned: false,
+            one_off: false,
             yesterday: false,
         });
         s.trains
@@ -782,6 +885,89 @@ mod tests {
     }
 
     #[test]
+    fn extra_departure_uses_the_tours_trip_numbers_and_rejects_bad_numbers() {
+        let w = World {
+            path: std::env::temp_dir().join(format!("omsi_extra_trip_{}", std::process::id())),
+            ai: Default::default(),
+            positions: Default::default(),
+        };
+        let mut s = ScheduleSim::new(&w.path, &w, &crate::SimClock::default());
+        s.data.trips.push(omsi_timetable::Trip {
+            name: "day".into(),
+            line: "59".into(),
+            terminus: "Depot".into(),
+            stations: vec![10],
+            display_name: "track".into(),
+            ..Default::default()
+        });
+        s.times = vec![vec![TripTimes {
+            stations: vec![(0.0, 30.0)],
+            stops: vec![true],
+            duration: 30.0,
+            ..Default::default()
+        }]];
+        s.data.bus_stops.push(omsi_timetable::BusStopEntry {
+            object_id: 10,
+            name: "Start".into(),
+            ..Default::default()
+        });
+        s.data.lines.push(omsi_timetable::Line {
+            name: "59".into(),
+            tours: vec![omsi_timetable::Tour {
+                number: "2".into(),
+                ai_group: "Depot".into(),
+                extra: "1023".into(),
+                trips: vec![
+                    omsi_timetable::TourTrip {
+                        trip: "missing".into(),
+                        departure: 300.0,
+                        profile: 0,
+                    },
+                    omsi_timetable::TourTrip {
+                        trip: "day".into(),
+                        departure: 360.0,
+                        profile: 0,
+                    },
+                ],
+            }],
+            ..Default::default()
+        });
+        assert!(s.extra_departure("59", "2", 0, 36_000.0).is_err());
+        assert!(s.extra_departure("59", "2", 2, 36_000.0).is_err());
+        let i = s.extra_departure("59", "2", 1, 36_000.0).unwrap();
+        assert_eq!(i, 0);
+        assert_eq!(s.departures[0].trip, 0);
+        assert_eq!(s.departures[0].time, 36_000.0);
+        assert_eq!(s.trip_departures[0], vec![0]);
+        s.discard_extra_departure(i);
+        assert!(s.departures.is_empty() && s.trip_departures[0].is_empty());
+
+        // A one-off runs only while its bus is on the road: not a daily departure on the
+        // boards before or after it (#3981).
+        let i = s.extra_departure("59", "2", 1, 36_000.0).unwrap();
+        assert!(!s.runs(i), "no bus yet: not on the boards");
+        s.car_departure.insert(7, i);
+        assert!(s.runs(i), "its bus is on the road");
+        assert_eq!(s.car_of_departure(i), Some(7));
+        s.forget_car(7);
+        assert!(!s.runs(i), "gone with its bus, also on the next days");
+        assert!(
+            s.departures[i].spawned,
+            "and never spawned again by the timetable"
+        );
+
+        // A LAN player giving up that tour lets its later departures run again, but never
+        // the one-off: it had its bus already.
+        s.last_tod = 0.0;
+        s.set_lan_tours(std::iter::once(("59".to_string(), "2".to_string())).collect());
+        s.set_lan_tours(Default::default());
+        assert!(
+            s.departures[i].spawned,
+            "a LAN release does not respawn a one-off"
+        );
+    }
+
+    #[test]
     fn an_off_day_tour_takes_the_same_trip_of_todays_tour_from_the_ai() {
         let w = World {
             path: std::env::temp_dir().join(format!("omsi_tour_twins_{}", std::process::id())),
@@ -799,6 +985,7 @@ mod tests {
             tour: tour.into(),
             mask,
             spawned: false,
+            one_off: false,
             yesterday: false,
         };
         s.departures = vec![

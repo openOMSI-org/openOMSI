@@ -22,6 +22,8 @@ pub mod ktx;
 pub mod tga;
 
 #[cfg(test)]
+mod cfg_tests;
+#[cfg(test)]
 mod format_tests;
 
 /// The widest and tallest texture any decoder accepts (what Direct3D 9 cards held).
@@ -86,6 +88,10 @@ pub struct TextureCfg {
     pub terrain_mapping_alpha: bool,
     pub puddles: bool,
     pub moisture: bool,
+    /// `[wet]` (openOMSI): the surface holds a water film in the rain without a
+    /// `[moisture]` sidecar: a pathless bus bay or a road painted on the terrain.
+    /// Porous `[surface]`s still soak it up rather than mirror it.
+    pub wet: bool,
     /// `[surface]`: 0 asphalt, 1 concrete, 2 cobblestone, 3 dirt, 4 grass, 5 gravel,
     /// 6 snow, 7 deep snow. This is the id the scripts see as `Axle_SurfaceID_`.
     pub surface: i32,
@@ -100,7 +106,8 @@ impl TextureCfg {
     /// here and there (`[moisture]` on asphalt, concrete, cobbles), 0 one that only soaks it
     /// up as everything outside does - `[moisture]` on grass, earth or gravel (`[surface]` 3
     /// to 5): a lawn holds no film to mirror the lamps in, and the stock grass strips glowed
-    /// like mirrors at night in the rain.
+    /// like mirrors at night in the rain. `[wet]` marks a sealed surface that takes the same
+    /// film without a `[moisture]` sidecar, for splines with no `[path]` and painted roads.
     pub fn wetness_kind(&self) -> f32 {
         if self.puddles {
             1.0
@@ -108,27 +115,40 @@ impl TextureCfg {
             0.0
         } else if self.moisture {
             0.5
+        } else if self.wet && self.sealed_surface() {
+            0.5
         } else {
             0.0
         }
     }
 
+    /// Whether this is a surface a water film can stand on, rather than soil, grass,
+    /// gravel or snow. A `.cfg` without `[surface]` has OMSI's asphalt default.
+    pub fn sealed_surface(&self) -> bool {
+        !self.surface_given || (0..=2).contains(&self.surface)
+    }
+
     pub fn load(path: &Path) -> TextureCfg {
+        omsi_cfg::CfgFile::read(path)
+            .map(|f| Self::parse(&f))
+            .unwrap_or_default()
+    }
+
+    pub fn parse(file: &omsi_cfg::CfgFile) -> TextureCfg {
         let mut c = TextureCfg::default();
-        if let Ok(f) = omsi_cfg::CfgFile::read(path) {
-            let mut r = f.reader();
-            while let Some(k) = r.next_keyword() {
-                match k.as_str() {
-                    "terrainmapping" => c.terrain_mapping = true,
-                    "terrainmapping_alpha" => c.terrain_mapping_alpha = true,
-                    "puddles" => c.puddles = true,
-                    "moisture" => c.moisture = true,
-                    "surface" => {
-                        c.surface = r.i32();
-                        c.surface_given = true;
-                    }
-                    _ => {}
+        let mut r = file.reader();
+        while let Some(k) = r.next_keyword() {
+            match k.as_str() {
+                "terrainmapping" => c.terrain_mapping = true,
+                "terrainmapping_alpha" => c.terrain_mapping_alpha = true,
+                "puddles" => c.puddles = true,
+                "moisture" => c.moisture = true,
+                "wet" => c.wet = true,
+                "surface" => {
+                    c.surface = r.i32();
+                    c.surface_given = true;
                 }
+                _ => {}
             }
         }
         c
@@ -449,6 +469,16 @@ fn find_texture_uncached(name: &str, dirs: &[&Path]) -> Option<PathBuf> {
 }
 
 fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> Option<PathBuf> {
+    // (one look at each folder's time for the whole lookup: its seasons and folders share them)
+    in_season(name, dirs, season, &mut omsi_cfg::ListingsSeen::default())
+}
+
+fn in_season(
+    name: &str,
+    dirs: &[&Path],
+    season: Option<&str>,
+    seen: &mut omsi_cfg::ListingsSeen,
+) -> Option<PathBuf> {
     // a file named in full (a paint scheme's picture, resolved in its scheme's folder)
     let full = Path::new(name.trim());
     let remote = names_another_machine(name);
@@ -457,7 +487,7 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
             if let (Some(parent), Some(file)) =
                 (full.parent(), full.file_name().and_then(|f| f.to_str()))
             {
-                if let Some(found) = find_texture_in_dir(parent, file) {
+                if let Some(found) = find_texture_in_dir(parent, file, seen) {
                     return Some(found);
                 }
             }
@@ -507,7 +537,7 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
             if !stays_inside(dir, cand_name) {
                 continue;
             }
-            if let Some(found) = find_texture_in_dir(dir, cand_name) {
+            if let Some(found) = find_texture_in_dir(dir, cand_name, seen) {
                 return Some(found);
             }
         }
@@ -528,13 +558,13 @@ fn find_texture_in_season(name: &str, dirs: &[&Path], season: Option<&str>) -> O
                 if !stays_inside(&root, &rel) {
                     continue;
                 }
-                if let Some(found) = find_texture_in_dir(&root, &rel) {
+                if let Some(found) = find_texture_in_dir(&root, &rel, seen) {
                     return Some(found);
                 }
             }
         }
         if let Some(file) = parts.last() {
-            if let Some(p) = find_texture_in_season(file, &dirs, season) {
+            if let Some(p) = in_season(file, &dirs, season, seen) {
                 return Some(p);
             }
         }
@@ -613,15 +643,24 @@ fn stays_inside(dir: &Path, name: &str) -> bool {
 
 /// Prefer the authored DDS replacement within one search location. Folder/season
 /// precedence stays outside this function so a global DDS cannot override a local PNG.
-fn find_texture_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
+fn find_texture_in_dir(
+    dir: &Path,
+    name: &str,
+    seen: &mut omsi_cfg::ListingsSeen,
+) -> Option<PathBuf> {
     let stem = Path::new(name).with_extension("");
     let dds = format!("{}.dds", stem.display());
-    let p = omsi_cfg::resolve_path(dir, &dds);
-    if omsi_cfg::vfs::is_file(&p) {
+    let mut file = |rel: &str| {
+        if omsi_cfg::surely_missing(dir, rel, seen) {
+            return None;
+        }
+        let p = omsi_cfg::resolve_path(dir, rel);
+        omsi_cfg::vfs::is_file(&p).then_some(p)
+    };
+    if let Some(p) = file(&dds) {
         return Some(p);
     }
-    let p = omsi_cfg::resolve_path(dir, name);
-    if omsi_cfg::vfs::is_file(&p) {
+    if let Some(p) = file(name) {
         return Some(p);
     }
     // A DDS that is not there is missing, as in Omsi.exe: the stand-in only ever goes from
@@ -634,13 +673,10 @@ fn find_texture_in_dir(dir: &Path, name: &str) -> Option<PathBuf> {
     if asked_dds {
         return None;
     }
-    for ext in EXTENSIONS.into_iter().filter(|e| *e != "dds") {
-        let p = omsi_cfg::resolve_path(dir, &format!("{}.{}", stem.display(), ext));
-        if omsi_cfg::vfs::is_file(&p) {
-            return Some(p);
-        }
-    }
-    None
+    EXTENSIONS
+        .into_iter()
+        .filter(|e| *e != "dds")
+        .find_map(|ext| file(&format!("{}.{}", stem.display(), ext)))
 }
 
 /// Shared, thread-safe texture cache keyed by resolved path.
@@ -713,7 +749,8 @@ impl TextureCache {
     }
 
     /// The `<texture>.cfg` sidecar of a texture, if it has one: `[moisture]` marks a
-    /// surface that darkens in the wet, `[puddles]` one that collects puddles.
+    /// surface that darkens in the wet, `[puddles]` one that collects puddles, and
+    /// `[wet]` a sealed surface that keeps a film without `[moisture]`.
     /// Read once per texture while the content stays as it was: every material slot of
     /// every placed type asked, each time looking for the sidecar under four names and
     /// reading it.

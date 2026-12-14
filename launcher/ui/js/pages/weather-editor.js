@@ -39,7 +39,6 @@ export function WeatherEditor({ from, onClose }) {
   return html`<${Dialog} class="weather" title="Custom weather" onClose=${onClose} footer=${footer}>
     ${!w ? html`<div class="row" style="justify-content:center"><${Spinner} /></div>` : html`<div class="grid-2">
       <${Slider} label="Visibility" value=${w.visibility_m} min=${50} max=${50000} step=${50} onChange=${(visibility_m) => put({ visibility_m })} format=${distance} />
-      <${Slider} label="Brightness" value=${w.brightness} min=${0} max=${1.5} step=${0.05} onChange=${(brightness) => put({ brightness })} format=${percent} />
       <${Slider} label="Wind direction" value=${w.wind_dir} min=${0} max=${355} step=${5} onChange=${(wind_dir) => put({ wind_dir })} format=${(v) => `${Math.round(v)}°`} />
       <${Slider} label="Wind speed" value=${w.wind_speed} min=${0} max=${50} step=${0.5} onChange=${(wind_speed) => put({ wind_speed })} format=${(v) => `${v.toFixed(1)} m/s`} />
       <${Slider} label="Temperature" value=${w.temp_c} min=${-40} max=${50} step=${1} onChange=${(temp_c) => put({ temp_c })} format=${(v) => `${Math.round(v)} °C`} />

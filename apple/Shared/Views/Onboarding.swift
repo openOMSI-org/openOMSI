@@ -119,6 +119,8 @@ struct Onboarding: View {
                     .padding(.horizontal, 16).padding(.vertical, 12)
                     .surface()
             }
+            // the easiest way: straight from the player's Steam account
+            SteamCard()
             Text("How to copy it").font(.inter(12, .semibold)).foregroundStyle(Theme.muted).textCase(.uppercase).tracking(0.4)
                 .padding(.top, 4)
             VStack(spacing: 10) {
