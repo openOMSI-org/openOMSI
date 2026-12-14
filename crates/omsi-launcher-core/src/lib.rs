@@ -3605,6 +3605,15 @@ fn display_defaults(v: &mut Value) {
     }
 }
 
+/// A number setting: its default when the text is no finite number, then held to [0, max].
+fn finite_in(val: &str, def: f64, max: f64) -> f64 {
+    val.parse::<f64>()
+        .ok()
+        .filter(|x| x.is_finite())
+        .unwrap_or(def)
+        .clamp(0.0, max)
+}
+
 pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
     v["rear_door_boarding"] = json!(false);
@@ -4643,19 +4652,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
             k if k.starts_with("announce_") => set_announce_setting(&mut v, &k, val),
-            "pax_late_tolerance_min" | "pax_stamp_reject_percent" => {
-                let (def, max) = if k == "pax_late_tolerance_min" {
-                    (5.0, 120.0)
-                } else {
-                    (0.0, 10.0)
-                };
-                let x = val
-                    .parse::<f64>()
-                    .ok()
-                    .filter(|x| x.is_finite())
-                    .unwrap_or(def);
-                v[&k] = json!(x.clamp(0.0, max))
-            }
+            "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
+            "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
             "head_tracking_smoothing" | "head_tracking_dead_zone" => {
@@ -5499,11 +5497,8 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("radio_dropouts", 0.0).clamp(0.0, 1.0)
     ));
     text.push_str(&format!(
-        "ai_wait_timed_stops_only={}\n",
-        b("ai_wait_timed_stops_only", false)
-    ));
-    text.push_str(&format!(
-        "trip_summary={}\nfull_tank={}\n",
+        "ai_wait_timed_stops_only={}\ntrip_summary={}\nfull_tank={}\n",
+        b("ai_wait_timed_stops_only", false),
         b("trip_summary", true),
         b("full_tank", true)
     ));
