@@ -1135,9 +1135,9 @@ impl Mirror {
             }
             if let Some(t) = traffic.as_deref_mut() {
                 for l in &f.lights {
-                    // (the light programs ran on at the host while the datagram travelled)
+                    // Compensate travel time through the same bounded prediction as a client tick.
                     let late = ((m.offset.unwrap_or(off) + arrived) - ms).max(0.0) / 1000.0;
-                    t.set_light_state(l.object, l.time + if l.held { 0.0 } else { late }, l.held);
+                    t.set_light_state(l.object, l.time, l.held, late);
                 }
             }
             if let Some((complete, keys)) = &f.parked {
