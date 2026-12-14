@@ -3641,3 +3641,5 @@
 "This bus has no IBIS stop to change": "У гэтага аўтобуса няма прыпынку IBIS, які можна змяніць"
 "Lighten the picture when the card is slow": "Аблягчаць карцінку, калі відэакарта не спраўляецца"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Уключана: калі відэакарта не спраўляецца нават пры найменшым маштабе рэндэра, на час паездкі выключаюцца ambient occlusion і генерацыя кадраў. Выключана: вашы налады графікі застаюцца як ёсць, якой бы нізкай ні была частата кадраў"
+"Rescan installed fonts": "Паўторна знайсці ўсталяваныя шрыфты"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Шрыфт замены ўжыты. Перазагрузіце транспарт, калі табло застаецца пустым."

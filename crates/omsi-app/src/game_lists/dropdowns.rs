@@ -175,6 +175,7 @@ pub(crate) fn dropdown_apply(app: &mut App, action: &str) {
     }
     match verb {
         "bus_font_fallback" => font_fallback::apply(app, arg),
+        "bus_font_refresh" => font_fallback::refresh(app),
         "wx" => {
             if app
                 .net

@@ -45,7 +45,11 @@ impl App {
             None => {
                 let app = frame.app();
                 app.fixed_tick.daylight().unwrap_or_else(|| {
-                    omsi_sim::Daylight::compute(&app.clock, app.session.envir.as_ref())
+                    omsi_sim::Daylight::compute_with_location(
+                        &app.clock,
+                        app.session.envir.as_ref(),
+                        app.session.sky.metar_sun.coordinates(),
+                    )
                 })
             }
         };

@@ -3349,3 +3349,5 @@
 "This bus has no IBIS stop to change": "Walang IBIS na hintuan ang bus na ito na mababago"
 "Lighten the picture when the card is slow": "Pagaanin ang larawan kapag mabagal ang graphics card"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "Naka-on: kapag hindi makasabay ang card kahit sa pinakamaliit na render scale, pinapatay ang ambient occlusion at frame generation sa biyaheng ito. Naka-off: mananatili ang iyong graphics settings, gaano man kababa ang frame rate"
+"Rescan installed fonts": "Hanapin muli ang mga naka-install na font"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Nailapat na ang kapalit na font. I-load muli ang sasakyang ito kung blangko pa rin ang display."

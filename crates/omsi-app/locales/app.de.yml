@@ -4801,3 +4801,5 @@
 "This bus has no IBIS stop to change": "Dieser Bus hat keine IBIS-Haltestelle zum Ändern"
 "Lighten the picture when the card is slow": "Bild entlasten, wenn die Grafikkarte nicht mitkommt"
 "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate": "An: Schafft die Karte es selbst bei der kleinsten Renderskalierung nicht, werden Umgebungsverdeckung und Frame Generation für die Fahrt ausgeschaltet. Aus: Deine Grafikeinstellungen bleiben, wie sie sind, egal wie niedrig die Bildrate ist"
+"Rescan installed fonts": "Installierte Schriftarten neu einlesen"
+"Font replacement applied. Reload this vehicle if its display stays blank.": "Ersatzschrift angewendet. Lade dieses Fahrzeug neu, falls die Anzeige leer bleibt."
