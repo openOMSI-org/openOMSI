@@ -40,7 +40,7 @@ pub struct Program {
     pub names: Vec<String>,
     pub curves: Vec<Curve>,
     pub blocks: Vec<Block>,
-    /// The entry blocks: at most one of each kind, the set's first (see `register`).
+    /// Distinct entry blocks in script order, an openOMSI compatibility extension.
     pub init: Vec<BlockId>,
     pub frame: Vec<BlockId>,
     pub frame_ai: Vec<BlockId>,
@@ -553,7 +553,33 @@ pub fn compile(input: &CompileInput) -> Program {
             }
         }
     }
+    // Resolve macro calls before comparing bodies: placeholders alone cannot distinguish
+    // calls to different macros. Keep entry order and never register the same body twice.
+    dedup_entries(&p.blocks, &p.strings, &mut p.init);
+    dedup_entries(&p.blocks, &p.strings, &mut p.frame);
+    dedup_entries(&p.blocks, &p.strings, &mut p.frame_ai);
     p
+}
+
+fn dedup_entries(blocks: &[Block], strings: &[String], entries: &mut Vec<BlockId>) {
+    let mut kept = Vec::<BlockId>::with_capacity(entries.len());
+    for id in entries.drain(..) {
+        let ops = &blocks[id as usize].ops;
+        let duplicate = kept.iter().any(|&prev| {
+            let other = &blocks[prev as usize].ops;
+            ops.len() == other.len()
+                && ops.iter().zip(other).all(|(a, b)| match (a, b) {
+                    (Op::PushStr(a), Op::PushStr(b)) => {
+                        strings[*a as usize] == strings[*b as usize]
+                    }
+                    _ => a == b,
+                })
+        });
+        if !duplicate {
+            kept.push(id);
+        }
+    }
+    *entries = kept;
 }
 
 struct Compiler<'a> {
@@ -923,20 +949,9 @@ impl<'a> Compiler<'a> {
 
     fn register(&mut self, kind: BlockKind, id: BlockId) {
         match kind {
-            // Omsi.exe keeps one entry block of each kind: sub_5d1db8 walks the word chain of
-            // all the set's files (in `[script]` order) from the last word back to the first
-            // and overwrites the `{init}` / `{frame}` / `{frame_ai}` entry (the compares at
-            // 0x5d2844 / 0x5d2863 / 0x5d2883) at each such header it meets, so the first header
-            // of a kind wins. A later one is only reached by a block running on into it: the
-            // SKM6126's hidden extra `{frame}` blocks ran its timers twice a frame (#1101).
-            BlockKind::Init if self.p.init.is_empty() => self.p.init.push(id),
-            BlockKind::Frame if self.p.frame.is_empty() => self.p.frame.push(id),
-            BlockKind::FrameAi if self.p.frame_ai.is_empty() => self.p.frame_ai.push(id),
-            BlockKind::Init | BlockKind::Frame | BlockKind::FrameAi => {
-                log::debug!(
-                    "a later {{init}}/{{frame}}/{{frame_ai}} header is ignored, as in OMSI"
-                );
-            }
+            BlockKind::Init => self.p.init.push(id),
+            BlockKind::Frame => self.p.frame.push(id),
+            BlockKind::FrameAi => self.p.frame_ai.push(id),
             BlockKind::Macro(n) => {
                 self.p.macros.insert(n, id);
             }
