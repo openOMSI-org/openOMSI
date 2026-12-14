@@ -83,3 +83,48 @@ test('a new line runs on weekdays from six to ten', () => {
   assert.equal(toTime(l.start), '06:00');
   assert.equal(toTime(l.end), '22:00');
 });
+
+import { isOwn, hostingLabel, joinLine, joinDone, memberName, people } from '../ui/js/company-model.js';
+
+test('a company joined with an invitation is not the player\'s own', () => {
+  assert.equal(isOwn({ membership: null }), true);
+  assert.equal(isOwn({}), true);
+  assert.equal(isOwn({ membership: { member: 'x' } }), false);
+});
+
+test('an open company says how it is doing', () => {
+  assert.equal(hostingLabel(undefined).kind, '');
+  assert.equal(hostingLabel({ phase: 'online' }).kind, 'ok');
+  assert.equal(hostingLabel({ phase: 'starting' }).text, 'Opening...');
+  const w = hostingLabel({ phase: 'offline', error: 'The tunnel could not be started' });
+  assert.equal(w.kind, 'warn');
+  assert.equal(w.reason, 'The tunnel could not be started');
+});
+
+test('a join request says where it is', () => {
+  assert.equal(joinLine({ phase: 'finding' }).text, 'Looking for the company...');
+  assert.equal(joinLine({ phase: 'asking' }).text, 'Connecting to the company...');
+  assert.deepEqual(joinLine({ phase: 'asking', company: 'Bus Co' }).vars, { company: 'Bus Co' });
+  assert.equal(joinLine({ phase: 'waiting', company: 'Bus Co' }).text, 'Waiting for {company} to accept you...');
+  assert.equal(joinLine({ phase: 'joined', company: 'Bus Co' }).text, 'You are in {company}.');
+  assert.equal(joinLine({ phase: 'denied' }).text, 'The owner turned you down.');
+  const f = joinLine({ phase: 'failed', message: 'No company is open with this code: the owner must open it first' });
+  assert.equal(f.raw, true);
+  assert.match(f.text, /No company is open/);
+  assert.equal(joinLine(null).text, '');
+  for (const p of ['joined', 'denied', 'failed']) assert.equal(joinDone({ phase: p }), true);
+  for (const p of ['finding', 'asking', 'waiting']) assert.equal(joinDone({ phase: p }), false);
+  assert.equal(joinDone(null), false);
+});
+
+test('a member name is the profile name cut to the limit', () => {
+  assert.equal(memberName('  Ana  '), 'Ana');
+  assert.equal(memberName('x'.repeat(50)).length, 32);
+  assert.equal(memberName(null), '');
+});
+
+test('the people of a company list the owner first', () => {
+  const list = people({ owner: 'k0', members: [{ key: 'k1', id: 'i1', name: 'Bob' }] });
+  assert.deepEqual(list.map((p) => [p.owner, p.name]), [[true, ''], [false, 'Bob']]);
+  assert.equal(people({}).length, 1);
+});

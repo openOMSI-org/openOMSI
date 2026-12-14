@@ -13,6 +13,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   fleet number) and the lines it runs, with their days and hours. A company can be exported to a
   `.omsicompany` file and imported again. It is the first part of [#1072](https://github.com/openOMSI-org/openOMSI/issues/1072) and
   does not touch online play.
+- **Companies take people in, with an invitation code**: *Open the company* gives the company a
+  code (`EMP-XXXX-XXXX-XXXX-XXXX`) to hand out; others press *Join a company*, type it and wait
+  for the owner's answer (or are let in at once, as the owner chooses). Members keep a copy of the
+  company, signed by its owner, and can read it. It needs the owner's computer open only while
+  somebody asks in. A small address service (`services/companies`) tells the code's holders where
+  the owner's computer is and knows nothing else.
 - **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
   *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
   be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same

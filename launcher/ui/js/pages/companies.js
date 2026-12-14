@@ -7,12 +7,13 @@ import { S, useStore, set, toast } from '../store.js';
 import { t, language } from '../i18n.js';
 import { call } from '../api.js';
 import { Icon } from '../icons.js';
-import { Button, Card, Field, Input, Select, Empty, Notice, PageHead, Picture, useConfirm } from '../ui.js';
+import { Button, Card, Dialog, Field, Input, Select, Empty, Notice, PageHead, Picture, Tag, useConfirm } from '../ui.js';
 import { busName, mapName, loadCompanies } from '../data.js';
 import { BusPicker } from './bus-picker.js';
 import { NameDialog } from './depot.js';
 import {
   WEEK, hasDay, toggleDay, toTime, fromTime, daysSummary, fitLogo, coverCrop, logoUrl, numberOptions, otherNumbers, newLine,
+  isOwn, hostingLabel, joinLine, joinDone, memberName, people,
 } from '../company-model.js';
 
 const FLEET_MAX = 200;
@@ -134,6 +135,238 @@ function LineRow({ l, maps, onChange, onRemove }) {
   </div>`;
 }
 
+/** Text to the clipboard (a text field's selection where the page may not write to it). */
+async function copy(text) {
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const box = document.createElement('textarea');
+    box.value = text;
+    document.body.appendChild(box);
+    box.select();
+    document.execCommand('copy');
+    box.remove();
+  }
+  toast(t('Copied.'), 'ok');
+}
+
+const hostingOf = (s, id) => (s.companyHosting || []).find((h) => h.id === id);
+
+/** The invitation of a company of this player: its code, who may come in, opening it and who
+ * waits at the door. */
+function Invitation({ c }) {
+  const s = useStore();
+  const [code, setCode] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [ask, confirm] = useConfirm();
+  const h = hostingOf(s, c.id);
+  const state = hostingLabel(h);
+  // (a company that was never opened has no code yet: asking would make it)
+  useEffect(() => {
+    setCode('');
+    if (c.owner) call('company_invite', { id: c.id }).then(setCode).catch(() => {});
+  }, [c.id, c.owner]);
+  const run = async (fn) => {
+    setBusy(true);
+    try {
+      await fn();
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    setBusy(false);
+    await Promise.all([loadCompanies(), loadHosting()]);
+  };
+  const toggle = () => run(() => (h ? call('company_close', { id: c.id }) : call('company_open', { id: c.id })));
+  const newCode = async () => {
+    if (!(await ask({ title: 'Another invitation code', text: 'The code you gave out stops working. People already in the company stay in it.', yes: 'Make another code' }))) return;
+    run(async () => setCode(await call('company_invite_new', { id: c.id })));
+  };
+  const decide = (w, accept) => run(() => call('company_decide', { id: c.id, ticket: w.ticket, accept }));
+  const mode = c.invite_mode || 'approve';
+  return html`<${Card} title="Invitation" actions=${html`<${Button} small kind=${h ? '' : 'primary'} icon=${h ? 'stop' : 'play'} label=${h ? 'Close the company' : 'Open the company'} disabled=${busy} onClick=${toggle} />`}>
+    <div class="stack">
+      <div class="row wrap">
+        <${Tag} kind=${state.kind}>${t(state.text)}</${Tag}>
+        ${state.reason && html`<span class="muted small">${t(state.reason)}</span>`}
+      </div>
+      <${Field} label="Invitation code" help="Give this code to the people who should join. It works while the company is open on this computer.">
+        <div class="row">
+          <div class="grow"><input class="input company-code" readonly value=${code || t('Open the company to get the code')} onFocus=${(e) => e.currentTarget.select()} /></div>
+          <${Button} icon="copy" title="Copy the code" disabled=${!code} onClick=${() => copy(code)} />
+          <${Button} icon="refresh" title="Another invitation code" disabled=${!code || busy} onClick=${newCode} />
+        </div>
+      </${Field}>
+      <${Field} label="Who gets in">
+        <${Select} raw value=${mode} options=${[['approve', t('Each person waits for my answer')], ['open', t('Anyone with the code gets in')]]} onChange=${(invite_mode) => save(c.id, { invite_mode })} />
+      </${Field}>
+      ${h?.waiting?.length > 0 && html`<div class="stack company-waiting">
+        <b>${t('Waiting at the door')}</b>
+        ${h.waiting.map((w) => html`<div class="row company-person">
+          <${Icon} name="person" />
+          <div class="grow" style="min-width:0"><div class="ellipsis">${w.name}</div><div class="muted small">${w.who}</div></div>
+          <${Button} small kind="primary" icon="check" label="Let in" disabled=${busy} onClick=${() => decide(w, true)} />
+          <${Button} small icon="x" label="Turn down" disabled=${busy} onClick=${() => decide(w, false)} />
+        </div>`)}
+      </div>`}
+    </div>
+    ${confirm}
+  </${Card}>`;
+}
+
+/** The people of a company; the owner of it can take one out. */
+function Members({ c }) {
+  const [ask, confirm] = useConfirm();
+  const own = isOwn(c);
+  const list = people(c);
+  const remove = async (m) => {
+    if (!(await ask({ title: 'Take out of the company', text: t('{name} leaves the company. They can ask in again with the code.', { name: m.name }), yes: 'Take out', danger: true }))) return;
+    try {
+      await call('company_member_remove', { id: c.id, key: m.key });
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    loadCompanies();
+  };
+  return html`<${Card} title="Members" hint=${String(list.length)}>
+    <div class="stack">
+      ${list.map((m) => html`<div class="row company-person">
+        <${Icon} name=${m.owner ? 'badge' : 'person'} />
+        <div class="grow" style="min-width:0"><div class="ellipsis">${m.owner ? t('The owner') : m.name}</div>${!m.owner && html`<div class="muted small">${m.id}</div>`}</div>
+        ${own && !m.owner && html`<${Button} small kind="danger" icon="trash" title="Take out of the company" onClick=${() => remove(m)} />`}
+      </div>`)}
+      ${list.length === 1 && html`<div class="muted small">${t('Nobody has joined yet.')}</div>`}
+    </div>
+    ${confirm}
+  </${Card}>`;
+}
+
+/** A company of somebody else's that this player is in: to be read, not changed. */
+function MemberView({ c }) {
+  const s = useStore();
+  const [ask, confirm] = useConfirm();
+  const leave = async () => {
+    if (!(await ask({ title: 'Leave the company', text: t('{name} is taken off this computer. You can ask in again with the invitation code.', { name: c.name }), yes: 'Leave', danger: true }))) return;
+    try {
+      await call('company_remove', { id: c.id });
+      set({ companySel: null });
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+    loadCompanies();
+  };
+  const names = weekNames();
+  return html`<div class="company-detail stack">
+    <${Card} title=${c.name}>
+      <div class="stack">
+        <div class="company-logo-row">
+          <${Picture} class="company-logo" src=${logoUrl(c.logo)} icon="users" style=${c.logo ? '' : `color:${c.color}`} />
+          <div class="stack" style="gap:6px">
+            <${Tag} kind="ok">${t('You are a member')}</${Tag}>
+            <div class="muted small">${t('You joined as {name}.', { name: c.membership.name })}</div>
+          </div>
+        </div>
+        ${c.description && html`<p class="dim">${c.description}</p>`}
+        <${Notice}>${t('This company is its owner’s: only the owner changes it. To get the owner’s latest changes, ask in again with the invitation code.')}</${Notice}>
+      </div>
+    </${Card}>
+    <${Members} c=${c} />
+    <${Card} title="Fleet" hint=${String(c.fleet.length)}>
+      ${!c.fleet.length ? html`<${Empty} icon="bus" text="The company has no buses yet." />` : html`<div class="stack">${c.fleet.map((f) => html`<div class="row company-person">
+        <${Icon} name="bus" />
+        <div class="grow" style="min-width:0"><div class="ellipsis">${f.name || busName(f.bus)}</div><div class="muted small ellipsis">${[busName(f.bus), f.paint, f.number && `#${f.number}`].filter(Boolean).join(' - ')}${vehicleOf(f.bus) ? '' : ` - ${t('not installed')}`}</div></div>
+      </div>`)}</div>`}
+    </${Card}>
+    <${Card} title="Lines" hint=${String(c.lines.length)}>
+      ${!c.lines.length ? html`<${Empty} icon="route" text="The company has no lines yet." />` : html`<div class="stack">${c.lines.map((l) => html`<div class="row company-person">
+        <span class="line-badge">${l.line}</span>
+        <div class="grow" style="min-width:0"><div class="ellipsis">${mapName(l.map)}${l.tour ? ` / ${l.tour}` : ''}</div><div class="muted small">${daysSummary(l.days, names)} ${toTime(l.start)}-${toTime(l.end)}</div></div>
+      </div>`)}</div>`}
+    </${Card}>
+    <div class="row wrap"><div class="grow"></div><${Button} kind="danger" icon="trash" label="Leave the company" onClick=${leave} /></div>
+    ${confirm}
+  </div>`;
+}
+
+/** Asking a company in with its invitation code: the code and the name to go by, then what the
+ * company says. */
+function JoinDialog({ onClose }) {
+  const s = useStore();
+  const [code, setCode] = useState('');
+  const [name, setName] = useState(memberName(s.config?.profile));
+  const [job, setJob] = useState(null);
+  const [state, setState] = useState(null);
+  const [error, setError] = useState('');
+  const finished = useRef(false);
+  useEffect(() => {
+    if (!job) return undefined;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const st = await call('company_join_status', { job });
+        if (!alive) return;
+        setState(st);
+        if (joinDone(st)) {
+          if (st.phase === 'joined' && !finished.current) {
+            finished.current = true;
+            await loadCompanies();
+            set({ companySel: st.id });
+            toast(t('You joined {company}.', { company: st.company }), 'ok');
+          }
+          return;
+        }
+      } catch (e) {
+        if (alive) setState({ phase: 'failed', message: e.message });
+        return;
+      }
+      if (alive) timer = setTimeout(tick, 1500);
+    };
+    let timer = setTimeout(tick, 400);
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [job]);
+  const start = async () => {
+    setError('');
+    setState({ phase: 'finding' });
+    try {
+      setJob(await call('company_join_start', { code: code.trim(), name: name.trim() }));
+    } catch (e) {
+      setState(null);
+      setError(t(e.message));
+    }
+  };
+  const close = () => {
+    if (job && !joinDone(state)) call('company_join_cancel', { job }).catch(() => {});
+    onClose();
+  };
+  const line = joinLine(state);
+  const working = state && !joinDone(state);
+  const text = line.raw ? t(line.text) : t(line.text, line.vars);
+  return html`<${Dialog} title="Join a company" onClose=${close} footer=${html`
+      <${Button} label=${state?.phase === 'joined' ? 'Close' : 'Cancel'} onClick=${close} />
+      ${state?.phase !== 'joined' && html`<${Button} kind="primary" icon="check" label=${state?.phase === 'denied' || state?.phase === 'failed' ? 'Try again' : 'Ask to join'} disabled=${working || !code.trim() || !name.trim()} onClick=${() => { setJob(null); finished.current = false; start(); }} />`}`}>
+    <div class="stack">
+      <${Field} label="Invitation code" help="The owner gives it to you. The company must be open on the owner's computer.">
+        <${Input} value=${code} placeholder="EMP-XXXX-XXXX-XXXX-XXXX" autofocus onInput=${setCode} onKeyDown=${(e) => e.key === 'Enter' && code.trim() && name.trim() && !working && start()} />
+      </${Field}>
+      <${Field} label="Your name in the company" help="What the owner sees when you ask in.">
+        <${Input} value=${name} maxlength="32" onInput=${setName} />
+      </${Field}>
+      ${error && html`<${Notice} kind="danger">${error}</${Notice}>`}
+      ${state && html`<${Notice} kind=${state.phase === 'joined' ? 'ok' : state.phase === 'failed' || state.phase === 'denied' ? 'danger' : ''} icon=${working ? 'clock' : state.phase === 'joined' ? 'check' : 'alert'}>${text}</${Notice}>`}
+    </div>
+  </${Dialog}>`;
+}
+
+async function loadHosting() {
+  try {
+    set({ companyHosting: await call('company_hosting') });
+  } catch {
+    // (a launcher that cannot say keeps what it knew)
+  }
+}
+
 function Detail({ c }) {
   const s = useStore();
   const [name, setName] = useState(c.name);
@@ -194,6 +427,8 @@ function Detail({ c }) {
         : html`<div class="stack">${c.lines.map((l) => html`<${LineRow} key=${l.id} l=${l} maps=${s.maps || []} onChange=${(p) => patchLine(l.id, p)} onRemove=${() => setLines(c.lines.filter((x) => x.id !== l.id))} />`)}</div>
           <div class="muted small" style="margin-top:10px">${c.lines.map((l) => `${l.line} (${daysSummary(l.days, names)} ${toTime(l.start)}-${toTime(l.end)})`).join(' · ')}</div>`}
     </${Card}>
+    <${Invitation} c=${c} />
+    <${Members} c=${c} />
     <div class="row wrap">
       <${Button} icon="download" label="Export the company..." onClick=${exportIt} />
       <div class="grow"></div>
@@ -207,8 +442,13 @@ function Detail({ c }) {
 export function CompaniesPage() {
   const s = useStore();
   const [naming, setNaming] = useState(false);
+  const [joining, setJoining] = useState(false);
   useEffect(() => {
     loadCompanies();
+    loadHosting();
+    // (who waits at an open company's door, and whether it is reachable)
+    const timer = setInterval(loadHosting, 3000);
+    return () => clearInterval(timer);
   }, []);
   const all = s.companies || [];
   const c = all.find((x) => x.id === s.companySel) || all[0];
@@ -236,7 +476,7 @@ export function CompaniesPage() {
   };
   return html`
     <${PageHead} title="Companies" text="Your own bus companies: a name, a logo, a fleet and the lines it runs. Saved on this computer."
-      actions=${html`<${Button} icon="folder" label="Import..." onClick=${importIt} /><${Button} kind="primary" icon="plus" label="New company" onClick=${() => setNaming(true)} />`} />
+      actions=${html`<${Button} icon="folder" label="Import..." onClick=${importIt} /><${Button} icon="users" label="Join a company" onClick=${() => setJoining(true)} /><${Button} kind="primary" icon="plus" label="New company" onClick=${() => setNaming(true)} />`} />
     ${s.errors.companies && html`<${Notice} kind="danger">${s.errors.companies}</${Notice}>`}
     ${!all.length
       ? html`<${Card}><${Empty} icon="users" text="Your companies show up here once created." /></${Card}>`
@@ -245,13 +485,14 @@ export function CompaniesPage() {
             ${all.map((x) => html`<div class=${'list-item' + (x.id === c?.id ? ' on' : '')} onClick=${() => set({ companySel: x.id })}>
               <${Picture} class="company-thumb" src=${logoUrl(x.logo)} icon="users" style=${x.logo ? '' : `color:${x.color}`} />
               <div class="grow" style="min-width:0">
-                <div class="title ellipsis">${x.name}</div>
-                <div class="sub ellipsis">${t('{buses} buses, {lines} lines', { buses: x.fleet.length, lines: x.lines.length })}</div>
+                <div class="title ellipsis">${x.name}${hostingOf(s, x.id)?.waiting?.length > 0 && html` <span class="count-dot" title=${t('Waiting at the door')}>${hostingOf(s, x.id).waiting.length}</span>`}</div>
+                <div class="sub ellipsis">${[isOwn(x) ? (hostingOf(s, x.id)?.phase === 'online' ? t('Open') : '') : t('Member'), t('{buses} buses, {lines} lines', { buses: x.fleet.length, lines: x.lines.length })].filter(Boolean).join(' - ')}</div>
               </div>
             </div>`)}
           </${Card}>
-          ${c && html`<${Detail} key=${c.id} c=${c} />`}
+          ${c && (isOwn(c) ? html`<${Detail} key=${c.id} c=${c} />` : html`<${MemberView} key=${c.id} c=${c} />`)}
         </div>`}
+    ${joining && html`<${JoinDialog} onClose=${() => setJoining(false)} />`}
     ${naming && html`<${NameDialog} title="New company" label="Company name" placeholder="Grand Paris Bus" onSave=${create} onClose=${() => setNaming(false)} />`}
   `;
 }

@@ -33,6 +33,8 @@ omsi-content = { path = "../omsi-content" }
 omsi-model = { path = "../omsi-model" }
 omsi-net = { path = "../omsi-net" }
 omsi-company = { path = "../omsi-company" }
+ureq.workspace = true
+log.workspace = true
 mlua = { version = "0.12", features = ["lua54", "vendored"] }
 
 [target.'cfg(unix)'.dependencies]

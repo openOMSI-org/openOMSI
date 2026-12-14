@@ -11,6 +11,7 @@
 
 pub mod ai_lists;
 pub mod company;
+pub mod company_net;
 pub mod crash;
 pub mod depot;
 mod file_dialog;

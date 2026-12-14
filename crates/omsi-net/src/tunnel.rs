@@ -222,6 +222,9 @@ fn tar_entry(tar: &[u8], name: &str) -> Option<Vec<u8>> {
 /// A running quick tunnel; the process goes with it.
 pub struct Tunnel {
     child: Child,
+    /// The name of the file that keeps the process id (`pid_file`): one per kind of tunnel,
+    /// so that starting one never stops another's.
+    pid_name: &'static str,
     /// The public address, once cloudflared has said it.
     pub url: Arc<Mutex<Option<String>>>,
 }
@@ -230,21 +233,25 @@ impl Drop for Tunnel {
     fn drop(&mut self) {
         let _ = self.child.kill();
         let _ = self.child.wait();
-        if let Some(p) = pid_file() {
+        if let Some(p) = pid_file(self.pid_name) {
             let _ = std::fs::remove_file(p);
         }
     }
 }
 
-/// Where the running tunnel's process id is kept (`~/.openomsi/cloudflared.pid`).
-fn pid_file() -> Option<std::path::PathBuf> {
-    omsi_cfg::folders::user_dir().map(|d| d.join("cloudflared.pid"))
+/// The pid file of the multiplayer sessions' tunnel.
+const SESSION_PID: &str = "cloudflared.pid";
+
+/// Where a running tunnel's process id is kept (`~/.openomsi/cloudflared.pid` for the
+/// session's).
+fn pid_file(name: &str) -> Option<std::path::PathBuf> {
+    omsi_cfg::folders::user_dir().map(|d| d.join(name))
 }
 
 /// A cloudflared an earlier game left running (it was killed, or crashed before it could
 /// stop its tunnel): stopped before a new one starts.
-fn kill_stale() {
-    let Some(p) = pid_file() else { return };
+fn kill_stale(pid_name: &str) {
+    let Some(p) = pid_file(pid_name) else { return };
     let Some(pid) = std::fs::read_to_string(&p)
         .ok()
         .and_then(|s| s.trim().parse::<u32>().ok())
@@ -280,8 +287,15 @@ impl Tunnel {
     /// Start a quick tunnel to `http://127.0.0.1:<port>` (cloudflared fetched first when it
     /// is not installed: this may take a while). None when there is no cloudflared.
     pub fn start(port: u16) -> Option<Tunnel> {
+        Tunnel::start_as(port, SESSION_PID)
+    }
+
+    /// The same, for another use than a session (a company's door): its process id is kept in
+    /// `pid_name` (a file name in the user folder), so that this tunnel and a session's never
+    /// stop each other's cloudflared.
+    pub fn start_as(port: u16, pid_name: &'static str) -> Option<Tunnel> {
         let bin = ensure_cloudflared()?;
-        kill_stale();
+        kill_stale(pid_name);
         let mut command = Command::new(&bin);
         command
             .args([
@@ -319,10 +333,14 @@ impl Tunnel {
             })
             .ok()?;
         log::info!("tunnel: {} started for port {port}", bin.display());
-        if let Some(p) = pid_file() {
+        if let Some(p) = pid_file(pid_name) {
             let _ = std::fs::write(p, child.id().to_string());
         }
-        Some(Tunnel { child, url })
+        Some(Tunnel {
+            child,
+            pid_name,
+            url,
+        })
     }
 
     /// Whether cloudflared still runs (it ends when Cloudflare drops a quick tunnel, or the

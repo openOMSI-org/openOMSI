@@ -121,8 +121,37 @@ session, as before.
   a small PNG, a bus path that leaves the game folder or a company of a newer openOMSI is refused.
 - **Delete the company** removes it from this computer only.
 
-This page is the first part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072): members, invitation codes and
-putting a company to use in a multiplayer session are not part of it.
+### Inviting people
+
+A company can take people in, apart from any multiplayer session. On the company's page,
+**Invitation**:
+
+1. **Open the company.** This computer starts a small door of its own, a free Cloudflare tunnel
+   in front of it (the one the multiplayer uses; nothing to install) and tells openOMSI's address
+   service where it is. The first time, the company is given its owner key and its **invitation
+   code**, `EMP-XXXX-XXXX-XXXX-XXXX`; the same code stays until you press **Another invitation
+   code** (the old one then stops working).
+2. Give the code to the people who should join. **Who gets in** says whether each one waits for
+   your answer (*Let in* or *Turn down* under **Waiting at the door**) or anyone with the code
+   is let in.
+3. They press **Join a company**, type the code and the name to go by. When the owner lets them
+   in, the company is kept on their computer as one they are a member of. They can read it (fleet,
+   lines, members) but only the owner changes it. Asking in again with the code brings the owner's
+   latest version.
+
+The company has to be **open on the owner's computer while somebody asks in**; once they are in,
+it needs nobody. Closing the company (or the launcher) shuts the door. **Members** lists who is in;
+the owner can take one out. Someone the owner turned down three times cannot ask again for an hour.
+
+What the address service knows is a hash of the code, the owner's public key and the tunnel's
+address; no name, no member, no company ([services/companies](../services/companies/README.md)). A
+computer that answers at that address has to show it knows the invitation code and sign with the
+owner's key before the person asking in says anything, and everything a member keeps (the
+company and the certificate that says they are in) is signed by the owner: they are checked on
+the member's computer. The company's file keeps the owner's key and the code in `companies.json`;
+an export holds neither.
+
+This is part of [the companies idea](https://github.com/openOMSI-org/openOMSI/issues/1072); putting a company to use in a multiplayer session (its lines and buses for each member) is not part of it.
 
 ## Servers
 

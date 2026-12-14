@@ -3735,8 +3735,10 @@ name = "omsi-company"
 version = "0.1.0"
 dependencies = [
  "anyhow",
+ "ed25519-dalek",
  "serde",
  "serde_json",
+ "sha2",
 ]
 
 [[package]]
@@ -3886,6 +3888,7 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "libc",
+ "log",
  "mlua",
  "omsi-cfg",
  "omsi-company",
@@ -3904,6 +3907,7 @@ dependencies = [
  "sevenz-rust2",
  "sha2",
  "unrar-rs",
+ "ureq",
  "windows 0.62.2",
  "winresource",
  "zip",
