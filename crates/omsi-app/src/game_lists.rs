@@ -1536,7 +1536,6 @@ fn back_from_kind(app: &mut App, kind: &ListKind) -> Option<ListKind> {
         | ListKind::Hofs
         | ListKind::Spots
         | ListKind::PlaceMaker
-        | ListKind::Vehicle(_)
         | ListKind::PlaceType(_)
         | ListKind::PlaceLivery(_)
         | ListKind::PlaceHof(..)
@@ -1641,6 +1640,8 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                     app.vr_nav_adjust("reset", 1.0);
                     app.menus.list_dirty = true;
                 }
+                "bus_font_fallback" if step => {}
+                "bus_font_refresh" if step => dropdown_apply(app, "bus_font_refresh"),
                 "custom_number_edit" if step => {
                     if app.menus.menu_edit_number {
                         app.apply_number_edit();
@@ -1726,36 +1727,6 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                     return None;
                 }
                 _ => {}
-            }
-            Some(kind.clone())
-        }
-        ListKind::Vehicle(_) => {
-            if verb.starts_with("tag_") && option_do(app, verb, arg, mv) {
-                return Some(kind.clone());
-            }
-            if matches!(mv, Move::Next) {
-                match verb {
-                    "bus_font_fallback" => {}
-                    "bus_font_refresh" => dropdown_apply(app, "bus_font_refresh"),
-                    "custom_number_edit" => {
-                        if app.menus.menu_edit_number {
-                            app.apply_number_edit();
-                        } else {
-                            app.start_number_edit();
-                        }
-                    }
-                    "custom_ident_edit" => {
-                        if app.menus.menu_edit_ident {
-                            app.apply_ident_edit();
-                        } else {
-                            app.start_ident_edit();
-                        }
-                    }
-                    _ => {
-                        app.page_action(verb);
-                        return None;
-                    }
-                }
             }
             Some(kind.clone())
         }
