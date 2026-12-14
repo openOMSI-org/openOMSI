@@ -316,9 +316,8 @@ impl App {
                 }
             }
         }
-        if profiling {
-            self.perf.profile_prev.clone_from(&self.perf.profile);
-        }
+        // every frame: a stutter's stages are this frame's, with or without profiling
+        self.perf.profile_prev.clone_from(&self.perf.profile);
         let dt = raw_dt.min(0.1);
         self.last = now;
         Some(FrameTime { now, raw_dt, dt })
