@@ -328,26 +328,7 @@ impl App {
                 continue;
             }
             let pressed = now.held.contains(&b.btn);
-            // what is on shows in its own colour: the brakes red and amber, the indicators
-            // flashing green, the hazards red, the gear engaged white
-            let (on_bg, on_fg) = match b.btn {
-                Btn::ParkingBrake => (Color::rgba(214, 58, 48, 0.92), TEXT),
-                Btn::StopBrake => (
-                    Color::rgba(240, 166, 58, 0.92),
-                    Color::rgba(20, 20, 20, 1.0),
-                ),
-                Btn::BlinkLeft | Btn::BlinkRight if now.flash => {
-                    (Color::rgba(62, 186, 96, 0.92), TEXT)
-                }
-                Btn::BlinkLeft | Btn::BlinkRight => (glass, Color::rgba(98, 214, 124, 1.0)),
-                Btn::Hazard if now.flash => (Color::rgba(214, 58, 48, 0.92), TEXT),
-                Btn::Hazard => (glass, Color::rgba(255, 110, 92, 1.0)),
-                Btn::Gear(..) => (
-                    Color::rgba(240, 240, 240, 0.9),
-                    Color::rgba(20, 20, 20, 1.0),
-                ),
-                _ => (PANEL_ON, Color::rgba(20, 20, 20, 1.0)),
-            };
+            let (on_bg, on_fg) = on_colours(b.btn, now.flash, glass);
             let bg = if b.on {
                 on_bg
             } else if pressed {
@@ -539,4 +520,20 @@ pub(super) struct Painted {
     pub(super) buttons: Vec<Button>,
     /// The painter's length with the controls (the software cursor is painted after them).
     pub(super) len: usize,
+}
+
+/// What is on shows in its own colour: the brakes red and amber, the indicators flashing
+/// green, the hazards red, the gear engaged white.
+fn on_colours(btn: Btn, flash: bool, glass: Color) -> (Color, Color) {
+    let dark = Color::rgba(20, 20, 20, 1.0);
+    match btn {
+        Btn::ParkingBrake => (Color::rgba(214, 58, 48, 0.92), TEXT),
+        Btn::StopBrake => (Color::rgba(240, 166, 58, 0.92), dark),
+        Btn::BlinkLeft | Btn::BlinkRight if flash => (Color::rgba(62, 186, 96, 0.92), TEXT),
+        Btn::BlinkLeft | Btn::BlinkRight => (glass, Color::rgba(98, 214, 124, 1.0)),
+        Btn::Hazard if flash => (Color::rgba(214, 58, 48, 0.92), TEXT),
+        Btn::Hazard => (glass, Color::rgba(255, 110, 92, 1.0)),
+        Btn::Gear(..) => (Color::rgba(240, 240, 240, 0.9), dark),
+        _ => (PANEL_ON, dark),
+    }
 }
