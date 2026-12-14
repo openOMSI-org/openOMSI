@@ -2,7 +2,7 @@
 //! the script's trigger of the same name runs too, as in Omsi.exe - a tram's controller
 //! notched by the throttle and `steering_neutral` keys (Rathgeber M5.65, #4616).
 
-use super::Player;
+use super::{Player, QueuedTriggerRelease};
 use omsi_sim::EngineAction;
 
 /// The engine actions held whose trigger is told again every frame, as a held key of
@@ -42,11 +42,18 @@ impl Player {
             if repeat {
                 self.engine_repeat.0.push((a, true));
             }
-            self.vehicle.trigger(name);
+            if self.vehicle.trigger(name) {
+                self.mark_momentary_trigger(name);
+            }
         } else if was_down {
             // (the first of two keys let go lets go of the pedal too: the script hears it
             // as the axes do)
-            self.vehicle.trigger(&format!("{name}_off"));
+            if self.take_momentary_frame_marker(name) {
+                self.queued_trigger_releases
+                    .push(QueuedTriggerRelease::Engine(a));
+            } else {
+                self.vehicle.trigger(&format!("{name}_off"));
+            }
         }
     }
 
@@ -71,8 +78,16 @@ impl Player {
     /// script's `throttle` on without its `throttle_off`.
     pub(crate) fn release_engine_keys(&mut self) {
         for a in EngineAction::ALL {
-            if self.axes.held(a) {
-                self.engine_key(a, false);
+            // Focus loss/editor entry must release even without another simulation frame.
+            let mut queued = false;
+            self.queued_trigger_releases.retain(|release| {
+                let matched = matches!(release, QueuedTriggerRelease::Engine(b) if *b == a);
+                queued |= matched;
+                !matched
+            });
+            self.take_momentary_frame_marker(a.name());
+            if self.axes.held(a) || queued {
+                self.vehicle.trigger(&format!("{}_off", a.name()));
             }
         }
         self.engine_repeat.0.clear();
