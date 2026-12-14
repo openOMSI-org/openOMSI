@@ -300,6 +300,9 @@ pub(crate) struct ViewState {
     /// OMSI's pedestrian ("ego") view: the free camera walking at eye height on whatever
     /// people stand on (`view_set_ego`, F11).
     pub(crate) ego: bool,
+    /// The bus's place and heading last frame while the free camera rides with it (the
+    /// keys handed to the bus in the free view, #633); None while it flies on its own.
+    pub(crate) free_ride: Option<(glam::DVec3, f64)>,
     /// The player's flashlight is on (Alt+F, `flashlight` in keyboard.cfg's `[game]`): a lamp
     /// held at the eye that shines where the view looks, in every view.
     pub(crate) flashlight: bool,

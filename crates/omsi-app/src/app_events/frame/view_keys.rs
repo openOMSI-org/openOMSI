@@ -242,7 +242,50 @@ pub(super) fn view_keys(mut cx: ViewKeysCx, dt: f32) {
     if *cx.view.view != "free" {
         cx.view.cam.ego = false;
     }
+    ride_with_the_bus(&mut cx);
     free_camera(&mut cx, dt);
+}
+
+/// While the free camera's keys work the bus (#1779), the camera rides with it (#633): it
+/// keeps its place and its direction relative to the bus, so the player drives from the
+/// view they set up instead of watching the bus leave it. Flying on its own again (the
+/// keys back to the camera, another view) it stays where it is.
+fn ride_with_the_bus(cx: &mut ViewKeysCx) {
+    let bus = cx
+        .player
+        .player
+        .as_ref()
+        .map(|p| (p.vehicle.position, p.vehicle.heading));
+    let riding = *cx.view.view == "free"
+        && cx.input.camera_keys_off
+        && !cx.view.cam.ego
+        && !cx.input.touch.enabled;
+    let bus = bus.filter(|_| riding);
+    if let (Some(now), Some(before), Some(cam)) =
+        (bus, cx.view.cam.free_ride, cx.view.camera.as_mut())
+    {
+        (cam.position, cam.yaw) = ride_along(cam.position, cam.yaw, before, now);
+    }
+    cx.view.cam.free_ride = bus;
+}
+
+/// A camera at `pos` looking along `yaw` (degrees, clockwise from north) carried along
+/// with a bus going from `from` to `to` (place, heading): turned about the bus as the bus
+/// turned, and moved as it moved.
+fn ride_along(
+    pos: glam::DVec3,
+    yaw: f32,
+    from: (glam::DVec3, f64),
+    to: (glam::DVec3, f64),
+) -> (glam::DVec3, f32) {
+    let turn = (to.1 - from.1).to_radians();
+    let (s, c) = turn.sin_cos();
+    let rel = pos - from.0;
+    let turned = glam::DVec3::new(rel.x * c + rel.y * s, -rel.x * s + rel.y * c, rel.z);
+    (
+        to.0 + turned,
+        (yaw as f64 + (to.1 - from.1)).rem_euclid(360.0) as f32,
+    )
 }
 
 fn aim_flashlight(cx: &mut ViewKeysCx, size: Option<(u32, u32)>) {
@@ -597,7 +640,27 @@ fn free_camera(cx: &mut ViewKeysCx, dt: f32) {
 
 #[cfg(test)]
 mod tests {
-    use super::{glance_back, zoom_keys};
+    use super::{glance_back, ride_along, zoom_keys};
+
+    #[test]
+    fn the_free_camera_rides_along_keeping_its_place_by_the_bus() {
+        use glam::DVec3;
+        // a camera 10 m to the left of a bus heading north, looking at it (east)
+        let (pos, yaw) = (DVec3::new(-10.0, 0.0, 3.0), 90.0);
+        // the bus drives 20 m north and turns right to face east
+        let (p, y) = ride_along(
+            pos,
+            yaw,
+            (DVec3::ZERO, 0.0),
+            (DVec3::new(0.0, 20.0, 0.0), 90.0),
+        );
+        // now 10 m to its left is north of it, and the camera looks south at it
+        assert!((p - DVec3::new(0.0, 30.0, 3.0)).length() < 1e-9, "{p:?}");
+        assert!((y - 180.0).abs() < 1e-4, "{y}");
+        // standing still nothing moves
+        let (p, y) = ride_along(pos, yaw, (DVec3::ONE, 45.0), (DVec3::ONE, 45.0));
+        assert!((p - pos).length() < 1e-12 && (y - 90.0).abs() < 1e-4);
+    }
 
     /// Let go, the glance comes back to the road; with `arrow_look_stays` it stays (#3007).
     #[test]

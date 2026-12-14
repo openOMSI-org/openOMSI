@@ -904,6 +904,7 @@ fn assemble_app(args: Args, settings: settings::Settings) -> App {
             view_fov: None,
             head_idle_hold: Default::default(),
             ego: false,
+            free_ride: None,
             flashlight: false,
             flashlight_aim: None,
             in_cab: false,
