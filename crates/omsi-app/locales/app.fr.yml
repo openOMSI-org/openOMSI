@@ -4798,3 +4798,5 @@
 "Validators reject a valid ticket": "Les valideurs refusent un titre valable"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "La probabilité qu'un passager doive valider à nouveau un titre valable ; un second refus est plus rare, et il le montre alors au conducteur"
 "Timetable buses ahead of time never wait on their way": "Les bus du planning en avance n'attendent jamais en route"
+"Bus drivers differ in how long they queue for a stop": "Les chauffeurs de bus attendent plus ou moins longtemps dans la file d'un arrêt"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Chaque chauffeur attend dans la file d'un arrêt chargé aussi longtemps que sa patience le permet, puis ouvre les portes là où le bus se trouve ; un bus en retard attend moins"

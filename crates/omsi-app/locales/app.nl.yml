@@ -4019,3 +4019,5 @@
 "Validators reject a valid ticket": "Ontwaarders weigeren een geldig kaartje"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "De kans dat een reiziger een geldig kaartje opnieuw moet scannen; een tweede weigering is zeldzamer, dan laat hij het aan de bestuurder zien"
 "Timetable buses ahead of time never wait on their way": "Dienstregelingsbussen die te vroeg zijn wachten onderweg nooit"
+"Bus drivers differ in how long they queue for a stop": "Buschauffeurs wachten verschillend lang in de rij voor een halte"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Elke chauffeur wacht in de rij voor een drukke halte zo lang als zijn geduld toelaat en opent dan de deuren waar de bus staat; een vertraagde bus wacht korter"

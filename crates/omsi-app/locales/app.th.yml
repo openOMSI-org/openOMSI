@@ -3356,3 +3356,5 @@
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "โอกาสที่ผู้โดยสารต้องสแกนตั๋วที่ใช้ได้อีกครั้ง การปฏิเสธครั้งที่สองเกิดน้อยกว่า แล้วเขาจะแสดงตั๋วให้คนขับดู"
 "Timetable buses ahead of time never wait on their way": "รถเมล์ตามตารางที่มาก่อนเวลาจะไม่รอระหว่างทาง"
 "Nothing has been installed since the launcher started.": "ยังไม่มีการติดตั้งอะไรตั้งแต่เปิดตัวเรียกใช้งาน"
+"Bus drivers differ in how long they queue for a stop": "คนขับรถเมล์รอคิวเข้าป้ายนานไม่เท่ากัน"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "คนขับแต่ละคนรอคิวเข้าป้ายที่แออัดได้นานเท่าที่ความอดทนมี แล้วเปิดประตูตรงที่รถจอดอยู่ รถที่ล่าช้าจะรอน้อยกว่า"

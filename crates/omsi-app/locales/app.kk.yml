@@ -3645,3 +3645,5 @@
 "Validators reject a valid ticket": "Валидаторлар жарамды билетті қабылдамайды"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Жолаушының жарамды билетті қайта сканерлеу ықтималдығы; екінші бас тарту сирек, сонда ол жүргізушіге көрсетеді"
 "Timetable buses ahead of time never wait on their way": "Кестеден озып кеткен автобустар жолда ешқашан күтпейді"
+"Bus drivers differ in how long they queue for a stop": "Автобус жүргізушілері аялдамаға кезекте әртүрлі күтеді"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Әр жүргізуші толы аялдамаға кезекте шыдамы жеткенше күтеді, содан кейін автобус тұрған жерде есікті ашады; кешігіп келе жатқан автобус азырақ күтеді"

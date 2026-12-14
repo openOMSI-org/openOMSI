@@ -232,6 +232,11 @@ pub struct TrafficSim {
     /// 20 s check 0x7d9bdc runs against every station's time) and the `ai_never_wait_early`
     /// setting (`never`, #4557: at none on its way). See `bus_service::EarlyWaits`.
     pub early_waits: bus_service::EarlyWaits,
+    /// The `ai_queue_styles` setting (#4680): each timetable bus driver waits for the berth
+    /// as long as their patience (`bus_service::queue_patience`), then serves the stop from
+    /// the queue. Off: as before, only right behind the bus at the berth or when the berth
+    /// is taken for long.
+    pub queue_styles: bool,
     /// The `ai_reaction` setting: a factor on every AI driver's reaction time (1.0: as
     /// `model::personality` draws it, about 0.8 s). Below 1.0 a queue pulls away closer
     /// together; `model::scale_reaction` keeps it from going under `PULL_OUT_WAIT`.

@@ -191,6 +191,7 @@ impl TrafficSim {
             unsched_factor,
             max_scheduled,
             early_waits: Default::default(),
+            queue_styles: false,
             reaction_factor: 1.0,
             honk_factor: 1.0,
             no_timetable_buses: false,

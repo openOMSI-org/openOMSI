@@ -4806,3 +4806,5 @@
 "Validators reject a valid ticket": "Entwerter lehnen gültige Fahrkarten ab"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Die Wahrscheinlichkeit, dass ein Fahrgast eine gültige Fahrkarte erneut entwerten muss; eine zweite Ablehnung ist seltener, dann zeigt er sie dem Fahrer"
 "Timetable buses ahead of time never wait on their way": "Fahrplanbusse mit Vorsprung warten unterwegs nie"
+"Bus drivers differ in how long they queue for a stop": "Busfahrer warten unterschiedlich lange in der Haltestellenschlange"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Jeder Fahrer wartet in der Schlange vor einer vollen Haltestelle so lange, wie seine Geduld reicht, und öffnet dann die Türen, wo der Bus steht; ein verspäteter Bus wartet kürzer"

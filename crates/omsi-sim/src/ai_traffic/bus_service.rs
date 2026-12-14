@@ -1264,9 +1264,11 @@ impl BusService {
         }
         // (right behind a bus at the berth it serves the stop together with it)
         let queued = berths.holder(key).is_some_and(|h| h != ctx.id) && d < SERVE_QUEUED_REACH;
+        // (a driver out of patience serves it where it stands, further back too - #4680)
+        let impatient = ctx.berth.patience && self.rest_t >= queue_patience(ctx.id, self.delay);
         if self.rest_t >= SERVE_HERE_AFTER
             && (0.0..SERVE_BEHIND_REACH).contains(&d)
-            && (queued || berths.held_long(key, ctx.time))
+            && (queued || impatient || berths.held_long(key, ctx.time))
         {
             if ctx.debug || omsi_cfg::flags::OMSI_DEBUG_STOPS.is_set() {
                 log::info!(
@@ -1276,6 +1278,8 @@ impl BusService {
                     stop.id,
                     if queued {
                         "right behind the bus at the berth"
+                    } else if impatient {
+                        "out of patience"
                     } else {
                         "the berth is taken for long"
                     }
@@ -1288,6 +1292,18 @@ impl BusService {
         }
         Some((d < STOP_REACH).then(|| (d - st.rear - QUEUE_STANDOFF).max(st.front)))
     }
+}
+
+/// How long a driver waits in the queue for a berth before serving the stop from where
+/// the bus stands, within `SERVE_BEHIND_REACH` of it (s, #4680): each driver keeps their
+/// own patience, 20-90 s, the same at every stop, and a late bus has less - a third of it
+/// when four minutes late or more.
+pub fn queue_patience(id: u64, delay: f64) -> f32 {
+    let mut h = id.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4680;
+    h ^= h >> 29;
+    let own = 20.0 + 70.0 * (h % 1000) as f32 / 999.0;
+    let late = ((delay as f32 - 60.0) / 180.0).clamp(0.0, 1.0);
+    own * (1.0 - late * 2.0 / 3.0)
 }
 
 /// How far before a station's point a vehicle stops with its origin, as Omsi.exe measures

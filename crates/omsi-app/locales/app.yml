@@ -9700,3 +9700,7 @@ _version: 2
   en: "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver"
 "Timetable buses ahead of time never wait on their way":
   en: "Timetable buses ahead of time never wait on their way"
+"Bus drivers differ in how long they queue for a stop":
+  en: "Bus drivers differ in how long they queue for a stop"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less":
+  en: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less"

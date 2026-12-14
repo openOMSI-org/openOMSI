@@ -4798,3 +4798,5 @@
 "Validators reject a valid ticket": "ვალიდატორები უარყოფენ მოქმედ ბილეთს"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "ალბათობა, რომ მგზავრს მოქმედი ბილეთის ხელახლა დასკანერება მოუწევს; მეორე უარი უფრო იშვიათია, მაშინ ის მძღოლს აჩვენებს"
 "Timetable buses ahead of time never wait on their way": "განრიგის ავტობუსები, რომლებიც უსწრებენ, გზაზე არასდროს ელოდებიან"
+"Bus drivers differ in how long they queue for a stop": "ავტობუსის მძღოლები გაჩერებასთან რიგში სხვადასხვა ხანს ელოდებიან"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "თითოეული მძღოლი გადატვირთულ გაჩერებასთან რიგში იმდენ ხანს ელოდება, რამდენიც მოთმინება ჰყოფნის, შემდეგ კი კარს იქ აღებს, სადაც ავტობუსი დგას; დაგვიანებული ავტობუსი ნაკლებს ელოდება"
