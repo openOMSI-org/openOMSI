@@ -81,6 +81,7 @@ impl TrafficSim {
             }
             self.step_scripts = self.scripts_due && k + 1 == steps;
             self.tick(SIM_DT, player);
+            self.player_honked = false; // (heard by the cars of this step, #2372)
             for (a, b) in split.iter_mut().zip(self.tick_split) {
                 *a += b;
             }

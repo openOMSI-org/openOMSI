@@ -262,10 +262,11 @@ impl AiCar {
 
     /// Seconds it will still stand at its stop.
     pub fn standing_for(&self, day_time: f64) -> f32 {
+        // (a car double-parked with its hazards on stands as long as it has left, #2372)
+        let parked = self.double_park.as_ref().map_or(0.0, |d| d.left);
         self.bus
             .as_ref()
-            .map(|b| b.standing_for(day_time))
-            .unwrap_or(0.0)
+            .map_or(parked, |b| b.standing_for(day_time))
     }
 }
 

@@ -36,7 +36,8 @@ pub struct DoublePark {
     /// The lane and the place on it where the car's origin stops.
     pub lane: usize,
     pub at: f32,
-    /// Seconds it stands once there.
+    /// Seconds until it drives on, counted from when it chose to stop: held up short of the
+    /// spot (a queue, a car pulling in) the time runs all the same, and it gives up.
     pub left: f32,
     /// The answer to a honk under way: seconds until it comes.
     pub reply: Option<f32>,
@@ -72,16 +73,15 @@ impl TrafficSim {
         };
         // (pushed off its lane - a lane change round something, the end of the lane - it
         // gives up and drives on)
-        if car.state.lane != dp.lane || car.state.s > dp.at + 1.0 {
+        // (or called to an emergency: it drives on at once)
+        if car.state.lane != dp.lane || car.state.s > dp.at + 1.0 || super::emergency::active(car) {
             car.double_park = None;
             car.state.hazards = false;
             return (stop_at, why);
         }
         car.state.hazards = true;
         let there = dp.at - car.state.s < 1.5 && car.state.speed < 0.3;
-        if there {
-            dp.left -= ts.dt;
-        }
+        dp.left -= ts.dt;
         if honked && dp.reply.is_none() {
             let r = park_roll(car.id ^ 0x40C, self.time);
             dp.reply = Some(REPLY.0 + (REPLY.1 - REPLY.0) * r);
@@ -155,6 +155,7 @@ fn may_stop(car: &AiCar, net: &Network) -> bool {
         && car.bus.is_none()
         && car.park.is_none()
         && car.make_way.is_none()
+        && !super::emergency::active(car)
         && st.change.is_none()
         && matches!(st.veh_type, 0 | 1 | 3)
         && (SPEED.0..SPEED.1).contains(&st.speed)
@@ -266,6 +267,8 @@ mod tests {
         let (_f, mut t, id) = stopping(1000.0);
         run(&mut t, 18.0, None);
         assert!(car(&t, id).state.speed < 0.1);
+        // (the cars behind see it as standing for long, and go round it as round a bus)
+        assert!(car(&t, id).standing_for(t.day_time) > 100.0);
         let s0 = car(&t, id).state.s;
         // the bus stands 20 m behind it, facing the same way
         let bus: PlayerBox = (DVec3::new(0.0, s0 as f64 - 20.0, 0.0), 0.0, 6.0, 1.25, 0.0);
@@ -276,6 +279,45 @@ mod tests {
         run(&mut t, REPLY.1 + 4.0, Some(bus));
         let c = car(&t, id);
         assert!(c.state.s > s0 + 2.0, "it moved: {} from {s0}", c.state.s);
+    }
+
+    /// The traffic steps at 50 Hz and the game at 60: a honk noted on a game step with no
+    /// traffic step waits for the next one instead of being lost.
+    #[test]
+    fn a_honk_waits_for_the_next_traffic_step() {
+        let (_f, mut t, _) = stopping(1000.0);
+        t.player_honked = true;
+        assert_eq!(t.advance(0.001, None), 0);
+        assert!(t.player_honked, "kept with no step");
+        assert!(t.advance(0.1, None) > 0);
+        assert!(!t.player_honked, "heard by the step");
+    }
+
+    /// Held up in a queue short of its spot, it gives up when its time is out instead of
+    /// keeping its hazards on behind the queue for good.
+    #[test]
+    fn held_up_short_of_its_spot_it_gives_up() {
+        let (f, mut t, id) = stopping(20.0);
+        // a car ahead stands at 100 m for good, short of this one's spot at 150 m
+        let ahead = add_car(&mut t, &f, 0, 90.0, 0x2373, Some(10.0));
+        let a = t.cars.iter_mut().find(|c| c.id == ahead).unwrap();
+        a.double_park = Some(DoublePark {
+            lane: 0,
+            at: 100.0,
+            left: 1.0e6,
+            reply: None,
+        });
+        run(&mut t, 15.0, None);
+        let c = car(&t, id);
+        assert!(
+            c.double_park.is_some() && c.state.s < 100.0,
+            "queued: {}",
+            c.state.s
+        );
+        run(&mut t, 10.0, None);
+        let c = car(&t, id);
+        assert!(c.double_park.is_none(), "gave up");
+        assert_ne!(c.state.blinker, 3, "the hazards off");
     }
 
     #[test]
