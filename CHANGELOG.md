@@ -39,6 +39,10 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the same force. With the parking brake pulled at 40 km/h on ice, the NL202 no longer spins like a
   cardboard box (50 °/s before, 29 °/s now; a single-track model with its data: 30 °/s), a step
   towards bringing the setting back. OMSI 2's road physics are unchanged.
+- **A bus standing braked on a grade no longer reports an acceleration to its scripts**:
+  `A_Trans_*` is the change of the body's velocity over the frame, as in OMSI 2, so it reads 0
+  standing still on a slope. It reported the grade's pull instead (−0.59 m/s² on 6 %): the stock
+  scripts that read it (the rattle and the swinging driver's door) saw a phantom acceleration.
 
 ## 0.3.60
 

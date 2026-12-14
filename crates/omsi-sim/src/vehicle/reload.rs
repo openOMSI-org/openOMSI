@@ -78,6 +78,7 @@ impl VehicleInstance {
             rb.kappa = old.kappa;
             rb.holding = old.holding;
             rb.accel_body = old.accel_body;
+            rb.last_frame_velocity = old.last_frame_velocity;
             rb.coupled = old.coupled;
             rb.spawned_inside = old.spawned_inside;
             rb.wheel_walls = old.wheel_walls;
@@ -220,6 +221,21 @@ mod tests {
             mesh_boxes: Vec::new(),
         });
         VehicleInstance::new(ty, VehicleHost::new(Default::default()))
+    }
+
+    /// A bus file read again keeps the velocity of the last frame's end, so a reloaded moving
+    /// bus reads no jump in `A_Trans_*`.
+    #[test]
+    fn reloading_a_vehicle_keeps_the_last_frame_velocity() {
+        let mut vehicle = bus();
+        vehicle.enable_rigid_body();
+        let body = vehicle.rigid.as_mut().unwrap();
+        body.velocity = Vec3::new(0.0, 5.0, 0.0);
+        body.last_frame_velocity = Some(Vec3::new(0.0, 5.0, 0.0));
+        let definition = vehicle.ty.def.clone();
+        vehicle.reload_definition(definition).unwrap();
+        let body = vehicle.rigid.as_ref().unwrap();
+        assert_eq!(body.last_frame_velocity, Some(Vec3::new(0.0, 5.0, 0.0)));
     }
 
     #[test]

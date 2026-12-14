@@ -159,6 +159,7 @@ impl RigidBody {
             // simple model and the coupled parts here read it the same way)
             rolling_resistance: def.rolling_resistance.max(0.0),
             accel_body: Vec3::ZERO,
+            last_frame_velocity: None,
             friction: 0.85,
             wheel_impacts: Vec::new(),
             coupled: Vec::new(),
@@ -190,6 +191,7 @@ impl RigidBody {
         self.position = origin + self.orientation.mul_vec3(self.cog).as_dvec3();
         self.velocity = Vec3::ZERO;
         self.omega = Vec3::ZERO;
+        self.last_frame_velocity = None;
         self.stood = false;
         self.spawned_inside = None;
         for w in self.wheels.iter_mut() {
