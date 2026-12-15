@@ -17,6 +17,9 @@ struct Active {
     last: Option<Instant>,
     canvas: Canvas,
     backgrounds: Option<Backgrounds>,
+    /// The loading map's folder and its own pictures, once the map is known (#4813).
+    map_dir: Option<std::path::PathBuf>,
+    map_pictures: Vec<std::path::PathBuf>,
 }
 
 #[derive(Default)]
@@ -79,7 +82,26 @@ impl LoadingScreenController {
             last: None,
             canvas: Canvas::with_tip_translator(self.tip_translator.unwrap_or(str::to_owned)),
             backgrounds: None,
+            map_dir: None,
+            map_pictures: Vec::new(),
         });
+    }
+
+    /// The map being loaded: its own `loading*.png` pictures, if it has any, replace the
+    /// photos from the next frame on (#4813).
+    pub fn set_map_dir(&mut self, map_dir: &std::path::Path) {
+        let Some(active) = &mut self.active else {
+            return;
+        };
+        if active.map_dir.as_deref() == Some(map_dir) {
+            return;
+        }
+        active.map_dir = Some(map_dir.to_path_buf());
+        let pictures = crate::background::map_pictures(map_dir);
+        if !pictures.is_empty() {
+            active.map_pictures = pictures;
+            active.backgrounds = None;
+        }
     }
 
     pub fn needs_backend(&self) -> bool {
@@ -242,7 +264,12 @@ impl Active {
         );
         // The first frame starts with a solid background, then decoding begins off-thread.
         if self.backgrounds.is_none() {
-            self.backgrounds = Some(Backgrounds::new(user_dir.cloned(), cache_dir.cloned(), now));
+            self.backgrounds = Some(Backgrounds::new(
+                user_dir.cloned(),
+                cache_dir.cloned(),
+                self.map_pictures.clone(),
+                now,
+            ));
         }
         Some(pixels)
     }

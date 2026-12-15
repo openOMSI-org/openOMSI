@@ -883,6 +883,9 @@ impl App {
         self.gfx.loading.update(
             Phase::Map, status, detail, Progress::count(done as usize, total as usize),
         );
+        if let Some(w) = &self.world {
+            self.gfx.loading.set_map_dir(&w.map_dir);
+        }
         self.renderer = Some(renderer);
         self.scene = Some(scene);
         self.present_loading();

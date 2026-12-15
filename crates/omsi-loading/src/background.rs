@@ -35,6 +35,32 @@ fn photo_credit(path: &Path) -> Option<String> {
 
 struct LocalBackgroundProvider {
     files: std::vec::IntoIter<PathBuf>,
+    /// Photos name their author in the file name; a map's own pictures do not.
+    credited: bool,
+}
+
+/// A map's own loading pictures (#4813): `loading.png` and `loading_<anything>.png` (or JPEG,
+/// WebP) in the folder of its `global.cfg`.
+pub(crate) fn map_pictures(map_dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(map_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            (stem == "loading" || stem.starts_with("loading_"))
+                && format_of(path).is_some()
+                && path.is_file()
+        })
+        .take(MAX_FILES)
+        .collect();
+    files.sort();
+    files
 }
 
 impl LocalBackgroundProvider {
@@ -52,9 +78,14 @@ impl LocalBackgroundProvider {
                 }
             }
         }
+        Self::of(files, true)
+    }
+
+    fn of(mut files: Vec<PathBuf>, credited: bool) -> Self {
         fastrand::shuffle(&mut files);
         Self {
             files: files.into_iter(),
+            credited,
         }
     }
 }
@@ -65,7 +96,11 @@ impl BackgroundProvider for LocalBackgroundProvider {
             if let Some(image) = read_image(&path) {
                 return Some(Background {
                     image,
-                    credit: photo_credit(&path),
+                    credit: if self.credited {
+                        photo_credit(&path)
+                    } else {
+                        None
+                    },
                 });
             }
             log::debug!("loading screen: skipping background {}", path.display());
@@ -148,8 +183,8 @@ struct Worker {
 }
 
 impl Worker {
-    fn start(root: Option<PathBuf>, cache: Option<PathBuf>) -> Option<Self> {
-        if root.is_none() && BUNDLED.is_empty() {
+    fn start(root: Option<PathBuf>, cache: Option<PathBuf>, map: Vec<PathBuf>) -> Option<Self> {
+        if root.is_none() && BUNDLED.is_empty() && map.is_empty() {
             return None;
         }
         let (request, requests) = mpsc::sync_channel(1);
@@ -159,8 +194,13 @@ impl Worker {
         std::thread::Builder::new()
             .name("loading backgrounds".into())
             .spawn(move || {
-                let directory = root.as_ref().map(|path| path.join("LoadingBackgrounds"));
-                let mut local = LocalBackgroundProvider::new(directory.as_deref());
+                // (a map's own pictures come first and alone, then the player's)
+                let mut local = if map.is_empty() {
+                    let directory = root.as_ref().map(|path| path.join("LoadingBackgrounds"));
+                    LocalBackgroundProvider::new(directory.as_deref())
+                } else {
+                    LocalBackgroundProvider::of(map, false)
+                };
                 let mut embedded = EmbeddedBackgroundProvider::new();
                 let mut community = None;
                 let mut using_local = false;
@@ -221,9 +261,15 @@ pub struct Backgrounds {
 }
 
 impl Backgrounds {
-    /// `cache`: the cache folder when one was chosen (#2906), else `<root>/cache`.
-    pub fn new(root: Option<PathBuf>, cache: Option<PathBuf>, now: Instant) -> Self {
-        let worker = Worker::start(root, cache);
+    /// `cache`: the cache folder when one was chosen (#2906), else `<root>/cache`. `map`: the
+    /// loading map's own pictures (`map_pictures`), shown instead of any other.
+    pub fn new(
+        root: Option<PathBuf>,
+        cache: Option<PathBuf>,
+        map: Vec<PathBuf>,
+        now: Instant,
+    ) -> Self {
+        let worker = Worker::start(root, cache, map);
         Self {
             waiting: worker.is_some(),
             worker,
