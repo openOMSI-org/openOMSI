@@ -3714,3 +3714,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "運転席視点で自分の下にドライバーの体を表示し、頭だけを隠します。そのため室内ミラーには頭のない姿が映ります"
 "Ticket inspectors boarded.": "検札係が乗車しました。"
 "Ticket inspectors boarded. A passenger was asked to leave.": "検札係が乗車しました。乗客が一人降車を求められました。"
+"Clock -1 second": "時刻 -1秒"
+"Clock +1 second": "時刻 +1秒"
+"-1 s": "-1秒"
+"+1 s": "+1秒"

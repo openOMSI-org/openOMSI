@@ -4812,3 +4812,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "在駕駛視角中顯示你下方的司機身體，只隱藏頭部；此時車內後視鏡會看到沒有頭的司機"
 "Ticket inspectors boarded.": "查票員上車了。"
 "Ticket inspectors boarded. A passenger was asked to leave.": "查票員上車了。一名乘客被要求下車。"
+"Clock -1 second": "時間 -1 秒"
+"Clock +1 second": "時間 +1 秒"
+"-1 s": "-1 秒"
+"+1 s": "+1 秒"

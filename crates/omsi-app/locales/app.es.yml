@@ -4812,3 +4812,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Muestra el cuerpo del conductor debajo de ti en la vista del conductor, solo con la cabeza oculta; el espejo interior lo muestra entonces sin cabeza"
 "Ticket inspectors boarded.": "Han subido revisores de billetes."
 "Ticket inspectors boarded. A passenger was asked to leave.": "Han subido revisores de billetes. Se ha pedido a un pasajero que baje."
+"Clock -1 second": "Reloj -1 segundo"
+"Clock +1 second": "Reloj +1 segundo"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

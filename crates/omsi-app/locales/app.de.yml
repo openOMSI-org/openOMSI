@@ -4820,3 +4820,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Zeigt in der Fahrersicht den Körper des Fahrers unter dir, nur der Kopf ist ausgeblendet; der Innenspiegel zeigt ihn dann ohne Kopf"
 "Ticket inspectors boarded.": "Fahrkartenkontrolleure sind eingestiegen."
 "Ticket inspectors boarded. A passenger was asked to leave.": "Fahrkartenkontrolleure sind eingestiegen. Ein Fahrgast wurde gebeten auszusteigen."
+"Clock -1 second": "Uhr -1 Sekunde"
+"Clock +1 second": "Uhr +1 Sekunde"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

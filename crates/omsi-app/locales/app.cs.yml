@@ -3676,3 +3676,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Ukáže tělo řidiče pod vámi v pohledu řidiče, skrytá je jen hlava; vnitřní zrcátko ho pak ukazuje bez hlavy"
 "Ticket inspectors boarded.": "Nastoupili revizoři."
 "Ticket inspectors boarded. A passenger was asked to leave.": "Nastoupili revizoři. Jeden cestující byl vyzván, aby vystoupil."
+"Clock -1 second": "Hodiny -1 sekunda"
+"Clock +1 second": "Hodiny +1 sekunda"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

@@ -3662,3 +3662,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "A vezetőnézetben megmutatja alattad a sofőr testét, csak a fej rejtett; a belső tükör ekkor fej nélkül mutatja"
 "Ticket inspectors boarded.": "Jegyellenőrök szálltak fel."
 "Ticket inspectors boarded. A passenger was asked to leave.": "Jegyellenőrök szálltak fel. Egy utast leszállításra kértek."
+"Clock -1 second": "Óra -1 másodperc"
+"Clock +1 second": "Óra +1 másodperc"
+"-1 s": "-1 mp"
+"+1 s": "+1 mp"

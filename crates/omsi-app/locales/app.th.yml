@@ -3370,3 +3370,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "แสดงร่างกายคนขับใต้ตัวคุณในมุมมองคนขับ โดยซ่อนเฉพาะศีรษะ กระจกในห้องโดยสารจึงแสดงเขาแบบไม่มีศีรษะ"
 "Ticket inspectors boarded.": "เจ้าหน้าที่ตรวจตั๋วขึ้นรถแล้ว"
 "Ticket inspectors boarded. A passenger was asked to leave.": "เจ้าหน้าที่ตรวจตั๋วขึ้นรถแล้ว ผู้โดยสารคนหนึ่งถูกขอให้ลงจากรถ"
+"Clock -1 second": "เวลา -1 วินาที"
+"Clock +1 second": "เวลา +1 วินาที"
+"-1 s": "-1 วินาที"
+"+1 s": "+1 วินาที"

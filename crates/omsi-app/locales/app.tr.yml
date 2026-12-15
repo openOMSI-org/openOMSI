@@ -3674,3 +3674,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Sürücü görünümünde altınızda sürücünün gövdesini gösterir, yalnızca baş gizlenir; iç dikiz aynası onu o zaman başsız gösterir"
 "Ticket inspectors boarded.": "Bilet kontrolörleri bindi."
 "Ticket inspectors boarded. A passenger was asked to leave.": "Bilet kontrolörleri bindi. Bir yolcudan inmesi istendi."
+"Clock -1 second": "Saat -1 saniye"
+"Clock +1 second": "Saat +1 saniye"
+"-1 s": "-1 sn"
+"+1 s": "+1 sn"

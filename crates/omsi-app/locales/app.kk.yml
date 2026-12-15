@@ -3659,3 +3659,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Жүргізуші көрінісінде астыңызда жүргізушінің денесін көрсетеді, тек басы жасырылады; ішкі айна оны бассыз көрсетеді"
 "Ticket inspectors boarded.": "Билет тексерушілер мінді."
 "Ticket inspectors boarded. A passenger was asked to leave.": "Билет тексерушілер мінді. Бір жолаушыдан түсуді сұрады."
+"Clock -1 second": "Сағат -1 секунд"
+"Clock +1 second": "Сағат +1 секунд"
+"-1 s": "-1 с"
+"+1 s": "+1 с"

@@ -4812,3 +4812,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Приказује тело возача испод вас у погледу возача, скривена је само глава; унутрашње огледало га тада приказује без главе"
 "Ticket inspectors boarded.": "Ушли су контролори карата."
 "Ticket inspectors boarded. A passenger was asked to leave.": "Ушли су контролори карата. Један путник је замољен да изађе."
+"Clock -1 second": "Sat -1 sekund"
+"Clock +1 second": "Sat +1 sekund"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

@@ -4842,3 +4842,7 @@
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Показывает тело водителя под вами в виде водителя, скрыта только голова; внутреннее зеркало тогда показывает его без головы"
 "Ticket inspectors boarded.": "В автобус вошли контролёры."
 "Ticket inspectors boarded. A passenger was asked to leave.": "В автобус вошли контролёры. Одного пассажира попросили выйти."
+"Clock -1 second": "Часы -1 секунда"
+"Clock +1 second": "Часы +1 секунда"
+"-1 s": "-1 с"
+"+1 s": "+1 с"
