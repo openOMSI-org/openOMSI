@@ -64,52 +64,72 @@ impl TrafficSim {
             .clamp(FULL_CONGESTION_TARGET_FRACTION, 1.0)
     }
 
-    /// Whether one more random car may be admitted to a lane before it reaches the
-    /// configured fraction of jam density.
+    /// How many random cars (active and dormant) lane `lane` takes: three quarters of its
+    /// jam density, rounded down, and at least one on a short lane (8 m or more). `None`
+    /// for a lane random cars do not use.
+    pub fn lane_capacity(&self, lane: usize) -> Option<usize> {
+        let l = self.net.lanes.get(lane)?;
+        if l.kind != LaneKind::Street || l.no_cars || l.length() < 8.0 {
+            return None;
+        }
+        let cars = l.length() * JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M;
+        Some((cars.floor() as usize).max(1))
+    }
+
+    /// The random cars on every lane, active and dormant, in one pass over both lists, for
+    /// a whole admission pass to check against (`lane_has_room`).
+    pub fn lane_populations(&self) -> Vec<usize> {
+        let mut n = vec![0; self.net.lanes.len()];
+        let lanes = self
+            .cars
+            .iter()
+            .filter(|car| !car.is_bus())
+            .map(|car| car.state.lane)
+            .chain(self.dormant.iter().map(|car| car.lane));
+        for lane in lanes {
+            if let Some(c) = n.get_mut(lane) {
+                *c += 1;
+            }
+        }
+        n
+    }
+
+    /// Whether one more car may join lane `lane`, which holds `occupied` random cars
+    /// (with those already admitted in the same pass).
+    pub fn lane_has_room(&self, lane: usize, occupied: usize) -> bool {
+        self.lane_capacity(lane).is_some_and(|cap| occupied < cap)
+    }
+
+    /// Whether one more random car may be admitted to the lane (one scan of the cars: for
+    /// many lanes, `lane_populations` once and `lane_has_room`).
     pub fn lane_capacity_available(&self, lane: usize) -> bool {
         self.lane_capacity_available_with_reserved(lane, 0)
     }
 
-    /// Whether `reserved` additional cars may join the lane in the same admission batch.
+    /// Whether one more car may join the lane besides `reserved` admitted to it in the same
+    /// pass: the one asked for counts, so a 20 m lane (two cars) with one car and one
+    /// reserved takes no third.
     pub fn lane_capacity_available_with_reserved(&self, lane: usize, reserved: usize) -> bool {
-        let Some(l) = self.net.lanes.get(lane) else {
-            return false;
-        };
-        if l.kind != LaneKind::Street || l.no_cars || l.length() < 8.0 {
-            return false;
-        }
         let active = self
             .cars
             .iter()
             .filter(|car| car.state.lane == lane && !car.is_bus())
-            .count() as f32;
-        let dormant = self.dormant.iter().filter(|car| car.lane == lane).count() as f32;
-        let length = l.length().max(1.0);
-        let density = (active + dormant + reserved as f32) / length;
-        let limit = JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M;
-        if reserved == 0 {
-            density < limit
-        } else {
-            density <= limit
-        }
+            .count();
+        let dormant = self.dormant.iter().filter(|car| car.lane == lane).count();
+        self.lane_has_room(lane, active + dormant + reserved)
     }
 
-    /// A dormant car becoming active leaves the lane's total population unchanged.
+    /// A dormant car becoming active leaves the lane's population unchanged: it is counted
+    /// already, so the lane may be full but not over.
     pub fn lane_capacity_available_for_transfer(&self, lane: usize) -> bool {
-        let Some(l) = self.net.lanes.get(lane) else {
-            return false;
-        };
-        if l.kind != LaneKind::Street || l.no_cars || l.length() < 8.0 {
-            return false;
-        }
         let active = self
             .cars
             .iter()
             .filter(|car| car.state.lane == lane && !car.is_bus())
-            .count() as f32;
-        let dormant = self.dormant.iter().filter(|car| car.lane == lane).count() as f32;
-        let density = (active + dormant) / l.length().max(1.0);
-        density <= (JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M)
+            .count();
+        let dormant = self.dormant.iter().filter(|car| car.lane == lane).count();
+        self.lane_capacity(lane)
+            .is_some_and(|cap| active + dormant <= cap)
     }
 
     /// The cars out of range drive on: along their lanes at about the lanes' speed, taking
@@ -270,6 +290,7 @@ impl TrafficSim {
         if total <= 0.0 {
             return;
         }
+        let mut populations = self.lane_populations();
         for _ in 0..(map_target - present).min(64) {
             let mut lane = None;
             for _ in 0..32 {
@@ -281,7 +302,7 @@ impl TrafficSim {
                     .min(self.net.lanes.len() - 1);
                 let start = self.net.lanes[k].start();
                 if street_lane_weight(&self.net.lanes[k]).is_some()
-                    && self.lane_capacity_available(k)
+                    && self.lane_has_room(k, populations[k])
                     && centers
                         .iter()
                         .all(|c| (start - *c).truncate().length() > far)
@@ -291,6 +312,7 @@ impl TrafficSim {
                 }
             }
             let Some(lane) = lane else { continue };
+            populations[lane] += 1;
             let s = (self.rand_f() * (self.net.lanes[lane].length() as f64 - 4.0)) as f32 + 2.0;
             let Some(ty) = self.pick_type(LaneKind::Street, Some(lane)) else {
                 continue;

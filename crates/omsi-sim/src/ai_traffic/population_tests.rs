@@ -350,8 +350,10 @@ fn lane_capacity_reservations_cover_a_whole_batch() {
     for id in 100..109 {
         add_car(&mut t, &f, id, 10.0 + (id - 100) as f32 * 8.0, 8.0);
     }
-    assert!(t.lane_capacity_available_with_reserved(0, 1));
-    assert!(!t.lane_capacity_available_with_reserved(0, 2));
+    // (100 m: ten cars; nine on it, so one more, and none with one reserved)
+    assert_eq!(t.lane_capacity(0), Some(10));
+    assert!(t.lane_capacity_available_with_reserved(0, 0));
+    assert!(!t.lane_capacity_available_with_reserved(0, 1));
 
     t.dormant.push(DormantCar {
         id: 200,
