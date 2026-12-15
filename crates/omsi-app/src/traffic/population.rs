@@ -4,11 +4,57 @@
 use super::*;
 use crate::scene::World;
 use omsi_sim::ai_traffic::admission::{Budgets, Class, Denial, Retry, Verdict, decide_batch};
+use omsi_sim::ai_traffic::BASE_SPAWN_RADIUS;
 use omsi_sim::ai_traffic::control::Removal;
 
 /// A car that gave up and has stood this long (s) held by nothing anybody can see goes even
 /// in view (see `Traffic::populate_seen`).
 pub(super) const PHANTOM_WAIT: f32 = 90.0;
+
+const MAX_SPAWN_RADIUS: f64 = 800.0;
+const BASE_TRAFFIC_TARGET: usize = 30;
+const SPAWN_RADIUS_STEP: f64 = 80.0;
+const STREET_SPAWNS_PER_PASS: usize = 8;
+const STREET_DESPAWNS_PER_PASS: usize = 8;
+
+fn population_radius(target: usize, current: f64, initial: bool) -> f64 {
+    let scale = (target.max(BASE_TRAFFIC_TARGET) as f64 / BASE_TRAFFIC_TARGET as f64)
+        .sqrt()
+        .clamp(1.0, MAX_SPAWN_RADIUS / BASE_SPAWN_RADIUS);
+    let wanted = BASE_SPAWN_RADIUS * scale;
+    if initial {
+        wanted
+    } else {
+        current + (wanted - current).clamp(-SPAWN_RADIUS_STEP, SPAWN_RADIUS_STEP)
+    }
+}
+
+#[cfg(test)]
+mod population_radius_tests {
+    use super::*;
+
+    #[test]
+    fn higher_targets_cover_more_roads_without_a_radius_jump() {
+        let standard = population_radius(30, BASE_SPAWN_RADIUS, false);
+        let raised = population_radius(60, standard, false);
+        assert_eq!(standard, BASE_SPAWN_RADIUS);
+        assert_eq!(raised, standard + SPAWN_RADIUS_STEP);
+        assert_eq!(
+            population_radius(60, BASE_SPAWN_RADIUS, true),
+            BASE_SPAWN_RADIUS * 2.0_f64.sqrt()
+        );
+        assert_eq!(
+            population_radius(usize::MAX, BASE_SPAWN_RADIUS, true),
+            MAX_SPAWN_RADIUS
+        );
+    }
+
+    #[test]
+    fn lowering_the_target_contracts_the_radius_gradually() {
+        let radius = population_radius(30, MAX_SPAWN_RADIUS, false);
+        assert_eq!(radius, MAX_SPAWN_RADIUS - SPAWN_RADIUS_STEP);
+    }
+}
 
 /// Ground height for an AI vehicle's wheels: the road surface (blended between raster
 /// texels), else any surface, else the terrain.
@@ -284,6 +330,8 @@ impl Traffic {
         if self.sim.mirror {
             return;
         }
+        self.sim.spawn_radius =
+            population_radius(self.sim.target, self.sim.spawn_radius, self.sim.initial);
         if self.sim.viewer.is_none() {
             if let Some(f) = facing {
                 self.sim.viewer = Some(Viewer {
@@ -427,10 +475,14 @@ impl Traffic {
                 self.drop_sounds(c.id);
                 self.events.push(TrafficEvent::Released { id: c.id });
             } else if remove && sleeps_instead && !at_end {
-                let id = self.sim.put_to_sleep(i);
-                asleep += 1;
-                self.drop_sounds(id);
-                self.events.push(TrafficEvent::Released { id });
+                if asleep < STREET_DESPAWNS_PER_PASS {
+                    let id = self.sim.put_to_sleep(i);
+                    asleep += 1;
+                    self.drop_sounds(id);
+                    self.events.push(TrafficEvent::Released { id });
+                } else {
+                    i += 1;
+                }
             } else if remove {
                 let cause = if unloaded || at_edge {
                     Removal::Unloaded
@@ -513,7 +565,10 @@ impl Traffic {
             })
             .collect();
         let street_target =
-            (self.sim.target as f32 * density * road_scale(&near_density)).round() as usize;
+            (self.sim.target as f32
+                * density
+                * road_scale(&near_density, self.sim.spawn_radius))
+            .round() as usize;
         // the cars that come into range again, where they have got to
         self.wake_dormant(world, center, street_target);
         // the whole map's population: as dense as around the player, on every street the
@@ -523,10 +578,9 @@ impl Traffic {
             (LaneKind::Street, street_target),
             (LaneKind::Air, if has_air { 3 } else { 0 }),
         ] {
-            // (a LAN host counts the cars round itself only: counted over the whole map,
-            // the traffic it keeps round the other players met its own target and the
-            // host drove through empty streets, #342)
-            if kind == LaneKind::Street && !self.sim.lan_centers.is_empty() {
+            // Count only cars in the neighbourhood currently being populated: cars in the
+            // despawn halo must not leave the streets near the player short of traffic.
+            if kind == LaneKind::Street {
                 self.sim.count_near = Some((center, self.sim.spawn_radius));
             }
             self.populate_kind(world, center, kind, target);
@@ -701,7 +755,12 @@ impl Traffic {
                 }
             }
             let mut budgets = Budgets::default();
-            budgets.set(class, Some(want_now));
+            let pass_budget = if kind == LaneKind::Street && !self.sim.initial {
+                want_now.min(STREET_SPAWNS_PER_PASS)
+            } else {
+                want_now
+            };
+            budgets.set(class, Some(pass_budget));
             let host = !self.sim.mirror;
             let initial = self.sim.initial;
             let mut admission = std::mem::take(&mut self.sim.admission);
@@ -766,11 +825,23 @@ impl Traffic {
             return;
         }
         // (those that gave up and still stand on the road count, see `populate_kind`)
-        let active = self.sim.cars.iter().filter(|c| !c.is_bus()).count();
-        let budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active);
         let centers: Vec<DVec3> = std::iter::once(center)
             .chain(self.sim.lan_centers.iter().copied())
             .collect();
+        let active = self
+            .sim
+            .cars
+            .iter()
+            .filter(|c| {
+                !c.is_bus()
+                    && centers
+                        .iter()
+                        .any(|p| {
+                            (c.vehicle.position - *p).truncate().length() < self.sim.spawn_radius
+                        })
+            })
+            .count();
+        let budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active);
         if budget == 0 {
             return;
         }

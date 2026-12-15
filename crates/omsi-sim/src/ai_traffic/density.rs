@@ -276,9 +276,10 @@ pub const SPAWN_DENSITY_FLOOR: f32 = 0.05;
 
 /// How many times the base street target the neighbourhood asks for, from the trafficdensity
 /// of each street lane starting near the player (0 for a no_cars lane): the count of lanes
-/// per about 250 (1 to 4) times their mean density (0 to 2).
-pub fn road_scale(near_density: &[f32]) -> f32 {
-    let road = (near_density.len() as f32 / 250.0).clamp(1.0, 4.0);
+/// per about 250 in a 400 m radius (1 to 4) times their mean density (0 to 2).
+pub fn road_scale(near_density: &[f32], radius: f64) -> f32 {
+    let area_scale = ((BASE_SPAWN_RADIUS / radius.max(BASE_SPAWN_RADIUS)) as f32).powi(2);
+    let road = (near_density.len() as f32 * area_scale / 250.0).clamp(1.0, 4.0);
     if near_density.is_empty() {
         return road;
     }
