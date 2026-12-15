@@ -225,7 +225,7 @@ pub struct Prepared {
 
 /// Mip levels 1.. of `rgba` as blocks of `format`.
 fn encode_levels(
-    mut rgba: Vec<u8>,
+    rgba0: &[u8],
     mut w: u32,
     mut h: u32,
     format: PixelFormat,
@@ -233,15 +233,17 @@ fn encode_levels(
     out: &mut Vec<Vec<u8>>,
 ) {
     let full = mip_count(w, h);
-    for _ in 1..full {
-        let (next, nw, nh) = bc::downsample_alpha_weighted(&rgba, w, h);
+    let mut owned: Vec<u8> = Vec::new();
+    for lvl in 1..full {
+        let src = if lvl == 1 { rgba0 } else { owned.as_slice() };
+        let (next, nw, nh) = bc::downsample_alpha_weighted(src, w, h);
         let blocks = if format == PixelFormat::Bc7 {
             crate::bc7::encode(&next, nw, nh)
         } else {
             bc::encode(&next, nw, nh, format.bc(punch)).0
         };
         out.push(blocks);
-        rgba = next;
+        owned = next;
         w = nw;
         h = nh;
     }
@@ -307,7 +309,7 @@ fn bc7_texture(img: &Image) -> Option<(TextureData, (f64, f64))> {
         return None;
     }
     let mut levels = vec![blocks];
-    encode_levels(img.rgba.clone(), w, h, PixelFormat::Bc7, false, &mut levels);
+    encode_levels(&img.rgba, w, h, PixelFormat::Bc7, false, &mut levels);
     Some((
         TextureData {
             width: w,
@@ -377,7 +379,7 @@ pub fn prepare_image_with(img: Image, o: GpuOptions) -> (TextureData, Prepared) 
     info.encoded = true;
     let mut levels = vec![blocks];
     let (w, h, has_alpha) = (img.width, img.height, img.has_alpha);
-    encode_levels(img.rgba, w, h, format, false, &mut levels);
+    encode_levels(&img.rgba, w, h, format, false, &mut levels);
     (
         TextureData {
             width: w,
@@ -669,7 +671,7 @@ pub fn load_gpu_bytes(
                     // compressed again (the top level stays the file's own)
                     if levels.len() == 1 && mip_count(w, h) > 1 {
                         let rgba = bc::decode(&levels[0], w, h, format.bc(has_alpha));
-                        encode_levels(rgba, w, h, format, has_alpha, &mut levels);
+                        encode_levels(&rgba, w, h, format, has_alpha, &mut levels);
                     }
                     return Ok((
                         TextureData {

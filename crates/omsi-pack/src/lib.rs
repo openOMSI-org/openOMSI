@@ -597,6 +597,7 @@ pub struct VerifiedPack {
     root: PathBuf,
     manifest: Manifest,
     content_key: Option<[u8; 32]>,
+    cipher: Option<LessSafeKey>,
     /// Asset index by lowercase path and by id, so mounting and reads do not scan the manifest.
     by_path: HashMap<String, usize>,
     by_id: HashMap<String, usize>,
@@ -673,10 +674,17 @@ impl VerifiedPack {
             .enumerate()
             .map(|(i, a)| (a.id.clone(), i))
             .collect();
+        let cipher = match &content_key {
+            Some(key) => Some(LessSafeKey::new(
+                UnboundKey::new(&AES_256_GCM, key).map_err(|_| PackError::WrongKey)?,
+            )),
+            None => None,
+        };
         Ok(Self {
             root: root.canonicalize()?,
             manifest,
             content_key,
+            cipher,
             by_path,
             by_id,
         })
@@ -709,15 +717,11 @@ impl VerifiedPack {
         }
         let mut out = Vec::with_capacity(asset.size as usize);
         let mut dirs = HashSet::new();
-        if let Some(key) = &self.content_key {
-            let cipher = LessSafeKey::new(
-                UnboundKey::new(&AES_256_GCM, key).map_err(|_| PackError::WrongKey)?,
-            );
+        if let Some(cipher) = &self.cipher {
             for (index, chunk) in asset.chunks.iter().enumerate() {
-                let blob = self.read_chunk(chunk, &mut dirs)?;
+                let mut blob = self.read_chunk(chunk, &mut dirs)?;
                 let nonce = Nonce::try_assume_unique_for_key(&blob[..NONCE_LEN])
                     .map_err(|_| PackError::Invalid("invalid chunk nonce"))?;
-                let mut body = blob[NONCE_LEN..].to_vec();
                 let aad = chunk_aad(
                     &self.manifest,
                     asset,
@@ -725,7 +729,7 @@ impl VerifiedPack {
                     asset.chunks.len() as u32,
                 );
                 let plain = cipher
-                    .open_in_place(nonce, Aad::from(aad.as_slice()), &mut body)
+                    .open_in_place(nonce, Aad::from(aad.as_slice()), &mut blob[NONCE_LEN..])
                     .map_err(|_| PackError::WrongKey)?;
                 if plain.len() != chunk.plaintext_size as usize {
                     return Err(PackError::Invalid(
@@ -733,7 +737,7 @@ impl VerifiedPack {
                     ));
                 }
                 out.extend_from_slice(plain);
-                body.zeroize();
+                blob.zeroize();
             }
         } else {
             let opaque = sha256_hex(asset.id.as_bytes());

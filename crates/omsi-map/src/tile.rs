@@ -304,6 +304,7 @@ impl Tile {
         // IDCodes of the records an [attachObj] may hang on, in file order ([object],
         // [attachObj], [splineAttachement]: Omsi.exe's one list of the tile's objects)
         let mut records: Vec<i64> = Vec::new();
+        let mut seen_records: std::collections::HashSet<i64> = std::collections::HashSet::new();
         // attachments whose parent was not written before them
         let mut forward: Vec<(usize, i64)> = Vec::new();
         let mut auto = 0usize;
@@ -382,16 +383,18 @@ impl Tile {
                     };
                     records.push(id);
                     if refused || parent_id == Some(i64::MIN) {
+                        seen_records.insert(id);
                         // (the original drops it, and the rules after it with it)
                         last = Last::None;
                         continue;
                     }
                     if let Some(p) = parent_id.filter(|_| has(t.version, 10)) {
                         // a parent must come before its attachment in the file
-                        if !records[..records.len() - 1].contains(&p) {
+                        if !seen_records.contains(&p) {
                             forward.push((t.attach_objects.len(), p));
                         }
                     }
+                    seen_records.insert(id);
                     let o = MapObject {
                         file: file_name,
                         id,
@@ -541,7 +544,7 @@ impl Tile {
         // Omsi.exe looks the parent up among the objects already read and drops an
         // attachment whose parent comes later; one whose parent is not in this file at all
         // may hang on the base tile of a chrono patch
-        for (i, _) in forward.iter().rev().filter(|(_, p)| records.contains(p)) {
+        for (i, _) in forward.iter().rev().filter(|(_, p)| seen_records.contains(p)) {
             t.attach_objects.remove(*i);
         }
         t
@@ -674,7 +677,8 @@ fn read_spline(t: &mut Tile, r: &mut omsi_cfg::CfgReader, k: &str, auto: &mut us
         (0.0, 0.0)
     };
     // Newer files have skew_start/skew_end; count remaining numeric lines.
-    let mut nums: Vec<f64> = Vec::new();
+    let mut nums = [0.0f64; 3];
+    let mut num_len = 0usize;
     let mut mirror = false;
     loop {
         let save = r.pos();
@@ -688,9 +692,12 @@ fn read_spline(t: &mut Tile, r: &mut omsi_cfg::CfgReader, k: &str, auto: &mut us
             mirror = true;
             break;
         }
-        nums.push(omsi_cfg::parse_f64(w));
+        if num_len < 3 {
+            nums[num_len] = omsi_cfg::parse_f64(w);
+        }
+        num_len += 1;
     }
-    let (skew_start, skew_end, tex_offset) = match nums.len() {
+    let (skew_start, skew_end, tex_offset) = match num_len {
         0 => (0.0, 0.0, 0.0),
         1 | 2 => (0.0, 0.0, nums[0]),
         _ => (nums[0], nums[1], nums[2]),

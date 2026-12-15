@@ -109,19 +109,29 @@ pub fn decode(bytes: &[u8]) -> Result<Image, String> {
         if data.len() < bw * bh * block_bytes {
             return Err("truncated DXT data".into());
         }
-        for by in 0..bh {
+        let decode_row = |by: usize, strip: &mut [u8]| {
+            let strip_h = strip.len() / (width * 4);
             for bx in 0..bw {
                 let block = &data[(by * bw + bx) * block_bytes..][..block_bytes];
                 let px = decode_block(block, kind);
-                for y in 0..4 {
-                    for x in 0..4 {
-                        let (ix, iy) = (bx * 4 + x, by * 4 + y);
-                        if ix < width && iy < height {
-                            let o = (iy * width + ix) * 4;
-                            rgba[o..o + 4].copy_from_slice(&px[y * 4 + x]);
-                        }
+                let x_max = (width - bx * 4).min(4);
+                for y in 0..strip_h {
+                    let row_o = (y * width + bx * 4) * 4;
+                    for x in 0..x_max {
+                        let o = row_o + x * 4;
+                        strip[o..o + 4].copy_from_slice(&px[y * 4 + x]);
                     }
                 }
+            }
+        };
+        if bw * bh >= 4096 {
+            use rayon::prelude::*;
+            rgba.par_chunks_mut(width * 4 * 4)
+                .enumerate()
+                .for_each(|(by, strip)| decode_row(by, strip));
+        } else {
+            for (by, strip) in rgba.chunks_mut(width * 4 * 4).enumerate() {
+                decode_row(by, strip);
             }
         }
         // RXGB (Doom 3's normal maps): DXT5 with the red channel in the alpha
@@ -377,14 +387,15 @@ fn half_to_f32(h: u16) -> f32 {
     }
 }
 
+#[inline]
 fn rgb565(v: u16) -> [u8; 4] {
-    let r = ((v >> 11) & 31) as u32;
-    let g = ((v >> 5) & 63) as u32;
-    let b = (v & 31) as u32;
+    let r = (v >> 11) & 31;
+    let g = (v >> 5) & 63;
+    let b = v & 31;
     [
-        ((r * 255) / 31) as u8,
-        ((g * 255) / 63) as u8,
-        ((b * 255) / 31) as u8,
+        ((r << 3) | (r >> 2)) as u8,
+        ((g << 2) | (g >> 4)) as u8,
+        ((b << 3) | (b >> 2)) as u8,
         255,
     ]
 }

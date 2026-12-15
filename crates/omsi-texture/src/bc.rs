@@ -1093,10 +1093,10 @@ pub fn resize(rgba: &[u8], w: u32, h: u32, nw: u32, nh: u32) -> Vec<u8> {
                         cache.push((sy, v));
                     }
                 }
-                let rows4: Vec<&Vec<f32>> = idx
-                    .iter()
-                    .map(|sy| &cache.iter().find(|(k, _)| k == sy).unwrap().1)
-                    .collect();
+                let rows4: [&[f32]; 4] = std::array::from_fn(|k| {
+                    let sy = idx[k];
+                    cache.iter().find(|(ck, _)| *ck == sy).unwrap().1.as_slice()
+                });
                 for x in 0..nw {
                     for c in 0..4 {
                         let v: f32 = (0..4).map(|k| rows4[k][x * 4 + c] * wts[k]).sum();
