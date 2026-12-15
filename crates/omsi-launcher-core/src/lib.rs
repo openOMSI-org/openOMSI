@@ -27,6 +27,8 @@ pub mod install;
 pub mod instances;
 pub mod map_uses;
 mod milezero_settings;
+mod setting_defaults;
+use setting_defaults::{passenger_defaults, voice_defaults};
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
@@ -3502,38 +3504,6 @@ pub fn settings_from_text(text: Option<&str>) -> Value {
     settings_from_text_on(text, cfg!(any(target_os = "android", target_os = "ios")))
 }
 
-// Voice chat in multiplayer: off until switched on (the microphone is then used with a
-// talk key held, or open).
-fn voice_defaults(v: &mut Value) {
-    v["voice_enabled"] = json!(false);
-    v["voice_mode"] = json!("ptt");
-    v["voice_mic_gain"] = json!(1.0);
-    v["voice_threshold_db"] = json!(-45);
-    v["voice_input_device"] = json!("");
-    v["voice_volume"] = json!(1.0);
-    v["voice_volume_nearby"] = json!(1.0);
-    v["voice_volume_radio"] = json!(1.0);
-    v["voice_range"] = json!(75);
-    v["voice_talker_list"] = json!(true);
-    v["voice_all_off"] = json!(false);
-    // our bus to the servers we join, unless the player turns it off
-    v["share_my_bus"] = json!(true);
-}
-
-// Keep independent opt-in defaults shared by desktop and phone settings.
-fn passenger_defaults(v: &mut Value) {
-    v["passenger_connections"] = json!(false);
-    v["passenger_transfer_percent"] = json!(20.0);
-    v["passenger_hailing"] = json!(false);
-    v["passenger_full_bus_reaction"] = json!(false);
-    v["pax_short_rides_stand"] = json!(false);
-    // (#4014: the riders' weight on the bus's physics, off by default)
-    v["passenger_mass"] = json!(true);
-    v["passenger_weight_kg"] = json!(75.0);
-    v["passenger_weight_fixed"] = json!(false);
-    v["passenger_weight_spread"] = json!(0.0);
-}
-
 /// Initial values shared by desktop and phone, kept outside the long settings parser.
 fn graphics_and_interface_defaults(v: &mut Value) {
     v["upscaler"] = json!("default");
@@ -4631,8 +4601,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                 )
             }
             "perf_overlay" => v[&k] = json!(perf_overlay_mode(val)),
-            "sim_thread" => v[&k] = json!(b(val)),
-            "bench_log" => v[&k] = json!(b(val)),
+            "sim_thread" | "bench_log" => v[&k] = json!(b(val)),
             "mirror_hud" => v[&k] = json!(val.trim().parse::<u8>().map(|x| x.min(7)).unwrap_or(0)),
             "windy_trees"
             | "stars_twinkle"

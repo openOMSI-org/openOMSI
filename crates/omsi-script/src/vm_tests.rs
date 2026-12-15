@@ -26,9 +26,8 @@ fn prog(src: &str) -> Program {
 
 #[test]
 fn init_stores_follows_the_macros_init_calls() {
-    let p = prog(
-        "{init}\n(M.L.m)\n{end}\n{macro:m}\n1 (S.L.a)\n{end}\n{frame}\n1 (S.L.b)\n{end}\n",
-    );
+    let p =
+        prog("{init}\n(M.L.m)\n{end}\n{macro:m}\n1 (S.L.a)\n{end}\n{frame}\n1 (S.L.b)\n{end}\n");
     assert!(p.errors.is_empty(), "{:?}", p.errors);
     assert!(p.init_stores(p.var("a").unwrap()));
     assert!(!p.init_stores(p.var("b").unwrap()));

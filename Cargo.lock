@@ -3595,6 +3595,7 @@ dependencies = [
  "objc2 0.6.5",
  "omsi-admin",
  "omsi-audio",
+ "omsi-bench",
  "omsi-career",
  "omsi-cfg",
  "omsi-content",
@@ -3673,6 +3674,15 @@ dependencies = [
  "parking_lot 0.13.0",
  "symphonia",
  "ureq",
+]
+
+[[package]]
+name = "omsi-bench"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "omsi-cfg",
+ "serde_json",
 ]
 
 [[package]]

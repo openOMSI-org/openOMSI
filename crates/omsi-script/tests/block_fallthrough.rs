@@ -148,8 +148,7 @@ fn distinct_init_frame_and_ai_entries_run_once_in_order() {
 #[test]
 fn conditional_early_end_does_not_lose_an_independent_entry_or_run_it_twice() {
     for kind in ["init", "frame", "frame_ai"] {
-        let first =
-            format!("{{{kind}}}\n(L.L.a) 1 + (S.L.a)\n(L.L.c) {{if}} {{end}} {{endif}}\n");
+        let first = format!("{{{kind}}}\n(L.L.a) 1 + (S.L.a)\n(L.L.c) {{if}} {{end}} {{endif}}\n");
         let second = format!("{{{kind}}}\n(L.L.b) 1 + (S.L.b)\n{{end}}\n");
         let p = program(&[&first, &second]);
         for condition in [0.0, 1.0] {
