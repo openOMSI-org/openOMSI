@@ -29,8 +29,7 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 - **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
   a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
-  backup tunnel at `https://p-….openomsi.net` and gives that one to the joining players. Only the
-  host needs this version.
+  backup tunnel at `https://p-….openomsi.net` and gives that one to the joining players.
 - **The public server list gets a server's tunnel address**: a server registered before its tunnel
   had an address, and kept being listed, or refused, at its web port
   ([#4620](https://github.com/openOMSI-org/openOMSI/issues/4620)).
