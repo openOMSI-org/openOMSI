@@ -36,6 +36,9 @@ pub struct RearInputs<'a> {
     pub brake: &'a [f32],
 }
 
+/// The largest force (N, each world component) OMSI 2's coupling hands the front.
+const COUPLING_FORCE_CAP: f32 = 1e5;
+
 /// The front and the rear body through one step of `dt`, the joint holding them together.
 /// The front takes its inputs as [`RigidBody::step_sided`] does. Returns the force (N, world)
 /// the joint put on the front over the step, on average.
@@ -51,6 +54,7 @@ pub fn step_train(
     rear_inputs: &RearInputs,
     probe: &dyn Fn(f64, f64, f64) -> GroundProbe,
     ground: Option<&dyn Ground>,
+    coupling_force: &mut Vec3,
 ) -> Vec3 {
     let finite = |x: f32| if x.is_finite() { x } else { 0.0 };
     let rear_drive = finite(rear_inputs.drive_torque);
@@ -77,7 +81,15 @@ pub fn step_train(
             let pending = rear.step_slice(h, rear_drive, &rear_brake, probe, ground);
             accel_sum += pending.accel_body;
             substeps += 1;
-            on_front += joint.solve(front, rear, h);
+            if rear.realistic {
+                on_front += joint.solve(front, rear, h);
+            } else {
+                // OMSI 2: the front takes the coupling's force of the frame before at the
+                // coupling point (see `Joint::couple_as_omsi`)
+                let (arm_on_front, _) = arm(front, joint.front_point);
+                front.apply_impulse(arm_on_front, *coupling_force * h);
+                on_front += *coupling_force * h;
+            }
             let k = body_damping(rear.body_freq, h);
             rear.omega.x *= k;
             rear.omega.y *= k;
@@ -86,6 +98,9 @@ pub fn step_train(
     );
     rear.accel_body = accel_sum / substeps.max(1) as f32;
     rear.keep_upright();
+    if !rear.realistic {
+        *coupling_force = joint.couple_as_omsi(front, rear, dt, *coupling_force);
+    }
     if !(rear.position.is_finite()
         && rear.orientation.is_finite()
         && rear.velocity.is_finite()
@@ -185,6 +200,74 @@ impl Joint {
             angular_impulse(front, -up * impulse);
         }
         on_front
+    }
+}
+
+impl Joint {
+    /// OMSI 2's coupling, as OMSI 2 couples its rear section after that section's own pass:
+    /// the rear section is set at the front's coupling point, its angle across and up and down
+    /// within the joint's limits and its roll the front's; then its speed at the coupling is
+    /// made the front's by an impulse on it alone, and that impulse over the frame, each
+    /// component held within ±1e5 N and averaged with the frame before's, is the force the
+    /// front takes at the coupling in its next step. Returns that force.
+    pub fn couple_as_omsi(
+        &self,
+        front: &RigidBody,
+        rear: &mut RigidBody,
+        dt: f32,
+        last_force: Vec3,
+    ) -> Vec3 {
+        let front_up = front.orientation.mul_vec3(Vec3::Z);
+        let front_forward = front.orientation.mul_vec3(Vec3::Y);
+        let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
+        let rear_right = rear.orientation.mul_vec3(Vec3::X);
+        let mut across = front_forward
+            .cross(rear_forward)
+            .dot(front_up)
+            .atan2(front_forward.dot(rear_forward));
+        let mut rear_up_against_front = front_forward
+            .cross(rear_forward)
+            .dot(rear_right)
+            .atan2(front_forward.dot(rear_forward));
+        if let Some([alpha_max, beta_min, beta_max, kind]) = self.character {
+            if kind != 0.0 {
+                let alpha_max = alpha_max.abs().to_radians();
+                across = across.clamp(-alpha_max, alpha_max);
+                let beta = -rear_up_against_front;
+                if beta > beta_max.to_radians() {
+                    rear_up_against_front = -beta_max.to_radians();
+                } else if beta < beta_min.to_radians() {
+                    rear_up_against_front = -beta_min.to_radians();
+                }
+            }
+        }
+        rear.orientation = (front.orientation
+            * Quat::from_rotation_z(across)
+            * Quat::from_rotation_x(rear_up_against_front))
+        .normalize();
+        let (_, coupling) = arm(front, self.front_point);
+        let rear_arm = rear.orientation.mul_vec3(self.rear_point - rear.cog);
+        rear.position = coupling - rear_arm.as_dvec3();
+        // the speeds at the coupling made one, on the rear section alone
+        let (front_arm, _) = arm(front, self.front_point);
+        let mut impulse = Vec3::ZERO;
+        for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+            let gap = (point_velocity(front, front_arm) - point_velocity(rear, rear_arm)).dot(axis);
+            let along = gap / rear.inv_mass_at(rear_arm, axis);
+            rear.apply_impulse(rear_arm, axis * along);
+            impulse += axis * along;
+        }
+        if dt <= 0.0 {
+            return last_force;
+        }
+        let held = (-impulse / dt).clamp(
+            Vec3::splat(-COUPLING_FORCE_CAP),
+            Vec3::splat(COUPLING_FORCE_CAP),
+        );
+        ((last_force + held) * 0.5).clamp(
+            Vec3::splat(-COUPLING_FORCE_CAP),
+            Vec3::splat(COUPLING_FORCE_CAP),
+        )
     }
 }
 

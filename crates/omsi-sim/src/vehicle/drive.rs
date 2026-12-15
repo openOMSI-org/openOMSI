@@ -712,6 +712,7 @@ impl VehicleInstance {
                         character: t.ty.def.coupling_front_character,
                         yaw_damping: 0.0,
                     };
+                    let mut coupling_force = t.coupling_force;
                     let on_front = crate::rigid::joint::step_train(
                         &mut rb,
                         &mut rear,
@@ -726,7 +727,9 @@ impl VehicleInstance {
                         },
                         probe,
                         self.contact.as_deref(),
+                        &mut coupling_force,
                     );
+                    self.trailers[0].coupling_force = coupling_force;
                     // (what the joint pushes the front with across, as the follower's
                     // `joint_side` was)
                     self.trailers[0].joint_side = Vec3::new(on_front.x, on_front.y, 0.0);
