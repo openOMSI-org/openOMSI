@@ -222,6 +222,7 @@ impl TrafficSim {
             player_beam_on: 0.0,
             thanks: Default::default(),
             player_waved: 0.0,
+            horns: Default::default(),
             way_users: Vec::new(),
             others: Vec::new(),
             other_blinkers: HashMap::new(),

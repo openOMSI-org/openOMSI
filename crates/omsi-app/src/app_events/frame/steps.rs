@@ -29,6 +29,7 @@ pub(crate) fn traffic_tick(
     player_rail: Option<(usize, bool)>,
 ) -> f64 {
     t.others = lan_outlines(remotes);
+    note_horns(&mut t.horns, player, remotes);
     t.others.extend(own_outlines(player, placed));
     t.other_blinkers = outline_indicators(remotes, player, placed);
     if !paused {
@@ -913,3 +914,25 @@ fn switch_rules(
 #[cfg(test)]
 #[path = "steps_tests.rs"]
 mod tests;
+
+/// The horns of the player's bus and of the LAN players' buses into the one stream the
+/// waiting people and the double-parked cars answer (`HornEvents`).
+fn note_horns(
+    h: &mut omsi_sim::horn_events::HornEvents,
+    player: Option<&Player>,
+    remotes: &lan::LanGame,
+) {
+    use omsi_sim::horn_events::{HornEvents, HornPress};
+    let press = |key, v: &omsi_sim::VehicleInstance| HornPress {
+        key,
+        position: v.position,
+        heading: v.heading,
+        bounding_box: HornPress::outline(v.ty.def.bounding_box),
+    };
+    if let Some(p) = player {
+        h.note_count(p.vehicle.host.honks, press(p.uid, &p.vehicle));
+    }
+    for (id, r) in &remotes.remotes {
+        h.note_sounding(r.horn_on(), press(HornEvents::remote_key(*id), r.vehicle()));
+    }
+}

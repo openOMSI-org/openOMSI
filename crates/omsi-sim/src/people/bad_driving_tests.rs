@@ -63,7 +63,6 @@ fn emergency_stop(on: bool) -> (u8, f32) {
         act_busstop: String::new(),
         route: None,
         cabin: None,
-        honks: (0, 0),
     };
     for _ in 0..100 {
         h.time += 0.02;

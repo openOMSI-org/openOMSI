@@ -104,10 +104,9 @@ pub struct VehicleHost {
     pub auto_clutch: f32,
     pub no_sound: f32,
     pub fired_triggers: Vec<String>,
-    /// How often the driver has pressed the horn (the people waiting make room, #3440), and
-    /// the bus's own number, given at the first press (`honk`).
+    /// How often the driver has pressed the horn (`count_horn`; heard through
+    /// `horn_events::HornEvents`).
     pub honks: u32,
-    pub horn_id: u64,
     /// Mirrors accept sound events from their owner, never from their local scripts.
     pub remote_sound_triggers: bool,
     /// Enabled by LAN for vehicles this machine owns. Independent of local audio drains.
@@ -302,17 +301,10 @@ pub fn ambient_weather() -> Option<(f32, f32)> {
 }
 
 impl VehicleHost {
-    /// An action of the driver's: a press of the horn is counted, and the bus numbered at its
-    /// first press, so the waiting people tell a press from a change of bus (#3440).
+    /// An action or a cab button of the driver's: a press of the horn is counted (its
+    /// release, `horn_off`, is not).
     pub fn count_horn(&mut self, action: &str) {
-        if !action.eq_ignore_ascii_case("horn") {
-            return;
-        }
-        static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
-        if self.horn_id == 0 {
-            self.horn_id = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-        }
-        self.honks += 1;
+        self.honks += action.eq_ignore_ascii_case("horn") as u32;
     }
 
     /// How hard it rains or snows (0..1): the strength while something falls (a

@@ -54,7 +54,6 @@ pub(super) fn setup(tag: &str) -> (PeopleSim, PlayerBusView) {
             trailers: Vec::new(),
             places_off: Vec::new(),
         }),
-        honks: (0, 0),
     };
     (people, view)
 }

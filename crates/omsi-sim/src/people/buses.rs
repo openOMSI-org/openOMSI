@@ -317,8 +317,8 @@ impl PeopleSim {
         bus: Option<&PlayerBusView>,
         traffic: Option<&TrafficSim>,
     ) -> Vec<BusNow> {
-        // (the waiting people's answer to the player's horn, once a step, #3440)
-        self.make_room(bus);
+        // (the waiting people's answer to the horns, once a step, #3440)
+        self.make_room(world, traffic.map(|t| &t.horns));
         let mut out = Vec::new();
         let stops: Vec<(i64, DVec3, f64)> =
             world.bus_stops().iter().map(|s| (s.0, s.1, s.2)).collect();
