@@ -139,29 +139,22 @@ fn cancellation_restores_graphics_without_undoing_gameplay_settings() {
 fn backing_out_of_graphics_options_arms_the_confirmation_timeout() {
     use clap::Parser;
 
-    let mut app = crate::assemble_app(
-        crate::Args::parse_from(["openomsi"]),
-        Default::default(),
-    );
+    let mut app = crate::assemble_app(crate::Args::parse_from(["openomsi"]), Default::default());
     app.open_game_menu();
     app.open_list(ListKind::Options(1));
     begin_graphics_change(&mut app);
 
     assert_eq!(
-        run_move(
-            &mut app,
-            &ListKind::Options(1),
-            "back",
-            Move::Next,
-        ),
+        run_move(&mut app, &ListKind::Options(1), "back", Move::Next,),
         Some(ListKind::GraphicsConfirm(1))
     );
-    assert!(app
-        .menus
-        .graphics_before
-        .as_ref()
-        .and_then(|before| before.deadline)
-        .is_some());
+    assert!(
+        app.menus
+            .graphics_before
+            .as_ref()
+            .and_then(|before| before.deadline)
+            .is_some()
+    );
 }
 
 #[test]

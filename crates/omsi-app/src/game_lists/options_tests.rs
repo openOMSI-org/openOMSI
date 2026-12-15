@@ -60,10 +60,12 @@ fn controls_settings_link_opens_keyboard_and_controller_setup() {
     );
     let pages = crate::game_lists::menu_pages::options_pages(&app);
     let controls_tab = pages.iter().position(|page| page.0 == "Controls").unwrap();
-    assert!(pages[controls_tab]
-        .1
-        .iter()
-        .any(|(_, action)| action == "controls"));
+    assert!(
+        pages[controls_tab]
+            .1
+            .iter()
+            .any(|(_, action)| action == "controls")
+    );
     assert_eq!(
         super::run_move(
             &mut app,
