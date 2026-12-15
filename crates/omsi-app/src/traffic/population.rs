@@ -475,7 +475,9 @@ impl Traffic {
                 self.drop_sounds(c.id);
                 self.events.push(TrafficEvent::Released { id: c.id });
             } else if remove && sleeps_instead && !at_end {
-                if asleep < STREET_DESPAWNS_PER_PASS {
+                // (a car whose ground has gone sleeps at once; only those far away wait
+                // their turn, a few a pass)
+                if unloaded || asleep < STREET_DESPAWNS_PER_PASS {
                     let id = self.sim.put_to_sleep(i);
                     asleep += 1;
                     self.drop_sounds(id);
@@ -837,7 +839,11 @@ impl Traffic {
                     })
             })
             .count();
-        let budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active);
+        let mut budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active);
+        // a few a pass, as new street cars: each wake builds a vehicle and its script
+        if !self.sim.initial {
+            budget = budget.min(STREET_SPAWNS_PER_PASS);
+        }
         if budget == 0 {
             return;
         }
