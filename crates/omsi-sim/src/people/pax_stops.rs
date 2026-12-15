@@ -415,8 +415,16 @@ impl PeopleSim {
     }
 
     pub fn free_spot(&mut self, stop: i64, k: usize) {
-        if let Some(t) = self.stops.get_mut(&stop).and_then(|s| s.taken.get_mut(k)) {
-            *t = false;
+        let original = self.shared_spot_origins.remove(&(stop, k));
+        if let Some(s) = self.stops.get_mut(&stop) {
+            if let Some(original) = original {
+                if let Some(spot) = s.spots.get_mut(k) {
+                    spot.pos = original;
+                }
+            }
+            if let Some(taken) = s.taken.get_mut(k) {
+                *taken = false;
+            }
         }
     }
 
@@ -474,6 +482,7 @@ impl PeopleSim {
             });
             let (k, q) = found?;
             let s = self.stops.get_mut(&stop).unwrap();
+            self.shared_spot_origins.insert((stop, k), s.spots[k].pos);
             s.spots[k].pos = q;
             s.taken[k] = true;
             return Some(k);
