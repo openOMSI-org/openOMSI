@@ -3662,3 +3662,5 @@
 "Validators reject a valid ticket": "Označovače odmítnou platnou jízdenku"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Pravděpodobnost, že cestující musí platnou jízdenku označit znovu; druhé odmítnutí je vzácnější a pak ji ukáže řidiči"
 "Timetable buses ahead of time never wait on their way": "Linkové autobusy v předstihu nikdy nečekají po cestě"
+"Bus drivers differ in how long they queue for a stop": "Řidiči autobusů čekají ve frontě na zastávku různě dlouho"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Každý řidič čeká ve frontě na plnou zastávku, dokud mu vydrží trpělivost, a pak otevře dveře tam, kde autobus stojí; zpožděný autobus čeká kratší dobu"

@@ -3700,3 +3700,5 @@
 "Validators reject a valid ticket": "改札機が有効な切符を読み取らない"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "乗客が有効な切符をもう一度読み取らせる必要がある確率。2回目の拒否はまれで、その場合は運転士に見せます"
 "Timetable buses ahead of time never wait on their way": "早着の時刻表バスは途中で一切待たない"
+"Bus drivers differ in how long they queue for a stop": "バス運転士ごとに停留所の順番待ちの長さが違う"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "運転士はそれぞれ混んだ停留所の列で我慢できるだけ待ち、そのあとバスが止まっている場所で扉を開けます。遅れているバスは待つ時間が短くなります"

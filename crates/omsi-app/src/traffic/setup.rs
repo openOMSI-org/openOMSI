@@ -206,6 +206,7 @@ impl Traffic {
             timed_only: settings.ai_wait_timed_stops_only,
             never: settings.ai_never_wait_early,
         };
+        sim.queue_styles = settings.ai_queue_styles;
         sim.reaction_factor = settings.ai_reaction;
         sim.honk_factor = settings.ai_honk_factor;
         sim.extended = extended;

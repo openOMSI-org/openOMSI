@@ -4038,3 +4038,5 @@
 "Validators reject a valid ticket": "验票机拒绝有效车票"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "乘客需要再刷一次有效车票的概率；第二次被拒较少见，之后他会把票给司机看"
 "Timetable buses ahead of time never wait on their way": "提前的时刻表公交沿途从不等候"
+"Bus drivers differ in how long they queue for a stop": "公交司机在站前排队时等待的时间各不相同"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "每位司机在拥挤的车站前排队，等到失去耐心为止，然后在车停的地方开门；晚点的车等得更短"

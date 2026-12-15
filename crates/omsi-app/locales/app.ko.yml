@@ -3407,3 +3407,5 @@
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "승객이 유효한 표를 다시 찍어야 할 확률. 두 번째 거부는 더 드물며, 그때는 운전자에게 보여 줍니다"
 "Timetable buses ahead of time never wait on their way": "시간표보다 빠른 버스는 도중에 절대 기다리지 않음"
 "Nothing has been installed since the launcher started.": "런처를 시작한 뒤 설치한 것이 없습니다."
+"Bus drivers differ in how long they queue for a stop": "버스 기사마다 정류장 대기 줄에서 기다리는 시간이 다름"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "기사마다 붐비는 정류장 대기 줄에서 참을 수 있는 만큼 기다린 뒤 버스가 서 있는 곳에서 문을 엽니다. 늦은 버스는 덜 기다립니다"

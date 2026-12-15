@@ -4798,3 +4798,5 @@
 "Validators reject a valid ticket": "Валидатори одбијају важећу карту"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Вероватноћа да путник мора поново да поништи важећу карту; друго одбијање је ређе и тада је показује возачу"
 "Timetable buses ahead of time never wait on their way": "Аутобуси по реду вожње који иду пре времена никад не чекају успут"
+"Bus drivers differ in how long they queue for a stop": "Возачи аутобуса различито дуго чекају у реду за стајалиште"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Сваки возач чека у реду за препуно стајалиште колико му трпљење дозвољава, а онда отвара врата где аутобус стоји; аутобус који касни чека краће"

@@ -3356,3 +3356,5 @@
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Peluang penumpang harus memindai ulang tiket yang sah; penolakan kedua lebih jarang, lalu ia menunjukkannya ke pengemudi"
 "Timetable buses ahead of time never wait on their way": "Bus jadwal yang terlalu cepat tidak pernah menunggu di jalan"
 "Nothing has been installed since the launcher started.": "Belum ada yang dipasang sejak peluncur dimulai."
+"Bus drivers differ in how long they queue for a stop": "Sopir bus menunggu dalam antrean halte dengan lama yang berbeda"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Setiap sopir menunggu dalam antrean halte yang ramai selama kesabarannya, lalu membuka pintu di tempat bus berhenti; bus yang terlambat menunggu lebih singkat"

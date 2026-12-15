@@ -3356,3 +3356,5 @@
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "Khả năng hành khách phải quét lại vé hợp lệ; lần từ chối thứ hai hiếm hơn, khi đó họ đưa vé cho tài xế xem"
 "Timetable buses ahead of time never wait on their way": "Xe buýt theo lịch đến sớm không bao giờ chờ dọc đường"
 "Nothing has been installed since the launcher started.": "Chưa cài đặt gì kể từ khi trình khởi chạy được mở."
+"Bus drivers differ in how long they queue for a stop": "Tài xế xe buýt chờ trong hàng vào trạm lâu khác nhau"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Mỗi tài xế chờ trong hàng vào một trạm đông cho đến khi hết kiên nhẫn, rồi mở cửa ngay chỗ xe đang đứng; xe buýt bị trễ chờ ít hơn"

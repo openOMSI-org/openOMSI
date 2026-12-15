@@ -3647,3 +3647,5 @@
 "Validators reject a valid ticket": "वैलिडेटर वैध टिकट अस्वीकार करते हैं"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "संभावना कि यात्री को वैध टिकट फिर से स्कैन करना पड़े; दूसरी बार अस्वीकार होना दुर्लभ है, तब वह इसे चालक को दिखाता है"
 "Timetable buses ahead of time never wait on their way": "समय से आगे चल रही समय-सारिणी बसें रास्ते में कभी इंतज़ार नहीं करतीं"
+"Bus drivers differ in how long they queue for a stop": "बस चालक स्टॉप की कतार में अलग-अलग देर तक रुकते हैं"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "हर चालक भीड़ वाले स्टॉप की कतार में अपने धैर्य जितना इंतज़ार करता है, फिर बस जहाँ खड़ी है वहीं दरवाज़े खोल देता है; देर से चल रही बस कम इंतज़ार करती है"

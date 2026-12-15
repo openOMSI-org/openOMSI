@@ -4493,3 +4493,5 @@
 "Validators reject a valid ticket": "Les validadores rebutgen un bitllet vàlid"
 "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver": "La probabilitat que un passatger hagi de tornar a validar un bitllet vàlid; un segon rebuig és més rar, i llavors l'ensenya al conductor"
 "Timetable buses ahead of time never wait on their way": "Els autobusos d'horari avançats no esperen mai pel camí"
+"Bus drivers differ in how long they queue for a stop": "Els conductors d'autobús esperen més o menys a la cua d'una parada"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Cada conductor espera a la cua d'una parada plena el que li duri la paciència i després obre les portes on és l'autobús; un autobús amb retard espera menys"
