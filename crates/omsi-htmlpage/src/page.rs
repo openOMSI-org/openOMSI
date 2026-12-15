@@ -875,33 +875,38 @@ impl PageCore {
     /// Keep the latest value of every variable the host sends in `omsi.vars.num` and
     /// `omsi.vars.str`, and call the page's `omsi.update`.
     pub(crate) fn set_vars(&mut self, num: &[(String, f32)], strs: &[(String, String)]) {
-        let n = format!(
-            "{{{}}}",
-            num.iter()
-                .map(|(k, v)| format!("{}:{}", json_str(k), json_num(*v as f64)))
-                .collect::<Vec<_>>()
-                .join(",")
-        );
-        let t = format!(
-            "{{{}}}",
-            strs.iter()
-                .map(|(k, v)| format!("{}:{}", json_str(k), json_str(v)))
-                .collect::<Vec<_>>()
-                .join(",")
-        );
+        let mut n = String::with_capacity(num.len() * 24 + 2);
+        n.push('{');
+        for (i, (k, v)) in num.iter().enumerate() {
+            if i > 0 {
+                n.push(',');
+            }
+            n.push_str(&json_str(k));
+            n.push(':');
+            n.push_str(&json_num(*v as f64));
+        }
+        n.push('}');
+        let mut t = String::with_capacity(strs.len() * 32 + 2);
+        t.push('{');
+        for (i, (k, v)) in strs.iter().enumerate() {
+            if i > 0 {
+                t.push(',');
+            }
+            t.push_str(&json_str(k));
+            t.push(':');
+            t.push_str(&json_str(v));
+        }
+        t.push('}');
         let args = [
             JsValue::from(JsString::from(n.as_str())),
             JsValue::from(JsString::from(t.as_str())),
         ];
-        if let Err(e) = self.call("__store_vars", &args) {
-            log::warn!("htmltexture: omsi.vars failed: {e}");
-        }
         log::debug!(
             "htmltexture: window.omsi.update with {} numeric and {} string variable(s)",
             num.len(),
             strs.len()
         );
-        if let Err(e) = self.call("__call_update", &args) {
+        if let Err(e) = self.call("__update_vars", &args) {
             if !self.warned {
                 log::warn!("htmltexture: omsi.update failed: {e}");
                 self.warned = true;

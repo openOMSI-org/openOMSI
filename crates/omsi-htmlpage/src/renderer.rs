@@ -6,14 +6,27 @@
 
 use super::*;
 use crate::page::PageCore;
-use std::sync::mpsc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, mpsc};
 
 type Job = Box<dyn FnOnce(&mut PageCore) + Send>;
+
+#[derive(Default)]
+struct Outbox {
+    events: Vec<(String, f32)>,
+    triggers: Vec<String>,
+    requests: Vec<omsi_sim::htmltex::HtmlRequest>,
+    departure_wants: Vec<String>,
+}
 
 /// The engine as an [`HtmlRenderer`].
 pub struct EngineRenderer {
     tx: Option<mpsc::Sender<Job>>,
     worker: Option<std::thread::JoinHandle<()>>,
+    outbox: Arc<Mutex<Outbox>>,
+    started: AtomicBool,
+    sent_seq: AtomicU64,
+    done_seq: Arc<AtomicU64>,
 }
 
 impl EngineRenderer {
@@ -31,6 +44,10 @@ impl EngineRenderer {
         let (tx, rx) = mpsc::channel::<Job>();
         let (ready_tx, ready_rx) = mpsc::channel::<()>();
         let html = html.to_string();
+        let outbox = Arc::new(Mutex::new(Outbox::default()));
+        let outbox_w = Arc::clone(&outbox);
+        let done_seq = Arc::new(AtomicU64::new(0));
+        let done_seq_w = Arc::clone(&done_seq);
         let worker = std::thread::Builder::new()
             .name("html page".into())
             // (a script's recursion and the layout of a deep page need room)
@@ -44,8 +61,26 @@ impl EngineRenderer {
                         std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| job(&mut core)));
                     if r.is_err() {
                         log::warn!("htmltexture: the page stopped after an internal error");
+                        done_seq_w.fetch_add(1, Ordering::Release);
                         break;
                     }
+                    // Publish any script-emitted outputs so the main thread can read them
+                    // without extra per-method channel round-trips.
+                    let mut st = core.st.borrow_mut();
+                    if !st.events.is_empty()
+                        || !st.triggers.is_empty()
+                        || !st.requests.is_empty()
+                        || !st.departure_wants.is_empty()
+                    {
+                        if let Ok(mut ob) = outbox_w.lock() {
+                            ob.events.append(&mut st.events);
+                            ob.triggers.append(&mut st.triggers);
+                            ob.requests.append(&mut st.requests);
+                            ob.departure_wants.append(&mut st.departure_wants);
+                        }
+                    }
+                    drop(st);
+                    done_seq_w.fetch_add(1, Ordering::Release);
                 }
             })
             .ok();
@@ -53,6 +88,43 @@ impl EngineRenderer {
         EngineRenderer {
             tx: up.then_some(tx),
             worker,
+            outbox,
+            started: AtomicBool::new(false),
+            sent_seq: AtomicU64::new(0),
+            done_seq,
+        }
+    }
+
+    /// Queue `f` on the page's thread without blocking the caller; scripts run first.
+    fn send(&self, f: impl FnOnce(&mut PageCore) + Send + 'static) {
+        self.started.store(true, Ordering::Release);
+        self.send_raw(move |c| {
+            c.start();
+            f(c);
+        });
+    }
+
+    /// Queue `f` on the page's thread without blocking the caller, before scripts have run.
+    fn send_raw(&self, f: impl FnOnce(&mut PageCore) + Send + 'static) {
+        let Some(tx) = self.tx.as_ref() else {
+            return;
+        };
+        self.sent_seq.fetch_add(1, Ordering::Release);
+        let _ = tx.send(Box::new(f));
+    }
+
+    /// Wait until scripts have started and all queued jobs have published to `outbox`.
+    fn flush_outbox(&self) {
+        let started = self.started.load(Ordering::Acquire);
+        if !started || self.done_seq.load(Ordering::Acquire) < self.sent_seq.load(Ordering::Acquire)
+        {
+            if !started {
+                let _ = self.call(|_| ());
+                // Ensure the outbox drain after `call` has published too.
+                let _ = self.call_raw(|_| ());
+            } else {
+                let _ = self.call_raw(|_| ());
+            }
         }
     }
 
@@ -62,6 +134,7 @@ impl EngineRenderer {
         &self,
         f: impl FnOnce(&mut PageCore) -> R + Send + 'static,
     ) -> Option<R> {
+        self.started.store(true, Ordering::Release);
         self.call_raw(move |c| {
             c.start();
             f(c)
@@ -75,6 +148,7 @@ impl EngineRenderer {
     ) -> Option<R> {
         let tx = self.tx.as_ref()?;
         let (rtx, rrx) = mpsc::channel();
+        self.sent_seq.fetch_add(1, Ordering::Release);
         tx.send(Box::new(move |core| {
             let _ = rtx.send(f(core));
         }))
@@ -151,7 +225,7 @@ impl Drop for EngineRenderer {
 impl HtmlRenderer for EngineRenderer {
     fn set_vars(&mut self, num: &[(String, f32)], strs: &[(String, String)]) {
         let (num, strs) = (num.to_vec(), strs.to_vec());
-        self.call(move |c| {
+        self.send(move |c| {
             c.clock();
             c.set_vars(&num, &strs);
         });
@@ -159,12 +233,12 @@ impl HtmlRenderer for EngineRenderer {
 
     fn set_vehicle(&mut self, api: &omsi_sim::vehicle_api::ApiValue) {
         let api = api.clone();
-        self.call(move |c| c.omsi_set("vehicle", &api));
+        self.send(move |c| c.omsi_set("vehicle", &api));
     }
 
     fn set_env(&mut self, env: &omsi_sim::vehicle_api::ApiValue) {
         let env = env.clone();
-        self.call(move |c| {
+        self.send(move |c| {
             if matches!(env, omsi_sim::vehicle_api::ApiValue::Map(_)) {
                 c.omsi_merge(&env);
             }
@@ -172,7 +246,7 @@ impl HtmlRenderer for EngineRenderer {
     }
 
     fn pointer(&mut self, x: f32, y: f32, kind: PointerKind) {
-        self.call(move |c| {
+        self.send(move |c| {
             c.clock();
             let node = c.st.borrow_mut().hit_node(x, y);
             match kind {
@@ -210,17 +284,23 @@ impl HtmlRenderer for EngineRenderer {
     }
 
     fn take_events(&mut self) -> Vec<(String, f32)> {
-        self.call(|c| std::mem::take(&mut c.st.borrow_mut().events))
+        self.flush_outbox();
+        self.outbox
+            .lock()
+            .map(|mut ob| std::mem::take(&mut ob.events))
             .unwrap_or_default()
     }
 
     fn take_triggers(&mut self) -> Vec<String> {
-        self.call(|c| std::mem::take(&mut c.st.borrow_mut().triggers))
+        self.flush_outbox();
+        self.outbox
+            .lock()
+            .map(|mut ob| std::mem::take(&mut ob.triggers))
             .unwrap_or_default()
     }
 
     fn set_asset_dirs(&mut self, dirs: Vec<std::path::PathBuf>) {
-        self.call_raw(move |c| {
+        self.send_raw(move |c| {
             let mut st = c.st.borrow_mut();
             st.imgs = Arc::new(ImageStore::new(dirs.clone()));
             st.dirs = dirs;
@@ -231,21 +311,27 @@ impl HtmlRenderer for EngineRenderer {
 
     fn set_depot(&mut self, depot: &omsi_sim::vehicle_api::ApiValue) {
         let depot = depot.clone();
-        self.call(move |c| c.omsi_set("depot", &depot));
+        self.send(move |c| c.omsi_set("depot", &depot));
     }
 
     fn take_requests(&mut self) -> Vec<omsi_sim::htmltex::HtmlRequest> {
-        self.call(|c| std::mem::take(&mut c.st.borrow_mut().requests))
+        self.flush_outbox();
+        self.outbox
+            .lock()
+            .map(|mut ob| std::mem::take(&mut ob.requests))
             .unwrap_or_default()
     }
 
     fn set_departures(&mut self, departures: &omsi_sim::vehicle_api::ApiValue) {
         let departures = departures.clone();
-        self.call(move |c| c.omsi_set("departures", &departures));
+        self.send(move |c| c.omsi_set("departures", &departures));
     }
 
     fn take_departure_wants(&mut self) -> Vec<String> {
-        self.call(|c| std::mem::take(&mut c.st.borrow_mut().departure_wants))
+        self.flush_outbox();
+        self.outbox
+            .lock()
+            .map(|mut ob| std::mem::take(&mut ob.departure_wants))
             .unwrap_or_default()
     }
 }
