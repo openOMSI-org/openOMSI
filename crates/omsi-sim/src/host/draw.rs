@@ -70,30 +70,33 @@ impl VehicleHost {
         let draw_script_textures = !self.remote_script_textures;
         match cb {
             Some(Cb::GetFontIndex) => {
-                let font = stacks.pop_str();
-                let idx = match self
-                    .fonts
-                    .entries
-                    .iter()
-                    .position(|f| f.0.eq_ignore_ascii_case(&font))
-                {
-                    Some(i) => i,
-                    None => {
-                        // an empty name or a depot string that is no font (the Krüger
-                        // matrix asks for the custom fonts of termini 14991.. this way) is
-                        // looked up once and remembered as missing
-                        let atlas = if font.trim().is_empty() {
-                            None
-                        } else {
-                            self.font_lib.as_ref().and_then(|l| {
-                                l.lock()
-                                    .load_script_font(&font, self.font_fallback.as_deref())
-                            })
-                        };
-                        self.fonts.entries.push((font, atlas));
-                        self.fonts.entries.len() - 1
+                let idx = {
+                    let font = stacks.top_str();
+                    match self
+                        .fonts
+                        .entries
+                        .iter()
+                        .position(|f| f.0.eq_ignore_ascii_case(font))
+                    {
+                        Some(i) => i,
+                        None => {
+                            // an empty name or a depot string that is no font (the Krüger
+                            // matrix asks for the custom fonts of termini 14991.. this way) is
+                            // looked up once and remembered as missing
+                            let atlas = if font.trim().is_empty() {
+                                None
+                            } else {
+                                self.font_lib.as_ref().and_then(|l| {
+                                    l.lock()
+                                        .load_script_font(font, self.font_fallback.as_deref())
+                                })
+                            };
+                            self.fonts.entries.push((font.to_string(), atlas));
+                            self.fonts.entries.len() - 1
+                        }
                     }
                 };
+                stacks.drop_str();
                 // OMSI answers -1 for a font it does not have, and scripts rely on it: the
                 // Krüger matrix falls back from a missing custom font to the one before with
                 // `1 + 31416 * l1 1 + max 31415 % 1 -`, which only works for -1. An index for
@@ -103,18 +106,22 @@ impl VehicleHost {
             }
             Some(Cb::TextLength) => {
                 let font = arg_i32(stacks.pop());
-                let text = stacks.pop_str();
-                // as Omsi.exe measures it (0x5d6c00): the glyphs and the gaps between them
-                let w = self
-                    .font_atlas(font)
-                    .map(|a| a.font.text_width(&text) as f32)
-                    .unwrap_or(0.0);
-                if debug_text() {
-                    log::info!(
-                        "TextLength(font {font} = {:?}, {text:?}) = {w}",
-                        self.font_atlas(font).map(|a| a.font.name.clone())
-                    );
-                }
+                let w = {
+                    let text = stacks.top_str();
+                    // as Omsi.exe measures it (0x5d6c00): the glyphs and the gaps between them
+                    let w = self
+                        .font_atlas(font)
+                        .map(|a| a.font.text_width(text) as f32)
+                        .unwrap_or(0.0);
+                    if debug_text() {
+                        log::info!(
+                            "TextLength(font {font} = {:?}, {text:?}) = {w}",
+                            self.font_atlas(font).map(|a| a.font.name.clone())
+                        );
+                    }
+                    w
+                };
+                stacks.drop_str();
                 stacks.push(w);
             }
             // --- script textures (matrix displays)
@@ -206,7 +213,6 @@ impl VehicleHost {
                 }
             }
             Some(Cb::StTextOut) => {
-                let text = stacks.pop_str();
                 let spacing = arg_i32(stacks.pop());
                 let mode = stacks.pop();
                 let font = arg_i32(stacks.pop());
@@ -214,9 +220,11 @@ impl VehicleHost {
                 let x = arg_i32(stacks.pop());
                 let i = arg_idx(stacks.pop());
                 if !draw_script_textures {
+                    stacks.drop_str();
                     return;
                 }
                 let atlas = self.font_atlas(font);
+                let text = stacks.top_str();
                 if debug_text() {
                     log::info!(
                         "STTextOut(tex {i}, x {x}, y {y}, font {font}, spacing {spacing}, {text:?}) atlas {:?} from {:?} bitmap {:?} {}x{} E {:?}",
@@ -236,8 +244,9 @@ impl VehicleHost {
                         .filter(|_| draw_script_textures),
                     atlas,
                 ) {
-                    t.text_out(&a, x, y, spacing, arg_i32(mode) as u8, &text);
+                    t.text_out(&a, x, y, spacing, arg_i32(mode) as u8, text);
                 }
+                stacks.drop_str();
             }
             Some(Cb::StReadPixel) => {
                 let y = arg_i32(stacks.pop());

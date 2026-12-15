@@ -260,6 +260,12 @@ pub struct VehicleInstance {
     /// Values chosen over the paint scheme's own `[setvar]`s (`--setvar`): what
     /// `apply_scheme_vars_each_frame` writes for those variables instead of the scheme's.
     scheme_overrides: Vec<(String, f32)>,
+    /// Cached resolved `(VarId, value)` pairs for `apply_scheme_vars_each_frame`, keyed by
+    /// `(scheme_index, var_index.len())`. Invalidated when paint scheme or overrides change.
+    scheme_vars_cache: Option<(usize, usize, Vec<(omsi_script::VarId, f32)>)>,
+    /// Cached `StrVarId` per `text_textures` entry so `update_text_textures` doesn't hash
+    /// variable names every frame.
+    text_texture_var_ids: Vec<Option<omsi_script::StrVarId>>,
     /// The values the paint schemes' `[setvar]` variables have without a scheme, put back
     /// when another livery no longer sets them.
     paint_base: Vec<(String, f32)>,

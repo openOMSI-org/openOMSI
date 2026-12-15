@@ -340,6 +340,9 @@ pub struct TrafficSim {
     pub geo_prev: Vec<Option<u64>>,
     /// Car index by id (as of the start of the tick).
     pub index_of: HashMap<u64, usize>,
+    /// 2D spatial hash grid (24 m cells) over `self.people`, rebuilt once per tick so
+    /// `people_stop` avoids O(Cars * People) scans.
+    pub people_grid: HashMap<(i32, i32), Vec<usize>>,
     /// The plans of a tick's cars and the order they plan in, kept for the next tick.
     pub frames_buf: Vec<Option<AiFrame>>,
     pub order_buf: Vec<usize>,

@@ -221,6 +221,7 @@ pub struct SceneryInstance {
     v_approach: Option<omsi_script::VarId>,
     v_switch: Option<omsi_script::VarId>,
     v_refresh: Option<omsi_script::VarId>,
+    pub(crate) v_trolley_frog: Option<[Option<omsi_script::VarId>; 3]>,
     pub html_textures: Vec<crate::htmltex::HtmlTexture>,
 }
 
@@ -270,6 +271,13 @@ impl SceneryInstance {
             })
             .collect();
         let n = meshes.len();
+        let v_trolley_frog = program.var("Trolley_Frog_State").map(|state_id| {
+            [
+                Some(state_id),
+                program.var("Trolley_Frog_Straight"),
+                program.var("Trolley_Frog_Changed"),
+            ]
+        });
         SceneryInstance {
             v_night: program.var("NightlightA"),
             v_in_use: program.var("InUse"),
@@ -277,6 +285,7 @@ impl SceneryInstance {
             v_approach: program.var("TrafficLightApproach"),
             v_switch: program.var("Switch"),
             v_refresh: program.var("Refresh_Strings"),
+            v_trolley_frog,
             program,
             state,
             vm,

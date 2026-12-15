@@ -172,6 +172,7 @@ impl TrafficSim {
         self.index_of.clear();
         self.index_of
             .extend(self.cars.iter().enumerate().map(|(i, c)| (c.id, i)));
+        self.rebuild_people_grid();
         let debug = omsi_cfg::flags::OMSI_DEBUG_TRAFFIC.is_set();
         self.stats_before();
         for c in self.cars.iter_mut() {
