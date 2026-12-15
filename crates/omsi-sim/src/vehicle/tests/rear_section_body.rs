@@ -43,6 +43,7 @@ fn front_section(pusher: bool) -> VehicleType {
     front.def.coupling_back = Some(omsi_vehicle::vehicle::Coupling {
         pos: [0.0, -5.2, 0.5],
     });
+    front.def.bounding_box = Some([2.5, 11.8, 2.9, 0.0, 0.5, 1.45]);
     front.def.axles = [3.2, -2.6]
         .map(|long| omsi_vehicle::Axle {
             long,
@@ -72,6 +73,7 @@ fn rear_section(pusher: bool) -> VehicleType {
         pos: [0.0, 5.0, 0.5],
     });
     rear.def.coupling_front_character = Some([52.5, -20.0, 20.0, 1.0]);
+    rear.def.bounding_box = Some([2.5, 7.0, 2.9, 0.0, 1.6, 1.45]);
     rear.def.axles = vec![omsi_vehicle::Axle {
         long: 0.4,
         max_width: 2.4,
@@ -437,4 +439,140 @@ fn the_front_section_stands_as_before_and_the_rear_level_with_it() {
         (rear_height - height).abs() < 0.01,
         "the rear section's origin at {rear_height} m, the front's at {height} m"
     );
+}
+
+/// How far (m) a point lies inside a box of half width `half_x` and half length `half_y`
+/// whose centre sits `centre_ahead` m ahead of `origin` on `heading` (degrees, clockwise from
+/// north); 0 outside.
+fn depth_inside(
+    point: DVec3,
+    origin: DVec3,
+    heading: f64,
+    half_x: f64,
+    half_y: f64,
+    centre_ahead: f64,
+) -> f64 {
+    let h = heading.to_radians();
+    let d = point - origin;
+    let along = d.x * h.sin() + d.y * h.cos() - centre_ahead;
+    let across = d.x * h.cos() - d.y * h.sin();
+    (half_x - across.abs()).min(half_y - along.abs()).max(0.0)
+}
+
+/// The front section turning as tightly as an articulated bus does, on an 11 m radius at full
+/// lock (the 18 m bus's turning circle is about 23 m across its outer front corner).
+fn tight_front() -> VehicleType {
+    let mut front = front_section(true);
+    front.def.inv_min_turn_radius = 1.0 / 11.0;
+    front
+}
+
+/// The rear section, a body of its own, runs into what stands in its way: a post inside a
+/// tight bend that the front section clears and the rear section's inner side cuts across
+/// stops it. The follower ran through it (openOMSI #3160), while OMSI 2's rear section is a
+/// vehicle with a collision box of its own.
+#[test]
+fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
+    let drive = |body: bool, post: Option<DVec3>, placed: bool| -> (f64, f64) {
+        let mut bus = VehicleInstance::new(
+            Arc::new(tight_front()),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.rear_section_body = body;
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        let front_bb = bus.ty.def.bounding_box;
+        let (mut rear_depth, mut front_depth) = (0.0f64, 0.0f64);
+        for i in 0..(14 * 60) {
+            if let Some(at) = post.filter(|_| placed) {
+                bus.dynamic_boxes = vec![crate::collision::Obb {
+                    center: at.truncate(),
+                    half: glam::DVec2::splat(0.1),
+                    heading: 0.0,
+                    z0: 0.0,
+                    z1: 3.0,
+                    velocity: glam::DVec2::ZERO,
+                    mass: 0.0,
+                    pole: None,
+                    id: -1,
+                }];
+            }
+            let steering = if i > 60 { 1.0 } else { 0.0 };
+            frame(
+                &mut bus,
+                0.85,
+                steering,
+                if i > 60 { 3000.0 } else { 0.0 },
+                0.0,
+            );
+            if let Some(at) = post {
+                let part = &bus.trailers[0];
+                rear_depth = rear_depth.max(depth_inside(
+                    at,
+                    part.position,
+                    part.heading,
+                    1.25,
+                    3.5,
+                    1.6,
+                ));
+                if let Some(bb) = front_bb {
+                    let origin = bus.rigid.as_ref().unwrap().origin();
+                    front_depth = front_depth.max(depth_inside(
+                        at,
+                        origin,
+                        bus.heading,
+                        bb[0] as f64 / 2.0,
+                        bb[1] as f64 / 2.0,
+                        bb[4] as f64,
+                    ));
+                }
+            }
+        }
+        (rear_depth, front_depth)
+    };
+    // where the follower's inner rear wheel runs 10 s in: the post goes there
+    let post = {
+        let mut bus = VehicleInstance::new(
+            Arc::new(tight_front()),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.rear_section_body = false;
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        for i in 0..(10 * 60) {
+            let steering = if i > 60 { 1.0 } else { 0.0 };
+            frame(
+                &mut bus,
+                0.85,
+                steering,
+                if i > 60 { 3000.0 } else { 0.0 },
+                0.0,
+            );
+        }
+        let part = &bus.trailers[0];
+        let h = part.heading.to_radians();
+        part.position
+            + DVec3::new(h.cos(), -h.sin(), 0.0) * 1.0
+            + DVec3::new(h.sin(), h.cos(), 0.0) * 0.4
+    };
+    let (follower_rear, follower_front) = drive(false, Some(post), true);
+    assert!(
+        follower_front < 1e-6 && follower_rear > 0.2,
+        "the post must lie where only the rear section passes: the follower's rear {follower_rear} m into it, its front {follower_front} m"
+    );
+    let (unhindered, _) = drive(true, Some(post), false);
+    let (rear, _) = drive(true, Some(post), true);
+    assert!(
+        unhindered > 0.15,
+        "the rear section must take the same line: without the post it cuts {unhindered} m across it"
+    );
+    assert!(rear < 0.05, "the rear section ran {rear} m into the post");
 }

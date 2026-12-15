@@ -760,6 +760,28 @@ impl VehicleInstance {
                 worst = Some(*hit);
             }
         }
+        // The rear section, a body of its own, meets the same obstacles with its own box (the
+        // front's box is not among them: the sections do not run into each other at the joint).
+        // (Its hits are answered on its body; the crash reports stay the front's for now.)
+        if let Some(part) = self.trailers.first_mut() {
+            if let (Some(rear), Some(bb)) = (part.body.as_mut(), part.ty.def.bounding_box) {
+                let mut probe_box = rear.body_box(bb);
+                probe_box.half += glam::DVec2::splat(1.0);
+                let mut obstacles: Vec<crate::collision::Obb> = Vec::new();
+                if let Some(cw) = &self.collision {
+                    let solid = rear.body_solid(bb, 0.05);
+                    obstacles.extend(cw.obstacles_near_solid(&probe_box, Some(&solid)));
+                }
+                obstacles.extend(self.dynamic_boxes.iter().copied());
+                let knocked = self.knocked.clone();
+                rear.collide(
+                    bb,
+                    &obstacles,
+                    &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
+                    dt,
+                );
+            }
+        }
         // Obstacles: the static boxes around the vehicle and the moving ones, answered with
         // impulses. The old answer - put the bus back where it was and take its speed - held
         // it against whatever it touched: it could not slide along a wall or turn away, and
