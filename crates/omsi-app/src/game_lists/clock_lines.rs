@@ -59,6 +59,10 @@ pub(super) fn clock_action(app: &mut App, verb: &str, arg: &str) {
                     secs
                 };
                 app.shift_clock(by);
+                // (the date buttons move by whole days and leave the stops)
+                if by.abs() < 86400.0 {
+                    crate::admin::waiting_people_for_the_time(app);
+                }
             }
         }
         _ => {}

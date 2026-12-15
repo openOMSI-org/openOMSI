@@ -3660,3 +3660,7 @@
 "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Időnként egy autó megáll egy időre a járda melletti sávban; dudálj mögötte, és továbbmegy vagy előrébb gurul kicsit"
 "Driver's body in the cab view": "A sofőr teste a fülkenézetben"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "A vezetőnézetben megmutatja alattad a sofőr testét, csak a fej rejtett; a belső tükör ekkor fej nélkül mutatja"
+"Clock -1 second": "Óra -1 másodperc"
+"Clock +1 second": "Óra +1 másodperc"
+"-1 s": "-1 mp"
+"+1 s": "+1 mp"
