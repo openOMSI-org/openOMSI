@@ -317,6 +317,19 @@ pub struct HumanType {
 }
 
 impl HumanType {
+    /// The weather-tagged clothing variant for these conditions, if this type provides one.
+    pub fn weather_variant(&self, conditions: super::ClothingConditions) -> Option<usize> {
+        super::clothing::variant(&self.variants, conditions)
+    }
+
+    /// Whether a non-default variant is reserved for weather clothing.
+    pub fn is_weather_variant(&self, variant: usize) -> bool {
+        variant
+            .checked_sub(1)
+            .and_then(|index| self.variants.get(index))
+            .is_some_and(|scheme| super::clothing::is_weather_variant(&scheme.name))
+    }
+
     pub fn load(path: &Path) -> Result<HumanType> {
         let def = Human::load(path).with_context(|| format!("loading {}", path.display()))?;
         let dir = path.parent().unwrap_or(Path::new(""));

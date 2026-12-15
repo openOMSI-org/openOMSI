@@ -51,6 +51,49 @@ impl BodyOps {
 }
 
 impl PeopleSim {
+    /// Change weather clothing on existing people and queue the corresponding view updates.
+    pub fn set_clothing_conditions(&mut self, conditions: ClothingConditions) {
+        if self.clothing_conditions == conditions {
+            return;
+        }
+        self.clothing_conditions = conditions;
+        let mut changed = Vec::new();
+        for person in &mut self.people {
+            if person.remote || person.puppet.is_some() {
+                continue;
+            }
+            let variant = person
+                .ty
+                .weather_variant(conditions)
+                .unwrap_or(person.base_variant);
+            if variant != person.variant {
+                let old = person.variant;
+                person.variant = variant;
+                changed.push((
+                    person.id,
+                    Arc::as_ptr(&person.ty) as usize,
+                    old,
+                    person.ty.clone(),
+                    variant,
+                    person.position,
+                ));
+            }
+        }
+        for (id, tkey, old, ty, variant, position) in changed {
+            self.bodies.ops.push(BodyOp::Retire {
+                id,
+                tkey,
+                variant: old,
+            });
+            self.bodies.ops.push(BodyOp::Spawn {
+                id,
+                ty,
+                variant,
+                position,
+            });
+        }
+    }
+
     /// Somebody has gone: hidden, and their meshes kept for the next person of the type.
     pub fn retire(&mut self, p: &Person) {
         let tkey = Arc::as_ptr(&p.ty) as usize;

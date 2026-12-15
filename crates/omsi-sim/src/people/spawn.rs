@@ -81,6 +81,7 @@ impl PeopleSim {
             pool_types: types.len(),
             types,
             people: Vec::new(),
+            clothing_conditions: ClothingConditions::default(),
             rng: 0x1234_5678_9ABC_DEF1,
             next_id: 1,
             time: 0.0,
@@ -576,31 +577,40 @@ impl PeopleSim {
             .filter(|q| (q.position - position).truncate().length() < 30.0)
             .map(|q| (Arc::as_ptr(&q.ty) as usize, q.variant))
             .collect();
-        let mut choice: Option<(usize, usize)> = None;
+        let mut choice: Option<(usize, usize, usize)> = None;
         for attempt in 0..10 {
             let pick = (self.rand() % self.pool_types.clamp(1, self.types.len()) as u64) as usize;
             let idx = kind.map(|k| k % self.types.len()).unwrap_or(pick);
             let t = &self.types[idx];
             let tk = Arc::as_ptr(t) as usize;
             // the default clothes or one of the `.cti` variants, alike likely
-            let n_var = t.variants.len() as u64 + 1;
-            let v0 = (self.rand() % n_var) as usize;
+            let variants: Vec<usize> = (0..=t.variants.len())
+                .filter(|variant| !t.is_weather_variant(*variant))
+                .collect();
+            let v0_index = (self.rand() % variants.len() as u64) as usize;
+            let v0 = variants[v0_index];
+            let weather_variant = t.weather_variant(self.clothing_conditions);
             // a clothing variant nobody near wears in this figure
-            let var = (0..n_var as usize)
-                .map(|k| (v0 + k) % n_var as usize)
-                .find(|v| !near.contains(&(tk, *v)));
+            let var = match weather_variant {
+                Some(variant) => (!near.contains(&(tk, variant))).then_some(variant),
+                None => (0..variants.len())
+                    .map(|k| variants[(v0_index + k) % variants.len()])
+                    .find(|v| !near.contains(&(tk, *v))),
+            };
             let figure_free = !near.iter().any(|n| n.0 == tk);
             match var {
                 Some(v) if figure_free || attempt >= 6 || kind.is_some() => {
-                    choice = Some((idx, v));
+                    choice = Some((idx, v, v0));
                     break;
                 }
-                Some(v) if choice.is_none() => choice = Some((idx, v)),
-                None if choice.is_none() && attempt == 9 => choice = Some((idx, v0)),
+                Some(v) if choice.is_none() => choice = Some((idx, v, v0)),
+                None if choice.is_none() && attempt == 9 => {
+                    choice = Some((idx, weather_variant.unwrap_or(v0), v0))
+                }
                 _ => {}
             }
         }
-        let (idx, variant) = choice.unwrap_or((0, 0));
+        let (idx, variant, base_variant) = choice.unwrap_or((0, 0, 0));
         let ty = self.types[idx].clone();
         // walking pace 1.1 m/s +- 0.2, as Omsi.exe draws it for everybody (0x625758:
         // sub_7f08b0(0.2, 1.1)); `[walk_param]` holds the stride, not a speed
@@ -634,6 +644,7 @@ impl PeopleSim {
             id,
             ty,
             variant,
+            base_variant,
             position,
             heading,
             lheading: 0.0,
