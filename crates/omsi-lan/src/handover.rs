@@ -100,20 +100,25 @@ impl PreparedJoin {
         }
         let target = omsi_net::official::resolve_target(target)?;
         crate::bans::announce_local_hardware_id();
-        let mut candidate = Self::open(&target, name, world.clone())?;
+        let mut candidate = Self::open(&target, name, world.clone(), None)?;
         match candidate.wait(planned, wait) {
             Ok(()) => Ok(candidate),
             Err(error)
                 if candidate.session.turned_away.is_none()
                     && candidate.session.welcome.is_none() =>
             {
-                let tunnel = omsi_net::SessionCode::decode(&target)
-                    .ok()
-                    .and_then(|code| omsi_net::bridge::lookup_tunnel(code.session));
-                let Some(tunnel) = tunnel else {
+                let Some((tunnel, session)) =
+                    omsi_net::SessionCode::decode(&target)
+                        .ok()
+                        .and_then(|code| {
+                            omsi_net::bridge::lookup_tunnel(code.session).map(|t| (t, code.session))
+                        })
+                else {
                     return Err(error);
                 };
-                let mut fallback = Self::open(&tunnel, name, world)?;
+                // (a tunnel replaced later is found again by the code's signed posts)
+                let refresh = crate::gateway::tunnel_refresh(session);
+                let mut fallback = Self::open(&tunnel, name, world, Some(refresh))?;
                 fallback.target = target;
                 fallback.wait(planned, wait)?;
                 Ok(fallback)
@@ -122,10 +127,21 @@ impl PreparedJoin {
         }
     }
 
-    fn open(target: &str, name: &str, world: WorldInfo) -> Result<Self, String> {
+    fn open(
+        target: &str,
+        name: &str,
+        world: WorldInfo,
+        refresh: Option<omsi_net::ws::Refresh>,
+    ) -> Result<Self, String> {
         let (direct, client) = match omsi_net::ws::ws_url(target) {
             Some(url) => {
-                let client = omsi_net::ws::WsClient::connect(&url)?;
+                let refresh = refresh.or_else(|| {
+                    omsi_net::official::was_resolved(&url).then(|| {
+                        std::sync::Arc::new(|| omsi_net::official::resolve().ok())
+                            as omsi_net::ws::Refresh
+                    })
+                });
+                let client = omsi_net::ws::WsClient::connect_with(&url, refresh)?;
                 (client.local.to_string(), Some((client, url)))
             }
             None => (target.to_string(), None),
