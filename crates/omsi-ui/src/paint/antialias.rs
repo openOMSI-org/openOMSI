@@ -235,7 +235,6 @@ impl Painter {
             }
         }
     }
-
 }
 
 #[cfg(test)]
