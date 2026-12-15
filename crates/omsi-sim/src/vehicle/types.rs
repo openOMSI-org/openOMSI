@@ -128,6 +128,11 @@ pub fn builtin_vars(root: &Path) -> Vec<String> {
         v.push(format!("PAX_Entry{a}_Busy"));
         v.push(format!("PAX_Exit{a}_Busy"));
     }
+    // the joint's damping a script may set (openOMSI's, N·m·s/rad: the rear section is a body
+    // of its own), after those
+    for i in 0..4 {
+        v.push(format!("articulation_{i}_damping"));
+    }
     v
 }
 
