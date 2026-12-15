@@ -24,11 +24,14 @@ impl TicketInspection {
         self.completed = false;
     }
 
-    fn pending(&self) -> Option<(i64, String)> {
+    /// The stop the inspectors board at, while they still have to (no copy of its name).
+    fn pending(&self) -> Option<(i64, &str)> {
         if self.completed {
             None
         } else {
-            self.stop.clone()
+            self.stop
+                .as_ref()
+                .map(|(stop, name)| (*stop, name.as_str()))
         }
     }
 
@@ -65,19 +68,21 @@ impl PeopleSim {
         world: &dyn World,
         remove: &mut Vec<usize>,
     ) {
-        let duty = self
-            .duty
-            .as_ref()
-            .map(|(trip, _, done)| (trip.clone(), *done));
-        let Some((trip, _)) = duty.filter(|(trip, done)| trip.public && !done) else {
-            self.abandon_inspector(remove);
-            self.ticket_inspection.reset();
-            return;
+        // (the trip is looked at where it is; copied nowhere, and only a new one is drawn for)
+        let same = match self.duty.as_ref() {
+            Some((trip, _, done)) if trip.public && !*done => self.ticket_inspection.matches(trip),
+            _ => {
+                self.abandon_inspector(remove);
+                self.ticket_inspection.reset();
+                return;
+            }
         };
-        if !self.ticket_inspection.matches(&trip) {
+        if !same {
             self.abandon_inspector(remove);
             let draw = self.rand();
-            self.ticket_inspection.begin(&trip, draw);
+            if let Some((trip, _, _)) = self.duty.as_ref() {
+                self.ticket_inspection.begin(trip, draw);
+            }
         }
         let Some((stop, _)) = self.ticket_inspection.pending() else {
             return;
