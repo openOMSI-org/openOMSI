@@ -83,8 +83,10 @@ the page is laid out:
 
 Press **Start the duty**, or **Start driving** for a free drive. In multiplayer the button reads
 **Host and drive** or **Join and drive** (see [Playing together](MULTIPLAYER.md)). With a game
-already running it asks first and then reads **Start another game**. Saved situations can be
-continued, renamed and deleted from the same page.
+already running it asks first and then reads **Start another game**. Saved situations from the
+openOMSI content folder and the original OMSI 2 installation can be continued from the same page.
+Only saves in writable content folders can be renamed or deleted. They must be OMSI `.osn` files
+for an installed map; missing buses or unsupported custom save data cannot be restored.
 
 ## Depot
 
