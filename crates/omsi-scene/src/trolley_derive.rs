@@ -421,6 +421,38 @@ mod tests {
         s
     }
 
+    /// `profile` with every strip drawn with texture `file`.
+    fn textured(strips: &[(f32, f32)], file: &str) -> omsi_scenery::sli::Spline {
+        let mut s = profile(strips);
+        s.textures.push(omsi_scenery::sli::SplineTexture {
+            file: file.into(),
+            ..Default::default()
+        });
+        s
+    }
+
+    #[test]
+    fn low_strips_with_a_wire_texture_are_a_pair_of_wires() {
+        // #4809: the spline laid at the wire's height, its strips at 0 to 2 cm over it
+        let (c, s, h) = wire_profile(&textured(
+            &[(-0.3125, 0.0), (0.3125, 0.0)],
+            "trolley_wire.png",
+        ))
+        .unwrap();
+        assert!(c.abs() < 1e-6 && (s - 0.625).abs() < 1e-6 && (h - 0.01).abs() < 1e-6);
+        // rails and other low pairs are not, nor strips without a texture
+        assert!(wire_profile(&textured(&[(-0.5, 0.0), (0.5, 0.0)], "rail.png")).is_none());
+        assert!(wire_profile(&profile(&[(-0.3, 0.0), (0.3, 0.0)])).is_none());
+        // flat strips are road paint, whatever their texture
+        let mut flat = textured(&[(-0.3, 0.0), (0.3, 0.0)], "trolley_wire.png");
+        for p in &mut flat.profiles {
+            for q in &mut p.points {
+                q.z = 0.0;
+            }
+        }
+        assert!(wire_profile(&flat).is_none());
+    }
+
     #[test]
     fn two_thin_strips_high_up_are_a_pair_of_wires() {
         let (c, s, h) = wire_profile(&profile(&[(-0.26, 5.04), (0.26, 5.04)])).unwrap();
