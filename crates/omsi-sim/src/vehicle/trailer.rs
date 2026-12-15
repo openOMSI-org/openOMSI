@@ -106,6 +106,9 @@ pub struct TrailerPart {
     /// (`rigid::joint`): the player's articulated bus. None for a part that follows the one in
     /// front (AI, another game's, a train's cars, a second joint).
     pub(crate) body: Option<crate::rigid::RigidBody>,
+    /// OMSI 2's model: the force the coupling hands the front in its next step (N, world;
+    /// see `rigid::joint::Joint::couple_as_omsi`).
+    pub(crate) coupling_force: Vec3,
     /// `Axle_Brakeforce_<axle>_L/R` of this part's axles, in the leading vehicle's scripts.
     pub(super) v_brakes: Vec<Option<omsi_script::VarId>>,
     /// How far the part's origin stands above the ground under its axles (m).
@@ -571,6 +574,7 @@ impl TrailerPart {
             reversed,
             load_kg: 0.0,
             body: None,
+            coupling_force: Vec3::ZERO,
             text_textures: Vec::new(),
             axle_ids: AxleVarIds::default(),
             skin_rest: Vec::new(),
