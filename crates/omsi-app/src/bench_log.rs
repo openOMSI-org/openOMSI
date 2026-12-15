@@ -22,6 +22,13 @@ impl crate::App {
         self.perf.bench = bench;
     }
 
+    /// The game is closing: the profile's summary logged and the benchmark's last seconds
+    /// written out.
+    pub(crate) fn finish_reports(&mut self) {
+        self.log_profile_summary();
+        self.bench_finish();
+    }
+
     /// The seconds gathered so far written out (recording turned off, the game closed).
     pub(crate) fn bench_finish(&mut self) {
         let mut bench = std::mem::take(&mut self.perf.bench);
