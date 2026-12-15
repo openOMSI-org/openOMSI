@@ -3415,5 +3415,7 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "이 맵은 콘텐츠 폴더에 없으므로(원본 OMSI 2 폴더의 맵) 여기서 삭제되지 않습니다."
 "Delete the map": "맵 삭제"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "이 맵은 아카이브 {file}에서 읽히므로 아카이브 전체가 삭제됩니다. 그 안의 다른 맵과 차량도 모두 함께 삭제됩니다."
+"Cars double-parked with their hazards on": "비상등을 켠 이중 주차 차량"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "가끔 차가 가장자리 차로에 잠시 멈춥니다. 뒤에서 경적을 울리면 떠나거나 조금 앞으로 움직입니다"
 "Driver's body in the cab view": "운전석 시점에서 운전자 몸"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "운전자 시점에서 아래에 운전자 몸을 보여 주고 머리만 숨깁니다. 이때 실내 거울에는 머리 없는 모습이 비칩니다"
