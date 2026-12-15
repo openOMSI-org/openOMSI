@@ -3665,3 +3665,7 @@
 "Traffic at 15:00": "Трафік у 15:00"
 "Traffic at 18:00": "Трафік у 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Памнажае крывую трафіку карты з лінейнымі пераходамі паміж гэтымі часамі. 100% пакідае карту без зменаў."
+"Clock -1 second": "Гадзіннік -1 секунда"
+"Clock +1 second": "Гадзіннік +1 секунда"
+"-1 s": "-1 с"
+"+1 s": "+1 с"

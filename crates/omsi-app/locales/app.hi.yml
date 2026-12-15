@@ -3666,3 +3666,7 @@
 "Traffic at 15:00": "15:00 पर ट्रैफ़िक"
 "Traffic at 18:00": "18:00 पर ट्रैफ़िक"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "इन समयों के बीच रैखिक बदलावों के साथ मैप के ट्रैफ़िक वक्र को गुणा करता है। 100% मैप को अपरिवर्तित रखता है।"
+"Clock -1 second": "घड़ी -1 सेकंड"
+"Clock +1 second": "घड़ी +1 सेकंड"
+"-1 s": "-1 सेकंड"
+"+1 s": "+1 सेकंड"

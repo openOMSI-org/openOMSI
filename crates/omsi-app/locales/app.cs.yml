@@ -3681,3 +3681,7 @@
 "Traffic at 15:00": "Provoz v 15:00"
 "Traffic at 18:00": "Provoz v 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Násobí křivku provozu mapy s lineárními přechody mezi těmito časy. 100 % ponechá mapu beze změny."
+"Clock -1 second": "Hodiny -1 sekunda"
+"Clock +1 second": "Hodiny +1 sekunda"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

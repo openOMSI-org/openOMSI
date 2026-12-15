@@ -4264,3 +4264,7 @@
 "Traffic at 15:00": "Trafik kl. 15:00"
 "Traffic at 18:00": "Trafik kl. 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Multiplicerar kartans trafikkurva med linjära övergångar mellan dessa tider. 100 % lämnar kartan oförändrad."
+"Clock -1 second": "Klocka −1 sekund"
+"Clock +1 second": "Klocka +1 sekund"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

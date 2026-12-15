@@ -3375,3 +3375,7 @@
 "Traffic at 15:00": "Trafik pada 15:00"
 "Traffic at 18:00": "Trafik pada 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Mendarabkan lengkung trafik peta dengan peralihan linear antara masa ini. 100% mengekalkan peta tanpa perubahan."
+"Clock -1 second": "Jam -1 saat"
+"Clock +1 second": "Jam +1 saat"
+"-1 s": "-1 saat"
+"+1 s": "+1 saat"

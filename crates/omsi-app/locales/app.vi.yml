@@ -3375,3 +3375,7 @@
 "Traffic at 15:00": "Lưu lượng lúc 15:00"
 "Traffic at 18:00": "Lưu lượng lúc 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Nhân đường cong lưu lượng của bản đồ với chuyển tiếp tuyến tính giữa các mốc giờ này. 100% giữ nguyên bản đồ."
+"Clock -1 second": "Đồng hồ -1 giây"
+"Clock +1 second": "Đồng hồ +1 giây"
+"-1 s": "-1 giây"
+"+1 s": "+1 giây"

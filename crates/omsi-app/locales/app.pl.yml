@@ -3931,3 +3931,7 @@
 "Traffic at 15:00": "Ruch o 15:00"
 "Traffic at 18:00": "Ruch o 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Mnoży krzywą ruchu mapy z liniowymi przejściami między tymi godzinami. 100% pozostawia mapę bez zmian."
+"Clock -1 second": "Zegar -1 sekunda"
+"Clock +1 second": "Zegar +1 sekunda"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

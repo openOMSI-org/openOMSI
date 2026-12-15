@@ -3375,3 +3375,7 @@
 "Traffic at 15:00": "การจราจรเวลา 15:00"
 "Traffic at 18:00": "การจราจรเวลา 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "คูณกราฟการจราจรของแผนที่โดยเปลี่ยนผ่านแบบเชิงเส้นระหว่างเวลาเหล่านี้ 100% จะคงค่าของแผนที่ไว้เหมือนเดิม"
+"Clock -1 second": "เวลา -1 วินาที"
+"Clock +1 second": "เวลา +1 วินาที"
+"-1 s": "-1 วินาที"
+"+1 s": "+1 วินาที"

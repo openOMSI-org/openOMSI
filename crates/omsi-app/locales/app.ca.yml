@@ -4512,3 +4512,7 @@
 "Traffic at 15:00": "Trànsit a les 15:00"
 "Traffic at 18:00": "Trànsit a les 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Multiplica la corba de trànsit del mapa, amb transicions lineals entre aquestes hores. 100% manté el mapa sense canvis."
+"Clock -1 second": "Rellotge -1 segon"
+"Clock +1 second": "Rellotge +1 segon"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

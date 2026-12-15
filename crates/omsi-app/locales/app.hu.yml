@@ -3667,3 +3667,7 @@
 "Traffic at 15:00": "Forgalom 15:00-kor"
 "Traffic at 18:00": "Forgalom 18:00-kor"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "megszorozza a pálya forgalmi görbéjét, lineáris átmenetekkel ezen időpontok között. A 100% változatlanul hagyja a pályát."
+"Clock -1 second": "Óra -1 másodperc"
+"Clock +1 second": "Óra +1 másodperc"
+"-1 s": "-1 mp"
+"+1 s": "+1 mp"

@@ -3664,3 +3664,7 @@
 "Traffic at 15:00": "15:00-дегі қозғалыс"
 "Traffic at 18:00": "18:00-дегі қозғалыс"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Осы уақыттар арасында сызықтық ауысулармен картаның қозғалыс қисығын көбейтеді. 100% картаны өзгеріссіз қалдырады."
+"Clock -1 second": "Сағат -1 секунд"
+"Clock +1 second": "Сағат +1 секунд"
+"-1 s": "-1 с"
+"+1 s": "+1 с"

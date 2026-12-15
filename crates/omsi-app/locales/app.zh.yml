@@ -4057,3 +4057,7 @@
 "Traffic at 15:00": "15:00 车流"
 "Traffic at 18:00": "18:00 车流"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "在各时间点之间线性过渡，乘以地图的车流曲线。100% 保持地图原样。"
+"Clock -1 second": "时间 -1秒"
+"Clock +1 second": "时间 +1秒"
+"-1 s": "-1 秒"
+"+1 s": "+1 秒"

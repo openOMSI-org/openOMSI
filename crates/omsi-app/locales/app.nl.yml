@@ -4038,3 +4038,7 @@
 "Traffic at 15:00": "Verkeer om 15:00"
 "Traffic at 18:00": "Verkeer om 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Vermenigvuldigt de verkeerscurve van de kaart met lineaire overgangen tussen deze tijdstippen. 100% laat de kaart ongewijzigd."
+"Clock -1 second": "Klok -1 seconde"
+"Clock +1 second": "Klok +1 seconde"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

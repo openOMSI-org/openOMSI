@@ -4817,3 +4817,7 @@
 "Traffic at 15:00": "Саобраћај у 15:00"
 "Traffic at 18:00": "Саобраћај у 18:00"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Множи криву саобраћаја мапе са линеарним прелазима између ових времена. 100% оставља мапу непромењеном."
+"Clock -1 second": "Sat -1 sekund"
+"Clock +1 second": "Sat +1 sekund"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

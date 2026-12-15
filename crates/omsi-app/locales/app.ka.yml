@@ -4817,3 +4817,7 @@
 "Traffic at 15:00": "ტრაფიკი 15:00-ზე"
 "Traffic at 18:00": "ტრაფიკი 18:00-ზე"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "ამრავლებს რუკის ტრაფიკის მრუდს ამ დროებს შორის წრფივი გადასვლებით. 100% ტოვებს რუკას უცვლელად."
+"Clock -1 second": "დრო -1 წამი"
+"Clock +1 second": "დრო +1 წამი"
+"-1 s": "-1 წმ"
+"+1 s": "+1 წმ"

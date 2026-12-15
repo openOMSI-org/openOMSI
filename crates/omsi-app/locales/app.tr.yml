@@ -3679,3 +3679,7 @@
 "Traffic at 15:00": "15:00'te trafik"
 "Traffic at 18:00": "18:00'de trafik"
 "Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.": "Haritanın trafik eğrisini bu saatler arasında doğrusal geçişlerle çarpar. %100 haritayı olduğu gibi bırakır."
+"Clock -1 second": "Saat -1 saniye"
+"Clock +1 second": "Saat +1 saniye"
+"-1 s": "-1 sn"
+"+1 s": "+1 sn"
