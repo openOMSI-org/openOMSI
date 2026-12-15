@@ -272,6 +272,8 @@ pub struct PeopleSim {
     pub seats: HashMap<BusId, Vec<bool>>,
     /// The bus stops as Omsi.exe keeps them for the people (see `humans_pax`).
     pub stops: HashMap<i64, PaxStop>,
+    /// Original positions of shared fallback spots, restored when the assignment is freed.
+    pub(crate) shared_spot_origins: HashMap<(i64, usize), DVec3>,
     /// Kilometres each bus has driven (the odometer the riders read, +0x430).
     pub odometer: HashMap<BusId, f64>,
     /// The `PAX_Entry<n>_Req` / `PAX_Exit<n>_Req` of each bus this frame.
