@@ -176,8 +176,17 @@ struct Assembly {
 }
 struct Receiver {
     epoch: u64,
+    /// The peer's streams before this one, whose late packets are not taken for a new one.
+    retired: Vec<u64>,
     next: u64,
     pending: BTreeMap<u64, Assembly>,
+}
+impl Sender {
+    /// Start the stream to the peer again from 1, as its new receiver expects (#2858).
+    fn restart(&mut self) {
+        self.queue.clear();
+        self.next = 0;
+    }
 }
 pub(crate) struct Sync {
     epoch: u64,
@@ -203,11 +212,16 @@ impl Sync {
         };
         for &peer in peers {
             let s = self.tx.entry(peer).or_default();
+            // 512 events nobody acknowledged: the peer's receiver no longer follows this
+            // stream (it reconnected). The stream starts again from 1, which a new receiver
+            // takes; an old one acknowledges those it had already and plays the rest (#2858).
             if s.queue.len() >= 512 {
                 if !std::mem::replace(&mut s.full, true) {
-                    log::warn!("LAN sound events awaiting acknowledgement from {peer}: queue full");
+                    log::warn!(
+                        "LAN sound events awaiting acknowledgement from {peer}: queue full, the stream starts again"
+                    );
                 }
-                continue;
+                s.restart();
             }
             s.full &= s.queue.len() >= 256;
             s.next += 1;
@@ -267,11 +281,29 @@ impl Sync {
         }
         let r = self.rx.entry(p.addr.from).or_insert_with(|| Receiver {
             epoch: p.epoch,
+            retired: Vec::new(),
             next: 1,
             pending: BTreeMap::new(),
         });
-        // A peer's stream lives for the session. Old epochs cannot reset deduplication.
-        if r.epoch != p.epoch || p.seq >= r.next + WINDOW {
+        // Another epoch is the peer's game started its stream again (it reconnected, #2858):
+        // taken at the stream's start only, never one retired before. Its receiver for our
+        // stream is new as well, so ours starts again too.
+        if r.epoch != p.epoch {
+            if p.seq >= WINDOW || r.retired.contains(&p.epoch) {
+                return None;
+            }
+            let old = std::mem::replace(&mut r.epoch, p.epoch);
+            r.retired.push(old);
+            if r.retired.len() > 4 {
+                r.retired.remove(0);
+            }
+            r.next = 1;
+            r.pending.clear();
+            if let Some(s) = self.tx.get_mut(&p.addr.from) {
+                s.restart();
+            }
+        }
+        if p.seq >= r.next + WINDOW {
             return None;
         }
         if p.seq >= r.next {
