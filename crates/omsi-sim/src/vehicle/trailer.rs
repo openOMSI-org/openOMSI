@@ -980,6 +980,16 @@ impl TrailerPart {
             (self.heading, self.pitch, self.bank) = (heading, pitch, bank);
             self.pivot = Some(self.position);
             self.odometer += body.forward_speed() * dt;
+            // how far its origin stands above the ground its wheels stand on (its shadow
+            // and spray)
+            let (sum, n) = body
+                .wheels
+                .iter()
+                .filter(|w| w.ground_seen)
+                .fold((0.0, 0u32), |(sum, n), w| (sum + w.ground_z, n + 1));
+            if n > 0 {
+                self.ground_lift = (self.position.z - sum / f64::from(n)) as f32;
+            }
             // per axle and side: its turning and its travel against the body, as the front's
             // (`Axle_Suspension_*` minus the spring's compression, never below its rest)
             let wheels: Vec<[(f32, f32); 2]> = body
