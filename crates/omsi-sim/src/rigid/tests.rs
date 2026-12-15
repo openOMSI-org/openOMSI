@@ -213,6 +213,37 @@ fn three_axle_static_loads_follow_spring_rates() {
     );
 }
 
+/// An axle the springs would have to pull down (a negative load) carries nothing, and the
+/// others still carry the whole weight, balanced about the centre of gravity.
+#[test]
+fn an_axle_that_would_pull_down_is_unloaded() {
+    let mut def = bus();
+    def.cog = None;
+    def.axles[0].long = -1.0;
+    def.axles[0].spring = 150.0;
+    def.axles[1].long = 1.0;
+    def.axles[1].spring = 450.0;
+    let mut third = def.axles[1].clone();
+    third.long = 3.0;
+    third.spring = 150.0;
+    def.axles.push(third);
+
+    let loads = wheel_rest_loads(&def);
+    let axle_loads: Vec<f32> = loads.iter().map(|load| 2.0 * load).collect();
+    let total_weight = def.mass_kg() * 9.81;
+    let total_load: f32 = axle_loads.iter().sum();
+    let pitch_moment: f32 = axle_loads
+        .iter()
+        .zip(&def.axles)
+        .map(|(load, axle)| load * axle.long)
+        .sum();
+
+    assert_eq!(axle_loads[2], 0.0, "{axle_loads:?}");
+    assert!(axle_loads.iter().all(|&l| l >= 0.0), "{axle_loads:?}");
+    assert!((total_load - total_weight).abs() < 1.0, "{total_load}");
+    assert!(pitch_moment.abs() < 1.0, "{pitch_moment}");
+}
+
 /// A brake stronger than the road takes locks the wheels (the ABS scripts see the
 /// wheel stand while the bus still moves); a brake the road takes keeps them turning.
 #[test]
