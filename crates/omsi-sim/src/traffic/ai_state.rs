@@ -587,7 +587,7 @@ impl AiState {
             }
         }
         if matches!(veh_type, 0 | 1 | 3) && l.kind == LaneKind::Street {
-            choices = super::detour::not_detours(net, choices); // (past a bus bay, #4632)
+            choices = super::detour::not_detours(net, choices, veh_type); // (past a bus bay, #4632)
         }
         if choices.is_empty() {
             None
