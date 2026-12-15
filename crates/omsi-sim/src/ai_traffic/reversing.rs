@@ -132,6 +132,7 @@ impl TrafficSim {
             (state.front - rear) * 0.5,
             def[5],
         ];
+        let others = self.reverse_obstacles(i, ts, distance + state.length + 5.0);
         let steps = (distance / 0.5).ceil() as usize;
         for step in 1..=steps {
             let d = (step as f32 * 0.5).min(distance);
@@ -159,11 +160,49 @@ impl TrafficSim {
             }
             if car.guard.near.iter().any(|o| {
                 candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.2
-            }) {
+            }) || others.iter().any(|o| candidate.separation(o) < 0.3)
+            {
                 return false;
             }
         }
         true
+    }
+
+    /// What else may stand behind car `i` within `radius` m: the player's vehicle, the other
+    /// players' vehicles, parked cars and pedestrians (`ts.feet` and the scenery cache hold
+    /// only AI vehicles and the scenery).
+    fn reverse_obstacles(&self, i: usize, ts: &TickScene, radius: f32) -> Vec<Obb> {
+        let at = self.cars[i].vehicle.position.truncate();
+        let near = |p: DVec2| p.distance(at) <= radius as f64;
+        let mut out = Vec::new();
+        for &(c, h, half_len, half_w, _) in ts.player.iter().chain(ts.others.iter().map(|o| &o.1)) {
+            if near(c.truncate()) {
+                let (l, w) = (half_len as f64, half_w as f64);
+                out.push(Obb::vehicle(c.truncate(), h, l, l, w));
+            }
+        }
+        for (&l, spots) in &self.parked {
+            let Some(lane) = self.net.lanes.get(l) else {
+                continue;
+            };
+            for &(s, lat) in spots {
+                let (q, h) = lane.at(s);
+                let hr = (h as f64).to_radians();
+                let centre = q.truncate() + DVec2::new(hr.cos(), -hr.sin()) * lat as f64;
+                if near(centre) {
+                    out.push(Obb::vehicle(centre, h as f64, 2.3, 2.3, 0.9));
+                }
+            }
+        }
+        for &(l, s) in &self.walkers {
+            if let Some(lane) = self.net.lanes.get(l) {
+                let q = lane.at(s).0.truncate();
+                if near(q) {
+                    out.push(Obb::vehicle(q, 0.0, 0.4, 0.4, 0.4));
+                }
+            }
+        }
+        out
     }
 
     pub(super) fn reverse_car(&mut self, i: usize, ts: &TickScene) -> Option<AiFrame> {
@@ -176,8 +215,11 @@ impl TrafficSim {
                 && self.reverse_clear(i, ts, remaining + REVERSE_STOPPING_ROOM);
             (remaining, has_room)
         };
+        // slow down in time to stop within the 4 m: no faster than the remaining
+        // distance lets the car brake (`drive_reverse` brakes at `decel.max(1.0)`)
+        let brake = self.cars[i].state.decel.max(1.0);
         let target = if remaining > 0.0 && has_room {
-            REVERSE_SPEED
+            REVERSE_SPEED.min((2.0 * brake * remaining).sqrt())
         } else {
             0.0
         };

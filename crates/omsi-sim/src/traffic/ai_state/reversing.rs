@@ -55,7 +55,7 @@ impl AiState {
         self.accel_cap = None;
         self.emergency = false;
         self.emergency_began = false;
-        let press = self.acc < -BRAKE_LIGHT_ON && self.speed > 0.02;
+        let press = self.acc < BRAKE_LIGHT_ON && self.speed > 0.02;
         if self.braking {
             self.brake_lamp += dt;
             if !press && self.brake_lamp >= BRAKE_LIGHT_MIN {

@@ -673,11 +673,15 @@ impl TrafficSim {
         ts: &TickScene,
         reservations: &mut ClaimBook,
     ) -> Option<AiFrame> {
+        if self.cars[i].body.is_loose() {
+            // knocked loose while backing up: the accident ends the maneuver
+            let car = &mut self.cars[i];
+            car.recovery.active = false;
+            car.state.reverse_target = None;
+            return Some(self.stand_loose(i));
+        }
         if self.cars[i].recovery.active {
             return self.reverse_car(i, ts);
-        }
-        if self.cars[i].body.is_loose() {
-            return Some(self.stand_loose(i));
         }
         let (lead, player, player_standing) = self.car_lead(i, ts);
         let (lead, parked_ahead, parked_box, kerb_swerve) =
