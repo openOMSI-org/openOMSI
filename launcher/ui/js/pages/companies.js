@@ -255,7 +255,22 @@ function Members({ c }) {
     }
     loadCompanies();
   };
-  return html`<${Card} title="Members" hint=${String(list.length)}>
+  const clearHistory = async () => {
+    if (!(await ask({
+      title: 'Clear visit history',
+      text: t('Clear all recorded visits for this company? This cannot be undone.'),
+      yes: 'Clear visit history',
+      danger: true,
+    }))) return;
+    try {
+      await call('company_history_clear', { id: c.id });
+      setSeen({});
+      toast(t('Visit history cleared.'), 'ok');
+    } catch (e) {
+      toast(t(e.message), 'error');
+    }
+  };
+  return html`<${Card} title="Members" hint=${String(list.length)} actions=${own && Object.keys(seen).length > 0 && html`<${Button} small kind="danger" icon="trash" title="Clear visit history" onClick=${clearHistory} />`}>
     <div class="stack">
       ${list.map((m) => html`<div class="row company-person">
         <${Icon} name=${m.owner ? 'badge' : 'person'} />
