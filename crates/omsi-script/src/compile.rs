@@ -226,6 +226,40 @@ impl Program {
         }
     }
 
+    /// Whether a block the engine runs (`{init}`, `{frame}`, `{frame_ai}`, a trigger), or a
+    /// macro one of them calls, stores into `var`. A macro nobody calls never runs: the
+    /// London Citybus EvoCiti carries two copies of `heizung.osc` whose `heizung_frame` no
+    /// script calls, and taken for scripts keeping the cabin air its cabin stood at 0 °C
+    /// for good (#4398).
+    pub fn runs_store(&self, var: VarId) -> bool {
+        let mut seen = vec![false; self.blocks.len()];
+        let mut todo: Vec<BlockId> = self
+            .init
+            .iter()
+            .chain(&self.frame)
+            .chain(&self.frame_ai)
+            .copied()
+            .collect();
+        todo.extend(self.triggers.values().copied());
+        while let Some(b) = todo.pop() {
+            let Some(block) = self
+                .blocks
+                .get(b as usize)
+                .filter(|_| !std::mem::replace(&mut seen[b as usize], true))
+            else {
+                continue;
+            };
+            for op in &block.ops {
+                match op {
+                    Op::Store(v) if *v == var => return true,
+                    Op::Macro(m) | Op::FallThrough(m) => todo.push(*m),
+                    _ => {}
+                }
+            }
+        }
+        false
+    }
+
     /// Whether any block of the program reads variable `var` (`(L.L.name)`).
     pub fn reads(&self, var: VarId) -> bool {
         match self.var_use() {
