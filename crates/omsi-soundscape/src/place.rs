@@ -96,55 +96,62 @@ impl Gather {
     pub fn tile(&mut self, g: &omsi_geometry::GroundSound, corner: DVec3) {
         let ear = self.ear;
         let at = |p: [f32; 3]| corner + DVec3::new(p[0] as f64, p[1] as f64, p[2] as f64);
-        for t in &g.trees {
-            let d = DVec3::new(
-                corner.x + t[0] as f64 - ear.x,
-                corner.y + t[1] as f64 - ear.y,
-                0.0,
-            );
-            let d2 = d.length_squared();
-            if d2 > TREE_REACH * TREE_REACH {
-                continue;
-            }
-            // a 10 m tree 10 m away counts 0.1: a park of a dozen around is near 1
-            let w = (t[2] as f64).clamp(2.0, 30.0).powi(2) / (d2 + 25.0) * 0.1;
-            if t[3] > 0.5 {
-                self.conifer += w;
-            } else {
-                self.deciduous += w;
-            }
-        }
-        for b in &g.buildings {
-            let d = DVec3::new(
-                corner.x + b[0] as f64 - ear.x,
-                corner.y + b[1] as f64 - ear.y,
-                0.0,
-            )
-            .length();
-            if d < HOUSE_REACH {
-                // (nearer houses shape the place more)
-                let w = 1.0 - d / HOUSE_REACH * 0.5;
-                self.houses += w;
-                self.height_sum += w * b[2] as f64;
+        // Minimum squared 2D distance from `ear` to the 300 m × 300 m tile AABB.
+        let dx_tile = (corner.x - ear.x).max(0.0).max(ear.x - (corner.x + 300.0));
+        let dy_tile = (corner.y - ear.y).max(0.0).max(ear.y - (corner.y + 300.0));
+        let tile_d2 = dx_tile * dx_tile + dy_tile * dy_tile;
+        if tile_d2 <= TREE_REACH * TREE_REACH {
+            for t in &g.trees {
+                let dx = corner.x + t[0] as f64 - ear.x;
+                let dy = corner.y + t[1] as f64 - ear.y;
+                let d2 = dx * dx + dy * dy;
+                if d2 > TREE_REACH * TREE_REACH {
+                    continue;
+                }
+                // a 10 m tree 10 m away counts 0.1: a park of a dozen around is near 1
+                let w = (t[2] as f64).clamp(2.0, 30.0).powi(2) / (d2 + 25.0) * 0.1;
+                if t[3] > 0.5 {
+                    self.conifer += w;
+                } else {
+                    self.deciduous += w;
+                }
             }
         }
+        if tile_d2 <= HOUSE_REACH * HOUSE_REACH {
+            let house_r2 = HOUSE_REACH * HOUSE_REACH;
+            for b in &g.buildings {
+                let dx = corner.x + b[0] as f64 - ear.x;
+                let dy = corner.y + b[1] as f64 - ear.y;
+                let d2 = dx * dx + dy * dy;
+                if d2 < house_r2 {
+                    let d = d2.sqrt();
+                    // (nearer houses shape the place more)
+                    let w = 1.0 - d / HOUSE_REACH * 0.5;
+                    self.houses += w;
+                    self.height_sum += w * b[2] as f64;
+                }
+            }
+        }
+        let spot_r2 = SPOT_REACH * SPOT_REACH;
         for s in &g.spots {
             let Some(kind) = Spot::from_u16(s.kind) else {
                 continue;
             };
             let p = at(s.pos);
-            if (p - ear).length() < SPOT_REACH {
+            if (p - ear).length_squared() < spot_r2 {
                 self.place.spots.push((kind, p, s.id));
             }
         }
         for w in &g.water {
             let p = corner + DVec3::new(w[0] as f64, w[1] as f64, ear.z);
-            let d = (DVec3::new(p.x - ear.x, p.y - ear.y, 0.0)).length() as f32;
-            if d < 150.0 {
+            let dx = p.x - ear.x;
+            let dy = p.y - ear.y;
+            let d2 = dx * dx + dy * dy;
+            if d2 < 150.0 * 150.0 {
                 self.water_cells += 1.0;
             }
-            if self.place.water.is_none_or(|(best, _)| d < best) {
-                self.place.water = Some((d, p));
+            if self.place.water.is_none_or(|(best, _)| d2 < (best as f64) * (best as f64)) {
+                self.place.water = Some((d2.sqrt() as f32, p));
             }
         }
         for line in &g.lines {
@@ -153,28 +160,32 @@ impl Gather {
                 LineKind::Road => self.road(line, &at),
                 LineKind::Rail => {
                     for p in line.points.iter().map(|p| at(*p)) {
-                        let d = (p - ear).length() as f32;
-                        if d < 40.0 {
+                        let d2 = (p - ear).length_squared();
+                        if d2 < 40.0 * 40.0 {
                             self.tracks.insert(self.line_index);
                         }
-                        if self.place.rail.is_none_or(|(best, _)| d < best) {
-                            self.place.rail = Some((d, p));
+                        if self.place.rail.is_none_or(|(best, _)| d2 < (best as f64) * (best as f64)) {
+                            self.place.rail = Some((d2.sqrt() as f32, p));
                         }
                     }
                 }
                 LineKind::Wire => {
                     for p in line.points.iter().map(|p| at(*p)) {
-                        let d = (p - ear).length() as f32;
-                        if self.place.wire.is_none_or(|best| d < best) {
-                            self.place.wire = Some(d);
+                        let d2 = (p - ear).length_squared();
+                        if self.place.wire.is_none_or(|best| d2 < (best as f64) * (best as f64)) {
+                            self.place.wire = Some(d2.sqrt() as f32);
                         }
                     }
                 }
                 LineKind::Tunnel => {
-                    for p in line.points.iter().map(|p| at(*p)) {
-                        let flat = DVec3::new(p.x - ear.x, p.y - ear.y, 0.0).length();
-                        if flat < 7.0 && (p.z - ear.z).abs() < 7.0 {
-                            self.place.tunnel = true;
+                    if !self.place.tunnel && tile_d2 <= 7.0 * 7.0 {
+                        for p in line.points.iter().map(|p| at(*p)) {
+                            let dx = p.x - ear.x;
+                            let dy = p.y - ear.y;
+                            if dx * dx + dy * dy < 49.0 && (p.z - ear.z).abs() < 7.0 {
+                                self.place.tunnel = true;
+                                break;
+                            }
                         }
                     }
                 }

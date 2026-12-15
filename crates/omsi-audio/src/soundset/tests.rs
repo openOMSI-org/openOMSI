@@ -10,9 +10,16 @@ pub(super) fn globals() -> std::sync::MutexGuard<'static, ()> {
 }
 
 fn ctx(view: i32, cab: bool) -> Ctx {
+    let amount = if view == 2 { 1.0 } else { 0.0 };
+    let cab_lp_hz = if view & 4 != 0 || amount <= 0.0 {
+        0.0
+    } else {
+        cab_lowpass_hz(amount * outside_vol() + (1.0 - amount))
+    };
     Ctx {
         view,
-        amount: if view == 2 { 1.0 } else { 0.0 },
+        amount,
+        cab_lp_hz,
         cab,
         master: 1.0,
         traction: 1.0,
@@ -252,9 +259,15 @@ fn stepping_in_crosses_from_the_street_to_the_cab() {
     let _turn = globals();
     let none = |_: &str| None;
     set_outside_open(Some(0.2));
-    let half = |w: f32| Ctx {
-        amount: w,
-        ..ctx(if w >= 0.5 { 2 } else { 1 }, w >= 0.5)
+    let half = |w: f32| {
+        let mut c = ctx(if w >= 0.5 { 2 } else { 1 }, w >= 0.5);
+        c.amount = w;
+        c.cab_lp_hz = if c.view & 4 != 0 || w <= 0.0 {
+            0.0
+        } else {
+            cab_lowpass_hz(w * outside_vol() + (1.0 - w))
+        };
+        c
     };
     let engine_out = SoundEntry {
         volume: 1.0,

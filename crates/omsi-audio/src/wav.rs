@@ -466,7 +466,13 @@ pub fn parse_compressed(bytes: &[u8]) -> Result<WavData> {
         .channels
         .map(|c| c.count() as u16)
         .unwrap_or(0);
-    let mut samples = Vec::new();
+    let est_samples = track
+        .codec_params
+        .n_frames
+        .map(|n| (n as usize).saturating_mul(channels.max(1) as usize))
+        .unwrap_or(0)
+        .min(64 * 1024 * 1024);
+    let mut samples = Vec::with_capacity(est_samples);
     let mut buf: Option<SampleBuffer<f32>> = None;
     loop {
         let packet = match format.next_packet() {

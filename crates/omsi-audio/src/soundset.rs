@@ -52,6 +52,8 @@ struct RuntimeSound {
     only_one: Option<OnlyOne>,
     /// A traction sound (the motor's loops, #3336): the settings' traction slider scales it.
     traction: bool,
+    /// Last `VoiceParams` sent to `engine.set_params` for `voice`, to skip redundant updates.
+    last_params: Option<VoiceParams>,
     /// An announcement: an entry a script names its file with `(T.F.trigger)` (a `[sound] N`
     /// without a file of its own, or one a `(T.F.)` has played); the settings' announcement
     /// slider scales it (#4402).
@@ -155,6 +157,7 @@ impl RuntimeSound {
                 .only_one
                 .then(|| OnlyOne::new(def.file.trim().to_ascii_lowercase())),
             traction,
+            last_params: None,
             announce,
             def,
         }
@@ -815,12 +818,12 @@ impl SoundSet {
                     s.active_since = Some(ctx.now);
                 }
             }
-            let Some(clip) = s.clip.clone() else {
+            if s.clip.is_none() {
                 if let Some(o) = &mut s.only_one {
                     o.release();
                 }
                 continue;
-            };
+            }
             let fired_by = if triggered {
                 triggers.iter().find(|t| {
                     s.def
@@ -838,7 +841,20 @@ impl SoundSet {
             // blinker with `[volume] 2` and a curve low at rest played at that low level, or
             // not at all - #1851, #611, #1268, #1311, #1515, #1900, #1418).
             let looping = !triggered && !s.def.no_loop;
-            let idle = s.voice.is_none_or(|id| !engine.is_playing(id));
+            let playing = s.voice.is_some_and(|id| engine.is_playing(id));
+            let idle = !playing;
+            if idle && s.voice.is_some() {
+                s.voice = None;
+                s.last_params = None;
+            }
+            // Fast path: an idle sound that is neither triggered this frame nor holding its
+            // conditions cannot start or emit audio; skip full curve/3D evaluation.
+            if idle && ((triggered && !fired) || (!triggered && !holds)) {
+                if let Some(o) = &mut s.only_one {
+                    o.release();
+                }
+                continue;
+            }
             let gain_before = s.last_gain;
             if fired || rising || (looping && idle) {
                 s.last_gain = 1.0;
@@ -860,6 +876,7 @@ impl SoundSet {
                 if let Some(id) = s.voice.take() {
                     engine.stop(id);
                 }
+                s.last_params = None;
                 if let Some(o) = &mut s.only_one {
                     o.release();
                 }
@@ -869,7 +886,6 @@ impl SoundSet {
                 // whether it plays after this update (Omsi.exe's +0x7c): a loop while it is
                 // heard; a one-shot started now, or still playing - one fired again unheard
                 // plays on (below), as does one whose volume has fallen
-                let playing = s.voice.is_some_and(|id| engine.is_playing(id));
                 let plays = if looping {
                     e.audible
                 } else {
@@ -880,25 +896,31 @@ impl SoundSet {
                     if let Some(id) = s.voice.take() {
                         engine.stop(id);
                     }
+                    s.last_params = None;
                     continue;
                 }
             }
             if !triggered && !s.def.no_loop {
-                let params = ctx.params(s, &e, true, object_to_world);
                 match (s.voice, e.audible) {
                     (Some(id), true) => {
-                        if engine.is_playing(id) {
+                        let params = ctx.params(s, &e, true, object_to_world);
+                        if s.last_params != Some(params) || (params.doppler && params.position.is_some()) {
                             engine.set_params(id, params);
-                        } else {
-                            s.voice = Some(engine.play_from_random_place(clip, params));
+                            s.last_params = Some(params);
                         }
                     }
                     (Some(id), false) => {
                         // "Stopped Sound ... due to volume or pitch"
                         engine.stop(id);
                         s.voice = None;
+                        s.last_params = None;
                     }
-                    (None, true) => s.voice = Some(engine.play_from_random_place(clip, params)),
+                    (None, true) => {
+                        let params = ctx.params(s, &e, true, object_to_world);
+                        let clip = Arc::clone(s.clip.as_ref().unwrap());
+                        s.voice = Some(engine.play_from_random_place(clip, params));
+                        s.last_params = Some(params);
+                    }
                     (None, false) => {}
                 }
                 continue;
@@ -908,22 +930,24 @@ impl SoundSet {
             // moment it fired)
             // Fired again at a volume that is not heard - a door leaf bouncing back off its
             // stop hits it a second time, slowly - the hit that is playing plays on as it was.
-            if fired && !e.audible && s.voice.is_some_and(|id| engine.is_playing(id)) {
+            if fired && !e.audible && playing {
                 s.fired_curves = before;
                 s.last_gain = gain_before;
                 continue;
             }
-            let params = ctx.params(s, &e, false, object_to_world);
             if (fired || rising) && e.audible {
+                let params = ctx.params(s, &e, false, object_to_world);
                 if let Some(id) = s.voice {
                     engine.stop(id);
                 }
+                let clip = Arc::clone(s.clip.as_ref().unwrap());
                 s.voice = Some(engine.play(clip, params));
+                s.last_params = Some(params);
             } else if let Some(id) = s.voice {
-                if engine.is_playing(id) {
+                let params = ctx.params(s, &e, false, object_to_world);
+                if s.last_params != Some(params) || (params.doppler && params.position.is_some()) {
                     engine.set_params(id, params);
-                } else {
-                    s.voice = None;
+                    s.last_params = Some(params);
                 }
             }
         }
@@ -1052,9 +1076,16 @@ impl SoundSet {
     }
 
     fn ctx_without_engine(&self) -> Ctx {
+        let view = self.view_mask();
+        let cab_lp_hz = if view & 4 != 0 || self.amount <= 0.0 {
+            0.0
+        } else {
+            cab_lowpass_hz(self.amount * outside_vol() + (1.0 - self.amount))
+        };
         Ctx {
-            view: self.view_mask(),
+            view,
             amount: self.amount,
+            cab_lp_hz,
             cab: self.muffled,
             master: self.master,
             traction: self.traction,
@@ -1070,6 +1101,7 @@ impl SoundSet {
             if let Some(id) = s.voice.take() {
                 engine.stop(id);
             }
+            s.last_params = None;
             if let Some(o) = &mut s.only_one {
                 o.release();
             }
@@ -1115,6 +1147,8 @@ struct Ctx {
     /// How far the listener is inside this (the player's) vehicle, see
     /// [`SoundSet::set_inside_amount`]; not read for the views of other vehicles (4).
     amount: f32,
+    /// Precomputed cab low-pass cutoff for outside sounds (Hz, 0 for none).
+    cab_lp_hz: f32,
     cab: bool,
     master: f32,
     /// The set's traction share (the settings' slider, #3336).
@@ -1358,10 +1392,10 @@ impl Ctx {
     /// through a crack loses its treble - see [`cab_lowpass_hz`]. Other vehicles' sounds
     /// keep theirs (they only get quieter in a cab, as in Omsi.exe).
     fn cab_lowpass(&self, vp: i32) -> f32 {
-        if self.view & 4 != 0 || self.amount <= 0.0 || !(vp & 2 == 0 && vp != 0) {
+        if self.cab_lp_hz == 0.0 || !(vp & 2 == 0 && vp != 0) {
             return 0.0;
         }
-        cab_lowpass_hz(self.amount * outside_vol() + (1.0 - self.amount))
+        self.cab_lp_hz
     }
 }
 

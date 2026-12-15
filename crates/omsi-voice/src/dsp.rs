@@ -137,11 +137,18 @@ impl RadioVoice {
                 v = b.process(v);
             }
             // a feed-forward compressor, 4:1 above -24 dB, quick attack and slow release
+            // 10^(-24/20) = 0.063095734; above threshold, reduction = (thresh / env)^0.75 = r^(3/4)
+            const THRESH: f32 = 0.063_095_734;
             let a = v.abs();
             let coef = if a > self.env { 0.2 } else { 0.0008 };
             self.env += (a - self.env) * coef;
-            let over_db = (20.0 * self.env.max(1e-5).log10() + 24.0).max(0.0);
-            let reduction = db_to_gain(-over_db * 0.75);
+            let reduction = if self.env > THRESH {
+                let r = THRESH / self.env;
+                let s = r.sqrt();
+                s * s.sqrt()
+            } else {
+                1.0
+            };
             v *= reduction * 2.2;
             // (a little saturation: the cone is driven)
             v = (v * 1.4).tanh() * 0.8;
