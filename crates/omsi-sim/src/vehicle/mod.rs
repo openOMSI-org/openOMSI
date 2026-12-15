@@ -194,6 +194,9 @@ pub struct VehicleInstance {
     /// Faces the wheels cannot climb stop the vehicle (see `RigidBody::wheel_walls`); the
     /// player's bus follows the setting for collisions with objects.
     pub wheel_walls: bool,
+    /// The player's articulated bus runs its rear section as a body of its own (see
+    /// `rigid::joint`); off, the rear section follows the front (`trailer`'s swing).
+    pub rear_section_body: bool,
     /// What the radio plays, cut to what a text display shows (see `show_radio_text`):
     /// `None` leaves the scripts' own texts alone, an empty text is a radio that is off.
     pub radio_text: Option<String>,

@@ -616,7 +616,7 @@ impl VehicleInstance {
     /// The player's articulated bus: its one rear section becomes a body of its own once it
     /// stands behind the front (see `rigid::joint`), moving as the front does.
     fn start_rear_body(&mut self, front: &crate::rigid::RigidBody) {
-        if self.trailers.len() != 1 || self.ty.def.is_rail() {
+        if !self.rear_section_body || self.trailers.len() != 1 || self.ty.def.is_rail() {
             return;
         }
         let t = &mut self.trailers[0];
