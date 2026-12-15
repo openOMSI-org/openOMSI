@@ -4,7 +4,7 @@
 //!
 //! What goes out is a random id made for this session alone (not kept anywhere, a new one
 //! every start), the game's version and the kind of system (windows, macos, linux,
-//! android) - no name, no map, nothing of the computer. The service keeps an id for 25
+//! android) - no name, no map, nothing of the computer. The service keeps an id for 45
 //! minutes after its last word and stores no addresses.
 //!
 //! Setting `presence` (on by default; the launcher's Settings → General: "Count me on the
@@ -17,10 +17,11 @@ use std::time::Duration;
 
 /// The project's presence service (`services/presence/`, deployed with wrangler).
 pub const SERVICE: &str = "https://presence.openomsi.org";
-/// How often a running game says it is still there (the service forgets one after 25 min).
+/// How often a running game says it is still there (the service forgets one after 45 min).
 /// (Every three minutes, a few hundred players used up the free plan's 100 000 requests a
-/// day by the evening, and the counter answered nobody until midnight UTC.)
-const EVERY: Duration = Duration::from_secs(600);
+/// day by the evening, and the counter answered nobody until midnight UTC; every ten, it came
+/// to 78 % of them on 15 December 2026.)
+const EVERY: Duration = Duration::from_secs(1200);
 /// How long a game stays quiet when the service says it has too many requests (429).
 const BACK_OFF: Duration = Duration::from_secs(1800);
 
@@ -142,7 +143,7 @@ impl Presence {
                     said = ok;
                     let wait = if sent == Sent::Limited { BACK_OFF } else if first { EVERY + jitter(&id) } else { EVERY };
                     first = false;
-                    // (a second at a time: the goodbye must not wait ten minutes)
+                    // (a second at a time: the goodbye must not wait twenty minutes)
                     let mut slept = Duration::ZERO;
                     while slept < wait && !flag.load(Ordering::Relaxed) {
                         std::thread::sleep(Duration::from_secs(1));
