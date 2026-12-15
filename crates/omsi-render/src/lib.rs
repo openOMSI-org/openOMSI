@@ -334,6 +334,8 @@ pub struct RenderOptions {
     pub shadow_size: u32,
     /// Screen-space ambient occlusion.
     pub ssao: bool,
+    /// Opt-in quarter-resolution raster AO; does not enable AO by itself.
+    pub ssao_cheap: bool,
     /// The 3D picture of the window drawn at this fraction of its size and scaled up
     /// (0.5..1); 0 = automatic: full size up to `AUTO_SCALE_PIXELS`, smaller above.
     pub render_scale: f32,
@@ -440,6 +442,12 @@ pub struct RenderOptions {
     pub detailed_trees: bool,
 }
 
+impl RenderOptions {
+    pub(crate) fn cheap_ao(&self) -> bool {
+        self.ssao_cheap || omsi_cfg::flags::OMSI_SSAO_CHEAP.is_set()
+    }
+}
+
 impl Default for RenderOptions {
     fn default() -> Self {
         Self {
@@ -447,6 +455,7 @@ impl Default for RenderOptions {
             anisotropy: 8,
             shadow_size: SHADOW_SIZE,
             ssao: true,
+            ssao_cheap: false,
             render_scale: 0.0,
             fsr1: false,
             temporal: None,

@@ -1152,3 +1152,28 @@ fn one_file_by_two_unicode_spellings_is_listed_once() {
     assert_eq!(list.len(), 2, "{list:?}");
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn windows_thumbnail_caches_are_not_listed_for_upload() {
+    let root = temp("thumbnail-cache");
+    let list = listed(
+        &root,
+        vec![
+            root.join("Vehicles/B/b.bus"),
+            root.join("Vehicles/B/Texture/Thumbs.db"),
+            root.join("Vehicles/B/Model/THUMBS.DB"),
+            root.join("Vehicles/B/Texture/body.dds"),
+            root.join("Vehicles/B/Model/data.db"),
+        ],
+    );
+    let names: Vec<_> = list.iter().map(|(rel, _)| rel.as_str()).collect();
+    assert_eq!(
+        names,
+        [
+            "Vehicles/B/Model/data.db",
+            "Vehicles/B/Texture/body.dds",
+            "Vehicles/B/b.bus",
+        ]
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}

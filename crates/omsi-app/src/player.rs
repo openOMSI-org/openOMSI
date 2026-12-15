@@ -420,6 +420,8 @@ pub(crate) enum QueuedTriggerRelease {
     Action(String),
     /// A door key that fired several triggers: their `_off` triggers wait for the frame.
     Door(Vec<String>),
+    /// A driving action's script release, without replaying its physical input.
+    Engine(omsi_sim::EngineAction),
     /// The momentary high-beam flash: a tap is undone only after the frame saw it (#2184).
     HighBeamFlash,
 }
@@ -529,6 +531,9 @@ impl Player {
                             .filter(|n| !n.eq_ignore_ascii_case(&key))
                             .collect();
                         (!names.is_empty()).then_some(QueuedTriggerRelease::Door(names))
+                    }
+                    QueuedTriggerRelease::Engine(a) => {
+                        (a.name() != key.as_str()).then_some(QueuedTriggerRelease::Engine(a))
                     }
                     QueuedTriggerRelease::HighBeamFlash => {
                         Some(QueuedTriggerRelease::HighBeamFlash)
@@ -1438,6 +1443,7 @@ impl Player {
                         self.fire_queued_trigger_off(&name);
                     }
                 }
+                QueuedTriggerRelease::Engine(a) => self.fire_queued_trigger_off(a.name()),
                 QueuedTriggerRelease::HighBeamFlash => self.high_beam_flash(false),
             };
         }

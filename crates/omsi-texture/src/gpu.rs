@@ -20,6 +20,11 @@ pub enum PixelFormat {
     /// DXT5: 16 bytes per block, interpolated alpha.
     Bc3,
     Bc7,
+    /// GPU-ready sRGB levels from an ETC2 or ASTC KTX source.
+    Etc2Rgb,
+    Etc2Rgba1,
+    Etc2Rgba8,
+    Astc(u8, u8),
 }
 
 impl PixelFormat {
@@ -27,31 +32,55 @@ impl PixelFormat {
         self != PixelFormat::Rgba8
     }
 
+    pub fn block_size(self) -> (u32, u32) {
+        match self {
+            Self::Rgba8 => (1, 1),
+            Self::Astc(w, h) => (u32::from(w), u32::from(h)),
+            _ => (4, 4),
+        }
+    }
+
+    pub fn block_aligned(self, w: u32, h: u32) -> bool {
+        let (bw, bh) = self.block_size();
+        bw != 0 && bh != 0 && w % bw == 0 && h % bh == 0
+    }
+
+    pub fn is_mobile_compressed(self) -> bool {
+        self.mobile_block().is_some()
+    }
+
+    pub(crate) fn mobile_block(self) -> Option<crate::blocks::Block> {
+        use crate::blocks::Block;
+        Some(match self {
+            Self::Etc2Rgb => Block::Etc2Rgb,
+            Self::Etc2Rgba1 => Block::Etc2Rgba1,
+            Self::Etc2Rgba8 => Block::Etc2Rgba8,
+            Self::Astc(w, h) => Block::Astc(w, h),
+            _ => return None,
+        })
+    }
+
     /// Bytes of one level of `w` x `h` texels (blocks rounded up).
     pub fn level_bytes(self, w: u32, h: u32) -> usize {
         let (w, h) = (w.max(1) as usize, h.max(1) as usize);
         match self {
-            PixelFormat::Rgba8 => w * h * 4,
-            PixelFormat::Bc1 => w.div_ceil(4) * h.div_ceil(4) * 8,
-            PixelFormat::Bc2 | PixelFormat::Bc3 | PixelFormat::Bc7 => {
-                w.div_ceil(4) * h.div_ceil(4) * 16
-            }
+            Self::Rgba8 => w * h * 4,
+            Self::Bc1 => w.div_ceil(4) * h.div_ceil(4) * 8,
+            Self::Bc2 | Self::Bc3 | Self::Bc7 => w.div_ceil(4) * h.div_ceil(4) * 16,
+            f => f.mobile_block().unwrap().level_bytes(w, h),
         }
     }
 
     pub fn decode_level(self, data: &[u8], w: u32, h: u32, punch: bool) -> Vec<u8> {
-        match self {
-            PixelFormat::Rgba8 => data.to_vec(),
-            PixelFormat::Bc7 => crate::blocks::decode(
-                crate::blocks::Block::Bc7,
-                data,
-                w.max(1) as usize,
-                h.max(1) as usize,
-            )
+        let block = match self {
+            Self::Rgba8 => return data.to_vec(),
+            Self::Bc1 | Self::Bc2 | Self::Bc3 => return bc::decode(data, w, h, self.bc(punch)),
+            Self::Bc7 => crate::blocks::Block::Bc7,
+            f => f.mobile_block().unwrap(),
+        };
+        crate::blocks::decode(block, data, w.max(1) as usize, h.max(1) as usize)
             .map(|i| i.rgba)
-            .unwrap_or_else(|_| vec![255; w.max(1) as usize * h.max(1) as usize * 4]),
-            f => bc::decode(data, w, h, f.bc(punch)),
-        }
+            .unwrap_or_else(|_| vec![255; w.max(1) as usize * h.max(1) as usize * 4])
     }
 
     fn bc(self, punch: bool) -> Bc {
@@ -132,18 +161,33 @@ pub fn mip_count(w: u32, h: u32) -> u32 {
 }
 
 /// How textures are prepared for the GPU, set once the device is known.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct GpuOptions {
     /// The device takes BC1-3 textures: DXT files go up as they are.
     pub bc: bool,
     /// Uncompressed pictures are compressed as well (where the result is close enough).
     pub compress: bool,
+    pub astc: bool,
+    pub etc2: bool,
+}
+
+impl GpuOptions {
+    pub(crate) fn takes_mobile(self, format: PixelFormat) -> bool {
+        match format {
+            PixelFormat::Astc(..) => self.astc,
+            PixelFormat::Etc2Rgb | PixelFormat::Etc2Rgba1 | PixelFormat::Etc2Rgba8 => self.etc2,
+            _ => false,
+        }
+    }
 }
 
 static OPTIONS: AtomicU8 = AtomicU8::new(0);
 
 pub fn set_gpu_options(o: GpuOptions) {
-    OPTIONS.store(o.bc as u8 | ((o.compress as u8) << 1), Ordering::Relaxed);
+    OPTIONS.store(
+        o.bc as u8 | ((o.compress as u8) << 1) | ((o.astc as u8) << 2) | ((o.etc2 as u8) << 3),
+        Ordering::Relaxed,
+    );
 }
 
 pub fn gpu_options() -> GpuOptions {
@@ -151,6 +195,8 @@ pub fn gpu_options() -> GpuOptions {
     GpuOptions {
         bc: v & 1 != 0,
         compress: v & 2 != 0,
+        astc: v & 4 != 0,
+        etc2: v & 8 != 0,
     }
 }
 
@@ -409,6 +455,7 @@ pub fn prepare_bump(img: &Image, compress: bool) -> TextureData {
             GpuOptions {
                 bc: false,
                 compress: false,
+                ..GpuOptions::default()
             }
         },
     )
@@ -560,7 +607,7 @@ enum Work {
 }
 
 fn work_of(bytes: &[u8], o: GpuOptions) -> Work {
-    if !o.bc {
+    if !o.bc || mobile_ktx_fallback(bytes) {
         return Work::None;
     }
     if let Some((_, w, h, count, _)) = dds_blocks(bytes) {
@@ -585,17 +632,22 @@ pub fn load_gpu_cached(
     o: GpuOptions,
     cache: Option<&DiskCache>,
 ) -> Result<(TextureData, Prepared), TextureError> {
+    // Native KTX levels are already the disk representation. Never fetch a cached
+    // RGBA/BC version before trying the negotiated native format.
+    if let Some(data) = crate::ktx::native_texture(bytes, o) {
+        return Ok((data, Prepared::default()));
+    }
     let work = work_of(bytes, o);
     let Some((cache, key)) = cache
         .filter(|_| work != Work::None)
         .and_then(|c| Some((c, Key::new(bytes, path, o)?)))
     else {
-        return load_gpu_bytes(bytes, path, o);
+        return load_gpu_decoded(bytes, path, o);
     };
     if let Some(hit) = cache.load(&key).and_then(|e| e.restore(bytes, path)) {
         return Ok(hit);
     }
-    let (t, info) = load_gpu_bytes(bytes, path, o)?;
+    let (t, info) = load_gpu_decoded(bytes, path, o)?;
     if info.encoded || info.rejected || (work == Work::Chain && t.format.is_compressed()) {
         cache.store(&key, &t, info);
     }
@@ -610,6 +662,9 @@ pub fn load_gpu_fast(path: &Path) -> Result<(TextureData, bool), TextureError> {
     let bytes = omsi_cfg::vfs::read(path)
         .map_err(|e| TextureError::Decode(path.to_path_buf(), e.to_string()))?;
     let o = gpu_options();
+    if let Some(data) = crate::ktx::native_texture(&bytes, o) {
+        return Ok((data, false));
+    }
     if o.bc {
         if let Some((_, w, h, count, _)) = dds_blocks(&bytes) {
             // a chain the file has is taken as it is; a missing one is made in RGBA first
@@ -619,6 +674,9 @@ pub fn load_gpu_fast(path: &Path) -> Result<(TextureData, bool), TextureError> {
         }
     }
     let img = crate::decode_bytes(&bytes, path)?;
+    if mobile_ktx_fallback(&bytes) {
+        return Ok((TextureData::from_image(img), false));
+    }
     let texels = img.width as u64 * img.height as u64;
     let dxt = bytes.starts_with(b"DDS ") && dds_blocks(&bytes).is_some();
     let worth = o.bc
@@ -644,6 +702,21 @@ pub fn halved_for_now(t: TextureData) -> TextureData {
 }
 
 pub fn load_gpu_bytes(
+    bytes: &[u8],
+    path: &Path,
+    o: GpuOptions,
+) -> Result<(TextureData, Prepared), TextureError> {
+    if let Some(data) = crate::ktx::native_texture(bytes, o) {
+        return Ok((data, Prepared::default()));
+    }
+    load_gpu_decoded(bytes, path, o)
+}
+
+fn mobile_ktx_fallback(bytes: &[u8]) -> bool {
+    cfg!(target_os = "android") && crate::ktx::has_mobile_colour_format(bytes)
+}
+
+fn load_gpu_decoded(
     bytes: &[u8],
     path: &Path,
     o: GpuOptions,
@@ -687,6 +760,9 @@ pub fn load_gpu_bytes(
         }
     }
     let img = crate::decode_bytes(bytes, path)?;
+    if mobile_ktx_fallback(bytes) {
+        return Ok((TextureData::from_image(img), Prepared::default()));
+    }
     Ok(prepare_image_with(img, o))
 }
 
@@ -733,6 +809,7 @@ mod tests {
             GpuOptions {
                 bc: false,
                 compress: true,
+                ..GpuOptions::default()
             },
         );
         set_halve_plain(false);
@@ -754,6 +831,7 @@ mod tests {
         let on = GpuOptions {
             bc: true,
             compress: true,
+            ..GpuOptions::default()
         };
         // 8x8 DXT5 with its full chain (8x8, 4x4, 2x2, 1x1 = 4 + 1 + 1 + 1 blocks)
         let blocks: Vec<u8> = (0..7 * 16).map(|i| i as u8).collect();
@@ -784,6 +862,7 @@ mod tests {
             GpuOptions {
                 bc: false,
                 compress: false,
+                ..GpuOptions::default()
             },
         )
         .unwrap();
@@ -802,10 +881,12 @@ mod tests {
         let on = GpuOptions {
             bc: true,
             compress: true,
+            ..GpuOptions::default()
         };
         let off = GpuOptions {
             bc: true,
             compress: false,
+            ..GpuOptions::default()
         };
         // a smooth slope compresses within the bound
         let (w, h) = (128u32, 128u32);
@@ -865,6 +946,7 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: false,
+                ..GpuOptions::default()
             },
         )
         .unwrap();
@@ -891,6 +973,7 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                ..GpuOptions::default()
             },
         );
         assert_eq!(t.format, PixelFormat::Bc1);
@@ -902,6 +985,7 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: false,
+                ..GpuOptions::default()
             },
         );
         assert_eq!(t.format, PixelFormat::Rgba8);
@@ -919,6 +1003,7 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                ..GpuOptions::default()
             },
         );
         assert_eq!(t.format, PixelFormat::Bc3);
@@ -934,7 +1019,8 @@ mod tests {
                 img,
                 GpuOptions {
                     bc: true,
-                    compress: true
+                    compress: true,
+                    ..GpuOptions::default()
                 }
             )
             .0
@@ -952,6 +1038,7 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                ..GpuOptions::default()
             },
         );
         assert_eq!((t.format, t.width, t.height), (PixelFormat::Bc1, 132, 132));
@@ -977,6 +1064,7 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                ..GpuOptions::default()
             },
         );
         assert_eq!(t.format, PixelFormat::Rgba8);
@@ -1002,6 +1090,7 @@ mod tests {
             GpuOptions {
                 bc: true,
                 compress: true,
+                ..GpuOptions::default()
             },
         );
         assert_eq!(t.format, PixelFormat::Bc7, "{info:?}");
@@ -1030,6 +1119,7 @@ mod tests {
         let on = GpuOptions {
             bc: true,
             compress: true,
+            ..GpuOptions::default()
         };
         let (t, info) = prepare_image_with(
             Image {
@@ -1078,6 +1168,7 @@ mod tests {
         set_gpu_options(GpuOptions {
             bc: true,
             compress: true,
+            ..GpuOptions::default()
         });
         let (w, h) = (128u32, 128u32);
         // a cut mask: white, alpha 0 or 255 → 1-bit BC1, exact
@@ -1122,6 +1213,7 @@ mod tests {
         set_gpu_options(GpuOptions {
             bc: false,
             compress: false,
+            ..GpuOptions::default()
         });
         let (t, _) = prepare_single_level(
             Image {

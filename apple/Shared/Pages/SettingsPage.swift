@@ -135,6 +135,9 @@ struct SettingsPage: View {
                 SettingSelect(label: "Shadow map", key: "shadow_size", options: Choices.shadowSize)
                 if !traced {
                     SettingToggle(label: "Ambient occlusion", key: "ssao", fallback: true)
+                    if store.flag("ssao", true) {
+                        SettingToggle(label: "Lightweight ambient occlusion (SSAO)", key: "ssao_cheap", fallback: false, help: "Takes effect when the game starts the next time")
+                    }
                 }
                 SettingSelect(label: "Shadows cast by", key: "shadow_casters", options: [("all", "Every solid mesh"), ("omsi", "[shadow] meshes, as OMSI")])
                 SettingToggle(label: "Detail texturing up close", key: "detail_textures", fallback: true)
@@ -202,7 +205,7 @@ struct SettingsPage: View {
             SettingSelect(label: "Video memory", key: "video_memory", options: [("0", "Automatic"), ("1000", "1 GB"), ("1500", "1.5 GB"), ("2000", "2 GB"), ("3000", "3 GB"), ("4000", "4 GB"), ("6000", "6 GB"), ("8000", "8 GB"), ("12000", "12 GB"), ("16000", "16 GB")], help: "Everything the game keeps on the graphics card: textures, models and the picture itself. Automatic is nine tenths of the card.")
             SettingToggle(label: "Lower texture quality to save video memory", key: "texture_vram_saver", fallback: false, help: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.")
             SettingToggle(label: "Compress textures on loading", key: "texture_compression", fallback: true)
-            SettingToggle(label: "DXT/BC textures stay compressed on the GPU", key: "gpu_texture_compression", fallback: true)
+            SettingToggle(label: "GPU texture compression (BC/ASTC/ETC2)", key: "gpu_texture_compression", fallback: true)
             SectionTitle("Profiles").padding(.top, 8)
             GraphicsProfiles()
         }

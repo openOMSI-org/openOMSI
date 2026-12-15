@@ -31,6 +31,7 @@ use std::sync::Arc;
 
 pub mod arc_fx;
 pub mod camera_arm;
+mod crossing;
 pub mod driver;
 pub mod lights;
 pub mod mapgen;

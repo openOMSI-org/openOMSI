@@ -684,7 +684,7 @@ impl Renderer {
                 lighting.cloud_density,
                 lighting.cloud_offset[0],
                 lighting.cloud_offset[1],
-                // (2: the traced lighting, full size, see `ao_at`)
+                // (1: half-size AO, 1.25: quarter-size AO, 2/3: traced lighting)
                 if rt_frame
                     && self.options.rt_gi
                     && self.rt.as_ref().is_some_and(|r| r.gi_view().is_some())
@@ -692,6 +692,8 @@ impl Renderer {
                     3.0
                 } else if rt_frame {
                     2.0
+                } else if ao_on && self.targets.ao.as_ref().is_some_and(|ao| ao.divisor == 4) {
+                    1.25
                 } else if ao_on {
                     1.0
                 } else {

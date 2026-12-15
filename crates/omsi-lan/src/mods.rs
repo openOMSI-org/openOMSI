@@ -40,6 +40,7 @@ mod budget;
 mod bus_files;
 mod channel;
 pub(crate) mod failure;
+pub(crate) mod guard;
 pub mod hofs;
 mod host_bus;
 pub mod identity;
@@ -192,6 +193,16 @@ pub struct Manifest {
 // checks (both sides)
 
 /// Is `path` something a session may bring? Returns the reason when not.
+/// Files the system leaves in folders (thumbnail caches, folder settings): never listed for a
+/// transfer. Not refused either: a bus an older game lists with one still comes whole.
+const SYSTEM_FILES: &[&str] = &["thumbs.db", "ehthumbs.db", "desktop.ini", ".ds_store"];
+
+/// Is `path` a file worth sending: not refused, not one the system leaves (`SYSTEM_FILES`)?
+pub(crate) fn listed_path(path: &str) -> bool {
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    refuse_path(path).is_none() && !SYSTEM_FILES.iter().any(|f| name.eq_ignore_ascii_case(f))
+}
+
 pub fn refuse_path(path: &str) -> Option<String> {
     if path.is_empty() || path.len() > 400 {
         return Some("empty or too long".into());
@@ -294,6 +305,10 @@ fn collect(args: &ModSource) -> (Manifest, Vec<PathBuf>) {
         .iter()
         .filter_map(|e| by_rel.get(e.path.as_str()).map(|p| (*p).clone()))
         .collect();
+    // what is protected payware or kept back by its author stays here (`guard`): a map that is
+    // is not passed on at all (the players install it, as with `share_maps = 0`); of the rest
+    // only the vehicles, objects and splines that are stay here
+    let (entries, sources) = not_kept_back(&args.map, entries, sources, &guard::Packs::installed());
     let total: u64 = entries.iter().map(|e| e.size).sum();
     log::info!(
         "LAN mods: {} files ({:.1} MB) of this session are not stock content and go to joining players (listed in {:.1} s)",
@@ -309,6 +324,39 @@ fn collect(args: &ModSource) -> (Manifest, Vec<PathBuf>) {
         },
         sources,
     )
+}
+
+/// Of the host's files (`entries`, read from `sources`, in step), those that may go to the
+/// players (`guard`): none when the map itself is kept back, else all but the folders that are.
+fn not_kept_back(
+    map: &str,
+    entries: Vec<Entry>,
+    sources: Vec<PathBuf>,
+    packs: &guard::Packs,
+) -> (Vec<Entry>, Vec<PathBuf>) {
+    let kept = guard::kept(
+        entries.iter().zip(&sources).map(|(e, source)| guard::File {
+            rel: &e.path,
+            source,
+            sha256: &e.sha256,
+        }),
+        packs,
+    );
+    if kept.is_empty() {
+        return (entries, sources);
+    }
+    if let Some(why) = kept.get(&guard::group_of(map)) {
+        log::info!("LAN mods: the map is not passed on ({why}): players need it installed");
+        return (Vec::new(), Vec::new());
+    }
+    for (group, why) in &kept {
+        log::info!("LAN mods: {group} stays here ({why}): players need it installed");
+    }
+    entries
+        .into_iter()
+        .zip(sources)
+        .filter(|(e, _)| !kept.contains_key(&guard::group_of(&e.path)))
+        .unzip()
 }
 
 /// The files a session on `map` (driving `bus`, in `weather`) uses - the map's folder, the
@@ -616,7 +664,7 @@ pub fn session_files(
     }
     let mut list: Vec<(String, PathBuf)> = files
         .into_values()
-        .filter(|(rel, _)| refuse_path(rel).is_none())
+        .filter(|(rel, _)| listed_path(rel))
         .collect();
     list.sort_by(|a, b| a.0.cmp(&b.0));
     missing.sort();
@@ -750,6 +798,7 @@ fn handle(
                 let key = server_fleet::cache_key(false, &bus, &paint);
                 let selected = server_fleet::cached(fleet_cache, key, || {
                     server_fleet::package(root, &data, &bus, &paint)
+                        .and_then(|p| fleet_not_kept_back(&bus, p))
                 });
                 match selected {
                     Ok(package) => {
@@ -775,6 +824,7 @@ fn handle(
                 let key = server_fleet::cache_key(true, &bus, &paint);
                 let selected = server_fleet::cached(fleet_cache, key, || {
                     server_fleet::exact(root, &bus, &paint)
+                        .and_then(|p| fleet_not_kept_back(&bus, p))
                 });
                 match selected {
                     Ok(package) => {
@@ -846,6 +896,37 @@ fn handle(
                 None => writeln!(out, "ERR {}", failure::says::WHAT)?,
             },
         }
+    }
+}
+
+/// A server's own bus (`server_fleet`) goes to its players unless it is protected payware or
+/// its author keeps it back (`guard`): then they are told so, and drive one of their own.
+fn fleet_not_kept_back(
+    bus: &str,
+    package: (Manifest, Vec<PathBuf>),
+) -> Result<(Manifest, Vec<PathBuf>), String> {
+    let kept = guard::kept(
+        package
+            .0
+            .entries
+            .iter()
+            .zip(&package.1)
+            .map(|(e, source)| guard::File {
+                rel: &e.path,
+                source,
+                sha256: &e.sha256,
+            }),
+        &guard::Packs::installed(),
+    );
+    match kept
+        .get(&guard::group_of(bus))
+        .or_else(|| kept.values().next())
+    {
+        Some(why) => {
+            log::info!("LAN mods: the server's bus {bus} is not passed on: {why}");
+            Err(format!("{}: {why}", failure::says::KEPT_BACK))
+        }
+        None => Ok(package),
     }
 }
 
@@ -1634,6 +1715,19 @@ mod tests {
         assert!(refuse_path("maps/Ahlheim/global.cfg").is_none());
         assert!(refuse_path("Vehicles/LiAZ/Model/model.cfg").is_none());
         assert!(refuse_path("Sceneryobjects/X/texture/a.dds").is_none());
+        assert!(refuse_path("Vehicles/X/model/data.db").is_none());
+        // (system files are left out of lists, not refused: an older game's bus comes whole)
+        for system in [
+            "maps/x/Thumbs.db",
+            "Vehicles/X/Texture/THUMBS.DB",
+            "Vehicles/X/desktop.ini",
+            "Vehicles/X/.DS_Store",
+        ] {
+            assert!(refuse_path(system).is_none(), "{system}");
+            assert!(!listed_path(system), "{system}");
+        }
+        assert!(listed_path("Vehicles/X/model/data.db"));
+        assert!(listed_path("Vehicles/X/model/thumbs.db.dds"));
         for bad in [
             "../etc/passwd",
             "maps/../../x.cfg",

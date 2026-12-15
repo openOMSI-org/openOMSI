@@ -532,6 +532,7 @@ comparing the two.
 | `OMSI_MIRROR_ENHANCED` | flag | Draw the mirrors with the enhanced shading again. |
 | `OMSI_NOZCHECK_BIAS` | flag | The old reading of [matl_noZcheck] (A/B). |
 | `OMSI_NO_AO` | flag | No ambient occlusion pass. |
+| `OMSI_SSAO_CHEAP` | flag | Force quarter-resolution, eight-sample raster SSAO when SSAO is enabled. |
 | `OMSI_NO_AO_REACH` | flag | The depth prepass that only the ambient occlusion needs draws the far scenery too, past the occlusion's reach (A/B). |
 | `OMSI_NO_BEAM_SHADOWS` | flag | Enhanced: the headlamps' and street lamps' beams in fog, rain and snow are not cut by what stands in them (the old picture). |
 | `OMSI_PHONE_SHADOWS` | flag | The phones' sun shadow filter on a computer: one hardware 2x2 comparison instead of the soft tent (A/B). |
