@@ -10,6 +10,7 @@ pub mod daylight;
 pub mod door_keys;
 pub mod ground_gap;
 pub mod handover;
+pub mod horn_events;
 pub mod host;
 pub mod htmltex;
 pub mod human;
