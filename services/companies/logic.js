@@ -161,9 +161,12 @@ export class Directory {
   forget(now) {
     for (const [hash, e] of [...this.entries]) {
       if (e.beat < now - TTL_MS) {
+        // Hide expired entries immediately for lookups, then persist the deletion in order.
+        // A registration that commits first is rechecked and never removed by this cleanup.
+        this.entries.map.delete(hash);
         this.orderedMutation(async () => {
           const current = this.entries.get(hash);
-          if (current && current.beat < now - TTL_MS) await this.entries.delete(hash);
+          if (!current || current.beat < now - TTL_MS) await this.entries.delete(hash);
         }).catch(() => {});
       }
     }
