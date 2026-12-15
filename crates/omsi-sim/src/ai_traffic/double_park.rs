@@ -10,6 +10,7 @@
 //! may have to honk more than once.
 
 use super::*;
+use crate::horn_events::{HornEvents, HornPress};
 
 /// The chance per second of driving along the kerb lane that a car stops there, at
 /// `double_parking` 100 %: at 100 % a car stops once in about ten minutes of driving.
@@ -65,7 +66,7 @@ impl TrafficSim {
             }
             return (stop_at, why);
         }
-        let honked = self.player_honked && ts.player.is_some_and(|p| self.honked_at(i, &p));
+        let honked = self.honks_now.iter().any(|p| self.honked_at(i, p));
         let net = &self.net;
         let car = &mut self.cars[i];
         let Some(mut dp) = car.double_park else {
@@ -120,15 +121,23 @@ impl TrafficSim {
         (stop_at, why)
     }
 
-    /// Whether the player's honk is for car `i`: double-parked ahead of the bus, on its way
-    /// and facing its way, within `HONK_REACH`.
-    fn honked_at(&self, i: usize, player: &PlayerBox) -> bool {
+    /// The horns pressed since the last traffic step, for the cars of the next one to hear
+    /// (`honks_now`). The traffic steps at 50 Hz and the game at 60: a press in a frame
+    /// with no step waits for the next.
+    pub(super) fn hear_horns(&mut self) {
+        self.honks_now = self.horns.since(self.horn_heard).map(|(_, p)| *p).collect();
+        self.horn_heard = self.horns.last();
+    }
+
+    /// Whether a honk (the player's or a LAN player's) is for car `i`: double-parked ahead of
+    /// the bus, on its way and facing its way, within `HONK_REACH`.
+    fn honked_at(&self, i: usize, press: &HornPress) -> bool {
         let car = &self.cars[i];
-        let (centre, heading, half_len, _, _) = *player;
-        let h = heading.to_radians();
+        let h = press.heading.to_radians();
         let fwd = DVec2::new(h.sin(), h.cos());
-        let rel = (car.vehicle.position - centre).truncate();
+        let rel = (car.vehicle.position - press.centre()).truncate();
         let along = rel.dot(fwd);
+        let half_len = press.half().0;
         let dir = (car.state.way_point(&self.net, 3.0) - car.state.way_point(&self.net, 0.0))
             .truncate()
             .normalize_or_zero();
@@ -205,6 +214,28 @@ mod tests {
 
     const DT: f32 = 0.05;
 
+    /// A press of the horn of a bus standing at `y` facing north: the player's (its `n`-th),
+    /// or with `n` None a LAN player's horn starting.
+    fn honk(t: &mut TrafficSim, y: f64, n: Option<u32>) {
+        let press = |key| HornPress {
+            key,
+            position: DVec3::new(0.0, y, 0.0),
+            heading: 0.0,
+            bounding_box: HornPress::outline(None),
+        };
+        match n {
+            Some(n) => {
+                t.horns.note_count(n - 1, press(1));
+                t.horns.note_count(n, press(1));
+            }
+            None => {
+                let key = HornEvents::remote_key(3);
+                t.horns.note_sounding(false, press(key));
+                t.horns.note_sounding(true, press(key));
+            }
+        }
+    }
+
     /// One long street north, a car driving along it at 10 m/s, told to stop at 150 m.
     fn stopping(stand: f32) -> (Fixture, TrafficSim, u64) {
         let f = Fixture::new();
@@ -231,6 +262,7 @@ mod tests {
 
     fn run(t: &mut TrafficSim, secs: f32, player: Option<PlayerBox>) {
         for _ in 0..(secs / DT).round() as usize {
+            t.hear_horns();
             t.tick(DT, player);
         }
     }
@@ -273,10 +305,20 @@ mod tests {
         // the bus stands 20 m behind it, facing the same way
         let bus: PlayerBox = (DVec3::new(0.0, s0 as f64 - 20.0, 0.0), 0.0, 6.0, 1.25, 0.0);
         run(&mut t, 2.0, Some(bus));
-        t.player_honked = true;
-        run(&mut t, DT, Some(bus));
-        t.player_honked = false;
+        honk(&mut t, s0 as f64 - 20.0, Some(1));
         run(&mut t, REPLY.1 + 4.0, Some(bus));
+        let c = car(&t, id);
+        assert!(c.state.s > s0 + 2.0, "it moved: {} from {s0}", c.state.s);
+    }
+
+    /// A LAN player's bus behind it honks: it moves on as for the player's.
+    #[test]
+    fn a_lan_players_honk_moves_it_on_too() {
+        let (_f, mut t, id) = stopping(1000.0);
+        run(&mut t, 20.0, None);
+        let s0 = car(&t, id).state.s;
+        honk(&mut t, s0 as f64 - 20.0, None);
+        run(&mut t, REPLY.1 + 4.0, None);
         let c = car(&t, id);
         assert!(c.state.s > s0 + 2.0, "it moved: {} from {s0}", c.state.s);
     }
@@ -286,11 +328,11 @@ mod tests {
     #[test]
     fn a_honk_waits_for_the_next_traffic_step() {
         let (_f, mut t, _) = stopping(1000.0);
-        t.player_honked = true;
+        honk(&mut t, 0.0, Some(1));
         assert_eq!(t.advance(0.001, None), 0);
-        assert!(t.player_honked, "kept with no step");
+        assert_eq!(t.horn_heard, 0, "kept with no step");
         assert!(t.advance(0.1, None) > 0);
-        assert!(!t.player_honked, "heard by the step");
+        assert_eq!(t.horn_heard, 1, "heard by the step");
     }
 
     /// Held up in a queue short of its spot, it gives up when its time is out instead of
@@ -326,7 +368,7 @@ mod tests {
         run(&mut t, 15.0, None);
         let s0 = car(&t, id).state.s;
         let bus: PlayerBox = (DVec3::new(0.0, s0 as f64 + 30.0, 0.0), 0.0, 6.0, 1.25, 0.0);
-        t.player_honked = true;
+        honk(&mut t, s0 as f64 + 30.0, Some(1));
         run(&mut t, REPLY.1 + 4.0, Some(bus));
         assert!((car(&t, id).state.s - s0).abs() < 0.5);
     }

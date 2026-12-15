@@ -29,6 +29,7 @@ pub(crate) fn traffic_tick(
     player_rail: Option<(usize, bool)>,
 ) -> f64 {
     t.others = lan_outlines(remotes);
+    note_horns(&mut t.horns, player, remotes);
     t.others.extend(own_outlines(player, placed));
     t.other_blinkers = outline_indicators(remotes, player, placed);
     if !paused {
@@ -52,11 +53,6 @@ pub(crate) fn traffic_tick(
         );
         // (the cars it let go thank it with their hazards, #3437)
         t.note_thanks(dt);
-        // (a car double-parked ahead hears the horn, #2372; another bus counts afresh)
-        let horn = player.map_or((0, 0), |p| (p.uid, p.horn_presses));
-        // (kept until a traffic step hears it: the traffic steps at 50 Hz, the game at 60)
-        t.player_honked |= horn.0 == t.horn_seen.0 && horn.1 != t.horn_seen.1;
-        t.horn_seen = horn;
         // (the lanes under the player's rear sections keep their lights asked, #3248)
         t.player_tail = player
             .map(|p| {
@@ -922,3 +918,25 @@ fn switch_rules(
 #[cfg(test)]
 #[path = "steps_tests.rs"]
 mod tests;
+
+/// The horns of the player's bus and of the LAN players' buses into the one stream the
+/// waiting people and the double-parked cars answer (`HornEvents`).
+fn note_horns(
+    h: &mut omsi_sim::horn_events::HornEvents,
+    player: Option<&Player>,
+    remotes: &lan::LanGame,
+) {
+    use omsi_sim::horn_events::{HornEvents, HornPress};
+    let press = |key, v: &omsi_sim::VehicleInstance| HornPress {
+        key,
+        position: v.position,
+        heading: v.heading,
+        bounding_box: HornPress::outline(v.ty.def.bounding_box),
+    };
+    if let Some(p) = player {
+        h.note_count(p.vehicle.host.honks, press(p.uid, &p.vehicle));
+    }
+    for (id, r) in &remotes.remotes {
+        h.note_sounding(r.horn_on(), press(HornEvents::remote_key(*id), r.vehicle()));
+    }
+}

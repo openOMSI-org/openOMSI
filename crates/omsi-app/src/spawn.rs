@@ -767,7 +767,6 @@ fn new_player(
     let rail_placed_z = vehicle.position.z;
     Player {
         uid: NEXT_UID.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
-        horn_presses: 0,
         vehicle,
         render,
         trailer_renders,
