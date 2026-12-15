@@ -60,8 +60,7 @@ impl TrafficSim {
 
     /// Scale a local street target according to measured congestion.
     pub fn congestion_target_scale(congestion: f32) -> f32 {
-        (1.0 - congestion.clamp(0.0, 1.0)
-            * (1.0 - FULL_CONGESTION_TARGET_FRACTION))
+        (1.0 - congestion.clamp(0.0, 1.0) * (1.0 - FULL_CONGESTION_TARGET_FRACTION))
             .clamp(FULL_CONGESTION_TARGET_FRACTION, 1.0)
     }
 
@@ -79,11 +78,7 @@ impl TrafficSim {
             .iter()
             .filter(|car| car.state.lane == lane && !car.is_bus())
             .count() as f32;
-        let dormant = self
-            .dormant
-            .iter()
-            .filter(|car| car.lane == lane)
-            .count() as f32;
+        let dormant = self.dormant.iter().filter(|car| car.lane == lane).count() as f32;
         let length = l.length().max(1.0);
         let density = (active + dormant) / length;
         density < (JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M)
@@ -112,8 +107,10 @@ impl TrafficSim {
                     .is_none_or(|age| *age < DORMANT_LIFETIME)
             }
         });
-        self.dormant_age.retain(|id, _| self.dormant.iter().any(|d| d.id == *id));
-        self.dormant_stuck.retain(|id, _| self.dormant.iter().any(|d| d.id == *id));
+        self.dormant_age
+            .retain(|id, _| self.dormant.iter().any(|d| d.id == *id));
+        self.dormant_stuck
+            .retain(|id, _| self.dormant.iter().any(|d| d.id == *id));
         let mut i = 0;
         while i < self.dormant.len() {
             let mut gone = false;

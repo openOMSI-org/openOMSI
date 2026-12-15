@@ -515,9 +515,7 @@ impl Traffic {
         let centers: Vec<DVec3> = std::iter::once(center)
             .chain(self.sim.lan_centers.iter().copied())
             .collect();
-        let congestion = self
-            .sim
-            .local_congestion(&centers, self.sim.spawn_radius);
+        let congestion = self.sim.local_congestion(&centers, self.sim.spawn_radius);
         let street_target = (self.sim.target as f32
             * density
             * road_scale(&near_density)
@@ -725,9 +723,7 @@ impl Traffic {
                 {
                     return Verdict::Retry(Retry::Visible);
                 }
-                if kind == LaneKind::Street
-                    && !self.sim.lane_capacity_available(r.lane)
-                {
+                if kind == LaneKind::Street && !self.sim.lane_capacity_available(r.lane) {
                     return Verdict::Deny(Denial::LaneFull);
                 }
                 // nor where something stands, or drives up so close it would have to brake hard
