@@ -673,6 +673,9 @@ impl TrafficSim {
         ts: &TickScene,
         reservations: &mut ClaimBook,
     ) -> Option<AiFrame> {
+        if self.cars[i].recovery.active {
+            return self.reverse_car(i, ts);
+        }
         if self.cars[i].body.is_loose() {
             return Some(self.stand_loose(i));
         }
@@ -1433,6 +1436,7 @@ impl TrafficSim {
         merge_wait: Option<f32>,
     ) -> Option<AiFrame> {
         let (debug, dt) = (ts.debug, ts.dt);
+        let start_reverse = self.may_start_reverse(i, ts, lead, stop_at, why);
         let lead_id = lead
             .and_then(|l| l.1)
             .filter(|&j| j < self.cars.len())
@@ -1516,6 +1520,10 @@ impl TrafficSim {
             "yield" => car.yield_to,
             _ => None,
         };
+        if start_reverse && car.why.0 == "lead" {
+            car.recovery.begin(car.state.odometer);
+            car.state.reverse_target = Some(super::reversing::REVERSE_SPEED);
+        }
         if car.fresh > 0.0 {
             car.fresh -= dt;
             // placed moving before a queue or a red light: arrive slower rather than
@@ -1706,7 +1714,7 @@ impl TrafficSim {
         // (`priority_warning`) while it crosses against a red light or has a vehicle in its
         // way close ahead: its script sounds the siren or the horn on it.
         Some(AiFrame {
-            speed: car.state.speed,
+            speed: car.state.signed_speed(),
             odometer: car.state.odometer,
             steer_deg: 0.0,
             blinker: car.state.blinker,

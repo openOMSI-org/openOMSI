@@ -1,0 +1,235 @@
+//! A short reverse maneuver for a road vehicle that cannot move past a stationary lead.
+
+use super::*;
+
+pub const STUCK_WAIT: f32 = 8.0;
+pub const REVERSE_DISTANCE: f32 = 4.0;
+pub const REVERSE_SPEED: f32 = 1.2;
+const REVERSE_STOPPING_ROOM: f32 = 1.5;
+const MAX_ATTEMPTS: u8 = 2;
+const RESET_PROGRESS: f32 = 8.0;
+
+#[derive(Debug, Default)]
+pub struct Recovery {
+    pub active: bool,
+    pub attempts: u8,
+    pub origin_odometer: f32,
+}
+
+impl Recovery {
+    pub fn begin(&mut self, odometer: f32) {
+        self.active = true;
+        self.attempts = self.attempts.saturating_add(1);
+        self.origin_odometer = odometer;
+    }
+}
+
+impl TrafficSim {
+    pub(super) fn may_start_reverse(
+        &mut self,
+        i: usize,
+        ts: &TickScene,
+        lead: LeadOf,
+        stop_at: Option<f32>,
+        why: (&'static str, f32),
+    ) -> bool {
+        let progress = {
+            let car = &self.cars[i];
+            !car.recovery.active
+                && car.recovery.origin_odometer + RESET_PROGRESS <= car.state.odometer
+        };
+        if progress {
+            // A successful forward drive earns another recovery attempt.
+            let odometer = self.cars[i].state.odometer;
+            let recovery = &mut self.cars[i].recovery;
+            recovery.attempts = 0;
+            recovery.origin_odometer = odometer;
+        }
+        let car = &self.cars[i];
+        let state = &car.state;
+        if car.recovery.active || car.recovery.attempts >= MAX_ATTEMPTS {
+            return false;
+        }
+        let blocked_by_stopped_lead =
+            lead.is_some_and(|(lead, _)| lead.speed < 0.1 && lead.gap <= 12.0);
+        let can_try = state.reverse_target.is_none()
+            && state.speed < 0.05
+            && car.stopped + ts.dt >= STUCK_WAIT
+            && blocked_by_stopped_lead
+            && stop_at.is_none()
+            && why.0.is_empty()
+            && !car.light_hold
+            && !car.yielding
+            && car.reserved.is_empty()
+            && car.wait_at.is_none()
+            && car.sign_halted.is_none()
+            && car.passing.is_none()
+            && car.park.is_none()
+            && car.double_park.is_none()
+            && !car.at_stop()
+            && !car.gone
+            && !car.is_rail()
+            && !state.priority_drive
+            && state.change.is_none()
+            && state.lateral.abs() < 0.3
+            && state.lateral_target.abs() < 0.3
+            && car.guard.recover <= 0.0
+            && !car.guard.rejected
+            && self
+                .net
+                .lanes
+                .get(state.lane)
+                .is_some_and(|l| l.kind == LaneKind::Street);
+        can_try && self.reverse_clear(i, ts, REVERSE_DISTANCE + REVERSE_STOPPING_ROOM)
+    }
+
+    fn reverse_clear(&self, i: usize, ts: &TickScene, distance: f32) -> bool {
+        let car = &self.cars[i];
+        let state = &car.state;
+        let rear = car.tail.max(state.rear);
+        if state.s - rear - 0.5 < distance {
+            return false;
+        }
+        let def = car.vehicle.ty.def.bounding_box.unwrap_or(DEFAULT_BOX);
+        let box_def = [
+            (2.0 * car.half_width).max(def[0]),
+            (state.front + rear).max(def[1]),
+            def[2],
+            def[3],
+            (state.front - rear) * 0.5,
+            def[5],
+        ];
+        let steps = (distance / 0.5).ceil() as usize;
+        for step in 1..=steps {
+            let d = (step as f32 * 0.5).min(distance);
+            let at = state.way_point(&self.net, -d);
+            let tangent = (state.way_point(&self.net, -d + 0.25)
+                - state.way_point(&self.net, -d - 0.25))
+                .truncate()
+                .normalize_or_zero();
+            if tangent.length_squared() < 0.5 {
+                return false;
+            }
+            let heading = tangent.x.atan2(tangent.y).to_degrees();
+            let candidate = Obb::from_box(box_def, at, heading);
+            let footprint = Footprint::from_obb(i, &candidate, 0.0);
+            let z0 = candidate.z0 - 0.5;
+            let z1 = candidate.z1 + 0.5;
+            for other in ts.feet.near(at.truncate(), state.length as f64 + 2.0) {
+                if other.car != i
+                    && other.z >= z0
+                    && other.z <= z1
+                    && footprint.overlaps(other, 0.2)
+                {
+                    return false;
+                }
+            }
+            if car.guard.near.iter().any(|o| {
+                candidate.z0 <= o.z1
+                    && o.z0 <= candidate.z1
+                    && candidate.separation(o) < 0.2
+            }) {
+                return false;
+            }
+        }
+        true
+    }
+
+    pub(super) fn reverse_car(&mut self, i: usize, ts: &TickScene) -> Option<AiFrame> {
+        let (remaining, has_room) = {
+            let car = &self.cars[i];
+            let moved = (car.recovery.origin_odometer - car.state.odometer).max(0.0);
+            let remaining = (REVERSE_DISTANCE - moved).max(0.0);
+            let has_room = remaining > 0.0
+                && !car.guard.rejected
+                && self.reverse_clear(i, ts, remaining + REVERSE_STOPPING_ROOM);
+            (remaining, has_room)
+        };
+        let target = if remaining > 0.0 && has_room {
+            REVERSE_SPEED
+        } else {
+            0.0
+        };
+        let (day_time, night) = (self.day_time, self.night);
+        let car = &mut self.cars[i];
+        car.state.reverse_target = Some(target);
+        if !car.state.drive(&self.net, ts.dt, None, None) {
+            return None;
+        }
+        car.stopped = 0.0;
+        car.progress = (car.state.odometer, 0.0);
+        car.why = ("reverse", 0.0);
+        if target == 0.0 && car.state.speed < 0.05 {
+            car.recovery.active = false;
+            car.state.reverse_target = None;
+        }
+        car.vehicle.set_controls(crate::Controls {
+            throttle: (car.state.cmd / car.state.accel.max(0.1)).clamp(0.0, 1.0),
+            brake: (-car.state.cmd / car.state.decel.max(0.5)).clamp(0.0, 1.0),
+            ..Default::default()
+        });
+        Some(AiFrame {
+            speed: car.state.signed_speed(),
+            odometer: car.state.odometer,
+            steer_deg: 0.0,
+            blinker: car.state.blinker,
+            brake: car.state.braking,
+            lights: night,
+            at_station: 0,
+            at_station_side: 0.0,
+            priority_warning: false,
+            engine_off: car
+                .bus
+                .as_ref()
+                .is_some_and(|b| !b.engine_running(day_time)),
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::traffic::LaneBuilder;
+
+    #[test]
+    fn reverse_drive_moves_back_slowly_and_brakes_to_a_stop() {
+        let mut net = Network {
+            lanes: vec![LaneBuilder::arc(
+                DVec3::ZERO,
+                0.0,
+                300.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )],
+            ..Default::default()
+        };
+        net.link(1.5);
+        let mut state = AiState::new(0, 100.0, 1);
+        state.reverse_target = Some(REVERSE_SPEED);
+        for _ in 0..20 {
+            assert!(state.drive(&net, 0.1, None, None));
+        }
+        assert!(state.s < 100.0);
+        assert!(state.odometer < 0.0);
+        assert_eq!(state.lane, 0);
+        assert!(state.signed_speed() < 0.0);
+        assert!(state.speed <= REVERSE_SPEED);
+        state.reverse_target = Some(0.0);
+        for _ in 0..20 {
+            state.drive(&net, 0.1, None, None);
+        }
+        assert!(state.speed < 0.05);
+    }
+
+    #[test]
+    fn body_moves_backwards_without_turning_around() {
+        let way = |d: f32| DVec3::new(0.0, d as f64, 0.0);
+        let mut body = AiBody::new(&omsi_vehicle::Vehicle::default(), MotionKind::Road);
+        body.place(&way, None, None, 0.0);
+        body.step(1.0, -1.0, &way, None, None);
+        assert!(body.position.y < -0.5);
+        assert!(body.heading.abs() < 1.0);
+    }
+}
