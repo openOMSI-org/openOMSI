@@ -43,6 +43,13 @@ pub const CHANGE_ROOM: f32 = 13.0;
 /// Seconds a car whose route moves it over a lane waits for its gap before it moves over
 /// even where the two lanes no longer run side by side.
 pub const LATE_CHANGE_AFTER: f32 = 12.0;
+/// How far ahead parking looks for a car's chosen space.
+pub const PARK_IN_LOOK_AHEAD: f32 = 240.0;
+
+/// When to begin indicating and braking for a parking space, with room for a comfortable stop.
+pub fn park_approach_distance(speed: f32, decel: f32) -> f32 {
+    (speed.max(0.0).powi(2) / (2.0 * decel.max(1.0)) + 20.0).max(80.0)
+}
 
 /// Is the box (with its heights) in a scenery object's way? See `TrafficSim::scenery_probe`.
 pub type SceneryProbe = Arc<dyn Fn(&Obb) -> bool + Send + Sync>;
@@ -847,7 +854,7 @@ impl TrafficSim {
             found => {
                 let dl = found.map(|w| w.1).unwrap_or(-st.s);
                 let d = dl + plan.s; // origin to the space's middle
-                if d < 80.0 {
+                if d < park_approach_distance(st.speed, st.decel) {
                     stop = Some(d + st.front + 0.3);
                     st.signal = 2;
                     st.signal_time = st.signal_time.max(1.0);

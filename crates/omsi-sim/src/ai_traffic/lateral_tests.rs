@@ -10,6 +10,14 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 const DT: f32 = super::fixed_step::SIM_DT;
 
+#[test]
+fn parking_approach_leaves_room_for_comfortable_braking() {
+    assert_eq!(lateral::park_approach_distance(0.0, 3.0), 80.0);
+    assert_eq!(lateral::park_approach_distance(15.0, 3.0), 80.0);
+    assert!((lateral::park_approach_distance(22.0, 3.0) - 100.666_67).abs() < 0.01);
+    assert_eq!(lateral::park_approach_distance(22.0, 0.0), 262.0);
+}
+
 /// A vehicle type with no model and no scripts, in a folder of its own.
 struct Fixture {
     dir: std::path::PathBuf,
