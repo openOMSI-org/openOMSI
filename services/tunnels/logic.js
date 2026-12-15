@@ -15,6 +15,21 @@ const NAME = /^p-[0-9a-f]{16}$/;
 const random = (n) => crypto.getRandomValues(new Uint8Array(n));
 const sha256 = async (text) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 
+// The body's text, null once it is over `max` bytes: the rest is not read.
+export async function readCapped(request, max) {
+  if (!request.body) return "";
+  const reader = request.body.getReader();
+  const bytes = new Uint8Array(max);
+  let n = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return new TextDecoder().decode(bytes.subarray(0, n));
+    if (n + value.length > max) { await reader.cancel().catch(() => {}); return null; }
+    bytes.set(value, n);
+    n += value.length;
+  }
+}
+
 // `api(method, path, body)` gives the result of a Cloudflare API call, null for a 404, and
 // throws for anything else. `probe(url)` says whether a game answers there.
 export class Tunnels {
@@ -23,9 +38,19 @@ export class Tunnels {
     this.tunnels = `/accounts/${account}/cfd_tunnel`;
     this.records = `/zones/${zone}/dns_records`;
     this.account = account;
+    this.turn = Promise.resolve();
   }
 
-  async open(ip, now) {
+  // One at a time: what `f` reads in the storage still holds when it writes. No API calls in it.
+  locked(f) {
+    const r = this.turn.then(f);
+    this.turn = r.catch(() => {});
+    return r;
+  }
+
+  // Count the request and take a place: {t}, or the refusal.
+  async reserve(ip, keyHash, now) {
+    if (!(await this.storage.getAlarm())) await this.storage.setAlarm(now + SWEEP_MS);
     // (a secret salt: without one, hashing every IPv4 address finds the one behind a hash)
     let salt = await this.storage.get("salt");
     if (!salt) await this.storage.put("salt", (salt = hex(random(32))));
@@ -39,11 +64,17 @@ export class Tunnels {
     const open = [...(await this.storage.list({ prefix: PREFIX })).values()];
     if (open.filter((t) => t.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} tunnels per address` } };
     if (open.length >= MAX_OPEN) return { status: 503, body: { error: "every tunnel is taken" } };
-
-    const key = hex(random(24));
-    const secret = btoa(String.fromCharCode(...random(32)));
-    const t = { name: "p-" + hex(random(8)), source, key: await sha256(key), created: now, tunnel: null };
+    const t = { name: "p-" + hex(random(8)), source, key: keyHash, created: now, tunnel: null };
     await this.storage.put(PREFIX + t.name, t);
+    return { t };
+  }
+
+  async open(ip, now) {
+    const key = hex(random(24));
+    const keyHash = await sha256(key);
+    const { t, ...refused } = await this.locked(() => this.reserve(ip, keyHash, now));
+    if (!t) return refused;
+    const secret = btoa(String.fromCharCode(...random(32)));
     try {
       t.tunnel = (await this.api("POST", this.tunnels, { name: t.name, tunnel_secret: secret, config_src: "local" })).id;
       await this.storage.put(PREFIX + t.name, t);
@@ -72,7 +103,7 @@ export class Tunnels {
       await this.api("DELETE", `${this.tunnels}/${t.tunnel}/connections`);
       await this.api("DELETE", `${this.tunnels}/${t.tunnel}`);
     }
-    await this.storage.delete(PREFIX + t.name);
+    await this.locked(() => this.storage.delete(PREFIX + t.name));
   }
 
   // Ask the tunnels not asked for longest whether a game still answers: cloudflared outlives a
@@ -84,11 +115,11 @@ export class Tunnels {
       t.probed = now;
       const { seen, ...entry } = t;
       // (closed meanwhile: not written back)
-      if (await this.storage.get(PREFIX + t.name)) await this.storage.put(PREFIX + t.name, entry);
+      await this.locked(async () => { if (await this.storage.get(PREFIX + t.name)) await this.storage.put(PREFIX + t.name, entry); });
     }));
   }
 
-  // Delete the tunnels nobody runs any more, also those no entry knows. Whether to look again.
+  // Delete the tunnels nobody runs any more, also those no entry knows.
   async sweep(now) {
     const entries = await this.storage.list({ prefix: PREFIX });
     const all = new Map([...entries.values()].map((t) => [t.name, t]));
@@ -103,16 +134,21 @@ export class Tunnels {
     for (const t of stale.slice(0, SWEEP_MAX)) {
       try { await this.remove(t); all.delete(t.name); } catch (e) { console.error("openOMSI tunnels:", t.name, e); }
     }
+    await this.locked(() => this.settle(all.size, now));
+  }
+
+  // Look again later while anything is left (also what was opened during the sweep).
+  async settle(left, now) {
     const hits = new Limiter(OPENS_PER_HOUR, 60 * 60 * 1000);
     hits.hits = new Map((await this.storage.get("hits")) || []);
     hits.sweep(now);
-    if (all.size || hits.hits.size) {
+    if (left || hits.hits.size || (await this.storage.list({ prefix: PREFIX })).size) {
       await this.storage.put("hits", [...hits.hits]);
-      return true;
+      await this.storage.setAlarm(now + SWEEP_MS);
+      return;
     }
     // (nothing left to limit: the next salt is a new one)
     await this.storage.delete("hits");
     await this.storage.delete("salt");
-    return false;
   }
 }

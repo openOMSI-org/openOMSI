@@ -5,7 +5,7 @@
 
 import { DurableObject } from "cloudflare:workers";
 import { sourceKey } from "../serverlist/logic.js";
-import { Tunnels, SWEEP_MS } from "./logic.js";
+import { Tunnels, SWEEP_MS, readCapped } from "./logic.js";
 
 const json = (body, status = 200) => Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 
@@ -41,17 +41,15 @@ export class Pool extends DurableObject {
     this.tunnels = new Tunnels(ctx.storage, cloudflare(env.CF_API_TOKEN), probe, { account: env.ACCOUNT_ID, zone: env.ZONE_ID, domain: env.ZONE_NAME });
   }
 
-  async open(ip) {
-    if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS);
-    return this.tunnels.open(ip, Date.now());
-  }
+  open(ip) { return this.tunnels.open(ip, Date.now()); }
 
   close(body) { return this.tunnels.close(body); }
 
   async alarm() {
-    let left = true;
-    try { left = await this.tunnels.sweep(Date.now()); } catch (e) { console.error("openOMSI tunnels:", e); }
-    if (left) await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS);
+    try { await this.tunnels.sweep(Date.now()); } catch (e) {
+      console.error("openOMSI tunnels:", e);
+      await this.ctx.storage.setAlarm(Date.now() + SWEEP_MS);
+    }
   }
 }
 
@@ -65,8 +63,8 @@ export default {
         const r = await pool.open(sourceKey(request.headers.get("CF-Connecting-IP") || ""));
         return json(r.body, r.status);
       }
-      const text = await request.text();
-      if (text.length > 1024) return json({ error: "too big" }, 400);
+      const text = await readCapped(request, 1024);
+      if (text === null) return json({ error: "too big" }, 400);
       let body;
       try { body = JSON.parse(text); } catch { return json({ error: "not JSON" }, 400); }
       await pool.close(body);

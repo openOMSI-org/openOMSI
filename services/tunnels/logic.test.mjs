@@ -1,19 +1,26 @@
 // node --test services/tunnels
 import test from "node:test";
 import assert from "node:assert/strict";
-import { Tunnels, GRACE_MS, MAX_OPEN, MAX_PER_SOURCE, OPENS_PER_HOUR } from "./logic.js";
+import { Tunnels, GRACE_MS, MAX_OPEN, MAX_PER_SOURCE, OPENS_PER_HOUR, SWEEP_MS, readCapped } from "./logic.js";
+
+// (others run meanwhile, as during a real wait)
+const tick = () => new Promise(setImmediate);
 
 class Storage {
   m = new Map();
-  async get(k) { return structuredClone(this.m.get(k)); }
-  async put(k, v) { this.m.set(k, structuredClone(v)); }
-  async delete(k) { this.m.delete(k); }
-  async list({ prefix }) { return new Map([...this.m].filter(([k]) => k.startsWith(prefix))); }
+  alarm = null;
+  async getAlarm() { await tick(); return this.alarm; }
+  async setAlarm(at) { await tick(); this.alarm = at; }
+  async get(k) { await tick(); return structuredClone(this.m.get(k)); }
+  async put(k, v) { await tick(); this.m.set(k, structuredClone(v)); }
+  async delete(k) { await tick(); this.m.delete(k); }
+  async list({ prefix }) { await tick(); return new Map([...this.m].filter(([k]) => k.startsWith(prefix))); }
 }
 
 function setup() {
   const cf = { tunnels: new Map(), dns: new Map(), fail: null, answers: () => true, n: 0 };
   const api = async (method, path, body) => {
+    await tick();
     if (cf.fail?.(method, path)) throw new Error("refused");
     const id = path.split("?")[0].split("/")[4];
     if (path.includes("cfd_tunnel")) {
@@ -82,12 +89,16 @@ test("the sweep deletes what nobody runs, keeps the rest and other people's tunn
   await t.sweep(GRACE_MS + 1);
   assert.ok(await storage.get("t:" + dead.name));
   cf.fail = null;
-  assert.equal(await t.sweep(GRACE_MS + 1), true);
+  await t.sweep(GRACE_MS + 1);
+  assert.equal(storage.alarm, GRACE_MS + 1 + SWEEP_MS);
   assert.deepEqual([...cf.tunnels.values()].map((c) => c.name).sort(), [live.name, "p-my-website"].sort());
   assert.equal(cf.dns.size, 1);
   await t.close(live);
-  assert.equal(await t.sweep(GRACE_MS + 1), true);
-  assert.equal(await t.sweep(3600001), false);
+  await t.sweep(GRACE_MS + 1);
+  assert.equal(storage.alarm, GRACE_MS + 1 + SWEEP_MS);
+  storage.alarm = null;
+  await t.sweep(3600001);
+  assert.equal(storage.alarm, null);
   assert.equal(storage.m.size, 0);
 });
 
@@ -106,4 +117,49 @@ test("a tunnel whose game is gone is deleted after two silent probes", async () 
   await t.sweep(GRACE_MS + 4);
   assert.deepEqual([...cf.tunnels.values()].map((c) => c.name), [game.name]);
   assert.notEqual(crashed.name, game.name);
+});
+
+const opened = (rs) => rs.filter((r) => r.status === 200).length;
+
+test("openings at the same moment do not get past the limits", async () => {
+  const one = setup();
+  assert.equal(opened(await Promise.all(Array.from({ length: 10 }, () => one.t.open("a", 0)))), MAX_PER_SOURCE);
+  assert.equal(one.cf.tunnels.size, MAX_PER_SOURCE);
+
+  const many = setup();
+  assert.equal(opened(await Promise.all(Array.from({ length: MAX_OPEN + 20 }, (_, i) => many.t.open("s" + i, 0)))), MAX_OPEN);
+  assert.equal(many.cf.dns.size, MAX_OPEN);
+
+  const hour = setup();
+  for (let i = 0; i < OPENS_PER_HOUR - 2; i++) await hour.t.close((await hour.t.open("a", 0)).body);
+  assert.equal(opened(await Promise.all([1, 2, 3, 4].map(() => hour.t.open("a", 0)))), 2);
+});
+
+test("openings and closings during a sweep keep their places and the alarm", async () => {
+  const { cf, storage, t } = setup();
+  const dead = (await t.open("a", 0)).body, closing = (await t.open("a", 0)).body;
+  const now = GRACE_MS + 1;
+  for (const c of cf.tunnels.values()) if (c.name === closing.name) c.status = "healthy";
+  const [, , ...rs] = await Promise.all([t.sweep(now), t.close(closing), ...Array.from({ length: 6 }, () => t.open("a", now))]);
+  const names = rs.filter((r) => r.status === 200).map((r) => r.body.name).sort();
+  assert.ok(names.length >= MAX_PER_SOURCE - 2 && names.length <= MAX_PER_SOURCE);
+  assert.ok(!names.includes(dead.name));
+  assert.deepEqual([...(await storage.list({ prefix: "t:" })).values()].map((e) => e.name).sort(), names);
+  assert.deepEqual([...cf.tunnels.values()].map((c) => c.name).sort(), names);
+  assert.equal(storage.alarm, now + SWEEP_MS);
+  for (const r of rs) if (r.status === 200) await t.close(r.body);
+  storage.alarm = null;
+  const [, late] = await Promise.all([t.sweep(now + 3600001), t.open("b", now + 3600001)]);
+  assert.equal(late.status, 200);
+  assert.ok(storage.alarm && (await storage.get("salt")));
+});
+
+test("a body over the limit is not read to its end", async () => {
+  let pulls = 0;
+  const endless = new ReadableStream({ pull(c) { pulls++; c.enqueue(new Uint8Array(400)); } });
+  assert.equal(await readCapped({ body: endless }, 1024), null);
+  assert.ok(pulls < 6);
+  assert.equal(await readCapped(new Request("http://x", { method: "POST", body: "é".repeat(512) }), 1024), "é".repeat(512));
+  assert.equal(await readCapped(new Request("http://x", { method: "POST", body: "é".repeat(513) }), 1024), null);
+  assert.equal(await readCapped({ body: null }, 1024), "");
 });
