@@ -31,6 +31,7 @@ use omsi_vehicle::Vehicle;
 
 mod anchor;
 mod body;
+mod frame;
 mod ground_omsi;
 pub mod load;
 pub mod realism;
