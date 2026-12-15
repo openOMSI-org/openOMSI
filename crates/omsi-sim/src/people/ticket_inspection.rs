@@ -1,0 +1,266 @@
+//! Random ticket inspections during the player's active timetable service.
+
+use super::*;
+
+#[derive(Default)]
+pub(crate) struct TicketInspection {
+    duty: Option<(String, f64)>,
+    stop: Option<(i64, String)>,
+    inspector: Option<u32>,
+    completed: bool,
+}
+
+impl TicketInspection {
+    fn matches(&self, trip: &DutyTrip) -> bool {
+        self.duty
+            .as_ref()
+            .is_some_and(|(name, departure)| name == &trip.name && *departure == trip.departure)
+    }
+
+    fn begin(&mut self, trip: &DutyTrip, draw: u64) {
+        self.duty = Some((trip.name.clone(), trip.departure));
+        self.stop = choose_inspection_stop(trip, draw);
+        self.inspector = None;
+        self.completed = false;
+    }
+
+    fn pending(&self) -> Option<(i64, String)> {
+        if self.completed {
+            None
+        } else {
+            self.stop.clone()
+        }
+    }
+
+    fn reset(&mut self) {
+        *self = Self::default();
+    }
+}
+
+fn choose_inspection_stop(trip: &DutyTrip, draw: u64) -> Option<(i64, String)> {
+    let candidates: Vec<_> = trip
+        .stops
+        .iter()
+        .enumerate()
+        .filter(|(index, (_, _, stops))| {
+            *index > 0 && *index + 1 < trip.stops.len() && *stops
+        })
+        .map(|(_, (id, name, _))| (*id, name.clone()))
+        .collect();
+    (!candidates.is_empty())
+        .then(|| candidates[(draw % candidates.len() as u64) as usize].clone())
+}
+
+impl PeopleSim {
+    pub(super) fn check_ticket_inspection(
+        &mut self,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+        world: &dyn World,
+        remove: &mut Vec<usize>,
+    ) {
+        let duty = self.duty.as_ref().map(|(trip, _, done)| (trip.clone(), *done));
+        let Some((trip, _)) = duty.filter(|(trip, done)| trip.public && !done) else {
+            self.abandon_inspector(remove);
+            self.ticket_inspection.reset();
+            return;
+        };
+        if !self.ticket_inspection.matches(&trip) {
+            self.abandon_inspector(remove);
+            let draw = self.rand();
+            self.ticket_inspection.begin(&trip, draw);
+        }
+        let Some((stop, stop_name)) = self.ticket_inspection.pending() else {
+            return;
+        };
+        let Some(bus) = bus_ix
+            .get(&BusId::Player)
+            .map(|index| &buses[*index])
+        else {
+            self.abandon_inspector(remove);
+            self.ticket_inspection.completed = true;
+            return;
+        };
+        let at_stop = bus.speed.abs() < 0.5 && self.in_stop_box(stop, BusId::Player);
+        if let Some(id) = self.ticket_inspection.inspector {
+            if !at_stop {
+                if let Some(index) = self.people.iter().position(|person| person.id == id) {
+                    if self.pax(index).is_some_and(|p| p.inside.is_some()) {
+                        self.pax_mut(index).unwrap().is_inspector = false;
+                    } else if !remove.contains(&index) {
+                        remove.push(index);
+                    }
+                }
+                self.ticket_inspection.inspector = None;
+                self.ticket_inspection.completed = true;
+            }
+            return;
+        }
+        if !at_stop || !bus.entry_open.iter().any(|open| *open) {
+            return;
+        }
+
+        let Some(stop_record) = self.stops.get(&stop) else {
+            return;
+        };
+        let position = stop_record.gather;
+        let heading = stop_record.heading.to_radians();
+        let mut pax = Pax::new(1.1 + (self.rand_f() * 0.4 - 0.2) as f32, self.rand_f());
+        pax.pos = position;
+        pax.yaw = heading;
+        pax.bus = Some(BusId::Player);
+        pax.stop = Some(stop);
+        pax.is_inspector = true;
+        let Some(index) = self.spawn(
+            world,
+            position,
+            heading.to_degrees(),
+            State::Pax(Box::new(pax)),
+        ) else {
+            return;
+        };
+        self.set_task(index, Task::ToBus, buses, bus_ix, world);
+        self.ticket_inspection.inspector = Some(self.people[index].id);
+    }
+
+    pub(super) fn finish_ticket_inspection(
+        &mut self,
+        buses: &[BusNow],
+        bus_ix: &HashMap<BusId, usize>,
+        world: &dyn World,
+    ) {
+        let Some((stop, stop_name)) = self.ticket_inspection.pending() else {
+            return;
+        };
+        let Some(id) = self.ticket_inspection.inspector else {
+            return;
+        };
+        let Some(index) = self.people.iter().position(|person| person.id == id) else {
+            self.ticket_inspection.completed = true;
+            return;
+        };
+        let Some(pax) = self.pax(index) else {
+            self.ticket_inspection.completed = true;
+            return;
+        };
+        if pax.inside != Some(BusId::Player)
+            || !matches!(pax.task, Task::InBusToPlace | Task::SittingInBus)
+        {
+            return;
+        }
+        let Some(bus) = bus_ix.get(&BusId::Player).map(|k| &buses[*k]) else {
+            return;
+        };
+        if bus.speed.abs() >= 0.5
+            || !bus.exit_open.iter().any(|open| *open)
+            || !self.in_stop_box(stop, BusId::Player)
+        {
+            return;
+        }
+
+        let riders: Vec<usize> = self
+            .people
+            .iter()
+            .enumerate()
+            .filter_map(|(index, person)| match &person.state {
+                State::Pax(p)
+                    if person.id != id
+                        && p.inside == Some(BusId::Player)
+                        && p.task == Task::SittingInBus =>
+                {
+                    Some(index)
+                }
+                _ => None,
+            })
+            .collect();
+        let passenger_id = if riders.is_empty() {
+            None
+        } else {
+            let rider = riders[(self.rand() % riders.len() as u64) as usize];
+            let passenger_id = self.people[rider].id;
+            self.set_task(rider, Task::InBusToExit, buses, bus_ix, world);
+            Some(passenger_id)
+        };
+        self.set_task(index, Task::InBusToExit, buses, bus_ix, world);
+        self.pax_mut(index).unwrap().is_inspector = false;
+        self.ticket_inspection.completed = true;
+        let stop_name = if stop_name.trim().is_empty() {
+            stop.to_string()
+        } else {
+            stop_name
+        };
+        self.message = Some(match passenger_id {
+            Some(passenger_id) => format!(
+                "Ticket inspectors boarded at {stop_name}. Passenger #{passenger_id} was asked to leave."
+            ),
+            None => format!("Ticket inspectors boarded at {stop_name}."),
+        });
+    }
+
+    fn abandon_inspector(&mut self, remove: &mut Vec<usize>) {
+        let Some(id) = self.ticket_inspection.inspector else {
+            return;
+        };
+        if let Some(index) = self.people.iter().position(|person| person.id == id) {
+            if self.pax(index).is_some_and(|p| p.inside.is_some()) {
+                self.pax_mut(index).unwrap().is_inspector = false;
+            } else if !remove.contains(&index) {
+                remove.push(index);
+            }
+        }
+        self.ticket_inspection.inspector = None;
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn trip() -> DutyTrip {
+        DutyTrip {
+            name: "R1".into(),
+            departure: 3600.0,
+            terminus: "End".into(),
+            public: true,
+            stops: vec![
+                (1, "Start".into(), true),
+                (2, "Pass-through".into(), false),
+                (3, "Middle".into(), true),
+                (4, "Middle 2".into(), true),
+                (5, "End".into(), true),
+            ],
+        }
+    }
+
+    #[test]
+    fn inspection_stop_is_a_random_stop_after_the_service_starts() {
+        let trip = trip();
+        assert_eq!(
+            choose_inspection_stop(&trip, 0),
+            Some((3, "Middle".into()))
+        );
+        assert_eq!(
+            choose_inspection_stop(&trip, 1),
+            Some((4, "Middle 2".into()))
+        );
+    }
+
+    #[test]
+    fn a_trip_without_a_later_stopping_point_has_no_inspection_stop() {
+        let mut trip = trip();
+        trip.stops.truncate(3);
+        assert_eq!(choose_inspection_stop(&trip, 0), None);
+    }
+
+    #[test]
+    fn a_completed_inspection_does_not_repeat_during_the_same_trip() {
+        let trip = trip();
+        let mut inspection = TicketInspection::default();
+        inspection.begin(&trip, 0);
+        assert!(inspection.matches(&trip));
+        assert!(inspection.pending().is_some());
+
+        inspection.completed = true;
+        assert_eq!(inspection.pending(), None);
+    }
+}
