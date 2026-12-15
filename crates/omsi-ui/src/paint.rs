@@ -368,6 +368,9 @@ impl Painter {
 
     /// A rounded frame `t` pixels wide inside `r`.
     pub fn rounded_border(&mut self, r: Rect, radius: f32, t: f32, c: Color) {
+        if t <= 0.0 {
+            return;
+        }
         let outer = rounded_outline(r, radius);
         let inner = rounded_outline(r.inset(t), (radius - t).max(0.0));
         if outer.len() == inner.len() {
