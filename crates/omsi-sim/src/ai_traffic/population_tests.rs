@@ -248,6 +248,86 @@ fn a_lane_open_only_to_a_rare_group_spawns_little() {
 }
 
 #[test]
+fn jammed_dormant_cars_expire_after_the_lifetime() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    t.dormant.push(DormantCar {
+        id: 44,
+        ty: f.ty.clone(),
+        kind: LaneKind::Street,
+        lane: 0,
+        s: 50.0,
+        speed: 5.0,
+        seed: 44,
+        scheme: None,
+        walk: 45,
+    });
+    t.dormant_age.insert(44, 0.0);
+    t.dormant_stuck.insert(44, true);
+    for _ in 0..31 {
+        t.time += 10.0;
+        t.advance_dormant();
+    }
+    assert!(t.dormant.is_empty());
+}
+
+#[test]
+fn normally_moving_dormant_cars_keep_their_original_lifetime() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    t.dormant.push(DormantCar {
+        id: 45,
+        ty: f.ty.clone(),
+        kind: LaneKind::Street,
+        lane: 0,
+        s: 50.0,
+        speed: 12.0,
+        seed: 45,
+        scheme: None,
+        walk: 45,
+    });
+    t.dormant_age.insert(45, 0.0);
+    t.dormant_stuck.insert(45, false);
+    for _ in 0..31 {
+        t.time += 10.0;
+        t.advance_dormant();
+    }
+    assert_eq!(t.dormant.len(), 1);
+}
+
+#[test]
+fn local_congestion_and_lane_capacity_change_admission() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    assert!(t.lane_capacity_available(0));
+    let jammed = add_car(&mut t, &f, 100, 100.0, 0.0);
+    t.cars
+        .iter_mut()
+        .find(|car| car.id == jammed)
+        .unwrap()
+        .stopped = 31.0;
+    assert_eq!(t.local_congestion(&[DVec3::new(0.0, 0.0, 0.0)], 400.0), 1.0);
+
+    for id in 101..252 {
+        add_car(&mut t, &f, id, 100.0 + (id as f32 - 101.0) * 8.0, 8.0);
+    }
+    assert!(!t.lane_capacity_available(0));
+    assert_eq!(super::TrafficSim::congestion_target_scale(1.0), 0.25);
+}
+
+#[test]
+fn congestion_target_scale_is_bounded_and_lane_capacity_is_measured() {
+    use super::dormant::{JAM_CAR_SPACING_M, JAM_DENSITY_FRACTION};
+    assert_eq!(super::TrafficSim::congestion_target_scale(0.0), 1.0);
+    assert_eq!(super::TrafficSim::congestion_target_scale(1.0), 0.25);
+    let jam_density = JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M;
+    assert!(
+        (jam_density - 0.1).abs() < 1e-6,
+        "the lane limit is three quarters of an approximate jam density"
+    );
+}
+
+#[test]
 fn the_ai_paints_are_drawn_from_every_scheme_of_the_type() {
     let mut seen = std::collections::HashSet::new();
     for h in 0..200u64 {

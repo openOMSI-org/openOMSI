@@ -10,12 +10,85 @@ pub const DESPAWN_FACTOR: f64 = 1.6;
 /// player (memory: a dormant car is a few dozen bytes, but each one woken is a full vehicle).
 pub const MAP_POPULATION_FACTOR: f32 = 8.0;
 
+/// A stopped/crawling car has to persist this long before it contributes to congestion.
+pub const JAMMED_SECONDS: f32 = 30.0;
+/// Approximate metres of road used by one car at jam density.
+pub const JAM_CAR_SPACING_M: f32 = 7.5;
+/// Do not admit cars beyond this fraction of jam density on one lane.
+pub const JAM_DENSITY_FRACTION: f32 = 0.75;
+/// Jammed dormant cars leave the map after this much simulated time, returning through fresh spawns.
+pub const DORMANT_LIFETIME: f32 = 300.0;
+/// Local population targets are reduced to this fraction when every nearby car is jammed.
+pub const FULL_CONGESTION_TARGET_FRACTION: f32 = 0.25;
+
 pub fn street_lane_weight(l: &crate::traffic::Lane) -> Option<f64> {
     (l.kind == LaneKind::Street && !l.no_cars && l.density > 0.0 && l.length() >= 8.0)
         .then(|| l.length() as f64 * l.density.clamp(0.05, 4.0) as f64)
 }
 
 impl TrafficSim {
+    /// Share of nearby street cars that have been stopped or crawling for the jam period.
+    pub fn local_congestion(&self, centers: &[DVec3], radius: f64) -> f32 {
+        let mut near = 0usize;
+        let mut jammed = 0usize;
+        for car in &self.cars {
+            if car.is_bus()
+                || car.vehicle.ground.is_none()
+                || !matches!(
+                    self.net.lanes.get(car.state.lane).map(|lane| lane.kind),
+                    Some(LaneKind::Street)
+                )
+            {
+                continue;
+            }
+            if centers.iter().any(|center| {
+                (car.vehicle.position.truncate() - center.truncate()).length() <= radius
+            }) {
+                near += 1;
+                let stood = car.stopped.max(car.progress.1).max(car.crawl);
+                if stood >= JAMMED_SECONDS {
+                    jammed += 1;
+                }
+            }
+        }
+        if near == 0 {
+            0.0
+        } else {
+            (jammed as f32 / near as f32).clamp(0.0, 1.0)
+        }
+    }
+
+    /// Scale a local street target according to measured congestion.
+    pub fn congestion_target_scale(congestion: f32) -> f32 {
+        (1.0 - congestion.clamp(0.0, 1.0)
+            * (1.0 - FULL_CONGESTION_TARGET_FRACTION))
+            .clamp(FULL_CONGESTION_TARGET_FRACTION, 1.0)
+    }
+
+    /// Whether one more random car may be admitted to a lane before it reaches the
+    /// configured fraction of jam density.
+    pub fn lane_capacity_available(&self, lane: usize) -> bool {
+        let Some(l) = self.net.lanes.get(lane) else {
+            return false;
+        };
+        if l.kind != LaneKind::Street || l.no_cars || l.length() < 8.0 {
+            return false;
+        }
+        let active = self
+            .cars
+            .iter()
+            .filter(|car| car.state.lane == lane && !car.is_bus())
+            .count() as f32;
+        let dormant = self
+            .dormant
+            .iter()
+            .filter(|car| car.lane == lane)
+            .count() as f32;
+        let length = l.length().max(1.0);
+        let density = (active + dormant) / length;
+        density < (JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M)
+    }
+
     /// The cars out of range drive on: along their lanes at about the lanes' speed, taking
     /// a random way at every fork; one that reaches the end of the network has left the map.
     pub fn advance_dormant(&mut self) {
@@ -24,6 +97,23 @@ impl TrafficSim {
         if dt <= 0.0 || self.dormant.is_empty() {
             return;
         }
+        for d in &self.dormant {
+            if self.dormant_stuck.get(&d.id).copied().unwrap_or(false) {
+                let age = self.dormant_age.entry(d.id).or_insert(0.0);
+                *age += dt;
+            }
+        }
+        self.dormant.retain(|d| {
+            if !self.dormant_stuck.get(&d.id).copied().unwrap_or(false) {
+                true
+            } else {
+                self.dormant_age
+                    .get(&d.id)
+                    .is_none_or(|age| *age < DORMANT_LIFETIME)
+            }
+        });
+        self.dormant_age.retain(|id, _| self.dormant.iter().any(|d| d.id == *id));
+        self.dormant_stuck.retain(|id, _| self.dormant.iter().any(|d| d.id == *id));
         let mut i = 0;
         while i < self.dormant.len() {
             let mut gone = false;
@@ -167,6 +257,7 @@ impl TrafficSim {
                     .min(self.net.lanes.len() - 1);
                 let start = self.net.lanes[k].start();
                 if street_lane_weight(&self.net.lanes[k]).is_some()
+                    && self.lane_capacity_available(k)
                     && centers
                         .iter()
                         .all(|c| (start - *c).truncate().length() > far)
@@ -195,6 +286,8 @@ impl TrafficSim {
                 scheme,
                 walk: seed | 1,
             });
+            self.dormant_age.insert(id, 0.0);
+            self.dormant_stuck.insert(id, false);
         }
     }
 
@@ -204,6 +297,7 @@ impl TrafficSim {
     /// order they wake in. Its id.
     pub fn put_to_sleep(&mut self, i: usize) -> u64 {
         let c = self.take_off(i, Removal::Dormant);
+        let jammed = c.stopped.max(c.progress.1).max(c.crawl) >= JAMMED_SECONDS;
         let kind = self
             .net
             .lanes
@@ -220,6 +314,8 @@ impl TrafficSim {
             scheme: c.scheme,
             walk: c.seed ^ c.id.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1,
         });
+        self.dormant_age.insert(c.id, 0.0);
+        self.dormant_stuck.insert(c.id, jammed);
         c.id
     }
 
@@ -254,6 +350,8 @@ impl TrafficSim {
     /// Dormant car `id` leaves the registry (to wake up), the others keeping their order.
     pub fn unregister_dormant(&mut self, id: u64) -> Option<DormantCar> {
         let k = self.dormant.iter().position(|d| d.id == id)?;
+        self.dormant_age.remove(&id);
+        self.dormant_stuck.remove(&id);
         Some(self.dormant.remove(k))
     }
 
