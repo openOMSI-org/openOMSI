@@ -198,3 +198,39 @@ export class Directory {
     return { status: 200, body: { address: e.address } };
   }
 }
+
+// The JSON object of a request, read at most MAX_BODY bytes of it as they arrive (so a body
+// without a Content-Length, or a chunked one, is cut as well); null when it is too big or
+// is not a JSON object.
+export async function bodyOf(request) {
+  const declared = request.headers.get("content-length");
+  if (declared && Number(declared) > MAX_BODY) return null;
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const b = JSON.parse(text);
+    return b && typeof b === "object" && !Array.isArray(b) ? b : null;
+  } catch {
+    return null;
+  }
+}
