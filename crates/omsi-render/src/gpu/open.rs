@@ -1050,6 +1050,7 @@ impl Renderer {
         report(4);
         Renderer {
             mirror_visibility: mirror_occlusion::Visibility::new(&scene),
+            sun_sight: crate::lighting::SunSight::new(&device),
             targets: Targets {
                 scale_targets: HashMap::new(),
                 triple_targets: None,

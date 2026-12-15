@@ -397,6 +397,7 @@ fn restore_runtime_graphics(
     target.rain_lights = source.rain_lights;
     target.window_frost = source.window_frost;
     target.detailed_trees = source.detailed_trees;
+    target.sun_glow = source.sun_glow;
     target.road_snow = source.road_snow.clone();
     target.procedural_dirt = source.procedural_dirt;
     target.ray_tracing_on = source.ray_tracing_on.clone();

@@ -176,6 +176,9 @@ pub(crate) struct FrameCtx<'a> {
     pub puddles_wanted: bool,
     pub reflection_frame: bool,
     pub masked_frame: bool,
+    /// The classic pictures' window: the sun's glow drawn, its sight counted
+    /// (lighting/sun_glow.rs).
+    pub sun_glow: bool,
     pub grid: [f32; 4],
     pub lamp_shadows: Vec<LampShadow>,
     pub rt_frame: bool,
