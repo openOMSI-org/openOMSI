@@ -3477,8 +3477,6 @@
 "Passengers wait for open doors": "乗客はドアが開くのを待つ"
 "IBIS stop follows the duty": "IBISの停留所を勤務に合わせる"
 
-"Preferences": "設定"
-"Community": "コミュニティ"
 "Traction": "牽引"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "運転中のバスのモーターの音の大きさ（路面電車とトロリーバスも）"
 
@@ -3710,5 +3708,11 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "このマップはコンテンツフォルダーにありません（元の OMSI 2 フォルダーのものです）。ここでは削除されません。"
 "Delete the map": "マップを削除"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "このマップはアーカイブ {file} から読み込まれているため、アーカイブ全体が削除されます。中にある他のマップや車両もすべて削除されます。"
+"Cars double-parked with their hazards on": "ハザードを点けた二重駐車の車"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "ときどき車が路肩側の車線にしばらく停まります。後ろでクラクションを鳴らすと走り去るか、少し前に進みます"
 "Driver's body in the cab view": "運転席視点でのドライバーの体"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "運転席視点で自分の下にドライバーの体を表示し、頭だけを隠します。そのため室内ミラーには頭のない姿が映ります"
+"Clock -1 second": "時刻 -1秒"
+"Clock +1 second": "時刻 +1秒"
+"-1 s": "-1秒"
+"+1 s": "+1秒"

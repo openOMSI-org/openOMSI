@@ -3132,8 +3132,6 @@
 "Passengers wait for open doors": "Hành khách chờ cửa mở"
 "IBIS stop follows the duty": "Trạm IBIS theo ca"
 
-"Preferences": "Tùy chọn"
-"Community": "Cộng đồng"
 "Traction": "Lực kéo"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "Mức độ to của động cơ xe buýt bạn đang lái (cả xe điện và xe buýt dùng dây điện)"
 
@@ -3366,5 +3364,11 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Bản đồ này không nằm trong thư mục nội dung (nó thuộc thư mục OMSI 2 gốc), nên không bị xóa ở đây."
 "Delete the map": "Xóa bản đồ"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Bản đồ được đọc từ kho nén {file}, và cả kho nén sẽ bị xóa: mọi bản đồ và phương tiện khác trong đó cũng bị xóa theo."
+"Cars double-parked with their hazards on": "Xe đỗ hàng hai bật đèn khẩn cấp"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Thỉnh thoảng một chiếc xe dừng một lúc ở làn sát lề; bấm còi phía sau và nó sẽ đi tiếp, hoặc nhích lên một chút"
 "Driver's body in the cab view": "Cơ thể tài xế trong góc nhìn buồng lái"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Hiển thị cơ thể tài xế bên dưới bạn trong góc nhìn tài xế, chỉ ẩn phần đầu; khi đó gương trong xe sẽ thấy người không có đầu"
+"Clock -1 second": "Đồng hồ -1 giây"
+"Clock +1 second": "Đồng hồ +1 giây"
+"-1 s": "-1 giây"
+"+1 s": "+1 giây"

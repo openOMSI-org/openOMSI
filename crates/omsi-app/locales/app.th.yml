@@ -3132,8 +3132,6 @@
 "Passengers wait for open doors": "ผู้โดยสารรอประตูเปิด"
 "IBIS stop follows the duty": "ป้าย IBIS ตามกะงาน"
 
-"Preferences": "การตั้งค่า"
-"Community": "ชุมชน"
 "Traction": "การลากจูง"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "ความดังของเครื่องยนต์ของรถบัสที่คุณขับ (รวมถึงรถรางและรถบัสไฟฟ้าสายส่งด้วย)"
 
@@ -3366,5 +3364,11 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "แผนที่นี้ไม่ได้อยู่ในโฟลเดอร์เนื้อหา (มาจากโฟลเดอร์ OMSI 2 ต้นฉบับ) จึงไม่ถูกลบที่นี่"
 "Delete the map": "ลบแผนที่"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "แผนที่นี้อ่านจากไฟล์บีบอัด {file} และไฟล์บีบอัดทั้งไฟล์จะถูกลบ แผนที่และยานพาหนะอื่นทั้งหมดในนั้นจะหายไปด้วย"
+"Cars double-parked with their hazards on": "รถจอดซ้อนคันเปิดไฟฉุกเฉิน"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "บางครั้งรถจะจอดสักพักในช่องทางชิดขอบ บีบแตรอยู่ข้างหลัง แล้วมันจะขับไปหรือขยับไปข้างหน้าเล็กน้อย"
 "Driver's body in the cab view": "ร่างกายคนขับในมุมมองห้องคนขับ"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "แสดงร่างกายคนขับใต้ตัวคุณในมุมมองคนขับ โดยซ่อนเฉพาะศีรษะ กระจกในห้องโดยสารจึงแสดงเขาแบบไม่มีศีรษะ"
+"Clock -1 second": "เวลา -1 วินาที"
+"Clock +1 second": "เวลา +1 วินาที"
+"-1 s": "-1 วินาที"
+"+1 s": "+1 วินาที"

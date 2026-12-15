@@ -3425,8 +3425,6 @@
 "Passengers wait for open doors": "Az utasok nyitott ajtóra várnak"
 "IBIS stop follows the duty": "Az IBIS megálló a szolgálatot követi"
 
-"Preferences": "Beállítások"
-"Community": "Közösség"
 "Traction": "Hajtás"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "Mennyire hangos a vezetett busz motorja (villamosok és trolibuszok esetén is)"
 
@@ -3658,5 +3656,11 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Ez a térkép nincs a tartalommappában (az eredeti OMSI 2 mappából származik), ezért itt nem törlődik."
 "Delete the map": "Térkép törlése"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "A(z) {file} archívumból olvassa a játék, és a teljes archívum törlődik: a benne lévő összes többi térkép és jármű is."
+"Cars double-parked with their hazards on": "Második sorban álló autók vészvillogóval"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Időnként egy autó megáll egy időre a járda melletti sávban; dudálj mögötte, és továbbmegy vagy előrébb gurul kicsit"
 "Driver's body in the cab view": "A sofőr teste a fülkenézetben"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "A vezetőnézetben megmutatja alattad a sofőr testét, csak a fej rejtett; a belső tükör ekkor fej nélkül mutatja"
+"Clock -1 second": "Óra -1 másodperc"
+"Clock +1 second": "Óra +1 másodperc"
+"-1 s": "-1 mp"
+"+1 s": "+1 mp"

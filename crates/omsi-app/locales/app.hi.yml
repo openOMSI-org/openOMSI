@@ -3424,8 +3424,6 @@
 "Passengers wait for open doors": "यात्री खुले दरवाज़ों का इंतज़ार करते हैं"
 "IBIS stop follows the duty": "IBIS स्टॉप ड्यूटी के अनुसार"
 
-"Preferences": "प्राथमिकताएँ"
-"Community": "समुदाय"
 "Traction": "कर्षण"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "आप चलाने वाली बस के मोटर की कितनी तेज़ आवाज़ है (ट्राम और ट्रॉलीबस भी)"
 
@@ -3657,5 +3655,11 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "यह मैप कंटेंट फ़ोल्डर में नहीं है (यह मूल OMSI 2 फ़ोल्डर से है), इसलिए यहाँ नहीं हटाया जाता।"
 "Delete the map": "मैप हटाएँ"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "यह नक्शा आर्काइव {file} से पढ़ा जाता है, और पूरा आर्काइव हटा दिया जाता है: उसमें मौजूद बाकी सभी नक्शे और वाहन भी हट जाते हैं।"
+"Cars double-parked with their hazards on": "हैज़र्ड लाइट जलाकर डबल पार्क की गई कारें"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "कभी-कभी कोई कार कुछ देर किनारे वाली लेन में रुक जाती है; उसके पीछे हॉर्न बजाएँ तो वह आगे बढ़ जाएगी, या थोड़ा खिसक जाएगी"
 "Driver's body in the cab view": "कैब दृश्य में चालक का शरीर"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "चालक दृश्य में आपके नीचे चालक का शरीर दिखाता है, केवल सिर छिपा रहता है; तब अंदर का दर्पण उसे बिना सिर के दिखाता है"
+"Clock -1 second": "घड़ी -1 सेकंड"
+"Clock +1 second": "घड़ी +1 सेकंड"
+"-1 s": "-1 सेकंड"
+"+1 s": "+1 सेकंड"

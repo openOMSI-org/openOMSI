@@ -3442,8 +3442,6 @@
 "Passengers wait for open doors": "I passeggeri aspettano le porte aperte"
 "IBIS stop follows the duty": "La fermata IBIS segue il turno"
 
-"Preferences": "Preferenze"
-"Community": "Comunità"
 "Traction": "Trazione"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "Quanto è forte il motore del bus che guidi (anche tram e filobus)"
 
@@ -3675,5 +3673,11 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Questa mappa non è nella cartella dei contenuti (viene dalla cartella originale di OMSI 2), quindi non viene eliminata qui."
 "Delete the map": "Elimina la mappa"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Viene letta dall'archivio {file} e viene eliminato l'intero archivio: se ne vanno anche tutte le altre mappe e i veicoli che contiene."
+"Cars double-parked with their hazards on": "Auto in doppia fila con le quattro frecce"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Ogni tanto un'auto si ferma per un po' sulla corsia lungo il marciapiede; suona il clacson dietro e ripartirà, o avanzerà un poco"
 "Driver's body in the cab view": "Corpo del conducente nella vista cabina"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Mostra il corpo del conducente sotto di te nella vista guida, solo la testa è nascosta; lo specchio interno lo mostra allora senza testa"
+"Clock -1 second": "Orologio -1 secondo"
+"Clock +1 second": "Orologio +1 secondo"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

@@ -584,6 +584,7 @@ impl App {
                 let t = self.clock.time;
                 let day_start = t - t.rem_euclid(86400.0);
                 self.shift_clock(day_start + (h * 3600 + m * 60 + sec) as f64 - t);
+                crate::admin::waiting_people_for_the_time(self);
                 self.service_msg = Some((
                     omsi_ui::i18n::tr_fill(
                         "Clock: {time}",
@@ -620,6 +621,7 @@ impl App {
                 self.menus.list_kind,
                 Some(
                     ListKind::Options(_)
+                        | ListKind::Vehicle(_)
                         | ListKind::World(_)
                         | ListKind::Controls
                         | ListKind::Keyboard(_)
@@ -675,6 +677,7 @@ impl App {
         use crate::game_lists::ListKind;
         let next = match self.menus.list_kind.as_ref() {
             Some(ListKind::Options(_)) => ListKind::Options(i),
+            Some(ListKind::Vehicle(_)) => ListKind::Vehicle(i),
             Some(ListKind::World(_)) => ListKind::World(i),
             Some(ListKind::Keyboard(_)) => ListKind::Keyboard(i.min(2)),
             Some(ListKind::ControllerDevices(_)) => ListKind::ControllerDevices(
@@ -684,7 +687,7 @@ impl App {
             _ => return,
         };
         // Leave unavailable tag-axle tabs visible, but do not allow selection.
-        if matches!(&next, ListKind::World(_)) {
+        if matches!(&next, ListKind::Vehicle(_)) {
             if let Some((titles, _)) = crate::game_lists::page_titles(self, &next) {
                 if titles
                     .get(i)
@@ -767,6 +770,7 @@ impl App {
         if !matches!(
             kind,
             ListKind::Options(_)
+                | ListKind::Vehicle(_)
                 | ListKind::World(_)
                 | ListKind::ControllerDevices(_)
                 | ListKind::Controller(..)

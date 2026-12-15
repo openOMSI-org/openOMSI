@@ -3439,8 +3439,6 @@
 "Passengers wait for open doors": "Cestující čekají na otevřené dveře"
 "IBIS stop follows the duty": "Zastávka IBIS podle služby"
 
-"Preferences": "Předvolby"
-"Community": "Komunita"
 "Traction": "Trakce"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "Jak hlasitý je motor autobusu, který řídíte (také u tramvají a trolejbusů)"
 
@@ -3672,5 +3670,11 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Tato mapa není ve složce s obsahem (pochází z původní složky OMSI 2), proto se zde nemaže."
 "Delete the map": "Smazat mapu"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Čte se z archivu {file} a smaže se celý archiv: odejdou i všechny ostatní mapy a vozidla v něm."
+"Cars double-parked with their hazards on": "Auta ve druhé řadě s výstražnými světly"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Čas od času auto na chvíli zastaví v pruhu u obrubníku; zatrub za ním a odjede, nebo popojede kousek"
 "Driver's body in the cab view": "Tělo řidiče v pohledu z kabiny"
 "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Ukáže tělo řidiče pod vámi v pohledu řidiče, skrytá je jen hlava; vnitřní zrcátko ho pak ukazuje bez hlavy"
+"Clock -1 second": "Hodiny -1 sekunda"
+"Clock +1 second": "Hodiny +1 sekunda"
+"-1 s": "-1 s"
+"+1 s": "+1 s"

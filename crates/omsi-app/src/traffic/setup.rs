@@ -202,6 +202,8 @@ impl Traffic {
         // (#1773: off, an early timetable bus waits at every stop, as in OMSI)
         let settings = crate::settings::Settings::load();
         // (#4557: nor at those, the layover and the last stop apart)
+        // (cars stopping in the road with their hazards on, #2372)
+        sim.double_parking = (settings.ai_double_parking / 100.0).clamp(0.0, 1.0);
         sim.early_waits = omsi_sim::ai_traffic::bus_service::EarlyWaits {
             timed_only: settings.ai_wait_timed_stops_only,
             never: settings.ai_never_wait_early,
