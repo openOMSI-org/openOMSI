@@ -202,10 +202,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                             // A zero wait must still receive any queued UDP answer. Count
                             // time spent in the relay lookup or tunnel handshake as well.
                             let now = Instant::now();
-                            session.tick(
-                                now.duration_since(last_udp_tick).as_secs_f32(),
-                                &planned,
-                            );
+                            session.tick(now.duration_since(last_udp_tick).as_secs_f32(), &planned);
                             last_udp_tick = now;
                             if session.welcome.is_some() || session.rejected.is_some() {
                                 return false;
