@@ -27,6 +27,13 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### Fixes
 
+- **Online sessions no longer depend on Cloudflare's free quick tunnels alone**: when the address of
+  a host's quick tunnel does not answer, as for everybody on 15 December 2026, the game opens a
+  backup tunnel at `https://p-….openomsi.net` and gives that one to the joining players. Only the
+  host needs this version.
+- **The public server list gets a server's tunnel address**: a server registered before its tunnel
+  had an address, and kept being listed, or refused, at its web port
+  ([#4620](https://github.com/openOMSI-org/openOMSI/issues/4620)).
 - **OMSI 2's road physics reads the ground as Omsi.exe does**: a wheel stands on the highest face
   up to 3 m over one point under it, and the face's normal splits the spring's force, so a kerb is
   driven onto without the tyre hanging at its edge and a chamfer or a ramp pushes the bus down its

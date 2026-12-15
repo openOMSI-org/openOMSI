@@ -219,11 +219,62 @@ fn tar_entry(tar: &[u8], name: &str) -> Option<Vec<u8>> {
     None
 }
 
-/// A running quick tunnel; the process goes with it.
+/// The service that opens a named tunnel when quick tunnels do not work (`services/tunnels`).
+const SERVICE: &str = "https://tunnels.openomsi.org";
+
+fn service(path: &str, body: &str) -> Option<String> {
+    let base = omsi_cfg::flags::OMSI_TUNNEL_URL
+        .live_var()
+        .unwrap_or_else(|_| SERVICE.to_string());
+    ureq::AgentBuilder::new()
+        .timeout(Duration::from_secs(if path == "/v1/close" {
+            4
+        } else {
+            30
+        }))
+        .user_agent("openOMSI")
+        .build()
+        .post(&format!("{}{path}", base.trim_end_matches('/')))
+        .set("Content-Type", "application/json")
+        .send_string(body)
+        .map_err(|e| log::warn!("tunnel: the backup service did not help: {e}"))
+        .ok()?
+        .into_string()
+        .ok()
+}
+
+/// A named tunnel the service opened for us, closed when dropped.
+#[derive(serde::Deserialize)]
+pub struct Backup {
+    name: String,
+    key: String,
+    url: String,
+    token: String,
+}
+
+impl Backup {
+    pub fn open() -> Option<Backup> {
+        let b: Backup = serde_json::from_str(&service("/v1/open", "{}")?).ok()?;
+        b.url.starts_with("https://").then_some(b)
+    }
+}
+
+impl Drop for Backup {
+    fn drop(&mut self) {
+        let _ = service(
+            "/v1/close",
+            &serde_json::json!({ "name": self.name, "key": self.key }).to_string(),
+        );
+    }
+}
+
+/// A running tunnel; the process goes with it.
 pub struct Tunnel {
     child: Child,
     /// The public address, once cloudflared has said it.
     pub url: Arc<Mutex<Option<String>>>,
+    /// (dropped after `drop` has stopped cloudflared)
+    _backup: Option<Backup>,
 }
 
 impl Drop for Tunnel {
@@ -280,6 +331,16 @@ impl Tunnel {
     /// Start a quick tunnel to `http://127.0.0.1:<port>` (cloudflared fetched first when it
     /// is not installed: this may take a while). None when there is no cloudflared.
     pub fn start(port: u16) -> Option<Tunnel> {
+        Self::run(port, None)
+    }
+
+    /// Start the named tunnel `backup` to `http://127.0.0.1:<port>`. Drop the tunnel it
+    /// replaces first: both keep their process id in the same file.
+    pub fn start_backup(port: u16, backup: Backup) -> Option<Tunnel> {
+        Self::run(port, Some(backup))
+    }
+
+    fn run(port: u16, backup: Option<Backup>) -> Option<Tunnel> {
         let bin = ensure_cloudflared()?;
         kill_stale();
         let mut command = Command::new(&bin);
@@ -290,9 +351,14 @@ impl Tunnel {
                 "--url",
                 &format!("http://127.0.0.1:{port}"),
             ])
+            .args(backup.is_some().then_some("run"))
             .stdin(Stdio::null())
             .stdout(Stdio::null())
             .stderr(Stdio::piped());
+        if let Some(b) = &backup {
+            // (not an argument: other users of the machine can read those)
+            command.env("TUNNEL_TOKEN", &b.token);
+        }
         #[cfg(windows)]
         {
             use std::os::windows::process::CommandExt;
@@ -305,11 +371,24 @@ impl Tunnel {
         let url = Arc::new(Mutex::new(None));
         let stderr = child.stderr.take()?;
         let u = url.clone();
+        let named = backup.as_ref().map(|b| b.url.clone());
         std::thread::Builder::new()
             .name("tunnel log".into())
             .spawn(move || {
                 for line in BufReader::new(stderr).lines().map_while(Result::ok) {
-                    if let Some(found) = trycloudflare_url(&line) {
+                    let found = match &named {
+                        // (cloudflared connects four times: the first is enough)
+                        Some(n) => (line.contains("Registered tunnel connection")
+                            && u.lock().unwrap_or_else(|e| e.into_inner()).is_none())
+                        .then(|| n.clone()),
+                        None => trycloudflare_url(&line),
+                    };
+                    if let Some(found) = found {
+                        if named.is_some() {
+                            // (a new name takes some 4 s to appear, and a resolver asked before
+                            // that remembers it as missing for half an hour)
+                            std::thread::sleep(Duration::from_secs(20));
+                        }
                         log::info!("tunnel: the session is reachable at {found}");
                         *u.lock().unwrap_or_else(|e| e.into_inner()) = Some(found);
                     } else if line.contains("ERR") {
@@ -322,7 +401,11 @@ impl Tunnel {
         if let Some(p) = pid_file() {
             let _ = std::fs::write(p, child.id().to_string());
         }
-        Some(Tunnel { child, url })
+        Some(Tunnel {
+            child,
+            url,
+            _backup: backup,
+        })
     }
 
     /// Whether cloudflared still runs (it ends when Cloudflare drops a quick tunnel, or the

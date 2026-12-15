@@ -148,6 +148,10 @@ pub fn open_public_gateway(
             // relay keeps it for hours, a joining game takes the latest - and counts the posts)
             let mut posted: Option<(String, Instant)> = None;
             let mut checked = Instant::now();
+            // since when the quick tunnel has not been seen working (None: it has, or the
+            // backup replaced it)
+            let mut unproven = Some(Instant::now());
+            let mut tried = Instant::now();
             // the official server (`OMSI_OFFICIAL_KEY`: its signing key's file) says where it is
             // reached every five minutes, for the players who type `openomsi`
             let official = omsi_cfg::flags::OMSI_OFFICIAL_KEY.os().and_then(|p| {
@@ -188,6 +192,27 @@ pub fn open_public_gateway(
                 if Arc::strong_count(&url) == 1 {
                     return;
                 }
+                if let Some(since) = unproven {
+                    // (the first look after 10 s: a name asked for too early is remembered as
+                    // missing for a minute, which the 80 s outlast)
+                    if tried.elapsed() > Duration::from_secs(10) {
+                        let now = url.lock().ok().and_then(|u| u.clone());
+                        if now.is_some_and(|u| omsi_net::ws::reachable(&u, Duration::from_secs(5)))
+                        {
+                            unproven = None;
+                        } else if since.elapsed() > Duration::from_secs(80) {
+                            unproven = None;
+                            log::warn!(
+                                "LAN: the quick tunnel does not answer; asking for a backup"
+                            );
+                            if let Some(u) = replace_with_backup(port, &url) {
+                                url = u;
+                                posted = None;
+                            }
+                        }
+                        tried = Instant::now();
+                    }
+                }
                 // cloudflared ended (Cloudflare drops a quick tunnel now and then, the network
                 // went away): a new one, with a new address, posted again - the session stayed
                 // unreachable through the tunnel for the rest of the evening
@@ -206,17 +231,44 @@ pub fn open_public_gateway(
                         if let Some(t) = omsi_net::tunnel::Tunnel::start(port) {
                             url = t.url.clone();
                             posted = None;
-                            if let Ok(mut w) = WS_PATH.lock() {
-                                if let Some(w) = w.as_mut() {
-                                    w.tunnel = Some(t);
-                                }
-                            }
+                            unproven.get_or_insert_with(Instant::now);
+                            // (the old one is dropped outside the lock: closing a backup asks
+                            // its service, and the game reads the address meanwhile)
+                            let _old = WS_PATH
+                                .lock()
+                                .ok()
+                                .and_then(|mut w| w.as_mut()?.tunnel.replace(t));
                         }
                     }
                 }
                 std::thread::sleep(Duration::from_secs(2));
             }
         });
+}
+
+/// The session's quick tunnel (the one saying its address in `old`) replaced by a named one
+/// of the backup service. None, and the quick one stays, when the service opens none or the
+/// session ended meanwhile.
+fn replace_with_backup(
+    port: u16,
+    old: &Arc<std::sync::Mutex<Option<String>>>,
+) -> Option<Arc<std::sync::Mutex<Option<String>>>> {
+    let backup = omsi_net::tunnel::Backup::open()?;
+    let ours = |w: &mut WsPath| w.tunnel.as_ref().is_some_and(|t| Arc::ptr_eq(&t.url, old));
+    let quick = {
+        let mut w = WS_PATH.lock().ok()?;
+        let w = w.as_mut()?;
+        if !ours(w) {
+            return None;
+        }
+        w.tunnel.take()
+    };
+    drop(quick);
+    let t = omsi_net::tunnel::Tunnel::start_backup(port, backup)?;
+    let url = t.url.clone();
+    let mut w = WS_PATH.lock().ok()?;
+    w.as_mut()?.tunnel = Some(t);
+    Some(url)
 }
 
 /// The buses a joining player may choose, on the gateway's status page (the launcher

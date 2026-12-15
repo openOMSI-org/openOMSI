@@ -1,0 +1,90 @@
+// The rules of the backup tunnels, apart from Cloudflare's runtime so that `node --test` can
+// try them (logic.test.mjs).
+import { Limiter, hex } from "../serverlist/logic.js";
+
+export const MAX_OPEN = 150; // a free zone holds 200 DNS records
+export const MAX_PER_SOURCE = 4;
+export const OPENS_PER_HOUR = 12;
+export const GRACE_MS = 15 * 60 * 1000; // a tunnel nobody runs is deleted after this
+export const SWEEP_MS = 5 * 60 * 1000;
+export const SWEEP_MAX = 8; // a free Worker makes 50 requests a run, a deletion takes 4
+const PREFIX = "t:";
+const NAME = /^p-[0-9a-f]{16}$/;
+
+const random = (n) => crypto.getRandomValues(new Uint8Array(n));
+const sha256 = async (text) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
+
+// `api(method, path, body)` gives the result of a Cloudflare API call, null for a 404, and
+// throws for anything else.
+export class Tunnels {
+  constructor(storage, api, { account, zone, domain }) {
+    Object.assign(this, { storage, api, domain });
+    this.tunnels = `/accounts/${account}/cfd_tunnel`;
+    this.records = `/zones/${zone}/dns_records`;
+    this.account = account;
+  }
+
+  async open(ip, now) {
+    const source = await sha256("src" + ip);
+    const limiter = new Limiter(OPENS_PER_HOUR, 60 * 60 * 1000);
+    limiter.hits = new Map((await this.storage.get("hits")) || []);
+    limiter.sweep(now);
+    const allowed = limiter.allow(source, now);
+    await this.storage.put("hits", [...limiter.hits]);
+    if (!allowed) return { status: 429, body: { error: "too many tunnels from this address: try again later" } };
+    const open = [...(await this.storage.list({ prefix: PREFIX })).values()];
+    if (open.filter((t) => t.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} tunnels per address` } };
+    if (open.length >= MAX_OPEN) return { status: 503, body: { error: "every tunnel is taken" } };
+
+    const key = hex(random(24));
+    const secret = btoa(String.fromCharCode(...random(32)));
+    const t = { name: "p-" + hex(random(8)), source, key: await sha256(key), created: now, tunnel: null };
+    await this.storage.put(PREFIX + t.name, t);
+    try {
+      t.tunnel = (await this.api("POST", this.tunnels, { name: t.name, tunnel_secret: secret, config_src: "local" })).id;
+      await this.storage.put(PREFIX + t.name, t);
+      await this.api("POST", this.records, { type: "CNAME", name: this.host(t), content: `${t.tunnel}.cfargotunnel.com`, proxied: true });
+    } catch (e) {
+      await this.remove(t).catch(() => {});
+      throw e;
+    }
+    const token = btoa(JSON.stringify({ a: this.account, t: t.tunnel, s: secret }));
+    return { status: 200, body: { name: t.name, key, url: "https://" + this.host(t), token } };
+  }
+
+  async close(body) {
+    const name = String(body?.name);
+    const t = NAME.test(name) ? await this.storage.get(PREFIX + name) : null;
+    if (t && t.key === await sha256(String(body.key))) await this.remove(t);
+    return { status: 204 };
+  }
+
+  host(t) { return `${t.name}.${this.domain}`; }
+
+  // (the entry goes last: a deletion that fails half way is tried again by the sweep)
+  async remove(t) {
+    for (const r of (await this.api("GET", `${this.records}?name.exact=${this.host(t)}`)) || []) await this.api("DELETE", `${this.records}/${r.id}`);
+    if (t.tunnel) {
+      await this.api("DELETE", `${this.tunnels}/${t.tunnel}/connections`);
+      await this.api("DELETE", `${this.tunnels}/${t.tunnel}`);
+    }
+    await this.storage.delete(PREFIX + t.name);
+  }
+
+  // Delete the tunnels nobody runs any more, also those no entry knows. Whether some are left.
+  async sweep(now) {
+    const entries = await this.storage.list({ prefix: PREFIX });
+    const all = new Map([...entries.values()].map((t) => [t.name, t]));
+    for (const c of await this.api("GET", `${this.tunnels}?is_deleted=false&include_prefix=p-&per_page=200`)) {
+      if (!NAME.test(c.name)) continue;
+      const t = all.get(c.name) || { name: c.name, created: Date.parse(c.created_at) };
+      const live = c.status === "healthy" || c.status === "degraded";
+      all.set(c.name, { ...t, tunnel: c.id, seen: live ? now : c.conns_inactive_at ? Date.parse(c.conns_inactive_at) : 0 });
+    }
+    const stale = [...all.values()].filter((t) => Math.max(t.created, t.seen || 0) < now - GRACE_MS);
+    for (const t of stale.slice(0, SWEEP_MAX)) {
+      try { await this.remove(t); all.delete(t.name); } catch (e) { console.error("openOMSI tunnels:", t.name, e); }
+    }
+    return all.size > 0;
+  }
+}
