@@ -315,8 +315,7 @@ mod road_scale_tests {
     fn expanding_the_neighbourhood_does_not_inflate_its_road_scale() {
         let wider_radius = 400.0 * 2.0_f64.sqrt();
         assert!(
-            (road_scale(&[1.0; 500], 400.0) - road_scale(&[1.0; 1000], wider_radius)).abs()
-                < 1e-6
+            (road_scale(&[1.0; 500], 400.0) - road_scale(&[1.0; 1000], wider_radius)).abs() < 1e-6
         );
     }
 }

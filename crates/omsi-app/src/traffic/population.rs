@@ -3,8 +3,8 @@
 
 use super::*;
 use crate::scene::World;
-use omsi_sim::ai_traffic::admission::{Budgets, Class, Denial, Retry, Verdict, decide_batch};
 use omsi_sim::ai_traffic::BASE_SPAWN_RADIUS;
+use omsi_sim::ai_traffic::admission::{Budgets, Class, Denial, Retry, Verdict, decide_batch};
 use omsi_sim::ai_traffic::control::Removal;
 
 /// A car that gave up and has stood this long (s) held by nothing anybody can see goes even
@@ -565,10 +565,8 @@ impl Traffic {
             })
             .collect();
         let street_target =
-            (self.sim.target as f32
-                * density
-                * road_scale(&near_density, self.sim.spawn_radius))
-            .round() as usize;
+            (self.sim.target as f32 * density * road_scale(&near_density, self.sim.spawn_radius))
+                .round() as usize;
         // the cars that come into range again, where they have got to
         self.wake_dormant(world, center, street_target);
         // the whole map's population: as dense as around the player, on every street the
@@ -834,11 +832,9 @@ impl Traffic {
             .iter()
             .filter(|c| {
                 !c.is_bus()
-                    && centers
-                        .iter()
-                        .any(|p| {
-                            (c.vehicle.position - *p).truncate().length() < self.sim.spawn_radius
-                        })
+                    && centers.iter().any(|p| {
+                        (c.vehicle.position - *p).truncate().length() < self.sim.spawn_radius
+                    })
             })
             .count();
         let budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active);
