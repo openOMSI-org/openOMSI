@@ -55,8 +55,11 @@ const TAG: usize = 16;
 
 // All mod-transfer workers share one outbound budget, including concurrent
 // piece uploads and downloads served by this process. Gameplay uses a separate
-// transport and never waits here. Dedicated hosts can opt into a higher rate.
-const DEFAULT_UPLOAD_KIB_PER_SEC: u64 = 1024;
+// transport and never waits here. Hosts can set another rate.
+// 5 MiB/s (~42 Mbit/s): a host on a 50 Mbit/s line sends mods several times faster than
+// at 1 MiB/s and still keeps a sixth of its upload for the session itself (a saturated
+// upload fills the router's queue and the game's ping climbs). A slower line sets less.
+const DEFAULT_UPLOAD_KIB_PER_SEC: u64 = 5 * 1024;
 
 struct UploadPacer {
     next: Instant,
@@ -354,8 +357,8 @@ mod tests {
 
     #[test]
     fn upload_limit_has_safe_defaults_and_an_explicit_unlimited_mode() {
-        assert_eq!(upload_limit(None), 1024);
-        assert_eq!(upload_limit(Some("invalid")), 1024);
+        assert_eq!(upload_limit(None), 5120);
+        assert_eq!(upload_limit(Some("invalid")), 5120);
         assert_eq!(upload_limit(Some("0")), 0);
         assert_eq!(upload_limit(Some("1")), 64);
         assert_eq!(upload_limit(Some("256")), 256);
