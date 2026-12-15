@@ -45,6 +45,7 @@ fn the_games_options_survive_a_save() {
         ("remote_cockpit", json!(true)),
         ("remote_cockpit_port", json!(9000)),
         ("voice_enabled", json!(true)),
+        ("share_my_bus", json!(false)),
         ("voice_mode", json!("open")),
         ("voice_range", json!(120)),
         ("voice_mic_gain", json!(2.0)),
@@ -97,6 +98,7 @@ fn the_games_options_survive_a_save() {
         "remote_cockpit",
         "remote_cockpit_port",
         "voice_enabled",
+        "share_my_bus",
         "voice_mode",
         "voice_range",
         "voice_mic_gain",
@@ -139,6 +141,8 @@ fn the_games_options_survive_a_save() {
     assert!(settings_from_text(None)["launcher_rest"].as_bool().unwrap());
     // voice chat is off until switched on
     assert!(!settings_from_text(None)["voice_enabled"].as_bool().unwrap());
+    // our bus is shared unless the player turns it off
+    assert!(settings_from_text(None)["share_my_bus"].as_bool().unwrap());
     assert_eq!(
         settings_from_text(Some("voice_chat=1\n"))["voice_enabled"],
         json!(false)

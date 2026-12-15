@@ -38,6 +38,19 @@ pub(in crate::mods) struct Sender {
 
 static SENDER: std::sync::LazyLock<Sender> = std::sync::LazyLock::new(Sender::default);
 
+/// Whether the player shares their bus (`share_my_bus` of the settings): on unless turned off.
+static SHARING: AtomicBool = AtomicBool::new(true);
+
+/// The player's setting: our bus goes to the servers we join (and, hosting, to the players who
+/// join us). Off, nothing of it is listed or sent: the others see a stand-in, or their own copy.
+pub fn set_sharing(on: bool) {
+    SHARING.store(on, Ordering::Relaxed);
+}
+
+pub fn sharing() -> bool {
+    SHARING.load(Ordering::Relaxed)
+}
+
 /// Our bus's files once listed: sent, unless the bus is protected payware or its author keeps
 /// it back (`guard`) - then nothing goes, and the player is told why.
 pub(super) fn send_ours(
@@ -135,6 +148,10 @@ impl Sender {
         let Some((host, session)) = self.host() else {
             return;
         };
+        if !sharing() {
+            log::info!("uploads: the player does not share their bus: nothing is sent");
+            return;
+        }
         if bus.is_empty()
             || self.refused.load(Ordering::Relaxed)
             || self
@@ -275,7 +292,7 @@ impl Sender {
         paint: &str,
         own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
     ) {
-        if bus.is_empty() {
+        if bus.is_empty() || !sharing() {
             return;
         }
         let Some((host, session)) = self.host() else {

@@ -594,7 +594,8 @@ impl Uploads {
         paint: &str,
         own: impl FnOnce() -> Vec<PathBuf> + Send + 'static,
     ) {
-        if bus.is_empty() || !self.serving() {
+        // (the joining players get our bus only when we share it: `set_sharing`)
+        if bus.is_empty() || !self.serving() || !sharing() {
             return;
         }
         let key = format!("{bus}|{paint}");

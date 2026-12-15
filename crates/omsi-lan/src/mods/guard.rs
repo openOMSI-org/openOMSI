@@ -119,6 +119,14 @@ impl Packs {
     /// From every content root that trusts a publisher (`Publishers.json`).
     pub(crate) fn installed() -> Packs {
         let mut p = Packs::default();
+        #[cfg(test)]
+        for sha in TEST_RESTRICTED
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .iter()
+        {
+            p.restrict(sha);
+        }
         for root in omsi_cfg::content_roots()
             .into_iter()
             .filter(|r| r.join("Publishers.json").is_file())
@@ -150,6 +158,19 @@ impl Packs {
             .copied()
             .unwrap_or(false)
     }
+}
+
+/// Files the tests make restricted as if an installed pack said so (`restrict_for_test`).
+#[cfg(test)]
+static TEST_RESTRICTED: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
+
+/// From now on, in this test process, `Packs::installed` restricts this file (by SHA-256).
+#[cfg(test)]
+pub(crate) fn restrict_for_test(sha: &str) {
+    TEST_RESTRICTED
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .push(sha.to_ascii_lowercase());
 }
 
 /// One file to judge: its path relative to a content root, where it is read from, its SHA-256.
