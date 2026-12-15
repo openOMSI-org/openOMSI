@@ -253,7 +253,7 @@ impl PeopleSim {
                 // a free waiting place (sub_61fed0)
                 let spot = match (stop, self.pax(i).unwrap().spot) {
                     (_, Some(k)) => Some(k),
-                    (Some(s), None) => self.take_spot(s),
+                    (Some(s), None) => self.take_spot(s, world),
                     _ => None,
                 };
                 let sp = stop
