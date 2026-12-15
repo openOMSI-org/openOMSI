@@ -179,6 +179,17 @@ fn a_bus_put_out_short_of_its_first_stop_waits_there_for_its_time() {
     let mut b = BusService::new(vec![stop(1, 20.0, 7, 1200.0)]);
     b.put_on_trip(Some(7), 1200.0, 1300.0, 40.0);
     assert!(!b.layover);
+    // the first stop missed: its layover goes with it, the next stop is an ordinary one
+    let mut b = BusService::new(vec![
+        stop(1, 20.0, 7, 1200.0),
+        stop(3, 5.0, 8, 1500.0),
+        stop(4, 5.0, 9, 1600.0),
+    ]);
+    b.last_stop = Some(9);
+    b.put_on_trip(Some(7), 1200.0, 600.0, 40.0);
+    b.pass_front_stop();
+    assert!(!b.layover && !b.put_out);
+    assert_eq!(b.stop_wait(1500.0, 700.0, false, b.layover, false), 20.0);
 }
 
 #[test]
