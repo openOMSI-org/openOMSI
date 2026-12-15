@@ -50,8 +50,10 @@ impl App {
         } else {
             self.settings.wheel_lock
         };
+        // (the curve undoes the rigid body's `atan` steering; simple physics turns the axle
+        // in proportion to the wheel already)
         let axle_lock = bus
-            .filter(|_| lock >= 45.0)
+            .filter(|v| lock >= 45.0 && v.rigid.is_some())
             .map_or(0.0, |v| v.physics.max_steer_deg.to_radians());
         ctl.steer_gain = if lock >= 45.0 {
             (self.settings.wheel_range / lock).clamp(0.1, 20.0)
