@@ -1031,6 +1031,95 @@ mod tests {
     }
 
     #[test]
+    fn rounded_border_respects_a_rounded_layer_clip_in_the_corner() {
+        let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+        let Ok(adapter) =
+            pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+        else {
+            eprintln!("no graphics adapter: skipped");
+            return;
+        };
+        let (device, queue) =
+            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).unwrap();
+        let format = wgpu::TextureFormat::Rgba8UnormSrgb;
+        let target = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("rounded border clip regression"),
+            size: wgpu::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        let target_view = target.create_view(&Default::default());
+        let mut painter = crate::Painter::new();
+        painter.rounded_border(
+            crate::Rect::new(8.0, 8.0, 48.0, 48.0),
+            0.0,
+            2.0,
+            crate::Color::WHITE,
+        );
+        let verts = painter.verts;
+        let mut gpu = super::Gpu::new(&device, format, 4, 1);
+        gpu.upload(&device, &queue, 0, &verts);
+        let layers = [super::Layer::flat([8.0, 8.0, 56.0, 56.0], 12.0, 1.0)];
+        let draws = [super::Draw {
+            buffer: 0,
+            range: 0..verts.len() as u32,
+            layer: 0,
+            texture: 0,
+        }];
+        let mut encoder = device.create_command_encoder(&Default::default());
+        gpu.render(
+            &device,
+            &queue,
+            &mut encoder,
+            &target_view,
+            (64, 64),
+            Some(wgpu::Color::TRANSPARENT),
+            &layers,
+            &draws,
+        );
+        let readback = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("rounded border clip readback"),
+            size: (64 * 256) as u64,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        encoder.copy_texture_to_buffer(
+            target.as_image_copy(),
+            wgpu::TexelCopyBufferInfo {
+                buffer: &readback,
+                layout: wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(256),
+                    rows_per_image: None,
+                },
+            },
+            wgpu::Extent3d {
+                width: 64,
+                height: 64,
+                depth_or_array_layers: 1,
+            },
+        );
+        queue.submit([encoder.finish()]);
+        readback.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        device.poll(wgpu::PollType::wait_indefinitely()).unwrap();
+        let pixels = readback.slice(..).get_mapped_range();
+        let alpha = |x: usize, y: usize| pixels[y * 256 + x * 4 + 3];
+        assert_eq!(alpha(9, 9), 0, "the clip's rounded corner must stay clear");
+        assert!(
+            alpha(32, 9) > 0,
+            "the straight part of the border must remain visible"
+        );
+    }
+
+    #[test]
     fn a_target_that_cannot_be_made_is_skipped_and_made_again_later() {
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
         let Ok(adapter) =
