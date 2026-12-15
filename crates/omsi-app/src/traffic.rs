@@ -45,12 +45,16 @@ struct ScriptEnvironment {
     street_cond: f32,
     snow_on_road: bool,
     standing_water: f32,
+    /// The weather's visibility (m).
+    sight: f32,
 }
 
 impl ScriptEnvironment {
-    /// How the road holds the AI drivers back (`AiState::caution`): 1 dry, 0.875 wet, 0.75 under snow.
-    fn caution(&self) -> f32 {
-        1.0 - 0.125 * self.street_cond.clamp(0.0, 2.0)
+    /// What the weather asks of an AI driver: caution on the road (1 dry, 0.875 wet, 0.75
+    /// under snow) and no faster than they can stop within the visibility.
+    fn apply_driver(&self, state: &mut omsi_sim::traffic::AiState) {
+        state.caution = 1.0 - 0.125 * self.street_cond.clamp(0.0, 2.0);
+        state.sight = self.sight;
     }
 
     fn apply_road(&self, host: &mut omsi_sim::VehicleHost) {
@@ -173,20 +177,21 @@ impl Traffic {
     }
 
     /// Refresh shared script inputs even while paused, and keep them for new vehicles.
-    pub(crate) fn set_script_environment(&mut self, host: &omsi_sim::VehicleHost) {
+    pub(crate) fn set_script_environment(&mut self, host: &omsi_sim::VehicleHost, sight: f32) {
         let environment = ScriptEnvironment {
             values: host.system_values(),
             wind: host.wind,
             street_cond: host.street_cond,
             snow_on_road: host.snow_on_road,
             standing_water: host.standing_water,
+            sight,
         };
         if !self.sim.mirror {
             for car in &mut self.sim.cars {
                 let host = &mut car.vehicle.host;
                 host.apply_ai_globals(&environment.values);
                 environment.apply_road(host);
-                car.state.caution = environment.caution();
+                environment.apply_driver(&mut car.state);
             }
         }
         self.script_environment = Some(environment);
