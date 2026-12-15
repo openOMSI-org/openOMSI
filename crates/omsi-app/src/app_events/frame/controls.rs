@@ -46,7 +46,22 @@ impl App {
         let as_bus = self.settings.wheel_lock == crate::settings::WHEEL_LOCK_BUS;
         let bus = self.player.as_ref().filter(|_| as_bus).map(|p| &p.vehicle);
         let lock = if as_bus {
-            bus.and_then(|v| v.cab_wheel_lock_to_lock()).unwrap_or(0.0)
+            bus.and_then(|v| {
+                let key = (
+                    std::sync::Arc::as_ptr(&v.ty) as usize,
+                    v.cab_wheel_rotation(),
+                    v.physics.max_steer_deg.to_bits(),
+                );
+                match self.input.cab_wheel_lock {
+                    Some((k, lock)) if k == key => lock,
+                    _ => {
+                        let lock = v.cab_wheel_lock_to_lock();
+                        self.input.cab_wheel_lock = Some((key, lock));
+                        lock
+                    }
+                }
+            })
+            .unwrap_or(0.0)
         } else {
             self.settings.wheel_lock
         };
