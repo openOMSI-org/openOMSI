@@ -30,9 +30,12 @@ mod buses;
 pub use buses::{AiBusInfo, ai_buses_json};
 #[cfg(test)]
 mod rebind_tests;
+#[path = "ws/redial.rs"]
+mod redial;
 #[cfg(test)]
 #[path = "ws/status_tests.rs"]
 mod status_tests;
+pub use redial::Refresh;
 #[path = "ws/urls.rs"]
 mod urls;
 pub use urls::{http_base, reachable, web_bases, ws_url};
@@ -1216,6 +1219,8 @@ pub struct WsClient {
     /// How often the bridge opened a new WebSocket after a break (the game says hello again
     /// at once instead of waiting for the host to be missed).
     reconnects: Arc<AtomicUsize>,
+    /// Where it connects now (a rotated tunnel's new address, see `redial`).
+    url: Arc<Mutex<String>>,
 }
 
 impl Drop for WsClient {
@@ -1260,6 +1265,12 @@ impl WsClient {
     /// address: the game's session finds its way back without a restart (the server knows
     /// the player again by its nonce).
     pub fn connect(url: &str) -> Result<WsClient, String> {
+        Self::connect_with(url, None)
+    }
+
+    /// `connect`; after a break that the address no longer answers, `refresh` says where
+    /// the host is now (a signed source only: the host's relay post, the official one).
+    pub fn connect_with(url: &str, refresh: Option<Refresh>) -> Result<WsClient, String> {
         let mut ws = Self::open(url)?;
         let udp = UdpSocket::bind("127.0.0.1:0").map_err(|e| e.to_string())?;
         udp.set_nonblocking(true).map_err(|e| e.to_string())?;
@@ -1268,7 +1279,8 @@ impl WsClient {
         let alive = Arc::new(AtomicBool::new(true));
         let reconnects = Arc::new(AtomicUsize::new(0));
         let (st, al, rc) = (stop.clone(), alive.clone(), reconnects.clone());
-        let url = url.to_string();
+        let shared_url = Arc::new(Mutex::new(url.to_string()));
+        let mut redial = redial::Redial::new(shared_url.clone(), refresh);
         std::thread::Builder::new()
             .name("ws client".into())
             .spawn(move || {
@@ -1337,7 +1349,7 @@ impl WsClient {
                         break;
                     }
                     if let Err(e) = r {
-                        log::warn!("ws client {url}: {e}; connecting again");
+                        log::warn!("ws client {}: {e}; connecting again", redial.url());
                     }
                     // a new connection, with a pause that grows to a few seconds
                     let mut wait = 500u64;
@@ -1346,19 +1358,21 @@ impl WsClient {
                             break;
                         }
                         std::thread::sleep(Duration::from_millis(wait));
-                        match Self::open(&url) {
+                        match Self::open(&redial.url()) {
                             Ok(w) => {
                                 ws = w;
+                                redial.connected();
                                 // what the game said while the way was down is stale
                                 while udp.recv_from(&mut buf).is_ok() {}
                                 last_in = Instant::now();
                                 last_ping = Instant::now();
-                                log::info!("ws client {url}: connected again");
+                                log::info!("ws client {}: connected again", redial.url());
                                 rc.fetch_add(1, Ordering::Relaxed);
                                 break;
                             }
                             Err(e) => {
                                 log::info!("ws client: still no connection ({e})");
+                                redial.failed(Instant::now());
                                 wait = (wait * 2).min(5000);
                             }
                         }
@@ -1373,7 +1387,13 @@ impl WsClient {
             stop,
             alive,
             reconnects,
+            url: shared_url,
         })
+    }
+
+    /// Where the connection goes now (`wss://…/ws`): a rotated tunnel's new address.
+    pub fn url(&self) -> String {
+        self.url.lock().unwrap_or_else(|e| e.into_inner()).clone()
     }
 
     /// How many times the connection was made again after a break.

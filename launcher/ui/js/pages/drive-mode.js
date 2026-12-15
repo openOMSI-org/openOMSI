@@ -58,7 +58,8 @@ export function DriveMode() {
     ${mode !== 'join' && session?.code && html`<div class="drive-session">
       <div class="drive-session-info"><span class="small">${t('Running hosted session')}</span>
         <span class="drive-session-code selectable" title=${session.code}>${session.code}</span>
-        <span class="small muted">${t(session.tunnel ? 'Friends can join from anywhere' : 'Getting ready for friends on the internet...')}</span></div>
+        <span class="small muted">${t(session.tunnel ? 'Friends can join from anywhere' : 'Getting ready for friends on the internet...')}</span>
+        ${session.tunnel_problem && ['unverified', 'recovering', 'unavailable'].includes(session.tunnel_state) && html`<details class="small muted"><summary>${t('Technical details')}</summary><div class="selectable">${session.tunnel_state}: ${session.tunnel_problem}</div></details>`}</div>
       <${Button} small icon="copy" label="Copy code" onClick=${copy} /></div>`}
     ${mode === 'host' && failed && html`<${Notice} kind="danger"><b>${t('The game could not open a session')}</b><div class="muted small">${t('Another program may use the port, or a firewall or antivirus blocks it. Close the game and start the duty again.')}</div><details><summary>${t('Technical details')}</summary><div class="small selectable">${failed}</div></details></${Notice}>`}
     ${mode === 'host' && !session?.code && !failed && html`<p class="drive-mode-hint small muted">${t('Start your hosted duty first. A session code appears only after the game starts.')}</p>`}

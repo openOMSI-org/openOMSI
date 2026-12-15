@@ -173,35 +173,41 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                 .map(|t| omsi_net::ws::ws_url(t).is_none())
                 .unwrap_or(false)
         {
-            if let Some(url) = omsi_net::SessionCode::decode(args.lan_join.as_deref().unwrap_or(""))
-                .ok()
-                .and_then(|c| omsi_net::bridge::lookup_tunnel(c.session))
+            if let Ok(code) = omsi_net::SessionCode::decode(args.lan_join.as_deref().unwrap_or(""))
             {
-                log::info!(
-                    "LAN: no answer at the code's addresses; through the host's tunnel {url}"
-                );
-                if let Some(ws) = omsi_net::ws::ws_url(&url) {
-                    match ws_join_target(&ws).and_then(|local| {
+                log::info!("LAN: no answer at the code's addresses; looking for the host's tunnel");
+                // (the newest signed post; a dead one is passed over while the host replaces
+                // it, and the connection finds a later replacement by itself)
+                let joined = crate::join::through_tunnel(
+                    || omsi_net::bridge::lookup_tunnel(code.session),
+                    |url| {
+                        let ws = omsi_net::ws::ws_url(url).ok_or("not a tunnel address")?;
+                        let local = crate::gateway::ws_join_target_with(
+                            &ws,
+                            Some(crate::gateway::tunnel_refresh(code.session)),
+                        )?;
                         LanSession::join(
                             &local,
                             &player_name(args),
                             world_info(args),
                             Duration::from_secs(3),
                         )
-                    }) {
-                        Ok(mut s2) => {
-                            let t1 = Instant::now();
-                            while t1.elapsed() < WELCOME_WAIT * 2
-                                && !s2.connected
-                                && s2.rejected.is_none()
-                            {
-                                s2.tick(0.02, &planned);
-                                std::thread::sleep(Duration::from_millis(20));
-                            }
-                            session = s2;
+                    },
+                    std::thread::sleep,
+                );
+                match joined {
+                    Ok(mut s2) => {
+                        let t1 = Instant::now();
+                        while t1.elapsed() < WELCOME_WAIT * 2
+                            && !s2.connected
+                            && s2.rejected.is_none()
+                        {
+                            s2.tick(0.02, &planned);
+                            std::thread::sleep(Duration::from_millis(20));
                         }
-                        Err(e) => log::warn!("LAN: the tunnel {url} did not answer: {e}"),
+                        session = s2;
                     }
+                    Err(e) => log::warn!("LAN: not through a tunnel: {e}"),
                 }
             }
         }

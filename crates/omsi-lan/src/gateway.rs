@@ -6,6 +6,7 @@
 use omsi_net::LanSession;
 use std::net::SocketAddr;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 /// The ways into a session besides UDP (see `omsi_net::ws`): the host's WebSocket gateway
@@ -20,6 +21,35 @@ struct WsPath {
     url: Option<String>,
     /// The client's reconnections last seen by `ws_came_back`.
     seen: usize,
+    /// Set when this path ends (the session closed or another took its place): the tunnel
+    /// worker that serves it stops, and never touches a later session's.
+    ended: Arc<AtomicBool>,
+    /// The tunnel as its worker last saw it (only the address published is shown).
+    tunnel_status: tunnel_watch::TunnelStatus,
+}
+
+impl Drop for WsPath {
+    fn drop(&mut self) {
+        self.ended.store(true, Ordering::Relaxed);
+    }
+}
+
+impl WsPath {
+    fn new(
+        gateway: Option<omsi_net::ws::WsGateway>,
+        client: Option<omsi_net::ws::WsClient>,
+        url: Option<String>,
+    ) -> WsPath {
+        WsPath {
+            gateway,
+            tunnel: None,
+            _client: client,
+            url,
+            seen: 0,
+            ended: Arc::new(AtomicBool::new(false)),
+            tunnel_status: Default::default(),
+        }
+    }
 }
 
 /// The session's way in from the internet: the host's gateway and tunnel (a server socket
@@ -27,23 +57,17 @@ struct WsPath {
 /// sockets and the process it holds; closed with the session (`close_public_gateway`).
 static WS_PATH: std::sync::Mutex<Option<WsPath>> = std::sync::Mutex::new(None);
 
-// Failed announcements must not consume the normal refresh interval. Keep retries bounded
-// so a relay outage does not turn into a request storm.
-fn announcement_due(
-    last: Option<&(String, Instant, bool)>,
-    url: &str,
-    refresh: Duration,
-    now: Instant,
-) -> bool {
-    last.is_none_or(|(previous, at, accepted)| {
-        previous != url
-            || now.saturating_duration_since(*at)
-                >= if *accepted {
-                    refresh
-                } else {
-                    Duration::from_secs(30)
-                }
-    })
+mod tunnel_watch;
+pub use tunnel_watch::TunnelPhase;
+
+/// Put `next` in place of the session's path; the one it replaces is dropped after the lock
+/// is let go (its cloudflared is stopped and waited for: not while others wait for the lock).
+fn set_path(next: Option<WsPath>) {
+    let previous = WS_PATH
+        .lock()
+        .ok()
+        .and_then(|mut path| std::mem::replace(&mut *path, next));
+    drop(previous);
 }
 
 /// Whether the joining game's WebSocket was made again since this was last asked.
@@ -65,31 +89,22 @@ pub fn close_public_gateway() {
 
 /// Replace the active transport only after a candidate room has been accepted.
 pub(crate) fn replace_join_transport(client: Option<(omsi_net::ws::WsClient, String)>) {
-    let next = client.map(|(client, url)| WsPath {
-        gateway: None,
-        tunnel: None,
-        _client: Some(client),
-        url: Some(url),
-        seen: 0,
-    });
-    let previous = WS_PATH
-        .lock()
-        .ok()
-        .and_then(|mut path| std::mem::replace(&mut *path, next));
-    drop(previous);
+    set_path(client.map(|(client, url)| WsPath::new(None, Some(client), Some(url))));
 }
-/// The public address the session is reached at through the tunnel (host), if it has one.
+
+/// The public address the session is reached at through the tunnel (host), once it is
+/// meant to work: checked from outside, or published after the checks could not tell. None
+/// while it starts or a failed one is being replaced (an old address is not shown).
 pub fn tunnel_url() -> Option<String> {
-    WS_PATH
-        .lock()
-        .ok()?
-        .as_ref()?
-        .tunnel
-        .as_ref()?
-        .url
-        .lock()
-        .ok()?
-        .clone()
+    WS_PATH.lock().ok()?.as_ref()?.tunnel_status.public.clone()
+}
+
+/// Where the host's tunnel is (`TunnelPhase`) and its last problem: for the launcher. None
+/// without one (joined, LAN only, or no tunnel wanted).
+pub fn tunnel_state() -> Option<(TunnelPhase, Option<String>)> {
+    let w = WS_PATH.lock().ok()?;
+    let s = &w.as_ref()?.tunnel_status;
+    Some((s.phase?, s.problem.clone()))
 }
 
 /// Host: a WebSocket gateway to the session's port, and a free Cloudflare tunnel in front of
@@ -127,121 +142,175 @@ pub fn open_public_gateway(
             return;
         }
     };
-    if let Ok(mut w) = WS_PATH.lock() {
-        *w = Some(WsPath {
-            gateway: Some(gateway),
-            tunnel: None,
-            _client: None,
-            url: None,
-            seen: 0,
-        });
-    }
+    let port = gateway.addr.port();
+    let info = gateway.info.clone();
+    let path = WsPath::new(Some(gateway), None, None);
+    let ended = path.ended.clone();
+    set_path(Some(path));
     if !want_tunnel
         || omsi_cfg::flags::OMSI_NO_TUNNEL.is_set()
         || omsi_cfg::flags::OMSI_NO_BRIDGE.is_set()
     {
         return;
     }
-    // (in the background: cloudflared is fetched first when it is not installed)
     let Some(key) = session.host_key() else {
         return;
     };
-    let gw_port = port_of_gateway();
+    // the official server (`OMSI_OFFICIAL_KEY`: its signing key's file) says where it is
+    // reached every five minutes, for the players who type `openomsi`
+    let official = omsi_cfg::flags::OMSI_OFFICIAL_KEY.os().and_then(|p| {
+        std::fs::read(p)
+            .map_err(|e| log::warn!("official key {}: {e}", std::path::Path::new(&p).display()))
+            .ok()
+    });
+    // (in the background: cloudflared is fetched first when it is not installed; kept up
+    // for the whole session, see `tunnel_watch`)
     let _ = std::thread::Builder::new()
         .name("tunnel".into())
         .spawn(move || {
-            let Some(port) = gw_port else { return };
-            let Some(t) = omsi_net::tunnel::Tunnel::start(port) else {
-                log::info!(
-                    "LAN: no tunnel: players whose routers cannot be reached join by the code alone"
-                );
-                return;
+            let mut env = LiveTunnel {
+                ended,
+                port,
+                key,
+                official,
+                info,
+                handles: None,
+                seed: std::process::id() as u64,
             };
-            let mut url = t.url.clone();
-            if let Ok(mut w) = WS_PATH.lock() {
-                if let Some(w) = w.as_mut() {
-                    w.tunnel = Some(t);
-                }
-            }
-            // (posted when cloudflared has said the address, and again every half hour: the
-            // relay keeps it for hours, a joining game takes the latest - and counts the posts)
-            let mut posted: Option<(String, Instant, bool)> = None;
-            let mut checked = Instant::now();
-            // the official server (`OMSI_OFFICIAL_KEY`: its signing key's file) says where it is
-            // reached every five minutes, for the players who type `openomsi`
-            let official = omsi_cfg::flags::OMSI_OFFICIAL_KEY.os().and_then(|p| {
-                std::fs::read(p)
-                    .map_err(|e| {
-                        log::warn!("official key {}: {e}", std::path::Path::new(&p).display())
-                    })
-                    .ok()
-            });
-            let mut announced: Option<(String, Instant, bool)> = None;
-            loop {
-                let now = url.lock().ok().and_then(|u| u.clone());
-                if let (Some(key), Some(u)) = (official.as_ref(), now.as_ref()) {
-                    if announcement_due(
-                        announced.as_ref(),
-                        u,
-                        Duration::from_secs(300),
-                        Instant::now(),
-                    ) {
-                        let accepted = match omsi_net::official::announce(u, key) {
-                            Ok(()) => {
-                                log::info!("official server: announced at {u}");
-                                true
-                            }
-                            Err(e) => {
-                                log::warn!("official server: not announced: {e}");
-                                false
-                            }
-                        };
-                        announced = Some((u.clone(), Instant::now(), accepted));
+            let mut watch = tunnel_watch::Supervisor::new(Instant::now());
+            tunnel_watch::Env::show(&mut env, watch.status());
+            while watch.step(&mut env, Instant::now()) {
+                // (a second's sleep in small steps: a closed session stops it at once)
+                for _ in 0..4 {
+                    if env.ended.load(Ordering::Relaxed) {
+                        return;
                     }
+                    std::thread::sleep(Duration::from_millis(250));
                 }
-                if let Some(u) = now {
-                    if announcement_due(
-                        posted.as_ref(),
-                        &u,
-                        Duration::from_secs(1800),
-                        Instant::now(),
-                    ) {
-                        let accepted = omsi_net::bridge::post_tunnel(&key, &u);
-                        posted = Some((u, Instant::now(), accepted));
-                    }
-                }
-                if Arc::strong_count(&url) == 1 {
-                    return;
-                }
-                // cloudflared ended (Cloudflare drops a quick tunnel now and then, the network
-                // went away): a new one, with a new address, posted again - the session stayed
-                // unreachable through the tunnel for the rest of the evening
-                if checked.elapsed() > Duration::from_secs(15) {
-                    checked = Instant::now();
-                    let dead = WS_PATH
-                        .lock()
-                        .ok()
-                        .and_then(|mut w| {
-                            w.as_mut()
-                                .and_then(|w| w.tunnel.as_mut().map(|t| !t.alive()))
-                        })
-                        .unwrap_or(false);
-                    if dead {
-                        log::warn!("LAN: the tunnel ended; starting a new one");
-                        if let Some(t) = omsi_net::tunnel::Tunnel::start(port) {
-                            url = t.url.clone();
-                            posted = None;
-                            if let Ok(mut w) = WS_PATH.lock() {
-                                if let Some(w) = w.as_mut() {
-                                    w.tunnel = Some(t);
-                                }
-                            }
-                        }
-                    }
-                }
-                std::thread::sleep(Duration::from_secs(2));
             }
         });
+}
+
+/// A tunnel's shared parts its worker reads without the session's lock.
+struct TunnelHandles {
+    url: Arc<std::sync::Mutex<Option<String>>>,
+    connected: Arc<AtomicBool>,
+    fault: Arc<std::sync::Mutex<Option<omsi_net::tunnel::TunnelFault>>>,
+}
+
+/// The tunnel worker's way to cloudflared, the relay and the session's path (`tunnel_watch`):
+/// only while the path it was started for is still the session's (`ended` is its own).
+struct LiveTunnel {
+    ended: Arc<AtomicBool>,
+    port: u16,
+    key: Arc<omsi_net::hostkey::HostKey>,
+    official: Option<Vec<u8>>,
+    info: Arc<std::sync::Mutex<omsi_net::ws::ServerInfo>>,
+    handles: Option<TunnelHandles>,
+    seed: u64,
+}
+
+impl LiveTunnel {
+    /// `f` on the session's path, when it is still the one this worker serves.
+    fn own<R>(&self, f: impl FnOnce(&mut WsPath) -> R) -> Option<R> {
+        let mut w = WS_PATH.lock().ok()?;
+        let w = w.as_mut().filter(|w| Arc::ptr_eq(&w.ended, &self.ended))?;
+        Some(f(w))
+    }
+}
+
+impl tunnel_watch::Env for LiveTunnel {
+    fn cancelled(&self) -> bool {
+        self.ended.load(Ordering::Relaxed)
+    }
+
+    fn start(&mut self, transport: omsi_net::tunnel::Transport) -> Result<(), String> {
+        let t = omsi_net::tunnel::Tunnel::start_with(self.port, transport)?;
+        let handles = TunnelHandles {
+            url: t.url.clone(),
+            connected: t.connected.clone(),
+            fault: t.fault.clone(),
+        };
+        let mut t = Some(t);
+        // (the session ended while cloudflared started: the new one is stopped, not kept)
+        let previous = self.own(|w| std::mem::replace(&mut w.tunnel, t.take()));
+        drop(t);
+        drop(previous.ok_or("the session ended")?);
+        self.handles = Some(handles);
+        Ok(())
+    }
+
+    fn stop(&mut self) {
+        self.handles = None;
+        let old = self.own(|w| w.tunnel.take());
+        drop(old);
+    }
+
+    fn alive(&mut self) -> Option<bool> {
+        self.own(|w| w.tunnel.as_mut().is_some_and(|t| t.alive()))
+    }
+
+    fn url(&self) -> Option<String> {
+        let h = self.handles.as_ref()?;
+        h.url.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+
+    fn connected(&self) -> bool {
+        self.handles
+            .as_ref()
+            .is_some_and(|h| h.connected.load(Ordering::Relaxed))
+    }
+
+    fn fault(&self) -> Option<omsi_net::tunnel::TunnelFault> {
+        *self
+            .handles
+            .as_ref()?
+            .fault
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn probe(&mut self, url: &str) -> Result<(), omsi_net::tunnel::ProbeError> {
+        let ours = self.info.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        omsi_net::tunnel::check(url, &ours)
+    }
+
+    fn publish(&mut self, url: &str) -> bool {
+        let ok = omsi_net::bridge::post_tunnel(&self.key, url);
+        if ok {
+            log::info!("tunnel: the session is reachable at {url}");
+        }
+        ok
+    }
+
+    fn announce_official(&mut self, url: &str) -> Option<bool> {
+        let key = self.official.as_ref()?;
+        Some(match omsi_net::official::announce(url, key) {
+            Ok(()) => {
+                log::info!("official server: announced at {url}");
+                true
+            }
+            Err(e) => {
+                log::warn!("official server: not announced: {e}");
+                false
+            }
+        })
+    }
+
+    fn show(&mut self, status: &tunnel_watch::TunnelStatus) {
+        self.own(|w| w.tunnel_status = status.clone());
+    }
+
+    fn jitter_seed(&mut self) -> u64 {
+        // (a cheap spread, no randomness crate: the process, the time and a counter)
+        self.seed = self.seed.wrapping_mul(6364136223846793005).wrapping_add(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0, |d| d.subsec_nanos() as u64)
+                | 1,
+        );
+        self.seed >> 16
+    }
 }
 
 /// The buses a joining player may choose, on the gateway's status page (the launcher
@@ -287,11 +356,15 @@ pub fn new_offers_session() -> u64 {
 }
 
 /// The WebSocket address a joining game came in through (`wss://…/ws`), if it did.
+/// (Where the connection goes now: a host's replaced tunnel's new address once it was found.)
 pub fn joined_url() -> Option<String> {
-    WS_PATH
-        .lock()
-        .ok()
-        .and_then(|w| w.as_ref().and_then(|w| w.url.clone()))
+    let w = WS_PATH.lock().ok()?;
+    let w = w.as_ref()?;
+    w.url.as_ref()?;
+    w._client
+        .as_ref()
+        .map(|c| c.url())
+        .or_else(|| w.url.clone())
 }
 
 /// The buses the server we joined offers (its `vehicles`, else every bus it has), as its
@@ -615,69 +688,35 @@ fn direct_of(url: &str) -> Option<String> {
 }
 
 /// Joining game: reach `url` (a server's or a host's tunnel) over a WebSocket; the local
-/// address to join instead.
+/// address to join instead. The official server's address, when it was found by its name,
+/// is found again that way after its tunnel is replaced.
 pub fn ws_join_target(url: &str) -> Result<String, String> {
+    let refresh: Option<omsi_net::ws::Refresh> = omsi_net::official::was_resolved(url)
+        .then(|| Arc::new(|| omsi_net::official::resolve().ok()) as omsi_net::ws::Refresh);
+    ws_join_target_with(url, refresh)
+}
+
+/// `ws_join_target`, with where the host is found again when its address stops answering
+/// (`omsi_net::ws::Refresh`: the host's signed relay post for a session code).
+pub fn ws_join_target_with(
+    url: &str,
+    refresh: Option<omsi_net::ws::Refresh>,
+) -> Result<String, String> {
     let direct = direct_of(url);
     let url = direct.as_deref().unwrap_or(url);
-    let c = omsi_net::ws::WsClient::connect(url)?;
+    let c = omsi_net::ws::WsClient::connect_with(url, refresh)?;
     let local = c.local;
-    if let Ok(mut w) = WS_PATH.lock() {
-        *w = Some(WsPath {
-            gateway: None,
-            tunnel: None,
-            _client: Some(c),
-            url: Some(url.to_string()),
-            seen: 0,
-        });
-    }
+    set_path(Some(WsPath::new(None, Some(c), Some(url.to_string()))));
     Ok(local.to_string())
+}
+
+/// Where a session code's host is reached through its tunnel now: its newest signed post.
+pub fn tunnel_refresh(session: u64) -> omsi_net::ws::Refresh {
+    Arc::new(move || omsi_net::bridge::lookup_tunnel(session))
 }
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn tunnel_announcements_retry_failures_without_waiting_for_refresh() {
-        use std::time::{Duration, Instant};
-
-        let now = Instant::now();
-        let url = "https://example.trycloudflare.com";
-        for refresh in [Duration::from_secs(300), Duration::from_secs(1800)] {
-            let failed = (url.to_owned(), now, false);
-            let accepted = (url.to_owned(), now, true);
-            assert!(super::announcement_due(None, url, refresh, now));
-            assert!(!super::announcement_due(
-                Some(&failed),
-                url,
-                refresh,
-                now + Duration::from_secs(29),
-            ));
-            assert!(super::announcement_due(
-                Some(&failed),
-                url,
-                refresh,
-                now + Duration::from_secs(30),
-            ));
-            assert!(!super::announcement_due(
-                Some(&accepted),
-                url,
-                refresh,
-                now + Duration::from_secs(30),
-            ));
-            assert!(super::announcement_due(
-                Some(&accepted),
-                url,
-                refresh,
-                now + refresh,
-            ));
-            assert!(super::announcement_due(
-                Some(&accepted),
-                "https://replacement.trycloudflare.com",
-                refresh,
-                now,
-            ));
-        }
-    }
-
     use super::*;
 
     /// A game joining through a tunnel takes the server's direct address when the server tells
