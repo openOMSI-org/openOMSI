@@ -24,7 +24,7 @@ fn a_bay_whose_places_a_neighbour_took_still_gets_one_person() {
     let places = [DVec3::new(2.0, 0.0, 0.0), DVec3::new(4.0, 0.0, 0.0)];
     bay(&mut h, 1, &places);
     bay(&mut h, 2, &places);
-    assert!(h.take_spot(1).is_some());
+    assert!(h.take_spot_with(1, |_, q| Some(q)).is_some());
     assert!(h.take_spot(1).is_some());
     assert!(h.take_spot(1).is_none(), "its own places are all taken");
     // the bay next to it shares both places, yet its line's bus has somebody waiting
@@ -87,4 +87,24 @@ fn shared_fallback_offset_is_restored_when_place_is_freed() {
     assert_eq!(h.stops[&2].spots[k].pos, first_assignment);
     h.free_spot(2, k);
     assert_eq!(h.stops[&2].spots[k].pos, base);
+}
+
+
+#[test]
+fn fallback_declines_unverified_platform_edges_and_shelter_walls() {
+    let base = DVec3::new(2.0, 0.0, 0.0);
+    let candidate = DVec3::new(2.5, 0.0, 0.0);
+
+    // Beyond the platform there is no loaded ground, or only ground at a different level.
+    assert!(verified_fallback_position(base, candidate, None, |_| false).is_none());
+    assert!(verified_fallback_position(base, candidate, Some(-1.0), |_| false).is_none());
+
+    // A wall or shelter obstruction at head/body height rejects the point even if the
+    // ground probe succeeds.
+    assert!(verified_fallback_position(base, candidate, Some(0.0), |_| true).is_none());
+
+    assert_eq!(
+        verified_fallback_position(base, candidate, Some(0.0), |_| false),
+        Some(candidate)
+    );
 }
