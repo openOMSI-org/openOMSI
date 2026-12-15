@@ -698,23 +698,31 @@ fn action_card(
         Align::Left,
     );
     let hint = omsi_ui::tr(action_hint(id));
-    // (a narrow card - a phone's - breaks its hint over two lines rather than cutting it)
-    let two_lines = ui.fonts.width(&hint, 14.5, Weight::Regular) > content.w
-        && ui.paragraph_height(&hint, content.w, 13.5, Weight::Regular) <= 13.5 * 1.38 * 2.0;
+    let hint_size = if shortcut { 14.5 } else { 10.5 };
+    let hint_paragraph_size = if shortcut { 13.5 } else { 10.5 };
+    let hint_y = if shortcut { 58.0 } else { 30.0 };
+    let two_lines = ui.fonts.width(&hint, hint_size, Weight::Regular) > content.w
+        && ui.paragraph_height(&hint, content.w, hint_paragraph_size, Weight::Regular)
+            <= hint_paragraph_size * 1.38 * 2.0;
     if two_lines {
         ui.paragraph_as_is(
             &hint,
-            Vec2::new(content.x, rect.y + 58.0),
+            Vec2::new(content.x, rect.y + hint_y),
             content.w,
-            13.5,
+            hint_paragraph_size,
             Weight::Regular,
             th().ink_muted,
         );
     } else {
         ui.text_in(
             &hint,
-            Rect::new(content.x, rect.y + 65.0, content.w, 25.0),
-            14.5,
+            Rect::new(
+                content.x,
+                rect.y + if shortcut { 65.0 } else { 31.0 },
+                content.w,
+                if shortcut { 25.0 } else { 18.0 },
+            ),
+            hint_size,
             Weight::Regular,
             th().ink_muted,
             Align::Left,
