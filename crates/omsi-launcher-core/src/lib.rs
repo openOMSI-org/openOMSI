@@ -3692,6 +3692,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
+    v["bench_log"] = json!(false); // (the benchmark recording: switched in the game's Display menu)
     v["mirror_hud_blinkers"] = json!(false);
     v["mirror_hud_every_frame"] = json!(false);
     v["mirror_shadows"] = json!(false);
@@ -4626,6 +4627,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             }
             "perf_overlay" => v[&k] = json!(perf_overlay_mode(val)),
             "sim_thread" => v[&k] = json!(b(val)),
+            "bench_log" => v[&k] = json!(b(val)),
             "mirror_hud" => v[&k] = json!(val.trim().parse::<u8>().map(|x| x.min(7)).unwrap_or(0)),
             "windy_trees"
             | "stars_twinkle"
@@ -5474,9 +5476,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(
-        "realistic_damage={}\nsim_thread={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
+        "realistic_damage={}\nsim_thread={}\nbench_log={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
         b("realistic_damage", true),
         b("sim_thread", false),
+        b("bench_log", false),
         b("rear_door_boarding", false),
         b("texture_vram_saver", false)
     ));

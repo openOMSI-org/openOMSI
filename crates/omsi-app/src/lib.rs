@@ -161,6 +161,7 @@ use omsi_input::diagnostics;
 mod perf_overlay;
 #[rustfmt::skip]
 mod perf_report;
+mod bench_log;
 #[rustfmt::skip]
 pub(crate) use omsi_cfg::profile_keys;
 #[rustfmt::skip]

@@ -678,6 +678,7 @@ pub(super) fn toggle_now(app: &App, id: &str) -> Option<bool> {
         "mouse_pedals" => s.mouse_pedals,
         "blinker_cancel" => s.blinker_cancel,
         "fps" => s.show_fps,
+        "bench_log" => s.bench_log,
         "get_up" => s.get_up,
         "trip_summary" => s.trip_summary,
         "sim_thread" => s.sim_thread,
@@ -1034,6 +1035,22 @@ fn toggle_set_environment_and_graphics(
         "fps" => {
             app.settings.show_fps = on;
             Some(("show_fps", bit))
+        }
+        "bench_log" => {
+            if !on {
+                app.bench_finish();
+            } else if let Some(dir) = omsi_cfg::folders::user_dir() {
+                app.service_msg = Some((
+                    format!(
+                        "{} {}",
+                        omsi_ui::tr("Benchmark recording into"),
+                        dir.join("benchmarks").display()
+                    ),
+                    6.0,
+                ));
+            }
+            app.settings.bench_log = on;
+            Some(("bench_log", bit))
         }
         "headtrack" => {
             app.settings.head_tracking = on;
