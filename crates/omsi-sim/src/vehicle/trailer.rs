@@ -980,16 +980,26 @@ impl TrailerPart {
             (self.heading, self.pitch, self.bank) = (heading, pitch, bank);
             self.pivot = Some(self.position);
             self.odometer += body.forward_speed() * dt;
-            let turning: Vec<[f32; 2]> = body
+            // per axle and side: its turning and its travel against the body, as the front's
+            // (`Axle_Suspension_*` minus the spring's compression, never below its rest)
+            let wheels: Vec<[(f32, f32); 2]> = body
                 .wheels
                 .chunks(2)
-                .map(|pair| [0, 1].map(|side| pair.get(side).map_or(0.0, |w| w.spin)))
+                .map(|pair| {
+                    [0, 1].map(|side| {
+                        pair.get(side)
+                            .map_or((0.0, 0.0), |w| (w.spin, -w.compression.max(0.0)))
+                    })
+                })
                 .collect();
             self.update_visuals_only(main, dt, lead);
-            for (a, spins) in turning.iter().enumerate() {
-                for side in 0..2 {
+            for (a, sides) in wheels.iter().enumerate() {
+                for (side, &(spin, travel)) in sides.iter().enumerate() {
                     if let Some(Some(id)) = self.axle_ids.rotation_speed.get(a).map(|s| s[side]) {
-                        main.state.vars[id as usize] = spins[side] * 60.0 / std::f32::consts::TAU;
+                        main.state.vars[id as usize] = spin * 60.0 / std::f32::consts::TAU;
+                    }
+                    if let Some(Some(id)) = self.axle_ids.suspension.get(a).map(|s| s[side]) {
+                        main.state.vars[id as usize] = travel;
                     }
                 }
             }
