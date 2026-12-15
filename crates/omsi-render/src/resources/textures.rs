@@ -1055,7 +1055,7 @@ impl Renderer {
             pass.set_bind_group(0, &bg, &[]);
             pass.draw(0..3, 0..1);
         }
-        self.queue.submit([encoder.finish()]);
+        self.submit_with_frame(encoder.finish());
     }
 
     /// The view of a texture of the scene (to draw into it with another pipeline).
@@ -1096,7 +1096,7 @@ impl Renderer {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        self.queue.submit([encoder.finish()]);
+        self.submit_with_frame(encoder.finish());
         true
     }
 
@@ -1344,14 +1344,21 @@ impl Renderer {
         id: TextureId,
         img: &omsi_texture::Image,
     ) -> bool {
-        self.invalidate_texture_visibility(scene, id);
         let Some(old) = scene.textures.get(id) else {
             return false;
         };
         let fitted = fit_image(img, self.device.limits().max_texture_dimension_2d);
         let img = fitted.as_ref().unwrap_or(img);
         let levels = (32 - img.width.max(img.height).leading_zeros()).max(1);
-        if old.size != (img.width, img.height) || old.texture.mip_level_count() != levels {
+        if old.size != (img.width, img.height)
+            || old.texture.mip_level_count() != levels
+            || (levels > 1
+                && !old
+                    .texture
+                    .usage()
+                    .contains(wgpu::TextureUsages::RENDER_ATTACHMENT))
+        {
+            self.invalidate_texture_visibility(scene, id);
             scene.textures[id] = self.upload_rgba_mips_with(
                 img.width,
                 img.height,
@@ -1421,10 +1428,27 @@ impl Renderer {
         } else {
             data.levels.len() as u32
         };
+        if let Some((level, have, need)) = first_short_mip(data) {
+            report_short_mip(
+                data.width.max(1),
+                data.height.max(1),
+                data.format,
+                level,
+                have,
+                need,
+            );
+            return false;
+        }
         if old.bytes == 0
             || old.size != (data.width, data.height)
             || old.texture.format() != format
             || old.texture.mip_level_count() != levels
+            || (generate
+                && levels > 1
+                && !old
+                    .texture
+                    .usage()
+                    .contains(wgpu::TextureUsages::RENDER_ATTACHMENT))
         {
             return self.replace_texture(scene, id, data);
         }
@@ -1598,6 +1622,7 @@ impl Renderer {
         }
         let mut n = 0;
         for m in scene.materials.iter_mut() {
+            let pbr = m.texture.and_then(|t| pbr_maps.get(&t)).copied();
             let uses = [
                 m.texture,
                 m.nightmap,
@@ -1606,6 +1631,8 @@ impl Renderer {
                 m.transmap.map(|t| t.0),
                 m.env_mask,
                 m.bump.map(|b| b.0),
+                pbr.and_then(|p| p.normal),
+                pbr.and_then(|p| p.orm),
             ]
             .iter()
             .flatten()
@@ -1623,7 +1650,7 @@ impl Renderer {
                     envmap: m.envmap,
                     env_mask: m.env_mask,
                     bump: m.bump,
-                    pbr: m.texture.and_then(|t| pbr_maps.get(&t)).copied(),
+                    pbr,
                 },
                 m.address,
                 &m.buf,

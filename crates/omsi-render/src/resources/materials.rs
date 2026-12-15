@@ -542,8 +542,8 @@ impl Renderer {
             *m = material;
             if changed {
                 scene.invalidate_mirror_visibility();
+                scene.update_active_film(instance);
             }
-            scene.update_active_film(instance);
         }
     }
 

@@ -622,7 +622,7 @@ impl Renderer {
     pub fn submit_with_frame(&self, commands: wgpu::CommandBuffer) {
         let mut deferred = self.deferred.borrow_mut();
         deferred.push(commands);
-        if deferred.len() >= 4 {
+        if deferred.len() >= 16 {
             self.queue.submit(deferred.drain(..));
         }
     }

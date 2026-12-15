@@ -300,6 +300,8 @@ pub struct Scene {
     /// are appended to the buffers instead of rebuilding them, as long as they fit.
     pub(crate) uploaded_instances: usize,
     pub(crate) next_instance_order: u64,
+    /// Bumped whenever a material slot is freed or recycled (so texture-usage caches stay exact).
+    pub(crate) materials_rev: u64,
     /// The object whose meshes are being added, for `Instance::slot_levels`.
     pub(crate) object_run: overlay::ObjectRun,
     pub(crate) uploaded_entries: u32,
