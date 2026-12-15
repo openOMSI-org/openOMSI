@@ -33,11 +33,27 @@ pub struct SavedSituation {
 /// installation and the quicksave made on that map, the newest first.
 pub fn saved_situations(map: &str) -> Vec<SavedSituation> {
     let bases = situation_bases();
+    let original = root().ok().map(|r| resolved(&r));
     let last = last_situation(map).map(|file| {
-        let editable = content_dir().is_some_and(|content| file.starts_with(content));
+        let editable =
+            content_dir().is_some_and(|content| editable_in(&file, &content, original.as_deref()));
         (file, editable)
     });
     saved_situations_in(map, last, &bases)
+}
+
+/// The folder as the file system names it (links and another spelling resolved), or as
+/// given when it cannot be read.
+fn resolved(path: &Path) -> PathBuf {
+    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+}
+
+/// Whether `file` in the content folder `content` may be changed: it lies in it (as the file
+/// system resolves both), and the content folder is not the original OMSI 2 installation
+/// under another name - there the original saves stay read-only.
+fn editable_in(file: &Path, content: &Path, original: Option<&Path>) -> bool {
+    let content = resolved(content);
+    original != Some(content.as_path()) && resolved(file).starts_with(&content)
 }
 
 fn saved_situations_in(
@@ -89,18 +105,23 @@ fn situation_bases() -> Vec<(PathBuf, bool)> {
         .map(|base| (base, true))
         .chain(std::iter::once((fallback, true)))
         .chain(root().ok().into_iter().map(|base| (base, false)));
-    let mut bases: Vec<(PathBuf, bool)> = Vec::new();
+    merge_bases(candidates)
+}
+
+/// The folders saves are looked for in, each once: two names for one folder (another
+/// spelling, a link) are one, and read-only wins - a content folder that is the original
+/// OMSI 2 installation never makes its saves editable.
+fn merge_bases(candidates: impl IntoIterator<Item = (PathBuf, bool)>) -> Vec<(PathBuf, bool)> {
+    let mut bases: Vec<(PathBuf, PathBuf, bool)> = Vec::new();
     for (base, editable) in candidates {
-        if let Some((_, existing_editable)) = bases
-            .iter_mut()
-            .find(|(existing, _)| existing.as_path() == base.as_path())
-        {
-            *existing_editable |= editable;
+        let key = resolved(&base);
+        if let Some((_, _, existing_editable)) = bases.iter_mut().find(|(_, k, _)| *k == key) {
+            *existing_editable &= editable;
         } else {
-            bases.push((base, editable));
+            bases.push((base, key, editable));
         }
     }
-    bases
+    bases.into_iter().map(|(base, _, e)| (base, e)).collect()
 }
 
 /// Delete a saved situation of `map` (#2556): only one `saved_situations` lists for it - a
