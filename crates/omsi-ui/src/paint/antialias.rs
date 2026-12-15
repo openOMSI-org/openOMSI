@@ -157,10 +157,13 @@ impl Painter {
             let (ca, cb) = (scaled(c, alphas[k]), scaled(c, alphas[k + 1]));
             self.band_cols_open(&rings[k], &rings[k + 1], &|_| ca, &|_| cb);
         }
-        // fade across the ends: strips extending half a pixel of arc past a0/a1
-        // (about h / r_mid radians), alpha 0 at the far edge. A full circle's ends
-        // meet, and a tiny radius makes the extension angle meaningless, so both
-        // keep the plain cut; near-full arcs shrink the extension to fit the gap.
+        // fade across the ends, centred on a0/a1: a strip half a pixel of arc wide
+        // (about h / r_mid radians) straddling each end, full profile alpha half
+        // the strip inside the end and 0 half the strip outside it, so the
+        // half-coverage edge lands on the requested angle instead of past it. A
+        // full circle's ends meet, and a tiny radius makes the strip angle
+        // meaningless, so both keep the plain cut; near-full arcs shrink the
+        // strip to fit the gap, short arcs to fit the span.
         let r_mid = (r0 + r1) * 0.5;
         let gap = std::f32::consts::TAU - span.abs();
         let da = if span.abs() >= std::f32::consts::TAU || r_mid <= h || gap <= 0.0 {
@@ -168,19 +171,23 @@ impl Painter {
         } else {
             (h / r_mid).min(gap * 0.5)
         };
-        if da > 0.0 {
+        let half = (da * 0.5).min(span.abs() * 0.5);
+        if half > 0.0 {
             let dir = span.signum();
-            for &(a_ext, col) in &[(a0 - dir * da, 0usize), (a1 + dir * da, n)] {
-                let ext: Vec<Vec2> = radii
-                    .iter()
-                    .map(|&r| center + Vec2::new(a_ext.cos(), a_ext.sin()) * r)
-                    .collect();
+            let ends = [
+                (a0 + dir * half, a0 - dir * half),
+                (a1 - dir * half, a1 + dir * half),
+            ];
+            for &(a_in, a_ext) in &ends {
+                let d_in = Vec2::new(a_in.cos(), a_in.sin());
+                let d_ext = Vec2::new(a_ext.cos(), a_ext.sin());
                 for k in 0..radii.len() - 1 {
-                    let (t0, t1) = (rings[k][col], rings[k + 1][col]);
+                    let (t0, t1) = (center + d_in * radii[k], center + d_in * radii[k + 1]);
+                    let (e0, e1) = (center + d_ext * radii[k], center + d_ext * radii[k + 1]);
                     let (ca, cb) = (scaled(c, alphas[k]), scaled(c, alphas[k + 1]));
                     let f = faded(c);
-                    self.tri(t0, ext[k], ext[k + 1], ca, f, f);
-                    self.tri(t0, ext[k + 1], t1, ca, f, cb);
+                    self.tri(t0, e0, e1, ca, f, f);
+                    self.tri(t0, e1, t1, ca, f, cb);
                 }
             }
         }
@@ -539,24 +546,31 @@ mod tests {
         assert!(!dot.verts.is_empty(), "zero-length line drew nothing");
     }
 
-    /// Past each end of a partial arc the fade reaches half a pixel of arc, with
-    /// fully transparent vertices there; the strip stays radial (no closing band).
+    /// Across each end of a partial arc the fade is centred on the requested
+    /// angle: fully transparent vertices sit half the strip (a quarter pixel of
+    /// arc, ~0.023 rad here) past it, not a full strip outside it, and the strip
+    /// stays radial (no closing band).
     #[test]
     fn partial_arc_fades_across_its_ends() {
         let mut p = Painter::new();
         p.arc(Vec2::ZERO, 9.0, 13.0, 0.3, 1.6, Color::WHITE);
         let angle = |v: &Vertex| v.pos[1].atan2(v.pos[0]);
+        let faded_past = |v: &Vertex, a: f32| {
+            v.color[3] == 0.0 && (angle(v) - a).abs() > 0.02 && (angle(v) - a).abs() < 0.03
+        };
         assert!(
-            p.verts
-                .iter()
-                .any(|v| angle(v) < 0.3 - 0.02 && v.color[3] == 0.0),
-            "no faded vertex past the arc's first end"
+            p.verts.iter().any(|v| faded_past(v, 0.3)),
+            "no centred faded vertex at the arc's first end"
         );
         assert!(
-            p.verts
+            p.verts.iter().any(|v| faded_past(v, 1.6)),
+            "no centred faded vertex at the arc's last end"
+        );
+        assert!(
+            !p.verts
                 .iter()
-                .any(|v| angle(v) > 1.6 + 0.02 && v.color[3] == 0.0),
-            "no faded vertex past the arc's last end"
+                .any(|v| v.color[3] == 0.0 && (angle(v) - 0.3).abs() > 0.04 && angle(v) < 0.3),
+            "fade reaches a full strip past the arc's first end"
         );
     }
 
