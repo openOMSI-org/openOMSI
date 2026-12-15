@@ -696,6 +696,19 @@ impl VehicleInstance {
                     rear.air_density = rb.air_density;
                     rear.wind = rb.wind;
                     rear.wheel_walls = rb.wheel_walls;
+                    // its springs as the scripts set them, as the follower took them: the
+                    // front program's `Axle_Springfactor_<n>_L` of each of its axles
+                    for (i, w) in rear.wheels.iter_mut().enumerate() {
+                        w.spring_factor = t
+                            .axle_ids
+                            .spring_factor
+                            .get(i / 2)
+                            .copied()
+                            .flatten()
+                            .and_then(|id| self.state.vars.get(id as usize))
+                            .copied()
+                            .unwrap_or(1.0);
+                    }
                     let riders_at = t.ty.def.cog.map_or(rear.cog, Vec3::from);
                     rear.set_load(&[(t.load_kg, riders_at)]);
                     let joint = crate::rigid::joint::Joint {
@@ -911,7 +924,16 @@ impl VehicleInstance {
             .trailers
             .iter()
             .filter(|t| t.ty.def.script_share)
-            .flat_map(|t| {
+            .flat_map(|t| -> Vec<(f32, f32, bool)> {
+                // a rear section that is a body of its own turns its wheels itself
+                if let Some(body) = &t.body {
+                    return body
+                        .wheels
+                        .iter()
+                        .filter(|w| w.driven)
+                        .map(|w| (w.spin, w.radius, true))
+                        .collect();
+                }
                 t.ty.def
                     .axles
                     .iter()
@@ -921,6 +943,7 @@ impl VehicleInstance {
                         let spin = if rails { speed / r } else { t.drive_spin };
                         [(spin, r, true); 2]
                     })
+                    .collect()
             })
             .collect();
         let wheels = rb

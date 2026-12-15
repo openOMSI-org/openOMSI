@@ -82,6 +82,7 @@ pub fn step_train(
             let pending = rear.step_slice(h, rear_drive, &rear_brake, probe, ground);
             accel_sum += pending.accel_body;
             substeps += 1;
+            let before = rear.velocity;
             if rear.realistic {
                 on_front += joint.solve(front, rear, h);
             } else {
@@ -92,6 +93,11 @@ pub fn step_train(
                 on_front += *coupling_force * h;
             }
             joint.damp(front, rear, h);
+            // the joint's pull or push is force on the rear section too
+            let by_joint = rear.velocity - before;
+            if by_joint != Vec3::ZERO {
+                accel_sum += rear.orientation.inverse().mul_vec3(by_joint / h);
+            }
             let k = body_damping(rear.body_freq, h);
             rear.omega.x *= k;
             rear.omega.y *= k;

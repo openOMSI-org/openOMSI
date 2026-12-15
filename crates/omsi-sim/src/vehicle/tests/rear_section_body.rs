@@ -20,7 +20,7 @@ fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
     let vars = dir.join("vars.txt");
     std::fs::write(
         &vars,
-        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\n",
+        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\nn_Wheel\nAxle_Springfactor_2_L\nAxle_Suspension_2_L\nAxle_Suspension_2_R\n",
     )
     .unwrap();
     let program = omsi_script::compile(&omsi_script::CompileInput {
@@ -640,5 +640,110 @@ fn the_joint_damping_a_script_sets_slows_the_sections_turning_as_a_damper_does()
                 "realistic {realistic}, damping {damping}: the turning died away at {decay}/s, a damper between the pinned bodies at {expected}/s"
             );
         }
+    }
+}
+
+/// A pusher's front section has no driven wheels: the scripts' `n_Wheel` (the driven wheels'
+/// turning, which the gearbox shifts on) comes from the rear section's driven axle, as
+/// Omsi.exe counts a `[scriptshare]` rear section's driven axles with the front's, and the
+/// front's acceleration holds the rear section's push through the joint.
+#[test]
+fn the_scripts_see_a_pushers_driven_wheels_turn_and_feel_its_push() {
+    let mut bus = VehicleInstance::new(
+        Arc::new(front_section(true)),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    let mut rear = rear_section(true);
+    rear.def.script_share = true;
+    bus.attach_trailer(Arc::new(rear));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = true;
+    for _ in 0..120 {
+        frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+    }
+    let mut accel = Vec::new();
+    for _ in 0..(4 * 60) {
+        let before = bus.rigid.as_ref().unwrap().velocity.length();
+        frame(&mut bus, 0.85, 0.0, 6000.0, 0.0);
+        let after = bus.rigid.as_ref().unwrap().velocity.length();
+        accel.push(((after - before) * 60.0, bus.physics.accel.y));
+    }
+    let speed = bus.rigid.as_ref().unwrap().velocity.length();
+    let rpm = speed / (0.94 / 2.0) * 60.0 / std::f32::consts::TAU;
+    let n_wheel = bus.var("n_Wheel").unwrap();
+    assert!(speed > 2.0, "the pusher did not get going: {speed} m/s");
+    assert!(
+        (n_wheel / rpm - 1.0).abs() < 0.03,
+        "n_Wheel {n_wheel} rpm, the rear wheels rolling at {speed} m/s turn at {rpm}"
+    );
+    let n = (2 * 60) as f32;
+    let (actual, felt) = accel[2 * 60..]
+        .iter()
+        .fold((0.0, 0.0), |(a, f), (x, y)| (a + x / n, f + y / n));
+    assert!(
+        (felt / actual - 1.0).abs() < 0.1,
+        "the front felt {felt} m/s² ahead, it sped up at {actual} m/s²"
+    );
+}
+
+/// The scripts' contract with a coupled axle holds for a rear section that is a body of its
+/// own, as it did for the follower: it rides on the springs the front program's
+/// `Axle_Springfactor_<n>_L` sets (an air suspension's level control), and its
+/// `Axle_Suspension_<n>_L/R` follow its struts, the roll in a bend included. In both models.
+#[test]
+fn the_rear_sections_springs_answer_the_scripts_and_report_their_travel() {
+    for realistic in [true, false] {
+        let mut bus = VehicleInstance::new(
+            Arc::new(front_section(true)),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        bus.rigid.as_mut().unwrap().realistic = realistic;
+        let stand = |bus: &mut VehicleInstance, factor: f32| {
+            for _ in 0..(3 * 60) {
+                bus.set_var("Axle_Springfactor_2_L", factor);
+                frame(bus, 0.85, 0.0, 0.0, 0.0);
+            }
+            let height = bus.trailers[0].body.as_ref().unwrap().origin().z;
+            let travel = bus.var("Axle_Suspension_2_L").unwrap();
+            (height, travel)
+        };
+        let (soft_height, soft_travel) = stand(&mut bus, 1.0);
+        let (stiff_height, stiff_travel) = stand(&mut bus, 2.0);
+        assert!(
+            soft_travel < -0.01,
+            "realistic {realistic}: the loaded rear axle shows no travel ({soft_travel} m)"
+        );
+        assert!(
+            (stiff_travel / soft_travel - 0.5).abs() < 0.1,
+            "realistic {realistic}: twice the spring rate, the travel went from {soft_travel} to {stiff_travel} m"
+        );
+        assert!(
+            stiff_height - soft_height > 0.5 * f64::from(stiff_travel - soft_travel),
+            "realistic {realistic}: the stiffer springs lifted the rear section from {soft_height} to {stiff_height} m"
+        );
+        let mut roll = 0.0f32;
+        for _ in 0..(8 * 60) {
+            bus.set_var("Axle_Springfactor_2_L", 1.0);
+            frame(&mut bus, 0.85, 0.5, 6000.0, 0.0);
+            let (l, r) = (
+                bus.var("Axle_Suspension_2_L").unwrap(),
+                bus.var("Axle_Suspension_2_R").unwrap(),
+            );
+            roll = roll.max((l - r).abs());
+        }
+        assert!(
+            roll > 0.005,
+            "realistic {realistic}: the rear axle's travel shows no roll in the bend ({roll} m)"
+        );
     }
 }
