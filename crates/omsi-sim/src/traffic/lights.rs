@@ -532,6 +532,13 @@ impl TrafficLightController {
         self.state_at(i, self.time)
     }
 
+    /// Whether light `i` shows red and turned red within the last `secs` seconds of its
+    /// cycle clock (a late red, as a driver just too late for the yellow meets it).
+    pub fn turned_red_within(&self, i: usize, secs: f64) -> bool {
+        Self::aspect(self.state(i)) == Aspect::Red
+            && Self::aspect(self.state_at(i, self.time - secs)) != Aspect::Red
+    }
+
     /// Seconds until light `i` next shows another state, if the clock keeps running (None
     /// within a whole cycle).
     pub fn time_to_change(&self, i: usize) -> Option<f32> {

@@ -19,6 +19,9 @@ pub fn tail_parts(v: &crate::VehicleInstance, rear: f32) -> Vec<TailPart> {
         .collect()
 }
 
+/// How long after it comes on a red still counts as late for a reckless driver (s).
+const LATE_RED_SECONDS: f64 = 1.0;
+
 impl TrafficSim {
     /// The lights of the lanes a vehicle's sections still stand on (#3248): asked until its
     /// last section has left a light's lane, not only while its front is on it - the
@@ -147,7 +150,11 @@ impl TrafficSim {
             {
                 match aspect {
                     Aspect::Yellow => self.recklessness * 0.15,
-                    Aspect::Red | Aspect::RedYellow => self.recklessness * 0.025,
+                    // only a red that has just come on, never one that has stood a while
+                    // or red-and-yellow before the green
+                    Aspect::Red if ctl.turned_red_within(li, LATE_RED_SECONDS) => {
+                        self.recklessness * 0.025
+                    }
                     _ => 0.0,
                 }
             } else {
