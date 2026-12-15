@@ -210,6 +210,7 @@ mod tests {
             keys: false,
             summary: Summary::default(),
             online: Default::default(),
+            graphics_popup: None,
             version: "test",
             catalog: &[],
             selectable: &[],

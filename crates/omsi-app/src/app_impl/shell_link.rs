@@ -299,6 +299,7 @@ impl App {
                 }
             },
             online: crate::shell::pause::online_ui::from_app(self),
+            graphics_popup: self.menus.graphics_popup,
             version: env!("CARGO_PKG_VERSION"),
             catalog: &crate::app_impl::GAME_MENU,
             selectable: &selectable,

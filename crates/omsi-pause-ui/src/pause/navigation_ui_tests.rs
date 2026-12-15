@@ -35,6 +35,7 @@ fn view<'a>(rail: &'a [MenuLine], quick_actions: &'a str) -> PauseView<'a> {
             driver: "Driver".into(),
         },
         online: Default::default(),
+        graphics_popup: None,
         version: "test",
         catalog: &[],
         selectable: &[],
