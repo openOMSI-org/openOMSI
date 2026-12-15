@@ -60,6 +60,25 @@ fn opening_pause_settings_enters_the_searchable_settings_page() {
 }
 
 #[test]
+fn camera_quick_action_opens_the_camera_settings_page() {
+    let args = Args::parse_from(["openomsi"]);
+    let mut app = crate::assemble_app(args, crate::settings::Settings::default());
+
+    assert!(app.game_menu_action("camera"));
+
+    let Some(crate::game_lists::ListKind::Options(tab)) = app.menus.list_kind else {
+        panic!("camera shortcut should open the options window");
+    };
+    let (pages, _) = crate::game_lists::page_titles(&app, &crate::game_lists::ListKind::Options(0))
+        .expect("options page titles");
+    assert_eq!(pages[tab], "Camera");
+    assert_eq!(
+        app.shell.pause_category,
+        crate::shell::pause::navigation::Category::Settings
+    );
+}
+
+#[test]
 fn opening_vehicle_and_world_category_enters_the_combined_settings_page() {
     let args = Args::parse_from(["openomsi"]);
     let mut app = crate::assemble_app(args, crate::settings::Settings::default());

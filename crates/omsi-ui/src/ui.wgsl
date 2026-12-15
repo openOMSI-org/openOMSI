@@ -96,7 +96,7 @@ fn fs_main(i: VOut) -> @location(0) vec4<f32> {
         );
         let outer = clamp(0.5 - outer_d / max(fwidth(outer_d), 0.001), 0.0, 1.0);
         let inner = clamp(0.5 - inner_d / max(fwidth(inner_d), 0.001), 0.0, 1.0);
-        let a = i.color.a * outer * (1.0 - inner) * u.params.y;
+        let a = i.color.a * outer * (1.0 - inner) * rounded_mask(i.clip.xy) * u.params.y;
         return vec4<f32>(i.color.rgb * a, a);
     }
     // (sampled for every fragment: a sample in a branch has no derivatives)

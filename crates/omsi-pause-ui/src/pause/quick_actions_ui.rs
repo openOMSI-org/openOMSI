@@ -176,12 +176,13 @@ pub(super) fn editor(sh: &mut Shell, v: &PauseView, area: Rect) {
 
 #[cfg(test)]
 mod tests {
-    use super::label;
+    use super::*;
+    use crate::{BusPreview, Context, State, Summary};
+    use glam::Vec2;
 
     #[test]
     fn quick_action_labels_fall_back_to_the_game_menu_catalog() {
         let catalog = [("map", "City map")];
-
         assert_eq!(label("map", &[], &catalog), "City map");
     }
 
@@ -193,5 +194,52 @@ mod tests {
                 "missing editor icon: {icon}"
             );
         }
+    }
+
+    #[test]
+    fn legacy_vehicle_shortcut_remains_available_in_the_quick_action_editor() {
+        let rail = [("vehicle", "Vehicle options...".into(), None)];
+        let view = PauseView {
+            paused: true,
+            quick_actions: r#"["vehicle"]"#,
+            rail: &rail,
+            rail_sel: None,
+            disabled: &[],
+            list: None,
+            kbd: false,
+            keys: false,
+            summary: Summary::default(),
+            online: Default::default(),
+            version: "test",
+            catalog: &[],
+            selectable: &[],
+        };
+        let mut ui = Ui::new();
+        let mut state = State::default();
+        state.quick_edit = true;
+        let mut preview = BusPreview::default();
+        let mut sh = Context::new(&mut ui, &mut state, &mut preview, None, None, None);
+        let area = Rect::new(0.0, 0.0, 500.0, 400.0);
+
+        sh.ui.begin(Vec2::new(500.0, 400.0), 1.0, 1.0 / 60.0);
+        editor(&mut sh, &view, area);
+        let click = sh
+            .ui
+            .drawn
+            .get(&id_of("pause-quick-toggle-world"))
+            .expect("legacy vehicle shortcut should be editable")
+            .center();
+        let _ = sh.ui.finish();
+
+        sh.ui.begin(Vec2::new(500.0, 400.0), 1.0, 1.0 / 60.0);
+        sh.ui.input.mouse = click;
+        sh.ui.input.pressed = true;
+        sh.ui.input.released = true;
+        editor(&mut sh, &view, area);
+
+        assert_eq!(
+            sh.actions,
+            [Action::QuickActions(Edit::Toggle("world".into()))]
+        );
     }
 }

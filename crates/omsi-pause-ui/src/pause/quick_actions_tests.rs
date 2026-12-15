@@ -60,6 +60,39 @@ mod editing_tests {
         assert_eq!(entries(&menu, r#"["vehicle","world"]"#), ["world"]);
     }
     #[test]
+    fn legacy_vehicle_shortcut_is_normalized_to_combined_world_action() {
+        let menu = vec![
+            ("vehicle", "Vehicle options...".into(), None),
+            ("world", "World options...".into(), None),
+        ];
+        let legacy = r#"["vehicle"]"#;
+        assert_eq!(selected(legacy), ["world"]);
+        assert_eq!(indices(Category::Home, &menu, legacy), [1]);
+        assert_eq!(entries(&menu, legacy), ["world"]);
+        assert_eq!(
+            selected(&change(legacy, &Edit::Toggle("world".into()))),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            selected(&change(legacy, &Edit::Move("world".into(), true))),
+            ["world"]
+        );
+    }
+
+    #[test]
+    fn legacy_vehicle_shortcut_resolves_when_only_vehicle_entry_is_available() {
+        let menu = vec![("vehicle", "Vehicle options...".into(), None)];
+        let legacy = r#"["vehicle"]"#;
+        assert_eq!(indices(Category::Home, &menu, legacy), [0]);
+        assert_eq!(entries(&menu, legacy), ["world"]);
+        assert_eq!(menu_index(&menu, "world"), Some(0));
+        assert_eq!(
+            selected(&change(legacy, &Edit::Toggle("world".into()))),
+            Vec::<String>::new()
+        );
+    }
+
+    #[test]
     fn quick_actions_reorder_does_not_wrap_and_reset_restores_defaults() {
         let text = r#"["save","camera"]"#;
         assert_eq!(

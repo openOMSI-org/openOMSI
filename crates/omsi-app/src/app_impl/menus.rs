@@ -467,8 +467,17 @@ impl App {
         }
         match id {
             "resume" => self.close_game_menu_from_player(),
-            "options" | "camera" => {
+            "options" => {
                 self.switch_pause_category(crate::shell::pause::navigation::Category::Settings)
+            }
+            "camera" => {
+                self.switch_pause_category(crate::shell::pause::navigation::Category::Settings);
+                let tab = crate::game_lists::tab_of(
+                    self,
+                    crate::game_lists::ListKind::Options(0),
+                    "Camera",
+                );
+                self.open_list(crate::game_lists::ListKind::Options(tab));
             }
             "controls" => {
                 self.switch_pause_category(crate::shell::pause::navigation::Category::Settings);

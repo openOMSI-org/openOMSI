@@ -1,19 +1,8 @@
 //! App adapters and compatibility re-exports for the pause UI crate.
 
-#[cfg(test)]
-#[path = "pause_legacy_tests.rs"]
-mod legacy;
-
-#[cfg(test)]
-pub(crate) use legacy::*;
-
-#[cfg(not(test))]
 pub(crate) use omsi_pause_ui::Summary;
-
-#[cfg(not(test))]
 pub(crate) use omsi_pause_ui::pause::{navigation, quick_actions};
 
-#[cfg(not(test))]
 pub(crate) mod search {
     use crate::shell::Shell;
 
@@ -27,7 +16,6 @@ pub(crate) mod search {
     }
 }
 
-#[cfg(not(test))]
 pub(crate) mod online_ui {
     pub(crate) use omsi_multiplayer_ui::View;
 

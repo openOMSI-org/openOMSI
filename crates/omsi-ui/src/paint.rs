@@ -357,37 +357,57 @@ impl Painter {
         if r.w <= 0.0 || r.h <= 0.0 || t <= 0.0 {
             return;
         }
-        let aa = 1.0;
         let half = Vec2::new(r.w, r.h) * 0.5;
         let rad = radius.min(half.x).min(half.y).max(0.0);
-        let corners = [
-            (
-                Vec2::new(r.x - aa, r.y - aa),
-                Vec2::new(-half.x - aa, -half.y - aa),
-            ),
-            (
-                Vec2::new(r.right() + aa, r.y - aa),
-                Vec2::new(half.x + aa, -half.y - aa),
-            ),
-            (
-                Vec2::new(r.right() + aa, r.bottom() + aa),
-                Vec2::new(half.x + aa, half.y + aa),
-            ),
-            (
-                Vec2::new(r.x - aa, r.bottom() + aa),
-                Vec2::new(-half.x - aa, half.y + aa),
-            ),
-        ];
-        let vertex = |pos: Vec2, local: Vec2| Vertex {
+        let segments = (((std::f32::consts::PI / 4.0) / (1.0 - 0.5 / rad.max(1.0)).acos()).ceil()
+            as usize)
+            .clamp(4, 64);
+        let sagitta = (rad + 2.0) * (1.0 - (std::f32::consts::PI / (4.0 * segments as f32)).cos());
+        let pad = 1.0 + sagitta;
+        let outer = Self::rounded_border_outline(r.inset(-pad), rad + pad, segments);
+        let inner_rect = r.inset(t + pad);
+        let center = r.center();
+        let vertex = |pos: Vec2| Vertex {
             pos: [pos.x, pos.y, 0.0],
             ext: [rad, t],
             width: half.to_array(),
-            uv: local.to_array(),
+            uv: (pos - center).to_array(),
             color: c.0,
             mode: [4.0, 0.0],
         };
-        let [a, b, c0, d] = corners.map(|(pos, local)| vertex(pos, local));
-        self.verts.extend([a, b, c0, a, c0, d]);
+        let outer: Vec<_> = outer.into_iter().map(vertex).collect();
+        if inner_rect.w <= 0.0 || inner_rect.h <= 0.0 {
+            for i in 0..outer.len() {
+                let j = (i + 1) % outer.len();
+                self.verts.extend([vertex(center), outer[i], outer[j]]);
+            }
+            return;
+        }
+        let inner = Self::rounded_border_outline(inner_rect, (rad - t - pad).max(0.0), segments);
+        for i in 0..outer.len() {
+            let j = (i + 1) % outer.len();
+            let (oi, oj, ii, ij) = (outer[i], outer[j], vertex(inner[i]), vertex(inner[j]));
+            self.verts.extend([ii, oi, oj, ii, oj, ij]);
+        }
+    }
+
+    /// Sample a rounded rectangle with a stable vertex count for an annular border mesh.
+    fn rounded_border_outline(r: Rect, radius: f32, segments: usize) -> Vec<Vec2> {
+        let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
+        let corners = [
+            (Vec2::new(r.right() - rad, r.y + rad), -90.0f32),
+            (Vec2::new(r.right() - rad, r.bottom() - rad), 0.0),
+            (Vec2::new(r.x + rad, r.bottom() - rad), 90.0),
+            (Vec2::new(r.x + rad, r.y + rad), 180.0),
+        ];
+        let mut out = Vec::with_capacity(4 * (segments + 1));
+        for (center, start) in corners {
+            for k in 0..=segments {
+                let angle = (start + 90.0 * k as f32 / segments as f32).to_radians();
+                out.push(center + Vec2::new(angle.cos(), angle.sin()) * rad);
+            }
+        }
+        out
     }
 
     /// A soft shadow under a rounded box: `c` inside, fading out over `blur` pixels.
@@ -933,10 +953,22 @@ mod tests {
     }
 
     #[test]
-    fn rounded_border_uses_analytic_coverage_geometry() {
+    fn rounded_border_uses_perimeter_bounded_analytic_geometry() {
         let mut p = Painter::new();
-        p.rounded_border(Rect::new(10.0, 20.0, 180.0, 64.0), 10.0, 1.0, Color::WHITE);
-        assert_eq!(p.verts.len(), 6);
+        let rect = Rect::new(10.0, 20.0, 180.0, 64.0);
+        p.rounded_border(rect, 10.0, 1.0, Color::WHITE);
+        assert!(p.verts.len() > 6 && p.verts.len() < 1_000);
         assert!(p.verts.iter().all(|vertex| vertex.mode[0] == 4.0));
+        let covered_area: f32 = p
+            .verts
+            .chunks_exact(3)
+            .map(|triangle| {
+                let a = Vec2::new(triangle[0].pos[0], triangle[0].pos[1]);
+                let b = Vec2::new(triangle[1].pos[0], triangle[1].pos[1]);
+                let c = Vec2::new(triangle[2].pos[0], triangle[2].pos[1]);
+                (b - a).perp_dot(c - a).abs() * 0.5
+            })
+            .sum();
+        assert!(covered_area < rect.w * rect.h * 0.5);
     }
 }

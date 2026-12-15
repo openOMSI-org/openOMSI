@@ -34,7 +34,9 @@ impl Category {
     pub fn of(id: &str) -> Option<Self> {
         Some(match id {
             "resume" | "quit" => return None,
-            "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" => Self::Driving,
+            "tobus" | "map" | "streets" | "duty" | "skipstop" | "endduty" | "police" => {
+                Self::Driving
+            }
             "vehicle" | "world" => Self::World,
             "save" | "saveslot" | "load" => Self::Saves,
             "shot" | "photo" => Self::Capture,

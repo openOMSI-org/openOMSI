@@ -14,3 +14,6 @@ omsi-multiplayer-ui = { path = "../omsi-multiplayer-ui" }
 omsi-plugin = { path = "../omsi-plugin" }
 omsi-admin = { path = "../omsi-admin" }
 serde_json.workspace = true
+
+[dev-dependencies]
+omsi-ui = { path = "../omsi-ui", features = ["test-support"] }

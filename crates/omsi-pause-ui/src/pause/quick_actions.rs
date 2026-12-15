@@ -10,6 +10,12 @@ pub fn selected(text: &str) -> Vec<String> {
         .unwrap_or_else(|_| DEFAULT.iter().map(|s| (*s).to_string()).collect());
     let mut out = Vec::new();
     for id in values {
+        // `vehicle` was folded into `world`; normalize old saved shortcuts before editing them.
+        let id = if id == "vehicle" {
+            "world".to_string()
+        } else {
+            id
+        };
         if !id.is_empty()
             && id.len() <= 128
             && !id.chars().any(char::is_control)
@@ -20,6 +26,20 @@ pub fn selected(text: &str) -> Vec<String> {
         }
     }
     out
+}
+
+pub fn menu_index(menu: &[MenuLine], id: &str) -> Option<usize> {
+    if id == "world" {
+        menu.iter()
+            .position(|line| line.0 == "world" && line.2.is_none())
+            .or_else(|| {
+                menu.iter()
+                    .position(|line| line.0 == "vehicle" && line.2.is_none())
+            })
+    } else {
+        menu.iter()
+            .position(|line| line.0 == id && line.2.is_none())
+    }
 }
 
 pub fn indices(category: Category, menu: &[MenuLine], text: &str) -> Vec<usize> {
@@ -33,10 +53,7 @@ pub fn indices(category: Category, menu: &[MenuLine], text: &str) -> Vec<usize> 
     }
     let mut indices: Vec<_> = selected(text)
         .iter()
-        .filter_map(|id| {
-            menu.iter()
-                .position(|line| line.0 == id && line.2.is_none())
-        })
+        .filter_map(|id| menu_index(menu, id))
         .collect();
     if indices.iter().any(|&i| menu[i].0 == "world") {
         indices.retain(|&i| menu[i].0 != "vehicle");

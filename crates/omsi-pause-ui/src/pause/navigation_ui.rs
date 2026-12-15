@@ -740,3 +740,7 @@ fn action_hint(id: &str) -> &'static str {
         _ => "Open this tool",
     }
 }
+
+#[cfg(test)]
+#[path = "navigation_ui_tests.rs"]
+mod tests;
