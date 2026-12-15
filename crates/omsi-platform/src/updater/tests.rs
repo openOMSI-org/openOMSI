@@ -241,6 +241,62 @@ fn the_beta_channel_takes_the_newest_release_betas_included() {
     );
 }
 
+/// 0.3.60.1, an Android-only hotfix, is GitHub's latest release (#4847): a computer on the
+/// stable channel is offered 0.3.60, the newest stable release with its file.
+#[test]
+fn the_stable_channel_looks_past_a_latest_release_without_this_platforms_file() {
+    let release = |version: &str, prerelease: bool, files: &[&str]| {
+        let assets: Vec<_> = files
+            .iter()
+            .map(|f| {
+                let name = format!("openOMSI-{version}-{f}");
+                serde_json::json!({"name": name, "browser_download_url": format!("https://x/{name}"), "size": 7})
+            })
+            .collect();
+        serde_json::json!({
+            "tag_name": format!("v{version}"), "draft": false, "prerelease": prerelease, "assets": assets
+        })
+    };
+    let every_platform = [
+        "android-arm64.apk",
+        "linux-arm64.zip",
+        "linux-x64.zip",
+        "macos-arm64.zip",
+        "macos-x64.zip",
+        "windows-arm64.zip",
+        "windows-x64.zip",
+        "manifest.json",
+    ];
+    let hotfix = release("0.3.60.1", false, &["android-arm64.apk", "manifest.json"]);
+    let stable = release("0.3.60", false, &every_platform);
+    let mut draft = release("0.3.62", false, &every_platform);
+    draft["draft"] = serde_json::json!(true);
+    let list = serde_json::json!([
+        draft,
+        release("0.3.61", true, &every_platform),
+        hotfix.clone(),
+        stable.clone(),
+        release("0.3.59", true, &every_platform),
+    ]);
+    let offered = |current: &str, broken: &[String]| {
+        stable::offer(&hotfix, || Ok(list.clone()), current, broken, true)
+            .unwrap()
+            .map(|r| r.version)
+    };
+    assert_eq!(offered("0.3.52", &[]), Some("0.3.60".into()));
+    assert_eq!(offered("0.3.60", &[]), None);
+    assert_eq!(offered("0.3.52", &["0.3.60".into()]), None);
+    assert!(stable::offer(&hotfix, || anyhow::bail!("offline"), "0.3.52", &[], true).is_err());
+    // a latest release with this platform's file is offered without asking for the list
+    let unasked = || -> anyhow::Result<serde_json::Value> { panic!("the list was asked for") };
+    assert_eq!(
+        stable::offer(&stable, unasked, "0.3.52", &[], true)
+            .unwrap()
+            .map(|r| r.version),
+        Some("0.3.60".into())
+    );
+}
+
 #[test]
 fn a_look_waits_for_the_one_running_unless_the_channel_changed() {
     let r = Release {

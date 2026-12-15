@@ -50,6 +50,7 @@ use std::sync::{Arc, Mutex};
 #[cfg(test)]
 mod downgrade_tests;
 pub mod signed;
+mod stable;
 #[cfg(test)]
 mod tests;
 mod unpack;
@@ -519,12 +520,12 @@ fn latest_on(beta: bool) -> anyhow::Result<Option<Release>> {
     }
     let broken = crate::recovery::listed_broken();
     match fetch_text(&url).and_then(|t| Ok(serde_json::from_str::<serde_json::Value>(&t)?)) {
-        Ok(v) => stable_release(
+        Ok(v) => stable::offer(
             &v,
+            || Ok(serde_json::from_str(&fetch_text(NEWEST_API)?)?),
             current_version(),
             &broken,
             !cfg!(any(target_os = "android", target_os = "ios")),
-            crate::recovery::is_bad,
         ),
         // (the API: an address over its limit gets 403 for an hour, and some networks reach
         // github.com but not api.github.com - github.com says the latest tag as well)
