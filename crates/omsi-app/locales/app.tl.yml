@@ -3363,3 +3363,5 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "Wala ang mapang ito sa content folder (galing ito sa orihinal na folder ng OMSI 2), kaya hindi ito binubura rito."
 "Delete the map": "Burahin ang mapa"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Binabasa ito mula sa archive na {file}, at buong archive ang mabubura: kasama ring mawawala ang lahat ng ibang mapa at sasakyan dito."
+"Driver's body in the cab view": "Katawan ng drayber sa tanaw mula sa kabina"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Ipinapakita ang katawan ng drayber sa ilalim mo sa tanaw ng drayber, ulo lang ang nakatago; ipapakita siya ng salamin sa loob nang walang ulo"

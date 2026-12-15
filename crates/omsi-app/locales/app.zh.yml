@@ -4046,3 +4046,5 @@
 "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.": "此地图不在内容文件夹中（来自原版 OMSI 2 文件夹），因此不会在此删除。"
 "Delete the map": "删除地图"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "该地图从压缩包 {file} 读取，整个压缩包都会被删除：其中的其他地图和车辆也会一并删除。"
+"Driver's body in the cab view": "驾驶视角中显示司机身体"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "在驾驶视角中显示你下方的司机身体，只隐藏头部；此时车内后视镜会看到没有头的司机"

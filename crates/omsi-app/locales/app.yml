@@ -9716,3 +9716,7 @@ _version: 2
   en: "Delete the map"
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.":
   en: "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too."
+"Driver's body in the cab view":
+  en: "Driver's body in the cab view"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head":
+  en: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"
