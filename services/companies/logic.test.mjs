@@ -173,6 +173,44 @@ test("only the owner unlists, and the answer never says whether there was an ent
   assert.equal((await dir.unlist({ hash: "x" })).status, 400);
 });
 
+test("an older unlist cannot remove a newer registration while its signature is being checked", async () => {
+  const storage = new Memory();
+  const clock = { t: 1_700_000_000_000 };
+  const key = await newKey();
+  let enteredUnlist;
+  let releaseUnlist;
+  const unlistStarted = new Promise((resolve) => { enteredUnlist = resolve; });
+  const paused = new Promise((resolve) => { releaseUnlist = resolve; });
+  const dir = new Directory(new EntryStore(storage), {
+    now: () => clock.t,
+    verify: async (...args) => {
+      if (args[1] === "unlist.v1") {
+        enteredUnlist();
+        await paused;
+      }
+      return verifies(...args);
+    },
+  });
+
+  const firstTs = Math.floor(clock.t / 1000);
+  assert.equal((await register(dir, clock, key)).status, 200);
+  const olderUnlistTs = firstTs + 1;
+  const sig = await key.sign("unlist.v1", unlistMessage(HASH, olderUnlistTs));
+  const pendingUnlist = dir.unlist({ hash: HASH, key: key.pub, ts: olderUnlistTs, sig });
+  await unlistStarted;
+
+  // The owner sends a newer address while the older unlist is still verifying.
+  clock.t += MIN_BEAT_MS;
+  const newerTs = Math.floor(clock.t / 1000);
+  const newerAddress = "https://new-address.trycloudflare.com";
+  assert.ok(newerTs > olderUnlistTs);
+  assert.equal((await register(dir, clock, key, { address: newerAddress, ts: newerTs })).status, 200);
+
+  releaseUnlist();
+  assert.equal((await pendingUnlist).status, 204);
+  assert.deepEqual(dir.resolve(HASH, "lookup"), { status: 200, body: { address: newerAddress } });
+});
+
 test("signed updates stay ordered after unlisting and object reload", async () => {
   const storage = new Memory();
   const clock = { t: 1_700_000_000_000 };
