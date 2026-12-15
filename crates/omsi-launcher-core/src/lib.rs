@@ -27,6 +27,7 @@ pub mod install;
 pub mod instances;
 pub mod map_uses;
 mod milezero_settings;
+mod settings_text;
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
@@ -5514,11 +5515,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     ));
     text.push_str(&format!("ibis_auto_stop={}\n", b("ibis_auto_stop", false)));
     text.push_str(&format!("pax_bad_driving={}\n", b("pax_bad_driving", true)));
-    text.push_str(&format!(
-        "pax_late_tolerance_min={}\npax_stamp_reject_percent={}\n",
-        f("pax_late_tolerance_min", 5.0).clamp(0.0, 120.0),
-        f("pax_stamp_reject_percent", 0.0).clamp(0.0, 10.0)
-    ));
+    text.push_str(&settings_text::pax_rules_text(v));
     text.push_str(&format!(
         "pax_free_drive={}\n",
         match v
