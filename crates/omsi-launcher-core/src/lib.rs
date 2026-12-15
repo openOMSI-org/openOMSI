@@ -4301,7 +4301,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "wheel_lock" => {
                 v[&k] = json!(
                     val.parse::<f64>()
-                        .map(|x| if x < 45.0 { 0.0 } else { x.min(2880.0) })
+                        .map(|x| x.min(2880.0) * f64::from(x >= 45.0 || x == 1.0))
                         .unwrap_or(0.0)
                 )
             }

@@ -619,7 +619,7 @@ pub struct Settings {
     /// The steering wheel's own rotation, lock to lock (degrees; a G29 turns 900).
     pub wheel_range: f32,
     /// How far the wheel is turned, lock to lock, for the bus's full lock (degrees); 0 = the
-    /// whole of the wheel's rotation, as OMSI.
+    /// whole of the wheel's rotation, as OMSI; `WHEEL_LOCK_BUS` = as far as the cab's wheel.
     pub wheel_lock: f32,
     /// How far the steering wheel in the cab turns, lock to lock (degrees, 180..=1800; 0 = as
     /// the bus's model.cfg turns it - the SD200 1450 x its lock, about 2200°). Set to the
@@ -1126,7 +1126,7 @@ impl Settings {
                 "look_smoothing_ms" => s.look_smoothing_ms = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 200.0)).unwrap_or(s.look_smoothing_ms),
                 "wheel_range" => s.wheel_range = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(90.0, 2880.0)).unwrap_or(s.wheel_range),
                 "cab_wheel_rotation" => s.cab_wheel_rotation = cab_wheel_rotation(v.parse::<f32>().unwrap_or(0.0)),
-                "wheel_lock" => s.wheel_lock = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x < 45.0 { 0.0 } else { x.min(2880.0) }).unwrap_or(s.wheel_lock),
+                "wheel_lock" => s.wheel_lock = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| if x == WHEEL_LOCK_BUS { x } else if x < 45.0 { 0.0 } else { x.min(2880.0) }).unwrap_or(s.wheel_lock),
                 "camera_collision" => s.camera_collision = b(v),
                 "steer_look" => s.steer_look = b(v),
                 "steer_look_angle" => s.steer_look_angle = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.0, 60.0)).unwrap_or(s.steer_look_angle),
@@ -1530,8 +1530,8 @@ impl Settings {
 #[path = "settings/values.rs"]
 mod values;
 pub use values::{
-    cab_wheel_rotation, cloud_quality, gpu_texture_compression, graphics_mode, light_shadows,
-    pad_type, rain_quality, street_light, view_distance,
+    WHEEL_LOCK_BUS, cab_wheel_rotation, cloud_quality, gpu_texture_compression, graphics_mode,
+    light_shadows, pad_type, rain_quality, street_light, view_distance,
 };
 
 #[cfg(test)]
