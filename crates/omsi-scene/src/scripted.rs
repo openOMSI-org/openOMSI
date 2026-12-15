@@ -74,6 +74,9 @@ pub struct ScriptedView {
     pub emit_levels: Vec<Vec<f32>>,
     pub emit_last: Vec<Vec<f32>>,
     pub emit_at: Option<std::time::Instant>,
+    /// Last applied `(selection, variant_switches)` for objects with `dynamic_textures`,
+    /// avoiding per-frame material ID ping-pong and mirror-occlusion invalidation.
+    pub tex_last: Option<(Vec<usize>, Vec<bool>)>,
 }
 
 pub(crate) fn view_of(views: &[ScriptedView], key: u64) -> Option<usize> {
@@ -204,6 +207,7 @@ impl ScriptedSet {
             emit_levels: Vec::new(),
             emit_last: Vec::new(),
             emit_at: None,
+            tex_last: None,
         });
     }
 
@@ -253,13 +257,16 @@ impl World {
         brightness: f32,
     ) {
         let day = self.day_kind(clock);
+        let mut vals = Vec::new();
         for m in self.night_modes.lock().iter() {
             let v = if m.use_.lit(clock.time, day, brightness) {
                 1.0
             } else {
                 0.0
             };
-            renderer.set_slot_night(scene, m.inst, &vec![v; m.slots]);
+            vals.clear();
+            vals.resize(m.slots, v);
+            renderer.set_slot_night(scene, m.inst, &vals);
         }
     }
 
@@ -775,9 +782,9 @@ impl World {
             day,
             brightness,
             center,
-            controllers: Arc::new(controllers.clone()),
-            by_stop: Arc::new(boards.by_stop.clone()),
-            departures: Arc::new(boards.departures.clone()),
+            controllers: Arc::clone(&controllers),
+            by_stop: Arc::clone(&boards.by_stop),
+            departures: Arc::clone(&boards.departures),
             departures_gen: boards.departures_gen,
             pages_near: HTML_OBJECT_NEAR,
         }
@@ -1007,31 +1014,46 @@ impl World {
                         .unwrap_or(0.0)
                 }
             };
-            for (inst, slot, base, item, name) in &v.variants {
-                renderer.set_material(
-                    scene,
-                    *inst,
-                    *slot,
-                    if change_picks_item(switch_value(name)) {
-                        *item
-                    } else {
-                        *base
-                    },
-                );
+            if v.ty.dynamic_textures.is_empty() {
+                for (inst, slot, base, item, name) in &v.variants {
+                    renderer.set_material(
+                        scene,
+                        *inst,
+                        *slot,
+                        if change_picks_item(switch_value(name)) {
+                            *item
+                        } else {
+                            *base
+                        },
+                    );
+                }
+            } else {
+                let selection = scenery_texture_selection(&v.ty, &var);
+                let switch_bools: Vec<bool> = v
+                    .variants
+                    .iter()
+                    .map(|(_, _, _, _, name)| change_picks_item(switch_value(name)))
+                    .collect();
+                let changed = v
+                    .tex_last
+                    .as_ref()
+                    .is_none_or(|(prev_sel, prev_sw)| *prev_sel != selection || *prev_sw != switch_bools);
+                if changed {
+                    for ((inst, slot, base, item, _), &on) in v.variants.iter().zip(&switch_bools) {
+                        renderer.set_material(scene, *inst, *slot, if on { *item } else { *base });
+                    }
+                    let switches = v
+                        .variants
+                        .iter()
+                        .zip(&switch_bools)
+                        .map(|((inst, slot, _, _, _), &on)| ((*inst, *slot), on))
+                        .collect();
+                    v.tex_last = Some((selection.clone(), switch_bools));
+                    texture_updates.push((v.ty.clone(), selection, v.instances.clone(), switches));
+                }
             }
             for lamp in &mut v.script_lamps {
                 lamp.level = var(&lamp.variable).unwrap_or(0.0);
-            }
-            if !v.ty.dynamic_textures.is_empty() {
-                let selection = scenery_texture_selection(&v.ty, &var);
-                let switches = v
-                    .variants
-                    .iter()
-                    .map(|(inst, slot, _, _, name)| {
-                        ((*inst, *slot), change_picks_item(switch_value(name)))
-                    })
-                    .collect();
-                texture_updates.push((v.ty.clone(), selection, v.instances.clone(), switches));
             }
             let (xfs, shown) = (
                 &transforms[s.meshes.0 as usize..s.meshes.1 as usize],

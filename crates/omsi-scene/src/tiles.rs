@@ -623,40 +623,35 @@ impl Streamer {
                     log::info!("tile loading: first-area worker batch {:?} started", keys);
                     self.inflight_batch = Some((keys.clone(), std::time::Instant::now()));
                 }
-                let spawned = std::thread::Builder::new()
-                    .name("tile loader".into())
-                    .spawn(move || {
-                        let t = std::time::Instant::now();
-                        // (a panic on a damaged file must not end the streaming: the batch comes
-                        // back empty and its tiles are let go)
-                        let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                            if first {
-                                world.prepare_tiles_initial(&batch)
-                            } else {
-                                loader_pool().install(|| world.prepare_tiles(&batch))
-                            }
-                        }));
-                        let (prepared, stats) = made.unwrap_or_else(|_| {
-                            log::error!(
-                                "tile streaming: loading tiles {:?} failed",
-                                batch.iter().map(|t| (t.0, t.1)).collect::<Vec<_>>()
-                            );
-                            Default::default()
-                        });
-                        let _ = tx.send((
-                            batch.iter().map(|t| (t.0, t.1)).collect(),
-                            prepared,
-                            stats,
-                            t.elapsed().as_secs_f64(),
-                        ));
+                let run = move || {
+                    let t = std::time::Instant::now();
+                    // (a panic on a damaged file must not end the streaming: the batch comes
+                    // back empty and its tiles are let go)
+                    let made = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        if first {
+                            world.prepare_tiles_initial(&batch)
+                        } else {
+                            world.prepare_tiles(&batch)
+                        }
+                    }));
+                    let (prepared, stats) = made.unwrap_or_else(|_| {
+                        log::error!(
+                            "tile streaming: loading tiles {:?} failed",
+                            batch.iter().map(|t| (t.0, t.1)).collect::<Vec<_>>()
+                        );
+                        Default::default()
                     });
-                if let Err(e) = spawned {
-                    log::warn!("tile loader thread: {e}");
-                    self.inflight = false;
-                    self.inflight_batch = None;
-                    for k in keys {
-                        self.requested.remove(&k);
-                    }
+                    let _ = tx.send((
+                        batch.iter().map(|t| (t.0, t.1)).collect(),
+                        prepared,
+                        stats,
+                        t.elapsed().as_secs_f64(),
+                    ));
+                };
+                if first {
+                    rayon::spawn(run);
+                } else {
+                    loader_pool().spawn(run);
                 }
             }
         }

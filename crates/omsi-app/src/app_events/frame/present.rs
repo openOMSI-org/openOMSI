@@ -178,10 +178,18 @@ impl App {
             let (frame, view, shown_nothing) = self.frame_acquire(&mut reconfigure);
             let presented = frame.is_some();
             match view {
-                Some(view) => self.frame_draw(time.raw_dt, lighting, vr_nav_display, frame, view),
-                None => self.frame_hidden(time.now),
+                Some(view) => {
+                    self.frame_draw(time.raw_dt, lighting, vr_nav_display, frame, view);
+                    self.frame_pace(time.now, shown_nothing, presented);
+                }
+                None if reconfigure => {
+                    // Swapchain is outdated/lost: reconfigure immediately instead of sleeping.
+                }
+                None => {
+                    self.frame_hidden(time.now);
+                    self.frame_pace(time.now, shown_nothing, presented);
+                }
             }
-            self.frame_pace(time.now, shown_nothing, presented);
             // (what the sim thread stepped meanwhile is back before the frame is counted or
             // the session finished, see `sim_thread`)
             self.join_sim_thread();
@@ -318,7 +326,9 @@ impl App {
             other => other,
         };
         let (frame, stand_in) = match acquired {
-            omsi_render::Acquired::Success(frame) | omsi_render::Acquired::Suboptimal(frame) => {
+            omsi_render::Acquired::Success(frame) => (Some(frame), None),
+            omsi_render::Acquired::Suboptimal(frame) => {
+                *reconfigure = true;
                 (Some(frame), None)
             }
             omsi_render::Acquired::Occluded
@@ -800,6 +810,9 @@ impl App {
                         on_screen,
                     );
                     self.gfx.mirrors_seen = redraw.seen;
+                    if redraw.seen == 0 {
+                        break;
+                    }
                     drawn += redraw.drawn.max(1);
                 }
                 self.gfx.mirror_debt = self
@@ -818,7 +831,7 @@ impl App {
     }
 
     /// Nothing to draw into: what was uploaded let go, the simulation at a display's pace.
-    fn frame_hidden(&mut self, now: Instant) {
+    fn frame_hidden(&mut self, _now: Instant) {
         let Some(r) = self.renderer.as_ref() else {
             return;
         };
@@ -835,9 +848,6 @@ impl App {
             crate::profile_keys::ProfKey::Present,
             __t.elapsed().as_secs_f64(),
         );
-        if let Some(rest) = std::time::Duration::from_millis(16).checked_sub(now.elapsed()) {
-            std::thread::sleep(rest);
-        }
     }
 
     /// The frame rate's limit: the rest of the frame's time slept. `presented`: the frame

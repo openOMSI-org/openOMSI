@@ -521,7 +521,7 @@ pub struct StopBoards {
     pub clock: Option<omsi_sim::SimClock>,
     /// Per bus stop (map object id): the buses due, soonest first, as (line, terminus,
     /// expected arrival in seconds of the day).
-    pub by_stop: HashMap<i64, Vec<(String, String, f64)>>,
+    pub by_stop: Arc<HashMap<i64, Vec<(String, String, f64)>>>,
     /// The stops whose displays asked in the last scenery update.
     pub wanted: Vec<i64>,
     /// The stop names the HTML pages asked departures for (`omsi.getDepartures`): trimmed,
@@ -529,7 +529,7 @@ pub struct StopBoards {
     pub wanted_names: Vec<String>,
     /// Per stop name of `wanted_names`: the departures of the next two hours, soonest first,
     /// at most 20, as (line, destination, timestamp).
-    pub departures: std::collections::HashMap<String, Vec<omsi_sim::vehicle_api::Departure>>,
+    pub departures: Arc<std::collections::HashMap<String, Vec<omsi_sim::vehicle_api::Departure>>>,
     /// Counts up whenever `departures` was made anew.
     pub departures_gen: u64,
 }

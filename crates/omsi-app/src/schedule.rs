@@ -235,8 +235,8 @@ impl Schedule {
         let (by_stop, departures) =
             self.sim
                 .make_boards(traffic.map(|t| &t.sim), wanted, wanted_names, duty, clock);
-        boards.by_stop = by_stop;
-        boards.departures = departures;
+        boards.by_stop = std::sync::Arc::new(by_stop);
+        boards.departures = std::sync::Arc::new(departures);
         boards.departures_gen = boards.departures_gen.wrapping_add(1);
     }
 }
