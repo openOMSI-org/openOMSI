@@ -4583,6 +4583,8 @@
 "Passengers wait for open doors": "Путници чекају отворена врата"
 "IBIS stop follows the duty": "IBIS станица прати службу"
 
+"Preferences": "Podešavanja"
+"Community": "Zajednica"
 "Traction": "Тракција"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "Колико је гласан мотор аутобуса којим возите (такође за трамваје и тролејбусе)"
 
@@ -4808,3 +4810,5 @@
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Čita se iz arhive {file}, i briše se cela arhiva: idu i sve ostale mape i vozila u njoj."
 "Cars double-parked with their hazards on": "Аутомобили у другом реду са упаљеним сва четири показивача"
 "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Повремено се аутомобил накратко заустави у траци уз ивичњак; затруби иза њега и он ће отићи или се мало померити"
+"Driver's body in the cab view": "Тело возача у погледу из кабине"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Приказује тело возача испод вас у погледу возача, скривена је само глава; унутрашње огледало га тада приказује без главе"

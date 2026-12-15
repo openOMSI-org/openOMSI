@@ -216,6 +216,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "head_idle", "Head sway at a standstill", "How much the view sways on its own when nothing is done to it - a head at rest is never quite still, most of it seen while the bus waits at a stop", &|v| if v <= 0.0 { "Off".to_string() } else { format!("{:.0}%", v * 100.0) }),
         slider_row(app, "head_idle_pace", "Sway pace", "How fast that sway moves (100% is the pace it is designed at)", &|v| format!("{:.0}%", v * 100.0)),
         switch_row(app, "hands_in_cab", "Driver's hands in the cab view", "Shows the driver's hand on the steering wheel (Cockpit only)"),
+        switch_row(app, "body_in_cab", "Driver's body in the cab view", "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"),
         switch_row(app, "driver_like_omsi", "Driver sits as in OMSI 2", "The driver sits back on the seat with his hands off the wheel, as in OMSI 2, instead of leaning forward to hold it"),
         switch_row(app, "driver", "Driver at the wheel (outside views)", "Shows the driver in the outside views and in the mirrors"),
     ]
@@ -313,6 +314,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "auto_clutch", "Automatic clutch", "Automatically operate the clutch for you"),
         switch_row(app, "momentary_gears", "H-pattern shifter: return to neutral when the gear is released", "For a manual shifter without a neutral button; releasing a gear selects neutral immediately"),
         switch_row(app, "auto_shift", "Automated manual gearbox", "Shift a manual gearbox's gears for you by the engine speed"),
+        Some(button(
+            "Controls...",
+            "Open",
+            "Controls",
+            "controls",
+        )),
     ]
         .into_iter()
         .flatten()
@@ -922,8 +929,11 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
 pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)> {
     let (pages, tab) = match kind {
         ListKind::Options(t) => (options_pages(app), *t),
-        ListKind::Vehicle(t) => (vehicle_pages(app), *t),
-        ListKind::World(t) => (world_pages(app), *t),
+        ListKind::World(t) => {
+            let mut pages = world_pages(app);
+            pages.extend(vehicle_pages(app));
+            (pages, *t)
+        }
         ListKind::Controls => (vec![("Controls", items(app, kind))], 0),
         ListKind::Keyboard(tab) => (keyboard_pages(app), *tab),
         ListKind::ControllerDevices(_)
@@ -963,7 +973,7 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
 /// Which tab of a window (`kind`: Options, World ...) is the one titled `title` (the first if none is).
 pub(crate) fn tab_of(app: &App, kind: ListKind, title: &str) -> usize {
     pages_of(app, &kind)
-        .and_then(|(pages, _)| pages.iter().position(|p| p.0 == title))
+        .and_then(|(pages, _)| pages.iter().position(|page| page.0 == title))
         .unwrap_or(0)
 }
 

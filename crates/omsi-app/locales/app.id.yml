@@ -3132,6 +3132,8 @@
 "Passengers wait for open doors": "Penumpang menunggu pintu terbuka"
 "IBIS stop follows the duty": "Halte IBIS mengikuti dinas"
 
+"Preferences": "Preferensi"
+"Community": "Komunitas"
 "Traction": "Traksi"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "Seberapa keras mesin bus yang kamu kendarai (juga trem dan trolleybus)"
 
@@ -3366,3 +3368,5 @@
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Peta ini dibaca dari arsip {file}, dan seluruh arsip dihapus: semua peta dan kendaraan lain di dalamnya ikut terhapus."
 "Cars double-parked with their hazards on": "Mobil parkir ganda dengan lampu hazard menyala"
 "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Sesekali sebuah mobil berhenti sebentar di lajur tepi; bunyikan klakson di belakangnya dan ia akan pergi, atau maju sedikit"
+"Driver's body in the cab view": "Tubuh pengemudi di tampilan kabin"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Menampilkan tubuh pengemudi di bawah Anda pada tampilan pengemudi, hanya kepala yang disembunyikan; cermin dalam lalu menampilkannya tanpa kepala"

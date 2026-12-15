@@ -477,6 +477,10 @@ _version: 2
   en: "Compress textures on loading"
 "Simulation":
   en: "Simulation"
+"Preferences":
+  en: "Preferences"
+"Community":
+  en: "Community"
 "Maintenance":
   en: "Maintenance"
 "Infinite (no wear)":
@@ -9720,3 +9724,7 @@ _version: 2
   en: "Cars double-parked with their hazards on"
 "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little":
   en: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little"
+"Driver's body in the cab view":
+  en: "Driver's body in the cab view"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head":
+  en: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"

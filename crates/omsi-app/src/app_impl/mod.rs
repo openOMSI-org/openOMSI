@@ -22,6 +22,8 @@ mod menu_lists;
 mod menus;
 mod mouse;
 mod mouse_grab;
+pub(crate) mod pause_online;
+mod pause_search;
 mod quick_actions;
 mod room_world;
 pub(crate) mod rooms;
@@ -35,6 +37,7 @@ mod weather;
 pub(crate) use actions::gate_gear_var;
 pub(crate) use menu_lists::dropdown_top_at;
 pub(crate) use menus::{GAME_MENU, MenuLine, on_server};
+pub(crate) use mouse::held_mouse_look_allowed;
 #[cfg(windows)]
 pub(crate) use mouse_grab::blank_cursor as mouse_grab_blank;
 pub(crate) use mouse_grab::{GrabMode, MouseGrab, steer_reach as mouse_grab_reach};

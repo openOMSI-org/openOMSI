@@ -4582,6 +4582,8 @@
 "Passengers wait for open doors": "Пассажиры ждут открытия дверей"
 "IBIS stop follows the duty": "Остановка IBIS по наряду"
 
+"Preferences": "Настройки"
+"Community": "Сообщество"
 "Traction": "Тяга"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "Насколько громок двигатель автобуса, за рулём которого вы находитесь (также для трамваев и троллейбусов)"
 
@@ -4838,3 +4840,5 @@
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Она читается из архива {file}, и удаляется весь архив: вместе с ним уходят все другие карты и транспорт в нём."
 "Cars double-parked with their hazards on": "Машины во втором ряду с аварийкой"
 "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Время от времени машина ненадолго встаёт в крайнем правом ряду; посигнальте сзади, и она уедет или чуть продвинется"
+"Driver's body in the cab view": "Тело водителя в виде из кабины"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Показывает тело водителя под вами в виде водителя, скрыта только голова; внутреннее зеркало тогда показывает его без головы"

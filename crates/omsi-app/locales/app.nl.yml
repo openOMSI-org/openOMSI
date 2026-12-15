@@ -3796,6 +3796,8 @@
 "Passengers wait for open doors": "Passagiers wachten op open deuren"
 "IBIS stop follows the duty": "IBIS-halte volgt de dienst"
 
+"Preferences": "Voorkeuren"
+"Community": "Community"
 "Traction": "Tractie"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "Hoe luid de motor van de bus die je rijdt is (ook bij trams en trolleybussen)"
 
@@ -4029,3 +4031,5 @@
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Hij wordt gelezen uit het archief {file}, en het hele archief wordt verwijderd: alle andere kaarten en voertuigen erin gaan ook mee."
 "Cars double-parked with their hazards on": "Dubbelparkeerders met alarmlichten aan"
 "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "Af en toe stopt een auto een tijdje op de rechterstrook; toeter erachter en hij rijdt door, of schuift een stukje op"
+"Driver's body in the cab view": "Lichaam van de bestuurder in het cabinezicht"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Toont in het bestuurderszicht het lichaam van de bestuurder onder je, alleen het hoofd verborgen; de binnenspiegel toont hem dan zonder hoofd"

@@ -69,6 +69,7 @@ impl App {
             return;
         }
         let sim = self.player_to_drawn_pose();
+        self.cam.free_ride.drawn = self.player.as_ref().map(|p| super::view_keys::pose_of(p));
         super::driving::player_to_scene(super::driving::PlayerToSceneCx::of(&mut self.parts()), dt);
         self.frame_view_camera(dt);
         self.player_back_to_sim_pose(sim);

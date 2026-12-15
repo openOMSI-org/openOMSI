@@ -3815,6 +3815,8 @@
 "Passengers wait for open doors": "乘客等车门打开"
 "IBIS stop follows the duty": "IBIS 站点跟随班务"
 
+"Preferences": "偏好设置"
+"Community": "社区"
 "Traction": "牵引"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "您所驾驶公交车的电机音量（电车和无轨电车也适用）"
 
@@ -4048,3 +4050,5 @@
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "该地图从压缩包 {file} 读取，整个压缩包都会被删除：其中的其他地图和车辆也会一并删除。"
 "Cars double-parked with their hazards on": "打着双闪并排停车的汽车"
 "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "不时会有汽车在路边车道停一会儿；在它后面按喇叭，它就会开走或往前挪一点"
+"Driver's body in the cab view": "驾驶视角中显示司机身体"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "在驾驶视角中显示你下方的司机身体，只隐藏头部；此时车内后视镜会看到没有头的司机"

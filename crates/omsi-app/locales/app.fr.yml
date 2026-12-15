@@ -4583,6 +4583,8 @@
 "Passengers wait for open doors": "Les passagers attendent les portes ouvertes"
 "IBIS stop follows the duty": "L'arrêt IBIS suit le service"
 
+"Preferences": "Préférences"
+"Community": "Communauté"
 "Traction": "Traction"
 "How loud the motor of the bus you drive is (trams and trolleybuses too)": "À quel point le moteur du bus que vous conduisez est fort (tramways et trolleybus aussi)"
 
@@ -4808,3 +4810,5 @@
 "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.": "Elle est lue depuis l'archive {file}, et l'archive entière est supprimée : toutes les autres cartes et tous les véhicules qu'elle contient partent aussi."
 "Cars double-parked with their hazards on": "Voitures en double file avec feux de détresse"
 "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little": "De temps en temps, une voiture s'arrête un moment sur la voie de droite ; klaxonnez derrière elle et elle repart, ou avance un peu"
+"Driver's body in the cab view": "Corps du conducteur en vue cabine"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head": "Affiche le corps du conducteur sous vous en vue conducteur, seule la tête est masquée ; le rétroviseur intérieur le montre alors sans tête"
