@@ -160,8 +160,9 @@ impl TrafficSim {
             }
             if car.guard.near.iter().any(|o| {
                 candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.2
-            }) || others.iter().any(|o| candidate.separation(o) < 0.3)
-            {
+            }) || others.iter().any(|o| {
+                candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.3
+            }) {
                 return false;
             }
         }
@@ -170,15 +171,22 @@ impl TrafficSim {
 
     /// What else may stand behind car `i` within `radius` m: the player's vehicle, the other
     /// players' vehicles, parked cars and pedestrians (`ts.feet` and the scenery cache hold
-    /// only AI vehicles and the scenery).
+    /// only AI vehicles and the scenery). Each keeps its height (`z0`..`z1`), so one on a
+    /// bridge above or a road below is no obstacle.
     fn reverse_obstacles(&self, i: usize, ts: &TickScene, radius: f32) -> Vec<Obb> {
         let at = self.cars[i].vehicle.position.truncate();
         let near = |p: DVec2| p.distance(at) <= radius as f64;
         let mut out = Vec::new();
+        // (standing on the ground at `z`, up to `height` m tall)
+        let level = |mut o: Obb, z: f64, height: f64| {
+            o.z0 = z - 0.5;
+            o.z1 = z + height;
+            o
+        };
         for &(c, h, half_len, half_w, _) in ts.player.iter().chain(ts.others.iter().map(|o| &o.1)) {
             if near(c.truncate()) {
                 let (l, w) = (half_len as f64, half_w as f64);
-                out.push(Obb::vehicle(c.truncate(), h, l, l, w));
+                out.push(level(Obb::vehicle(c.truncate(), h, l, l, w), c.z, 4.5));
             }
         }
         for (&l, spots) in &self.parked {
@@ -190,15 +198,23 @@ impl TrafficSim {
                 let hr = (h as f64).to_radians();
                 let centre = q.truncate() + DVec2::new(hr.cos(), -hr.sin()) * lat as f64;
                 if near(centre) {
-                    out.push(Obb::vehicle(centre, h as f64, 2.3, 2.3, 0.9));
+                    out.push(level(
+                        Obb::vehicle(centre, h as f64, 2.3, 2.3, 0.9),
+                        q.z,
+                        2.0,
+                    ));
                 }
             }
         }
         for &(l, s) in &self.walkers {
             if let Some(lane) = self.net.lanes.get(l) {
-                let q = lane.at(s).0.truncate();
-                if near(q) {
-                    out.push(Obb::vehicle(q, 0.0, 0.4, 0.4, 0.4));
+                let q = lane.at(s).0;
+                if near(q.truncate()) {
+                    out.push(level(
+                        Obb::vehicle(q.truncate(), 0.0, 0.4, 0.4, 0.4),
+                        q.z,
+                        2.0,
+                    ));
                 }
             }
         }
