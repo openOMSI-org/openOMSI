@@ -1421,7 +1421,10 @@ fn the_arrows_view_staying_is_on_at_first_and_kept() {
     assert!(!saved.arrows_switch_cams);
     assert!(saved.arrow_look_stays);
     for (switch, stays) in [(false, false), (false, true), (true, false), (true, true)] {
-        let text = format!("arrows_switch_cams={}\narrow_look_stays={}\n", switch as u8, stays as u8);
+        let text = format!(
+            "arrows_switch_cams={}\narrow_look_stays={}\n",
+            switch as u8, stays as u8
+        );
         let s = super::Settings::from_text(&text);
         let saved = super::Settings::from_text(&s.to_text());
         assert_eq!(saved.arrows_switch_cams, switch);
@@ -1429,7 +1432,8 @@ fn the_arrows_view_staying_is_on_at_first_and_kept() {
         let launcher = omsi_launcher_lib::settings_from_text(Some(&text));
         assert_eq!(launcher["arrows_switch_cams"], switch);
         assert_eq!(launcher["arrow_look_stays"], stays);
-        let saved = super::Settings::from_text(&omsi_launcher_lib::settings_to_text(&launcher, None));
+        let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+        let saved = super::Settings::from_text(&text);
         assert_eq!(saved.arrows_switch_cams, switch);
         assert_eq!(saved.arrow_look_stays, stays);
     }
