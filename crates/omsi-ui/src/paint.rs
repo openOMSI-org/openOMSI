@@ -147,12 +147,6 @@ pub enum Align {
 /// The outline of a rounded box (clockwise in screen space), `n` points per corner.
 pub fn rounded_outline(r: Rect, radius: f32) -> Vec<Vec2> {
     let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
-    let n = ((rad * 0.6) as usize).clamp(3, 12);
-    rounded_outline_with_segments(r, radius, n)
-}
-
-fn rounded_outline_with_segments(r: Rect, radius: f32, n: usize) -> Vec<Vec2> {
-    let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
     if rad < 0.5 {
         return vec![
             Vec2::new(r.x, r.y),
@@ -161,6 +155,7 @@ fn rounded_outline_with_segments(r: Rect, radius: f32, n: usize) -> Vec<Vec2> {
             Vec2::new(r.x, r.bottom()),
         ];
     }
+    let n = ((rad * 0.6) as usize).clamp(3, 12);
     let corners = [
         (Vec2::new(r.right() - rad, r.y + rad), -90.0f32),
         (Vec2::new(r.right() - rad, r.bottom() - rad), 0.0),
@@ -343,7 +338,7 @@ impl Painter {
         }
     }
 
-    /// A rounded frame `t` pixels wide inside `r`.
+    /// The band between two outlines of the same number of points.
     fn band(&mut self, inner: &[Vec2], outer: &[Vec2], ci: Color, co: Color) {
         let n = inner.len().min(outer.len());
         for k in 0..n {
@@ -353,61 +348,18 @@ impl Painter {
         }
     }
 
+    /// A rounded frame `t` pixels wide inside `r`.
     pub fn rounded_border(&mut self, r: Rect, radius: f32, t: f32, c: Color) {
-        if r.w <= 0.0 || r.h <= 0.0 || t <= 0.0 {
-            return;
+        let outer = rounded_outline(r, radius);
+        let inner = rounded_outline(r.inset(t), (radius - t).max(0.0));
+        if outer.len() == inner.len() {
+            self.band(&inner, &outer, c, c);
+        } else {
+            // the inner corners are too small to be round: the outer one's points, pulled in
+            let m = r.center();
+            let inner: Vec<Vec2> = outer.iter().map(|p| *p + (m - *p).signum() * t).collect();
+            self.band(&inner, &outer, c, c);
         }
-        let half = Vec2::new(r.w, r.h) * 0.5;
-        let rad = radius.min(half.x).min(half.y).max(0.0);
-        let segments = (((std::f32::consts::PI / 4.0) / (1.0 - 0.5 / rad.max(1.0)).acos()).ceil()
-            as usize)
-            .clamp(4, 64);
-        let sagitta = (rad + 2.0) * (1.0 - (std::f32::consts::PI / (4.0 * segments as f32)).cos());
-        let pad = 1.0 + sagitta;
-        let outer = Self::rounded_border_outline(r.inset(-pad), rad + pad, segments);
-        let inner_rect = r.inset(t + pad);
-        let center = r.center();
-        let vertex = |pos: Vec2| Vertex {
-            pos: [pos.x, pos.y, 0.0],
-            ext: [rad, t],
-            width: half.to_array(),
-            uv: (pos - center).to_array(),
-            color: c.0,
-            mode: [4.0, 0.0],
-        };
-        let outer: Vec<_> = outer.into_iter().map(vertex).collect();
-        if inner_rect.w <= 0.0 || inner_rect.h <= 0.0 {
-            for i in 0..outer.len() {
-                let j = (i + 1) % outer.len();
-                self.verts.extend([vertex(center), outer[i], outer[j]]);
-            }
-            return;
-        }
-        let inner = Self::rounded_border_outline(inner_rect, (rad - t - pad).max(0.0), segments);
-        for i in 0..outer.len() {
-            let j = (i + 1) % outer.len();
-            let (oi, oj, ii, ij) = (outer[i], outer[j], vertex(inner[i]), vertex(inner[j]));
-            self.verts.extend([ii, oi, oj, ii, oj, ij]);
-        }
-    }
-
-    /// Sample a rounded rectangle with a stable vertex count for an annular border mesh.
-    fn rounded_border_outline(r: Rect, radius: f32, segments: usize) -> Vec<Vec2> {
-        let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
-        let corners = [
-            (Vec2::new(r.right() - rad, r.y + rad), -90.0f32),
-            (Vec2::new(r.right() - rad, r.bottom() - rad), 0.0),
-            (Vec2::new(r.x + rad, r.bottom() - rad), 90.0),
-            (Vec2::new(r.x + rad, r.y + rad), 180.0),
-        ];
-        let mut out = Vec::with_capacity(4 * (segments + 1));
-        for (center, start) in corners {
-            for k in 0..=segments {
-                let angle = (start + 90.0 * k as f32 / segments as f32).to_radians();
-                out.push(center + Vec2::new(angle.cos(), angle.sin()) * rad);
-            }
-        }
-        out
     }
 
     /// A soft shadow under a rounded box: `c` inside, fading out over `blur` pixels.
@@ -974,25 +926,5 @@ mod tests {
         let (l, rest) = r.cut_left(30.0);
         assert_eq!((l.w, rest.x, rest.w), (30.0, 40.0, 70.0));
         assert!(r.contains(Vec2::new(50.0, 30.0)) && !r.contains(Vec2::new(5.0, 30.0)));
-    }
-
-    #[test]
-    fn rounded_border_uses_perimeter_bounded_analytic_geometry() {
-        let mut p = Painter::new();
-        let rect = Rect::new(10.0, 20.0, 180.0, 64.0);
-        p.rounded_border(rect, 10.0, 1.0, Color::WHITE);
-        assert!(p.verts.len() > 6 && p.verts.len() < 1_000);
-        assert!(p.verts.iter().all(|vertex| vertex.mode[0] == 4.0));
-        let covered_area: f32 = p
-            .verts
-            .chunks_exact(3)
-            .map(|triangle| {
-                let a = Vec2::new(triangle[0].pos[0], triangle[0].pos[1]);
-                let b = Vec2::new(triangle[1].pos[0], triangle[1].pos[1]);
-                let c = Vec2::new(triangle[2].pos[0], triangle[2].pos[1]);
-                (b - a).perp_dot(c - a).abs() * 0.5
-            })
-            .sum();
-        assert!(covered_area < rect.w * rect.h * 0.5);
     }
 }

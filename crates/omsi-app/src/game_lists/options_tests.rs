@@ -51,34 +51,3 @@ fn mouse_hold_is_an_editable_option() {
     assert!(option_do(&mut app, "mouse_hold", "", Move::Next));
     assert!(app.settings.mouse_hold);
 }
-
-#[test]
-fn controls_settings_link_opens_keyboard_and_controller_setup() {
-    let mut app = crate::assemble_app(
-        <crate::cli::Args as Parser>::parse_from(["openomsi"]),
-        Default::default(),
-    );
-    let pages = crate::game_lists::menu_pages::options_pages(&app);
-    let controls_tab = pages.iter().position(|page| page.0 == "Controls").unwrap();
-    assert!(
-        pages[controls_tab]
-            .1
-            .iter()
-            .any(|(_, action)| action == "controls")
-    );
-    assert_eq!(
-        super::run_move(
-            &mut app,
-            &super::ListKind::Options(controls_tab),
-            "controls",
-            super::Move::Next,
-        ),
-        Some(super::ListKind::Controls)
-    );
-    let binding_actions: Vec<_> = super::items(&app, &super::ListKind::Controls)
-        .into_iter()
-        .map(|(_, action)| action)
-        .collect();
-    assert!(binding_actions.iter().any(|action| action == "keyboard"));
-    assert!(binding_actions.iter().any(|action| action == "controllers"));
-}

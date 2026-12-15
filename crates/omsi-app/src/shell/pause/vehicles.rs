@@ -1,7 +1,7 @@
 //! The bus chooser, with the same showroom and cameras as the launcher.
 
 use super::*;
-use crate::PreviewView;
+use crate::launcher::showroom::PreviewView;
 
 fn panes(body: Rect) -> (Rect, Rect) {
     if body.w >= 760.0 || (body.w >= 620.0 && body.h < 480.0) {
@@ -105,7 +105,7 @@ pub(super) fn draw(sh: &mut Shell, v: &PauseView, list: &ListView, body: Rect) {
     let selected = list
         .items
         .get(list.sel)
-        .is_some_and(|row| v.selectable.contains(&row.0));
+        .is_some_and(|row| crate::game_lists::bus_preview::selectable(row.0));
     if selected
         && sh.ui.button(
             "pause-bus-continue",
@@ -182,3 +182,7 @@ fn camera_controls(sh: &mut Shell, picture: Rect) {
         sh.ui.input.wheel.y = 0.0;
     }
 }
+
+#[cfg(test)]
+#[path = "vehicles_tests.rs"]
+mod tests;

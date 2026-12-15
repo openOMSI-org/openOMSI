@@ -314,12 +314,6 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "auto_clutch", "Automatic clutch", "Automatically operate the clutch for you"),
         switch_row(app, "momentary_gears", "H-pattern shifter: return to neutral when the gear is released", "For a manual shifter without a neutral button; releasing a gear selects neutral immediately"),
         switch_row(app, "auto_shift", "Automated manual gearbox", "Shift a manual gearbox's gears for you by the engine speed"),
-        Some(button(
-            "Controls...",
-            "Open",
-            "Controls",
-            "controls",
-        )),
     ]
         .into_iter()
         .flatten()
@@ -929,11 +923,8 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
 pub(super) fn pages_of(app: &App, kind: &ListKind) -> Option<(Vec<Page>, usize)> {
     let (pages, tab) = match kind {
         ListKind::Options(t) => (options_pages(app), *t),
-        ListKind::World(t) => {
-            let mut pages = world_pages(app);
-            pages.extend(vehicle_pages(app));
-            (pages, *t)
-        }
+        ListKind::Vehicle(t) => (vehicle_pages(app), *t),
+        ListKind::World(t) => (world_pages(app), *t),
         ListKind::Controls => (vec![("Controls", items(app, kind))], 0),
         ListKind::Keyboard(tab) => (keyboard_pages(app), *tab),
         ListKind::ControllerDevices(_)
@@ -973,7 +964,7 @@ fn shown_in_mode(mode: &str, key: &str) -> bool {
 /// Which tab of a window (`kind`: Options, World ...) is the one titled `title` (the first if none is).
 pub(crate) fn tab_of(app: &App, kind: ListKind, title: &str) -> usize {
     pages_of(app, &kind)
-        .and_then(|(pages, _)| pages.iter().position(|page| page.0 == title))
+        .and_then(|(pages, _)| pages.iter().position(|p| p.0 == title))
         .unwrap_or(0)
 }
 
