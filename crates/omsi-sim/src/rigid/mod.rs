@@ -442,7 +442,10 @@ impl RigidWheel {
 
 /// The static load on each wheel of each axle (N): the springs share the weight and balance
 /// the centre of gravity. Where more than two axles make the split indeterminate, their
-/// spring rates determine the loads.
+/// spring rates determine the loads. An axle that would have to pull the body down carries
+/// nothing and the others share the weight again; a centre of gravity beyond the outermost
+/// axle so leaves that axle alone carrying it all (the wheels of the unloaded ones stay at
+/// zero load, never negative).
 pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
     let mass = def.mass_kg().max(500.0);
     let cog_y = def.cog.map(|c| c[1]).unwrap_or(0.0);
@@ -504,7 +507,9 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
             .iter()
             .map(|&i| stiffness[i] * positions[i].powi(2))
             .sum();
-        let determinant = total_stiffness * weighted_position_squared - weighted_position.powi(2);
+        // (Σk·Σkx² − (Σkx)² is Σk times the spread about the mean: the same number without
+        // taking two nearly equal large ones from each other)
+        let determinant = total_stiffness * spread;
         let sag = weight * weighted_position_squared / determinant;
         let pitch = -weight * weighted_position / determinant;
         let axle_loads: Vec<f32> = active
