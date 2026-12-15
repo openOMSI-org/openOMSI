@@ -9,3 +9,4 @@ description = "openOMSI's companies: a name, a logo, a fleet and the lines a com
 serde.workspace = true
 serde_json.workspace = true
 anyhow.workspace = true
+png = "0.18"
