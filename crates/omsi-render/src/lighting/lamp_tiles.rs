@@ -216,15 +216,21 @@ impl TileWants {
             }
         }
         self.cubes.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let wants: Vec<LampKey> = self
-            .cubes
-            .iter()
-            .take(budget_limit(CUBE_BLOCKS, budget))
-            .map(|c| c.1)
-            .collect();
+        let limit = budget_limit(CUBE_BLOCKS, budget);
+        let mut wants: Vec<LampKey> = Vec::with_capacity(limit);
+        let mut unique: Vec<usize> = Vec::with_capacity(limit);
+        for (i, c) in self.cubes.iter().enumerate() {
+            if wants.len() >= limit {
+                break;
+            }
+            if !wants.contains(&c.1) {
+                wants.push(c.1);
+                unique.push(i);
+            }
+        }
         let mut had = Vec::new();
         for (w, block) in scene.cube_slots.assign(&wants) {
-            let (_, _, idx, lamp) = self.cubes[w];
+            let (_, _, idx, lamp) = self.cubes[unique[w]];
             let base = CUBE_SLOTS.start + block * 6;
             for (f, axis) in CUBE_FACES.iter().enumerate() {
                 tiles.push(LampShadow {
@@ -249,19 +255,25 @@ impl TileWants {
         budget: u8,
     ) {
         self.world.sort_by(|a, b| b.0.total_cmp(&a.0));
-        let wants: Vec<LampKey> = self
-            .world
-            .iter()
-            .take(budget_limit(WORLD_SLOTS.len(), budget))
-            .map(|w| w.1)
-            .collect();
+        let limit = budget_limit(WORLD_SLOTS.len(), budget);
+        let mut wants: Vec<LampKey> = Vec::with_capacity(limit);
+        let mut unique: Vec<usize> = Vec::with_capacity(limit);
+        for (i, w) in self.world.iter().enumerate() {
+            if wants.len() >= limit {
+                break;
+            }
+            if !wants.contains(&w.1) {
+                wants.push(w.1);
+                unique.push(i);
+            }
+        }
         let fresh = if scene.lamp_slots.is_cold() {
             usize::MAX
         } else {
             budget_limit(NEW_LAMPS_PER_FRAME, budget)
         };
         for (w, slot) in scene.lamp_slots.assign(&wants, fresh) {
-            let (_, _, idx, mut lamp) = self.world[w];
+            let (_, _, idx, mut lamp) = self.world[unique[w]];
             lamp.slot = slot;
             tiled.push((idx, slot));
             tiles.push(lamp);

@@ -1000,34 +1000,65 @@ impl Renderer {
             // so with the mirrors on the window never kept a bundle)
             drop((window, mirrors));
             let whole = bundles.iter().all(Option::is_some);
-            let made = || MainBundles {
-                mode,
-                camera: camera.clone(),
-                parts: chunks
-                    .iter()
-                    .zip(&bundles)
-                    .zip(&repeated)
-                    .map(|((chunk, b), &again)| {
-                        (
-                            chunk.to_vec(),
-                            again.then(|| batch_resources(scene, chunk)),
-                            b.clone().expect("whole"),
-                        )
-                    })
-                    .collect(),
+            let build_part = |k: usize, chunk: &[Batch], b: &Option<wgpu::RenderBundle>| {
+                (
+                    chunk.to_vec(),
+                    repeated[k].then(|| batch_resources(scene, chunk)),
+                    b.clone().expect("whole"),
+                )
+            };
+            let update_or_make = |existing: Option<MainBundles>| -> MainBundles {
+                if let Some(mut prev) = existing
+                    && prev.mode == mode
+                    && prev.camera == *camera
+                {
+                    let mut old_parts = std::mem::take(&mut prev.parts).into_iter();
+                    prev.parts = chunks
+                        .iter()
+                        .zip(&bundles)
+                        .enumerate()
+                        .map(|(k, (chunk, b))| {
+                            let old = old_parts.next();
+                            if reuse[k].is_some()
+                                && let Some(part) = old
+                            {
+                                part
+                            } else {
+                                build_part(k, chunk, b)
+                            }
+                        })
+                        .collect();
+                    prev
+                } else {
+                    MainBundles {
+                        mode,
+                        camera: camera.clone(),
+                        parts: chunks
+                            .iter()
+                            .zip(&bundles)
+                            .enumerate()
+                            .map(|(k, (chunk, b))| build_part(k, chunk, b))
+                            .collect(),
+                    }
+                }
             };
             if kept {
-                *self.history.main_bundles.borrow_mut() = whole.then(made);
+                let mut slot = self.history.main_bundles.borrow_mut();
+                let prev = slot.take();
+                *slot = whole.then(|| update_or_make(prev));
             } else if let Some(t) = mirror {
                 let mut mirrors = self.history.mirror_bundles.borrow_mut();
-                mirrors.retain(|m| m.0 != t);
+                let prev = mirrors
+                    .iter()
+                    .position(|m| m.0 == t)
+                    .map(|i| mirrors.remove(i).1);
                 if whole {
                     // (a few: a bus has some mirrors, and a texture of one gone stays no longer
                     // than it takes the others to come round)
                     if mirrors.len() >= 8 {
                         mirrors.remove(0);
                     }
-                    mirrors.push((t, made()));
+                    mirrors.push((t, update_or_make(prev)));
                 }
             }
             bundles.into_iter().flatten().collect()
