@@ -39,6 +39,8 @@ fn str_to_float_vm_integration() {
         concat!(
             "{init}\n",
             "\"200E\" $StrToFloat (S.L.v_200e)\n",
+            "\"12.5\" $StrToFloat (S.L.v_dot)\n",
+            "\"12,5\" $StrToFloat (S.L.v_comma)\n",
             "\"182A\" $StrToFloat (S.L.v_182a)\n",
             "\"NORDSPITZE\" $StrToFloat (S.L.v_nord)\n",
             "\"200E\" 1 $SetLengthR $StrToFloat -1 = (S.L.ends_letter_200e)\n",
@@ -49,6 +51,8 @@ fn str_to_float_vm_integration() {
     let p = compile(&CompileInput {
         builtin_vars: [
             "v_200e",
+            "v_dot",
+            "v_comma",
             "v_182a",
             "v_nord",
             "ends_letter_200e",
@@ -65,7 +69,9 @@ fn str_to_float_vm_integration() {
     Vm::new().run_init(&p, &mut state, &mut NullHost);
 
     assert_eq!(state.get(p.var("v_200e").unwrap()), 200.0);
-    assert_eq!(state.get(p.var("v_182a").unwrap()), 182.0);
+    assert_eq!(state.get(p.var("v_dot").unwrap()), 12.5);
+    assert_eq!(state.get(p.var("v_comma").unwrap()), -1.0);
+    assert_eq!(state.get(p.var("v_182a").unwrap()), -1.0);
     assert_eq!(state.get(p.var("v_nord").unwrap()), -1.0);
     assert_eq!(state.get(p.var("ends_letter_200e").unwrap()), 1.0);
     assert_eq!(state.get(p.var("ends_letter_200").unwrap()), 0.0);
