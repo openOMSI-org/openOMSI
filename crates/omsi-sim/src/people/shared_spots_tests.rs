@@ -66,3 +66,25 @@ fn a_shared_place_is_taken_beside_the_one_somebody_stands_at() {
     let c = h.stops[&3].spots[k3].pos;
     assert!((c - a).truncate().length() >= 0.4 && (c - b).truncate().length() >= 0.4);
 }
+
+
+#[test]
+fn shared_fallback_offset_is_restored_when_place_is_freed() {
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    let base = DVec3::new(2.0, 0.0, 0.0);
+    bay(&mut h, 1, &[base]);
+    bay(&mut h, 2, &[base]);
+
+    let _neighbor = h.take_spot(1).unwrap();
+    let k = h.take_spot(2).expect("the other bay gets a fallback place");
+    let first_assignment = h.stops[&2].spots[k].pos;
+    assert!((first_assignment - base).truncate().length() >= 0.4);
+
+    h.free_spot(2, k);
+    assert_eq!(h.stops[&2].spots[k].pos, base);
+
+    let k = h.take_spot(2).expect("the next passenger can reuse the fallback");
+    assert_eq!(h.stops[&2].spots[k].pos, first_assignment);
+    h.free_spot(2, k);
+    assert_eq!(h.stops[&2].spots[k].pos, base);
+}
