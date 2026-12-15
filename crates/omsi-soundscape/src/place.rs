@@ -178,7 +178,7 @@ impl Gather {
                     }
                 }
                 LineKind::Tunnel => {
-                    if !self.place.tunnel && tile_d2 <= 7.0 * 7.0 {
+                    if !self.place.tunnel {
                         for p in line.points.iter().map(|p| at(*p)) {
                             let dx = p.x - ear.x;
                             let dy = p.y - ear.y;

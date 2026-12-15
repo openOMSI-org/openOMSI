@@ -420,7 +420,11 @@ impl Tile {
                     last = Last::Spline;
                 }
                 "splineattachement" | "splineattachement_repeater" => {
+                    let before = records.len();
                     read_spline_attachment(&mut t, &mut r, &k, &mut auto, &mut records);
+                    for &id in &records[before..] {
+                        seen_records.insert(id);
+                    }
                     last = Last::SplineAttach;
                 }
                 "varparent" => {
