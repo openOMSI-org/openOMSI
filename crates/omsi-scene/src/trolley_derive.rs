@@ -11,8 +11,31 @@ use omsi_trolley::WireNet;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
+/// Words in a texture's file name that mark a strip as a wire (English, German, Polish).
+const WIRE_TEXTURE_WORDS: [&str; 7] = [
+    "wire",
+    "trolley",
+    "catenary",
+    "draht",
+    "oberleitung",
+    "fahrleitung",
+    "trakcj",
+];
+
+/// Is the profile's texture a wire's? Some maps lay the wire spline itself at the wire's height,
+/// so its strips sit at 0 m over the line: only the texture tells them from road paint.
+fn wire_texture(def: &omsi_scenery::sli::Spline, p: &omsi_scenery::sli::SplineProfile) -> bool {
+    def.textures.get(p.texture).is_some_and(|t| {
+        let name = t.file.to_ascii_lowercase();
+        WIRE_TEXTURE_WORDS.iter().any(|w| name.contains(w))
+    })
+}
+
 /// What a spline type's profile says of it: `Some((centre, spacing, height))` for a pair of
 /// wires (lateral centre of the pair, distance between them, height over the spline).
+///
+/// A strip is a wire when it is thin and either high over the line (some 5 m) or low with a
+/// wire's texture: then the map lays the spline at the wire's height (#4809).
 pub fn wire_profile(def: &omsi_scenery::sli::Spline) -> Option<(f64, f64, f64)> {
     let mut strips: Vec<(f64, f64)> = Vec::new();
     for p in &def.profiles {
@@ -26,7 +49,13 @@ pub fn wire_profile(def: &omsi_scenery::sli::Spline) -> Option<(f64, f64, f64)> 
         let zmin = pts.iter().fold(f32::MAX, |a, q| a.min(q.z));
         let zmax = pts.iter().fold(f32::MIN, |a, q| a.max(q.z));
         // (thin, high over the road, and thin in height too: a wire, not a mast or a fence)
-        if x1 - x0 <= 0.2 && zmin >= 3.0 && zmax - zmin <= 0.25 {
+        // (a low strip must still have a wire's thickness: paint is flat)
+        let high = zmin >= 3.0;
+        let low = (-0.5..=0.5).contains(&zmin)
+            && x1 - x0 <= 0.05
+            && zmax - zmin >= 0.005
+            && wire_texture(def, p);
+        if x1 - x0 <= 0.2 && zmax - zmin <= 0.25 && (high || low) {
             strips.push((((x0 + x1) * 0.5) as f64, ((zmin + zmax) * 0.5) as f64));
         }
     }
