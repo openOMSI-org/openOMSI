@@ -368,10 +368,7 @@ impl PeopleSim {
                     .entries
                     .get(k)
                     .is_some_and(|door| entry_on_platform(side, door.side))
-                    && (!is_player
-                        || is_inspector
-                        || !has_allowed
-                        || doors.allows(k, entry_count))
+                    && (!is_player || is_inspector || !has_allowed || doors.allows(k, entry_count))
                 {
                     point
                 } else {

@@ -42,13 +42,19 @@ fn choose_inspection_stop(trip: &DutyTrip, draw: u64) -> Option<(i64, String)> {
         .stops
         .iter()
         .enumerate()
-        .filter(|(index, (_, _, stops))| {
-            *index > 0 && *index + 1 < trip.stops.len() && *stops
-        })
+        .filter(|(index, (_, _, stops))| *index > 0 && *index + 1 < trip.stops.len() && *stops)
         .map(|(_, (id, name, _))| (*id, name.clone()))
         .collect();
-    (!candidates.is_empty())
-        .then(|| candidates[(draw % candidates.len() as u64) as usize].clone())
+    (!candidates.is_empty()).then(|| candidates[(draw % candidates.len() as u64) as usize].clone())
+}
+
+fn is_seated_rider(pax: &Pax, seats: &[Seat]) -> bool {
+    pax.inside == Some(BusId::Player)
+        && pax.task == Task::SittingInBus
+        && pax
+            .seat
+            .and_then(|seat| seats.get(seat))
+            .is_some_and(|seat| seat.seated)
 }
 
 impl PeopleSim {
@@ -59,7 +65,10 @@ impl PeopleSim {
         world: &dyn World,
         remove: &mut Vec<usize>,
     ) {
-        let duty = self.duty.as_ref().map(|(trip, _, done)| (trip.clone(), *done));
+        let duty = self
+            .duty
+            .as_ref()
+            .map(|(trip, _, done)| (trip.clone(), *done));
         let Some((trip, _)) = duty.filter(|(trip, done)| trip.public && !done) else {
             self.abandon_inspector(remove);
             self.ticket_inspection.reset();
@@ -73,10 +82,7 @@ impl PeopleSim {
         let Some((stop, stop_name)) = self.ticket_inspection.pending() else {
             return;
         };
-        let Some(bus) = bus_ix
-            .get(&BusId::Player)
-            .map(|index| &buses[*index])
-        else {
+        let Some(bus) = bus_ix.get(&BusId::Player).map(|index| &buses[*index]) else {
             self.abandon_inspector(remove);
             self.ticket_inspection.completed = true;
             return;
@@ -163,11 +169,7 @@ impl PeopleSim {
             .iter()
             .enumerate()
             .filter_map(|(index, person)| match &person.state {
-                State::Pax(p)
-                    if person.id != id
-                        && p.inside == Some(BusId::Player)
-                        && p.task == Task::SittingInBus =>
-                {
+                State::Pax(p) if person.id != id && is_seated_rider(p, &bus.cabin.seats) => {
                     Some(index)
                 }
                 _ => None,
@@ -181,8 +183,15 @@ impl PeopleSim {
             self.set_task(rider, Task::InBusToExit, buses, bus_ix, world);
             Some(passenger_id)
         };
+        let seat = {
+            let inspector = self.pax_mut(index).unwrap();
+            inspector.is_inspector = false;
+            inspector.seat.take()
+        };
+        if let Some(seat) = seat {
+            self.free_seat(BusId::Player, seat);
+        }
         self.set_task(index, Task::InBusToExit, buses, bus_ix, world);
-        self.pax_mut(index).unwrap().is_inspector = false;
         self.ticket_inspection.completed = true;
         let stop_name = if stop_name.trim().is_empty() {
             stop.to_string()
@@ -214,6 +223,7 @@ impl PeopleSim {
 
 #[cfg(test)]
 mod tests {
+    use super::super::ticket_hook_tests::{boarding, human_type, player_bus};
     use super::*;
 
     fn trip() -> DutyTrip {
@@ -235,10 +245,7 @@ mod tests {
     #[test]
     fn inspection_stop_is_a_random_stop_after_the_service_starts() {
         let trip = trip();
-        assert_eq!(
-            choose_inspection_stop(&trip, 0),
-            Some((3, "Middle".into()))
-        );
+        assert_eq!(choose_inspection_stop(&trip, 0), Some((3, "Middle".into())));
         assert_eq!(
             choose_inspection_stop(&trip, 1),
             Some((4, "Middle 2".into()))
@@ -262,5 +269,67 @@ mod tests {
 
         inspection.completed = true;
         assert_eq!(inspection.pending(), None);
+    }
+
+    #[test]
+    fn inspection_only_selects_riders_in_seated_places() {
+        let seat = |seated| Seat {
+            pos: Vec3::ZERO,
+            floor: Vec3::ZERO,
+            rot: 0.0,
+            seated,
+            height: if seated { 0.45 } else { 0.0 },
+            omsi_seat: 0,
+            switch_var: None,
+            taken_var: None,
+            group: 0,
+        };
+        let seats = [seat(true), seat(false)];
+        let mut pax = Pax::new(1.1, 0.5);
+        pax.inside = Some(BusId::Player);
+        pax.task = Task::SittingInBus;
+        pax.seat = Some(0);
+        assert!(is_seated_rider(&pax, &seats));
+
+        pax.seat = Some(1);
+        assert!(!is_seated_rider(&pax, &seats));
+        pax.seat = None;
+        assert!(!is_seated_rider(&pax, &seats));
+    }
+
+    #[test]
+    fn inspector_starts_alighting_from_its_current_position() {
+        let ty = human_type("inspection-exit");
+        let world = crate::world_data::WorldData::default();
+        let bus = player_bus("inspection-exit");
+        let current_position = bus.cabin.graph.points[0].as_dvec3();
+        let buses = vec![bus];
+        let bus_ix = [(BusId::Player, 0)].into_iter().collect();
+        let mut people = PeopleSim::new(std::path::Path::new("/nonexistent"), 200);
+        let mut inspector = boarding(&ty, 1, Task::InBusToPlace);
+        let pax = match &mut inspector.state {
+            State::Pax(pax) => pax,
+            _ => unreachable!(),
+        };
+        pax.inside = Some(BusId::Player);
+        pax.pos = current_position;
+        pax.seat = Some(0);
+        pax.is_inspector = true;
+        people.people = vec![inspector];
+        people.seats.insert(BusId::Player, vec![true]);
+        let mut stop = people.build_pax_stop(&world, None, 77, DVec3::ZERO, 0.0, "Střížkov");
+        stop.buses.push((BusId::Player, true));
+        people.stops.insert(77, stop);
+        people.ticket_inspection.stop = Some((77, "Střížkov".into()));
+        people.ticket_inspection.inspector = Some(1);
+
+        people.finish_ticket_inspection(&buses, &bus_ix, &world);
+
+        let inspector = people.pax(0).unwrap();
+        assert_eq!(inspector.task, Task::InBusToExit);
+        assert_eq!(inspector.pt, Some(0));
+        assert_eq!(inspector.pos, current_position);
+        assert_eq!(inspector.seat, None);
+        assert_eq!(people.seats[&BusId::Player], [false]);
     }
 }
