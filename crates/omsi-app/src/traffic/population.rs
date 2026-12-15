@@ -714,6 +714,7 @@ impl Traffic {
             let initial = self.sim.initial;
             let mut admission = std::mem::take(&mut self.sim.admission);
             let mut types: HashMap<u64, Arc<VehicleType>> = HashMap::new();
+            let mut reserved: HashMap<usize, usize> = HashMap::new();
             let admitted = admission.pass_for(Some(class), now, host, &mut budgets, |r| {
                 // nobody may see it appear (the first population is the world as it loads)
                 if kind == LaneKind::Street
@@ -723,7 +724,12 @@ impl Traffic {
                 {
                     return Verdict::Retry(Retry::Visible);
                 }
-                if kind == LaneKind::Street && !self.sim.lane_capacity_available(r.lane) {
+                let reserved_here = reserved.get(&r.lane).copied().unwrap_or(0);
+                if kind == LaneKind::Street
+                    && !self
+                        .sim
+                        .lane_capacity_available_with_reserved(r.lane, reserved_here)
+                {
                     return Verdict::Deny(Denial::LaneFull);
                 }
                 // nor where something stands, or drives up so close it would have to brake hard
@@ -743,6 +749,9 @@ impl Traffic {
                     return Verdict::Retry(Retry::NoGap);
                 }
                 types.insert(r.ticket, ty);
+                if kind == LaneKind::Street {
+                    *reserved.entry(r.lane).or_insert(0) += 1;
+                }
                 Verdict::Admit
             });
             self.sim.admission = admission;
@@ -793,7 +802,7 @@ impl Traffic {
             if !world.has_ground(p.x, p.y) {
                 return Verdict::Deny(Denial::NoGround);
             }
-            if !self.sim.lane_capacity_available(r.lane) {
+            if !self.sim.lane_capacity_available_for_transfer(r.lane) {
                 return Verdict::Deny(Denial::LaneFull);
             }
             // (as a new car: never close by, where the mirrors and a turn of the head see

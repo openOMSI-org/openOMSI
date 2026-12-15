@@ -67,6 +67,11 @@ impl TrafficSim {
     /// Whether one more random car may be admitted to a lane before it reaches the
     /// configured fraction of jam density.
     pub fn lane_capacity_available(&self, lane: usize) -> bool {
+        self.lane_capacity_available_with_reserved(lane, 0)
+    }
+
+    /// Whether `reserved` additional cars may join the lane in the same admission batch.
+    pub fn lane_capacity_available_with_reserved(&self, lane: usize, reserved: usize) -> bool {
         let Some(l) = self.net.lanes.get(lane) else {
             return false;
         };
@@ -80,8 +85,31 @@ impl TrafficSim {
             .count() as f32;
         let dormant = self.dormant.iter().filter(|car| car.lane == lane).count() as f32;
         let length = l.length().max(1.0);
-        let density = (active + dormant) / length;
-        density < (JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M)
+        let density = (active + dormant + reserved as f32) / length;
+        let limit = JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M;
+        if reserved == 0 {
+            density < limit
+        } else {
+            density <= limit
+        }
+    }
+
+    /// A dormant car becoming active leaves the lane's total population unchanged.
+    pub fn lane_capacity_available_for_transfer(&self, lane: usize) -> bool {
+        let Some(l) = self.net.lanes.get(lane) else {
+            return false;
+        };
+        if l.kind != LaneKind::Street || l.no_cars || l.length() < 8.0 {
+            return false;
+        }
+        let active = self
+            .cars
+            .iter()
+            .filter(|car| car.state.lane == lane && !car.is_bus())
+            .count() as f32;
+        let dormant = self.dormant.iter().filter(|car| car.lane == lane).count() as f32;
+        let density = (active + dormant) / l.length().max(1.0);
+        density <= (JAM_DENSITY_FRACTION / JAM_CAR_SPACING_M)
     }
 
     /// The cars out of range drive on: along their lanes at about the lanes' speed, taking
@@ -107,10 +135,9 @@ impl TrafficSim {
                     .is_none_or(|age| *age < DORMANT_LIFETIME)
             }
         });
-        self.dormant_age
-            .retain(|id, _| self.dormant.iter().any(|d| d.id == *id));
-        self.dormant_stuck
-            .retain(|id, _| self.dormant.iter().any(|d| d.id == *id));
+        let surviving: hashbrown::HashSet<u64> = self.dormant.iter().map(|d| d.id).collect();
+        self.dormant_age.retain(|id, _| surviving.contains(id));
+        self.dormant_stuck.retain(|id, _| surviving.contains(id));
         let mut i = 0;
         while i < self.dormant.len() {
             let mut gone = false;

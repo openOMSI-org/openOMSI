@@ -251,6 +251,17 @@ fn a_lane_open_only_to_a_rare_group_spawns_little() {
 fn jammed_dormant_cars_expire_after_the_lifetime() {
     let f = Fixture::new();
     let mut t = road(&f);
+    t.net.lanes[0] = crate::traffic::LaneBuilder::arc(
+        DVec3::ZERO,
+        0.0,
+        10000.0,
+        0.0,
+        0.0,
+        LaneKind::Street,
+        3.0,
+    );
+    t.net.build_grid();
+    t.net.compute_reach();
     t.dormant.push(DormantCar {
         id: 44,
         ty: f.ty.clone(),
@@ -264,10 +275,14 @@ fn jammed_dormant_cars_expire_after_the_lifetime() {
     });
     t.dormant_age.insert(44, 0.0);
     t.dormant_stuck.insert(44, true);
-    for _ in 0..31 {
+    for _ in 0..29 {
         t.time += 10.0;
         t.advance_dormant();
     }
+    assert_eq!(t.dormant_age[&44], 290.0);
+    assert_eq!(t.dormant.len(), 1);
+    t.time += 10.0;
+    t.advance_dormant();
     assert!(t.dormant.is_empty());
 }
 
@@ -275,6 +290,17 @@ fn jammed_dormant_cars_expire_after_the_lifetime() {
 fn normally_moving_dormant_cars_keep_their_original_lifetime() {
     let f = Fixture::new();
     let mut t = road(&f);
+    t.net.lanes[0] = crate::traffic::LaneBuilder::arc(
+        DVec3::ZERO,
+        0.0,
+        10000.0,
+        0.0,
+        0.0,
+        LaneKind::Street,
+        3.0,
+    );
+    t.net.build_grid();
+    t.net.compute_reach();
     t.dormant.push(DormantCar {
         id: 45,
         ty: f.ty.clone(),
@@ -301,11 +327,9 @@ fn local_congestion_and_lane_capacity_change_admission() {
     let mut t = road(&f);
     assert!(t.lane_capacity_available(0));
     let jammed = add_car(&mut t, &f, 100, 100.0, 0.0);
-    t.cars
-        .iter_mut()
-        .find(|car| car.id == jammed)
-        .unwrap()
-        .stopped = 31.0;
+    let car = t.cars.iter_mut().find(|car| car.id == jammed).unwrap();
+    car.vehicle.ground = Some(Arc::new(|_x: f64, _y: f64| Some(0.0)));
+    car.stopped = 31.0;
     assert_eq!(t.local_congestion(&[DVec3::new(0.0, 0.0, 0.0)], 400.0), 1.0);
 
     for id in 101..252 {
@@ -313,6 +337,34 @@ fn local_congestion_and_lane_capacity_change_admission() {
     }
     assert!(!t.lane_capacity_available(0));
     assert_eq!(super::TrafficSim::congestion_target_scale(1.0), 0.25);
+}
+
+#[test]
+fn lane_capacity_reservations_cover_a_whole_batch() {
+    let f = Fixture::new();
+    let mut t = road(&f);
+    t.net.lanes[0] =
+        crate::traffic::LaneBuilder::arc(DVec3::ZERO, 0.0, 100.0, 0.0, 0.0, LaneKind::Street, 3.0);
+    t.net.build_grid();
+    t.net.compute_reach();
+    for id in 100..109 {
+        add_car(&mut t, &f, id, 10.0 + (id - 100) as f32 * 8.0, 8.0);
+    }
+    assert!(t.lane_capacity_available_with_reserved(0, 1));
+    assert!(!t.lane_capacity_available_with_reserved(0, 2));
+
+    t.dormant.push(DormantCar {
+        id: 200,
+        ty: f.ty.clone(),
+        kind: LaneKind::Street,
+        lane: 0,
+        s: 50.0,
+        speed: 8.0,
+        seed: 200,
+        scheme: None,
+        walk: 201,
+    });
+    assert!(t.lane_capacity_available_for_transfer(0));
 }
 
 #[test]
