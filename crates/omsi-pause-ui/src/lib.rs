@@ -29,6 +29,8 @@ pub enum Action {
     Pane(usize),
     Dropdown(usize),
     CloseDropdown,
+    /// The graphics confirmation popup's answer: apply, discard, or keep editing (`None`).
+    GraphicsPopup(Option<bool>),
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Default, Debug)]
@@ -84,6 +86,8 @@ pub struct PauseView<'a> {
     pub keys: bool,
     pub summary: Summary,
     pub online: omsi_multiplayer_ui::View,
+    /// The graphics confirmation popup is open; the bool is the button the keyboard chose.
+    pub graphics_popup: Option<bool>,
     pub version: &'a str,
     pub catalog: &'a [(&'static str, &'static str)],
     pub selectable: &'a [&'a str],

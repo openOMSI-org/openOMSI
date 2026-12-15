@@ -92,6 +92,7 @@ fn pause_action(action: omsi_pause_ui::Action) -> crate::shell::Action {
         UiAction::Pane(i) => AppAction::Pane(i),
         UiAction::Dropdown(i) => AppAction::Dropdown(i),
         UiAction::CloseDropdown => AppAction::CloseDropdown,
+        UiAction::GraphicsPopup(choice) => AppAction::GraphicsPopup(choice),
     }
 }
 
@@ -301,6 +302,7 @@ impl App {
             version: env!("CARGO_PKG_VERSION"),
             catalog: &crate::app_impl::GAME_MENU,
             selectable: &selectable,
+            graphics_popup: self.menus.graphics_popup,
         };
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
         self.shell.begin(w, h, scale, dt);
@@ -529,12 +531,28 @@ impl App {
                     }
                 }
                 Action::Rail(k) => {
+                    // Resume over pending edits asks in the popup; closing the list would discard them first.
+                    let resume_pending = k != usize::MAX
+                        && self.menus.graphics_before.is_some()
+                        && self
+                            .game_menu_items()
+                            .get(k)
+                            .is_some_and(|line| line.0 == "resume");
+                    if resume_pending {
+                        self.menus.game_menu = Some(k);
+                        crate::game_lists::open_graphics_popup(self);
+                        continue;
+                    }
                     self.close_list();
                     if k != usize::MAX && self.menus.game_menu.is_some() {
                         self.menus.game_menu = Some(k);
                         self.menu_choose(event_loop, k);
                     }
                 }
+                Action::GraphicsPopup(choice) => match choice {
+                    Some(apply) => crate::game_lists::graphics_popup_choice(self, apply),
+                    None => crate::game_lists::dismiss_graphics_popup(self),
+                },
                 Action::QuickActions(edit) => self.edit_quick_actions(edit),
                 Action::OnlineAction(tab, action) => {
                     self.apply_online_action(tab, &action);

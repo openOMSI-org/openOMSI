@@ -369,6 +369,7 @@ pub(super) fn page(sh: &mut Shell, v: &PauseView, page: Rect, compact: bool) {
         th().accent,
         Align::Center,
     );
+
     let editing = sh.quick_edit;
     let title_y = page.y + 48.0;
     let title_w = if category == Category::Home {
@@ -697,19 +698,29 @@ fn action_card(
         Align::Left,
     );
     let hint = omsi_ui::tr(action_hint(id));
-    ui.text_in(
-        &hint,
-        Rect::new(
-            content.x,
-            rect.y + if shortcut { 65.0 } else { 29.0 },
+    // (a narrow card - a phone's - breaks its hint over two lines rather than cutting it)
+    let two_lines = ui.fonts.width(&hint, 14.5, Weight::Regular) > content.w
+        && ui.paragraph_height(&hint, content.w, 13.5, Weight::Regular) <= 13.5 * 1.38 * 2.0;
+    if two_lines {
+        ui.paragraph_as_is(
+            &hint,
+            Vec2::new(content.x, rect.y + 58.0),
             content.w,
-            if shortcut { 25.0 } else { 18.0 },
-        ),
-        if shortcut { 14.5 } else { 11.0 },
-        Weight::Regular,
-        th().ink_muted,
-        Align::Left,
-    );
+            13.5,
+            Weight::Regular,
+            th().ink_muted,
+        );
+    } else {
+        ui.text_in(
+            &hint,
+            Rect::new(content.x, rect.y + 65.0, content.w, 25.0),
+            14.5,
+            Weight::Regular,
+            th().ink_muted,
+            Align::Left,
+        );
+    }
+
     ui.icon(
         "chevron_right",
         Vec2::new(

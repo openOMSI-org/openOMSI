@@ -15,7 +15,34 @@ pub(crate) struct LogState {
     worst_dt: f32,
     /// The support snapshot of this game is kept (see `support_bundle::record`).
     support_recorded: bool,
-    pub(crate) frame_times: omsi_platform::diagnostics::Frames,
+    pub(crate) frame_times: GameFrames,
+}
+
+/// The game's frame times, and the same for each camera view (a phone slow only in the cab).
+#[derive(Default)]
+pub(crate) struct GameFrames {
+    all: omsi_platform::diagnostics::Frames,
+    by_view: std::collections::BTreeMap<String, omsi_platform::diagnostics::Frames>,
+}
+
+impl GameFrames {
+    fn add(&mut self, view: &str, dt: f32) {
+        self.all.add(dt);
+        match self.by_view.get_mut(view) {
+            Some(f) => f.add(dt),
+            None => self.by_view.entry(view.to_string()).or_default().add(dt),
+        }
+    }
+
+    pub(crate) fn to_json(&self) -> serde_json::Value {
+        let mut value = self.all.to_json();
+        value["by_view"] = self
+            .by_view
+            .iter()
+            .map(|(v, f)| (v.clone(), f.to_json()))
+            .collect();
+        value
+    }
 }
 
 /// The machine, the program and its settings, once at the start.
@@ -149,7 +176,7 @@ impl App {
             self.perf.log_state.support_recorded = true;
         }
         if self.player.is_some() && !self.paused && !self.gfx.window_hidden {
-            self.perf.log_state.frame_times.add(dt);
+            self.perf.log_state.frame_times.add(&self.view, dt);
         }
         // (compared in place: the message was copied every frame it stood on the screen)
         if self.service_msg.as_ref().map(|m| &m.0) != self.perf.log_state.last_msg.as_ref() {

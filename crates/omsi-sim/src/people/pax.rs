@@ -170,6 +170,8 @@ pub struct Pax {
     pub door: Option<usize>,
     /// The validator they stamp at (an index into the cabin's: a bus may have several).
     pub stamper: Option<usize>,
+    /// How often the validator has rejected their ticket on this boarding (#1435).
+    pub scan_fails: u8,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -261,6 +263,7 @@ impl Pax {
             ticket_hold: None,
             door: None,
             stamper: None,
+            scan_fails: 0,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,

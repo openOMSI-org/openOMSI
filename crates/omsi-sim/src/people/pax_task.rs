@@ -871,11 +871,22 @@ impl PeopleSim {
         let p = self.pax(i).unwrap().clone();
         if p.ticket == TICKET_STAMP {
             if p.sub == 1 && p.timer < 0.5 {
-                // the validator stamps
-                self.stamped.push((bn.id, p.stamper));
+                // the validator stamps; now and then it rejects a valid ticket and they try
+                // again after a look at it, and after a second rejection they go on, the
+                // ticket shown to the driver (#1435)
+                let chance = self.stamp_reject * if p.scan_fails == 0 { 1.0 } else { 0.2 };
+                let rejected = chance > 0.0 && scan_roll(i, p.scan_fails, self.time) < chance;
+                self.stamped.push((bn.id, p.stamper, !rejected));
                 let pp = self.pax_mut(i).unwrap();
-                pp.sub = 2;
-                pp.reach = false;
+                pp.scan_fails += rejected as u8;
+                if rejected && pp.scan_fails < 2 {
+                    pp.timer = 2.0;
+                } else {
+                    pp.sub = 2;
+                    pp.reach = false;
+                    // (the count belongs to this boarding: the next ticket starts afresh)
+                    pp.scan_fails = 0;
+                }
             } else if p.sub == 2 && p.timer <= 0.0 {
                 self.route_to_place(i, bn);
                 let pp = self.pax_mut(i).unwrap();
@@ -1321,3 +1332,11 @@ pub fn away_point(door: DVec3, out: DVec3, along: DVec3, id: u32) -> DVec3 {
 #[cfg(test)]
 #[path = "connection_tests.rs"]
 mod connection_tests;
+
+/// A number in [0, 1) for passenger `i`'s `tries`-th scan at `time` (#1435).
+fn scan_roll(i: usize, tries: u8, time: f64) -> f32 {
+    let mut h = ((i as u64) << 8 | tries as u64) ^ time.to_bits();
+    h = h.wrapping_mul(0x9E37_79B9_7F4A_7C15);
+    h ^= h >> 31;
+    (h >> 40) as f32 / (1u64 << 24) as f32
+}

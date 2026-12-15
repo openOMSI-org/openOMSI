@@ -422,6 +422,7 @@ const gameplay = {
         { type: 'toggle', key: 'pax_board_at_standstill', label: 'Passengers set off once the bus stands still', help: 'With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open', when: (s) => !!s.pax_board_when_stopped },
         { type: 'toggle', key: 'pax_no_ticket', label: 'Pay without a ticket' },
         { type: 'slider', key: 'pax_late_tolerance_min', label: 'Accepted lateness', min: 0, max: 30, step: 1, def: 5, format: (v) => `${v} min` },
+        { type: 'slider', key: 'pax_stamp_reject_percent', label: 'Validators reject a valid ticket', min: 0, max: 10, step: 0.5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Never'), help: 'The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver' },
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },
         { type: 'select', key: 'standing_chance', label: 'Standing passengers', options: [['0', 'Never'], ['5', '5%'], ['10', '10%'], ['25', '25%'], ['50', '50%'], ['100', 'Always']] },
         { type: 'select', key: 'passenger_animation', label: 'Passenger animations', options: [['original', 'Original OMSI'], ['enhanced', 'Natural (procedural)']] },
@@ -452,6 +453,8 @@ const gameplay = {
         { type: 'select', key: 'ai_max_humans', label: 'People at once', options: [['50', '50'], ['100', '100'], ['200', '200'], ['400', '400'], ['720', '720'], ['1000', '1000']] },
         // (off: an early bus waits at every stop, as in OMSI)
         { type: 'toggle', key: 'ai_wait_timed_stops_only', label: 'Timetable buses ahead of time wait only at timed stops' },
+        // (#4557: an early bus blocking a one-way street; the layover and the last stop still hold it)
+        { type: 'toggle', key: 'ai_never_wait_early', label: 'Timetable buses ahead of time never wait on their way' },
       ],
     },
     {

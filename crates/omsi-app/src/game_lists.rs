@@ -30,6 +30,9 @@ pub(crate) enum ListKind {
     Options(usize),
     /// Confirmation of graphical settings in the active session.
     GraphicsConfirm(usize),
+    /// What can be done with the vehicle, on this page.
+    Vehicle(usize),
+
     /// The clock, the weather and the traffic, on this page.
     World(usize),
     /// Entry points for keyboard and game controller configuration.
@@ -743,7 +746,8 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
                 ),
             ];
         }
-        ListKind::Options(_) | ListKind::World(_) => {
+        ListKind::Options(_) | ListKind::Vehicle(_) | ListKind::World(_) => {
+
             let Some((mut pages, tab)) = pages_of(app, kind) else {
                 return out;
             };
@@ -1278,7 +1282,9 @@ pub(crate) fn menu_extras(
     match kind {
         ListKind::Options(_) => (MenuKind::Options, head("Options..."), None),
         ListKind::GraphicsConfirm(_) => (MenuKind::List, head("Confirm graphics changes"), None),
+        ListKind::Vehicle(_) => (MenuKind::Options, head("Vehicle options..."), None),
         ListKind::World(_) => (MenuKind::Options, head("Vehicle and world"), None),
+
         ListKind::Controls => (MenuKind::Options, head("Controls..."), None),
         ListKind::Keyboard(_) => (MenuKind::Options, head("Keyboard"), None),
         ListKind::ControllerDevices(_) => (MenuKind::Options, head("Game controllers"), None),
@@ -1569,6 +1575,7 @@ fn graphics_confirmation_action(
     Some(ListKind::Options(tab))
 }
 
+
 /// Do a line of the list, a setting changed as `mv` says (Enter and a click on a line are
 /// `Move::Next`; the arrows and a click on a slider or a stepper the others).
 pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Option<ListKind> {
@@ -1586,10 +1593,10 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
     }
     if action == "back" {
         return back_from_kind(app, kind);
+
     }
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
     match kind {
-        ListKind::GraphicsConfirm(tab) => graphics_confirmation_action(app, *tab, action, mv),
         ListKind::ControllerDevices(_)
         | ListKind::Controller(..)
         | ListKind::ControllerAxis(..)
@@ -1615,7 +1622,8 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
         }
         // (the server's pages when it no longer lets us administer: back to the game menu)
         ListKind::AdminPlayers | ListKind::AdminPlayer(_) | ListKind::AdminConfirm(..) => None,
-        ListKind::Options(_) | ListKind::World(_) => {
+        ListKind::GraphicsConfirm(tab) => graphics_confirmation_action(app, *tab, action, mv),
+        ListKind::Options(_) | ListKind::Vehicle(_) | ListKind::World(_) => {
             if verb == "noop" || option_do(app, verb, arg, mv) {
                 return Some(kind.clone());
             }
@@ -1632,6 +1640,7 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
                 "graphics_discard" if step => {
                     cancel_graphics_changes(app);
                 }
+
                 "vr_nav_edit" if step && app.vr_active() && app.player.is_some() => {
                     app.start_vr_nav_edit();
                     return None;

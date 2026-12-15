@@ -141,6 +141,21 @@ fn without_the_setting_an_early_bus_waits_at_every_stop_as_in_omsi() {
     assert_eq!(early_wait(200.0, 100.0, false, false), 80.0);
 }
 
+/// The `ai_never_wait_early` setting (#4557): an early bus drives on from every stop on its
+/// way, the timed ones too, but keeps its layover and its time at the trip's last stop.
+#[test]
+fn with_never_wait_early_an_early_bus_waits_only_at_its_layover_and_its_last_stop() {
+    let stop = |id: i64, depart: f64| Stop::from_tuple((0, 0.0, 0.0, depart, id, 0.0));
+    let mut s = BusService::new(vec![stop(2, 200.0), stop(3, 300.0)]);
+    s.last_stop = Some(3);
+    s.holds = vec![2];
+    assert!(!s.skips_early_wait(false, false), "off: as before");
+    assert!(s.skips_early_wait(true, false), "a timed stop on its way");
+    assert!(!s.skips_early_wait(true, true), "its layover");
+    s.stops.pop_front();
+    assert!(!s.skips_early_wait(true, false), "the trip's last stop");
+}
+
 #[test]
 fn interpolated_intermediate_stop_cannot_hold_a_bus_for_many_minutes() {
     let stop = |id: i64| Stop::from_tuple((0, 0.0, 0.0, 1200.0, id, 0.0));
@@ -192,7 +207,7 @@ fn service_context(net: &Network, day_time: f64, dt: f32) -> Ctx<'_> {
         kerb_swerve: None,
         wanted: Some(false),
         debug: false,
-        timed_waits_only: false,
+        early_waits: Default::default(),
         time: day_time as f32,
         berth: BerthScene::default(),
     }

@@ -431,6 +431,13 @@ impl SceneryGuard {
             self.pick_horizon(body, way, state.speed);
         }
         body.step(dt, state.speed, way, ground, contact);
+        // a tram or train leans with the track's cant (#4615); it runs the lane's way
+        if body.kind == MotionKind::Rail {
+            body.bank_deg = net
+                .lanes
+                .get(state.lane)
+                .map_or(0.0, |l| l.bank_at(state.s));
+        }
         match before {
             Some(b) => self.after_step(b, body, dt),
             None => self.rejected = false,

@@ -17,6 +17,8 @@ use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
 use winit::event::{Touch as Finger, TouchPhase};
 
 mod camera;
+mod composite;
+pub(crate) use composite::composite;
 mod layout;
 mod paint;
 #[cfg(test)]
@@ -350,12 +352,16 @@ fn info_room(w: f32, pad: f32, left: f32, right: f32, bottom: f32, u: f32) -> [f
 fn panel_rects(n: usize, w: f32, h: f32, pad: f32, r: f32, u: f32) -> Vec<Rect> {
     let gap = 8.0 * u;
     let mut cw = 150.0 * u;
-    let ch = 64.0 * u;
     let room = (w - 2.0 * pad).max(cw.min(w));
-    let cols = (((room + gap) / (cw + gap)).floor() as usize).clamp(1, 4);
+    let cols = (((room + gap) / (cw + gap)).floor() as usize).clamp(1, 5);
     // (the columns share the width the screen leaves, a little wider than their own size at most)
     cw = ((room - (cols - 1) as f32 * gap) / cols as f32).min(cw * 1.3);
     let rows = n.div_ceil(cols).max(1);
+    // (the rows lower where they would run up into the top bar)
+    let below_bar = h - (pad + r * 2.0 + 16.0 * u) - pad;
+    let ch = (64.0 * u)
+        .min((below_bar - (rows - 1) as f32 * gap) / rows as f32)
+        .max(40.0 * u);
     let pw = cols as f32 * cw + (cols - 1) as f32 * gap;
     let ph = rows as f32 * ch + (rows - 1) as f32 * gap;
     let x0 = (w - pw) * 0.5;
@@ -1407,16 +1413,6 @@ impl Touch {
             out[y * w as usize * 4..(y + 1) * w as usize * 4].copy_from_slice(row);
         }
         Some(out)
-    }
-}
-
-/// `over` (premultiplied RGBA) laid over `base` (RGBA), for a picture with the controls.
-pub(crate) fn composite(base: &mut [u8], over: &[u8]) {
-    for (b, o) in base.chunks_exact_mut(4).zip(over.chunks_exact(4)) {
-        let a = o[3] as f32 / 255.0;
-        for c in 0..3 {
-            b[c] = (o[c] as f32 + b[c] as f32 * (1.0 - a)).round().min(255.0) as u8;
-        }
     }
 }
 
