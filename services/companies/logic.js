@@ -140,11 +140,39 @@ export class Directory {
     this.beats = new Limiter(BEATS_PER_MINUTE, 60 * 1000);
     this.resolves = new Limiter(RESOLVES_PER_MINUTE, 60 * 1000);
     this.swept = 0;
+    this.mutations = Promise.resolve();
+  }
+
+  // Serialize state checks with their storage writes. Signature verification stays outside
+  // this queue; each mutation re-reads and validates the current state after verification.
+  orderedMutation(fn) {
+    const previous = this.mutations;
+    let release;
+    this.mutations = new Promise((resolve) => { release = resolve; });
+    return previous.then(async () => {
+      try {
+        return await fn();
+      } finally {
+        release();
+      }
+    });
   }
 
   forget(now) {
-    for (const [hash, e] of [...this.entries]) if (e.beat < now - TTL_MS) this.entries.delete(hash).catch(() => {});
-    if (now - this.swept > 60000) { this.beats.sweep(now); this.resolves.sweep(now); this.entries.pruneSigned(now).catch(() => {}); this.swept = now; }
+    for (const [hash, e] of [...this.entries]) {
+      if (e.beat < now - TTL_MS) {
+        this.orderedMutation(async () => {
+          const current = this.entries.get(hash);
+          if (current && current.beat < now - TTL_MS) await this.entries.delete(hash);
+        }).catch(() => {});
+      }
+    }
+    if (now - this.swept > 60000) {
+      this.beats.sweep(now);
+      this.resolves.sweep(now);
+      this.orderedMutation(() => this.entries.pruneSigned(now)).catch(() => {});
+      this.swept = now;
+    }
   }
 
   // body: {hash, key, address, ts, sig}; `source` is the sender, as `sourceKey` makes it.
@@ -158,19 +186,22 @@ export class Directory {
     if (!fresh(ts, now)) return { status: 400, body: { error: "the clock is wrong: the time must be within 5 minutes of the service's" } };
     if (!this.beats.allow("b" + source, now)) return { status: 429, body: { error: "too many requests: try again later" } };
     if (!(await this.verify(key, "register.v1", registerMessage(hash, address, ts), sig))) return { status: 403, body: { error: "the signature does not hold" } };
-    const old = this.entries.get(hash);
-    // (a code is bound to the first key that registered it, for as long as the entry lives:
-    // nobody else can move it)
-    if (old && old.key !== key) return { status: 409, body: { error: "this code is taken" } };
-    if (old && now - old.beat < MIN_BEAT_MS) return { status: 429, body: { error: "too fast: one beat a minute" } };
-    if (ts <= this.entries.lastSigned(hash)) return { status: 409, body: { error: "the signed update is not newer" } };
-    if (!old) {
-      if ([...this.entries.values()].filter((e) => e.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} companies per address` } };
-      if (this.entries.size >= MAX_ENTRIES) return { status: 503, body: { error: "the service is full" } };
-    }
-    await this.entries.save({ hash, key, address, source, ts, registered: old ? old.registered : now, beat: now });
-    await this.entries.recordSigned(hash, ts, now);
-    return { status: 200, body: { ttl: TTL_MS / 1000, interval: 60 } };
+
+    return this.orderedMutation(async () => {
+      const old = this.entries.get(hash);
+      // (a code is bound to the first key that registered it, for as long as the entry lives:
+      // nobody else can move it)
+      if (old && old.key !== key) return { status: 409, body: { error: "this code is taken" } };
+      if (old && now - old.beat < MIN_BEAT_MS) return { status: 429, body: { error: "too fast: one beat a minute" } };
+      if (ts <= this.entries.lastSigned(hash)) return { status: 409, body: { error: "the signed update is not newer" } };
+      if (!old) {
+        if ([...this.entries.values()].filter((e) => e.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} companies per address` } };
+        if (this.entries.size >= MAX_ENTRIES) return { status: 503, body: { error: "the service is full" } };
+      }
+      await this.entries.save({ hash, key, address, source, ts, registered: old ? old.registered : now, beat: now });
+      await this.entries.recordSigned(hash, ts, now);
+      return { status: 200, body: { ttl: TTL_MS / 1000, interval: 60 } };
+    });
   }
 
   async unlist(body) {
@@ -178,11 +209,19 @@ export class Directory {
     if (!body || typeof body !== "object") return { status: 400, body: { error: "not a request" } };
     const { hash, key, ts, sig } = body;
     if (!isHash(hash) || !isKey(key) || !fresh(ts, now)) return { status: 400, body: { error: "not a request" } };
-    const e = this.entries.get(hash);
-    if (e && e.key === key && ts > this.entries.lastSigned(hash) && (await this.verify(key, "unlist.v1", unlistMessage(hash, ts), sig))) {
+
+    // Fast rejection is only an optimization. These checks must be repeated after signature
+    // verification while holding the same ordered mutation queue as register().
+    const before = this.entries.get(hash);
+    if (!before || before.key !== key || ts <= this.entries.lastSigned(hash)) return { status: 204 };
+    if (!(await this.verify(key, "unlist.v1", unlistMessage(hash, ts), sig))) return { status: 204 };
+
+    await this.orderedMutation(async () => {
+      const current = this.entries.get(hash);
+      if (!current || current.key !== key || ts <= this.entries.lastSigned(hash)) return;
       await this.entries.recordSigned(hash, ts, now);
       await this.entries.delete(hash);
-    }
+    });
     // (the same answer whatever there was: nobody learns which codes exist)
     return { status: 204 };
   }
