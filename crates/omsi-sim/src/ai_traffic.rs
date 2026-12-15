@@ -60,6 +60,7 @@ pub mod stats;
 #[cfg(test)]
 mod tests;
 pub mod tick;
+pub mod trolley_route;
 pub mod viewer;
 pub mod waving;
 
