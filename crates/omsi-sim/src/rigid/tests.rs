@@ -202,8 +202,7 @@ fn three_axle_static_loads_follow_spring_rates() {
         .map(|(load, axle)| load / (axle.spring * 1000.0))
         .collect();
     let slope = |i: usize, j: usize| {
-        (spring_compressions[j] - spring_compressions[i])
-            / (def.axles[j].long - def.axles[i].long)
+        (spring_compressions[j] - spring_compressions[i]) / (def.axles[j].long - def.axles[i].long)
     };
 
     assert!((total_load - total_weight).abs() < 1.0, "{total_load}");

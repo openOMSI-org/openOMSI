@@ -504,8 +504,7 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
             .iter()
             .map(|&i| stiffness[i] * positions[i].powi(2))
             .sum();
-        let determinant =
-            total_stiffness * weighted_position_squared - weighted_position.powi(2);
+        let determinant = total_stiffness * weighted_position_squared - weighted_position.powi(2);
         let sag = weight * weighted_position_squared / determinant;
         let pitch = -weight * weighted_position / determinant;
         let axle_loads: Vec<f32> = active
