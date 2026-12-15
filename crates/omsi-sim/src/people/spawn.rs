@@ -91,6 +91,7 @@ impl PeopleSim {
             player_next_stop: None,
             seats: HashMap::new(),
             stops: HashMap::new(),
+            shared_spot_origins: HashMap::new(),
             odometer: HashMap::new(),
             pax_req: HashMap::new(),
             pax_busy: HashMap::new(),
