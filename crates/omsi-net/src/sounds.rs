@@ -179,10 +179,23 @@ struct Assembly {
 }
 struct Receiver {
     epoch: u64,
-    /// The peer's streams before this one, whose late packets are not taken for a new one.
+    /// The peer's sessions before this one (an epoch's high bits), whose late packets are
+    /// not taken for a new stream.
     retired: Vec<u64>,
     next: u64,
     pending: BTreeMap<u64, Assembly>,
+}
+/// How many of a peer's earlier sessions a receiver remembers (one per reconnect).
+const RETIRED_SESSIONS: usize = 16;
+/// Whether `new` is a later stream of the peer than `cur`: a later generation of the same
+/// session (forward on the 16-bit circle, wrapping), or a session not retired before.
+fn newer_stream(cur: u64, new: u64, retired: &[u64]) -> bool {
+    if cur >> 16 == new >> 16 {
+        let ahead = new.wrapping_sub(cur) & 0xFFFF;
+        ahead != 0 && ahead < 0x8000
+    } else {
+        !retired.contains(&(new >> 16))
+    }
 }
 impl Sender {
     /// Start the stream to the peer again from 1 (#2858). `new` gives it a new epoch, for a
@@ -291,25 +304,28 @@ impl Sync {
             next: 1,
             pending: BTreeMap::new(),
         });
-        // Another epoch is the peer's stream started again (#2858): taken at the stream's
-        // start only, never one retired before. Another session in it (the high bits) is the
-        // peer's game reconnected: its receiver for our stream is new as well, so ours starts
-        // again too; another generation alone is its queue that overflowed.
+        // Another epoch is the peer's stream started again (#2858), taken at the stream's
+        // start only. Within one session (the high bits) the generation (the low 16) only
+        // moves forward: one less than half the 16-bit circle ahead of ours, so it wraps
+        // from 0xFFFF to 0 and a delayed packet of an earlier generation is dropped. Another
+        // session is the peer's game reconnected, never one retired before: its receiver for
+        // our stream is new as well, so ours starts again too. (An older peer keeps one epoch
+        // for its whole session, so it never gets here.)
         if r.epoch != p.epoch {
-            if p.seq >= WINDOW || r.retired.contains(&p.epoch) {
+            if p.seq >= WINDOW || !newer_stream(r.epoch, p.epoch, &r.retired) {
                 return None;
             }
             let old = std::mem::replace(&mut r.epoch, p.epoch);
-            r.retired.push(old);
-            if r.retired.len() > 4 {
-                r.retired.remove(0);
-            }
             r.next = 1;
             r.pending.clear();
-            if old >> 16 != p.epoch >> 16
-                && let Some(s) = self.tx.get_mut(&p.addr.from)
-            {
-                s.restart(false);
+            if old >> 16 != p.epoch >> 16 {
+                r.retired.push(old >> 16);
+                if r.retired.len() > RETIRED_SESSIONS {
+                    r.retired.remove(0);
+                }
+                if let Some(s) = self.tx.get_mut(&p.addr.from) {
+                    s.restart(false);
+                }
             }
         }
         if p.seq >= r.next + WINDOW {
@@ -453,6 +469,20 @@ mod tests {
                 a.receive(11, 1, &ack);
             }
         }
+    }
+    #[test]
+    fn a_stream_moves_only_forward_within_a_session() {
+        let s = 7 << 16;
+        assert!(newer_stream(s | 3, s | 4, &[]));
+        assert!(
+            !newer_stream(s | 4, s | 3, &[]),
+            "a delayed earlier generation"
+        );
+        assert!(!newer_stream(s | 4, s | 4, &[]));
+        assert!(newer_stream(s | 0xFFFF, s, &[]), "wraps to 0");
+        assert!(!newer_stream(s, s | 0xFFFF, &[]));
+        assert!(newer_stream(s | 9, 8 << 16, &[]), "the peer reconnected");
+        assert!(!newer_stream(s | 9, 8 << 16 | 2, &[8]), "a retired session");
     }
     #[test]
     fn an_overflowed_stream_starts_anew_and_its_events_are_played() {
