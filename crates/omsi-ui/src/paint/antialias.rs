@@ -5,7 +5,7 @@
 //! target size the same vertices are resolved into.
 use glam::Vec2;
 
-use super::{Color, Painter, Rect, corner_n, rounded_outline_n};
+use super::{Color, Painter, Rect, rounded_outline_n};
 
 type ColFn<'a> = &'a dyn Fn(Vec2) -> Color;
 
@@ -22,6 +22,19 @@ fn scaled(c: Color, f: f32) -> Color {
 /// narrower than that peaks below 1, so thin frames and rings do not grow heavier.
 fn profile_alpha(s: f32, width: f32, h: f32) -> f32 {
     (0.5 + s.min(width - s) / (2.0 * h)).clamp(0.0, 1.0)
+}
+
+/// Segments a quarter circle of `rad_px` **physical** pixels needs for its chords to
+/// stay within a quarter pixel of the arc (half the edge band's half-width, so the
+/// facet error hides inside the band's ramp). Counted in the painter's units, a
+/// 12-point corner on a 3x screen got the chords of a 12-pixel one and showed facets.
+/// (Ported from #4619.)
+fn quarter_segments(rad_px: f32) -> usize {
+    if rad_px <= 0.5 {
+        return 1;
+    }
+    let step = 2.0 * (1.0 - 0.25 / rad_px).clamp(-1.0, 1.0).acos();
+    ((std::f32::consts::FRAC_PI_2 / step.max(1e-3)).ceil() as usize).clamp(2, 32)
 }
 
 /// `r` shrunk by `inset` on every side, collapsed about the true centre: unlike
@@ -78,7 +91,7 @@ impl Painter {
         }
         let h = self.aa_half();
         let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
-        let n = corner_n(rad);
+        let n = quarter_segments((rad + h) * self.scale.max(0.25));
         // a shape narrower than the band never reaches full coverage
         let peak = profile_alpha(r.w.min(r.h) * 0.5, r.w.min(r.h), h);
         let inner = rounded_outline_n(ring_rect(r, h), (rad - h).max(0.0), Some(n));
@@ -95,7 +108,7 @@ impl Painter {
             return;
         }
         let h = self.aa_half();
-        let n = ((radius * 0.9) as usize).clamp(12, 72);
+        let n = (4 * quarter_segments((radius + h) * self.scale.max(0.25))).clamp(12, 128);
         let ring = |r: f32| {
             (0..n)
                 .map(|k| {
@@ -118,7 +131,9 @@ impl Painter {
         }
         let h = self.aa_half();
         let span = a1 - a0;
-        let n = ((span.abs() * r1 * 0.35) as usize).clamp(6, 96);
+        let per_quarter = quarter_segments((r1 + h) * self.scale.max(0.25)) as f32;
+        let n = (((span.abs() / std::f32::consts::FRAC_PI_2) * per_quarter).ceil() as usize)
+            .clamp(6, 256);
         let ring = |r: f32| {
             (0..=n)
                 .map(|k| {
@@ -204,7 +219,7 @@ impl Painter {
         // caps: semicircles from one shaft side through the outward direction to
         // the other, in radial bands fading like the shaft's sides
         let rad = w * 0.5;
-        let seg = (((rad * 0.9) as usize).clamp(12, 72) / 2).max(6);
+        let seg = 2 * quarter_segments((rad + h) * self.scale.max(0.25));
         let mut radii = vec![(rad - hh).max(0.0)];
         if rad + hh > radii[0] {
             radii.push(rad + hh);
@@ -543,6 +558,24 @@ mod tests {
                 .any(|v| angle(v) > 1.6 + 0.02 && v.color[3] == 0.0),
             "no faded vertex past the arc's last end"
         );
+    }
+
+    /// Segment counts follow physical pixels, not painter points: the same corner
+    /// on a 3x screen gets more chords, each keeping within a quarter pixel of the
+    /// arc (ported from #4619).
+    #[test]
+    fn dense_screen_gets_rounder_corners() {
+        let draw = |scale: f32| {
+            let mut p = Painter::with_scale(scale);
+            p.rounded(Rect::new(0.0, 0.0, 100.0, 40.0), 12.0, Color::WHITE);
+            p
+        };
+        let (one, three) = (draw(1.0), draw(3.0));
+        assert!(three.verts.len() > one.verts.len());
+        // the chords of a 36-physical-pixel corner stay within a quarter pixel
+        let n = quarter_segments(36.0);
+        let sagitta = 36.0 * (1.0 - (std::f32::consts::FRAC_PI_4 / n as f32).cos());
+        assert!(sagitta <= 0.25 + 1e-4, "{n} segments: sagitta {sagitta}");
     }
 
     #[test]
