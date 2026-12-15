@@ -747,7 +747,6 @@ pub(crate) fn items(app: &App, kind: &ListKind) -> Vec<(String, String)> {
             ];
         }
         ListKind::Options(_) | ListKind::Vehicle(_) | ListKind::World(_) => {
-
             let Some((mut pages, tab)) = pages_of(app, kind) else {
                 return out;
             };
@@ -1575,7 +1574,6 @@ fn graphics_confirmation_action(
     Some(ListKind::Options(tab))
 }
 
-
 /// Do a line of the list, a setting changed as `mv` says (Enter and a click on a line are
 /// `Move::Next`; the arrows and a click on a slider or a stepper the others).
 pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -> Option<ListKind> {
@@ -1593,7 +1591,6 @@ pub(crate) fn run_move(app: &mut App, kind: &ListKind, action: &str, mv: Move) -
     }
     if action == "back" {
         return back_from_kind(app, kind);
-
     }
     let (verb, arg) = action.split_once(' ').unwrap_or((action, ""));
     match kind {
