@@ -451,6 +451,11 @@ impl PeopleSim {
             let ground = world.walk_height_near(candidate.x, candidate.y, base.z);
             verified_fallback_position(base, candidate, ground, |position| {
                 collision.ray_blocked(
+                    base + DVec3::Z * 0.9,
+                    position + DVec3::Z * 0.9,
+                    0.1,
+                    0.6,
+                ) || collision.ray_blocked(
                     position + DVec3::Z * 0.15,
                     position + DVec3::Z * 1.8,
                     0.1,
