@@ -313,6 +313,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "auto_clutch", "Automatic clutch", "Automatically operate the clutch for you"),
         switch_row(app, "momentary_gears", "H-pattern shifter: return to neutral when the gear is released", "For a manual shifter without a neutral button; releasing a gear selects neutral immediately"),
         switch_row(app, "auto_shift", "Automated manual gearbox", "Shift a manual gearbox's gears for you by the engine speed"),
+        Some(button(
+            "Controls...",
+            "Open",
+            "Controls",
+            "controls",
+        )),
     ]
         .into_iter()
         .flatten()

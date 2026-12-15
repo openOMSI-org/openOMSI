@@ -1515,9 +1515,10 @@ pub(crate) fn run(app: &mut App, kind: &ListKind, action: &str) -> Option<ListKi
     run_move(app, kind, action, Move::Next)
 }
 
-fn graphics_back(app: &App, kind: &ListKind) -> Option<ListKind> {
+fn graphics_back(app: &mut App, kind: &ListKind) -> Option<ListKind> {
     match kind {
         ListKind::Options(tab) if app.menus.graphics_before.is_some() => {
+            arm_graphics_confirmation(app);
             Some(ListKind::GraphicsConfirm(*tab))
         }
         _ => None,
