@@ -897,10 +897,9 @@ impl TrafficSim {
             && self.net.lanes[car.state.lane].kind == LaneKind::Street
             && car.state.change.is_none()
         {
-            let phase = random::draw(car.seed, 0x5745_4156_455f_5048) * std::f32::consts::TAU;
-            let amplitude =
-                0.08 + random::draw(car.seed, 0x5745_4156_455f_414d) * 0.12;
-            (self.time * 0.45 + phase).sin() * amplitude * self.recklessness
+            let phase = (car.state.odometer / 36.0).floor() as u64;
+            let desired = weave_target(car.seed, phase, self.recklessness);
+            stable_weave_target(car.state.lateral, car.state.lateral_ramp.1, desired)
         } else {
             0.0
         };
@@ -914,5 +913,19 @@ impl TrafficSim {
             );
         }
         car.state.lateral_target = target;
+    }
+}
+
+fn weave_target(seed: u64, phase: u64, recklessness: f32) -> f32 {
+    let phase = random::draw(seed, 0x5745_4156_455f_5048 ^ phase) * std::f32::consts::TAU;
+    let amplitude = 0.08 + random::draw(seed, 0x5745_4156_455f_414d) * 0.12;
+    phase.sin() * amplitude * recklessness
+}
+
+pub(super) fn stable_weave_target(lateral: f32, ramp_target: f32, desired: f32) -> f32 {
+    if (lateral - ramp_target).abs() > 0.01 {
+        ramp_target
+    } else {
+        desired
     }
 }

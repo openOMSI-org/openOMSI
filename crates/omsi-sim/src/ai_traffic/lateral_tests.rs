@@ -10,6 +10,22 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 
 const DT: f32 = super::fixed_step::SIM_DT;
 
+#[test]
+fn reckless_weave_keeps_its_target_until_the_lateral_ramp_finishes() {
+    let target = 0.25;
+    let next = -0.18;
+    for lateral in [0.0, 0.08, 0.16, 0.24] {
+        assert_eq!(
+            super::lateral::stable_weave_target(lateral, target, next),
+            target
+        );
+    }
+    assert_eq!(
+        super::lateral::stable_weave_target(target, target, next),
+        next
+    );
+}
+
 /// A vehicle type with no model and no scripts, in a folder of its own.
 struct Fixture {
     dir: std::path::PathBuf,

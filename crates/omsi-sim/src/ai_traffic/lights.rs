@@ -153,9 +153,7 @@ impl TrafficSim {
             } else {
                 0.0
             };
-            let event_id = 0x5245_444c_4947_4854
-                ^ ((c as u64) << 32)
-                ^ (li as u64);
+            let event_id = 0x5245_444c_4947_4854 ^ ((c as u64) << 32) ^ (li as u64);
             let runs_light = random::event(car.seed, event_id, reckless_probability);
             if light_holds(aspect, gap) && !runs_light {
                 stop = Some(d);
