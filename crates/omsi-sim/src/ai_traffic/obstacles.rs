@@ -528,11 +528,35 @@ impl TrafficSim {
             .map(|b| Footprint::from_obb(usize::MAX, b, 0.0))
             .filter(|f| !start.overlaps(f, 0.0))
             .collect();
-        let people: Vec<&(DVec3, DVec2, bool)> = self
-            .people
-            .iter()
-            .filter(|(p, _, _)| (p.truncate() - pos).length() < reach + 3.0)
-            .collect();
+        let people_max = reach + 3.0;
+        let people_max_sq = people_max * people_max;
+        let mut people: Vec<&(DVec3, DVec2, bool)> = Vec::new();
+        if self.people_grid.is_empty() {
+            for person in &self.people {
+                if (person.0.truncate() - pos).length_squared() < people_max_sq {
+                    people.push(person);
+                }
+            }
+        } else {
+            const CELL: f64 = 24.0;
+            let min_x = ((pos.x - people_max) / CELL).floor() as i32;
+            let max_x = ((pos.x + people_max) / CELL).floor() as i32;
+            let min_y = ((pos.y - people_max) / CELL).floor() as i32;
+            let max_y = ((pos.y + people_max) / CELL).floor() as i32;
+            for cy in min_y..=max_y {
+                for cx in min_x..=max_x {
+                    if let Some(bucket) = self.people_grid.get(&(cx, cy)) {
+                        for &idx in bucket {
+                            if let Some(person) = self.people.get(idx) {
+                                if (person.0.truncate() - pos).length_squared() < people_max_sq {
+                                    people.push(person);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let v = st.speed.max(3.0);
         let mut d = 0.0f32;
         let mut k = 0usize;

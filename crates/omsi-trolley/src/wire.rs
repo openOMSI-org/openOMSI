@@ -1224,12 +1224,15 @@ impl WireNet {
         let sp = &self.spans[span as usize];
         let (lo, hi) = if a < b { (a, b) } else { (b, a) };
         let mut worst: f64 = 0.0;
-        for i in 1..sp.pts.len() - 1 {
-            if sp.cum[i] > lo && sp.cum[i] < hi {
-                let t0 = horizontal(sp.pts[i] - sp.pts[i - 1]).normalize_or(DVec3::X);
-                let t1 = horizontal(sp.pts[i + 1] - sp.pts[i]).normalize_or(DVec3::X);
-                worst = worst.max(t0.dot(t1).clamp(-1.0, 1.0).acos());
+        let end = sp.pts.len().saturating_sub(1);
+        let start = sp.cum.partition_point(|&c| c <= lo).max(1);
+        for i in start..end {
+            if sp.cum[i] >= hi {
+                break;
             }
+            let t0 = horizontal(sp.pts[i] - sp.pts[i - 1]).normalize_or(DVec3::X);
+            let t1 = horizontal(sp.pts[i + 1] - sp.pts[i]).normalize_or(DVec3::X);
+            worst = worst.max(t0.dot(t1).clamp(-1.0, 1.0).acos());
         }
         worst
     }
