@@ -1,4 +1,5 @@
 use super::*;
+use omsi_net::tunnel::timing;
 use std::collections::VecDeque;
 
 /// A scripted cloudflared, relay and outside check, on a fake clock.
@@ -481,4 +482,38 @@ fn a_dead_tunnel_is_replaced_within_the_window_joining_games_wait() {
         );
         run(&mut s, &mut env, &mut now, 1);
     }
+}
+
+#[test]
+fn the_slowest_first_post_lands_within_the_window_joining_games_wait() {
+    // cloudflared reaches the edge just before the connect deadline; this network cannot
+    // check it; the relay turns the first two posts down: still out within the window
+    // `timing::FIRST_POST_WITHIN` that joining games wait for (with a lookup on top)
+    let mut t = tunnel(A);
+    t.connected = false;
+    let mut env = Fake {
+        starts: [Ok(t)].into(),
+        probes: std::iter::repeat_n(Err(ProbeError::Dns), 100).collect(),
+        publishes: [false, false].into(),
+        ..Default::default()
+    };
+    let start = Instant::now();
+    let mut now = start;
+    let mut s = Supervisor::new(now);
+    let late = timing::CONNECT_TIMEOUT.as_secs() - 2;
+    run(&mut s, &mut env, &mut now, late);
+    assert!(env.probed.is_empty() && env.started.len() == 1);
+    env.tunnel.as_mut().unwrap().connected = true;
+    let mut accepted = None;
+    while now - start < timing::FIRST_POST_WITHIN + Duration::from_secs(60) {
+        run(&mut s, &mut env, &mut now, 1);
+        if env.published.len() == 3 {
+            accepted = Some(now - start);
+            break;
+        }
+    }
+    let accepted = accepted.expect("the third post");
+    assert_eq!(env.started.len(), 1, "not restarted meanwhile");
+    assert!(accepted <= timing::FIRST_POST_WITHIN, "{accepted:?}");
+    assert!(s.status().internet_ready() || s.status().phase == Some(TunnelPhase::Unverified));
 }

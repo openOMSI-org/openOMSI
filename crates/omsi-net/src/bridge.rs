@@ -520,7 +520,7 @@ pub fn post_tunnel(key: &crate::hostkey::HostKey, url: &str) -> bool {
         return false;
     }
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(6))
+        .timeout(crate::tunnel::timing::POST_TIMEOUT)
         .user_agent("openOMSI")
         .build();
     let post = key.seal("relay", &format!("W {} {url}", crate::hostkey::now()));
@@ -544,7 +544,7 @@ pub fn lookup_tunnel(session: u64) -> Option<String> {
         return None;
     }
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(8))
+        .timeout(crate::tunnel::timing::LOOKUP_TIMEOUT)
         .user_agent("openOMSI")
         .build();
     let body = agent

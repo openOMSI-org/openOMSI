@@ -259,21 +259,56 @@ pub mod timing {
     pub const FAILS_TO_RESTART: u32 = 3;
     /// The pause before the first replacement (doubled per failure in a row, ±20 %).
     pub const BACKOFF_BASE: Duration = Duration::from_secs(10);
-    /// A relay post (its HTTP timeout) and the worker's step.
-    pub const POST_SLACK: Duration = Duration::from_secs(10);
+    /// The HTTP timeouts: a check from outside, a post to the relay, a lookup on it.
+    pub const PROBE_TIMEOUT: Duration = Duration::from_secs(6);
+    pub const POST_TIMEOUT: Duration = Duration::from_secs(6);
+    pub const LOOKUP_TIMEOUT: Duration = Duration::from_secs(8);
+    /// A post the relay did not take is tried again after this.
+    pub const RETRY_PUBLISH: Duration = Duration::from_secs(30);
+    /// Failed posts a joining game still waits out (more: the relay is down, and the host
+    /// keeps trying while the game gives up).
+    pub const POST_RETRIES_COVERED: u32 = 2;
+    /// The worker's steps between those (a second each) and clocks.
+    pub const STEP_SLACK: Duration = Duration::from_secs(4);
+    /// The most a joining game waits between two lookups (they start at 2 s and double).
+    pub const LOOKUP_EVERY_MAX: Duration = Duration::from_secs(8);
 
-    /// The longest from cloudflared's start to the first post of its address.
+    /// The longest from cloudflared's start to its address being on the relay: connected
+    /// at the last moment, checked for the whole window (the last check running out its
+    /// timeout), then posted - the first post and `POST_RETRIES_COVERED` more failing.
     pub const FIRST_POST_WITHIN: Duration = CONNECT_TIMEOUT
         .saturating_add(VERIFY_WINDOW)
-        .saturating_add(POST_SLACK);
+        .saturating_add(PROBE_TIMEOUT)
+        .saturating_add(POST_TIMEOUT)
+        .saturating_add(
+            RETRY_PUBLISH
+                .saturating_add(POST_TIMEOUT)
+                .saturating_mul(POST_RETRIES_COVERED),
+        )
+        .saturating_add(STEP_SLACK);
     /// The longest from a tunnel's end (cloudflared exited) to its replacement's post: the
-    /// first backoff at its longest, then a start.
-    pub const REPLACED_WITHIN: Duration = Duration::from_secs(12).saturating_add(FIRST_POST_WITHIN);
+    /// first backoff at its longest (+20 %), then a start.
+    pub const REPLACED_WITHIN: Duration = BACKOFF_BASE
+        .saturating_add(Duration::from_secs(2))
+        .saturating_add(FIRST_POST_WITHIN);
     /// The longest for a tunnel that stopped answering to be noticed (a check at most
-    /// `PROBE_EVERY` after, then the faster ones) and replaced.
+    /// `PROBE_EVERY` after, then the faster ones, each running out its timeout) and replaced.
     pub const RECOVERED_WITHIN: Duration = PROBE_EVERY
-        .saturating_add(REPROBE_AFTER_FAILURE.saturating_mul(FAILS_TO_RESTART - 1))
+        .saturating_add(PROBE_TIMEOUT)
+        .saturating_add(
+            REPROBE_AFTER_FAILURE
+                .saturating_add(PROBE_TIMEOUT)
+                .saturating_mul(FAILS_TO_RESTART - 1),
+        )
         .saturating_add(REPLACED_WITHIN);
+    /// What a joining game adds to see a post: one lookup running out its timeout, and the
+    /// pause before it.
+    pub const DISCOVERY_SLACK: Duration = LOOKUP_TIMEOUT.saturating_add(LOOKUP_EVERY_MAX);
+    /// How long a joining game looks for a tunnel the host has not posted yet.
+    pub const FIRST_DISCOVERY_WAIT: Duration = FIRST_POST_WITHIN.saturating_add(DISCOVERY_SLACK);
+    /// How long it looks for the replacement of a tunnel that does not answer.
+    pub const REPLACEMENT_DISCOVERY_WAIT: Duration =
+        RECOVERED_WITHIN.saturating_add(DISCOVERY_SLACK);
 }
 
 /// How cloudflared reaches Cloudflare's edge. `Auto` is cloudflared's own choice (QUIC,
@@ -617,7 +652,7 @@ pub(crate) fn same_session(ours: &crate::ws::ServerInfo, seen: &crate::ws::Serve
 /// whether it is this session's (`ours`, the gateway's own status).
 pub fn check(url: &str, ours: &crate::ws::ServerInfo) -> Result<(), ProbeError> {
     let agent = ureq::AgentBuilder::new()
-        .timeout(Duration::from_secs(6))
+        .timeout(timing::PROBE_TIMEOUT)
         .user_agent("openOMSI")
         .build();
     let body = match agent.get(&format!("{url}/status")).call() {

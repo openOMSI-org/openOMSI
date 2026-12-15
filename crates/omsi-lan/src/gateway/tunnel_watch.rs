@@ -14,15 +14,13 @@ use std::time::{Duration, Instant};
 
 use omsi_net::tunnel::timing::{
     BACKOFF_BASE, CONNECT_TIMEOUT, FAILS_TO_RESTART, PROBE_EVERY, REPROBE_AFTER_FAILURE,
-    URL_TIMEOUT, VERIFY_WINDOW,
+    RETRY_PUBLISH, URL_TIMEOUT, VERIFY_WINDOW,
 };
 const BACKOFF_CAP: Duration = Duration::from_secs(300);
 /// Cloudflare refused another quick tunnel (HTTP 429): not asked again sooner than this.
 const RATE_LIMIT_PAUSE: Duration = Duration::from_secs(120);
 /// A tunnel up this long clears the failures before it.
 const STABLE_AFTER: Duration = Duration::from_secs(600);
-/// A failed post to the relay or the official topic is tried again after this.
-const RETRY_PUBLISH: Duration = Duration::from_secs(30);
 /// The relay keeps a post for hours; a joining game takes the latest.
 const REPOST_EVERY: Duration = Duration::from_secs(1800);
 /// The official server's post is taken for 40 minutes (`omsi_net::official`).

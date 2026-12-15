@@ -58,17 +58,49 @@ pub(crate) fn connect(
 }
 
 /// How long a joining game keeps looking for the host's tunnel when it has posted none yet:
-/// as long as the host may take from cloudflared's start to its first post (it checks the
-/// tunnel from outside before it posts it).
-const TUNNEL_MISSING_WAIT: Duration = omsi_net::tunnel::timing::FIRST_POST_WITHIN;
-/// How long it waits for the replacement of a tunnel that does not answer: as long as the
-/// host may take to notice it, start another and post it.
-const TUNNEL_REPLACED_WAIT: Duration = omsi_net::tunnel::timing::RECOVERED_WITHIN;
+/// as long as the host may take from cloudflared's start to its address being on the relay
+/// (checked from outside first, a failed post or two tried again), and a lookup to see it.
+const TUNNEL_MISSING_WAIT: Duration = omsi_net::tunnel::timing::FIRST_DISCOVERY_WAIT;
+/// How long it keeps on once an address was posted but does not answer: as long as the host
+/// may take to notice that, start another tunnel and post it.
+const TUNNEL_REPLACED_WAIT: Duration = omsi_net::tunnel::timing::REPLACEMENT_DISCOVERY_WAIT;
+/// Quick tries of one address: a failure may be this side's network for a moment, not the
+/// tunnel. After those it is only tried once every `ADDRESS_REST`, in case it recovers while
+/// the host (which still sees it work) has no reason to replace it.
+const ADDRESS_TRIES: u32 = 4;
+const ADDRESS_REST: Duration = Duration::from_secs(60);
+/// The pause before an address that failed is tried again: doubled per failure, capped.
+const ADDRESS_COOLDOWN: Duration = Duration::from_secs(3);
+const ADDRESS_COOLDOWN_MAX: Duration = Duration::from_secs(30);
+/// The first pause between lookups on the relay (doubled up to `timing::LOOKUP_EVERY_MAX`).
+const LOOKUP_FIRST: Duration = Duration::from_secs(2);
+
+/// An address the host posted, newest first, and how it fared.
+struct Address {
+    url: String,
+    failures: u32,
+    /// When it may be tried again (time spent looking).
+    retry_at: Duration,
+}
+
+fn cooldown(failures: u32) -> Duration {
+    if failures >= ADDRESS_TRIES {
+        return ADDRESS_REST;
+    }
+    ADDRESS_COOLDOWN
+        .saturating_mul(1 << failures.saturating_sub(1).min(8))
+        .min(ADDRESS_COOLDOWN_MAX)
+}
 
 /// Joining game: in through the host's tunnel. `lookup` gives the host's newest signed post
-/// (`omsi_net::bridge::lookup_tunnel`), `connect` joins through an address. An address that
-/// did not answer is not tried again; while there is none or only a dead one, the relay is
-/// asked again with a growing pause, within the host's own windows (`tunnel::timing`).
+/// (`omsi_net::bridge::lookup_tunnel`), `connect` joins through an address.
+///
+/// An address that fails is tried again after a cooldown that doubles (3 s, 6 s, 12 s), then
+/// only once a minute: a moment without network here does not rule out a tunnel that works,
+/// and a few handshakes a minute at most go to Cloudflare. Meanwhile the relay is asked again (every 2 s at first, then every 8 s) and a newer
+/// address goes first. All within the host's own windows (`tunnel::timing`): what it may take
+/// to post a tunnel, or to replace one that stopped answering.
+///
 /// `pause` waits (the game keeps its UDP session going meanwhile; a test counts) and says
 /// whether to go on: false once the host answered another way. The error of the last try,
 /// or why there was nothing to try.
@@ -77,50 +109,79 @@ pub(crate) fn through_tunnel<T>(
     mut connect: impl FnMut(&str) -> Result<T, String>,
     mut pause: impl FnMut(Duration) -> bool,
 ) -> Result<T, String> {
-    let mut dead: Vec<String> = Vec::new();
+    let mut known: Vec<Address> = Vec::new();
     let mut spent = Duration::ZERO;
-    let mut wait = Duration::from_secs(2);
+    let mut next_lookup = Duration::ZERO;
+    let mut lookup_wait = LOOKUP_FIRST;
     let mut last = String::from("the host has posted no tunnel");
     loop {
-        let t = Instant::now();
-        let found = lookup();
-        spent += t.elapsed();
-        match found {
-            Some(url) if !dead.contains(&url) => {
-                log::info!("LAN: through the host's tunnel {url}");
-                let t = Instant::now();
-                let r = connect(&url);
-                spent += t.elapsed();
-                match r {
-                    Ok(v) => return Ok(v),
-                    Err(e) => {
-                        log::warn!("LAN: the tunnel {url} did not answer: {e}");
-                        last = format!("the host's tunnel did not answer: {e}");
-                        dead.push(url);
+        if spent >= next_lookup {
+            let t = Instant::now();
+            let found = lookup();
+            spent += t.elapsed();
+            next_lookup = spent + lookup_wait;
+            lookup_wait = (lookup_wait * 2).min(omsi_net::tunnel::timing::LOOKUP_EVERY_MAX);
+            if let Some(url) = found {
+                // (the newest first: a replacement goes before the address it replaced)
+                match known.iter().position(|a| a.url == url) {
+                    Some(0) => {}
+                    Some(i) => {
+                        let a = known.remove(i);
+                        known.insert(0, a);
                     }
+                    None => known.insert(
+                        0,
+                        Address {
+                            url,
+                            failures: 0,
+                            retry_at: Duration::ZERO,
+                        },
+                    ),
                 }
             }
-            Some(_) => {}
-            None if dead.is_empty() && spent >= TUNNEL_MISSING_WAIT => return Err(last),
-            None => {}
         }
-        if spent >= TUNNEL_REPLACED_WAIT {
+        if let Some(a) = known.iter_mut().find(|a| a.retry_at <= spent) {
+            log::info!("LAN: through the host's tunnel {}", a.url);
+            let t = Instant::now();
+            let r = connect(&a.url);
+            spent += t.elapsed();
+            match r {
+                Ok(v) => return Ok(v),
+                Err(e) => {
+                    a.failures += 1;
+                    a.retry_at = spent + cooldown(a.failures);
+                    log::warn!(
+                        "LAN: the tunnel {} did not answer (try {}): {e}",
+                        a.url,
+                        a.failures
+                    );
+                    last = format!("the host's tunnel did not answer: {e}");
+                }
+            }
+            continue;
+        }
+        let deadline = if known.is_empty() {
+            TUNNEL_MISSING_WAIT
+        } else {
+            TUNNEL_REPLACED_WAIT
+        };
+        if spent >= deadline {
             return Err(last);
         }
-        log::info!(
-            "LAN: waiting {:.0} s for the host's tunnel{}",
-            wait.as_secs_f32(),
-            if dead.is_empty() {
-                ""
-            } else {
-                " to be replaced"
-            }
+        // (until the next lookup, or the next address that may be tried again)
+        let mut until = next_lookup.min(deadline);
+        for a in &known {
+            until = until.min(a.retry_at);
+        }
+        let wait = until.saturating_sub(spent).max(Duration::from_millis(500));
+        log::debug!(
+            "LAN: waiting {:.1} s for the host's tunnel",
+            wait.as_secs_f32()
         );
         if !pause(wait) {
             return Err("the host answered another way".into());
         }
         spent += wait;
-        wait = (wait * 2).min(Duration::from_secs(8));
     }
 }
 
@@ -130,46 +191,172 @@ mod tests {
     use std::net::{Ipv4Addr, SocketAddr, UdpSocket};
     use std::sync::atomic::Ordering;
 
-    #[test]
-    fn a_joining_game_waits_as_long_as_the_host_may_take() {
-        use omsi_net::tunnel::timing::*;
-        // (a host checks its new tunnel for up to VERIFY_WINDOW after up to CONNECT_TIMEOUT
-        // before it posts it; a joining game that gave up sooner missed it)
-        assert!(TUNNEL_MISSING_WAIT >= CONNECT_TIMEOUT + VERIFY_WINDOW);
-        assert!(TUNNEL_REPLACED_WAIT >= TUNNEL_MISSING_WAIT + BACKOFF_BASE);
-        assert!(
-            TUNNEL_REPLACED_WAIT >= PROBE_EVERY + REPROBE_AFTER_FAILURE * (FAILS_TO_RESTART - 1)
-        );
-        // a replacement posted late in the host's window is still found
-        let found_after = FIRST_POST_WITHIN - Duration::from_secs(5);
-        let slept = std::cell::Cell::new(Duration::ZERO);
-        let mut tried = Vec::new();
-        let r = through_tunnel(
-            || {
-                Some(
-                    if slept.get() >= found_after {
-                        "https://new.trycloudflare.com"
+    /// `through_tunnel` on a fake clock (the pauses): the relay's answer and each try's
+    /// result as functions of the time spent; what was tried, when, and the lookups.
+    struct Scripted {
+        now: std::cell::Cell<Duration>,
+        lookups: std::cell::Cell<usize>,
+        tries: std::cell::RefCell<Vec<(String, Duration)>>,
+    }
+
+    impl Scripted {
+        fn new() -> Scripted {
+            Scripted {
+                now: Default::default(),
+                lookups: Default::default(),
+                tries: Default::default(),
+            }
+        }
+
+        fn run(
+            &self,
+            post: impl Fn(Duration) -> Option<&'static str>,
+            answers: impl Fn(&str, Duration, usize) -> bool,
+        ) -> Result<String, String> {
+            through_tunnel(
+                || {
+                    self.lookups.set(self.lookups.get() + 1);
+                    post(self.now.get()).map(String::from)
+                },
+                |url| {
+                    let n = self.tries.borrow().iter().filter(|(u, _)| u == url).count();
+                    self.tries
+                        .borrow_mut()
+                        .push((url.to_string(), self.now.get()));
+                    if answers(url, self.now.get(), n) {
+                        Ok(url.to_string())
                     } else {
-                        "https://old.trycloudflare.com"
+                        Err("connection reset".into())
                     }
-                    .to_string(),
-                )
-            },
-            |u| {
-                tried.push(u.to_string());
-                if u.contains("old") {
-                    Err("HTTP 530".into())
-                } else {
-                    Ok(())
-                }
-            },
-            |d| {
-                slept.set(slept.get() + d);
-                true
-            },
+                },
+                |d| {
+                    self.now.set(self.now.get() + d);
+                    true
+                },
+            )
+        }
+
+        fn tries_of(&self, url: &str) -> Vec<Duration> {
+            let t = self.tries.borrow();
+            t.iter()
+                .filter(|(u, _)| u == url)
+                .map(|(_, at)| *at)
+                .collect()
+        }
+    }
+
+    /// `a >= b` give or take the real time the fake tries took (it counts in `through_tunnel`).
+    fn at_least(a: Duration, b: Duration) -> bool {
+        a + Duration::from_millis(50) >= b
+    }
+
+    const A: &str = "https://first-words.trycloudflare.com";
+    const B: &str = "https://second-words.trycloudflare.com";
+
+    #[test]
+    fn a_brief_failure_here_does_not_rule_out_a_working_tunnel() {
+        // this side's network drops the first two tries; the tunnel itself is fine
+        let s = Scripted::new();
+        let r = s.run(|_| Some(A), |_, _, n| n >= 2);
+        assert_eq!(r.as_deref(), Ok(A));
+        let at = s.tries_of(A);
+        assert_eq!(at.len(), 3, "tried again, not blacklisted");
+        // (a growing pause between the tries: 3 s, then 6 s)
+        assert!(at_least(at[1] - at[0], Duration::from_secs(3)));
+        assert!(at_least(at[2] - at[1], Duration::from_secs(6)));
+        assert!(at[2] < Duration::from_secs(15));
+    }
+
+    #[test]
+    fn a_failing_address_is_tried_a_bounded_number_of_times_then_rests() {
+        // the host never replaces a dead tunnel: few tries, few lookups, then the deadline
+        let s = Scripted::new();
+        let r = s.run(|_| Some(A), |_, _, _| false);
+        assert!(r.unwrap_err().contains("did not answer"));
+        // (Cloudflare: 4 quick tries, 3 s, 6 s and 12 s apart, then one a minute)
+        let at = s.tries_of(A);
+        let quick = ADDRESS_TRIES as usize;
+        let most = quick + (TUNNEL_REPLACED_WAIT.as_secs() / ADDRESS_REST.as_secs()) as usize;
+        assert!(at.len() > quick && at.len() <= most, "{} tries", at.len());
+        for (i, w) in at.windows(2).enumerate() {
+            let pause = if i + 1 < quick {
+                cooldown(i as u32 + 1)
+            } else {
+                ADDRESS_REST
+            };
+            assert!(at_least(w[1] - w[0], pause), "try {i}: {:?}", w[1] - w[0]);
+        }
+        let gave_up = s.now.get();
+        assert!(at_least(gave_up, TUNNEL_REPLACED_WAIT));
+        assert!(gave_up < TUNNEL_REPLACED_WAIT + Duration::from_secs(10));
+        // (the relay: every 8 s once the first pauses doubled up; not a request storm)
+        let most = 4 + TUNNEL_REPLACED_WAIT.as_secs() as usize / 8;
+        assert!(s.lookups.get() <= most, "{} lookups", s.lookups.get());
+    }
+
+    #[test]
+    fn an_address_that_stopped_answering_for_a_while_is_taken_once_it_recovers() {
+        // A drops out for 40 s (longer than the quick tries); the host, whose checks still
+        // pass, keeps it; once A answers again the joining game gets in
+        let s = Scripted::new();
+        let r = s.run(|_| Some(A), |_, t, _| t >= Duration::from_secs(40));
+        assert_eq!(r.as_deref(), Ok(A));
+        assert!(s.now.get() <= Duration::from_secs(40) + ADDRESS_REST);
+    }
+
+    #[test]
+    fn a_replacement_is_taken_while_the_old_address_cools_down() {
+        // A is dead; the host posts B after 40 s; B goes first as soon as it is seen
+        let s = Scripted::new();
+        let r = s.run(
+            |t| Some(if t >= Duration::from_secs(40) { B } else { A }),
+            |url, _, _| url == B,
         );
-        assert!(r.is_ok(), "{r:?}");
-        assert_eq!(tried.len(), 2);
+        assert_eq!(r.as_deref(), Ok(B));
+        let b = s.tries_of(B);
+        assert_eq!(b.len(), 1);
+        assert!(b[0] < Duration::from_secs(40) + omsi_net::tunnel::timing::LOOKUP_EVERY_MAX);
+        assert!(s.tries_of(A).len() <= ADDRESS_TRIES as usize);
+    }
+
+    #[test]
+    fn an_address_that_failed_recovers_when_the_replacement_does_not_answer() {
+        // A failed once (a moment without network); B, posted a moment later, does not
+        // answer; A works again: it is not given up for good
+        let s = Scripted::new();
+        let r = s.run(
+            |t| Some(if t >= Duration::from_secs(1) { B } else { A }),
+            |url, _, n| url == A && n >= 1,
+        );
+        assert_eq!(r.as_deref(), Ok(A));
+        assert!(!s.tries_of(B).is_empty());
+        assert_eq!(s.tries_of(A).len(), 2);
+    }
+
+    #[test]
+    fn a_post_delayed_by_relay_retries_is_still_found() {
+        use omsi_net::tunnel::timing::*;
+        // the budget covers the host's whole window, failed posts and a lookup included
+        assert!(TUNNEL_MISSING_WAIT >= FIRST_POST_WITHIN + DISCOVERY_SLACK);
+        assert!(
+            FIRST_POST_WITHIN
+                >= CONNECT_TIMEOUT
+                    + VERIFY_WINDOW
+                    + POST_TIMEOUT
+                    + (RETRY_PUBLISH + POST_TIMEOUT) * POST_RETRIES_COVERED
+        );
+        assert!(TUNNEL_REPLACED_WAIT >= RECOVERED_WITHIN + DISCOVERY_SLACK);
+        // posted at the very end of the host's window (two failed posts before): found
+        let posted = FIRST_POST_WITHIN;
+        let s = Scripted::new();
+        let r = s.run(|t| (t >= posted).then_some(A), |_, _, _| true);
+        assert_eq!(r.as_deref(), Ok(A));
+        // never posted: given up once the window and a lookup have passed, not before
+        let s = Scripted::new();
+        let r = s.run(|_| None, |_, _, _| true);
+        assert!(r.is_err());
+        assert!(at_least(s.now.get(), FIRST_POST_WITHIN + DISCOVERY_SLACK));
+        assert!(s.now.get() < TUNNEL_MISSING_WAIT + LOOKUP_EVERY_MAX);
     }
 
     #[test]
@@ -185,99 +372,6 @@ mod tests {
         );
         assert_eq!(pauses, 2);
         assert!(r.unwrap_err().contains("another way"));
-    }
-
-    #[test]
-    fn a_dead_tunnel_is_not_retried_and_its_replacement_is_taken() {
-        // the relay: the old address twice (the host is still replacing it), then the new
-        let mut posts = vec![
-            Some("https://b.trycloudflare.com"),
-            Some("https://a.trycloudflare.com"),
-            Some("https://a.trycloudflare.com"),
-        ];
-        let mut tried = Vec::new();
-        let mut slept = Duration::ZERO;
-        let r = through_tunnel(
-            || posts.pop().flatten().map(String::from),
-            |u| {
-                tried.push(u.to_string());
-                if u.starts_with("https://a.") {
-                    Err("HTTP 530".into())
-                } else {
-                    Ok(u.to_string())
-                }
-            },
-            |d| {
-                slept += d;
-                true
-            },
-        );
-        assert_eq!(r.as_deref(), Ok("https://b.trycloudflare.com"));
-        assert_eq!(
-            tried,
-            ["https://a.trycloudflare.com", "https://b.trycloudflare.com"]
-        );
-        assert!(slept <= Duration::from_secs(10), "{slept:?}");
-    }
-
-    #[test]
-    fn a_missing_tunnel_is_waited_for_a_while_only() {
-        let mut asked = 0;
-        let mut slept = Duration::ZERO;
-        let r: Result<(), String> = through_tunnel(
-            || {
-                asked += 1;
-                None
-            },
-            |_| unreachable!(),
-            |d| {
-                slept += d;
-                true
-            },
-        );
-        assert!(r.is_err());
-        assert!(
-            slept >= TUNNEL_MISSING_WAIT && slept < TUNNEL_REPLACED_WAIT,
-            "{slept:?}"
-        );
-        // (not a relay storm: a lookup every 8 s at most once it has waited a little)
-        assert!(
-            asked <= 3 + TUNNEL_MISSING_WAIT.as_secs() as usize / 8,
-            "{asked} lookups"
-        );
-        // (posted late: taken)
-        let mut n = 0;
-        let r = through_tunnel(
-            || {
-                n += 1;
-                (n == 3).then(|| "https://late.trycloudflare.com".to_string())
-            },
-            |u| Ok(u.to_string()),
-            |_| true,
-        );
-        assert_eq!(r.as_deref(), Ok("https://late.trycloudflare.com"));
-    }
-
-    #[test]
-    fn a_tunnel_never_replaced_ends_within_the_deadline() {
-        let mut tried = 0;
-        let mut slept = Duration::ZERO;
-        let r: Result<(), String> = through_tunnel(
-            || Some("https://a.trycloudflare.com".into()),
-            |_| {
-                tried += 1;
-                Err("HTTP 502".into())
-            },
-            |d| {
-                slept += d;
-                true
-            },
-        );
-        assert_eq!(tried, 1, "a dead address is tried once");
-        assert!(r.unwrap_err().contains("HTTP 502"));
-        assert!(
-            slept >= TUNNEL_REPLACED_WAIT && slept <= TUNNEL_REPLACED_WAIT + Duration::from_secs(8)
-        );
     }
 
     #[test]
