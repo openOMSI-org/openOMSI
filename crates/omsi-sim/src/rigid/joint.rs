@@ -1,0 +1,231 @@
+//! The joint between an articulated bus's front section and its rear section when the rear
+//! section is a body of its own. OMSI 2 runs the rear section as a vehicle of its own, with its
+//! own pass over its own axles, and holds it at the front's coupling; here both bodies take
+//! their substep and the joint acts on both of them in between, as impulses on their
+//! velocities (a ball joint, the roll held to the front's, stops at the joint's limits).
+
+use super::*;
+
+/// How strongly a substep closes what the joint has come apart by (of the gap, per substep).
+const CLOSE: f32 = 0.2;
+/// Passes over the joint's conditions per substep (each one adjusts the bodies' velocities
+/// for the ones before it).
+const PASSES: usize = 4;
+
+/// The joint: where it sits on each body and what it allows.
+#[derive(Clone, Copy, Debug)]
+pub struct Joint {
+    /// The joint on the front body, from its model origin (m, its body frame).
+    pub front_point: Vec3,
+    /// The joint on the rear body, from its model origin (m, its body frame).
+    pub rear_point: Vec3,
+    /// `[coupling_front_character]`: max alpha, min beta, max beta (degrees) and the type
+    /// (0 a lorry's coupling, free about every axis; otherwise a bus joint, its roll the
+    /// front's and its angles within the limits).
+    pub character: Option<[f32; 4]>,
+    /// The joint's damping of the sections' turning against each other (N m s/rad). OMSI 2's
+    /// joint has none, so 0 unless a vehicle says otherwise.
+    pub yaw_damping: f32,
+}
+
+/// What the rear body is driven and braked with in a frame.
+pub struct RearInputs<'a> {
+    /// N m at its driven wheels.
+    pub drive_torque: f32,
+    /// N per wheel.
+    pub brake: &'a [f32],
+}
+
+/// The front and the rear body through one step of `dt`, the joint holding them together.
+/// The front takes its inputs as [`RigidBody::step_sided`] does. Returns the force (N, world)
+/// the joint put on the front over the step, on average.
+#[allow(clippy::too_many_arguments)]
+pub fn step_train(
+    front: &mut RigidBody,
+    rear: &mut RigidBody,
+    joint: &Joint,
+    dt: f32,
+    front_drive_torque: f32,
+    front_brake: &[f32],
+    steer: f32,
+    rear_inputs: &RearInputs,
+    probe: &dyn Fn(f64, f64, f64) -> GroundProbe,
+    ground: Option<&dyn Ground>,
+) -> Vec3 {
+    let finite = |x: f32| if x.is_finite() { x } else { 0.0 };
+    let rear_drive = finite(rear_inputs.drive_torque);
+    let rear_brake: Vec<f32> = rear_inputs.brake.iter().map(|&b| finite(b)).collect();
+    let before = (rear.position, rear.orientation, rear.velocity, rear.omega);
+    rear.steer_axles(0.0);
+    if omsi_suspension() && !rear.realistic {
+        rear.side_rays(&|segment_start, segment_end| {
+            ground.and_then(|ground| ground.side_face(segment_start, segment_end))
+        });
+    }
+    rear.wheel_impacts.clear();
+    let mut accel_sum = Vec3::ZERO;
+    let mut substeps = 0u32;
+    let mut on_front = Vec3::ZERO;
+    front.step_with_partner(
+        dt,
+        front_drive_torque,
+        front_brake,
+        steer,
+        probe,
+        ground,
+        &mut |front: &mut RigidBody, h: f32| {
+            let pending = rear.step_slice(h, rear_drive, &rear_brake, probe, ground);
+            accel_sum += pending.accel_body;
+            substeps += 1;
+            on_front += joint.solve(front, rear, h);
+            let k = body_damping(rear.body_freq, h);
+            rear.omega.x *= k;
+            rear.omega.y *= k;
+            rear.move_by(pending, h);
+        },
+    );
+    rear.accel_body = accel_sum / substeps.max(1) as f32;
+    rear.keep_upright();
+    if !(rear.position.is_finite()
+        && rear.orientation.is_finite()
+        && rear.velocity.is_finite()
+        && rear.omega.is_finite())
+    {
+        (rear.position, rear.orientation, rear.velocity, rear.omega) = before;
+        rear.velocity = Vec3::ZERO;
+        rear.omega = Vec3::ZERO;
+    }
+    if dt > 0.0 { on_front / dt } else { Vec3::ZERO }
+}
+
+impl Joint {
+    /// Act on both bodies' velocities in a substep of `h` seconds, after their forces have
+    /// set them and before they move: the joint's two points kept together, the rear section's
+    /// roll held to the front's and its angles within the joint's limits (a bus joint), and
+    /// the damping of their turning against each other. Returns the impulse (N s, world) the
+    /// joint's two points put on the front.
+    pub fn solve(&self, front: &mut RigidBody, rear: &mut RigidBody, h: f32) -> Vec3 {
+        let mut on_front = Vec3::ZERO;
+        let bus_joint = self.character.is_none_or(|c| c[3] != 0.0);
+        for _ in 0..PASSES {
+            // the two points together, along each world axis in turn
+            for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
+                let (front_arm, front_at) = arm(front, self.front_point);
+                let (rear_arm, rear_at) = arm(rear, self.rear_point);
+                let gap = (rear_at - front_at).as_vec3().dot(axis);
+                let closing =
+                    (point_velocity(rear, rear_arm) - point_velocity(front, front_arm)).dot(axis);
+                let give = front.inv_mass_at(front_arm, axis) + rear.inv_mass_at(rear_arm, axis);
+                let impulse = -(closing + CLOSE * gap / h) / give;
+                rear.apply_impulse(rear_arm, axis * impulse);
+                front.apply_impulse(front_arm, -axis * impulse);
+                on_front -= axis * impulse;
+            }
+            if !bus_joint {
+                continue;
+            }
+            // the roll the front's: the rear section's right side level in the front's frame
+            let rear_right = rear.orientation.mul_vec3(Vec3::X);
+            let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
+            let front_up = front.orientation.mul_vec3(Vec3::Z);
+            let roll = -rear_right.dot(front_up).clamp(-1.0, 1.0).asin();
+            hold_angle(front, rear, rear_forward, roll, h, |impulse| impulse);
+            let Some([alpha_max, beta_min, beta_max, _]) = self.character else {
+                continue;
+            };
+            // the sections' angle across (alpha), stopped at its maximum
+            let front_forward = front.orientation.mul_vec3(Vec3::Y);
+            let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
+            let across = front_forward
+                .cross(rear_forward)
+                .dot(front_up)
+                .atan2(front_forward.dot(rear_forward));
+            let alpha_max = alpha_max.abs().to_radians();
+            if across > alpha_max {
+                hold_angle(front, rear, front_up, across - alpha_max, h, |i| i.min(0.0));
+            } else if across < -alpha_max {
+                hold_angle(front, rear, front_up, across + alpha_max, h, |i| i.max(0.0));
+            }
+            // and up and down (beta: the front's pitch less the rear section's), within the
+            // joint's window, the maximum tested first as OMSI 2 does
+            let rear_right = rear.orientation.mul_vec3(Vec3::X);
+            let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
+            let rear_up_against_front = front_forward
+                .cross(rear_forward)
+                .dot(rear_right)
+                .atan2(front_forward.dot(rear_forward));
+            let beta = -rear_up_against_front;
+            let (beta_min, beta_max) = (beta_min.to_radians(), beta_max.to_radians());
+            if beta > beta_max {
+                hold_angle(
+                    front,
+                    rear,
+                    rear_right,
+                    rear_up_against_front + beta_max,
+                    h,
+                    |i| i.max(0.0),
+                );
+            } else if beta < beta_min {
+                hold_angle(
+                    front,
+                    rear,
+                    rear_right,
+                    rear_up_against_front + beta_min,
+                    h,
+                    |i| i.min(0.0),
+                );
+            }
+        }
+        if self.yaw_damping > 0.0 {
+            let up = front.orientation.mul_vec3(Vec3::Z);
+            let turning = (omega_world(rear) - omega_world(front)).dot(up);
+            let give = inv_inertia_along(front, up) + inv_inertia_along(rear, up);
+            let impulse = -turning * (self.yaw_damping * h).min(1.0 / give);
+            angular_impulse(rear, up * impulse);
+            angular_impulse(front, -up * impulse);
+        }
+        on_front
+    }
+}
+
+/// Bring the rear body's angle against the front about `axis` (world) towards 0 from `angle`
+/// (rad): an angular impulse on both, `limit` keeping only the part a one-sided stop may give.
+fn hold_angle(
+    front: &mut RigidBody,
+    rear: &mut RigidBody,
+    axis: Vec3,
+    angle: f32,
+    h: f32,
+    limit: impl Fn(f32) -> f32,
+) {
+    let turning = (omega_world(rear) - omega_world(front)).dot(axis);
+    let give = inv_inertia_along(front, axis) + inv_inertia_along(rear, axis);
+    let impulse = limit(-(turning + CLOSE * angle / h) / give);
+    angular_impulse(rear, axis * impulse);
+    angular_impulse(front, -axis * impulse);
+}
+
+/// The world offset of a point (given from the model origin in the body frame) from the
+/// body's centre of gravity, and the point in the world.
+fn arm(body: &RigidBody, point: Vec3) -> (Vec3, DVec3) {
+    let offset = body.orientation.mul_vec3(point - body.cog);
+    (offset, body.position + offset.as_dvec3())
+}
+
+fn omega_world(body: &RigidBody) -> Vec3 {
+    body.orientation.mul_vec3(body.omega)
+}
+
+fn point_velocity(body: &RigidBody, offset: Vec3) -> Vec3 {
+    body.velocity + omega_world(body).cross(offset)
+}
+
+/// How easily the body turns about the world `axis`: the inverse of its inertia about it.
+fn inv_inertia_along(body: &RigidBody, axis: Vec3) -> f32 {
+    let along = body.orientation.inverse().mul_vec3(axis);
+    (along * along / body.inertia).element_sum()
+}
+
+fn angular_impulse(body: &mut RigidBody, impulse: Vec3) {
+    body.omega += body.orientation.inverse().mul_vec3(impulse) / body.inertia;
+}

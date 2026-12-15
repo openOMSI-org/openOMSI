@@ -102,6 +102,10 @@ pub struct TrailerPart {
     /// The weight of the people aboard this part (kg, the `passenger_mass` setting; see
     /// `VehicleInstance::set_passenger_load`).
     pub load_kg: f32,
+    /// The rear section as a rigid body of its own, held to the front by the joint
+    /// (`rigid::joint`): the player's articulated bus. None for a part that follows the one in
+    /// front (AI, another game's, a train's cars, a second joint).
+    pub(crate) body: Option<crate::rigid::RigidBody>,
     /// `Axle_Brakeforce_<axle>_L/R` of this part's axles, in the leading vehicle's scripts.
     pub(super) v_brakes: Vec<Option<omsi_script::VarId>>,
     /// How far the part's origin stands above the ground under its axles (m).
@@ -566,6 +570,7 @@ impl TrailerPart {
             remote: false,
             reversed,
             load_kg: 0.0,
+            body: None,
             text_textures: Vec::new(),
             axle_ids: AxleVarIds::default(),
             skin_rest: Vec::new(),
@@ -888,6 +893,29 @@ impl TrailerPart {
     ) {
         self.axle_ids
             .refresh(main, self.first_axle, self.axle_count.max(self.rest.len()));
+        if let Some(body) = &self.body {
+            // A body of its own: it stands where its step and the joint put it (see
+            // `rigid::joint`), and its wheels turn as its own wheels do.
+            self.position = body.origin();
+            let (heading, pitch, bank) = body.heading_pitch_bank();
+            (self.heading, self.pitch, self.bank) = (heading, pitch, bank);
+            self.pivot = Some(self.position);
+            self.odometer += body.forward_speed() * dt;
+            let turning: Vec<[f32; 2]> = body
+                .wheels
+                .chunks(2)
+                .map(|pair| [0, 1].map(|side| pair.get(side).map_or(0.0, |w| w.spin)))
+                .collect();
+            self.update_visuals_only(main, dt, lead);
+            for (a, spins) in turning.iter().enumerate() {
+                for side in 0..2 {
+                    if let Some(Some(id)) = self.axle_ids.rotation_speed.get(a).map(|s| s[side]) {
+                        main.state.vars[id as usize] = spins[side] * 60.0 / std::f32::consts::TAU;
+                    }
+                }
+            }
+            return;
+        }
         if self.remote {
             // Another game's rear section stands where that game says, leaning onto the
             // coupling (`set_remote_pose`). Walked on behind the coupling here as well, it

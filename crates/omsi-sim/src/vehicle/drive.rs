@@ -540,6 +540,10 @@ impl VehicleInstance {
         let Some(first) = self.trailers.first() else {
             return Vec::new();
         };
+        // (a rear section that is a body of its own acts through the joint, `rigid::joint`)
+        if first.body.is_some() {
+            return Vec::new();
+        }
         // everything behind comes through the first coupling (the chain passes it on), but
         // each part pulls or holds back along its own heading: the third section of a
         // double articulated bus in a bend does not point where the second does
@@ -601,6 +605,23 @@ impl VehicleInstance {
             .collect()
     }
 
+    /// The player's articulated bus: its one rear section becomes a body of its own once it
+    /// stands behind the front (see `rigid::joint`), moving as the front does.
+    fn start_rear_body(&mut self, front: &crate::rigid::RigidBody) {
+        if self.trailers.len() != 1 || self.ty.def.is_rail() {
+            return;
+        }
+        let t = &mut self.trailers[0];
+        if t.body.is_some() || t.remote || t.track.is_some() || t.pivot.is_none() {
+            return;
+        }
+        let mut body = crate::rigid::RigidBody::from_definition(&t.ty.def, &t.ty.hub_heights(0));
+        body.realistic = front.realistic;
+        body.place(t.position, t.heading);
+        body.velocity = front.velocity;
+        t.body = Some(body);
+    }
+
     pub(super) fn step_rigid(&mut self, dt: f32, m_wheel: f32, brakes: &[f32], steer: f32) {
         let mut rb = self.rigid.take().unwrap();
         for (i, w) in rb.wheels.iter_mut().enumerate() {
@@ -619,6 +640,7 @@ impl VehicleInstance {
         rb.wetness = self.host.street_cond;
         rb.air_density = crate::rigid::realism::air_density(self.host.temperature, 0.0);
         rb.wind = self.host.wind;
+        self.start_rear_body(&rb);
         rb.coupled = self.coupled_parts();
         let v0 = rb.forward_speed();
         {
@@ -658,7 +680,52 @@ impl VehicleInstance {
             });
             // (and the steep faces the tyres' sides meet, which OMSI 2's model reads as
             // Omsi.exe does: `rigid::ground_omsi`)
-            rb.step_sided(dt, m_wheel, brakes, steer, probe, self.contact.as_deref());
+            match self.trailers.first_mut().and_then(|t| t.body.take()) {
+                Some(mut rear) => {
+                    let t = &self.trailers[0];
+                    let rear_brake: Vec<f32> = t
+                        .v_brakes
+                        .iter()
+                        .map(|id| id.map_or(0.0, |k| self.state.vars[k as usize]))
+                        .collect();
+                    let front_driven = rb.wheels.iter().filter(|w| w.driven).count() as f32;
+                    let rear_driven = rear.wheels.iter().filter(|w| w.driven).count() as f32;
+                    let all_driven = (front_driven + rear_driven).max(1.0);
+                    rear.friction = rb.friction;
+                    rear.wetness = rb.wetness;
+                    rear.air_density = rb.air_density;
+                    rear.wind = rb.wind;
+                    rear.wheel_walls = rb.wheel_walls;
+                    let riders_at = t.ty.def.cog.map_or(rear.cog, Vec3::from);
+                    rear.set_load(&[(t.load_kg, riders_at)]);
+                    let joint = crate::rigid::joint::Joint {
+                        front_point: t.coupling_back,
+                        rear_point: t.coupling_front,
+                        character: t.ty.def.coupling_front_character,
+                        yaw_damping: 0.0,
+                    };
+                    let on_front = crate::rigid::joint::step_train(
+                        &mut rb,
+                        &mut rear,
+                        &joint,
+                        dt,
+                        m_wheel * front_driven / all_driven,
+                        brakes,
+                        steer,
+                        &crate::rigid::joint::RearInputs {
+                            drive_torque: m_wheel * rear_driven / all_driven,
+                            brake: &rear_brake,
+                        },
+                        probe,
+                        self.contact.as_deref(),
+                    );
+                    // (what the joint pushes the front with across, as the follower's
+                    // `joint_side` was)
+                    self.trailers[0].joint_side = Vec3::new(on_front.x, on_front.y, 0.0);
+                    self.trailers[0].body = Some(rear);
+                }
+                None => rb.step_sided(dt, m_wheel, brakes, steer, probe, self.contact.as_deref()),
+            }
             // (the turning of the rear sections' driven wheels goes on in the next step)
             for (t, d) in self.trailers.iter_mut().zip(&rb.coupled) {
                 (t.drive_spin, t.drive_slipping) = (d.spin, d.slipping);

@@ -28,6 +28,32 @@ impl RigidBody {
         probe: &dyn Fn(f64, f64, f64) -> GroundProbe,
         ground: Option<&dyn Ground>,
     ) {
+        self.step_with_partner(
+            dt,
+            drive_torque,
+            brake,
+            steer,
+            probe,
+            ground,
+            &mut |_, _| {},
+        );
+    }
+
+    /// [`RigidBody::step_sided`] with `partner(body, h)` called in every substep of `h`
+    /// seconds, after the body's forces have set its velocities and before it moves by them:
+    /// an articulated bus's rear section, a body of its own, takes its own substep there and
+    /// the joint acts on both (see `joint`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn step_with_partner(
+        &mut self,
+        dt: f32,
+        drive_torque: f32,
+        brake: &[f32],
+        steer: f32,
+        probe: &dyn Fn(f64, f64, f64) -> GroundProbe,
+        ground: Option<&dyn Ground>,
+        partner: &mut dyn FnMut(&mut RigidBody, f32),
+    ) {
         // a long frame (below 20 fps) is stepped in slices of at most 50 ms, so that the
         // body covers the whole frame the clock, the odometer and the scripts count (it was
         // cut to 50 ms: at 10 fps the bus went half as far as the time went on)
@@ -74,6 +100,7 @@ impl RigidBody {
                 steer,
                 probe,
                 ground,
+                partner,
             );
             // OMSI damps the body's pitch and roll - never its yaw - by sin(x)/x each frame,
             // x = 1.5 x sqrt(springs / mass) x frame (Omsi.exe 0x7e4f55..0x7e50b0). Its
@@ -117,6 +144,7 @@ impl RigidBody {
         }
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn step_frame_slice(
         &mut self,
         dt: f32,
@@ -125,6 +153,7 @@ impl RigidBody {
         steer: f32,
         probe: &dyn Fn(f64, f64, f64) -> GroundProbe,
         ground: Option<&dyn Ground>,
+        partner: &mut dyn FnMut(&mut RigidBody, f32),
     ) {
         self.steer_axles(steer);
         // (substeps of at most ~4 ms whatever the frame: a frame held up by loading - 50 ms -
@@ -140,6 +169,7 @@ impl RigidBody {
         for _ in 0..substeps {
             let pending = self.step_slice(h, drive_torque, brake, probe, ground);
             accel_sum += pending.accel_body;
+            partner(self, h);
             self.move_by(pending, h);
         }
         self.accel_body = accel_sum / substeps as f32;
