@@ -22,12 +22,16 @@ impl<T> SendPtr<T> {
     }
 }
 
+#[repr(align(64))]
+struct PaddedAtomic(AtomicUsize);
+
 /// What the caller and its helpers share. The helpers outlive the call (a worker may start
 /// after the loop is done): they only touch this, never the items, once `next` has run out.
 struct Shared {
-    next: AtomicUsize,
-    done: AtomicUsize,
+    next: PaddedAtomic,
+    done: PaddedAtomic,
     len: usize,
+    chunk: usize,
     /// The loop body (it holds the items), valid while the call runs. A helper reads it
     /// only after claiming an index below `len`, and the call does not return before every
     /// claimed index is done, so it is never read after the call.
@@ -45,11 +49,23 @@ struct Shared {
 /// Give helpers only for loops worth it: about one helper per half millisecond of work
 /// (waking a worker costs a few microseconds, and a tiny loop is faster alone).
 pub fn frame_each<T: Send, F: Fn(&mut T) + Sync>(items: &mut [T], helpers: usize, f: F) {
+    frame_each_chunked(items, helpers, 1, f);
+}
+
+/// Like [`frame_each`], but each worker claims `chunk` contiguous items per atomic fetch,
+/// reducing cache-line contention on loops of many lightweight items.
+pub fn frame_each_chunked<T: Send, F: Fn(&mut T) + Sync>(
+    items: &mut [T],
+    helpers: usize,
+    chunk: usize,
+    f: F,
+) {
     let len = items.len();
     if helpers == 0 || len < 2 {
         items.iter_mut().for_each(f);
         return;
     }
+    let chunk = chunk.max(1);
     // The body behind a pointer of a fixed type, so the helpers need not know `F`.
     let base = SendPtr(items.as_mut_ptr());
     let body: &(dyn Fn(usize) + Sync) = &|i: usize| {
@@ -59,28 +75,35 @@ pub fn frame_each<T: Send, F: Fn(&mut T) + Sync>(items: &mut [T], helpers: usize
         f(item);
     };
     let shared = Arc::new(Shared {
-        next: AtomicUsize::new(0),
-        done: AtomicUsize::new(0),
+        next: PaddedAtomic(AtomicUsize::new(0)),
+        done: PaddedAtomic(AtomicUsize::new(0)),
         len,
+        chunk,
         body: &body as *const &(dyn Fn(usize) + Sync) as usize,
         caller: std::thread::current(),
     });
     fn work(s: &Shared) {
+        let step = s.chunk;
         loop {
-            let i = s.next.fetch_add(1, Ordering::AcqRel);
-            if i >= s.len {
+            let start = s.next.0.fetch_add(step, Ordering::AcqRel);
+            if start >= s.len {
                 return;
             }
+            let end = (start + step).min(s.len);
             // SAFETY: see `Shared::body`: a claimed index keeps the caller (and so the
             // body it points to) waiting until `done` counts it.
             let body = unsafe { &*(s.body as *const &(dyn Fn(usize) + Sync)) };
-            body(i);
-            if s.done.fetch_add(1, Ordering::AcqRel) + 1 == s.len {
+            for i in start..end {
+                body(i);
+            }
+            let count = end - start;
+            if s.done.0.fetch_add(count, Ordering::AcqRel) + count == s.len {
                 s.caller.unpark();
             }
         }
     }
-    for _ in 0..helpers.min(len - 1) {
+    let chunks = len.div_ceil(chunk);
+    for _ in 0..helpers.min(chunks.saturating_sub(1)) {
         let s = shared.clone();
         rayon::spawn(move || work(&s));
     }
@@ -89,7 +112,7 @@ pub fn frame_each<T: Send, F: Fn(&mut T) + Sync>(items: &mut [T], helpers: usize
     // (a short spin first: most waits are a few microseconds; then asleep, woken by the last
     // item, with a timeout as a net)
     let spin_until = std::time::Instant::now() + std::time::Duration::from_micros(40);
-    while shared.done.load(Ordering::Acquire) < len {
+    while shared.done.0.load(Ordering::Acquire) < len {
         if std::time::Instant::now() < spin_until {
             std::hint::spin_loop();
         } else {
