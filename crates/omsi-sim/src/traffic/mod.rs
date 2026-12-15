@@ -11,6 +11,7 @@ use hashbrown::HashMap;
 
 mod ai_state;
 mod chain_load;
+mod detour;
 mod extend;
 mod lane;
 mod lights;
