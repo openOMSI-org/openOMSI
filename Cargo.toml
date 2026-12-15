@@ -117,6 +117,12 @@ debug = 1
 codegen-units = 4
 lto = "thin"
 
+# Maximum cross-crate optimization for benchmark and distribution builds (`cargo build --profile dist`).
+[profile.dist]
+inherits = "release"
+codegen-units = 1
+lto = "fat"
+
 [profile.dev]
 opt-level = 1
 
