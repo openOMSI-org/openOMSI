@@ -662,6 +662,10 @@ impl App {
             &self.args.map,
             Progress::Indeterminate,
         );
+        // (every way of loading comes here: the map's own loading pictures from now on)
+        if let Some(dir) = omsi_cfg::resolve_path(&self.args.root, &self.args.map).parent() {
+            self.gfx.loading.set_map_dir(dir);
+        }
         if self.net.lan.is_none() && !self.args.all && self.args.radius.is_none() {
             let args = self.args.clone();
             self.gfx.map_opening = std::thread::Builder::new()
