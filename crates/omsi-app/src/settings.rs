@@ -834,6 +834,45 @@ impl Settings {
         s
     }
 
+    /// The player's random-traffic schedule, applied on top of each map's own curve.
+    pub fn traffic_density_curve() -> Vec<(f32, f32)> {
+        let text = Self::path()
+            .and_then(|path| std::fs::read_to_string(path).ok())
+            .unwrap_or_default();
+        Self::traffic_density_curve_from_text(&text)
+    }
+
+    fn traffic_density_curve_from_text(text: &str) -> Vec<(f32, f32)> {
+        const KEYS: [&str; 5] = [
+            "ai_traffic_00",
+            "ai_traffic_06",
+            "ai_traffic_09",
+            "ai_traffic_15",
+            "ai_traffic_18",
+        ];
+        const HOURS: [f32; 5] = [0.0, 6.0, 9.0, 15.0, 18.0];
+        let mut values = [1.0; 5];
+        for line in text.lines() {
+            let Some((key, value)) = line.split_once('=') else {
+                continue;
+            };
+            if let Some(i) = KEYS.iter().position(|k| key.trim().eq_ignore_ascii_case(k)) {
+                if let Some(value) = value
+                    .trim()
+                    .trim_end_matches('%')
+                    .parse::<f32>()
+                    .ok()
+                    .filter(|x| x.is_finite())
+                {
+                    values[i] = value.clamp(0.0, 300.0) / 100.0;
+                }
+            }
+        }
+        let mut curve: Vec<_> = HOURS.into_iter().zip(values).collect();
+        curve.push((24.0, values[0]));
+        curve
+    }
+
     /// One of the Tobii head-tracking lines, the pause menu's shortcuts or the interface theme of the settings file (`from_text`).
     fn read_extra(&mut self, k: &str, v: &str) {
         match k {

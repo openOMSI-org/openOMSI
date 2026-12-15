@@ -224,6 +224,9 @@ pub struct TrafficSim {
     pub first_passer: Option<(u64, f32)>,
     /// `[trafficdensity_road]` curve of the map: (hour, factor).
     pub density_curve: Vec<(f32, f32)>,
+    /// The player's multiplier over the map's traffic curve, with both endpoints at midnight.
+    /// Empty means the neutral factor of 1.
+    pub player_density_curve: Vec<(f32, f32)>,
     /// The options' `[AIUnschedFactor]`: the share of the random traffic.
     pub unsched_factor: f32,
     /// The options' `[AIMaxCountScheduled]` (0 = no limit).
