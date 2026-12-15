@@ -822,15 +822,17 @@ fn a_bus_stands_at_its_trips_last_stop_until_its_time_however_long() {
 
 /// A bus queued 35 m behind its stop, the berth another bus's (not for long): with drivers
 /// differing it serves the stop where it stands once out of patience; without, it waits
-/// on (#4680).
+/// on (#4680). `late`: how late it comes to the queue as against this stop's time; it left
+/// the stop before on time (`delay` 0), or with `stale` ten minutes late.
 #[test]
 fn a_driver_out_of_patience_serves_the_stop_from_the_queue() {
-    let wait = |styles: bool, id: u64, delay: f64| -> Option<f32> {
+    let wait_with = |styles: bool, id: u64, late: f64, stale: f64| -> Option<f32> {
         let net = service_network();
         let mut vehicle = service_vehicle();
         let mut state = AiState::new(0, 25.0, 1);
-        let mut service = BusService::new(vec![Stop::from_tuple((0, 60.0, 0.0, 4000.0, 7, 0.0))]);
-        service.delay = delay;
+        let depart = 100.0 - late;
+        let mut service = BusService::new(vec![Stop::from_tuple((0, 60.0, 0.0, depart, 7, 0.0))]);
+        service.delay = stale;
         let key = BerthKey { stop: 7, lane: 0 };
         let mut berths = Berths::default();
         berths.ask(key, 2, true, 0.0);
@@ -855,19 +857,29 @@ fn a_driver_out_of_patience_serves_the_stop_from_the_queue() {
         }
         None
     };
+    let wait = |styles: bool, id: u64, late: f64| wait_with(styles, id, late, 0.0);
     assert_eq!(wait(false, 1, 0.0), None, "off: it waits for the berth");
     for id in [1, 5, 9] {
         let p = queue_patience(id, 0.0);
-        let served = wait(true, id, 0.0).expect("out of patience, it serves the stop");
+        // (early enough not to be late by the end of its wait)
+        let served = wait(true, id, -200.0).expect("out of patience, it serves the stop");
         assert!(
             (served - p).abs() < 1.0,
             "bus {id}: {served} s, patience {p} s"
         );
     }
+    // (late by the minutes lost on the way, as the clock goes on: it left the stop before
+    // on time)
     let late = wait(true, 1, 600.0).unwrap();
     assert!(
         late < wait(true, 1, 0.0).unwrap() / 2.0,
         "a late driver has less patience"
+    );
+    // (late at the stop before, on time again at this one: full patience)
+    let caught_up = wait_with(true, 1, -200.0, 600.0).unwrap();
+    assert!(
+        (caught_up - queue_patience(1, 0.0)).abs() < 1.0,
+        "the delay of the stop before does not count"
     );
 }
 

@@ -1264,8 +1264,10 @@ impl BusService {
         }
         // (right behind a bus at the berth it serves the stop together with it)
         let queued = berths.holder(key).is_some_and(|h| h != ctx.id) && d < SERVE_QUEUED_REACH;
-        // (a driver out of patience serves it where it stands, further back too - #4680)
-        let impatient = ctx.berth.patience && self.rest_t >= queue_patience(ctx.id, self.delay);
+        // (a driver out of patience serves it where it stands, further back too - #4680; late
+        // as against this stop's time, the minutes lost on the way to it counted)
+        let late = ctx.day_time - stop.depart;
+        let impatient = ctx.berth.patience && self.rest_t >= queue_patience(ctx.id, late);
         if self.rest_t >= SERVE_HERE_AFTER
             && (0.0..SERVE_BEHIND_REACH).contains(&d)
             && (queued || impatient || berths.held_long(key, ctx.time))
@@ -1297,7 +1299,7 @@ impl BusService {
 /// How long a driver waits in the queue for a berth before serving the stop from where
 /// the bus stands, within `SERVE_BEHIND_REACH` of it (s, #4680): each driver keeps their
 /// own patience, 20-90 s, the same at every stop, and a late bus has less - a third of it
-/// when four minutes late or more.
+/// when four minutes late or more. `delay`: how late it is (s) as against the stop's time.
 pub fn queue_patience(id: u64, delay: f64) -> f32 {
     let mut h = id.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4680;
     h ^= h >> 29;
