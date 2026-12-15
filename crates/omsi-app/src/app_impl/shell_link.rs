@@ -303,7 +303,6 @@ impl App {
             version: env!("CARGO_PKG_VERSION"),
             catalog: &crate::app_impl::GAME_MENU,
             selectable: &selectable,
-            graphics_popup: self.menus.graphics_popup,
         };
         crate::themes::sync(&self.settings.ui_theme_pack, self.settings.is_light_theme());
         self.shell.begin(w, h, scale, dt);
