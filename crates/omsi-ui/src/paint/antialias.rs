@@ -13,6 +13,26 @@ fn faded(c: Color) -> Color {
     Color([c.0[0], c.0[1], c.0[2], 0.0])
 }
 
+fn scaled(c: Color, f: f32) -> Color {
+    Color([c.0[0], c.0[1], c.0[2], c.0[3] * f])
+}
+
+/// Coverage across a band of `width`, `s` from its near edge: half coverage on both
+/// true edges, reaching 1 only `2h` (one physical pixel) in from them — a band
+/// narrower than that peaks below 1, so thin frames and rings do not grow heavier.
+fn profile_alpha(s: f32, width: f32, h: f32) -> f32 {
+    (0.5 + s.min(width - s) / (2.0 * h)).clamp(0.0, 1.0)
+}
+
+/// `r` shrunk by `inset` on every side, collapsed about the true centre: unlike
+/// `Rect::inset`, a dimension smaller than `2 * inset` collapses at the centre
+/// instead of shifting the origin, so tiny shapes keep their centre.
+fn ring_rect(r: Rect, inset: f32) -> Rect {
+    let (w, h) = ((r.w - 2.0 * inset).max(0.0), (r.h - 2.0 * inset).max(0.0));
+    let c = r.center();
+    Rect::new(c.x - w * 0.5, c.y - h * 0.5, w, h)
+}
+
 impl Painter {
     /// Half the edge-band width in painter units: half a physical pixel (`scale` is
     /// physical pixels per unit), the band straddling the true edge.
@@ -30,8 +50,19 @@ impl Painter {
 
     /// The band between two outlines of equal length, colour per point.
     fn band_cols(&mut self, a: &[Vec2], b: &[Vec2], ca: ColFn, cb: ColFn) {
+        self.band_mode(a, b, ca, cb, true);
+    }
+
+    /// The same for an open outline (an arc's rings): only adjacent points are
+    /// joined, nothing wraps from the last point back to the first.
+    fn band_cols_open(&mut self, a: &[Vec2], b: &[Vec2], ca: ColFn, cb: ColFn) {
+        self.band_mode(a, b, ca, cb, false);
+    }
+
+    fn band_mode(&mut self, a: &[Vec2], b: &[Vec2], ca: ColFn, cb: ColFn, wrap: bool) {
         let n = a.len().min(b.len());
-        for k in 0..n {
+        let segs = if wrap { n } else { n.saturating_sub(1) };
+        for k in 0..segs {
             let j = (k + 1) % n;
             self.tri(a[k], b[k], b[j], ca(a[k]), cb(b[k]), cb(b[j]));
             self.tri(a[k], b[j], a[j], ca(a[k]), cb(b[j]), ca(a[j]));
@@ -48,10 +79,14 @@ impl Painter {
         let h = self.aa_half();
         let rad = radius.min(r.w * 0.5).min(r.h * 0.5).max(0.0);
         let n = corner_n(rad);
-        let inner = rounded_outline_n(r.inset(h), (rad - h).max(0.0), Some(n));
+        // a shape narrower than the band never reaches full coverage
+        let peak = profile_alpha(r.w.min(r.h) * 0.5, r.w.min(r.h), h);
+        let inner = rounded_outline_n(ring_rect(r, h), (rad - h).max(0.0), Some(n));
         let outer = rounded_outline_n(r.inset(-h), rad + h, Some(n));
-        self.fan(r.center(), &inner, col);
-        self.band_cols(&inner, &outer, col, &|p| faded(col(p)));
+        self.fan(r.center(), &inner, &|p| scaled(col(p), peak));
+        self.band_cols(&inner, &outer, &|p| scaled(col(p), peak), &|p| {
+            faded(col(p))
+        });
     }
 
     /// A disc: the fan shrunk by half a pixel, plus its edge band.
@@ -71,8 +106,9 @@ impl Painter {
         };
         let inner = ring((radius - h).max(0.0));
         let outer = ring(radius + h);
-        self.fan(center, &inner, &|_| c);
-        self.band_cols(&inner, &outer, &|_| c, &|_| faded(c));
+        let peak = profile_alpha(radius, 2.0 * radius, h);
+        self.fan(center, &inner, &|_| scaled(c, peak));
+        self.band_cols(&inner, &outer, &|_| scaled(c, peak), &|_| faded(c));
     }
 
     /// A ring sector: edge bands on both radial edges, plain across the ends.
@@ -90,10 +126,22 @@ impl Painter {
                 })
                 .collect::<Vec<_>>()
         };
-        let (lo, i0, i1, hi) = (ring((r0 - h).max(0.0)), ring(r0), ring(r1), ring(r1 + h));
-        self.band_cols(&lo, &i0, &|_| faded(c), &|_| c);
-        self.band_cols(&i0, &i1, &|_| c, &|_| c);
-        self.band_cols(&i1, &hi, &|_| c, &|_| faded(c));
+        let wdt = r1 - r0;
+        let mut radii = vec![(r0 - h).max(0.0), r0 + h.min(wdt * 0.5)];
+        if r1 - h.min(wdt * 0.5) > radii[1] {
+            radii.push(r1 - h.min(wdt * 0.5));
+        }
+        radii.push(r1 + h);
+        let rings: Vec<Vec<Vec2>> = radii.iter().map(|&r| ring(r)).collect();
+        for k in 0..rings.len() - 1 {
+            let (ca, cb) = (
+                profile_alpha(radii[k] - r0, wdt, h),
+                profile_alpha(radii[k + 1] - r0, wdt, h),
+            );
+            self.band_cols_open(&rings[k], &rings[k + 1], &|_| scaled(c, ca), &|_| {
+                scaled(c, cb)
+            });
+        }
     }
 
 }
@@ -289,6 +337,51 @@ mod tests {
         // and the same shapes at a real size still draw
         p.circle(Vec2::new(10.5, 10.5), 5.0, Color::WHITE);
         assert!(!p.verts.is_empty());
+    }
+
+    /// An open arc must not be closed back on itself: no triangle may span from
+    /// the sector's first angle to its last (the steering wheel's rim is drawn
+    /// as partial arcs and would double-draw where the strip crossed the gap).
+    #[test]
+    fn partial_arc_has_no_closing_strip() {
+        let mut p = Painter::new();
+        p.arc(Vec2::ZERO, 9.0, 13.0, 0.3, 1.6, Color::WHITE);
+        assert_eq!(p.verts.len() % 3, 0);
+        for tri in p.verts.chunks(3) {
+            let angs: Vec<f32> = tri.iter().map(|v| v.pos[1].atan2(v.pos[0])).collect();
+            for a in &angs {
+                for b in &angs {
+                    assert!(
+                        (a - b).abs() < 0.5,
+                        "triangle spans the arc's opening: {angs:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// A fill narrower than the band collapses about its true centre (no shifted
+    /// outline, no full-alpha sliver outside) and peaks below full coverage.
+    #[test]
+    fn tiny_fill_fades_in_place() {
+        let mut p = Painter::new();
+        let r = Rect::new(10.0, 10.0, 0.6, 20.0);
+        p.rounded(r, 0.3, Color::WHITE);
+        let peak = alphas(&p).into_iter().fold(0.0f32, f32::max);
+        assert!((peak - 0.8).abs() < 1e-4, "tiny fill peaks at {peak}");
+        assert!(
+            p.verts
+                .iter()
+                .filter(|v| v.color[3] > 0.5)
+                .all(|v| v.pos[0] >= r.x && v.pos[0] <= r.right()),
+            "a mostly-solid vertex sits outside the tiny fill"
+        );
+        assert!(
+            p.verts
+                .iter()
+                .any(|v| (v.pos[0] - r.center().x).abs() < 1e-4),
+            "no vertex on the true centre line"
+        );
     }
 
     #[test]
