@@ -257,7 +257,7 @@ fn save_slots(dir: &Path, editable: bool) -> Vec<SavedSituation> {
             // situation holds every variable of every vehicle; the game writes them in
             // UTF-16, as OMSI does)
             let text = std::fs::read(&f)
-                .map(|b| omsi_cfg::decode_text(&b[..b.len().min(8192) & !1]))
+                .map(|b| omsi_cfg::decode_text(&b[..b.len().min(8192)]))
                 .unwrap_or_default();
             let chosen = text
                 .lines()
