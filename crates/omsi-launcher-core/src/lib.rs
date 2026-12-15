@@ -34,6 +34,7 @@ pub mod plugin_settings;
 pub mod plugins;
 mod settings_text;
 pub mod storage;
+mod traffic_schedule;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
 mod situations;
@@ -3716,15 +3717,11 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // the arrival half of the stops of a depot file that keeps two recordings per stop
     v["auto_announce"] = json!(false);
     announce_defaults(&mut v);
+    traffic_schedule::insert_defaults(&mut v);
     // OMSI's own options
     for (k, d) in [
         ("maintenance", json!(0)),
         ("ai_unsched_factor", json!(100)),
-        ("ai_traffic_00", json!(100)),
-        ("ai_traffic_06", json!(100)),
-        ("ai_traffic_09", json!(100)),
-        ("ai_traffic_15", json!(100)),
-        ("ai_traffic_18", json!(100)),
         ("ai_reaction", json!(100)),
         ("ai_honk_factor", json!(100)),
         ("standing_chance", json!(5)),
@@ -3893,6 +3890,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         };
         let (k, val) = (setting_key(k), val.trim());
         let b = |x: &str| matches!(x.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
+        if traffic_schedule::read_setting(&mut v, &k, val) {
+            continue;
+        }
         match k.as_str() {
             "pause_quick_actions" | "ui_theme_pack" => v[&k] = json!(val),
             "anisotropy" => v[&k] = json!(val.parse::<i64>().unwrap_or(8).clamp(1, 16)),
@@ -4116,20 +4116,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                         .map(|x| x.max(0.0) as i64)
                         .unwrap_or(0)
                 )
-            }
-            "ai_traffic_00" | "ai_traffic_06" | "ai_traffic_09" | "ai_traffic_15"
-            | "ai_traffic_18" => {
-                v[&k] = json!(finite_in(val.trim_end_matches('%'), 100.0, 300.0).round() as i64)
-            }
-            // (-1: no parked cars at all, #864)
-            "ai_max_parked" => {
-                v[&k] = json!(val.parse::<f64>().map(|x| x.max(-1.0) as i64).unwrap_or(0))
-            }
-            "ai_max_humans" => {
-                v[&k] = json!(val.parse::<f64>().map(|x| x.max(1.0) as i64).unwrap_or(200))
-            }
-            "parked_buses_drawn" => {
-                v[&k] = json!(val.parse::<f64>().map(|x| x.max(-1.0) as i64).unwrap_or(-1))
             }
             "drive_keys" | "shortcuts" | "navigator_corner" | "boarding" | "render_scale"
             | "pax_voices" => v[&k] = json!(val),
@@ -5065,14 +5051,10 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
-        "{text}maintenance={}\nai_unsched_factor={}\nai_traffic_00={}\nai_traffic_06={}\nai_traffic_09={}\nai_traffic_15={}\nai_traffic_18={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\nbody_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
+        "{text}maintenance={}\nai_unsched_factor={}\n{}ai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\nbody_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
         n("maintenance", 0).clamp(0, 4),
         n("ai_unsched_factor", 100).clamp(0, 300),
-        n("ai_traffic_00", 100).clamp(0, 300),
-        n("ai_traffic_06", 100).clamp(0, 300),
-        n("ai_traffic_09", 100).clamp(0, 300),
-        n("ai_traffic_15", 100).clamp(0, 300),
-        n("ai_traffic_18", 100).clamp(0, 300),
+        traffic_schedule::format_settings(&n),
         n("ai_reaction", 100).clamp(25, 200),
         n("ai_honk_factor", 100).clamp(25, 400),
         n("ai_max_scheduled", 0).max(0),

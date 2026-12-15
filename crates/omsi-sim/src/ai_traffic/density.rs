@@ -290,7 +290,7 @@ pub fn road_scale(near_density: &[f32]) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use super::super::scenario_tests::{traffic, Fixture};
+    use super::super::scenario_tests::{Fixture, traffic};
 
     #[test]
     fn player_schedule_scales_the_maps_traffic_curve_over_time() {
