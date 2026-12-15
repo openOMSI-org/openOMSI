@@ -350,10 +350,7 @@ mod save_slot_tests {
         )
         .unwrap();
         std::fs::write(dir.join("notes.txt"), "not a situation").unwrap();
-        let mut names: Vec<String> = save_slots(&dir, true)
-            .into_iter()
-            .map(|s| s.name)
-            .collect();
+        let mut names: Vec<String> = save_slots(&dir, true).into_iter().map(|s| s.name).collect();
         names.sort();
         assert_eq!(names, ["Slot 1: SD202, 09:00", "Slot 2: NG272, 10:30"]);
         assert!(save_slots(&dir.join("none"), true).is_empty());
@@ -391,8 +388,16 @@ mod save_slot_tests {
         assert_eq!(situations.len(), 3);
         assert!(!situations[0].editable);
         assert_eq!(situations[0].name, "Last situation");
-        assert!(situations.iter().any(|s| s.name == "Mod save" && s.editable));
-        assert!(situations.iter().any(|s| s.name == "OMSI save" && !s.editable));
+        assert!(
+            situations
+                .iter()
+                .any(|s| s.name == "Mod save" && s.editable)
+        );
+        assert!(
+            situations
+                .iter()
+                .any(|s| s.name == "OMSI save" && !s.editable)
+        );
         let _ = std::fs::remove_dir_all(&dir);
     }
 
