@@ -15,6 +15,11 @@ final class GameHost {
     /// The game's window while it is on the scene.
     weak var gameWindow: UIWindow?
 
+    /// Asks the screen for its full refresh rate while the game runs: a ProMotion iPhone
+    /// shows a Metal layer's frames at 60 Hz unless something on screen asks for more.
+    private var refresh: CADisplayLink?
+    private var wantedRate = 60
+    private var wantedShort = false
     private let motion = CMMotionManager()
     private var tiltValue: Float = 0
     private var tiltSeen = false
@@ -30,9 +35,53 @@ final class GameHost {
         launcherWindow?.isHidden = true
         store.starting = false
         UIApplication.shared.isIdleTimerDisabled = true
+        if refresh == nil {
+            let link = CADisplayLink(target: GameHost.Tick.shared, selector: #selector(Tick.tick(_:)))
+            link.add(to: .main, forMode: .common)
+            refresh = link
+            frameRate(wantedRate, short: wantedShort)
+        }
+    }
+
+    /// (a display link holds its target strongly: a plain object, not the host)
+    final class Tick: NSObject {
+        static let shared = Tick()
+        @objc func tick(_ link: CADisplayLink) {
+            Beat.lock.lock()
+            Beat.at = link.timestamp
+            Beat.period = link.targetTimestamp - link.timestamp
+            Beat.lock.unlock()
+        }
+    }
+
+    /// The screen's last refresh (CACurrentMediaTime seconds) and the time to the next, for
+    /// the game's frame limiter on its own thread.
+    enum Beat {
+        static let lock = NSLock()
+        nonisolated(unsafe) static var at: Double = 0
+        nonisolated(unsafe) static var period: Double = 0
+    }
+
+    /// The game's frame limit (0: none): the screen refreshes at that rate, or at its
+    /// fastest without one. A 60 fps limit on a 120 Hz screen woke off the screen's beat
+    /// and showed frames for 8, then 25 ms.
+    func frameRate(_ fps: Int, short: Bool) {
+        wantedRate = fps
+        wantedShort = short
+        guard let refresh else { return }
+        let top = Float(UIScreen.main.maximumFramesPerSecond)
+        let rate = fps > 0 ? min(Float(fps), top) : top
+        // (a chip short of a limit that divides the screen's rate has the screen at its
+        // fastest: a frame a little late shows one short refresh later, not a whole frame of
+        // the limit later; the limiter keeps to the screen's beat. A chip that keeps up
+        // shows evener at the limit's own rate.)
+        let screen = short && fps > 0 && top.truncatingRemainder(dividingBy: rate) == 0 ? top : rate
+        refresh.preferredFrameRateRange = CAFrameRateRange(minimum: min(30, rate), maximum: screen, preferred: screen)
     }
 
     func detach(_ view: UIView) {
+        refresh?.invalidate()
+        refresh = nil
         if let w = view.window {
             w.isHidden = true
             w.windowScene = nil
@@ -143,6 +192,21 @@ func openomsiSwiftSafeInsets(_ out: UnsafeMutablePointer<Float>) {
         out[2] = Float(i.right) * s
         out[3] = 0
     }
+}
+
+@_cdecl("openomsi_swift_frame_rate")
+func openomsiSwiftFrameRate(_ fps: Int32, _ short: Int32) {
+    DispatchQueue.main.async { GameHost.shared.frameRate(Int(fps), short: short != 0) }
+}
+
+@_cdecl("openomsi_swift_beat")
+func openomsiSwiftBeat(_ out: UnsafeMutablePointer<Double>) -> Int32 {
+    GameHost.Beat.lock.lock()
+    defer { GameHost.Beat.lock.unlock() }
+    out[0] = GameHost.Beat.at
+    out[1] = GameHost.Beat.period
+    out[2] = CACurrentMediaTime()
+    return GameHost.Beat.period > 0 ? 1 : 0
 }
 
 @_cdecl("openomsi_swift_is_phone")

@@ -343,6 +343,9 @@ pub(super) fn player_to_scene(cx: PlayerToSceneCx, dt: f32) {
                 || cx.view.camera.as_ref().is_none_or(|c| {
                     (c.position - crate::camera_util::driver_eye(p)).length() < 0.5
                 }));
+    if let Some(d) = p.driver.as_mut() {
+        d.show_body_in_cab = cx.common.settings.body_in_cab;
+    }
     p.sync_driver_hands(
         r,
         scene,
@@ -446,7 +449,11 @@ pub(super) fn audio(cx: AudioCx, dt: f32) {
         }
     }
     if let Some(a) = cx.sound.audio.as_ref() {
-        cx.sound.milezero.update(a, cx.common.settings.milezero);
+        cx.sound.milezero.update(
+            a,
+            cx.common.settings.milezero,
+            cx.common.settings.milezero_volume,
+        );
         if let Some(world) = cx.world.world.as_ref() {
             if let Some(net) = world.trolley_net.lock().clone() {
                 cx.sound.switch_sound.update(

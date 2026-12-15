@@ -73,6 +73,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "navigator", "Navigator", "Enables/Disables the Minimap"),
         switch_row(app, "nav_ai", "AI vehicles on the map", "Shows/hides the other (AI) vehicles on the Minimap and the city map"),
         switch_row(app, "nav_ai_cars", "Cars on the map too", "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars").filter(|_| s.nav_ai),
+        switch_row(app, "nav_ai_all", "Every timetable bus of the map", "On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses").filter(|_| s.nav_ai),
         switch_row(app, "nav_surface", "Map surface under the roads", "Shows the map's ground, water, woods, houses and paved surfaces on the Minimap and the city map (and the map's package, when it has one)"),
         switch_row(app, "nav_classic_2d", "Classic 2D navigator", "A lightweight top-down route map with streets and vehicles, without detailed surfaces, buildings or shadows"),
         switch_row(app, "nav_3d", "3D buildings on the map", "The houses stand in 3D with their shadows on the Minimap, and the city map tilts into 3D when zoomed in"),
@@ -130,6 +131,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "shadows", "Sun shadows", "All graphics modes: enables/disables the sun's shadows, drawn or ray-traced"),
         pick("shadow_size", "Shadow map", later).filter(|_| s.shadows),
         switch_row(app, "ssao", "Ambient occlusion", later).filter(|_| shown("ssao")),
+        switch_row(app, "auto_lighten", "Lighten the picture when the card is slow", "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"),
         pick("shadow_casters", "Shadows cast by", later).filter(|_| s.shadows),
         switch_row(app, "detail_textures", "Detail texturing up close", "The ground and large walls get fine grain when close").filter(|_| shown("detail_textures")), switch_row(app, "ground_bump", "Ground bump from texture", "Enhanced: terrain with no normal map gets fine relief from its own texture, so a low sun catches the grit in soil and the blades in grass").filter(|_| shown("ground_bump")),
         slider_row(app, "brightness", "Brightness", "All graphics modes: how bright the world's light is, whatever the map and the weather; 100 % keeps the original look", &|v| format!("{:.0} %", v * 100.0)),
@@ -140,6 +142,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "road_glare", "Road glare", "Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance.", &pct).filter(|_| shown("road_glare")),
         slider_row(app, "traffic_headlights", "Traffic headlight brightness", "All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights", &pct).filter(|_| shown("traffic_headlights")),
         switch_row(app, "clouds", "Clouds", later),
+        switch_row(app, "metar_sun_sync", "Sync sunrise and sunset with METAR", "Sync sunrise and sunset with METAR").filter(|_| app.net.lan.is_none()),
         pick("cloud_quality", "Cloud quality", "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier").filter(|_| shown("cloud_quality") && app.settings.clouds),
         pick("street_light", "Street light", "Enhanced: shade over a whole street and light bounced between surfaces; Auto turns it off on a small or shared graphics chip (about half a millisecond a frame)").filter(|_| shown("street_light")),
         pick("light_shadows", "Light has shadows", "Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame").filter(|_| shown("light_shadows")),
@@ -196,6 +199,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         switch_row(app, "mirror_hud_every_frame", "Mirror panels every frame", "The mirror panels in the cab (Ctrl+M) are drawn every frame, as in ETS2, instead of taking turns with the other mirrors"),
         switch_row(app, "mirror_hud_blinkers", "Mirror panels with the indicators", "The mirror panels in the cab (Ctrl+M) appear only while an indicator flashes: the left one shows the left mirror, the right one the right mirror, the hazard lights all of them"),
         pick("video_memory", "Video memory", later),
+        switch_row(app, "texture_vram_saver", "Lower texture quality to save video memory", "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."),
         switch_row(app, "texture_compression", "Compress textures on loading", later),
         (!omsi_launcher_lib::graphics_profiles().is_empty()).then(|| opens("Load graphics profile", "Applies a graphics profile saved in the launcher", "gfxprofile")),
     ])
@@ -212,6 +216,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "head_idle", "Head sway at a standstill", "How much the view sways on its own when nothing is done to it - a head at rest is never quite still, most of it seen while the bus waits at a stop", &|v| if v <= 0.0 { "Off".to_string() } else { format!("{:.0}%", v * 100.0) }),
         slider_row(app, "head_idle_pace", "Sway pace", "How fast that sway moves (100% is the pace it is designed at)", &|v| format!("{:.0}%", v * 100.0)),
         switch_row(app, "hands_in_cab", "Driver's hands in the cab view", "Shows the driver's hand on the steering wheel (Cockpit only)"),
+        switch_row(app, "body_in_cab", "Driver's body in the cab view", "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"),
         switch_row(app, "driver_like_omsi", "Driver sits as in OMSI 2", "The driver sits back on the seat with his hands off the wheel, as in OMSI 2, instead of leaning forward to hold it"),
         switch_row(app, "driver", "Driver at the wheel (outside views)", "Shows the driver in the outside views and in the mirrors"),
     ]
@@ -402,21 +407,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     pages
 }
 
-/// Append actions after sliders so their presence does not change other option tabs.
+/// Splice the upscaler and motion-blur rows in. (Edits confirm via the Resume popup.)
 fn add_graphics_action_rows(
     app: &App,
     file: &serde_json::Value,
     graphics: &mut Vec<(String, String)>,
 ) {
-    if app.menus.graphics_before.is_some() {
-        graphics.push(button("Apply graphics changes...", "Confirm", "Apply compatible graphics options in-game. Renderer mode and device formats require restart.", "graphics_apply"));
-        graphics.push(button(
-            "Discard graphics changes",
-            "Revert",
-            "Restore the graphics settings from before editing.",
-            "graphics_discard",
-        ));
-    }
     let at = graphics
         .iter()
         .position(|r| r.1 == "sel render_scale")

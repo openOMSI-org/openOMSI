@@ -292,7 +292,10 @@ impl Navigator {
         let right = self.corner.contains("right");
         let top = self.corner.contains("top") || touch;
         // ("top-center": a phone's, between its on-screen buttons)
-        let x0 = if self.corner.contains("center") || touch {
+        // (a phone's in the top right corner, off the road ahead; its buttons leave it room)
+        let x0 = if touch && gap.is_some() {
+            sw - margin - pw
+        } else if self.corner.contains("center") || touch {
             ((sw - pw) * 0.5).round()
         } else if right {
             sw - margin - pw
@@ -317,13 +320,21 @@ impl Navigator {
         // middle it covered, #1138)
         let room = [(sw - pw).max(0.0), (sh - ph).max(0.0)];
         self.panel_room = room;
-        match self.at {
+        let saved = self
+            .at
+            .filter(|_| self.dragged || !(touch && gap.is_some()));
+        match saved {
             Some(a) => (
                 (a[0].clamp(0.0, 1.0) * room[0]).round(),
                 (a[1].clamp(0.0, 1.0) * room[1]).round(),
             ),
             None => (x0, y0),
         }
+    }
+
+    /// How wide the small navigator was drawn last (0 when it was not).
+    pub fn panel_width(&self) -> f32 {
+        (self.panel_rect[2] - self.panel_rect[0]).max(0.0)
     }
 
     /// The mouse button went down on the small navigator: a click opens the city map, a
@@ -371,6 +382,7 @@ impl Navigator {
             }
         };
         self.at = Some([share(rect[0] + dx, room[0]), share(rect[1] + dy, room[1])]);
+        self.dragged = true;
         true
     }
 
@@ -944,7 +956,7 @@ impl Navigator {
                 }
             }
         }
-        if self.show_ai {
+        if self.show_ai && self.show_ai_all {
             for v in self.live_vehicles().into_iter().filter(|v| !v.rail) {
                 transit.push((v.pos, v.heading, Some(v.line.clone())));
             }

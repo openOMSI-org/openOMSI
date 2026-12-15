@@ -85,6 +85,7 @@ impl Humans {
             g.late_tolerance_min(s.pax_late_tolerance_min)
         });
         self.late_tolerance = (late_min.max(0.0) as f64 * 60.0).max(0.0);
+        self.stamp_reject = (s.pax_stamp_reject_percent / 100.0).clamp(0.0, 0.1);
         self.free_drive_fill = FreeDriveFill::from_setting(&s.pax_free_drive);
         self.board_when_stopped = s.pax_board_when_stopped;
         self.board_at_standstill = s.pax_board_at_standstill;

@@ -323,6 +323,11 @@ impl App {
             resolution,
         });
         self.window = Some(window);
+        // (the mouse steering's kept cursor is hidden by a clear one on Windows: mouse_grab.rs)
+        #[cfg(windows)]
+        {
+            self.input.mouse_grab.blank = crate::app_impl::mouse_grab_blank(event_loop);
+        }
     }
 
     fn begin_window_renderer(&mut self, event_loop: &ActiveEventLoop, bootstrap: WindowBootstrap) {
@@ -761,6 +766,7 @@ impl App {
                     let textures = texture_budget(video);
                     w.set_texture_budget(textures);
                     w.set_video_memory_limit(video);
+                    w.set_texture_memory_saver(self.settings.texture_vram_saver);
                     log::info!(
                         "texture budget: {:.0} MB, video memory: {:.0} MB (0 = the driver's budget)",
                         textures as f64 / 1e6,

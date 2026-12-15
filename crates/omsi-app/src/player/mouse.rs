@@ -357,6 +357,7 @@ impl Player {
     fn fire_cab_control(&mut self, ev: &str) -> bool {
         let was_interlocked = omsi_sim::input::is_stop_brake_interlocked(&self.vehicle);
         let plain = self.vehicle.trigger(ev);
+        self.vehicle.host.count_horn(ev);
         self.unframed_click = Some(UnframedClick::new(ev));
         omsi_sim::input::maybe_release_held_brake(&self.vehicle, &mut self.axes, was_interlocked);
         plain

@@ -115,6 +115,9 @@ pub struct Lane {
     /// The path's `[third_rail]`s, as the file lists them, their `x` to the right of the way
     /// this lane runs (see `omsi_sim::vehicle::BogieGround`).
     pub third_rails: Vec<[f32; 6]>,
+    /// A rail lane's bank at each point (degrees, positive: the right side of the way this
+    /// lane runs is lower), from its spline's cant; empty where the track lies level.
+    pub bank: Vec<f32>,
 }
 
 /// Priority of a path without a `[rule] priority`.
@@ -300,6 +303,15 @@ impl Lane {
         }
     }
 
+    /// The track's bank at `s` (degrees, positive: right side lower, see [`Lane::bank`]).
+    pub fn bank_at(&self, s: f32) -> f32 {
+        if self.points.len() < 2 || self.bank.len() != self.points.len() {
+            return 0.0;
+        }
+        let (i, t) = self.locate(s);
+        self.bank[i] + (self.bank[i + 1] - self.bank[i]) * t
+    }
+
     /// Curvature at `s` (1/m, positive = right).
     pub fn curvature_at(&self, s: f32) -> f32 {
         if self.points.len() < 2 || self.curvature.len() != self.points.len() {
@@ -454,6 +466,7 @@ impl LaneBuilder {
             ring: false,
             track: None,
             third_rails: Vec::new(),
+            bank: Vec::new(),
         }
     }
 

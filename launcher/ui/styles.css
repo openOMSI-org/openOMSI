@@ -735,6 +735,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .tile-star { position: absolute; top: 8px; right: 8px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
 .tile-wrap:hover .tile-star, .tile-star.on, .tile-star:focus-visible { opacity: 1; }
 @media (hover: none) { .tile-star { opacity: 1; } }
+.tile-del { position: absolute; top: 8px; right: 48px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
+.tile-wrap:hover .tile-del, .tile-del:focus-visible { opacity: 1; }
+@media (hover: none) { .tile-del { opacity: 1; } }
 
 .picker { display: grid; grid-template-columns: 380px minmax(0, 1fr); height: 100%; min-height: 0; }
 .picker .left { background: var(--sidebar); display: flex; flex-direction: column; min-height: 0; }
@@ -998,6 +1001,24 @@ html.phone, html.phone body { font-size: 15px; -webkit-tap-highlight-color: tran
 .m-main .btn { height: 42px; }
 .m-main .input, .m-main .select { height: 44px; }
 .m-page { max-width: 640px; }
+.onboarding { height: 100%; overflow: auto; padding: 20px max(20px, env(safe-area-inset-right)) 28px max(20px, env(safe-area-inset-left)); }
+.ob-dots { display: flex; justify-content: center; gap: 6px; margin-bottom: 24px; }
+.ob-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--surface-3); transition: width 0.2s; }
+.ob-dots i.on { width: 22px; background: var(--accent); }
+.ob-col { max-width: 520px; margin: 0 auto; }
+.ob-col h1 { font-size: 26px; margin: 0; }
+.ob-lead { color: var(--text-2); margin: 8px 0 0; }
+.ob-center { align-items: center; text-align: center; }
+.ob-center .notice { text-align: left; }
+.ob-col .btn { white-space: normal; height: auto; min-height: 44px; text-align: center; }
+.ob-logo { width: 120px; height: 120px; border-radius: 27px; box-shadow: 0 8px 16px rgba(0, 0, 0, 0.4); }
+.ob-facts { padding: 12px 16px; margin: 0; }
+.ob-facts dd { text-align: left; }
+.ob-label { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+.ob-way { padding: 12px 14px; }
+.ob-way-icon { display: inline-flex; padding: 8px; border-radius: var(--radius-sm); background: var(--surface-2); color: var(--accent); }
+.ob-way ol { margin: 10px 0 0; padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+.ob-done { display: inline-flex; padding: 22px; border-radius: 50%; background: var(--ok); color: var(--bg); margin-top: 24px; }
 .m-title { font-size: 22px; font-weight: 700; margin: 4px 4px 14px; }
 .m-foot { color: var(--muted); font-size: 12px; margin: 16px 4px; }
 

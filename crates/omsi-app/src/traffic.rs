@@ -48,6 +48,11 @@ struct ScriptEnvironment {
 }
 
 impl ScriptEnvironment {
+    /// How the road holds the AI drivers back (`AiState::caution`): 1 dry, 0.875 wet, 0.75 under snow.
+    fn caution(&self) -> f32 {
+        1.0 - 0.125 * self.street_cond.clamp(0.0, 2.0)
+    }
+
     fn apply_road(&self, host: &mut omsi_sim::VehicleHost) {
         host.wind = self.wind;
         host.street_cond = self.street_cond;
@@ -181,6 +186,7 @@ impl Traffic {
                 let host = &mut car.vehicle.host;
                 host.apply_ai_globals(&environment.values);
                 environment.apply_road(host);
+                car.state.caution = environment.caution();
             }
         }
         self.script_environment = Some(environment);

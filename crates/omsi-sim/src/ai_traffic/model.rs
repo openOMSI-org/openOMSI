@@ -180,6 +180,8 @@ pub struct AiCar {
     pub horn: super::horn::Horn,
     /// Making way for an emergency vehicle coming up behind (`emergency`).
     pub make_way: Option<super::emergency::MakeWay>,
+    /// Stopped (or stopping) in the road with its hazards on (`double_park`).
+    pub double_park: Option<super::double_park::DoublePark>,
 }
 
 /// A free parking space beside a lane that a car means to park in: the space of parked car
@@ -260,10 +262,11 @@ impl AiCar {
 
     /// Seconds it will still stand at its stop.
     pub fn standing_for(&self, day_time: f64) -> f32 {
+        // (a car double-parked with its hazards on stands as long as it has left, #2372)
+        let parked = self.double_park.as_ref().map_or(0.0, |d| d.left);
         self.bus
             .as_ref()
-            .map(|b| b.standing_for(day_time))
-            .unwrap_or(0.0)
+            .map_or(parked, |b| b.standing_for(day_time))
     }
 }
 
@@ -1084,6 +1087,7 @@ impl TrafficSim {
             courtesy: false,
             horn: Default::default(),
             make_way: None,
+            double_park: None,
             park: None,
             seed,
             scheme,

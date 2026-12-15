@@ -26,11 +26,13 @@ pub mod input_profiles;
 pub mod install;
 pub mod instances;
 pub mod map_uses;
+mod milezero_settings;
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
 pub mod plugin_settings;
 pub mod plugins;
+mod settings_text;
 pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
@@ -3604,6 +3606,15 @@ fn display_defaults(v: &mut Value) {
     }
 }
 
+/// A number setting: its default when the text is no finite number, then held to [0, max].
+fn finite_in(val: &str, def: f64, max: f64) -> f64 {
+    val.parse::<f64>()
+        .ok()
+        .filter(|x| x.is_finite())
+        .unwrap_or(def)
+        .clamp(0.0, max)
+}
+
 pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     let mut v = json!({ "msaa": 2, "anisotropy": 8, "ssao": true, "shadows": true, "shadow_size": 2048, "navigator": true, "ui_opacity": 0.85, "navigator_corner": "bottom-left", "boarding": "auto", "detail_textures": true, "exact_fare": true, "enhanced": false, "graphics": "vanilla_plus", "fullscreen": false, "vsync": true, "volume": 0.6, "drive_keys": "simple", "shortcuts": "", "render_scale": "auto", "view_distance": "auto", "language": "ENG", "video_memory": 0, "texture_compression": true, "gpu_texture_compression": true, "chat": true, "tooltips": true, "name_tags": true, "show_fps": false, "clouds": true, "cloud_quality": "high", "rain_quality": "high", "pax_density": 1.0, "vol_ai": 1.0, "vol_scenery": 1.0, "ambient": true, "vol_ambient": 0.8, "mirror_size": 256, "doppler": true, "driver": true, "max_fps": 0, "min_obj_size": 0.013, "max_obj_dist": "auto" });
     v["rear_door_boarding"] = json!(false);
@@ -3611,6 +3622,15 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // deep as the macro may go)
     v["audio_surround"] = json!(false);
     graphics_and_interface_defaults(&mut v);
+    v["touch_door_mode"] = json!("standard");
+    v["touch_pedal_length"] = json!(1.0);
+    v["touch_pedal_deadzone"] = json!(0.15);
+    v["touch_on_foot_hud"] = json!(false);
+    // (the game's menus switch these: saved through this page's writer, unknown they were dropped)
+    for k in ["full_tank", "trip_summary"] {
+        v[k] = json!(true);
+    }
+    display_defaults(&mut v);
     if phone {
         for (k, d) in [
             ("msaa", json!(2)),
@@ -3622,19 +3642,12 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             ("max_obj_dist", json!("900")),
             ("pax_density", json!(0.7)),
             ("navigator_corner", json!("top-center")),
+            ("mirror_refresh", json!("eco")),
+            ("detail_textures", json!(false)),
         ] {
             v[k] = d;
         }
     }
-    v["touch_door_mode"] = json!("standard");
-    v["touch_pedal_length"] = json!(1.0);
-    v["touch_pedal_deadzone"] = json!(0.15);
-    v["touch_on_foot_hud"] = json!(false);
-    // (the game's menus switch these: saved through this page's writer, unknown they were dropped)
-    for k in ["full_tank", "trip_summary"] {
-        v[k] = json!(true);
-    }
-    display_defaults(&mut v);
     // Only fresh installs opt in; existing settings files retain enabled plugins.
     v["disable_plugins"] = json!(text.is_none());
     // a Tobii eye tracker read natively, beside opentrack (the game's menu switches these)
@@ -3647,6 +3660,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["cross_platform_launcher"] = json!(false);
     v["discord_app_id"] = json!("");
     voice_defaults(&mut v);
+    milezero_settings::defaults(&mut v);
     v["remote_cockpit"] = json!(false);
     v["remote_cockpit_port"] = json!(8642);
     // the launcher gives the graphics card up while a game runs (off: it stays drawn)
@@ -3687,9 +3701,14 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // an early timetable bus waits only at the stops the timetable times (off: at every
     // stop, as in OMSI; #1773)
     v["ai_wait_timed_stops_only"] = json!(false);
+    // nor at those: an early bus waits only at its layover and its last stop (#4557)
+    v["ai_never_wait_early"] = json!(false);
+    v["ai_queue_styles"] = json!(false); // drivers' own patience at a full stop (#4680)
+    v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
+    v["pax_stamp_reject_percent"] = json!(0.0);
     v["pax_free_drive"] = json!("auto");
     v["pax_board_at_standstill"] = json!(false);
     v["pax_board_when_stopped"] = json!(false);
@@ -3719,6 +3738,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
         ("hands_in_cab", json!(false)),
+        ("body_in_cab", json!(false)),
         ("driver_like_omsi", json!(false)),
         ("alt_view", json!(true)),
         ("precision_zoom", json!(false)),
@@ -3730,6 +3750,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("pax_voices", json!("all")),
         ("nav_ai", json!(true)),
         ("nav_ai_cars", json!(true)),
+        ("nav_ai_all", json!(true)),
         ("nav_surface", json!(true)),
         ("nav_light", json!(false)),
         ("nav_3d", json!(true)),
@@ -3876,6 +3897,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "radio_speaker" | "radio_hiss" | "radio_dropouts" => {
                 v[&k] = json!(val.parse::<f64>().unwrap_or(0.0))
             }
+            "milezero_volume" => v[&k] = json!(milezero_settings::volume(&val)),
             "pax_density" => {
                 v[&k] = json!(
                     val.trim_end_matches('%')
@@ -4077,6 +4099,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "head_movement"
             | "driverview_smooth"
             | "hands_in_cab"
+            | "body_in_cab"
             | "driver_like_omsi"
             | "alt_view"
             | "precision_zoom" => v[&k] = json!(b(val)),
@@ -4555,9 +4578,11 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "full_tank" | "trip_summary" => v[&k] = json!(b(val)),
             "nav_ai"
             | "nav_ai_cars"
+            | "nav_ai_all"
             | "nav_surface"
             | "nav_3d"
             | "nav_widget"
+            | "milezero"
             | "get_up"
             | "time_sync"
             | "metar_sync"
@@ -4610,6 +4635,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "stars_twinkle"
             | "rain_lights"
             | "window_frost"
+            | "texture_vram_saver"
             | "detailed_trees"
             | "road_snow"
             | "procedural_dirt"
@@ -4618,6 +4644,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mirror_shadows"
             | "mirror_particles"
             | "ai_wait_timed_stops_only"
+            | "ai_never_wait_early"
+            | "ai_queue_styles"
             | "ibis_auto_stop"
             | "pax_bad_driving"
             | "pax_no_ticket"
@@ -4633,15 +4661,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
             k if k.starts_with("announce_") => set_announce_setting(&mut v, &k, val),
-            "pax_late_tolerance_min" => {
-                v[&k] = json!(
-                    val.parse::<f64>()
-                        .ok()
-                        .filter(|x| x.is_finite())
-                        .unwrap_or(5.0)
-                        .clamp(0.0, 120.0)
-                )
-            }
+            "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
+            "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
+            "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
             "head_tracking_smoothing" | "head_tracking_dead_zone" => {
@@ -5034,7 +5056,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
-        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
+        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\nbody_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
         n("maintenance", 0).clamp(0, 4),
         n("ai_unsched_factor", 100).clamp(0, 300),
         n("ai_reaction", 100).clamp(25, 200),
@@ -5052,15 +5074,17 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("head_movement", true),
         b("driverview_smooth", true),
         b("hands_in_cab", false),
+        b("body_in_cab", false),
         b("driver_like_omsi", false),
         b("alt_view", true),
         b("precision_zoom", false),
     );
     let text = format!(
-        "{text}nav_dynamic_arrows={dynamic_arrows}\nnav_map_arrows={map_arrows}\npax_voices={}\nnav_ai={}\nnav_ai_cars={}\nnav_surface={}\nnav_3d={}\nnav_classic_2d={}\nnav_widget={}\nnav_size={}\nget_up={}\ntime_speed={}\nmachine_translation={}\nshadow_casters={}\nshadow_blobs={}\nlamp_shadows={}\nctrl_deadzone={}\nupdate_check={}\nupdate_auto={}\nupdate_notify={}\npresence={}\nhardware_id={}\nreflections={}\nmouse_sens={}\nmouse_pedal_strength={}\ngraphics_api={}\nctrl_off={}\nsteering_linear={}\nold_steering={}\nred_steer_spd={}\nff_invert={}\nwheel_range={}\nwheel_lock={}\ncab_wheel_rotation={}\nfov={}\ncamera_collision={}\npedal_throttle={}\npedal_brake={}\nseat_x={}\nseat_y={}\nseat_z={}\nseat_pitch_deg={}\nsteer_look={}\nhead_tracking={}\nhead_tracking_yaw_sens={}\nhead_tracking_pitch_sens={}\nhead_tracking_roll_sens={}\nhead_tracking_x_sens={}\nhead_tracking_y_sens={}\nhead_tracking_z_sens={}\nhead_tracking_invert_yaw={}\nhead_tracking_invert_pitch={}\nhead_tracking_invert_roll={}\nhead_tracking_invert_x={}\nhead_tracking_invert_y={}\nhead_tracking_invert_z={}\nff_enabled={}\nbrake_hold={}\nauto_clutch={}\nmomentary_gears={}\nauto_shift={}\nled_glow={}\nled_mips={}\nnight_brightness={}\nnightmap_glow={}\nbrightness={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nnotes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nnotes_tickets_right={}\nmouse_steering={}\nmouse_right_off={}\nmouse_smooth={}\nmouse_hold={}\nblinker_cancel={}\nff_road_vib={}\nff_impact_vib={}\nff_engine_vib={}\nff_fade={}\n",
+        "{text}nav_dynamic_arrows={dynamic_arrows}\nnav_map_arrows={map_arrows}\npax_voices={}\nnav_ai={}\nnav_ai_cars={}\nnav_ai_all={}\nnav_surface={}\nnav_3d={}\nnav_classic_2d={}\nnav_widget={}\nnav_size={}\nget_up={}\ntime_speed={}\nmachine_translation={}\nshadow_casters={}\nshadow_blobs={}\nlamp_shadows={}\nctrl_deadzone={}\nupdate_check={}\nupdate_auto={}\nupdate_notify={}\npresence={}\nhardware_id={}\nreflections={}\nmouse_sens={}\nmouse_pedal_strength={}\ngraphics_api={}\nctrl_off={}\nsteering_linear={}\nold_steering={}\nred_steer_spd={}\nff_invert={}\nwheel_range={}\nwheel_lock={}\ncab_wheel_rotation={}\nfov={}\ncamera_collision={}\npedal_throttle={}\npedal_brake={}\nseat_x={}\nseat_y={}\nseat_z={}\nseat_pitch_deg={}\nsteer_look={}\nhead_tracking={}\nhead_tracking_yaw_sens={}\nhead_tracking_pitch_sens={}\nhead_tracking_roll_sens={}\nhead_tracking_x_sens={}\nhead_tracking_y_sens={}\nhead_tracking_z_sens={}\nhead_tracking_invert_yaw={}\nhead_tracking_invert_pitch={}\nhead_tracking_invert_roll={}\nhead_tracking_invert_x={}\nhead_tracking_invert_y={}\nhead_tracking_invert_z={}\nff_enabled={}\nbrake_hold={}\nauto_clutch={}\nmomentary_gears={}\nauto_shift={}\nled_glow={}\nled_mips={}\nnight_brightness={}\nnightmap_glow={}\nbrightness={}\nui_scale={}\nui_scale_window={}\nchat_size={}\nnotes={}\nnotes_driving={}\nnotes_script={}\nnotes_trip={}\nnotes_tickets={}\nnotes_tickets_right={}\nmouse_steering={}\nmouse_right_off={}\nmouse_smooth={}\nmouse_hold={}\nblinker_cancel={}\nff_road_vib={}\nff_impact_vib={}\nff_engine_vib={}\nff_fade={}\n",
         pax_voices(v),
         b("nav_ai", true),
         b("nav_ai_cars", true),
+        b("nav_ai_all", true),
         b("nav_surface", true),
         b("nav_3d", true),
         b("nav_classic_2d", false),
@@ -5451,10 +5475,11 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     text.push_str(&format!("road_snow={}\n", b("road_snow", false)));
     text.push_str(&format!("procedural_dirt={}\n", b("procedural_dirt", true)));
     text.push_str(&format!(
-        "realistic_damage={}\nsim_thread={}\nrear_door_boarding={}\n",
+        "realistic_damage={}\nsim_thread={}\nrear_door_boarding={}\ntexture_vram_saver={}\n",
         b("realistic_damage", true),
         b("sim_thread", false),
-        b("rear_door_boarding", false)
+        b("rear_door_boarding", false),
+        b("texture_vram_saver", false)
     ));
     text.push_str(&format!(
         "mirror_hud_every_frame={}\nmirror_hud_blinkers={}\nmirror_shadows={}\nmirror_particles={}\n",
@@ -5475,6 +5500,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("ambient", true),
         f("vol_ambient", 0.8).clamp(0.0, 1.0)
     ));
+    text.push_str(&milezero_settings::to_text(v));
     text.push_str(&format!(
         "radio_speaker={}\nradio_hiss={}\nradio_dropouts={}\n",
         f("radio_speaker", 0.0).clamp(0.0, 1.0),
@@ -5482,20 +5508,16 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("radio_dropouts", 0.0).clamp(0.0, 1.0)
     ));
     text.push_str(&format!(
-        "ai_wait_timed_stops_only={}\n",
-        b("ai_wait_timed_stops_only", false)
-    ));
-    text.push_str(&format!(
-        "trip_summary={}\nfull_tank={}\n",
+        "ai_wait_timed_stops_only={}\nai_never_wait_early={}\nai_queue_styles={}\ntrip_summary={}\nfull_tank={}\n",
+        b("ai_wait_timed_stops_only", false),
+        b("ai_never_wait_early", false),
+        b("ai_queue_styles", false),
         b("trip_summary", true),
         b("full_tank", true)
     ));
     text.push_str(&format!("ibis_auto_stop={}\n", b("ibis_auto_stop", false)));
     text.push_str(&format!("pax_bad_driving={}\n", b("pax_bad_driving", true)));
-    text.push_str(&format!(
-        "pax_late_tolerance_min={}\n",
-        f("pax_late_tolerance_min", 5.0).clamp(0.0, 120.0)
-    ));
+    text.push_str(&settings_text::pax_rules_text(v));
     text.push_str(&format!(
         "pax_free_drive={}\n",
         match v
@@ -5689,6 +5711,7 @@ pub fn bus_preview(bus: &str, paint: &str) -> Result<String> {
     Ok(out.to_string_lossy().to_string())
 }
 
+mod autostart;
 pub mod duty;
 pub use duty::*;
 
@@ -5802,7 +5825,8 @@ static IN_PROCESS: std::sync::Mutex<Option<Vec<String>>> = std::sync::Mutex::new
 
 /// The command line of a game the launcher asked for (taken once).
 pub fn take_in_process_launch() -> Option<Vec<String>> {
-    IN_PROCESS.lock().unwrap_or_else(|e| e.into_inner()).take()
+    let asked = IN_PROCESS.lock().unwrap_or_else(|e| e.into_inner()).take();
+    asked.or_else(autostart::take)
 }
 
 /// Whether games run inside the launcher's own process (a phone, an iPhone, an iPad: an app

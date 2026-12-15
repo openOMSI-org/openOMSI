@@ -71,6 +71,17 @@ fn the_navigator_keeps_where_it_was_dragged_on_a_phone_and_clear_of_the_informat
         n.panel_origin(screen, size, false, Some([311.0, 20.0, 898.0, 69.0]), None),
         (13.0, 457.0)
     );
+    // with the phone's buttons laid out round it: the top right corner, off the road ahead
+    assert_eq!(
+        n.panel_origin(screen, size, true, None, Some([150.0, 1280.0, 60.0])),
+        (967.0, 13.0)
+    );
+    // a place saved under the old layout does not move it from there
+    let mut saved = Navigator::new(true, 0.85, "at 0.578,0.016");
+    assert_eq!(
+        saved.panel_origin(screen, size, true, None, Some([150.0, 1280.0, 60.0])),
+        (967.0, 13.0)
+    );
     n.corner = "top-left".into();
     assert_eq!(
         n.panel_origin(screen, size, false, Some([330.0, 20.0, 950.0, 69.0]), None),

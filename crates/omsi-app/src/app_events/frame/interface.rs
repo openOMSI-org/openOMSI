@@ -4,6 +4,17 @@
 use super::*;
 
 impl App {
+    pub(crate) fn graphics_popup_click(&mut self) {
+        let hit = self
+            .ui
+            .as_ref()
+            .and_then(|u| crate::ui::popup_choice_at(&u.popup_rects, self.input.cursor));
+        match hit {
+            Some(Some(apply)) => crate::game_lists::graphics_popup_choice(self, apply),
+            Some(None) => crate::game_lists::dismiss_graphics_popup(self),
+            None => {}
+        }
+    }
     fn frame_name_tags(&self, hud: [f32; 4]) -> Vec<((f32, f32), String, String, f32)> {
         let Some(s) = self.gfx.surface.as_ref() else {
             return Vec::new();
@@ -477,9 +488,10 @@ impl App {
                 }
             }
             // the timetable's vehicles the traffic does not drive, where the timetable has them
+            // (the city map's; none at all with `nav_ai_all` off, #3082)
             if let (Some(sch), true) = (
                 self.session.schedule.as_ref(),
-                nav.show_ai && (nav.enabled || nav.map_open()),
+                nav.show_ai && nav.show_ai_all && (nav.enabled || nav.map_open()),
             ) {
                 let cars: Vec<(DVec3, String)> =
                     match self.session.traffic.as_ref().filter(|_| nav.live_due(dt)) {
@@ -784,6 +796,13 @@ impl App {
                     title: song.title,
                     artist: song.artist,
                     dj: song.dj,
+                    sender: self
+                        .session
+                        .career
+                        .driver
+                        .as_ref()
+                        .map(|d| d.name.trim().to_string())
+                        .filter(|n| !n.is_empty() && !m.anonymous),
                     duration: song.duration,
                     light: self.settings.is_light_theme(),
                     art: song.cover,
@@ -791,9 +810,10 @@ impl App {
                     playing: m.is_playing(),
                     loading: m.loading(),
                     quality: m.quality(),
+                    volume: self.settings.milezero_volume,
                     typing: m.typing.clone(),
                     status: m.request_status(),
-                    hover: over || m.typing.is_some(),
+                    hover: over || m.typing.is_some() || m.dragging,
                 }
             });
             let mz_gap = if mz_view.is_some() { ui.mz.extent } else { 0.0 };
@@ -878,6 +898,8 @@ impl App {
                     .map(|p| p.1),
                 menu_tabs,
                 dropdown,
+                // (the shell draws the popup itself; the old interface - a headset - here)
+                graphics_popup: (!shell_menu).then_some(self.menus.graphics_popup).flatten(),
                 menu_kbd: self.menus.menu_kbd,
                 menu_top: self.menus.menu_top,
                 // (a seat or view slider held: the view behind is seen changing, #2359)
@@ -935,7 +957,9 @@ impl App {
                 chat_size: self.settings.chat_size,
                 tags,
                 notices: &self.menus.notices,
-                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap),
+                // (with the on-screen controls in the corners: the top middle, over nothing)
+                notice_anchor: Self::frame_notice_anchor(notice_rect, h, mz_gap)
+                    .filter(|_| !crate::platform::touch_controls()),
                 milezero: mz_view.as_ref(),
                 nav_rect: notice_rect,
             };

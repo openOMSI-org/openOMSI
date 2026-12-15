@@ -18,7 +18,11 @@ pub(crate) struct Preopened(Arc<parking_lot::Mutex<Option<(PathBuf, i32, World)>
 
 impl std::fmt::Debug for Preopened {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(if self.0.lock().is_some() { "Preopened(world)" } else { "Preopened(none)" })
+        f.write_str(if self.0.lock().is_some() {
+            "Preopened(world)"
+        } else {
+            "Preopened(none)"
+        })
     }
 }
 
@@ -37,7 +41,9 @@ impl Preopened {
 /// duty_trip`, `args.duty_first_stop`), and with `--auto-entry` the entry point nearest to
 /// that stop by road (`args.entry`).
 pub(crate) fn place_on_duty(args: &mut Args) {
-    let Some(line) = args.line.clone() else { return };
+    let Some(line) = args.line.clone() else {
+        return;
+    };
     if !args.schedule || args.bus.is_none() || args.spawn.is_some() || args.is_resuming() {
         return;
     }
@@ -56,20 +62,36 @@ pub(crate) fn place_on_duty(args: &mut Args) {
     struct Keep(Preopened, Option<(PathBuf, i32, World)>);
     impl Drop for Keep {
         fn drop(&mut self) {
-            *self.0 .0.lock() = self.1.take();
+            *self.0.0.lock() = self.1.take();
         }
     }
-    let keep = Keep(args.preopened.clone(), Some((map_cfg, clock.date_code(), world)));
+    let keep = Keep(
+        args.preopened.clone(),
+        Some((map_cfg, clock.date_code(), world)),
+    );
     let world = &keep.1.as_ref().unwrap().2;
     let mut sch = schedule::Schedule::new(&args.root, world, &clock);
     let now = parse_time(&args.time);
-    let Ok(mut duty) = sch.player_duty(world, &line, args.tour.as_deref().unwrap_or(""), now, args.trip.as_deref(), args.whole_tour) else { return };
+    let Ok(mut duty) = sch.player_duty(
+        world,
+        &line,
+        args.tour.as_deref().unwrap_or(""),
+        now,
+        args.trip.as_deref(),
+        args.whole_tour,
+    ) else {
+        return;
+    };
     let map = world.navigation_map();
     duty.learn_places(&map.places);
-    let mut net = omsi_sim::traffic::Network { lanes: map.lanes, ..Default::default() };
+    let mut net = omsi_sim::traffic::Network {
+        lanes: map.lanes,
+        left_hand: world.global.left_hand_traffic,
+        ..Default::default()
+    };
     net.link(1.5);
     // the entry points and where they stand (heading from the object)
-    let entries: Vec<(usize, String, DVec3, f64)> = {
+    let entries: Vec<EntryPoint> = {
         let data = world.data.peek();
         let pos = &data.objects;
         world
@@ -77,7 +99,10 @@ pub(crate) fn place_on_duty(args: &mut Args) {
             .entry_points
             .iter()
             .enumerate()
-            .filter_map(|(k, e)| pos.get(&e.object_id).map(|(p, r)| (k, e.name.clone(), *p, r[0])))
+            .filter_map(|(k, e)| {
+                pos.get(&e.object_id)
+                    .map(|(p, r)| (k, e.name.clone(), *p, r[0]))
+            })
             .collect()
     };
     // the trip: the one the bus could start in time from the nearest entry (from the one
@@ -90,49 +115,31 @@ pub(crate) fn place_on_duty(args: &mut Args) {
             continue;
         }
         // per stop: the route lanes up to it (the way in must not skip it)
+        let mut cursor = (0, 0.0);
         for (j, stop) in trip.stops.iter().enumerate().take(4) {
             let Some(p) = stop.position else { continue };
-            let Some(li) = route.iter().position(|&l| net.lanes[l].nearest_point(p).map(|q| q.1 < 25.0).unwrap_or(false)) else { continue };
-            let targets: Vec<usize> = route[li.saturating_sub(60)..=li].to_vec();
-            let stop_s = net.lanes[route[li]].nearest_point(p).map(|q| q.0).unwrap_or(0.0);
-            let cost = |from: DVec3, heading: f64| -> Option<f64> {
-                // an entry point on the route itself, before the stop (the terminus in
-                // front of a bus put down at its entry): there already. The way round the
-                // network to the start of the lane it stands on was all that was looked
-                // for, and the first stop counted as out of reach.
-                let before = targets.iter().any(|&l| {
-                    net.lanes[l].nearest_point(from).is_some_and(|(s, d)| d < 6.0 && (l != route[li] || s <= stop_s + 1.0))
-                });
-                if before {
-                    return Some((p - from).truncate().length());
-                }
-                let (path, _) = navigator::way_back(&net, from, heading, &targets, 40_000.0)?;
-                Some(path.iter().map(|&l| net.lanes[l].length() as f64).sum())
+            let Some((li, stop_s)) = stop_on_route(
+                &net,
+                &route,
+                p,
+                world.data.peek().stop_side(stop.object_id) as u8,
+                cursor,
+            ) else {
+                continue;
             };
-            // A trip that begins well before its first stop (a run out of the depot, whose
-            // first stop is the line's terminus) starts at the entry point where its route
-            // begins: the nearest way to the stop put the bus at the terminus and the depot
-            // run was skipped (#1642).
-            let route_start = net.lanes[route[0]].start();
-            let depot = (args.auto_entry && (p - route_start).truncate().length() > 100.0)
-                .then(|| {
-                    entries
-                        .iter()
-                        .map(|e| (e, (e.2 - route_start).truncate().length()))
-                        .filter(|(_, d)| *d < 40.0)
-                        .min_by(|a, b| a.1.total_cmp(&b.1))
-                        .map(|(e, _)| (e, route[..=li].iter().map(|&l| net.lanes[l].length() as f64).sum::<f64>()))
-                })
-                .flatten();
-            let pick = if let Some(d) = depot {
-                Some(d)
-            } else if args.auto_entry {
-                entries.iter().filter_map(|e| cost(e.2, e.3).map(|c| (e, c))).min_by(|a, b| a.1.total_cmp(&b.1))
-            } else {
-                entries.iter().find(|e| e.0 == args.entry.min(world.global.entry_points.len().saturating_sub(1))).and_then(|e| cost(e.2, e.3).map(|c| (e, c)))
-            };
+            cursor = (li, stop_s);
+            let manual_entry = (!args.auto_entry).then(|| {
+                args.entry
+                    .min(world.global.entry_points.len().saturating_sub(1))
+            });
+            let pick = choose_entry(&net, &route[..=li], p, stop_s, &entries, manual_entry);
             let Some(((ei, name, _, _), way)) = pick else {
-                log::info!("duty start: no entry point leads to stop {} '{}' of trip {}", j, stop.name.trim(), trip.name);
+                log::info!(
+                    "duty start: no entry point leads to stop {} '{}' of trip {}",
+                    j,
+                    stop.name.trim(),
+                    trip.name
+                );
                 continue;
             };
             log::info!(
@@ -157,23 +164,99 @@ pub(crate) fn place_on_duty(args: &mut Args) {
             // stop - at town speed, with ten minutes to start the bus and set the IBIS.
             // (Not for a joining player: the clock is the host's.)
             let leave = stop.arr.max(trip.departure) - way / 7.0 - 600.0;
-            if args.lan_join.is_none() && !args.start_synced && !args.keep_time && leave - now > 15.0 * 60.0 {
+            if args.lan_join.is_none()
+                && !args.start_synced
+                && !args.keep_time
+                && leave - now > 15.0 * 60.0
+            {
                 let from = schedule::hhmm(now);
-                args.time = format!("{:02}:{:02}:00", (leave / 3600.0) as i64 % 24, (leave / 60.0) as i64 % 60);
-                log::info!("duty start: the tour's first trip leaves at {}: the clock goes from {from} to {}", schedule::hhmm(trip.departure), args.time);
-                args.clock_moved = Some(format!("The tour starts at {}: the clock was moved from {from} to {}", schedule::hhmm(trip.departure), &args.time[..5]));
+                args.time = format!(
+                    "{:02}:{:02}:00",
+                    (leave / 3600.0) as i64 % 24,
+                    (leave / 60.0) as i64 % 60
+                );
+                log::info!(
+                    "duty start: the tour's first trip leaves at {}: the clock goes from {from} to {}",
+                    schedule::hhmm(trip.departure),
+                    args.time
+                );
+                args.clock_moved = Some(format!(
+                    "The tour starts at {}: the clock was moved from {from} to {}",
+                    schedule::hhmm(trip.departure),
+                    &args.time[..5]
+                ));
             }
             return;
         }
     }
-    log::info!("duty start: no stop of the next trips can be reached from the entry points; the timetable decides, {:.1} s", t0.elapsed().as_secs_f64());
+    log::info!(
+        "duty start: no stop of the next trips can be reached from the entry points; the timetable decides, {:.1} s",
+        t0.elapsed().as_secs_f64()
+    );
+}
+
+fn stop_on_route(
+    net: &omsi_sim::traffic::Network,
+    route: &[usize],
+    stop: DVec3,
+    side: u8,
+    cursor: (usize, f32),
+) -> Option<(usize, f32)> {
+    net.first_stop_on_route(route, stop, 25.0, cursor, side)
+        .map(|(index, s, _)| (index, s))
+}
+
+type EntryPoint = (usize, String, DVec3, f64);
+
+fn choose_entry<'a>(
+    net: &omsi_sim::traffic::Network,
+    route: &[usize],
+    stop: DVec3,
+    stop_s: f32,
+    entries: &'a [EntryPoint],
+    manual_entry: Option<usize>,
+) -> Option<(&'a EntryPoint, f64)> {
+    let targets = &route[route.len().saturating_sub(61)..];
+    let cost = |entry: &EntryPoint| entry_distance(net, targets, stop_s, entry.2, entry.3);
+    if let Some(index) = manual_entry {
+        let entry = entries.iter().find(|entry| entry.0 == index)?;
+        return cost(entry).map(|d| (entry, d));
+    }
+
+    // Preserve the entry at the beginning of a depot run, before its first stop (#1642).
+    let start = net.lanes[*route.first()?].start();
+    if (stop - start).truncate().length() > 100.0
+        && let Some((entry, _)) = entries
+            .iter()
+            .map(|entry| (entry, (entry.2 - start).truncate().length()))
+            .filter(|&(_, d)| d < 40.0)
+            .min_by(|a, b| a.1.total_cmp(&b.1))
+    {
+        let length = route
+            .iter()
+            .map(|&lane| f64::from(net.lanes[lane].length()))
+            .sum();
+        return Some((entry, length));
+    }
+
+    entries
+        .iter()
+        .filter_map(|entry| cost(entry).map(|d| (entry, d)))
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+}
+
+fn entry_distance(
+    net: &omsi_sim::traffic::Network,
+    targets: &[usize],
+    stop_s: f32,
+    from: DVec3,
+    heading: f64,
+) -> Option<f64> {
+    omsi_sim::traffic::way::duty_entry_distance(net, from, heading, targets, stop_s)
 }
 
 /// Adjust the new session's cabin once after script initialization, on any trip.
-pub(crate) fn set_starting_cabin_temperature(
-    args: &Args,
-    vehicle: &mut omsi_sim::VehicleInstance,
-) {
+pub(crate) fn set_starting_cabin_temperature(args: &Args, vehicle: &mut omsi_sim::VehicleInstance) {
     if use_comfortable_cabin(args) {
         if args.on_foot {
             args.pending_cabin_temperature
@@ -208,5 +291,219 @@ mod cabin_temperature_tests {
         args.comfortable_cabin_on_start = true;
         args.situation = Some("saved.osn".into());
         assert!(!use_comfortable_cabin(&args));
+    }
+}
+
+#[cfg(test)]
+mod entry_tests {
+    use super::*;
+    use omsi_sim::traffic::{Lane, LaneBuilder, LaneKind, Network};
+
+    fn point(x: f64, y: f64) -> DVec3 {
+        DVec3::new(x, y, 0.0)
+    }
+
+    fn lane(points: &[(f64, f64)]) -> Lane {
+        LaneBuilder::polyline(
+            points.iter().map(|&(x, y)| point(x, y)).collect(),
+            LaneKind::Street,
+            3.0,
+        )
+    }
+
+    #[test]
+    fn stop_projection_uses_the_serving_pass_of_a_route_that_returns() {
+        let mut net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[(100.0, 0.0), (110.0, 0.0), (110.0, 8.0), (100.0, 8.0)]),
+                lane(&[(100.0, 8.0), (0.0, 8.0)]),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        let stop = point(50.0, 10.0);
+        let route = [0, 1, 2];
+        assert_eq!(
+            stop_on_route(&net, &route, stop, 0, (0, 0.0)),
+            Some((2, 50.0))
+        );
+        assert_eq!(
+            stop_on_route(&net, &route, stop, 1, (0, 0.0)),
+            Some((0, 50.0))
+        );
+        assert_eq!(
+            stop_on_route(&net, &[0], stop, 0, (0, 0.0)),
+            Some((0, 50.0))
+        );
+
+        let entries = [
+            (0, String::new(), point(55.0, 0.0), 90.0),
+            (1, String::new(), point(60.0, 8.0), 270.0),
+        ];
+        let (entry, distance) = choose_entry(&net, &route, stop, 50.0, &entries, None).unwrap();
+        assert_eq!((entry.0, distance), (1, 10.0));
+        assert_eq!(
+            choose_entry(&net, &route, stop, 50.0, &entries, Some(0)).map(|(_, d)| d),
+            Some(123.0),
+        );
+    }
+
+    #[test]
+    fn entry_ranking_includes_the_road_after_joining_the_route() {
+        let mut net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[(-10.0, 0.0), (0.0, 0.0)]),
+                lane(&[(0.0, 500.0), (50.0, 500.0)]),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        let targets = [0];
+        let entries = [
+            point(-8.0, 0.0),
+            point(50.0, 0.0),
+            point(40.0, 0.0),
+            point(15.0, 500.0),
+        ];
+        let costs = entries.map(|from| entry_distance(&net, &targets, 70.0, from, 90.0));
+        let entries = entries
+            .into_iter()
+            .enumerate()
+            .map(|(i, point)| (i, String::new(), point, 90.0))
+            .collect::<Vec<_>>();
+        let choose = |manual| {
+            choose_entry(&net, &targets, point(70.0, -2.0), 70.0, &entries, manual)
+                .map(|(entry, distance)| (entry.0, distance))
+        };
+        assert_eq!(choose(None), Some((1, 20.0)), "{costs:?}");
+        assert_eq!(choose(Some(0)), Some((0, 78.0)));
+        assert_eq!(choose(Some(3)), None);
+        assert_eq!(costs, [Some(78.0), Some(20.0), Some(30.0), None]);
+    }
+
+    #[test]
+    fn loop_stops_follow_route_order_and_progress_on_the_same_lane() {
+        let net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[
+                    (100.0, 0.0),
+                    (110.0, 0.0),
+                    (110.0, 40.0),
+                    (-10.0, 40.0),
+                    (-10.0, -3.0),
+                    (0.0, -3.0),
+                ]),
+                lane(&[(0.0, -3.0), (100.0, -3.0)]),
+            ],
+            ..Default::default()
+        };
+        let route = [0, 1, 2];
+        let stop = point(50.0, -5.0);
+        assert_eq!(
+            stop_on_route(&net, &route, stop, 0, (0, 0.0)),
+            Some((0, 50.0))
+        );
+        assert_eq!(
+            stop_on_route(&net, &route, stop, 0, (0, 70.0)),
+            Some((2, 50.0)),
+        );
+        assert_eq!(
+            stop_on_route(&net, &route, point(75.0, -5.0), 0, (0, 70.0)),
+            Some((0, 75.0)),
+        );
+    }
+
+    #[test]
+    fn entry_with_inconsistent_heading_still_uses_nearby_route() {
+        let mut net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[(100.0, 8.0), (0.0, 8.0)]),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        assert_eq!(
+            entry_distance(&net, &[0], 70.0, point(50.0, 0.0), 270.0),
+            Some(20.0)
+        );
+        assert_eq!(
+            entry_distance(&net, &[0], 70.0, point(50.0, 0.0), 180.0),
+            Some(20.0)
+        );
+        // A genuine oncoming entry is on the other lane and has no path to the stop.
+        assert_eq!(
+            entry_distance(&net, &[0], 70.0, point(50.0, 8.0), 270.0),
+            None
+        );
+    }
+
+    #[test]
+    fn lateral_approach_counts_distance_on_the_actual_start_lane() {
+        let mut net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[(30.0, 10.0), (110.0, 10.0)]),
+                lane(&[(110.0, 10.0), (160.0, 10.0)]),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        net.lanes[0].right = Some(1);
+        let distance = entry_distance(&net, &[2], 20.0, point(60.0, 0.0), 90.0).unwrap();
+        assert!((distance - 80.0).abs() < 0.001, "distance was {distance}");
+    }
+
+    #[test]
+    fn entry_past_stop_can_return_via_a_directed_loop() {
+        let mut net = Network {
+            lanes: vec![
+                lane(&[(0.0, 0.0), (100.0, 0.0)]),
+                lane(&[
+                    (100.0, 0.0),
+                    (110.0, 0.0),
+                    (110.0, 40.0),
+                    (-10.0, 40.0),
+                    (-10.0, 0.0),
+                    (0.0, 0.0),
+                ]),
+            ],
+            ..Default::default()
+        };
+        net.link(1.5);
+        assert_eq!(
+            entry_distance(&net, &[0], 30.0, point(80.0, 9.0), 90.0),
+            Some(270.0)
+        );
+        assert_eq!(
+            entry_distance(&net, &[0], 30.0, point(80.0, 5.0), 270.0),
+            Some(270.0)
+        );
+        net.lanes[1].next.clear();
+        assert_eq!(
+            entry_distance(&net, &[0], 30.0, point(80.0, 9.0), 90.0),
+            None
+        );
+    }
+
+    #[test]
+    fn automatic_entry_preserves_a_depot_run() {
+        let net = Network {
+            lanes: vec![lane(&[(0.0, 0.0), (200.0, 0.0)])],
+            ..Default::default()
+        };
+        let entries = [
+            (0, String::new(), point(0.0, 0.0), 90.0),
+            (1, String::new(), point(150.0, 0.0), 90.0),
+        ];
+        let choose = |manual| {
+            choose_entry(&net, &[0], point(160.0, -2.0), 160.0, &entries, manual)
+                .map(|(entry, _)| entry.0)
+        };
+        assert_eq!(choose(None), Some(0));
+        assert_eq!(choose(Some(1)), Some(1));
     }
 }

@@ -597,6 +597,18 @@ fn memory_file(path: &Path) -> Option<Arc<[u8]>> {
         .and_then(|m| m.get(path).cloned())
 }
 
+/// Whether every file lies where a folder listing shows it: nothing in memory, no sealed
+/// store, every archive mounted as a content root of its own.
+pub(crate) fn listings_cover_all(roots: &[PathBuf]) -> bool {
+    MEMORY.read().unwrap().as_ref().is_none_or(|m| m.is_empty())
+        && !sealed::any_mounted()
+        && MOUNTS
+            .read()
+            .unwrap()
+            .iter()
+            .all(|m| roots.contains(&m.path))
+}
+
 /// Whether a VFS layer takes precedence over the plain file at this path.
 pub fn is_virtual(path: &Path) -> bool {
     memory_file(path).is_some() || sealed::locate(path).is_some() || archive_of(path).is_some()

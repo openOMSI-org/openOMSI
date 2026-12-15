@@ -17,6 +17,8 @@ use omsi_ui::{Atlas, Color, Draw, Fonts, Gpu, Layer, Painter, Rect, Weight};
 use winit::event::{Touch as Finger, TouchPhase};
 
 mod camera;
+mod composite;
+pub(crate) use composite::composite;
 mod layout;
 mod paint;
 #[cfg(test)]
@@ -59,6 +61,8 @@ enum Btn {
     /// The Q key, held: the bus's announcement or microphone, whatever its keys put there
     /// (#2107: a phone had no way to play the stop announcement).
     Announce,
+    /// The IBIS this many stops on, back when negative (#4529).
+    Stop(i32),
     Tilt,
     Info,
     Navigator,
@@ -348,12 +352,16 @@ fn info_room(w: f32, pad: f32, left: f32, right: f32, bottom: f32, u: f32) -> [f
 fn panel_rects(n: usize, w: f32, h: f32, pad: f32, r: f32, u: f32) -> Vec<Rect> {
     let gap = 8.0 * u;
     let mut cw = 150.0 * u;
-    let ch = 64.0 * u;
     let room = (w - 2.0 * pad).max(cw.min(w));
-    let cols = (((room + gap) / (cw + gap)).floor() as usize).clamp(1, 4);
+    let cols = (((room + gap) / (cw + gap)).floor() as usize).clamp(1, 5);
     // (the columns share the width the screen leaves, a little wider than their own size at most)
     cw = ((room - (cols - 1) as f32 * gap) / cols as f32).min(cw * 1.3);
     let rows = n.div_ceil(cols).max(1);
+    // (the rows lower where they would run up into the top bar)
+    let below_bar = h - (pad + r * 2.0 + 16.0 * u) - pad;
+    let ch = (64.0 * u)
+        .min((below_bar - (rows - 1) as f32 * gap) / rows as f32)
+        .max(40.0 * u);
     let pw = cols as f32 * cw + (cols - 1) as f32 * gap;
     let ph = rows as f32 * ch + (rows - 1) as f32 * gap;
     let x0 = (w - pw) * 0.5;
@@ -631,8 +639,10 @@ impl App {
                     } else if da < -std::f32::consts::PI {
                         da += std::f32::consts::TAU;
                     }
+                    let gain =
+                        touch_steer_gain(self.player.as_ref().map_or(0.0, |p| p.axes.speed_kmh));
                     self.input.touch.steer = (self.input.touch.steer
-                        + da / touch_lock_angle(&self.settings))
+                        + da * gain / touch_lock_angle(&self.settings))
                     .clamp(-1.0, 1.0);
                 }
                 self.input.touch.fingers[k].role = Role::Wheel(a, d.length());
@@ -1141,6 +1151,7 @@ impl App {
                 self.vehicle_action("ticket_give", false);
             }
             Btn::Announce => self.tap_key(event_loop, KeyCode::KeyQ, false, down),
+            Btn::Stop(by) => self.ibis_step(by),
             Btn::VoiceNearby => self.input.touch.voice_held[0] = down,
             Btn::VoiceRadio => self.input.touch.voice_held[1] = down,
             Btn::InteriorCam => {
@@ -1191,10 +1202,11 @@ impl App {
         if !self.input.touch.enabled {
             return;
         }
+        let gain = touch_steer_gain(self.player.as_ref().map_or(0.0, |p| p.axes.speed_kmh));
         let t = &mut self.input.touch;
         if t.tilt {
             if let Some(s) = crate::platform::tilt_steering() {
-                t.steer = s;
+                t.steer = s * gain;
             }
         } else if !t.steering {
             // let go: back as the bus's wheel comes back by itself with the keys - the castor's
@@ -1404,16 +1416,6 @@ impl Touch {
     }
 }
 
-/// `over` (premultiplied RGBA) laid over `base` (RGBA), for a picture with the controls.
-pub(crate) fn composite(base: &mut [u8], over: &[u8]) {
-    for (b, o) in base.chunks_exact_mut(4).zip(over.chunks_exact(4)) {
-        let a = o[3] as f32 / 255.0;
-        for c in 0..3 {
-            b[c] = (o[c] as f32 + b[c] as f32 * (1.0 - a)).round().min(255.0) as u8;
-        }
-    }
-}
-
 /// How far the wheel on the screen turns from the middle to the full lock (rad): half the
 /// settings' wheel turn lock to lock - "Full lock at" where it is set, else the whole
 /// "Wheel rotation" (900 degrees unless changed: one and a quarter turns each way, as a bus's
@@ -1428,6 +1430,14 @@ fn touch_lock_angle(s: &crate::settings::Settings) -> f32 {
         s.wheel_range
     };
     (lock_to_lock.clamp(90.0, 2880.0) * 0.5).to_radians()
+}
+
+/// The share of a finger's or the tilt's turn the bus gets: a wheel's turn bends the path harder at speed.
+fn touch_steer_gain(speed_kmh: f32) -> f32 {
+    let v = (speed_kmh.is_finite())
+        .then(|| speed_kmh.abs().min(100.0))
+        .unwrap_or(0.0);
+    1.0 / (1.0 + v / 35.0)
 }
 
 /// Convert a vertical finger drag (physical pixels, down positive) to the

@@ -803,8 +803,8 @@ _version: 2
   en: "The Mods folder"
 "Installs":
   en: "Installs"
-"Nothing installed since the launcher started. Big archives are checked against the free disk space before anything is unpacked; a cancelled or failed install leaves nothing behind.":
-  en: "Nothing installed since the launcher started. Big archives are checked against the free disk space before anything is unpacked; a cancelled or failed install leaves nothing behind."
+"Nothing has been installed since the launcher started.":
+  en: "Nothing has been installed since the launcher started."
 "Cancel":
   en: "Cancel"
 "Content folder":
@@ -3805,6 +3805,16 @@ _version: 2
   en: "openOMSI plays the content of an OMSI 2 installation: the original game must be installed (Steam or another copy)."
 "OMSI 2 was not found. Choose its folder below.":
   en: "OMSI 2 was not found. Choose its folder below."
+"From a computer, with a USB cable":
+  en: "From a computer, with a USB cable"
+"Connect the phone to the computer with a USB cable and choose File transfer on the phone.":
+  en: "Connect the phone to the computer with a USB cable and choose File transfer on the phone."
+"On the computer, open the phone's internal storage.":
+  en: "On the computer, open the phone's internal storage."
+"Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone.":
+  en: "Copy the OMSI 2 folder onto a USB drive or an SD card, then plug it into the phone."
+"With a file manager, copy it into openOMSI in the internal storage.":
+  en: "With a file manager, copy it into openOMSI in the internal storage."
 "The folder with Omsi.exe, maps and Vehicles. Left empty, the usual places are searched (Steam libraries, Wine bottles).":
   en: "The folder with Omsi.exe, maps and Vehicles. Left empty, the usual places are searched (Steam libraries, Wine bottles)."
 "Browse…":
@@ -4677,6 +4687,10 @@ _version: 2
   en: "Keep the ticket and change note in a panel on the right, for head tracking (TrackIR)"
 "Cars on the map too":
   en: "Cars on the map too"
+"Every timetable bus of the map":
+  en: "Every timetable bus of the map"
+"On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses":
+  en: "On the city map: the timetable's buses and trams all over the map, where the timetable has them. Off: only those on the road near you, as the small map shows them - much lighter on a large map with many timetable buses"
 "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars":
   en: "Off: only the traffic's buses and trolleybuses are shown on the maps, not the cars"
 "Get up from the seat (on foot)":
@@ -5941,8 +5955,8 @@ _version: 2
   en: "Confirm session"
 "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet.":
   en: "Confirm the session first, then choose your bus on the Drive page. The game has not connected yet."
-"Paste the complete code from your friend. Leading and trailing spaces are removed.":
-  en: "Paste the complete code from your friend. Leading and trailing spaces are removed."
+"Paste the complete code from your friend.":
+  en: "Paste the complete code from your friend."
 "Checking the session...":
   en: "Checking the session..."
 "Could not read the session details":
@@ -6623,6 +6637,12 @@ _version: 2
   en: "MileZero integration"
 "The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection":
   en: "The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection"
+"MileZero volume":
+  en: "MileZero volume"
+"How loud the MileZero stream plays":
+  en: "How loud the MileZero stream plays"
+"Not your thing? Play your own stations":
+  en: "Not your thing? Play your own stations"
 "Loading":
   en: "Loading"
 "Request":
@@ -6633,8 +6653,12 @@ _version: 2
   en: "On air: {}"
 "{} · auto quality":
   en: "{} · auto quality"
-"Type a song and press Enter (Esc cancels)":
-  en: "Type a song and press Enter (Esc cancels)"
+"Type a song: Enter sends, Tab: name on or off":
+  en: "Type a song: Enter sends, Tab: name on or off"
+"as {}":
+  en: "as {}"
+"anonymous":
+  en: "anonymous"
 "Sending the request ...":
   en: "Sending the request ..."
 "Request sent":
@@ -7227,8 +7251,8 @@ _version: 2
   en: "Mouse 5"
 "Public servers":
   en: "Public servers"
-"Servers whose owners chose to list them. Names, messages and pictures are checked here before they are shown.":
-  en: "Servers whose owners chose to list them. Names, messages and pictures are checked here before they are shown."
+"Servers whose owners chose to list them.":
+  en: "Servers whose owners chose to list them."
 "Show the public list":
   en: "Show the public list"
 "The public list could not be loaded: {err}":
@@ -9288,8 +9312,12 @@ _version: 2
   en: "The Steam sign-in has expired: sign in again."
 "A Steam download is running already.":
   en: "A Steam download is running already."
-"On this phone: open the code's link in the Steam app instead.":
-  en: "On this phone: open the code's link in the Steam app instead."
+"Sign in with the Steam app":
+  en: "Sign in with the Steam app"
+"The Steam app opens on this phone: approve the sign-in there, then come back.":
+  en: "The Steam app opens on this phone: approve the sign-in there, then come back."
+"Scan a QR code from another phone instead":
+  en: "Scan a QR code from another phone instead"
 "Open in the Steam app":
   en: "Open in the Steam app"
 "The openOMSI launcher ({launcher}) could not open its window ({why}).":
@@ -9639,3 +9667,60 @@ _version: 2
 "Missing font replacement":
   en: "Missing font replacement"
 
+
+"Lower texture quality to save video memory":
+  en: "Lower texture quality to save video memory"
+"On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.":
+  en: "On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality."
+"Community photo by: \"{author}\"":
+  en: "Community photo by: \"{author}\""
+"Passenger compartment to 20 °C":
+  en: "Passenger compartment to 20 °C"
+"Passenger compartment set to 20 °C":
+  en: "Passenger compartment set to 20 °C"
+"Previous stop":
+  en: "Previous stop"
+"IBIS: previous stop":
+  en: "IBIS: previous stop"
+"IBIS: next stop":
+  en: "IBIS: next stop"
+"This bus has no IBIS stop to change":
+  en: "This bus has no IBIS stop to change"
+"Lighten the picture when the card is slow":
+  en: "Lighten the picture when the card is slow"
+"On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate":
+  en: "On, a card that cannot keep up even at the smallest render scale gets ambient occlusion and frame generation turned off for the drive. Off, your graphics settings stay as set, however low the frame rate"
+"Rescan installed fonts":
+  en: "Rescan installed fonts"
+"Font replacement applied. Reload this vehicle if its display stays blank.":
+  en: "Font replacement applied. Reload this vehicle if its display stays blank."
+"Validators reject a valid ticket":
+  en: "Validators reject a valid ticket"
+"The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver":
+  en: "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver"
+"Timetable buses ahead of time never wait on their way":
+  en: "Timetable buses ahead of time never wait on their way"
+"Bus drivers differ in how long they queue for a stop":
+  en: "Bus drivers differ in how long they queue for a stop"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less":
+  en: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less"
+"Delete this map?":
+  en: "Delete this map?"
+"{name} is deleted from the content folder.":
+  en: "{name} is deleted from the content folder."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.":
+  en: "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.":
+  en: "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here."
+"Delete the map":
+  en: "Delete the map"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.":
+  en: "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too."
+"Cars double-parked with their hazards on":
+  en: "Cars double-parked with their hazards on"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little":
+  en: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little"
+"Driver's body in the cab view":
+  en: "Driver's body in the cab view"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head":
+  en: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"

@@ -280,6 +280,9 @@ pub struct BerthScene {
     /// Pulling out of the bay now would cut in front of something coming up fast close
     /// behind, or into something standing just ahead.
     pub pull_out_blocked: bool,
+    /// The buses queue for it each with their own patience (`TrafficSim::queue_styles`,
+    /// `bus_service::queue_patience`, #4680).
+    pub patience: bool,
 }
 
 /// Something coming up behind closer than this, faster than `PULL_OUT_COMING`, keeps a bus
@@ -356,6 +359,7 @@ impl TrafficSim {
             free,
             there,
             pull_out_blocked: self.pull_out_blocked(i, ts),
+            patience: self.queue_styles,
         }
     }
 

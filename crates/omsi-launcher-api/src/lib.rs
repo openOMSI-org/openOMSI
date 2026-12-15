@@ -99,6 +99,7 @@ fn bootstrap(p: &dyn Platform) -> Answer {
     let crash = p
         .previous_run_crash()
         .map(|(what, tail)| crash_json(&what, &tail));
+    let content_dir = core::content_dir();
     Ok(json!({
         "crash": crash,
         "version": omsi_platform::VERSION,
@@ -107,7 +108,8 @@ fn bootstrap(p: &dyn Platform) -> Answer {
         "root": root.as_ref().ok(),
         "root_error": root.as_ref().err().map(err),
         "game": core::game_binary().map(|p| p.to_string_lossy().to_string()),
-        "content_dir": core::content_dir().map(|p| p.to_string_lossy().to_string()),
+        "content_dir": content_dir.as_ref().map(|p| p.to_string_lossy().to_string()),
+        "free_bytes": content_dir.as_deref().and_then(core::install::free_space),
         "data_dir": core::data_dir().to_string_lossy(),
         "cache_dir": core::cache_dir().to_string_lossy(),
         "folders": folders::view(),
@@ -469,6 +471,10 @@ fn mod_remove(id: String) -> Answer {
 
 fn mod_remove_preview(id: String) -> Answer {
     to_json(core::mod_remove_preview(&id).map_err(err)?)
+}
+
+fn map_owner(file: String) -> Answer {
+    to_json(core::mods::map_owner::of_file(&file).map_err(err)?)
 }
 
 /// What installing `path` would take (size, room, whether it can be used in place).
@@ -1250,6 +1256,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
         "mod_set_enabled" => mod_set_enabled(arg::<String>(args, "id")?, arg::<bool>(args, "on")?),
         "mod_remove" => mod_remove(arg::<String>(args, "id")?),
         "mod_remove_preview" => mod_remove_preview(arg::<String>(args, "id")?),
+        "map_owner" => map_owner(arg::<String>(args, "file")?),
         "mod_inspect" => mod_inspect(arg::<String>(args, "path")?),
         "mod_install" => mod_install(arg::<String>(args, "path")?, arg::<String>(args, "mode")?),
         "mod_cancel" => Ok(json!(core::install::cancel(arg::<u64>(args, "id")?))),

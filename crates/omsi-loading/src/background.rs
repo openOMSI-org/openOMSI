@@ -30,7 +30,7 @@ trait BackgroundProvider {
 fn photo_credit(path: &Path) -> Option<String> {
     let stem = path.file_stem()?.to_str()?.trim();
     let author = stem.strip_suffix("_1").unwrap_or(stem).trim_end();
-    (!author.is_empty()).then(|| format!("Foto da Comunidade by: \"{author}\""))
+    (!author.is_empty()).then(|| author.to_owned())
 }
 
 struct LocalBackgroundProvider {
@@ -336,10 +336,7 @@ mod tests {
             ("mikedyson__1.webp", "mikedyson_"),
             ("nick_azul.jpeg", "nick_azul"),
         ] {
-            assert_eq!(
-                photo_credit(Path::new(name)),
-                Some(format!("Foto da Comunidade by: \"{nick}\"")),
-            );
+            assert_eq!(photo_credit(Path::new(name)), Some(nick.to_owned()),);
         }
     }
 

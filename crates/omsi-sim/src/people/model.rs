@@ -297,6 +297,8 @@ pub struct PeopleSim {
     pub served_stop: Option<i64>,
     /// Timetable buses at a stop: id → (stop, time the visit began).
     pub ai_visits: HashMap<u64, (i64, f64)>,
+    /// (#4118) The timetable buses given their riders: id → how many are still to be seated.
+    pub ai_riders_due: HashMap<u64, usize>,
     /// When each bus last had a door open (the passengers' clock).
     pub last_door_open: HashMap<BusId, f64>,
     /// The buses coming to or listed at a stop near the player, for somebody running up late
@@ -369,6 +371,14 @@ pub struct PeopleSim {
     /// How late the bus may be before they say so (s): [`LATE_TOLERANCE`] unless the
     /// settings say otherwise (#2718). Zero turns the complaint off.
     pub late_tolerance: f64,
+    /// The chance (0 to 0.1, set by the app) that a validator rejects a passenger's first
+    /// scan of a valid ticket (#1435); a second try fails a fifth as often.
+    pub stamp_reject: f32,
+    /// The last horn press heard (`horn_events`; None before the first step), and how many
+    /// waiting passengers stand back (`make_room`).
+    pub horn_heard: Option<u64>,
+    pub rooms: usize,
+    pub room_clock: f64,
     /// The game's folder (the ticket pack's voices are found from it).
     pub root: std::path::PathBuf,
     /// What passengers said since the app last collected it (see `take_voice_lines`).
@@ -434,7 +444,8 @@ pub struct PeopleSim {
     pub free_drive_fill: crate::people::free_drive::FreeDriveFill,
     /// Buses whose validator somebody used since the app last looked (`take_stamped`), with
     /// the index of that `[stamper]` in the bus's cabin.
-    pub stamped: Vec<(BusId, Option<usize>)>,
+    /// With whether the scan took (false: the validator rejected it, #1435).
+    pub stamped: Vec<(BusId, Option<usize>, bool)>,
     /// Pedestrians to keep strolling near the player (scaled by `density`).
     pub pedestrians: usize,
     /// Omsi.exe's people (`[AIMaxCountRandom]`'s second line, the `ai_max_humans` setting):
@@ -576,6 +587,24 @@ pub fn map_human_types(root: &Path, list: &[String]) -> Vec<Arc<HumanType>> {
 // A malformed/imported population setting must not request millions of rendered agents.
 // Ordinary OMSI budgets (including the default 200) remain unchanged below this ceiling.
 pub const MAX_LOCAL_PEOPLE: usize = 4096;
+
+/// (#4118) How near the eye a timetable bus is first given its riders (m).
+pub(crate) const AI_RIDER_REACH: f64 = 120.0;
+/// (#4118) How many riders are seated in the timetable buses in one frame.
+pub(crate) const AI_RIDERS_PER_FRAME: usize = 2;
+
+/// (#4118) A frame's seating of timetable riders, shared by its buses: how many may still sit
+/// down, and the room left under the riders' cap (counted once, when first needed).
+pub(crate) struct RiderSeating {
+    pub(crate) budget: usize,
+    pub(crate) room: Option<usize>,
+}
+
+impl RiderSeating {
+    pub(crate) fn new(budget: usize) -> Self {
+        RiderSeating { budget, room: None }
+    }
+}
 
 pub fn bounded_people_limit(configured: usize) -> usize {
     configured.clamp(1, MAX_LOCAL_PEOPLE)

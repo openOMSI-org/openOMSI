@@ -31,6 +31,10 @@ pub struct AiState {
     pub length: f32,
     pub rng: u64,
     pub blinker: i32,
+    /// Seconds of hazard flashes left, a thank-you to the player who let it go (#3437).
+    pub thanks: f32,
+    /// Hazards on while it stands in the road (`ai_traffic::double_park`).
+    pub hazards: bool,
     pub braking: bool,
     /// Seconds the brake lights have been on (they stay on at least `BRAKE_LIGHT_MIN`).
     pub brake_lamp: f32,
@@ -81,6 +85,8 @@ pub struct AiState {
     /// away and `decel` how hard they like to brake.
     pub desire: f32,
     pub headway: f32,
+    /// How the road holds them back: 1 dry, less on a wet or snowy road (slower, further back).
+    pub caution: f32,
     pub min_gap: f32,
     pub accept_gap: f32,
     pub reaction: f32,
@@ -275,7 +281,7 @@ const STANDSTILL_SLACK: f32 = 0.75;
 /// maximum again: right at the boundary the channel went on and off every step.
 const EMERGENCY_HYSTERESIS: f32 = 0.5;
 /// Gap a car leaves before a stop line or a stop point (m).
-const STOP_LINE_GAP: f32 = 0.6;
+pub const STOP_LINE_GAP: f32 = 0.6;
 /// The brake lights go on when the driver brakes harder than this (m/s²) and off again only
 /// once he brakes less than `BRAKE_LIGHT_OFF`, after `BRAKE_LIGHT_MIN` seconds at least: easing
 /// off a little is the throttle let go, not the brake. Lit at every -0.6 the command crossed,
@@ -396,6 +402,8 @@ impl AiState {
             length: 5.0,
             rng: seed | 1,
             blinker: 0,
+            thanks: 0.0,
+            hazards: false,
             braking: false,
             brake_lamp: 0.0,
             odometer: 0.0,
@@ -417,6 +425,7 @@ impl AiState {
             lat_accel: 2.8,
             desire: 1.0,
             headway: 1.4,
+            caution: 1.0,
             min_gap: 2.0,
             accept_gap: 4.0,
             reaction: 0.7,
@@ -579,6 +588,9 @@ impl AiState {
                 choices = wished;
                 self.turn_wish = 0;
             }
+        }
+        if matches!(veh_type, 0 | 1 | 3) && l.kind == LaneKind::Street {
+            choices = super::detour::not_detours(net, choices, veh_type); // (past a bus bay, #4632)
         }
         if choices.is_empty() {
             None
@@ -1029,6 +1041,9 @@ impl AiState {
             let within = (self.speed * 4.0).clamp(25.0, 60.0);
             self.turn_ahead(net, within).map(|t| t.0).unwrap_or(0)
         };
+        if self.thanks > 0.0 || self.hazards {
+            self.blinker = 3;
+        }
     }
 
     /// Advance along the network. `obstacle` = distance from the car's origin to the rear of
@@ -1085,7 +1100,7 @@ impl AiState {
             } else {
                 l.speed_limit_kmh * self.desire
             };
-            wanted.min(self.max_speed_kmh).max(3.0) / 3.6
+            wanted.min(self.max_speed_kmh).max(3.0) / 3.6 * self.caution
         };
         let mut v0 = limit(lane);
         if let Some(cap) = self.speed_cap {
@@ -1132,7 +1147,13 @@ impl AiState {
         };
         let mut out = acc;
         if let Some(l) = lead {
-            let idm = acc + interaction(l.gap, l.speed.max(0.0), self.min_gap, self.headway);
+            let idm = acc
+                + interaction(
+                    l.gap,
+                    l.speed.max(0.0),
+                    self.min_gap,
+                    self.headway / self.caution,
+                );
             // The constant-acceleration heuristic (the "ACC" variant of the model): how hard
             // the driver has to brake if the car ahead keeps doing what it does. A car that
             // has just cut in close ahead but drives almost as fast calls for a firm brake
@@ -1179,7 +1200,7 @@ impl AiState {
             ordinary_brake: self.ordinary_brake,
             emergency_brake: self.emergency_brake,
             jerk: self.jerk,
-            headway: self.headway,
+            headway: self.headway / self.caution,
             standstill_gap: self.min_gap,
             reaction: self.reaction,
         }
@@ -1463,20 +1484,4 @@ pub(crate) fn power_limited(a: f32, power: Option<f32>, v: f32) -> f32 {
 }
 
 #[cfg(test)]
-mod power_tests {
-    use super::power_limited;
-
-    #[test]
-    fn a_road_vehicle_is_not_limited() {
-        assert_eq!(power_limited(1.4, None, 30.0), 1.4);
-    }
-
-    #[test]
-    fn the_pull_falls_with_speed_at_constant_power() {
-        // 12 W/kg: 1.2 m/s² at 10 m/s, 0.6 at 20, the start effort at a crawl
-        assert!((power_limited(1.5, Some(12.0), 10.0) - 1.2).abs() < 1e-5);
-        assert!((power_limited(1.5, Some(12.0), 20.0) - 0.6).abs() < 1e-5);
-        assert_eq!(power_limited(1.0, Some(12.0), 0.2), 1.0);
-        assert_eq!(power_limited(1.0, Some(12.0), 500.0), 0.08);
-    }
-}
+mod power_tests;

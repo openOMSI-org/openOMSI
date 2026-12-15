@@ -317,6 +317,8 @@ impl PeopleSim {
         bus: Option<&PlayerBusView>,
         traffic: Option<&TrafficSim>,
     ) -> Vec<BusNow> {
+        // (the waiting people's answer to the horns, once a step, #3440)
+        self.make_room(world, traffic.map(|t| &t.horns));
         let mut out = Vec::new();
         let stops: Vec<(i64, DVec3, f64)> =
             world.bus_stops().iter().map(|s| (s.0, s.1, s.2)).collect();
@@ -428,6 +430,7 @@ impl PeopleSim {
                 })
                 .collect();
             let mut visits = HashMap::new();
+            let mut rider_seating = RiderSeating::new(AI_RIDERS_PER_FRAME);
             for c in t
                 .cars
                 .iter()
@@ -489,6 +492,11 @@ impl PeopleSim {
                 self.seats
                     .entry(BusId::Ai(c.id))
                     .or_insert_with(|| vec![false; cabin.seats.len()]);
+                // (#4118) a timetable bus comes into sight with riders aboard, not empty
+                // (on a LAN guest they are the host's, `mirror`)
+                if c.is_bus() && !self.mirror && !self.avatar_only {
+                    self.seat_ai_riders(c.id, &c.vehicle, from_eye, &mut rider_seating, world);
+                }
                 let (half, centre) = bb_of(&c.vehicle);
                 let trailers = part_frames(&c.vehicle, &cabin);
                 out.push(BusNow {
@@ -554,6 +562,7 @@ impl PeopleSim {
                 BusId::Ai(id) => alive.contains(id),
                 BusId::Player => true,
             });
+            self.ai_riders_due.retain(|id, _| alive.contains(id));
         }
         for b in self.remote_now.iter().chain(self.placed_now.iter()) {
             self.seats

@@ -26,11 +26,38 @@ pub(crate) fn is_graphics_setting(key: &str) -> bool {
         || matches!(key, "mirror_shadows" | "mirror_particles")
 }
 
-pub(crate) fn frame_limit_has_changed(app: &App) -> bool {
-    app.menus
-        .graphics_before
-        .as_ref()
-        .is_some_and(|before| before.runtime.max_fps != app.settings.max_fps)
+/// Ask on Resume (or another direct dismissal) whether to apply the pending graphics edits.
+pub(crate) fn open_graphics_popup(app: &mut App) -> bool {
+    if app.menus.graphics_before.is_none() {
+        return false;
+    }
+    if app.menus.graphics_popup.is_none() {
+        app.menus.graphics_popup = Some(true);
+        app.menus.dropdown = None;
+        arm_graphics_confirmation(app);
+    }
+    true
+}
+
+/// Back to editing: the edits stay pending and the confirmation window starts afresh next time.
+pub(crate) fn dismiss_graphics_popup(app: &mut App) {
+    app.menus.graphics_popup = None;
+    if let Some(before) = app.menus.graphics_before.as_mut() {
+        before.deadline = None;
+    }
+}
+
+/// The popup's answer: apply or discard, then resume either way.
+pub(crate) fn graphics_popup_choice(app: &mut App, apply: bool) {
+    app.menus.graphics_popup = None;
+    if apply {
+        apply_graphics_changes(app);
+    } else {
+        cancel_graphics_changes(app);
+    }
+    // (not the from-player close, and close the list too: its rows would draw over the game)
+    app.close_list();
+    app.close_game_menu();
 }
 
 /// Rebuild shader pipelines/targets once after confirmation, not for every slider step.
@@ -308,6 +335,7 @@ pub(crate) fn cancel_graphics_changes(app: &mut App) {
     if app.menus.graphics_apply.is_some() {
         return;
     }
+    app.menus.graphics_popup = None;
     let Some(before) = app.menus.graphics_before.take() else {
         return;
     };
@@ -408,10 +436,8 @@ pub(crate) fn tick_graphics_confirmation(app: &mut App) {
         .and_then(|b| b.deadline)
         .is_some_and(|t| std::time::Instant::now() >= t)
     {
+        app.menus.graphics_popup = None;
         cancel_graphics_changes(app);
-        if let Some(ListKind::GraphicsConfirm(tab)) = app.menus.list_kind.clone() {
-            app.open_list(ListKind::Options(tab));
-        }
     }
 }
 

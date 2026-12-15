@@ -354,6 +354,16 @@ const STOP_REACH: f32 = 80.0;
 const SKIP_DECIDE: f32 = 50.0;
 const EARLY_STOP_SHORT: f64 = 20.0;
 
+/// Where an early timetable bus waits for its departure: `timed_only` (the
+/// `ai_wait_timed_stops_only` setting) only where `waits_here` says so, else at every stop it
+/// serves, as Omsi.exe does; `never` (the `ai_never_wait_early` setting, #4557) at none on its
+/// way, only at its layover and the trip's last stop (`skips_early_wait`).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct EarlyWaits {
+    pub timed_only: bool,
+    pub never: bool,
+}
+
 /// What the service needs of the world this frame.
 pub struct Ctx<'a> {
     pub net: &'a Network,
@@ -372,9 +382,8 @@ pub struct Ctx<'a> {
     /// nobody knows - no passengers run - and every stop is served).
     pub wanted: Option<bool>,
     pub debug: bool,
-    /// `TrafficSim::timed_waits_only`: an early bus waits only where `waits_here` says so
-    /// (off: at every stop it serves, as Omsi.exe does).
-    pub timed_waits_only: bool,
+    /// Where an early bus waits for its departure (`TrafficSim::early_waits`).
+    pub early_waits: EarlyWaits,
     /// The traffic's time (s), what the berths are timed by.
     pub time: f32,
     /// The front stop's berth as the traffic stands (`TrafficSim::berth_scene`).
@@ -601,6 +610,13 @@ impl BusService {
         !timed_only || self.waits_here(layover, rail, early)
     }
 
+    /// Whether an early bus drives on from a stop on its way without waiting for its
+    /// departure (the `ai_never_wait_early` setting): not at its layover nor at the trip's
+    /// last stop, where it stands until its time as before.
+    fn skips_early_wait(&self, never: bool, layover: bool) -> bool {
+        never && !layover && !self.standing_at_last_stop()
+    }
+
     fn stop_wait(&self, depart: f64, now: f64, timed_only: bool, layover: bool, rail: bool) -> f64 {
         let timed_stop = self.waits_here(layover, rail, depart - now);
         if !self.holds_for_departure(timed_only, layover, rail, depart - now) {
@@ -642,7 +658,18 @@ impl BusService {
         // a time on holds the bus for it; elsewhere its time is the running time shared out,
         // and an early bus serves and drives on. Without it (the default) the bus waits at
         // every stop it serves, as in Omsi.exe
-        let wait = self.stop_wait(depart, ctx.day_time, ctx.timed_waits_only, layover, rail);
+        // (with `ai_never_wait_early` not even there: an early bus serves and drives on)
+        let wait = if self.skips_early_wait(ctx.early_waits.never, layover) {
+            0.0
+        } else {
+            self.stop_wait(
+                depart,
+                ctx.day_time,
+                ctx.early_waits.timed_only,
+                layover,
+                rail,
+            )
+        };
         self.leave_at = ctx.day_time + wait;
         self.arrived_at = ctx.day_time;
         self.boarding = boarding_time(ctx.id);
@@ -1237,9 +1264,13 @@ impl BusService {
         }
         // (right behind a bus at the berth it serves the stop together with it)
         let queued = berths.holder(key).is_some_and(|h| h != ctx.id) && d < SERVE_QUEUED_REACH;
+        // (a driver out of patience serves it where it stands, further back too - #4680; late
+        // as against this stop's time, the minutes lost on the way to it counted)
+        let late = ctx.day_time - stop.depart;
+        let impatient = ctx.berth.patience && self.rest_t >= queue_patience(ctx.id, late);
         if self.rest_t >= SERVE_HERE_AFTER
             && (0.0..SERVE_BEHIND_REACH).contains(&d)
-            && (queued || berths.held_long(key, ctx.time))
+            && (queued || impatient || berths.held_long(key, ctx.time))
         {
             if ctx.debug || omsi_cfg::flags::OMSI_DEBUG_STOPS.is_set() {
                 log::info!(
@@ -1249,6 +1280,8 @@ impl BusService {
                     stop.id,
                     if queued {
                         "right behind the bus at the berth"
+                    } else if impatient {
+                        "out of patience"
                     } else {
                         "the berth is taken for long"
                     }
@@ -1261,6 +1294,18 @@ impl BusService {
         }
         Some((d < STOP_REACH).then(|| (d - st.rear - QUEUE_STANDOFF).max(st.front)))
     }
+}
+
+/// How long a driver waits in the queue for a berth before serving the stop from where
+/// the bus stands, within `SERVE_BEHIND_REACH` of it (s, #4680): each driver keeps their
+/// own patience, 20-90 s, the same at every stop, and a late bus has less - a third of it
+/// when four minutes late or more. `delay`: how late it is (s) as against the stop's time.
+pub fn queue_patience(id: u64, delay: f64) -> f32 {
+    let mut h = id.wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x4680;
+    h ^= h >> 29;
+    let own = 20.0 + 70.0 * (h % 1000) as f32 / 999.0;
+    let late = ((delay as f32 - 60.0) / 180.0).clamp(0.0, 1.0);
+    own * (1.0 - late * 2.0 / 3.0)
 }
 
 /// How far before a station's point a vehicle stops with its origin, as Omsi.exe measures

@@ -3,6 +3,10 @@
 //! Every text texture is identified by its index in the model's `[texttexture]` list;
 //! materials refer to it with `[useTextTexture] n`.
 
+#[cfg(test)]
+#[path = "texttex/refresh_tests.rs"]
+mod refresh_tests;
+
 use hashbrown::{HashMap, HashSet};
 use omsi_content::font::{Font, FontAtlas};
 use omsi_model::TextTexture;
@@ -111,6 +115,14 @@ impl FontLibrary {
         let mut names: Vec<_> = self.index().iter().map(|f| f.name.clone()).collect();
         names.sort_by_key(|n| n.to_lowercase());
         names
+    }
+
+    /// Explicitly discover newly installed fonts, including ones previously missing.
+    /// Keep decoded working fonts shared by vehicles; never rescan during a frame.
+    pub fn refresh_index(&mut self) {
+        self.index = None;
+        self.atlases.retain(|_, atlas| atlas.is_some());
+        self.images.retain(|_, image| image.is_some());
     }
 
     /// Preserve working originals. Script textures with named cell sizes need the same
@@ -670,7 +682,10 @@ mod tests {
         assert_eq!((left(&per_line, 1), left(&per_line, 3)), (8, 9));
 
         let padded_single_line = state.image("AB   ");
-        assert_eq!(left(&padded_single_line, 2), 8);
+        assert_eq!(left(&padded_single_line, 2), 7);
+
+        let padded_line_number = state.image(&format!("AB{}", " ".repeat(8)));
+        assert_eq!(left(&padded_line_number, 2), 4);
 
         let single_menu_item = state.image(&format!("  AB{}", " ".repeat(33)));
         assert_eq!(left(&single_menu_item, 2), 2);

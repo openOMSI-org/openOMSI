@@ -182,6 +182,7 @@ const graphics = {
         { type: 'toggle', key: 'mirror_shadows', label: 'Shadows in the mirrors' },
         { type: 'toggle', key: 'mirror_particles', label: 'Smoke and spray in the mirrors' },
         { type: 'select', key: 'video_memory', label: 'Video memory', options: videoMemory, help: 'Everything the game keeps on the graphics card: textures, models and the picture itself. Automatic is nine tenths of the card.' },
+        { type: 'toggle', key: 'texture_vram_saver', label: 'Lower texture quality to save video memory', help: 'On: when the graphics card runs short of memory, textures are made blurrier to make room. Turning it on can avoid running out of video memory on small graphics cards, at the cost of blurry textures. Off: textures always keep their full quality.' },
         { type: 'toggle', key: 'texture_compression', label: 'Compress textures on loading' },
         // (off: block formats decoded on loading, for a driver that mishandles them)
         { type: 'toggle', key: 'gpu_texture_compression', label: 'DXT/BC textures stay compressed on the GPU' },
@@ -374,10 +375,6 @@ const sound = {
         { type: 'toggle', key: 'ambient', label: 'Ambience (places, weather, nature, town)' },
         vol('vol_ambient', 'Ambience volume', 0.8),
         { type: 'select', key: 'pax_voices', label: 'Passenger voices', options: [['all', 'Greetings and tickets'], ['tickets', 'Only the ticket asked for'], ['off', 'Silent']] },
-        // the bus radio's own sound (all off at first)
-        vol('radio_speaker', 'Radio: small speaker', 0),
-        vol('radio_hiss', 'Radio: FM hiss', 0),
-        vol('radio_dropouts', 'Radio: signal dropouts', 0),
         // voice chat in multiplayer (off until switched on; the microphone is used with a talk key held)
         { type: 'section', title: 'Voice chat in multiplayer' },
         { type: 'toggle', key: 'voice_enabled', label: 'Voice chat', help: 'Hold a talk key to speak: Nearby (V) is heard by players close to you, Radio (B) by everybody in the session. The keys are in Controls. The system asks for the microphone the first time. Nothing is recorded or stored; the microphone is used only while a talk key is held (or always, in the open mode).' },
@@ -395,6 +392,15 @@ const sound = {
     {
       title: 'Radio stations',
       rows: [
+        // MileZero: the station's own card over the navigator, with its own volume
+        { type: 'toggle', key: 'milezero', label: 'MileZero integration', help: 'The MileZero radio over the navigator: what plays, a play button (paused until you press it), song requests; the stream quality follows your connection' },
+        vol('milezero_volume', 'MileZero volume', 0.8, (s) => !!s.milezero),
+        // everything else: the bus's own radio with the player's own stations
+        { type: 'section', title: 'Not your thing? Play your own stations' },
+        // the bus radio's own sound (all off at first)
+        vol('radio_speaker', 'Radio: small speaker', 0),
+        vol('radio_hiss', 'Radio: FM hiss', 0),
+        vol('radio_dropouts', 'Radio: signal dropouts', 0),
         { type: 'note', text: "A radio's station button n plays the n-th station, a cassette player the first; Shift+R steps through them. An address is an MP3, AAC or Ogg stream or an .m3u/.pls playlist." },
         { type: 'custom', id: 'radio' },
       ],
@@ -416,6 +422,7 @@ const gameplay = {
         { type: 'toggle', key: 'pax_board_at_standstill', label: 'Passengers set off once the bus stands still', help: 'With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open', when: (s) => !!s.pax_board_when_stopped },
         { type: 'toggle', key: 'pax_no_ticket', label: 'Pay without a ticket' },
         { type: 'slider', key: 'pax_late_tolerance_min', label: 'Accepted lateness', min: 0, max: 30, step: 1, def: 5, format: (v) => `${v} min` },
+        { type: 'slider', key: 'pax_stamp_reject_percent', label: 'Validators reject a valid ticket', min: 0, max: 10, step: 0.5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Never'), help: 'The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver' },
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },
         { type: 'select', key: 'standing_chance', label: 'Standing passengers', options: [['0', 'Never'], ['5', '5%'], ['10', '10%'], ['25', '25%'], ['50', '50%'], ['100', 'Always']] },
         { type: 'select', key: 'passenger_animation', label: 'Passenger animations', options: [['original', 'Original OMSI'], ['enhanced', 'Natural (procedural)']] },
@@ -446,6 +453,12 @@ const gameplay = {
         { type: 'select', key: 'ai_max_humans', label: 'People at once', options: [['50', '50'], ['100', '100'], ['200', '200'], ['400', '400'], ['720', '720'], ['1000', '1000']] },
         // (off: an early bus waits at every stop, as in OMSI)
         { type: 'toggle', key: 'ai_wait_timed_stops_only', label: 'Timetable buses ahead of time wait only at timed stops' },
+        // (#4557: an early bus blocking a one-way street; the layover and the last stop still hold it)
+        { type: 'toggle', key: 'ai_never_wait_early', label: 'Timetable buses ahead of time never wait on their way' },
+        // (#4680: off, a bus further back waits for the stop unless it is taken for long)
+        { type: 'toggle', key: 'ai_queue_styles', label: 'Bus drivers differ in how long they queue for a stop', help: 'Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less' },
+        // (#2372: a honk from behind moves them on)
+        { type: 'slider', key: 'ai_double_parking', label: 'Cars double-parked with their hazards on', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little' },
       ],
     },
     {
@@ -464,6 +477,7 @@ const gameplay = {
         { type: 'toggle', key: 'time_sync', label: 'Sync the clock with the real time (locks the time)' },
         // the weather follows the METAR report of the airport nearest the map
         { type: 'toggle', key: 'metar_sync', label: 'Sync the weather with METAR (locks the weather)' },
+        { type: 'toggle', key: 'metar_sun_sync', label: 'Sync sunrise and sunset with METAR' },
         // (in multiplayer the host's or the server's speed counts)
         { type: 'select', key: 'time_speed', label: 'Time speed (not in multiplayer or with the real-time sync)', options: [['1', 'Real time'], ['2', 'x2'], ['4', 'x4'], ['8', 'x8'], ['15', 'x15'], ['30', 'x30']] },
       ],
@@ -519,6 +533,7 @@ const general = {
         { type: 'toggle', key: 'nav_map_arrows', label: 'Map-placed route arrows' },
         { type: 'toggle', key: 'nav_ai', label: 'AI vehicles on the map' },
         { type: 'toggle', key: 'nav_ai_cars', label: 'Cars on the map too', when: (s) => s.nav_ai !== false },
+        { type: 'toggle', key: 'nav_ai_all', label: 'Every timetable bus of the map', when: (s) => s.nav_ai !== false },
         { type: 'toggle', key: 'nav_surface', label: 'Map surface under the roads' },
         { type: 'toggle', key: 'nav_classic_2d', label: 'Classic 2D navigator (lightweight)' },
         { type: 'toggle', key: 'nav_3d', label: '3D buildings on the map' },
