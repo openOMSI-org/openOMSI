@@ -28,6 +28,7 @@ pub(crate) fn dispatch(cmd: &str, args: &Value) -> Option<Answer> {
             | "company_join_start"
             | "company_shift"
             | "company_history"
+            | "company_history_clear"
             | "company_member_refresh"
             | "company_join_status"
             | "company_join_cancel"
@@ -81,6 +82,10 @@ fn run(cmd: &str, args: &Value) -> Answer {
             arg::<u16>(args, "end")?,
         ),
         "company_history" => company_history(arg::<String>(args, "id")?),
+        "company_history_clear" => company_history_clear(
+            arg::<String>(args, "id")?,
+            arg::<Option<String>>(args, "key").unwrap_or(None),
+        ),
         "company_member_refresh" => company_member_refresh(arg::<String>(args, "id")?),
         "company_join_status" => company_join_status(arg::<String>(args, "job")?),
         "company_join_cancel" => company_join_cancel(arg::<String>(args, "job")?),
@@ -226,6 +231,13 @@ fn company_history(id: String) -> Answer {
         .map(|v| json!({ "key": v.key, "sessions": v.sessions, "seconds": v.seconds, "last": v.last }))
         .collect();
     Ok(json!(list))
+}
+
+/// Forgets what this computer saw of a company's members (of one member, with `key`); how many
+/// records were forgotten.
+fn company_history_clear(id: String, key: Option<String>) -> Answer {
+    let n = core::company::update(|s| Ok(s.clear_history(&id, key.as_deref()))).map_err(err)?;
+    Ok(json!(n))
 }
 
 /// A company one is a member of, asked for the owner's newer copy; the job to follow.

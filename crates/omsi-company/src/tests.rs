@@ -368,3 +368,26 @@ mod session_start {
         assert!(matches!(start(Some(&s), &id, false), Ok(Start::Pass(_))));
     }
 }
+
+#[test]
+fn history_is_forgotten_for_a_company_or_a_member() {
+    let mut s = Store::default();
+    s.history = ["a", "b"]
+        .iter()
+        .flat_map(|c| {
+            ["k1", "k2"].iter().map(move |k| Visits {
+                company: c.to_string(),
+                key: k.to_string(),
+                sessions: 1,
+                seconds: 60,
+                last: 1,
+            })
+        })
+        .collect();
+    assert_eq!(s.clear_history("a", Some("k1")), 1);
+    assert_eq!(s.visits_of("a").len(), 1);
+    assert_eq!(s.clear_history("a", None), 1);
+    assert!(s.visits_of("a").is_empty());
+    assert_eq!(s.visits_of("b").len(), 2, "another company's history stays");
+    assert_eq!(s.clear_history("nope", None), 0);
+}

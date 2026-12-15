@@ -619,6 +619,15 @@ impl Store {
         v.last = now;
     }
 
+    /// Forgets what was seen of the members of company `id` (all of them, or only of member
+    /// `key`); how many were forgotten.
+    pub fn clear_history(&mut self, id: &str, key: Option<&str>) -> usize {
+        let n = self.history.len();
+        self.history
+            .retain(|v| !(v.company == id && key.is_none_or(|k| v.key == k)));
+        n - self.history.len()
+    }
+
     /// What was seen of the members of company `id`.
     pub fn visits_of(&self, id: &str) -> Vec<&Visits> {
         self.history.iter().filter(|v| v.company == id).collect()
