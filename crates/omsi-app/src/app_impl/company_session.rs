@@ -86,40 +86,27 @@ impl App {
     }
 
     fn company_start(&mut self, id: &str, role: omsi_net::Role) -> Result<(), String> {
-        let store = load().ok_or_else(|| "Could not read the companies on this computer.".to_string())?;
-        let company = store.get(id).cloned().ok_or_else(|| format!("Company {id} was not found on this computer."))?;
-        if role == omsi_net::Role::Host {
-            let name = company.name.clone();
-            match Gate::new(company) {
-                Some(gate) => {
-                    log::info!(
-                        "company: this session is for the members of {}",
-                        gate.company().name
-                    );
-                    self.net.company.host = Some(Door {
-                        gate,
-                        since: Instant::now(),
-                        reloaded: Instant::now(),
-                        waiting: HashMap::new(),
-                        duty_given: HashSet::new(),
-                    });
-                }
-                None => return Err(format!("{} is not signed by its owner. Open it in the launcher before hosting.", name)),
+        let store = load();
+        match omsi_company::gate::start(store.as_ref(), id, role == omsi_net::Role::Host)? {
+            omsi_company::gate::Start::Door(gate) => {
+                log::info!(
+                    "company: this session is for the members of {}",
+                    gate.company().name
+                );
+                self.net.company.host = Some(Door {
+                    gate,
+                    since: Instant::now(),
+                    reloaded: Instant::now(),
+                    waiting: HashMap::new(),
+                    duty_given: HashSet::new(),
+                });
             }
-        } else {
-            // (the owner's own key, or the one this player asked in with)
-            let key = store
-                .key_of(id)
-                .or_else(|| Key::from_hex(&store.member_seed));
-            match key {
-                Some(key) => {
-                    self.net.company.pass = Some(Member {
-                        company: id.to_string(),
-                        key,
-                        said_as: None,
-                    })
-                }
-                None => return Err(format!("This computer has no membership key for {}.", company.name)),
+            omsi_company::gate::Start::Pass(key) => {
+                self.net.company.pass = Some(Member {
+                    company: id.to_string(),
+                    key,
+                    said_as: None,
+                });
             }
         }
         Ok(())

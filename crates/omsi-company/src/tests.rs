@@ -308,3 +308,64 @@ fn a_hand_edited_company_that_cannot_be_made_right_is_kept_as_it_is() {
     // (two buses with one number: sanitising fails, and the fleet is not lost)
     assert_eq!(load_from(&p).unwrap().companies[0].fleet.len(), 2);
 }
+
+mod session_start {
+    use super::*;
+    use crate::gate::{Start, start};
+
+    fn signed() -> (Store, String) {
+        let mut s = Store::default();
+        let id = s.create("Linhas do Sul").unwrap();
+        s.ensure_secret(&id, [7; 32], [1; 10]).unwrap();
+        (s, id)
+    }
+
+    fn err(r: Result<Start, String>) -> String {
+        match r {
+            Ok(_) => panic!("the session must not start"),
+            Err(e) => e,
+        }
+    }
+
+    #[test]
+    fn the_file_cannot_be_read_so_the_host_does_not_start() {
+        assert!(err(start(None, "x", true)).contains("Could not read"));
+        assert!(err(start(None, "x", false)).contains("Could not read"));
+    }
+
+    #[test]
+    fn an_unknown_company_does_not_start_a_session() {
+        let (s, _) = signed();
+        assert!(err(start(Some(&s), "nope", true)).contains("was not found"));
+        assert!(err(start(Some(&s), "nope", false)).contains("was not found"));
+    }
+
+    #[test]
+    fn a_company_not_signed_by_its_owner_does_not_open_a_door() {
+        let mut s = Store::default();
+        let id = s.create("Sem selo").unwrap();
+        assert!(err(start(Some(&s), &id, true)).contains("not signed"));
+    }
+
+    #[test]
+    fn a_company_whose_seal_was_edited_by_hand_does_not_open_a_door() {
+        let (mut s, id) = signed();
+        s.get_mut(&id).unwrap().name = "Outro nome".into();
+        assert!(err(start(Some(&s), &id, true)).contains("not signed"));
+    }
+
+    #[test]
+    fn a_member_without_a_key_does_not_start() {
+        let mut s = Store::default();
+        let id = s.create("Sem chave").unwrap();
+        s.member_seed.clear();
+        assert!(err(start(Some(&s), &id, false)).contains("no membership key"));
+    }
+
+    #[test]
+    fn a_signed_company_starts_as_door_and_as_pass() {
+        let (s, id) = signed();
+        assert!(matches!(start(Some(&s), &id, true), Ok(Start::Door(_))));
+        assert!(matches!(start(Some(&s), &id, false), Ok(Start::Pass(_))));
+    }
+}

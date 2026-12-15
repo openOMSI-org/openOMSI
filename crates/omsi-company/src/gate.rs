@@ -25,6 +25,35 @@ pub const ASK_TTL: u64 = 30;
 /// How many players may be answering at the same time.
 pub const PENDING_MAX: usize = 64;
 
+/// What a session of a company starts with, as host (the door) or as member (the pass).
+pub enum Start {
+    Door(Gate),
+    Pass(keys::Key),
+}
+
+/// Starts a session of company `id` from the companies of this computer (`None`: the file
+/// could not be read). Anything that is not right is an error to show the player and the
+/// session does not start: a session for a company never falls back to one for anybody.
+pub fn start(store: Option<&crate::Store>, id: &str, host: bool) -> Result<Start, String> {
+    let store = store.ok_or_else(|| "Could not read the companies on this computer.".to_string())?;
+    let company = store
+        .get(id)
+        .cloned()
+        .ok_or_else(|| format!("Company {id} was not found on this computer."))?;
+    if host {
+        let name = company.name.clone();
+        return Gate::new(company).map(Start::Door).ok_or_else(|| {
+            format!("{name} is not signed by its owner. Open it in the launcher before hosting.")
+        });
+    }
+    // (the owner's own key, or the one this player asked in with)
+    store
+        .key_of(id)
+        .or_else(|| keys::Key::from_hex(&store.member_seed))
+        .map(Start::Pass)
+        .ok_or_else(|| format!("This computer has no membership key for {}.", company.name))
+}
+
 /// What the host says to a player and what it keeps of them.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Outcome {

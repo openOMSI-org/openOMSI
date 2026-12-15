@@ -364,7 +364,7 @@ impl App {
         }
         if from != 1 && self.args.company.is_some()
             && self.net.lan.as_ref().is_some_and(|lan| lan.role == omsi_net::Role::Host)
-            && !self.net.company_allows(from)
+            && !self.company_allows(from)
         {
             return;
         }
