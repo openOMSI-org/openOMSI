@@ -47,21 +47,9 @@ impl App {
     /// Looking round with the mouse goes by the cursor's way in the window (a view of the
     /// bus); on foot and with the free camera it keeps the raw mouse movement.
     pub(crate) fn cursor_looks(&self) -> bool {
-        self.mouse_look_allowed(self.input.mouse_look)
+        self.input.mouse_look
             && self.player.is_some()
-            && self.menus.game_menu.is_none()
             && !matches!(self.view.as_str(), "foot" | "free")
-    }
-
-    pub(crate) fn mouse_look_allowed(&self, held: bool) -> bool {
-        held_mouse_look_allowed(held, self.paused, self.menus.game_menu.is_some())
-    }
-
-    pub(crate) fn raw_mouse_motion_look(&mut self, delta: (f64, f64)) -> bool {
-        self.input.window_focused
-            && (self.photo.as_ref().is_some_and(|photo| photo.looking)
-                || self.mouse_look_allowed(self.input.mouse_look))
-            && self.look_raw(delta.0 as f32, delta.1 as f32)
     }
 
     /// The right button alone zooms, as in Omsi.exe (TForm_main.Panel1MouseMove 0x82c5f8:
@@ -1126,10 +1114,6 @@ fn look_deg_per_px(fov_deg: f32) -> f32 {
     fov_deg / 78.75
 }
 
-pub(crate) fn held_mouse_look_allowed(held: bool, paused: bool, menu_open: bool) -> bool {
-    held && !paused && !menu_open
-}
-
 fn drag_heading(
     press: [f32; 2],
     release: [f32; 2],
@@ -1188,14 +1172,6 @@ mod drag_tests {
 
 #[cfg(test)]
 mod look_tests {
-    #[test]
-    fn held_mouse_look_is_disabled_while_paused_or_in_a_menu() {
-        assert!(super::held_mouse_look_allowed(true, false, false));
-        assert!(!super::held_mouse_look_allowed(true, true, false));
-        assert!(!super::held_mouse_look_allowed(true, false, true));
-        assert!(!super::held_mouse_look_allowed(false, false, false));
-    }
-
     #[test]
     fn a_cursor_way_of_78_75_px_turns_by_the_field_of_view() {
         assert!((78.75 * super::look_deg_per_px(60.0) - 60.0).abs() < 1e-4);
