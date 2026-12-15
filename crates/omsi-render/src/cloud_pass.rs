@@ -53,8 +53,10 @@ pub(crate) struct CloudTargets {
     display_tex: wgpu::Texture,
     display: wgpu::TextureView,
     hist_tex: wgpu::Texture,
-    /// The resolve's bind groups, per round (`CloudPass::rounds`).
-    resolve_bgs: Vec<wgpu::BindGroup>,
+    hist: wgpu::TextureView,
+    /// The resolve's bind groups, per round (`CloudPass::rounds`):
+    /// `[0]` reads `hist` (writes `display`), `[1]` reads `display` (writes `hist`).
+    resolve_bgs: [Vec<wgpu::BindGroup>; 2],
 }
 
 /// What the last traced frame was drawn with (its history is found again from it).
@@ -295,47 +297,51 @@ impl CloudPass {
             rw,
             rh,
             TRACE_FORMAT,
-            U::TEXTURE_BINDING | U::COPY_DST,
+            U::RENDER_ATTACHMENT | U::TEXTURE_BINDING | U::COPY_DST,
         );
+        let display = display_tex.create_view(&Default::default());
         let hist = hist_tex.create_view(&Default::default());
-        let resolve_bgs = self
-            .rounds
-            .iter()
-            .map(|round| {
-                device.create_bind_group(&wgpu::BindGroupDescriptor {
-                    label: Some("cloud resolve"),
-                    layout: &self.resolve_layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 13,
-                            resource: wgpu::BindingResource::Sampler(&self.sampler),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 15,
-                            resource: round.as_entire_binding(),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 23,
-                            resource: wgpu::BindingResource::TextureView(&trace),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 24,
-                            resource: wgpu::BindingResource::TextureView(&trace_depth),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 25,
-                            resource: wgpu::BindingResource::TextureView(&hist),
-                        },
-                    ],
+        let make_resolve_bgs = |hist_view: &wgpu::TextureView| -> Vec<wgpu::BindGroup> {
+            self.rounds
+                .iter()
+                .map(|round| {
+                    device.create_bind_group(&wgpu::BindGroupDescriptor {
+                        label: Some("cloud resolve"),
+                        layout: &self.resolve_layout,
+                        entries: &[
+                            wgpu::BindGroupEntry {
+                                binding: 13,
+                                resource: wgpu::BindingResource::Sampler(&self.sampler),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 15,
+                                resource: round.as_entire_binding(),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 23,
+                                resource: wgpu::BindingResource::TextureView(&trace),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 24,
+                                resource: wgpu::BindingResource::TextureView(&trace_depth),
+                            },
+                            wgpu::BindGroupEntry {
+                                binding: 25,
+                                resource: wgpu::BindingResource::TextureView(hist_view),
+                            },
+                        ],
+                    })
                 })
-            })
-            .collect();
+                .collect()
+        };
+        let resolve_bgs = [make_resolve_bgs(&hist), make_resolve_bgs(&display)];
         self.targets = Some(CloudTargets {
             size,
             trace,
             trace_depth,
-            display: display_tex.create_view(&Default::default()),
+            display,
             display_tex,
+            hist,
             hist_tex,
             resolve_bgs,
         });
@@ -434,7 +440,11 @@ impl CloudPass {
         } else {
             0..=0
         };
+        let total_rounds = rounds.end() - rounds.start() + 1;
+        // Ping-pong between `hist` and `display` across multi-round passes so the final
+        // round always writes directly into `display`, avoiding per-round full-target copies.
         for (n, round) in rounds.into_iter().enumerate() {
+            let write_display = (total_rounds - 1 - n) % 2 == 0;
             {
                 let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("cloud trace"),
@@ -474,9 +484,11 @@ impl CloudPass {
                 pass.draw(0..3, 0..1);
             }
             {
+                let dst = if write_display { &t.display } else { &t.hist };
+                let bg_slot = if write_display { 0 } else { 1 };
                 let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("cloud resolve"),
-                    color_attachments: &[attach(&t.display, wgpu::Color::BLACK)],
+                    color_attachments: &[attach(dst, wgpu::Color::BLACK)],
                     depth_stencil_attachment: None,
                     timestamp_writes: if n == 0 {
                         pass_timer(timers.set.as_ref(), &mut timers.timed, "cloud resolve")
@@ -487,20 +499,21 @@ impl CloudPass {
                     multiview_mask: None,
                 });
                 pass.set_pipeline(&self.resolve_pipeline);
-                pass.set_bind_group(0, &t.resolve_bgs[round], &[]);
+                pass.set_bind_group(0, &t.resolve_bgs[bg_slot][round], &[]);
                 pass.set_bind_group(1, sky_bg, &[]);
                 pass.draw(0..3, 0..1);
             }
-            enc.copy_texture_to_texture(
-                t.display_tex.as_image_copy(),
-                t.hist_tex.as_image_copy(),
-                wgpu::Extent3d {
-                    width: rw,
-                    height: rh,
-                    depth_or_array_layers: 1,
-                },
-            );
         }
+        // Preserve the final resolved frame in `hist_tex` for the next frame's reprojection.
+        enc.copy_texture_to_texture(
+            t.display_tex.as_image_copy(),
+            t.hist_tex.as_image_copy(),
+            wgpu::Extent3d {
+                width: rw,
+                height: rh,
+                depth_or_array_layers: 1,
+            },
+        );
         self.prev = Some(Prev {
             vp,
             cam: fr.cam,

@@ -18,17 +18,35 @@ fn body(
     rotation: glam::Mat4,
     dirt: &RoadDirt,
 ) -> VehicleDirt {
-    let mut axles: Vec<&omsi_vehicle::Axle> = def.axles.iter().collect();
-    axles.sort_by(|a, b| b.long.total_cmp(&a.long));
-    let (front, rear) = (
-        axles.first().map_or(3.0, |a| a.long),
-        axles.last().map_or(-3.0, |a| a.long),
-    );
-    let half_track = axles
-        .iter()
-        .map(|a| a.max_width / 2.0)
-        .fold(0.0f32, f32::max)
-        .max(0.8);
+    // Track top-4 axles by descending `long`, plus min `long`, max `half_track`, and front wheel radius on the stack.
+    let mut top = [(f32::NEG_INFINITY, 0.5f32); 4];
+    let mut top_len = 0usize;
+    let mut rear = f32::INFINITY;
+    let mut half_track = 0.8f32;
+    for a in &def.axles {
+        half_track = half_track.max(a.max_width * 0.5);
+        if a.long < rear {
+            rear = a.long;
+        }
+        let mut pos = top_len.min(4);
+        while pos > 0 && a.long.total_cmp(&top[pos - 1].0).is_gt() {
+            if pos < 4 {
+                top[pos] = top[pos - 1];
+            }
+            pos -= 1;
+        }
+        if pos < 4 {
+            top[pos] = (a.long, a.wheel_diameter * 0.5);
+        }
+        if top_len < 4 {
+            top_len += 1;
+        }
+    }
+    let (front, rear, wheel_radius) = if top_len > 0 {
+        (top[0].0, rear, top[0].1)
+    } else {
+        (3.0, -3.0, 0.5)
+    };
     // the `.bus`'s `[procedural_dirt_box]` or `[boundingbox]` (sizes, then the middle);
     // without one, round the axles
     let (min, max) = match def.procedural_dirt_box.or(def.bounding_box) {
@@ -42,8 +60,8 @@ fn body(
         ),
     };
     let mut ys = [0.0; 4];
-    for (k, a) in axles.iter().take(4).enumerate() {
-        ys[k] = a.long;
+    for (k, &(long, _)) in top[..top_len].iter().enumerate() {
+        ys[k] = long;
     }
     VehicleDirt {
         origin,
@@ -52,8 +70,8 @@ fn body(
         min,
         max,
         axles: ys,
-        axle_count: axles.len().min(4) as u32,
-        wheel_radius: axles.first().map_or(0.5, |a| a.wheel_diameter / 2.0),
+        axle_count: top_len as u32,
+        wheel_radius,
         half_track,
         spray: dirt.spray,
         film: dirt.film,
@@ -148,31 +166,18 @@ pub fn frame(r: &Renderer, on: bool, eye: DVec3, vehicles: &[(u64, &VehicleInsta
         }
     }
     dirty.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let list = allot(
-        dirty.into_iter().map(|(_, v)| v),
-        r.vehicle_dirt_room(),
-        |v| bodies(v).filter(VehicleDirt::any).collect(),
-    );
-    r.set_vehicle_dirt(&list);
-}
-
-/// The bodies of `vehicles` (nearest first) that fit in `room`, whole vehicles only, each
-/// told whether it got its place.
-fn allot<'a>(
-    vehicles: impl Iterator<Item = &'a VehicleInstance>,
-    room: usize,
-    bodies_of: impl Fn(&VehicleInstance) -> Vec<VehicleDirt>,
-) -> Vec<VehicleDirt> {
-    let mut list: Vec<VehicleDirt> = Vec::new();
-    for v in vehicles {
-        let b = bodies_of(v);
-        let fits = list.len() + b.len() <= room;
-        if fits {
-            list.extend(b);
+    let mut list: Vec<VehicleDirt> = Vec::with_capacity(r.vehicle_dirt_room().min(dirty.len() * 2));
+    let room = r.vehicle_dirt_room();
+    for (_, v) in dirty {
+        let start = list.len();
+        list.extend(bodies(v).filter(VehicleDirt::any));
+        let fits = list.len() <= room;
+        if !fits {
+            list.truncate(start);
         }
         v.road_dirt_drawn.store(fits, Ordering::Relaxed);
     }
-    list
+    r.set_vehicle_dirt(&list);
 }
 
 #[cfg(test)]

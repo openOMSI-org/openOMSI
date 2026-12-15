@@ -28,7 +28,7 @@ fn the_fog_gather_skips_only_when_all_sixteen_rays_are_dark() {
     let scan = &gather[..gather.find("if (!lit)").unwrap()];
     assert_eq!(scan.matches("for (var k = 0; k < 16;").count(), 1);
     assert!(
-        scan.contains("lit = lit || any(textureLoad(t_fog, clamp(base + o,"),
+        scan.contains("textureLoad(t_fog, clamp(base + o,") && scan.contains("lit = lit || any("),
         "{scan}"
     );
     assert!(

@@ -79,6 +79,7 @@ impl Renderer {
             grid_strength: Vec::new(),
             grid_marks: Vec::new(),
             smoke_scratch: Default::default(),
+            corona_scratch: Default::default(),
             lamp_slots: Default::default(),
             cabin_slots: Default::default(),
             cube_slots: Default::default(),

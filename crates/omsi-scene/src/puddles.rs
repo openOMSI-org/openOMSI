@@ -745,15 +745,35 @@ impl Spray {
     /// above the wheels; and a puff the camera is about to pass through fades away rather
     /// than filling the picture.
     pub fn sprites(&self, eye: DVec3, out: &mut Vec<SmokeParticle>) {
-        let cab: Vec<&Body> = self
+        struct NearBody {
+            origin: DVec3,
+            bb: [f32; 6],
+            sh: f64,
+            ch: f64,
+            half_extent_sum: f64,
+            is_cab: bool,
+        }
+        let max_dist_sq = (SPAWN_RANGE + 40.0) * (SPAWN_RANGE + 40.0);
+        let near: Vec<NearBody> = self
             .bodies
             .iter()
-            .filter(|b| b.contains(eye, 0.0))
-            .collect();
-        let near: Vec<&Body> = self
-            .bodies
-            .iter()
-            .filter(|b| (b.origin - eye).length() < SPAWN_RANGE + 40.0)
+            .filter(|b| (b.origin - eye).length_squared() < max_dist_sq)
+            .map(|b| {
+                let (sh, ch) = b.heading.to_radians().sin_cos();
+                let d = eye - b.origin;
+                let lx = ((d.x * ch - d.y * sh) as f32 - b.bb[3]).abs();
+                let ly = ((d.x * sh + d.y * ch) as f32 - b.bb[4]).abs();
+                let lz = (d.z as f32 - b.bb[5]).abs();
+                let is_cab = lx < b.bb[0] * 0.5 && ly < b.bb[1] * 0.5 && lz < b.bb[2] * 0.5;
+                NearBody {
+                    origin: b.origin,
+                    bb: b.bb,
+                    sh,
+                    ch,
+                    half_extent_sum: 0.5 * (b.bb[0] + b.bb[1] + b.bb[2]) as f64 + 2.0,
+                    is_cab,
+                }
+            })
             .collect();
         let (spray_color, spray_strength) = spray_look(self.graphics);
         let (dust_color, dust_strength) = dust_look(self.graphics);
@@ -763,12 +783,19 @@ impl Spray {
             let mut alpha = p.opacity();
             for b in &near {
                 // (a box a few metres off cannot hold it: no need to turn the point round)
-                let reach = 0.5 * (b.bb[0] + b.bb[1] + b.bb[2]) as f64 + size as f64 + 2.0;
-                if (b.origin - p.pos).length_squared() > reach * reach {
+                let reach = b.half_extent_sum + size as f64;
+                let d = p.pos - b.origin;
+                if d.length_squared() > reach * reach {
                     continue;
                 }
-                let outside = b.outside(p.pos);
-                if cab.iter().any(|c| std::ptr::eq(*c, *b)) {
+                let l = Vec3::new(
+                    (d.x * b.ch - d.y * b.sh) as f32 - b.bb[3],
+                    (d.x * b.sh + d.y * b.ch) as f32 - b.bb[4],
+                    d.z as f32 - b.bb[5],
+                );
+                let outside =
+                    (l.abs() - Vec3::new(b.bb[0], b.bb[1], b.bb[2]) * 0.5).max(Vec3::ZERO).length();
+                if b.is_cab {
                     alpha *= cab_clearance(outside, size);
                 } else if outside < UNDER_BODY_BLEND {
                     // under the body: kept below the floor, half seen - and so, fading out,

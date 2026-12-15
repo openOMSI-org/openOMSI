@@ -52,8 +52,9 @@ fn cloud_covered(px: vec2<f32>) -> bool {
     let scale = vec2<f32>(dims) / cview.size.xy;
     let c = vec2<i32>((floor(px) + vec2<f32>(0.5)) * scale);
     let n = i32(ceil(max(scale.x, scale.y) * 1.5));
-    for (var y = -n; y <= n; y = y + 2) {
-        for (var x = -n; x <= n; x = x + 2) {
+    let step = max(2, n / 2);
+    for (var y = -n; y <= n; y = y + step) {
+        for (var x = -n; x <= n; x = x + step) {
             let q = clamp(c + vec2<i32>(x, y), vec2<i32>(0), dims - vec2<i32>(1));
             if (textureLoad(t_scene_depth, q, 0) <= 0.0) {
                 return false;
@@ -127,14 +128,30 @@ fn fs_enhanced_cloud_resolve(in: FsIn) -> @location(0) vec4<f32> {
     var m2 = vec4<f32>(0.0);
     var n = 0.0;
     let base = vec2<i32>(floor(x - vec2<f32>(0.5))) - vec2<i32>(1);
+    var kx: array<f32, 4>;
+    var ky: array<f32, 4>;
+    for (var i = 0; i < 4; i = i + 1) {
+        kx[i] = max(0.0, 1.5 - abs(f32(base.x + i) + 0.5 - x.x));
+        ky[i] = max(0.0, 1.5 - abs(f32(base.y + i) + 0.5 - x.y));
+    }
+    var center_depth = -1.0;
     for (var dy = 0; dy < 4; dy = dy + 1) {
+        let wy = ky[dy];
+        if (wy <= 0.0) {
+            continue;
+        }
+        let qy = clamp(base.y + dy, 0, tsi.y - 1);
         for (var dx = 0; dx < 4; dx = dx + 1) {
-            let q0 = base + vec2<i32>(dx, dy);
-            let off = vec2<f32>(q0) + vec2<f32>(0.5) - x;
-            let k = max(vec2<f32>(0.0), vec2<f32>(1.5) - abs(off));
-            let wq = k.x * k.y;
-            let q = clamp(q0, vec2<i32>(0), tsi - vec2<i32>(1));
-            if (wq > 0.0 && textureLoad(t_trace_depth, q, 0).r >= 0.0) {
+            let wq = kx[dx] * wy;
+            if (wq <= 0.0) {
+                continue;
+            }
+            let q = vec2<i32>(clamp(base.x + dx, 0, tsi.x - 1), qy);
+            let d = textureLoad(t_trace_depth, q, 0).r;
+            if (all(q == ic)) {
+                center_depth = d;
+            }
+            if (d >= 0.0) {
                 let s = textureLoad(t_trace, q, 0);
                 m1 = m1 + s * wq;
                 m2 = m2 + s * s * wq;
@@ -153,7 +170,7 @@ fn fs_enhanced_cloud_resolve(in: FsIn) -> @location(0) vec4<f32> {
         cur = mix(cur, mean, 0.5);
     }
     // where the clouds this pixel sees were in the last frame's picture
-    let depth = textureLoad(t_trace_depth, ic, 0).r;
+    let depth = select(textureLoad(t_trace_depth, ic, 0).r, center_depth, center_depth >= 0.0);
     let p = cloud_view_dir(uv) * select(1e6, depth, depth > 0.0) + cview.moved.xyz;
     let pc = cview.prev_vp * vec4<f32>(p, 1.0);
     let manual = probe.p.y >= 0.0;
