@@ -8,6 +8,7 @@ export const OPENS_PER_HOUR = 12;
 export const GRACE_MS = 15 * 60 * 1000; // a tunnel nobody runs is deleted after this
 export const SWEEP_MS = 5 * 60 * 1000;
 export const SWEEP_MAX = 8; // a free Worker makes 50 requests a run, a deletion takes 4
+export const PROBE_MAX = 12;
 const PREFIX = "t:";
 const NAME = /^p-[0-9a-f]{16}$/;
 
@@ -15,10 +16,10 @@ const random = (n) => crypto.getRandomValues(new Uint8Array(n));
 const sha256 = async (text) => hex(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))));
 
 // `api(method, path, body)` gives the result of a Cloudflare API call, null for a 404, and
-// throws for anything else.
+// throws for anything else. `probe(url)` says whether a game answers there.
 export class Tunnels {
-  constructor(storage, api, { account, zone, domain }) {
-    Object.assign(this, { storage, api, domain });
+  constructor(storage, api, probe, { account, zone, domain }) {
+    Object.assign(this, { storage, api, probe, domain });
     this.tunnels = `/accounts/${account}/cfd_tunnel`;
     this.records = `/zones/${zone}/dns_records`;
     this.account = account;
@@ -74,6 +75,19 @@ export class Tunnels {
     await this.storage.delete(PREFIX + t.name);
   }
 
+  // Ask the tunnels not asked for longest whether a game still answers: cloudflared outlives a
+  // game that crashed. One that does not, twice in a row, is stale.
+  async probeSome(live, now) {
+    const old = live.filter((t) => t.key && t.created < now - GRACE_MS).sort((a, b) => (a.probed || 0) - (b.probed || 0));
+    await Promise.all(old.slice(0, PROBE_MAX).map(async (t) => {
+      t.silent = (await this.probe("https://" + this.host(t))) ? 0 : (t.silent || 0) + 1;
+      t.probed = now;
+      const { seen, ...entry } = t;
+      // (closed meanwhile: not written back)
+      if (await this.storage.get(PREFIX + t.name)) await this.storage.put(PREFIX + t.name, entry);
+    }));
+  }
+
   // Delete the tunnels nobody runs any more, also those no entry knows. Whether to look again.
   async sweep(now) {
     const entries = await this.storage.list({ prefix: PREFIX });
@@ -84,7 +98,8 @@ export class Tunnels {
       const live = c.status === "healthy" || c.status === "degraded";
       all.set(c.name, { ...t, tunnel: c.id, seen: live ? now : c.conns_inactive_at ? Date.parse(c.conns_inactive_at) : 0 });
     }
-    const stale = [...all.values()].filter((t) => Math.max(t.created, t.seen || 0) < now - GRACE_MS);
+    await this.probeSome([...all.values()].filter((t) => t.seen === now), now);
+    const stale = [...all.values()].filter((t) => t.silent >= 2 || Math.max(t.created, t.seen || 0) < now - GRACE_MS);
     for (const t of stale.slice(0, SWEEP_MAX)) {
       try { await this.remove(t); all.delete(t.name); } catch (e) { console.error("openOMSI tunnels:", t.name, e); }
     }

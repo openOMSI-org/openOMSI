@@ -12,7 +12,7 @@ class Storage {
 }
 
 function setup() {
-  const cf = { tunnels: new Map(), dns: new Map(), fail: null, n: 0 };
+  const cf = { tunnels: new Map(), dns: new Map(), fail: null, answers: () => true, n: 0 };
   const api = async (method, path, body) => {
     if (cf.fail?.(method, path)) throw new Error("refused");
     const id = path.split("?")[0].split("/")[4];
@@ -28,7 +28,7 @@ function setup() {
     return {};
   };
   const storage = new Storage();
-  return { cf, storage, t: new Tunnels(storage, api, { account: "acc", zone: "zone", domain: "example.net" }) };
+  return { cf, storage, t: new Tunnels(storage, api, async (url) => cf.answers(url), { account: "acc", zone: "zone", domain: "example.net" }) };
 }
 
 test("a tunnel is opened with its address, and closed only with its key", async () => {
@@ -89,4 +89,21 @@ test("the sweep deletes what nobody runs, keeps the rest and other people's tunn
   assert.equal(await t.sweep(GRACE_MS + 1), true);
   assert.equal(await t.sweep(3600001), false);
   assert.equal(storage.m.size, 0);
+});
+
+test("a tunnel whose game is gone is deleted after two silent probes", async () => {
+  const { cf, t } = setup();
+  const game = (await t.open("a", 0)).body, crashed = (await t.open("b", 0)).body;
+  for (const c of cf.tunnels.values()) c.status = "healthy";
+  cf.answers = (url) => url === game.url;
+  await t.sweep(GRACE_MS + 1);
+  assert.equal(cf.tunnels.size, 2);
+  cf.answers = () => true;
+  await t.sweep(GRACE_MS + 2);
+  cf.answers = (url) => url === game.url;
+  await t.sweep(GRACE_MS + 3);
+  assert.equal(cf.tunnels.size, 2);
+  await t.sweep(GRACE_MS + 4);
+  assert.deepEqual([...cf.tunnels.values()].map((c) => c.name), [game.name]);
+  assert.notEqual(crashed.name, game.name);
 });

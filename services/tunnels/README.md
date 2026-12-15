@@ -12,7 +12,8 @@ POST /v1/close  {name, key} -> 204
 
 * **Few requests.** Two a session; nothing is sent while it runs. The Durable Object looks every
   five minutes, while tunnels are open, which of them nobody runs, and deletes those after
-  15 minutes.
+  15 minutes. It also reads the `/status` of twelve running ones in turn, and deletes a tunnel
+  where no game answered twice in a row: `cloudflared` outlives a game that crashed.
 * **New names.** One takes some 4 s to appear in DNS, and a resolver asked too early remembers it
   as missing for 30 minutes: the game waits 20 s before it tells the address to anybody.
 * **Limits.** 4 tunnels at once and 12 an hour per source address (IPv6: per /64), 150 in all:

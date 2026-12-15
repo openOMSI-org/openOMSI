@@ -24,10 +24,21 @@ function cloudflare(token) {
   };
 }
 
+// (the status page of a game's gateway, `ServerInfo` in crates/omsi-net/src/ws.rs)
+async function probe(url) {
+  try {
+    const r = await fetch(url + "/status", { redirect: "manual", signal: AbortSignal.timeout(8000) });
+    const j = r.status === 200 ? await r.json() : null;
+    return typeof j?.name === "string" && "max_players" in j;
+  } catch {
+    return false;
+  }
+}
+
 export class Pool extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
-    this.tunnels = new Tunnels(ctx.storage, cloudflare(env.CF_API_TOKEN), { account: env.ACCOUNT_ID, zone: env.ZONE_ID, domain: env.ZONE_NAME });
+    this.tunnels = new Tunnels(ctx.storage, cloudflare(env.CF_API_TOKEN), probe, { account: env.ACCOUNT_ID, zone: env.ZONE_ID, domain: env.ZONE_NAME });
   }
 
   async open(ip) {
