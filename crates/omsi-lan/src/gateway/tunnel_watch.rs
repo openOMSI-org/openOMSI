@@ -12,21 +12,10 @@ pub use omsi_net::tunnel::ProbeError;
 use omsi_net::tunnel::{Transport, TunnelFault};
 use std::time::{Duration, Instant};
 
-/// No address from cloudflared within this: it is stopped and started again.
-const URL_TIMEOUT: Duration = Duration::from_secs(45);
-/// No connection to Cloudflare's edge within this (an address alone carries nothing): stopped,
-/// and the next one tries the other transport.
-const CONNECT_TIMEOUT: Duration = Duration::from_secs(60);
-/// How long a connected tunnel is checked from outside before it is published all the same:
-/// some networks cannot reach their own tunnel (DNS filters, no hairpin), and a tunnel that
-/// works for everyone else must still be offered. Its checks go on in the background.
-const VERIFY_WINDOW: Duration = Duration::from_secs(40);
-/// The checks of a published tunnel.
-const PROBE_EVERY: Duration = Duration::from_secs(60);
-/// Failed checks in a row, of a tunnel that answered before, before it is replaced.
-const FAILS_TO_RESTART: u32 = 3;
-/// The pause before another tunnel after one failed: doubled per failure in a row, up to the cap.
-const BACKOFF_BASE: Duration = Duration::from_secs(10);
+use omsi_net::tunnel::timing::{
+    BACKOFF_BASE, CONNECT_TIMEOUT, FAILS_TO_RESTART, PROBE_EVERY, REPROBE_AFTER_FAILURE,
+    URL_TIMEOUT, VERIFY_WINDOW,
+};
 const BACKOFF_CAP: Duration = Duration::from_secs(300);
 /// Cloudflare refused another quick tunnel (HTTP 429): not asked again sooner than this.
 const RATE_LIMIT_PAUSE: Duration = Duration::from_secs(120);
@@ -75,8 +64,22 @@ impl TunnelPhase {
 pub struct TunnelStatus {
     pub phase: Option<TunnelPhase>,
     pub public: Option<String>,
+    /// The relay took `public` (a joining game can find it by the code).
+    pub published: bool,
     pub problem: Option<String>,
 }
+
+impl TunnelStatus {
+    /// Friends can join from anywhere: the tunnel answered from outside as this session
+    /// and its address is on the relay. Not while it is unverified, starting, recovering,
+    /// or its post failed.
+    pub fn internet_ready(&self) -> bool {
+        self.phase == Some(TunnelPhase::Online) && self.public.is_some() && self.published
+    }
+}
+
+/// The problem shown while the relay does not take the address.
+const NOT_POSTED: &str = "the relay did not take the tunnel's address; tried again soon";
 
 /// The work the supervisor asks for. Every call may block (cloudflared's download, HTTP).
 pub trait Env {
@@ -100,6 +103,9 @@ pub trait Env {
     fn show(&mut self, status: &TunnelStatus);
     /// A number for spreading restarts apart (a test's fixed one).
     fn jitter_seed(&mut self) -> u64;
+    /// The time now: `start` may take minutes (cloudflared's download), and a tunnel's
+    /// windows count from when it was started, not from when that was asked.
+    fn now(&self) -> Instant;
 }
 
 /// Whether a post of `url` is due: never posted, another address, or its interval passed -
@@ -190,6 +196,7 @@ impl Supervisor {
     fn set(&mut self, env: &mut impl Env, phase: TunnelPhase, public: Option<String>) {
         let next = TunnelStatus {
             phase: Some(phase),
+            published: self.status.published && public == self.status.public,
             public,
             problem: self.status.problem.clone(),
         };
@@ -241,12 +248,14 @@ impl Supervisor {
             }
             match env.start(self.transport) {
                 Ok(()) => {
+                    // (the windows begin once cloudflared runs: a download before counts not)
+                    let started = env.now().max(now);
                     self.current = Some(Current {
-                        started: now,
+                        started,
                         connected_at: None,
                         verified: false,
                         probe_failures: 0,
-                        next_probe: now,
+                        next_probe: started,
                         probe_wait: Duration::from_secs(3),
                         online_since: None,
                     });
@@ -329,7 +338,10 @@ impl Supervisor {
                     cur.verified = true;
                     cur.online_since.get_or_insert(now);
                     cur.next_probe = now + PROBE_EVERY;
-                    self.status.problem = None;
+                    // (a failed post stays shown until a post succeeds)
+                    if self.status.problem.as_deref() != Some(NOT_POSTED) {
+                        self.status.problem = None;
+                    }
                     self.set(env, TunnelPhase::Online, Some(url.clone()));
                 }
                 Err(e) => {
@@ -341,6 +353,10 @@ impl Supervisor {
                     if in_window {
                         cur.next_probe = now + cur.probe_wait;
                         cur.probe_wait = (cur.probe_wait * 2).min(Duration::from_secs(10));
+                    } else if verified {
+                        // (a tunnel that answered before: the next checks come sooner, so
+                        // a dead one is replaced within `timing::RECOVERED_WITHIN`)
+                        cur.next_probe = now + REPROBE_AFTER_FAILURE;
                     } else {
                         cur.next_probe = now + PROBE_EVERY;
                     }
@@ -385,6 +401,16 @@ impl Supervisor {
         if announcement_due(self.posted.as_ref(), &url, REPOST_EVERY, now) {
             let ok = env.publish(&url);
             self.posted = Some((url.clone(), now, ok));
+            if ok != self.status.published {
+                self.status.published = ok;
+                if ok && self.status.problem.as_deref() == Some(NOT_POSTED) {
+                    self.status.problem = None;
+                }
+                env.show(&self.status);
+            }
+            if !ok {
+                self.problem(env, NOT_POSTED.into());
+            }
         }
         if announcement_due(self.announced.as_ref(), &url, OFFICIAL_EVERY, now) {
             if let Some(ok) = env.announce_official(&url) {

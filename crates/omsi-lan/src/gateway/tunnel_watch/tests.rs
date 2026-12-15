@@ -19,6 +19,9 @@ struct Fake {
     official: bool,
     announced: Vec<String>,
     shown: Vec<TunnelStatus>,
+    /// The fake clock, and how long each `start` takes on it (cloudflared's download).
+    clock: Option<Instant>,
+    start_takes: Duration,
 }
 
 #[derive(Clone, Default)]
@@ -44,6 +47,7 @@ impl Env for Fake {
     }
     fn start(&mut self, transport: Transport) -> Result<(), String> {
         self.started.push(transport);
+        self.clock = self.clock.map(|c| c + self.start_takes);
         let t = self.starts.pop_front().unwrap_or(Err("no more".into()))?;
         self.tunnel = Some(t);
         Ok(())
@@ -84,15 +88,20 @@ impl Env for Fake {
     fn jitter_seed(&mut self) -> u64 {
         0
     }
+    fn now(&self) -> Instant {
+        self.clock.expect("the fake clock")
+    }
 }
 
 /// Run the supervisor a second at a time for `secs` seconds from `*now`.
 fn run(s: &mut Supervisor, env: &mut Fake, now: &mut Instant, secs: u64) -> bool {
     for _ in 0..secs {
+        env.clock = Some(*now);
         if !s.step(env, *now) {
             return false;
         }
-        *now += Duration::from_secs(1);
+        // (a step that blocked moved the clock on)
+        *now = env.clock.unwrap().max(*now) + Duration::from_secs(1);
     }
     true
 }
@@ -260,10 +269,12 @@ fn a_verified_tunnel_is_replaced_after_failed_checks_in_a_row_only() {
     };
     let mut now = Instant::now();
     let mut s = Supervisor::new(now);
+    // checks at 3 s, 63 s (502), then sooner: 78 s (fine), 138 s, 153 s, 168 s
     run(&mut s, &mut env, &mut now, 10);
-    run(&mut s, &mut env, &mut now, 60 * 4);
+    run(&mut s, &mut env, &mut now, 120);
     assert_eq!(env.stopped, 0, "two failures are not three in a row");
     assert_eq!(s.status().public.as_deref(), Some(A));
+    assert_eq!(env.probed.len(), 3);
     run(&mut s, &mut env, &mut now, 60);
     assert_eq!(env.stopped, 1);
     run(&mut s, &mut env, &mut now, 60);
@@ -353,5 +364,121 @@ fn tunnel_announcements_retry_failures_without_waiting_for_refresh() {
             refresh,
             now,
         ));
+    }
+}
+
+#[test]
+fn a_slow_cloudflared_download_does_not_count_against_the_new_tunnel() {
+    // the first start fetches cloudflared for two minutes; its address comes 30 s later
+    let mut late = tunnel(A);
+    late.url = None;
+    late.connected = false;
+    let mut env = Fake {
+        starts: [Ok(late)].into(),
+        start_takes: Duration::from_secs(120),
+        ..Default::default()
+    };
+    let mut now = Instant::now();
+    let mut s = Supervisor::new(now);
+    run(&mut s, &mut env, &mut now, 30);
+    assert_eq!(env.stopped, 0, "the download is not the tunnel's time");
+    let t = env.tunnel.as_mut().unwrap();
+    t.url = Some(A.into());
+    t.connected = true;
+    run(&mut s, &mut env, &mut now, 10);
+    assert_eq!(env.started.len(), 1);
+    assert_eq!(s.status().phase, Some(TunnelPhase::Online));
+    assert_eq!(env.published, [A]);
+    // (the windows still hold from cloudflared's start: silent for 45 s, it is replaced)
+    let mut env = Fake {
+        starts: [Ok(FakeTunnel {
+            url: None,
+            ..tunnel(A)
+        })]
+        .into(),
+        start_takes: Duration::from_secs(120),
+        ..Default::default()
+    };
+    let mut now = Instant::now();
+    let mut s = Supervisor::new(now);
+    run(&mut s, &mut env, &mut now, 44);
+    assert_eq!(env.stopped, 0);
+    run(&mut s, &mut env, &mut now, 3);
+    assert_eq!(env.stopped, 1);
+}
+
+#[test]
+fn internet_is_ready_only_when_checked_and_posted() {
+    // checked, but the relay refuses the post twice
+    let mut env = Fake {
+        starts: [Ok(tunnel(A))].into(),
+        publishes: [false, false, false].into(),
+        ..Default::default()
+    };
+    let mut now = Instant::now();
+    let mut s = Supervisor::new(now);
+    run(&mut s, &mut env, &mut now, 10);
+    assert_eq!(s.status().phase, Some(TunnelPhase::Online));
+    assert!(!s.status().internet_ready(), "not on the relay");
+    assert_eq!(s.status().problem.as_deref(), Some(NOT_POSTED));
+    // (posts fail at 3, 33 and 63 s; the check that passes at 63 s does not hide that)
+    run(&mut s, &mut env, &mut now, 60);
+    assert_eq!(env.probed.len(), 2);
+    assert!(!s.status().internet_ready());
+    assert_eq!(s.status().problem.as_deref(), Some(NOT_POSTED));
+    run(&mut s, &mut env, &mut now, 30);
+    assert!(s.status().internet_ready());
+    assert_eq!(s.status().problem, None);
+    assert_eq!(env.shown.last(), Some(s.status()), "the session shows it");
+
+    // posted, but never checked from outside: not confirmed
+    let mut env = Fake {
+        starts: [Ok(tunnel(A))].into(),
+        probes: std::iter::repeat_n(Err(ProbeError::Dns), 100).collect(),
+        ..Default::default()
+    };
+    let mut now = Instant::now();
+    let mut s = Supervisor::new(now);
+    run(&mut s, &mut env, &mut now, 60);
+    assert_eq!(s.status().phase, Some(TunnelPhase::Unverified));
+    assert!(s.status().published);
+    assert!(!s.status().internet_ready());
+
+    // a replaced tunnel is not ready until its new address is posted
+    let mut env = Fake {
+        starts: [Ok(tunnel(A)), Ok(tunnel(B))].into(),
+        ..Default::default()
+    };
+    let mut now = Instant::now();
+    let mut s = Supervisor::new(now);
+    run(&mut s, &mut env, &mut now, 10);
+    assert!(s.status().internet_ready());
+    env.tunnel.as_mut().unwrap().alive = false;
+    run(&mut s, &mut env, &mut now, 1);
+    assert!(!s.status().internet_ready());
+    assert!(!s.status().published);
+}
+
+#[test]
+fn a_dead_tunnel_is_replaced_within_the_window_joining_games_wait() {
+    use omsi_net::tunnel::timing::RECOVERED_WITHIN;
+    // checked once, then nothing but 502: noticed, replaced and posted in time
+    let mut env = Fake {
+        starts: [Ok(tunnel(A)), Ok(tunnel(B))].into(),
+        probes: std::iter::once(Ok(()))
+            .chain(std::iter::repeat_n(Err(ProbeError::Http(502)), 3))
+            .collect(),
+        ..Default::default()
+    };
+    let mut now = Instant::now();
+    let mut s = Supervisor::new(now);
+    run(&mut s, &mut env, &mut now, 10);
+    let died = now;
+    while !env.published.contains(&B.to_string()) {
+        assert!(
+            now.duration_since(died) <= RECOVERED_WITHIN,
+            "not within {RECOVERED_WITHIN:?}"
+        );
+        run(&mut s, &mut env, &mut now, 1);
     }
 }

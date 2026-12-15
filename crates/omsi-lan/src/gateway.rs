@@ -107,6 +107,16 @@ pub fn tunnel_state() -> Option<(TunnelPhase, Option<String>)> {
     Some((s.phase?, s.problem.clone()))
 }
 
+/// Whether friends can join from anywhere now (`TunnelStatus::internet_ready`): the tunnel
+/// answered from outside as this session and the relay took its address.
+pub fn internet_ready() -> bool {
+    WS_PATH
+        .lock()
+        .ok()
+        .and_then(|w| w.as_ref().map(|w| w.tunnel_status.internet_ready()))
+        .unwrap_or(false)
+}
+
 /// Host: a WebSocket gateway to the session's port, and a free Cloudflare tunnel in front of
 /// it when `cloudflared` is installed, whose address goes to the rendezvous under the
 /// session's topic - the way in for a player whose router and ours cannot be punched
@@ -299,6 +309,10 @@ impl tunnel_watch::Env for LiveTunnel {
 
     fn show(&mut self, status: &tunnel_watch::TunnelStatus) {
         self.own(|w| w.tunnel_status = status.clone());
+    }
+
+    fn now(&self) -> Instant {
+        Instant::now()
     }
 
     fn jitter_seed(&mut self) -> u64 {
@@ -864,27 +878,65 @@ mod tests {
     }
 }
 
-/// The `…/tcp` address the host's mods connection goes through when its TCP port is out of
-/// reach: the WebSocket this game came in through; else the host's tunnel, when its server
-/// answers there; else the host's own web port (`host_web_gateway`). A quick tunnel whose
-/// host side is gone answers Cloudflare's 502 to every request (#4229: the mods' connection
-/// was reset and the other players' buses never came), so it is asked for the host's status
-/// first and passed over when that does not come. (Can wait a few seconds.)
-pub(crate) fn mods_tunnel(host: std::net::SocketAddr, session: u64) -> Option<String> {
-    let tcp = |base: String| format!("{}/tcp", base.strip_suffix("/ws").unwrap_or(&base));
+/// The `…/tcp` address of a WebSocket address (`…/ws` or a tunnel's base).
+fn tcp_of(base: String) -> String {
+    format!("{}/tcp", base.strip_suffix("/ws").unwrap_or(&base))
+}
+
+/// The host's newest signed tunnel, as a `…/tcp` address.
+fn tunnel_tcp(session: u64) -> Option<String> {
+    omsi_net::bridge::lookup_tunnel(session)
+        .and_then(|u| omsi_net::ws::ws_url(&u))
+        .map(tcp_of)
+}
+
+/// The way the host's mods connection goes when its TCP port is out of reach: the WebSocket
+/// this game came in through; else the host's tunnel, when its server answers there; else the
+/// host's own web port (`host_web_gateway`). A quick tunnel whose host side is gone answers
+/// Cloudflare's 502 to every request (#4229: the mods' connection was reset and the other
+/// players' buses never came), so it is asked for the host's status first and passed over
+/// when that does not come. (Can wait a few seconds.)
+///
+/// The address it goes to first, and the route each later connection asks (`TcpRoute`): a
+/// host's tunnel replaced during the session is followed - the joined WebSocket's own new
+/// address, or the host's newest signed post once the last one failed - without a new
+/// session. The mods' own encrypted, host-proven channel is unchanged by the way it takes.
+pub(crate) fn mods_tunnel(
+    host: std::net::SocketAddr,
+    session: u64,
+) -> Option<(String, omsi_net::ws::TcpRoute)> {
     if let Some(url) = joined_url() {
-        return Some(tcp(url));
+        let route: omsi_net::ws::TcpRoute = Arc::new(move |failed| {
+            let now = joined_url().map(tcp_of);
+            if failed {
+                // (the WebSocket has not found the new address yet: the code's post has it)
+                return tunnel_tcp(session).or(now);
+            }
+            now
+        });
+        return Some((tcp_of(url), route));
     }
-    let tunnel = omsi_net::bridge::lookup_tunnel(session).and_then(|u| omsi_net::ws::ws_url(&u));
-    if let Some(url) = tunnel {
+    if let Some(url) = tunnel_tcp(session) {
         let answers = omsi_net::ws::http_base(&url)
             .is_some_and(|b| omsi_net::ws::reachable(&b, Duration::from_secs(5)));
         if answers {
-            return Some(tcp(url));
+            let current = Arc::new(std::sync::Mutex::new(url.clone()));
+            let route: omsi_net::ws::TcpRoute = Arc::new(move |failed| {
+                let mut c = current.lock().unwrap_or_else(|e| e.into_inner());
+                if failed {
+                    if let Some(next) = tunnel_tcp(session) {
+                        *c = next;
+                    }
+                }
+                Some(c.clone())
+            });
+            return Some((url, route));
         }
         log::warn!("LAN mods: the host's tunnel {url} does not answer; trying its web port");
     }
-    host_web_gateway(host).map(tcp)
+    let url = host_web_gateway(host).map(tcp_of)?;
+    let fixed = url.clone();
+    Some((url, Arc::new(move |_| Some(fixed.clone()))))
 }
 
 /// The WebSocket gateway of a host joined straight over UDP (by code or address), when its TCP

@@ -32,6 +32,9 @@ pub use buses::{AiBusInfo, ai_buses_json};
 mod rebind_tests;
 #[path = "ws/redial.rs"]
 mod redial;
+#[path = "ws/tcp_forward.rs"]
+mod tcp_forward;
+pub use tcp_forward::{TcpRoute, tcp_forward, tcp_forward_route};
 #[cfg(test)]
 #[path = "ws/status_tests.rs"]
 mod status_tests;
@@ -1168,46 +1171,6 @@ fn pump_tcp<S: Read + Write>(
         }
     }
     Ok(())
-}
-
-/// A local TCP port whose connections go over WebSockets to `url` (`wss://…/tcp`): the
-/// host's mods fetched through its tunnel.
-pub fn tcp_forward(url: &str) -> std::io::Result<SocketAddr> {
-    let listener = TcpListener::bind("127.0.0.1:0")?;
-    let addr = listener.local_addr()?;
-    let url = url.to_string();
-    std::thread::Builder::new()
-        .name("ws tcp forward".into())
-        .spawn(move || {
-            for conn in listener.incoming().flatten() {
-                let url = url.clone();
-                std::thread::spawn(move || {
-                    let r = (|| -> Result<(), String> {
-                        let (mut ws, _) = tungstenite::client::connect_with_config(
-                            &url,
-                            Some(stream_config()),
-                            3,
-                        )
-                        .map_err(|e| format!("{url}: {e}"))?;
-                        match ws.get_mut() {
-                            tungstenite::stream::MaybeTlsStream::Plain(s) => {
-                                s.set_read_timeout(Some(Duration::from_millis(5)))
-                            }
-                            tungstenite::stream::MaybeTlsStream::Rustls(s) => {
-                                s.get_mut().set_read_timeout(Some(Duration::from_millis(5)))
-                            }
-                            _ => Ok(()),
-                        }
-                        .map_err(|e| e.to_string())?;
-                        pump_tcp(&mut ws, conn, &AtomicBool::new(false))
-                    })();
-                    if let Err(e) = r {
-                        log::warn!("ws tcp forward: {e}");
-                    }
-                });
-            }
-        })?;
-    Ok(addr)
 }
 
 /// A joining game's side (see the module).

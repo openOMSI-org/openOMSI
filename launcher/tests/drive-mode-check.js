@@ -35,6 +35,15 @@ export async function run(root, Component = DriveMode) {
     await sleep();
     assert(root.textContent.includes('OMSI-LIVE') && !root.textContent.includes('STOPPED'), 'Only running hosts provide invite codes');
     assert(root.textContent.includes('Getting ready for friends on the internet...'), 'Pending tunnel must not be reported ready');
+    for (const [state, published, problem] of [['unverified', false, 'the tunnel\'s name does not resolve (yet)'], ['online', false, 'the relay did not take the tunnel\'s address; tried again soon'], ['recovering', false, 'cloudflared ended']]) {
+      set({ poll: { instances: [{ running: true, lan_status: { role: 'host', code: 'OMSI-LIVE', tunnel: 'https://words.trycloudflare.com', tunnel_state: state, tunnel_problem: problem, internet_ready: published } }] } });
+      await sleep();
+      assert(!root.textContent.includes('Friends can join from anywhere'), `A ${state} tunnel without a relay post must not be reported ready`);
+      assert(root.textContent.includes('Getting ready for friends on the internet...') && root.textContent.includes(problem), `The ${state} tunnel's problem must be shown`);
+    }
+    set({ poll: { instances: [{ running: true, lan_status: { role: 'host', code: 'OMSI-LIVE', tunnel: 'https://words.trycloudflare.com', tunnel_state: 'online', internet_ready: true } }] } });
+    await sleep();
+    assert(root.textContent.includes('Friends can join from anywhere'), 'A checked and posted tunnel is ready');
     set({ choice: { ...S.choice, lan_mode: 'off' } });
     await sleep();
     assert(root.textContent.includes('As the host, your game receives your players\' driver names, network addresses, chat and voice.'), 'The host data notice must remain visible while a hosted session is running');

@@ -193,7 +193,19 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                             Duration::from_secs(3),
                         )
                     },
-                    std::thread::sleep,
+                    |wait| {
+                        // (the UDP session goes on meanwhile: when the host answers there, or
+                        // turns the player away, the tunnel is not waited for any longer)
+                        let until = Instant::now() + wait;
+                        while Instant::now() < until {
+                            session.tick(0.02, &planned);
+                            if session.welcome.is_some() || session.rejected.is_some() {
+                                return false;
+                            }
+                            std::thread::sleep(Duration::from_millis(20));
+                        }
+                        true
+                    },
                 );
                 match joined {
                     Ok(mut s2) => {
@@ -320,7 +332,7 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
                 // (joined by code or address, straight over UDP: the host's tunnel when it
                 // answers, else its own web port, whose WebSockets carry the mods' TCP too)
                 match crate::gateway::mods_tunnel(host, session) {
-                    Some(tcp_url) => match omsi_net::ws::tcp_forward(&tcp_url) {
+                    Some((tcp_url, route)) => match omsi_net::ws::tcp_forward_route(route) {
                         Ok(local) => {
                             log::info!(
                                 "LAN mods: the host's TCP port is out of reach; through {tcp_url}"

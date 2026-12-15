@@ -240,6 +240,42 @@ fn tar_entry(tar: &[u8], name: &str) -> Option<Vec<u8>> {
     None
 }
 
+/// The host's tunnel windows, shared with the joining game so that it waits as long as the
+/// host may take to publish a tunnel or its replacement (and no longer).
+pub mod timing {
+    use std::time::Duration;
+
+    /// No address from cloudflared within this after it was started (cloudflared already
+    /// installed: a download comes before, and counts nowhere): it is started again.
+    pub const URL_TIMEOUT: Duration = Duration::from_secs(45);
+    /// No connection to Cloudflare's edge within this after the start: started again.
+    pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(60);
+    /// How long a connected tunnel is checked from outside before it is published anyway.
+    pub const VERIFY_WINDOW: Duration = Duration::from_secs(40);
+    /// The checks of a published tunnel; after a failed one the next comes sooner.
+    pub const PROBE_EVERY: Duration = Duration::from_secs(60);
+    pub const REPROBE_AFTER_FAILURE: Duration = Duration::from_secs(15);
+    /// Failed checks in a row, of a tunnel that answered before, before it is replaced.
+    pub const FAILS_TO_RESTART: u32 = 3;
+    /// The pause before the first replacement (doubled per failure in a row, ±20 %).
+    pub const BACKOFF_BASE: Duration = Duration::from_secs(10);
+    /// A relay post (its HTTP timeout) and the worker's step.
+    pub const POST_SLACK: Duration = Duration::from_secs(10);
+
+    /// The longest from cloudflared's start to the first post of its address.
+    pub const FIRST_POST_WITHIN: Duration = CONNECT_TIMEOUT
+        .saturating_add(VERIFY_WINDOW)
+        .saturating_add(POST_SLACK);
+    /// The longest from a tunnel's end (cloudflared exited) to its replacement's post: the
+    /// first backoff at its longest, then a start.
+    pub const REPLACED_WITHIN: Duration = Duration::from_secs(12).saturating_add(FIRST_POST_WITHIN);
+    /// The longest for a tunnel that stopped answering to be noticed (a check at most
+    /// `PROBE_EVERY` after, then the faster ones) and replaced.
+    pub const RECOVERED_WITHIN: Duration = PROBE_EVERY
+        .saturating_add(REPROBE_AFTER_FAILURE.saturating_mul(FAILS_TO_RESTART - 1))
+        .saturating_add(REPLACED_WITHIN);
+}
+
 /// How cloudflared reaches Cloudflare's edge. `Auto` is cloudflared's own choice (QUIC,
 /// falling back by itself); `Http2` is asked for after a tunnel that never connected, for
 /// networks that drop UDP to the edge without refusing it.
