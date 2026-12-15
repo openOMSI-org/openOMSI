@@ -68,11 +68,11 @@ fn vs_main(v: VIn) -> VOut {
 }
 
 fn rounded_mask(p: vec2<f32>) -> f32 {
-    let r = u.params.x;
     let lo = u.clip.xy;
     let hi = u.clip.zw;
     let c = (lo + hi) * 0.5;
     let half = (hi - lo) * 0.5;
+    let r = clamp(u.params.x, 0.0, max(min(half.x, half.y), 0.0));
     let q = abs(p - c) - half + vec2<f32>(r);
     let d = length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - r;
     return clamp(0.5 - d, 0.0, 1.0);

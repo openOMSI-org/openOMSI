@@ -296,6 +296,9 @@ impl Painter {
 
     /// A triangle in pixels with a colour per corner.
     pub fn tri(&mut self, a: Vec2, b: Vec2, c: Vec2, ca: Color, cb: Color, cc: Color) {
+        if !self.room_for(3) {
+            return;
+        }
         self.verts
             .extend([Self::px(a, ca), Self::px(b, cb), Self::px(c, cc)]);
     }
@@ -407,11 +410,7 @@ impl Painter {
 
     /// A line `w` pixels wide with round ends.
     pub fn line(&mut self, a: Vec2, b: Vec2, w: f32, c: Color) {
-        let d = (b - a).normalize_or_zero();
-        let n = Vec2::new(-d.y, d.x) * w * 0.5;
-        self.convex(&[a + n, b + n, b - n, a - n], c);
-        self.circle(a, w * 0.5, c);
-        self.circle(b, w * 0.5, c);
+        self.line_aa(a, b, w, c);
     }
 
     /// A sprite of the atlas with its top left at `at`, tinted `c`.

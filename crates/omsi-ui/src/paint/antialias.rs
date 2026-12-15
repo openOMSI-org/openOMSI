@@ -111,13 +111,14 @@ impl Painter {
         self.band_cols(&inner, &outer, &|_| scaled(c, peak), &|_| faded(c));
     }
 
-    /// A ring sector: edge bands on both radial edges, plain across the ends.
+    /// A ring sector: edge bands on both radial edges, fading across the ends too.
     pub(crate) fn arc_aa(&mut self, center: Vec2, r0: f32, r1: f32, a0: f32, a1: f32, c: Color) {
         if r0 < 0.0 || r1 <= r0 || a0 == a1 {
             return;
         }
         let h = self.aa_half();
-        let n = (((a1 - a0).abs() * r1 * 0.35) as usize).clamp(6, 96);
+        let span = a1 - a0;
+        let n = ((span.abs() * r1 * 0.35) as usize).clamp(6, 96);
         let ring = |r: f32| {
             (0..=n)
                 .map(|k| {
@@ -132,15 +133,106 @@ impl Painter {
             radii.push(r1 - h.min(wdt * 0.5));
         }
         radii.push(r1 + h);
+        let alphas: Vec<f32> = radii
+            .iter()
+            .map(|&r| profile_alpha(r - r0, wdt, h))
+            .collect();
         let rings: Vec<Vec<Vec2>> = radii.iter().map(|&r| ring(r)).collect();
         for k in 0..rings.len() - 1 {
+            let (ca, cb) = (scaled(c, alphas[k]), scaled(c, alphas[k + 1]));
+            self.band_cols_open(&rings[k], &rings[k + 1], &|_| ca, &|_| cb);
+        }
+        // fade across the ends: strips extending half a pixel of arc past a0/a1
+        // (about h / r_mid radians), alpha 0 at the far edge. A full circle's ends
+        // meet, and a tiny radius makes the extension angle meaningless, so both
+        // keep the plain cut; near-full arcs shrink the extension to fit the gap.
+        let r_mid = (r0 + r1) * 0.5;
+        let gap = std::f32::consts::TAU - span.abs();
+        let da = if span.abs() >= std::f32::consts::TAU || r_mid <= h || gap <= 0.0 {
+            0.0
+        } else {
+            (h / r_mid).min(gap * 0.5)
+        };
+        if da > 0.0 {
+            let dir = span.signum();
+            for &(a_ext, col) in &[(a0 - dir * da, 0usize), (a1 + dir * da, n)] {
+                let ext: Vec<Vec2> = radii
+                    .iter()
+                    .map(|&r| center + Vec2::new(a_ext.cos(), a_ext.sin()) * r)
+                    .collect();
+                for k in 0..radii.len() - 1 {
+                    let (t0, t1) = (rings[k][col], rings[k + 1][col]);
+                    let (ca, cb) = (scaled(c, alphas[k]), scaled(c, alphas[k + 1]));
+                    let f = faded(c);
+                    self.tri(t0, ext[k], ext[k + 1], ca, f, f);
+                    self.tri(t0, ext[k + 1], t1, ca, f, cb);
+                }
+            }
+        }
+    }
+
+    /// A line with round ends: side bands across the shaft and semicircular caps
+    /// beyond the end points, meeting at the end planes without overlapping, so
+    /// a translucent line is not double-blended where cap meets shaft.
+    pub(crate) fn line_aa(&mut self, a: Vec2, b: Vec2, w: f32, c: Color) {
+        if w <= 0.0 {
+            return;
+        }
+        if a == b {
+            self.circle_aa(a, w * 0.5, c);
+            return;
+        }
+        let h = self.aa_half();
+        let d = (b - a).normalize_or_zero();
+        let n = Vec2::new(-d.y, d.x);
+        let hh = h.min(w * 0.5);
+        let mut offs = vec![-w * 0.5 - h, -w * 0.5 + hh];
+        if w * 0.5 - hh > offs[1] {
+            offs.push(w * 0.5 - hh);
+        }
+        offs.push(w * 0.5 + h);
+        for k in 0..offs.len() - 1 {
             let (ca, cb) = (
-                profile_alpha(radii[k] - r0, wdt, h),
-                profile_alpha(radii[k + 1] - r0, wdt, h),
+                scaled(c, profile_alpha(offs[k] + w * 0.5, w, h)),
+                scaled(c, profile_alpha(offs[k + 1] + w * 0.5, w, h)),
             );
-            self.band_cols_open(&rings[k], &rings[k + 1], &|_| scaled(c, ca), &|_| {
-                scaled(c, cb)
-            });
+            let (a0, b0) = (a + n * offs[k], b + n * offs[k]);
+            let (a1, b1) = (a + n * offs[k + 1], b + n * offs[k + 1]);
+            self.tri(a0, b0, b1, ca, ca, cb);
+            self.tri(a0, b1, a1, ca, cb, cb);
+        }
+        // caps: semicircles from one shaft side through the outward direction to
+        // the other, in radial bands fading like the shaft's sides
+        let rad = w * 0.5;
+        let seg = (((rad * 0.9) as usize).clamp(12, 72) / 2).max(6);
+        let mut radii = vec![(rad - hh).max(0.0)];
+        if rad + hh > radii[0] {
+            radii.push(rad + hh);
+        }
+        if rad + h > *radii.last().unwrap() {
+            radii.push(rad + h);
+        }
+        let alpha = |r: f32| (0.5 + (rad - r) / (2.0 * h)).clamp(0.0, 1.0);
+        for &(center, out, side) in &[(a, -d, n), (b, d, -n)] {
+            let ring = |r: f32| {
+                (0..=seg)
+                    .map(|k| {
+                        let t = std::f32::consts::PI * k as f32 / seg as f32;
+                        center + (side * t.cos() + out * t.sin()) * r
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let rings: Vec<Vec<Vec2>> = radii.iter().map(|&r| ring(r)).collect();
+            if radii[0] > 0.0 {
+                let cc = scaled(c, alpha(radii[0]));
+                for k in 0..seg {
+                    self.tri(center, rings[0][k], rings[0][k + 1], cc, cc, cc);
+                }
+            }
+            for k in 0..rings.len() - 1 {
+                let (ca, cb) = (scaled(c, alpha(radii[k])), scaled(c, alpha(radii[k + 1])));
+                self.band_cols_open(&rings[k], &rings[k + 1], &|_| ca, &|_| cb);
+            }
         }
     }
 
@@ -329,6 +421,8 @@ mod tests {
         p.rounded(Rect::new(10.5, 10.5, 100.0, 0.0), 8.0, Color::WHITE);
         p.arc(Vec2::ZERO, 10.0, 10.0, 0.0, 3.0, Color::WHITE);
         p.arc(Vec2::ZERO, 10.0, 12.0, 1.0, 1.0, Color::WHITE);
+        p.line(Vec2::new(0.0, 0.0), Vec2::new(9.5, 3.5), 0.0, Color::WHITE);
+        p.line(Vec2::new(0.0, 0.0), Vec2::new(9.5, 3.5), -2.0, Color::WHITE);
         assert!(
             p.verts.is_empty(),
             "zero geometry drew {} vertices",
@@ -381,6 +475,74 @@ mod tests {
                 .iter()
                 .any(|v| (v.pos[0] - r.center().x).abs() < 1e-4),
             "no vertex on the true centre line"
+        );
+    }
+
+    /// A line's shaft fades on both sides and its caps reach half a pixel past
+    /// the round ends; a sub-pixel line peaks below full alpha like a thin
+    /// border, and a zero-length line is a dot.
+    #[test]
+    fn line_has_fading_sides_and_caps() {
+        let mut p = Painter::new();
+        p.line(
+            Vec2::new(10.3, 20.7),
+            Vec2::new(90.6, 20.7),
+            2.0,
+            Color::WHITE,
+        );
+        assert_eq!(p.verts.len() % 3, 0);
+        let a = alphas(&p);
+        assert!(a.iter().any(|&x| x == 0.0), "no transparent band vertex");
+        assert!(a.iter().any(|&x| x == 1.0), "no solid vertex");
+        let (min_x, max_x, min_y, max_y) = p.verts.iter().fold(
+            (
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+            ),
+            |(x0, x1, y0, y1), v| {
+                (
+                    x0.min(v.pos[0]),
+                    x1.max(v.pos[0]),
+                    y0.min(v.pos[1]),
+                    y1.max(v.pos[1]),
+                )
+            },
+        );
+        assert!(min_y < 20.7 - 1.4, "top band ends at {min_y}");
+        assert!(max_y > 20.7 + 1.4, "bottom band ends at {max_y}");
+        assert!(min_x < 10.3 - 1.4, "left cap ends at {min_x}");
+        assert!(max_x > 90.6 + 1.4, "right cap ends at {max_x}");
+
+        let mut thin = Painter::new();
+        thin.line(Vec2::new(0.0, 0.0), Vec2::new(40.0, 0.0), 0.6, Color::WHITE);
+        let peak = alphas(&thin).into_iter().fold(0.0f32, f32::max);
+        assert!((peak - 0.8).abs() < 1e-4, "thin line peaks at {peak}");
+
+        let mut dot = Painter::new();
+        dot.line(Vec2::new(5.5, 5.5), Vec2::new(5.5, 5.5), 3.0, Color::WHITE);
+        assert!(!dot.verts.is_empty(), "zero-length line drew nothing");
+    }
+
+    /// Past each end of a partial arc the fade reaches half a pixel of arc, with
+    /// fully transparent vertices there; the strip stays radial (no closing band).
+    #[test]
+    fn partial_arc_fades_across_its_ends() {
+        let mut p = Painter::new();
+        p.arc(Vec2::ZERO, 9.0, 13.0, 0.3, 1.6, Color::WHITE);
+        let angle = |v: &Vertex| v.pos[1].atan2(v.pos[0]);
+        assert!(
+            p.verts
+                .iter()
+                .any(|v| angle(v) < 0.3 - 0.02 && v.color[3] == 0.0),
+            "no faded vertex past the arc's first end"
+        );
+        assert!(
+            p.verts
+                .iter()
+                .any(|v| angle(v) > 1.6 + 0.02 && v.color[3] == 0.0),
+            "no faded vertex past the arc's last end"
         );
     }
 
