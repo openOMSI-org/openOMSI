@@ -20,6 +20,7 @@ pub mod keys;
 pub mod launcher_pads;
 pub mod pedal;
 pub mod shortcuts;
+pub mod steer_curve;
 pub mod stock_keys;
 pub mod tobii;
 

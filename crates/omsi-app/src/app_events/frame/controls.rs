@@ -42,15 +42,17 @@ impl App {
         ctl.ff_impact = self.settings.ff_impact_vib;
         ctl.ff_engine = self.settings.ff_engine_vib;
         ctl.ff_fade = self.settings.ff_fade;
-        // ("as the bus": the player's wheel turns as far as the cab's, #4154)
-        let lock = if self.settings.wheel_lock == crate::settings::WHEEL_LOCK_BUS {
-            self.player
-                .as_ref()
-                .and_then(|p| p.vehicle.cab_wheel_lock_to_lock())
-                .unwrap_or(0.0)
+        // ("as the bus": the player's wheel turns as far as the cab's, at every angle, #4154)
+        let as_bus = self.settings.wheel_lock == crate::settings::WHEEL_LOCK_BUS;
+        let bus = self.player.as_ref().filter(|_| as_bus).map(|p| &p.vehicle);
+        let lock = if as_bus {
+            bus.and_then(|v| v.cab_wheel_lock_to_lock()).unwrap_or(0.0)
         } else {
             self.settings.wheel_lock
         };
+        let axle_lock = bus
+            .filter(|_| lock >= 45.0)
+            .map_or(0.0, |v| v.physics.max_steer_deg.to_radians());
         ctl.steer_gain = if lock >= 45.0 {
             (self.settings.wheel_range / lock).clamp(0.1, 20.0)
         } else {
@@ -70,7 +72,10 @@ impl App {
         ctl.set_editing(
             self.menus.game_menu.is_some() || self.menus.chooser.is_some() || self.photo.is_some(),
         );
-        let analog = ctl.poll();
+        let mut analog = ctl.poll();
+        analog.steering = analog
+            .steering
+            .map(|x| omsi_input::steer_curve::one_to_one(x, axle_lock));
         let actions = std::mem::take(&mut ctl.actions);
         self.input.pad_repeat = std::mem::take(&mut ctl.repeating);
         let moved = match (analog.steering, self.input.last_ctl_steer) {
