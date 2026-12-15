@@ -27,6 +27,25 @@ struct WsPath {
 /// sockets and the process it holds; closed with the session (`close_public_gateway`).
 static WS_PATH: std::sync::Mutex<Option<WsPath>> = std::sync::Mutex::new(None);
 
+// Failed announcements must not consume the normal refresh interval. Keep retries bounded
+// so a relay outage does not turn into a request storm.
+fn announcement_due(
+    last: Option<&(String, Instant, bool)>,
+    url: &str,
+    refresh: Duration,
+    now: Instant,
+) -> bool {
+    last.is_none_or(|(previous, at, accepted)| {
+        previous != url
+            || now.saturating_duration_since(*at)
+                >= if *accepted {
+                    refresh
+                } else {
+                    Duration::from_secs(30)
+                }
+    })
+}
+
 /// Whether the joining game's WebSocket was made again since this was last asked.
 /// (Counted with the connection: a later session's starts from none.)
 pub fn ws_came_back() -> bool {
@@ -146,7 +165,7 @@ pub fn open_public_gateway(
             }
             // (posted when cloudflared has said the address, and again every half hour: the
             // relay keeps it for hours, a joining game takes the latest - and counts the posts)
-            let mut posted: Option<(String, Instant)> = None;
+            let mut posted: Option<(String, Instant, bool)> = None;
             let mut checked = Instant::now();
             // the official server (`OMSI_OFFICIAL_KEY`: its signing key's file) says where it is
             // reached every five minutes, for the players who type `openomsi`
@@ -157,33 +176,39 @@ pub fn open_public_gateway(
                     })
                     .ok()
             });
-            let mut announced: Option<(String, Instant)> = None;
+            let mut announced: Option<(String, Instant, bool)> = None;
             loop {
                 let now = url.lock().ok().and_then(|u| u.clone());
                 if let (Some(key), Some(u)) = (official.as_ref(), now.as_ref()) {
-                    let due = announced
-                        .as_ref()
-                        .is_none_or(|(a, t)| a != u || t.elapsed() > Duration::from_secs(300));
-                    if due {
-                        match omsi_net::official::announce(u, key) {
-                            Ok(()) => log::info!("official server: announced at {u}"),
-                            Err(e) => log::warn!("official server: not announced: {e}"),
-                        }
-                        announced = Some((u.clone(), Instant::now()));
+                    if announcement_due(
+                        announced.as_ref(),
+                        u,
+                        Duration::from_secs(300),
+                        Instant::now(),
+                    ) {
+                        let accepted = match omsi_net::official::announce(u, key) {
+                            Ok(()) => {
+                                log::info!("official server: announced at {u}");
+                                true
+                            }
+                            Err(e) => {
+                                log::warn!("official server: not announced: {e}");
+                                false
+                            }
+                        };
+                        announced = Some((u.clone(), Instant::now(), accepted));
                     }
                 }
-                match (now, &posted) {
-                    (Some(u), None) => {
-                        omsi_net::bridge::post_tunnel(&key, &u);
-                        posted = Some((u, Instant::now()));
+                if let Some(u) = now {
+                    if announcement_due(
+                        posted.as_ref(),
+                        &u,
+                        Duration::from_secs(1800),
+                        Instant::now(),
+                    ) {
+                        let accepted = omsi_net::bridge::post_tunnel(&key, &u);
+                        posted = Some((u, Instant::now(), accepted));
                     }
-                    (Some(u), Some((p, t)))
-                        if *p != u || t.elapsed() > Duration::from_secs(1800) =>
-                    {
-                        omsi_net::bridge::post_tunnel(&key, &u);
-                        posted = Some((u, Instant::now()));
-                    }
-                    _ => {}
                 }
                 if Arc::strong_count(&url) == 1 {
                     return;
@@ -610,6 +635,49 @@ pub fn ws_join_target(url: &str) -> Result<String, String> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn tunnel_announcements_retry_failures_without_waiting_for_refresh() {
+        use std::time::{Duration, Instant};
+
+        let now = Instant::now();
+        let url = "https://example.trycloudflare.com";
+        for refresh in [Duration::from_secs(300), Duration::from_secs(1800)] {
+            let failed = (url.to_owned(), now, false);
+            let accepted = (url.to_owned(), now, true);
+            assert!(super::announcement_due(None, url, refresh, now));
+            assert!(!super::announcement_due(
+                Some(&failed),
+                url,
+                refresh,
+                now + Duration::from_secs(29),
+            ));
+            assert!(super::announcement_due(
+                Some(&failed),
+                url,
+                refresh,
+                now + Duration::from_secs(30),
+            ));
+            assert!(!super::announcement_due(
+                Some(&accepted),
+                url,
+                refresh,
+                now + Duration::from_secs(30),
+            ));
+            assert!(super::announcement_due(
+                Some(&accepted),
+                url,
+                refresh,
+                now + refresh,
+            ));
+            assert!(super::announcement_due(
+                Some(&accepted),
+                "https://replacement.trycloudflare.com",
+                refresh,
+                now,
+            ));
+        }
+    }
+
     use super::*;
 
     /// A game joining through a tunnel takes the server's direct address when the server tells
