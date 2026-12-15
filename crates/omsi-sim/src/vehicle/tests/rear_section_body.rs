@@ -226,3 +226,215 @@ fn the_rear_sections_wheels_slip_when_braked_hard_on_ice() {
         "the rear wheels turned at {slowest} of their rolling speed at least"
     );
 }
+
+/// What one run of the articulated bus of `articulation`'s steadiness test gives at `fps`
+/// frames a second: the mean push across and the mean joint angle in a steady bend at full
+/// lock (seconds 9 to 12), the largest push in a slalom from lock to lock (after second 2.5),
+/// the largest push once the slalom is over (after second 10), and the frames on which the
+/// coupling's force reached OMSI 2's cap.
+struct Steadiness {
+    bend_push: f32,
+    bend_angle: f32,
+    slalom_peak: f32,
+    settled: f32,
+    capped: usize,
+}
+
+fn steadiness(fps: f32, body: bool) -> Steadiness {
+    let mut front = (*coupling_test_type(None)).clone();
+    front.def.mass = 11.0;
+    front.def.moment_of_inertia = [600.0, 90.0, 400.0];
+    front.def.cog_height = 1.2;
+    front.def.rot_pnt_long = -2.7;
+    front.def.coupling_back = Some(omsi_vehicle::vehicle::Coupling {
+        pos: [0.0, -5.2, 0.5],
+    });
+    front.def.axles = [(3.2, false), (-2.6, true)]
+        .map(|(long, driven)| omsi_vehicle::Axle {
+            long,
+            max_width: 2.4,
+            min_width: 1.76,
+            wheel_diameter: 0.94,
+            spring: 260.0,
+            max_force: 100.0,
+            damper: 20.0,
+            driven,
+            ..Default::default()
+        })
+        .to_vec();
+    let mut rear = (*coupling_test_type(None)).clone();
+    rear.def.mass = 7.2;
+    rear.def.moment_of_inertia = [300.0, 60.0, 280.0];
+    rear.def.cog = Some([0.0, 0.8, 1.2]);
+    rear.def.coupling_front = Some(omsi_vehicle::vehicle::Coupling {
+        pos: [0.0, 5.0, 0.3],
+    });
+    rear.def.axles = vec![omsi_vehicle::Axle {
+        long: 0.4,
+        ..Default::default()
+    }];
+    let (front, rear) = (Arc::new(front), Arc::new(rear));
+    let run = |steer: &dyn Fn(f32) -> f32, each: &mut dyn FnMut(f32, &VehicleInstance)| {
+        let mut bus = VehicleInstance::new(front.clone(), VehicleHost::new(Default::default()));
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.rear_section_body = body;
+        bus.attach_trailer(rear.clone());
+        bus.enable_rigid_body();
+        let dt = 1.0 / fps;
+        for i in 0..(12.0 * fps) as usize {
+            let t = i as f32 * dt;
+            if let Some(rb) = bus.rigid.as_mut() {
+                rb.friction = 0.85;
+                // rolling at 8 m/s, straight on: set on the front alone every frame, which
+                // yanks a rear section with a body of its own after it, so nothing is
+                // measured before 2.5 s
+                if t < 2.0 {
+                    rb.velocity = rb.velocity.normalize_or(Vec3::Y) * 8.0;
+                }
+            }
+            bus.set_controls(crate::Controls {
+                steering: steer(t),
+                ..Default::default()
+            });
+            bus.update(dt);
+            each(t, &bus);
+        }
+    };
+    let (mut pushes, mut angles) = (Vec::new(), Vec::new());
+    let mut capped = 0;
+    run(&|t| if t > 3.0 { 1.0 } else { 0.0 }, &mut |t, bus| {
+        let part = &bus.trailers[0];
+        if part.joint_side.x.abs().max(part.joint_side.y.abs()) >= 99_900.0 {
+            capped += 1;
+        }
+        if t > 9.0 {
+            pushes.push(part.joint_side.length());
+            angles.push((((bus.heading - part.heading + 540.0) % 360.0) - 180.0) as f32);
+        }
+    });
+    let (mut slalom_peak, mut settled) = (0.0f32, 0.0f32);
+    let slalom = |t: f32| -> f32 {
+        if (2.0..8.0).contains(&t) {
+            if ((t - 2.0) / 1.5) as i32 % 2 == 0 {
+                1.0
+            } else {
+                -1.0
+            }
+        } else {
+            0.0
+        }
+    };
+    run(&slalom, &mut |t, bus| {
+        let push = bus.trailers[0].joint_side;
+        if push.x.abs().max(push.y.abs()) >= 99_900.0 {
+            capped += 1;
+        }
+        if t > 2.5 {
+            slalom_peak = slalom_peak.max(push.length());
+        }
+        if t > 10.0 {
+            settled = settled.max(push.length());
+        }
+    });
+    let mean = |x: &[f32]| x.iter().sum::<f32>() / x.len().max(1) as f32;
+    Steadiness {
+        bend_push: mean(&pushes),
+        bend_angle: mean(&angles),
+        slalom_peak,
+        settled,
+        capped,
+    }
+}
+
+/// The rear section as a body of its own runs steady at any frame rate, held to what the
+/// follower (`articulation::an_articulated_bus_on_its_body_runs_steady_at_any_frame_rate`)
+/// gives at the same rates. The coupling acts once a step, as in OMSI 2; the game steps its
+/// physics 60 times a second, and 30 and 120 are there to show it does not depend on that.
+/// - In a steady bend the push and the joint angle agree across 30, 60 and 120 frames a
+///   second: the push within 1 %, the angle within 0.2° (the follower's own spread).
+/// - Once the slalom is over the push settles at least as far as the follower's.
+/// - The coupling's force never reaches OMSI 2's cap of 1e5 N, so the cap does not carry it.
+/// - The slalom's largest push is no larger at 30 frames a second than at 120 (as the
+///   follower's: the same impulse a step reads as a larger force over a shorter step).
+#[test]
+fn the_rear_section_body_runs_steady_at_any_frame_rate() {
+    let rates = [30.0f32, 60.0, 120.0];
+    let body: Vec<Steadiness> = rates.iter().map(|&fps| steadiness(fps, true)).collect();
+    let follower: Vec<Steadiness> = rates.iter().map(|&fps| steadiness(fps, false)).collect();
+    let spread = |x: &dyn Fn(&Steadiness) -> f32| {
+        let values: Vec<f32> = body.iter().map(x).collect();
+        values.iter().cloned().fold(f32::MIN, f32::max)
+            - values.iter().cloned().fold(f32::MAX, f32::min)
+    };
+    let push = body[1].bend_push;
+    assert!(
+        spread(&|s| s.bend_push) <= 0.01 * push,
+        "the steady push spreads by {} N of {push}",
+        spread(&|s| s.bend_push)
+    );
+    assert!(
+        spread(&|s| s.bend_angle) <= 0.2,
+        "the joint angle spreads by {}°",
+        spread(&|s| s.bend_angle)
+    );
+    for ((fps, body), follower) in rates.iter().zip(&body).zip(&follower) {
+        assert!(
+            body.settled <= follower.settled,
+            "{fps} fps: still pushing {} N after the slalom, the follower {} N",
+            body.settled,
+            follower.settled
+        );
+        assert_eq!(
+            body.capped, 0,
+            "{fps} fps: the coupling's force hit its cap"
+        );
+    }
+    assert!(
+        body[0].slalom_peak <= body[2].slalom_peak,
+        "the slalom's largest push: {} N at 30 frames a second, {} N at 120",
+        body[0].slalom_peak,
+        body[2].slalom_peak
+    );
+}
+
+/// The front section stands as it did on the follower, the joint's share of the rear
+/// section's weight counted once: as the joint's force on the front body, no longer as the
+/// follower's load at the coupling as well. Its height and pitch standing within 2 mm and
+/// 0.05°; and on a level road the rear section, now on springs of its own, stands at the
+/// front's height (its model origin within 1 cm of the front's), where the follower stood it
+/// on its axle's height alone.
+#[test]
+fn the_front_section_stands_as_before_and_the_rear_level_with_it() {
+    let standing = |body: bool| {
+        let mut bus = VehicleInstance::new(
+            Arc::new(front_section(true)),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.rear_section_body = body;
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        for _ in 0..600 {
+            frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+        }
+        let front = bus.rigid.as_ref().unwrap();
+        let (_, pitch, _) = front.heading_pitch_bank();
+        (front.origin().z, pitch, bus.trailers[0].position.z)
+    };
+    let (follower_height, follower_pitch, _) = standing(false);
+    let (height, pitch, rear_height) = standing(true);
+    assert!(
+        (height - follower_height).abs() < 0.002 && (pitch - follower_pitch).abs() < 0.05,
+        "the front stands at {height} m, pitched {pitch}°; on the follower {follower_height} m, {follower_pitch}°"
+    );
+    assert!(
+        (rear_height - height).abs() < 0.01,
+        "the rear section's origin at {rear_height} m, the front's at {height} m"
+    );
+}
