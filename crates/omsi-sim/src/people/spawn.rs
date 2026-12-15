@@ -600,13 +600,14 @@ impl PeopleSim {
         for attempt in 0..10 {
             let pick = (self.rand() % self.pool_types.clamp(1, self.types.len()) as u64) as usize;
             let idx = kind.map(|k| k % self.types.len()).unwrap_or(pick);
+            let rand_v = self.rand();
             let t = &self.types[idx];
             let tk = Arc::as_ptr(t) as usize;
             // the default clothes or one of the `.cti` variants, alike likely
             let variants: Vec<usize> = (0..=t.variants.len())
                 .filter(|variant| !t.is_weather_variant(*variant))
                 .collect();
-            let v0_index = (self.rand() % variants.len() as u64) as usize;
+            let v0_index = (rand_v % variants.len() as u64) as usize;
             let weather_variant = t.weather_variant(self.clothing_conditions);
             let (variant, base_variant, variant_free) =
                 select_spawn_variants(&variants, v0_index, &near, tk, weather_variant);
