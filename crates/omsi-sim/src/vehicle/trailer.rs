@@ -88,6 +88,9 @@ pub struct TrailerPart {
     /// `articulation_<n>_beta` (about the transverse axis) of this part's joint.
     pub(super) v_alpha: Option<omsi_script::VarId>,
     pub(super) v_beta: Option<omsi_script::VarId>,
+    /// `articulation_<n>_damping`: the joint's damping (N·m·s/rad) the script sets, for a
+    /// rear section that is a body of its own (`rigid::joint::Joint::yaw_damping`).
+    pub(super) v_damping: Option<omsi_script::VarId>,
     pub(super) odometer: f32,
     pub(super) turned_put: f32,
     /// Placed by another game (a LAN player's rear section, `set_remote_pose`): it stays
@@ -551,6 +554,7 @@ impl TrailerPart {
             track: None,
             v_alpha: program.var(&format!("articulation_{joint}_alpha")),
             v_beta: program.var(&format!("articulation_{joint}_beta")),
+            v_damping: program.var(&format!("articulation_{joint}_damping")),
             animators,
             mesh_transforms: vec![Mat4::IDENTITY; n],
             mesh_props: vec![MeshProps::default(); n],

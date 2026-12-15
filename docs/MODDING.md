@@ -104,6 +104,7 @@ Each keyword is described in a section below or on its own page.
 |---|---|---|
 | `PAX_Entry8_Open` … `PAX_Entry15_Open`, the same with `_Req` and for `PAX_Exit` | Doors 9 to 16 | [Doors](#passenger-doors) |
 | `PAX_Entry<n>_Busy`, `PAX_Exit<n>_Busy` | Someone stands in the doorway | [Doors](#passenger-doors) |
+| `articulation_<n>_damping` | The joint's damping, set by the script | [Articulation](FORMATS.md) |
 | `ev_Stamper<n>`, `PAX_Stamper_Used`, `PAX_Stamper<n>_Used` | A ticket was stamped at validator *n* | [Ticket validators](#ticket-validators) |
 | `(M.V.GetRadioName)`, `(M.V.GetRadioSong)` | The radio's station and song | [Bus radio display](#bus-radio-display) |
 | `Snd_Radio_Text` | Station and song text for a radio display | [Bus radio display](#bus-radio-display) |

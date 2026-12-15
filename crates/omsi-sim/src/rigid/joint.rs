@@ -23,8 +23,9 @@ pub struct Joint {
     /// (0 a lorry's coupling, free about every axis; otherwise a bus joint, its roll the
     /// front's and its angles within the limits).
     pub character: Option<[f32; 4]>,
-    /// The joint's damping of the sections' turning against each other (N m s/rad). OMSI 2's
-    /// joint has none, so 0 unless a vehicle says otherwise.
+    /// The joint's damping of the sections' turning against each other (N·m·s/rad), in both
+    /// models. OMSI 2's joint has none, so 0 unless the vehicle's script sets
+    /// `articulation_<n>_damping`.
     pub yaw_damping: f32,
 }
 
@@ -90,6 +91,7 @@ pub fn step_train(
                 front.apply_impulse(arm_on_front, *coupling_force * h);
                 on_front += *coupling_force * h;
             }
+            joint.damp(front, rear, h);
             let k = body_damping(rear.body_freq, h);
             rear.omega.x *= k;
             rear.omega.y *= k;
@@ -116,9 +118,8 @@ pub fn step_train(
 impl Joint {
     /// Act on both bodies' velocities in a substep of `h` seconds, after their forces have
     /// set them and before they move: the joint's two points kept together, the rear section's
-    /// roll held to the front's and its angles within the joint's limits (a bus joint), and
-    /// the damping of their turning against each other. Returns the impulse (N s, world) the
-    /// joint's two points put on the front.
+    /// roll held to the front's and its angles within the joint's limits (a bus joint).
+    /// Returns the impulse (N·s, world) the joint's two points put on the front.
     pub fn solve(&self, front: &mut RigidBody, rear: &mut RigidBody, h: f32) -> Vec3 {
         let mut on_front = Vec3::ZERO;
         let bus_joint = self.character.is_none_or(|c| c[3] != 0.0);
@@ -191,15 +192,22 @@ impl Joint {
                 );
             }
         }
-        if self.yaw_damping > 0.0 {
-            let up = front.orientation.mul_vec3(Vec3::Z);
-            let turning = (omega_world(rear) - omega_world(front)).dot(up);
-            let give = inv_inertia_along(front, up) + inv_inertia_along(rear, up);
-            let impulse = -turning * (self.yaw_damping * h).min(1.0 / give);
-            angular_impulse(rear, up * impulse);
-            angular_impulse(front, -up * impulse);
-        }
         on_front
+    }
+
+    /// The joint's damping over a substep of `h` seconds: a moment against the sections'
+    /// turning against each other about the front's vertical, on both alike, at most as much
+    /// as stops that turning.
+    pub fn damp(&self, front: &mut RigidBody, rear: &mut RigidBody, h: f32) {
+        if !self.yaw_damping.is_finite() || self.yaw_damping <= 0.0 {
+            return;
+        }
+        let up = front.orientation.mul_vec3(Vec3::Z);
+        let turning = (omega_world(rear) - omega_world(front)).dot(up);
+        let give = inv_inertia_along(front, up) + inv_inertia_along(rear, up);
+        let impulse = -turning * (self.yaw_damping * h).min(1.0 / give);
+        angular_impulse(rear, up * impulse);
+        angular_impulse(front, -up * impulse);
     }
 }
 
@@ -229,16 +237,16 @@ impl Joint {
             .cross(rear_forward)
             .dot(rear_right)
             .atan2(front_forward.dot(rear_forward));
-        if let Some([alpha_max, beta_min, beta_max, kind]) = self.character {
-            if kind != 0.0 {
-                let alpha_max = alpha_max.abs().to_radians();
-                across = across.clamp(-alpha_max, alpha_max);
-                let beta = -rear_up_against_front;
-                if beta > beta_max.to_radians() {
-                    rear_up_against_front = -beta_max.to_radians();
-                } else if beta < beta_min.to_radians() {
-                    rear_up_against_front = -beta_min.to_radians();
-                }
+        if let Some([alpha_max, beta_min, beta_max, kind]) = self.character
+            && kind != 0.0
+        {
+            let alpha_max = alpha_max.abs().to_radians();
+            across = across.clamp(-alpha_max, alpha_max);
+            let beta = -rear_up_against_front;
+            if beta > beta_max.to_radians() {
+                rear_up_against_front = -beta_max.to_radians();
+            } else if beta < beta_min.to_radians() {
+                rear_up_against_front = -beta_min.to_radians();
             }
         }
         rear.orientation = (front.orientation

@@ -20,7 +20,7 @@ fn articulated_program(dir_tag: &str) -> Arc<omsi_script::Program> {
     let vars = dir.join("vars.txt");
     std::fs::write(
         &vars,
-        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\n",
+        "M_Wheel\nBrakeforce\nAxle_Brakeforce_2_L\nAxle_Brakeforce_2_R\nWheel_RotationSpeed_2_L\nWheel_RotationSpeed_2_R\narticulation_0_damping\n",
     )
     .unwrap();
     let program = omsi_script::compile(&omsi_script::CompileInput {
@@ -575,4 +575,70 @@ fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
         "the rear section must take the same line: without the post it cuts {unhindered} m across it"
     );
     assert!(rear < 0.05, "the rear section ran {rear} m into the post");
+}
+
+/// How fast the sections' turning against each other dies away (1/s) under a joint damping
+/// of `damping` (N·m·s/rad) set by the script, on ground that holds no tyre sideways: the
+/// rear section set turning at 0.2 rad/s against the standing front, measured from the
+/// 6th frame on (OMSI 2's coupling hands the front its share a frame late) over 0.4 s.
+fn joint_turning_decay(realistic: bool, damping: f32) -> f64 {
+    let mut bus = VehicleInstance::new(
+        Arc::new(front_section(true)),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.attach_trailer(Arc::new(rear_section(true)));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = realistic;
+    for _ in 0..120 {
+        frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+    }
+    bus.trailers[0].body.as_mut().unwrap().omega.z += 0.2;
+    let against = |bus: &VehicleInstance| {
+        f64::from(
+            bus.trailers[0].body.as_ref().unwrap().omega.z - bus.rigid.as_ref().unwrap().omega.z,
+        )
+    };
+    let mut from = 0.0;
+    for i in 0..=30 {
+        bus.set_var("articulation_0_damping", damping);
+        frame(&mut bus, 0.0, 0.0, 0.0, 0.0);
+        if i == 6 {
+            from = against(&bus);
+        }
+    }
+    (from / against(&bus)).ln() / (24.0 / 60.0)
+}
+
+/// The joint's damping a script sets (`articulation_0_damping`) slows the sections' turning
+/// against each other as a damper between two bodies pinned together does, in both models:
+/// its rate dies away at the damping × how easily a moment between them turns them against
+/// each other, the joint holding (1/I₁ + 1/I₂ − (a₁/I₁ − a₂/I₂)² / (1/m₁ + a₁²/I₁ + 1/m₂ +
+/// a₂²/I₂), a the joint's distance from each centre of gravity). At 0, OMSI 2's joint, the
+/// turning goes on. The damper acts per substep, which damps a little more than the
+/// continuous law, the more the stronger it is.
+#[test]
+fn the_joint_damping_a_script_sets_slows_the_sections_turning_as_a_damper_does() {
+    let (m1, i1, a1) = (11.0e3, 90.0e3, 5.2f64);
+    let (m2, i2, a2) = (7.2e3, 40.0e3, 5.0f64 - 0.8);
+    let give = 1.0 / i1 + 1.0 / i2
+        - (a1 / i1 - a2 / i2).powi(2) / (1.0 / m1 + a1 * a1 / i1 + 1.0 / m2 + a2 * a2 / i2);
+    for realistic in [true, false] {
+        let undamped = joint_turning_decay(realistic, 0.0);
+        assert!(
+            undamped.abs() < 0.05,
+            "realistic {realistic}: without damping the turning died away at {undamped}/s"
+        );
+        for (damping, within) in [(5.0e4, 0.03), (2.0e5, 0.06)] {
+            let expected = damping * give;
+            let decay = joint_turning_decay(realistic, damping as f32);
+            assert!(
+                (decay / expected - 1.0).abs() < within,
+                "realistic {realistic}, damping {damping}: the turning died away at {decay}/s, a damper between the pinned bodies at {expected}/s"
+            );
+        }
+    }
 }
