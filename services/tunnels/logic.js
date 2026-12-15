@@ -25,7 +25,10 @@ export class Tunnels {
   }
 
   async open(ip, now) {
-    const source = await sha256("src" + ip);
+    // (a secret salt: without one, hashing every IPv4 address finds the one behind a hash)
+    let salt = await this.storage.get("salt");
+    if (!salt) await this.storage.put("salt", (salt = hex(random(32))));
+    const source = await sha256(salt + ip);
     const limiter = new Limiter(OPENS_PER_HOUR, 60 * 60 * 1000);
     limiter.hits = new Map((await this.storage.get("hits")) || []);
     limiter.sweep(now);
@@ -71,7 +74,7 @@ export class Tunnels {
     await this.storage.delete(PREFIX + t.name);
   }
 
-  // Delete the tunnels nobody runs any more, also those no entry knows. Whether some are left.
+  // Delete the tunnels nobody runs any more, also those no entry knows. Whether to look again.
   async sweep(now) {
     const entries = await this.storage.list({ prefix: PREFIX });
     const all = new Map([...entries.values()].map((t) => [t.name, t]));
@@ -85,6 +88,16 @@ export class Tunnels {
     for (const t of stale.slice(0, SWEEP_MAX)) {
       try { await this.remove(t); all.delete(t.name); } catch (e) { console.error("openOMSI tunnels:", t.name, e); }
     }
-    return all.size > 0;
+    const hits = new Limiter(OPENS_PER_HOUR, 60 * 60 * 1000);
+    hits.hits = new Map((await this.storage.get("hits")) || []);
+    hits.sweep(now);
+    if (all.size || hits.hits.size) {
+      await this.storage.put("hits", [...hits.hits]);
+      return true;
+    }
+    // (nothing left to limit: the next salt is a new one)
+    await this.storage.delete("hits");
+    await this.storage.delete("salt");
+    return false;
   }
 }

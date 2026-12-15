@@ -86,5 +86,7 @@ test("the sweep deletes what nobody runs, keeps the rest and other people's tunn
   assert.deepEqual([...cf.tunnels.values()].map((c) => c.name).sort(), [live.name, "p-my-website"].sort());
   assert.equal(cf.dns.size, 1);
   await t.close(live);
-  assert.equal(await t.sweep(GRACE_MS + 1), false);
+  assert.equal(await t.sweep(GRACE_MS + 1), true);
+  assert.equal(await t.sweep(3600001), false);
+  assert.equal(storage.m.size, 0);
 });

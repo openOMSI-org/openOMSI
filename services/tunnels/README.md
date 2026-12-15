@@ -16,7 +16,8 @@ POST /v1/close  {name, key} -> 204
 * **New names.** One takes some 4 s to appear in DNS, and a resolver asked too early remembers it
   as missing for 30 minutes: the game waits 20 s before it tells the address to anybody.
 * **Limits.** 4 tunnels at once and 12 an hour per source address (IPv6: per /64), 150 in all:
-  a free zone holds 200 DNS records. The source address is kept as a hash.
+  a free zone holds 200 DNS records. The source address is kept as a salted
+  hash, for as long as its tunnel is open and for an hour after its last opening.
 * **Abuse.** Whoever holds a token can serve anything at its address. The zone is not the one of
   the website for that reason, and a response header rule on it (below) keeps a browser from
   running or submitting anything on a `p-…` page.
