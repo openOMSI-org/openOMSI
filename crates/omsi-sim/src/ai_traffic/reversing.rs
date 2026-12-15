@@ -24,6 +24,39 @@ impl Recovery {
     }
 }
 
+pub(super) fn maybe_begin_reverse(car: &mut AiCar, start_reverse: bool) {
+    if start_reverse && car.why.0 == "lead" {
+        car.recovery.begin(car.state.odometer);
+        car.state.reverse_target = Some(REVERSE_SPEED);
+    }
+}
+
+pub(super) fn ease_fresh_car(
+    net: &Network,
+    car: &mut AiCar,
+    dt: f32,
+    lead_now: Option<Lead>,
+    stop_at: Option<f32>,
+) {
+    if car.fresh <= 0.0 {
+        return;
+    }
+    car.fresh -= dt;
+    // placed moving before a queue or a red light: arrive slower rather than
+    // start with an emergency stop
+    for _ in 0..16 {
+        if car.state.speed < 0.5
+            || car.state.desired_accel(net, lead_now, stop_at) >= -car.state.decel
+        {
+            break;
+        }
+        car.state.speed *= 0.8;
+    }
+    if car.state.speed < 0.5 {
+        car.state.speed = 0.0;
+    }
+}
+
 impl TrafficSim {
     pub(super) fn may_start_reverse(
         &mut self,
@@ -105,8 +138,8 @@ impl TrafficSim {
             let at = state.way_point(&self.net, -d);
             let tangent = (state.way_point(&self.net, -d + 0.25)
                 - state.way_point(&self.net, -d - 0.25))
-                .truncate()
-                .normalize_or_zero();
+            .truncate()
+            .normalize_or_zero();
             if tangent.length_squared() < 0.5 {
                 return false;
             }
@@ -125,9 +158,7 @@ impl TrafficSim {
                 }
             }
             if car.guard.near.iter().any(|o| {
-                candidate.z0 <= o.z1
-                    && o.z0 <= candidate.z1
-                    && candidate.separation(o) < 0.2
+                candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.2
             }) {
                 return false;
             }

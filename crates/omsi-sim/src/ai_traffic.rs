@@ -46,9 +46,9 @@ pub mod planning;
 #[cfg(test)]
 mod population_tests;
 pub mod random;
-pub mod reversing;
 #[cfg(test)]
 mod request_tests;
+pub mod reversing;
 #[cfg(test)]
 mod scenario_tests;
 pub mod scenery;
