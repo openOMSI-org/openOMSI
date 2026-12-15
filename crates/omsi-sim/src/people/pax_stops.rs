@@ -455,13 +455,29 @@ impl PeopleSim {
             .collect();
         // A bus station's bays share their shelters and benches, so those due first took every
         // place and the bay of a line leaving now had none: nobody waited there, at the
-        // terminals only. A stop with nobody yet takes one place of its own anyway, standing
-        // by the people of the next bay rather than leaving its bus empty.
-        let free = if free.is_empty() && s.taken.iter().all(|t| !*t) {
-            (0..s.taken.len()).collect()
-        } else {
-            free
-        };
+        // terminals only. A stop with nobody yet takes one shared place anyway, but stands a
+        // little beside it, off every taken place by the same 0.4 m the others keep (two
+        // people never in one another); with no such spot nearby, nobody waits there.
+        if free.is_empty() && s.taken.iter().all(|t| !*t) {
+            let clear = |q: DVec3| {
+                elsewhere
+                    .iter()
+                    .all(|e| (*e - q).truncate().length() >= 0.4)
+            };
+            let found = (0..s.spots.len()).find_map(|k| {
+                let base = s.spots[k].pos;
+                (0..8).find_map(|a| {
+                    let ang = a as f64 * std::f64::consts::FRAC_PI_4;
+                    let q = base + DVec3::new(0.5 * ang.cos(), 0.5 * ang.sin(), 0.0);
+                    clear(q).then_some((k, q))
+                })
+            });
+            let (k, q) = found?;
+            let s = self.stops.get_mut(&stop).unwrap();
+            s.spots[k].pos = q;
+            s.taken[k] = true;
+            return Some(k);
+        }
         if free.is_empty() {
             return None;
         }

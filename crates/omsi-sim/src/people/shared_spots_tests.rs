@@ -45,3 +45,24 @@ fn a_free_place_is_still_preferred_to_a_shared_one() {
     assert_eq!(h.take_spot(1), Some(0));
     assert_eq!(h.take_spot(2), Some(1), "the place nobody stands at");
 }
+
+#[test]
+fn a_shared_place_is_taken_beside_the_one_somebody_stands_at() {
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    let places = [DVec3::new(2.0, 0.0, 0.0)];
+    bay(&mut h, 1, &places);
+    bay(&mut h, 2, &places);
+    bay(&mut h, 3, &places);
+    let k1 = h.take_spot(1).unwrap();
+    let k2 = h.take_spot(2).expect("the second bay gets somebody");
+    let a = h.stops[&1].spots[k1].pos;
+    let b = h.stops[&2].spots[k2].pos;
+    assert!(
+        (a - b).truncate().length() >= 0.4,
+        "nobody stands in one another: {a:?} {b:?}"
+    );
+    // the third bay too, off both
+    let k3 = h.take_spot(3).expect("the third bay gets somebody");
+    let c = h.stops[&3].spots[k3].pos;
+    assert!((c - a).truncate().length() >= 0.4 && (c - b).truncate().length() >= 0.4);
+}
