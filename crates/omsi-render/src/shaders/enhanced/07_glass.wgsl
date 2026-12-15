@@ -178,14 +178,16 @@ fn glass_frame_near(world: vec3<f32>, n: vec3<f32>) -> f32 {
     let up0 = vec3<f32>(0.0, 0.0, 1.0) - nn * nn.z;
     let a = select(vec3<f32>(1.0, 0.0, 0.0), normalize(up0), dot(up0, up0) > 0.04);
     let b = cross(nn, a);
+    let c0 = camera.view_proj * vec4<f32>(world, 1.0);
     var sum = 0.0;
     for (var i = 0; i < 8; i = i + 1) {
         let ang = f32(i) * 0.7853982 + 0.2;
         let dir = a * cos(ang) + b * sin(ang);
+        let cd = camera.view_proj * vec4<f32>(dir, 0.0);
         var near = 0.0;
         for (var k = 0; k < 6; k = k + 1) {
             let dist = 0.03 + 0.046 * f32(k);
-            let c = camera.view_proj * vec4<f32>(world + dir * dist, 1.0);
+            let c = c0 + cd * dist;
             if (c.w <= 0.05) {
                 break;
             }

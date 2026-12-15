@@ -353,7 +353,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
                 tint = cookie_light(-ld, l);
                 e = e * step(1e-4, max(tint.r, max(tint.g, tint.b)));
             } else {
-                e = e * smoothstep(l.dir.w, l.extra.x, cd);
+                e = e * smoothstep(l.dir.w, max(l.extra.x, l.dir.w + 1e-3), cd);
             }
         } else if (l.extra.z == 0.0 && l.dir.z < -0.5) {
             // a lamp in a housing (a street lamp's head, a platform's light): its reflector
@@ -395,7 +395,7 @@ fn lamp_light(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, sf: Surface, thin: bool,
         // Back-facing materials receive diffuse light but no specular highlight.
         var spec = vec3<f32>(0.0);
         if (!back) {
-            let h = normalize(ld + v);
+            let h = safe_normal(ld + v);
             let nh = max(dot(n, h), 0.0);
             let fr = f_schlick(sf.f0, dot(v, h));
             spec = d_ggx(nh, a) * v_smith_prepared(nv, nl, a2, view_root) * fr;

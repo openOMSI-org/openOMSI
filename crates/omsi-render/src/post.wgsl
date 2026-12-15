@@ -133,7 +133,8 @@ fn src_unmasked(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec4<f32> {
 
 fn src4(uv: vec2<f32>, texel: vec2<f32>, x: f32, y: f32) -> vec4<f32> {
     let t = textureSampleLevel(t_src, s_lin, uv + vec2<f32>(x, y) * texel, 0.0);
-    return vec4<f32>(clean(t.rgb), clamp(select(0.0, t.a, t.a == t.a), 0.0, 65000.0));
+    let a_ok = (bitcast<u32>(t.a) & 0x7f800000u) != 0x7f800000u;
+    return vec4<f32>(clean(t.rgb), clamp(select(0.0, t.a, a_ok), 0.0, 65000.0));
 }
 
 // --- the glow: 13-tap downsampling (the first level with Karis' average, so that a single
@@ -185,6 +186,28 @@ fn fs_down(in: VsOut) -> @location(0) vec4<f32> {
     return src4(uv, texel, 0.0, 0.0) * 0.125 + outer * 0.03125 + arms * 0.0625 + inner * 0.125;
 }
 
+const RING1_OFFSETS: array<vec2<f32>, 8> = array<vec2<f32>, 8>(
+    vec2<f32>( 1.0,        0.0),
+    vec2<f32>( 0.70710678, 0.70710678),
+    vec2<f32>( 0.0,        1.0),
+    vec2<f32>(-0.70710678, 0.70710678),
+    vec2<f32>(-1.0,        0.0),
+    vec2<f32>(-0.70710678,-0.70710678),
+    vec2<f32>( 0.0,       -1.0),
+    vec2<f32>( 0.70710678,-0.70710678),
+);
+
+const RING2_OFFSETS: array<vec2<f32>, 8> = array<vec2<f32>, 8>(
+    vec2<f32>( 1.84775907, 0.76536686),
+    vec2<f32>( 0.76536686, 1.84775907),
+    vec2<f32>(-0.76536686, 1.84775907),
+    vec2<f32>(-1.84775907, 0.76536686),
+    vec2<f32>(-1.84775907,-0.76536686),
+    vec2<f32>(-0.76536686,-1.84775907),
+    vec2<f32>( 0.76536686,-1.84775907),
+    vec2<f32>( 1.84775907,-0.76536686),
+);
+
 @fragment
 fn fs_up(in: VsOut) -> @location(0) vec4<f32> {
     let texel = 1.0 / vec2<f32>(textureDimensions(t_src));
@@ -196,9 +219,10 @@ fn fs_up(in: VsOut) -> @location(0) vec4<f32> {
     var ring1 = vec3<f32>(0.0);
     var ring2 = vec3<f32>(0.0);
     for (var k = 0; k < 8; k = k + 1) {
-        let a = f32(k) * 0.78539816;
-        ring1 = ring1 + src(uv, texel, cos(a), sin(a));
-        ring2 = ring2 + src(uv, texel, 2.0 * cos(a + 0.39269908), 2.0 * sin(a + 0.39269908));
+        let o1 = RING1_OFFSETS[k];
+        let o2 = RING2_OFFSETS[k];
+        ring1 = ring1 + src(uv, texel, o1.x, o1.y);
+        ring2 = ring2 + src(uv, texel, o2.x, o2.y);
     }
     let tent = (src(uv, texel, 0.0, 0.0) + ring1 * 0.60653066 + ring2 * 0.13533528) / (1.0 + 8.0 * 0.60653066 + 8.0 * 0.13533528);
     let base = clean(textureSampleLevel(t_base, s_lin, uv, 0.0).rgb);
@@ -240,7 +264,8 @@ fn fs_meter(in: VsOut) -> @location(0) vec4<f32> {
             let q = (vec2<f32>(f32(x), f32(y)) + 0.5) / vec2<f32>(dims) * 2.0 - 1.0;
             // the middle and the lower half count most: the sky is not what one looks at
             let w = exp(-dot(q, q) * 1.5) * (0.6 + 0.4 * clamp(q.y + 0.5, 0.0, 1.0));
-            sum = sum + log2(clamp(select(1e-4, c, c == c), 1e-4, 64.0)) * w;
+            let c_ok = (bitcast<u32>(c) & 0x7f800000u) != 0x7f800000u;
+            sum = sum + log2(clamp(select(1e-4, c, c_ok), 1e-4, 64.0)) * w;
             wsum = wsum + w;
         }
     }
@@ -450,16 +475,21 @@ fn misted(uv: vec2<f32>, c: vec3<f32>) -> vec3<f32> {
     // of it, and every edge as a stack of ghosts - the misted panes' "pixel" look)
     let ign = fract(52.9829189 * fract(dot(floor(uv * dims), vec2<f32>(0.06711056, 0.00583715))));
     let turn = ign * 6.2831853;
+    let step_scale = radius / dims;
+    let ga_c = -0.73736888;
+    let ga_s = 0.67549029;
+    var rot = vec2<f32>(cos(turn), sin(turn));
     var sum = c;
     var w = 1.0;
     for (var k = 0; k < MIST_TAPS; k = k + 1) {
-        let a = f32(k) * 2.3999632 + turn;
-        let rn = sqrt((f32(k) + 0.5) / f32(MIST_TAPS));
-        let q = uv + vec2<f32>(cos(a), sin(a)) * rn * radius / dims;
+        let rn2 = (f32(k) + 0.5) / f32(MIST_TAPS);
+        let rn = sqrt(rn2);
+        let q = uv + rot * (rn * step_scale);
+        rot = vec2<f32>(rot.x * ga_c - rot.y * ga_s, rot.x * ga_s + rot.y * ga_c);
         let qm = textureLoad(t_mask, clamp(vec2<i32>(q * dims), vec2<i32>(0), vec2<i32>(dims) - vec2<i32>(1)), 0);
         if (qm.r > 0.004 && !is_screen_mask(qm)) {
             // (the forward lobe falls off smoothly: a flat disc drew a hard rim round every light)
-            let g = exp(-1.0 * rn * rn);
+            let g = exp(-rn2);
             sum = sum + clean(textureSampleLevel(t_src, s_lin, q, 0.0).rgb) * g;
             w = w + g;
         }

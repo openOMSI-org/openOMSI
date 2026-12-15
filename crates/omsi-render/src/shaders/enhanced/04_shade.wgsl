@@ -287,10 +287,11 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         let du2 = dpdy(duv);
         let dp2p = cross(dp2, n);
         let dp1p = cross(n, dp1);
+        let sgn = select(-1.0, 1.0, dot(dp1, dp2p) >= 0.0);
         let t = dp2p * du1.x + dp1p * du2.x;
         let b = dp2p * du1.y + dp1p * du2.y;
         let inv = inverseSqrt(max(max(dot(t, t), dot(b, b)), 1e-12));
-        n = normalize(n - (t * inv * slope.x + b * inv * slope.y) * 0.6);
+        n = safe_normal(n - (t * inv * slope.x + b * inv * slope.y) * (0.6 * sgn));
     }
     var albedo = select(tex.rgb * material.color.rgb, tex.rgb, from_ground);
     // OMSI materials have separate diffuse and ambient colours. Some interiors have
@@ -479,6 +480,8 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     }
     let wet_road = wet_soaked * (1.0 - 0.6 * ruts.y);
     let wet_any = camera.shadow.w * rain_reach * select(0.35, 0.0, glass) * dry_snow;
+    let world_dwx = dpdx(in.world);
+    let world_dwy = dpdy(in.world);
     var puddle = 0.0;
     if (wet_road > 0.0) {
         albedo = albedo * mix(1.0, 0.5, wet_road);
@@ -507,7 +510,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             let raining = enh.weather.z * (1.0 - enh.weather.y);
             // (faded out where the pixel is wider than half a ring's wave: past a few
             // metres they only made the water shimmer)
-            let ripple_fp = max(length(dpdx(in.world)), length(dpdy(in.world)));
+            let ripple_fp = max(length(world_dwx), length(world_dwy));
             let ripple = puddle_ripple_seen(pattern_xy, camera.post.y, raining, puddle, ripple_fp);
             // Standing water hides most of the fine asphalt grain. Keep dry and damp
             // asphalt's detail, but let the reflected image read across a filled pool.
@@ -648,7 +651,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
     sf.kd = vec3<f32>(1.0) - spec_e.rgb;
     sf.comp = spec_e.w;
     // (how wide a patch of the surface the pixel covers, m: see `relief_masking`)
-    let relief_footprint = length(dpdx(in.world)) + length(dpdy(in.world));
+    let relief_footprint = length(world_dwx) + length(world_dwy);
     // The same depth-aware traced sample feeds the sun, AO and the debug view. Repeating
     // rt_at here and inside ao_gi_at overflowed the optimizer's stack in the DX12 FXC
     // fallback (used when dxcompiler.dll cannot be loaded); DXC compiles either form.
@@ -680,11 +683,15 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
             // Enhanced+: the traced shadow where there is one for this surface
             // (whose cut-out leaves and fences the shadow map holds alone: see `render_inner`)
             let traced = surface_rt;
-            shadow = sun_shadow_soft(in.world, n, thin);
-            if (traced.w > 0.5 && traced.z >= 0.0) {
-                shadow = shadow * traced.z;
+            if (traced.w > 0.5 && traced.z == 0.0) {
+                shadow = 0.0;
             } else {
-                far = camera.clouds.w > 1.5 && traced.w < 0.5;
+                shadow = sun_shadow_soft(in.world, n, thin);
+                if (traced.w > 0.5 && traced.z > 0.0) {
+                    shadow = shadow * traced.z;
+                } else {
+                    far = camera.clouds.w > 1.5 && traced.w < 0.5;
+                }
             }
         }
         if (far) {
@@ -713,7 +720,7 @@ fn shade_enhanced(in: FsIn, puddle_weight: ptr<function, vec2<f32>>, night_glow:
         } else if (nl > 0.0) {
             // the sun is a disc, not a point: no highlight sharper than it
             let a = max(rough * rough, 0.012);
-            let h = normalize(s + v);
+            let h = safe_normal(s + v);
             var spec = d_ggx(max(dot(n, h), 0.0), a) * v_smith(nv, nl, a) * f_schlick(f0, dot(v, h));
             // (a rough, unpolished surface's own relief hides its glint from a low sun: see
             // `relief_masking`; glass, paint, chrome, water and a wet film keep theirs)

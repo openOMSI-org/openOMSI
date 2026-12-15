@@ -11,8 +11,12 @@ fn fs_ground(in: DepthIn) -> @location(0) vec4<f32> {
     let buv = tex_address(in.uv - in.params.zw);
     let mode = material.params.x;
     // (a brush mask that covers nothing here: the layer's texture need not be read)
+    var trans_a = 1.0;
+    var has_trans_a = false;
     if (TERRAIN_PAINT && mode > 1.5 && material.params.z > 0.5 && material.params.w > 0.5) {
-        let cover = smoothstep(0.32, 0.68, sample_transmap(buv).a);
+        trans_a = sample_transmap(buv).a;
+        has_trans_a = true;
+        let cover = smoothstep(0.32, 0.68, trans_a);
         if (cover * material.color.a * in.params.x == 0.0) {
             discard;
         }
@@ -24,7 +28,15 @@ fn fs_ground(in: DepthIn) -> @location(0) vec4<f32> {
     }
     var cover = tex.a;
     if (material.params.z > 0.5) {
-        cover = select(1.0, sample_transmap(buv).a, material.params.w > 0.5);
+        if (material.params.w > 0.5) {
+            if (has_trans_a) {
+                cover = trans_a;
+            } else {
+                cover = sample_transmap(buv).a;
+            }
+        } else {
+            cover = 1.0;
+        }
         if (mode > 1.5) {
             cover = smoothstep(0.32, 0.68, cover);
         }
