@@ -16,6 +16,9 @@
 /// the number's three digits followed by the letter (`052D`), as the lines with a letter
 /// behind the number (`10`, `30`…) already were.
 fn four_char_matrix(lines: &mut [String]) -> bool {
+    if !lines.iter().any(|l| l.contains("Matrix_NewNr")) {
+        return false;
+    }
     let has = |s: &str| {
         lines
             .iter()
@@ -183,6 +186,9 @@ fn aachen_ibox_upgrade_digit_length_cap(lines: &mut Vec<String>) -> bool {
 }
 
 fn aachen_ibox_route_pad(lines: &mut Vec<String>) -> bool {
+    if !lines.iter().any(|l| l.contains("ibox_Zahleingabe")) {
+        return false;
+    }
     let norm = |l: &str| l.split_whitespace().collect::<Vec<_>>().join(" ");
     let has = |s: &str| lines.iter().any(|l| norm(l) == s);
     if !has("(L.L.IBIS_LinieKurs) 100 * l4 + (M.V.GetRouteIndex) (S.L.ibox_routenindex)")
