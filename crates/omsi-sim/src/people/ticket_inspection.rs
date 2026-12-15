@@ -79,7 +79,7 @@ impl PeopleSim {
             let draw = self.rand();
             self.ticket_inspection.begin(&trip, draw);
         }
-        let Some((stop, stop_name)) = self.ticket_inspection.pending() else {
+        let Some((stop, _)) = self.ticket_inspection.pending() else {
             return;
         };
         let Some(bus) = bus_ix.get(&BusId::Player).map(|index| &buses[*index]) else {
@@ -135,7 +135,7 @@ impl PeopleSim {
         bus_ix: &HashMap<BusId, usize>,
         world: &dyn World,
     ) {
-        let Some((stop, stop_name)) = self.ticket_inspection.pending() else {
+        let Some((stop, _)) = self.ticket_inspection.pending() else {
             return;
         };
         let Some(id) = self.ticket_inspection.inspector else {
@@ -175,14 +175,11 @@ impl PeopleSim {
                 _ => None,
             })
             .collect();
-        let passenger_id = if riders.is_empty() {
-            None
-        } else {
+        let someone_left = !riders.is_empty();
+        if someone_left {
             let rider = riders[(self.rand() % riders.len() as u64) as usize];
-            let passenger_id = self.people[rider].id;
             self.set_task(rider, Task::InBusToExit, buses, bus_ix, world);
-            Some(passenger_id)
-        };
+        }
         let seat = {
             let inspector = self.pax_mut(index).unwrap();
             inspector.is_inspector = false;
@@ -193,17 +190,15 @@ impl PeopleSim {
         }
         self.set_task(index, Task::InBusToExit, buses, bus_ix, world);
         self.ticket_inspection.completed = true;
-        let stop_name = if stop_name.trim().is_empty() {
-            stop.to_string()
-        } else {
-            stop_name
-        };
-        self.message = Some(match passenger_id {
-            Some(passenger_id) => format!(
-                "Ticket inspectors boarded at {stop_name}. Passenger #{passenger_id} was asked to leave."
-            ),
-            None => format!("Ticket inspectors boarded at {stop_name}."),
-        });
+        // (a fixed line: the app translates it, `app.yml`)
+        self.message = Some(
+            if someone_left {
+                "Ticket inspectors boarded. A passenger was asked to leave."
+            } else {
+                "Ticket inspectors boarded."
+            }
+            .to_owned(),
+        );
     }
 
     fn abandon_inspector(&mut self, remove: &mut Vec<usize>) {
