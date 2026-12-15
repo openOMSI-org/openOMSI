@@ -1657,6 +1657,23 @@ impl TrafficSim {
             self.first_turner = Some((car.id, self.time));
         }
         car.state.update_blinker(&self.net);
+        let planned_turn = car
+            .state
+            .planned_next
+            .and_then(|next| self.net.lanes.get(next))
+            .is_some_and(|lane| lane.turn != 0);
+        if !car.is_bus()
+            && self.net.lanes[car.state.lane].kind == LaneKind::Street
+            && car.state.blinker < 3
+            && (car.state.change.is_some() || planned_turn)
+            && random::event(
+                car.seed,
+                0x5349_474e_414c_5f4c ^ car.state.lane as u64,
+                self.recklessness * 0.25,
+            )
+        {
+            car.state.blinker = 0;
+        }
         if matches!(
             car.bus.as_ref().map(|b| b.phase),
             Some(Phase::Boarding | Phase::Waiting)

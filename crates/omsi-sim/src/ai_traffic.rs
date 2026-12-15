@@ -317,6 +317,8 @@ pub struct TrafficSim {
     /// How often cars stop in the road with their hazards on (0 never, 1 the most;
     /// `double_park`).
     pub double_parking: f32,
+    /// How often random AI drivers take a reckless action (0 preserves ordinary driving).
+    pub recklessness: f32,
     /// The horns of the buses people drive, one stream for whoever answers them (the people
     /// waiting at stops, the double-parked cars; fed by the app each step), the last press
     /// the cars have heard, and the presses this step's cars hear (`fixed_step`).

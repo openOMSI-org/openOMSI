@@ -3192,6 +3192,8 @@
 "Fullscreen resolution": "Resolusyon ng buong screen"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "Iguguhit ang 3D view sa laki na ito at iniangkop sa screen nang hindi binabago ang resolusyon ng display; agad na nailalapat"
 "At once": "Agad"
+"AI driver recklessness": "Kawalang-ingat ng mga drayber ng AI"
+"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "Naka-off ang normal na pagmamaneho ng AI; sa mas mataas na halaga, maaaring magpatakbo nang mabilis ang ilang drayber, dumaan sa huling dilaw o pulang ilaw, hindi magsenyas, bahagyang lumihis sa loob ng linya, o hindi magbigay-daan sa bus na umaalis sa hintuan. Magkakabisa sa susunod na pag-load ng trapiko"
 "AI horn patience": "Pasensya sa busina ng AI"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "Gaano katagal naghihintay ang mga driver ng AI bago bumusina sa sasakyang nakahinto sa harap nila, at sa pagitan ng mga kasunod na busina; 100% ang orihinal na oras"
 "No starred map": "Walang naka-star na mapa"
