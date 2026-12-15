@@ -178,6 +178,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                 log::info!("LAN: no answer at the code's addresses; looking for the host's tunnel");
                 // (the newest signed post; a dead one is passed over while the host replaces
                 // it, and the connection finds a later replacement by itself)
+                let mut last_udp_tick = Instant::now();
                 let joined = crate::join::through_tunnel(
                     || omsi_net::bridge::lookup_tunnel(code.session),
                     |url| {
@@ -197,14 +198,24 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                         // (the UDP session goes on meanwhile: when the host answers there, or
                         // turns the player away, the tunnel is not waited for any longer)
                         let until = Instant::now() + wait;
-                        while Instant::now() < until {
-                            session.tick(0.02, &planned);
+                        loop {
+                            // A zero wait must still receive any queued UDP answer. Count
+                            // time spent in the relay lookup or tunnel handshake as well.
+                            let now = Instant::now();
+                            session.tick(
+                                now.duration_since(last_udp_tick).as_secs_f32(),
+                                &planned,
+                            );
+                            last_udp_tick = now;
                             if session.welcome.is_some() || session.rejected.is_some() {
                                 return false;
                             }
-                            std::thread::sleep(Duration::from_millis(20));
+                            let remaining = until.saturating_duration_since(Instant::now());
+                            if remaining.is_zero() {
+                                return true;
+                            }
+                            std::thread::sleep(remaining.min(Duration::from_millis(20)));
                         }
-                        true
                     },
                 );
                 match joined {

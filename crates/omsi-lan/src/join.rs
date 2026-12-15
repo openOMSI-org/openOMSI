@@ -102,23 +102,52 @@ fn cooldown(failures: u32) -> Duration {
 /// to post a tunnel, or to replace one that stopped answering.
 ///
 /// `pause` waits (the game keeps its UDP session going meanwhile; a test counts) and says
-/// whether to go on: false once the host answered another way. The error of the last try,
-/// or why there was nothing to try.
+/// whether to go on: false once the host answered another way. A zero wait polls without
+/// sleeping, including before each network operation. The error of the last try, or why
+/// there was nothing to try.
 pub(crate) fn through_tunnel<T>(
+    lookup: impl FnMut() -> Option<String>,
+    connect: impl FnMut(&str) -> Result<T, String>,
+    pause: impl FnMut(Duration) -> bool,
+) -> Result<T, String> {
+    let started = Instant::now();
+    through_tunnel_with_clock(lookup, connect, pause, || started.elapsed())
+}
+
+fn discovery_deadline(known: &[Address]) -> Duration {
+    if known.is_empty() {
+        TUNNEL_MISSING_WAIT
+    } else {
+        TUNNEL_REPLACED_WAIT
+    }
+}
+
+fn through_tunnel_with_clock<T>(
     mut lookup: impl FnMut() -> Option<String>,
     mut connect: impl FnMut(&str) -> Result<T, String>,
     mut pause: impl FnMut(Duration) -> bool,
+    now: impl Fn() -> Duration,
 ) -> Result<T, String> {
     let mut known: Vec<Address> = Vec::new();
-    let mut spent = Duration::ZERO;
     let mut next_lookup = Duration::ZERO;
     let mut lookup_wait = LOOKUP_FIRST;
     let mut last = String::from("the host has posted no tunnel");
     loop {
+        // Poll UDP even when a cached address is ready on every pass.
+        if !pause(Duration::ZERO) {
+            return Err("the host answered another way".into());
+        }
+        let spent = now();
+        let deadline = discovery_deadline(&known);
+        if spent >= deadline {
+            return Err(last);
+        }
         if spent >= next_lookup {
-            let t = Instant::now();
             let found = lookup();
-            spent += t.elapsed();
+            let spent = now();
+            if spent >= deadline {
+                return Err(last);
+            }
             next_lookup = spent + lookup_wait;
             lookup_wait = (lookup_wait * 2).min(omsi_net::tunnel::timing::LOOKUP_EVERY_MAX);
             if let Some(url) = found {
@@ -140,11 +169,19 @@ pub(crate) fn through_tunnel<T>(
                 }
             }
         }
+        // Lookup may have taken a while; tick UDP again before starting a connection.
+        if !pause(Duration::ZERO) {
+            return Err("the host answered another way".into());
+        }
+        let spent = now();
+        let deadline = discovery_deadline(&known);
+        if spent >= deadline {
+            return Err(last);
+        }
         if let Some(a) = known.iter_mut().find(|a| a.retry_at <= spent) {
             log::info!("LAN: through the host's tunnel {}", a.url);
-            let t = Instant::now();
             let r = connect(&a.url);
-            spent += t.elapsed();
+            let spent = now();
             match r {
                 Ok(v) => return Ok(v),
                 Err(e) => {
@@ -160,20 +197,15 @@ pub(crate) fn through_tunnel<T>(
             }
             continue;
         }
-        let deadline = if known.is_empty() {
-            TUNNEL_MISSING_WAIT
-        } else {
-            TUNNEL_REPLACED_WAIT
-        };
-        if spent >= deadline {
-            return Err(last);
-        }
         // (until the next lookup, or the next address that may be tried again)
         let mut until = next_lookup.min(deadline);
         for a in &known {
             until = until.min(a.retry_at);
         }
-        let wait = until.saturating_sub(spent).max(Duration::from_millis(500));
+        let wait = until
+            .saturating_sub(spent)
+            .max(Duration::from_millis(500))
+            .min(deadline.saturating_sub(spent));
         log::debug!(
             "LAN: waiting {:.1} s for the host's tunnel",
             wait.as_secs_f32()
@@ -181,7 +213,6 @@ pub(crate) fn through_tunnel<T>(
         if !pause(wait) {
             return Err("the host answered another way".into());
         }
-        spent += wait;
     }
 }
 
@@ -213,7 +244,7 @@ mod tests {
             post: impl Fn(Duration) -> Option<&'static str>,
             answers: impl Fn(&str, Duration, usize) -> bool,
         ) -> Result<String, String> {
-            through_tunnel(
+            through_tunnel_with_clock(
                 || {
                     self.lookups.set(self.lookups.get() + 1);
                     post(self.now.get()).map(String::from)
@@ -233,6 +264,7 @@ mod tests {
                     self.now.set(self.now.get() + d);
                     true
                 },
+                || self.now.get(),
             )
         }
 
@@ -245,7 +277,7 @@ mod tests {
         }
     }
 
-    /// `a >= b` give or take the real time the fake tries took (it counts in `through_tunnel`).
+    /// `a >= b`, allowing a small tolerance for the scripted timing assertions.
     fn at_least(a: Duration, b: Duration) -> bool {
         a + Duration::from_millis(50) >= b
     }
@@ -365,12 +397,111 @@ mod tests {
         let r: Result<(), String> = through_tunnel(
             || None,
             |_| unreachable!(),
-            |_| {
-                pauses += 1;
+            |wait| {
+                if !wait.is_zero() {
+                    pauses += 1;
+                }
                 pauses < 2
             },
         );
         assert_eq!(pauses, 2);
+        assert!(r.unwrap_err().contains("another way"));
+    }
+
+    #[test]
+    fn slow_retries_cannot_run_past_the_deadline_with_addresses_ready() {
+        use std::cell::Cell;
+
+        let now = Cell::new(Duration::ZERO);
+        let lookups = Cell::new(0);
+        let attempts = Cell::new(0);
+        let delay = omsi_net::tunnel::timing::LOOKUP_EVERY_MAX + Duration::from_secs(1);
+        let r: Result<(), String> = through_tunnel_with_clock(
+            || {
+                assert!(now.get() < TUNNEL_REPLACED_WAIT, "late lookup");
+                let n = lookups.get();
+                lookups.set(n + 1);
+                now.set(now.get() + Duration::from_secs(1));
+                // Several replacements, then cycle through the known addresses.
+                Some(format!("https://tunnel-{}.trycloudflare.com", n % 16))
+            },
+            |_| {
+                assert!(now.get() < TUNNEL_REPLACED_WAIT, "late connection");
+                attempts.set(attempts.get() + 1);
+                now.set(now.get() + delay);
+                Err("connection reset".into())
+            },
+            |wait| {
+                now.set(now.get() + wait);
+                true
+            },
+            || now.get(),
+        );
+        assert!(r.unwrap_err().contains("did not answer"));
+        assert!(attempts.get() > 1);
+        assert!(now.get() >= TUNNEL_REPLACED_WAIT);
+        assert!(now.get() < TUNNEL_REPLACED_WAIT + delay + Duration::from_secs(1));
+    }
+
+    #[test]
+    fn a_lookup_that_exhausts_the_discovery_budget_cannot_start_a_connection() {
+        use std::cell::Cell;
+
+        let now = Cell::new(Duration::ZERO);
+        let r: Result<(), String> = through_tunnel_with_clock(
+            || {
+                now.set(TUNNEL_MISSING_WAIT);
+                Some(A.into())
+            },
+            |_| panic!("connection started after the discovery deadline"),
+            |_| true,
+            || now.get(),
+        );
+        assert!(r.is_err());
+    }
+
+    #[test]
+    fn udp_can_interrupt_retries_even_without_a_scheduled_pause() {
+        use std::cell::Cell;
+
+        let now = Cell::new(Duration::ZERO);
+        let lookups = Cell::new(0);
+        let attempts = Cell::new(0);
+        let r: Result<(), String> = through_tunnel_with_clock(
+            || {
+                lookups.set(lookups.get() + 1);
+                Some(A.into())
+            },
+            |_| {
+                attempts.set(attempts.get() + 1);
+                now.set(now.get() + omsi_net::tunnel::timing::LOOKUP_EVERY_MAX);
+                Err("connection reset".into())
+            },
+            |wait| {
+                assert!(wait.is_zero(), "UDP should be polled before waiting");
+                attempts.get() == 0
+            },
+            || now.get(),
+        );
+        assert_eq!(lookups.get(), 1);
+        assert_eq!(attempts.get(), 1);
+        assert!(r.unwrap_err().contains("another way"));
+    }
+
+    #[test]
+    fn udp_answer_during_lookup_prevents_a_tunnel_connection() {
+        use std::cell::Cell;
+
+        let answered = Cell::new(false);
+        let r: Result<(), String> = through_tunnel_with_clock(
+            || {
+                answered.set(true);
+                Some(A.into())
+            },
+            |_| panic!("UDP already answered"),
+            |_| !answered.get(),
+            || Duration::ZERO,
+        );
         assert!(r.unwrap_err().contains("another way"));
     }
 
