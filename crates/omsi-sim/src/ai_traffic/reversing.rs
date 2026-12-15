@@ -242,6 +242,7 @@ impl TrafficSim {
         let (day_time, night) = (self.day_time, self.night);
         let car = &mut self.cars[i];
         car.state.reverse_target = Some(target);
+        car.state.reverse_limit = remaining;
         if !car.state.drive(&self.net, ts.dt, None, None) {
             return None;
         }

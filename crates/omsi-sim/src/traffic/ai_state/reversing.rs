@@ -35,7 +35,15 @@ impl AiState {
         if ds > room {
             ds = room;
         }
-        self.speed = if ds < 1e-5 && room <= 0.0 {
+        // (the distance left: the last step ends on it, standing, never past it)
+        let limit = self.reverse_limit.max(0.0);
+        let at_limit = ds >= limit;
+        if at_limit {
+            ds = limit;
+        }
+        self.speed = if at_limit {
+            0.0
+        } else if ds < 1e-5 && room <= 0.0 {
             0.0
         } else if ds < (v0 + v1) * 0.5 * dt {
             v1.min(body.speed.abs())

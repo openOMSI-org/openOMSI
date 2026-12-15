@@ -29,6 +29,9 @@ pub struct AiState {
     pub speed: f32,
     /// Reverse speed target (m/s, positive magnitude); None means normal forward driving.
     pub reverse_target: Option<f32>,
+    /// How far back the car may still go while reversing (m): the step never goes beyond
+    /// it, whatever the speed.
+    pub reverse_limit: f32,
     pub max_speed_kmh: f32,
     pub accel: f32,
     pub decel: f32,
@@ -401,6 +404,7 @@ impl AiState {
             s,
             speed: 0.0,
             reverse_target: None,
+            reverse_limit: f32::INFINITY,
             max_speed_kmh: 50.0,
             accel: 1.2,
             decel: 3.0,
