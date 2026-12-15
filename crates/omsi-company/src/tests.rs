@@ -59,7 +59,8 @@ fn logo_is_checked() {
     assert!(check_logo("").is_err());
     assert!(check_logo("not base64!").is_err());
     assert!(check_logo(&base64::encode(b"GIF89a-not-a-png-at-all-here")).is_err());
-    assert!(check_logo(&png_header(256, 256, 0)).is_ok());
+    // A plausible IHDR is not enough: the PNG must contain a valid image stream and IEND.
+    assert!(check_logo(&png_header(256, 256, 0)).is_err());
     assert!(check_logo(&png_header(257, 10, 0)).is_err());
     assert!(check_logo(&png_header(0, 10, 0)).is_err());
     assert!(check_logo(&png_header(10, 10, LOGO_MAX_BYTES)).is_err());
