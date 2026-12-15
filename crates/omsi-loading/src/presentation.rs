@@ -98,8 +98,9 @@ impl LoadingScreenController {
         }
         active.map_dir = Some(map_dir.to_path_buf());
         let pictures = crate::background::map_pictures(map_dir);
-        // (the same pictures under another spelling of the folder: no new start)
-        if !pictures.is_empty() && pictures != active.map_pictures {
+        // (a map without pictures after one with them: the photos again; the same pictures
+        // under another spelling of the folder: no new start)
+        if pictures != active.map_pictures {
             active.map_pictures = pictures;
             active.backgrounds = None;
         }

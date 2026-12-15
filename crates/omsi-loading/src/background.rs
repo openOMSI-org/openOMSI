@@ -194,19 +194,32 @@ impl Worker {
         std::thread::Builder::new()
             .name("loading backgrounds".into())
             .spawn(move || {
-                // (a map's own pictures come first and alone, then the player's)
-                let mut local = if map.is_empty() {
+                // (a map's own pictures come first and alone; when none of them can be read,
+                // the player's own, as for a map without pictures)
+                let players = || {
                     let directory = root.as_ref().map(|path| path.join("LoadingBackgrounds"));
                     LocalBackgroundProvider::new(directory.as_deref())
+                };
+                let (mut local, mut fallback) = if map.is_empty() {
+                    (players(), None)
                 } else {
-                    LocalBackgroundProvider::of(map, false)
+                    (LocalBackgroundProvider::of(map, false), Some(players()))
                 };
                 let mut embedded = EmbeddedBackgroundProvider::new();
                 let mut community = None;
                 let mut using_local = false;
                 let mut using_community = false;
                 while requests.recv().is_ok() && !stop.load(Ordering::Relaxed) {
-                    let next = match local.next_image() {
+                    let mut next = local.next_image();
+                    if next.is_none()
+                        && !using_local
+                        && let Some(players) = fallback.take()
+                    {
+                        log::info!("loading screen: none of the map's pictures can be read");
+                        local = players;
+                        next = local.next_image();
+                    }
+                    let next = match next {
                         Some(image) => {
                             using_local = true;
                             Some(image)
