@@ -93,10 +93,10 @@ pub(crate) fn slider_row(
     Some((row(name, 'v', &fmt(now), desc, Some(frac)), id.to_string()))
 }
 
-/// The "Full lock at" slider's value: the whole wheel (OMSI), as the bus, or degrees.
+/// The "Full lock at" slider's value: the whole wheel (OMSI), as the bus (1:1), or degrees.
 pub(crate) fn wheel_lock_label(v: f32) -> String {
     if v == crate::settings::WHEEL_LOCK_BUS {
-        omsi_ui::tr("As the bus (1:1)").into_owned()
+        "1:1".into()
     } else if v < 45.0 {
         "OMSI".into()
     } else {

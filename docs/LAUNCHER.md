@@ -415,7 +415,7 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Wheel rotation (`wheel_range`) | your wheel's rotation lock to lock, 180–1800° | 900° |
-| Full lock at (`wheel_lock`) | wheel angle for the bus's full lock; OMSI = the whole wheel; As the bus (1:1) = as far as the cab's steering wheel of each bus turns (`wheel_lock=1`) | OMSI |
+| Full lock at (`wheel_lock`) | wheel angle for the bus's full lock; OMSI = the whole wheel; 1:1 = as far as the cab's steering wheel of each bus turns (`wheel_lock=1`) | OMSI |
 | Cab wheel rotation (`cab_wheel_rotation`) | how far the cab's wheel model turns; Automatic = the bus's own | Automatic |
 | Throttle pedal strength (`pedal_throttle`) | 50–200 % | Normal |
 | Brake pedal strength (`pedal_brake`) | 50–200 % | Normal |
