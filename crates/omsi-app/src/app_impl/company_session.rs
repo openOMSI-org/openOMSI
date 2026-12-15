@@ -33,8 +33,28 @@ struct Door {
     reloaded: Instant,
     /// When each player's bus became known and they were not yet members.
     waiting: HashMap<u32, Instant>,
-    /// The players whose duty was given.
-    duty_given: HashSet<u32>,
+    /// The last line/tour assignment sent to each player, so a live edit is sent again.
+    duty_assignments: HashMap<u32, Option<DutyAssignment>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct DutyAssignment {
+    line: String,
+    tour: String,
+}
+
+/// Remember each player's last assignment and report whether the host should send an update.
+fn record_duty_assignment(
+    sent: &mut HashMap<u32, Option<DutyAssignment>>,
+    peer: u32,
+    next: Option<DutyAssignment>,
+) -> bool {
+    if sent.get(&peer) == Some(&next) {
+        false
+    } else {
+        sent.insert(peer, next);
+        true
+    }
 }
 
 struct Member {
@@ -98,7 +118,7 @@ impl App {
                     since: Instant::now(),
                     reloaded: Instant::now(),
                     waiting: HashMap::new(),
-                    duty_given: HashSet::new(),
+                    duty_assignments: HashMap::new(),
                 });
             }
             omsi_company::gate::Start::Pass(key) => {
@@ -149,7 +169,7 @@ impl App {
                 for gone in door.gate.update(c) {
                     let name = door.gate.company().name.clone();
                     lan.kick(gone, &format!("you are no longer in {name}"), false);
-                    door.duty_given.remove(&gone);
+                    door.duty_assignments.remove(&gone);
                 }
             }
         }
@@ -160,7 +180,7 @@ impl App {
             .collect();
         let here: HashSet<u32> = peers.iter().map(|p| p.0).collect();
         door.waiting.retain(|id, _| here.contains(id));
-        door.duty_given.retain(|id| here.contains(id));
+        door.duty_assignments.retain(|id, _| here.contains(id));
         let ids: Vec<u32> = door.gate.admitted_ids();
         for id in ids {
             if !here.contains(&id) {
@@ -197,22 +217,24 @@ impl App {
                     continue;
                 }
             }
-            // the line: once per player, as a duty from the dispatch
-            if !door.duty_given.contains(&id) {
-                door.duty_given.insert(id);
-                if let Some(l) = given.and_then(|g| g.line) {
-                    if !l.tour.is_empty() {
-                        log::info!(
-                            "company: {} is given line {} tour {}",
-                            a.name,
-                            l.line,
-                            l.tour
-                        );
-                        lan.command(
-                            id,
-                            &format!("duty {}", omsi_lan::admin::duty_arg(&l.line, &l.tour, 0, 0)),
-                        );
-                    }
+            // Send the initial duty and any later change made by the owner while the
+            // session is live. A per-player "sent once" marker misses changed assignments.
+            let assignment = given.and_then(|g| g.line).map(|l| DutyAssignment {
+                line: l.line,
+                tour: l.tour,
+            });
+            if record_duty_assignment(&mut door.duty_assignments, id, assignment.clone()) {
+                if let Some(l) = assignment.filter(|l| !l.tour.is_empty()) {
+                    log::info!(
+                        "company: {} is given line {} tour {}",
+                        a.name,
+                        l.line,
+                        l.tour
+                    );
+                    lan.command(
+                        id,
+                        &format!("duty {}", omsi_lan::admin::duty_arg(&l.line, &l.tour, 0, 0)),
+                    );
                 }
             }
         }
@@ -266,5 +288,36 @@ impl App {
             log::warn!("company: the host did not take us: {why}");
             self.service_msg = Some((why.to_string(), 6.0));
         }
+    }
+}
+
+
+#[cfg(test)]
+mod duty_assignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_changed_line_or_tour_is_sent_again() {
+        let mut sent = HashMap::new();
+        let first = Some(DutyAssignment { line: "42".into(), tour: "A".into() });
+        assert!(record_duty_assignment(&mut sent, 7, first.clone()));
+        assert!(!record_duty_assignment(&mut sent, 7, first));
+
+        let changed_line = Some(DutyAssignment { line: "7".into(), tour: "A".into() });
+        assert!(record_duty_assignment(&mut sent, 7, changed_line.clone()));
+        assert!(!record_duty_assignment(&mut sent, 7, changed_line));
+
+        let changed_tour = Some(DutyAssignment { line: "7".into(), tour: "B".into() });
+        assert!(record_duty_assignment(&mut sent, 7, changed_tour));
+    }
+
+    #[test]
+    fn removing_and_restoring_an_assignment_is_tracked() {
+        let mut sent = HashMap::new();
+        let assignment = Some(DutyAssignment { line: "42".into(), tour: "A".into() });
+        assert!(record_duty_assignment(&mut sent, 7, assignment.clone()));
+        assert!(record_duty_assignment(&mut sent, 7, None));
+        assert!(!record_duty_assignment(&mut sent, 7, None));
+        assert!(record_duty_assignment(&mut sent, 7, assignment));
     }
 }
