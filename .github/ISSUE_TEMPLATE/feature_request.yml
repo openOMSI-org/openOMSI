@@ -52,6 +52,14 @@ body:
       required: true
 
   - type: textarea
+    id: screenshots
+    attributes:
+      label: Mock-ups or screenshots
+      description: Optional. Add screenshots of existing behavior, a mock-up or a reference for the proposed feature.
+    validations:
+      required: false
+
+  - type: textarea
     id: omsi2
     attributes:
       label: How does OMSI 2 do it?

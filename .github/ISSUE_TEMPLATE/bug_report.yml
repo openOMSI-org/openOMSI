@@ -64,6 +64,26 @@ body:
       required: true
 
   - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots or video
+      description: For visual, physics, vehicle and pedestrian problems, add a screenshot or video from the same place and settings. Paste or drag the files here.
+      placeholder: |
+        Add one or more images or videos here. For a comparison, show the same place and settings when possible.
+    validations:
+      required: false
+
+  - type: textarea
+    id: performance
+    attributes:
+      label: Performance details
+      description: For FPS, stutter or loading problems, include average FPS, slow frame or loading time, and the graphics settings and place used.
+      placeholder: |
+        Example: 45 FPS average, frequent 1-second stutters in the city centre, Enhanced graphics, 2 minutes of driving
+    validations:
+      required: false
+
+  - type: textarea
     id: expected
     attributes:
       label: Expected behavior
