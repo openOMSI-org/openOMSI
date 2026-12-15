@@ -6,6 +6,25 @@ use super::*;
 /// How far the player can see somebody standing (`seen`).
 const SEEN_REACH: f64 = 230.0;
 
+fn select_spawn_variants(
+    variants: &[usize],
+    start_index: usize,
+    near: &[(usize, usize)],
+    type_key: usize,
+    weather_variant: Option<usize>,
+) -> (usize, usize, bool) {
+    let everyday_variant = (0..variants.len())
+        .map(|k| variants[(start_index + k) % variants.len()])
+        .find(|variant| !near.contains(&(type_key, *variant)))
+        .unwrap_or(variants[start_index]);
+    let variant = weather_variant.unwrap_or(everyday_variant);
+    (
+        variant,
+        everyday_variant,
+        !near.contains(&(type_key, variant)),
+    )
+}
+
 impl PeopleSim {
     /// LAN uses the room id as the shared source of randomness.  This keeps the
     /// initial pedestrian selection and their generated identities identical on
@@ -588,24 +607,20 @@ impl PeopleSim {
                 .filter(|variant| !t.is_weather_variant(*variant))
                 .collect();
             let v0_index = (self.rand() % variants.len() as u64) as usize;
-            let v0 = variants[v0_index];
             let weather_variant = t.weather_variant(self.clothing_conditions);
+            let (variant, base_variant, variant_free) =
+                select_spawn_variants(&variants, v0_index, &near, tk, weather_variant);
             // a clothing variant nobody near wears in this figure
-            let var = match weather_variant {
-                Some(variant) => (!near.contains(&(tk, variant))).then_some(variant),
-                None => (0..variants.len())
-                    .map(|k| variants[(v0_index + k) % variants.len()])
-                    .find(|v| !near.contains(&(tk, *v))),
-            };
+            let var = variant_free.then_some(variant);
             let figure_free = !near.iter().any(|n| n.0 == tk);
             match var {
                 Some(v) if figure_free || attempt >= 6 || kind.is_some() => {
-                    choice = Some((idx, v, v0));
+                    choice = Some((idx, v, base_variant));
                     break;
                 }
-                Some(v) if choice.is_none() => choice = Some((idx, v, v0)),
+                Some(v) if choice.is_none() => choice = Some((idx, v, base_variant)),
                 None if choice.is_none() && attempt == 9 => {
-                    choice = Some((idx, weather_variant.unwrap_or(v0), v0))
+                    choice = Some((idx, variant, base_variant))
                 }
                 _ => {}
             }
@@ -1165,5 +1180,30 @@ fn human_key(p: &str) -> String {
     match p.rfind("humans/") {
         Some(k) => p[k + 7..].to_string(),
         None => p,
+    }
+}
+
+#[cfg(test)]
+mod spawn_clothing_tests {
+    use super::*;
+
+    #[test]
+    fn keeps_the_selected_everyday_variant_when_no_weather_outfit_applies() {
+        let variants = [0, 1, 2];
+        let near = [(7, 0)];
+        assert_eq!(
+            select_spawn_variants(&variants, 0, &near, 7, None),
+            (1, 1, true)
+        );
+    }
+
+    #[test]
+    fn weather_outfit_keeps_its_everyday_fallback() {
+        let variants = [0, 1, 2];
+        let near = [(7, 0)];
+        assert_eq!(
+            select_spawn_variants(&variants, 0, &near, 7, Some(4)),
+            (4, 1, true)
+        );
     }
 }

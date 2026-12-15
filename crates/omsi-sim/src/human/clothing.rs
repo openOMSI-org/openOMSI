@@ -1,6 +1,15 @@
 use crate::vehicle::PaintScheme;
 
 const WEATHER_PREFIX: &str = "openomsi-weather:";
+const WEATHER_TAGS: &[&str] = &[
+    "warm",
+    "cold",
+    "winter",
+    "rain",
+    "warm-rain",
+    "cold-rain",
+    "winter-rain",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 enum Warmth {
@@ -46,7 +55,7 @@ impl ClothingConditions {
                 "warm",
                 "rain",
             ],
-            (Warmth::Cold, true, false) => &["cold-rain", "cold", "warm", "warm-rain", "rain"],
+            (Warmth::Cold, true, false) => &["cold-rain", "cold", "warm-rain", "warm", "rain"],
             (Warmth::Warm, true, true) => &["winter-rain", "winter", "warm-rain", "warm", "rain"],
             (Warmth::Warm, true, false) => &["warm-rain", "rain", "warm"],
             (Warmth::Mild, true, true) => &["winter-rain", "winter", "rain"],
@@ -78,24 +87,17 @@ pub fn is_weather_variant(name: &str) -> bool {
         .is_some_and(|prefix| prefix.eq_ignore_ascii_case(WEATHER_PREFIX))
 }
 
-fn weather_tag(name: &str) -> Option<&str> {
+fn weather_tag(name: &str) -> Option<&'static str> {
     let name = name.trim();
     let tag = name.get(WEATHER_PREFIX.len()..)?;
     name.get(..WEATHER_PREFIX.len())?
         .eq_ignore_ascii_case(WEATHER_PREFIX)
         .then_some(tag.trim())
-        .filter(|tag| {
-            [
-                "warm",
-                "cold",
-                "winter",
-                "rain",
-                "warm-rain",
-                "cold-rain",
-                "winter-rain",
-            ]
-            .iter()
-            .any(|known| tag.eq_ignore_ascii_case(known))
+        .and_then(|tag| {
+            WEATHER_TAGS
+                .iter()
+                .copied()
+                .find(|known| tag.eq_ignore_ascii_case(known))
         })
 }
 
@@ -148,12 +150,32 @@ mod tests {
         let cold_rain = ClothingConditions::new(3.0, true, false);
         assert_eq!(variant(&variants, cold_rain), Some(2));
         assert_eq!(
+            variant(&variants, ClothingConditions::new(15.0, false, false)),
+            Some(1)
+        );
+        assert_eq!(
+            variant(&variants, ClothingConditions::new(18.0, true, false)),
+            Some(4)
+        );
+        assert_eq!(
             variant(&variants, ClothingConditions::new(3.0, false, false)),
             Some(3)
         );
         assert_eq!(
             variant(&variants, ClothingConditions::new(18.0, false, false)),
             None
+        );
+    }
+
+    #[test]
+    fn prefers_a_warm_rain_outfit_to_a_dry_warm_outfit_for_cold_rain() {
+        let variants = [
+            scheme("openomsi-weather:warm"),
+            scheme("openomsi-weather:warm-rain"),
+        ];
+        assert_eq!(
+            variant(&variants, ClothingConditions::new(0.0, true, false)),
+            Some(2)
         );
     }
 
