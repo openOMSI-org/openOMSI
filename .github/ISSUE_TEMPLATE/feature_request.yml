@@ -60,6 +60,16 @@ body:
       required: false
 
   - type: textarea
+    id: performance
+    attributes:
+      label: Performance impact
+      description: Optional. How might this affect FPS, loading, memory or CPU/GPU usage? Include rough limits or traffic densities where relevant.
+      placeholder: |
+        Example: the feature should keep the existing frame rate with 60 AI vehicles and should not increase loading time noticeably.
+    validations:
+      required: false
+
+  - type: textarea
     id: omsi2
     attributes:
       label: How does OMSI 2 do it?
