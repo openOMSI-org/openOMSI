@@ -912,7 +912,6 @@ impl RigidBody {
             w.steer = ((w.attach.y - self.rot_pnt_long) * wheel_kappa / across)
                 .atan()
                 .clamp(-1.05, 1.05);
-            w.steered = w.steer != 0.0;
         }
         self.steer_deg = ((front - self.rot_pnt_long) * kappa)
             .atan()
