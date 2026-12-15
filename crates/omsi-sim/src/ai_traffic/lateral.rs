@@ -841,7 +841,9 @@ impl TrafficSim {
     /// Parking: stop beside the space, move over into it along the last metres and stand
     /// there. Returns where it stops (distance from its origin to its front).
     fn park_step(&mut self, i: usize) -> Option<f32> {
-        let way = self.way_lanes(&self.cars[i].state, 200.0);
+        // (as far as a space is chosen ahead, `Traffic::park_in`: a space on a lane beyond
+        // a shorter look kept no plan)
+        let way = self.way_lanes(&self.cars[i].state, PARK_IN_LOOK_AHEAD + 20.0);
         let car = &mut self.cars[i];
         let mut plan = car.park?;
         let st = &mut car.state;

@@ -18,6 +18,50 @@ fn parking_approach_leaves_room_for_comfortable_braking() {
     assert_eq!(lateral::park_approach_distance(22.0, 0.0), 262.0);
 }
 
+/// A space chosen far ahead on the next lane (235 m, past the old 200 m look): the car
+/// keeps its plan, indicates before it moves over, and stops in the space, not past it.
+#[test]
+fn a_car_parks_in_a_space_far_ahead_on_the_next_lane() {
+    let f = Fixture::new();
+    let net = net_of(
+        vec![street(0.0, 0.0, 0.0, 250.0), street(0.0, 250.0, 0.0, 300.0)],
+        &[],
+    );
+    let mut t = traffic(&f, net);
+    let me = add_car(&mut t, &f, 0, 20.0, 0xb0b, Some(12.0));
+    set_route(&mut t, me, vec![0, 1], 20.0);
+    car_mut(&mut t, me).park = Some(ParkPlan {
+        key: 7,
+        lane: 1,
+        s: 5.0,
+        lat: 2.5,
+        ramped: false,
+        done: false,
+    });
+    let mut signalled = false;
+    let mut parked = false;
+    for _ in 0..(60.0 / DT) as usize {
+        t.tick(DT, None);
+        let c = car(&t, me).expect("the car is still there");
+        let plan = c.park.expect("the car dropped its parking plan");
+        signalled |= c.state.signal == 2;
+        if c.state.lateral > 0.3 {
+            assert!(signalled, "it moved over before indicating");
+        }
+        assert!(
+            c.state.lane == 0 || c.state.s < 9.0,
+            "it drove past the space: lane {} s {}",
+            c.state.lane,
+            c.state.s
+        );
+        if plan.done {
+            parked = true;
+            break;
+        }
+    }
+    assert!(parked, "it did not park in the space");
+}
+
 /// A vehicle type with no model and no scripts, in a folder of its own.
 struct Fixture {
     dir: std::path::PathBuf,
