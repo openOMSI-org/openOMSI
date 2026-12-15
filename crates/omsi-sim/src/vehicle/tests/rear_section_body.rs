@@ -718,6 +718,11 @@ fn the_rear_sections_springs_answer_the_scripts_and_report_their_travel() {
             (height, travel)
         };
         let (soft_height, soft_travel) = stand(&mut bus, 1.0);
+        let lift = f64::from(bus.trailers[0].ground_lift());
+        assert!(
+            (lift - soft_height).abs() < 0.005,
+            "realistic {realistic}: the rear section's origin stands {soft_height} m over the flat road, its ground lift says {lift} m"
+        );
         let (stiff_height, stiff_travel) = stand(&mut bus, 2.0);
         assert!(
             soft_travel < -0.01,
