@@ -230,4 +230,31 @@ mod tests {
         throw_switches(&wires, &net, &ahead, p_ahead, 1);
         assert!(wires.switch_branch(0));
     }
+
+    #[test]
+    fn the_hold_lasts_its_time_however_many_trolleybuses_are_on_the_net() {
+        let net = three_ways();
+        let wires = y_wire("indicator");
+        let (ahead, behind) = (car(50.0, 1), car(15.0, 2));
+        let (p_ahead, p_behind) = (DVec3::new(50.0, 0.0, 0.0), DVec3::new(15.0, 0.0, 0.0));
+        throw_switches(&wires, &net, &ahead, p_ahead, 1);
+        assert!(wires.switch_branch(0));
+        // every trolleybus's rig ends its step on the shared net; the clock runs once a step
+        let run = |secs: u32| {
+            for _ in 0..secs * 10 {
+                for _ in 0..6 {
+                    wires.end_step();
+                }
+                wires.step_switch_displays(0.1);
+            }
+        };
+        // 2 s of the 3 s hold: the car behind still finds the switch held
+        run(2);
+        throw_switches(&wires, &net, &behind, p_behind, 2);
+        assert!(wires.switch_branch(0));
+        // past the hold it may take it
+        run(2);
+        throw_switches(&wires, &net, &behind, p_behind, 2);
+        assert!(!wires.switch_branch(0));
+    }
 }

@@ -1048,21 +1048,14 @@ impl WireNet {
         }
     }
 
-    /// The step's currents become the ones the voltage drop is worked out with.
-    pub fn end_step(&self, dt: f32) {
+    /// The step's currents become the ones the voltage drop is worked out with. (Every rig on the
+    /// net calls this, so nothing here may count time: see [`Self::step_switch_displays`].)
+    pub fn end_step(&self) {
         let mut d = self.dynamic.lock().unwrap();
-        let Dyn {
-            current,
-            accum,
-            lock,
-            ..
-        } = &mut *d;
+        let Dyn { current, accum, .. } = &mut *d;
         for (c, a) in current.iter_mut().zip(accum.iter_mut()) {
             *c = *a;
             *a = 0.0;
-        }
-        for l in lock.iter_mut() {
-            *l = (*l - dt).max(0.0);
         }
     }
 
@@ -1091,10 +1084,17 @@ impl WireNet {
 
     // ---- switches ----
 
-    /// Advance display timers once per scenery step, independently of the vehicles.
+    /// The net's one clock, advanced once per scenery step, independently of the vehicles: the
+    /// display timers run and the switches' holds count down. (Each rig calls `end_step`, so a
+    /// hold counted down there ran out in a third of the time with three trolleybuses.)
     pub fn step_switch_displays(&self, dt: f32) {
-        for since in &mut self.dynamic.lock().unwrap().since {
-            *since += dt.max(0.0);
+        let dt = dt.max(0.0);
+        let mut d = self.dynamic.lock().unwrap();
+        for since in &mut d.since {
+            *since += dt;
+        }
+        for l in &mut d.lock {
+            *l = (*l - dt).max(0.0);
         }
     }
 
