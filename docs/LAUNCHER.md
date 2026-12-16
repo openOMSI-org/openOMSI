@@ -10,7 +10,7 @@ The menu on the left groups the pages:
 
 | Group | Pages |
 | --- | --- |
-| **Play** | Drive, Depot, Servers, Running games |
+| **Play** | Drive, Depot, Companies, Servers, Running games |
 | **Content** | Mods, Plugins, Timetable, Add-ons |
 | **Options** | Settings, Controls, Setup |
 | **Help** | Tutorials, Troubleshooting |
@@ -98,6 +98,103 @@ to the next.
 Each bus shows its dirt and its faults, with **Refuel**, **Wash**, **Repair** and **Repair all**,
 and its **Recent runs**. Parts never wear out with **Maintenance** set to *Infinite* (the
 default): choose *Normal* in **Settings → Gameplay** so that bulbs blow and doors wear as in OMSI.
+
+## Companies
+
+Your own bus companies, saved on this computer (`companies.json` in the openOMSI data folder). A
+company is made here, before any multiplayer: playing together still needs one player to host a
+session, as before.
+
+- **New company** asks for a name (48 characters at most). Each company has:
+  - a **picture** (the logo): any picture file; the launcher shrinks it to a small square PNG,
+    and **Remove the picture** takes it away,
+  - a **colour** and a **description**,
+  - a **fleet**: **Add a bus** picks a bus the way the Depot does. Each bus has its livery, a
+    fleet number (one of the numbers the bus offers, or typed when it offers none; two buses of
+    a company never share one) and a name of the company's own. A bus you do not have installed
+    stays in the fleet and says *not installed*,
+  - **lines**: a map, a line, a tour (empty: every tour of the line), the days of the week and
+    the first and last departure. A last departure before the first runs past midnight.
+- **Export the company...** writes the company as a `.omsicompany` file into a folder you
+  choose. **Import...** reads one back as a new company, so a company can be kept, moved to
+  another computer or sent to a friend. The file is checked as it is read: a picture that is not
+  a small PNG, a bus path that leaves the game folder or a company of a newer openOMSI is refused.
+- **Delete the company** removes it from this computer only.
+
+### Inviting people
+
+A company can take people in, apart from any multiplayer session. On the company's page,
+**Invitation**:
+
+1. **Open the company.** This computer starts a small door of its own, a free Cloudflare tunnel
+   in front of it (the one the multiplayer uses; nothing to install) and tells openOMSI's address
+   service where it is. The first time, the company is given its owner key and its **invitation
+   code**, `EMP-XXXX-XXXX-XXXX-XXXX`; the same code stays until you press **Another invitation
+   code** (the old one then stops working).
+2. Give the code to the people who should join. **Who gets in** says whether each one waits for
+   your answer (*Let in* or *Turn down* under **Waiting at the door**) or anyone with the code
+   is let in.
+3. They press **Join a company**, type the code and the name to go by. When the owner lets them
+   in, the company is kept on their computer as one they are a member of. They can read it (fleet,
+   lines, members) but only the owner changes it. Asking in again with the code brings the owner's
+   latest version.
+
+The company has to be **open on the owner's computer while somebody asks in**; once they are in,
+it needs nobody. Closing the company (or the launcher) shuts the door. **Members** lists who is in;
+the owner can take one out. Someone the owner turned down three times cannot ask again for an hour.
+
+What the address service knows is a hash of the code, the owner's public key and the tunnel's
+address; no name, no member, no company ([services/companies](../services/companies/README.md)). A
+computer that answers at that address has to show it knows the invitation code and sign with the
+owner's key before the person asking in says anything, and everything a member keeps (the
+company and the certificate that says they are in) is signed by the owner: they are checked on
+the member's computer. The company's file keeps the owner's key and the code in `companies.json`;
+an export holds neither.
+
+### Giving members a line and a bus
+
+Under **Members**, the owner chooses for each person a **line** and a **bus** of the company (or
+*Any*). The company is signed again; an open company hands out the new one, and members get it
+the next time they ask in with the code.
+
+### Shifts, history and keeping up to date
+
+- **Shift.** For each member the owner can also turn on the days of the week they are due and
+  the hours (**Shift**). It is signed with the company, shown to the member under **Your part**
+  and told to them when they come into a session of the company ("Grand Paris Bus: line 42,
+  bus Citaro #7, shift Mon-Fri 06:00-14:00"). It does not keep anyone out of a session.
+- **History.** The computer that hosts a company's sessions writes down, for each member, how
+  many sessions they came into, how long they stayed and when they were last seen, and **Members**
+  shows it to the owner. It is what the host itself saw, not what a player says about
+  themselves, so it holds no driving record (distance, ratings): a driver's own career stays
+  in their personnel file. It is kept in the host's `companies.json` and in no copy of the
+  company a member has, nor in an export. The owner can see this history in the launcher on
+  the host computer. It is retained until the owner deletes the company there, which also
+  removes its history. It is not sent to other members.
+- **Update from the owner.** A member's copy of the company is the one they were given when they
+  came in. **Update from the owner** (on the company's page) asks the owner's computer for the
+  newest one with the code they came in with; the owner's company must be open. If the owner has
+  taken them out, the owner has to let them in again.
+
+### Playing as a company
+
+On the page where you choose the play mode, **Company of this session** (shown when you host or
+join, and you have a company):
+
+- **Hosting**, only the company's members may stay. A player proves they are a member by signing a
+  number the host makes for them with the key they asked in with, so a copied name or code is no
+  use; the host knows what they may do from the company the owner signed, never from what the
+  player says. A player who does not show it within 20 seconds, or whom the owner took out of the
+  company, is sent away. A member given a bus who drives another is sent away and told which; one
+  given a line (with a tour) gets it as a duty when they arrive. The owner stays free of both.
+- **Joining**, the game answers the host as the member you are of that company.
+
+The host reads the companies on its computer again every 10 seconds, so what the owner changes
+(a member taken out, another bus) applies to the people already in. The session's network
+protocol is unchanged: a game that does not know companies, joining a company's session, is sent
+away after 20 seconds with the reason. A session of a company is still hosted by one of the
+players (the owner or a member who has the company); a dedicated server does not read companies
+yet. Livery and fleet number of a member's bus are not forced yet: they are the player's.
 
 ## Servers
 

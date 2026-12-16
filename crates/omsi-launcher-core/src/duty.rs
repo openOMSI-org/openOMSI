@@ -55,6 +55,10 @@ pub struct Duty {
     /// files or folders. Empty: every bus.
     #[serde(default)]
     pub session_buses: Option<String>,
+    /// The company of a session (its id in `companies.json`): hosted, only its members stay,
+    /// each with the bus and the line the owner gave them; joined, we come in as its member.
+    #[serde(default)]
+    pub company: Option<String>,
     /// Season override: spring / summer / autumn / winter, with a phase `-early` / `-late`
     /// (`autumn-late`; none = the middle; empty = by date).
     pub season: Option<String>,
@@ -268,6 +272,7 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
             if let Some(buses) = d.session_buses.as_deref().filter(|b| !b.trim().is_empty()) {
                 a.extend(["--session-buses".into(), buses.trim().to_string()]);
             }
+            company_arg(d, &mut a);
         } else if let Some(target) = lan.strip_prefix("join:") {
             let target = target.trim();
             omsi_net::describe_join(target).map_err(|e| anyhow!("LAN join: {e}"))?;
@@ -285,6 +290,7 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
             if d.allow_server_fleet {
                 a.push("--allow-server-fleet".into());
             }
+            company_arg(d, &mut a);
         } else {
             return Err(anyhow!(
                 "LAN play: '{lan}' is neither host nor join:<code or address>"
@@ -303,4 +309,14 @@ pub(crate) fn duty_args_with_settings(d: &Duty, root: &Path, st: &Value) -> Resu
         a.extend(["--driver".into(), format!("Drivers/{}.odr", profile.trim())]);
     }
     Ok(a)
+}
+
+/// `--company <id>` for a session that is a company's (the id is checked: only what a company
+/// id is made of reaches the game's command line).
+fn company_arg(d: &Duty, a: &mut Vec<String>) {
+    if let Some(id) = d.company.as_deref().map(str::trim).filter(|id| {
+        !id.is_empty() && id.len() <= 64 && id.bytes().all(|b| b.is_ascii_alphanumeric())
+    }) {
+        a.extend(["--company".into(), id.to_string()]);
+    }
 }

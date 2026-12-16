@@ -117,6 +117,7 @@ Details in [Playing together](MULTIPLAYER.md) and [Dedicated server](SERVER.md).
 | `--lan-ws-fallback <url>` | a gateway to try when a direct UDP join gets no answer |
 | `--allow-server-fleet` | allow the server's own bus or repaint downloads for this run |
 | `--session-buses <list>` | when hosting: the buses allowed, separated by `;` (folders or `.bus` files). Empty: every bus |
+| `--company <id>` | a company of `companies.json`: hosting, only its members may stay, each with the bus and line its owner gave them; joining, you come in as its member |
 | `--server <server.cfg>` | dedicated server: no window, no sound, no graphics card. A missing file is written with defaults |
 | `--server-map <map>` | the server's map instead of `server.cfg`'s `map` |
 | `--list-maps` | print the installed maps, one a line, and end |
