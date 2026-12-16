@@ -418,35 +418,132 @@ pub fn mirror_footprint_px(
     (w > 0.0 && h > 0.0).then_some((w, h))
 }
 
-/// The glass's four corners in world space: affine corners of its UV bbox from
-/// `uv_corner` along `du`/`dv`, placed in the vehicle frame.
-pub fn mirror_glass_corners(g: &crate::MirrorGlass, pos: DVec3, rot: glam::Mat4) -> Vec<DVec3> {
-    // in perimeter order: the visibility and footprint tests clip this polygon
-    let mut out = Vec::with_capacity(4);
-    for (su, sv) in [(0.0f32, 0.0f32), (0.0, 1.0), (1.0, 1.0), (1.0, 0.0)] {
-        out.push(
-            pos + rot
-                .transform_vector3(g.uv_corner + g.du * su + g.dv * sv)
-                .as_dvec3(),
-        );
+/// NDC bbox of the part of the glass's actual triangles (`MirrorGlass::verts`/
+/// `tris`, transformed by the vehicle's `pos`/`rot`) inside `cam`'s frustum:
+/// every triangle clipped on its own in homogeneous coordinates, so the result
+/// is the real surface's extent. None when no triangle crosses the picture.
+/// With `early` set the first clipped vertex ends the pass - the bbox is
+/// then partial, which is all `mirror_glass_in_view` asks.
+fn mirror_glass_ndc_bbox(
+    g: &crate::MirrorGlass,
+    pos: DVec3,
+    rot: glam::Mat4,
+    cam: &Camera,
+    aspect: f32,
+    early: bool,
+) -> Option<(f32, f32, f32, f32)> {
+    let vp = cam.view_proj(aspect, cam.position);
+    let clip: Vec<glam::Vec4> = g
+        .verts
+        .iter()
+        .map(|&p| {
+            let rel = (pos + rot.transform_vector3(p).as_dvec3() - cam.position).as_vec3();
+            vp * glam::Vec4::new(rel.x, rel.y, rel.z, 1.0)
+        })
+        .collect();
+    let planes: [fn(glam::Vec4) -> f32; 6] = [
+        |v| v.w + v.x,
+        |v| v.w - v.x,
+        |v| v.w + v.y,
+        |v| v.w - v.y,
+        |v| v.w + v.z,
+        |v| v.w - v.z,
+    ];
+    let (mut x0, mut x1, mut y0, mut y1) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
+    let mut seen = false;
+    for tri in &g.tris {
+        let (Some(&a), Some(&b), Some(&c)) = (
+            clip.get(tri[0] as usize),
+            clip.get(tri[1] as usize),
+            clip.get(tri[2] as usize),
+        ) else {
+            continue;
+        };
+        // a clipped triangle has at most 3 + 6 vertices
+        let (mut poly, mut n) = ([a, b, c, a, b, c, a, b, c], 3usize);
+        for plane in planes {
+            if n == 0 {
+                break;
+            }
+            let mut out = [glam::Vec4::ZERO; 9];
+            let mut m = 0usize;
+            let (mut prev, mut prev_d) = (poly[n - 1], plane(poly[n - 1]));
+            for &cur in &poly[..n] {
+                let cur_d = plane(cur);
+                let crossing = |da: f32, db: f32| prev.lerp(cur, da / (da - db));
+                match (prev_d >= 0.0, cur_d >= 0.0) {
+                    (true, true) => {
+                        out[m] = cur;
+                        m += 1;
+                    }
+                    (true, false) => {
+                        out[m] = crossing(prev_d, cur_d);
+                        m += 1;
+                    }
+                    (false, true) => {
+                        out[m] = crossing(prev_d, cur_d);
+                        out[m + 1] = cur;
+                        m += 2;
+                    }
+                    (false, false) => {}
+                }
+                prev = cur;
+                prev_d = cur_d;
+            }
+            poly = out;
+            n = m;
+        }
+        for v in &poly[..n] {
+            if v.w.abs() > 1e-6 {
+                seen = true;
+                let (x, y) = ((v.x / v.w), (v.y / v.w));
+                x0 = x0.min(x);
+                x1 = x1.max(x);
+                y0 = y0.min(y);
+                y1 = y1.max(y);
+                if early {
+                    return Some((x0, x1, y0, y1));
+                }
+            }
+        }
     }
-    out
+    seen.then_some((x0, x1, y0, y1))
 }
 
-/// Whether a mirror's glass actually crosses the picture of `view`: its quad clipped
-/// against the frustum (`mirror_clipped_ndc`) is non-empty. The real surface, not a
-/// sphere around the mirror: a sphere test kept mirrors "in view" long after their
-/// glass had left the picture (a head turn down still drew the mirrors overhead),
-/// because the slack of a ball around the camera's place is generous wherever the eye
-/// sits close to the glass. Clipping also catches a long edge crossing a picture
-/// corner when no corner, centre or edge midpoint is inside.
-pub fn mirror_quad_in_view(quad: &[DVec3], cam: &Camera, aspect: f32) -> bool {
-    !mirror_clipped_ndc(quad, cam, aspect).is_empty()
+/// Whether any of the glass's actual triangles crosses the picture of `cam`.
+/// The real surface, not a sphere around the mirror: a sphere test kept
+/// mirrors "in view" long after their glass had left the picture. Clipping
+/// each triangle also catches a long edge crossing a picture corner when no
+/// vertex, centre or edge midpoint is inside.
+pub fn mirror_glass_in_view(
+    g: &crate::MirrorGlass,
+    pos: DVec3,
+    rot: glam::Mat4,
+    cam: &Camera,
+    aspect: f32,
+) -> bool {
+    mirror_glass_ndc_bbox(g, pos, rot, cam, aspect, true).is_some()
+}
+
+/// Screen footprint (width, height px) of the glass's actual triangles in
+/// `cam`: bbox of their clipped parts. None when nothing is in the picture.
+pub fn mirror_glass_footprint_px(
+    g: &crate::MirrorGlass,
+    pos: DVec3,
+    rot: glam::Mat4,
+    cam: &Camera,
+    aspect: f32,
+    px: (u32, u32),
+) -> Option<(f32, f32)> {
+    let (x0, x1, y0, y1) = mirror_glass_ndc_bbox(g, pos, rot, cam, aspect, false)?;
+    let w = (x1 - x0) * 0.5 * px.0.max(1) as f32;
+    let h = (y1 - y0) * 0.5 * px.1.max(1) as f32;
+    (w > 0.0 && h > 0.0).then_some((w, h))
 }
 
 #[cfg(test)]
 mod tests {
-    use glam::{DVec3, Mat4};
+    use glam::{DVec3, Mat4, Vec3};
 
     /// Pitch for a ray going down or up by `deg` degrees, seen from a few headings.
     #[test]
@@ -617,15 +714,60 @@ mod mirror_footprint_tests {
             + cam.up().as_dvec3() * (y * dist * tan_y) as f64
     }
 
+    /// A quad of world points as an exact glass (two triangles, identity vehicle frame).
+    fn glass_of(points: &[DVec3]) -> crate::MirrorGlass {
+        crate::MirrorGlass {
+            centre: Vec3::ZERO,
+            du: Vec3::X,
+            dv: Vec3::Z,
+            uv_area: 1.0,
+            uv_w: 1.0,
+            uv_h: 1.0,
+            verts: points.iter().map(|p| p.as_vec3()).collect(),
+            tris: vec![[0, 1, 2], [0, 2, 3]],
+            mesh: String::new(),
+            slot: 0,
+            part: 0,
+            visible: Vec::new(),
+        }
+    }
+
+    fn in_view(g: &crate::MirrorGlass, cam: &Camera) -> bool {
+        mirror_glass_in_view(g, DVec3::ZERO, glam::Mat4::IDENTITY, cam, 1.0)
+    }
+
+    fn footprint(g: &crate::MirrorGlass, cam: &Camera) -> Option<(f32, f32)> {
+        mirror_glass_footprint_px(g, DVec3::ZERO, glam::Mat4::IDENTITY, cam, 1.0, (1000, 1000))
+    }
+
     #[test]
-    fn a_glass_wholly_left_of_the_picture_has_no_footprint() {
+    fn a_glass_outside_the_picture_has_no_footprint() {
         let cam = glass_camera();
-        let quad: Vec<DVec3> = [(-3.0, -0.5), (-3.0, 0.5), (-2.0, 0.5), (-2.0, -0.5)]
-            .iter()
-            .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
-            .collect();
-        assert!(!mirror_quad_in_view(&quad, &cam, 1.0));
-        assert_eq!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)), None);
+        for quad in [
+            // wholly left of the picture
+            [
+                (-3.0, -0.5, 10.0),
+                (-3.0, 0.5, 10.0),
+                (-2.0, 0.5, 10.0),
+                (-2.0, -0.5, 10.0),
+            ],
+            // wholly behind the camera
+            [
+                (-0.5, -0.5, -10.0),
+                (-0.5, 0.5, -10.0),
+                (0.5, 0.5, -10.0),
+                (0.5, -0.5, -10.0),
+            ],
+        ] {
+            let g = glass_of(
+                &quad
+                    .iter()
+                    .map(|&(x, y, d)| at_ndc(&cam, x, y, d))
+                    .collect::<Vec<_>>(),
+            );
+            assert!(!in_view(&g, &cam));
+            assert_eq!(footprint(&g, &cam), None);
+        }
     }
 
     #[test]
@@ -639,19 +781,9 @@ mod mirror_footprint_tests {
             .iter()
             .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
             .collect();
-        assert!(mirror_quad_in_view(&quad, &cam, 1.0));
-        assert!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)).is_some());
-    }
-
-    #[test]
-    fn a_glass_behind_the_camera_is_not_in_view() {
-        let cam = glass_camera();
-        let quad: Vec<DVec3> = [(-0.5, -0.5), (-0.5, 0.5), (0.5, 0.5), (0.5, -0.5)]
-            .iter()
-            .map(|&(x, y)| at_ndc(&cam, x, y, -10.0))
-            .collect();
-        assert!(!mirror_quad_in_view(&quad, &cam, 1.0));
-        assert_eq!(mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)), None);
+        let g = glass_of(&quad);
+        assert!(in_view(&g, &cam));
+        assert!(footprint(&g, &cam).is_some());
     }
 
     #[test]
@@ -662,9 +794,69 @@ mod mirror_footprint_tests {
             .map(|&(x, y)| at_ndc(&cam, x, y, 10.0))
             .collect();
         // clipped bbox x -1..0, y -0.5..0.5: half the width, the full height
-        let foot = mirror_footprint_px(&quad, &cam, 1.0, (1000, 1000)).unwrap();
+        let g = glass_of(&quad);
+        let foot = footprint(&g, &cam).unwrap();
         assert!((foot.0 - 500.0).abs() < 1.0, "footprint {foot:?}");
         assert!((foot.1 - 500.0).abs() < 1.0, "footprint {foot:?}");
+    }
+
+    /// Cost guard for the exact per-triangle glass test at the installed
+    /// fleet's worst component size (~540 triangles): a full pass must stay
+    /// far below a frame's mirror budget. Run with `--ignored --nocapture`;
+    /// the printed number is the record (0.19 ms when introduced).
+    #[test]
+    #[ignore]
+    fn exact_glass_test_synthetic_cost() {
+        let n = 540u32;
+        let mut verts = vec![Vec3::new(0.0, 0.5, 0.0)];
+        let mut tris = Vec::with_capacity(n as usize);
+        for k in 0..n {
+            let t = 2.0 * std::f32::consts::PI * k as f32 / n as f32;
+            verts.push(Vec3::new(t.cos(), 0.0, t.sin()));
+        }
+        for k in 0..n {
+            tris.push([0, 1 + k, 1 + (k + 1) % n]);
+        }
+        let g = crate::MirrorGlass {
+            centre: Vec3::ZERO,
+            du: Vec3::X,
+            dv: Vec3::Z,
+            uv_area: 1.0,
+            uv_w: 1.0,
+            uv_h: 1.0,
+            verts,
+            tris,
+            mesh: String::new(),
+            slot: 0,
+            part: 0,
+            visible: Vec::new(),
+        };
+        let cam = Camera {
+            position: DVec3::new(0.0, -3.0, 0.0),
+            yaw: 0.0,
+            pitch: 0.0,
+            roll: 0.0,
+            fov_deg: 60.0,
+            near: 0.1,
+            far: 3000.0,
+        };
+        let reps = 100u32;
+        let t0 = std::time::Instant::now();
+        for _ in 0..reps {
+            assert!(mirror_glass_in_view(
+                &g,
+                DVec3::ZERO,
+                glam::Mat4::IDENTITY,
+                &cam,
+                1.0
+            ));
+        }
+        let per_us = t0.elapsed().as_secs_f64() * 1e6 / reps as f64;
+        eprintln!("540 tris: {per_us:.1} us/pass");
+        assert!(
+            per_us < 2_000.0,
+            "exact glass test too slow: {per_us:.0} us/pass"
+        );
     }
 
     #[test]

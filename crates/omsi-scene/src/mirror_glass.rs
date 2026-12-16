@@ -19,12 +19,16 @@ pub struct MirrorGlass {
     pub dv: glam::Vec3,
     /// How much of the picture the mesh uses.
     pub uv_area: f32,
-    /// Corner at (umin, vmin) in the bus frame; with `du`/`dv` it forms the
-    /// glass's quad (the centroid is not the UV box's centre).
-    pub uv_corner: glam::Vec3,
     /// UV extents per axis (`uv_area` is the product).
     pub uv_w: f32,
     pub uv_h: f32,
+    /// The component's actual surface in the bus frame: deduplicated vertex
+    /// positions with one index triple per triangle. The visibility and
+    /// footprint tests run on these triangles themselves, so for every
+    /// component accepted as a glass (the aspect/UV gates in
+    /// `note_mirror_aspect`) no drawn triangle is ever missed.
+    pub verts: Vec<glam::Vec3>,
+    pub tris: Vec<[u32; 3]>,
     /// The mesh this glass was read from (dedupe when a vehicle is re-uploaded).
     pub mesh: String,
     /// Its material slot in that mesh.
@@ -188,11 +192,13 @@ impl World {
         let mut best_aspect: Option<(f64, f32)> = None;
         for (part, group) in groups.iter().enumerate() {
             let (mut tu, mut tv, mut area) = (0.0f64, 0.0f64, 0.0f64);
-            let (mut ubar, mut vbar) = (0.0f64, 0.0f64);
             let (mut umin, mut umax, mut vmin, mut vmax) = (f32::MAX, f32::MIN, f32::MAX, f32::MIN);
             // the glass's middle and the way the texture's axes lie on it, in the bus's frame
             let (mut centre, mut vertices) = (glam::Vec3::ZERO, 0.0f32);
             let (mut du, mut dv) = (glam::Vec3::ZERO, glam::Vec3::ZERO);
+            // the component's actual triangles, deduplicated by position: the
+            // exact surface the visibility/footprint tests run on
+            let (mut verts, mut tris): (Vec<glam::Vec3>, Vec<[u32; 3]>) = (Vec::new(), Vec::new());
             for tri in group {
                 let (Some(&a), Some(&b), Some(&c)) = (
                     data.positions.get(tri[0] as usize),
@@ -201,6 +207,14 @@ impl World {
                 ) else {
                     continue;
                 };
+                let mut idx = [0u32; 3];
+                for (k, p) in [a, b, c].iter().enumerate() {
+                    idx[k] = verts.iter().position(|q| q == p).unwrap_or_else(|| {
+                        verts.push(*p);
+                        verts.len() - 1
+                    }) as u32;
+                }
+                tris.push(idx);
                 let (Some(&ua), Some(&ub), Some(&uc)) = (
                     data.uvs.get(tri[0] as usize),
                     data.uvs.get(tri[1] as usize),
@@ -229,8 +243,6 @@ impl World {
                 // covered surface does not
                 centre += (a + b + c) * (w / 3.0) as f32;
                 vertices += w as f32;
-                ubar += ((ua.x + ub.x + uc.x) / 3.0) as f64 * w;
-                vbar += ((ua.y + ub.y + uc.y) / 3.0) as f64 * w;
                 du += t * w as f32;
                 dv += v * w as f32;
                 tu += t.length() as f64 * w;
@@ -252,19 +264,17 @@ impl World {
             // coordinates all in one place: such a surface fails the checks above, or
             // uses next to none of the picture)
             let uv_area = (umax - umin) * (vmax - vmin);
-            let uv_corner = centre / area as f32
-                - (du / area as f32) * ((ubar / area) as f32 - umin)
-                - (dv / area as f32) * ((vbar / area) as f32 - vmin);
+            let glass_centre = if vertices > 1e-12 {
+                centre / vertices
+            } else {
+                centre
+            };
             let cand = MirrorGlass {
                 mesh: mesh_file.to_string(),
                 slot: slot as u32,
                 part: part as u32,
                 visible: visible.clone(),
-                centre: if vertices > 1e-12 {
-                    centre / vertices
-                } else {
-                    centre
-                },
+                centre: glass_centre,
                 // du/dv accumulated ∂pos/∂u,∂pos/∂v weighted by triangle area: divide
                 // the area back out and scale by the UV range the glass uses, so du/dv
                 // are the glass's full width/height vectors (the app sizes the mirror
@@ -272,9 +282,10 @@ impl World {
                 du: du * ((umax - umin) / area as f32),
                 dv: dv * ((vmax - vmin) / area as f32),
                 uv_area,
-                uv_corner,
                 uv_w: umax - umin,
                 uv_h: vmax - vmin,
+                verts,
+                tris,
             };
             let mut g = self.mirror_glass.lock();
             if g.len() <= i {
@@ -333,34 +344,181 @@ mod noted_glass_tests {
         world.mirror_glass.lock()[0].clone()
     }
 
-    #[test]
-    fn a_triangular_glass_keeps_its_far_corner() {
-        // (0,0,0) (2,0,0) (0,0,2) at UV (0,0) (1,0) (0,1): a quad around the
-        // centroid reaches only x=1.67, cutting off the x=2 corner
-        let g = noted(
-            vec![
-                Vec3::ZERO,
-                Vec3::new(2.0, 0.0, 0.0),
-                Vec3::new(0.0, 0.0, 2.0),
-            ],
-            vec![Vec2::ZERO, Vec2::X, Vec2::Y],
-            vec![0, 1, 2],
-            "tri",
-        );
-        assert_eq!(g.len(), 1);
-        let corners = crate::camera_util::mirror_glass_corners(&g[0], DVec3::ZERO, Mat4::IDENTITY);
-        let max_x = corners.iter().map(|c| c.x).fold(f64::MIN, f64::max);
-        assert!((max_x - 2.0).abs() < 1e-4, "corners {corners:?}");
-        let cam = omsi_render::Camera {
-            position: DVec3::new(2.0, -5.0, 0.0),
+    fn cam(x: f64, y: f64, z: f64, fov_deg: f32) -> omsi_render::Camera {
+        omsi_render::Camera {
+            position: DVec3::new(x, y, z),
             yaw: 0.0,
             pitch: 0.0,
             roll: 0.0,
-            fov_deg: 30.0,
-            near: 0.1,
+            fov_deg,
+            near: 0.01,
             far: 100.0,
-        };
-        assert!(crate::camera_util::mirror_quad_in_view(&corners, &cam, 1.0));
+        }
+    }
+
+    /// A strongly curved cap (apex 1 m toward the driver, rim radius 1 m,
+    /// warped fan-and-ring UVs), generated.
+    fn curved_cap() -> (Vec<Vec3>, Vec<Vec2>, Vec<u32>) {
+        let (mut positions, mut uvs, mut indices) = (
+            vec![Vec3::new(0.0, -1.0, 0.0)],
+            vec![Vec2::new(0.5, 0.5)],
+            Vec::new(),
+        );
+        let mut rings: Vec<Vec<u32>> = Vec::new();
+        for ring in 1..=3u32 {
+            let f = ring as f32 / 3.0;
+            let mut ids = Vec::new();
+            for k in 0..12u32 {
+                let t = 2.0 * std::f32::consts::PI * k as f32 / 12.0;
+                let (x, z) = (t.cos() * f, 0.8 * t.sin() * f);
+                positions.push(Vec3::new(x, -(1.0 - f * f), z));
+                uvs.push(Vec2::new(((x + 1.0) / 2.0).powi(2), (z / 0.8 + 1.0) / 2.0));
+                ids.push((positions.len() - 1) as u32);
+            }
+            rings.push(ids);
+        }
+        for k in 0..12u32 {
+            indices.extend([0, rings[0][k as usize], rings[0][(k as usize + 1) % 12]]);
+        }
+        for w in rings.windows(2) {
+            for k in 0..12usize {
+                let (a, b) = (w[0][k], w[1][k]);
+                let (a2, b2) = (w[0][(k + 1) % 12], w[1][(k + 1) % 12]);
+                indices.extend([a, b, b2, a, b2, a2]);
+            }
+        }
+        (positions, uvs, indices)
+    }
+
+    /// Geometries that stress the glass test (a lone triangle; a trapezoid
+    /// split in two; a vertex dipping off the rest; a hub vertex dipping
+    /// below the rim; a strongly curved cap; an apex in front of its rim
+    /// plane; an ear triangle whose apex sits outside the picture), each
+    /// seen from a camera that sees real glass of it.
+    #[test]
+    fn every_reviewers_glass_is_seen_from_its_camera() {
+        let cap = curved_cap();
+        let cases: Vec<(&str, Vec<Vec3>, Vec<Vec2>, Vec<u32>, omsi_render::Camera)> = vec![
+            (
+                "tri",
+                vec![
+                    Vec3::ZERO,
+                    Vec3::new(2.0, 0.0, 0.0),
+                    Vec3::new(0.0, 0.0, 2.0),
+                ],
+                vec![Vec2::ZERO, Vec2::X, Vec2::Y],
+                vec![0, 1, 2],
+                cam(2.0, -5.0, 0.0, 30.0),
+            ),
+            (
+                "trap",
+                vec![
+                    Vec3::new(0.0, 0.0, 0.0),
+                    Vec3::new(2.0, 0.0, 0.0),
+                    Vec3::new(1.0, 0.0, 1.0),
+                    Vec3::new(0.0, 0.0, 1.0),
+                ],
+                vec![
+                    Vec2::new(0.0, 0.0),
+                    Vec2::new(1.0, 0.0),
+                    Vec2::new(1.0, 1.0),
+                    Vec2::new(0.0, 1.0),
+                ],
+                vec![0, 1, 2, 0, 2, 3],
+                cam(1.95, -0.2, 0.02, 20.0),
+            ),
+            (
+                "dip",
+                vec![
+                    Vec3::new(0.0, 0.0, 0.0),
+                    Vec3::new(1.0, 0.0, -1.0),
+                    Vec3::new(2.0, 0.0, 0.0),
+                    Vec3::new(2.0, 0.0, 1.0),
+                    Vec3::new(0.0, 0.0, 1.0),
+                ],
+                vec![
+                    Vec2::new(0.0, 0.0),
+                    Vec2::new(0.5, 0.0),
+                    Vec2::new(1.0, 0.0),
+                    Vec2::new(1.0, 1.0),
+                    Vec2::new(0.0, 1.0),
+                ],
+                vec![0, 1, 4, 1, 2, 3, 1, 3, 4],
+                cam(1.0, -0.2, -0.9, 20.0),
+            ),
+            (
+                "hub",
+                vec![
+                    Vec3::new(0.0, 0.0, 0.0),
+                    Vec3::new(2.0, 0.0, 0.0),
+                    Vec3::new(2.0, 0.0, 1.0),
+                    Vec3::new(0.0, 0.0, 1.0),
+                    Vec3::new(1.0, 0.0, -1.0),
+                ],
+                vec![
+                    Vec2::new(0.0, 0.0),
+                    Vec2::new(1.0, 0.0),
+                    Vec2::new(1.0, 1.0),
+                    Vec2::new(0.0, 1.0),
+                    Vec2::new(0.5, 0.5),
+                ],
+                vec![0, 1, 4, 1, 2, 4, 2, 3, 4, 3, 0, 4],
+                cam(1.0, -0.2, -0.9, 20.0),
+            ),
+            ("cap", cap.0, cap.1, cap.2, cam(1.0, -0.2, 0.0, 20.0)),
+            (
+                "apex",
+                vec![
+                    Vec3::new(0.0, 1.0, 0.0),
+                    Vec3::new(-1.0, 0.0, -1.0),
+                    Vec3::new(1.0, 0.0, -1.0),
+                    Vec3::new(1.0, 0.0, 1.0),
+                    Vec3::new(-1.0, 0.0, 1.0),
+                ],
+                vec![
+                    Vec2::new(0.5, 0.5),
+                    Vec2::new(0.0, 0.0),
+                    Vec2::new(1.0, 0.0),
+                    Vec2::new(1.0, 1.0),
+                    Vec2::new(0.0, 1.0),
+                ],
+                vec![0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1],
+                cam(0.0, 0.8, 0.0, 20.0),
+            ),
+            (
+                // P(-2,0,-1) Q(2,0,-1) T(0,0,2) in y=0, W(0,2,-0.3) forward of
+                // base PQ: the camera sees only the ear triangle's base edge.
+                "dent",
+                vec![
+                    Vec3::new(-2.0, 0.0, -1.0),
+                    Vec3::new(2.0, 0.0, -1.0),
+                    Vec3::new(0.0, 0.0, 2.0),
+                    Vec3::new(0.0, 2.0, -0.3),
+                ],
+                vec![
+                    Vec2::new(0.0, 0.0),
+                    Vec2::new(1.0, 0.0),
+                    Vec2::new(0.5, 1.0),
+                    Vec2::new(0.5, 0.25),
+                ],
+                vec![0, 1, 2, 0, 1, 3],
+                cam(0.0, -0.5, -1.0, 20.0),
+            ),
+        ];
+        for (name, positions, uvs, indices, cam) in cases {
+            let g = noted(positions, uvs, indices, name);
+            assert_eq!(g.len(), 1, "{name}");
+            assert!(
+                crate::camera_util::mirror_glass_in_view(
+                    &g[0],
+                    DVec3::ZERO,
+                    Mat4::IDENTITY,
+                    &cam,
+                    1.0
+                ),
+                "{name} not seen from its camera"
+            );
+        }
     }
 
     #[test]
@@ -401,11 +559,7 @@ mod noted_glass_tests {
             far: 100.0,
         };
         let seen = g.iter().any(|glass| {
-            crate::camera_util::mirror_quad_in_view(
-                &crate::camera_util::mirror_glass_corners(glass, DVec3::ZERO, Mat4::IDENTITY),
-                &cam,
-                1.0,
-            )
+            crate::camera_util::mirror_glass_in_view(glass, DVec3::ZERO, Mat4::IDENTITY, &cam, 1.0)
         });
         assert!(seen);
     }

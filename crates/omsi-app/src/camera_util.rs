@@ -364,21 +364,11 @@ pub(crate) fn render_mirrors(
                 .unwrap_or(views[i].position)
         })
         .collect();
-    // each mirror's glass in world space, where the model analysis found it (the leading
+    // each mirror's shown glasses, where the model analysis found them (in the leading
     // vehicle's frame; a rear section's mirrors have none noted - their camera sits in
     // the glass, see the sphere fallback in `in_view`)
-    let quads: Vec<Vec<Vec<DVec3>>> = (0..cams.len())
-        .map(|i| {
-            glass_shown
-                .get(i)
-                .map(|shown| {
-                    shown
-                        .iter()
-                        .map(|g| mirror_glass_corners(g, v_pos, v_rot))
-                        .collect()
-                })
-                .unwrap_or_default()
-        })
+    let glasses: Vec<Vec<crate::scene::MirrorGlass>> = (0..cams.len())
+        .map(|i| glass_shown.get(i).cloned().unwrap_or_default())
         .collect();
     let glass_uv: Vec<Vec<(f32, f32)>> = glass_shown
         .iter()
@@ -386,7 +376,7 @@ pub(crate) fn render_mirrors(
         .collect();
     // a mirror whose every glass candidate sits on a mesh variant this bus does not draw
     // (see `pick_mirror_glass`): its picture belongs to another variant, so it is never
-    // in view - not by its (absent) quad, and not by the sphere fallback either
+    // in view - not by its (absent) glass, and not by the sphere fallback either
     let variant_hidden: Vec<bool> = (0..cams.len())
         .map(|i| {
             glass.get(i).cloned().flatten().is_none()
@@ -397,11 +387,11 @@ pub(crate) fn render_mirrors(
         if variant_hidden[i] {
             return false;
         }
-        if !quads[i].is_empty() {
+        if !glasses[i].is_empty() {
             // the real surfaces: some part of any of the mirror's glasses in the picture
-            quads[i]
+            glasses[i]
                 .iter()
-                .any(|q| mirror_quad_in_view(q, &view.0, view.1))
+                .any(|g| mirror_glass_in_view(g, v_pos, v_rot, &view.0, view.1))
         } else {
             // no glass geometry noted (a rear section's mirror): the mirror's camera sits
             // in its glass, a small ball there
@@ -484,7 +474,9 @@ pub(crate) fn render_mirrors(
         world,
         &draw,
         &textures,
-        &quads,
+        &glasses,
+        v_pos,
+        v_rot,
         &glass_uv,
         &places,
         &views,
@@ -521,7 +513,9 @@ fn apply_mirror_tiers(
     world: &scene::World,
     draw: &[usize],
     textures: &[Option<omsi_render::TextureId>],
-    quads: &[Vec<Vec<DVec3>>],
+    glasses: &[Vec<crate::scene::MirrorGlass>],
+    pos: DVec3,
+    rot: glam::Mat4,
     glass_uv: &[Vec<(f32, f32)>],
     places: &[DVec3],
     views: &[Camera],
@@ -543,7 +537,7 @@ fn apply_mirror_tiers(
         let current = size.0.max(size.1);
         // Texture need in `cam`, per glass by UV share (sphere: footprint).
         let need_in = |cam: &Camera, aspect: f32, px: (u32, u32)| -> Option<f32> {
-            if quads[i].is_empty() {
+            if glasses[i].is_empty() {
                 let c = places[i];
                 let r = radii[i] as f64;
                 let pts = [
@@ -554,11 +548,11 @@ fn apply_mirror_tiers(
                 ];
                 mirror_footprint_px(&pts, cam, aspect, px).map(|(w, h)| w.max(h))
             } else {
-                quads[i]
+                glasses[i]
                     .iter()
                     .zip(glass_uv.get(i).map_or(&[][..], |v| v))
-                    .filter_map(|(q, &(uw, uh))| {
-                        mirror_footprint_px(q, cam, aspect, px)
+                    .filter_map(|(g, &(uw, uh))| {
+                        mirror_glass_footprint_px(g, pos, rot, cam, aspect, px)
                             .map(|(w, h)| mirror_need(w, h, uw, uh))
                     })
                     .max_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal))
@@ -597,7 +591,7 @@ fn apply_mirror_tiers(
             other_need,
             current,
             ceiling,
-            quads[i].is_empty(),
+            glasses[i].is_empty(),
         ) else {
             if tier_below.len() <= i {
                 tier_below.resize(i + 1, None);
