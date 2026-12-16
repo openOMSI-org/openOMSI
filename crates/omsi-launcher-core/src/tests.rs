@@ -1383,3 +1383,21 @@ fn metar_sun_sync_survives_saving_settings() {
         json!(false)
     );
 }
+
+#[test]
+fn the_added_switches_keep_their_defaults_and_read_as_switches() {
+    let d = settings_from_text(None);
+    let defaults = [
+        ("ssao_cheap", false),
+        ("share_my_bus", true),
+        ("sun_glow", true),
+        ("bench_log", false),
+    ];
+    for (key, on) in defaults {
+        assert_eq!(d[key], json!(on), "{key} default");
+        let flipped = settings_from_text(Some(&format!("{key}={}\n", if on { 0 } else { 1 })));
+        assert_eq!(flipped[key], json!(!on), "{key} read from the text");
+        let back = settings_from_text(Some(&settings_to_text(&flipped, None)));
+        assert_eq!(back[key], json!(!on), "{key} written and read back");
+    }
+}

@@ -2,9 +2,33 @@
 
 use serde_json::{Value, json};
 
+/// The groups below, set together (the order does not matter: no key is in two groups).
+pub(crate) fn shared_defaults(v: &mut Value) {
+    voice_defaults(v);
+    passenger_defaults(v);
+    display_defaults(v);
+}
+
+/// On/off settings read from the text as plain switches (`1`/`true` on), apart from the long
+/// list in `settings_from_text_on`.
+pub(crate) fn added_switch(key: &str) -> bool {
+    matches!(
+        key,
+        "ssao_cheap" | "share_my_bus" | "sun_glow" | "bench_log"
+    )
+}
+
+// Graphics and display switches.
+fn display_defaults(v: &mut Value) {
+    // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
+    v["sun_glow"] = json!(true);
+    // the benchmark recording: switched in the game's Display menu
+    v["bench_log"] = json!(false);
+}
+
 // Voice chat in multiplayer: off until switched on (the microphone is then used with a
 // talk key held, or open).
-pub(crate) fn voice_defaults(v: &mut Value) {
+fn voice_defaults(v: &mut Value) {
     v["voice_enabled"] = json!(false);
     v["voice_mode"] = json!("ptt");
     v["voice_mic_gain"] = json!(1.0);
@@ -21,7 +45,7 @@ pub(crate) fn voice_defaults(v: &mut Value) {
 }
 
 // Keep independent opt-in defaults shared by desktop and phone settings.
-pub(crate) fn passenger_defaults(v: &mut Value) {
+fn passenger_defaults(v: &mut Value) {
     v["passenger_connections"] = json!(false);
     v["passenger_transfer_percent"] = json!(20.0);
     v["passenger_hailing"] = json!(false);

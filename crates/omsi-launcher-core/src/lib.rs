@@ -28,7 +28,7 @@ pub mod instances;
 pub mod map_uses;
 mod milezero_settings;
 mod setting_defaults;
-use setting_defaults::{passenger_defaults, voice_defaults};
+use setting_defaults::{added_switch, shared_defaults};
 pub mod mods;
 pub mod optimise;
 pub mod plugin_catalog;
@@ -3631,7 +3631,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     // system's own (SwiftUI); elsewhere there is only this one
     v["cross_platform_launcher"] = json!(false);
     v["discord_app_id"] = json!("");
-    voice_defaults(&mut v);
+    shared_defaults(&mut v);
     milezero_settings::defaults(&mut v);
     v["remote_cockpit"] = json!(false);
     v["remote_cockpit_port"] = json!(8642);
@@ -3662,12 +3662,9 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["windy_trees"] = json!(true);
     v["stars_twinkle"] = json!(true);
     v["detailed_trees"] = json!(true);
-    // Vanilla and Vanilla+: the sun's glow (OMSI 2's *Sun glow*, on in its stock options.cfg)
-    v["sun_glow"] = json!(true);
     v["road_snow"] = json!(false); // opt-in; off preserves the weather's classic snow on roads
     v["procedural_dirt"] = json!(true); // Enhanced: road dirt where it lands, in place of the buses' own (#1386)
     v["sim_thread"] = json!(false); // (switched in the game's Display menu, saved through this writer)
-    v["bench_log"] = json!(false); // (the benchmark recording: switched in the game's Display menu)
     v["mirror_hud_blinkers"] = json!(false);
     v["mirror_hud_every_frame"] = json!(false);
     v["mirror_shadows"] = json!(false);
@@ -3687,7 +3684,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["pax_free_drive"] = json!("auto");
     v["pax_board_at_standstill"] = json!(false);
     v["pax_board_when_stopped"] = json!(false);
-    passenger_defaults(&mut v);
     // the arrival half of the stops of a depot file that keeps two recordings per stop
     v["auto_announce"] = json!(false);
     announce_defaults(&mut v);
@@ -3864,6 +3860,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         let (k, val) = (setting_key(k), val.trim());
         let b = |x: &str| matches!(x.to_ascii_lowercase().as_str(), "1" | "true" | "on" | "yes");
         match k.as_str() {
+            s if added_switch(s) => v[&k] = json!(b(val)),
             "pause_quick_actions" | "ui_theme_pack" => v[&k] = json!(val),
             "anisotropy" => v[&k] = json!(val.parse::<i64>().unwrap_or(8).clamp(1, 16)),
             "msaa" | "shadow_size" => v[&k] = json!(val.parse::<i64>().unwrap_or(0)),
@@ -4039,7 +4036,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                 }
             }
             "ssao"
-            | "ssao_cheap"
             | "shadows"
             | "shadow_blobs"
             | "lamp_shadows"
@@ -4060,7 +4056,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "chat"
             | "tooltips"
             | "name_tags"
-            | "share_my_bus"
             | "show_fps"
             | "clouds"
             | "doppler"
@@ -4606,7 +4601,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
                 )
             }
             "perf_overlay" => v[&k] = json!(perf_overlay_mode(val)),
-            "sim_thread" | "bench_log" => v[&k] = json!(b(val)),
+            "sim_thread" => v[&k] = json!(b(val)),
             "mirror_hud" => v[&k] = json!(val.trim().parse::<u8>().map(|x| x.min(7)).unwrap_or(0)),
             "windy_trees"
             | "stars_twinkle"
@@ -4614,7 +4609,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "window_frost"
             | "texture_vram_saver"
             | "detailed_trees"
-            | "sun_glow"
             | "road_snow"
             | "procedural_dirt"
             | "mirror_hud_every_frame"
