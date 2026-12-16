@@ -252,3 +252,176 @@ fn a_car_standing_for_somebody_on_a_zebra_is_not_overtaken() {
         "it pulled out {out:.1} m to pass the car at the zebra"
     );
 }
+
+/// Two lanes north for 150 m; the right one (1) goes on as a bus lane (3), the left (0) as
+/// lane 2. A car on the right lane has to move over into a queue rolling on the left at
+/// `v` m/s, a car every `spacing` m. Seconds until it begins to move over (None: not within
+/// `secs`).
+fn move_over_into_queue(f: &Fixture, v: f32, spacing: f32, secs: f32) -> Option<f32> {
+    let mut lanes = vec![
+        street(DVec3::ZERO, 0.0, 150.0),
+        street(DVec3::new(3.5, 0.0, 0.0), 0.0, 150.0),
+        street(DVec3::new(0.0, 150.0, 0.0), 0.0, 1500.0),
+        street(DVec3::new(3.5, 150.0, 0.0), 0.0, 300.0),
+    ];
+    lanes[3].no_cars = true;
+    lanes[3].rule_bus = true;
+    lanes[0].right = Some(1);
+    lanes[1].left = Some(0);
+    let mut t = traffic(f, lanes);
+    let me = add_car(&mut t, f, 1, 60.0, 0x9e1, Some(v));
+    let mut seed = 0x900;
+    let mut s = 3.0;
+    while s < 145.0 {
+        seed += 0x101;
+        add_car(&mut t, f, 0, s, seed, Some(v));
+        s += spacing;
+    }
+    let mut time = 0.0;
+    while time < secs {
+        if !t
+            .cars
+            .iter()
+            .any(|c| c.state.lane == 0 && c.state.s < spacing)
+        {
+            seed += 0x101;
+            add_car(&mut t, f, 0, 2.0, seed, Some(v));
+        }
+        for c in t.cars.iter_mut().filter(|c| c.id != me) {
+            c.state.max_speed_kmh = v * 3.6;
+            // (every driver of the queue would let it in)
+            c.state.desire = c.state.desire.min(1.0);
+        }
+        t.tick(DT, None);
+        time += DT;
+        if get(&t, me).is_none_or(|c| {
+            c.state.lane == 0 || c.state.lane == 2 || c.state.change.is_some_and(|ch| ch.to == 0)
+        }) {
+            return Some(time);
+        }
+    }
+    None
+}
+
+/// A car whose lane closes, indicating to move over into a rolling queue, is let in by the
+/// car coming up behind its place within a few seconds.
+#[test]
+fn a_car_indicating_to_move_over_into_a_queue_is_let_in() {
+    let f = Fixture::new();
+    for (v, spacing) in [(5.0f32, 12.0f32), (8.0, 16.0)] {
+        let at = move_over_into_queue(&f, v, spacing, 40.0);
+        assert!(
+            at.is_some_and(|t| t < 20.0),
+            "queue at {v} m/s, a car every {spacing} m: moved over after {at:?} s"
+        );
+    }
+}
+
+/// Two cars meeting on a road `apart` m between the lanes' middles, both at 13 m/s: the
+/// lowest speeds of each while they are alongside.
+fn meet_on_road(f: &Fixture, apart: f64) -> (f32, f32) {
+    let mut t = traffic(
+        f,
+        vec![
+            street(DVec3::ZERO, 0.0, 400.0),
+            street(DVec3::new(apart, 400.0, 0.0), 180.0, 400.0),
+        ],
+    );
+    let north = add_car(&mut t, f, 0, 20.0, 0x5a1, Some(13.0));
+    let south = add_car(&mut t, f, 1, 20.0, 0x5a2, Some(13.0));
+    let (mut a, mut b) = (f32::MAX, f32::MAX);
+    for _ in 0..(30.0 / DT) as usize {
+        t.tick(DT, None);
+        let (Some(n), Some(s)) = (get(&t, north), get(&t, south)) else {
+            break;
+        };
+        if (n.vehicle.position.y - s.vehicle.position.y).abs() < 3.0 {
+            a = a.min(n.state.speed);
+            b = b.min(s.state.speed);
+        }
+    }
+    (a, b)
+}
+
+/// On a narrow road two cars coming the other way slow down to meet - the narrower, the
+/// slower - and on a road with room they meet at their own speed.
+#[test]
+fn two_cars_meeting_on_a_narrow_road_slow_down_to_pass() {
+    let f = Fixture::new();
+    // (2.3 m between the lanes' middles: 0.5 m between the bodies)
+    let (a, b) = meet_on_road(&f, 2.3);
+    let cap = manners::squeeze_cap(2.3 - 1.8);
+    assert!(
+        a < cap + 1.0 && b < cap + 1.0,
+        "narrow: {a:.1} / {b:.1} m/s (cap {cap:.1})"
+    );
+    assert!(
+        a > 1.0 && b > 1.0,
+        "narrow: they stopped ({a:.1} / {b:.1} m/s)"
+    );
+    let (a, b) = meet_on_road(&f, 3.5);
+    assert!(
+        a > 12.0 && b > 12.0,
+        "wide: they slowed to {a:.1} / {b:.1} m/s"
+    );
+}
+
+/// Two lanes north; the player's bus on the right one (1) at `bus_v` m/s, slowing gently
+/// (1 m/s²) for its stop `stop_at` m up the road; a car on the left one beside it at 14 m/s.
+/// When the car moves back over in front of the bus: (the gap between the bus's front and
+/// the car's rear then, the bus's speed then, the least gap in the 5 s after). None: it did
+/// not within 40 s.
+fn back_in_front_of_players_bus(f: &Fixture, bus_v: f32, stop_at: f64) -> Option<(f32, f32, f32)> {
+    let mut lanes = vec![
+        street(DVec3::ZERO, 0.0, 1500.0),
+        street(DVec3::new(3.5, 0.0, 0.0), 0.0, 1500.0),
+    ];
+    lanes[0].right = Some(1);
+    lanes[1].left = Some(0);
+    let mut t = traffic(f, lanes);
+    let me = add_car(&mut t, f, 0, 60.0, 0x5a1, Some(14.0));
+    let (mut y, mut v) = (50.0f64, bus_v);
+    let mut cut: Option<(f32, f32, f32, f32)> = None;
+    for _ in 0..(40.0 / DT) as usize {
+        v = v.min((2.0 * (stop_at - y).max(0.0) as f32).sqrt());
+        y += (v * DT) as f64;
+        let bus: PlayerBox = (DVec3::new(3.5, y, 0.0), 0.0, 6.0, 1.25, v);
+        t.tick(DT, Some(bus));
+        let c = get(&t, me)?;
+        let gap = c.vehicle.position.y as f32 - c.state.rear - (y as f32 + 6.0);
+        match &mut cut {
+            None if c.state.change.is_some_and(|ch| ch.to == 1) && gap > -10.0 => {
+                cut = Some((gap, v, gap, 0.0));
+            }
+            Some((_, _, least, since)) => {
+                *least = least.min(gap);
+                *since += DT;
+                if *since >= 5.0 {
+                    break;
+                }
+            }
+            None => {}
+        }
+    }
+    cut.map(|(gap, v, least, _)| (gap, v, least))
+}
+
+/// A car that has gone past the player's bus on a road of two lanes does not move back
+/// over right in front of it as it slows for its stop: it leaves the bus a second and more
+/// and some metres, and does not slow down in front of it after.
+#[test]
+fn a_car_does_not_cut_in_front_of_the_players_bus_slowing_for_its_stop() {
+    let f = Fixture::new();
+    for (bus_v, stop_at) in [(8.0f32, 100.0), (8.0, 130.0), (11.0, 140.0), (11.0, 180.0)] {
+        let (gap, v, least) = back_in_front_of_players_bus(&f, bus_v, stop_at)
+            .expect("the car goes past the bus and back to its side of the road");
+        assert!(
+            gap >= 3.0 + v,
+            "bus at {bus_v} m/s, stop {stop_at} m: back in {gap:.1} m ahead at {v:.1} m/s"
+        );
+        assert!(
+            least >= gap - 1.0,
+            "bus at {bus_v} m/s, stop {stop_at} m: closed in to {least:.1} m after ({gap:.1})"
+        );
+    }
+}

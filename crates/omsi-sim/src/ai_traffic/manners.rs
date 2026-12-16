@@ -2,13 +2,18 @@
 //! that every driver shows:
 //!
 //! - slowing down to squeeze past something standing close beside its way (a bus at its
-//!   stop, a car half in a parking space) instead of brushing past it at the limit;
+//!   stop, a car half in a parking space), or a vehicle coming the other way on a narrow
+//!   road, instead of brushing past it at the limit;
 //! - keeping further back behind a bus or a lorry, which hides the road ahead;
 //! - flashing the hazards when it comes fast up to traffic standing on the road, to warn
-//!   whoever follows it.
+//!   whoever follows it;
+//! - letting in a car that indicates to move over into its lane because its own way
+//!   requires it (its lane closes, its route moves over), when it can do so comfortably.
 
 use super::TrafficSim;
+use super::tick::{ByLane, LeadOf};
 use crate::traffic::LaneKind;
+use crate::traffic::Lead;
 use glam::DVec2;
 
 /// Beside something standing closer than this to its body (m, gap between the two), a car
@@ -18,7 +23,8 @@ pub const SQUEEZE_ROOM: f32 = 0.8;
 /// (50 km/h): in between it goes up in proportion.
 pub const SQUEEZE_SLOW: f32 = 15.0 / 3.6;
 pub const SQUEEZE_FAST: f32 = 50.0 / 3.6;
-/// How far ahead (m) it looks for such a thing, and how hard (m/s²) it slows for it.
+/// How far ahead (m) it looks for such a thing (to the place where it meets one coming the
+/// other way), and how hard (m/s²) it slows for it.
 const SQUEEZE_LOOK: f32 = 40.0;
 const SQUEEZE_DECEL: f32 = 1.2;
 /// Behind a vehicle at least this long (m: a bus, a lorry), the time gap is kept this much
@@ -33,7 +39,66 @@ const JAM_BRAKING: f32 = -0.8;
 const JAM_CRAWL: f32 = 3.0;
 const JAM_WARN_AFTER: f32 = 3.0;
 
+/// A car that has indicated this long (s) to move over for its way is let in, by the first
+/// car coming up behind its place in the lane it moves into, within `LET_IN_LOOK` m.
+pub const LET_IN_AFTER: f32 = 1.5;
+pub const LET_IN_LOOK: f32 = 40.0;
+/// The braking (m/s²) a driver accepts to let it in.
+const LET_IN_DECEL: f32 = 2.5;
+/// A driver this much keener on speed than the limit (`AiState::desire`) does not.
+const LET_IN_HURRY: f32 = 1.15;
+
 impl TrafficSim {
+    /// What car `i` keeps behind out of courtesy, if nearer than `lead`: an AI bus pulling
+    /// out of its bay where the map's laws say so (`let_ai_bus_out`), a car waiting to move
+    /// over into its lane (`let_merger_in`).
+    pub(super) fn courtesy_lead(&self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let lead = self.let_ai_bus_out(i, lead, by_lane);
+        self.let_merger_in(i, lead, by_lane)
+    }
+
+    /// A car on a lane beside car `i`'s that has indicated for `LET_IN_AFTER` s to move over
+    /// into it for its way, ahead of car `i`: car `i` keeps behind it as behind a car in its
+    /// own lane, so that the gap opens up in front of it as the traffic ahead drives on (the
+    /// nearer of the two is kept behind, so a car alongside it lets it in after itself).
+    /// Only when it can stop for it braking no harder than `LET_IN_DECEL`, and not a driver
+    /// in a hurry.
+    fn let_merger_in(&self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        let me = &self.cars[i];
+        let st = &me.state;
+        if me.is_rail() || st.change.is_some() || st.desire > LET_IN_HURRY {
+            return lead;
+        }
+        let lane = &self.net.lanes[st.lane];
+        let comfortable = st.speed * st.speed / (2.0 * LET_IN_DECEL);
+        let mut best = lead;
+        for side in [lane.left, lane.right].into_iter().flatten() {
+            for &(j, s, _, foreign) in by_lane.get(&side).map(Vec::as_slice).unwrap_or(&[]) {
+                let o = &self.cars[j];
+                let waits = o.sideways.waiting.is_some_and(|(to, at)| {
+                    to == st.lane && self.time - at < 0.5 && o.state.lane == side
+                });
+                if j == i || foreign || !waits || o.sideways.signalled < LET_IN_AFTER {
+                    continue;
+                }
+                let at = self.net.beside_s(side, st.lane, s);
+                let gap = at - o.state.rear - (st.s + st.front);
+                if !(1.0..LET_IN_LOOK).contains(&gap) || gap < comfortable {
+                    continue;
+                }
+                if best.is_none_or(|(l, _)| gap < l.gap) {
+                    let l = Lead {
+                        gap,
+                        speed: o.state.speed.max(0.0),
+                        acc: 0.0,
+                    };
+                    best = Some((l, Some(j)));
+                }
+            }
+        }
+        best
+    }
+
     /// The speed car `i` keeps to this tick: an emergency vehicle's drive and the cars
     /// letting it by (`emergency_speed`), then the habits of this module.
     pub(super) fn speed_this_tick(
@@ -54,9 +119,10 @@ impl TrafficSim {
         self.warn_of_jam(i, ts.dt);
     }
 
-    /// The speed car `i` may have now so as to pass what stands close beside its way ahead
-    /// at `squeeze_cap` (a vehicle standing, a parked car, the player's bus standing), or
-    /// None with nothing such.
+    /// The speed car `i` may have now so as to pass what is close beside its way ahead at
+    /// `squeeze_cap`: a vehicle standing, a parked car, the player's bus standing, or one of
+    /// them coming the other way (on a narrow road the two slow down to meet, each judged
+    /// from where they will meet). None with nothing such.
     fn squeeze_speed(&self, i: usize, ts: &super::tick::TickScene) -> Option<f32> {
         let car = &self.cars[i];
         let st = &car.state;
@@ -66,41 +132,44 @@ impl TrafficSim {
         let z = car.vehicle.position.z;
         let hw = car.half_width;
         let mut best: Option<f32> = None;
-        // (centre, its forward axis, half length, half width)
-        let mut beside = |c: DVec2, its_fwd: DVec2, half_len: f32, half_w: f32| {
-            // (alongside its way only: what stands at an angle is the lanes' business)
-            if its_fwd.dot(fwd).abs() < 0.94 {
+        // (centre, its forward axis, half length, half width, its speed)
+        let mut beside = |c: DVec2, its_fwd: DVec2, half_len: f32, half_w: f32, v_o: f32| {
+            // (alongside its way only: what stands at an angle is the lanes' business; of
+            // what moves, only what comes the other way - the rest keeps its lane)
+            let along_way = its_fwd.dot(fwd);
+            let oncoming = v_o.abs() > 0.5;
+            if along_way.abs() < 0.94 || (oncoming && along_way > 0.0) {
                 return;
             }
             let rel = c - pos;
             let (along, side) = (rel.dot(fwd) as f32, rel.dot(right) as f32);
             let room = side.abs() - half_w - hw;
-            let ahead = along - half_len - st.front;
+            let mut ahead = along - half_len - st.front;
             if !(0.0..SQUEEZE_ROOM).contains(&room)
                 || along + half_len < -st.rear
                 || ahead > SQUEEZE_LOOK
             {
                 return;
             }
+            if oncoming {
+                // (where the two fronts meet: each covers its share of the gap)
+                ahead *= st.speed / (st.speed + v_o.abs()).max(0.1);
+            }
             let v = squeeze_cap(room);
             let now = (v * v + 2.0 * SQUEEZE_DECEL * ahead.max(0.0)).sqrt();
             best = Some(best.map_or(now, |b| b.min(now)));
         };
-        for f in ts.feet.near(pos, (SQUEEZE_LOOK + 20.0) as f64) {
-            if f.car == i || f.speed.abs() > 0.5 || (f.z - z).abs() > 3.0 {
+        for f in ts.feet.near(pos, (2.0 * SQUEEZE_LOOK + 20.0) as f64) {
+            if f.car == i || (f.z - z).abs() > 3.0 {
                 continue;
             }
-            beside(f.center, f.fwd, f.half_len as f32, f.half_w as f32);
+            beside(f.center, f.fwd, f.half_len as f32, f.half_w as f32, f.speed);
         }
         if let Some((c, heading, half_len, half_w, speed)) = ts.player {
-            if speed.abs() < 0.5 && (c.z - z).abs() < 3.0 {
+            if (c.z - z).abs() < 3.0 {
                 let ph = heading.to_radians();
-                beside(
-                    c.truncate(),
-                    DVec2::new(ph.sin(), ph.cos()),
-                    half_len,
-                    half_w,
-                );
+                let its_fwd = DVec2::new(ph.sin(), ph.cos());
+                beside(c.truncate(), its_fwd, half_len, half_w, speed);
             }
         }
         // parked cars beside its own lane (lateral place from the lane's middle)

@@ -744,7 +744,7 @@ impl TrafficSim {
                 }
             }
         }
-        lead = self.let_ai_bus_out(i, lead, by_lane);
+        lead = self.courtesy_lead(i, lead, by_lane);
         // (or coming to the joint where this car's lane runs into its own)
         if let Some(l) = merging_lead(&self.net, &self.cars[i].state, &self.way_users) {
             if lead.map(|x| l.gap < x.0.gap).unwrap_or(true) {
