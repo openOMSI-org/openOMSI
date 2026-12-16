@@ -35,6 +35,32 @@ fn photo_credit(path: &Path) -> Option<String> {
 
 struct LocalBackgroundProvider {
     files: std::vec::IntoIter<PathBuf>,
+    /// Photos name their author in the file name; a map's own pictures do not.
+    credited: bool,
+}
+
+/// A map's own loading pictures (#4813): `loading.png` and `loading_<anything>.png` (or JPEG,
+/// WebP) in the folder of its `global.cfg`.
+pub(crate) fn map_pictures(map_dir: &Path) -> Vec<PathBuf> {
+    let mut files: Vec<PathBuf> = std::fs::read_dir(map_dir)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|entry| entry.path())
+        .filter(|path| {
+            let stem = path
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or_default()
+                .to_ascii_lowercase();
+            (stem == "loading" || stem.starts_with("loading_"))
+                && format_of(path).is_some()
+                && path.is_file()
+        })
+        .take(MAX_FILES)
+        .collect();
+    files.sort();
+    files
 }
 
 impl LocalBackgroundProvider {
@@ -52,9 +78,14 @@ impl LocalBackgroundProvider {
                 }
             }
         }
+        Self::of(files, true)
+    }
+
+    fn of(mut files: Vec<PathBuf>, credited: bool) -> Self {
         fastrand::shuffle(&mut files);
         Self {
             files: files.into_iter(),
+            credited,
         }
     }
 }
@@ -65,7 +96,11 @@ impl BackgroundProvider for LocalBackgroundProvider {
             if let Some(image) = read_image(&path) {
                 return Some(Background {
                     image,
-                    credit: photo_credit(&path),
+                    credit: if self.credited {
+                        photo_credit(&path)
+                    } else {
+                        None
+                    },
                 });
             }
             log::debug!("loading screen: skipping background {}", path.display());
@@ -148,8 +183,8 @@ struct Worker {
 }
 
 impl Worker {
-    fn start(root: Option<PathBuf>, cache: Option<PathBuf>) -> Option<Self> {
-        if root.is_none() && BUNDLED.is_empty() {
+    fn start(root: Option<PathBuf>, cache: Option<PathBuf>, map: Vec<PathBuf>) -> Option<Self> {
+        if root.is_none() && BUNDLED.is_empty() && map.is_empty() {
             return None;
         }
         let (request, requests) = mpsc::sync_channel(1);
@@ -159,14 +194,32 @@ impl Worker {
         std::thread::Builder::new()
             .name("loading backgrounds".into())
             .spawn(move || {
-                let directory = root.as_ref().map(|path| path.join("LoadingBackgrounds"));
-                let mut local = LocalBackgroundProvider::new(directory.as_deref());
+                // (a map's own pictures come first and alone; when none of them can be read,
+                // the player's own, as for a map without pictures)
+                let players = || {
+                    let directory = root.as_ref().map(|path| path.join("LoadingBackgrounds"));
+                    LocalBackgroundProvider::new(directory.as_deref())
+                };
+                let (mut local, mut fallback) = if map.is_empty() {
+                    (players(), None)
+                } else {
+                    (LocalBackgroundProvider::of(map, false), Some(players()))
+                };
                 let mut embedded = EmbeddedBackgroundProvider::new();
                 let mut community = None;
                 let mut using_local = false;
                 let mut using_community = false;
                 while requests.recv().is_ok() && !stop.load(Ordering::Relaxed) {
-                    let next = match local.next_image() {
+                    let mut next = local.next_image();
+                    if next.is_none()
+                        && !using_local
+                        && let Some(players) = fallback.take()
+                    {
+                        log::info!("loading screen: none of the map's pictures can be read");
+                        local = players;
+                        next = local.next_image();
+                    }
+                    let next = match next {
                         Some(image) => {
                             using_local = true;
                             Some(image)
@@ -221,9 +274,15 @@ pub struct Backgrounds {
 }
 
 impl Backgrounds {
-    /// `cache`: the cache folder when one was chosen (#2906), else `<root>/cache`.
-    pub fn new(root: Option<PathBuf>, cache: Option<PathBuf>, now: Instant) -> Self {
-        let worker = Worker::start(root, cache);
+    /// `cache`: the cache folder when one was chosen (#2906), else `<root>/cache`. `map`: the
+    /// loading map's own pictures (`map_pictures`), shown instead of any other.
+    pub fn new(
+        root: Option<PathBuf>,
+        cache: Option<PathBuf>,
+        map: Vec<PathBuf>,
+        now: Instant,
+    ) -> Self {
+        let worker = Worker::start(root, cache, map);
         Self {
             waiting: worker.is_some(),
             worker,
@@ -338,6 +397,71 @@ mod tests {
         ] {
             assert_eq!(photo_credit(Path::new(name)), Some(nick.to_owned()),);
         }
+    }
+
+    fn temp_dir(name: &str) -> PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("omsi-loading-test-{}-{name}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    fn png_bytes(red: u8) -> Vec<u8> {
+        let mut data = Cursor::new(Vec::new());
+        RgbaImage::from_pixel(2, 1, image::Rgba([red, 0, 0, 255]))
+            .write_to(&mut data, ImageFormat::Png)
+            .unwrap();
+        data.into_inner()
+    }
+
+    #[test]
+    fn a_maps_pictures_are_its_loading_images_in_order() {
+        let dir = temp_dir("map-pictures");
+        for name in [
+            "loading_2.png",
+            "loading.png",
+            "Loading_1.JPG",
+            "other.png",
+            "loading.gif",
+            "loading_notes.txt",
+        ] {
+            std::fs::write(dir.join(name), b"x").unwrap();
+        }
+        std::fs::create_dir(dir.join("loading_sub.png")).unwrap();
+        let pictures = map_pictures(&dir);
+        let names: Vec<String> = pictures
+            .iter()
+            .map(|p| p.file_name().unwrap().to_string_lossy().into_owned())
+            .collect();
+        assert_eq!(names, ["Loading_1.JPG", "loading.png", "loading_2.png"]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// A map whose pictures cannot be read at all falls back to the player's own
+    /// photos, as a map without pictures does (#4813).
+    #[test]
+    fn a_map_with_only_corrupt_pictures_falls_back_to_the_players_photos() {
+        let root = temp_dir("corrupt-root");
+        let players = root.join("LoadingBackgrounds");
+        std::fs::create_dir_all(&players).unwrap();
+        std::fs::write(players.join("nick.png"), png_bytes(200)).unwrap();
+        let map_dir = temp_dir("corrupt-map");
+        std::fs::write(map_dir.join("loading.png"), b"not a png").unwrap();
+        std::fs::write(map_dir.join("loading_2.png"), b"also not a png").unwrap();
+
+        let worker = Worker::start(Some(root.clone()), None, map_pictures(&map_dir))
+            .expect("the worker starts");
+        let image = worker
+            .result
+            .recv_timeout(Duration::from_secs(10))
+            .expect("an answer")
+            .expect("a picture");
+        assert_eq!(image.credit.as_deref(), Some("nick"));
+        assert_eq!(image.image.get_pixel(0, 0)[0], 200);
+        drop(worker);
+        let _ = std::fs::remove_dir_all(&root);
+        let _ = std::fs::remove_dir_all(&map_dir);
     }
 
     #[test]
