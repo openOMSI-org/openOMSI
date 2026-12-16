@@ -1202,7 +1202,7 @@ impl Traffic {
             let center_target = (self.sim.target as f32
                 * density
                 * road_scale(&near_density, self.sim.spawn_radius))
-                .round() as usize;
+            .round() as usize;
             self.sim.count_near = Some((c, self.sim.spawn_radius));
             self.populate_kind(world, c, LaneKind::Street, center_target);
             self.sim.count_near = None;
