@@ -422,6 +422,7 @@ const gameplay = {
         { type: 'toggle', key: 'pax_board_at_standstill', label: 'Passengers set off once the bus stands still', help: 'With Passengers wait for open doors: they walk up as soon as the bus has stopped, while you open the doors, instead of waiting until a door is open', when: (s) => !!s.pax_board_when_stopped },
         { type: 'toggle', key: 'pax_no_ticket', label: 'Pay without a ticket' },
         { type: 'slider', key: 'pax_late_tolerance_min', label: 'Accepted lateness', min: 0, max: 30, step: 1, def: 5, format: (v) => `${v} min` },
+        { type: 'slider', key: 'pax_stamp_reject_percent', label: 'Validators reject a valid ticket', min: 0, max: 10, step: 0.5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Never'), help: 'The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver' },
         { type: 'select', key: 'pax_free_drive', label: 'Stops fill up in free drive', options: [['auto', 'Auto'], ['on', 'Always'], ['off', 'Only for due trips']] },
         { type: 'select', key: 'standing_chance', label: 'Standing passengers', options: [['0', 'Never'], ['5', '5%'], ['10', '10%'], ['25', '25%'], ['50', '50%'], ['100', 'Always']] },
         { type: 'select', key: 'passenger_animation', label: 'Passenger animations', options: [['original', 'Original OMSI'], ['enhanced', 'Natural (procedural)']] },
@@ -452,6 +453,12 @@ const gameplay = {
         { type: 'select', key: 'ai_max_humans', label: 'People at once', options: [['50', '50'], ['100', '100'], ['200', '200'], ['400', '400'], ['720', '720'], ['1000', '1000']] },
         // (off: an early bus waits at every stop, as in OMSI)
         { type: 'toggle', key: 'ai_wait_timed_stops_only', label: 'Timetable buses ahead of time wait only at timed stops' },
+        // (#4557: an early bus blocking a one-way street; the layover and the last stop still hold it)
+        { type: 'toggle', key: 'ai_never_wait_early', label: 'Timetable buses ahead of time never wait on their way' },
+        // (#4680: off, a bus further back waits for the stop unless it is taken for long)
+        { type: 'toggle', key: 'ai_queue_styles', label: 'Bus drivers differ in how long they queue for a stop', help: 'Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less' },
+        // (#2372: a honk from behind moves them on)
+        { type: 'slider', key: 'ai_double_parking', label: 'Cars double-parked with their hazards on', min: 0, max: 100, step: 5, def: 0, format: (v) => (v > 0 ? `${v} %` : 'Off'), help: 'Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little' },
       ],
     },
     {
@@ -470,6 +477,7 @@ const gameplay = {
         { type: 'toggle', key: 'time_sync', label: 'Sync the clock with the real time (locks the time)' },
         // the weather follows the METAR report of the airport nearest the map
         { type: 'toggle', key: 'metar_sync', label: 'Sync the weather with METAR (locks the weather)' },
+        { type: 'toggle', key: 'metar_sun_sync', label: 'Sync sunrise and sunset with METAR' },
         // (in multiplayer the host's or the server's speed counts)
         { type: 'select', key: 'time_speed', label: 'Time speed (not in multiplayer or with the real-time sync)', options: [['1', 'Real time'], ['2', 'x2'], ['4', 'x4'], ['8', 'x8'], ['15', 'x15'], ['30', 'x30']] },
       ],

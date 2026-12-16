@@ -15,10 +15,18 @@ fn shader_pane_local(l: &omsi_render::Lighting, world: DVec3) -> Vec3 {
 }
 
 fn tram(boogies: Option<f32>, bb: [f32; 6]) -> omsi_sim::VehicleInstance {
+    tram_of(boogies, Some(bb), Vec::new())
+}
+
+fn tram_of(
+    boogies: Option<f32>,
+    bounding_box: Option<[f32; 6]>,
+    mesh_boxes: Vec<(Vec3, Vec3)>,
+) -> omsi_sim::VehicleInstance {
     let ty = std::sync::Arc::new(omsi_sim::VehicleType {
         def: omsi_vehicle::Vehicle {
             boogies,
-            bounding_box: Some(bb),
+            bounding_box,
             ..Default::default()
         },
         model: Default::default(),
@@ -32,7 +40,7 @@ fn tram(boogies: Option<f32>, bb: [f32; 6]) -> omsi_sim::VehicleInstance {
         suspension_axles: Vec::new(),
         missing_packs: Vec::new(),
         mesh_bounds: Vec::new(),
-        mesh_boxes: Vec::new(),
+        mesh_boxes,
     });
     let mut v = omsi_sim::VehicleInstance::new(ty, omsi_sim::VehicleHost::new(Default::default()));
     v.position = DVec3::new(120.0, -45.0, 12.0);
@@ -74,6 +82,41 @@ fn the_panes_frame_is_the_drawn_body_of_a_reversed_tram() {
             );
         }
     }
+}
+
+#[test]
+fn a_vehicle_without_a_bounding_box_is_known_by_its_models_box() {
+    // (the 71-623 tram declares no [boundingbox]: without a box the picture could not tell
+    // its body from the street, and its classic headlight lit its own front, #4559)
+    let body = (Vec3::new(-1.2, -6.5, 0.1), Vec3::new(1.2, 5.6, 3.3));
+    let lamp = (Vec3::new(-0.1, 5.5, 1.0), Vec3::new(0.1, 5.7, 1.2));
+    let v = tram_of(None, None, vec![body, lamp]);
+    let mut l = omsi_render::Lighting::default();
+    dress_lighting(
+        &mut l,
+        None,
+        Some(&v),
+        &crate::settings::Settings::default(),
+    );
+    let (o, h, bb) = l
+        .inside
+        .expect("the model's box stands in for the missing one");
+    assert_eq!((o, h), (v.position, v.body_heading()));
+    let want = [2.4, 12.2, 3.2, 0.0, -0.4, 1.7];
+    for (got, want) in bb.iter().zip(want) {
+        assert!((got - want).abs() < 1e-4, "box {bb:?}, not {want:?}");
+    }
+    assert_eq!(l.inside_rotation, Some(v.body_rotation()));
+    // a declared box is still taken as it is
+    let declared = [2.4, 14.0, 3.2, 0.3, 1.2, 1.5];
+    let v = tram_of(None, Some(declared), vec![body]);
+    dress_lighting(
+        &mut l,
+        None,
+        Some(&v),
+        &crate::settings::Settings::default(),
+    );
+    assert_eq!(l.inside.map(|i| i.2), Some(declared));
 }
 
 #[test]

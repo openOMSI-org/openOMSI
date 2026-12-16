@@ -142,6 +142,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "road_glare", "Road glare", "Enhanced: highlights of the sun, the headlights and the street lamps on roads and ground; 100% keeps the original appearance.", &pct).filter(|_| shown("road_glare")),
         slider_row(app, "traffic_headlights", "Traffic headlight brightness", "All graphics modes: other vehicles' white headlamp glow and road illumination, not the player bus or street lights", &pct).filter(|_| shown("traffic_headlights")),
         switch_row(app, "clouds", "Clouds", later),
+        switch_row(app, "metar_sun_sync", "Sync sunrise and sunset with METAR", "Sync sunrise and sunset with METAR").filter(|_| app.net.lan.is_none()),
         pick("cloud_quality", "Cloud quality", "Enhanced: the volumetric clouds marched in fewer steps - faster, a little grainier").filter(|_| shown("cloud_quality") && app.settings.clouds),
         pick("street_light", "Street light", "Enhanced: shade over a whole street and light bounced between surfaces; Auto turns it off on a small or shared graphics chip (about half a millisecond a frame)").filter(|_| shown("street_light")),
         pick("light_shadows", "Light has shadows", "Enhanced: which lights cast shadows - the street lamps and the vehicles' headlamps, or every light: spots along their own axis and the lamps that shine every way in cube maps. Cached maps, a few passes a frame").filter(|_| shown("light_shadows")),
@@ -215,6 +216,7 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
         slider_row(app, "head_idle", "Head sway at a standstill", "How much the view sways on its own when nothing is done to it - a head at rest is never quite still, most of it seen while the bus waits at a stop", &|v| if v <= 0.0 { "Off".to_string() } else { format!("{:.0}%", v * 100.0) }),
         slider_row(app, "head_idle_pace", "Sway pace", "How fast that sway moves (100% is the pace it is designed at)", &|v| format!("{:.0}%", v * 100.0)),
         switch_row(app, "hands_in_cab", "Driver's hands in the cab view", "Shows the driver's hand on the steering wheel (Cockpit only)"),
+        switch_row(app, "body_in_cab", "Driver's body in the cab view", "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"),
         switch_row(app, "driver_like_omsi", "Driver sits as in OMSI 2", "The driver sits back on the seat with his hands off the wheel, as in OMSI 2, instead of leaning forward to hold it"),
         switch_row(app, "driver", "Driver at the wheel (outside views)", "Shows the driver in the outside views and in the mirrors"),
     ]
@@ -405,21 +407,12 @@ pub(super) fn options_pages(app: &App) -> Vec<Page> {
     pages
 }
 
-/// Append actions after sliders so their presence does not change other option tabs.
+/// Splice the upscaler and motion-blur rows in. (Edits confirm via the Resume popup.)
 fn add_graphics_action_rows(
     app: &App,
     file: &serde_json::Value,
     graphics: &mut Vec<(String, String)>,
 ) {
-    if app.menus.graphics_before.is_some() {
-        graphics.push(button("Apply graphics changes...", "Confirm", "Apply compatible graphics options in-game. Renderer mode and device formats require restart.", "graphics_apply"));
-        graphics.push(button(
-            "Discard graphics changes",
-            "Revert",
-            "Restore the graphics settings from before editing.",
-            "graphics_discard",
-        ));
-    }
     let at = graphics
         .iter()
         .position(|r| r.1 == "sel render_scale")
@@ -579,6 +572,8 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                 ("Clock -1 hour", "-1 h", -3600),
                 ("Clock -10 minutes", "-10 min", -600),
                 ("Clock -1 minute", "-1 min", -60),
+                ("Clock -1 second", "-1 s", -1),
+                ("Clock +1 second", "+1 s", 1),
                 ("Clock +1 minute", "+1 min", 60),
                 ("Clock +10 minutes", "+10 min", 600),
                 ("Clock +1 hour", "+1 h", 3600),

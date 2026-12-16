@@ -130,6 +130,7 @@ impl Traffic {
             courtesy: false,
             horn: Default::default(),
             make_way: None,
+            double_park: None,
             park: None,
             guard: Default::default(),
         });

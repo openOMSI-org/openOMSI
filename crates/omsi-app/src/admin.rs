@@ -418,6 +418,18 @@ pub(crate) fn clear_ai_traffic(app: &mut App) {
     }
 }
 
+/// The clock was set from the game menu: the people waiting at the stops go, and the stops
+/// fill again as the new time has them, as in OMSI 2's time dialog (#3541). The held
+/// Ctrl+Shift+Page Up/Down leave them.
+pub(crate) fn waiting_people_for_the_time(app: &mut App) {
+    if app.real_time_locked() {
+        return;
+    }
+    if let Some(h) = app.session.humans.as_mut() {
+        h.sim.clear_waiting();
+    }
+}
+
 pub(crate) fn refresh_for_the_time(app: &mut App) {
     if app.net.lan.as_ref().is_some_and(|l| l.role == Role::Client) {
         app.service_msg = Some(("In a LAN session the host sets the clock".into(), 3.0));

@@ -371,6 +371,14 @@ pub struct PeopleSim {
     /// How late the bus may be before they say so (s): [`LATE_TOLERANCE`] unless the
     /// settings say otherwise (#2718). Zero turns the complaint off.
     pub late_tolerance: f64,
+    /// The chance (0 to 0.1, set by the app) that a validator rejects a passenger's first
+    /// scan of a valid ticket (#1435); a second try fails a fifth as often.
+    pub stamp_reject: f32,
+    /// The last horn press heard (`horn_events`; None before the first step), and how many
+    /// waiting passengers stand back (`make_room`).
+    pub horn_heard: Option<u64>,
+    pub rooms: usize,
+    pub room_clock: f64,
     /// The game's folder (the ticket pack's voices are found from it).
     pub root: std::path::PathBuf,
     /// What passengers said since the app last collected it (see `take_voice_lines`).
@@ -436,7 +444,8 @@ pub struct PeopleSim {
     pub free_drive_fill: crate::people::free_drive::FreeDriveFill,
     /// Buses whose validator somebody used since the app last looked (`take_stamped`), with
     /// the index of that `[stamper]` in the bus's cabin.
-    pub stamped: Vec<(BusId, Option<usize>)>,
+    /// With whether the scan took (false: the validator rejected it, #1435).
+    pub stamped: Vec<(BusId, Option<usize>, bool)>,
     /// Pedestrians to keep strolling near the player (scaled by `density`).
     pub pedestrians: usize,
     /// Omsi.exe's people (`[AIMaxCountRandom]`'s second line, the `ai_max_humans` setting):

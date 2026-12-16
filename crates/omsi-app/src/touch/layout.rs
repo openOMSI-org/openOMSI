@@ -183,17 +183,19 @@ impl App {
     ) -> (f32, f32, f32, bool, bool, bool) {
         // (the buttons shrink to fit the screen's width: on a narrow phone the two groups ran
         // into each other where the free camera and walking, with a larger `u`, had them)
-        let arrows = self.settings.touch_camera_mode != "drag"
+        // (the arrows only where dragging cannot turn the head: the rest of the bar's old
+        // buttons - pause, look ahead, the screenshot - are in the cab panel)
+        let arrows = self.settings.touch_camera_mode == "arrows"
             && !self.input.touch.hidden
             && self.player.is_some()
             && matches!(self.view.as_str(), "driver" | "outside" | "pax");
-        let count = if arrows { 6.0 } else { 4.0 }
+        let count = if arrows { 4.0 } else { 2.0 }
             + if self.input.touch.hidden {
                 1.0
             } else if self.session.duty.is_some() {
-                5.0
-            } else {
                 4.0
+            } else {
+                3.0
             };
         let fit = ((w - 2.0 * pad - 8.0 * u) / (count * 52.0 * u))
             .clamp(if arrows { 0.35 } else { 0.72 }, 1.0);
@@ -201,21 +203,8 @@ impl App {
         let y = pad + r;
         let step = r * 2.0 + 10.0 * u * fit;
         let mut x = pad + r;
-        for (btn, icon) in [
-            (Btn::Menu, "menu"),
-            (Btn::Pause, if self.paused { "play_arrow" } else { "pause" }),
-            (Btn::Camera, "videocam"),
-            (Btn::LookReset, "360"),
-        ] {
-            push(
-                b,
-                btn,
-                rb(x, y, r),
-                icon,
-                "",
-                btn == Btn::Pause && self.paused,
-                true,
-            );
+        for (btn, icon) in [(Btn::Menu, "menu"), (Btn::Camera, "videocam")] {
+            push(b, btn, rb(x, y, r), icon, "", false, true);
             x += step;
         }
         if arrows {
@@ -228,7 +217,16 @@ impl App {
             }
         }
         let left_end = x - step + r;
-        let mut x = w - pad - r;
+        // (the navigator has the top right corner: the right group sits left of it)
+        let nav_w = self
+            .menus
+            .navigator
+            .as_ref()
+            .filter(|n| n.enabled && !self.input.touch.hidden)
+            .map(|n| n.panel_width())
+            .filter(|nw| *nw > 0.0)
+            .map_or(0.0, |nw| nw + 8.0 * u);
+        let mut x = w - pad - r - nav_w;
         let hidden = self.input.touch.hidden;
         push(
             b,
@@ -283,18 +281,9 @@ impl App {
                 true,
             );
         }
-        x -= step;
-        push(
-            b,
-            Btn::Screenshot,
-            rb(x, y, r),
-            "photo_camera",
-            "",
-            false,
-            true,
-        );
         self.input.touch.info_room = Some(info_room(w, pad, left_end, x - r, pad + r * 2.0, u));
-        self.input.touch.top_gap = Some([left_end + 6.0 * u, x - r - 6.0 * u, pad + r * 2.0]);
+        // (open to the right: the navigator's corner is the whole screen's, past the safe area)
+        self.input.touch.top_gap = Some([left_end + 6.0 * u, f32::MAX, pad + r * 2.0]);
         (r, left_end, x - r, hidden, driving, free)
     }
 
@@ -401,9 +390,13 @@ impl App {
         u: f32,
     ) {
         let gy = self.touch_layout_wheel_and_pedals(b, w, h, pad, u);
-        self.touch_layout_doors_and_signals(b, h, pad, u, gy);
+        // (the cab panel lies over the driving buttons: they are away while it is open)
         if self.input.touch.panel {
+            b.retain(|x| !matches!(x.btn, Btn::Gear(..)));
+            self.input.touch.put_driving_away();
             self.touch_layout_cab_panel(b, w, h, pad, r, u);
+        } else {
+            self.touch_layout_doors_and_signals(b, h, pad, u, gy);
         }
     }
 
@@ -423,8 +416,9 @@ impl App {
         };
         // --- the wheel, bottom left
         self.input.touch.wheel_r = 78.0 * u;
+        // (room on its left for the left indicator)
         self.input.touch.wheel_c = Vec2::new(
-            pad + self.input.touch.wheel_r + 6.0 * u,
+            pad + self.input.touch.wheel_r + 30.0 * u,
             h - pad - self.input.touch.wheel_r,
         );
         // --- the pedals, bottom right
@@ -609,9 +603,15 @@ impl App {
                 true,
             );
         }
-        // the indicators and the horn beside the wheel
-        let ir = 23.0 * u;
-        let iy = self.input.touch.wheel_c.y - self.input.touch.wheel_r - 14.0 * u - ir;
+        // the indicators on an arc round the wheel's top, either side of the hazards (as its
+        // stalks: left on the left, right on the right); the horn is the wheel's hub
+        let (wc, wr) = (self.input.touch.wheel_c, self.input.touch.wheel_r);
+        let (ir, hr) = (21.0 * u, 18.0 * u);
+        let on_arc = |deg: f32, r: f32| {
+            let (sin, cos) = deg.to_radians().sin_cos();
+            let d = wr + r + 6.0 * u;
+            Vec2::new(wc.x + d * sin, wc.y - d * cos)
+        };
         let blink = p
             .vehicle
             .var("lights_sw_blinker")
@@ -621,50 +621,18 @@ impl App {
             .vehicle
             .var("lights_sw_warnblinker")
             .is_some_and(|v| v > 0.5);
-        push(
-            b,
-            Btn::BlinkLeft,
-            rb(
-                self.input.touch.wheel_c.x - self.input.touch.wheel_r + ir,
-                iy,
-                ir,
-            ),
-            "turn_left",
-            "",
-            blink == 1,
-            true,
-        );
-        push(
-            b,
-            Btn::Hazard,
-            rb(self.input.touch.wheel_c.x, iy, ir),
-            "warning",
-            "",
-            warn,
-            true,
-        );
-        push(
-            b,
-            Btn::BlinkRight,
-            rb(
-                self.input.touch.wheel_c.x + self.input.touch.wheel_r - ir,
-                iy,
-                ir,
-            ),
-            "turn_right",
-            "",
-            blink == 2,
-            true,
-        );
-        let hr = 26.0 * u;
+        for (btn, deg, r, icon, on) in [
+            (Btn::BlinkLeft, -40.0, ir, "turn_left", blink == 1),
+            (Btn::Hazard, 0.0, hr, "warning", warn),
+            (Btn::BlinkRight, 40.0, ir, "turn_right", blink == 2),
+        ] {
+            let c = on_arc(deg, r);
+            push(b, btn, rb(c.x, c.y, r), icon, "", on, true);
+        }
         push(
             b,
             Btn::Horn,
-            rb(
-                self.input.touch.wheel_c.x + self.input.touch.wheel_r + 18.0 * u + hr,
-                h - pad - hr,
-                hr,
-            ),
+            rb(wc.x, wc.y, wr * 0.25),
             "campaign",
             "",
             false,
@@ -686,6 +654,12 @@ impl App {
         let p = self.player.as_ref().unwrap();
         let t = &self.input.touch;
         let items: Vec<(Btn, &'static str, &str, bool)> = vec![
+            (
+                Btn::Pause,
+                if self.paused { "play_arrow" } else { "pause" },
+                if self.paused { "Resume" } else { "Pause" },
+                self.paused,
+            ),
             (
                 Btn::Battery,
                 "power_settings_new",
@@ -748,6 +722,7 @@ impl App {
             ),
             (Btn::CabCamLeft, "arrow_back", "Cab camera left", false),
             (Btn::CabCamRight, "arrow_forward", "Cab camera right", false),
+            (Btn::LookReset, "360", "Look ahead", false),
             (Btn::FreeCam, "videocam", "Free camera", false),
             (
                 Btn::Navigator,
@@ -756,6 +731,7 @@ impl App {
                 self.menus.navigator.as_ref().is_some_and(|n| n.enabled),
             ),
             (Btn::Info, "info", "Information bar", self.menus.info_bar),
+            (Btn::Screenshot, "photo_camera", "Screenshot", false),
             (Btn::Tilt, "screen_rotation", "Tilt steering", t.tilt),
         ];
         // (the talk buttons only where voice chat is on, in a session)
@@ -802,5 +778,31 @@ impl App {
         {
             push(b, btn, rect, icon, label, on, false);
         }
+    }
+}
+
+impl super::Touch {
+    /// The wheel and the pedals away under the open cab panel: not drawn, so not touched
+    /// either, and what they held let go.
+    pub(super) fn put_driving_away(&mut self) {
+        self.wheel_r = 0.0;
+        self.throttle_r = Rect::default();
+        self.brake_r = Rect::default();
+        self.clutch_r = Rect::default();
+        for f in &mut self.fingers {
+            if matches!(
+                f.role,
+                super::Role::Wheel(..)
+                    | super::Role::Throttle
+                    | super::Role::Brake
+                    | super::Role::Clutch
+            ) {
+                f.role = super::Role::Look;
+            }
+        }
+        self.steering = false;
+        self.throttle = 0.0;
+        self.brake = 0.0;
+        self.clutch = 0.0;
     }
 }

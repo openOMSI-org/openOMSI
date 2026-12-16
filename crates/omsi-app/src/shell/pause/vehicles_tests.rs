@@ -11,6 +11,7 @@ fn fixture(sel: usize) -> PauseView<'static> {
         keys: true,
         summary: Default::default(),
         online: Default::default(),
+        graphics_popup: None,
         list: Some(ListView {
             kind: MenuKind::Vehicles,
             head: Some(("Place a vehicle".into(), String::new())),

@@ -851,7 +851,6 @@ impl App {
             cam.position += (f * amount * 4.0).as_dvec3();
         }
     }
-
     /// The left mouse button (or a finger's tap) where the cursor is.
     pub(crate) fn left_button(&mut self, event_loop: &ActiveEventLoop, pressed: bool) {
         if self.has_process_permission_prompt() {
@@ -943,7 +942,10 @@ impl App {
                 }
                 return;
             }
-
+            if self.menus.graphics_popup.is_some() {
+                self.graphics_popup_click();
+                return;
+            }
             // an open drop-down takes the click: an entry is chosen, anywhere else closes it
             if self.menus.dropdown.is_some() {
                 let inside = |r: &[f32; 4]| {
