@@ -327,7 +327,10 @@ fn concurrent_process_updates_do_not_lose_changes() {
     let exe = std::env::current_exe().unwrap();
     let spawn = || {
         std::process::Command::new(&exe)
-            .args(["--exact", "tests::concurrent_process_updates_do_not_lose_changes"])
+            .args([
+                "--exact",
+                "tests::concurrent_process_updates_do_not_lose_changes",
+            ])
             .env(WORKER, &p)
             .spawn()
             .unwrap()

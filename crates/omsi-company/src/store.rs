@@ -41,7 +41,8 @@ static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 pub fn update_in<R>(p: &Path, f: impl FnOnce(&mut Store) -> Result<R>) -> Result<R> {
     let _one = WRITE.lock().unwrap_or_else(|e| e.into_inner());
     if let Some(parent) = p.parent().filter(|parent| !parent.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).with_context(|| format!("creating {}", parent.display()))?;
+        std::fs::create_dir_all(parent)
+            .with_context(|| format!("creating {}", parent.display()))?;
     }
     let lock_path = p.with_extension("json.lock");
     let lock = OpenOptions::new()
@@ -51,7 +52,8 @@ pub fn update_in<R>(p: &Path, f: impl FnOnce(&mut Store) -> Result<R>) -> Result
         .write(true)
         .open(&lock_path)
         .with_context(|| format!("opening {}", lock_path.display()))?;
-    lock.lock().with_context(|| format!("locking {}", p.display()))?;
+    lock.lock()
+        .with_context(|| format!("locking {}", p.display()))?;
     let mut s = load_from(p)?;
     let r = f(&mut s)?;
     save_to(p, &s)?;
