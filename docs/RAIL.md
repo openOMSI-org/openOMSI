@@ -402,6 +402,11 @@ With the flag, everything comes from the vehicle's own file and the map:
   spring of its tread (twice as stiff along the tyre as across) and slides only beyond its grip, so
   a parked bus neither creeps nor turns with its wheels turned. With the setting off, a braked bus
   that stands is held as a whole, as in OMSI 2.
+* **The joint of an articulated bus.** The rear section, a rigid body of its own in both models,
+  is held at the front by a ball joint that acts on both sections alike, its roll the front's and
+  its angles within `[coupling_front_character]`. With the setting off, the rear section is coupled
+  as Omsi.exe couples it: set at the joint after its own step, the front taking the coupling's
+  force a frame later.
 
 For rail vehicles the same setting turns on the pantograph contact and the body on its springs
 (see [Pantographs](#with-realistic-road-physics)).
