@@ -19,6 +19,12 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
   the launcher rests during a drive. The loading screen is unchanged; it now reads its photos
   from the same place as the launcher. The game sees the theme as dark; switching the game to
   light takes the launcher back to Light.
+- **A Home page in the launcher**: the launcher now opens on *Home*, in every theme. At the top
+  is a large photo, picked the way the loading screen picks its photos, with the map, the bus,
+  the line and tour, the time and the weather, and *Drive*, *Continue* and *Start the duty*.
+  Under it are the number of maps, buses and lines, shortcuts to the other pages, the headlines
+  of the installed release (*Show all* opens What's new) and the graphics quality preset. Drive
+  is one click away in the menu, as before; the phone app still opens on Drive.
 - **openOMSI V2 Drive layout**: *Settings → General → Interface → Launcher layout* has a fifth
   layout, *openOMSI V2*, in every theme: the photo of the moment at the top left with the map and
   the bus by name, the line and the tour under it, the route map and the roadbook beside them,

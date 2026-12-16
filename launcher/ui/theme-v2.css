@@ -30,11 +30,14 @@
   --sidebar-w: 218px;
   color-scheme: dark;
 }
+/* (a narrow window keeps the menu's icons only, as in the other themes: styles.css sets 72px there) */
+@media (max-width: 1040px) {
+  :root[data-skin="v2"] { --sidebar-w: 72px; }
+}
 
 /* --- the frame ------------------------------------------------------------------------- */
 
 :where(:root[data-skin="v2"]) .sidebar { border-right: 1px solid var(--line); padding: 20px 12px 14px; }
-:where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand img { display: none; }
 :where(:root[data-skin="v2"]) .brand { padding: 0 10px 16px; }
 :where(:root[data-skin="v2"]) .brand b { font-size: 20px; font-weight: 900; font-style: italic; letter-spacing: -0.05em; }
 :where(:root[data-skin="v2"]) .brand b em { color: var(--accent); }
@@ -86,18 +89,22 @@
 
 /* --- the wordmark and the community photo --------------------------------------------- */
 
-:where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand .wordmark { display: block; width: 140px; height: auto; margin: 0 0 5px 2px; }
-:where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand { flex-direction: column; align-items: flex-start; gap: 0; }
-:where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand b { display: none; }
-:where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand small { margin: 0 0 0 4px; }
+/* (the wordmark only where the menu has its words: a narrow window shows the icon, as the other themes) */
+@media (min-width: 1041px) {
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand img { display: none; }
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand .wordmark { display: block; width: 140px; height: auto; margin: 0 0 5px 2px; }
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand { flex-direction: column; align-items: flex-start; gap: 0; }
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand b { display: none; }
+  :where(:root[data-skin="v2"]) .sidebar:not(.icons) .brand small { margin: 0 0 0 4px; }
+}
 
 :where(:root[data-skin="v2"]) .main { position: relative; isolation: isolate; }
 :where(:root[data-skin="v2"]) .main > .page,
 :where(:root[data-skin="v2"]) .main > .splash { position: relative; z-index: 1; }
 .backdrop { z-index: 0; }
-.backdrop img { opacity: 0.42; }
+.backdrop img { opacity: 0.55; }
 /* (dark on the left where the titles are, fading into the page's colour further down) */
 .backdrop::after { content: ""; position: absolute; inset: 0;
-  background: linear-gradient(90deg, rgba(16, 17, 19, 0.88), rgba(16, 17, 19, 0.35) 70%, rgba(16, 17, 19, 0.2)),
+  background: linear-gradient(90deg, rgba(16, 17, 19, 0.82), rgba(16, 17, 19, 0.3) 70%, rgba(16, 17, 19, 0.12)),
     linear-gradient(0deg, var(--bg) 8%, rgba(16, 17, 19, 0.55) 55%, rgba(16, 17, 19, 0.15)); }
 .backdrop-credit { position: absolute; right: 24px; bottom: 1px; z-index: 2; pointer-events: none; font-size: 10.5px; color: rgba(244, 243, 242, 0.55); }

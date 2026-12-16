@@ -25,6 +25,7 @@ import { Onboarding } from './mobile/onboarding.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
 import { UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
+import { HomePage } from './pages/home.js';
 import { Backdrop, restPhotos } from './backdrop.js';
 import { onPhone, onDrop, inTauri, call } from './api.js';
 
@@ -33,7 +34,7 @@ const PHONE = onPhone || new URLSearchParams(location.search).has('phone');
 if (PHONE) document.documentElement.classList.add('phone');
 
 const GROUPS = [
-  ['Play', [['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['games', 'Running games', 'gamepad', GamesPage]]],
+  ['Play', [['home', 'Home', 'home', HomePage], ['drive', 'Drive', 'bus', DrivePage], ['depot', 'Depot', 'garage', DepotPage], ['multiplayer', 'Servers', 'globe', MultiplayerPage], ['games', 'Running games', 'gamepad', GamesPage]]],
   ['Content', [['mods', 'Mods', 'puzzle', ModsPage], ['plugins', 'Plugins', 'power', PluginsPage], ['timetable', 'Timetable', 'clock', TimetablePage], ['addons', 'Add-ons', 'globe', AddonsPage]]],
   ['Options', [['settings', 'Settings', 'sliders', SettingsPage], ['controls', 'Controls', 'keyboard', ControlsPage], ['setup', 'Setup', 'folder', SetupPage]]],
   ['Help', [['tutorials', 'Tutorials', 'book', TutorialsPage], ['troubleshoot', 'Troubleshooting', 'alert', TroubleshootPage]]],
@@ -108,7 +109,7 @@ function App() {
   return html`<div class="shell">
     <${Sidebar} />
     <main class="main">
-      <${Backdrop} hidden=${resting || (page[0] === 'drive' && launcherLayout() === 'v2')} />
+      <${Backdrop} hidden=${resting || page[0] === 'home' || (page[0] === 'drive' && launcherLayout() === 'v2')} />
       <div class=${'page page-' + page[0]} key=${s.page} hidden=${resting}><${Page} /></div>
       ${resting && html`<div class="splash resting"><${Icon} name="bus" size=${40} /><p>${t('The launcher rests while you drive, so that the game has the graphics card to itself. It is back as soon as the game ends.')}</p></div>`}
     </main>

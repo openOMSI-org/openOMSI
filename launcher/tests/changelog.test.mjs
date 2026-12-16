@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { blocks, inline, compareVersions, freshVersions } from '../ui/js/markdown.js';
+import { blocks, inline, compareVersions, freshVersions, headlines } from '../ui/js/markdown.js';
 
 test('release notes as the release script writes them', () => {
   const notes = '**openOMSI 0.3.42**\n\n> **Beta, for testing.** Report what breaks\n> in an issue.\n\n### New\n\n- **Remote cockpit**: the game serves a page\n  on your home network.\n  - a nested point\n- `OMSI_NO_SPLINE_HOLES` and [the page](https://github.com/openOMSI-org/openOMSI)\n\n---\n<!-- hidden -->\nLast line\r\ngoes on.';
@@ -114,4 +114,12 @@ test('the changelog adds no interface text the translations lack', () => {
     'Asking GitHub for the releases…', 'The list of versions could not be read.', 'No release to choose from']) {
     assert(yml.includes('\n' + JSON.stringify(key) + ':\n'), key);
   }
+});
+
+test('the Home page shows the bold start of the first items of a release', () => {
+  const notes = '**openOMSI 0.3.59**\n\n### New and improved\n\n- **Settings by topic**: short pages.\n  - **a nested point** is left out\n- `plain` items have no headline\n- **Cruise control on Num0**: holds the speed.\n\n### Fixed\n\n- **Doors**: close again.\n- **Never shown**: three is the most.';
+  assert.deepEqual(headlines(notes), ['Settings by topic', 'Cruise control on Num0', 'Doors']);
+  assert.deepEqual(headlines(notes, 1), ['Settings by topic']);
+  assert.deepEqual(headlines(''), []);
+  assert.deepEqual(headlines(undefined), []);
 });
