@@ -75,6 +75,11 @@ pub struct AiCar {
     /// The lane beyond a red light it has come to a halt at, to turn on red there
     /// (`TrafficLaws::turn_on_red`).
     pub red_halted: Option<usize>,
+    /// Its own time gap to the car ahead (`AiState::headway` as its personality set it),
+    /// kept while the gap behind a bus or a lorry is longer (`manners`).
+    pub headway_own: Option<f32>,
+    /// Seconds its hazards stay on after it came fast up to standing traffic (`manners`).
+    pub jam_warn: f32,
     /// Seconds it has crept along below 1 m/s (a claim of one that crawls in a jam of its
     /// own is no car about to come either).
     pub crawl: f32,
@@ -1053,6 +1058,8 @@ impl TrafficSim {
             ignore_lead: None,
             ignoring: false,
             red_halted: None,
+            headway_own: None,
+            jam_warn: 0.0,
             crawl: 0.0,
             progress: (0.0, 0.0),
             bus: bus.map(|b| Box::new(BusService::new(b.stops))),

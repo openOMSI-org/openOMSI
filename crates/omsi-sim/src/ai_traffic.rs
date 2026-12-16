@@ -39,6 +39,9 @@ pub mod light_paths;
 pub mod lights;
 #[cfg(test)]
 mod livery_tests;
+pub mod manners;
+#[cfg(test)]
+mod manners_tests;
 pub mod mirror;
 pub mod model;
 pub mod obstacles;
