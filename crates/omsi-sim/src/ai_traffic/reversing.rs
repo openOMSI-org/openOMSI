@@ -24,6 +24,19 @@ impl Recovery {
     }
 }
 
+/// The reversing target speed and the distance it may still cover this tick: no
+/// faster than the verified clearance lets the car brake to a stop within, and no
+/// further than that clearance (the smaller of what is left of the maneuver and
+/// what is clear behind). No clearance at all, as when something enters the space
+/// the maneuver freed mid-way, is a stop on the spot, not a braking roll into it.
+fn reverse_speed_for(remaining: f32, clear: f32, brake: f32) -> (f32, f32) {
+    let usable = clear.min(remaining).max(0.0);
+    if remaining <= 0.0 {
+        return (0.0, usable);
+    }
+    (REVERSE_SPEED.min((2.0 * brake * usable).sqrt()), usable)
+}
+
 pub(super) fn maybe_begin_reverse(car: &mut AiCar, start_reverse: bool) {
     if start_reverse && car.why.0 == "lead" {
         car.recovery.begin(car.state.odometer);
@@ -116,12 +129,16 @@ impl TrafficSim {
         can_try && self.reverse_clear(i, ts, REVERSE_DISTANCE + REVERSE_STOPPING_ROOM)
     }
 
-    fn reverse_clear(&self, i: usize, ts: &TickScene, distance: f32) -> bool {
+    /// How far behind car `i` is verified clear, up to `distance` m: the scan stops
+    /// at the first blocked step, so what comes back is clear to drive over, never
+    /// a guess past an obstacle that has just appeared there.
+    fn reverse_clearance(&self, i: usize, ts: &TickScene, distance: f32) -> f32 {
         let car = &self.cars[i];
         let state = &car.state;
         let rear = car.tail.max(state.rear);
-        if state.s - rear - 0.5 < distance {
-            return false;
+        let distance = distance.min((state.s - rear - 0.5).max(0.0));
+        if distance <= 0.0 {
+            return 0.0;
         }
         let def = car.vehicle.ty.def.bounding_box.unwrap_or(DEFAULT_BOX);
         let box_def = [
@@ -134,6 +151,7 @@ impl TrafficSim {
         ];
         let others = self.reverse_obstacles(i, ts, distance + state.length + 5.0);
         let steps = (distance / 0.5).ceil() as usize;
+        let mut clear = 0.0;
         for step in 1..=steps {
             let d = (step as f32 * 0.5).min(distance);
             let at = state.way_point(&self.net, -d);
@@ -142,7 +160,7 @@ impl TrafficSim {
             .truncate()
             .normalize_or_zero();
             if tangent.length_squared() < 0.5 {
-                return false;
+                return clear;
             }
             let heading = tangent.x.atan2(tangent.y).to_degrees();
             let candidate = Obb::from_box(box_def, at, heading);
@@ -155,7 +173,7 @@ impl TrafficSim {
                     && other.z <= z1
                     && footprint.overlaps(other, 0.2)
                 {
-                    return false;
+                    return clear;
                 }
             }
             if car.guard.near.iter().any(|o| {
@@ -163,10 +181,15 @@ impl TrafficSim {
             }) || others.iter().any(|o| {
                 candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.3
             }) {
-                return false;
+                return clear;
             }
+            clear = d;
         }
-        true
+        clear
+    }
+
+    fn reverse_clear(&self, i: usize, ts: &TickScene, distance: f32) -> bool {
+        self.reverse_clearance(i, ts, distance) >= distance - 1e-4
     }
 
     /// What else may stand behind car `i` within `radius` m: the player's vehicle, the other
@@ -222,27 +245,27 @@ impl TrafficSim {
     }
 
     pub(super) fn reverse_car(&mut self, i: usize, ts: &TickScene) -> Option<AiFrame> {
-        let (remaining, has_room) = {
+        let (remaining, clear) = {
             let car = &self.cars[i];
             let moved = (car.recovery.origin_odometer - car.state.odometer).max(0.0);
             let remaining = (REVERSE_DISTANCE - moved).max(0.0);
-            let has_room = remaining > 0.0
-                && !car.guard.rejected
-                && self.reverse_clear(i, ts, remaining + REVERSE_STOPPING_ROOM);
-            (remaining, has_room)
+            // (the clearance is measured, not asked again as a yes: what is clear
+            // behind now caps both the speed and the ground this tick may cover)
+            let clear = if car.guard.rejected {
+                0.0
+            } else {
+                self.reverse_clearance(i, ts, remaining + REVERSE_STOPPING_ROOM)
+            };
+            (remaining, clear)
         };
-        // slow down in time to stop within the 4 m: no faster than the remaining
-        // distance lets the car brake (`drive_reverse` brakes at `decel.max(1.0)`)
+        // slow down in time to stop within the clear space: no faster than it lets
+        // the car brake (`drive_reverse` brakes at `decel.max(1.0)`)
         let brake = self.cars[i].state.decel.max(1.0);
-        let target = if remaining > 0.0 && has_room {
-            REVERSE_SPEED.min((2.0 * brake * remaining).sqrt())
-        } else {
-            0.0
-        };
+        let (target, usable) = reverse_speed_for(remaining, clear, brake);
         let (day_time, night) = (self.day_time, self.night);
         let car = &mut self.cars[i];
         car.state.reverse_target = Some(target);
-        car.state.reverse_limit = remaining;
+        car.state.reverse_limit = usable;
         if !car.state.drive(&self.net, ts.dt, None, None) {
             return None;
         }
@@ -311,6 +334,49 @@ mod tests {
             state.drive(&net, 0.1, None, None);
         }
         assert!(state.speed < 0.05);
+    }
+
+    /// Something entering the freed space mid-maneuver stops the car: the target
+    /// speed follows the verified clearance, and with none left the drive covers
+    /// no ground at all, from whatever speed it was doing.
+    #[test]
+    fn losing_the_clearance_stops_the_reverse_at_once() {
+        assert_eq!(reverse_speed_for(3.0, 0.0, 2.0), (0.0, 0.0));
+        assert_eq!(reverse_speed_for(3.0, 1.0, 2.0), (REVERSE_SPEED, 1.0));
+        let (target, usable) = reverse_speed_for(3.0, 0.25, 1.0);
+        assert!((target - 0.5f32.sqrt()).abs() < 1e-6, "{target}");
+        assert_eq!(usable, 0.25);
+        assert_eq!(reverse_speed_for(3.0, 99.0, 2.0), (REVERSE_SPEED, 3.0));
+        assert_eq!(reverse_speed_for(0.0, 99.0, 2.0), (0.0, 0.0));
+
+        let mut net = Network {
+            lanes: vec![LaneBuilder::arc(
+                DVec3::ZERO,
+                0.0,
+                300.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )],
+            ..Default::default()
+        };
+        net.link(1.5);
+        let mut state = AiState::new(0, 100.0, 1);
+        state.speed = REVERSE_SPEED;
+        state.reverse_target = Some(0.0);
+        state.reverse_limit = 0.0;
+        assert!(state.drive(&net, 0.1, None, None));
+        assert_eq!(state.s, 100.0, "it rolled into the obstacle");
+        assert_eq!(state.speed, 0.0);
+
+        let mut state = AiState::new(0, 100.0, 1);
+        state.speed = REVERSE_SPEED;
+        state.reverse_target = Some(0.0);
+        state.reverse_limit = 0.05;
+        assert!(state.drive(&net, 0.1, None, None));
+        assert!(100.0 - state.s <= 0.05 + 1e-4, "moved {}", 100.0 - state.s);
+        assert_eq!(state.speed, 0.0);
     }
 
     #[test]
