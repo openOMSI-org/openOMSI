@@ -425,3 +425,143 @@ fn a_car_does_not_cut_in_front_of_the_players_bus_slowing_for_its_stop() {
         );
     }
 }
+
+/// A road north with a light 200 m up, red.
+fn before_light(f: &Fixture) -> TrafficSim {
+    let lanes = vec![
+        street(DVec3::ZERO, 0.0, 200.0),
+        street(DVec3::new(0.0, 200.0, 0.0), 0.0, 600.0),
+    ];
+    let mut t = traffic(f, lanes);
+    t.net.lanes[1].traffic_light = Some((0, 0));
+    t.lights.push(crate::traffic::TrafficLightController::new(
+        vec![vec![(0, 1000.0)]],
+        1000.0,
+    ));
+    t
+}
+
+/// The road of the zebra test without anybody on foot: a car held standing `ahead` m past
+/// the start of the lane beyond the crossing (y 100 to 104), and one coming up behind it.
+/// Where the follower's body stands at last: (rear y, front y).
+fn queue_past_zebra(f: &Fixture, ahead: f32) -> (f32, f32) {
+    let object = |mut l: crate::traffic::Lane, path: u16| {
+        l.source = 2;
+        l.key = Some(LaneKey {
+            tile: (0, 0),
+            id: 7,
+            path,
+        });
+        l
+    };
+    let lanes = vec![
+        street(DVec3::ZERO, 0.0, 100.0),
+        object(street(DVec3::new(0.0, 100.0, 0.0), 0.0, 4.0), 0),
+        street(DVec3::new(0.0, 104.0, 0.0), 0.0, 296.0),
+        street(DVec3::new(-3.5, 400.0, 0.0), 180.0, 296.0),
+        object(street(DVec3::new(-3.5, 104.0, 0.0), 180.0, 4.0), 1),
+        street(DVec3::new(-3.5, 100.0, 0.0), 180.0, 100.0),
+        object(
+            LaneBuilder::arc(
+                DVec3::new(-8.0, 102.0, 0.0),
+                90.0,
+                12.0,
+                0.0,
+                0.0,
+                LaneKind::Sidewalk,
+                2.0,
+            ),
+            2,
+        ),
+    ];
+    let mut t = traffic(f, lanes);
+    let first = add_car(&mut t, f, 2, ahead, 0x8d1, Some(0.0));
+    let me = add_car(&mut t, f, 0, 40.0, 0x8d2, Some(8.0));
+    for _ in 0..(30.0 / DT) as usize {
+        hold(&mut t, first);
+        t.tick(DT, None);
+    }
+    let c = get(&t, me).unwrap();
+    let y = c.vehicle.position.y as f32;
+    (y - c.state.rear, y + c.state.front)
+}
+
+/// A car does not stop on a zebra crossing behind a queue standing beyond it: where the
+/// room past the crossing does not take its whole body it waits before it.
+#[test]
+fn a_car_does_not_stop_on_a_zebra_crossing_behind_a_queue() {
+    let f = Fixture::new();
+    for ahead in [4.0f32, 6.0, 8.0, 10.0, 12.0, 16.0] {
+        let (rear, front) = queue_past_zebra(&f, ahead);
+        assert!(
+            front < 100.0 || rear > 104.0,
+            "queue {ahead} m past the crossing: it stands from {rear:.1} to {front:.1}"
+        );
+    }
+}
+
+/// A car coming up to a red light at town speed eases off early and stops gently at its
+/// line.
+#[test]
+fn a_car_eases_off_early_for_a_red_light() {
+    let f = Fixture::new();
+    for v in [10.0f32, 14.0] {
+        let mut t = before_light(&f);
+        let me = add_car(&mut t, &f, 0, 10.0, 0x5a1, Some(v));
+        let (mut hardest, mut from) = (0.0f32, None);
+        for _ in 0..(40.0 / DT) as usize {
+            t.tick(DT, None);
+            let c = get(&t, me).unwrap();
+            hardest = hardest.min(c.state.acc);
+            if from.is_none() && c.state.acc < -0.3 {
+                from = Some(200.0 - c.state.s);
+            }
+        }
+        let c = get(&t, me).unwrap();
+        let short = 200.0 - c.state.s - c.state.front;
+        assert!(hardest > -2.0, "{v} m/s: braked at {hardest:.2} m/s²");
+        assert!(
+            from.is_some_and(|d| d > 50.0),
+            "{v} m/s: began braking {from:?} m off"
+        );
+        assert!(
+            (0.0..3.0).contains(&short) && c.state.speed < 0.1,
+            "{v} m/s: stands {short:.1} m short"
+        );
+    }
+}
+
+/// A queue standing at a red light sets off one car after the other when it turns green,
+/// each a moment after the one ahead, not all at once.
+#[test]
+fn a_queue_sets_off_one_car_after_the_other_at_green() {
+    let f = Fixture::new();
+    let mut t = before_light(&f);
+    let ids: Vec<u64> = (0..5)
+        .map(|k| add_car(&mut t, &f, 0, 190.0 - 8.0 * k as f32, 0x700 + k, Some(0.0)))
+        .collect();
+    for _ in 0..(40.0 / DT) as usize {
+        t.tick(DT, None);
+    }
+    t.lights[0].lights[0] = vec![(6, 1000.0)];
+    let mut starts = vec![None; ids.len()];
+    for k in 0..(20.0 / DT) as usize {
+        t.tick(DT, None);
+        for (n, id) in ids.iter().enumerate() {
+            if starts[n].is_none() && get(&t, *id).is_some_and(|c| c.state.speed > 0.5) {
+                starts[n] = Some(k as f32 * DT);
+            }
+        }
+    }
+    let starts: Vec<f32> = starts
+        .into_iter()
+        .map(|s| s.expect("every car sets off"))
+        .collect();
+    for w in starts.windows(2) {
+        let after = w[1] - w[0];
+        assert!(
+            (0.7..3.0).contains(&after),
+            "set off {after:.2} s after the car ahead: {starts:?}"
+        );
+    }
+}
