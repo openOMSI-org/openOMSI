@@ -45,11 +45,18 @@ pub fn path_ahead(net: &Network, state: &AiState) -> Vec<DVec3> {
 /// Hang the car's poles on the wires and set the switches ahead of it.
 pub fn follow(car: &mut super::AiCar, wires: &std::sync::Arc<WireNet>, net: &Network) {
     car.vehicle.attach_wires(Some(wires.clone()));
-    throw_switches(wires, net, &car.state, car.vehicle.position);
+    throw_switches(wires, net, &car.state, car.vehicle.position, car.id);
 }
 
-/// Put the wire's switches near the car to the way its lanes go. Returns how many moved.
-pub fn throw_switches(wires: &WireNet, net: &Network, state: &AiState, position: DVec3) -> usize {
+/// Put the wire's switches near the car (`who`: its id) to the way its lanes go. Returns how many
+/// moved. A switch another car holds is left to the one nearer the frog.
+pub fn throw_switches(
+    wires: &WireNet,
+    net: &Network,
+    state: &AiState,
+    position: DVec3,
+    who: u64,
+) -> usize {
     let near: Vec<usize> = wires
         .switches
         .iter()
@@ -67,7 +74,10 @@ pub fn throw_switches(wires: &WireNet, net: &Network, state: &AiState, position:
     let mut moved = 0;
     for i in near {
         let was = wires.switch_branch(i);
-        if wires.route_switch(i, &path, HOLD).is_some_and(|b| b != was) {
+        if wires
+            .route_switch(i, &path, HOLD, who)
+            .is_some_and(|b| b != was)
+        {
             moved += 1;
         }
     }
@@ -112,7 +122,7 @@ mod tests {
         let (net, st) = two_ways(45.0);
         let wires = y_wire("indicator");
         assert!(!wires.switch_branch(0));
-        let moved = throw_switches(&wires, &net, &st, DVec3::new(10.0, 0.0, 0.0));
+        let moved = throw_switches(&wires, &net, &st, DVec3::new(10.0, 0.0, 0.0), 1);
         assert_eq!(moved, 1);
         assert!(wires.switch_branch(0));
         // held against the contact plate's request for straight
@@ -126,7 +136,7 @@ mod tests {
         let (net, st) = two_ways(90.0);
         let wires = y_wire("indicator");
         wires.set_switch(0, true);
-        throw_switches(&wires, &net, &st, DVec3::new(10.0, 0.0, 0.0));
+        throw_switches(&wires, &net, &st, DVec3::new(10.0, 0.0, 0.0), 1);
         assert!(!wires.switch_branch(0));
     }
 
@@ -135,7 +145,7 @@ mod tests {
         let (net, st) = two_ways(45.0);
         let wires = y_wire("fixed");
         assert_eq!(
-            throw_switches(&wires, &net, &st, DVec3::new(10.0, 0.0, 0.0)),
+            throw_switches(&wires, &net, &st, DVec3::new(10.0, 0.0, 0.0), 1),
             0
         );
         assert!(!wires.switch_branch(0));
@@ -147,8 +157,77 @@ mod tests {
         st.s = 0.0;
         let wires = y_wire("indicator");
         assert_eq!(
-            throw_switches(&wires, &net, &st, DVec3::new(-200.0, 0.0, 0.0)),
+            throw_switches(&wires, &net, &st, DVec3::new(-200.0, 0.0, 0.0), 1),
             0
         );
+    }
+
+    /// The same Y wire, but the straight way is cut into a 5 m span and a long one, and the
+    /// branch leaves at 15 degrees.
+    fn y_wire_split() -> WireNet {
+        WireNet::parse(
+            "[trolley_net]\nvoltage 600\n[trolley_section]\nid 1\nlive 1\n\
+             [trolley_span]\nsection 1\np 0 0 5.5\np 40 0 5.5\np 80 0 5.5\n\
+             [trolley_span]\nsection 1\np 80 0 5.5\np 85 0 5.5\n\
+             [trolley_span]\nsection 1\np 85 0 5.5\np 120 0 5.5\np 160 0 5.5\n\
+             [trolley_span]\nsection 1\np 80 0 5.5\np 100 5.4 5.5\np 120 10.7 5.5\n\
+             [trolley_switch]\npos 80 0 5.5\nmode indicator\ntrigger 8\nsense 10\n",
+        )
+    }
+
+    #[test]
+    fn a_straight_wire_cut_into_short_spans_is_still_the_straight_way() {
+        let (net, st) = two_ways(90.0);
+        let wires = y_wire_split();
+        wires.set_switch(0, true);
+        throw_switches(&wires, &net, &st, DVec3::new(10.0, 0.0, 0.0), 1);
+        assert!(!wires.switch_branch(0));
+    }
+
+    /// Lane 0 east, then lane 1 to the north-east (the branch) or lane 2 straight on.
+    fn three_ways() -> Network {
+        let (mut net, _) = two_ways(45.0);
+        net.lanes.push(LaneBuilder::arc(
+            DVec3::new(80.0, 0.0, 0.0),
+            90.0,
+            80.0,
+            0.0,
+            0.0,
+            LaneKind::Street,
+            3.0,
+        ));
+        net.lanes[0].next = vec![1, 2];
+        net.prev = vec![vec![], vec![0], vec![0]];
+        net
+    }
+
+    fn car(s: f32, next: usize) -> AiState {
+        let mut st = AiState::new(0, s, 1);
+        st.planned_next = Some(next);
+        st
+    }
+
+    #[test]
+    fn a_car_behind_does_not_take_the_switch_from_the_one_ahead() {
+        let net = three_ways();
+        let wires = y_wire("indicator");
+        let (ahead, behind) = (car(50.0, 1), car(15.0, 2));
+        let (p_ahead, p_behind) = (DVec3::new(50.0, 0.0, 0.0), DVec3::new(15.0, 0.0, 0.0));
+        throw_switches(&wires, &net, &ahead, p_ahead, 1);
+        assert!(wires.switch_branch(0));
+        throw_switches(&wires, &net, &behind, p_behind, 2);
+        assert!(wires.switch_branch(0));
+    }
+
+    #[test]
+    fn a_car_nearer_the_frog_takes_the_switch_from_one_behind() {
+        let net = three_ways();
+        let wires = y_wire("indicator");
+        let (ahead, behind) = (car(50.0, 1), car(15.0, 2));
+        let (p_ahead, p_behind) = (DVec3::new(50.0, 0.0, 0.0), DVec3::new(15.0, 0.0, 0.0));
+        throw_switches(&wires, &net, &behind, p_behind, 2);
+        assert!(!wires.switch_branch(0));
+        throw_switches(&wires, &net, &ahead, p_ahead, 1);
+        assert!(wires.switch_branch(0));
     }
 }

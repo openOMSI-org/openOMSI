@@ -8,9 +8,10 @@ impl WireNet {
     /// `sw` in the way the switch is entered by, the switch is put to the branch the path
     /// follows beyond the frog, and held there for `hold` seconds so that a contact plate
     /// (a vehicle with no indicator asks for straight) does not throw it back before the
-    /// vehicle's poles are through. `fixed` switches are never moved. Returns the position
+    /// vehicle's poles are through. `fixed` switches are never moved, and a switch another
+    /// vehicle (`who` is the asking one) holds is left alone unless this one is nearer the frog. Returns the position
     /// asked for, or `None` when the path does not use this switch.
-    pub fn route_switch(&self, sw: usize, path: &[DVec3], hold: f32) -> Option<bool> {
+    pub fn route_switch(&self, sw: usize, path: &[DVec3], hold: f32, who: u64) -> Option<bool> {
         const AT_FROG: f64 = 4.0;
         const REACH: f64 = 30.0;
         let s = self.switches.get(sw)?;
@@ -42,19 +43,7 @@ impl WireNet {
         }
         // mean distance from the path to the first REACH metres of each way out
         let way = |e: (u32, u8)| -> f64 {
-            let sp = &self.spans[e.0 as usize];
-            let n = sp.pts.len();
-            let mut pts: Vec<DVec3> = Vec::new();
-            for k in 0..n {
-                let k = if e.1 == 0 { k } else { n - 1 - k };
-                if (sp.cum[k] - if e.1 == 0 { 0.0 } else { sp.cum[n - 1] }).abs() > REACH {
-                    break;
-                }
-                pts.push(sp.pts[k]);
-            }
-            if pts.len() < 2 {
-                pts = sp.pts.clone();
-            }
+            let pts = self.way_points(e, REACH);
             beyond
                 .iter()
                 .map(|p| {
@@ -75,9 +64,47 @@ impl WireNet {
                 / beyond.len() as f64
         };
         let branch = way(s.branch) < way(s.straight);
+        // how far the vehicle still has to go to the frog
+        let to_frog: f64 = path[..i].windows(2).map(|w| flat(w[1], w[0])).sum();
         let mut d = self.dynamic.lock().unwrap();
+        // a switch that is held (by a vehicle nearer the frog, or by a contact plate) is left alone
+        if d.lock[sw] > 0.0 && d.holder[sw].0 != who && to_frog >= d.holder[sw].1 {
+            return None;
+        }
+        d.holder[sw] = (who, to_frog);
         d.lock[sw] = d.lock[sw].max(hold);
         d.move_switch(sw, branch, frog);
         Some(branch)
+    }
+
+    /// The points of the first `reach` metres of the way that leaves the frog by end `e`,
+    /// running on through plain joints (two spans meeting) into the next span, so that a wire
+    /// cut into short spans is judged over the same distance as a long one.
+    fn way_points(&self, e: (u32, u8), reach: f64) -> Vec<DVec3> {
+        let mut pts: Vec<DVec3> = Vec::new();
+        let mut near = e;
+        let mut done = 0.0;
+        for _ in 0..64 {
+            let sp = &self.spans[near.0 as usize];
+            let n = sp.pts.len();
+            for k in 0..n {
+                let k = if near.1 == 0 { k } else { n - 1 - k };
+                pts.push(sp.pts[k]);
+                if done + (sp.cum[k] - if near.1 == 0 { 0.0 } else { sp.cum[n - 1] }).abs() > reach
+                {
+                    return pts;
+                }
+            }
+            done += sp.len();
+            let far = 1 - near.1;
+            let node = &self.nodes[sp.ends[far as usize] as usize];
+            match node.ends.as_slice() {
+                [a, b] if node.switch.is_none() => {
+                    near = if *a == (near.0, far) { *b } else { *a };
+                }
+                _ => break,
+            }
+        }
+        pts
     }
 }

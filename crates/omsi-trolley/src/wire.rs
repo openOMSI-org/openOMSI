@@ -245,6 +245,9 @@ struct Dyn {
     branch: Vec<bool>,
     /// A switch holds its position this long after it was set (s).
     lock: Vec<f32>,
+    /// Who last set each switch for a route (a vehicle's id, `u64::MAX` for a contact plate) and
+    /// how far from the frog it was then (m).
+    holder: Vec<(u64, f64)>,
     since: Vec<f32>,
     switch_sounds: Vec<DVec3>,
 }
@@ -626,6 +629,7 @@ impl WireNet {
                 accum: Vec::new(),
                 branch: Vec::new(),
                 lock: Vec::new(),
+                holder: Vec::new(),
                 since: Vec::new(),
                 switch_sounds: Vec::new(),
             }),
@@ -677,6 +681,7 @@ impl WireNet {
             accum: vec![0.0; net.sections.len()],
             branch: net.switches.iter().map(|s| s.initial_branch).collect(),
             lock: vec![0.0; net.switches.len()],
+            holder: vec![(u64::MAX, 0.0); net.switches.len()],
             since: vec![1.0e6; net.switches.len()],
             switch_sounds: Vec::new(),
         };
@@ -1187,6 +1192,7 @@ impl WireNet {
             return false;
         }
         d.lock[sw] = 2.5;
+        d.holder[sw] = (u64::MAX, 0.0);
         d.move_switch(sw, want, self.nodes[self.switches[sw].node as usize].pos)
     }
 
