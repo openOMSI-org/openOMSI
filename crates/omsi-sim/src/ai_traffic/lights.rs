@@ -144,6 +144,7 @@ impl TrafficSim {
             let aspect = TrafficLightController::aspect(ctl.state(li));
             let gap = d - front;
             let car = &self.cars[i];
+            // Calculate the probability of a reckless driver running yellow or late red lights based on vehicle type, lane kind, and distance gap.
             let reckless_probability = if car.bus.is_none()
                 && self.net.lanes[car.state.lane].kind == LaneKind::Street
                 && (0.0..=12.0).contains(&gap)

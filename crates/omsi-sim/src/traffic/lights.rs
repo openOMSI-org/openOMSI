@@ -549,7 +549,11 @@ impl TrafficLightController {
         let phase_end = |j: usize| -> f32 {
             let mut start = 0.0f32;
             for (m, (_, dur)) in phases.iter().enumerate().take(j + 1) {
-                let end = if m + 1 == n { cycle.max(start + *dur as f32) } else { start + *dur as f32 };
+                let end = if m + 1 == n {
+                    cycle.max(start + *dur as f32)
+                } else {
+                    start + *dur as f32
+                };
                 if m == j {
                     return end;
                 }
