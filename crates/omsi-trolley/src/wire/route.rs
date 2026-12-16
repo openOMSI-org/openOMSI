@@ -64,8 +64,29 @@ impl WireNet {
                 / beyond.len() as f64
         };
         let branch = way(s.branch) < way(s.straight);
-        // how far the vehicle still has to go to the frog
-        let to_frog: f64 = path[..i].windows(2).map(|w| flat(w[1], w[0])).sum();
+        // how far the vehicle still has to go to the frog: along the path to where the frog
+        // projects onto the segments either side of the nearest sample (so a vehicle a metre
+        // from the frog is a metre away, not zero, and the one behind it is farther)
+        let to_frog = {
+            let mut along = 0.0;
+            let mut best = (f64::MAX, 0.0);
+            for j in 0..i + 1 {
+                let (a, b) = (horizontal(path[j]), horizontal(path[j + 1]));
+                let (d, l2) = (b - a, (b - a).length_squared());
+                let t = if l2 < 1e-9 {
+                    0.0
+                } else {
+                    ((horizontal(frog) - a).dot(d) / l2).clamp(0.0, 1.0)
+                };
+                let miss = (horizontal(frog) - (a + d * t)).length();
+                // only the segments next to the nearest sample can hold the frog's projection
+                if j + 1 >= i && miss < best.0 {
+                    best = (miss, along + t * l2.sqrt());
+                }
+                along += l2.sqrt();
+            }
+            best.1
+        };
         let mut d = self.dynamic.lock().unwrap();
         // a switch that is held (by a vehicle nearer the frog, or by a contact plate) is left alone
         if d.lock[sw] > 0.0 && d.holder[sw].0 != who && to_frog >= d.holder[sw].1 {

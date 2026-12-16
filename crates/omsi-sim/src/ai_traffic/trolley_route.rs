@@ -257,4 +257,24 @@ mod tests {
         throw_switches(&wires, &net, &behind, p_behind, 2);
         assert!(!wires.switch_branch(0));
     }
+
+    #[test]
+    fn two_cars_close_to_the_frog_leave_the_switch_to_the_nearer() {
+        // the lead car is 1 m from the frog and the one behind 3 m: both nearest path samples
+        // sit at the start of their paths, which used to count as "0 m to go" for each
+        let net = three_ways();
+        let (ahead, behind) = (car(79.0, 1), car(77.0, 2));
+        let (p_ahead, p_behind) = (DVec3::new(79.0, 0.0, 0.0), DVec3::new(77.0, 0.0, 0.0));
+        let wires = y_wire("indicator");
+        throw_switches(&wires, &net, &ahead, p_ahead, 1);
+        assert!(wires.switch_branch(0));
+        throw_switches(&wires, &net, &behind, p_behind, 2);
+        assert!(wires.switch_branch(0), "the car behind overwrote the lead car's switch");
+        // and the other way round: the nearer car takes it from the one behind
+        let wires = y_wire("indicator");
+        throw_switches(&wires, &net, &behind, p_behind, 2);
+        assert!(!wires.switch_branch(0));
+        throw_switches(&wires, &net, &ahead, p_ahead, 1);
+        assert!(wires.switch_branch(0));
+    }
 }
