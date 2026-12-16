@@ -819,3 +819,40 @@ fn a_car_that_waits_to_move_over_does_not_hold_up_the_lane_it_waits_for() {
     t.break_lead_pairs();
     assert_eq!(t.cars[b].ignore_lead, None);
 }
+
+/// A car let go of a deadlock (`break_lead_pairs`) drives on through the other's place at
+/// walking pace while the other is close ahead (OMSI lets the one of a blockade go first at
+/// 5 km/h): at its ordinary speed it ran through the other's body.
+#[test]
+fn a_car_let_go_of_a_deadlock_creeps_past_the_other() {
+    let f = Fixture::new();
+    let mut net = Network {
+        lanes: vec![street(DVec3::new(0.0, 0.0, 0.0), 0.0, 300.0)],
+        ..Default::default()
+    };
+    net.link(1.5);
+    let mut t = traffic(&f, net);
+    let other = add_car(&mut t, &f, 0, 60.0, 1, Some(0.0));
+    let me = add_car(&mut t, &f, 0, 52.0, 2, Some(0.0));
+    let idx = |t: &TrafficSim, id: u64| t.cars.iter().position(|c| c.id == id).unwrap();
+    let (s_other, mut fastest, mut moved) = (t.cars[idx(&t, other)].state.s, 0.0f32, false);
+    let until = t.time as f64 + 5.0;
+    let m = idx(&t, me);
+    t.cars[m].ignore_lead = Some((other, until));
+    for _ in 0..(4.0 / SIM_DT_TEST) as usize {
+        t.advance(SIM_DT_TEST, None);
+        // (the other stands where it is: it is the one held up)
+        let o = idx(&t, other);
+        t.cars[o].state.s = s_other;
+        t.cars[o].state.speed = 0.0;
+        let c = &t.cars[idx(&t, me)];
+        fastest = fastest.max(c.state.speed);
+        moved |= c.state.speed > 0.5;
+    }
+    assert!(moved, "it never moved off");
+    assert!(
+        fastest < super::obstacles::IGNORE_CREEP + 0.15,
+        "it drove on at {:.1} km/h",
+        fastest * 3.6
+    );
+}

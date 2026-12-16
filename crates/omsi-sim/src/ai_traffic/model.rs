@@ -69,6 +69,9 @@ pub struct AiCar {
     /// A car it does not take for its lead until the time given: two that had each other
     /// for their lead (see `Traffic::break_lead_pairs`).
     pub ignore_lead: Option<(u64, f64)>,
+    /// It drives on through `ignore_lead` close ahead this step: at walking pace only
+    /// (`IGNORE_CREEP`), as OMSI lets the one of a blockade go first at 5 km/h.
+    pub ignoring: bool,
     /// Seconds it has crept along below 1 m/s (a claim of one that crawls in a jam of its
     /// own is no car about to come either).
     pub crawl: f32,
@@ -1045,6 +1048,7 @@ impl TrafficSim {
             stopped: 0.0,
             lead_car: None,
             ignore_lead: None,
+            ignoring: false,
             crawl: 0.0,
             progress: (0.0, 0.0),
             bus: bus.map(|b| Box::new(BusService::new(b.stops))),

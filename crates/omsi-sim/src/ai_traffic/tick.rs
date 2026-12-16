@@ -780,12 +780,14 @@ impl TrafficSim {
                 lead = Some((l, Some(j)));
             }
         }
-        if let Some((_, Some(j))) = lead {
+        self.cars[i].ignoring = false;
+        if let Some((l, Some(j))) = lead {
             if j < self.cars.len()
                 && self.cars[i]
                     .ignore_lead
                     .is_some_and(|(id, until)| id == self.cars[j].id && (self.time as f64) < until)
             {
+                self.cars[i].ignoring = l.gap < obstacles::IGNORE_CLOSE;
                 lead = None;
             }
         }
@@ -1532,11 +1534,7 @@ impl TrafficSim {
                 car.state.speed = 0.0;
             }
         }
-        // edging out round something standing close ahead
-        car.state.accel_cap = car
-            .passing
-            .filter(|p| p.creep && !p.aborted && car.state.odometer < p.block + CREEP_PAST)
-            .map(|_| PULL_OUT_ACCEL);
+        car.state.accel_cap = car.creep_cap();
         let (speed_before, lane_now, s_now) = (car.state.speed, car.state.lane, car.state.s);
         if debug && car.stopped > 30.0 {
             car.holding = Some(format!(

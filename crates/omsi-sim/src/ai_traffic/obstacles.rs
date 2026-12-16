@@ -129,6 +129,8 @@ impl TrafficSim {
     /// along its lane (on the same lane; else the lower number) stops taking the other for
     /// its lead for a few seconds and drives off.
     pub fn break_lead_pairs(&mut self) {
+        // (the one let go drives on through the other's place at walking pace,
+        // `AiCar::creep_cap`: at full speed it ran through the other's body)
         let index: HashMap<u64, usize> = self
             .cars
             .iter()
@@ -781,4 +783,27 @@ pub fn in_player_box(
     let rel = p.truncate() - centre.truncate();
     let (x, y) = (rel.dot(right), rel.dot(fwd));
     x.abs() <= wide && y <= ahead && y >= -behind && (p.z - centre.z).abs() < 4.0
+}
+
+/// A car let go of a deadlock (`break_lead_pairs`) drives on through the other's place at
+/// no more than this (m/s, 5 km/h: OMSI lets the one of a blockade go first at 5 km/h) while
+/// the other is still within `IGNORE_CLOSE` (m) ahead.
+pub const IGNORE_CREEP: f32 = 5.0 / 3.6;
+pub const IGNORE_CLOSE: f32 = 12.0;
+
+impl AiCar {
+    /// The most acceleration it may use now: `PULL_OUT_ACCEL` edging out round something
+    /// standing close ahead; up to `IGNORE_CREEP` and no faster, eased in over half a second,
+    /// while it drives on through the car it ignores close ahead.
+    pub(super) fn creep_cap(&self) -> Option<f32> {
+        let edging = self
+            .passing
+            .filter(|p| p.creep && !p.aborted && self.state.odometer < p.block + CREEP_PAST)
+            .map(|_| PULL_OUT_ACCEL);
+        if !self.ignoring {
+            return edging;
+        }
+        let to_creep = ((IGNORE_CREEP - self.state.speed) / 0.5).min(PULL_OUT_ACCEL);
+        Some(edging.map_or(to_creep, |c| c.min(to_creep)))
+    }
 }
