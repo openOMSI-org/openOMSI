@@ -57,13 +57,15 @@ pub(crate) fn connect(
     }
 }
 
-/// How long a joining game looks for the host's tunnel when it has posted none. The game's
-/// start waits for this, also with the code of a session that ended: kept short, though a
-/// host that has just started may take longer (its launcher says when friends can join).
-const TUNNEL_MISSING_WAIT: Duration = Duration::from_secs(30);
-/// The same once an address was posted but does not answer: long enough for the usual
-/// replacement (a new quick tunnel, or a backup), not for the slowest.
-const TUNNEL_REPLACED_WAIT: Duration = Duration::from_secs(75);
+/// Leave enough time for the host's supported publication/recovery windows and one relay
+/// lookup, including its timeout. Without a signed end-of-session signal an absent or
+/// stale announcement cannot distinguish a dead session from a recovering live one.
+const DISCOVERY_SLACK: Duration = omsi_net::tunnel::timing::LOOKUP_TIMEOUT
+    .saturating_add(omsi_net::tunnel::timing::LOOKUP_EVERY_MAX);
+const TUNNEL_MISSING_WAIT: Duration =
+    omsi_net::tunnel::timing::FIRST_POST_WITHIN.saturating_add(DISCOVERY_SLACK);
+const TUNNEL_REPLACED_WAIT: Duration =
+    omsi_net::tunnel::timing::RECOVERED_WITHIN.saturating_add(DISCOVERY_SLACK);
 /// Quick tries of one address: a failure may be this side's network for a moment, not the
 /// tunnel. After those it is only tried once every `ADDRESS_REST`, in case it recovers while
 /// the host (which still sees it work) has no reason to replace it.
@@ -365,21 +367,31 @@ mod tests {
     }
 
     #[test]
-    fn a_session_that_ended_holds_the_start_up_for_a_short_while_only() {
-        // a host still starting: its post is found
+    fn delayed_first_publication_and_recovery_are_still_found() {
+        use omsi_net::tunnel::timing::{FIRST_POST_WITHIN, RECOVERED_WITHIN};
+
         let s = Scripted::new();
         let r = s.run(
-            |t| (t >= Duration::from_secs(20)).then_some(A),
+            |t| (t >= FIRST_POST_WITHIN).then_some(A),
             |_, _, _| true,
         );
         assert_eq!(r.as_deref(), Ok(A));
-        // nothing posted, then an old address that nobody answers at
+
+        let s = Scripted::new();
+        let r = s.run(
+            |t| Some(if t >= RECOVERED_WITHIN { B } else { A }),
+            |url, _, _| url == B,
+        );
+        assert_eq!(r.as_deref(), Ok(B));
+
+        // An abandoned session still has a finite deadline; direct UDP may
+        // interrupt discovery earlier (covered by the cancellation tests).
         let s = Scripted::new();
         assert!(s.run(|_| None, |_, _, _| true).is_err());
-        assert!(s.now.get() <= Duration::from_secs(31), "{:?}", s.now.get());
+        assert_eq!(s.now.get(), TUNNEL_MISSING_WAIT);
         let s = Scripted::new();
         assert!(s.run(|_| Some(A), |_, _, _| false).is_err());
-        assert!(s.now.get() <= Duration::from_secs(76), "{:?}", s.now.get());
+        assert_eq!(s.now.get(), TUNNEL_REPLACED_WAIT);
     }
 
     #[test]
