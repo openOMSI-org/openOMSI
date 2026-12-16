@@ -16,6 +16,7 @@ use omsi_vehicle::Vehicle;
 use std::f32::consts::FRAC_PI_2;
 
 mod loose;
+mod steer;
 
 /// What kind of way the vehicle follows.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -586,7 +587,15 @@ impl AiBody {
                 }
             }
         }
-        let want = (2.0 * self.wheelbase * alpha.sin() / reach)
+        // Pure pursuit alone steers for the chord to its aim point, not for the bend: it
+        // turns in early, cuts the inside by about look²/8R (0.35 m on a 12 m bend at 19 km/h,
+        // more as the look grows with speed) and runs out wide where the bend ends. What it
+        // would steer standing exactly on its way is taken out again and the way's own
+        // curvature put in, a little ahead for the wheel's lag: on the way, it steers the
+        // bend; beside it, pure pursuit still pulls it back.
+        let k = self.track_curvature(speed, look, way) - self.chord_curvature(look, way);
+        let pursue = 2.0 * alpha.sin() / reach + k;
+        let want = (self.wheelbase * pursue)
             .atan()
             .to_degrees()
             .clamp(-limit, limit);
