@@ -12,6 +12,7 @@ serde_json.workspace = true
 url.workspace = true
 sha2.workspace = true
 omsi-launcher-core = { path = "../omsi-launcher-core" }
+omsi-company = { path = "../omsi-company" }
 omsi-cfg = { path = "../omsi-cfg" }
 omsi-timetable = { path = "../omsi-timetable" }
 # (the version the release was built as: OPENOMSI_VERSION, as the game's)

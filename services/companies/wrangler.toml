@@ -1,0 +1,13 @@
+# The companies' address service of openOMSI (see README.md beside this file).
+name = "openomsi-companies"
+main = "worker.js"
+compatibility_date = "2026-09-01"
+routes = [{ pattern = "companies.openomsi.org", custom_domain = true }]
+
+[[durable_objects.bindings]]
+name = "COMPANIES"
+class_name = "Companies"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Companies"]

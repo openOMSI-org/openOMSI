@@ -1,0 +1,56 @@
+//! `companies.json`: read, changed under one lock and written aside first, as the depot's file is.
+
+use super::{SCHEMA, Store};
+use anyhow::{Context, Result};
+use std::path::Path;
+
+/// The companies of the file at `p`; none when it is not there.
+pub fn load_from(p: &Path) -> Result<Store> {
+    match std::fs::read(p) {
+        Ok(bytes) => {
+            let mut s: Store = serde_json::from_slice(&bytes)
+                .with_context(|| format!("reading {}", p.display()))?;
+            // (a file of a newer version holds what this one cannot keep: it is left alone
+            // rather than written back without it)
+            if s.schema > SCHEMA {
+                anyhow::bail!("{} comes from a newer openOMSI", p.display());
+            }
+            s.schema = SCHEMA;
+            for c in &mut s.companies {
+                // (a hand-edited file: what is wrong is made right, not shown wrong)
+                let mut fixed = c.clone();
+                if fixed.sanitize().is_ok() {
+                    *c = fixed;
+                }
+            }
+            Ok(s)
+        }
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Store {
+            schema: SCHEMA,
+            ..Default::default()
+        }),
+        Err(e) => Err(e).with_context(|| format!("reading {}", p.display())),
+    }
+}
+
+/// One change of the file at a time in this process: the launcher's commands run in
+/// parallel, and two of them loading the file before either saved lost one change.
+static WRITE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// Load the companies, change them with `f` and save them, the whole way under one lock.
+pub fn update_in<R>(p: &Path, f: impl FnOnce(&mut Store) -> Result<R>) -> Result<R> {
+    let _one = WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    let mut s = load_from(p)?;
+    let r = f(&mut s)?;
+    save_to(p, &s)?;
+    Ok(r)
+}
+
+/// Written aside first, so that a crash never leaves half a file.
+pub fn save_to(p: &Path, s: &Store) -> Result<()> {
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = p.with_extension(format!("json.{}.{n}.tmp", std::process::id()));
+    std::fs::write(&tmp, serde_json::to_vec_pretty(s)?)?;
+    std::fs::rename(&tmp, p).with_context(|| format!("writing {}", p.display()))
+}

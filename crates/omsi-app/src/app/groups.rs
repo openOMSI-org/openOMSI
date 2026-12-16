@@ -75,6 +75,8 @@ pub(crate) struct NetState {
     pub(crate) session_buses: Option<Vec<String>>,
     /// Peers whose vehicle has already been checked against `session_buses` (#1464).
     pub(crate) session_buses_checked: std::collections::HashMap<u32, String>,
+    /// The company of the session, as host (its door) or as a member (our pass).
+    pub(crate) company: crate::app_impl::company_session::CompanyNet,
     /// The host's own vehicle checked against `session_buses` (#1464), so a path is read only
     /// when the vehicle changes.
     pub(crate) host_bus_checked: Option<HostBusCheck>,

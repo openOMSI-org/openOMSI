@@ -64,3 +64,41 @@ fn a_hosted_session_passes_its_buses_to_the_game() {
     let args = duty_args_for_root(&joining, Path::new("test-omsi")).unwrap();
     assert!(!args.iter().any(|a| a == "--session-buses"));
 }
+
+/// A company's session: hosted or joined, the game is told the company; an id that is not a
+/// company's, or a session of nobody's, says nothing.
+#[test]
+fn a_company_session_passes_its_company_to_the_game() {
+    let base = Duty {
+        map: "maps/x/global.cfg".into(),
+        bus: "Vehicles/x.bus".into(),
+        time: "09:00".into(),
+        lan: Some("host".into()),
+        company: Some(" a1b2c3 ".into()),
+        ..Default::default()
+    };
+    let value = |d: &Duty| {
+        let args = duty_args_for_root(d, Path::new("test-omsi")).unwrap();
+        args.iter()
+            .position(|a| a == "--company")
+            .map(|i| args[i + 1].clone())
+    };
+    assert_eq!(value(&base).as_deref(), Some("a1b2c3"));
+    let joining = Duty {
+        lan: Some("join:play.example.org:27015".into()),
+        ..base.clone()
+    };
+    assert_eq!(value(&joining).as_deref(), Some("a1b2c3"));
+    for bad in ["", "  ", "a b", "a;b", "../x", &"a".repeat(65)] {
+        let d = Duty {
+            company: Some(bad.into()),
+            ..base.clone()
+        };
+        assert_eq!(value(&d), None, "{bad:?}");
+    }
+    let solo = Duty {
+        lan: None,
+        ..base
+    };
+    assert_eq!(value(&solo), None);
+}
