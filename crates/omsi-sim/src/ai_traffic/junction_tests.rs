@@ -1,4 +1,9 @@
-﻿
+﻿use super::emergency_tests::{car, get, show, ticks};
+use super::scenario_tests::{Fixture, crossroads, street};
+use super::*;
+use crate::ai_traffic::setup::RandomTypes;
+use crate::traffic::{LaneBuilder, LaneKey, TrafficLightController};
+
 /// Lanes 0 (150 m north to the line), 1 (the crossing object's path, 20 m, light 0), 2
 /// (300 m on). With `second`: lane 1 leads into lane 3 of the same object (10 m, light 1,
 /// the stop line after a footpath), and on into lane 2; with `other_approach` as well,
@@ -417,6 +422,31 @@ fn object(mut lane: crate::traffic::Lane, id: i64, path: u16) -> crate::traffic:
         path,
     });
     lane
+}
+
+fn with_lights(f: &Fixture, mut net: Network, target: usize) -> TrafficSim {
+    net.build_grid();
+    net.compute_reach();
+    let random = RandomTypes {
+        types: Vec::new(),
+        groups: Vec::new(),
+        group_curves: false,
+        group_uvg: Vec::new(),
+        uvg_defaults: Vec::new(),
+    };
+    let ctl0 = TrafficLightController::new(vec![vec![(6, 1000.0)]], 0.0);
+    let ctl1 = TrafficLightController::new(vec![vec![(6, 1000.0)]], 0.0);
+    TrafficSim::assemble(
+        &f.dir,
+        net,
+        random,
+        vec![ctl0, ctl1],
+        HashMap::new(),
+        (Vec::new(), Vec::new()),
+        Vec::new(),
+        (1.0, 0),
+        target,
+    )
 }
 
 /// Holds car `id` where it is (a queue that does not move on).

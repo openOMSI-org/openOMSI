@@ -152,7 +152,7 @@ impl TrafficSim {
                     Aspect::Yellow => self.recklessness * 0.15,
                     // only a red that has just come on, never one that has stood a while
                     // or red-and-yellow before the green
-                    Aspect::Red if ctl.turned_red_within(li, LATE_RED_SECONDS) => {
+                    Aspect::Red if self.recklessness > 0.0 && ctl.turned_red_within(li, LATE_RED_SECONDS) => {
                         self.recklessness * 0.025
                     }
                     _ => 0.0,
