@@ -423,6 +423,14 @@ export async function loadIbis(trip = ibisTrip) {
   set({ ibis });
 }
 
+export async function loadCompanies() {
+  try {
+    set({ companies: await call('companies_get'), errors: { ...S.errors, companies: null } });
+  } catch (e) {
+    set({ companies: [], errors: { ...S.errors, companies: e.message } });
+  }
+}
+
 export async function loadDepot() {
   try {
     const d = await call('depot_get');
