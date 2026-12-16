@@ -43,7 +43,9 @@ fn android_main(app: AndroidApp) {
         let text = format!("the game stopped on an error (build {BUILD}): {info}\n{backtrace}");
         log::error!("{text}");
         omsi_platform::diagnostics::panicked(omsi_platform::diagnostics::panic_report(info, &backtrace));
-        for f in &crash_files {
+        // (the content folder, once it is chosen: the Google Play build's is not SHARED)
+        let content = omsi_cfg::flags::OMSI_CONTENT.live_os().map(|d| PathBuf::from(d).join("crash.log"));
+        for f in crash_files.iter().chain(&content) {
             let _ = std::fs::write(f, &text);
         }
     }));
