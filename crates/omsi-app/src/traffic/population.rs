@@ -879,6 +879,33 @@ impl Traffic {
         }
         let centers = wake_centers(center, &self.sim.lan_centers, self.sim.spawn_radius);
         for c in centers {
+            // per-center density-scaled target: each LAN centre gets its own share
+            // based on the road density around it, not the primary centre's
+            let near_density: Vec<f32> = self
+                .sim
+                .net
+                .lanes_starting_near(c, self.sim.spawn_radius)
+                .into_iter()
+                .map(|i| &self.sim.net.lanes[i])
+                .filter(|l| {
+                    l.kind == LaneKind::Street
+                        && l.points
+                            .first()
+                            .map(|p| (*p - c).length() < self.sim.spawn_radius)
+                            .unwrap_or(false)
+                })
+                .map(|l| {
+                    if l.no_cars {
+                        0.0
+                    } else {
+                        l.density.clamp(0.0, 4.0)
+                    }
+                })
+                .collect();
+            let center_target = (self.sim.target as f32
+                * self.street_density()
+                * road_scale(&near_density, self.sim.spawn_radius))
+            .round() as usize;
             // (those that gave up and still stand on the road count, see `populate_kind`)
             let active = self
                 .sim
@@ -889,7 +916,7 @@ impl Traffic {
                         && (car.vehicle.position - c).truncate().length() < self.sim.spawn_radius
                 })
                 .count();
-            let budget = wake_budget(target, active, self.sim.initial);
+            let budget = wake_budget(center_target, active, self.sim.initial);
             if budget == 0 {
                 continue;
             }
