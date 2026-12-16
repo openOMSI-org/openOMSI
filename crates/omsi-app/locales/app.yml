@@ -9700,3 +9700,35 @@ _version: 2
   en: "The chance that a passenger has to scan a valid ticket again; a second rejection is rarer, and then they show it to the driver"
 "Timetable buses ahead of time never wait on their way":
   en: "Timetable buses ahead of time never wait on their way"
+"Bus drivers differ in how long they queue for a stop":
+  en: "Bus drivers differ in how long they queue for a stop"
+"Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less":
+  en: "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less"
+"Delete this map?":
+  en: "Delete this map?"
+"{name} is deleted from the content folder.":
+  en: "{name} is deleted from the content folder."
+"It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.":
+  en: "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files."
+"This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here.":
+  en: "This map is not in the content folder (it comes from the original OMSI 2 folder), so it is not deleted here."
+"Delete the map":
+  en: "Delete the map"
+"It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too.":
+  en: "It is read from the archive {file}, and the whole archive is deleted: every other map and vehicle in it goes too."
+"Cars double-parked with their hazards on":
+  en: "Cars double-parked with their hazards on"
+"Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little":
+  en: "Now and then a car stops in the kerb lane for a while; honk behind it and it moves on, or up a little"
+"Driver's body in the cab view":
+  en: "Driver's body in the cab view"
+"Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head":
+  en: "Shows the driver's body below you in the driver's view, only the head hidden; the interior mirror then shows him without his head"
+"Clock -1 second":
+  en: "Clock -1 second"
+"Clock +1 second":
+  en: "Clock +1 second"
+"-1 s":
+  en: "-1 s"
+"+1 s":
+  en: "+1 s"
