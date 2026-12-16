@@ -511,4 +511,71 @@ mod tests {
         }
         assert_eq!(a.take_incoming().len(), 1);
     }
+    /// A peer whose game reconnected starts a new session: its stream is taken from
+    /// 1 at once, a late packet of the retired session arriving after it is dropped,
+    /// and our own stream to that peer starts again too (#2858).
+    #[test]
+    fn a_reconnecting_peers_stream_is_taken_from_its_start_and_its_late_packets_dropped() {
+        let (mut a, mut b) = (Sync::default(), Sync::default());
+        a.publish(&[2], event("before", None));
+        exchange(&mut a, &mut b, 1.0);
+        assert_eq!(b.take_incoming().len(), 1);
+        // our stream to the peer, so its restart at the reconnect can be seen
+        b.publish(&[1], event("reply", None));
+        assert_eq!(b.tick(11, 2, 0.0).len(), 1);
+        assert_eq!(b.tx[&1].next, 1);
+        // a packet of the old session, held back past the reconnect (reordered)
+        a.publish(&[2], event("stale", None));
+        let stale = a.tick(11, 1, 0.0).remove(0);
+
+        let mut back = Sync::default();
+        back.publish(&[2], event("back", None));
+        let packets = back.tick(11, 1, 0.0);
+        assert_eq!(packets.len(), 1);
+        let ack = b
+            .receive(11, 2, &packets[0])
+            .expect("the new session is taken");
+        assert!(
+            b.receive(11, 2, &stale).is_none(),
+            "a retired session's late packet is dropped, not even acknowledged"
+        );
+        let played: Vec<String> = b
+            .take_incoming()
+            .iter()
+            .map(|i| i.event.trigger.clone())
+            .collect();
+        assert_eq!(played, ["back"]);
+        assert_eq!(b.tx[&1].next, 0, "our stream to the peer starts again");
+        assert!(b.tx[&1].queue.is_empty());
+
+        back.receive(11, 1, &ack);
+        assert!(back.tx[&2].queue.is_empty(), "acknowledged");
+        back.publish(&[2], event("again", None));
+        exchange(&mut back, &mut b, 1.0);
+        let played: Vec<String> = b
+            .take_incoming()
+            .iter()
+            .map(|i| i.event.trigger.clone())
+            .collect();
+        assert_eq!(played, ["again"]);
+    }
+    /// A peer running the older build keeps one epoch for its session (no generation
+    /// in its low bits, its numbers counted from 1): its stream is taken as it comes
+    /// and its acknowledgements still clear our queue.
+    #[test]
+    fn a_legacy_peers_stream_is_taken_as_it_comes() {
+        let (mut a, mut b) = (Sync::default(), Sync::default());
+        a.epoch = 0x4d2a_9f31;
+        a.publish(&[2], event("door", None));
+        let packet = a.tick(11, 1, 0.0).remove(0);
+        let ack = b
+            .receive(11, 2, &packet)
+            .expect("the legacy stream is taken");
+        assert_eq!(b.take_incoming().len(), 1);
+        a.receive(11, 1, &ack);
+        assert!(a.tx[&2].queue.is_empty(), "acknowledged");
+        a.publish(&[2], event("horn", None));
+        exchange(&mut a, &mut b, 1.0);
+        assert_eq!(b.take_incoming().len(), 1);
+    }
 }
