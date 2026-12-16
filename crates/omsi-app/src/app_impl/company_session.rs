@@ -84,7 +84,11 @@ fn load() -> Option<omsi_company::Store> {
 
 impl App {
     pub(crate) fn company_allows(&self, peer: u32) -> bool {
-        self.net.company.host.as_ref().is_some_and(|door| door.gate.admitted(peer).is_some())
+        self.net
+            .company
+            .host
+            .as_ref()
+            .is_some_and(|door| door.gate.admitted(peer).is_some())
     }
     /// Called once a frame while the session runs.
     pub(crate) fn company_tick(&mut self) {
@@ -276,7 +280,11 @@ impl App {
     /// A `company-…` command of player `from`.
     pub(crate) fn company_command(&mut self, from: u32, text: &str) {
         if self.args.company.is_some()
-            && self.net.lan.as_ref().is_some_and(|lan| lan.role == omsi_net::Role::Host)
+            && self
+                .net
+                .lan
+                .as_ref()
+                .is_some_and(|lan| lan.role == omsi_net::Role::Host)
             && self.net.company.host.is_none()
         {
             return;
@@ -324,7 +332,6 @@ impl App {
     }
 }
 
-
 #[cfg(test)]
 mod duty_assignment_tests {
     use super::*;
@@ -332,22 +339,34 @@ mod duty_assignment_tests {
     #[test]
     fn a_changed_line_or_tour_is_sent_again() {
         let mut sent = HashMap::new();
-        let first = Some(DutyAssignment { line: "42".into(), tour: "A".into() });
+        let first = Some(DutyAssignment {
+            line: "42".into(),
+            tour: "A".into(),
+        });
         assert!(record_duty_assignment(&mut sent, 7, first.clone()));
         assert!(!record_duty_assignment(&mut sent, 7, first));
 
-        let changed_line = Some(DutyAssignment { line: "7".into(), tour: "A".into() });
+        let changed_line = Some(DutyAssignment {
+            line: "7".into(),
+            tour: "A".into(),
+        });
         assert!(record_duty_assignment(&mut sent, 7, changed_line.clone()));
         assert!(!record_duty_assignment(&mut sent, 7, changed_line));
 
-        let changed_tour = Some(DutyAssignment { line: "7".into(), tour: "B".into() });
+        let changed_tour = Some(DutyAssignment {
+            line: "7".into(),
+            tour: "B".into(),
+        });
         assert!(record_duty_assignment(&mut sent, 7, changed_tour));
     }
 
     #[test]
     fn removing_and_restoring_an_assignment_is_tracked() {
         let mut sent = HashMap::new();
-        let assignment = Some(DutyAssignment { line: "42".into(), tour: "A".into() });
+        let assignment = Some(DutyAssignment {
+            line: "42".into(),
+            tour: "A".into(),
+        });
         assert!(record_duty_assignment(&mut sent, 7, assignment.clone()));
         assert!(record_duty_assignment(&mut sent, 7, None));
         assert!(!record_duty_assignment(&mut sent, 7, None));
@@ -362,7 +381,10 @@ mod door_cost_tests {
     #[test]
     fn the_look_at_the_peers_is_rarer_than_a_frame_and_well_inside_the_grace() {
         assert!(LOOK >= Duration::from_millis(100));
-        assert!(LOOK * 40 <= GRACE, "a member still has time to show who they are");
+        assert!(
+            LOOK * 40 <= GRACE,
+            "a member still has time to show who they are"
+        );
         assert!(LOOK < RELOAD);
     }
 }

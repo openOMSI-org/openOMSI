@@ -35,7 +35,8 @@ pub enum Start {
 /// could not be read). Anything that is not right is an error to show the player and the
 /// session does not start: a session for a company never falls back to one for anybody.
 pub fn start(store: Option<&crate::Store>, id: &str, host: bool) -> Result<Start, String> {
-    let store = store.ok_or_else(|| "Could not read the companies on this computer.".to_string())?;
+    let store =
+        store.ok_or_else(|| "Could not read the companies on this computer.".to_string())?;
     let company = store
         .get(id)
         .cloned()
