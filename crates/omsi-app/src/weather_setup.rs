@@ -47,61 +47,89 @@ fn load_map_climate(args: &Args) -> (Option<ClimateStats>, Option<[f32; 366]>) {
             ..Default::default()
         };
         let cache = omsi_weather::weather_model::WeatherModel::mean_daily_precipitation(&clock, s);
-        let cache_path = Path::new(&args.map)
-            .parent()
-            .map(|x| x.join("openomsi_climate_cache.cfg"));
-        if let Some(cp) = cache_path {
-            let file = std::fs::File::create(cp);
-            if let Ok(mut f) = file {
-                let _ = writeln!(f, "[model_version]").map_err(|e| {
-                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
-                });
-                let v = omsi_weather::weather_model::WeatherModel::MODEL_VERSION;
-                let _ = writeln!(f, "{}", v).map_err(|e| {
-                    log::warn!(
-                        "writing openomsi_climate_cache.cfg: cannot write the version {v}: {e}"
-                    )
-                });
-                let _ = writeln!(f, "[map_location]").map_err(|e| {
-                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
-                });
-                let place = omsi_sim::daylight::place();
-                let _ = writeln!(f, "{}", place.lat_deg as f32).map_err(|e| {
-                    log::warn!(
-                        "writing openomsi_climate_cache.cfg: cannot write the latitude {}: {e}",
-                        place.lat_deg as f32
-                    )
-                });
-                let _ = writeln!(f, "{}", place.lon_deg as f32).map_err(|e| {
-                    log::warn!(
-                        "writing openomsi_climate_cache.cfg: cannot write the longitude {}: {e}",
-                        place.lon_deg as f32
-                    )
-                });
-                let _ = writeln!(f, "[climate_cfg_timestamp]").map_err(|e| {
-                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
-                });
-                let _ = writeln!(f, "{}\n", climate_cfg_timestamp).map_err(|e| {
-                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the timestamp {climate_cfg_timestamp}: {e}")
-                });
-                let _ = writeln!(f, "[daily_precip]").map_err(|e| {
-                    log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
-                });
-                for c in cache {
-                    let _ = writeln!(f, "{}", c).map_err(|e| {
-                        log::warn!(
-                            "writing openomsi_climate_cache.cfg: cannot write the value {c}: {e}"
-                        )
-                    });
-                }
-                let _ = f.flush().map_err(|e| {
-                    log::warn!("writing openomsi_climate_cache.cfg: cannot flush: {e}")
-                });
-            }
-        }
+        // the path the reader looks for the cache at first (ClimateStats::cache_for_map)
+        let Some(cp) = ClimateStats::cache_file_path(&args.map, &args.root) else {
+            log::warn!("openomsi_climate_cache.cfg: the map path has no folder, cache not written");
+            return (stats, Some(cache));
+        };
+        write_climate_cache(&cp, &cache, climate_cfg_timestamp);
         (stats, Some(cache))
     } else {
         (stats, cache)
+    }
+}
+
+/// Writes the precipitation cache to `cp`, through a temporary file next to it and a
+/// rename: `File::create` on the target alone empties the cache already there before a
+/// single byte of the new one lands, so a failure half-way (a crash, a full disk) would
+/// destroy it.
+fn write_climate_cache(cp: &Path, cache: &[f32; 366], climate_cfg_timestamp: u128) {
+    let tmp = cp.with_extension("cfg.tmp");
+    let mut f = match std::fs::File::create(&tmp) {
+        Ok(f) => f,
+        Err(e) => {
+            log::warn!(
+                "writing openomsi_climate_cache.cfg: cannot create {:?}: {e}",
+                cp
+            );
+            return;
+        }
+    };
+    let v = omsi_weather::weather_model::WeatherModel::MODEL_VERSION;
+    let place = omsi_sim::daylight::place();
+    let _ = writeln!(f, "[model_version]").map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+    });
+    let _ = writeln!(f, "{}", v).map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the version {v}: {e}")
+    });
+    let _ = writeln!(f, "[map_location]").map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+    });
+    let _ = writeln!(f, "{}", place.lat_deg as f32).map_err(|e| {
+        log::warn!(
+            "writing openomsi_climate_cache.cfg: cannot write the latitude {}: {e}",
+            place.lat_deg as f32
+        )
+    });
+    let _ = writeln!(f, "{}", place.lon_deg as f32).map_err(|e| {
+        log::warn!(
+            "writing openomsi_climate_cache.cfg: cannot write the longitude {}: {e}",
+            place.lon_deg as f32
+        )
+    });
+    let _ = writeln!(f, "[climate_cfg_timestamp]").map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+    });
+    let _ = writeln!(f, "{}\n", climate_cfg_timestamp).map_err(|e| {
+        log::warn!(
+            "writing openomsi_climate_cache.cfg: cannot write the timestamp {climate_cfg_timestamp}: {e}"
+        )
+    });
+    let _ = writeln!(f, "[daily_precip]").map_err(|e| {
+        log::warn!("writing openomsi_climate_cache.cfg: cannot write the header: {e}")
+    });
+    for &c in cache {
+        let _ = writeln!(f, "{}", c).map_err(|e| {
+            log::warn!("writing openomsi_climate_cache.cfg: cannot write the value {c}: {e}")
+        });
+    }
+    let flushed = f
+        .flush()
+        .map_err(|e| log::warn!("writing openomsi_climate_cache.cfg: cannot flush: {e}"));
+    drop(f);
+    if flushed.is_ok() {
+        // the cache in place only once it is whole
+        if let Err(e) = std::fs::rename(&tmp, cp) {
+            log::warn!(
+                "writing openomsi_climate_cache.cfg: cannot move {:?} to {:?}: {e}",
+                tmp,
+                cp
+            );
+            let _ = std::fs::remove_file(&tmp);
+        }
+    } else {
+        let _ = std::fs::remove_file(&tmp);
     }
 }
 

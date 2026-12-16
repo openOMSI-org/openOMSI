@@ -24,6 +24,19 @@ impl ClimateStats {
         })
     }
 
+    /// Where the precipitation cache is read from (and written to): the first copy in
+    /// the content roots, as `climate_file_path` finds `openomsi_climate.cfg`, else the
+    /// map's own folder.
+    pub fn cache_file_path(map: &str, root: &Path) -> Option<PathBuf> {
+        Path::new(map).parent().map(|dir| {
+            let rel = dir.strip_prefix(root).unwrap_or(&dir);
+            const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
+            omsi_cfg::find_in_roots(&rel.join(CLIMATE_CACHE_CFG).to_string_lossy())
+                .map(|x| x.1)
+                .unwrap_or_else(|| dir.join(CLIMATE_CACHE_CFG))
+        })
+    }
+
     pub fn for_map(map: &str, root: &Path) -> Option<ClimateStats> {
         let climate_path = Self::climate_file_path(map, root)?;
         let f = CfgFile::read(climate_path).ok()?;
@@ -90,76 +103,115 @@ impl ClimateStats {
             .duration_since(std::time::UNIX_EPOCH)
             .unwrap_or(std::time::Duration::ZERO)
             .as_millis();
+        let cache_path = Self::cache_file_path(map, root)?;
+        let exists = std::fs::exists(&cache_path)
+            .map_err(|e| {
+                log::warn!(
+                    "openomsi_climate_cache.cfg: cannot verify existence of {:?}: {e}",
+                    cache_path
+                )
+            })
+            .ok()?;
+        if !exists {
+            log::warn!(
+                "openomsi_climate_cache.cfg: file {cache_path:?} does not exist, cache will be computed and written"
+            );
+            return None;
+        }
+        let f = CfgFile::read(cache_path).ok()?;
+        let mut r = f.reader();
+        let mut precip_cache = None;
         let mut timestamp_in_file = u128::MAX;
         let mut version_in_file = 0;
         let (mut lat_in_file, mut lon_in_file) = (0.0f32, 0.0f32);
-        Path::new(map).parent().map(|dir| {
-            let rel = dir.strip_prefix(root).unwrap_or(&dir);
-            const CLIMATE_CACHE_CFG: &'static str = "openomsi_climate_cache.cfg";
-            let cache_path =
-                omsi_cfg::find_in_roots(&rel.join(CLIMATE_CACHE_CFG).to_string_lossy())
-                    .map(|x| x.1)
-                    .unwrap_or_else(|| dir.join(CLIMATE_CACHE_CFG));
-            let exists = std::fs::exists(&cache_path).map_err(|e| log::warn!("openomsi_climate_cache.cfg: cannot verify existence of {:?}: {e}", cache_path)).ok()?;
-            if !exists {
-                log::warn!("openomsi_climate_cache.cfg: file {cache_path:?} does not exist, cache will be computed and written");
-                return None
-            }
-            let f = CfgFile::read(cache_path).ok()?;
-            let mut r = f.reader();
-            let mut precip_cache = None;
-            while let Some(k) = r.next_keyword() {
-                match k.as_str() {
-                    "daily_precip" => {
-                        precip_cache = Self::read_monthly_values(&mut r, "openomsi_climate_cache.cfg: precipitation cache");
-                    }
-                    "climate_cfg_timestamp" => {
-                        timestamp_in_file = r.i64() as u128;
-                    }
-                    "map_location" => {
-                        if let Some(coords) = Self::read_monthly_values(&mut r, "openomsi_climate_cache.cfg: map location") {
-                            let coords: Option<&[f32;2]> = coords.as_array().or_else(|| {log::warn!("openomsi_climate_cache.cfg: map_location expected 2 values, {} given", coords.len()); None });
-                            if let Some(c) = coords {
-                                lat_in_file = c[0];
-                                lon_in_file = c[1];
-                            } else {
-                                return None
-                            }
+        while let Some(k) = r.next_keyword() {
+            match k.as_str() {
+                "daily_precip" => {
+                    precip_cache = Self::read_monthly_values(
+                        &mut r,
+                        "openomsi_climate_cache.cfg: precipitation cache",
+                    );
+                }
+                "climate_cfg_timestamp" => {
+                    timestamp_in_file = r.i64() as u128;
+                }
+                "map_location" => {
+                    if let Some(coords) = Self::read_monthly_values(
+                        &mut r,
+                        "openomsi_climate_cache.cfg: map location",
+                    ) {
+                        let coords: Option<&[f32;2]> = coords.as_array().or_else(|| {log::warn!("openomsi_climate_cache.cfg: map_location expected 2 values, {} given", coords.len()); None });
+                        if let Some(c) = coords {
+                            lat_in_file = c[0];
+                            lon_in_file = c[1];
                         } else {
-                            log::warn!("openomsi_climate_cache.cfg: cache corrupted, wrong map_location section");
+                            return None;
                         }
-                    }
-                    "model_version" => {
-                        version_in_file = r.i64() as u64;
-                    }
-                    _ => {
-                        log::warn!("openomsi_climate_cache.cfg: unknown section [{k}] occurred");
+                    } else {
+                        log::warn!(
+                            "openomsi_climate_cache.cfg: cache corrupted, wrong map_location section"
+                        );
                     }
                 }
+                "model_version" => {
+                    version_in_file = r.i64() as u64;
+                }
+                _ => {
+                    log::warn!("openomsi_climate_cache.cfg: unknown section [{k}] occurred");
+                }
             }
-            let map_place = omsi_sim::daylight::place();
-            let same_place = (map_place.lat_deg - lat_in_file as f64).abs() < 1e-4 && (map_place.lon_deg - lon_in_file as f64).abs() < 1e-4;
-            if !same_place || timestamp_in_file != timestamp || version_in_file != WeatherModel::MODEL_VERSION {
-                if !same_place { log::warn!("openomsi_climate_cache.cfg: invalidating cache since it was taken for a different location: ({}, {}) != ({}, {})", lat_in_file, lon_in_file, map_place.lat_deg as f32, map_place.lon_deg as f32); }
-                if timestamp_in_file != timestamp { log::warn!("openomsi_climate_cache.cfg: invalidating cache since it was taken for a different climate.cfg: {} != {}", timestamp_in_file, timestamp); }
-                if version_in_file != WeatherModel::MODEL_VERSION { log::warn!("openomsi_climate_cache.cfg: invalidating cache since it was taken for a different weather model version: {} != {}", version_in_file, WeatherModel::MODEL_VERSION); }
-                None
+        }
+        let map_place = omsi_sim::daylight::place();
+        let same_place = (map_place.lat_deg - lat_in_file as f64).abs() < 1e-4
+            && (map_place.lon_deg - lon_in_file as f64).abs() < 1e-4;
+        if !same_place
+            || timestamp_in_file != timestamp
+            || version_in_file != WeatherModel::MODEL_VERSION
+        {
+            if !same_place {
+                log::warn!(
+                    "openomsi_climate_cache.cfg: invalidating cache since it was taken for a different location: ({}, {}) != ({}, {})",
+                    lat_in_file,
+                    lon_in_file,
+                    map_place.lat_deg as f32,
+                    map_place.lon_deg as f32
+                );
             }
-            else if let Some(c) = precip_cache {
-                if c.iter().all(|x| (0.0..=500.0).contains(x)) {
-                    let c: Option<&[f32; 366]> = c.as_array().or_else(|| {log::warn!("openomsi_climate_cache.cfg: {} elements provided, 366 expected", c.len()); None});
-                    c.map(|a| *a)
-                } else {
-                     log::warn!(
+            if timestamp_in_file != timestamp {
+                log::warn!(
+                    "openomsi_climate_cache.cfg: invalidating cache since it was taken for a different climate.cfg: {} != {}",
+                    timestamp_in_file,
+                    timestamp
+                );
+            }
+            if version_in_file != WeatherModel::MODEL_VERSION {
+                log::warn!(
+                    "openomsi_climate_cache.cfg: invalidating cache since it was taken for a different weather model version: {} != {}",
+                    version_in_file,
+                    WeatherModel::MODEL_VERSION
+                );
+            }
+            None
+        } else if let Some(c) = precip_cache {
+            if c.iter().all(|x| (0.0..=500.0).contains(x)) {
+                let c: Option<&[f32; 366]> = c.as_array().or_else(|| {
+                    log::warn!(
+                        "openomsi_climate_cache.cfg: {} elements provided, 366 expected",
+                        c.len()
+                    );
+                    None
+                });
+                c.map(|a| *a)
+            } else {
+                log::warn!(
                     "openomsi_climate.cfg: some values non-finite or outside the range (-100 to 100 °C, 0 to 5000 mm)"
                 );
                 None
-                }
-            } else {
-                log::warn!("openomsi_climate_cache.cfg: no cache found");
-                None
             }
-        })?
+        } else {
+            log::warn!("openomsi_climate_cache.cfg: no cache found");
+            None
+        }
     }
 }
 

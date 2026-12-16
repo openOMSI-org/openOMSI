@@ -848,7 +848,7 @@ mod tests {
     #[test]
     fn natural_weather_tracks_road_wetness_in_puddles() {
         let clock = omsi_sim::SimClock::default();
-        let mut model = WeatherModel::new(&clock, &place(), &None);
+        let mut model = WeatherModel::new(&clock, &place(), &None, &None);
         for (wetness, expected) in [(0.0, 0.0), (0.5, 57.5), (1.0, 115.0)] {
             model.ground_wet = wetness;
             assert_eq!(model.weather().ground_wet[2], expected);
@@ -868,7 +868,7 @@ mod tests {
             let start = 4.0 * 24.0 + place().solar_hours(&clock);
             let (tx, rx) = std::sync::mpsc::channel();
             std::thread::spawn(move || {
-                let _ = tx.send(WeatherModel::new(&clock, &place(), &None).hours);
+                let _ = tx.send(WeatherModel::new(&clock, &place(), &None, &None).hours);
             });
             let hours = rx
                 .recv_timeout(std::time::Duration::from_secs(20))
@@ -886,8 +886,8 @@ mod tests {
             ..Default::default()
         };
         let (mut frames, mut once) = (
-            WeatherModel::new(&clock, &place(), &None),
-            WeatherModel::new(&clock, &place(), &None),
+            WeatherModel::new(&clock, &place(), &None, &None),
+            WeatherModel::new(&clock, &place(), &None, &None),
         );
         for _ in 0..500 {
             frames.step(2007, &place(), 1.0 / 500.0 / 3600.0);
