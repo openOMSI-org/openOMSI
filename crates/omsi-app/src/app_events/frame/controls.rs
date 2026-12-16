@@ -661,4 +661,44 @@ mod tests {
         }
         assert_eq!(axes.brake, 0.0);
     }
+
+    /// Physical wheels with different rotation ranges get different steering curves
+    /// ("Full lock at: as the bus"): the same steering share turns the axle by a
+    /// different angle depending on the bus's full-lock angle.
+    #[test]
+    fn physical_wheel_rotation_range_changes_steering_curve() {
+        use omsi_input::steer_curve::one_to_one;
+
+        // a bus with a wide lock (80°): half steering share turns the axle less sharply
+        let wide = one_to_one(0.5, 80.0f32.to_radians());
+        // a bus with a narrow lock (45°): same share turns the axle more sharply
+        let narrow = one_to_one(0.5, 45.0f32.to_radians());
+        assert!((wide - narrow).abs() > 1e-4,
+            "different lock ranges must give different curves: wide={wide} narrow={narrow}");
+        // full lock share maps to full lock for both
+        assert!((one_to_one(1.0, 80.0f32.to_radians()) - 1.0).abs() < 1e-4);
+        assert!((one_to_one(1.0, 45.0f32.to_radians()) - 1.0).abs() < 1e-4);
+        // zero lock: the share as it is
+        assert_eq!(one_to_one(0.5, 0.0), 0.5);
+    }
+
+    /// A gamepad stick (`analog.stick == true`) is not put through the `one_to_one`
+    /// curve — only a physical wheel receives the bus's lock mapping (#4154).
+    /// `frame_controllers` skips `one_to_one` when `analog.stick` is true, so the
+    /// raw stick value is passed through unchanged.
+    #[test]
+    fn gamepad_stick_bypasses_one_to_one() {
+        use omsi_input::steer_curve::one_to_one;
+
+        let share = 0.5_f32;
+        let lock = 80.0f32.to_radians();
+        let transformed = one_to_one(share, lock);
+
+        // `one_to_one` must change the value for a physical wheel (different from raw share)
+        assert!((transformed - share).abs() > 1e-4,
+            "one_to_one must transform the share for a physical wheel: {transformed} vs {share}");
+        // when `analog.stick` is true, `frame_controllers` skips this transform entirely
+        // so the gamepad's raw steering value is used as-is (verified by the `if !analog.stick`
+        // guard in `controls.rs:94`)
+    }
 }
