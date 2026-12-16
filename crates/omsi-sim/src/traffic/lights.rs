@@ -562,17 +562,16 @@ impl TrafficLightController {
             0.0
         };
 
-        // Find current phase index and whether all phases are red
+        // Find current phase index
         let mut current = None;
-        let mut all_red = true;
-        for (k, (state, _)) in phases.iter().enumerate() {
-            if Self::aspect(*state) != Aspect::Red {
-                all_red = false;
-            }
+        for (k, (_, _)) in phases.iter().enumerate() {
             if x < phase_end(k) {
                 current = Some(k);
+                break;
             }
         }
+        // Whether all phases are red (a permanently red light never "turned red")
+        let all_red = phases.iter().all(|(state, _)| Self::aspect(*state) == Aspect::Red);
 
         let Some(k) = current.or(Some(n - 1)) else {
             return false;
