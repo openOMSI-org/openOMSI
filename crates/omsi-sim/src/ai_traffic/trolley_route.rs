@@ -262,7 +262,10 @@ mod tests {
         throw_switches(&wires, &net, &ahead, p_ahead, 1);
         assert!(wires.switch_branch(0));
         throw_switches(&wires, &net, &behind, p_behind, 2);
-        assert!(wires.switch_branch(0), "the car behind overwrote the lead car's switch");
+        assert!(
+            wires.switch_branch(0),
+            "the car behind overwrote the lead car's switch"
+        );
         // and the other way round: the nearer car takes it from the one behind
         let wires = y_wire("indicator");
         throw_switches(&wires, &net, &behind, p_behind, 2);

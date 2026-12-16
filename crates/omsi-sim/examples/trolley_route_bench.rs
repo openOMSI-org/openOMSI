@@ -61,7 +61,15 @@ fn world(n: usize) -> (Network, WireNet) {
     for k in 0..n {
         let y = k as f64 * 100.0;
         let mk = |x: f64, h: f64| {
-            LaneBuilder::arc(DVec3::new(x, y, 0.0), h, 80.0, 0.0, 0.0, LaneKind::Street, 3.0)
+            LaneBuilder::arc(
+                DVec3::new(x, y, 0.0),
+                h,
+                80.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )
         };
         net.lanes.push(mk(0.0, 90.0));
         net.lanes.push(mk(80.0, 45.0));
@@ -97,20 +105,32 @@ fn main() {
             let s = 10.0 + 60.0 * c as f32 / per.max(1) as f32;
             let mut st = AiState::new(k * 3, s, 1);
             st.planned_next = Some(k * 3 + 1 + (c + k) % 2);
-            cars.push((st, DVec3::new(s as f64, k as f64 * 100.0, 0.0), cars.len() as u64));
+            cars.push((
+                st,
+                DVec3::new(s as f64, k as f64 * 100.0, 0.0),
+                cars.len() as u64,
+            ));
         }
     }
     println!(
         "switches={n} cars={} (every car has one switch within 70 m)",
         cars.len()
     );
-    for (name, scan) in [("none", false), ("scan_only", true), ("throw_switches", true)] {
+    for (name, scan) in [
+        ("none", false),
+        ("scan_only", true),
+        ("throw_switches", true),
+    ] {
         // `scan_only`: the same cars 5 km away, so every switch is looked at and none is near
         let far = name == "scan_only";
         for _ in 0..50 {
             for (st, p, id) in &cars {
                 if scan {
-                    let p = if far { *p + DVec3::new(5000.0, 0.0, 0.0) } else { *p };
+                    let p = if far {
+                        *p + DVec3::new(5000.0, 0.0, 0.0)
+                    } else {
+                        *p
+                    };
                     std::hint::black_box(throw_switches(&wires, &net, st, p, *id));
                 }
             }
@@ -124,7 +144,11 @@ fn main() {
             let t = Instant::now();
             for (st, p, id) in &cars {
                 if scan {
-                    let p = if far { *p + DVec3::new(5000.0, 0.0, 0.0) } else { *p };
+                    let p = if far {
+                        *p + DVec3::new(5000.0, 0.0, 0.0)
+                    } else {
+                        *p
+                    };
                     std::hint::black_box(throw_switches(&wires, &net, st, p, *id));
                 }
             }
