@@ -1164,8 +1164,9 @@ impl Traffic {
     }
 
     /// Street traffic around the other players of a LAN session too (host): each of them
-    /// gets its own share of cars where no other player's share lies already.
+    /// gets its own density-scaled share of cars where no other player's share lies already.
     pub(super) fn populate_lan_centers(&mut self, world: &World, center: DVec3, target: usize) {
+        let density = self.street_density();
         let centers = self.sim.lan_centers.clone();
         let mut done = vec![center];
         for c in centers {
@@ -1175,8 +1176,35 @@ impl Traffic {
             {
                 continue;
             }
+            // per-center density-scaled target: each LAN centre gets its own share
+            // based on the road density around it, not the primary centre's
+            let near_density: Vec<f32> = self
+                .sim
+                .net
+                .lanes_starting_near(c, self.sim.spawn_radius)
+                .into_iter()
+                .map(|i| &self.sim.net.lanes[i])
+                .filter(|l| {
+                    l.kind == LaneKind::Street
+                        && l.points
+                            .first()
+                            .map(|p| (*p - c).length() < self.sim.spawn_radius)
+                            .unwrap_or(false)
+                })
+                .map(|l| {
+                    if l.no_cars {
+                        0.0
+                    } else {
+                        l.density.clamp(0.0, 4.0)
+                    }
+                })
+                .collect();
+            let center_target = (self.sim.target as f32
+                * density
+                * road_scale(&near_density, self.sim.spawn_radius))
+                .round() as usize;
             self.sim.count_near = Some((c, self.sim.spawn_radius));
-            self.populate_kind(world, c, LaneKind::Street, target);
+            self.populate_kind(world, c, LaneKind::Street, center_target);
             self.sim.count_near = None;
             done.push(c);
         }
