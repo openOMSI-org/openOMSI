@@ -62,7 +62,7 @@ impl Default for LampTiles {
 /// A tile with foliage bending in the wind in it is drawn anew every this many frames (each tile
 /// on its own turn, so that the tiles of a row of lamps do not all fall on one frame): a tree's
 /// sway changes its shadow by a little in a twentieth of a second.
-const FOLIAGE_TILE_PERIOD: u32 = 3;
+pub(super) const FOLIAGE_TILE_PERIOD: u32 = 3;
 
 fn mix(h: u64, x: u64) -> u64 {
     (h.rotate_left(5) ^ x).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95)

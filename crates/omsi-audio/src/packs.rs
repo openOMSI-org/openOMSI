@@ -137,24 +137,30 @@ struct Sorted {
 }
 
 impl Sorted {
+    #[cfg(test)]
     fn of(packs: &mut [Pack], maxcount: i32) -> Sorted {
+        let mut out = Sorted::default();
+        out.fill(packs, maxcount);
+        out
+    }
+
+    fn fill(&mut self, packs: &mut [Pack], maxcount: i32) {
         // (stable: a pack goes after those with the same key, as 0x7511b4 inserts it)
         packs.sort_by(|a, b| a.key.total_cmp(&b.key));
-        let mut out = Sorted {
-            maxcount,
-            ..Default::default()
-        };
+        self.ids.clear();
+        self.too_far.clear();
+        self.heard.clear();
+        self.maxcount = maxcount;
         let mut heard: u64 = 0;
         for p in packs.iter() {
-            out.ids.insert(p.id);
+            self.ids.insert(p.id);
             if Self::cuts(maxcount, heard, p.key) {
-                out.too_far.insert(p.id);
+                self.too_far.insert(p.id);
             } else {
                 heard += p.entries as u64;
             }
-            out.heard.push((p.key, heard));
+            self.heard.push((p.key, heard));
         }
-        out
     }
 
     /// Whether a pack at `key` is too far with `heard` entries heard before it (the exe
@@ -194,6 +200,7 @@ pub(crate) struct Packs {
     /// Was any pack updated since the last sort?
     updated: bool,
     last: Sorted,
+    scratch: Vec<Pack>,
 }
 
 impl Packs {
@@ -234,9 +241,10 @@ impl Packs {
                 .map(|(i, k)| (k.0.id, i))
                 .collect();
         }
-        let mut packs: Vec<Pack> = self.known.iter().map(|k| k.0).collect();
-        let limit = adaptive_limit(&packs, maxcount);
-        self.last = Sorted::of(&mut packs, limit);
+        self.scratch.clear();
+        self.scratch.extend(self.known.iter().map(|k| k.0));
+        let limit = adaptive_limit(&self.scratch, maxcount);
+        self.last.fill(&mut self.scratch, limit);
     }
 }
 

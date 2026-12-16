@@ -141,20 +141,33 @@ impl PeopleSim {
         for s in self.stops.values_mut() {
             s.buses.clear();
         }
+        if buses.is_empty() {
+            return out;
+        }
         let mut ids: Vec<i64> = self.stops.keys().copied().collect();
         ids.sort_unstable();
         for bn in buses {
             let km = self.odometer.entry(bn.id).or_insert(0.0);
             *km += bn.speed.abs() * dt as f64 / 1000.0;
             let mut reg = BusAtStops::default();
-            let mut request_distance = 500.0;
+            let mut request_distance = 500.0f64;
+            let needs_request = bn.next_stop.is_none();
             for id in &ids {
                 let s = &self.stops[id];
                 let d = bn.pos - s.pos;
-                let dist = d.length();
+                let max_r = if needs_request {
+                    request_distance.max(60.0)
+                } else {
+                    60.0
+                };
+                let dist_sq = d.length_squared();
+                if !(dist_sq < max_r * max_r) {
+                    continue;
+                }
+                let dist = dist_sq.sqrt();
                 // (the stop to request is wanted only by a bus whose next stop nobody knows; a
                 // stop beyond that and out of reach costs nothing more, as before)
-                let wants_request = bn.next_stop.is_none() && dist < request_distance;
+                let wants_request = needs_request && dist < request_distance;
                 if !wants_request && !(dist < 60.0) {
                     continue;
                 }

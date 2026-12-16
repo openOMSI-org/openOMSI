@@ -164,6 +164,7 @@ pub struct Gpu {
     tex_layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
     uniform_group: wgpu::BindGroup,
+    uniform_scratch: Vec<u8>,
     sampler: wgpu::Sampler,
     /// The vertex buffers and their capacity (None: making it failed; tried again next upload).
     buffers: Vec<(Option<wgpu::Buffer>, u64)>,
@@ -368,6 +369,7 @@ impl Gpu {
             tex_layout,
             uniform,
             uniform_group,
+            uniform_scratch: Vec::new(),
             sampler,
             buffers: Vec::new(),
             small_uploads: Vec::new(),
@@ -796,7 +798,10 @@ impl Gpu {
     ) {
         let (w, h) = (size.0.max(1), size.1.max(1));
         // the layers' uniforms
-        let mut data = vec![0u8; (SLOT * MAX_LAYERS) as usize];
+        let n = layers.len().clamp(1, MAX_LAYERS as usize);
+        let need = SLOT as usize * n;
+        self.uniform_scratch.clear();
+        self.uniform_scratch.resize(need, 0);
         for (k, l) in layers.iter().take(MAX_LAYERS as usize).enumerate() {
             let vp = if l.viewport[2] > 0.0 {
                 l.viewport
@@ -811,13 +816,10 @@ impl Gpu {
                 params: [l.radius, l.opacity, l.px_scale, 0.0],
             };
             let at = k * SLOT as usize;
-            data[at..at + std::mem::size_of::<Uniform>()].copy_from_slice(bytemuck::bytes_of(&u));
+            self.uniform_scratch[at..at + std::mem::size_of::<Uniform>()]
+                .copy_from_slice(bytemuck::bytes_of(&u));
         }
-        queue.write_buffer(
-            &self.uniform,
-            0,
-            &data[..(SLOT as usize * layers.len().clamp(1, MAX_LAYERS as usize))],
-        );
+        queue.write_buffer(&self.uniform, 0, &self.uniform_scratch[..need]);
         if self.samples > 1
             && self
                 .msaa

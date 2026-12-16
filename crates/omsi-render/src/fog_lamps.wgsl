@@ -300,11 +300,11 @@ fn sun_glare(dir: vec3<f32>) -> vec3<f32> {
     if (cos_t < -0.17364818) {
         return vec3<f32>(0.0);
     }
-    let theta = max(degrees(acos(cos_t)), 0.25);
     let seen = textureLoad(t_fog, vec2<i32>(0, i32(textureDimensions(t_fog).y) - 1), 0).r;
     if (seen <= 0.0) {
         return vec3<f32>(0.0);
     }
+    let theta = max(degrees(acos(cos_t)), 0.25);
     return enh.sun.rgb * seen * (10.0 / (theta * theta * theta));
 }
 
@@ -337,13 +337,29 @@ fn gathered_air_light(at: vec2<f32>, len: f32) -> vec3<f32> {
     // zeros, so it is not worked out. All sixteen, the whole footprint of the tent: a lit
     // ray at its edge still lights the pixel)
     var lit = false;
+    var taps: array<vec4<f32>, 16>;
     for (var k = 0; k < 16; k = k + 1) {
         let o = vec2<i32>(k & 3, k >> 2) - vec2<i32>(1);
-        lit = lit || any(textureLoad(t_fog, clamp(base + o, vec2<i32>(0), hd), 0).rgb != vec3<f32>(0.0));
+        let s = textureLoad(t_fog, clamp(base + o, vec2<i32>(0), hd), 0);
+        taps[k] = s;
+        lit = lit || any(s.rgb != vec3<f32>(0.0));
     }
     if (!lit) {
         return vec3<f32>(0.0);
     }
+    // Precompute separable 1D cubic B-spline weights (4 X + 4 Y instead of 16 2D evaluations).
+    var wx: array<f32, 4>;
+    var wy: array<f32, 4>;
+    for (var i = 0; i < 4; i = i + 1) {
+        let oi = f32(i - 1);
+        let ax = abs(oi - f.x);
+        let ox = max(2.0 - ax, 0.0);
+        wx[i] = select(ox * ox * ox / 6.0, (4.0 - 6.0 * ax * ax + 3.0 * ax * ax * ax) / 6.0, ax < 1.0);
+        let ay = abs(oi - f.y);
+        let oy = max(2.0 - ay, 0.0);
+        wy[i] = select(oy * oy * oy / 6.0, (4.0 - 6.0 * ay * ay + 3.0 * ay * ay * ay) / 6.0, ay < 1.0);
+    }
+    let inv_tol_denom = 1.2 / (0.05 * len + 0.5);
     var sum = vec3<f32>(0.0);
     var wsum = 0.0;
     // (a twig or a wire none of the four rays met: the one nearest in distance)
@@ -352,17 +368,12 @@ fn gathered_air_light(at: vec2<f32>, len: f32) -> vec3<f32> {
     // (a tent over the 4 x 4 nearest: the edge of a headlight's beam in the haze, worked
     // out at half size, showed its 2 x 2 blocks under a plain bilinear one)
     for (var k = 0; k < 16; k = k + 1) {
-        let o = vec2<i32>(k & 3, k >> 2) - vec2<i32>(1);
-        let s = textureLoad(t_fog, clamp(base + o, vec2<i32>(0), hd), 0);
+        let s = taps[k];
         // A cubic B-spline has continuous slope across the half-size texel grid.
         // Keep depth weighting so nearby geometry still occludes the far haze.
-        let a = abs(vec2<f32>(o) - f);
-        let outer = max(vec2<f32>(2.0) - a, vec2<f32>(0.0));
-        let cubic = select(outer * outer * outer / 6.0,
-            (4.0 - 6.0 * a * a + 3.0 * a * a * a) / 6.0, a < vec2<f32>(1.0));
-        let tol = abs(s.a - len) / (0.05 * len + 0.5) * 1.2;
-        let w = cubic.x * cubic.y * exp(-tol * tol);
         let dd = abs(s.a - len);
+        let tol = dd * inv_tol_denom;
+        let w = wx[k & 3] * wy[k >> 2] * exp(-tol * tol);
         sum = sum + s.rgb * w;
         wsum = wsum + w;
         if (dd < best_d) {

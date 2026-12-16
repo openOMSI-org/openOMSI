@@ -219,7 +219,7 @@ impl World {
             video_memory_limit: Default::default(),
             budget_checked: Default::default(),
             traffic_inbox: Default::default(),
-            controller_of_object: Mutex::new(HashMap::new()),
+            controller_of_object: Mutex::new(Arc::new(HashMap::new())),
             light_objects: Mutex::new(Vec::new()),
             scripted: Mutex::new(ScriptedSet::default()),
             poles: Mutex::new(HashMap::new()),

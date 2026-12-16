@@ -491,13 +491,10 @@ impl TileSurface {
             .map(|e| (e.1, e.2))
             .collect();
         let keep = HOLE_KEEP * scale;
-        let near_rim = |q: Vec2| {
-            rim.iter().any(|(a, c)| {
-                let e = *c - *a;
-                let t = ((q - *a).dot(e) / e.length_squared().max(1e-12)).clamp(0.0, 1.0);
-                (*a + e * t - q).length_squared() < keep * keep
-            })
-        };
+        let keep_sq = keep * keep;
+        // A texel's subsamples are at most sqrt(2)/2 (< 0.71) from its centre.
+        let texel_keep_sq = (keep + 0.75) * (keep + 0.75);
+        let mut tri_rim: Vec<(Vec2, Vec2, f32)> = Vec::new();
         for p in &tris {
             let (x0, y0, x1, y1, x2, y2) = (p[0].x, p[0].y, p[1].x, p[1].y, p[2].x, p[2].y);
             let minx = x0.min(x1).min(x2).floor().max(0.0) as i32;
@@ -506,6 +503,25 @@ impl TileSurface {
             let maxy = y0.max(y1).max(y2).ceil().min(n - 1.0) as i32;
             if minx > maxx || miny > maxy {
                 continue;
+            }
+            // Pre-filter rim edges to those whose expanded AABB intersects this triangle's box.
+            let pad = keep + 1.0;
+            let bx0 = minx as f32 - pad;
+            let bx1 = (maxx + 1) as f32 + pad;
+            let by0 = miny as f32 - pad;
+            let by1 = (maxy + 1) as f32 + pad;
+            tri_rim.clear();
+            for &(a, c) in &rim {
+                if a.x.max(c.x) < bx0
+                    || a.x.min(c.x) > bx1
+                    || a.y.max(c.y) < by0
+                    || a.y.min(c.y) > by1
+                {
+                    continue;
+                }
+                let e = c - a;
+                let inv_len2 = 1.0 / e.length_squared().max(1e-12);
+                tri_rim.push((a, e, inv_len2));
             }
             let inv = 1.0 / ((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0));
             let eps = -0.002;
@@ -521,19 +537,30 @@ impl TileSurface {
                         let h = l0 * p[0].z + l2 * p[1].z + l1 * p[2].z;
                         self.add_hole(i, h);
                     }
+                    // Skip per-subsample rim checks when the entire texel is far from the rim.
+                    let center = Vec2::new(cx, cy);
+                    let texel_near_rim = !tri_rim.is_empty()
+                        && tri_rim.iter().any(|&(a, e, inv_len2)| {
+                            let t = ((center - a).dot(e) * inv_len2).clamp(0.0, 1.0);
+                            (a + e * t - center).length_squared() < texel_keep_sq
+                        });
                     // the texel's 4×4 points the triangle covers, short of the rim
                     let mut bits = 0u16;
                     for q in 0..16 {
-                        let sx = px as f32 + ((q % 4) as f32 + 0.5) / 4.0;
-                        let sy = py as f32 + ((q / 4) as f32 + 0.5) / 4.0;
+                        let sx = px as f32 + ((q & 3) as f32 + 0.5) * 0.25;
+                        let sy = py as f32 + ((q >> 2) as f32 + 0.5) * 0.25;
                         let m1 = ((x1 - x0) * (sy - y0) - (sx - x0) * (y1 - y0)) * inv;
                         let m2 = ((sx - x0) * (y2 - y0) - (x2 - x0) * (sy - y0)) * inv;
-                        if m1 >= eps
-                            && m2 >= eps
-                            && 1.0 - m1 - m2 >= eps
-                            && !near_rim(Vec2::new(sx, sy))
-                        {
-                            bits |= 1 << q;
+                        if m1 >= eps && m2 >= eps && 1.0 - m1 - m2 >= eps {
+                            if !texel_near_rim
+                                || !tri_rim.iter().any(|&(a, e, inv_len2)| {
+                                    let sq = Vec2::new(sx, sy);
+                                    let t = ((sq - a).dot(e) * inv_len2).clamp(0.0, 1.0);
+                                    (a + e * t - sq).length_squared() < keep_sq
+                                })
+                            {
+                                bits |= 1 << q;
+                            }
                         }
                     }
                     if bits != 0 {
@@ -731,13 +758,11 @@ impl TileSurface {
                         let kept = (0..16)
                             .filter(|q| {
                                 let (x, y) = (
-                                    cx + ((q % 4) as f32 - 1.5) * cell / 4.0,
-                                    cy + ((q / 4) as f32 - 1.5) * cell / 4.0,
+                                    cx + ((q & 3) as f32 - 1.5) * cell * 0.25,
+                                    cy + ((q >> 2) as f32 - 1.5) * cell * 0.25,
                                 );
-                                !self.in_outlines(x, y)
-                                    || self
-                                        .outline_distance(x, y)
-                                        .is_some_and(|d| d > -OUTLINE_KEEP)
+                                self.outline_distance(x, y)
+                                    .is_none_or(|d| d > -OUTLINE_KEEP)
                             })
                             .count();
                         (kept * 255 / 16) as u8
@@ -748,6 +773,9 @@ impl TileSurface {
         }
         for j in 0..n {
             for i in 0..n {
+                if !cut[j * n + i] {
+                    continue;
+                }
                 // erode: cut only where the whole 3×3 neighbourhood is cut
                 let all = (-1i32..=1).all(|dj| {
                     (-1i32..=1).all(|di| {
@@ -759,7 +787,7 @@ impl TileSurface {
                             || cut[y as usize * n + x as usize]
                     })
                 });
-                if all && cut[j * n + i] {
+                if all {
                     out[(j * n + i) * 4 + 3] = 0;
                 }
             }

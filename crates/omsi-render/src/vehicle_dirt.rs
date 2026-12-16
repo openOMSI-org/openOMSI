@@ -76,6 +76,9 @@ impl WiperField {
 pub(crate) struct DirtState {
     pub(crate) list: std::cell::RefCell<Vec<VehicleDirt>>,
     classic: std::cell::Cell<bool>,
+    rev: std::cell::Cell<u64>,
+    last_sent: std::cell::Cell<Option<(u64, [u64; 3], [u32; 3])>>,
+    scratch: std::cell::RefCell<Vec<u8>>,
 }
 
 /// One vehicle's road dirt as the picture lays it out.
@@ -276,8 +279,14 @@ impl Renderer {
     /// drawn (the setting off, or the classic picture).
     pub fn set_vehicle_dirt(&self, list: &[VehicleDirt]) {
         let mut d = self.vehicle_dirt.list.borrow_mut();
+        if d.as_slice() == list {
+            return;
+        }
         d.clear();
         d.extend_from_slice(list);
+        self.vehicle_dirt
+            .rev
+            .set(self.vehicle_dirt.rev.get().wrapping_add(1));
     }
 
     /// How many bodies the picture lays road dirt on (`DIRT_VEHICLES`, or
@@ -305,7 +314,14 @@ impl Renderer {
         classic: bool,
         lead: bool,
     ) {
-        if !whole {
+        if whole {
+            let weather = dirt_weather(lighting);
+            self.vehicle_dirt.last_sent.set(Some((
+                self.vehicle_dirt.rev.get(),
+                [ro.x.to_bits(), ro.y.to_bits(), ro.z.to_bits()],
+                weather.map(f32::to_bits),
+            )));
+        } else {
             self.write_vehicle_dirt(lighting, ro);
         }
         if lead {
@@ -317,9 +333,20 @@ impl Renderer {
     /// enhanced uniform's dirt rows, which the vanilla shader reads (the first
     /// `DIRT_VEHICLES_CLASSIC` of them); the rest of the uniform is the enhanced picture's.
     pub(crate) fn write_vehicle_dirt(&self, lighting: &Lighting, ro: DVec3) {
-        let p = pack_all(&self.vehicle_dirt.list.borrow(), ro, dirt_weather(lighting));
-        let mut bytes =
-            Vec::with_capacity(16 * (2 + p.rows.len() + p.wipe.len() + p.grid.cells.len()));
+        let weather = dirt_weather(lighting);
+        let key = (
+            self.vehicle_dirt.rev.get(),
+            [ro.x.to_bits(), ro.y.to_bits(), ro.z.to_bits()],
+            weather.map(f32::to_bits),
+        );
+        if self.vehicle_dirt.last_sent.get() == Some(key) {
+            return;
+        }
+        let p = pack_all(&self.vehicle_dirt.list.borrow(), ro, weather);
+        let mut bytes = self.vehicle_dirt.scratch.borrow_mut();
+        bytes.clear();
+        let need = 16 * (2 + p.rows.len() + p.wipe.len() + p.grid.cells.len());
+        bytes.reserve(need);
         bytes.extend_from_slice(bytemuck::bytes_of(&p.n));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.rows));
         bytes.extend_from_slice(bytemuck::cast_slice(&p.wipe));
@@ -327,6 +354,7 @@ impl Renderer {
         bytes.extend_from_slice(bytemuck::cast_slice(&p.grid.cells));
         let at = std::mem::offset_of!(EnhancedUniform, dirt_n) as u64;
         self.queue.write_buffer(&self.tone.enh_buf, at, &bytes);
+        self.vehicle_dirt.last_sent.set(Some(key));
     }
 }
 

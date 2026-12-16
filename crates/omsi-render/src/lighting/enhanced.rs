@@ -242,7 +242,7 @@ pub(crate) fn lamp_sky_glow(scene: &Scene, cam_rel: Vec3) -> f32 {
 /// the sides of a narrow view - the meter read a moonless night while the picture was full
 /// of lit streets, and the eye's adaptation to that dark lifted every lamp's light to
 /// white (the modded maps' lamps, spaced and placed differently from the stock ones, most).
-pub(crate) fn view_lamp_light(
+pub(crate) fn view_lamp_light_and_glare(
     lights: &[PointLight],
     ro: DVec3,
     cam_rel: Vec3,
@@ -250,7 +250,7 @@ pub(crate) fn view_lamp_light(
     aspect: f32,
     ground: Option<f32>,
     seen: &dyn Fn(DVec3) -> f32,
-) -> f32 {
+) -> (f32, Vec<(DVec3, f32)>) {
     let ground = ground
         .filter(|g| g.is_finite() && *g < cam_rel.z - 0.3)
         .unwrap_or(cam_rel.z - 1.6);
@@ -335,8 +335,33 @@ pub(crate) fn view_lamp_light(
     // floor is a moonless night's light, which every point has.
     let floor = 2e-6f32;
     let log_sum: f32 = per_point.iter().map(|v| (v + floor).ln()).sum();
-    (log_sum / per_point.len() as f32).exp() - floor
-        + glare_veil(lights, ro, cam_rel, camera.forward(), seen)
+    let sources = glare_sources(lights, ro, cam_rel, camera.forward());
+    (
+        (log_sum / per_point.len() as f32).exp() - floor + glare_veil_from_sources(&sources, seen),
+        sources,
+    )
+}
+
+pub(crate) fn glare_veil_from_sources(
+    sources: &[(DVec3, f32)],
+    seen: &dyn Fn(DVec3) -> f32,
+) -> f32 {
+    let veil: f32 = sources.iter().map(|&(at, v)| v * seen(at)).sum();
+    // (the luminance of a mid-grey surface, 18 %, under this illuminance)
+    veil * std::f32::consts::PI / 0.18 / 1e4
+}
+
+#[cfg(test)]
+pub(crate) fn view_lamp_light(
+    lights: &[PointLight],
+    ro: DVec3,
+    cam_rel: Vec3,
+    camera: &Camera,
+    aspect: f32,
+    ground: Option<f32>,
+    seen: &dyn Fn(DVec3) -> f32,
+) -> f32 {
+    view_lamp_light_and_glare(lights, ro, cam_rel, camera, aspect, ground, seen).0
 }
 
 /// The lamps' and headlights' glare in view as the illuminance whose mid grey has the same
@@ -346,6 +371,7 @@ pub(crate) fn view_lamp_light(
 /// off the line of sight squared (degrees), summed over the sources (CIE 146). Metered on
 /// the ground between the lamps alone, a village full of street lamps in view read as a
 /// moonless night, and the eye's adaptation to that dark lifted every lamp's light to white.
+#[cfg(test)]
 pub(crate) fn glare_veil(
     lights: &[PointLight],
     ro: DVec3,

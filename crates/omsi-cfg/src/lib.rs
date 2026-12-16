@@ -79,23 +79,30 @@ pub fn encode_text(s: &str) -> Vec<u8> {
 
 /// Split into lines. Handles CR LF, LF and bare CR.
 pub fn split_lines(text: &str) -> Vec<String> {
-    let mut out = Vec::new();
-    let mut cur = String::new();
-    let mut chars = text.chars().peekable();
-    while let Some(c) = chars.next() {
-        match c {
-            '\r' => {
-                if chars.peek() == Some(&'\n') {
-                    chars.next();
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len() / 24 + 1);
+    let mut start = 0usize;
+    let mut i = 0usize;
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\r' => {
+                out.push(text[start..i].to_owned());
+                i += 1;
+                if i < bytes.len() && bytes[i] == b'\n' {
+                    i += 1;
                 }
-                out.push(std::mem::take(&mut cur));
+                start = i;
             }
-            '\n' => out.push(std::mem::take(&mut cur)),
-            _ => cur.push(c),
+            b'\n' => {
+                out.push(text[start..i].to_owned());
+                i += 1;
+                start = i;
+            }
+            _ => i += 1,
         }
     }
-    if !cur.is_empty() {
-        out.push(cur);
+    if start < bytes.len() {
+        out.push(text[start..].to_owned());
     }
     out
 }
@@ -942,18 +949,19 @@ pub fn resolve_path(base: &Path, rel: &str) -> PathBuf {
     // names differing in case alone: it then follows the spelling asked for, and the rest of
     // the path may lie under the other one. Looking the whole path up at once weighs the
     // spellings against what is inside them (see `resolve_existing`).
-    if !vfs::exists(&cur) {
+    let exists = vfs::exists(&cur);
+    if !exists {
         if let Some(p) = resolve_existing(base, rel) {
             return p;
         }
-    }
-    if let (Some(owner), false) = (&owner, vfs::exists(&cur)) {
-        // not in `base`'s root either: another root may still have it - a lower-priority
-        // one, or another version of the pack that was passed over above
-        for r in roots.iter().filter(|r| *r != owner) {
-            if let Some(mb) = mirrored_base(base, r, &roots) {
-                if let Some(p) = resolve_existing(&mb, rel) {
-                    return p;
+        if let Some(owner) = &owner {
+            // not in `base`'s root either: another root may still have it - a lower-priority
+            // one, or another version of the pack that was passed over above
+            for r in roots.iter().filter(|r| *r != owner) {
+                if let Some(mb) = mirrored_base(base, r, &roots) {
+                    if let Some(p) = resolve_existing(&mb, rel) {
+                        return p;
+                    }
                 }
             }
         }

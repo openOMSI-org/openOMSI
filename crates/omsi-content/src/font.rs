@@ -1,8 +1,68 @@
 //! `.oft` bitmap fonts (unit `mc_font`).
 
 use omsi_cfg::CfgFile;
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
+
+const NO_GLYPH: u32 = u32::MAX;
+
+#[derive(Debug)]
+struct GlyphTable {
+    latin1: [u32; 256],
+    extra: HashMap<char, u32>,
+}
+
+impl GlyphTable {
+    fn build(chars: &[FontChar]) -> Self {
+        let mut latin1 = [NO_GLYPH; 256];
+        let mut extra = HashMap::new();
+        for (i, g) in chars.iter().enumerate() {
+            let idx = i as u32;
+            let code = g.ch as u32;
+            if code < 256 {
+                if latin1[code as usize] == NO_GLYPH {
+                    latin1[code as usize] = idx;
+                }
+            } else {
+                extra.entry(g.ch).or_insert(idx);
+            }
+        }
+        Self { latin1, extra }
+    }
+
+    #[inline]
+    fn get(&self, c: char) -> Option<usize> {
+        let code = c as u32;
+        let idx = if code < 256 {
+            self.latin1[code as usize]
+        } else {
+            self.extra.get(&c).copied().unwrap_or(NO_GLYPH)
+        };
+        if idx == NO_GLYPH {
+            None
+        } else {
+            Some(idx as usize)
+        }
+    }
+}
+
+/// Lazily-built O(1) lookup table for [`Font::chars`].
+#[doc(hidden)]
+#[derive(Debug, Default)]
+pub struct FontGlyphIndex(OnceLock<Box<GlyphTable>>);
+
+impl Clone for FontGlyphIndex {
+    fn clone(&self) -> Self {
+        Self(OnceLock::new())
+    }
+}
+
+impl PartialEq for FontGlyphIndex {
+    fn eq(&self, _other: &Self) -> bool {
+        true
+    }
+}
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct FontChar {
@@ -21,6 +81,8 @@ pub struct Font {
     pub height: i32,
     pub gap: i32,
     pub chars: Vec<FontChar>,
+    #[doc(hidden)]
+    pub glyph_index: FontGlyphIndex,
 }
 
 impl Font {
@@ -50,6 +112,7 @@ impl Font {
                             height,
                             gap,
                             chars: Vec::new(),
+                            glyph_index: FontGlyphIndex::default(),
                         });
                     }
                 }
@@ -89,12 +152,20 @@ impl Font {
     /// Whitespace the font lacks is still given a width ([`Font::space_width`]) so words
     /// keep their gaps - the font's first glyph, drawn in its place before, put a `|` in
     /// front of the MAN Lion's City's odometer (#360).
+    #[inline]
+    fn table(&self) -> &GlyphTable {
+        self.glyph_index
+            .0
+            .get_or_init(|| Box::new(GlyphTable::build(&self.chars)))
+    }
+
     pub fn glyph(&self, c: char) -> Option<&FontChar> {
         if c.is_whitespace() {
             return self.exact_glyph(' ').or_else(|| {
+                let t = self.table();
                 omsi_cfg::codepage::char_variants(c)
                     .into_iter()
-                    .find_map(|v| self.chars.iter().find(|g| g.ch == v))
+                    .find_map(|v| t.get(v).and_then(|i| self.chars.get(i)))
             });
         }
         self.exact_glyph(c).or_else(|| {
@@ -110,29 +181,32 @@ impl Font {
     }
 
     fn exact_glyph(&self, c: char) -> Option<&FontChar> {
-        self.chars.iter().find(|g| g.ch == c).or_else(|| {
-            omsi_cfg::codepage::char_variants(c)
-                .into_iter()
-                .find_map(|v| self.chars.iter().find(|g| g.ch == v))
-        })
+        let t = self.table();
+        t.get(c)
+            .and_then(|i| self.chars.get(i))
+            .or_else(|| {
+                omsi_cfg::codepage::char_variants(c)
+                    .into_iter()
+                    .find_map(|v| t.get(v).and_then(|i| self.chars.get(i)))
+            })
     }
 
     /// A text's width as Omsi.exe measures it (0x5d6c00, the scripts' `TextLength` too):
     /// its glyphs' widths and the font's gap between each two of them.
     pub fn text_width(&self, text: &str) -> i32 {
-        let n = text.chars().count() as i32;
-        let w: i32 = text
-            .chars()
-            .map(|c| {
-                if c.is_whitespace() {
-                    self.space_width()
-                } else {
-                    self.glyph(c)
-                        .map(|g| (g.x1 - g.x0).max(0))
-                        .unwrap_or(self.space_width())
-                }
-            })
-            .sum();
+        let space = self.space_width();
+        let mut n = 0i32;
+        let mut w = 0i32;
+        for c in text.chars() {
+            n += 1;
+            w += if c.is_whitespace() {
+                space
+            } else {
+                self.glyph(c)
+                    .map(|g| (g.x1 - g.x0).max(0))
+                    .unwrap_or(space)
+            };
+        }
         w + (n - 1).max(0) * self.gap
     }
 }
@@ -504,6 +578,7 @@ mod tests {
                     y: 0,
                 },
             ],
+            ..Default::default()
         };
         // Alpha bitmap where '|' has opaque pixels
         let mut alpha = vec![0u8; 18 * 10 * 4];
@@ -746,6 +821,7 @@ mod tests {
                     y: 0,
                 },
             ],
+            ..Default::default()
         };
         assert_eq!(font.text_width("0x1"), font.text_width("0 1"))
     }

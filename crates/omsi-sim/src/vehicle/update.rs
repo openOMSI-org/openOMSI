@@ -66,16 +66,20 @@ impl VehicleInstance {
     /// How many times as fast as any this body gathers its road dirt (its
     /// `[procedural_dirt_rate]`, none with `[procedural_dirt_off]`, `OMSI_ROAD_DIRT_RATE`).
     pub(super) fn road_dirt_rate(&self) -> f32 {
+        static ENV_RATE: std::sync::OnceLock<f32> = std::sync::OnceLock::new();
+        let env_rate = *ENV_RATE.get_or_init(|| {
+            omsi_cfg::flags::OMSI_ROAD_DIRT_RATE
+                .var()
+                .and_then(|v| v.trim().parse::<f32>().ok())
+                .filter(|x| x.is_finite() && *x > 0.0)
+                .unwrap_or(1.0)
+        });
         let own = if self.ty.def.procedural_dirt_off {
             0.0
         } else {
             self.ty.def.procedural_dirt_rate.unwrap_or(1.0)
         };
-        own * omsi_cfg::flags::OMSI_ROAD_DIRT_RATE
-            .var()
-            .and_then(|v| v.trim().parse::<f32>().ok())
-            .filter(|x| x.is_finite() && *x > 0.0)
-            .unwrap_or(1.0)
+        own * env_rate
     }
 
     /// Dirt and spray. OMSI writes three engine variables every frame and the bus scripts

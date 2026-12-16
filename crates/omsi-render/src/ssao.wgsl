@@ -104,35 +104,52 @@ fn fs_ssao(in: VsOut) -> @location(0) vec4<f32> {
     let dx2 = pos - view_pos(px - vec2<i32>(1, 0));
     let dy1 = view_pos(px + vec2<i32>(0, 1)) - pos;
     let dy2 = pos - view_pos(px - vec2<i32>(0, 1));
-    let dx = select(dx2, dx1, length(dx1) < length(dx2));
-    let dy = select(dy2, dy1, length(dy1) < length(dy2));
-    var n = normalize(cross(dx, dy));
+    let dx = select(dx2, dx1, dot(dx1, dx1) < dot(dx2, dx2));
+    let dy = select(dy2, dy1, dot(dy1, dy1) < dot(dy2, dy2));
+    let n_raw = cross(dx, dy);
+    let n_len2 = dot(n_raw, n_raw);
+    var n = vec3<f32>(0.0, 0.0, 1.0);
+    if (n_len2 > 1e-12) {
+        n = n_raw * inverseSqrt(n_len2);
+    }
     if (dot(n, -pos) < 0.0) {
         n = -n;
     }
     // a hemisphere of samples around the normal, turned by a per-pixel angle
     let a = hash(in.clip.xy) * 6.2831853;
     let rnd = vec3<f32>(cos(a), sin(a), 0.0);
-    let t = normalize(rnd - n * dot(rnd, n));
+    let t_raw = rnd - n * dot(rnd, n);
+    let t_len2 = dot(t_raw, t_raw);
+    var t: vec3<f32>;
+    if (t_len2 > 1e-6) {
+        t = t_raw * inverseSqrt(t_len2);
+    } else {
+        t = normalize(vec3<f32>(0.0, 0.0, 1.0) - n * n.z);
+    }
     let b = cross(n, t);
+    let sx = 1.0 / p.inv_proj[0][0];
+    let sy = 1.0 / p.inv_proj[1][1];
     // A metre and a half of radius is right for a house corner across the street, but in
     // a bus the hand straps darkened the ceiling a metre away from them, in blotches that
     // moved as the head turned: close to the camera the radius shrinks with the distance.
     let radius = min(p.params.x, 0.3 + 0.1 * -pos.z);
     var occ = 0.0;
     let count = 12;
+    let ga_c = -0.73736888;
+    let ga_s = 0.67549029;
+    var rot = vec2<f32>(cos(a), sin(a));
     for (var i = 0; i < count; i = i + 1) {
         let fi = f32(i);
         // a spiral over the hemisphere, denser near the middle
-        let ang = fi * 2.399963 + a;
         let r = (fi + 0.5) / f32(count);
         let scale = mix(0.15, 1.0, r * r);
-        let s = vec3<f32>(cos(ang) * r, sin(ang) * r, sqrt(max(0.0, 1.0 - r * r)));
+        let s = vec3<f32>(rot.x * r, rot.y * r, sqrt(max(0.0, 1.0 - r * r)));
+        rot = vec2<f32>(rot.x * ga_c - rot.y * ga_s, rot.x * ga_s + rot.y * ga_c);
         let sp = pos + (t * s.x + b * s.y + n * s.z) * radius * scale;
         // back to the screen
         // project: we only have inv_proj, so search the depth at the sample's screen position
         // using the perspective relation x_ndc = x / (-z * tan) - reconstruct from two points
-        let q = project(sp);
+        let q = project_scaled(sp, sx, sy);
         if (q.x < 0.0 || q.y < 0.0 || q.x >= p.params.z || q.y >= p.params.w) {
             continue;
         }
@@ -156,14 +173,15 @@ fn fs_ssao(in: VsOut) -> @location(0) vec4<f32> {
         var wocc = 0.0;
         var gi = vec3<f32>(0.0);
         let a2 = a + 1.7;
+        var wrot = vec2<f32>(cos(a2), sin(a2));
         for (var i = 0; i < wcount; i = i + 1) {
             let fi = f32(i);
-            let ang = fi * 2.399963 + a2;
             let r = (fi + 0.5) / f32(wcount);
             let scale = mix(0.2, 1.0, fract(fi * 0.618034 + a * 0.159155));
-            let s = vec3<f32>(cos(ang) * r, sin(ang) * r, sqrt(max(0.0, 1.0 - r * r)));
+            let s = vec3<f32>(wrot.x * r, wrot.y * r, sqrt(max(0.0, 1.0 - r * r)));
+            wrot = vec2<f32>(wrot.x * ga_c - wrot.y * ga_s, wrot.x * ga_s + wrot.y * ga_c);
             let sp = pos + (t * s.x + b * s.y + n * s.z) * wr * scale;
-            let q = project(sp);
+            let q = project_scaled(sp, sx, sy);
             if (q.x < 0.0 || q.y < 0.0 || q.x >= p.params.z || q.y >= p.params.w) {
                 continue;
             }
@@ -233,12 +251,7 @@ fn history_light(qc: vec2<i32>, qz: f32) -> vec3<f32> {
 }
 
 // pixel position of a view-space point, through the same projection the depth was made with
-fn project(v: vec3<f32>) -> vec2<f32> {
-    // inv_proj is the inverse of a perspective matrix: recover the projection's scale terms
-    // from it (m00 = 1/(f/aspect), m11 = 1/f); an off-centre frustum (a headset eye, a
-    // triple screen's side panel) adds its shift: x_ndc = (sx x + m20 z) / -z
-    let sx = 1.0 / p.inv_proj[0][0];
-    let sy = 1.0 / p.inv_proj[1][1];
+fn project_scaled(v: vec3<f32>, sx: f32, sy: f32) -> vec2<f32> {
     let ndc = vec2<f32>(v.x * sx, v.y * sy) / (-v.z) - p.shift.xy;
     return vec2<f32>((ndc.x + 1.0) * 0.5 * p.params.z, (1.0 - ndc.y) * 0.5 * p.params.w);
 }
@@ -260,19 +273,22 @@ fn fs_blur(in: VsOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(in.clip.xy);
     let size = vec2<i32>(i32(p.params.z), i32(p.params.w));
     let d0 = textureLoad(t_depth, px * 2, 0);
+    if (d0 <= 0.0) {
+        return vec4<f32>(1.0, 60000.0, 0.0, 0.0);
+    }
     let z0 = lin(d0);
     // Without bounced light (every pipeline but the Enhanced one, and the Enhanced with the
     // bounce off) the blur is the plain 4x4 one: as cheap and as it always was.
     if (p.wide.z <= 0.0) {
         var sum0 = 0.0;
         var wsum0 = 0.0;
+        let tol0 = 0.3 + 0.02 * abs(z0);
         // 4x4 window: every rotation of the 4x4 pattern exactly once, and the depth weight keeps the occlusion from bleeding across an edge (a
         // relative tolerance: far surfaces are allowed a larger step)
         for (var y = -2; y <= 1; y = y + 1) {
             for (var x = -2; x <= 1; x = x + 1) {
                 let c = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - vec2<i32>(1));
                 let z = lin(textureLoad(t_depth, c * 2, 0));
-                let tol0 = 0.3 + 0.02 * abs(z0);
                 let w = select(0.0, 1.0, abs(z - z0) < tol0);
                 sum0 = sum0 + textureLoad(t_ao, c, 0).r * w;
                 wsum0 = wsum0 + w;

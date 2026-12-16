@@ -113,6 +113,7 @@ impl Renderer {
             (f.bind_group.clone(), f.buf.clone())
         };
         let look = scene.intern_look(0);
+        scene.materials_rev = scene.materials_rev.wrapping_add(1);
         scene.materials[id] = Material {
             texture: None,
             alpha: AlphaMode::Opaque,
@@ -224,6 +225,7 @@ impl Renderer {
         }
         let m = scene.materials.pop().unwrap();
         scene.materials[into] = m;
+        scene.materials_rev = scene.materials_rev.wrapping_add(1);
         into
     }
 

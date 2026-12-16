@@ -506,7 +506,7 @@ impl SceneryState {
         let clock = inputs.clock;
         let helpers = omsi_cfg::par::helpers_for(self.scripts_work, SCRIPTS_SECS_PER_HELPER)
             .min(jobs.len().saturating_sub(1));
-        omsi_cfg::par::frame_each(&mut jobs, helpers, |(o, vars, _, _)| {
+        omsi_cfg::par::frame_each_chunked(&mut jobs, helpers, 8, |(o, vars, _, _)| {
             o.inst.update_on(dt, vars, clock);
         });
         let elapsed = t.elapsed().as_secs_f64();
@@ -646,15 +646,21 @@ fn gather(
             o.inst.host.html_departures_gen = inputs.departures_gen;
         }
     }
-    if o.inst.program.var("Trolley_Frog_State").is_some() {
+    if let Some([v_state, v_straight, v_changed]) = o.inst.v_trolley_frog {
         let shown = inputs.trolley_net.and_then(|net| {
             net.switch_for_display(o.pos, &o.inst.state.str_vars)
                 .and_then(|switch| net.switch_display(switch))
         });
         let (state, straight, since) = shown.unwrap_or((0.0, 0.0, 1.0e6));
-        o.inst.set_var("Trolley_Frog_State", state);
-        o.inst.set_var("Trolley_Frog_Straight", straight);
-        o.inst.set_var("Trolley_Frog_Changed", since);
+        if let Some(id) = v_state {
+            o.inst.state.vars[id as usize] = state;
+        }
+        if let Some(id) = v_straight {
+            o.inst.state.vars[id as usize] = straight;
+        }
+        if let Some(id) = v_changed {
+            o.inst.state.vars[id as usize] = since;
+        }
     }
     vars
 }

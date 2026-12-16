@@ -584,7 +584,7 @@ pub fn collect(
     }
     // nearest lights first: the grid cells hold a limited number
     // (total_cmp: a light at a NaN position must not end the game)
-    scene.lights.sort_by(|a, b| {
+    scene.lights.sort_unstable_by(|a, b| {
         (a.position - camera_pos)
             .length_squared()
             .total_cmp(&(b.position - camera_pos).length_squared())

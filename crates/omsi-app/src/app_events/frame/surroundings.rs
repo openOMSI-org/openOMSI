@@ -70,24 +70,28 @@ fn has_dusty_tyre(v: &omsi_sim::VehicleInstance) -> bool {
         .is_some_and(|r| r.wheels.iter().any(|w| dusty_surface(w.surface)))
 }
 
-/// Other vehicles' surfaces are read from the world under their wheels: only the
-/// player's bus is told its `Axle_SurfaceID_` variables.
-fn has_dusty_tyre_under(world: &omsi_scene::World, v: &omsi_sim::VehicleInstance) -> bool {
-    has_dusty_tyre_at(v, |at| world.surface_under(at))
-}
-
 /// Whether a tyre of `v` stands on a dusty surface (`surface_at` a contact point): the same
 /// contacts the spray is thrown from (`puddles::vehicle_tyres`), so a traffic car or a LAN
 /// copy without a rigid body is looked under at its axles, and trailers are too.
+fn has_dusty_tyre_at_buf(
+    v: &omsi_sim::VehicleInstance,
+    tyres: &mut Vec<puddles::Tyre>,
+    surface_at: impl Fn(DVec3) -> Option<u8>,
+) -> bool {
+    tyres.clear();
+    puddles::vehicle_tyres(v, 0, tyres);
+    tyres
+        .iter()
+        .any(|t| surface_at(t.contact).is_some_and(dusty_surface))
+}
+
+#[cfg(test)]
 fn has_dusty_tyre_at(
     v: &omsi_sim::VehicleInstance,
     surface_at: impl Fn(DVec3) -> Option<u8>,
 ) -> bool {
     let mut tyres = Vec::new();
-    puddles::vehicle_tyres(v, 0, &mut tyres);
-    tyres
-        .iter()
-        .any(|t| surface_at(t.contact).is_some_and(dusty_surface))
+    has_dusty_tyre_at_buf(v, &mut tyres, surface_at)
 }
 
 /// The gate over vehicles already gathered: the player's bus needs some spray quality, the
@@ -98,13 +102,13 @@ fn any_dusty_tyre_in<'a>(
     traffic: impl IntoIterator<Item = &'a omsi_sim::VehicleInstance>,
     remotes: impl IntoIterator<Item = &'a omsi_sim::VehicleInstance>,
     rain_quality: u8,
-    under: impl Fn(&omsi_sim::VehicleInstance) -> bool,
+    mut under: impl FnMut(&omsi_sim::VehicleInstance) -> bool,
 ) -> bool {
     player
         .filter(|_| rain_quality > 0)
         .is_some_and(has_dusty_tyre)
         || (rain_quality >= 2
-            && (traffic.into_iter().any(|v| under(v)) || remotes.into_iter().any(|v| under(v))))
+            && (traffic.into_iter().any(&mut under) || remotes.into_iter().any(&mut under)))
 }
 
 pub(crate) fn any_dusty_tyre(
@@ -114,14 +118,27 @@ pub(crate) fn any_dusty_tyre(
     remotes: &lan::LanGame,
     rain_quality: u8,
 ) -> bool {
+    let mut tyres = Vec::new();
+    let player_pos = player.map(|p| p.vehicle.position);
     any_dusty_tyre_in(
         player.map(|p| &p.vehicle),
-        traffic
-            .into_iter()
-            .flat_map(|t| t.cars.iter().map(|c| &c.vehicle)),
+        traffic.into_iter().flat_map(|t| {
+            t.cars.iter().filter_map(move |c| {
+                // Skip stationary or far unseen AI cars: they cannot throw visible tyre dust.
+                if c.state.speed.abs() < 0.5 || !c.vehicle.ai_visuals {
+                    return None;
+                }
+                if let Some(pp) = player_pos {
+                    if (c.vehicle.position - pp).length_squared() > 150.0 * 150.0 {
+                        return None;
+                    }
+                }
+                Some(&c.vehicle)
+            })
+        }),
         remotes.remotes.values().map(|r| r.vehicle()),
         rain_quality,
-        |v| has_dusty_tyre_under(world, v),
+        |v| has_dusty_tyre_at_buf(v, &mut tyres, |at| world.surface_under(at)),
     )
 }
 

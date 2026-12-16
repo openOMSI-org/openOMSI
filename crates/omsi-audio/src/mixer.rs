@@ -36,7 +36,7 @@ impl Clip {
 
 pub type VoiceId = u64;
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct VoiceParams {
     pub gain: f32,
     /// Playback speed relative to the clip's own rate.

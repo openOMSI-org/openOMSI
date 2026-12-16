@@ -2,14 +2,84 @@
 //! shelves, uploaded by the region that changed, cleared when full.
 
 use crate::text::{Fonts, Weight};
-use hashbrown::HashMap;
+use hashbrown::{Equivalent, HashMap};
+use std::hash::{Hash, Hasher};
 
-#[derive(Debug, Clone, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 enum Key {
     Text(String, u32, Weight),
     Icon(String, u32),
     ColorIcon(String, u32),
     Picture(&'static str, u32, u32),
+}
+
+impl Hash for Key {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        match self {
+            Key::Text(s, px, w) => {
+                0u8.hash(state);
+                s.as_str().hash(state);
+                px.hash(state);
+                w.hash(state);
+            }
+            Key::Icon(s, sz) => {
+                1u8.hash(state);
+                s.as_str().hash(state);
+                sz.hash(state);
+            }
+            Key::ColorIcon(s, sz) => {
+                2u8.hash(state);
+                s.as_str().hash(state);
+                sz.hash(state);
+            }
+            Key::Picture(s, w, h) => {
+                3u8.hash(state);
+                s.hash(state);
+                w.hash(state);
+                h.hash(state);
+            }
+        }
+    }
+}
+
+enum KeyRef<'a> {
+    Text(&'a str, u32, Weight),
+    Icon(&'a str, u32),
+    ColorIcon(&'a str, u32),
+}
+
+impl Hash for KeyRef<'_> {
+    fn hash<H: Hasher>(&self, state: &mut H) {
+        match self {
+            KeyRef::Text(s, px, w) => {
+                0u8.hash(state);
+                s.hash(state);
+                px.hash(state);
+                w.hash(state);
+            }
+            KeyRef::Icon(s, sz) => {
+                1u8.hash(state);
+                s.hash(state);
+                sz.hash(state);
+            }
+            KeyRef::ColorIcon(s, sz) => {
+                2u8.hash(state);
+                s.hash(state);
+                sz.hash(state);
+            }
+        }
+    }
+}
+
+impl Equivalent<Key> for KeyRef<'_> {
+    fn equivalent(&self, key: &Key) -> bool {
+        match (self, key) {
+            (KeyRef::Text(s, px, w), Key::Text(ks, kpx, kw)) => *s == ks.as_str() && px == kpx && w == kw,
+            (KeyRef::Icon(s, sz), Key::Icon(ks, ksz)) => *s == ks.as_str() && sz == ksz,
+            (KeyRef::ColorIcon(s, sz), Key::ColorIcon(ks, ksz)) => *s == ks.as_str() && sz == ksz,
+            _ => false,
+        }
+    }
 }
 
 /// Where something is in the atlas: texture coordinates, its size in pixels, and for text
@@ -178,40 +248,50 @@ impl Atlas {
 
     /// A line of text at `px` pixels.
     pub fn text(&mut self, fonts: &Fonts, text: &str, px: f32, weight: Weight) -> Sprite {
-        let key = Key::Text(text.to_string(), (px * 4.0).round() as u32, weight);
-        if let Some(e) = self.entries.get_mut(&key) {
+        let px_q = (px * 4.0).round() as u32;
+        if let Some(e) = self.entries.get_mut(&KeyRef::Text(text, px_q, weight)) {
             e.1 = self.frame;
             return e.0;
         }
         let b = fonts.render(text, px, weight);
-        self.put(key, b.w, b.h, &b.alpha, b.ascent)
+        self.put(
+            Key::Text(text.to_string(), px_q, weight),
+            b.w,
+            b.h,
+            &b.alpha,
+            b.ascent,
+        )
     }
 
     /// An icon at `size` pixels (None: no such icon).
     pub fn icon(&mut self, name: &str, size: u32) -> Option<Sprite> {
-        let key = Key::Icon(name.to_string(), size);
-        if let Some(e) = self.entries.get_mut(&key) {
+        if let Some(e) = self.entries.get_mut(&KeyRef::Icon(name, size)) {
             e.1 = self.frame;
             return Some(e.0);
         }
         let a = crate::icons::rasterize(name, size)?;
-        Some(self.put(key, size, size, &a, 0.0))
+        Some(self.put(Key::Icon(name.to_string(), size), size, size, &a, 0.0))
     }
 
     /// A built-in SVG icon in its own colours, cached at `size` pixels.
     pub fn color_icon(&mut self, name: &str, size: u32) -> Option<Sprite> {
-        let key = Key::ColorIcon(name.to_string(), size);
-        if let Some(e) = self.entries.get_mut(&key) {
+        if let Some(e) = self.entries.get_mut(&KeyRef::ColorIcon(name, size)) {
             e.1 = self.frame;
             return Some(e.0);
         }
         let src = crate::icons::svg(name)?;
         let mut rgba = crate::icons::rasterize_rgba(src, size, size)?;
         bleed(&mut rgba, size, size);
-        Some(self.put_pixels(key, size, size, 0.0, |i| {
-            let i = i * 4;
-            [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
-        }))
+        Some(self.put_pixels(
+            Key::ColorIcon(name.to_string(), size),
+            size,
+            size,
+            0.0,
+            |i| {
+                let i = i * 4;
+                [rgba[i], rgba[i + 1], rgba[i + 2], rgba[i + 3]]
+            },
+        ))
     }
 
     /// A PNG built into the game, in its own colours, cached at `w` x `h` pixels.

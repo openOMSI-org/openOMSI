@@ -858,7 +858,7 @@ impl Renderer {
             }
             let sight = self.tone.lamp_sight.as_ref();
             let seen = |at: DVec3| sight.map_or(1.0, |s| s.seen(at));
-            self.tone.view_lamps = Some(view_lamp_light(
+            let (view_lamps, glare) = view_lamp_light_and_glare(
                 &scene.lights,
                 scene.render_origin,
                 cam_rel,
@@ -866,15 +866,10 @@ impl Renderer {
                 aspect,
                 ground,
                 &seen,
-            ));
+            );
+            self.tone.view_lamps = Some(view_lamps);
             if let Some(s) = self.tone.lamp_sight.as_mut().filter(|s| s.idle()) {
-                s.candidates = brightest_glare(
-                    &scene.lights,
-                    scene.render_origin,
-                    cam_rel,
-                    camera.forward(),
-                    vp_mat,
-                );
+                s.candidates = brightest_glare_from_sources(&glare, scene.render_origin, vp_mat);
             }
             if f.env.debug_view_lamps {
                 log::info!("view lamps: {:.6}", self.tone.view_lamps.unwrap_or(0.0));

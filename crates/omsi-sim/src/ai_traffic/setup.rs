@@ -235,6 +235,7 @@ impl TrafficSim {
             others_still: HashMap::new(),
             geo_prev: Vec::new(),
             index_of: HashMap::new(),
+            people_grid: HashMap::new(),
             frames_buf: Vec::new(),
             order_buf: Vec::new(),
             pull_out_rooms: HashMap::new(),

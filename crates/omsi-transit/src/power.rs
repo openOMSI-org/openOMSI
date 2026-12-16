@@ -40,15 +40,16 @@ const RAIL_REACH: f64 = 1.2;
 /// How far above or below the line a collector may be (m).
 const HEIGHT_REACH: f64 = 8.0;
 
-fn segment_distance(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> (f64, f64) {
-    let ab = [b[0] - a[0], b[1] - a[1]];
-    let len2 = (ab[0] * ab[0] + ab[1] * ab[1]).max(1e-9);
-    let t = (((p[0] - a[0]) * ab[0] + (p[1] - a[1]) * ab[1]) / len2).clamp(0.0, 1.0);
-    let q = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + (b[2] - a[2]) * t];
-    (
-        ((p[0] - q[0]).powi(2) + (p[1] - q[1]).powi(2)).sqrt(),
-        (p[2] - q[2]).abs(),
-    )
+#[inline]
+fn segment_distance_sq(p: [f64; 3], a: [f64; 3], b: [f64; 3]) -> (f64, f64) {
+    let ab0 = b[0] - a[0];
+    let ab1 = b[1] - a[1];
+    let len2 = (ab0 * ab0 + ab1 * ab1).max(1e-9);
+    let t = (((p[0] - a[0]) * ab0 + (p[1] - a[1]) * ab1) / len2).clamp(0.0, 1.0);
+    let dx = p[0] - (a[0] + ab0 * t);
+    let dy = p[1] - (a[1] + ab1 * t);
+    let dz = (p[2] - (a[2] + (b[2] - a[2]) * t)).abs();
+    (dx * dx + dy * dy, dz)
 }
 
 impl Electrification {
@@ -63,13 +64,24 @@ impl Electrification {
         } else {
             WIRE_REACH
         };
+        let reach_sq = reach * reach;
         let nominal = self.net.voltage;
         let mut best: Option<(f64, &str)> = None;
         for sp in &self.spans {
             for w in sp.points.windows(2) {
-                let (d, dz) = segment_distance(p, w[0], w[1]);
-                if d <= reach && dz <= HEIGHT_REACH && best.is_none_or(|b| d < b.0) {
-                    best = Some((d, sp.section.as_str()));
+                let a = w[0];
+                let b = w[1];
+                // Fast per-segment XY AABB rejection avoids projection math on distant spans.
+                if p[0] < a[0].min(b[0]) - reach
+                    || p[0] > a[0].max(b[0]) + reach
+                    || p[1] < a[1].min(b[1]) - reach
+                    || p[1] > a[1].max(b[1]) + reach
+                {
+                    continue;
+                }
+                let (d2, dz) = segment_distance_sq(p, a, b);
+                if d2 <= reach_sq && dz <= HEIGHT_REACH && best.is_none_or(|best| d2 < best.0) {
+                    best = Some((d2, sp.section.as_str()));
                 }
             }
         }
@@ -78,8 +90,10 @@ impl Electrification {
             Some((_, section)) => {
                 let live = self.section(section).is_none_or(|s| s.live);
                 let in_gap = self.gaps.iter().any(|g| {
-                    ((p[0] - g.pos[0]).powi(2) + (p[1] - g.pos[1]).powi(2)).sqrt()
-                        < g.length_m as f64 * 0.5
+                    let half = g.length_m as f64 * 0.5;
+                    let dx = p[0] - g.pos[0];
+                    let dy = p[1] - g.pos[1];
+                    dx * dx + dy * dy < half * half
                 });
                 if live && !in_gap { nominal } else { 0.0 }
             }

@@ -491,7 +491,7 @@ impl Renderer {
                     scene,
                     f,
                     &plan.msaa_safe_batches,
-                    self.prepass_msaa_pipelines.as_ref().unwrap(),
+                    self.prefill_pipelines(f.eye_color).unwrap(),
                 );
                 section_stamp(&mut pass, prefill_timer, true);
             }
@@ -847,7 +847,11 @@ impl Renderer {
                 pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
                 encode_batches(pass, scene, cab_batches, |pipe| main_pipeline(pp, pipe));
             }
-            if let Some(cb) = scene.corona_buf.as_ref().filter(|_| coronas_on) {
+            if let Some(cb) = scene
+                .corona_buf
+                .as_ref()
+                .filter(|_| coronas_on && scene.corona_runs.iter().any(|r| r.3 == late))
+            {
                 pass.set_pipeline(&pp.corona_pipeline);
                 pass.set_bind_group(0, scene.camera_bind_group.as_ref().unwrap(), &[]);
                 // (the window's picture: each lamp's sight, its glare drawn over the scene by
@@ -856,7 +860,7 @@ impl Renderer {
                     .tone
                     .glare_sight
                     .as_ref()
-                    .and_then(|g| g.group.as_ref())
+                    .and_then(|g| g.group())
                     .filter(|_| f.lead_view);
                 pass.set_bind_group(2, sight.unwrap_or(&self.lights.glare_sight_none), &[]);
                 pass.set_vertex_buffer(0, cb.slice(..));

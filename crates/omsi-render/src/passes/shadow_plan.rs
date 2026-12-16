@@ -412,7 +412,7 @@ impl Renderer {
                         }
                         continue;
                     }
-                    let lc = lvp.project_point3(c);
+                    let lc = lvp.transform_point3(c);
                     let rr = r / range;
                     if lc.x.abs() > 1.0 + rr || lc.y.abs() > 1.0 + rr {
                         if dbg_shadow && cascade == 0 && r >= dbg_r {
@@ -428,7 +428,7 @@ impl Renderer {
                 }
                 // (a pole or a sign is no roof: only what is a fair size)
                 let roof_hit = precip_box.is_some_and(|pm| {
-                    let lc = pm.project_point3(c);
+                    let lc = pm.transform_point3(c);
                     let rr = r / PRECIP_RANGE;
                     !(m.bounds_radius > 0.0 && m.bounds_radius < 0.25)
                         && lc.x.abs() <= 1.0 + rr
@@ -597,14 +597,17 @@ impl Renderer {
                     let (c, r) = bl[b];
                     lamp_reach(c, r)
                         || precip_box.is_some_and(|pm| {
-                            let lc = pm.project_point3(c);
+                            let lc = pm.transform_point3(c);
                             let rr = r / PRECIP_RANGE;
                             lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
                         })
                         || boxes.iter().enumerate().any(|(k, &(range, lvp, _))| {
-                            let lc = lvp.project_point3(c);
+                            if !active[k] {
+                                return false;
+                            }
+                            let lc = lvp.transform_point3(c);
                             let rr = r / range;
-                            active[k] && lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
+                            lc.x.abs() <= 1.0 + rr && lc.y.abs() <= 1.0 + rr
                         })
                 })
             };
@@ -630,13 +633,37 @@ impl Renderer {
                 }
                 sigs.merge(&sig);
             }
+            let mut lamp_redraw = [false; LAMP_SHADOWS];
             if !lamp_shadows.is_empty() {
                 let mut tiles = self.shadows.lamp_tiles.get();
                 tiles.frame = sigs;
                 self.shadows.lamp_tiles.set(tiles);
+                let budget = self.gpu_timers[1]
+                    .as_ref()
+                    .map_or(4, |t| t.shadow_budget.level());
+                for l in lamp_shadows.iter() {
+                    let k = l.slot;
+                    let key = super::shadow::lamp_tile_key(&tiles.frame, k, l.key_matrix());
+                    let period = if CABIN_SLOTS.contains(&k) || k == VEHICLE_SLOTS.start {
+                        super::shadow::FOLIAGE_TILE_PERIOD
+                    } else {
+                        super::shadow::FOLIAGE_TILE_PERIOD * u32::from(5 - budget)
+                    };
+                    let foliage_turn = tiles.frame.volatile & (1u64 << k) != 0
+                        && (tiles.frames.wrapping_add(k as u32)) % period == 0;
+                    if tiles.drawn[k] != Some(key) || foliage_turn || f.env.lamp_shadows_every_frame {
+                        lamp_redraw[k] = true;
+                    }
+                }
             }
             for cascade in 0..SHADOW_LISTS {
                 if cascade < 3 && !active[cascade] {
+                    continue;
+                }
+                if (3..3 + LAMP_SHADOWS).contains(&cascade) && !lamp_redraw[cascade - 3] {
+                    continue;
+                }
+                if found[cascade].is_empty() {
                     continue;
                 }
                 if debug_draws {

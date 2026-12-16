@@ -22,6 +22,10 @@ pub(crate) struct Visibility {
     submitted: std::time::Instant,
     pub(crate) queries: u64,
     pub(crate) culled: u64,
+    last_collected: Option<(u64, u64, Vec<TextureId>)>,
+    /// Cached bitset of textures referenced by any material in `scene.materials`,
+    /// keyed by `(scene.serial, scene.materials.len(), scene.materials_rev)`.
+    tex_used_cache: std::cell::RefCell<(u64, usize, u64, Vec<bool>)>,
 }
 
 impl Visibility {
@@ -53,6 +57,8 @@ impl Visibility {
             submitted: std::time::Instant::now(),
             queries: 0,
             culled: 0,
+            last_collected: None,
+            tex_used_cache: std::cell::RefCell::new((u64::MAX, 0, 0, Vec::new())),
         }
     }
 }
@@ -196,11 +202,34 @@ fn opaque_unbiased(pipe: u8) -> bool {
 }
 
 impl Renderer {
+    fn texture_used_by_any_material(&self, scene: &Scene, id: TextureId) -> bool {
+        let mut cache = self.mirror_visibility.tex_used_cache.borrow_mut();
+        if cache.0 != scene.serial
+            || cache.1 != scene.materials.len()
+            || cache.2 != scene.materials_rev
+        {
+            let max_tex = scene.textures.len();
+            cache.3.clear();
+            cache.3.resize(max_tex, false);
+            for m in &scene.materials {
+                for tid in m.textures().into_iter().flatten() {
+                    if tid < cache.3.len() {
+                        cache.3[tid] = true;
+                    }
+                }
+            }
+            cache.0 = scene.serial;
+            cache.1 = scene.materials.len();
+            cache.2 = scene.materials_rev;
+        }
+        cache.3.get(id).copied().unwrap_or(false)
+    }
+
     pub(crate) fn invalidate_texture_visibility(&self, scene: &Scene, id: TextureId) {
         // 'active' is false between main views, even with a readback pending.
         // UI-only writes must not invalidate proofs during that interval.
         if self.mirror_visibility.readback.is_some()
-            && scene.materials.iter().any(|m| m.uses_texture(id))
+            && self.texture_used_by_any_material(scene, id)
         {
             scene.invalidate_mirror_visibility();
         }
@@ -274,6 +303,12 @@ impl Renderer {
             &v.requested,
             v.cull_key,
         );
+        if let Some((frame, cached_view, cached_hidden)) = &v.last_collected
+            && *frame == v.frame
+            && *cached_view == view
+        {
+            return cached_hidden.clone();
+        }
         if self.device.poll(wgpu::PollType::Poll).is_err() {
             return Vec::new();
         }
@@ -291,9 +326,11 @@ impl Renderer {
             .unwrap_or_default();
         // Slow readback, paused rendering and periodic refresh all render normally.
         if v.submitted.elapsed() > std::time::Duration::from_millis(100) || v.frame % 8 == 0 {
+            v.last_collected = Some((v.frame, view, Vec::new()));
             return Vec::new();
         }
         v.culled += hidden.len() as u64;
+        v.last_collected = Some((v.frame, view, hidden.clone()));
         hidden
     }
 
@@ -346,7 +383,10 @@ impl Renderer {
             // below). Keep the last stable key rather than hash the materials for nothing.
             return Vec::new();
         }
-        let key = context_key(view, scene);
+        let key = v
+            .stable_key
+            .filter(|_| v.stable_view == Some(view))
+            .unwrap_or_else(|| context_key(view, scene));
         if v.stable_key.replace(key) != Some(key) {
             // Queries cannot save work while the scene/view keeps changing. Wait for
             // two matching main views before spending GPU time on a proof.
@@ -542,7 +582,10 @@ impl Renderer {
             &v.requested,
             cull_context_key(&self.options, f.lighting),
         );
-        let key = context_key(view, scene);
+        let key = v
+            .stable_key
+            .filter(|_| v.stable_view == Some(view))
+            .unwrap_or_else(|| context_key(view, scene));
         let ids = batches.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
         v.queries += ids.len() as u64;
         if v.readback

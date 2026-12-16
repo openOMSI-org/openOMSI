@@ -71,9 +71,10 @@ impl Block {
         (DVec2::new(c, -s), DVec2::new(s, c))
     }
 
-    /// Closest point of the box's outline to `p` and whether `p` lies inside it.
-    pub fn closest(&self, p: DVec2) -> (DVec2, bool) {
-        let (r, f) = self.axes();
+    /// Closest point of the box's outline to `p` and whether `p` lies inside it,
+    /// using precomputed `(right, fwd)` axes.
+    #[inline]
+    fn closest_with_axes(&self, r: DVec2, f: DVec2, p: DVec2) -> (DVec2, bool) {
         let d = p - self.center;
         let (x, y) = (d.dot(r), d.dot(f));
         let inside = x.abs() < self.half.x && y.abs() < self.half.y;
@@ -94,11 +95,23 @@ impl Block {
         (self.center + r * q.x + f * q.y, false)
     }
 
+    /// Whether `p` lies within `margin` of the box, using precomputed `(right, fwd)` axes.
+    #[inline]
+    fn near_with_axes(&self, r: DVec2, f: DVec2, p: DVec2, margin: f64) -> bool {
+        let d = p - self.center;
+        d.dot(r).abs() < self.half.x + margin && d.dot(f).abs() < self.half.y + margin
+    }
+
+    /// Closest point of the box's outline to `p` and whether `p` lies inside it.
+    pub fn closest(&self, p: DVec2) -> (DVec2, bool) {
+        let (r, f) = self.axes();
+        self.closest_with_axes(r, f, p)
+    }
+
     /// Whether `p` lies within `margin` of the box.
     pub fn near(&self, p: DVec2, margin: f64) -> bool {
         let (r, f) = self.axes();
-        let d = p - self.center;
-        d.dot(r).abs() < self.half.x + margin && d.dot(f).abs() < self.half.y + margin
+        self.near_with_axes(r, f, p, margin)
     }
 }
 
@@ -195,6 +208,31 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
     for (i, w) in walkers.iter().enumerate() {
         grid.entry(cell_of(w.space, w.pos)).or_default().push(i);
     }
+    // Precompute block axes once and index blocks into a coarse 2D spatial grid so each
+    // ground walker only inspects nearby blocks across avoidance + 2 contact passes.
+    const BLOCK_CELL: f64 = 16.0;
+    let block_axes: Vec<(DVec2, DVec2)> = blocks.iter().map(|b| b.axes()).collect();
+    let mut block_grid: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+    let pad = params.sense.max(2.0);
+    for (bi, (b, &(r, f))) in blocks.iter().zip(block_axes.iter()).enumerate() {
+        let ex = b.half.x * r.x.abs() + b.half.y * f.x.abs() + pad;
+        let ey = b.half.x * r.y.abs() + b.half.y * f.y.abs() + pad;
+        let min_x = ((b.center.x - ex) / BLOCK_CELL).floor() as i32;
+        let max_x = ((b.center.x + ex) / BLOCK_CELL).floor() as i32;
+        let min_y = ((b.center.y - ey) / BLOCK_CELL).floor() as i32;
+        let max_y = ((b.center.y + ey) / BLOCK_CELL).floor() as i32;
+        for cy in min_y..=max_y {
+            for cx in min_x..=max_x {
+                block_grid.entry((cx, cy)).or_default().push(bi);
+            }
+        }
+    }
+    let block_cell_of = |p: DVec2| {
+        (
+            (p.x / BLOCK_CELL).floor() as i32,
+            (p.y / BLOCK_CELL).floor() as i32,
+        )
+    };
     let reach = (params.sense / CELL).ceil() as i32;
     let mut new_vel = vec![DVec2::ZERO; walkers.len()];
     for (i, me) in walkers.iter().enumerate() {
@@ -229,16 +267,20 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
                 }
             }
         }
-        if me.space == 0 {
-            for b in blocks {
-                if !b.near(me.pos, params.sense) {
-                    continue;
+        if me.space == 0 && !blocks.is_empty() {
+            if let Some(bucket) = block_grid.get(&block_cell_of(me.pos)) {
+                for &bi in bucket {
+                    let b = &blocks[bi];
+                    let (r, f) = block_axes[bi];
+                    if !b.near_with_axes(r, f, me.pos, params.sense) {
+                        continue;
+                    }
+                    let (q, inside) = b.closest_with_axes(r, f, me.pos);
+                    if inside {
+                        continue;
+                    }
+                    avoid += ttc_force(params, me.pos, me.vel, q, b.vel, me.radius + 0.05);
                 }
-                let (q, inside) = b.closest(me.pos);
-                if inside {
-                    continue;
-                }
-                avoid += ttc_force(params, me.pos, me.vel, q, b.vel, me.radius + 0.05);
             }
         }
         // Straight at somebody the force only brakes, and two people stop nose to nose:
@@ -313,23 +355,30 @@ pub fn step(walkers: &mut [Walker], blocks: &[Block], params: &CrowdParams, dt: 
                 }
             }
         }
-        for w in walkers.iter_mut() {
-            if w.fixed || w.space != 0 {
-                continue;
-            }
-            for b in blocks {
-                if !b.near(w.pos, w.radius + 0.1) {
+        if !blocks.is_empty() {
+            for w in walkers.iter_mut() {
+                if w.fixed || w.space != 0 {
                     continue;
                 }
-                let (q, inside) = b.closest(w.pos);
-                let d = w.pos - q;
-                let dist = d.length();
-                if inside {
-                    let n = if dist > 1e-6 { -d / dist } else { DVec2::X };
-                    w.pos = q + n * w.radius;
-                } else if dist < w.radius {
-                    let n = if dist > 1e-6 { d / dist } else { DVec2::X };
-                    w.pos = q + n * w.radius;
+                let Some(bucket) = block_grid.get(&block_cell_of(w.pos)) else {
+                    continue;
+                };
+                for &bi in bucket {
+                    let b = &blocks[bi];
+                    let (r, f) = block_axes[bi];
+                    if !b.near_with_axes(r, f, w.pos, w.radius + 0.1) {
+                        continue;
+                    }
+                    let (q, inside) = b.closest_with_axes(r, f, w.pos);
+                    let d = w.pos - q;
+                    let dist = d.length();
+                    if inside {
+                        let n = if dist > 1e-6 { -d / dist } else { DVec2::X };
+                        w.pos = q + n * w.radius;
+                    } else if dist < w.radius {
+                        let n = if dist > 1e-6 { d / dist } else { DVec2::X };
+                        w.pos = q + n * w.radius;
+                    }
                 }
             }
         }

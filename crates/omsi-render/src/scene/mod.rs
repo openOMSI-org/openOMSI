@@ -300,6 +300,8 @@ pub struct Scene {
     /// are appended to the buffers instead of rebuilding them, as long as they fit.
     pub(crate) uploaded_instances: usize,
     pub(crate) next_instance_order: u64,
+    /// Bumped whenever a material slot is freed or recycled (so texture-usage caches stay exact).
+    pub(crate) materials_rev: u64,
     /// The object whose meshes are being added, for `Instance::slot_levels`.
     pub(crate) object_run: overlay::ObjectRun,
     pub(crate) uploaded_entries: u32,
@@ -350,6 +352,8 @@ pub struct Scene {
     /// kept for the next: every car's exhaust is thousands of sprites, and lists made anew
     /// each time grew by copying and went back to the system (see `grid_scratch`).
     pub(crate) smoke_scratch: (Vec<(f64, GpuCorona)>, Vec<(f64, u32)>, Vec<GpuCorona>),
+    /// Reusable scratch buffers for `prepare_coronas` to avoid per-view allocations.
+    pub(crate) corona_scratch: (Vec<(u32, usize)>, Vec<GpuCorona>),
     /// The world's lamps that have a shadow map and the tile of each (the places of the lamps
     /// in centimetres): they keep it against a lamp only a little stronger (`prepare_lights`).
     pub(crate) lamp_slots: WorldSlots,

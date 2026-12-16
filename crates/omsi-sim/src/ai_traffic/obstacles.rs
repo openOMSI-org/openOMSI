@@ -60,6 +60,18 @@ impl TrafficSim {
     /// somebody leaving a stop, or through anybody standing in the carriageway. A
     /// timetable bus ignores the people waiting at the kerb for it unless they stand well
     /// inside its path (it pulls up right beside them).
+    pub(super) fn rebuild_people_grid(&mut self) {
+        for v in self.people_grid.values_mut() {
+            v.clear();
+        }
+        const CELL: f64 = 24.0;
+        for (idx, (p, _, _)) in self.people.iter().enumerate() {
+            let cx = (p.x / CELL).floor() as i32;
+            let cy = (p.y / CELL).floor() as i32;
+            self.people_grid.entry((cx, cy)).or_default().push(idx);
+        }
+    }
+
     pub fn people_stop(&self, i: usize, way: &[(usize, f32)]) -> Option<(f32, DVec2)> {
         if self.people.is_empty() {
             return None;
@@ -70,11 +82,35 @@ impl TrafficSim {
         // as far as the car needs to stop without a jolt, and never less than a car length
         let reach = (v * v / 5.0 + v + 6.0).clamp(8.0, 45.0);
         let origin = car.vehicle.position.truncate();
-        let near: Vec<&(DVec3, DVec2, bool)> = self
-            .people
-            .iter()
-            .filter(|(p, _, _)| (p.truncate() - origin).length() < (st.front + reach) as f64 + 6.0)
-            .collect();
+        let max_dist = (st.front + reach) as f64 + 6.0;
+        let max_dist_sq = max_dist * max_dist;
+        let mut near: Vec<&(DVec3, DVec2, bool)> = Vec::new();
+        if self.people_grid.is_empty() {
+            for person in &self.people {
+                if (person.0.truncate() - origin).length_squared() < max_dist_sq {
+                    near.push(person);
+                }
+            }
+        } else {
+            const CELL: f64 = 24.0;
+            let min_x = ((origin.x - max_dist) / CELL).floor() as i32;
+            let max_x = ((origin.x + max_dist) / CELL).floor() as i32;
+            let min_y = ((origin.y - max_dist) / CELL).floor() as i32;
+            let max_y = ((origin.y + max_dist) / CELL).floor() as i32;
+            for cy in min_y..=max_y {
+                for cx in min_x..=max_x {
+                    if let Some(bucket) = self.people_grid.get(&(cx, cy)) {
+                        for &idx in bucket {
+                            if let Some(person) = self.people.get(idx) {
+                                if (person.0.truncate() - origin).length_squared() < max_dist_sq {
+                                    near.push(person);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         if near.is_empty() {
             return None;
         }
@@ -129,16 +165,17 @@ impl TrafficSim {
     /// along its lane (on the same lane; else the lower number) stops taking the other for
     /// its lead for a few seconds and drives off.
     pub fn break_lead_pairs(&mut self) {
-        let index: HashMap<u64, usize> = self
-            .cars
-            .iter()
-            .enumerate()
-            .map(|(k, c)| (c.id, k))
-            .collect();
+        if self.index_of.len() != self.cars.len() {
+            self.index_of.clear();
+            self.index_of
+                .extend(self.cars.iter().enumerate().map(|(k, c)| (c.id, k)));
+        }
         let mut pairs: Vec<(usize, u64)> = Vec::new();
         for (a, c) in self.cars.iter().enumerate() {
             let Some(bid) = c.lead_car else { continue };
-            let Some(&b) = index.get(&bid) else { continue };
+            let Some(&b) = self.index_of.get(&bid) else {
+                continue;
+            };
             if b <= a || self.cars[b].lead_car != Some(c.id) {
                 continue;
             }
@@ -170,7 +207,7 @@ impl TrafficSim {
         // one that stands drives on (up to the line, the gap) and the other can move over.
         for b in 0..self.cars.len() {
             let c = &self.cars[b];
-            let Some(&a) = c.lead_car.and_then(|id| index.get(&id)) else {
+            let Some(&a) = c.lead_car.and_then(|id| self.index_of.get(&id)) else {
                 continue;
             };
             let wait = &self.cars[a].sideways;
@@ -491,11 +528,35 @@ impl TrafficSim {
             .map(|b| Footprint::from_obb(usize::MAX, b, 0.0))
             .filter(|f| !start.overlaps(f, 0.0))
             .collect();
-        let people: Vec<&(DVec3, DVec2, bool)> = self
-            .people
-            .iter()
-            .filter(|(p, _, _)| (p.truncate() - pos).length() < reach + 3.0)
-            .collect();
+        let people_max = reach + 3.0;
+        let people_max_sq = people_max * people_max;
+        let mut people: Vec<&(DVec3, DVec2, bool)> = Vec::new();
+        if self.people_grid.is_empty() {
+            for person in &self.people {
+                if (person.0.truncate() - pos).length_squared() < people_max_sq {
+                    people.push(person);
+                }
+            }
+        } else {
+            const CELL: f64 = 24.0;
+            let min_x = ((pos.x - people_max) / CELL).floor() as i32;
+            let max_x = ((pos.x + people_max) / CELL).floor() as i32;
+            let min_y = ((pos.y - people_max) / CELL).floor() as i32;
+            let max_y = ((pos.y + people_max) / CELL).floor() as i32;
+            for cy in min_y..=max_y {
+                for cx in min_x..=max_x {
+                    if let Some(bucket) = self.people_grid.get(&(cx, cy)) {
+                        for &idx in bucket {
+                            if let Some(person) = self.people.get(idx) {
+                                if (person.0.truncate() - pos).length_squared() < people_max_sq {
+                                    people.push(person);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
         let v = st.speed.max(3.0);
         let mut d = 0.0f32;
         let mut k = 0usize;

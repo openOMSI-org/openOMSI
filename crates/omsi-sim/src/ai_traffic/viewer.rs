@@ -186,12 +186,17 @@ impl TrafficSim {
                 // (a car nobody sees, well out of earshot of the mirrors: its script runs a
                 // few times a second, not every frame - each car at its own beat, so the
                 // runs do not all fall in one frame; a bus keeps its stop handshake)
-                c.vehicle.ai_script_period =
-                    if !c.vehicle.ai_visuals && d > UNSEEN_SCRIPT_RANGE && c.bus.is_none() {
+                c.vehicle.ai_script_period = if !c.vehicle.ai_visuals && d > UNSEEN_SCRIPT_RANGE {
+                    if c.bus.is_none() {
                         0.2 + 0.05 * (c.id % 5) as f32
+                    } else if !c.at_station() && c.vehicle.station_released() {
+                        0.12 + 0.03 * (c.id % 5) as f32
                     } else {
                         0.0
-                    };
+                    }
+                } else {
+                    0.0
+                };
             }
         }
     }

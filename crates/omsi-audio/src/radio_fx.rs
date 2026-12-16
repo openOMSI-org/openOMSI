@@ -100,14 +100,17 @@ pub struct RadioFx {
     rng: u64,
     /// The hiss's own high-pass (one pole): FM noise is bright.
     noise_hp: (f32, f32),
+    noise_hp_a: f32,
     /// A crackle under way: its level now and how quickly it dies.
     crackle: f32,
     crackle_decay: f32,
+    crackle_prob: f32,
     /// The signal's strength as heard (1 = full), what it is heading for, and how many
     /// samples are left until the reception changes again.
     signal: f32,
     signal_target: f32,
     signal_left: u32,
+    signal_alpha: f32,
 }
 
 impl RadioFx {
@@ -125,11 +128,14 @@ impl RadioFx {
             drive: 1.0,
             rng: 0x9e37_79b9_7f4a_7c15,
             noise_hp: (0.0, 0.0),
+            noise_hp_a: 0.0,
             crackle: 0.0,
             crackle_decay: 0.0,
+            crackle_prob: 0.0,
             signal: 1.0,
             signal_target: 1.0,
             signal_left: 0,
+            signal_alpha: 1.0,
         };
         fx.set(params, rate);
         Some(fx)
@@ -152,6 +158,9 @@ impl RadioFx {
         self.lp = self.lp.map(|b| b.retuned(lp));
         self.drive = 1.0 + 1.5 * s;
         self.crackle_decay = (-1.0 / (0.0015 * r)).exp();
+        self.noise_hp_a = (-2.0 * std::f32::consts::PI * 1_500.0 / r).exp();
+        self.signal_alpha = (1.0 / (0.02 * r)).min(1.0);
+        self.crackle_prob = 4.0 * params.hiss / r;
     }
 
     pub fn params(&self) -> RadioFxParams {
@@ -203,7 +212,7 @@ impl RadioFx {
             }
             self.signal_left -= 1;
             // (the signal fades over some 20 ms, as a receiver's level control follows it)
-            self.signal += (self.signal_target - self.signal) * (1.0 / (0.02 * rate)).min(1.0);
+            self.signal += (self.signal_target - self.signal) * self.signal_alpha;
             l *= self.signal;
             r *= self.signal;
             // a receiver with no signal turns the noise up: the lost moments hiss
@@ -212,12 +221,12 @@ impl RadioFx {
         if noise_level > 0.0 {
             let white = self.random() * 2.0 - 1.0;
             // one pole at about 1.5 kHz, taken off: what is left is the bright part
-            let a = (-2.0 * std::f32::consts::PI * 1_500.0 / rate).exp();
+            let a = self.noise_hp_a;
             self.noise_hp.1 = white * (1.0 - a) + self.noise_hp.1 * a;
             let mut n = (white - self.noise_hp.1) * noise_level;
             if p.hiss > 0.0 {
                 // crackles, four a second at full
-                if self.random() < 4.0 * p.hiss / rate {
+                if self.random() < self.crackle_prob {
                     let sign = if self.random() < 0.5 { -1.0 } else { 1.0 };
                     self.crackle = sign * (0.05 + 0.2 * self.random()) * p.hiss;
                 }

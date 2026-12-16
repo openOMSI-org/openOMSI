@@ -323,6 +323,8 @@ impl VehicleInstance {
             var_index: std::sync::Arc::new(var_index),
             model_only_vars,
             scheme_overrides: chosen_vars,
+            scheme_vars_cache: None,
+            text_texture_var_ids: Vec::new(),
             paint_base,
             props_plan: PropsPlan::default(),
             pax_vars: std::sync::OnceLock::new(),
@@ -480,13 +482,22 @@ impl VehicleInstance {
         if let Some(id) = self.program_ids().refresh_strings {
             self.state.vars[id as usize] = 0.0;
         }
+        if self.text_texture_var_ids.len() != self.text_textures.len() {
+            self.text_texture_var_ids = self
+                .text_textures
+                .iter()
+                .map(|t| self.ty.program.text_texture_var(&t.def.variable))
+                .collect();
+        }
         // (the field and the text are read where they are: both were copied for every text
         // texture every frame)
-        for (i, t) in self.text_textures.iter_mut().enumerate() {
-            let text = self
-                .ty
-                .program
-                .text_texture_var(&t.def.variable)
+        for (i, (t, &var_id)) in self
+            .text_textures
+            .iter_mut()
+            .zip(self.text_texture_var_ids.iter())
+            .enumerate()
+        {
+            let text = var_id
                 .map(|v| self.state.str_vars[v as usize].as_str())
                 .unwrap_or("");
             if t.update(text) {
@@ -500,6 +511,7 @@ impl VehicleInstance {
     /// scheme's index in the `.cti` list, −1 for the model's own textures (OMSI
     /// the original at the spawn; the original reads it back as the index).
     pub fn apply_paint_vars(&mut self, scheme: Option<usize>) {
+        self.scheme_vars_cache = None;
         let scheme = scheme.filter(|i| *i < self.ty.paint_schemes.len());
         // (an engine variable: a model may switch meshes by it without declaring it)
         self.set_engine_var("Colorscheme", scheme.map(|i| i as f32).unwrap_or(-1.0));
@@ -532,18 +544,40 @@ impl VehicleInstance {
         let Some(Some(i)) = self.host.paint_scheme else {
             return;
         };
-        if let Some(s) = self.ty.paint_schemes.get(i) {
-            if s.set_vars.is_empty() {
-                return;
-            }
+        let Some(s) = self.ty.paint_schemes.get(i) else {
+            return;
+        };
+        if s.set_vars.is_empty() {
+            return;
+        }
+        let var_len = self.var_index.len();
+        let cache_valid = matches!(
+            &self.scheme_vars_cache,
+            Some((ci, clen, _)) if *ci == i && *clen == var_len
+        );
+        if !cache_valid {
+            // First apply via `set_var` once so any `model_only_vars` are registered in `var_index`,
+            // then record the resolved `(VarId, value)` pairs for fast O(1) writes on every future frame.
             let vars = s.set_vars.clone();
+            let mut resolved = Vec::with_capacity(vars.len());
             for (var, v) in vars {
                 let v = self
                     .scheme_overrides
                     .iter()
                     .find(|(n, _)| n.eq_ignore_ascii_case(&var))
                     .map_or(v, |(_, o)| *o);
-                self.set_var(&var, v);
+                if self.set_var(&var, v) {
+                    if let Some(&id) = self.var_index.get(&var.to_ascii_lowercase()) {
+                        resolved.push((id, v));
+                    }
+                }
+            }
+            self.scheme_vars_cache = Some((i, self.var_index.len(), resolved));
+            return;
+        }
+        if let Some((_, _, ref resolved)) = self.scheme_vars_cache {
+            for &(id, v) in resolved {
+                self.state.vars[id as usize] = v;
             }
         }
     }
@@ -582,6 +616,7 @@ impl VehicleInstance {
         if !self.set_var(name, v) {
             return false;
         }
+        self.scheme_vars_cache = None;
         self.scheme_overrides
             .retain(|(n, _)| !n.eq_ignore_ascii_case(name));
         self.scheme_overrides.push((name.to_string(), v));

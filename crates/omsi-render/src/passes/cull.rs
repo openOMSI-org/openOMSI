@@ -8,8 +8,8 @@ struct Frustum {
     view: Mat4,
     tan_x: f32,
     tan_y: f32,
-    cos_x: f32,
-    cos_y: f32,
+    sec_x: f32,
+    sec_y: f32,
     fog_far: f32,
 }
 
@@ -33,8 +33,8 @@ impl Frustum {
             let tan_y = (camera.fov_deg.to_radians() * 0.5).tan();
             (tan_y * aspect, tan_y)
         };
-        let cos_y = 1.0 / (1.0 + tan_y * tan_y).sqrt();
-        let cos_x = 1.0 / (1.0 + tan_x * tan_x).sqrt();
+        let sec_y = (1.0 + tan_y * tan_y).sqrt();
+        let sec_x = (1.0 + tan_x * tan_x).sqrt();
         // nothing behind the fog is drawn: where the fog has swallowed 99 % of a thing
         // there is nothing left to see of it (a storm's 700 m of sight cuts the draws
         // of a city map by two thirds)
@@ -72,8 +72,8 @@ impl Frustum {
             view,
             tan_x,
             tan_y,
-            cos_x,
-            cos_y,
+            sec_x,
+            sec_y,
             fog_far,
         }
     }
@@ -106,8 +106,8 @@ impl Renderer {
             view,
             tan_x,
             tan_y,
-            cos_x,
-            cos_y,
+            sec_x,
+            sec_y,
             fog_far,
         } = fr;
         self.debug_cull_dump(scene, f, &fr);
@@ -164,7 +164,7 @@ impl Renderer {
             let z = -v.z; // distance along the view direction
             // camera inside the sphere: drawn whatever the frustum says, but the
             // object's LOD still chooses (all levels of a building stood in at once)
-            let inside = v.length() <= r;
+            let inside = v.length_squared() <= r * r;
             if !inside && z + r < camera.near {
                 return None;
             }
@@ -177,7 +177,7 @@ impl Renderer {
             if mirror_leaves_out(main_view, inside, r, z) {
                 return None;
             }
-            if !inside && (v.x.abs() > z * tan_x + r / cos_x || v.y.abs() > z * tan_y + r / cos_y) {
+            if !inside && (v.x.abs() > z * tan_x + r * sec_x || v.y.abs() > z * tan_y + r * sec_y) {
                 return None;
             }
             // The screen size: the diameter over the distance to the camera (not the
@@ -284,13 +284,13 @@ impl Renderer {
             let (c, r) = bl[b];
             let v = view.transform_point3(c);
             let z = -v.z;
-            if v.length() <= r {
+            if v.length_squared() <= r * r {
                 return true;
             }
             !(z + r < camera.near
                 || (!enhanced_frame && z - r > fog_far)
-                || v.x.abs() > z * tan_x + r / cos_x
-                || v.y.abs() > z * tan_y + r / cos_y)
+                || v.x.abs() > z * tan_x + r * sec_x
+                || v.y.abs() > z * tan_y + r * sec_y)
         };
         let (mut visible, mut found): (Vec<(usize, f32, bool)>, Vec<([u64; 4], f32)>) =
             (Vec::new(), Vec::new());
@@ -405,8 +405,8 @@ impl Renderer {
             view,
             tan_x,
             tan_y,
-            cos_x,
-            cos_y,
+            sec_x,
+            sec_y,
             ..
         } = *fr;
         let camera = f.camera;
@@ -424,8 +424,8 @@ impl Renderer {
                 let z = -v.z;
                 if v.length() > 150.0
                     || z + r < camera.near
-                    || v.x.abs() > z * tan_x + r / cos_x
-                    || v.y.abs() > z * tan_y + r / cos_y
+                    || v.x.abs() > z * tan_x + r * sec_x
+                    || v.y.abs() > z * tan_y + r * sec_y
                 {
                     continue;
                 }

@@ -60,9 +60,9 @@ impl VehicleHost {
                 let s = self
                     .terminus(idx)
                     .and_then(|t| t.strings.get(usize::try_from(n).ok()?))
-                    .cloned()
-                    .unwrap_or_default();
-                stacks.push_str(s);
+                    .map(|s| s.as_str())
+                    .unwrap_or("");
+                stacks.push_str_copy(s);
             }
             Some(Cb::GetBusstopCount) => {
                 let route = arg_i32(stacks.pop());
@@ -82,22 +82,24 @@ impl VehicleHost {
                     .as_ref()
                     .and_then(|h| h.info_busstop_lists.get(usize::try_from(route).ok()?))
                     .and_then(|l| l.get(usize::try_from(stop).ok()?))
-                    .cloned()
-                    .unwrap_or_default();
-                stacks.push_str(s);
+                    .map(|s| s.as_str())
+                    .unwrap_or("");
+                stacks.push_str_copy(s);
             }
             Some(Cb::GetBusstopIndex) => {
-                let ident = stacks.pop_str();
-                let idx = self
-                    .hof
-                    .as_ref()
-                    .and_then(|h| {
-                        h.bus_stops
-                            .iter()
-                            .position(|b| b.ident.trim().eq_ignore_ascii_case(ident.trim()))
-                    })
-                    .map(|i| i as f32)
-                    .unwrap_or(-1.0);
+                let idx = {
+                    let ident = stacks.top_str().trim();
+                    self.hof
+                        .as_ref()
+                        .and_then(|h| {
+                            h.bus_stops
+                                .iter()
+                                .position(|b| b.ident.trim().eq_ignore_ascii_case(ident))
+                        })
+                        .map(|i| i as f32)
+                        .unwrap_or(-1.0)
+                };
+                stacks.drop_str();
                 stacks.push(idx);
             }
             Some(Cb::GetBusstopString) => {
@@ -106,9 +108,9 @@ impl VehicleHost {
                 let s = self
                     .bus_stop(idx)
                     .and_then(|b| b.strings.get(usize::try_from(n).ok()?))
-                    .cloned()
-                    .unwrap_or_default();
-                stacks.push_str(s);
+                    .map(|s| s.as_str())
+                    .unwrap_or("");
+                stacks.push_str_copy(s);
             }
             Some(Cb::GetDepotStringGlobal) => {
                 let n = arg_i32(stacks.pop());
@@ -116,13 +118,13 @@ impl VehicleHost {
                     .hof
                     .as_ref()
                     .and_then(|h| h.global_strings.get(usize::try_from(n).ok()?))
-                    .cloned()
-                    .unwrap_or_default();
-                stacks.push_str(s);
+                    .map(|s| s.as_str())
+                    .unwrap_or("");
+                stacks.push_str_copy(s);
             }
             // --- the bus radio (openOMSI): the station and its song as strings
-            Some(Cb::GetRadioName) => stacks.push_str(self.radio_name.clone()),
-            Some(Cb::GetRadioSong) => stacks.push_str(self.radio_song.clone()),
+            Some(Cb::GetRadioName) => stacks.push_str_copy(&self.radio_name),
+            Some(Cb::GetRadioSong) => stacks.push_str_copy(&self.radio_song),
             // --- vehicle orientation & road gradient (#4352). The consist index OMSI puts on
             // the stack is accepted, but only the vehicle running the script is supported:
             // every part reads this vehicle's pose and gradient.
@@ -147,7 +149,7 @@ impl VehicleHost {
                 stacks.push(self.road_gradient.tan() * 100.0);
             }
             // --- timetable callbacks
-            Some(Cb::GetTTLineString) => stacks.push_str(self.tt_line.clone()),
+            Some(Cb::GetTTLineString) => stacks.push_str_copy(&self.tt_line),
             Some(Cb::GetTTDelay) => stacks.push(self.tt_delay),
             Some(Cb::GetTTBusstopCount) => stacks.push(self.tt_stops.len() as f32),
             // Without a timetable there is no current stop. Returning the first
@@ -189,11 +191,11 @@ impl VehicleHost {
             }
             Some(Cb::GetTTBusstopName) => {
                 let i = arg_i32(stacks.pop());
-                stacks.push_str(
+                stacks.push_str_copy(
                     self.tt_stops
                         .get(usize::try_from(i).unwrap_or(usize::MAX))
-                        .map(|s| s.0.clone())
-                        .unwrap_or_default(),
+                        .map(|s| s.0.as_str())
+                        .unwrap_or(""),
                 );
             }
             Some(Cb::GetTTBusstopDep) => {
@@ -227,30 +229,30 @@ impl VehicleHost {
                 let number = self
                     .number_var
                     .and_then(|i| state.str_vars.get(i as usize))
-                    .cloned()
-                    .unwrap_or_default();
-                stacks.push(omsi_vehicle::sound::spec_random(&number, n));
+                    .map(|s| s.as_str())
+                    .unwrap_or("");
+                stacks.push(omsi_vehicle::sound::spec_random(number, n));
             }
             // GetTicketName is what the ticket printers print: the ticket's display string,
             // as in OMSI, not the name its menu lists it by (#2483)
             Some(Cb::GetTicketName) => {
                 let i = arg_i32(stacks.pop());
-                stacks.push_str(
+                stacks.push_str_copy(
                     self.tickets
                         .as_ref()
                         .and_then(|t| t.tickets.get(usize::try_from(i).unwrap_or(usize::MAX)))
-                        .map(|t| t.display_string.clone())
-                        .unwrap_or_default(),
+                        .map(|t| t.display_string.as_str())
+                        .unwrap_or(""),
                 );
             }
             Some(Cb::GetTTicketName) => {
                 let i = arg_i32(stacks.pop());
-                stacks.push_str(
+                stacks.push_str_copy(
                     self.tickets
                         .as_ref()
                         .and_then(|t| t.tickets.get(usize::try_from(i).unwrap_or(usize::MAX)))
-                        .map(|t| t.name.clone())
-                        .unwrap_or_default(),
+                        .map(|t| t.name.as_str())
+                        .unwrap_or(""),
                 );
             }
             Some(Cb::GetTicketValue) => {
@@ -277,14 +279,14 @@ impl VehicleHost {
             // display leaves its line dark on an empty terminus) and the time is 0.
             Some(Cb::GetArrBusLine) => {
                 let i = arg_i32(stacks.pop());
-                stacks.push_str(self.arrival(i).map(|a| a.line.clone()).unwrap_or_default());
+                stacks.push_str_copy(self.arrival(i).map(|a| a.line.as_str()).unwrap_or(""));
             }
             Some(Cb::GetArrBusTerminus) => {
                 let i = arg_i32(stacks.pop());
-                stacks.push_str(
+                stacks.push_str_copy(
                     self.arrival(i)
-                        .map(|a| a.terminus.clone())
-                        .unwrap_or_default(),
+                        .map(|a| a.terminus.as_str())
+                        .unwrap_or(""),
                 );
             }
             Some(Cb::GetArrBusTimeDiff) => {

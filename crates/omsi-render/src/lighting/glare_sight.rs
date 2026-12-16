@@ -35,11 +35,10 @@ pub(crate) struct GlareSight {
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     uniform: wgpu::Buffer,
-    /// The sight texture and the rows it has room for.
-    target: Option<(wgpu::TextureView, u32)>,
-    /// The corona pipelines' group 2 pointing at this frame's sight, while it is the
-    /// window's picture's (None: the stand-in is bound, and the glare keeps its depth test).
-    pub(crate) group: Option<wgpu::BindGroup>,
+    /// The sight texture, its cached corona group-2 bind group, and the rows it has room for.
+    target: Option<(wgpu::TextureView, wgpu::BindGroup, u32)>,
+    /// Whether `target` holds this frame's window sight (false: the stand-in is bound).
+    active: bool,
 }
 
 impl GlareSight {
@@ -102,14 +101,20 @@ impl GlareSight {
                 std::mem::size_of::<GlareSightUniform>() as u64,
             ),
             target: None,
-            group: None,
+            active: false,
         }
     }
 
     /// Forgets the last frame's sight: until `encode` runs for the window's picture again
     /// the coronas are drawn with the stand-in.
     pub(crate) fn reset(&mut self) {
-        self.group = None;
+        self.active = false;
+    }
+
+    pub(crate) fn group(&self) -> Option<&wgpu::BindGroup> {
+        self.active
+            .then(|| self.target.as_ref().map(|t| &t.1))
+            .flatten()
     }
 
     /// Tests the frame's `count` coronas in `coronas` against `depth` (the window's depth
@@ -128,12 +133,12 @@ impl GlareSight {
         eye: Vec3,
         timers: &mut crate::passes::PassTimers,
     ) {
-        self.group = None;
+        self.active = false;
         if count == 0 || !coronas.usage().contains(wgpu::BufferUsages::STORAGE) {
             return;
         }
         let rows = count.div_ceil(GLARE_SIGHT_ROW);
-        if self.target.as_ref().is_none_or(|t| t.1 < rows) {
+        if self.target.as_ref().is_none_or(|t| t.2 < rows) {
             // (room for some more, so that a few more coronas do not make it anew)
             let room = (rows + rows / 4 + 1).min(device.limits().max_texture_dimension_2d);
             if room < rows {
@@ -154,9 +159,11 @@ impl GlareSight {
                     | wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
             });
-            self.target = Some((texture.create_view(&Default::default()), room));
+            let view = texture.create_view(&Default::default());
+            let group = crate::pipelines::coronas::glare_sight_group(device, corona_layout, &view);
+            self.target = Some((view, group, room));
         }
-        let Some((view, _)) = self.target.as_ref() else {
+        let Some((view, _, _)) = self.target.as_ref() else {
             return;
         };
         let u = GlareSightUniform {
@@ -210,11 +217,7 @@ impl GlareSight {
             pass.set_scissor_rect(0, 0, GLARE_SIGHT_ROW, rows);
             pass.draw(0..3, 0..1);
         }
-        self.group = Some(crate::pipelines::coronas::glare_sight_group(
-            device,
-            corona_layout,
-            view,
-        ));
+        self.active = true;
     }
 }
 

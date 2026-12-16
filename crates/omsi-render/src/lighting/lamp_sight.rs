@@ -24,6 +24,7 @@ pub(crate) struct LampSight {
     frames_waiting: u32,
     pub(crate) candidates: Vec<DVec3>,
     seen: Vec<(DVec3, f32)>,
+    seen_grid: hashbrown::HashMap<(i32, i32, i32), Vec<u16>>,
 }
 
 impl LampSight {
@@ -103,14 +104,46 @@ impl LampSight {
             frames_waiting: 0,
             candidates: Vec::new(),
             seen: Vec::new(),
+            seen_grid: hashbrown::HashMap::new(),
         }
     }
 
+    fn cell(p: DVec3) -> (i32, i32, i32) {
+        (
+            (p.x * 0.5).floor() as i32,
+            (p.y * 0.5).floor() as i32,
+            (p.z * 0.5).floor() as i32,
+        )
+    }
+
     pub(crate) fn seen(&self, at: DVec3) -> f32 {
-        self.seen
-            .iter()
-            .find(|(p, _)| p.distance_squared(at) < 1.0)
-            .map_or(1.0, |s| s.1)
+        if self.seen.is_empty() {
+            return 1.0;
+        }
+        let ux = at.x * 0.5;
+        let uy = at.y * 0.5;
+        let uz = at.z * 0.5;
+        let cx = ux.floor() as i32;
+        let cy = uy.floor() as i32;
+        let cz = uz.floor() as i32;
+        let ox = if ux - (cx as f64) < 0.5 { -1 } else { 1 };
+        let oy = if uy - (cy as f64) < 0.5 { -1 } else { 1 };
+        let oz = if uz - (cz as f64) < 0.5 { -1 } else { 1 };
+        for dx in [0, ox] {
+            for dy in [0, oy] {
+                for dz in [0, oz] {
+                    if let Some(bucket) = self.seen_grid.get(&(cx + dx, cy + dy, cz + dz)) {
+                        for &idx in bucket {
+                            let (p, v) = self.seen[idx as usize];
+                            if p.distance_squared(at) < 1.0 {
+                                return v;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        1.0
     }
 
     pub(crate) fn idle(&self) -> bool {
@@ -129,16 +162,19 @@ impl LampSight {
         self.frames_waiting += 1;
         if self.frames_waiting > 240 {
             self.seen.clear();
+            self.seen_grid.clear();
         }
-        match self.state.swap(0, Ordering::Relaxed) {
+        match self.state.swap(0, Ordering::Acquire) {
             1 => {
                 {
                     let bytes = self.readback.slice(..).get_mapped_range();
-                    self.seen = lamps
-                        .iter()
-                        .enumerate()
-                        .map(|(i, p)| (*p, bytes[i * 4] as f32 / 255.0))
-                        .collect();
+                    self.seen.clear();
+                    self.seen_grid.clear();
+                    for (i, p) in lamps.iter().enumerate() {
+                        let idx = self.seen.len() as u16;
+                        self.seen.push((*p, bytes[i * 4] as f32 / 255.0));
+                        self.seen_grid.entry(Self::cell(*p)).or_default().push(idx);
+                    }
                 }
                 self.readback.unmap();
                 self.waiting = None;
@@ -233,21 +269,20 @@ impl LampSight {
         );
         let state = self.state.clone();
         encoder.map_buffer_on_submit(&self.readback, wgpu::MapMode::Read, .., move |r| {
-            state.store(if r.is_ok() { 1 } else { 2 }, Ordering::Relaxed)
+            state.store(if r.is_ok() { 1 } else { 2 }, Ordering::Release)
         });
         self.waiting = Some(self.candidates.clone());
     }
 }
 
-pub(crate) fn brightest_glare(
-    lights: &[PointLight],
+pub(crate) fn brightest_glare_from_sources(
+    glare: &[(DVec3, f32)],
     ro: DVec3,
-    cam_rel: Vec3,
-    forward: Vec3,
     view_proj: Mat4,
 ) -> Vec<DVec3> {
-    let mut sources: Vec<(DVec3, f32)> = glare_sources(lights, ro, cam_rel, forward)
-        .into_iter()
+    let mut sources: Vec<(DVec3, f32)> = glare
+        .iter()
+        .copied()
         .filter(|(at, _)| {
             let clip = view_proj * (*at - ro).as_vec3().extend(1.0);
             clip.w > 0.0 && clip.x.abs() <= clip.w && clip.y.abs() <= clip.w

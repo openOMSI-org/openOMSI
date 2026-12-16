@@ -1157,79 +1157,82 @@ impl Renderer {
                 .is_some_and(|(o, sc, bb)| point_in_turned_box(c.position, *o, *sc, bb))
         };
         // (the sort key taken once: a rainy day lights some 4 000 of them)
-        let mut order: Vec<(u32, &Corona)> = scene
-            .coronas
-            .iter()
-            .filter(|c| c.brightness > 0.001)
-            .map(|c| ((late(c) as u32) << 16 | c.texture as u32, c))
-            .collect();
-        order.sort_by_key(|e| e.0);
-        let mut runs: Vec<(u16, u32, u32, bool)> = Vec::new();
-        for (k, &(key, c)) in order.iter().enumerate() {
-            let l = key >> 16 != 0;
-            match runs.last_mut() {
-                Some(r) if r.0 == c.texture && r.3 == l => r.2 += 1,
-                _ => runs.push((c.texture, k as u32, 1, l)),
+        let (mut order, mut data) = std::mem::take(&mut scene.corona_scratch);
+        order.clear();
+        for (idx, c) in scene.coronas.iter().enumerate() {
+            if c.brightness > 0.001 {
+                order.push(((late(c) as u32) << 16 | c.texture as u32, idx));
             }
         }
-        let order: Vec<&Corona> = order.into_iter().map(|(_, c)| c).collect();
+        order.sort_unstable_by_key(|e| e.0);
+        scene.corona_runs.clear();
+        for (k, &(key, idx)) in order.iter().enumerate() {
+            let tex = scene.coronas[idx].texture;
+            let l = key >> 16 != 0;
+            match scene.corona_runs.last_mut() {
+                Some(r) if r.0 == tex && r.3 == l => r.2 += 1,
+                _ => scene.corona_runs.push((tex, k as u32, 1, l)),
+            }
+        }
         if omsi_cfg::flags::OMSI_DEBUG_CONES.is_set() {
             log::info!(
                 "coronas: {} in {} runs {:?}, {} beams",
                 order.len(),
-                runs.len(),
-                runs,
-                order.iter().filter(|c| c.beam).count()
+                scene.corona_runs.len(),
+                scene.corona_runs,
+                order.iter().filter(|&&(_, idx)| scene.coronas[idx].beam).count()
             );
         }
-        scene.corona_runs = runs;
-        let data: Vec<GpuCorona> = order
-            .into_iter()
-            .map(|c| {
-                let p = (c.position - ro).as_vec3();
-                // (a raindrop's streak keeps its own level; a snowflake, -3, is scaled as a
-                // light's corona is, as it always was in the classic picture)
-                let b = if (c.cone_cos < -1.5 && c.cone_cos > -2.5) || c.beam || c.halo {
-                    c.brightness
-                } else {
-                    // the original: ((1 - ambient)^2 + 0.8) 0.6 times the light's
-                    // brightness (the shader takes the viewing angle and clamps it to 1)
-                    c.brightness * (night * night + 0.8) * 0.6
-                };
-                let flags = c.flags | if c.vehicle_lamp { VEHICLE_LAMP } else { 0 };
-                GpuCorona {
-                    pos: p.to_array(),
-                    size: c.size,
-                    color: [c.color[0], c.color[1], c.color[2], b],
-                    dir: [c.direction.x, c.direction.y, c.direction.z, c.cone_cos],
-                    up: [c.up.x, c.up.y, c.up.z, c.rotating as f32],
-                    extra: [
-                        c.inner_cos,
-                        if c.beam || c.halo {
-                            c.beam_width
-                        } else {
-                            c.z_offset
-                        },
-                        flags as f32,
-                        if c.beam {
-                            1.0
-                        } else if c.halo {
-                            2.0
-                        } else {
-                            0.0
-                        },
-                    ],
-                }
-            })
-            .collect();
+        data.clear();
+        data.reserve(order.len());
+        let night_scale = (night * night + 0.8) * 0.6;
+        for &(_, idx) in &order {
+            let c = &scene.coronas[idx];
+            let p = (c.position - ro).as_vec3();
+            // (a raindrop's streak keeps its own level; a snowflake, -3, is scaled as a
+            // light's corona is, as it always was in the classic picture)
+            let b = if (c.cone_cos < -1.5 && c.cone_cos > -2.5) || c.beam || c.halo {
+                c.brightness
+            } else {
+                // the original: ((1 - ambient)^2 + 0.8) 0.6 times the light's
+                // brightness (the shader takes the viewing angle and clamps it to 1)
+                c.brightness * night_scale
+            };
+            let flags = c.flags | if c.vehicle_lamp { VEHICLE_LAMP } else { 0 };
+            data.push(GpuCorona {
+                pos: p.to_array(),
+                size: c.size,
+                color: [c.color[0], c.color[1], c.color[2], b],
+                dir: [c.direction.x, c.direction.y, c.direction.z, c.cone_cos],
+                up: [c.up.x, c.up.y, c.up.z, c.rotating as f32],
+                extra: [
+                    c.inner_cos,
+                    if c.beam || c.halo {
+                        c.beam_width
+                    } else {
+                        c.z_offset
+                    },
+                    flags as f32,
+                    if c.beam {
+                        1.0
+                    } else if c.halo {
+                        2.0
+                    } else {
+                        0.0
+                    },
+                ],
+            });
+        }
         scene.corona_count = data.len() as u32;
         if data.is_empty() {
+            scene.corona_scratch = (order, data);
             return;
         }
         let bytes: &[u8] = bytemuck::cast_slice(&data);
         match &scene.corona_buf {
             Some(b) if b.size() as usize >= bytes.len() => {
                 if bytemuck::cast_slice::<GpuCorona, u8>(&scene.corona_sent) == bytes {
+                    scene.corona_scratch = (order, data);
                     return;
                 }
                 self.queue.write_buffer(b, 0, bytes);
@@ -1252,7 +1255,8 @@ impl Renderer {
                 scene.corona_buf = Some(b);
             }
         }
-        scene.corona_sent = data;
+        std::mem::swap(&mut scene.corona_sent, &mut data);
+        scene.corona_scratch = (order, data);
     }
 }
 

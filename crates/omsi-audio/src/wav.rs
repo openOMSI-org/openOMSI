@@ -417,6 +417,31 @@ pub fn sniff(bytes: &[u8]) -> Option<&'static str> {
     })
 }
 
+/// Maximum initial sample preallocation before decoding compressed packets (1 MiB of `f32`).
+/// Larger clips grow incrementally as packets decode, preventing untrusted headers from
+/// triggering huge up-front allocations.
+const MAX_COMPRESSED_PREALLOC_SAMPLES: usize = 256 * 1024;
+/// Upper bound on preallocated samples per compressed input byte.
+const MAX_PREALLOC_SAMPLES_PER_BYTE: usize = 32;
+
+fn initial_compressed_sample_capacity(
+    n_frames: Option<u64>,
+    channels: u16,
+    input_bytes: usize,
+) -> usize {
+    let by_input = input_bytes
+        .saturating_mul(MAX_PREALLOC_SAMPLES_PER_BYTE)
+        .min(MAX_COMPRESSED_PREALLOC_SAMPLES);
+    n_frames
+        .map(|n| {
+            usize::try_from(n)
+                .unwrap_or(usize::MAX)
+                .saturating_mul(channels.max(1) as usize)
+        })
+        .unwrap_or(0)
+        .min(by_input)
+}
+
 /// A sound file of any format symphonia reads, decoded whole (the ambience's recordings ship
 /// as MP3 / FLAC; mods bring OGG, M4A, AIFF ...).
 pub fn parse_compressed(bytes: &[u8]) -> Result<WavData> {
@@ -466,7 +491,9 @@ pub fn parse_compressed(bytes: &[u8]) -> Result<WavData> {
         .channels
         .map(|c| c.count() as u16)
         .unwrap_or(0);
-    let mut samples = Vec::new();
+    let est_samples =
+        initial_compressed_sample_capacity(track.codec_params.n_frames, channels, bytes.len());
+    let mut samples = Vec::with_capacity(est_samples);
     let mut buf: Option<SampleBuffer<f32>> = None;
     loop {
         let packet = match format.next_packet() {
@@ -512,5 +539,82 @@ pub fn parse_any(bytes: &[u8]) -> Result<WavData> {
         parse_wav(bytes)
     } else {
         parse_compressed(bytes)
+    }
+}
+
+#[cfg(test)]
+mod compressed_tests {
+    use super::*;
+
+    /// Build a minimal stereo 16-bit AIFF whose `COMM` chunk claims `claimed_frames` frames,
+    /// while `SSND` only carries two stereo frames.
+    fn aiff_with_claimed_frames(claimed_frames: u32) -> Vec<u8> {
+        let mut comm = Vec::new();
+        comm.extend_from_slice(&2u16.to_be_bytes()); // stereo
+        comm.extend_from_slice(&claimed_frames.to_be_bytes());
+        comm.extend_from_slice(&16u16.to_be_bytes());
+        // 44100 Hz as 80-bit extended float
+        comm.extend_from_slice(&[0x40, 0x0E, 0xAC, 0x44, 0, 0, 0, 0, 0, 0]);
+        let mut ssnd = vec![0u8; 8];
+        for s in [0x2000i16, -0x2000, 0x1000, -0x1000] {
+            ssnd.extend_from_slice(&s.to_be_bytes());
+        }
+        let mut body = b"AIFF".to_vec();
+        for (id, c) in [(b"COMM", &comm), (b"SSND", &ssnd)] {
+            body.extend_from_slice(id);
+            body.extend_from_slice(&(c.len() as u32).to_be_bytes());
+            body.extend_from_slice(c);
+        }
+        let mut out = b"FORM".to_vec();
+        out.extend_from_slice(&(body.len() as u32).to_be_bytes());
+        out.extend_from_slice(&body);
+        out
+    }
+
+    #[test]
+    fn compressed_prealloc_is_bounded_by_input_and_cap() {
+        // Oversized metadata on a tiny input must be bounded by input_bytes * 32.
+        assert_eq!(
+            initial_compressed_sample_capacity(Some(u64::MAX), 2, 42),
+            42 * MAX_PREALLOC_SAMPLES_PER_BYTE
+        );
+        // Oversized metadata on a huge input must be bounded by MAX_COMPRESSED_PREALLOC_SAMPLES.
+        assert_eq!(
+            initial_compressed_sample_capacity(Some(u64::MAX), 2, 64 * 1024 * 1024),
+            MAX_COMPRESSED_PREALLOC_SAMPLES
+        );
+        // Missing frame count does not preallocate.
+        assert_eq!(initial_compressed_sample_capacity(None, 2, 100_000), 0);
+        // Normal modest clip preallocates the exact estimate.
+        assert_eq!(
+            initial_compressed_sample_capacity(Some(44_100), 2, 20_000),
+            88_200
+        );
+        // Zero channels falls back to 1 safely without underflow.
+        assert_eq!(initial_compressed_sample_capacity(Some(1_000), 0, 1_000), 1_000);
+    }
+
+    #[test]
+    fn parse_compressed_oversized_metadata_does_not_overallocate() {
+        // Claim u32::MAX frames (~4.29B frames) in a tiny AIFF header with only 2 actual frames.
+        let aiff = aiff_with_claimed_frames(u32::MAX);
+        let wav = parse_compressed(&aiff).expect("AIFF with inflated frame count should decode");
+        assert_eq!((wav.sample_rate, wav.channels), (44_100, 2));
+        assert_eq!(wav.samples, vec![0x2000, -0x2000, 0x1000, -0x1000]);
+        assert!(
+            wav.samples.capacity() <= aiff.len() * MAX_PREALLOC_SAMPLES_PER_BYTE,
+            "capacity {} exceeded input-scaled bound {}",
+            wav.samples.capacity(),
+            aiff.len() * MAX_PREALLOC_SAMPLES_PER_BYTE
+        );
+    }
+
+    #[test]
+    fn parse_compressed_rejects_malformed_inputs() {
+        assert!(parse_compressed(&[]).is_err());
+        assert!(parse_compressed(b"fLa").is_err());
+        assert!(parse_compressed(b"fLaC\x80\x00\x00\x22short").is_err());
+        assert!(parse_compressed(b"OggS\x00\x02not-valid-vorbis-data").is_err());
+        assert!(parse_compressed(b"not an audio file at all").is_err());
     }
 }

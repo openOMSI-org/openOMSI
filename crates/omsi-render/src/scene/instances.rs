@@ -66,6 +66,7 @@ impl Renderer {
             block_cursor: 0,
             uploaded_instances: 0,
             next_instance_order: 0,
+            materials_rev: 0,
             object_run: Default::default(),
             uploaded_entries: 0,
             cpu_models: Vec::new(),
@@ -78,6 +79,7 @@ impl Renderer {
             grid_strength: Vec::new(),
             grid_marks: Vec::new(),
             smoke_scratch: Default::default(),
+            corona_scratch: Default::default(),
             lamp_slots: Default::default(),
             cabin_slots: Default::default(),
             cube_slots: Default::default(),
@@ -484,8 +486,11 @@ impl Renderer {
 
     /// Restrict an instance to a screen-size range (LOD levels).
     pub fn set_lod_range(&self, scene: &mut Scene, instance: usize, min: f32, max: f32) {
-        scene.invalidate_mirror_visibility();
-        scene.instances[instance].lod = (min, max);
+        let next = (min, max);
+        if scene.instances[instance].lod != next {
+            scene.instances[instance].lod = next;
+            scene.invalidate_mirror_visibility();
+        }
     }
 
     /// Judge this mesh as part of a whole object, the way the original does: the object is
@@ -504,18 +509,24 @@ impl Renderer {
         detail: f32,
         any_distance: bool,
     ) {
-        scene.invalidate_mirror_visibility();
+        let radius = radius.max(0.0);
+        let detail = if detail > 0.0 { detail } else { 1.0 };
         let i = &mut scene.instances[instance];
-        i.object_radius = radius.max(0.0);
-        i.detail = if detail > 0.0 { detail } else { 1.0 };
-        i.any_distance = any_distance;
+        if i.object_radius != radius || i.detail != detail || i.any_distance != any_distance {
+            i.object_radius = radius;
+            i.detail = detail;
+            i.any_distance = any_distance;
+            scene.invalidate_mirror_visibility();
+        }
     }
 
     /// Draw an instance only while the camera stands in `area` (world x0, y0, x1, y1 on the
     /// ground; None: wherever it is loaded).
     pub fn set_near_only(&self, scene: &mut Scene, instance: usize, area: Option<[f64; 4]>) {
-        scene.invalidate_mirror_visibility();
-        scene.instances[instance].near_only = area;
+        if scene.instances[instance].near_only != area {
+            scene.instances[instance].near_only = area;
+            scene.invalidate_mirror_visibility();
+        }
     }
 
     /// Change an instance transform (re-uploaded on the next `prepare`).

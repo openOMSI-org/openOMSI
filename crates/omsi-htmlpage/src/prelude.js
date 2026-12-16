@@ -458,10 +458,21 @@
   }
   g.__omsi_set = (name, json) => { omsi[name] = J(json); };
   g.__omsi_merge = (json) => { Object.assign(omsi, J(json)); };
+  g.__update_vars = (numJson, strJson) => {
+    const num = J(numJson), str = J(strJson);
+    for (const k in num) { const l = k.toLowerCase(); omsi.vars.num[l] = num[k]; if (l !== k) omsi.vars.num[k] = num[k]; }
+    for (const k in str) { const l = k.toLowerCase(); omsi.vars.str[l] = str[k]; if (l !== k) omsi.vars.str[k] = str[k]; }
+    const f = omsi.update;
+    if (typeof f !== 'function') return false;
+    const arg = { num, str, vars: omsi.vars };
+    if ('vehicle' in omsi) arg.vehicle = omsi.vehicle;
+    f.call(omsi, arg);
+    return true;
+  };
   g.__store_vars = (numJson, strJson) => {
     const num = J(numJson), str = J(strJson);
-    for (const k in num) { omsi.vars.num[k.toLowerCase()] = num[k]; if (k.toLowerCase() !== k) omsi.vars.num[k] = num[k]; }
-    for (const k in str) { omsi.vars.str[k.toLowerCase()] = str[k]; if (k.toLowerCase() !== k) omsi.vars.str[k] = str[k]; }
+    for (const k in num) { const l = k.toLowerCase(); omsi.vars.num[l] = num[k]; if (l !== k) omsi.vars.num[k] = num[k]; }
+    for (const k in str) { const l = k.toLowerCase(); omsi.vars.str[l] = str[k]; if (l !== k) omsi.vars.str[k] = str[k]; }
   };
   g.__call_update = (numJson, strJson) => {
     const f = omsi.update;

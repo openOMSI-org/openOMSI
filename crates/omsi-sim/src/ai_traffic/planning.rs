@@ -64,12 +64,23 @@ impl TrafficSim {
         look: f32,
         by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
     ) -> Option<(f32, f32, usize)> {
+        self.obstacle_from_iter(i, lane, s, plan.map(|p| p.iter().copied()), look, by_lane)
+    }
+
+    fn obstacle_from_iter<I: Iterator<Item = usize>>(
+        &self,
+        i: usize,
+        lane: usize,
+        s: f32,
+        mut upcoming: Option<I>,
+        look: f32,
+        by_lane: &HashMap<usize, Vec<(usize, f32, f32, bool)>>,
+    ) -> Option<(f32, f32, usize)> {
         let me = &self.cars[i];
         let mut best: Option<(f32, f32, usize)> = None;
         let mut lane = lane;
         let mut offset = 0.0f32;
         let mut s_from = s;
-        let mut upcoming = plan.map(|p| p.iter().copied());
         // (as many lanes as fit into `look`: a junction is a string of short ones, and four
         // of them hid a bus standing just behind it)
         for _ in 0..10 {
@@ -145,11 +156,10 @@ impl TrafficSim {
             .change
             .map(|c| c.t > 0.4 || (c.bypass && c.wait <= 0.0))
             .unwrap_or(false);
-        let plan: Vec<usize> = me.upcoming().collect();
         let mut best = if committed {
             None
         } else {
-            self.obstacle_from(i, me.lane, me.s, Some(&plan), look, by_lane)
+            self.obstacle_from_iter(i, me.lane, me.s, Some(me.upcoming()), look, by_lane)
         };
         if let Some(c) = me.change {
             // along the way it has chosen from the new lane

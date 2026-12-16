@@ -145,7 +145,7 @@ impl Navigator {
             if let Some(t) = self
                 .live
                 .iter()
-                .find(|t| t.line == v.line && (t.pos - v.pos).truncate().length() < 150.0)
+                .find(|t| t.line == v.line && (t.pos - v.pos).truncate().length_squared() < 150.0 * 150.0)
             {
                 v.pos += (t.pos - v.pos) * k;
                 v.heading += angle_diff(v.heading, t.heading) * k;
@@ -234,12 +234,12 @@ impl Navigator {
             // (the traffic drives this one itself)
             if driven(pos)
                 || cars.iter().any(|(p, l)| {
-                    (*p - pos).truncate().length()
-                        < if l.trim() == tt.line.trim() {
-                            250.0
-                        } else {
-                            25.0
-                        }
+                    let lim = if l.trim() == tt.line.trim() {
+                        250.0 * 250.0
+                    } else {
+                        25.0 * 25.0
+                    };
+                    (*p - pos).truncate().length_squared() < lim
                 })
             {
                 continue;
@@ -257,7 +257,7 @@ impl Navigator {
             match self
                 .live_drawn
                 .iter()
-                .find(|d| d.line == v.line && (d.pos - v.pos).truncate().length() < 150.0)
+                .find(|d| d.line == v.line && (d.pos - v.pos).truncate().length_squared() < 150.0 * 150.0)
             {
                 Some(d) => drawn.push(d.clone()),
                 None => drawn.push(v.clone()),

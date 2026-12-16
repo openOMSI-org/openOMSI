@@ -418,12 +418,18 @@ impl Mixer {
         }
         // (a NaN that got into the mix would stay in the reverb's lines for good and reach
         // the device as a burst: dropped here)
-        for s in out.iter_mut() {
-            if !s.is_finite() {
-                *s = 0.0;
-            }
+        let muted = self.shared.muted;
+        if muted {
+            out.fill(0.0);
+            return;
         }
-        if listener.reverb_mix > 0.001 && listener.reverb_time > 0.05 {
+        let reverb_on = listener.reverb_mix > 0.001 && listener.reverb_time > 0.05;
+        if reverb_on {
+            for s in out.iter_mut() {
+                if !s.is_finite() {
+                    *s = 0.0;
+                }
+            }
             self.reverb.process(
                 out,
                 ch,
@@ -440,9 +446,16 @@ impl Mixer {
             let frames = (out.len() / ch.max(1)).max(1);
             let release = (-1.0 / (0.5 * rate as f32)).exp();
             for f in 0..frames {
-                let peak = (0..ch)
-                    .map(|c| out[f * ch + c].abs())
-                    .fold(0.0f32, f32::max);
+                let base = f * ch;
+                let mut peak = 0.0f32;
+                for c in 0..ch {
+                    let s = out[base + c];
+                    if s.is_finite() {
+                        peak = peak.max(s.abs());
+                    } else {
+                        out[base + c] = 0.0;
+                    }
+                }
                 let want = if peak * *g > 0.9 { 0.9 / peak } else { 1.0 };
                 *g = if want < *g {
                     want
@@ -450,13 +463,9 @@ impl Mixer {
                     want + (*g - want) * release
                 };
                 for c in 0..ch {
-                    out[f * ch + c] = soft_clip(out[f * ch + c] * *g);
+                    out[base + c] = soft_clip(out[base + c] * *g);
                 }
             }
-        }
-        let muted = self.shared.muted;
-        for s in out.iter_mut() {
-            *s = if muted { 0.0 } else { s.clamp(-1.0, 1.0) };
         }
     }
 }
@@ -480,28 +489,47 @@ fn mix_voice(
     if let Some(p) = v.params.position {
         let d = p - listener.position;
         spatial_gain = distance_gain(v.params.range, d.length());
-        (left, right) = pan_gains(listener, d, stereo);
         if listener.surround && ch >= 6 {
             surround = Some(crate::mixer::surround_gains(listener, d));
+        } else {
+            (left, right) = pan_gains(listener, d, stereo);
         }
     }
     let target_gain = (v.params.gain * spatial_gain * listener.master).max(0.0);
-    if let Some(sb) = v.stream.clone() {
-        let lp_alpha = if v.params.lowpass_hz > 0.0 {
-            1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()
-        } else {
-            1.0
-        };
+    let silent = target_gain <= 1e-6 && v.cur_gain <= 1e-6;
+    if let Some(sb) = v.stream.as_ref() {
         let Some(buf) = v.tap.as_mut() else {
             v.finished = sb.is_closed();
             return;
         };
-        buf.sync(&sb);
+        buf.sync(sb);
         if buf.closed {
             v.finished = true;
             return;
         }
         let step = buf.rate as f64 / dev_rate;
+        if silent {
+            v.cur_gain = 0.0;
+            v.lp = [0.0, 0.0];
+            v.lp_fresh = true;
+            for _ in 0..frames {
+                if buf.pair().is_none() {
+                    break;
+                }
+                v.pos += step;
+                while v.pos >= 1.0 {
+                    v.pos -= 1.0;
+                    buf.advance();
+                }
+            }
+            buf.publish(sb);
+            return;
+        }
+        let lp_alpha = if v.params.lowpass_hz > 0.0 {
+            1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()
+        } else {
+            1.0
+        };
         if let Some(fx) = v.fx.as_mut() {
             fx.set(fx.params(), rate);
         }
@@ -544,7 +572,7 @@ fn mix_voice(
                 buf.advance();
             }
         }
-        buf.publish(&sb);
+        buf.publish(sb);
         return;
     }
     let clip = &v.clip;
@@ -555,6 +583,62 @@ fn mix_voice(
         return;
     }
     let step = (v.params.pitch * v.doppler.2).max(0.01) as f64 * clip.sample_rate as f64 / dev_rate;
+    if silent {
+        v.cur_gain = 0.0;
+        v.lp = [0.0, 0.0];
+        v.lp_fresh = true;
+        v.pos += step * frames as f64;
+        if v.pos >= nframes as f64 {
+            if v.params.looping {
+                v.pos %= nframes as f64;
+            } else {
+                v.finished = true;
+            }
+        }
+        return;
+    }
+    const INV_I16: f32 = 1.0 / 32768.0;
+    // Fast path: stereo output, no surround, no low-pass, steady gain, and no wrap within block.
+    if ch == 2
+        && surround.is_none()
+        && v.params.lowpass_hz <= 0.0
+        && (target_gain - v.cur_gain).abs() <= 1e-6
+        && v.pos >= 0.0
+        && (v.pos + step * frames as f64) < (nframes - 1) as f64
+    {
+        v.cur_gain = target_gain;
+        let gl = target_gain * left * INV_I16;
+        let gr = target_gain * right * INV_I16;
+        let samples = &clip.samples;
+        let mut pos = v.pos;
+        if cch == 1 {
+            for f in 0..frames {
+                let i0 = pos as usize;
+                let t = (pos - i0 as f64) as f32;
+                let a = samples[i0] as f32;
+                let m = a + (samples[i0 + 1] as f32 - a) * t;
+                out[f * 2] += m * gl;
+                out[f * 2 + 1] += m * gr;
+                pos += step;
+            }
+        } else {
+            for f in 0..frames {
+                let i0 = pos as usize;
+                let t = (pos - i0 as f64) as f32;
+                let b0 = i0 * cch;
+                let b1 = b0 + cch;
+                let a0 = samples[b0] as f32;
+                let a1 = samples[b0 + 1] as f32;
+                let l = a0 + (samples[b1] as f32 - a0) * t;
+                let r = a1 + (samples[b1 + 1] as f32 - a1) * t;
+                out[f * 2] += l * gl;
+                out[f * 2 + 1] += r * gr;
+                pos += step;
+            }
+        }
+        v.pos = pos;
+        return;
+    }
     // one-pole low-pass: alpha such that the filter's -3dB point sits at `lowpass_hz`
     let lp_alpha = if v.params.lowpass_hz > 0.0 {
         1.0 - (-2.0 * std::f32::consts::PI * v.params.lowpass_hz / dev_rate as f32).exp()
@@ -584,8 +668,8 @@ fn mix_voice(
         };
         let t = (v.pos - i0 as f64) as f32;
         let sample = |c: usize| {
-            let a = clip.samples[i0 * cch + c.min(cch - 1)] as f32 / 32768.0;
-            let b = clip.samples[i1 * cch + c.min(cch - 1)] as f32 / 32768.0;
+            let a = clip.samples[i0 * cch + c.min(cch - 1)] as f32 * INV_I16;
+            let b = clip.samples[i1 * cch + c.min(cch - 1)] as f32 * INV_I16;
             a + (b - a) * t
         };
         let (l, r) = if cch >= 2 {
@@ -663,6 +747,8 @@ pub(super) struct Reverb {
     lines: Vec<Vec<(Vec<f32>, usize, f32)>>,
     allpass: Vec<Vec<(Vec<f32>, usize)>>,
     rate: u32,
+    last_rt60: f32,
+    gains: [f32; 4],
 }
 
 impl Reverb {
@@ -695,6 +781,8 @@ impl Reverb {
                 })
                 .collect(),
             rate,
+            last_rt60: 0.0,
+            gains: [0.0; 4],
         }
     }
 
@@ -709,7 +797,11 @@ impl Reverb {
         }
         let frames = out.len() / ch;
         // feedback so that a comb decays by 60 dB in rt60 seconds
-        let gains: [f32; 4] = Self::COMBS.map(|d| 10f32.powf(-3.0 * d / rt60));
+        if (rt60 - self.last_rt60).abs() > 1e-4 {
+            self.last_rt60 = rt60;
+            self.gains = Self::COMBS.map(|d| 10f32.powf(-3.0 * d / rt60));
+        }
+        let gains = self.gains;
         for c in 0..ch {
             let combs = &mut self.lines[c];
             let aps = &mut self.allpass[c];
@@ -720,7 +812,8 @@ impl Reverb {
                     let d = buf[*i];
                     *lp = d * 0.8 + *lp * 0.2;
                     buf[*i] = x + *lp * gains[k];
-                    *i = (*i + 1) % buf.len();
+                    let next = *i + 1;
+                    *i = if next == buf.len() { 0 } else { next };
                     y += d;
                 }
                 y *= 0.25;
@@ -728,7 +821,8 @@ impl Reverb {
                     let d = buf[*i];
                     let v = y + d * 0.5;
                     buf[*i] = v;
-                    *i = (*i + 1) % buf.len();
+                    let next = *i + 1;
+                    *i = if next == buf.len() { 0 } else { next };
                     y = d - v * 0.5;
                 }
                 out[f * ch + c] = x + y * mix;

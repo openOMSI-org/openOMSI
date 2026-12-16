@@ -106,12 +106,27 @@ pub struct Emitter {
 }
 
 /// The weather's wind (m/s, world, x east y north), as the air the particles move in
-/// (`set_wind`): smoke drifts with it.
-static WIND: std::sync::Mutex<[f32; 3]> = std::sync::Mutex::new([0.0; 3]);
+/// (`set_wind`): smoke drifts with it. Stored as atomics so parallel AI workers never contend.
+static WIND: [std::sync::atomic::AtomicU32; 3] = [
+    std::sync::atomic::AtomicU32::new(0),
+    std::sync::atomic::AtomicU32::new(0),
+    std::sync::atomic::AtomicU32::new(0),
+];
 
 /// The wind the particles drift in from now on (the weather's, every frame).
 pub fn set_wind(w: Vec3) {
-    *WIND.lock().unwrap_or_else(|e| e.into_inner()) = w.to_array();
+    let a = w.to_array();
+    for i in 0..3 {
+        WIND[i].store(a[i].to_bits(), std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+fn wind_now() -> Vec3 {
+    Vec3::new(
+        f32::from_bits(WIND[0].load(std::sync::atomic::Ordering::Relaxed)),
+        f32::from_bits(WIND[1].load(std::sync::atomic::Ordering::Relaxed)),
+        f32::from_bits(WIND[2].load(std::sync::atomic::Ordering::Relaxed)),
+    )
 }
 
 /// The particle systems of one vehicle part or scenery object.
@@ -174,19 +189,6 @@ impl ParticleSet {
             .flat_map(|e| e.particles.iter().map(move |p| (p, &e.def)))
     }
 
-    /// -1..1
-    fn rand(&mut self) -> f32 {
-        self.rng ^= self.rng << 13;
-        self.rng ^= self.rng >> 7;
-        self.rng ^= self.rng << 17;
-        ((self.rng >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0
-    }
-
-    fn draw(&mut self, r: &PsRange, value: &dyn Fn(&str) -> f32) -> f32 {
-        let (base, spread) = (eval(&r.0, value), eval(&r.1, value));
-        base + spread * self.rand()
-    }
-
     /// One frame: age and move the particles and send new ones off. `origin` and `rot` place
     /// the owner (a vehicle's frame: x right, y forward, z up), `value` reads its variables.
     /// The ground is the owner's own z = 0 (a scenery object stands on it).
@@ -211,13 +213,18 @@ impl ParticleSet {
         }
         let mut plane: Option<[f32; 3]> = None;
         let eye = eye();
-        let wind = Vec3::from(*WIND.lock().unwrap_or_else(|e| e.into_inner()));
-        let road_water = ROAD_WATER.read().unwrap_or_else(|e| e.into_inner()).clone();
+        let wind = wind_now();
+        let mut road_water_loaded = false;
+        let mut road_water: Option<RoadWater> = None;
+        let mut sources: Vec<(DVec3, Vec3, f64)> = Vec::new();
+        let mut burst_sources: Vec<(DVec3, Vec3, f64)> = Vec::new();
+        let rng = &mut self.rng;
         for i in 0..self.emitters.len() {
             // move what is there
-            let mut ended = Vec::new();
             {
                 let e = &mut self.emitters[i];
+                e.ended.clear();
+                let ended = &mut e.ended;
                 e.particles.retain_mut(|p| {
                     p.age += dt;
                     if p.age >= p.life {
@@ -232,135 +239,175 @@ impl ParticleSet {
                     p.pos += p.vel.as_dvec3() * dt as f64;
                     true
                 });
-                e.ended = ended;
             }
-            let def = self.emitters[i].def.clone();
-            let own = origin + rot.transform_vector3(Vec3::from(def.pos)).as_dvec3();
-            if let Some(eye) = eye {
-                if (own - eye).length() > def.calc_dist.max(50.0) as f64 {
-                    continue;
+            let own = {
+                let def = &self.emitters[i].def;
+                let own = origin + rot.transform_vector3(Vec3::from(def.pos)).as_dvec3();
+                if let Some(eye) = eye {
+                    let max_d = def.calc_dist.max(50.0) as f64;
+                    if (own - eye).length_squared() > max_d * max_d {
+                        continue;
+                    }
                 }
-            }
+                own
+            };
             let dir = rot
-                .transform_vector3(Vec3::from(def.dir))
+                .transform_vector3(Vec3::from(self.emitters[i].def.dir))
                 .normalize_or_zero();
             // where new particles start: the emitter itself, or the particles of the one it
             // is attached to - and the ground under them: the owner's under the emitter, a
             // parent particle's own
-            let mut freq = eval(&def.freq.0, value).max(0.0);
-            if let Some(water) = road_water
-                .as_ref()
-                .filter(|_| freq > 0.0 && is_tyre_spray(&def))
-            {
-                let k = water(own.x, own.y, own.z);
-                freq *= if k.is_finite() {
-                    k.clamp(0.0, 1.0)
-                } else {
-                    0.0
-                };
+            let mut freq = eval(&self.emitters[i].def.freq.0, value).max(0.0);
+            if freq > 0.0 && is_tyre_spray(&self.emitters[i].def) {
+                if !road_water_loaded {
+                    road_water = ROAD_WATER.read().unwrap_or_else(|e| e.into_inner()).clone();
+                    road_water_loaded = true;
+                }
+                if let Some(water) = road_water.as_ref() {
+                    let k = water(own.x, own.y, own.z);
+                    freq *= if k.is_finite() {
+                        k.clamp(0.0, 1.0)
+                    } else {
+                        0.0
+                    };
+                }
             }
-            let mut sources: Vec<(DVec3, Vec3, f64)> = Vec::new();
-            let mut burst_sources: Vec<(DVec3, Vec3, f64)> = Vec::new();
-            match def.attach {
+            match self.emitters[i].def.attach {
+                None => {
+                    let e = &mut self.emitters[i];
+                    let bursts = !e.burst_done && e.def.burst.is_some();
+                    if freq <= 0.0 && !bursts {
+                        continue;
+                    }
+                    let g = *plane.get_or_insert_with(ground);
+                    let under = Vec3::new(
+                        e.def.pos[0],
+                        e.def.pos[1],
+                        g[0] + g[1] * e.def.pos[0] + g[2] * e.def.pos[1],
+                    );
+                    let floor = origin.z + rot.transform_vector3(under).z as f64;
+                    let mut total = 0usize;
+                    if freq > 0.0 {
+                        e.carry += freq * dt;
+                        let n = e.carry.floor() as usize;
+                        e.carry -= n as f32;
+                        total += n;
+                    }
+                    if bursts {
+                        e.burst_done = true;
+                        if let Some(b) = &e.def.burst {
+                            total += draw_rng(rng, b, value).round().max(0.0) as usize;
+                        }
+                    }
+                    if total > 0 {
+                        let d_norm = dir.normalize_or_zero();
+                        for _ in 0..total {
+                            if e.particles.len() >= MAX_PER_EMITTER {
+                                break;
+                            }
+                            let mut p = new_particle_rng(rng, &e.def, own, d_norm, value);
+                            p.ground = floor;
+                            e.particles.push(p);
+                        }
+                    }
+                }
                 Some((parent, mode)) if parent < i => {
-                    let pe = &self.emitters[parent];
-                    match mode {
-                        1 => burst_sources = pe.ended.clone(),
-                        _ => {
-                            sources = pe
-                                .particles
-                                .iter()
-                                .map(|p| (p.pos, if mode == 2 { -p.vel } else { dir }, p.ground))
-                                .collect()
+                    sources.clear();
+                    burst_sources.clear();
+                    {
+                        let pe = &self.emitters[parent];
+                        match mode {
+                            1 => burst_sources.extend_from_slice(&pe.ended),
+                            _ => sources.extend(pe.particles.iter().map(|p| {
+                                (p.pos, if mode == 2 { -p.vel } else { dir }, p.ground)
+                            })),
+                        }
+                    }
+                    let e = &mut self.emitters[i];
+                    let mut n = 0usize;
+                    if freq > 0.0 && !sources.is_empty() {
+                        e.carry += freq * dt;
+                        n = e.carry.floor() as usize;
+                        e.carry -= n as f32;
+                    }
+                    for _ in 0..n {
+                        for &(at, d, floor) in &sources {
+                            if e.particles.len() >= MAX_PER_EMITTER {
+                                break;
+                            }
+                            let mut p =
+                                new_particle_rng(rng, &e.def, at, d.normalize_or_zero(), value);
+                            p.ground = floor;
+                            e.particles.push(p);
+                        }
+                    }
+                    if let Some(b) = &e.def.burst {
+                        for &(at, d, floor) in &burst_sources {
+                            let count = draw_rng(rng, b, value).round().max(0.0) as usize;
+                            let d_norm = d.normalize_or_zero();
+                            for _ in 0..count {
+                                if e.particles.len() >= MAX_PER_EMITTER {
+                                    break;
+                                }
+                                let mut p = new_particle_rng(rng, &e.def, at, d_norm, value);
+                                p.ground = floor;
+                                e.particles.push(p);
+                            }
                         }
                     }
                 }
                 Some(_) => {}
-                None => {
-                    let bursts = !self.emitters[i].burst_done && def.burst.is_some();
-                    // (asked for only when something will be set off from here)
-                    let floor = if freq > 0.0 || bursts {
-                        let g = *plane.get_or_insert_with(ground);
-                        let under = Vec3::new(
-                            def.pos[0],
-                            def.pos[1],
-                            g[0] + g[1] * def.pos[0] + g[2] * def.pos[1],
-                        );
-                        origin.z + rot.transform_vector3(under).z as f64
-                    } else {
-                        f64::NEG_INFINITY
-                    };
-                    sources.push((own, dir, floor));
-                    if bursts {
-                        burst_sources.push((own, dir, floor));
-                        self.emitters[i].burst_done = true;
-                    }
-                }
-            }
-            // continuous emission
-            let mut n = 0usize;
-            if freq > 0.0 && !sources.is_empty() {
-                let e = &mut self.emitters[i];
-                e.carry += freq * dt;
-                n = e.carry.floor() as usize;
-                e.carry -= n as f32;
-            }
-            let mut spawn: Vec<(DVec3, Vec3, f64)> = Vec::new();
-            for _ in 0..n {
-                spawn.extend(sources.iter().copied());
-            }
-            if let Some(b) = &def.burst {
-                for s in &burst_sources {
-                    let count = self.draw(b, value).round().max(0.0) as usize;
-                    spawn.extend(std::iter::repeat(*s).take(count));
-                }
-            }
-            for (at, d, floor) in spawn {
-                if self.emitters[i].particles.len() >= MAX_PER_EMITTER {
-                    break;
-                }
-                let mut p = self.new_particle(&def, at, d.normalize_or_zero(), value);
-                p.ground = floor;
-                self.emitters[i].particles.push(p);
             }
         }
     }
+}
 
-    fn new_particle(
-        &mut self,
-        def: &ParticleSystemDef,
-        at: DVec3,
-        dir: Vec3,
-        value: &dyn Fn(&str) -> f32,
-    ) -> Particle {
-        let speed = eval(&def.velocity.0, value);
-        let spread = eval(&def.velocity.1, value);
-        let vel = if def.velocity_all_round {
-            let v = Vec3::new(self.rand(), self.rand(), self.rand()).normalize_or(Vec3::Z);
-            v * (speed + spread * self.rand())
-        } else {
-            dir * speed + Vec3::new(self.rand(), self.rand(), self.rand()) * spread
-        };
-        let color = [
-            self.draw(&def.rgb[0], value).clamp(0.0, 1.0),
-            self.draw(&def.rgb[1], value).clamp(0.0, 1.0),
-            self.draw(&def.rgb[2], value).clamp(0.0, 1.0),
-        ];
-        Particle {
-            pos: at,
-            vel,
-            age: 0.0,
-            life: self.draw(&def.life, value).max(0.05),
-            size0: self.draw(&def.size_start, value),
-            grow: self.draw(&def.size_grow, value),
-            alpha0: self.draw(&def.alpha_initial, value),
-            alpha1: self.draw(&def.alpha_final, value),
-            color,
-            brake: self.draw(&def.brake, value),
-            gravity: self.draw(&def.gravity, value),
-            spin: (self.rand() + 1.0) * std::f32::consts::PI,
-            ground: f64::NEG_INFINITY,
-        }
+fn rand_u64(rng: &mut u64) -> f32 {
+    *rng ^= *rng << 13;
+    *rng ^= *rng >> 7;
+    *rng ^= *rng << 17;
+    ((*rng >> 40) as f32 / (1u64 << 24) as f32) * 2.0 - 1.0
+}
+
+fn draw_rng(rng: &mut u64, r: &PsRange, value: &dyn Fn(&str) -> f32) -> f32 {
+    let (base, spread) = (eval(&r.0, value), eval(&r.1, value));
+    base + spread * rand_u64(rng)
+}
+
+fn new_particle_rng(
+    rng: &mut u64,
+    def: &ParticleSystemDef,
+    at: DVec3,
+    dir: Vec3,
+    value: &dyn Fn(&str) -> f32,
+) -> Particle {
+    let speed = eval(&def.velocity.0, value);
+    let spread = eval(&def.velocity.1, value);
+    let vel = if def.velocity_all_round {
+        let v = Vec3::new(rand_u64(rng), rand_u64(rng), rand_u64(rng)).normalize_or(Vec3::Z);
+        v * (speed + spread * rand_u64(rng))
+    } else {
+        dir * speed + Vec3::new(rand_u64(rng), rand_u64(rng), rand_u64(rng)) * spread
+    };
+    let color = [
+        draw_rng(rng, &def.rgb[0], value).clamp(0.0, 1.0),
+        draw_rng(rng, &def.rgb[1], value).clamp(0.0, 1.0),
+        draw_rng(rng, &def.rgb[2], value).clamp(0.0, 1.0),
+    ];
+    Particle {
+        pos: at,
+        vel,
+        age: 0.0,
+        life: draw_rng(rng, &def.life, value).max(0.05),
+        size0: draw_rng(rng, &def.size_start, value),
+        grow: draw_rng(rng, &def.size_grow, value),
+        alpha0: draw_rng(rng, &def.alpha_initial, value),
+        alpha1: draw_rng(rng, &def.alpha_final, value),
+        color,
+        brake: draw_rng(rng, &def.brake, value),
+        gravity: draw_rng(rng, &def.gravity, value),
+        spin: (rand_u64(rng) + 1.0) * std::f32::consts::PI,
+        ground: f64::NEG_INFINITY,
     }
 }
 

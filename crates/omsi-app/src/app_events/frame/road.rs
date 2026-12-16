@@ -120,7 +120,9 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         if let Some(p) = cx.player.player.as_ref() {
             let mine = omsi_sim::livery::PlayerLivery::of(&p.vehicle);
             // (the random buses of the player's file draw another paint, number and plate)
-            t.sim.set_player_livery(Some(mine.clone()));
+            if t.sim.player_livery.as_ref() != Some(&mine) {
+                t.sim.set_player_livery(Some(mine.clone()));
+            }
             // (and the timetable's depot buses leave the player's line of the ailists alone)
             if let Some(s) = cx.traffic.schedule.as_mut() {
                 if s.sim.player_bus.as_ref() != Some(&mine) {
@@ -167,11 +169,6 @@ pub(super) fn traffic(cx: TrafficCx, dt: f32) {
         }
         // the AI's lights (and a bus's saloon lamps, which its scripts switch with
         // them): by Omsi.exe's daylight under the weather, below 0.75 (0x7d9128)
-        let daylight = omsi_sim::Daylight::compute_with_location(
-            &*cx.clock.clock,
-            cx.weather.envir.as_ref(),
-            cx.weather.sky.metar_sun.coordinates(),
-        );
         steps::set_ai_daylight(t, daylight);
         let __t2 = Instant::now();
         let rail = cx
