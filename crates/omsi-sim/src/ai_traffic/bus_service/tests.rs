@@ -296,6 +296,7 @@ fn a_bus_served_from_behind_pulls_up_when_the_berth_comes_free() {
         free: true,
         there: false,
         pull_out_blocked: false,
+        patience: false,
     };
     let key = BerthKey { stop: 7, lane: 0 };
     // the berth still the other bus's: it stays, doors open
@@ -367,6 +368,7 @@ fn a_bus_served_from_behind_keeps_its_place_in_the_queue() {
         free: false,
         there: false,
         pull_out_blocked: false,
+        patience: false,
     };
     let key = BerthKey { stop: 7, lane: 0 };
     let mut berths = Berths::default();
@@ -396,6 +398,7 @@ fn a_bus_served_from_behind_keeps_its_place_when_done_boarding() {
         free: false,
         there: false,
         pull_out_blocked: false,
+        patience: false,
     };
     let key = BerthKey { stop: 7, lane: 0 };
     let mut berths = Berths::default();
@@ -429,6 +432,7 @@ fn a_bus_moving_up_gives_up_at_its_departure() {
         free: true,
         there: false,
         pull_out_blocked: false,
+        patience: false,
     };
     let mut berths = Berths::default();
     assert!(
@@ -814,4 +818,84 @@ fn a_bus_stands_at_its_trips_last_stop_until_its_time_however_long() {
         service.stop_wait(depart, now, false, false, false),
         depart - EARLY_LEAVE - now
     );
+}
+
+/// A bus queued 35 m behind its stop, the berth another bus's (not for long): with drivers
+/// differing it serves the stop where it stands once out of patience; without, it waits
+/// on (#4680). `late`: how late it comes to the queue as against this stop's time; it left
+/// the stop before on time (`delay` 0), or with `stale` ten minutes late.
+#[test]
+fn a_driver_out_of_patience_serves_the_stop_from_the_queue() {
+    let wait_with = |styles: bool, id: u64, late: f64, stale: f64| -> Option<f32> {
+        let net = service_network();
+        let mut vehicle = service_vehicle();
+        let mut state = AiState::new(0, 25.0, 1);
+        let depart = 100.0 - late;
+        let mut service = BusService::new(vec![Stop::from_tuple((0, 60.0, 0.0, depart, 7, 0.0))]);
+        service.delay = stale;
+        let key = BerthKey { stop: 7, lane: 0 };
+        let mut berths = Berths::default();
+        berths.ask(key, 2, true, 0.0);
+        assert!(berths.grant(key, 2, true));
+        let mut t = 0.0f32;
+        while t < 200.0 {
+            let mut ctx = service_context(&net, 100.0 + t as f64, 0.1);
+            ctx.id = id;
+            ctx.berth = BerthScene {
+                applies: true,
+                free: false,
+                there: false,
+                pull_out_blocked: false,
+                patience: styles,
+            };
+            berths.note_standing(key, 2, 5.0);
+            service.step(&mut state, &mut vehicle, &ctx, &mut berths);
+            if service.at_station() {
+                return Some(t);
+            }
+            t += 0.1;
+        }
+        None
+    };
+    let wait = |styles: bool, id: u64, late: f64| wait_with(styles, id, late, 0.0);
+    assert_eq!(wait(false, 1, 0.0), None, "off: it waits for the berth");
+    for id in [1, 5, 9] {
+        let p = queue_patience(id, 0.0);
+        // (early enough not to be late by the end of its wait)
+        let served = wait(true, id, -200.0).expect("out of patience, it serves the stop");
+        assert!(
+            (served - p).abs() < 1.0,
+            "bus {id}: {served} s, patience {p} s"
+        );
+    }
+    // (late by the minutes lost on the way, as the clock goes on: it left the stop before
+    // on time)
+    let late = wait(true, 1, 600.0).unwrap();
+    assert!(
+        late < wait(true, 1, 0.0).unwrap() / 2.0,
+        "a late driver has less patience"
+    );
+    // (late at the stop before, on time again at this one: full patience)
+    let caught_up = wait_with(true, 1, -200.0, 600.0).unwrap();
+    assert!(
+        (caught_up - queue_patience(1, 0.0)).abs() < 1.0,
+        "the delay of the stop before does not count"
+    );
+}
+
+#[test]
+fn drivers_differ_in_patience_and_keep_their_own() {
+    let all: Vec<f32> = (0..200).map(|id| queue_patience(id, 0.0)).collect();
+    assert!(all.iter().all(|p| (20.0..=90.0).contains(p)));
+    let (lo, hi) = (
+        all.iter().cloned().fold(f32::MAX, f32::min),
+        all.iter().cloned().fold(0.0, f32::max),
+    );
+    assert!(lo < 30.0 && hi > 80.0, "{lo}..{hi}");
+    assert_eq!(queue_patience(42, 0.0), queue_patience(42, 0.0));
+    assert!(
+        queue_patience(42, 30.0) == queue_patience(42, 0.0),
+        "a minute late changes nothing"
+    );
+    assert!((queue_patience(42, 600.0) - queue_patience(42, 0.0) / 3.0).abs() < 0.01);
 }

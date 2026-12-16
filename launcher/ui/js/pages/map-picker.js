@@ -8,12 +8,14 @@ import { Icon } from '../icons.js';
 import { choose, MODES, modeLabel, shownModes } from '../data.js';
 import { favKey, toggleFavourite } from './bus-picker.js';
 import { mapPicture } from './drive.js';
+import { useMapRemove } from './map-remove.js';
 
 export function MapPicker({ onClose }) {
   const s = useStore();
   const [q, setQ] = useState('');
   const [which, setWhich] = useState('all');
   const [mode, setMode] = useState('');
+  const [removeButton, confirm] = useMapRemove();
   const ql = q.trim().toLowerCase();
   const maps = (s.maps || [])
     .filter((m) => which === 'fav' ? s.favourites.includes(favKey(m.file)) : which === 'all' || (which === 'mods') === !!m.installed)
@@ -39,7 +41,9 @@ export function MapPicker({ onClose }) {
         <button class=${'star tile-star' + (s.favourites.includes(favKey(m.file)) ? ' on' : '')} title=${t(s.favourites.includes(favKey(m.file)) ? 'Remove from the favourites' : 'Add to the favourites')} onClick=${() => toggleFavourite(m.file)}>
           <${Icon} name="star" fill=${s.favourites.includes(favKey(m.file))} />
         </button>
+        ${removeButton(m)}
       </div>`)}
     </div>
+    ${confirm}
   </${Dialog}>`;
 }

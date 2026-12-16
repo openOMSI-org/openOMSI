@@ -735,6 +735,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .tile-star { position: absolute; top: 8px; right: 8px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
 .tile-wrap:hover .tile-star, .tile-star.on, .tile-star:focus-visible { opacity: 1; }
 @media (hover: none) { .tile-star { opacity: 1; } }
+.tile-del { position: absolute; top: 8px; right: 48px; z-index: 1; background: var(--surface-2); opacity: 0; transition: opacity 0.12s; }
+.tile-wrap:hover .tile-del, .tile-del:focus-visible { opacity: 1; }
+@media (hover: none) { .tile-del { opacity: 1; } }
 
 .picker { display: grid; grid-template-columns: 380px minmax(0, 1fr); height: 100%; min-height: 0; }
 .picker .left { background: var(--sidebar); display: flex; flex-direction: column; min-height: 0; }
