@@ -22,11 +22,14 @@ use super::*;
 
 /// Seconds a driver has to want a lane change of their own choosing before acting on it:
 /// conditions that flicker (a leader just under the speed that is worth overtaking) do not
-/// make the car twitch.
-pub const WISH_HOLD: f32 = 0.6;
+/// make the car twitch. The indicator is on meanwhile, and the lane has to stay clear the
+/// whole time: with `SIGNAL_BEFORE_CHANGE` after it, about three seconds of indicating
+/// before the car moves over. (It used to come on with the change itself, 1.2 s before.)
+pub const WISH_HOLD: f32 = 2.0;
 /// A change of the driver's own choosing back to the side of their last change is not
-/// started within this many seconds of it (no swinging from lane to lane).
-pub const NO_SWING_BACK: f32 = 8.0;
+/// started within this many seconds of it (no swinging from lane to lane: at 8 s a car
+/// that had overtaken one moved back and out again round the next).
+pub const NO_SWING_BACK: f32 = 15.0;
 /// Of the cars moving over into one lane, at most one starts within this distance of
 /// another in a step (m): the planners read the lanes as they were at the start of the step,
 /// so two that started together each took the gap for their own.
@@ -657,19 +660,23 @@ impl TrafficSim {
             car.sideways.wish = None;
             return false;
         };
-        match car.sideways.wish {
-            Some((w, _)) if w == to => {}
-            _ => {
-                car.sideways.wish = Some((to, now));
-                return false;
-            }
+        let fresh = !matches!(car.sideways.wish, Some((w, _)) if w == to);
+        if fresh {
+            car.sideways.wish = Some((to, now));
         }
         let since = car.sideways.wish.map(|w| w.1).unwrap_or(now);
         let swing_back = car
             .sideways
             .last
             .is_some_and(|(d, t)| d != dir && now - t < NO_SWING_BACK);
-        if now - since < WISH_HOLD - 1e-3 || swing_back || now < car.sideways.retry {
+        if swing_back || now < car.sideways.retry {
+            return false;
+        }
+        // the indicator goes on while the driver makes sure of the gap (refreshed every
+        // step the wish holds: gone, it goes off a moment later)
+        car.state.signal = dir;
+        car.state.signal_time = car.state.signal_time.max(0.2);
+        if fresh || now - since < WISH_HOLD - 1e-3 {
             return false;
         }
         if !self.try_change(i, to, dir, ChangeKind::Choice, ts, None) {

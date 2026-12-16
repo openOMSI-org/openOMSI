@@ -315,6 +315,7 @@ fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
     car_mut(&mut t, slow).state.max_speed_kmh = 15.0;
     car_mut(&mut t, me).state.change_cooldown = 0.0;
     let (mut wished, mut moved) = (None, None);
+    let (mut blinks, mut sideways, mut dark) = (None, None, false);
     for _ in 0..(20.0 / DT) as usize {
         t.tick(DT, None);
         let c = car(&t, me).unwrap();
@@ -324,6 +325,14 @@ fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
         if moved.is_none() && c.state.change.is_some() {
             moved = Some(t.time);
         }
+        // the indicator from the wish on, without a break, until the car moves sideways
+        if blinks.is_none() && c.state.blinker == 1 {
+            blinks = Some(t.time);
+        }
+        if sideways.is_none() && c.state.change.is_some_and(|x| x.t > 0.0) {
+            sideways = Some(t.time);
+        }
+        dark |= blinks.is_some() && sideways.is_none() && c.state.blinker != 1;
     }
     let (w, m) = (
         wished.expect("it wants to overtake"),
@@ -334,6 +343,13 @@ fn a_wish_to_change_lanes_holds_before_the_car_moves_over() {
         "it moved over {:.2} s after it wished to",
         m - w
     );
+    let (b, s) = (blinks.expect("it indicates"), sideways.expect("it moves"));
+    assert!(
+        s - b >= 3.0,
+        "it indicated {:.2} s before it moved sideways",
+        s - b
+    );
+    assert!(!dark, "the indicator went off before the move");
 }
 
 #[test]
