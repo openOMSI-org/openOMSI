@@ -470,7 +470,7 @@ fn internet_is_ready_only_when_checked_and_posted() {
 }
 
 #[test]
-fn a_dead_tunnel_is_replaced_within_the_window_joining_games_wait() {
+fn a_dead_tunnel_is_replaced_within_its_window() {
     use omsi_net::tunnel::timing::RECOVERED_WITHIN;
     // checked once, then nothing but 502: noticed, replaced and posted in time
     let mut env = Fake {
@@ -494,10 +494,10 @@ fn a_dead_tunnel_is_replaced_within_the_window_joining_games_wait() {
 }
 
 #[test]
-fn the_slowest_first_post_lands_within_the_window_joining_games_wait() {
+fn the_slowest_first_post_lands_within_its_window() {
     // cloudflared reaches the edge just before the connect deadline; this network cannot
     // check it; the relay turns the first two posts down: still out within the window
-    // `timing::FIRST_POST_WITHIN` that joining games wait for (with a lookup on top)
+    // `timing::FIRST_POST_WITHIN`
     let mut t = tunnel(A);
     t.connected = false;
     let mut env = Fake {

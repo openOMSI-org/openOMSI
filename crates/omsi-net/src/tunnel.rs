@@ -240,8 +240,7 @@ fn tar_entry(tar: &[u8], name: &str) -> Option<Vec<u8>> {
     None
 }
 
-/// The host's tunnel windows, shared with the joining game so that it waits as long as the
-/// host may take to publish a tunnel or its replacement (and no longer).
+/// The host's tunnel windows, and the timeouts it shares with the joining game.
 pub mod timing {
     use std::time::Duration;
 
@@ -301,14 +300,6 @@ pub mod timing {
                 .saturating_mul(FAILS_TO_RESTART - 1),
         )
         .saturating_add(REPLACED_WITHIN);
-    /// What a joining game adds to see a post: one lookup running out its timeout, and the
-    /// pause before it.
-    pub const DISCOVERY_SLACK: Duration = LOOKUP_TIMEOUT.saturating_add(LOOKUP_EVERY_MAX);
-    /// How long a joining game looks for a tunnel the host has not posted yet.
-    pub const FIRST_DISCOVERY_WAIT: Duration = FIRST_POST_WITHIN.saturating_add(DISCOVERY_SLACK);
-    /// How long it looks for the replacement of a tunnel that does not answer.
-    pub const REPLACEMENT_DISCOVERY_WAIT: Duration =
-        RECOVERED_WITHIN.saturating_add(DISCOVERY_SLACK);
 }
 
 /// How cloudflared reaches Cloudflare's edge. `Auto` is cloudflared's own choice (QUIC,

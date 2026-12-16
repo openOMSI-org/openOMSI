@@ -57,18 +57,18 @@ pub(crate) fn connect(
     }
 }
 
-/// How long a joining game keeps looking for the host's tunnel when it has posted none yet:
-/// as long as the host may take from cloudflared's start to its address being on the relay
-/// (checked from outside first, a failed post or two tried again), and a lookup to see it.
-const TUNNEL_MISSING_WAIT: Duration = omsi_net::tunnel::timing::FIRST_DISCOVERY_WAIT;
-/// How long it keeps on once an address was posted but does not answer: as long as the host
-/// may take to notice that, start another tunnel and post it.
-const TUNNEL_REPLACED_WAIT: Duration = omsi_net::tunnel::timing::REPLACEMENT_DISCOVERY_WAIT;
+/// How long a joining game looks for the host's tunnel when it has posted none. The game's
+/// start waits for this, also with the code of a session that ended: kept short, though a
+/// host that has just started may take longer (its launcher says when friends can join).
+const TUNNEL_MISSING_WAIT: Duration = Duration::from_secs(30);
+/// The same once an address was posted but does not answer: long enough for the usual
+/// replacement (a new quick tunnel, or a backup), not for the slowest.
+const TUNNEL_REPLACED_WAIT: Duration = Duration::from_secs(75);
 /// Quick tries of one address: a failure may be this side's network for a moment, not the
 /// tunnel. After those it is only tried once every `ADDRESS_REST`, in case it recovers while
 /// the host (which still sees it work) has no reason to replace it.
 const ADDRESS_TRIES: u32 = 4;
-const ADDRESS_REST: Duration = Duration::from_secs(60);
+const ADDRESS_REST: Duration = Duration::from_secs(20);
 /// The pause before an address that failed is tried again: doubled per failure, capped.
 const ADDRESS_COOLDOWN: Duration = Duration::from_secs(3);
 const ADDRESS_COOLDOWN_MAX: Duration = Duration::from_secs(30);
@@ -96,10 +96,9 @@ fn cooldown(failures: u32) -> Duration {
 /// (`omsi_net::bridge::lookup_tunnel`), `connect` joins through an address.
 ///
 /// An address that fails is tried again after a cooldown that doubles (3 s, 6 s, 12 s), then
-/// only once a minute: a moment without network here does not rule out a tunnel that works,
+/// every `ADDRESS_REST`: a moment without network here does not rule out a tunnel that works,
 /// and a few handshakes a minute at most go to Cloudflare. Meanwhile the relay is asked again (every 2 s at first, then every 8 s) and a newer
-/// address goes first. All within the host's own windows (`tunnel::timing`): what it may take
-/// to post a tunnel, or to replace one that stopped answering.
+/// address goes first.
 ///
 /// `pause` waits (the game keeps its UDP session going meanwhile; a test counts) and says
 /// whether to go on: false once the host answered another way. A zero wait polls without
@@ -305,7 +304,7 @@ mod tests {
         let s = Scripted::new();
         let r = s.run(|_| Some(A), |_, _, _| false);
         assert!(r.unwrap_err().contains("did not answer"));
-        // (Cloudflare: 4 quick tries, 3 s, 6 s and 12 s apart, then one a minute)
+        // (Cloudflare: 4 quick tries, 3 s, 6 s and 12 s apart, then every `ADDRESS_REST`)
         let at = s.tries_of(A);
         let quick = ADDRESS_TRIES as usize;
         let most = quick + (TUNNEL_REPLACED_WAIT.as_secs() / ADDRESS_REST.as_secs()) as usize;
@@ -348,7 +347,7 @@ mod tests {
         let b = s.tries_of(B);
         assert_eq!(b.len(), 1);
         assert!(b[0] < Duration::from_secs(40) + omsi_net::tunnel::timing::LOOKUP_EVERY_MAX);
-        assert!(s.tries_of(A).len() <= ADDRESS_TRIES as usize);
+        assert!(s.tries_of(A).len() <= ADDRESS_TRIES as usize + 1);
     }
 
     #[test]
@@ -366,29 +365,21 @@ mod tests {
     }
 
     #[test]
-    fn a_post_delayed_by_relay_retries_is_still_found() {
-        use omsi_net::tunnel::timing::*;
-        // the budget covers the host's whole window, failed posts and a lookup included
-        assert!(TUNNEL_MISSING_WAIT >= FIRST_POST_WITHIN + DISCOVERY_SLACK);
-        assert!(
-            FIRST_POST_WITHIN
-                >= CONNECT_TIMEOUT
-                    + VERIFY_WINDOW
-                    + POST_TIMEOUT
-                    + (RETRY_PUBLISH + POST_TIMEOUT) * POST_RETRIES_COVERED
+    fn a_session_that_ended_holds_the_start_up_for_a_short_while_only() {
+        // a host still starting: its post is found
+        let s = Scripted::new();
+        let r = s.run(
+            |t| (t >= Duration::from_secs(20)).then_some(A),
+            |_, _, _| true,
         );
-        assert!(TUNNEL_REPLACED_WAIT >= RECOVERED_WITHIN + DISCOVERY_SLACK);
-        // posted at the very end of the host's window (two failed posts before): found
-        let posted = FIRST_POST_WITHIN;
-        let s = Scripted::new();
-        let r = s.run(|t| (t >= posted).then_some(A), |_, _, _| true);
         assert_eq!(r.as_deref(), Ok(A));
-        // never posted: given up once the window and a lookup have passed, not before
+        // nothing posted, then an old address that nobody answers at
         let s = Scripted::new();
-        let r = s.run(|_| None, |_, _, _| true);
-        assert!(r.is_err());
-        assert!(at_least(s.now.get(), FIRST_POST_WITHIN + DISCOVERY_SLACK));
-        assert!(s.now.get() < TUNNEL_MISSING_WAIT + LOOKUP_EVERY_MAX);
+        assert!(s.run(|_| None, |_, _, _| true).is_err());
+        assert!(s.now.get() <= Duration::from_secs(31), "{:?}", s.now.get());
+        let s = Scripted::new();
+        assert!(s.run(|_| Some(A), |_, _, _| false).is_err());
+        assert!(s.now.get() <= Duration::from_secs(76), "{:?}", s.now.get());
     }
 
     #[test]

@@ -178,6 +178,9 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                 log::info!("LAN: no answer at the code's addresses; looking for the host's tunnel");
                 // (the newest signed post; a dead one is passed over while the host replaces
                 // it, and the connection finds a later replacement by itself)
+                const LOOKING: &str = "Looking for the host on the internet (up to a minute and a half). If its session has ended, ask for a new code.";
+                session.warnings.push(LOOKING.into());
+                write_status(&session, &Default::default(), None);
                 let mut last_udp_tick = Instant::now();
                 let joined = crate::join::through_tunnel(
                     || omsi_net::bridge::lookup_tunnel(code.session),
@@ -215,6 +218,7 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                         }
                     },
                 );
+                session.warnings.retain(|w| w != LOOKING);
                 match joined {
                     Ok(mut s2) => {
                         let t1 = Instant::now();
