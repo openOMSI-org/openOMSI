@@ -1045,9 +1045,12 @@ impl Navigator {
             && !self.remote
             && self.shown < 0.01
             && !self.screen_wants_frame()
-            && !self.live_prediction.enabled
         {
-            self.invalidate_next_stop_distance();
+            if self.live_prediction.enabled {
+                self.frame_live_prediction_only(f);
+            } else {
+                self.invalidate_next_stop_distance();
+            }
             return;
         }
         let target = if self.enabled { 1.0 } else { 0.0 };

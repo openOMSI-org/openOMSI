@@ -49,6 +49,7 @@ impl Navigator {
             ..Default::default()
         };
         self.destination = Some(destination);
+        self.live_prediction.clear_predictions();
         self.city.waypoint_hits.clear();
         self.city.waypoint_remove.clear();
         self.next_turn = None;
@@ -65,12 +66,15 @@ impl Navigator {
             return;
         }
         let version = self.route.version + 1;
+        let path_version = self.route.path_version.wrapping_add(1);
         self.route = self.duty_route.take().unwrap_or_default();
         self.route.version = version;
+        self.route.path_version = path_version;
         self.route.on_route = false;
         self.route.joined = false;
         self.route.off_for = 0.0;
         self.route.retry_in = 0.0;
+        self.live_prediction.clear_predictions();
         self.next_turn = None;
         self.next_dist = None;
         self.dist_t = 0.0;
@@ -86,6 +90,7 @@ impl Navigator {
     pub(super) fn reset_navigation_network(&mut self) {
         self.route = Route {
             version: self.route.version + 1,
+            path_version: self.route.path_version.wrapping_add(1),
             ..Default::default()
         };
         if let Some(r) = self.duty_route.as_mut() {
@@ -97,6 +102,7 @@ impl Navigator {
             d.status = DestinationStatus::Pending;
             d.retry_in = 0.0;
         }
+        self.live_prediction.clear_predictions();
         self.invalidate_waypoint_paths();
         self.next_turn = None;
         self.next_dist = None;

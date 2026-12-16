@@ -1,0 +1,762 @@
+use super::*;
+use omsi_sim::traffic::{Lane, LaneBuilder, LaneKind, TrafficLightController};
+
+fn straight_lane(x0: f64, x1: f64, speed_limit_kmh: f32) -> Lane {
+    let mut l = LaneBuilder::polyline(
+        vec![DVec3::new(x0, 0.0, 0.0), DVec3::new(x1, 0.0, 0.0)],
+        LaneKind::Street,
+        3.0,
+    );
+    l.speed_limit_kmh = speed_limit_kmh;
+    l
+}
+
+fn stop(id: i64, x: f64, bogus_authored_arrival: f64) -> NavStop {
+    NavStop {
+        object_id: id,
+        position: DVec3::new(x, -2.0, 0.0),
+        name: format!("Stop {id}"),
+        arrival: bogus_authored_arrival,
+        closed: None,
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn run_sim(
+    route_lanes: &[usize],
+    progress: usize,
+    s_on_lane: f32,
+    net: &Network,
+    lights: Option<&[omsi_sim::traffic::TrafficLightController]>,
+    route_jam: &HashMap<usize, f32>,
+    stops: &[NavStop],
+    bus: DVec3,
+    speed_kmh: f32,
+    now: f64,
+    state: &LivePredictionState,
+) -> Vec<(i64, f64)> {
+    let anchors = resolve_stop_anchors(net, route_lanes, progress, s_on_lane, stops);
+    simulate_stops(
+        route_lanes,
+        progress,
+        s_on_lane,
+        net,
+        lights,
+        &state.route_lights,
+        &anchors,
+        route_jam,
+        stops,
+        bus,
+        speed_kmh,
+        now,
+        state,
+    )
+}
+
+#[test]
+fn speed_limit_simulation_ignores_authored_times_and_adds_dwell() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 1000.0, 50.0)],
+        ..Default::default()
+    };
+    let stops = vec![stop(10, 450.0, 99_999.0), stop(20, 900.0, 12_345.0)];
+    let state = LivePredictionState::default();
+    let preds = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    assert_eq!(preds.len(), 2);
+    // 50 km/h * 0.90 = 12.5 m/s; 450m / 12.5 + 12.5/1.0 = 36 + 12.5 = 48.5s
+    assert!((preds[0].1 - 1048.5).abs() < 0.5, "got {:?}", preds);
+    // + 25s dwell + 450m / 12.5 + 12.5s = +73.5s => 1122.0s
+    assert!((preds[1].1 - 1122.0).abs() < 0.5, "got {:?}", preds);
+}
+
+#[test]
+fn driver_speed_cap_limits_highway_prediction() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 2000.0, 100.0)],
+        ..Default::default()
+    };
+    let stops = vec![stop(1, 1400.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(120.0);
+    // Simulate driving at 70 km/h on a 100 km/h highway for 30s
+    for _ in 0..30 {
+        state.observe(
+            &net,
+            &[0],
+            0,
+            100.0,
+            None,
+            &HashMap::new(),
+            &stops,
+            DVec3::new(100.0, 0.0, 0.0),
+            70.0,
+            1.0,
+        );
+    }
+    assert!(
+        state.observed_cap_mps.is_some_and(|c| c < 22.0),
+        "expected cap near 70 km/h (19.4 m/s), got {:?}",
+        state.observed_cap_mps
+    );
+    let preds = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        70.0,
+        1000.0,
+        &state,
+    );
+    // Uncapped 100 km/h * 0.9 = 25 m/s (~71s). Capped near ~19.4 m/s should be > 82s.
+    assert!(preds[0].1 - 1000.0 > 82.0, "got {:?}", preds);
+}
+
+#[test]
+fn traffic_light_wait_is_added_for_stopped_and_upcoming_red_lights() {
+    let mut l0 = straight_lane(0.0, 25.0, 50.0);
+    l0.traffic_light = Some((0, 0));
+    let mut l1 = straight_lane(25.0, 525.0, 50.0);
+    l1.traffic_light = Some((1, 0));
+    let t_net = Network {
+        lanes: vec![l0, l1],
+        ..Default::default()
+    };
+    let mut lights = Vec::new();
+    // Controller 0: currently at t=5s, red 0..30s => 25s wait right now
+    let mut c0 = TrafficLightController::new(vec![vec![(0, 30.0), (6, 30.0)]], 60.0);
+    c0.time = 5.0;
+    lights.push(c0);
+    // Controller 1: currently at t=10s, red 0..100s, green 100..120s
+    let mut c1 = TrafficLightController::new(vec![vec![(0, 100.0), (6, 20.0)]], 120.0);
+    c1.time = 10.0;
+    lights.push(c1);
+
+    let stops = vec![stop(1, 500.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(120.0);
+    state.sync_route_lights(&t_net, &[0, 1], 1, Some(&t_net), 1, 1);
+    // Stopped at controller 0 (within 35m)
+    state.observe(
+        &t_net,
+        &[0, 1],
+        0,
+        0.0,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1.0,
+    );
+    assert!(state.at_red_light);
+    assert_eq!(state.red_light_wait_s, Some(25.0));
+
+    let preds = run_sim(
+        &[0, 1],
+        0,
+        0.0,
+        &t_net,
+        Some(lights.as_slice()),
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    // 25s initial red wait + 25m/12.5s (2s) + controller 1 entry wait (at +27s, clock=37s, green at 100s => 63s wait)
+    // + 475m/12.5s (38s) + 12.5s decel = 140.5s
+    assert!((preds[0].1 - 1140.5).abs() < 1.0, "got {:?}", preds);
+}
+
+#[test]
+fn congestion_slows_predicted_arrival() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 500.0, 50.0)],
+        ..Default::default()
+    };
+    let stops = vec![stop(1, 450.0, 0.0)];
+    let state = LivePredictionState::default();
+    let free = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    let mut jam = HashMap::new();
+    jam.insert(0, 0.8);
+    let jammed = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &jam,
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    assert!(
+        jammed[0].1 > free[0].1 + 50.0,
+        "free={free:?} jammed={jammed:?}"
+    );
+}
+
+#[test]
+fn updates_on_5_second_cadence_and_instantly_on_path_change() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 1000.0, 50.0)],
+        ..Default::default()
+    };
+    let stops = vec![stop(1, 500.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(120.0);
+    state.set_enabled(true);
+
+    // First call computes immediately at t=1000 (path_version = 1)
+    state.update(
+        &net,
+        "trip_a",
+        1,
+        &[0],
+        0,
+        0.0,
+        None,
+        0,
+        0,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        1.0,
+    );
+    let first = state.predictions().unwrap()[0].1;
+
+    // 2s later with same path_version: should NOT recompute yet
+    state.update(
+        &net,
+        "trip_a",
+        1,
+        &[0],
+        0,
+        0.0,
+        None,
+        0,
+        0,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1002.0,
+        2.0,
+    );
+    assert_eq!(state.predictions().unwrap()[0].1, first);
+
+    // Another 3s later (5s total): SHOULD recompute
+    state.update(
+        &net,
+        "trip_a",
+        1,
+        &[0],
+        0,
+        0.0,
+        None,
+        0,
+        0,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1005.0,
+        3.0,
+    );
+    let at_5s = state.predictions().unwrap()[0].1;
+    assert!(at_5s > first + 4.0);
+
+    // 1s later, navigation path changes (path_version = 2): MUST recompute immediately
+    state.update(
+        &net,
+        "trip_a",
+        2,
+        &[0],
+        0,
+        0.0,
+        None,
+        0,
+        0,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1006.0,
+        1.0,
+    );
+    assert!(state.predictions().unwrap()[0].1 > at_5s + 0.5);
+}
+
+#[test]
+fn bus_max_speed_limit_caps_highway_prediction() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 2000.0, 100.0)],
+        ..Default::default()
+    };
+    let stops = vec![stop(1, 1800.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(65.0);
+    let preds = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        65.0,
+        1000.0,
+        &state,
+    );
+    // 65 km/h = 18.055 m/s -> 1800 / 18.055 + 15.0 ~= 114.7s
+    // (without cap: 90 km/h = 25 m/s -> 1800 / 25 + 15 = 87s)
+    assert!(preds[0].1 - 1000.0 > 110.0, "got {:?}", preds);
+}
+
+#[test]
+fn overspeeding_on_highway_speeds_up_prediction() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 2000.0, 100.0)],
+        ..Default::default()
+    };
+    let stops = vec![stop(1, 1800.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(140.0);
+    for _ in 0..30 {
+        state.observe(
+            &net,
+            &[0],
+            0,
+            100.0,
+            None,
+            &HashMap::new(),
+            &stops,
+            DVec3::new(100.0, 0.0, 0.0),
+            130.0,
+            1.0,
+        );
+    }
+    assert!(state.observed_ratio > 1.2, "ratio={}", state.observed_ratio);
+    let preds = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        130.0,
+        1000.0,
+        &state,
+    );
+    // At ~130 km/h (36.1 m/s): 1800/36.1 + 15 ~= 64.8s (< 75s, faster than 100 km/h limit's 79.8s)
+    assert!(preds[0].1 - 1000.0 < 70.0, "got {:?}", preds);
+}
+
+#[test]
+fn overspeeding_on_30_road_scales_local_speed_and_respects_bus_max_speed() {
+    let net = Network {
+        lanes: vec![
+            straight_lane(0.0, 600.0, 30.0),
+            straight_lane(600.0, 2600.0, 100.0),
+        ],
+        ..Default::default()
+    };
+    let stops = vec![stop(1, 550.0, 0.0), stop(2, 2400.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(80.0);
+    for _ in 0..30 {
+        state.observe(
+            &net,
+            &[0, 1],
+            0,
+            50.0,
+            None,
+            &HashMap::new(),
+            &stops,
+            DVec3::new(50.0, 0.0, 0.0),
+            50.0,
+            1.0,
+        );
+    }
+    assert!(state.observed_ratio > 1.5, "ratio={}", state.observed_ratio);
+    let preds = run_sim(
+        &[0, 1],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        50.0,
+        1000.0,
+        &state,
+    );
+    // Stop 1 (550m on 30 km/h road at ~50 km/h = 13.89 m/s): 550/13.89 + 13.9 ~= 53.5s (vs ~74s at 30 km/h)
+    let leg1 = preds[0].1 - 1000.0;
+    assert!(leg1 < 60.0, "leg1={leg1}");
+    // Leg 2 (1850m mostly on 100 km/h highway, scaled to 166 km/h, MUST be capped at bus max 80 km/h = 22.22 m/s):
+    // 50m/13.89 + 1800m/22.22 + 15s + 25s dwell ~= 124.6s (> 115s; uncapped 166 km/h would be ~80s)
+    let leg2 = preds[1].1 - preds[0].1;
+    assert!(leg2 > 115.0, "leg2={leg2}");
+}
+
+#[test]
+fn green_entry_light_before_red_phase_adds_no_wait_and_crossed_light_is_skipped() {
+    let mut l0 = straight_lane(0.0, 100.0, 50.0);
+    l0.traffic_light = Some((0, 0));
+    let mut l1 = straight_lane(100.0, 600.0, 50.0);
+    l1.traffic_light = Some((1, 0));
+    let net = Network {
+        lanes: vec![l0, l1],
+        ..Default::default()
+    };
+    // Controller 0: red right now (0..30s) - already behind bus at s=10.0 on lane 0
+    let mut c0 = TrafficLightController::new(vec![vec![(0, 30.0), (6, 30.0)]], 60.0);
+    c0.time = 5.0;
+    // Controller 1: green until 20s, then red 20..50s. Bus reaches lane 1 entry after 90m/12.5 = 7.2s
+    // (green!), even though lane 1 ends at +47.2s (red). Should NOT be charged a red wait!
+    let mut c1 = TrafficLightController::new(vec![vec![(6, 20.0), (0, 30.0)]], 50.0);
+    c1.time = 0.0;
+    let lights = [c0, c1];
+    let stops = vec![stop(1, 550.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.sync_route_lights(&net, &[0, 1], 1, Some(&net), 1, 1);
+
+    let preds = run_sim(
+        &[0, 1],
+        0,
+        10.0,
+        &net,
+        Some(&lights),
+        &HashMap::new(),
+        &stops,
+        DVec3::new(10.0, 0.0, 0.0),
+        0.0,
+        1000.0,
+        &state,
+    );
+    // 540m / 12.5 m/s + 12.5s decel = 43.2 + 12.5 = 55.7s (no red wait from c0 or c1)
+    assert!((preds[0].1 - 1055.7).abs() < 0.5, "got {:?}", preds);
+}
+
+#[test]
+fn slow_start_blends_only_first_150m_of_long_highway_lane() {
+    let net_one = Network {
+        lanes: vec![straight_lane(0.0, 2000.0, 80.0)],
+        ..Default::default()
+    };
+    let net_split = Network {
+        lanes: vec![
+            straight_lane(0.0, 150.0, 80.0),
+            straight_lane(150.0, 2000.0, 80.0),
+        ],
+        ..Default::default()
+    };
+    let stops = vec![stop(1, 1800.0, 0.0)];
+    let mut state = LivePredictionState::default();
+    state.set_max_speed_kmh(100.0);
+    state.observed_ratio = 1.0;
+
+    let preds_one = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net_one,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        18.0, // 5 m/s slow start
+        1000.0,
+        &state,
+    );
+    let preds_split = run_sim(
+        &[0, 1],
+        0,
+        0.0,
+        &net_split,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        18.0,
+        1000.0,
+        &state,
+    );
+    let dt_one = preds_one[0].1 - 1000.0;
+    let dt_split = preds_split[0].1 - 1000.0;
+    // 1800m at 80 km/h (22.22 m/s) with 150m slow start should be ~108s, NOT 360s.
+    assert!(dt_one > 90.0 && dt_one < 130.0, "dt_one={dt_one}");
+    assert!(
+        (dt_one - dt_split).abs() < 0.1,
+        "one={dt_one} split={dt_split}"
+    );
+}
+
+#[test]
+fn unmatched_stop_does_not_double_count_distance_for_later_matched_stop() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 1000.0, 50.0)],
+        ..Default::default()
+    };
+    // Stop 0 on route at x=200, Stop 1 off-route (>25m) at (500, 40), Stop 2 on route at x=800
+    let stops = vec![
+        stop(1, 200.0, 0.0),
+        NavStop {
+            object_id: 2,
+            position: DVec3::new(500.0, 40.0, 0.0),
+            name: "OffRoute".into(),
+            arrival: 0.0,
+            closed: None,
+        },
+        stop(3, 800.0, 0.0),
+    ];
+    let state = LivePredictionState::default();
+    let preds = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    // If 200..500 were double-counted, leg from Stop 1 to Stop 2 would include 200..800 (600m = 48s + dwell/decel).
+    // Without double counting, Stop 1 -> Stop 2 is ~300m*1.2 = 360m (~28.8s) + decel + dwell (~66s total).
+    let stop2_dt = preds[2].1 - preds[1].1;
+    assert!(stop2_dt < 75.0, "double-counted stop2_dt={stop2_dt}");
+}
+
+#[test]
+fn closed_stop_skips_braking_and_dwell_allowance() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 1000.0, 50.0)],
+        ..Default::default()
+    };
+    let mut closed_stop = stop(1, 450.0, 0.0);
+    closed_stop.closed = Some("Diversion".into());
+    let stops_with_closed = vec![closed_stop, stop(2, 900.0, 0.0)];
+    let stops_direct = vec![stop(2, 900.0, 0.0)];
+    let state = LivePredictionState::default();
+
+    let with_closed = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops_with_closed,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    let direct = run_sim(
+        &[0],
+        0,
+        0.0,
+        &net,
+        None,
+        &HashMap::new(),
+        &stops_direct,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        &state,
+    );
+    assert!(
+        (with_closed[1].1 - direct[0].1).abs() < 0.01,
+        "with_closed={:?} direct={:?}",
+        with_closed,
+        direct
+    );
+}
+
+#[test]
+fn destination_navigation_clears_duty_predictions_until_cancelled() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 1000.0, 50.0)],
+        ..Default::default()
+    };
+    let mut nav = Navigator::new(false, 0.85, "bottom-left");
+    nav.global = Some(std::sync::Arc::new(net));
+    nav.set_live_prediction(true);
+    nav.set_route("duty_1", vec![0], true, 1);
+
+    let stops = vec![stop(10, 500.0, 0.0)];
+    let frame = NavFrame {
+        traffic: None,
+        touch: false,
+        players: Vec::new(),
+        bus: DVec3::ZERO,
+        heading: 90.0,
+        speed_kmh: 0.0,
+        outside_temp: 15.0,
+        inside_temp: 20.0,
+        line: Some("100".into()),
+        terminus: Some("Terminus".into()),
+        stops,
+        delay: None,
+        passengers: None,
+        stop_requested: false,
+        time: 1000.0,
+        weekday: 0,
+        date: 20260101,
+        language: "en",
+        screen: (1280.0, 720.0),
+        ui_scale: 1.0,
+        follow_window: false,
+        dt: 0.1,
+        info_rect: None,
+        touch_gap: None,
+    };
+    nav.frame_live_prediction_only(&frame);
+    assert!(nav.predicted_stop_times().is_some());
+
+    nav.set_destination(DVec2::new(800.0, 100.0), Some("Dest".into()));
+    assert!(nav.predicted_stop_times().is_none());
+    nav.frame_live_prediction_only(&frame);
+    assert!(nav.predicted_stop_times().is_none());
+
+    nav.cancel_destination();
+    nav.frame_live_prediction_only(&frame);
+    assert!(nav.predicted_stop_times().is_some());
+}
+
+#[test]
+fn sync_route_lights_maps_separate_global_and_traffic_networks() {
+    let mut g0 = straight_lane(0.0, 200.0, 50.0);
+    g0.key = Some(omsi_sim::traffic::LaneKey {
+        tile: (0, 0),
+        id: 1,
+        path: 0,
+    });
+    let mut g1 = straight_lane(200.0, 400.0, 50.0);
+    g1.key = Some(omsi_sim::traffic::LaneKey {
+        tile: (1, 0),
+        id: 2,
+        path: 0,
+    });
+    let mut global = Network {
+        lanes: vec![g0, g1],
+        ..Default::default()
+    };
+    global.build_grid();
+
+    // Only lane 0's tile is loaded in traffic network, with a traffic light.
+    let mut t0 = straight_lane(0.0, 200.0, 50.0);
+    t0.key = global.lanes[0].key;
+    t0.traffic_light = Some((2, 1));
+    let mut traffic_net = Network {
+        lanes: vec![t0],
+        ..Default::default()
+    };
+    traffic_net.build_grid();
+
+    let mut state = LivePredictionState::default();
+    state.sync_route_lights(&global, &[0, 1], 1, Some(&traffic_net), 1, 1);
+    assert_eq!(state.route_lights, vec![Some((2, 1)), None]);
+}
+
+#[test]
+fn advancing_past_stop_slices_cached_anchors_without_rescan() {
+    let net = Network {
+        lanes: vec![straight_lane(0.0, 1500.0, 50.0)],
+        ..Default::default()
+    };
+    let all_stops = vec![
+        stop(10, 200.0, 0.0),
+        stop(20, 700.0, 0.0),
+        stop(30, 1200.0, 0.0),
+    ];
+    let mut state = LivePredictionState::default();
+    state.set_enabled(true);
+
+    state.update(
+        &net,
+        "trip_a",
+        7,
+        &[0],
+        0,
+        0.0,
+        None,
+        0,
+        0,
+        &HashMap::new(),
+        &all_stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        1.0,
+    );
+    assert_eq!(state.cached_stop_ids, vec![10, 20, 30]);
+    assert_eq!(state.cached_stop_anchors.len(), 3);
+    let expected_tail = state.cached_stop_anchors[1..].to_vec();
+
+    // Advance past stop 10 on the same path_version (7): anchors should slice in place.
+    state.update(
+        &net,
+        "trip_a",
+        7,
+        &[0],
+        0,
+        250.0,
+        None,
+        0,
+        0,
+        &HashMap::new(),
+        &all_stops[1..],
+        DVec3::new(250.0, 0.0, 0.0),
+        0.0,
+        1001.0,
+        1.0,
+    );
+    assert_eq!(state.cached_stop_ids, vec![20, 30]);
+    assert_eq!(state.cached_stop_anchors.len(), 2);
+    assert!(matches!(
+        (&state.cached_stop_anchors[0], &expected_tail[0]),
+        (StopAnchor::OnRoute(k1, s1), StopAnchor::OnRoute(k2, s2)) if k1 == k2 && (s1 - s2).abs() < 1e-4
+    ));
+}

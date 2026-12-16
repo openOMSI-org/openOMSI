@@ -589,17 +589,59 @@ impl TrafficLightController {
     /// light `i` until it allows going (0.0 if already green/dark at arrival), or None
     /// if the light never turns green within a cycle.
     pub fn wait_at(&self, i: usize, after_s: f64) -> Option<f64> {
-        let arrival_clock = self.time + after_s.max(0.0);
-        if Self::allows_go(self.state_at(i, arrival_clock)) {
+        let phases = match self.lights.get(i) {
+            Some(p) if !p.is_empty() => p,
+            _ => return Some(0.0),
+        };
+        let cycle = self.cycle_len();
+        if cycle <= 0.0 {
+            return Self::allows_go(phases[0].0).then_some(0.0);
+        }
+        let pos = (self.time + after_s.max(0.0)).rem_euclid(cycle);
+        let mut cursor = 0.0;
+        let mut cur = None;
+        for (idx, &(_, dur)) in phases.iter().enumerate() {
+            let end = (cursor + f64::from(dur)).min(cycle);
+            if pos < end {
+                cur = Some((idx, end));
+                break;
+            }
+            cursor = end;
+        }
+        let (cur_idx, cur_end) = cur.unwrap_or((phases.len() - 1, cycle));
+        if Self::allows_go(phases[cur_idx].0) {
             return Some(0.0);
         }
-        let cycle = self.cycle_len();
-        let mut t = 0.25;
-        while t <= cycle {
-            if Self::allows_go(self.state_at(i, arrival_clock + t)) {
-                return Some(t);
+        let mut wait = cur_end - pos;
+        let mut t = cur_end;
+        for &(state, dur) in &phases[cur_idx + 1..] {
+            if t >= cycle {
+                break;
             }
-            t += 0.25;
+            let next_t = (t + f64::from(dur)).min(cycle);
+            if next_t > t && Self::allows_go(state) {
+                return Some(wait);
+            }
+            wait += next_t - t;
+            t = next_t;
+        }
+        if t < cycle {
+            if Self::allows_go(phases.last().unwrap().0) {
+                return Some(wait);
+            }
+            wait += cycle - t;
+        }
+        let mut wrapped = 0.0;
+        for &(state, dur) in &phases[..=cur_idx] {
+            if wrapped >= cycle {
+                break;
+            }
+            let next_w = (wrapped + f64::from(dur)).min(cycle);
+            if next_w > wrapped && Self::allows_go(state) {
+                return Some(wait);
+            }
+            wait += next_w - wrapped;
+            wrapped = next_w;
         }
         None
     }
@@ -744,5 +786,34 @@ mod tests {
         let ctrl = sample_controller(55.0);
         // Currently at 55s (yellow), arriving 10s later = 65s => 5s into next cycle (red until 30s) => 25s wait
         assert_eq!(ctrl.wait_at(0, 10.0), Some(25.0));
+    }
+
+    #[test]
+    fn wait_at_returns_exact_fractional_wait() {
+        let ctrl = sample_controller(10.1);
+        let w = ctrl.wait_at(0, 0.0).unwrap();
+        assert!((w - 19.9).abs() < 1e-9, "got {w}");
+    }
+
+    #[test]
+    fn wait_at_handles_cycle_tail_holding_last_phase() {
+        // Cycle length 60s, but phases sum to 40s (0..30 red, 30..40 yellow -> holds yellow 40..60)
+        let mut ctrl = TrafficLightController::new(vec![vec![(0, 30.0), (9, 10.0)]], 60.0);
+        ctrl.time = 45.0;
+        assert_eq!(ctrl.wait_at(0, 0.0), None);
+        // If last phase is green (6), tail 40..60 is also green
+        let mut ctrl_green_tail =
+            TrafficLightController::new(vec![vec![(0, 30.0), (6, 10.0)]], 60.0);
+        ctrl_green_tail.time = 45.0;
+        assert_eq!(ctrl_green_tail.wait_at(0, 0.0), Some(0.0));
+        ctrl_green_tail.time = 10.0;
+        assert!((ctrl_green_tail.wait_at(0, 0.0).unwrap() - 20.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn wait_at_returns_none_when_never_green() {
+        let mut ctrl = TrafficLightController::new(vec![vec![(0, 30.0), (3, 10.0)]], 40.0);
+        ctrl.time = 5.0;
+        assert_eq!(ctrl.wait_at(0, 0.0), None);
     }
 }

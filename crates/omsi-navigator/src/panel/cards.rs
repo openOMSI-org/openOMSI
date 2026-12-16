@@ -461,7 +461,11 @@ impl Navigator {
         let pad = 12.0 * s;
         let mut y = r.y + 6.0 * s;
         let late = f.delay.unwrap_or(0.0);
-        let preds = self.live_prediction.predictions();
+        let preds = self
+            .destination
+            .is_none()
+            .then(|| self.live_prediction.predictions())
+            .flatten();
         for (k, st) in f.stops.iter().take(5).enumerate() {
             let row = Rect::new(r.x + pad, y, r.w - 2.0 * pad, 22.0 * s);
             // a line of dots down the left, as a route's stops
