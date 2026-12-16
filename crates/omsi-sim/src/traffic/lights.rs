@@ -570,7 +570,9 @@ impl TrafficLightController {
             }
         }
         // Whether all phases are red (a permanently red light never "turned red")
-        let all_red = phases.iter().all(|(state, _)| Self::aspect(*state) == Aspect::Red);
+        let all_red = phases
+            .iter()
+            .all(|(state, _)| Self::aspect(*state) == Aspect::Red);
 
         let Some(k) = current.or(Some(n - 1)) else {
             return false;
