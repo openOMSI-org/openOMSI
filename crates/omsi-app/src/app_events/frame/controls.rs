@@ -63,6 +63,7 @@ impl App {
             })
             .unwrap_or(0.0)
         } else {
+            self.input.cab_wheel_lock = None;
             self.settings.wheel_lock
         };
         // (the curve undoes the rigid body's `atan` steering; simple physics turns the axle
@@ -90,9 +91,11 @@ impl App {
             self.menus.game_menu.is_some() || self.menus.chooser.is_some() || self.photo.is_some(),
         );
         let mut analog = ctl.poll();
-        analog.steering = analog
-            .steering
-            .map(|x| omsi_input::steer_curve::one_to_one(x, axle_lock));
+        if !analog.stick {
+            analog.steering = analog
+                .steering
+                .map(|x| omsi_input::steer_curve::one_to_one(x, axle_lock));
+        }
         let actions = std::mem::take(&mut ctl.actions);
         self.input.pad_repeat = std::mem::take(&mut ctl.repeating);
         let moved = match (analog.steering, self.input.last_ctl_steer) {
