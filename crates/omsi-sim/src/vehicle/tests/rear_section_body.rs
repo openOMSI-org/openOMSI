@@ -752,3 +752,53 @@ fn the_rear_sections_springs_answer_the_scripts_and_report_their_travel() {
         );
     }
 }
+
+/// The rear section stands on its springs as the front does and as Omsi.exe stands every
+/// section: each spring's point lies on the model's origin plane under its wheel, its
+/// compression the height of the road (and its roughness) over that point. At rest, in both
+/// models, the origin plane under each axle lies that compression under the road. (The follower stood a rear
+/// section on its hub height less the tyre radius instead: the stock GN92 trail 15 mm higher,
+/// the difference between its `achse_raddurchmesser` / 2 and its wheel's drawn hub.)
+#[test]
+fn the_rear_section_stands_on_its_springs_as_the_front_does() {
+    for realistic in [true, false] {
+        let mut bus = VehicleInstance::new(
+            Arc::new(front_section(true)),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        bus.rigid.as_mut().unwrap().realistic = realistic;
+        for _ in 0..(5 * 60) {
+            frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+        }
+        let bodies = [
+            ("front", bus.rigid.as_ref().unwrap()),
+            ("rear", bus.trailers[0].body.as_ref().unwrap()),
+        ];
+        for (part, body) in bodies {
+            for wheel in &body.wheels {
+                let spring_point = body.origin()
+                    + body
+                        .orientation
+                        .mul_vec3(Vec3::new(wheel.attach.x, wheel.attach.y, 0.0))
+                        .as_dvec3();
+                assert!(
+                    wheel.compression > 0.01,
+                    "realistic {realistic}: the {part} section's spring carries nothing"
+                );
+                assert!(
+                    (spring_point.z + f64::from(wheel.compression - wheel.rough)).abs() < 0.002,
+                    "realistic {realistic}: the {part} section's spring point stands at {} m, {} m compressed ({} m of it the road's roughness) under a road at 0",
+                    spring_point.z,
+                    wheel.compression,
+                    wheel.rough
+                );
+            }
+        }
+    }
+}
