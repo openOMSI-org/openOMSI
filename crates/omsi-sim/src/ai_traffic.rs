@@ -21,6 +21,7 @@ pub mod control;
 pub mod deadlock;
 pub mod density;
 pub mod dormant;
+pub mod double_park;
 pub mod emergency;
 #[cfg(test)]
 mod emergency_tests;
@@ -232,6 +233,11 @@ pub struct TrafficSim {
     /// 20 s check 0x7d9bdc runs against every station's time) and the `ai_never_wait_early`
     /// setting (`never`, #4557: at none on its way). See `bus_service::EarlyWaits`.
     pub early_waits: bus_service::EarlyWaits,
+    /// The `ai_queue_styles` setting (#4680): each timetable bus driver waits for the berth
+    /// as long as their patience (`bus_service::queue_patience`), then serves the stop from
+    /// the queue. Off: as before, only right behind the bus at the berth or when the berth
+    /// is taken for long.
+    pub queue_styles: bool,
     /// The `ai_reaction` setting: a factor on every AI driver's reaction time (1.0: as
     /// `model::personality` draws it, about 0.8 s). Below 1.0 a queue pulls away closer
     /// together; `model::scale_reaction` keeps it from going under `PULL_OUT_WAIT`.
@@ -308,6 +314,15 @@ pub struct TrafficSim {
     pub player_signalling: f32,
     pub player_beam_on: f32,
     pub player_waved: f32,
+    /// How often cars stop in the road with their hazards on (0 never, 1 the most;
+    /// `double_park`).
+    pub double_parking: f32,
+    /// The horns of the buses people drive, one stream for whoever answers them (the people
+    /// waiting at stops, the double-parked cars; fed by the app each step), the last press
+    /// the cars have heard, and the presses this step's cars hear (`fixed_step`).
+    pub horns: crate::horn_events::HornEvents,
+    pub horn_heard: u64,
+    pub honks_now: Vec<crate::horn_events::HornPress>,
     /// The cars a flash of the player's high beam let go, and how long ago (`waving::Thanks`).
     pub thanks: waving::Thanks,
     /// The player's vehicle and the LAN players' as the junctions see them (`way_user_on`),

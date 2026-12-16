@@ -191,6 +191,11 @@ pub struct RemoteVehicle {
 const SERVER_SCRIPT_EVERY: u32 = 4;
 
 impl RemoteVehicle {
+    /// Their horn sounds (as their game sends it, `FLAG_HORN`).
+    pub fn horn_on(&self) -> bool {
+        self.horn
+    }
+
     /// Same bus/schema authorization as scripttex, including compatible name mappings.
     pub fn freetex_subscription_table(&self) -> Option<u32> {
         if self.stand_in || self.fallback || (self.remote_schema.is_some() && self.vars.is_none()) {
