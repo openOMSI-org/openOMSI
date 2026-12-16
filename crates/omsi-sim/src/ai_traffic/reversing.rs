@@ -393,9 +393,9 @@ mod tests {
     /// `reverse_clearance` report zero, so the car stops instead of backing into it.
     #[test]
     fn obstacle_in_reverse_path_blocks_clearance() {
-        use hashbrown::HashMap;
         use super::super::body_tests::{Fixture, add_car, traffic};
         use super::super::foot_grid::Feet;
+        use hashbrown::HashMap;
 
         let f = Fixture::new();
         let net = Network {
@@ -432,15 +432,17 @@ mod tests {
 
         // No obstacle behind: clearance should be positive
         let clear = sim.reverse_clearance(car_index, &ts, 10.0);
-        assert!(clear > 0.0, "clear should be positive with no obstacles, got {clear}");
+        assert!(
+            clear > 0.0,
+            "clear should be positive with no obstacles, got {clear}"
+        );
 
         // Parked car directly behind on the same lane blocks the reverse path
         sim.parked.insert(0, vec![(99.0, 0.0)]);
 
         let clear_blocked = sim.reverse_clearance(car_index, &ts, 10.0);
         assert_eq!(
-            clear_blocked,
-            0.0,
+            clear_blocked, 0.0,
             "clearance should be 0 with obstacle in reverse path"
         );
     }
