@@ -27,7 +27,9 @@ test('the photos come through the launcher: the page reaches no photo host', () 
 });
 
 test('the launcher fixture is a photo the browser checks can show', () => {
-  const photo = readPhoto(readFileSync(new URL('./fixtures/backdrop_photo.bin', import.meta.url)).buffer);
+  // (a Buffer can be a view into a larger ArrayBuffer: hand over exactly its bytes, as fetch does)
+  const file = readFileSync(new URL('./fixtures/backdrop_photo.bin', import.meta.url));
+  const photo = readPhoto(file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength));
   assert.equal(photo.blob.type, 'image/webp');
   assert.ok(photo.credit);
 });
