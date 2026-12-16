@@ -1,0 +1,191 @@
+//! Giving way after a halt and by length: a heavy vehicle at a side road, the order of
+//! arrival at an all-way stop (`TrafficLaws::all_way_stop`).
+
+use super::junction_tests::{car, get, hold_still, plain};
+use super::scenario_tests::Fixture;
+
+/// The side road's car standing at its line (`heavy`: 8 m longer and half the pull, as a
+/// bus or a lorry), the main road's coming at 12 m/s `d` m from the meeting place: does the
+/// side road's set off before the main road's is past?
+fn goes_before(d: f32, heavy: bool) -> bool {
+    let f = Fixture::new();
+    let mut t = plain(&f, super::scenario_tests::side_road());
+    let side = car(&mut t, &f, 3, 96.0, 0x61, 0.0);
+    let max = get(&t, side).state.max_speed_kmh;
+    for _ in 0..(3.0 / super::fixed_step::SIM_DT) as usize {
+        hold_still(&mut t, side);
+        t.tick(super::fixed_step::SIM_DT, None);
+    }
+    let c = t.cars.iter_mut().find(|c| c.id == side).unwrap();
+    c.state.max_speed_kmh = max;
+    if heavy {
+        c.tail += 8.0;
+        c.state.accel *= 0.5;
+    }
+    let main = car(&mut t, &f, 0, 200.0 - d, 0x62, 12.0);
+    for _ in 0..(20.0 / super::fixed_step::SIM_DT) as usize {
+        t.tick(super::fixed_step::SIM_DT, None);
+        let main_past = t.cars.iter().find(|c| c.id == main).is_none_or(|c| {
+            c.state.lane == 2 || (c.state.lane == 1 && c.state.s - c.state.rear > 12.0)
+        });
+        if get(&t, side).state.speed > 1.0 {
+            return !main_past;
+        }
+        if main_past {
+            return false;
+        }
+    }
+    false
+}
+
+/// A long, slow vehicle at a side road waits for a bigger gap in the main road's traffic
+/// than a car: its own length and pull are in the time it needs to clear the way.
+#[test]
+fn a_heavy_vehicle_waits_for_a_bigger_gap_at_a_side_road() {
+    let gap = |heavy| {
+        (20..=200)
+            .step_by(5)
+            .find(|&d| goes_before(d as f32, heavy))
+    };
+    let (car_gap, heavy_gap) = (gap(false).expect("a car goes"), gap(true).expect("it goes"));
+    assert!(
+        heavy_gap >= car_gap + 15,
+        "a car goes before the main road's car {car_gap} m off, the heavy one {heavy_gap} m"
+    );
+}
+
+/// A crossroads with a stop sign on every approach, the laws of `country`; cars straight
+/// on, put on the roads in (0..4) at (lane, s). The time each halted at its line and the
+/// time each went in.
+fn all_way(country: &str, cars: &[(usize, f32)], secs: f32) -> Vec<(Option<f32>, Option<f32>)> {
+    let f = Fixture::new();
+    let mut net = super::scenario_tests::crossroads(150.0);
+    for l in 4..8 {
+        net.lanes[l].stop_sign = true;
+    }
+    let mut t = plain(&f, net);
+    t.laws = super::laws::TrafficLaws::of_country(country).unwrap();
+    let ids: Vec<u64> = cars
+        .iter()
+        .enumerate()
+        .map(|(k, &(lane, s))| car(&mut t, &f, lane, s, 0x300 + k as u64, 8.0))
+        .collect();
+    let mut out = vec![(None, None); ids.len()];
+    for k in 0..(secs / super::fixed_step::SIM_DT) as usize {
+        t.tick(super::fixed_step::SIM_DT, None);
+        let time = k as f32 * super::fixed_step::SIM_DT;
+        for (n, id) in ids.iter().enumerate() {
+            let Some(c) = t.cars.iter().find(|c| c.id == *id) else {
+                continue;
+            };
+            if out[n].0.is_none() && c.sign_halted.is_some() {
+                out[n].0 = Some(time);
+            }
+            if out[n].1.is_none() && (4..8).contains(&c.state.lane) {
+                out[n].1 = Some(time);
+            }
+        }
+    }
+    out
+}
+
+/// At a crossroads with a stop sign on every approach (an all-way stop) on a map with the
+/// United States' laws every car halts at its line, and they go by turns as they came: the
+/// first to halt goes first, the one opposite it going straight on with it, then the other
+/// two; four coming at once do not lock each other out. By OMSI's rules the right of way
+/// decides after the halt: a car opposite the first may go before one across that halted
+/// earlier.
+#[test]
+fn an_all_way_stop_is_taken_by_turns_as_the_cars_came() {
+    // (1 and 3 cross the way of 0 and 2)
+    for cars in [
+        vec![(0usize, 110.0f32), (1, 100.0), (2, 90.0), (3, 80.0)],
+        vec![(3, 110.0f32), (2, 100.0), (1, 90.0), (0, 80.0)],
+        vec![(0usize, 100.0f32), (1, 100.0), (2, 100.0), (3, 100.0)],
+        vec![(0usize, 80.0f32), (1, 110.0)],
+    ] {
+        let seen = all_way("us", &cars, 40.0);
+        let (halt, went): (Vec<f32>, Vec<f32>) = seen
+            .iter()
+            .map(|&(h, w)| (h.expect("it halts at its line"), w.expect("it goes in")))
+            .unzip();
+        for n in 0..cars.len() {
+            assert!(
+                halt[n] < went[n],
+                "{cars:?}: car {n} went in without halting"
+            );
+            for m in 0..cars.len() {
+                let crossing = cars[n].0 % 2 != cars[m].0 % 2;
+                if crossing && halt[n] + 0.5 < halt[m] {
+                    assert!(
+                        went[n] < went[m],
+                        "{cars:?}: car {m} (halted {:.1} s) went in before car {n} ({:.1} s)",
+                        halt[m],
+                        halt[n]
+                    );
+                }
+            }
+        }
+    }
+    let omsi = all_way(
+        "omsi",
+        &[(0, 110.0), (1, 100.0), (2, 90.0), (3, 80.0)],
+        40.0,
+    );
+    assert!(
+        omsi[2].1 < omsi[1].1,
+        "by OMSI's rules the car opposite the first goes with it: {omsi:?}"
+    );
+}
+
+/// Queues on all four ways into an all-way stop (three cars each): by OMSI's rules and by
+/// the order of arrival alike every car gets through; by the order of arrival the last
+/// one goes in less than half as late again as by OMSI's rules.
+#[test]
+fn queues_on_every_way_into_an_all_way_stop_all_get_through() {
+    let cars: Vec<(usize, f32)> = (0..4)
+        .flat_map(|lane| [(lane, 135.0), (lane, 125.0), (lane, 115.0)])
+        .collect();
+    let last = |country| {
+        all_way(country, &cars, 120.0)
+            .iter()
+            .map(|&(_, went)| went.expect("every car gets through"))
+            .fold(0.0f32, f32::max)
+    };
+    let (omsi, us) = (last("omsi"), last("us"));
+    assert!(
+        us < omsi * 1.5,
+        "the last went in at {us:.1} s (by OMSI's rules {omsi:.1} s)"
+    );
+}
+
+/// At an all-way stop by the order of arrival, a car that halted first but stays standing
+/// at its line (it waits for something else) does not hold the car across its way for good.
+#[test]
+fn a_car_stuck_at_an_all_way_stop_is_not_waited_for_for_good() {
+    let f = Fixture::new();
+    let mut net = super::scenario_tests::crossroads(150.0);
+    for l in 4..8 {
+        net.lanes[l].stop_sign = true;
+    }
+    let mut t = plain(&f, net);
+    t.laws = super::laws::TrafficLaws::of_country("us").unwrap();
+    let first = car(&mut t, &f, 0, 140.0, 0x301, 4.0);
+    let second = car(&mut t, &f, 1, 120.0, 0x302, 8.0);
+    let mut went = None;
+    for k in 0..(40.0 / super::fixed_step::SIM_DT) as usize {
+        if get(&t, first).sign_halted.is_some() {
+            hold_still(&mut t, first);
+        }
+        t.tick(super::fixed_step::SIM_DT, None);
+        if went.is_none() && (4..8).contains(&get(&t, second).state.lane) {
+            went = Some(k as f32 * super::fixed_step::SIM_DT);
+        }
+    }
+    let halted = |id| get(&t, id).sign_halted.map(|(_, at)| at);
+    assert!(halted(first) < halted(second), "the first halted first");
+    assert!(
+        went.is_some(),
+        "the second waits for the stuck car for good"
+    );
+}

@@ -955,9 +955,9 @@ impl TrafficSim {
     /// Must car `i` wait at the entry of junction `jn`, whatever the traffic? For an
     /// emergency vehicle the junction is kept for (unless too close to stop there), and at
     /// a stop sign (#1941) until it has halted at the line - whether anybody comes or not;
-    /// then the right of way holds as for any side road. Not a car too close to stop there
-    /// without braking hard (it came in under a claim, or the sign was found late). Waiting,
-    /// it lets go of its claims.
+    /// then the right of way holds, as for any side road (`waits_for_first_to_stop`). Not a
+    /// car too close to stop without braking hard (in under a claim, the sign found late).
+    /// Waiting, it lets go of its claims.
     fn entry_hold(
         &mut self,
         i: usize,
@@ -975,10 +975,10 @@ impl TrafficSim {
             v <= 1.0 || line_room >= v * v / (2.0 * MAX_BRAKE * 0.7)
         } else if !self.net.lanes[sign].stop_sign || jn.inside {
             false
-        } else if self.cars[i].sign_halted == Some(sign) {
-            false
+        } else if self.cars[i].sign_halted.is_some_and(|(l, _)| l == sign) {
+            self.waits_for_first_to_stop(i, jn)
         } else if v < STANDING && line_room < SIGN_HALT_REACH {
-            self.cars[i].sign_halted = Some(sign);
+            self.cars[i].sign_halted = Some((sign, self.time));
             false
         } else {
             !committed && (v < STANDING || line_room >= v * v / (2.0 * decel))
