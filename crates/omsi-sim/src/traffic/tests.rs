@@ -2391,6 +2391,64 @@ fn a_crossing_runs_the_program_the_time_of_day_calls_for() {
     );
 }
 
+/// A red counts as just come on only for a short while after it starts: within the
+/// window at its start (the boundary included), never for a long-standing red, and
+/// never while another aspect shows.
+#[test]
+fn turned_red_within_a_short_window_after_it_starts() {
+    use crate::traffic::TrafficLightController;
+    // green 20 s, yellow 3 s, red 17 s of a 40 s cycle: the red starts at 23 s
+    let mut c = TrafficLightController::new(vec![vec![(6, 20.0), (9, 3.0), (0, 17.0)]], 40.0);
+    let mut at = |t: f64, secs: f64| {
+        c.time = t;
+        c.turned_red_within(0, secs)
+    };
+    assert!(!at(22.5, 1.0), "still yellow");
+    assert!(at(23.5, 1.0), "half a second in");
+    assert!(at(24.0, 1.0), "exactly at the window's end");
+    assert!(!at(24.5, 1.0), "past the window");
+    assert!(!at(39.0, 1.0), "a long-standing red");
+    assert!(at(39.0, 20.0), "inside a wider window");
+    assert!(!at(10.0, 1.0), "green");
+}
+
+/// A red that began before the cycle wrapped is still dated from before the wrap,
+/// and a blink of another aspect inside the window does not hide it.
+#[test]
+fn turned_red_within_sees_past_the_wrap_and_short_intervening_phases() {
+    use crate::traffic::TrafficLightController;
+    // red 5 s, green 20 s, yellow 3 s, red 2 s (30 s cycle): one red run of 7 s
+    // across the wrap, from 28 s to 5 s
+    let mut c =
+        TrafficLightController::new(vec![vec![(0, 5.0), (6, 20.0), (9, 3.0), (0, 2.0)]], 30.0);
+    let mut at = |t: f64, secs: f64| {
+        c.time = t;
+        c.turned_red_within(0, secs)
+    };
+    assert!(at(0.5, 3.0), "2.5 s since the wrap-spanning red began");
+    assert!(!at(0.5, 1.0));
+    assert!(!at(4.5, 6.0), "6.5 s in: outside a 6 s window");
+    assert!(at(4.5, 7.0));
+
+    // red 20 s, a 0.4 s green, red again: the second red is 0.5 s old at 20.9 s,
+    // although 1 s ago the light also showed red
+    let mut c = TrafficLightController::new(vec![vec![(0, 20.0), (6, 0.4), (0, 9.6)]], 30.0);
+    c.time = 20.9;
+    assert!(c.turned_red_within(0, 1.0));
+    c.time = 19.9;
+    assert!(
+        !c.turned_red_within(0, 1.0),
+        "the first red has stood 19.9 s"
+    );
+
+    // red-and-yellow is not the red after it: the red starts when it ends
+    let mut c = TrafficLightController::new(vec![vec![(6, 20.0), (3, 2.0), (0, 8.0)]], 30.0);
+    c.time = 21.5;
+    assert!(!c.turned_red_within(0, 1.0), "red-and-yellow");
+    c.time = 22.5;
+    assert!(c.turned_red_within(0, 1.0), "half a second of red");
+}
+
 /// On a wet or snowy road a driver wants less speed on a free road and keeps further back.
 #[test]
 fn a_cautious_driver_goes_slower_and_further_back() {

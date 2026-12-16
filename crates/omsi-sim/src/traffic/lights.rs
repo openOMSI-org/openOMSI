@@ -533,10 +533,46 @@ impl TrafficLightController {
     }
 
     /// Whether light `i` shows red and turned red within the last `secs` seconds of its
-    /// cycle clock (a late red, as a driver just too late for the yellow meets it).
+    /// cycle clock (a late red, as a driver just too late for the yellow meets it). The
+    /// start of the red is walked back through the phases, so a short intervening phase
+    /// (a blink of green inside the window) or the wrap at the cycle's end cannot hide
+    /// a red that has just come on, and a long-standing red stays outside the window.
     pub fn turned_red_within(&self, i: usize, secs: f64) -> bool {
-        Self::aspect(self.state(i)) == Aspect::Red
-            && Self::aspect(self.state_at(i, self.time - secs)) != Aspect::Red
+        let phases = match self.lights.get(i) {
+            Some(p) if !p.is_empty() => p,
+            _ => return false,
+        };
+        let cycle = self.cycle_len() as f32;
+        let x = self.time.rem_euclid(self.cycle_len()) as f32;
+        // the schedule of one cycle: (state, start, end), as in `remaining`
+        let mut spans: Vec<(i32, f32, f32)> = Vec::new();
+        let mut start = 0.0;
+        for (k, (state, dur)) in phases.iter().enumerate() {
+            let end = if k + 1 == phases.len() {
+                cycle.max(start + dur)
+            } else {
+                start + dur
+            };
+            spans.push((*state, start, end));
+            start = end;
+        }
+        let Some(k) = spans.iter().position(|s| x < s.2).or(Some(spans.len() - 1)) else {
+            return false;
+        };
+        if Self::aspect(spans[k].0) != Aspect::Red {
+            return false;
+        }
+        if spans.iter().all(|s| Self::aspect(s.0) == Aspect::Red) {
+            return false;
+        }
+        // back through the red phases (wrapping round) to where the red began
+        let mut since = f64::from(x - spans[k].1);
+        let mut j = (k + spans.len() - 1) % spans.len();
+        while Self::aspect(spans[j].0) == Aspect::Red && j != k {
+            since += f64::from(spans[j].2 - spans[j].1);
+            j = (j + spans.len() - 1) % spans.len();
+        }
+        since <= secs + 1e-9
     }
 
     /// Seconds until light `i` next shows another state, if the clock keeps running (None

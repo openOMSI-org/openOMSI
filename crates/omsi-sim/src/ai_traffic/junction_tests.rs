@@ -289,6 +289,61 @@ fn which_aspects_hold_a_car() {
     }
 }
 
+/// With recklessness off the light program's verdict holds every driver: at yellow
+/// and at a red that has just come on alike, whatever their seed. Turned up, the
+/// same seeds part: some run the yellow, and none is held by it for sure.
+#[test]
+fn with_recklessness_off_light_stop_holds_at_yellow_and_a_late_red() {
+    let f = Fixture::new();
+    let mut t = with_lights(&f, signalled(false, false), 1);
+    let id = car(&mut t, &f, 0, 144.0, 0x40, 6.0);
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    // (the way's distances run from the car: lane 1's line is 6 m ahead of it)
+    let gap = 6.0 - get(&t, id).state.front;
+    assert!(
+        (0.0..=12.0).contains(&gap),
+        "the car must stand in the reckless zone, gap {gap}"
+    );
+    let way = vec![(0, 0.0), (1, 6.0), (2, 26.0)];
+
+    show(&mut t, 0, 9);
+    t.recklessness = 0.0;
+    for seed in 0x40..0x60 {
+        t.cars[i].seed = seed;
+        assert_eq!(
+            t.light_stop(i, &way),
+            Some(6.0),
+            "seed {seed:#x} ran the yellow with recklessness off"
+        );
+    }
+
+    // a red half a second old (the clock 23.5 s into green 20, yellow 3, red 17)
+    t.lights[0].lights[0] = vec![(6, 20.0), (9, 3.0), (0, 17.0)];
+    t.lights[0].cycle = 40.0;
+    t.lights[0].time = 23.5;
+    for seed in 0x40..0x60 {
+        t.cars[i].seed = seed;
+        assert_eq!(
+            t.light_stop(i, &way),
+            Some(6.0),
+            "seed {seed:#x} ran the late red with recklessness off"
+        );
+    }
+
+    show(&mut t, 0, 9);
+    t.recklessness = 1.0;
+    let ran = (0x40..0x140u64)
+        .filter(|&seed| {
+            t.cars[i].seed = seed;
+            t.light_stop(i, &way).is_none()
+        })
+        .count();
+    assert!(
+        ran > 0 && ran < 256,
+        "expected some seeds to run the yellow and some to hold, ran {ran}"
+    );
+}
+
 /// Every driver that can stop stops at yellow: Omsi.exe holds an AI vehicle for yellow as
 /// for red (0x716970), with no random few going on.
 #[test]
