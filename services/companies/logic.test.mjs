@@ -15,6 +15,25 @@ class Memory {
   async list({ prefix }) { return new Map([...this.data].filter(([k]) => k.startsWith(prefix))); }
   async put(k, v) { this.data.set(k, structuredClone(v)); }
   async delete(k) { this.data.delete(k); }
+  // Like a Durable Object's: the writes of one transaction land together or not at all.
+  // `failAfter` = n makes the transaction throw after n of its writes, to try a failure
+  // in the middle of a state change.
+  async transaction(fn) {
+    const staged = new Map(this.data);
+    let writes = 0;
+    const step = () => {
+      if (this.failAfter !== undefined && writes++ >= this.failAfter) {
+        this.failAfter = undefined;
+        throw new Error("storage failed");
+      }
+    };
+    const txn = {
+      put: async (k, v) => { step(); staged.set(k, structuredClone(v)); },
+      delete: async (k) => { step(); staged.delete(k); },
+    };
+    await fn(txn);
+    this.data = staged;
+  }
 }
 
 async function newKey() {
@@ -277,4 +296,71 @@ test("a body is read up to its limit as it arrives, with or without a length", a
   assert.equal(await bodyOf(req(null)), null);
   assert.equal(await bodyOf(req(stream(["[1]"]))), null, "an array is not an object");
   assert.equal(await bodyOf(req(stream(["not json"]))), null);
+});
+
+test("a registration whose storage fails halfway leaves nothing behind, and a retry works", async () => {
+  const storage = new Memory();
+  const clock = { t: 1_700_000_000_000 };
+  const key = await newKey();
+  const store = new EntryStore(storage);
+  const dir = new Directory(store, { now: () => clock.t });
+  const ts = Math.floor(clock.t / 1000);
+
+  // the entry was written, the replay record fails: neither may be kept
+  storage.failAfter = 1;
+  await assert.rejects(register(dir, clock, key, { ts }), /storage failed/);
+  assert.equal(storage.data.size, 0, "no entry without its replay record");
+  assert.deepEqual(dir.resolve(HASH, "x"), { status: 404, body: { error: "no company is open with this code" } });
+  assert.equal(store.lastSigned(HASH), 0);
+
+  // the same signed update is not burnt by the failure
+  assert.equal((await register(dir, clock, key, { ts })).status, 200);
+  assert.equal(storage.data.size, 2);
+  assert.equal(store.lastSigned(HASH), ts);
+});
+
+test("an unlist whose storage fails leaves the entry and the replay record as they were", async () => {
+  const storage = new Memory();
+  const clock = { t: 1_700_000_000_000 };
+  const key = await newKey();
+  const store = new EntryStore(storage);
+  const dir = new Directory(store, { now: () => clock.t });
+  const firstTs = Math.floor(clock.t / 1000);
+  assert.equal((await register(dir, clock, key, { ts: firstTs })).status, 200);
+
+  const ts = firstTs + 1;
+  const sig = await key.sign("unlist.v1", unlistMessage(HASH, ts));
+  // the tombstone was written, the delete fails: the tombstone must not stay behind
+  storage.failAfter = 1;
+  await assert.rejects(dir.unlist({ hash: HASH, key: key.pub, ts, sig }), /storage failed/);
+  assert.deepEqual(dir.resolve(HASH, "x"), { status: 200, body: { address: ADDR } });
+  assert.equal(store.lastSigned(HASH), firstTs);
+  const reloaded = new EntryStore(storage);
+  await reloaded.load();
+  assert.equal(reloaded.lastSigned(HASH), firstTs);
+  assert.ok(reloaded.get(HASH));
+
+  // and the same unlist goes through when sent again
+  assert.equal((await dir.unlist({ hash: HASH, key: key.pub, ts, sig })).status, 204);
+  assert.equal(dir.resolve(HASH, "x").status, 404);
+  assert.equal(store.lastSigned(HASH), ts);
+});
+
+test("an entry that runs out whose deletion fails is not served and is removed on the next pass", async () => {
+  const storage = new Memory();
+  const clock = { t: 1_700_000_000_000 };
+  const key = await newKey();
+  const store = new EntryStore(storage);
+  const dir = new Directory(store, { now: () => clock.t });
+  assert.equal((await register(dir, clock, key)).status, 200);
+  clock.t += TTL_MS + 1000;
+  storage.failAfter = 0;
+  assert.equal(dir.resolve(HASH, "x").status, 404, "expired entries are never served");
+  await dir.mutations;
+  clock.t += 1000;
+  assert.equal(dir.resolve(HASH, "y").status, 404);
+  await dir.mutations;
+  const reloaded = new EntryStore(storage);
+  await reloaded.load();
+  assert.equal(reloaded.get(HASH), undefined);
 });
