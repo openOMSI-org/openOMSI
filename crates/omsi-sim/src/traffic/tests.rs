@@ -475,7 +475,7 @@ fn a_turning_lane_is_signalled_in_advance() {
     let mut first_on = None;
     for _ in 0..900 {
         car.advance(&net, dt, None, None);
-        car.update_blinker(&net);
+        car.update_blinker(&net, 0.0);
         if car.blinker == 2 && first_on.is_none() {
             first_on = Some((car.lane, net.lanes[0].length() - car.s));
         }

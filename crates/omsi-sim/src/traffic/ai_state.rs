@@ -1026,11 +1026,14 @@ impl AiState {
     /// manoeuvre (pulling away from a stop), moving sideways into a bay or out round a
     /// parked car and back, and a turn at the junction ahead - from about four seconds
     /// before it (at least 25 m, at most 60 m) until the turn is done.
-    pub fn update_blinker(&mut self, net: &Network) {
+    pub fn update_blinker(&mut self, net: &Network, recklessness: f32) {
         self.blinker = if let Some(c) = self.change {
             c.dir
         } else if self.signal != 0 && self.signal_time > 0.0 {
             self.signal
+        } else if recklessness > 0.0 && self.change.is_none() {
+            let within = (self.speed * 4.0).clamp(25.0, 60.0);
+            self.turn_ahead(net, within).map(|t| t.0).unwrap_or(0)
         } else if (self.lateral_target - self.lateral).abs() > 0.3 {
             if self.lateral_target > self.lateral {
                 2

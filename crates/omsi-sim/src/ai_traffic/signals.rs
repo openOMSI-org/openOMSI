@@ -1,7 +1,7 @@
 use super::*;
 
 pub(super) fn update_blinker(car: &mut AiCar, net: &Network, recklessness: f32) {
-    car.state.update_blinker(net);
+    car.state.update_blinker(net, recklessness);
     let lane = &net.lanes[car.state.lane];
     let planned_turn = car
         .state

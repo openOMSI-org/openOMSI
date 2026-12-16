@@ -290,8 +290,9 @@ impl App {
             }
             "view_set_map" => {
                 // OMSI's map view (F4) is a camera flown over the map; the city map of the
-                // navigator stays on Shift+M
-                if self.view != "free" {
+                // navigator stays on Shift+M. Use the outside view mode so WASD does not
+                // fly the camera, matching OMSI 2's F4 behaviour.
+                if self.view != "outside" {
                     if let (Some(cam), Some(p)) = (self.camera.as_mut(), self.player.as_ref()) {
                         let h = (p.vehicle.heading as f32).to_radians();
                         cam.position = p.vehicle.position
@@ -304,7 +305,7 @@ impl App {
                         cam.pitch = -45.0;
                     }
                 }
-                self.view = "free".into();
+                self.view = "outside".into();
                 self.cam.ego = false;
             }
             // the timetable and the ticket desk each have a camera of their own in the bus
