@@ -29,6 +29,31 @@ fn population_radius(target: usize, current: f64, initial: bool) -> f64 {
     }
 }
 
+/// How many dormant cars may wake around one centre in this pass: a little over
+/// the number asked for around that centre, less the cars already about it - and
+/// outside the first population, a few a pass (see `wake_dormant`).
+fn wake_budget(target: usize, active_near: usize, initial: bool) -> usize {
+    let mut budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active_near);
+    if !initial {
+        budget = budget.min(STREET_SPAWNS_PER_PASS);
+    }
+    budget
+}
+
+/// The centres to wake cars for, each with its own budget: the primary centre
+/// first, then every LAN centre whose radius does not already lie around one
+/// done - as `populate_lan_centers` keeps each player's share apart.
+fn wake_centers(primary: DVec3, lan: &[DVec3], radius: f64) -> Vec<DVec3> {
+    let mut done = vec![primary];
+    for c in lan {
+        if done.iter().any(|d| (*d - *c).truncate().length() < radius) {
+            continue;
+        }
+        done.push(*c);
+    }
+    done
+}
+
 #[cfg(test)]
 mod population_radius_tests {
     use super::*;
@@ -53,6 +78,33 @@ mod population_radius_tests {
     fn lowering_the_target_contracts_the_radius_gradually() {
         let radius = population_radius(30, MAX_SPAWN_RADIUS, false);
         assert_eq!(radius, MAX_SPAWN_RADIUS - SPAWN_RADIUS_STEP);
+    }
+
+    /// Each centre's wake budget is its own: the cars about another player must
+    /// not eat into it (counted over the whole map, two centres at their target
+    /// left no budget at all and the second went without wakes).
+    #[test]
+    fn every_centre_wakes_against_its_own_count() {
+        assert_eq!(wake_budget(20, 20, true), 5);
+        assert_eq!(wake_budget(20, 0, true), 25);
+        assert_eq!(wake_budget(20, 25, true), 0);
+        assert_eq!(wake_budget(20, 0, false), STREET_SPAWNS_PER_PASS);
+        assert_eq!(wake_budget(0, 0, true), 0);
+    }
+
+    #[test]
+    fn wake_centres_skip_a_radius_already_covered() {
+        let primary = DVec3::ZERO;
+        let lan = [
+            DVec3::new(100.0, 0.0, 0.0),
+            DVec3::new(1000.0, 0.0, 0.0),
+            DVec3::new(1900.0, 0.0, 0.0),
+        ];
+        assert_eq!(
+            wake_centers(primary, &lan, 500.0),
+            [primary, lan[1], lan[2]]
+        );
+        assert_eq!(wake_centers(primary, &[], 500.0), [primary]);
     }
 }
 
@@ -817,78 +869,73 @@ impl Traffic {
     }
 
     /// The cars out of range that have come near again take their bodies back - where
-    /// nobody sees it happen, in the order they went to sleep, up to a little over the number
-    /// asked for around the player; one whose ground is not loaded stays asleep, and none
-    /// wakes onto another (`admission::decide_batch`).
+    /// nobody sees it happen, in the order they went to sleep, up to a little over the
+    /// number asked for around each centre they have come near (the player's, and
+    /// every other LAN player's apart from the others); one whose ground is not
+    /// loaded stays asleep, and none wakes onto another (`admission::decide_batch`).
     pub(super) fn wake_dormant(&mut self, world: &World, center: DVec3, target: usize) {
         if self.sim.dormant.is_empty() || self.sim.mirror {
             return;
         }
-        // (those that gave up and still stand on the road count, see `populate_kind`)
-        let centers: Vec<DVec3> = std::iter::once(center)
-            .chain(self.sim.lan_centers.iter().copied())
-            .collect();
-        let active = self
-            .sim
-            .cars
-            .iter()
-            .filter(|c| {
-                !c.is_bus()
-                    && centers.iter().any(|p| {
-                        (c.vehicle.position - *p).truncate().length() < self.sim.spawn_radius
-                    })
-            })
-            .count();
-        let mut budget = ((target as f32 * 1.25).ceil() as usize).saturating_sub(active);
-        // a few a pass, as new street cars: each wake builds a vehicle and its script
-        if !self.sim.initial {
-            budget = budget.min(STREET_SPAWNS_PER_PASS);
-        }
-        if budget == 0 {
-            return;
-        }
-        let requests = self.sim.wake_requests(&centers, self.sim.spawn_radius);
-        let mut budgets = Budgets::default();
-        budgets.set(Class::Dormant, Some(budget));
-        let verdicts = decide_batch(&requests, &mut budgets, |r| {
-            let p = r.pos;
-            if !world.has_ground(p.x, p.y) {
-                return Verdict::Deny(Denial::NoGround);
-            }
-            // (as a new car: never close by, where the mirrors and a turn of the head see
-            // it - woken out of the picture 30-60 m from the bus, a car came into being in
-            // the mirror or just round the corner)
-            if !self.far_off(p) && !self.may_appear(world, p) {
-                return Verdict::Retry(Retry::Visible);
-            }
-            let Some(d) = self.sim.dormant.iter().find(|d| Some(d.id) == r.dormant) else {
-                return Verdict::Deny(Denial::NoPath);
-            };
-            if !self.sim.spawn_gap(p) || !self.spawn_clear(&d.ty, p, r.heading) {
-                return Verdict::Retry(Retry::NoGap);
-            }
-            Verdict::Admit
-        });
-        for (r, v) in requests.iter().zip(verdicts) {
-            if v != Verdict::Admit {
+        let centers = wake_centers(center, &self.sim.lan_centers, self.sim.spawn_radius);
+        for c in centers {
+            // (those that gave up and still stand on the road count, see `populate_kind`)
+            let active = self
+                .sim
+                .cars
+                .iter()
+                .filter(|car| {
+                    !car.is_bus()
+                        && (car.vehicle.position - c).truncate().length() < self.sim.spawn_radius
+                })
+                .count();
+            let budget = wake_budget(target, active, self.sim.initial);
+            if budget == 0 {
                 continue;
             }
-            let Some(d) = r.dormant.and_then(|id| self.sim.unregister_dormant(id)) else {
-                continue;
-            };
-            self.create_car(
-                world,
-                center,
-                d.kind,
-                d.lane,
-                d.s,
-                d.ty,
-                d.seed,
-                Some(d.scheme),
-                Some(d.id),
-                Some(d.speed),
-                None,
-            );
+            let requests = self.sim.wake_requests(&[c], self.sim.spawn_radius);
+            let mut budgets = Budgets::default();
+            budgets.set(Class::Dormant, Some(budget));
+            let verdicts = decide_batch(&requests, &mut budgets, |r| {
+                let p = r.pos;
+                if !world.has_ground(p.x, p.y) {
+                    return Verdict::Deny(Denial::NoGround);
+                }
+                // (as a new car: never close by, where the mirrors and a turn of the head see
+                // it - woken out of the picture 30-60 m from the bus, a car came into being in
+                // the mirror or just round the corner)
+                if !self.far_off(p) && !self.may_appear(world, p) {
+                    return Verdict::Retry(Retry::Visible);
+                }
+                let Some(d) = self.sim.dormant.iter().find(|d| Some(d.id) == r.dormant) else {
+                    return Verdict::Deny(Denial::NoPath);
+                };
+                if !self.sim.spawn_gap(p) || !self.spawn_clear(&d.ty, p, r.heading) {
+                    return Verdict::Retry(Retry::NoGap);
+                }
+                Verdict::Admit
+            });
+            for (r, v) in requests.iter().zip(verdicts) {
+                if v != Verdict::Admit {
+                    continue;
+                }
+                let Some(d) = r.dormant.and_then(|id| self.sim.unregister_dormant(id)) else {
+                    continue;
+                };
+                self.create_car(
+                    world,
+                    c,
+                    d.kind,
+                    d.lane,
+                    d.s,
+                    d.ty,
+                    d.seed,
+                    Some(d.scheme),
+                    Some(d.id),
+                    Some(d.speed),
+                    None,
+                );
+            }
         }
     }
 
