@@ -17,6 +17,10 @@ use crate::App;
 const GRACE: Duration = Duration::from_secs(20);
 /// How often the host reads the companies' file again (the owner may have changed it).
 const RELOAD: Duration = Duration::from_secs(10);
+/// How often the door looks at who is in the session. The lobby changes by the second, not by
+/// the frame (a member has `GRACE` to show who they are), and the look builds a list of the
+/// peers, so it is not made every gameplay tick.
+const LOOK: Duration = Duration::from_millis(250);
 
 /// The session's company, as the host's door or as a member's pass.
 #[derive(Default)]
@@ -31,6 +35,10 @@ struct Door {
     gate: Gate,
     since: Instant,
     reloaded: Instant,
+    /// The last look at the peers (`LOOK`).
+    looked: Instant,
+    /// The companies' file being read again off the game thread; its answer comes here.
+    reading: Option<std::sync::mpsc::Receiver<Option<omsi_company::Company>>>,
     /// When each player's bus became known and they were not yet members.
     waiting: HashMap<u32, Instant>,
     /// The last line/tour assignment sent to each player, so a live edit is sent again.
@@ -117,6 +125,8 @@ impl App {
                     gate,
                     since: Instant::now(),
                     reloaded: Instant::now(),
+                    looked: Instant::now(),
+                    reading: None,
                     waiting: HashMap::new(),
                     duty_assignments: HashMap::new(),
                 });
@@ -161,18 +171,41 @@ impl App {
             return;
         };
         // the owner may have changed the company: members taken out go, the others are given
-        // what the company says now
-        if door.reloaded.elapsed() >= RELOAD {
+        // what the company says now. The file is read on another thread (the game thread never
+        // waits for the disk or for the launcher's lock); its answer is taken when it is there.
+        if door.reading.is_none() && door.reloaded.elapsed() >= RELOAD {
             door.reloaded = Instant::now();
             let id = door.gate.company().id.clone();
-            if let Some(c) = load().and_then(|s| s.get(&id).cloned()) {
-                for gone in door.gate.update(c) {
-                    let name = door.gate.company().name.clone();
-                    lan.kick(gone, &format!("you are no longer in {name}"), false);
-                    door.duty_assignments.remove(&gone);
-                }
+            let (tx, rx) = std::sync::mpsc::channel();
+            let spawned = std::thread::Builder::new()
+                .name("company-reload".into())
+                .spawn(move || {
+                    let _ = tx.send(load().and_then(|s| s.get(&id).cloned()));
+                });
+            if spawned.is_ok() {
+                door.reading = Some(rx);
             }
         }
+        let read = door.reading.as_ref().map(|rx| rx.try_recv());
+        match read {
+            Some(Ok(answer)) => {
+                door.reading = None;
+                if let Some(c) = answer {
+                    for gone in door.gate.update(c) {
+                        let name = door.gate.company().name.clone();
+                        lan.kick(gone, &format!("you are no longer in {name}"), false);
+                        door.duty_assignments.remove(&gone);
+                    }
+                }
+            }
+            // (the thread ended without an answer: asked again at the next reload)
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => door.reading = None,
+            Some(Err(std::sync::mpsc::TryRecvError::Empty)) | None => {}
+        }
+        if door.looked.elapsed() < LOOK {
+            return;
+        }
+        door.looked = Instant::now();
         let name = door.gate.company().name.clone();
         let peers: Vec<(u32, bool, String)> = lan
             .peers()
@@ -319,5 +352,17 @@ mod duty_assignment_tests {
         assert!(record_duty_assignment(&mut sent, 7, None));
         assert!(!record_duty_assignment(&mut sent, 7, None));
         assert!(record_duty_assignment(&mut sent, 7, assignment));
+    }
+}
+
+#[cfg(test)]
+mod door_cost_tests {
+    use super::*;
+
+    #[test]
+    fn the_look_at_the_peers_is_rarer_than_a_frame_and_well_inside_the_grace() {
+        assert!(LOOK >= Duration::from_millis(100));
+        assert!(LOOK * 40 <= GRACE, "a member still has time to show who they are");
+        assert!(LOOK < RELOAD);
     }
 }
