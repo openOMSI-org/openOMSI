@@ -217,3 +217,104 @@ fn a_zero_curb_kick_keeps_the_signed_zero_of_the_steering_force() {
     );
     assert_eq!(force.to_bits(), (-0.0f32).to_bits(), "{force}");
 }
+
+/// A two-axle body whose rear axle lies 6 cm off `[rot_pnt_long]`, as the NL202's does.
+fn body_with_its_rear_axle_off_the_turning_line() -> omsi_sim::rigid::RigidBody {
+    let definition = omsi_vehicle::Vehicle {
+        axles: vec![
+            omsi_vehicle::Axle {
+                long: 2.0,
+                ..Default::default()
+            },
+            omsi_vehicle::Axle {
+                long: -2.0,
+                ..Default::default()
+            },
+        ],
+        rot_pnt_long: -1.94,
+        inv_min_turn_radius: 0.13,
+        ..Default::default()
+    };
+    let mut body = omsi_sim::rigid::RigidBody::from_definition(&definition, &[]);
+    body.place(glam::DVec3::ZERO, 0.0);
+    body
+}
+
+/// Step `body` for half a second on flat ground with `steering` held.
+fn steer_for_half_a_second(body: &mut omsi_sim::rigid::RigidBody, steering: f32) {
+    let flat = |_x: f64, _y: f64, _top: f64| omsi_sim::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    };
+    let no_brakes = vec![0.0; body.wheels.len()];
+    for _ in 0..30 {
+        body.step(1.0 / 60.0, 0.0, &no_brakes, steering, &flat);
+    }
+}
+
+/// A rear axle a few centimetres off `[rot_pnt_long]` aims at the turning centre too, but it
+/// is no steer axle: its kerb hits do not kick the steering wheel, however the bus is steered,
+/// and the front wheels' hits do, with the steering centred as well. The flag followed each
+/// step's angle: on the NL202 (rear axle 6 cm off the line) a rear kerb hit kicked the wheel,
+/// and a front one with the steering centred did not.
+#[test]
+fn a_rear_axle_aimed_at_the_turning_centre_does_not_kick_the_steering_wheel() {
+    let controller = curb_test_controller();
+    let mut body = body_with_its_rear_axle_off_the_turning_line();
+    for steering in [0.5, 0.0] {
+        steer_for_half_a_second(&mut body, steering);
+        assert!(
+            steering == 0.0 || body.wheels[2].steer != 0.0,
+            "the rear axle aims at the turning centre"
+        );
+        body.wheel_impacts = vec![
+            curb_impact(2, 0.85, -glam::Vec3::X),
+            curb_impact(3, 0.85, -glam::Vec3::X),
+        ];
+        assert_eq!(
+            controller.curb_kick(Some(&body)),
+            0.0,
+            "steering {steering}"
+        );
+        body.wheel_impacts = vec![curb_impact(0, 0.85, -glam::Vec3::X)];
+        assert!(
+            controller.curb_kick(Some(&body)) > 0.9,
+            "steering {steering}"
+        );
+    }
+}
+
+/// The jolt one wheel's suspension gives the steering wheel when only that wheel drops 12 cm
+/// in a frame at 30 km/h (a full-strength ripple): its weight.
+fn bump_of_one_wheel(body: &omsi_sim::rigid::RigidBody, wheel: usize) -> f32 {
+    let frame = 1.0 / 60.0;
+    let mut settled = Vec::new();
+    let level = vec![0.0; body.wheels.len()];
+    super::bump_from_travel(&mut settled, Some(body), level.clone(), 30.0, frame);
+    let mut travel = level;
+    travel[wheel] = 0.12;
+    super::bump_from_travel(&mut settled, Some(body), travel, 30.0, frame)
+}
+
+/// A rear axle a few centimetres off `[rot_pnt_long]` is no steer axle for the bumps either:
+/// its wheels' bumps reach the steering wheel at the 0.55 of a wheel the steering does not
+/// turn, however the bus is steered, and the front wheels' at full strength, with the steering
+/// centred as well. The flag followed each step's angle: on the NL202 a rear bump came
+/// through at full strength while the bus was steered, and a front one at 0.55 with the
+/// steering centred.
+#[test]
+fn a_rear_axle_aimed_at_the_turning_centre_reaches_the_steering_wheel_softer_than_the_front_axle() {
+    let mut body = body_with_its_rear_axle_off_the_turning_line();
+    for steering in [0.5, 0.0] {
+        steer_for_half_a_second(&mut body, steering);
+        let (front, rear) = (bump_of_one_wheel(&body, 0), bump_of_one_wheel(&body, 2));
+        assert!(
+            (front - 1.0).abs() < 1e-6,
+            "steering {steering}: front {front}"
+        );
+        assert!(
+            (rear - 0.55).abs() < 1e-6,
+            "steering {steering}: rear {rear}"
+        );
+    }
+}

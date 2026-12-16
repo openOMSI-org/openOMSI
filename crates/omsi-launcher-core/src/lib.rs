@@ -34,6 +34,7 @@ pub mod optimise;
 pub mod plugin_catalog;
 pub mod plugin_settings;
 pub mod plugins;
+mod settings_text;
 pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
@@ -3677,6 +3678,8 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["ai_wait_timed_stops_only"] = json!(false);
     // nor at those: an early bus waits only at its layover and its last stop (#4557)
     v["ai_never_wait_early"] = json!(false);
+    v["ai_queue_styles"] = json!(false); // drivers' own patience at a full stop (#4680)
+    v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
@@ -3710,6 +3713,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
         ("head_movement", json!(true)),
         ("driverview_smooth", json!(true)),
         ("hands_in_cab", json!(false)),
+        ("body_in_cab", json!(false)),
         ("driver_like_omsi", json!(false)),
         ("alt_view", json!(true)),
         ("precision_zoom", json!(false)),
@@ -4072,6 +4076,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "head_movement"
             | "driverview_smooth"
             | "hands_in_cab"
+            | "body_in_cab"
             | "driver_like_omsi"
             | "alt_view"
             | "precision_zoom" => v[&k] = json!(b(val)),
@@ -4618,6 +4623,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mirror_particles"
             | "ai_wait_timed_stops_only"
             | "ai_never_wait_early"
+            | "ai_queue_styles"
             | "ibis_auto_stop"
             | "pax_bad_driving"
             | "pax_no_ticket"
@@ -4635,6 +4641,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             k if k.starts_with("announce_") => set_announce_setting(&mut v, &k, val),
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
+            "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
             "head_tracking_smoothing" | "head_tracking_dead_zone" => {
@@ -5036,7 +5043,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
     // OMSI's own options (options.cfg): maintenance ([wear_lifespan]), the AI counts and
     // the share of random traffic, the real clock and calendar, collisions, head movement
     let text = format!(
-        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
+        "{text}maintenance={}\nai_unsched_factor={}\nai_reaction={}\nai_honk_factor={}\nai_max_scheduled={}\nai_max_parked={}\nai_max_humans={}\nparked_buses_drawn={}\nuse_real_time={}\nuse_real_date={}\nuse_real_year={}\ncollision_vehicles={}\ncollision_objects={}\ncollision_pedestrians={}\nhead_movement={}\ndriverview_smooth={}\nhands_in_cab={}\nbody_in_cab={}\ndriver_like_omsi={}\nalt_view={}\nprecision_zoom={}\n",
         n("maintenance", 0).clamp(0, 4),
         n("ai_unsched_factor", 100).clamp(0, 300),
         n("ai_reaction", 100).clamp(25, 200),
@@ -5054,6 +5061,7 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         b("head_movement", true),
         b("driverview_smooth", true),
         b("hands_in_cab", false),
+        b("body_in_cab", false),
         b("driver_like_omsi", false),
         b("alt_view", true),
         b("precision_zoom", false),
@@ -5485,19 +5493,16 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("radio_dropouts", 0.0).clamp(0.0, 1.0)
     ));
     text.push_str(&format!(
-        "ai_wait_timed_stops_only={}\nai_never_wait_early={}\ntrip_summary={}\nfull_tank={}\n",
+        "ai_wait_timed_stops_only={}\nai_never_wait_early={}\nai_queue_styles={}\ntrip_summary={}\nfull_tank={}\n",
         b("ai_wait_timed_stops_only", false),
         b("ai_never_wait_early", false),
+        b("ai_queue_styles", false),
         b("trip_summary", true),
         b("full_tank", true)
     ));
     text.push_str(&format!("ibis_auto_stop={}\n", b("ibis_auto_stop", false)));
     text.push_str(&format!("pax_bad_driving={}\n", b("pax_bad_driving", true)));
-    text.push_str(&format!(
-        "pax_late_tolerance_min={}\npax_stamp_reject_percent={}\n",
-        f("pax_late_tolerance_min", 5.0).clamp(0.0, 120.0),
-        f("pax_stamp_reject_percent", 0.0).clamp(0.0, 10.0)
-    ));
+    text.push_str(&settings_text::pax_rules_text(v));
     text.push_str(&format!(
         "pax_free_drive={}\n",
         match v

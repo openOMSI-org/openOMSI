@@ -39,6 +39,7 @@ pub(super) fn clock_action(app: &mut App, verb: &str, arg: &str) {
                 // (the delay as it is now, not as the button was drawn: a second click
                 // would otherwise move the clock by the old amount again)
                 app.shift_clock(-d);
+                crate::admin::waiting_people_for_the_time(app);
                 if let Some(p) = app.player.as_mut() {
                     p.vehicle.host.tt_delay = 0.0;
                 }
@@ -59,6 +60,10 @@ pub(super) fn clock_action(app: &mut App, verb: &str, arg: &str) {
                     secs
                 };
                 app.shift_clock(by);
+                // (the date buttons move by whole days and leave the stops)
+                if by.abs() < 86400.0 {
+                    crate::admin::waiting_people_for_the_time(app);
+                }
             }
         }
         _ => {}

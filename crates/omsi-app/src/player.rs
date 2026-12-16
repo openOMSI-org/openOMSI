@@ -617,6 +617,7 @@ impl Player {
     pub(crate) fn action(&mut self, name: &str, pressed: bool) -> bool {
         if pressed {
             log::info!("action: {name}");
+            self.vehicle.host.count_horn(name);
         }
         if name.eq_ignore_ascii_case("clear_window_snow") {
             if pressed {
@@ -628,11 +629,7 @@ impl Player {
             || name.eq_ignore_ascii_case("blinker_right_toggle")
         {
             if pressed {
-                self.toggle_indicator(if name.eq_ignore_ascii_case("blinker_left_toggle") {
-                    1
-                } else {
-                    2
-                });
+                self.toggle_indicator(2 - name.eq_ignore_ascii_case("blinker_left_toggle") as u8);
             }
             return true;
         }
