@@ -308,3 +308,36 @@ fn candidate_vehicle_offers_do_not_replace_the_current_room_offers() {
     assert_eq!(candidate.vehicle_allowed, Some(false));
     assert_eq!(crate::gateway::server_offers(), current);
 }
+
+#[test]
+fn a_host_whose_tunnel_comes_late_is_joined() {
+    let host = RunningHost::start("maps/Late/global.cfg");
+    let gateway = omsi_net::ws::WsGateway::start(
+        "127.0.0.1:0".parse().unwrap(),
+        host.address.parse().unwrap(),
+        Default::default(),
+    )
+    .unwrap();
+    let url = format!("http://{}", gateway.addr);
+    let started = Instant::now();
+    let refresh: omsi_net::ws::Refresh = std::sync::Arc::new(move || {
+        (started.elapsed() > Duration::from_secs(1)).then(|| url.clone())
+    });
+    let join = |wanted: bool| {
+        PreparedJoin::connect_late_with(
+            "CODE",
+            "player",
+            WorldInfo::default(),
+            &Pose::default(),
+            || wanted,
+            refresh.clone(),
+        )
+    };
+    assert!(join(false).is_err(), "no longer wanted");
+    let room = join(true).unwrap();
+    assert_eq!(room.target(), "CODE");
+    assert_eq!(
+        room.session.welcome.as_ref().unwrap().world.map,
+        "maps/Late/global.cfg"
+    );
+}

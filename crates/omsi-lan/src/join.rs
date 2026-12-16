@@ -371,10 +371,7 @@ mod tests {
         use omsi_net::tunnel::timing::{FIRST_POST_WITHIN, RECOVERED_WITHIN};
 
         let s = Scripted::new();
-        let r = s.run(
-            |t| (t >= FIRST_POST_WITHIN).then_some(A),
-            |_, _, _| true,
-        );
+        let r = s.run(|t| (t >= FIRST_POST_WITHIN).then_some(A), |_, _, _| true);
         assert_eq!(r.as_deref(), Ok(A));
 
         let s = Scripted::new();
