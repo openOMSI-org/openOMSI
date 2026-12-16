@@ -144,10 +144,10 @@ fn frame(
 fn front_turning(pusher: bool) -> f64 {
     let mut bus = articulated_bus_driven(0.85, pusher);
     let (mut heading, mut way) = (0.0f64, 0.0f64);
-    for i in 0..(8 * 60) {
+    for frame_index in 0..(8 * 60) {
         let before = (bus.heading, bus.position);
         frame(&mut bus, 0.85, 0.5, 6000.0, 0.0);
-        if i >= 4 * 60 {
+        if frame_index >= 4 * 60 {
             heading += ((bus.heading - before.0 + 540.0) % 360.0) - 180.0;
             way += (bus.position - before.1).truncate().length();
         }
@@ -286,41 +286,44 @@ fn steadiness(fps: f32, body: bool) -> Steadiness {
         bus.attach_trailer(rear.clone());
         bus.enable_rigid_body();
         let dt = 1.0 / fps;
-        for i in 0..(12.0 * fps) as usize {
-            let t = i as f32 * dt;
-            if let Some(rb) = bus.rigid.as_mut() {
-                rb.friction = 0.85;
+        for frame_index in 0..(12.0 * fps) as usize {
+            let time = frame_index as f32 * dt;
+            if let Some(front) = bus.rigid.as_mut() {
+                front.friction = 0.85;
                 // rolling at 8 m/s, straight on: set on the front alone every frame, which
                 // yanks a rear section with a body of its own after it, so nothing is
                 // measured before 2.5 s
-                if t < 2.0 {
-                    rb.velocity = rb.velocity.normalize_or(Vec3::Y) * 8.0;
+                if time < 2.0 {
+                    front.velocity = front.velocity.normalize_or(Vec3::Y) * 8.0;
                 }
             }
             bus.set_controls(crate::Controls {
-                steering: steer(t),
+                steering: steer(time),
                 ..Default::default()
             });
             bus.update(dt);
-            each(t, &bus);
+            each(time, &bus);
         }
     };
     let (mut pushes, mut angles) = (Vec::new(), Vec::new());
     let mut capped = 0;
-    run(&|t| if t > 3.0 { 1.0 } else { 0.0 }, &mut |t, bus| {
-        let part = &bus.trailers[0];
-        if part.joint_side.x.abs().max(part.joint_side.y.abs()) >= 99_900.0 {
-            capped += 1;
-        }
-        if t > 9.0 {
-            pushes.push(part.joint_side.length());
-            angles.push((((bus.heading - part.heading + 540.0) % 360.0) - 180.0) as f32);
-        }
-    });
+    run(
+        &|time| if time > 3.0 { 1.0 } else { 0.0 },
+        &mut |time, bus| {
+            let part = &bus.trailers[0];
+            if part.joint_side.x.abs().max(part.joint_side.y.abs()) >= 99_900.0 {
+                capped += 1;
+            }
+            if time > 9.0 {
+                pushes.push(part.joint_side.length());
+                angles.push((((bus.heading - part.heading + 540.0) % 360.0) - 180.0) as f32);
+            }
+        },
+    );
     let (mut slalom_peak, mut settled) = (0.0f32, 0.0f32);
-    let slalom = |t: f32| -> f32 {
-        if (2.0..8.0).contains(&t) {
-            if ((t - 2.0) / 1.5) as i32 % 2 == 0 {
+    let slalom = |time: f32| -> f32 {
+        if (2.0..8.0).contains(&time) {
+            if ((time - 2.0) / 1.5) as i32 % 2 == 0 {
                 1.0
             } else {
                 -1.0
@@ -329,19 +332,19 @@ fn steadiness(fps: f32, body: bool) -> Steadiness {
             0.0
         }
     };
-    run(&slalom, &mut |t, bus| {
+    run(&slalom, &mut |time, bus| {
         let push = bus.trailers[0].joint_side;
         if push.x.abs().max(push.y.abs()) >= 99_900.0 {
             capped += 1;
         }
-        if t > 2.5 {
+        if time > 2.5 {
             slalom_peak = slalom_peak.max(push.length());
         }
-        if t > 10.0 {
+        if time > 10.0 {
             settled = settled.max(push.length());
         }
     });
-    let mean = |x: &[f32]| x.iter().sum::<f32>() / x.len().max(1) as f32;
+    let mean = |values: &[f32]| values.iter().sum::<f32>() / values.len().max(1) as f32;
     Steadiness {
         bend_push: mean(&pushes),
         bend_angle: mean(&angles),
@@ -366,21 +369,21 @@ fn the_rear_section_body_runs_steady_at_any_frame_rate() {
     let rates = [30.0f32, 60.0, 120.0];
     let body: Vec<Steadiness> = rates.iter().map(|&fps| steadiness(fps, true)).collect();
     let follower: Vec<Steadiness> = rates.iter().map(|&fps| steadiness(fps, false)).collect();
-    let spread = |x: &dyn Fn(&Steadiness) -> f32| {
-        let values: Vec<f32> = body.iter().map(x).collect();
+    let spread = |measure: &dyn Fn(&Steadiness) -> f32| {
+        let values: Vec<f32> = body.iter().map(measure).collect();
         values.iter().cloned().fold(f32::MIN, f32::max)
             - values.iter().cloned().fold(f32::MAX, f32::min)
     };
     let push = body[1].bend_push;
     assert!(
-        spread(&|s| s.bend_push) <= 0.01 * push,
+        spread(&|run| run.bend_push) <= 0.01 * push,
         "the steady push spreads by {} N of {push}",
-        spread(&|s| s.bend_push)
+        spread(&|run| run.bend_push)
     );
     assert!(
-        spread(&|s| s.bend_angle) <= 0.2,
+        spread(&|run| run.bend_angle) <= 0.2,
         "the joint angle spreads by {}°",
-        spread(&|s| s.bend_angle)
+        spread(&|run| run.bend_angle)
     );
     for ((fps, body), follower) in rates.iter().zip(&body).zip(&follower) {
         assert!(
@@ -452,10 +455,10 @@ fn depth_inside(
     half_y: f64,
     centre_ahead: f64,
 ) -> f64 {
-    let h = heading.to_radians();
-    let d = point - origin;
-    let along = d.x * h.sin() + d.y * h.cos() - centre_ahead;
-    let across = d.x * h.cos() - d.y * h.sin();
+    let heading = heading.to_radians();
+    let offset = point - origin;
+    let along = offset.x * heading.sin() + offset.y * heading.cos() - centre_ahead;
+    let across = offset.x * heading.cos() - offset.y * heading.sin();
     (half_x - across.abs()).min(half_y - along.abs()).max(0.0)
 }
 
@@ -487,7 +490,7 @@ fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
         bus.enable_rigid_body();
         let front_bb = bus.ty.def.bounding_box;
         let (mut rear_depth, mut front_depth) = (0.0f64, 0.0f64);
-        for i in 0..(14 * 60) {
+        for frame_index in 0..(14 * 60) {
             if let Some(at) = post.filter(|_| placed) {
                 bus.dynamic_boxes = vec![crate::collision::Obb {
                     center: at.truncate(),
@@ -501,12 +504,12 @@ fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
                     id: -1,
                 }];
             }
-            let steering = if i > 60 { 1.0 } else { 0.0 };
+            let steering = if frame_index > 60 { 1.0 } else { 0.0 };
             frame(
                 &mut bus,
                 0.85,
                 steering,
-                if i > 60 { 3000.0 } else { 0.0 },
+                if frame_index > 60 { 3000.0 } else { 0.0 },
                 0.0,
             );
             if let Some(at) = post {
@@ -547,21 +550,21 @@ fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
         bus.rear_section_body = false;
         bus.attach_trailer(Arc::new(rear_section(true)));
         bus.enable_rigid_body();
-        for i in 0..(10 * 60) {
-            let steering = if i > 60 { 1.0 } else { 0.0 };
+        for frame_index in 0..(10 * 60) {
+            let steering = if frame_index > 60 { 1.0 } else { 0.0 };
             frame(
                 &mut bus,
                 0.85,
                 steering,
-                if i > 60 { 3000.0 } else { 0.0 },
+                if frame_index > 60 { 3000.0 } else { 0.0 },
                 0.0,
             );
         }
         let part = &bus.trailers[0];
-        let h = part.heading.to_radians();
+        let heading = part.heading.to_radians();
         part.position
-            + DVec3::new(h.cos(), -h.sin(), 0.0) * 1.0
-            + DVec3::new(h.sin(), h.cos(), 0.0) * 0.4
+            + DVec3::new(heading.cos(), -heading.sin(), 0.0) * 1.0
+            + DVec3::new(heading.sin(), heading.cos(), 0.0) * 0.4
     };
     let (follower_rear, follower_front) = drive(false, Some(post), true);
     assert!(
@@ -603,10 +606,10 @@ fn joint_turning_decay(realistic: bool, damping: f32) -> f64 {
         )
     };
     let mut from = 0.0;
-    for i in 0..=30 {
+    for frame_index in 0..=30 {
         bus.set_var("articulation_0_damping", damping);
         frame(&mut bus, 0.0, 0.0, 0.0, 0.0);
-        if i == 6 {
+        if frame_index == 6 {
             from = against(&bus);
         }
     }
@@ -680,10 +683,13 @@ fn the_scripts_see_a_pushers_driven_wheels_turn_and_feel_its_push() {
         (n_wheel / rpm - 1.0).abs() < 0.03,
         "n_Wheel {n_wheel} rpm, the rear wheels rolling at {speed} m/s turn at {rpm}"
     );
-    let n = (2 * 60) as f32;
-    let (actual, felt) = accel[2 * 60..]
-        .iter()
-        .fold((0.0, 0.0), |(a, f), (x, y)| (a + x / n, f + y / n));
+    let samples = (2 * 60) as f32;
+    let (actual, felt) =
+        accel[2 * 60..]
+            .iter()
+            .fold((0.0, 0.0), |(actual, felt), (sped_up, reported)| {
+                (actual + sped_up / samples, felt + reported / samples)
+            });
     assert!(
         (felt / actual - 1.0).abs() < 0.1,
         "the front felt {felt} m/s² ahead, it sped up at {actual} m/s²"
@@ -740,11 +746,11 @@ fn the_rear_sections_springs_answer_the_scripts_and_report_their_travel() {
         for _ in 0..(8 * 60) {
             bus.set_var("Axle_Springfactor_2_L", 1.0);
             frame(&mut bus, 0.85, 0.5, 6000.0, 0.0);
-            let (l, r) = (
+            let (left, right) = (
                 bus.var("Axle_Suspension_2_L").unwrap(),
                 bus.var("Axle_Suspension_2_R").unwrap(),
             );
-            roll = roll.max((l - r).abs());
+            roll = roll.max((left - right).abs());
         }
         assert!(
             roll > 0.005,
@@ -799,6 +805,55 @@ fn the_rear_section_stands_on_its_springs_as_the_front_does() {
                     wheel.rough
                 );
             }
+        }
+    }
+}
+
+/// What the rear section costs a frame of 1/60 s, in both models: the front section alone,
+/// with the follower and with the body of its own, driving a slalom on a flat road:
+/// `cargo test -p omsi-sim --release rear_section_cost -- --ignored --nocapture`.
+#[test]
+#[ignore = "a measurement, not a check"]
+fn rear_section_cost() {
+    for realistic in [false, true] {
+        for (name, rear, body) in [
+            ("front alone      ", false, false),
+            ("with the follower", true, false),
+            ("with the body    ", true, true),
+        ] {
+            let mut bus = VehicleInstance::new(
+                Arc::new(front_section(true)),
+                VehicleHost::new(Default::default()),
+            );
+            bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+                below: Some(0.0),
+                above: None,
+            }));
+            bus.rear_section_body = body;
+            if rear {
+                bus.attach_trailer(Arc::new(rear_section(true)));
+            }
+            bus.enable_rigid_body();
+            bus.rigid.as_mut().unwrap().realistic = realistic;
+            for _ in 0..(3 * 60) {
+                frame(&mut bus, 0.85, 0.0, 4000.0, 0.0);
+            }
+            let frames = 6000;
+            let started = std::time::Instant::now();
+            for frame_index in 0..frames {
+                frame(
+                    &mut bus,
+                    0.85,
+                    (frame_index as f32 * 0.02).sin() * 0.3,
+                    2000.0,
+                    0.0,
+                );
+            }
+            let micros_per_frame = started.elapsed().as_secs_f64() * 1e6 / f64::from(frames);
+            eprintln!(
+                "{} {name}: {micros_per_frame:.1} µs per frame of 1/60 s",
+                if realistic { "realistic" } else { "OMSI 2   " }
+            );
         }
     }
 }

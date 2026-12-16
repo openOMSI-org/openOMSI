@@ -901,47 +901,8 @@ impl TrailerPart {
     ) {
         self.axle_ids
             .refresh(main, self.first_axle, self.axle_count.max(self.rest.len()));
-        if let Some(body) = &self.body {
-            // A body of its own: it stands where its step and the joint put it (see
-            // `rigid::joint`), and its wheels turn as its own wheels do.
-            self.position = body.origin();
-            let (heading, pitch, bank) = body.heading_pitch_bank();
-            (self.heading, self.pitch, self.bank) = (heading, pitch, bank);
-            self.pivot = Some(self.position);
-            self.odometer += body.forward_speed() * dt;
-            // how far its origin stands above the ground its wheels stand on (its shadow
-            // and spray)
-            let (sum, n) = body
-                .wheels
-                .iter()
-                .filter(|w| w.ground_seen)
-                .fold((0.0, 0u32), |(sum, n), w| (sum + w.ground_z, n + 1));
-            if n > 0 {
-                self.ground_lift = (self.position.z - sum / f64::from(n)) as f32;
-            }
-            // per axle and side: its turning and its travel against the body, as the front's
-            // (`Axle_Suspension_*` minus the spring's compression, never below its rest)
-            let wheels: Vec<[(f32, f32); 2]> = body
-                .wheels
-                .chunks(2)
-                .map(|pair| {
-                    [0, 1].map(|side| {
-                        pair.get(side)
-                            .map_or((0.0, 0.0), |w| (w.spin, -w.compression.max(0.0)))
-                    })
-                })
-                .collect();
-            self.update_visuals_only(main, dt, lead);
-            for (a, sides) in wheels.iter().enumerate() {
-                for (side, &(spin, travel)) in sides.iter().enumerate() {
-                    if let Some(Some(id)) = self.axle_ids.rotation_speed.get(a).map(|s| s[side]) {
-                        main.state.vars[id as usize] = spin * 60.0 / std::f32::consts::TAU;
-                    }
-                    if let Some(Some(id)) = self.axle_ids.suspension.get(a).map(|s| s[side]) {
-                        main.state.vars[id as usize] = travel;
-                    }
-                }
-            }
+        if self.body.is_some() {
+            self.update_as_body(main, dt, lead);
             return;
         }
         if self.remote {

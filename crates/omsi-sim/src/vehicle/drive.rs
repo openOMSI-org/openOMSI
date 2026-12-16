@@ -605,21 +605,35 @@ impl VehicleInstance {
             .collect()
     }
 
-    /// The player's articulated bus: its one rear section becomes a body of its own once it
-    /// stands behind the front (see `rigid::joint`), moving as the front does.
-    fn start_rear_body(&mut self, front: &crate::rigid::RigidBody) {
-        if !self.rear_section_body || self.trailers.len() != 1 || self.ty.def.is_rail() {
-            return;
-        }
-        let t = &mut self.trailers[0];
-        if t.body.is_some() || t.remote || t.track.is_some() || t.pivot.is_none() {
-            return;
-        }
-        let mut body = crate::rigid::RigidBody::from_definition(&t.ty.def, &t.ty.hub_heights(0));
-        body.realistic = front.realistic;
-        body.place(t.position, t.heading);
-        body.velocity = front.velocity;
-        t.body = Some(body);
+    /// The driven wheels of the `[scriptshare]` rear sections, (spin, radius, driven) each,
+    /// counted with this vehicle's for `Velocity` and `n_Wheel`.
+    fn scriptshare_driven_wheels(&self, speed: f32) -> Vec<(f32, f32, bool)> {
+        let rails = self.on_rails();
+        self.trailers
+            .iter()
+            .filter(|t| t.ty.def.script_share)
+            .flat_map(|t| -> Vec<(f32, f32, bool)> {
+                // a rear section that is a body of its own turns its wheels itself
+                if let Some(body) = &t.body {
+                    return body
+                        .wheels
+                        .iter()
+                        .filter(|wheel| wheel.driven)
+                        .map(|wheel| (wheel.spin, wheel.radius, true))
+                        .collect();
+                }
+                t.ty.def
+                    .axles
+                    .iter()
+                    .filter(|a| a.driven)
+                    .flat_map(move |a| {
+                        let r = (a.wheel_diameter / 2.0).max(0.15);
+                        let spin = if rails { speed / r } else { t.drive_spin };
+                        [(spin, r, true); 2]
+                    })
+                    .collect()
+            })
+            .collect()
     }
 
     pub(super) fn step_rigid(&mut self, dt: f32, m_wheel: f32, brakes: &[f32], steer: f32) {
@@ -681,70 +695,12 @@ impl VehicleInstance {
             // (and the steep faces the tyres' sides meet, which OMSI 2's model reads as
             // Omsi.exe does: `rigid::ground_omsi`)
             match self.trailers.first_mut().and_then(|t| t.body.take()) {
-                Some(mut rear) => {
-                    let t = &self.trailers[0];
-                    let rear_brake: Vec<f32> = t
-                        .v_brakes
-                        .iter()
-                        .map(|id| id.map_or(0.0, |k| self.state.vars[k as usize]))
-                        .collect();
-                    let front_driven = rb.wheels.iter().filter(|w| w.driven).count() as f32;
-                    let rear_driven = rear.wheels.iter().filter(|w| w.driven).count() as f32;
-                    let all_driven = (front_driven + rear_driven).max(1.0);
-                    rear.friction = rb.friction;
-                    rear.wetness = rb.wetness;
-                    rear.air_density = rb.air_density;
-                    rear.wind = rb.wind;
-                    rear.wheel_walls = rb.wheel_walls;
-                    // its springs as the scripts set them, as the follower took them: the
-                    // front program's `Axle_Springfactor_<n>_L` of each of its axles
-                    for (i, w) in rear.wheels.iter_mut().enumerate() {
-                        w.spring_factor = t
-                            .axle_ids
-                            .spring_factor
-                            .get(i / 2)
-                            .copied()
-                            .flatten()
-                            .and_then(|id| self.state.vars.get(id as usize))
-                            .copied()
-                            .unwrap_or(1.0);
-                    }
-                    let riders_at = t.ty.def.cog.map_or(rear.cog, Vec3::from);
-                    rear.set_load(&[(t.load_kg, riders_at)]);
-                    let joint = crate::rigid::joint::Joint {
-                        front_point: t.coupling_back,
-                        rear_point: t.coupling_front,
-                        character: t.ty.def.coupling_front_character,
-                        // read once a frame, as the scripts set it in theirs
-                        yaw_damping: t
-                            .v_damping
-                            .and_then(|id| self.state.vars.get(id as usize))
-                            .copied()
-                            .filter(|d| d.is_finite())
-                            .map_or(0.0, |d| d.max(0.0)),
-                    };
-                    let mut coupling_force = t.coupling_force;
-                    let on_front = crate::rigid::joint::step_train(
-                        &mut rb,
-                        &mut rear,
-                        &joint,
-                        dt,
-                        m_wheel * front_driven / all_driven,
-                        brakes,
-                        steer,
-                        &crate::rigid::joint::RearInputs {
-                            drive_torque: m_wheel * rear_driven / all_driven,
-                            brake: &rear_brake,
-                        },
-                        probe,
-                        self.contact.as_deref(),
-                        &mut coupling_force,
-                    );
-                    self.trailers[0].coupling_force = coupling_force;
-                    // (what the joint pushes the front with across, as the follower's
-                    // `joint_side` was)
-                    self.trailers[0].joint_side = Vec3::new(on_front.x, on_front.y, 0.0);
-                    self.trailers[0].body = Some(rear);
+                Some(rear) => {
+                    let (rear, coupling_force, joint_side) =
+                        self.step_with_rear_body(&mut rb, rear, dt, m_wheel, brakes, steer, probe);
+                    let part = &mut self.trailers[0];
+                    (part.body, part.coupling_force, part.joint_side) =
+                        (Some(rear), coupling_force, joint_side);
                 }
                 None => rb.step_sided(dt, m_wheel, brakes, steer, probe, self.contact.as_deref()),
             }
@@ -771,28 +727,7 @@ impl VehicleInstance {
                 worst = Some(*hit);
             }
         }
-        // The rear section, a body of its own, meets the same obstacles with its own box (the
-        // front's box is not among them: the sections do not run into each other at the joint).
-        // (Its hits are answered on its body; the crash reports stay the front's for now.)
-        if let Some(part) = self.trailers.first_mut()
-            && let (Some(rear), Some(bb)) = (part.body.as_mut(), part.ty.def.bounding_box)
-        {
-            let mut probe_box = rear.body_box(bb);
-            probe_box.half += glam::DVec2::splat(1.0);
-            let mut obstacles: Vec<crate::collision::Obb> = Vec::new();
-            if let Some(cw) = &self.collision {
-                let solid = rear.body_solid(bb, 0.05);
-                obstacles.extend(cw.obstacles_near_solid(&probe_box, Some(&solid)));
-            }
-            obstacles.extend(self.dynamic_boxes.iter().copied());
-            let knocked = self.knocked.clone();
-            rear.collide(
-                bb,
-                &obstacles,
-                &|i| obstacles[i].id >= 0 && knocked.contains(&obstacles[i].id),
-                dt,
-            );
-        }
+        self.collide_rear_body(dt);
         // Obstacles: the static boxes around the vehicle and the moving ones, answered with
         // impulses. The old answer - put the bus back where it was and take its speed - held
         // it against whatever it touched: it could not slide along a wall or turn away, and
@@ -919,33 +854,7 @@ impl VehicleInstance {
         // (0x7cffb8 shares the count, 0x7e2574 adds their wheels' turning to `n_Wheel`),
         // two wheels an axle turning as the leading body's step turned them (#1083; on the
         // rails, with the train's speed)
-        let rails = self.on_rails();
-        let rear: Vec<(f32, f32, bool)> = self
-            .trailers
-            .iter()
-            .filter(|t| t.ty.def.script_share)
-            .flat_map(|t| -> Vec<(f32, f32, bool)> {
-                // a rear section that is a body of its own turns its wheels itself
-                if let Some(body) = &t.body {
-                    return body
-                        .wheels
-                        .iter()
-                        .filter(|w| w.driven)
-                        .map(|w| (w.spin, w.radius, true))
-                        .collect();
-                }
-                t.ty.def
-                    .axles
-                    .iter()
-                    .filter(|a| a.driven)
-                    .flat_map(move |a| {
-                        let r = (a.wheel_diameter / 2.0).max(0.15);
-                        let spin = if rails { speed / r } else { t.drive_spin };
-                        [(spin, r, true); 2]
-                    })
-                    .collect()
-            })
-            .collect();
+        let rear = self.scriptshare_driven_wheels(speed);
         let wheels = rb
             .wheels
             .iter()

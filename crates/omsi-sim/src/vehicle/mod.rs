@@ -47,6 +47,7 @@ mod program_ids;
 mod props;
 mod radio;
 mod rail;
+mod rear_body;
 mod sway;
 mod track_feel;
 mod trailer;
