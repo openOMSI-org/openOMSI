@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { subtle } from "node:crypto";
-import { tunnelAddress, framed, hex, unhex, verifies, fresh, sourceKey, Limiter, Directory, EntryStore, registerMessage, unlistMessage, TTL_MS, MIN_BEAT_MS, MAX_PER_SOURCE, MAX_ENTRIES } from "./logic.js";
+import { bodyOf, MAX_BODY, tunnelAddress, framed, hex, unhex, verifies, fresh, sourceKey, Limiter, Directory, EntryStore, registerMessage, unlistMessage, TTL_MS, MIN_BEAT_MS, MAX_PER_SOURCE, MAX_ENTRIES } from "./logic.js";
 
 // A vector made by omsi-company (Rust, ed25519-dalek): the key of seed 01 x 32 signed the
 // purpose "register.v1" and the message "hello". The same framing and the same signature check
@@ -158,7 +158,7 @@ test("only the owner unlists, and the answer never says whether there was an ent
   const { dir, clock } = service();
   const k = await newKey(), other = await newKey();
   await register(dir, clock, k);
-  const ts = Math.floor(clock.t / 1000);
+  const ts = Math.floor(clock.t / 1000) + 1;
   const bad = await other.sign("unlist.v1", unlistMessage(HASH, ts));
   assert.deepEqual(await dir.unlist({ hash: HASH, key: other.pub, ts, sig: bad }), { status: 204 });
   assert.equal(dir.resolve(HASH, "x").status, 200);
@@ -171,6 +171,62 @@ test("only the owner unlists, and the answer never says whether there was an ent
   assert.deepEqual(await dir.unlist({ hash: "c".repeat(64), key: k.pub, ts, sig: good }), { status: 204 });
   assert.equal((await dir.unlist(null)).status, 400);
   assert.equal((await dir.unlist({ hash: "x" })).status, 400);
+});
+
+test("an older unlist cannot remove a newer registration while its signature is being checked", async () => {
+  const storage = new Memory();
+  const clock = { t: 1_700_000_000_000 };
+  const key = await newKey();
+  let enteredUnlist;
+  let releaseUnlist;
+  const unlistStarted = new Promise((resolve) => { enteredUnlist = resolve; });
+  const paused = new Promise((resolve) => { releaseUnlist = resolve; });
+  const dir = new Directory(new EntryStore(storage), {
+    now: () => clock.t,
+    verify: async (...args) => {
+      if (args[1] === "unlist.v1") {
+        enteredUnlist();
+        await paused;
+      }
+      return verifies(...args);
+    },
+  });
+
+  const firstTs = Math.floor(clock.t / 1000);
+  assert.equal((await register(dir, clock, key)).status, 200);
+  const olderUnlistTs = firstTs + 1;
+  const sig = await key.sign("unlist.v1", unlistMessage(HASH, olderUnlistTs));
+  const pendingUnlist = dir.unlist({ hash: HASH, key: key.pub, ts: olderUnlistTs, sig });
+  await unlistStarted;
+
+  // The owner sends a newer address while the older unlist is still verifying.
+  clock.t += MIN_BEAT_MS;
+  const newerTs = Math.floor(clock.t / 1000);
+  const newerAddress = "https://new-address.trycloudflare.com";
+  assert.ok(newerTs > olderUnlistTs);
+  assert.equal((await register(dir, clock, key, { address: newerAddress, ts: newerTs })).status, 200);
+
+  releaseUnlist();
+  assert.equal((await pendingUnlist).status, 204);
+  assert.deepEqual(dir.resolve(HASH, "lookup"), { status: 200, body: { address: newerAddress } });
+});
+
+test("signed updates stay ordered after unlisting and object reload", async () => {
+  const storage = new Memory();
+  const clock = { t: 1_700_000_000_000 };
+  const key = await newKey();
+  const first = new Directory(new EntryStore(storage), { now: () => clock.t });
+  const firstTs = Math.floor(clock.t / 1000);
+  assert.equal((await register(first, clock, key)).status, 200);
+  const unlistTs = firstTs + 1;
+  const sig = await key.sign("unlist.v1", unlistMessage(HASH, unlistTs));
+  assert.equal((await first.unlist({ hash: HASH, key: key.pub, ts: unlistTs, sig })).status, 204);
+  const restored = new EntryStore(storage);
+  await restored.load();
+  const second = new Directory(restored, { now: () => clock.t });
+  assert.equal((await register(second, clock, key, { ts: firstTs })).status, 409);
+  assert.equal((await register(second, clock, key, { ts: unlistTs })).status, 409);
+  assert.equal((await register(second, clock, key, { ts: unlistTs + 1 })).status, 200);
 });
 
 test("limits: an address holds a few companies, lookups are rationed, the service has a size", async () => {
@@ -200,4 +256,25 @@ test("the entries survive the object being evicted from memory", async () => {
   await store.load();
   const second = new Directory(store, { now: () => clock.t });
   assert.deepEqual(second.resolve(HASH, "x"), { status: 200, body: { address: ADDR } });
+});
+
+test("a body is read up to its limit as it arrives, with or without a length", async () => {
+  const enc = new TextEncoder();
+  const stream = (chunks) => new ReadableStream({ start(c) { for (const x of chunks) c.enqueue(enc.encode(x)); c.close(); } });
+  const req = (body, headers = {}) => ({ headers: new Headers(headers), body });
+  assert.deepEqual(await bodyOf(req(stream(['{"a":', "1}"]))), { a: 1 });
+  // chunked and no Content-Length: the limit is still enforced while reading
+  const big = ["x".repeat(MAX_BODY / 2), "x".repeat(MAX_BODY / 2), "x"];
+  let pulled = 0;
+  const endless = new ReadableStream({ pull(c) { pulled++; c.enqueue(enc.encode("x".repeat(1024))); } });
+  assert.equal(await bodyOf(req(endless)), null);
+  assert.ok(pulled <= MAX_BODY / 1024 + 2, "it stopped reading soon after the limit");
+  assert.equal(await bodyOf(req(stream(big))), null);
+  // a Content-Length that lies low does not let more through
+  assert.equal(await bodyOf(req(stream(big), { "content-length": "10" })), null);
+  // a Content-Length over the limit is refused before reading
+  assert.equal(await bodyOf(req(stream(["{}"]), { "content-length": String(MAX_BODY + 1) })), null);
+  assert.equal(await bodyOf(req(null)), null);
+  assert.equal(await bodyOf(req(stream(["[1]"]))), null, "an array is not an object");
+  assert.equal(await bodyOf(req(stream(["not json"]))), null);
 });

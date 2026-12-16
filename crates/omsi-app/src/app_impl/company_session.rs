@@ -17,6 +17,10 @@ use crate::App;
 const GRACE: Duration = Duration::from_secs(20);
 /// How often the host reads the companies' file again (the owner may have changed it).
 const RELOAD: Duration = Duration::from_secs(10);
+/// How often the door looks at who is in the session. The lobby changes by the second, not by
+/// the frame (a member has `GRACE` to show who they are), and the look builds a list of the
+/// peers, so it is not made every gameplay tick.
+const LOOK: Duration = Duration::from_millis(250);
 
 /// The session's company, as the host's door or as a member's pass.
 #[derive(Default)]
@@ -31,10 +35,34 @@ struct Door {
     gate: Gate,
     since: Instant,
     reloaded: Instant,
+    /// The last look at the peers (`LOOK`).
+    looked: Instant,
+    /// The companies' file being read again off the game thread; its answer comes here.
+    reading: Option<std::sync::mpsc::Receiver<Option<omsi_company::Company>>>,
     /// When each player's bus became known and they were not yet members.
     waiting: HashMap<u32, Instant>,
-    /// The players whose duty was given.
-    duty_given: HashSet<u32>,
+    /// The last line/tour assignment sent to each player, so a live edit is sent again.
+    duty_assignments: HashMap<u32, Option<DutyAssignment>>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct DutyAssignment {
+    line: String,
+    tour: String,
+}
+
+/// Remember each player's last assignment and report whether the host should send an update.
+fn record_duty_assignment(
+    sent: &mut HashMap<u32, Option<DutyAssignment>>,
+    peer: u32,
+    next: Option<DutyAssignment>,
+) -> bool {
+    if sent.get(&peer) == Some(&next) {
+        false
+    } else {
+        sent.insert(peer, next);
+        true
+    }
 }
 
 struct Member {
@@ -54,13 +82,37 @@ fn load() -> Option<omsi_company::Store> {
         .ok()
 }
 
-/// Writes down what the host saw of its members (see `omsi_company::record_visits_in`).
+/// What the host saw of its members, to be written down (company id, visits).
+type Visits = (String, Vec<(String, bool, u64)>);
+
+/// Writes down what the host saw of its members (see `omsi_company::record_visits_in`). The
+/// write takes the file's lock and goes to disk, so it is made by one thread of its own, in
+/// the order the visits were seen; the game thread only hands them over.
 fn record(company: &str, visits: &[(String, bool, u64)]) {
-    let Some(path) = companies_path().filter(|_| !visits.is_empty()) else {
+    static WRITER: std::sync::OnceLock<Option<std::sync::mpsc::Sender<Visits>>> =
+        std::sync::OnceLock::new();
+    if visits.is_empty() {
         return;
-    };
-    if let Err(e) = omsi_company::record_visits_in(&path, company, visits) {
-        log::warn!("company: the visits could not be written down: {e}");
+    }
+    let writer = WRITER.get_or_init(|| {
+        let (tx, rx) = std::sync::mpsc::channel::<Visits>();
+        std::thread::Builder::new()
+            .name("company-visits".into())
+            .spawn(move || {
+                for (company, visits) in rx {
+                    let Some(path) = companies_path() else {
+                        continue;
+                    };
+                    if let Err(e) = omsi_company::record_visits_in(&path, &company, &visits) {
+                        log::warn!("company: the visits could not be written down: {e}");
+                    }
+                }
+            })
+            .ok()
+            .map(|_| tx)
+    });
+    if let Some(tx) = writer {
+        let _ = tx.send((company.to_string(), visits.to_vec()));
     }
 }
 
@@ -107,8 +159,10 @@ impl App {
                     gate,
                     since: Instant::now(),
                     reloaded: Instant::now(),
+                    looked: Instant::now(),
+                    reading: None,
                     waiting: HashMap::new(),
-                    duty_given: HashSet::new(),
+                    duty_assignments: HashMap::new(),
                 });
             }
             omsi_company::gate::Start::Pass(key) => {
@@ -151,20 +205,43 @@ impl App {
             return;
         };
         // the owner may have changed the company: members taken out go, the others are given
-        // what the company says now
-        if door.reloaded.elapsed() >= RELOAD {
+        // what the company says now. The file is read on another thread (the game thread never
+        // waits for the disk or for the launcher's lock); its answer is taken when it is there.
+        if door.reading.is_none() && door.reloaded.elapsed() >= RELOAD {
             door.reloaded = Instant::now();
             let id = door.gate.company().id.clone();
             // (the time the members have been here, written down every few seconds)
             record(&id, &door.gate.stays());
-            if let Some(c) = load().and_then(|s| s.get(&id).cloned()) {
-                for gone in door.gate.update(c) {
-                    let name = door.gate.company().name.clone();
-                    lan.kick(gone, &format!("you are no longer in {name}"), false);
-                    door.duty_given.remove(&gone);
-                }
+            let (tx, rx) = std::sync::mpsc::channel();
+            let spawned = std::thread::Builder::new()
+                .name("company-reload".into())
+                .spawn(move || {
+                    let _ = tx.send(load().and_then(|s| s.get(&id).cloned()));
+                });
+            if spawned.is_ok() {
+                door.reading = Some(rx);
             }
         }
+        let read = door.reading.as_ref().map(|rx| rx.try_recv());
+        match read {
+            Some(Ok(answer)) => {
+                door.reading = None;
+                if let Some(c) = answer {
+                    for gone in door.gate.update(c) {
+                        let name = door.gate.company().name.clone();
+                        lan.kick(gone, &format!("you are no longer in {name}"), false);
+                        door.duty_assignments.remove(&gone);
+                    }
+                }
+            }
+            // (the thread ended without an answer: asked again at the next reload)
+            Some(Err(std::sync::mpsc::TryRecvError::Disconnected)) => door.reading = None,
+            Some(Err(std::sync::mpsc::TryRecvError::Empty)) | None => {}
+        }
+        if door.looked.elapsed() < LOOK {
+            return;
+        }
+        door.looked = Instant::now();
         let name = door.gate.company().name.clone();
         let peers: Vec<(u32, bool, String)> = lan
             .peers()
@@ -172,7 +249,7 @@ impl App {
             .collect();
         let here: HashSet<u32> = peers.iter().map(|p| p.0).collect();
         door.waiting.retain(|id, _| here.contains(id));
-        door.duty_given.retain(|id| here.contains(id));
+        door.duty_assignments.retain(|id, _| here.contains(id));
         record(&door.gate.company().id.clone(), &door.gate.sweep(&here));
         for (id, has_info, bus) in peers {
             if !has_info {
@@ -204,22 +281,24 @@ impl App {
                     continue;
                 }
             }
-            // the line: once per player, as a duty from the dispatch
-            if !door.duty_given.contains(&id) {
-                door.duty_given.insert(id);
-                if let Some(l) = given.and_then(|g| g.line) {
-                    if !l.tour.is_empty() {
-                        log::info!(
-                            "company: {} is given line {} tour {}",
-                            a.name,
-                            l.line,
-                            l.tour
-                        );
-                        lan.command(
-                            id,
-                            &format!("duty {}", omsi_lan::admin::duty_arg(&l.line, &l.tour, 0, 0)),
-                        );
-                    }
+            // Send the initial duty and any later change made by the owner while the
+            // session is live. A per-player "sent once" marker misses changed assignments.
+            let assignment = given.and_then(|g| g.line).map(|l| DutyAssignment {
+                line: l.line.clone(),
+                tour: l.tour.clone(),
+            });
+            if record_duty_assignment(&mut door.duty_assignments, id, assignment.clone()) {
+                if let Some(l) = assignment.filter(|l| !l.tour.is_empty()) {
+                    log::info!(
+                        "company: {} is given line {} tour {}",
+                        a.name,
+                        l.line,
+                        l.tour
+                    );
+                    lan.command(
+                        id,
+                        &format!("duty {}", omsi_lan::admin::duty_arg(&l.line, &l.tour, 0, 0)),
+                    );
                 }
             }
         }
@@ -277,5 +356,48 @@ impl App {
             log::warn!("company: the host did not take us: {why}");
             self.service_msg = Some((why.to_string(), 6.0));
         }
+    }
+}
+
+
+#[cfg(test)]
+mod duty_assignment_tests {
+    use super::*;
+
+    #[test]
+    fn a_changed_line_or_tour_is_sent_again() {
+        let mut sent = HashMap::new();
+        let first = Some(DutyAssignment { line: "42".into(), tour: "A".into() });
+        assert!(record_duty_assignment(&mut sent, 7, first.clone()));
+        assert!(!record_duty_assignment(&mut sent, 7, first));
+
+        let changed_line = Some(DutyAssignment { line: "7".into(), tour: "A".into() });
+        assert!(record_duty_assignment(&mut sent, 7, changed_line.clone()));
+        assert!(!record_duty_assignment(&mut sent, 7, changed_line));
+
+        let changed_tour = Some(DutyAssignment { line: "7".into(), tour: "B".into() });
+        assert!(record_duty_assignment(&mut sent, 7, changed_tour));
+    }
+
+    #[test]
+    fn removing_and_restoring_an_assignment_is_tracked() {
+        let mut sent = HashMap::new();
+        let assignment = Some(DutyAssignment { line: "42".into(), tour: "A".into() });
+        assert!(record_duty_assignment(&mut sent, 7, assignment.clone()));
+        assert!(record_duty_assignment(&mut sent, 7, None));
+        assert!(!record_duty_assignment(&mut sent, 7, None));
+        assert!(record_duty_assignment(&mut sent, 7, assignment));
+    }
+}
+
+#[cfg(test)]
+mod door_cost_tests {
+    use super::*;
+
+    #[test]
+    fn the_look_at_the_peers_is_rarer_than_a_frame_and_well_inside_the_grace() {
+        assert!(LOOK >= Duration::from_millis(100));
+        assert!(LOOK * 40 <= GRACE, "a member still has time to show who they are");
+        assert!(LOOK < RELOAD);
     }
 }

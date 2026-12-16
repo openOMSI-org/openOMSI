@@ -8,7 +8,7 @@
 //   GET  /v1/resolve/<hash>                           -> {address}
 
 import { DurableObject } from "cloudflare:workers";
-import { Directory, EntryStore, MAX_BODY, sourceKey } from "./logic.js";
+import { Directory, EntryStore, MAX_BODY, bodyOf, sourceKey } from "./logic.js";
 
 const CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -43,19 +43,6 @@ export default {
     }
   },
 };
-
-async function bodyOf(request) {
-  const len = Number(request.headers.get("content-length") || 0);
-  if (len > MAX_BODY) return null;
-  const text = await request.text();
-  if (text.length > MAX_BODY) return null;
-  try {
-    const b = JSON.parse(text);
-    return b && typeof b === "object" ? b : null;
-  } catch {
-    return null;
-  }
-}
 
 async function handle(request, env) {
   const url = new URL(request.url);
