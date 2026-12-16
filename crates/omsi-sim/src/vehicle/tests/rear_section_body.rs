@@ -857,3 +857,58 @@ fn rear_section_cost() {
         }
     }
 }
+
+/// OMSI 2's model: where the angle across meets the joint's stop, both sections slide for the
+/// frame, as Omsi.exe drops the contact state of both: they turn on their moments rather than
+/// following their wheels. Short of the stop the front holds to its wheels.
+#[test]
+fn at_the_joints_stop_both_sections_slide() {
+    let alpha_max = 8.0f64;
+    let mut rear = rear_section(true);
+    rear.def.coupling_front_character = Some([alpha_max as f32, -20.0, 20.0, 1.0]);
+    let mut bus = VehicleInstance::new(
+        Arc::new(tight_front()),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.attach_trailer(Arc::new(rear));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = false;
+    let (mut at_stop, mut short_of_it_holding) = (0, 0);
+    for frame_index in 0..(12 * 60) {
+        let steering = if frame_index > 60 { 1.0 } else { 0.0 };
+        frame(
+            &mut bus,
+            0.85,
+            steering,
+            if frame_index > 60 { 3000.0 } else { 0.0 },
+            0.0,
+        );
+        let part = &bus.trailers[0];
+        let Some(rear_body) = part.body.as_ref() else {
+            continue;
+        };
+        let across = (((bus.heading - part.heading + 540.0) % 360.0) - 180.0).abs();
+        let (front_holds, rear_holds) = (bus.rigid.as_ref().unwrap().holding, rear_body.holding);
+        if across >= alpha_max - 0.01 {
+            at_stop += 1;
+            assert!(
+                !front_holds && !rear_holds,
+                "at the stop ({across:.2}°) the front holds {front_holds}, the rear {rear_holds}"
+            );
+        } else if across < alpha_max - 1.0 && front_holds {
+            short_of_it_holding += 1;
+        }
+    }
+    assert!(
+        at_stop > 30,
+        "the bend reached the joint's stop in {at_stop} frames only"
+    );
+    assert!(
+        short_of_it_holding > 30,
+        "short of the stop the front held to its wheels in {short_of_it_holding} frames only"
+    );
+}
