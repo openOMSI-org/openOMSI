@@ -3747,6 +3747,8 @@
 "Timetable buses ahead of time never wait on their way": "Автобуси за розкладом, що йдуть з випередженням, ніколи не чекають у дорозі"
 "Bus drivers differ in how long they queue for a stop": "Водії автобусів по-різному чекають у черзі до зупинки"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Кожен водій чекає в черзі до завантаженої зупинки, скільки вистачає терпіння, а потім відчиняє двері там, де стоїть автобус; автобус, що запізнюється, чекає менше"
+"AI drives through cars parked in its lane": "ШІ проїжджає крізь авто, припарковані на його смузі"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Як в OMSI 2: для мап, де авто залишені посеред дороги й їх неможливо об'їхати. Якщо вимкнено, ШІ зупиняється за таким авто й об'їжджає його"
 "Delete this map?": "Видалити цю карту?"
 "{name} is deleted from the content folder.": "{name} буде видалено з теки контенту."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Вона прийшла з модом {mod}, і все, що встановив цей мод, буде видалено разом із нею: {n} тек і файлів."

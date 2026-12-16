@@ -4040,6 +4040,8 @@
 "Timetable buses ahead of time never wait on their way": "提前的时刻表公交沿途从不等候"
 "Bus drivers differ in how long they queue for a stop": "公交司机在站前排队时等待的时间各不相同"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "每位司机在拥挤的车站前排队，等到失去耐心为止，然后在车停的地方开门；晚点的车等得更短"
+"AI drives through cars parked in its lane": "AI 会穿过停在其车道上的车辆"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "与 OMSI 2 相同：适用于道路中央停着车且无法绕行的地图。关闭时，AI 会停在这类车辆后方并绕过它"
 "Delete this map?": "删除此地图？"
 "{name} is deleted from the content folder.": "{name} 将从内容文件夹中删除。"
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "它随模组 {mod} 一起安装，该模组安装的所有内容都会一并删除：{n} 个文件夹和文件。"

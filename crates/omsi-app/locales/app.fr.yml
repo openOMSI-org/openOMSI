@@ -4800,6 +4800,8 @@
 "Timetable buses ahead of time never wait on their way": "Les bus du planning en avance n'attendent jamais en route"
 "Bus drivers differ in how long they queue for a stop": "Les chauffeurs de bus attendent plus ou moins longtemps dans la file d'un arrêt"
 "Each driver waits as long as their patience in a queue for a busy stop, then opens the doors where the bus stands; a late bus waits less": "Chaque chauffeur attend dans la file d'un arrêt chargé aussi longtemps que sa patience le permet, puis ouvre les portes là où le bus se trouve ; un bus en retard attend moins"
+"AI drives through cars parked in its lane": "L'IA traverse les voitures garées sur sa voie"
+"As in OMSI 2: for maps with cars left standing in the middle of the road where there is no way round. Off, the AI stops behind such a car and goes round it": "Comme dans OMSI 2 : pour les cartes où des voitures restent au milieu de la chaussée sans possibilité de les contourner. Désactivé, l'IA s'arrête derrière une telle voiture et la contourne"
 "Delete this map?": "Supprimer cette carte ?"
 "{name} is deleted from the content folder.": "{name} est supprimée du dossier de contenu."
 "It came with the mod {mod}, and everything that mod installed goes with it: {n} folders and files.": "Elle vient du mod {mod}, et tout ce que ce mod a installé part avec elle : {n} dossiers et fichiers."
