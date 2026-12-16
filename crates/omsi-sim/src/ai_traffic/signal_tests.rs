@@ -326,3 +326,102 @@ fn a_stop_on_a_light_past_the_last_is_a_stop_on_light_zero() {
     }
     assert!(c.time > 11.0, "light 0 asked: still at {}", c.time);
 }
+
+/// A car on the eastbound outer lane (red), sent into the right turn, `s` m along its lane at
+/// `v` m/s; the map's laws those of `country`. Returns the traffic, the car and its turn.
+fn on_red(country: &str, s: f32, v: f32) -> (Fixture, TrafficSim, u64, usize) {
+    let f = Fixture::new();
+    let (net, ins) = crossroads(Build::default());
+    let mut t = traffic(&f, net);
+    t.laws = laws::TrafficLaws::of_country(country).unwrap();
+    let lane = ins[1][1];
+    let turn = t.net.lanes[lane]
+        .next
+        .iter()
+        .copied()
+        .find(|&n| t.net.lanes[n].turn == 2)
+        .unwrap();
+    let id = add_car(&mut t, &f, lane, s, 0x51, Some(v));
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    let exit = t.net.lanes[turn].next[0];
+    t.cars[i].state.route = vec![lane, turn, exit];
+    t.cars[i].state.route_index = 0;
+    t.cars[i].state.planned_next = None;
+    t.cars[i].state.plan_next(&t.net);
+    (f, t, id, turn)
+}
+
+/// Where the map's country lets a car turn right on red (`[openomsi_traffic] us`) it comes
+/// to a halt at the line first and then turns; by OMSI's rules it waits for green.
+#[test]
+fn a_car_turns_right_on_red_only_where_the_law_allows_it_and_after_a_halt() {
+    for (country, turns) in [("us", true), ("omsi", false), ("br", false), ("de", false)] {
+        let (_f, mut t, id, turn) = on_red(country, 100.0, 8.0);
+        let mut halted = false;
+        let mut turned_at = None;
+        for k in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+            t.tick(super::fixed_step::SIM_DT, None);
+            // (gone at the end of its route)
+            let Some(c) = t.cars.iter().find(|c| c.id == id) else {
+                break;
+            };
+            if c.state.lane == turn && turned_at.is_none() {
+                turned_at = Some(k as f32 * super::fixed_step::SIM_DT);
+            }
+            if turned_at.is_none() && c.state.speed < 0.3 {
+                halted = true;
+            }
+        }
+        assert_eq!(
+            turned_at.is_some(),
+            turns,
+            "{country}: turned at {turned_at:?}"
+        );
+        assert!(halted, "{country}: it came to a halt before the turn");
+    }
+}
+
+/// Turning on red, a car waits for the traffic that has green to go by: one coming on the
+/// road it turns into (southbound, straight on) close enough to arrive within the gap. The
+/// red keeps holding it meanwhile: not only the right of way of the junction behind it.
+#[test]
+fn a_car_turning_on_red_waits_for_the_traffic_that_has_green() {
+    let (f, mut t, id, turn) = on_red("us", 145.0, 0.0);
+    let (_, ins) = crossroads(Build::default());
+    let south = ins[2][1];
+    let through = t.net.lanes[south]
+        .next
+        .iter()
+        .copied()
+        .find(|&n| t.net.lanes[n].turn == 0)
+        .unwrap();
+    let out = t.net.lanes[through].next[0];
+    let other = add_car(&mut t, &f, south, 110.0, 0x77, Some(10.0));
+    let mut passed = None;
+    let mut turned = None;
+    for k in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+        t.tick(super::fixed_step::SIM_DT, None);
+        let at = k as f32 * super::fixed_step::SIM_DT;
+        let c = t.cars.iter().find(|c| c.id == id).unwrap();
+        if c.state.lane == turn && turned.is_none() {
+            turned = Some(at);
+        }
+        let o = t.cars.iter().find(|c| c.id == other);
+        if passed.is_none() && o.is_none_or(|o| o.state.lane == out) {
+            passed = Some(at);
+        }
+        // (the light holds it, not only the right of way at the junction)
+        assert!(
+            passed.is_some() || c.light_hold,
+            "let go of its red at {at:.1} s with the other car still coming"
+        );
+    }
+    let (turned, passed) = (
+        turned.expect("it turned"),
+        passed.expect("the other came by"),
+    );
+    assert!(
+        turned > passed,
+        "it turned at {turned:.1} s, the car with green was through at {passed:.1} s"
+    );
+}

@@ -87,6 +87,7 @@ impl Traffic {
             lead_car: None,
             ignore_lead: None,
             ignoring: false,
+            red_halted: None,
             crawl: 0.0,
             progress: (0.0, 0.0),
             bus: (context.active > 0.5).then(|| Box::new(BusService::new(Vec::new()))),

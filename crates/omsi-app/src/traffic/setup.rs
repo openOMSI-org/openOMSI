@@ -209,6 +209,8 @@ impl Traffic {
             never: settings.ai_never_wait_early,
         };
         sim.queue_styles = settings.ai_queue_styles;
+        sim.laws =
+            omsi_sim::ai_traffic::laws::TrafficLaws::for_map(world.global.traffic_rules.as_deref());
         sim.reaction_factor = settings.ai_reaction;
         sim.honk_factor = settings.ai_honk_factor;
         sim.extended = extended;

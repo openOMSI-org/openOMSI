@@ -72,6 +72,9 @@ pub struct AiCar {
     /// It drives on through `ignore_lead` close ahead this step: at walking pace only
     /// (`IGNORE_CREEP`), as OMSI lets the one of a blockade go first at 5 km/h.
     pub ignoring: bool,
+    /// The lane beyond a red light it has come to a halt at, to turn on red there
+    /// (`TrafficLaws::turn_on_red`).
+    pub red_halted: Option<usize>,
     /// Seconds it has crept along below 1 m/s (a claim of one that crawls in a jam of its
     /// own is no car about to come either).
     pub crawl: f32,
@@ -1049,6 +1052,7 @@ impl TrafficSim {
             lead_car: None,
             ignore_lead: None,
             ignoring: false,
+            red_halted: None,
             crawl: 0.0,
             progress: (0.0, 0.0),
             bus: bus.map(|b| Box::new(BusService::new(b.stops))),

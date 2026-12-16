@@ -744,6 +744,7 @@ impl TrafficSim {
                 }
             }
         }
+        lead = self.let_ai_bus_out(i, lead, by_lane);
         // (or coming to the joint where this car's lane runs into its own)
         if let Some(l) = merging_lead(&self.net, &self.cars[i].state, &self.way_users) {
             if lead.map(|x| l.gap < x.0.gap).unwrap_or(true) {
@@ -1062,7 +1063,7 @@ impl TrafficSim {
         let light = if self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             None
         } else {
-            self.light_stop(i, &way)
+            self.light_stop_by_law(i, &way, ts)
         };
         // (an emergency vehicle crosses against it on the movement kept for it)
         let light = self.emergency_light(i, &way, light);

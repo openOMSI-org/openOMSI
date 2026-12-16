@@ -1647,7 +1647,7 @@ impl TrafficSim {
 }
 
 // vehicles on the other lane, or coming to it
-fn vehicles_toward<'a>(
+pub(super) fn vehicles_toward<'a>(
     on_lane: &'a HashMap<usize, Vec<(usize, f32, f32, bool)>>,
     coming: &'a HashMap<usize, Vec<(usize, f32)>>,
     lane: usize,

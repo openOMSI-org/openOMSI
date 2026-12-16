@@ -199,7 +199,7 @@ const UNREACHABLE_AFTER: f32 = 8.0;
 const UNREACHABLE_NEAR: f32 = 12.0;
 /// Pulling out of a bay is held for traffic only when the bus stands this far or more off
 /// the lane's middle (m): one already in line with the lane just drives.
-const ALIGNED: f32 = 0.3;
+pub(super) const ALIGNED: f32 = 0.3;
 /// Where the trip's track runs on more than this past its last stop (m, to a place to stand
 /// on the layover), the trip ends at the end of the track, not at the stop.
 const TRACK_ON: f32 = 30.0;

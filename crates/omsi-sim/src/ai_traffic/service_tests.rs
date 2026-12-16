@@ -701,6 +701,44 @@ fn pulling_out_of_a_bay_waits_for_a_car_close_behind() {
     }
 }
 
+/// Where the map's country makes drivers let a bus out of its stop (`[openomsi_traffic]
+/// de`, StVO §20(5)), a car coming up behind a bus indicating out of its bay stops for it and
+/// the bus goes first; by OMSI's rules the car drives on and the bus waits for it to pass.
+#[test]
+fn a_car_lets_a_bus_out_of_its_bay_only_where_the_law_says_so() {
+    // (a bay deep enough that the cars in the lane pass the bus standing in it)
+    const BAY: f32 = 4.0;
+    let f = Fixture::new();
+    for (country, bus_first) in [("de", true), ("gb", true), ("omsi", false), ("us", false)] {
+        let mut t = road(&f);
+        t.laws = laws::TrafficLaws::of_country(country).unwrap();
+        // (it drives into the bay itself: its body stands out there, not only its lane place)
+        let bus = add_bus(&mut t, &f, 1, 200.0, 8.0, 0.0);
+        t.cars[0].bus.as_mut().unwrap().stops[0].bay = BAY;
+        let (mut coming, mut order) = (None, None);
+        run(&mut t, &[bus], 60.0, |t, _| {
+            let phase = car(t, bus).bus.as_ref().unwrap().phase;
+            if phase == bus_service::Phase::Closing && coming.is_none() {
+                // (close enough that the bus would wait for it, far enough for it to stop
+                // without braking hard)
+                let s = car(t, bus).state.s - 6.0 - 20.0;
+                coming = Some(add_car(t, &f, 9, s, 7.0));
+            }
+            let Some(id) = coming.filter(|_| order.is_none()) else {
+                return;
+            };
+            let (b, o) = (car(t, bus), car(t, id));
+            if o.state.s - o.state.rear > b.state.s + b.state.front {
+                order = Some("car");
+            } else if phase == bus_service::Phase::Running && b.state.lateral.abs() < 0.5 {
+                order = Some("bus");
+            }
+        });
+        let want = if bus_first { "bus" } else { "car" };
+        assert_eq!(order, Some(want), "{country}: who went first");
+    }
+}
+
 /// Something comes to stand in the berth after the bus was handed it (a car stopping there,
 /// a queue at the lights beyond): the bus waits behind it, and after a long wait serves the
 /// stop where it stands - nobody waits ahead of it - rather than miss it.

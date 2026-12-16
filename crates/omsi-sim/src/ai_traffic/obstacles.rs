@@ -785,6 +785,59 @@ pub fn in_player_box(
     x.abs() <= wide && y <= ahead && y >= -behind && (p.z - centre.z).abs() < 4.0
 }
 
+/// A timetable bus indicating out of its bay is let out by the cars coming up behind it for
+/// this long (s) at most: one that indicates for longer is passed.
+pub const LET_BUS_OUT_FOR: f32 = 20.0;
+/// How far back a car begins to let it out (m).
+pub const LET_BUS_OUT_LOOK: f32 = 60.0;
+
+impl TrafficSim {
+    /// An AI timetable bus standing in its bay, closing its doors with its indicator out
+    /// towards the traffic: a car coming up behind it in its lane lets it out and keeps
+    /// behind it until it has gone, as the player's bus is let out (`letting_out`) - where
+    /// the map's country makes drivers let a bus leave its stop (`TrafficLaws::let_bus_out`;
+    /// OMSI's traffic does not). Only a car that can still stop comfortably:
+    /// one too close drives on, and the bus waits for the gap after it
+    /// (`pull_out_blocked`). Without this, a bus in a bay on a busy road stood indicating
+    /// until the traffic happened to leave it a gap. `lead` with the bus put in, if nearer.
+    pub(super) fn let_ai_bus_out(&self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
+        if !self.laws.let_bus_out {
+            return lead;
+        }
+        let st = &self.cars[i].state;
+        let comfortable = st.speed * st.speed / (2.0 * st.decel.max(1.0));
+        let mut best = lead;
+        for &(j, s, _, foreign) in by_lane.get(&st.lane).map(Vec::as_slice).unwrap_or(&[]) {
+            let o = &self.cars[j];
+            let leaving = o
+                .bus
+                .as_ref()
+                .is_some_and(|b| b.phase == Phase::Closing && b.phase_t < LET_BUS_OUT_FOR);
+            if j == i
+                || foreign
+                || !leaving
+                || o.state.signal == 0
+                || o.state.lateral.abs() <= bus_service::ALIGNED
+            {
+                continue;
+            }
+            let gap = s - o.state.rear - (st.s + st.front);
+            if !(0.5..LET_BUS_OUT_LOOK).contains(&gap) || gap < comfortable {
+                continue;
+            }
+            if best.is_none_or(|x| gap < x.0.gap) {
+                let l = Lead {
+                    gap,
+                    speed: 0.0,
+                    acc: 0.0,
+                };
+                best = Some((l, Some(j)));
+            }
+        }
+        best
+    }
+}
+
 /// A car let go of a deadlock (`break_lead_pairs`) drives on through the other's place at
 /// no more than this (m/s, 5 km/h: OMSI lets the one of a blockade go first at 5 km/h) while
 /// the other is still within `IGNORE_CLOSE` (m) ahead.
