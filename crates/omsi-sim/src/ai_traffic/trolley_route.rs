@@ -17,7 +17,7 @@ const HOLD: f32 = 3.0;
 
 /// The points of the car's way ahead: the rest of its lane, then the lanes it has planned.
 pub fn path_ahead(net: &Network, state: &AiState) -> Vec<DVec3> {
-    let mut path = Vec::new();
+    let mut path = Vec::with_capacity((AHEAD / STEP) as usize + 2);
     let mut from = state.s.max(0.0);
     let mut done = 0.0;
     let lanes = std::iter::once(state.lane)
@@ -57,25 +57,18 @@ pub fn throw_switches(
     position: DVec3,
     who: u64,
 ) -> usize {
-    let near: Vec<usize> = wires
-        .switches
-        .iter()
-        .enumerate()
-        .filter(|(_, sw)| {
-            let frog = wires.nodes[sw.node as usize].pos;
-            (frog - position).truncate().length() <= NEAR
-        })
-        .map(|(i, _)| i)
-        .collect();
-    if near.is_empty() {
-        return 0;
-    }
-    let path = path_ahead(net, state);
+    // the path ahead is laid once, and only if a switch is near
+    let mut path: Option<Vec<DVec3>> = None;
     let mut moved = 0;
-    for i in near {
+    for (i, sw) in wires.switches.iter().enumerate() {
+        let frog = wires.nodes[sw.node as usize].pos;
+        if (frog - position).truncate().length() > NEAR {
+            continue;
+        }
+        let path = path.get_or_insert_with(|| path_ahead(net, state));
         let was = wires.switch_branch(i);
         if wires
-            .route_switch(i, &path, HOLD, who)
+            .route_switch(i, path, HOLD, who)
             .is_some_and(|b| b != was)
         {
             moved += 1;

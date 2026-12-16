@@ -33,19 +33,15 @@ impl WireNet {
         if heading.dot(-self.end_dir(s.toe)) < 0.3 {
             return None;
         }
-        let beyond: Vec<DVec3> = path[i..]
-            .iter()
-            .copied()
-            .filter(|p| flat(*p, frog) <= REACH)
-            .collect();
-        if beyond.len() < 2 {
+        let beyond = || path[i..].iter().filter(|p| flat(**p, frog) <= REACH);
+        let count = beyond().count();
+        if count < 2 {
             return None;
         }
         // mean distance from the path to the first REACH metres of each way out
         let way = |e: (u32, u8)| -> f64 {
             let pts = self.way_points(e, REACH);
-            beyond
-                .iter()
+            beyond()
                 .map(|p| {
                     pts.windows(2)
                         .map(|w| {
@@ -61,7 +57,7 @@ impl WireNet {
                         .fold(f64::MAX, f64::min)
                 })
                 .sum::<f64>()
-                / beyond.len() as f64
+                / count as f64
         };
         let branch = way(s.branch) < way(s.straight);
         // how far the vehicle still has to go to the frog: along the path to where the frog
@@ -102,7 +98,7 @@ impl WireNet {
     /// running on through plain joints (two spans meeting) into the next span, so that a wire
     /// cut into short spans is judged over the same distance as a long one.
     fn way_points(&self, e: (u32, u8), reach: f64) -> Vec<DVec3> {
-        let mut pts: Vec<DVec3> = Vec::new();
+        let mut pts: Vec<DVec3> = Vec::with_capacity(32);
         let mut near = e;
         let mut done = 0.0;
         for _ in 0..64 {

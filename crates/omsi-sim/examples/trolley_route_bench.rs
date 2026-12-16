@@ -104,11 +104,14 @@ fn main() {
         "switches={n} cars={} (every car has one switch within 70 m)",
         cars.len()
     );
-    for (name, scan) in [("none", false), ("throw_switches", true)] {
+    for (name, scan) in [("none", false), ("scan_only", true), ("throw_switches", true)] {
+        // `scan_only`: the same cars 5 km away, so every switch is looked at and none is near
+        let far = name == "scan_only";
         for _ in 0..50 {
             for (st, p, id) in &cars {
                 if scan {
-                    std::hint::black_box(throw_switches(&wires, &net, st, *p, *id));
+                    let p = if far { *p + DVec3::new(5000.0, 0.0, 0.0) } else { *p };
+                    std::hint::black_box(throw_switches(&wires, &net, st, p, *id));
                 }
             }
         }
@@ -121,7 +124,8 @@ fn main() {
             let t = Instant::now();
             for (st, p, id) in &cars {
                 if scan {
-                    std::hint::black_box(throw_switches(&wires, &net, st, *p, *id));
+                    let p = if far { *p + DVec3::new(5000.0, 0.0, 0.0) } else { *p };
+                    std::hint::black_box(throw_switches(&wires, &net, st, p, *id));
                 }
             }
             wires.end_step();
