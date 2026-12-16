@@ -107,7 +107,14 @@ pub fn step_train(
     rear.accel_body = accel_sum / substeps.max(1) as f32;
     rear.keep_upright();
     if !rear.realistic {
-        *coupling_force = joint.couple_as_omsi(front, rear, dt, *coupling_force);
+        let at_stop;
+        (*coupling_force, at_stop) = joint.couple_as_omsi(front, rear, dt, *coupling_force);
+        // at the stop of the angle across both sections slide for the frame: they turn on
+        // their moments rather than following their wheels
+        if at_stop {
+            front.holding = false;
+            rear.holding = false;
+        }
     }
     if !(rear.position.is_finite()
         && rear.orientation.is_finite()
@@ -237,14 +244,15 @@ impl Joint {
     /// within the joint's limits and its roll the front's; then its speed at the coupling is
     /// made the front's by an impulse on it alone, and that impulse over the frame, each
     /// component held within ±1e5 N and averaged with the frame before's, is the force the
-    /// front takes at the coupling in its next step. Returns that force.
+    /// front takes at the coupling in its next step. Returns that force, and whether the
+    /// angle across stood at its stop.
     pub fn couple_as_omsi(
         &self,
         front: &RigidBody,
         rear: &mut RigidBody,
         dt: f32,
         last_force: Vec3,
-    ) -> Vec3 {
+    ) -> (Vec3, bool) {
         let front_up = front.orientation.mul_vec3(Vec3::Z);
         let front_forward = front.orientation.mul_vec3(Vec3::Y);
         let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
@@ -257,10 +265,12 @@ impl Joint {
             .cross(rear_forward)
             .dot(rear_right)
             .atan2(front_forward.dot(rear_forward));
+        let mut at_stop = false;
         if let Some([alpha_max, beta_min, beta_max, kind]) = self.character
             && kind != 0.0
         {
             let alpha_max = alpha_max.abs().to_radians();
+            at_stop = across.abs() > alpha_max;
             across = across.clamp(-alpha_max, alpha_max);
             let beta = -rear_up_against_front;
             if beta > beta_max.to_radians() {
@@ -286,16 +296,17 @@ impl Joint {
             impulse += axis * along;
         }
         if dt <= 0.0 {
-            return last_force;
+            return (last_force, at_stop);
         }
         let held = (-impulse / dt).clamp(
             Vec3::splat(-COUPLING_FORCE_CAP),
             Vec3::splat(COUPLING_FORCE_CAP),
         );
-        ((last_force + held) * 0.5).clamp(
+        let handed_over = ((last_force + held) * 0.5).clamp(
             Vec3::splat(-COUPLING_FORCE_CAP),
             Vec3::splat(COUPLING_FORCE_CAP),
-        )
+        );
+        (handed_over, at_stop)
     }
 }
 
