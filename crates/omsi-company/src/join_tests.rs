@@ -1268,7 +1268,8 @@ fn launcher_edits_and_host_visits_from_two_processes_are_preserved() {
                 update_in(path, |store| {
                     store.get_mut(&id).unwrap().description = format!("edit {i}");
                     Ok(())
-                }).unwrap();
+                })
+                .unwrap();
             }
         }
         return;
@@ -1279,10 +1280,19 @@ fn launcher_edits_and_host_visits_from_two_processes_are_preserved() {
     let (store, id, _) = staffed();
     save_to(&path, &store).unwrap();
     let exe = std::env::current_exe().unwrap();
-    let spawn = |kind| std::process::Command::new(&exe)
-        .args(["--exact", "join_tests::launcher_edits_and_host_visits_from_two_processes_are_preserved"])
-        .env(WORKER, serde_json::to_string(&(kind, path.to_string_lossy(), &id)).unwrap())
-        .spawn().unwrap();
+    let spawn = |kind| {
+        std::process::Command::new(&exe)
+            .args([
+                "--exact",
+                "join_tests::launcher_edits_and_host_visits_from_two_processes_are_preserved",
+            ])
+            .env(
+                WORKER,
+                serde_json::to_string(&(kind, path.to_string_lossy(), &id)).unwrap(),
+            )
+            .spawn()
+            .unwrap()
+    };
     let mut host = spawn("host");
     let mut launcher = spawn("launcher");
     assert!(host.wait().unwrap().success());

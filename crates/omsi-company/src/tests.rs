@@ -305,7 +305,12 @@ fn a_hand_edited_company_that_cannot_be_made_right_is_rejected() {
         r#"{"schema":1,"companies":[{"id":"x","name":"A","fleet":[{"bus":"a.bus","number":"1"},{"bus":"b.bus","number":"1"}]}]}"#,
     )
     .unwrap();
-    assert!(load_from(&p).unwrap_err().to_string().contains("invalid company at index 0"));
+    assert!(
+        load_from(&p)
+            .unwrap_err()
+            .to_string()
+            .contains("invalid company at index 0")
+    );
 }
 
 mod session_start {
