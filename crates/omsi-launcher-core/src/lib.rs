@@ -10,6 +10,7 @@
 #![recursion_limit = "256"]
 
 pub mod ai_lists;
+pub mod company;
 pub mod crash;
 pub mod depot;
 mod file_dialog;
