@@ -99,12 +99,14 @@ export class Limiter {
 // object evicted from memory loses what it held there, so every change is written and the
 // memory is only the copy the object reads from.
 export const ENTRY_PREFIX = "entry:";
+const REPLAY_PREFIX = "replay:";
 
 export class EntryStore {
-  constructor(storage) { this.storage = storage; this.map = new Map(); }
+  constructor(storage) { this.storage = storage; this.map = new Map(); this.replay = new Map(); }
   async load() {
     this.map.clear();
     for (const e of (await this.storage.list({ prefix: ENTRY_PREFIX })).values()) this.map.set(e.hash, e);
+    this.replay = await this.storage.list({ prefix: REPLAY_PREFIX });
   }
   get size() { return this.map.size; }
   get(hash) { return this.map.get(hash); }
@@ -112,6 +114,20 @@ export class EntryStore {
   [Symbol.iterator]() { return this.map[Symbol.iterator](); }
   save(e) { this.map.set(e.hash, e); return this.storage.put(ENTRY_PREFIX + e.hash, e); }
   delete(hash) { this.map.delete(hash); return this.storage.delete(ENTRY_PREFIX + hash); }
+  lastSigned(hash) { return this.replay.get(REPLAY_PREFIX + hash)?.ts ?? 0; }
+  async recordSigned(hash, ts, now) {
+    const record = { ts, expires: now + SKEW_S * 2000 };
+    await this.storage.put(REPLAY_PREFIX + hash, record);
+    this.replay.set(REPLAY_PREFIX + hash, record);
+  }
+  async pruneSigned(now) {
+    for (const [key, record] of this.replay) {
+      if (record.expires < now) {
+        await this.storage.delete(key);
+        this.replay.delete(key);
+      }
+    }
+  }
 }
 
 // The service itself, apart from the runtime: `register` (also the beat), `unlist`, `resolve`.
@@ -124,11 +140,42 @@ export class Directory {
     this.beats = new Limiter(BEATS_PER_MINUTE, 60 * 1000);
     this.resolves = new Limiter(RESOLVES_PER_MINUTE, 60 * 1000);
     this.swept = 0;
+    this.mutations = Promise.resolve();
+  }
+
+  // Serialize state checks with their storage writes. Signature verification stays outside
+  // this queue; each mutation re-reads and validates the current state after verification.
+  orderedMutation(fn) {
+    const previous = this.mutations;
+    let release;
+    this.mutations = new Promise((resolve) => { release = resolve; });
+    return previous.then(async () => {
+      try {
+        return await fn();
+      } finally {
+        release();
+      }
+    });
   }
 
   forget(now) {
-    for (const [hash, e] of [...this.entries]) if (e.beat < now - TTL_MS) this.entries.delete(hash).catch(() => {});
-    if (now - this.swept > 60000) { this.beats.sweep(now); this.resolves.sweep(now); this.swept = now; }
+    for (const [hash, e] of [...this.entries]) {
+      if (e.beat < now - TTL_MS) {
+        // Hide expired entries immediately for lookups, then persist the deletion in order.
+        // A registration that commits first is rechecked and never removed by this cleanup.
+        this.entries.map.delete(hash);
+        this.orderedMutation(async () => {
+          const current = this.entries.get(hash);
+          if (!current || current.beat < now - TTL_MS) await this.entries.delete(hash);
+        }).catch(() => {});
+      }
+    }
+    if (now - this.swept > 60000) {
+      this.beats.sweep(now);
+      this.resolves.sweep(now);
+      this.orderedMutation(() => this.entries.pruneSigned(now)).catch(() => {});
+      this.swept = now;
+    }
   }
 
   // body: {hash, key, address, ts, sig}; `source` is the sender, as `sourceKey` makes it.
@@ -142,17 +189,22 @@ export class Directory {
     if (!fresh(ts, now)) return { status: 400, body: { error: "the clock is wrong: the time must be within 5 minutes of the service's" } };
     if (!this.beats.allow("b" + source, now)) return { status: 429, body: { error: "too many requests: try again later" } };
     if (!(await this.verify(key, "register.v1", registerMessage(hash, address, ts), sig))) return { status: 403, body: { error: "the signature does not hold" } };
-    const old = this.entries.get(hash);
-    // (a code is bound to the first key that registered it, for as long as the entry lives:
-    // nobody else can move it)
-    if (old && old.key !== key) return { status: 409, body: { error: "this code is taken" } };
-    if (old && now - old.beat < MIN_BEAT_MS) return { status: 429, body: { error: "too fast: one beat a minute" } };
-    if (!old) {
-      if ([...this.entries.values()].filter((e) => e.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} companies per address` } };
-      if (this.entries.size >= MAX_ENTRIES) return { status: 503, body: { error: "the service is full" } };
-    }
-    await this.entries.save({ hash, key, address, source, registered: old ? old.registered : now, beat: now });
-    return { status: 200, body: { ttl: TTL_MS / 1000, interval: 60 } };
+
+    return this.orderedMutation(async () => {
+      const old = this.entries.get(hash);
+      // (a code is bound to the first key that registered it, for as long as the entry lives:
+      // nobody else can move it)
+      if (old && old.key !== key) return { status: 409, body: { error: "this code is taken" } };
+      if (old && now - old.beat < MIN_BEAT_MS) return { status: 429, body: { error: "too fast: one beat a minute" } };
+      if (ts <= this.entries.lastSigned(hash)) return { status: 409, body: { error: "the signed update is not newer" } };
+      if (!old) {
+        if ([...this.entries.values()].filter((e) => e.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} companies per address` } };
+        if (this.entries.size >= MAX_ENTRIES) return { status: 503, body: { error: "the service is full" } };
+      }
+      await this.entries.save({ hash, key, address, source, ts, registered: old ? old.registered : now, beat: now });
+      await this.entries.recordSigned(hash, ts, now);
+      return { status: 200, body: { ttl: TTL_MS / 1000, interval: 60 } };
+    });
   }
 
   async unlist(body) {
@@ -160,8 +212,19 @@ export class Directory {
     if (!body || typeof body !== "object") return { status: 400, body: { error: "not a request" } };
     const { hash, key, ts, sig } = body;
     if (!isHash(hash) || !isKey(key) || !fresh(ts, now)) return { status: 400, body: { error: "not a request" } };
-    const e = this.entries.get(hash);
-    if (e && e.key === key && (await this.verify(key, "unlist.v1", unlistMessage(hash, ts), sig))) await this.entries.delete(hash);
+
+    // Fast rejection is only an optimization. These checks must be repeated after signature
+    // verification while holding the same ordered mutation queue as register().
+    const before = this.entries.get(hash);
+    if (!before || before.key !== key || ts <= this.entries.lastSigned(hash)) return { status: 204 };
+    if (!(await this.verify(key, "unlist.v1", unlistMessage(hash, ts), sig))) return { status: 204 };
+
+    await this.orderedMutation(async () => {
+      const current = this.entries.get(hash);
+      if (!current || current.key !== key || ts <= this.entries.lastSigned(hash)) return;
+      await this.entries.recordSigned(hash, ts, now);
+      await this.entries.delete(hash);
+    });
     // (the same answer whatever there was: nobody learns which codes exist)
     return { status: 204 };
   }
@@ -175,5 +238,41 @@ export class Directory {
     const e = this.entries.get(hash);
     if (!e) return { status: 404, body: { error: "no company is open with this code" } };
     return { status: 200, body: { address: e.address } };
+  }
+}
+
+// The JSON object of a request, read at most MAX_BODY bytes of it as they arrive (so a body
+// without a Content-Length, or a chunked one, is cut as well); null when it is too big or
+// is not a JSON object.
+export async function bodyOf(request) {
+  const declared = request.headers.get("content-length");
+  if (declared && Number(declared) > MAX_BODY) return null;
+  if (!request.body) return null;
+  const reader = request.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY) {
+        await reader.cancel();
+        return null;
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const bytes = new Uint8Array(size);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    const b = JSON.parse(text);
+    return b && typeof b === "object" && !Array.isArray(b) ? b : null;
+  } catch {
+    return null;
   }
 }

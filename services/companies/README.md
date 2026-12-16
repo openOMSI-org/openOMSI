@@ -22,6 +22,10 @@ GET  /v1/resolve/<hash>                           -> {address}  |  404
 message`, with the purpose `register.v1` and the message `hash|address|ts`, or `unlist.v1` and
 `hash|ts`. `ts` is the owner's clock in seconds and must be within five minutes of the
 service's.
+Each accepted signed operation must have a timestamp greater than the previous one for the
+same code hash. The service retains that timestamp after `unlist` for the clock-skew window,
+so an old registration cannot put a removed address back. A new registration needs a later
+timestamp. Request bodies are limited to 2 KB while their bytes are read.
 
 ## What keeps it honest
 
