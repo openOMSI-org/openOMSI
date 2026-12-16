@@ -1165,7 +1165,8 @@ A `$` word that is not a string operator compiles to nothing, silently (a lone `
 - Only `{end}` ends a block. A block without it runs on into the next block's code, across
   script files too (the Opel Manta's `antrieb_frame` into `calc_eng_M`), through the words
   before the next file's first header, at the same macro depth.
-- Block words are case-sensitive: `{End}` is not `{end}`.
+- Block words are case-insensitive: `{End}`, `{EndIf}` and `{Macro:name}` work as their lower-case
+  forms (as in openOMSI up to 0.3.58; 0.3.59 to 0.3.61 read them case-sensitively).
 - A `(M.L.name)` resolves a macro regardless of its definition order. An unknown macro
   produces `macroinvalid`, and the call does nothing.
 - `{if}` ... `{else}` ... `{endif}` tests `st[0] != 0` and does **not** pop it. The stock

@@ -658,10 +658,12 @@ impl<'a> Compiler<'a> {
             for t in toks {
                 match t {
                     Tok::Brace(b) => {
-                        // (case-sensitive: Omsi.exe sub_5d1db8 compares each word with
-                        // `{end}`, `{frame}` … and the first letters with `{macro:` and
-                        // `{trigger:` exactly, so a mod's `{End}` does not end its block)
-                        let bl = b.as_str();
+                        // (case-insensitive, as up to 0.3.58: Omsi.exe sub_5d1db8 may
+                        // compare these words exactly, but add-ons written against openOMSI
+                        // with `{End}`, `{Macro:...}` or `{EndIf}` lost their block ends and
+                        // macros when 0.3.59 made them case-sensitive)
+                        let lower = b.to_ascii_lowercase();
+                        let bl = lower.as_str();
                         match bl {
                             "init" | "frame" | "frame_ai" | _
                                 if bl == "init"
