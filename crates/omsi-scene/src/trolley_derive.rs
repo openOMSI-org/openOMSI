@@ -470,6 +470,14 @@ mod tests {
         assert!(wire_profile(&profile(&[(-0.8, 5.04), (0.8, 5.04)])).is_none());
     }
 
+    /// A wire exactly at the 3 m `high` threshold is still detected; just below it is not.
+    #[test]
+    fn wire_at_three_metres_is_still_a_wire() {
+        let (c, s, h) = wire_profile(&profile(&[(-0.26, 3.0), (0.26, 3.0)])).unwrap();
+        assert!(c.abs() < 1e-6 && (s - 0.52).abs() < 1e-6 && (h - 3.01).abs() < 0.02);
+        assert!(wire_profile(&profile(&[(-0.26, 2.9), (0.26, 2.9)])).is_none());
+    }
+
     /// Ground-level fencework is not a wire pair: a fence's cross-section is one
     /// tall thin strip, and its rails sit above the line a low wire lies on -
     /// however a wire fence's texture may be named.
