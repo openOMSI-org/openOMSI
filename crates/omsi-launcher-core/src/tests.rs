@@ -1211,6 +1211,25 @@ fn whether_the_ibis_follows_the_stops_is_kept_in_the_settings_file() {
 }
 
 #[test]
+fn whether_the_ai_drives_through_parked_cars_is_kept_in_the_settings_file() {
+    // off by default: the AI stops behind a car standing in its lane and goes round it
+    let fresh = super::settings_from_text(None);
+    assert_eq!(fresh["ai_drive_through_parked"], serde_json::json!(false));
+    assert!(
+        super::settings_to_text(&fresh, None)
+            .lines()
+            .any(|l| l.trim() == "ai_drive_through_parked=0")
+    );
+    let on = super::settings_from_text(Some("ai_drive_through_parked=1\n"));
+    assert_eq!(on["ai_drive_through_parked"], serde_json::json!(true));
+    assert!(
+        super::settings_to_text(&on, None)
+            .lines()
+            .any(|l| l.trim() == "ai_drive_through_parked=1")
+    );
+}
+
+#[test]
 fn how_late_the_bus_may_be_is_kept_in_the_settings_file() {
     let fresh = super::settings_from_text(None);
     assert_eq!(fresh["pax_late_tolerance_min"], serde_json::json!(5.0));

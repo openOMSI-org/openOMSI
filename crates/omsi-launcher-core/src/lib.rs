@@ -18,6 +18,7 @@ mod graphics_profile_transfer;
 #[cfg(test)]
 mod graphics_profile_transfer_tests;
 pub use game_setting_options::game_setting_options;
+mod ai_settings;
 mod graphics_profiles;
 mod hof_sync;
 pub mod i18n;
@@ -3698,12 +3699,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["mirror_shadows"] = json!(false);
     v["mirror_particles"] = json!(false);
     v["mirror_hud"] = json!(0);
-    // an early timetable bus waits only at the stops the timetable times (off: at every
-    // stop, as in OMSI; #1773)
-    v["ai_wait_timed_stops_only"] = json!(false);
-    // nor at those: an early bus waits only at its layover and its last stop (#4557)
-    v["ai_never_wait_early"] = json!(false);
-    v["ai_queue_styles"] = json!(false); // drivers' own patience at a full stop (#4680)
+    ai_settings::defaults(&mut v);
     v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
@@ -4643,9 +4639,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "mirror_hud_blinkers"
             | "mirror_shadows"
             | "mirror_particles"
-            | "ai_wait_timed_stops_only"
-            | "ai_never_wait_early"
-            | "ai_queue_styles"
             | "ibis_auto_stop"
             | "pax_bad_driving"
             | "pax_no_ticket"
@@ -4661,6 +4654,7 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             | "rear_door_boarding"
             | "ambient" => v[&k] = json!(b(val)),
             k if k.starts_with("announce_") => set_announce_setting(&mut v, &k, val),
+            k if ai_settings::SWITCHES.contains(&k) => v[&k] = json!(b(val)),
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
@@ -5507,11 +5501,9 @@ pub fn settings_to_text(v: &Value, old: Option<&str>) -> String {
         f("radio_hiss", 0.0).clamp(0.0, 1.0),
         f("radio_dropouts", 0.0).clamp(0.0, 1.0)
     ));
+    text.push_str(&ai_settings::to_text(v));
     text.push_str(&format!(
-        "ai_wait_timed_stops_only={}\nai_never_wait_early={}\nai_queue_styles={}\ntrip_summary={}\nfull_tank={}\n",
-        b("ai_wait_timed_stops_only", false),
-        b("ai_never_wait_early", false),
-        b("ai_queue_styles", false),
+        "trip_summary={}\nfull_tank={}\n",
         b("trip_summary", true),
         b("full_tank", true)
     ));
