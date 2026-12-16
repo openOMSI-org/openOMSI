@@ -1,4 +1,5 @@
-//! Background photos, in the loading screen's order: the player's own (`LoadingBackgrounds` in
+//! Background photos, in the loading screen's order: the map's own when supplied; else the
+//! player's own (`LoadingBackgrounds` in
 //! the openOMSI user folder) when there are any; else the community catalog, shuffled, fetched
 //! one at a time, checked against its size and SHA-256 and kept in three cache slots for an
 //! offline start; else the bundled photos. The loading screen and the launcher both read them
@@ -85,6 +86,7 @@ pub const BUNDLED: &[BundledPhoto] = include!(concat!(env!("OUT_DIR"), "/backgro
 
 struct Local {
     files: std::vec::IntoIter<PathBuf>,
+    credited: bool,
 }
 
 impl Local {
@@ -102,18 +104,26 @@ impl Local {
                 }
             }
         }
+        Self::of(files, true)
+    }
+
+    fn of(mut files: Vec<PathBuf>, credited: bool) -> Self {
         fastrand::shuffle(&mut files);
         Self {
             files: files.into_iter(),
+            credited,
         }
     }
 
     fn next<T>(&mut self, accept: &mut impl FnMut(&Photo) -> Option<T>) -> Option<T> {
         self.files.find_map(|path| {
-            if let Some(photo) = read_local(&path)
-                && let Some(value) = accept(&photo)
-            {
-                return Some(value);
+            if let Some(mut photo) = read_local(&path) {
+                if !self.credited {
+                    photo.credit = None;
+                }
+                if let Some(value) = accept(&photo) {
+                    return Some(value);
+                }
             }
             log::debug!("background photos: skipping {}", path.display());
             None
@@ -173,6 +183,8 @@ pub struct Photos {
     root: Option<PathBuf>,
     cache: Option<PathBuf>,
     local: Local,
+    map: Option<Local>,
+    using_map: bool,
     bundled: Bundled,
     community: Option<community::Community>,
     using_local: bool,
@@ -187,6 +199,8 @@ impl Photos {
         let directory = root.as_ref().map(|path| path.join("LoadingBackgrounds"));
         Self {
             local: Local::new(directory.as_deref()),
+            map: None,
+            using_map: false,
             bundled: Bundled::new(),
             community: None,
             root,
@@ -194,6 +208,16 @@ impl Photos {
             using_local: false,
             using_community: false,
         }
+    }
+
+    /// Give a map's loading pictures priority, without author credits. If none can be
+    /// decoded, fall back to the player's photos and the ordinary providers.
+    pub fn with_map(root: Option<PathBuf>, cache: Option<PathBuf>, map: Vec<PathBuf>) -> Self {
+        let mut photos = Self::new(root, cache);
+        if !map.is_empty() {
+            photos.map = Some(Local::of(map, false));
+        }
+        photos
     }
 
     /// Whether a showing without a user folder would find any photo at all.
@@ -208,6 +232,17 @@ impl Photos {
         cancelled: &AtomicBool,
         mut accept: impl FnMut(&Photo) -> Option<T>,
     ) -> Option<T> {
+        if let Some(map) = &mut self.map {
+            if let Some(value) = map.next(&mut accept) {
+                self.using_map = true;
+                return Some(value);
+            }
+            if self.using_map {
+                return None;
+            }
+            self.map = None;
+            log::info!("loading screen: none of the map's pictures can be read");
+        }
         match self.local.next(&mut accept) {
             Some(value) => {
                 self.using_local = true;
@@ -287,6 +322,21 @@ mod tests {
         assert!(photo(b"RIFF\0\0\0\0WEBPVP8 ", Format::WebP).has_signature());
         assert!(!photo(b"RIFF\0\0\0\0WAVEfmt ", Format::WebP).has_signature());
         assert!(!photo(b"<html>", Format::Png).has_signature());
+    }
+
+    #[test]
+    fn map_photos_come_first_and_alone_without_credit() {
+        let user = tempfile::tempdir().unwrap();
+        let own = user.path().join("LoadingBackgrounds");
+        std::fs::create_dir(&own).unwrap();
+        std::fs::write(own.join("mine.png"), b"own").unwrap();
+        let map = user.path().join("loading.png");
+        std::fs::write(&map, b"map").unwrap();
+        let mut photos = Photos::with_map(Some(user.path().to_path_buf()), None, vec![map]);
+        let stop = AtomicBool::new(false);
+        let accept = |p: &Photo| Some((p.bytes.clone(), p.credit.clone()));
+        assert_eq!(photos.next(&stop, accept), Some((b"map".to_vec(), None)));
+        assert_eq!(photos.next(&stop, accept), None);
     }
 
     #[test]
