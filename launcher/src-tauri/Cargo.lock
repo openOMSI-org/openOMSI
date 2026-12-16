@@ -3061,6 +3061,7 @@ dependencies = [
  "omsi-cfg",
  "omsi-launcher-core",
  "omsi-net",
+ "omsi-photos",
  "omsi-platform",
  "omsi-serverlist",
  "omsi-steam",
@@ -3166,6 +3167,20 @@ dependencies = [
  "unicode-normalization",
  "windows",
  "zeroize",
+]
+
+[[package]]
+name = "omsi-photos"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "log",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2 0.11.1",
+ "ureq",
+ "webpki-roots 1.0.10",
 ]
 
 [[package]]

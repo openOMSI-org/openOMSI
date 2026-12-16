@@ -5,7 +5,7 @@ import { useStore, set, S, remembered, remember } from './store.js';
 import { t, plainText } from './i18n.js';
 import { Icon } from './icons.js';
 import { Spinner } from './ui.js';
-import { boot, installMod, jobRunning, fitWindow } from './data.js';
+import { boot, installMod, jobRunning, fitWindow, launcherLayout } from './data.js';
 import { DrivePage } from './pages/drive.js';
 import { DepotPage } from './pages/depot.js';
 import { MultiplayerPage } from './pages/multiplayer.js';
@@ -25,7 +25,7 @@ import { Onboarding } from './mobile/onboarding.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
 import { UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
-import { Backdrop } from './backdrop.js';
+import { Backdrop, restPhotos } from './backdrop.js';
 import { onPhone, onDrop, inTauri, call } from './api.js';
 
 // (the phone app, or `?phone` for a look at it in a browser)
@@ -104,10 +104,11 @@ function App() {
   const page = PAGES.find((x) => x && x[0] === s.page) || PAGES[0];
   const Page = page[3];
   const resting = !s.boot?.selftest && s.settings?.launcher_rest !== false && s.poll.instances?.length > 0 && !focused;
+  restPhotos(resting);
   return html`<div class="shell">
     <${Sidebar} />
     <main class="main">
-      <${Backdrop} />
+      <${Backdrop} hidden=${resting || (page[0] === 'drive' && launcherLayout() === 'v2')} />
       <div class=${'page page-' + page[0]} key=${s.page} hidden=${resting}><${Page} /></div>
       ${resting && html`<div class="splash resting"><${Icon} name="bus" size=${40} /><p>${t('The launcher rests while you drive, so that the game has the graphics card to itself. It is back as soon as the game ends.')}</p></div>`}
     </main>

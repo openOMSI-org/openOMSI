@@ -94,9 +94,8 @@
 :where(:root[data-skin="v2"]) .main { position: relative; isolation: isolate; }
 :where(:root[data-skin="v2"]) .main > .page,
 :where(:root[data-skin="v2"]) .main > .splash { position: relative; z-index: 1; }
-.backdrop { position: absolute; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; opacity: 0; transition: opacity 0.6s ease; }
-.backdrop.shown { opacity: 1; }
-.backdrop img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0.42; }
+.backdrop { z-index: 0; }
+.backdrop img { opacity: 0.42; }
 /* (dark on the left where the titles are, fading into the page's colour further down) */
 .backdrop::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(90deg, rgba(16, 17, 19, 0.88), rgba(16, 17, 19, 0.35) 70%, rgba(16, 17, 19, 0.2)),

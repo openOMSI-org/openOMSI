@@ -695,6 +695,42 @@ table.table { width: 100%; border-collapse: collapse; }
   .bm-bar { grid-column: 2; }
 }
 
+/* The photos of openOMSI V2 (backdrop.js): the new one fades in over the one before. */
+.photo-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.photo-layer img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; animation: photo-in 0.75s ease both; }
+@keyframes photo-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .photo-layer img { animation: none; } }
+
+/* The openOMSI V2 layout: the photo over the duty, the map and the roadbook beside them. */
+.lay-v2 { display: grid; gap: 12px; grid-template-columns: clamp(300px, 32%, 460px) minmax(0, 1fr) clamp(220px, 20%, 320px); grid-template-rows: auto minmax(0, 1fr) auto auto;
+  grid-template-areas: "hero map book" "duty map book" "duty bus day" "bar bar bar"; }
+.lay-v2:has(.v2-book:empty) { grid-template-areas: "hero map map" "duty map map" "duty bus day" "bar bar bar"; }
+/* (on a photo whatever the theme, so dark under it before the photo comes or when there is none) */
+.v2-hero { grid-area: hero; position: relative; isolation: isolate; display: flex; align-items: flex-end; min-width: 0; min-height: clamp(128px, 24vh, 230px); padding: 16px 18px; border-radius: var(--radius); overflow: hidden; color: #fff;
+  background: radial-gradient(120% 90% at 85% 0%, rgba(247, 128, 52, 0.28), transparent 60%), linear-gradient(160deg, #26211c, #141414); }
+.v2-hero .photo-layer { z-index: -1; }
+.v2-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(10, 10, 11, 0.86), rgba(10, 10, 11, 0.25) 62%, rgba(10, 10, 11, 0.1)); }
+.v2-hero-text { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.v2-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #ffb07a; }
+.v2-title { font-size: clamp(22px, 2.3vw, 34px); font-weight: 750; letter-spacing: -0.02em; line-height: 1.12; }
+.v2-sub { font-size: 13px; color: rgba(255, 255, 255, 0.78); }
+.v2-credit { position: absolute; top: 9px; right: 12px; max-width: calc(100% - 24px); font-size: 10.5px; color: rgba(255, 255, 255, 0.62); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.v2-duty { grid-area: duty; }
+.v2-map { grid-area: map; min-height: 220px; }
+.v2-book { grid-area: book; }
+.v2-book:empty { display: none; }
+.v2-bus { grid-area: bus; padding: 12px; }
+.v2-day { grid-area: day; display: flex; align-items: center; padding: 12px 16px; overflow: visible; container-type: inline-size; }
+.v2-day > .day-compact { flex: 1; }
+.v2-bar { grid-area: bar; min-width: 0; }
+@container drive (max-width: 1000px) {
+  /* (taller than the window there: the page scrolls rather than squeeze the map to a strip) */
+  .lay-v2 { min-height: 820px; grid-template-columns: clamp(260px, 38%, 360px) minmax(0, 1fr); grid-template-rows: auto minmax(240px, 1fr) minmax(200px, 1fr) auto auto;
+    grid-template-areas: "hero hero" "duty map" "duty book" "day bus" "bar bar"; }
+  .lay-v2:has(.v2-book:empty) { grid-template-areas: "hero hero" "duty map" "duty map" "day bus" "bar bar"; }
+  .v2-hero { min-height: 112px; }
+}
+
 @media (max-width: 900px) {
   .page-drive:has(.lay) { padding: 12px 16px 16px; }
   .lay { flex: none; min-height: 0; }
@@ -715,6 +751,14 @@ table.table { width: 100%; border-collapse: collapse; }
   .bm-float, .bm-bar .drive-bar { box-shadow: none; }
   .bm-map .routemap .legend { display: block; }
   .lay-classicplus .drive-stage { height: 680px; }
+  .lay-v2 { display: flex; flex-direction: column; }
+  .v2-hero { order: 0; min-height: 132px; }
+  .v2-day { order: 1; }
+  .v2-bus { order: 2; }
+  .v2-map { order: 3; height: 380px; }
+  .v2-duty { order: 4; }
+  .v2-book { order: 5; height: 360px; }
+  .v2-bar { order: 6; }
 }
 @media (max-width: 560px) {
   .bus-thumb { flex-direction: column; }

@@ -46,6 +46,7 @@ export const LAUNCHER_LAYOUTS = [
   ['control', 'Control Room: everything side by side'],
   ['classicplus', 'Classic+: two tabs, time and weather on top'],
   ['classic', 'Classic: in steps, as before'],
+  ['v2', 'openOMSI V2'],
 ];
 
 export const launcherLayout = () => {

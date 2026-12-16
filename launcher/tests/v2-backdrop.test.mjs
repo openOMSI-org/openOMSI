@@ -3,34 +3,31 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 
 globalThis.window ||= {};
-const { photoList, photoAuthor } = await import('../ui/js/backdrop.js');
+const { readPhoto } = await import('../ui/js/backdrop.js');
 
-const sha = (c) => c.repeat(64);
+const answer = (head, bytes = [1, 2, 3]) => new Uint8Array([...new TextEncoder().encode(head), 10, ...bytes]).buffer;
 
-test('the photo author is read as on the loading screen', () => {
-  assert.equal(photoAuthor('sarkzin9.png'), 'sarkzin9');
-  assert.equal(photoAuthor('sarkzin9_1.webp'), 'sarkzin9');
-  assert.equal(photoAuthor('solaris_1261.png'), 'solaris_1261');
-  assert.equal(photoAuthor('RPEGAMES_1.jpeg'), 'RPEGAMES');
+test('a photo from the launcher is its header line, then its bytes', async () => {
+  const photo = readPhoto(answer('{"type":"image/webp","credit":"sarkzin9"}', [82, 73, 70, 70]));
+  assert.equal(photo.credit, 'sarkzin9');
+  assert.equal(photo.blob.type, 'image/webp');
+  assert.deepEqual([...new Uint8Array(await photo.blob.arrayBuffer())], [82, 73, 70, 70]);
+  assert.equal(readPhoto(answer('{"type":"image/png","credit":null}')).credit, null);
 });
 
-test('only valid, distinct catalog entries are used', () => {
-  const list = photoList({ version: 1, photos: [
-    { name: 'a.png', sha256: sha('a'), size: 10 },
-    { name: 'a_1.png', sha256: sha('a'), size: 10 },
-    { name: 'b.png', sha256: 'nothex', size: 10 },
-    { name: '../c.png', sha256: sha('c'), size: 10 },
-    { name: 'd.png', sha256: sha('d'), size: 2_000_000 },
-    { name: 'e.png', sha256: sha('e'), size: 5 },
-  ] });
-  assert.deepEqual(list, [{ sha256: sha('a'), author: 'a' }, { sha256: sha('e'), author: 'e' }]);
-  assert.deepEqual(photoList({ version: 2, photos: [] }), []);
-  assert.deepEqual(photoList(null), []);
+test('anything but a photo is refused', () => {
+  assert.equal(readPhoto(answer('{"type":"text/html","credit":"x"}')), null);
+  assert.equal(readPhoto(answer('not json')), null);
+  assert.equal(readPhoto(new TextEncoder().encode('<html>404</html>').buffer), null);
 });
 
-test('the launcher CSP lets in the community catalog and nothing else of raw.githubusercontent.com', () => {
+test('the photos come through the launcher: the page reaches no photo host', () => {
   const csp = JSON.parse(readFileSync(new URL('../src-tauri/tauri.conf.json', import.meta.url), 'utf8')).app.security.csp;
-  const raw = (src) => src.split(/\s+/).filter((s) => s.includes('raw.githubusercontent.com'));
-  assert.deepEqual(raw(csp['img-src']), ['https://raw.githubusercontent.com/openOMSI-org/GameImages/catalog/']);
-  assert.deepEqual(raw(csp['connect-src']), ['https://raw.githubusercontent.com/openOMSI-org/GameImages/catalog/manifest.json']);
+  for (const src of ['img-src', 'connect-src']) assert.ok(!csp[src].includes('raw.githubusercontent.com'), src);
+});
+
+test('the launcher fixture is a photo the browser checks can show', () => {
+  const photo = readPhoto(readFileSync(new URL('./fixtures/backdrop_photo.bin', import.meta.url)).buffer);
+  assert.equal(photo.blob.type, 'image/webp');
+  assert.ok(photo.credit);
 });
