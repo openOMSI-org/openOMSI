@@ -912,3 +912,48 @@ fn at_the_joints_stop_both_sections_slide() {
         "short of the stop the front held to its wheels in {short_of_it_holding} frames only"
     );
 }
+
+/// OMSI 2's model: the rear section's roll is the front's, so what would roll it rolls the
+/// front, as Omsi.exe hands the rear section's roll moment to the front as the coupling's
+/// torsion. A rear section heavier on its right side leans the standing front to the right:
+/// the front's right springs carry more than its left. (Dropped, the front stood upright
+/// whatever the rear section carried.)
+#[test]
+fn a_rear_section_heavier_on_one_side_leans_the_front_to_that_side() {
+    let lean = |centre_of_gravity_right: f32| -> f32 {
+        let mut rear = rear_section(true);
+        rear.def.cog = Some([centre_of_gravity_right, 0.8, 1.2]);
+        let mut bus = VehicleInstance::new(
+            Arc::new(front_section(true)),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.attach_trailer(Arc::new(rear));
+        bus.enable_rigid_body();
+        bus.rigid.as_mut().unwrap().realistic = false;
+        for _ in 0..(6 * 60) {
+            frame(&mut bus, 0.85, 0.0, 0.0, 0.0);
+        }
+        // the front's right springs' compression less its left springs'
+        let front = bus.rigid.as_ref().unwrap();
+        front
+            .wheels
+            .iter()
+            .map(|wheel| wheel.compression * wheel.attach.x.signum())
+            .sum::<f32>()
+    };
+    let balanced = lean(0.0);
+    let heavy_right = lean(0.4);
+    assert!(
+        balanced.abs() < 0.002,
+        "a balanced rear section leans the front by {balanced} m"
+    );
+    assert!(
+        heavy_right - balanced > 0.01,
+        "a rear section heavier on its right leans the front's right side down by {} m only",
+        heavy_right - balanced
+    );
+}

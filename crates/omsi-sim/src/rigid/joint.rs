@@ -40,6 +40,17 @@ pub struct RearInputs<'a> {
 /// The largest force (N, each world component) OMSI 2's coupling hands the front.
 const COUPLING_FORCE_CAP: f32 = 1e5;
 
+/// What OMSI 2's coupling hands the front for its next frame (see [`Joint::couple_as_omsi`]).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct CouplingHandover {
+    /// The coupling's force (N, world), taken at the coupling point.
+    pub force: Vec3,
+    /// The rear section's roll moment of the frame (N·m, about its long axis): its roll is the
+    /// front's, so what would roll it rolls the front (Omsi.exe hands it over as the
+    /// coupling's torsion).
+    pub twist: f32,
+}
+
 /// The front and the rear body through one step of `dt`, the joint holding them together.
 /// The front takes its inputs as [`RigidBody::step_sided`] does. Returns the force (N, world)
 /// the joint put on the front over the step, on average.
@@ -55,7 +66,7 @@ pub fn step_train(
     rear_inputs: &RearInputs,
     probe: &dyn Fn(f64, f64, f64) -> GroundProbe,
     ground: Option<&dyn Ground>,
-    coupling_force: &mut Vec3,
+    handover: &mut CouplingHandover,
 ) -> Vec3 {
     let finite = |value: f32| if value.is_finite() { value } else { 0.0 };
     let rear_drive = finite(rear_inputs.drive_torque);
@@ -71,6 +82,7 @@ pub fn step_train(
     let mut accel_sum = Vec3::ZERO;
     let mut substeps = 0u32;
     let mut on_front = Vec3::ZERO;
+    let mut roll_moment_sum = 0.0f32;
     front.step_with_partner(
         dt,
         front_drive_torque,
@@ -79,7 +91,14 @@ pub fn step_train(
         probe,
         ground,
         &mut |front: &mut RigidBody, substep: f32| {
+            let roll_rate_before = rear.omega.y;
             let pending = rear.step_slice(substep, rear_drive, &rear_brake, probe, ground);
+            if !rear.realistic && substep > 0.0 {
+                // OMSI 2: the rear section's roll is the front's; the moment that would roll
+                // it goes to the front (`CouplingHandover::twist`)
+                roll_moment_sum += (rear.omega.y - roll_rate_before) * rear.inertia.y / substep;
+                rear.omega.y = roll_rate_before;
+            }
             accel_sum += pending.accel_body;
             substeps += 1;
             let before = rear.velocity;
@@ -87,10 +106,13 @@ pub fn step_train(
                 on_front += joint.solve(front, rear, substep);
             } else {
                 // OMSI 2: the front takes the coupling's force of the frame before at the
-                // coupling point (see `Joint::couple_as_omsi`)
+                // coupling point, and the rear section's roll moment about its own long axis
+                // (see `Joint::couple_as_omsi`)
                 let (arm_on_front, _) = arm(front, joint.front_point);
-                front.apply_impulse(arm_on_front, *coupling_force * substep);
-                on_front += *coupling_force * substep;
+                front.apply_impulse(arm_on_front, handover.force * substep);
+                on_front += handover.force * substep;
+                let front_forward = front.orientation.mul_vec3(Vec3::Y);
+                angular_impulse(front, front_forward * handover.twist * substep);
             }
             joint.damp(front, rear, substep);
             // the joint's pull or push is force on the rear section too
@@ -108,7 +130,8 @@ pub fn step_train(
     rear.keep_upright();
     if !rear.realistic {
         let at_stop;
-        (*coupling_force, at_stop) = joint.couple_as_omsi(front, rear, dt, *coupling_force);
+        (handover.force, at_stop) = joint.couple_as_omsi(front, rear, dt, handover.force);
+        handover.twist = roll_moment_sum / substeps.max(1) as f32;
         // at the stop of the angle across both sections slide for the frame: they turn on
         // their moments rather than following their wheels
         if at_stop {
