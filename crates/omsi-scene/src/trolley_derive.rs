@@ -51,7 +51,8 @@ pub fn wire_profile(def: &omsi_scenery::sli::Spline) -> Option<(f64, f64, f64)> 
         // (thin, high over the road, and thin in height too: a wire, not a mast or a fence)
         // (a low strip must still have a wire's thickness: paint is flat)
         let high = zmin >= 3.0;
-        let low = (-0.5..=0.5).contains(&zmin)
+        // (near the line itself: a fence's rails sit higher, and are not wires however named)
+        let low = (-0.1..=0.25).contains(&zmin)
             && x1 - x0 <= 0.05
             && zmax - zmin >= 0.005
             && wire_texture(def, p);
@@ -457,10 +458,25 @@ mod tests {
     fn two_thin_strips_high_up_are_a_pair_of_wires() {
         let (c, s, h) = wire_profile(&profile(&[(-0.26, 5.04), (0.26, 5.04)])).unwrap();
         assert!(c.abs() < 1e-6 && (s - 0.52).abs() < 1e-6 && (h - 5.05).abs() < 0.02);
+        // (a trolleybus pair runs some 5 m up, half a metre apart: outside that, no wire)
+        assert!((4.5..=6.5).contains(&h) && (0.2..=1.2).contains(&s), "{s} {h}");
         // one strip is a tram's wire, strips on the ground are road paint, a wide strip a roof
         assert!(wire_profile(&profile(&[(0.0, 5.04)])).is_none());
         assert!(wire_profile(&profile(&[(-0.26, 0.0), (0.26, 0.0)])).is_none());
         assert!(wire_profile(&profile(&[(-1.0, 5.0), (1.0, 5.0)])).is_none());
+        assert!(wire_profile(&profile(&[(-0.8, 5.04), (0.8, 5.04)])).is_none());
+    }
+
+    /// Ground-level fencework is not a wire pair: a fence's cross-section is one
+    /// tall thin strip, and its rails sit above the line a low wire lies on -
+    /// however a wire fence's texture may be named.
+    #[test]
+    fn ground_level_fence_strips_are_not_a_pair_of_wires() {
+        let mut fence = textured(&[(0.0, 0.0)], "wire_fence.png");
+        fence.profiles[0].points[1].z = 1.1;
+        assert!(wire_profile(&fence).is_none());
+        assert!(wire_profile(&textured(&[(-0.3, 0.4), (0.3, 0.4)], "wire_fence.png")).is_none());
+        assert!(wire_profile(&textured(&[(-0.3, 0.4), (0.3, 0.4)], "fence.png")).is_none());
     }
 
     #[test]
