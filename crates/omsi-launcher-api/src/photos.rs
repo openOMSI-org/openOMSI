@@ -17,7 +17,7 @@ pub(crate) fn backdrop_photo() -> Result<Vec<u8>, String> {
     let (format, credit, bytes) = photos
         .next(&never, |photo| {
             photo
-                .has_signature()
+                .is_decodable()
                 .then(|| (photo.format, photo.credit.clone(), photo.bytes.clone()))
         })
         .ok_or_else(|| "no more photos".to_string())?;

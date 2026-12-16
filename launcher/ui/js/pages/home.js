@@ -12,6 +12,7 @@ import { call } from '../api.js';
 import { curBus, curLine, curTour, mapName, weatherName, loadLines } from '../data.js';
 import { usePhoto, PhotoLayer, PhotoCredit } from '../backdrop.js';
 import { headlines } from '../markdown.js';
+import { createReleaseCache } from '../home-news.js';
 import { openChangelog } from '../changelog.js';
 import { withoutMaker } from './bus-list.js';
 import { StartBar } from './drive-classic.js';
@@ -27,19 +28,10 @@ const SHORTCUTS = [
 ];
 
 // (the release list is asked of GitHub: once a session is enough for the Home page)
-let releases = null;
+const releases = createReleaseCache(() => call('versions'));
 function useNews() {
-  const [list, setList] = useState(releases?.list || null);
-  useEffect(() => {
-    if (releases) return;
-    releases = call('versions').catch(() => ({ list: [] }));
-    let gone = false;
-    releases.then((d) => {
-      releases = d;
-      if (!gone) setList(d?.list || []);
-    });
-    return () => (gone = true);
-  }, []);
+  const [list, setList] = useState(releases.read);
+  useEffect(() => releases.subscribe(setList), []);
   const r = list?.find((x) => x.current) || list?.[0];
   return r ? { version: r.version, items: headlines(r.notes) } : null;
 }

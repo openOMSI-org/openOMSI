@@ -697,11 +697,11 @@ table.table { width: 100%; border-collapse: collapse; }
 
 /* Home: the photo of the moment over the duty, then what is installed and the other pages. */
 .page-home { padding: 20px 24px 32px; container: home / inline-size; }
-.home-hero { position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: clamp(260px, 42vh, 440px); padding: 28px 32px; border-radius: var(--radius); overflow: hidden; color: #fff;
+.home-hero { position: relative; isolation: isolate; display: flex; align-items: flex-end; min-height: clamp(260px, 42vh, 440px); padding: 28px 32px; border-radius: var(--radius); overflow: visible; z-index: 1; color: #fff;
   background: radial-gradient(110% 90% at 85% 0%, rgba(247, 128, 52, 0.3), transparent 60%), linear-gradient(160deg, #26211c, #141414); }
-.home-hero .photo-layer { z-index: -1; }
+.home-hero .photo-layer { z-index: -1; border-radius: inherit; }
 /* (dark where the words are - the left and the foot - and the photo clear on the right) */
-.home-hero::after { content: ""; position: absolute; inset: 0; z-index: -1;
+.home-hero::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: inherit;
   background: linear-gradient(90deg, rgba(10, 10, 11, 0.82), rgba(10, 10, 11, 0.4) 55%, rgba(10, 10, 11, 0.05)), linear-gradient(0deg, rgba(10, 10, 11, 0.7), transparent 55%); }
 .home-hero-body { display: flex; flex-direction: column; gap: 10px; min-width: 0; max-width: min(100%, 900px); }
 .home-eyebrow { font-size: 14px; font-weight: 650; color: #ffb07a; }
@@ -711,6 +711,9 @@ table.table { width: 100%; border-collapse: collapse; }
 .home-chip .icon { flex: none; opacity: 0.85; }
 .home-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 8px; }
 .home-actions .bar-actions { margin-left: 0; justify-content: flex-start; }
+/* Leave space above Continue even in a short window; long save lists scroll. */
+.home-actions .menu.up { max-height: min(60vh, calc(clamp(260px, 42vh, 440px) - 100px)); }
+.home-actions .menu-item { flex: none; }
 .home-actions .bar-actions .small { color: rgba(255, 255, 255, 0.8); }
 /* (the buttons that are not the main one stand on the photo as glass) */
 .home-hero .btn:not(.primary) { background: rgba(20, 20, 22, 0.55); border-color: rgba(255, 255, 255, 0.16); color: #fff; backdrop-filter: blur(8px); }

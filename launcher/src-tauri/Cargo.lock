@@ -3174,6 +3174,7 @@ name = "omsi-photos"
 version = "0.1.0"
 dependencies = [
  "fastrand",
+ "image",
  "log",
  "rustls",
  "serde",

@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { createReleaseCache } from '../ui/js/home-news.js';
 import { blocks, inline, compareVersions, freshVersions, headlines } from '../ui/js/markdown.js';
 
 test('release notes as the release script writes them', () => {
@@ -122,4 +123,36 @@ test('the Home page shows the bold start of the first items of a release', () =>
   assert.deepEqual(headlines(notes, 1), ['Settings by topic']);
   assert.deepEqual(headlines(''), []);
   assert.deepEqual(headlines(undefined), []);
+});
+
+test('Home can leave and return while its one versions request is pending', async () => {
+  let resolve;
+  let requests = 0;
+  const cache = createReleaseCache(() => {
+    requests++;
+    return new Promise((r) => { resolve = r; });
+  });
+  const old = [], current = [];
+  const leave = cache.subscribe((list) => old.push(list));
+  await Promise.resolve();
+  leave();
+  const updated = new Promise((done) => cache.subscribe((list) => { current.push(list); done(); }));
+  const list = [{ version: '0.3.61', notes: 'news' }];
+  resolve({ list });
+  await updated;
+  assert.equal(requests, 1);
+  assert.deepEqual(old, []);
+  assert.deepEqual(current, [list]);
+  assert.equal(cache.read(), list);
+  const revisited = await new Promise((done) => cache.subscribe(done));
+  assert.equal(revisited, list);
+  assert.equal(requests, 1);
+});
+
+test('Home versions failures settle for every visit without repeated requests', async () => {
+  let requests = 0;
+  const cache = createReleaseCache(() => { requests++; throw new Error('offline'); });
+  assert.deepEqual(await new Promise((done) => cache.subscribe(done)), []);
+  assert.deepEqual(await new Promise((done) => cache.subscribe(done)), []);
+  assert.equal(requests, 1);
 });

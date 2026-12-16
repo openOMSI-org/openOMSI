@@ -7,6 +7,7 @@ description = "Background photos: the player's own, the community catalog (verif
 
 [dependencies]
 fastrand = "2"
+image.workspace = true
 log.workspace = true
 rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 serde.workspace = true
@@ -16,5 +17,4 @@ ureq.workspace = true
 webpki-roots = "1"
 
 [dev-dependencies]
-image.workspace = true
 tempfile = "3"

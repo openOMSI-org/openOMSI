@@ -59,8 +59,7 @@ pub struct Photo {
 }
 
 impl Photo {
-    /// Whether the bytes begin as their format's files do: a cheap check for a caller that does
-    /// not decode the photo itself (the launcher hands it to its web view).
+    /// Whether the bytes begin as their format's files do: a cheap preliminary check.
     pub fn has_signature(&self) -> bool {
         let b = &self.bytes;
         match self.format {
@@ -68,6 +67,28 @@ impl Photo {
             Format::Jpeg => b.starts_with(&[0xff, 0xd8, 0xff]),
             Format::WebP => b.len() >= 12 && &b[..4] == b"RIFF" && &b[8..12] == b"WEBP",
         }
+    }
+    /// Validate a complete image before a source is accepted by the launcher.
+    /// Use the loading screen's bounds to keep decoding work and memory limited.
+    pub fn is_decodable(&self) -> bool {
+        if !self.has_signature() {
+            return false;
+        }
+        let format = match self.format {
+            Format::Png => image::ImageFormat::Png,
+            Format::Jpeg => image::ImageFormat::Jpeg,
+            Format::WebP => image::ImageFormat::WebP,
+        };
+        const MAX_SIDE: u32 = 2048;
+        let mut reader = image::ImageReader::with_format(std::io::Cursor::new(&self.bytes), format);
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(MAX_SIDE);
+        limits.max_image_height = Some(MAX_SIDE);
+        limits.max_alloc = Some(4 * u64::from(MAX_SIDE).pow(2));
+        reader.limits(limits);
+        reader
+            .decode()
+            .is_ok_and(|image| image.width().max(image.height()) <= MAX_SIDE)
     }
 }
 
@@ -308,6 +329,31 @@ mod tests {
             };
             assert!(photo.has_signature(), "{name}");
         }
+    }
+
+    #[test]
+    fn corrupt_local_photo_does_not_prevent_bundled_fallback() {
+        let user = tempfile::tempdir().unwrap();
+        let own = user.path().join("LoadingBackgrounds");
+        std::fs::create_dir(&own).unwrap();
+        std::fs::write(own.join("broken.png"), b"\x89PNG\r\n\x1a\n").unwrap();
+        let mut png = std::io::Cursor::new(Vec::new());
+        image::RgbaImage::new(2, 2)
+            .write_to(&mut png, image::ImageFormat::Png)
+            .unwrap();
+        let bytes: &'static [u8] = Box::leak(png.into_inner().into_boxed_slice());
+        let mut photos = Photos::new(None, None);
+        // Inject the local directory and a valid bundled fixture without contacting the catalog.
+        photos.local = Local::new(Some(&own));
+        photos.bundled.photos = vec![("fallback.png", bytes)].into_iter();
+        let stop = AtomicBool::new(false);
+        let accept = |p: &Photo| p.is_decodable().then(|| p.credit.clone());
+        assert_eq!(
+            photos.next(&stop, accept),
+            Some(Some("fallback".to_owned()))
+        );
+        assert!(!photos.using_local);
+        assert_eq!(photos.next(&stop, accept), None);
     }
 
     #[test]
