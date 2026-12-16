@@ -565,9 +565,8 @@ impl TrafficLightController {
         // Find current phase index
         let mut current = None;
         for (k, (_, _)) in phases.iter().enumerate() {
-            if x < phase_end(k) {
+            if current.is_none() && x < phase_end(k) {
                 current = Some(k);
-                break;
             }
         }
         // Whether all phases are red (a permanently red light never "turned red")

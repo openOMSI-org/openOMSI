@@ -434,18 +434,20 @@ fn with_lights(f: &Fixture, mut net: Network, target: usize) -> TrafficSim {
         group_uvg: Vec::new(),
         uvg_defaults: Vec::new(),
     };
-    let ctl0 = TrafficLightController::new(vec![vec![(6, 1000.0)]], 0.0);
-    let ctl1 = TrafficLightController::new(vec![vec![(6, 1000.0)]], 0.0);
+    let mut ctl: Vec<TrafficLightController> = Vec::new();
+    for _ in 0..target {
+        ctl.push(TrafficLightController::new(vec![vec![(6, 1000.0)]], 0.0));
+    }
     TrafficSim::assemble(
         &f.dir,
         net,
         random,
-        vec![ctl0, ctl1],
+        ctl,
         HashMap::new(),
         (Vec::new(), Vec::new()),
         Vec::new(),
         (1.0, 0),
-        target,
+        0,
     )
 }
 
