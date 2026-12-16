@@ -151,7 +151,7 @@ impl Player {
             };
         }
         let (eye, yaw, pitch, roll) = self.vehicle.camera_world_full(turned);
-        // the driver's eye sits a touch forward of the authored seat point.
+        // The driver's eye sits on the authored seat point matching OMSI 2 camera positioning (#4104, #4106).
         let eye = eye
             + self
                 .vehicle
