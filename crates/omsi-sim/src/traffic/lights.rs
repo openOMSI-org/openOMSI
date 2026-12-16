@@ -582,14 +582,22 @@ impl TrafficLightController {
     /// Seconds until light `i` lets vehicles go (0 while it does), if the clock keeps
     /// running; None when it never does within a cycle.
     pub fn time_until_go(&self, i: usize) -> Option<f32> {
-        if Self::allows_go(self.state(i)) {
+        self.wait_at(i, 0.0).map(|t| t as f32)
+    }
+
+    /// Predicted seconds a vehicle arriving `after_s` seconds from now will wait at
+    /// light `i` until it allows going (0.0 if already green/dark at arrival), or None
+    /// if the light never turns green within a cycle.
+    pub fn wait_at(&self, i: usize, after_s: f64) -> Option<f64> {
+        let arrival_clock = self.time + after_s.max(0.0);
+        if Self::allows_go(self.state_at(i, arrival_clock)) {
             return Some(0.0);
         }
         let cycle = self.cycle_len();
         let mut t = 0.25;
         while t <= cycle {
-            if Self::allows_go(self.state_at(i, self.time + t)) {
-                return Some(t as f32);
+            if Self::allows_go(self.state_at(i, arrival_clock + t)) {
+                return Some(t);
             }
             t += 0.25;
         }
@@ -698,4 +706,43 @@ pub enum Aspect {
     GreenYellow,
     Yellow,
     Dark,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_controller(time: f64) -> TrafficLightController {
+        let mut ctrl = TrafficLightController::new(
+            // 0..30s red (state 0), 30..50s green (state 6), 50..60s yellow (state 9)
+            vec![vec![(0, 30.0), (6, 20.0), (9, 10.0)]],
+            60.0,
+        );
+        ctrl.time = time;
+        ctrl
+    }
+
+    #[test]
+    fn wait_at_returns_zero_on_green_arrival() {
+        let ctrl = sample_controller(35.0);
+        assert_eq!(ctrl.wait_at(0, 0.0), Some(0.0));
+        // Arriving 10s later is at 45s (still green)
+        assert_eq!(ctrl.wait_at(0, 10.0), Some(0.0));
+    }
+
+    #[test]
+    fn wait_at_computes_remaining_red_time() {
+        let ctrl = sample_controller(10.0);
+        // Currently at 10s (red until 30s): wait 20s
+        assert_eq!(ctrl.wait_at(0, 0.0), Some(20.0));
+        // Arriving 12s later (at 22s): wait 8s
+        assert_eq!(ctrl.wait_at(0, 12.0), Some(8.0));
+    }
+
+    #[test]
+    fn wait_at_wraps_across_cycle_boundary() {
+        let ctrl = sample_controller(55.0);
+        // Currently at 55s (yellow), arriving 10s later = 65s => 5s into next cycle (red until 30s) => 25s wait
+        assert_eq!(ctrl.wait_at(0, 10.0), Some(25.0));
+    }
 }

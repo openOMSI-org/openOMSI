@@ -583,6 +583,8 @@ impl App {
                     .filter(|_| self.input.touch.enabled && !vr_active)
                     .map(|[l, r, b]| [l - hud[0], r - hud[0], b]),
             };
+            nav.set_live_prediction(self.settings.live_timetable_prediction);
+            nav.set_live_prediction_max_speed_kmh(self.settings.live_prediction_max_speed_kmh);
             let __tn = Instant::now();
             nav.frame_at(r, scene, &frame, hud[0]);
             nav.enabled = old_enabled;
@@ -915,6 +917,10 @@ impl App {
                         timetable_rows(
                             self.session.duty.as_ref(),
                             self.player.as_ref().map(|p| p.vehicle.host.tt_delay as f64),
+                            self.menus
+                                .navigator
+                                .as_ref()
+                                .and_then(|n| n.predicted_stop_times()),
                         )
                     })
                     .flatten(),

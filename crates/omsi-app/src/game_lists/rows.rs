@@ -123,6 +123,7 @@ pub(super) fn steps_of(verb: &str) -> Option<Vec<f32>> {
         "passenger_weight_kg" => (8..=24).map(|n| n as f32 * 5.0).collect(),
         // (#4033: how far before the stop the approach announcement plays: 20 m .. 500 m)
         "announce_approach_m" => (2..=50).map(|n| n as f32 * 10.0).collect(),
+        "live_prediction_max_speed_kmh" => (8..=32).map(|n| n as f32 * 5.0).collect(),
         "volume" => (0..=100).map(|v| v as f32 / 100.0).collect(),
         "led_glow" => (0..16).map(|v| v as f32).collect(),
         "night_brightness" => (0..=12).map(|v| v as f32 * 0.25).collect(),
