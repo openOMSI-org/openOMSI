@@ -79,5 +79,8 @@ jobs:
       # the App Store builds carry the same version as the GitHub release (approval in the app-store environment)
       - name: Start the App Store build of v${{ inputs.version }}
         run: |
-          gh workflow run apple.yml --ref "v$VERSION" -f upload=true -f version="$VERSION"
+          set -- -f upload=true -f version="$VERSION"
+          # (tags up to v0.3.61 have no platform input, and GitHub refuses an unknown one)
+          if git show "v$VERSION:.github/workflows/apple.yml" | grep -q '^      platform:'; then set -- "$@" -f platform=all; fi
+          gh workflow run apple.yml --ref "v$VERSION" "$@"
           echo "Apple build of v$VERSION started: approve it in Actions → Apple" >> "$GITHUB_STEP_SUMMARY"
