@@ -388,4 +388,60 @@ mod tests {
         assert!(body.position.y < -0.5);
         assert!(body.heading.abs() < 1.0);
     }
+
+    /// An obstacle placed into the real reverse path during an active maneuver makes
+    /// `reverse_clearance` report zero, so the car stops instead of backing into it.
+    #[test]
+    fn obstacle_in_reverse_path_blocks_clearance() {
+        use hashbrown::HashMap;
+        use super::super::body_tests::{Fixture, add_car, traffic};
+        use super::super::foot_grid::Feet;
+
+        let f = Fixture::new();
+        let net = Network {
+            lanes: vec![LaneBuilder::arc(
+                DVec3::ZERO,
+                0.0,
+                300.0,
+                0.0,
+                0.0,
+                LaneKind::Street,
+                3.0,
+            )],
+            ..Default::default()
+        };
+        let mut sim = traffic(&f, net);
+        let car_id = add_car(&mut sim, &f, 0, 100.0, 42, Some(0.0));
+        let car_index = sim
+            .cars
+            .iter()
+            .position(|c| c.id == car_id)
+            .expect("car placed");
+
+        let ts = TickScene {
+            dt: 0.02,
+            debug: false,
+            player: None,
+            player_standing: 0.0,
+            others: vec![],
+            feet: Feet::new(vec![]),
+            by_lane: HashMap::new(),
+            coming: HashMap::new(),
+            walkers: HashMap::new(),
+        };
+
+        // No obstacle behind: clearance should be positive
+        let clear = sim.reverse_clearance(car_index, &ts, 10.0);
+        assert!(clear > 0.0, "clear should be positive with no obstacles, got {clear}");
+
+        // Parked car directly behind on the same lane blocks the reverse path
+        sim.parked.insert(0, vec![(99.0, 0.0)]);
+
+        let clear_blocked = sim.reverse_clearance(car_index, &ts, 10.0);
+        assert_eq!(
+            clear_blocked,
+            0.0,
+            "clearance should be 0 with obstacle in reverse path"
+        );
+    }
 }
