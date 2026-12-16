@@ -8,6 +8,14 @@ promoted to stable releases (see [docs/VERSIONING.md](docs/VERSIONING.md)); the 
 
 ### New and improved
 
+- **openOMSI V2, a new launcher theme**: *Settings → General → Interface → Launcher theme* now
+  offers *openOMSI V2* beside Dark, Light and System. It is a deeper graphite look with the
+  orange of the openOMSI wordmark for the main action and the current page, hairline edges round
+  panels, buttons and fields, and the openOMSI wordmark at the top of the menu. Behind the pages
+  lies a dimmed community photo from the same catalog as the loading screen, with its author in
+  the corner; offline, the pages keep their plain background. Every page keeps its layout, and
+  the loading screen is unchanged. The game sees it as the dark theme; switching the game to
+  light takes the launcher back to Light.
 - **MileZero in the launcher, with a volume slider**: the launcher's Sound settings now have the
   *MileZero integration* switch at the top of the Radio stations column, so the MileZero card can
   be turned on before you drive, and a *MileZero volume* slider under it (80 % at first). The same

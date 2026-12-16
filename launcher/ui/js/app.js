@@ -25,6 +25,7 @@ import { Onboarding } from './mobile/onboarding.js';
 import { GameEndDialogs, watchGameEnds } from './crash.js';
 import { UpdateDialog, startUpdates } from './updates.js';
 import { ChangelogDialog } from './changelog.js';
+import { Backdrop } from './backdrop.js';
 import { onPhone, onDrop, inTauri, call } from './api.js';
 
 // (the phone app, or `?phone` for a look at it in a browser)
@@ -52,7 +53,7 @@ function Sidebar() {
     remember('sidebar', icons ? 'full' : 'icons');
   };
   return html`<nav class=${'sidebar' + (icons ? ' icons' : '')}>
-    <div class="brand"><img src="logo.svg" alt="" /><div><b>openOMSI</b><small>${t('Launcher')} ${s.boot?.version || ''}</small></div></div>
+    <div class="brand"><img src="logo.svg" alt="" /><img class="wordmark" src="wordmark.svg" alt="openOMSI" /><div><b>open<em>OMSI</em></b><small>${t('Launcher')} ${s.boot?.version || ''}</small></div></div>
     ${GROUPS.map(([title, pages]) => html`<div class="nav-group" role="group" aria-label=${t(title)}>
       <div class="nav-title">${t(title)}</div>
       ${pages.map(([id, label, icon]) => {
@@ -106,6 +107,7 @@ function App() {
   return html`<div class="shell">
     <${Sidebar} />
     <main class="main">
+      <${Backdrop} />
       <div class=${'page page-' + page[0]} key=${s.page} hidden=${resting}><${Page} /></div>
       ${resting && html`<div class="splash resting"><${Icon} name="bus" size=${40} /><p>${t('The launcher rests while you drive, so that the game has the graphics card to itself. It is back as soon as the game ends.')}</p></div>`}
     </main>

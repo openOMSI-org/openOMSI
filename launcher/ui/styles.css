@@ -118,6 +118,8 @@ img { -webkit-user-drag: none; }
 .brand { display: flex; align-items: center; gap: 10px; padding: 0 8px 18px; }
 .brand img { width: 28px; height: 28px; }
 .brand b { font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+.brand b em { font-style: inherit; }
+.brand .wordmark { display: none; }
 .brand small { display: block; color: var(--muted); font-size: 11.5px; font-weight: 500; margin-top: -1px; }
 
 .nav-item {

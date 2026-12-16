@@ -57,6 +57,9 @@ export function fitWindow() {
   if (inTauri) call('fit_zoom', { size: Number(launcherSize()) || 1 }).catch(() => {});
 }
 
+// openOMSI V2 is a look over the dark theme (theme-v2.css); the game only knows it as dark.
+export const launcherSkin = () => (remembered('skin', 'default') === 'v2' ? 'v2' : 'default');
+
 export function resolvedTheme(pick = remembered('theme', 'dark')) {
   return pick === 'light' || (pick === 'system' && matchMedia('(prefers-color-scheme: light)').matches) ? 'light' : 'dark';
 }
@@ -66,11 +69,14 @@ export function resolvedTheme(pick = remembered('theme', 'dark')) {
 function reconcileTheme(settings) {
   const gameTheme = settings.ui_theme === 'light' ? 'light' : 'dark';
   if (remembered('theme') !== 'system' || resolvedTheme() !== gameTheme) remember('theme', gameTheme);
+  // (the game switched to light: V2 is dark only, so the launcher follows the game)
+  if (gameTheme === 'light' && launcherSkin() === 'v2') remember('skin', 'default');
 }
 
 export function applyTheme() {
   const resolved = resolvedTheme();
   document.documentElement.dataset.theme = resolved;
+  document.documentElement.dataset.skin = resolved === 'dark' ? launcherSkin() : 'default';
   document.documentElement.dataset.layout = launcherLayout();
   if (S.ready && S.settings && S.settings.ui_theme !== resolved) {
     const previous = S.settings.ui_theme;

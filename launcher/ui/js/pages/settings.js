@@ -3,7 +3,7 @@ import { S, useStore, set, toast, remembered, remember } from '../store.js';
 import { t } from '../i18n.js';
 import { call, onPhone, inTauri } from '../api.js';
 import { Button, Select, Input, Toggle, Slider } from '../ui.js';
-import { saveSettings, applyTheme, fitWindow, launcherSize, LAUNCHER_SIZES, launcherLayout, LAUNCHER_LAYOUTS } from '../data.js';
+import { saveSettings, applyTheme, launcherSkin, fitWindow, launcherSize, LAUNCHER_SIZES, launcherLayout, LAUNCHER_LAYOUTS } from '../data.js';
 import { UpdateRow, checkUpdates } from '../updates.js';
 import { SETTINGS_TABS, GRAPHICS_PROFILE_KEYS } from './settings-schema.js';
 import { VersionsDialog } from './versions.js';
@@ -352,16 +352,18 @@ function ProfilesBlock() {
 /** The shared UI look; the game stores the resolved look so both UIs follow it. */
 function ThemeRow() {
   const s = useStore();
-  const [theme, setTheme] = useState(() => remembered('theme', 'dark'));
+  const pick = () => (launcherSkin() === 'v2' && remembered('theme', 'dark') === 'dark' ? 'v2' : remembered('theme', 'dark'));
+  const [theme, setTheme] = useState(pick);
   useEffect(() => {
-    const pick = remembered('theme', 'dark');
-    if (pick !== theme) setTheme(pick);
+    const now = pick();
+    if (now !== theme) setTheme(now);
   }, [s.settings?.ui_theme]);
   return html`<div class="setting-row">
     <${Name} label="Launcher theme" />
-    <${Select} value=${theme} options=${[['dark', 'Dark'], ['light', 'Light theme'], ['system', 'System']]} onChange=${async (v) => {
+    <${Select} value=${theme} options=${[['dark', 'Dark'], ['light', 'Light theme'], ['system', 'System'], ['v2', 'openOMSI V2']]} onChange=${async (v) => {
       setTheme(v);
-      remember('theme', v);
+      remember('skin', v === 'v2' ? 'v2' : 'default');
+      remember('theme', v === 'v2' ? 'dark' : v);
       try {
         await applyTheme();
       } catch {

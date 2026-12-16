@@ -585,12 +585,14 @@ async function mobileContinuePrimary() {
   return issues;
 }
 
-export async function run({ themes = ['dark', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
+export async function run({ themes = ['dark', 'v2', 'light'], layouts = LAUNCHER_LAYOUTS.map(([id]) => id), check = ['options', 'use'] } = {}) {
   const report = {};
   const clock = S.settings?.time_format;
   try {
     for (const theme of themes) for (const time_format of theme === themes[0] ? ['24h', '12h'] : ['24h']) for (const layout of layouts) {
-      localStorage.setItem('theme', theme);
+      // (openOMSI V2 is a look over dark: its edges and room must not cut or cover an option)
+      localStorage.setItem('theme', theme === 'v2' ? 'dark' : theme);
+      localStorage.setItem('skin', theme === 'v2' ? 'v2' : 'default');
       remember('launcher_layout', layout);
       applyTheme();
       set({ page: 'profile' });
