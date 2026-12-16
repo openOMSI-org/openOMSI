@@ -481,10 +481,10 @@ pub(crate) fn orbit_pivot(position: DVec3, heading_deg: f64, center: [f32; 3]) -
             .as_dvec3()
 }
 
-/// Driver eye forward offset, currently zeroed: how OMSI 2 keeps the turning
-/// head from clipping inside the seat mesh still needs figuring out (per-bus
-/// mesh handling), so no global offset until then. Kept as the single knob.
-pub(crate) const EYE_NUDGE: Vec3 = Vec3::ZERO;
+/// Driver eye forward offset, matching OMSI 2 camera positioning (#4104, #4106): a small
+/// forward nudge keeps the turning head from clipping inside the seat mesh while placing
+/// the eye on the authored seat point.
+pub(crate) const EYE_NUDGE: Vec3 = Vec3::new(0.0, 0.05, 0.0);
 
 /// Put a vehicle's meshes where its state says (animations, visibility, lights, the
 /// matrix textures) - the player's bus, and the launcher's showroom bus.
