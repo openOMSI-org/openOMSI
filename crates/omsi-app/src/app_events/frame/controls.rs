@@ -673,8 +673,10 @@ mod tests {
         let wide = one_to_one(0.5, 80.0f32.to_radians());
         // a bus with a narrow lock (45°): same share turns the axle more sharply
         let narrow = one_to_one(0.5, 45.0f32.to_radians());
-        assert!((wide - narrow).abs() > 1e-4,
-            "different lock ranges must give different curves: wide={wide} narrow={narrow}");
+        assert!(
+            (wide - narrow).abs() > 1e-4,
+            "different lock ranges must give different curves: wide={wide} narrow={narrow}"
+        );
         // full lock share maps to full lock for both
         assert!((one_to_one(1.0, 80.0f32.to_radians()) - 1.0).abs() < 1e-4);
         assert!((one_to_one(1.0, 45.0f32.to_radians()) - 1.0).abs() < 1e-4);
@@ -695,8 +697,10 @@ mod tests {
         let transformed = one_to_one(share, lock);
 
         // `one_to_one` must change the value for a physical wheel (different from raw share)
-        assert!((transformed - share).abs() > 1e-4,
-            "one_to_one must transform the share for a physical wheel: {transformed} vs {share}");
+        assert!(
+            (transformed - share).abs() > 1e-4,
+            "one_to_one must transform the share for a physical wheel: {transformed} vs {share}"
+        );
         // when `analog.stick` is true, `frame_controllers` skips this transform entirely
         // so the gamepad's raw steering value is used as-is (verified by the `if !analog.stick`
         // guard in `controls.rs:94`)
