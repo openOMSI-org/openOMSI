@@ -1,0 +1,185 @@
+//! The player's articulated bus with its rear section a body of its own (see `rigid::joint`):
+//! starting it, stepping it with the front, its collisions, and its pose and wheels for the
+//! scripts.
+
+use super::trailer::TrailerPart;
+use super::*;
+
+impl VehicleInstance {
+    /// The player's articulated bus: its one rear section becomes a body of its own once it
+    /// stands behind the front (see `rigid::joint`), moving as the front does.
+    pub(super) fn start_rear_body(&mut self, front: &crate::rigid::RigidBody) {
+        if !self.rear_section_body || self.trailers.len() != 1 || self.ty.def.is_rail() {
+            return;
+        }
+        let part = &mut self.trailers[0];
+        if part.body.is_some() || part.remote || part.track.is_some() || part.pivot.is_none() {
+            return;
+        }
+        let mut body =
+            crate::rigid::RigidBody::from_definition(&part.ty.def, &part.ty.hub_heights(0));
+        body.realistic = front.realistic;
+        body.place(part.position, part.heading);
+        body.velocity = front.velocity;
+        part.body = Some(body);
+    }
+
+    /// The front and the rear section through one step, the joint holding them together:
+    /// the rear's inputs from the scripts (its brakes, its share of the drive, its springs,
+    /// the joint's damping), then [`crate::rigid::joint::step_train`]. Returns the rear body,
+    /// the force OMSI 2's coupling hands the front next step and what the joint pushed the
+    /// front with across (as the follower's `joint_side` was).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn step_with_rear_body(
+        &self,
+        front: &mut crate::rigid::RigidBody,
+        mut rear: crate::rigid::RigidBody,
+        dt: f32,
+        m_wheel: f32,
+        brakes: &[f32],
+        steer: f32,
+        probe: &dyn Fn(f64, f64, f64) -> crate::rigid::GroundProbe,
+    ) -> (crate::rigid::RigidBody, Vec3, Vec3) {
+        let part = &self.trailers[0];
+        let rear_brake: Vec<f32> = part
+            .v_brakes
+            .iter()
+            .map(|var| var.map_or(0.0, |id| self.state.vars[id as usize]))
+            .collect();
+        let front_driven = front.wheels.iter().filter(|wheel| wheel.driven).count() as f32;
+        let rear_driven = rear.wheels.iter().filter(|wheel| wheel.driven).count() as f32;
+        let all_driven = (front_driven + rear_driven).max(1.0);
+        rear.friction = front.friction;
+        rear.wetness = front.wetness;
+        rear.air_density = front.air_density;
+        rear.wind = front.wind;
+        rear.wheel_walls = front.wheel_walls;
+        // its springs as the scripts set them, as the follower took them: the
+        // front program's `Axle_Springfactor_<n>_L` of each of its axles
+        for (wheel_index, wheel) in rear.wheels.iter_mut().enumerate() {
+            wheel.spring_factor = part
+                .axle_ids
+                .spring_factor
+                .get(wheel_index / 2)
+                .copied()
+                .flatten()
+                .and_then(|id| self.state.vars.get(id as usize))
+                .copied()
+                .unwrap_or(1.0);
+        }
+        let riders_at = part.ty.def.cog.map_or(rear.cog, Vec3::from);
+        rear.set_load(&[(part.load_kg, riders_at)]);
+        let joint = crate::rigid::joint::Joint {
+            front_point: part.coupling_back,
+            rear_point: part.coupling_front,
+            character: part.ty.def.coupling_front_character,
+            // read once a frame, as the scripts set it in theirs
+            yaw_damping: part
+                .v_damping
+                .and_then(|id| self.state.vars.get(id as usize))
+                .copied()
+                .filter(|damping| damping.is_finite())
+                .map_or(0.0, |damping| damping.max(0.0)),
+        };
+        let mut coupling_force = part.coupling_force;
+        let on_front = crate::rigid::joint::step_train(
+            front,
+            &mut rear,
+            &joint,
+            dt,
+            m_wheel * front_driven / all_driven,
+            brakes,
+            steer,
+            &crate::rigid::joint::RearInputs {
+                drive_torque: m_wheel * rear_driven / all_driven,
+                brake: &rear_brake,
+            },
+            probe,
+            self.contact.as_deref(),
+            &mut coupling_force,
+        );
+        (rear, coupling_force, Vec3::new(on_front.x, on_front.y, 0.0))
+    }
+
+    /// The rear section, a body of its own, meets the same obstacles with its own box (the
+    /// front's box is not among them: the sections do not run into each other at the joint).
+    /// (Its hits are answered on its body; the crash reports stay the front's for now.)
+    pub(super) fn collide_rear_body(&mut self, dt: f32) {
+        if let Some(part) = self.trailers.first_mut()
+            && let (Some(rear), Some(bounding_box)) = (part.body.as_mut(), part.ty.def.bounding_box)
+        {
+            let mut probe_box = rear.body_box(bounding_box);
+            probe_box.half += glam::DVec2::splat(1.0);
+            let mut obstacles: Vec<crate::collision::Obb> = Vec::new();
+            if let Some(collision_world) = &self.collision {
+                let solid = rear.body_solid(bounding_box, 0.05);
+                obstacles.extend(collision_world.obstacles_near_solid(&probe_box, Some(&solid)));
+            }
+            obstacles.extend(self.dynamic_boxes.iter().copied());
+            let knocked = self.knocked.clone();
+            rear.collide(
+                bounding_box,
+                &obstacles,
+                &|index| obstacles[index].id >= 0 && knocked.contains(&obstacles[index].id),
+                dt,
+            );
+        }
+    }
+}
+
+impl TrailerPart {
+    /// A body of its own: it stands where its step and the joint put it (see
+    /// `rigid::joint`), and its wheels turn and spring as its own wheels do.
+    pub(super) fn update_as_body(
+        &mut self,
+        main: &mut VehicleInstance,
+        dt: f32,
+        lead: Option<(DVec3, Mat4, f64)>,
+    ) {
+        let Some(body) = &self.body else {
+            return;
+        };
+        self.position = body.origin();
+        let (heading, pitch, bank) = body.heading_pitch_bank();
+        (self.heading, self.pitch, self.bank) = (heading, pitch, bank);
+        self.pivot = Some(self.position);
+        self.odometer += body.forward_speed() * dt;
+        // how far its origin stands above the ground its wheels stand on (its shadow
+        // and spray)
+        let (ground_sum, grounded) = body
+            .wheels
+            .iter()
+            .filter(|wheel| wheel.ground_seen)
+            .fold((0.0, 0u32), |(ground_sum, grounded), wheel| {
+                (ground_sum + wheel.ground_z, grounded + 1)
+            });
+        if grounded > 0 {
+            self.ground_lift = (self.position.z - ground_sum / f64::from(grounded)) as f32;
+        }
+        // per axle and side: its turning and its travel against the body, as the front's
+        // (`Axle_Suspension_*` minus the spring's compression, never below its rest)
+        let wheels: Vec<[(f32, f32); 2]> = body
+            .wheels
+            .chunks(2)
+            .map(|pair| {
+                [0, 1].map(|side| {
+                    pair.get(side).map_or((0.0, 0.0), |wheel| {
+                        (wheel.spin, -wheel.compression.max(0.0))
+                    })
+                })
+            })
+            .collect();
+        self.update_visuals_only(main, dt, lead);
+        for (axle, sides) in wheels.iter().enumerate() {
+            for (side, &(spin, travel)) in sides.iter().enumerate() {
+                if let Some(Some(id)) = self.axle_ids.rotation_speed.get(axle).map(|ids| ids[side])
+                {
+                    main.state.vars[id as usize] = spin * 60.0 / std::f32::consts::TAU;
+                }
+                if let Some(Some(id)) = self.axle_ids.suspension.get(axle).map(|ids| ids[side]) {
+                    main.state.vars[id as usize] = travel;
+                }
+            }
+        }
+    }
+}
