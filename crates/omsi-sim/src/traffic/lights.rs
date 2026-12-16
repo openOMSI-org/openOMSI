@@ -544,33 +544,52 @@ impl TrafficLightController {
         };
         let cycle = self.cycle_len() as f32;
         let x = self.time.rem_euclid(self.cycle_len()) as f32;
-        // the schedule of one cycle: (state, start, end), as in `remaining`
-        let mut spans: Vec<(i32, f32, f32)> = Vec::new();
-        let mut start = 0.0;
-        for (k, (state, dur)) in phases.iter().enumerate() {
-            let end = if k + 1 == phases.len() {
-                cycle.max(start + dur)
-            } else {
-                start + dur
-            };
-            spans.push((*state, start, end));
-            start = end;
+        let n = phases.len();
+
+        let phase_end = |j: usize| -> f32 {
+            let mut start = 0.0f32;
+            for (m, (_, dur)) in phases.iter().enumerate().take(j + 1) {
+                let end = if m + 1 == n { cycle.max(start + *dur as f32) } else { start + *dur as f32 };
+                if m == j {
+                    return end;
+                }
+                start = end;
+            }
+            0.0
+        };
+
+        // Find current phase index and whether all phases are red
+        let mut current = None;
+        let mut all_red = true;
+        for (k, (state, _)) in phases.iter().enumerate() {
+            if Self::aspect(*state) != Aspect::Red {
+                all_red = false;
+            }
+            if x < phase_end(k) {
+                current = Some(k);
+            }
         }
-        let Some(k) = spans.iter().position(|s| x < s.2).or(Some(spans.len() - 1)) else {
+
+        let Some(k) = current.or(Some(n - 1)) else {
             return false;
         };
-        if Self::aspect(spans[k].0) != Aspect::Red {
+        if Self::aspect(phases[k].0) != Aspect::Red {
             return false;
         }
-        if spans.iter().all(|s| Self::aspect(s.0) == Aspect::Red) {
+        if all_red {
             return false;
         }
-        // back through the red phases (wrapping round) to where the red began
-        let mut since = f64::from(x - spans[k].1);
-        let mut j = (k + spans.len() - 1) % spans.len();
-        while Self::aspect(spans[j].0) == Aspect::Red && j != k {
-            since += f64::from(spans[j].2 - spans[j].1);
-            j = (j + spans.len() - 1) % spans.len();
+
+        let phase_start_k = if k == 0 { 0.0 } else { phase_end(k - 1) };
+
+        // Walk back through red phases (wrapping round) to where the red began
+        let mut since = f64::from(x - phase_start_k);
+        let mut j = (k + n - 1) % n;
+        while j != k && Self::aspect(phases[j].0) == Aspect::Red {
+            let s = if j == 0 { 0.0 } else { phase_end(j - 1) };
+            let e = phase_end(j);
+            since += f64::from(e - s);
+            j = (j + n - 1) % n;
         }
         since <= secs + 1e-9
     }
