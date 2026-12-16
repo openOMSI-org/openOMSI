@@ -112,14 +112,36 @@ export class EntryStore {
   get(hash) { return this.map.get(hash); }
   values() { return this.map.values(); }
   [Symbol.iterator]() { return this.map[Symbol.iterator](); }
-  save(e) { this.map.set(e.hash, e); return this.storage.put(ENTRY_PREFIX + e.hash, e); }
-  delete(hash) { this.map.delete(hash); return this.storage.delete(ENTRY_PREFIX + hash); }
-  lastSigned(hash) { return this.replay.get(REPLAY_PREFIX + hash)?.ts ?? 0; }
-  async recordSigned(hash, ts, now) {
+  // Each state change is ONE storage transaction, and the memory copy follows only once it
+  // has committed: a failure leaves storage and memory as they were, so a retry starts from
+  // a state that has always been valid (an entry never lacks the replay record of the update
+  // that made it, and a tombstone never outlives a failed delete).
+  async commit(puts, deletes = []) {
+    await this.storage.transaction(async (txn) => {
+      for (const [key, value] of puts) await txn.put(key, value);
+      for (const key of deletes) await txn.delete(key);
+    });
+  }
+  // A registration (or beat): the entry and the signed time it carries, together.
+  async register(e, ts, now) {
     const record = { ts, expires: now + SKEW_S * 2000 };
-    await this.storage.put(REPLAY_PREFIX + hash, record);
+    await this.commit([[ENTRY_PREFIX + e.hash, e], [REPLAY_PREFIX + e.hash, record]]);
+    this.map.set(e.hash, e);
+    this.replay.set(REPLAY_PREFIX + e.hash, record);
+  }
+  // An unlisting: the entry's removal and the signed time that removed it, together.
+  async unlist(hash, ts, now) {
+    const record = { ts, expires: now + SKEW_S * 2000 };
+    await this.commit([[REPLAY_PREFIX + hash, record]], [ENTRY_PREFIX + hash]);
+    this.map.delete(hash);
     this.replay.set(REPLAY_PREFIX + hash, record);
   }
+  // An entry that has run out, forgotten (nothing signed is recorded or lost by it).
+  async expire(hash) {
+    await this.commit([], [ENTRY_PREFIX + hash]);
+    this.map.delete(hash);
+  }
+  lastSigned(hash) { return this.replay.get(REPLAY_PREFIX + hash)?.ts ?? 0; }
   async pruneSigned(now) {
     for (const [key, record] of this.replay) {
       if (record.expires < now) {
@@ -163,10 +185,20 @@ export class Directory {
       if (e.beat < now - TTL_MS) {
         // Hide expired entries immediately for lookups, then persist the deletion in order.
         // A registration that commits first is rechecked and never removed by this cleanup.
+        const gone = this.entries.get(hash);
         this.entries.map.delete(hash);
         this.orderedMutation(async () => {
           const current = this.entries.get(hash);
-          if (!current || current.beat < now - TTL_MS) await this.entries.delete(hash);
+          if (!current || current.beat < now - TTL_MS) {
+            try {
+              await this.entries.expire(hash);
+            } catch (e) {
+              // (storage failed: the entry is still stored, and expired - it is only
+              // hidden from lookups until the next pass, or the object's next load)
+              if (gone && !this.entries.get(hash)) this.entries.map.set(hash, gone);
+              throw e;
+            }
+          }
         }).catch(() => {});
       }
     }
@@ -201,8 +233,7 @@ export class Directory {
         if ([...this.entries.values()].filter((e) => e.source === source).length >= MAX_PER_SOURCE) return { status: 429, body: { error: `at most ${MAX_PER_SOURCE} companies per address` } };
         if (this.entries.size >= MAX_ENTRIES) return { status: 503, body: { error: "the service is full" } };
       }
-      await this.entries.save({ hash, key, address, source, ts, registered: old ? old.registered : now, beat: now });
-      await this.entries.recordSigned(hash, ts, now);
+      await this.entries.register({ hash, key, address, source, ts, registered: old ? old.registered : now, beat: now }, ts, now);
       return { status: 200, body: { ttl: TTL_MS / 1000, interval: 60 } };
     });
   }
@@ -222,8 +253,7 @@ export class Directory {
     await this.orderedMutation(async () => {
       const current = this.entries.get(hash);
       if (!current || current.key !== key || ts <= this.entries.lastSigned(hash)) return;
-      await this.entries.recordSigned(hash, ts, now);
-      await this.entries.delete(hash);
+      await this.entries.unlist(hash, ts, now);
     });
     // (the same answer whatever there was: nobody learns which codes exist)
     return { status: 204 };
