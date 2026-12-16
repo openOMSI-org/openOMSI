@@ -77,7 +77,15 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
         .unwrap_or(settings.video_memory as u64);
     let requested = mb.saturating_mul(1_000_000);
     let limit = bounded_video_memory(requested, card);
-    if requested > limit && card > 0 {
+    // The effective limit is recalculated every time, but identical clamp notices
+    // should not flood the log on every frame. Reset when the request fits again.
+    static LAST_CLAMP: std::sync::Mutex<ClampNotice> =
+        std::sync::Mutex::new(ClampNotice(None));
+    let should_log = LAST_CLAMP
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .should_log(requested, card);
+    if should_log {
         // (the "8 GB" choice on an 8 GB card: what it can hold, which is what was meant)
         log::info!(
             "video memory {mb} MB is more than the graphics card holds: {:.0} MB",
@@ -90,6 +98,18 @@ pub(crate) fn video_memory_limit(settings: &settings::Settings) -> u64 {
     {
         Some(n) => safe_video_memory(limit, n),
         None => limit,
+    }
+}
+
+/// Tracks the most recent over-budget request, not the effective memory budget.
+struct ClampNotice(Option<(u64, u64)>);
+
+impl ClampNotice {
+    fn should_log(&mut self, requested: u64, card: u64) -> bool {
+        let current = (card > 0 && requested > card).then_some((requested, card));
+        let changed = current.is_some() && current != self.0;
+        self.0 = current;
+        changed
     }
 }
 
@@ -145,6 +165,25 @@ mod tests {
         assert_eq!(super::bounded_video_memory(lower, card), lower);
         assert_eq!(super::bounded_video_memory(unknown_card, 0), unknown_card);
         assert_eq!(super::bounded_video_memory(0, 0), 0);
+    }
+
+    #[test]
+    fn video_memory_clamp_notice_only_logs_changes() {
+        let mut notice = super::ClampNotice(None);
+        let card = 3_779_000_000;
+        let request = 4_000_000_000;
+        assert!(notice.should_log(request, card));
+        for _ in 0..120 {
+            assert!(!notice.should_log(request, card));
+            assert_eq!(super::bounded_video_memory(request, card), card);
+        }
+        assert!(notice.should_log(6_000_000_000, card));
+        assert!(notice.should_log(6_000_000_000, card - 1));
+        assert!(!notice.should_log(card, card));
+        assert!(notice.should_log(request, card));
+        assert!(!notice.should_log(0, card));
+        assert!(!notice.should_log(request, 0));
+        assert!(notice.should_log(request, card));
     }
 
     #[test]
