@@ -1,8 +1,57 @@
 //! Giving way after a halt and by length: a heavy vehicle at a side road, the order of
 //! arrival at an all-way stop (`TrafficLaws::all_way_stop`).
 
-use super::junction_tests::{car, get, hold_still, plain};
-use super::scenario_tests::Fixture;
+use super::scenario_tests::{Fixture, add_car};
+use super::*;
+use crate::ai_traffic::setup::RandomTypes;
+
+/// Traffic on `net` without lights.
+fn plain(f: &Fixture, mut net: Network) -> TrafficSim {
+    net.build_grid();
+    net.compute_reach();
+    let random = RandomTypes {
+        types: Vec::new(),
+        groups: Vec::new(),
+        group_curves: false,
+        group_uvg: Vec::new(),
+        uvg_defaults: Vec::new(),
+    };
+    TrafficSim::assemble(
+        &f.dir,
+        net,
+        random,
+        Vec::new(),
+        HashMap::new(),
+        (Vec::new(), Vec::new()),
+        Vec::new(),
+        (1.0, 0),
+        0,
+    )
+}
+
+/// A car put on `lane` at `s` driving at `v` (not slowed down for being placed).
+fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, seed: u64, v: f32) -> u64 {
+    let id = add_car(t, f, lane, s, seed, Some(v));
+    let c = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+    c.fresh = 0.0;
+    c.state.speed = v;
+    id
+}
+
+fn get(t: &TrafficSim, id: u64) -> &AiCar {
+    t.cars
+        .iter()
+        .find(|c| c.id == id)
+        .expect("the car is still there")
+}
+
+/// Holds car `id` where it is.
+fn hold_still(t: &mut TrafficSim, id: u64) {
+    if let Some(c) = t.cars.iter_mut().find(|c| c.id == id) {
+        c.state.speed = 0.0;
+        c.state.max_speed_kmh = 0.0;
+    }
+}
 
 /// The side road's car standing at its line (`heavy`: 8 m longer and half the pull, as a
 /// bus or a lorry), the main road's coming at 12 m/s `d` m from the meeting place: does the

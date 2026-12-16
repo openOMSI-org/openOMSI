@@ -23,9 +23,12 @@ pub const SQUEEZE_ROOM: f32 = 0.8;
 /// (50 km/h): in between it goes up in proportion.
 pub const SQUEEZE_SLOW: f32 = 15.0 / 3.6;
 pub const SQUEEZE_FAST: f32 = 50.0 / 3.6;
-/// How far ahead (m) it looks for such a thing (to the place where it meets one coming the
-/// other way), and how hard (m/s²) it slows for it.
+/// How far ahead (m) it looks for such a thing (to its near end; one coming the other way
+/// is then judged from where the two will meet), and how hard (m/s²) it slows for it.
 const SQUEEZE_LOOK: f32 = 40.0;
+/// (m) Beyond the half of `SQUEEZE_LOOK` around the middle of the look: the car's own
+/// length behind its middle and a long vehicle's half length.
+const SQUEEZE_REACH: f32 = 15.0;
 const SQUEEZE_DECEL: f32 = 1.2;
 /// Behind a vehicle at least this long (m: a bus, a lorry), the time gap is kept this much
 /// longer.
@@ -159,7 +162,13 @@ impl TrafficSim {
             let now = (v * v + 2.0 * SQUEEZE_DECEL * ahead.max(0.0)).sqrt();
             best = Some(best.map_or(now, |b| b.min(now)));
         };
-        for f in ts.feet.near(pos, (2.0 * SQUEEZE_LOOK + 20.0) as f64) {
+        // (from a little behind it to `SQUEEZE_LOOK` and a body ahead: a look centred ahead
+        // of it takes in fewer cells of the grid than one around it)
+        let ahead_of = pos + fwd * (SQUEEZE_LOOK / 2.0) as f64;
+        for f in ts
+            .feet
+            .near_any(ahead_of, (SQUEEZE_LOOK / 2.0 + SQUEEZE_REACH) as f64)
+        {
             if f.car == i || (f.z - z).abs() > 3.0 {
                 continue;
             }
@@ -192,9 +201,7 @@ impl TrafficSim {
     /// Behind a bus or a lorry, car `i` keeps `HEAVY_HEADWAY` times its own time gap.
     fn keep_back_from_heavy(&mut self, i: usize) {
         let heavy = self.cars[i].lead_info.is_some_and(|(id, _)| {
-            self.cars
-                .iter()
-                .find(|c| c.id == id)
+            self.car_by_id(id)
                 .is_some_and(|c| c.state.front + c.state.rear >= HEAVY_LEN)
         });
         let car = &mut self.cars[i];
@@ -210,9 +217,7 @@ impl TrafficSim {
             && st.speed >= JAM_WARN_SPEED
             && st.acc < JAM_BRAKING
             && car.lead_info.is_some_and(|(id, _)| {
-                self.cars
-                    .iter()
-                    .find(|c| c.id == id)
+                self.car_by_id(id)
                     .is_some_and(|c| c.state.speed < JAM_CRAWL)
             });
         let (rolling, parked) = (st.speed > 2.0, car.double_park.is_some());

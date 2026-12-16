@@ -41,7 +41,7 @@ fn show(t: &mut TrafficSim, c: usize, state: i32) {
 }
 
 /// A car put on `lane` at `s` driving at `v` (not slowed down for being placed).
-pub(super) fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, seed: u64, v: f32) -> u64 {
+fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, seed: u64, v: f32) -> u64 {
     let id = add_car(t, f, lane, s, seed, Some(v));
     let c = t.cars.iter_mut().find(|c| c.id == id).unwrap();
     c.fresh = 0.0;
@@ -49,7 +49,7 @@ pub(super) fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, seed: u6
     id
 }
 
-pub(super) fn get(t: &TrafficSim, id: u64) -> &AiCar {
+fn get(t: &TrafficSim, id: u64) -> &AiCar {
     t.cars
         .iter()
         .find(|c| c.id == id)
@@ -428,14 +428,14 @@ fn object(mut lane: crate::traffic::Lane, id: i64, path: u16) -> crate::traffic:
 }
 
 /// Holds car `id` where it is (a queue that does not move on).
-pub(super) fn hold_still(t: &mut TrafficSim, id: u64) {
+fn hold_still(t: &mut TrafficSim, id: u64) {
     if let Some(c) = t.cars.iter_mut().find(|c| c.id == id) {
         c.state.speed = 0.0;
         c.state.max_speed_kmh = 0.0;
     }
 }
 
-pub(super) fn plain(f: &Fixture, mut net: Network) -> TrafficSim {
+fn plain(f: &Fixture, mut net: Network) -> TrafficSim {
     net.build_grid();
     with_lights(f, net, 0)
 }

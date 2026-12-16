@@ -1637,7 +1637,7 @@ impl TrafficSim {
 
     // (the car ahead by the step's index, not a search of every car for every
     // car at every meeting place; one it does not know is looked for as before)
-    fn car_by_id(&self, id: u64) -> Option<&AiCar> {
+    pub(super) fn car_by_id(&self, id: u64) -> Option<&AiCar> {
         self.index_of
             .get(&id)
             .and_then(|&k| self.cars.get(k))
