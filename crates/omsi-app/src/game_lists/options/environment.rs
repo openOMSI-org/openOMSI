@@ -30,6 +30,7 @@ pub(super) fn option_set_environment(
             };
             let target = (h * 3600 + m * 60) as f64 + t % 60.0;
             app.shift_clock(target - t);
+            crate::admin::waiting_people_for_the_time(app);
             None
         }
         // the weather, made by hand (what the preset was stays as it was but for this)

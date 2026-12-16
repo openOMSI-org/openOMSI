@@ -172,6 +172,8 @@ pub struct Pax {
     pub stamper: Option<usize>,
     /// How often the validator has rejected their ticket on this boarding (#1435).
     pub scan_fails: u8,
+    /// Stepped back from the kerb for the player's horn (#3440).
+    pub kerb_room: Option<super::make_room::Room>,
     /// `HeightOfSeat` (+0x648) and `PAX_State` (+0x64c: 0 stand, 1 walk, 2 sit).
     pub seat_h: f32,
     pub pax_state: f32,
@@ -264,6 +266,7 @@ impl Pax {
             door: None,
             stamper: None,
             scan_fails: 0,
+            kerb_room: None,
             seat_h: 0.0,
             pax_state: 0.0,
             timer: 0.0,
