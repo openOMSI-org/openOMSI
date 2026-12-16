@@ -108,3 +108,30 @@ fn fallback_declines_unverified_platform_edges_and_shelter_walls() {
         Some(candidate)
     );
 }
+
+#[test]
+fn fallback_height_tolerance_rejects_a_kerb_and_keeps_the_ground_height() {
+    let base = DVec3::new(2.0, 0.0, 0.0);
+    let candidate = DVec3::new(2.5, 0.0, 0.0);
+    // a kerb or a lower road beside the platform is not walkable ground for this place
+    assert!(verified_fallback_position(base, candidate, Some(0.3), |_| false).is_none());
+    assert!(verified_fallback_position(base, candidate, Some(-0.3), |_| false).is_none());
+    // a small step is accepted, and the point takes the probed ground height
+    let p = verified_fallback_position(base, candidate, Some(0.1), |_| false).unwrap();
+    assert_eq!(p, DVec3::new(2.5, 0.0, 0.1));
+    // non-finite input never places anybody
+    assert!(verified_fallback_position(base, candidate, Some(f64::NAN), |_| false).is_none());
+}
+
+#[test]
+fn a_fallback_blocked_in_every_direction_leaves_the_bay_empty() {
+    let mut h = PeopleSim::new(Path::new("/nonexistent"), 200);
+    let base = DVec3::new(2.0, 0.0, 0.0);
+    bay(&mut h, 1, &[base]);
+    bay(&mut h, 2, &[base]);
+    assert!(h.take_spot_with(1, |_, q| Some(q)).is_some());
+    assert!(h.take_spot_with(2, |_, _| None).is_none());
+    // nothing was moved or reserved by the declined placement
+    assert_eq!(h.stops[&2].spots[0].pos, base);
+    assert!(!h.stops[&2].taken[0]);
+}

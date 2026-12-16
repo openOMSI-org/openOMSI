@@ -19,6 +19,10 @@ pub(super) fn entry_on_platform(side: Option<f32>, door_side: f32) -> bool {
     side.is_none_or(|wanted| wanted == door_side)
 }
 
+/// Largest height difference between a shared place and its fallback point. A kerb or a
+/// platform edge is well above this; a ramp or slightly uneven paving is below it.
+const FALLBACK_MAX_STEP: f64 = 0.2;
+
 /// A synthetic fallback is usable only when the map confirms same-level ground and a
 /// clearance probe finds no wall. Missing ground or a platform edge means no placement.
 fn verified_fallback_position(
@@ -28,7 +32,7 @@ fn verified_fallback_position(
     blocked: impl FnOnce(DVec3) -> bool,
 ) -> Option<DVec3> {
     let z = ground?;
-    if !base.is_finite() || !candidate.is_finite() || !z.is_finite() || (z - base.z).abs() > 0.6 {
+    if !base.is_finite() || !candidate.is_finite() || !z.is_finite() || (z - base.z).abs() > FALLBACK_MAX_STEP {
         return None;
     }
     let position = DVec3::new(candidate.x, candidate.y, z);
