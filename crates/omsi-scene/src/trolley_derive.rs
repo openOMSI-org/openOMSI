@@ -459,7 +459,10 @@ mod tests {
         let (c, s, h) = wire_profile(&profile(&[(-0.26, 5.04), (0.26, 5.04)])).unwrap();
         assert!(c.abs() < 1e-6 && (s - 0.52).abs() < 1e-6 && (h - 5.05).abs() < 0.02);
         // (a trolleybus pair runs some 5 m up, half a metre apart: outside that, no wire)
-        assert!((4.5..=6.5).contains(&h) && (0.2..=1.2).contains(&s), "{s} {h}");
+        assert!(
+            (4.5..=6.5).contains(&h) && (0.2..=1.2).contains(&s),
+            "{s} {h}"
+        );
         // one strip is a tram's wire, strips on the ground are road paint, a wide strip a roof
         assert!(wire_profile(&profile(&[(0.0, 5.04)])).is_none());
         assert!(wire_profile(&profile(&[(-0.26, 0.0), (0.26, 0.0)])).is_none());
