@@ -4814,3 +4814,7 @@
 "Clock +1 second": "Horloge +1 seconde"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Live timetable prediction": "Prévision d'horaire en direct"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Prédit les heures d'arrivée prévues à tous les arrêts toutes les 5 s (et lors d'un recalcul d'itinéraire) à partir de la vitesse actuelle, des limitations de vitesse, des feux et des embouteillages au lieu de l'horaire de la carte"
+"Bus max speed limit": "Vitesse maximale du bus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Vitesse maximale que le bus peut atteindre dans les prévisions d'horaire en direct (selon le modèle de bus et le pays) ; 80 km/h par défaut"

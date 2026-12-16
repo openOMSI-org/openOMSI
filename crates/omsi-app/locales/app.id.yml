@@ -3372,3 +3372,7 @@
 "Clock +1 second": "Jam +1 detik"
 "-1 s": "-1 dtk"
 "+1 s": "+1 dtk"
+"Live timetable prediction": "Prediksi jadwal langsung"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Memprediksi perkiraan waktu tiba di semua halte setiap 5 dtk (dan saat rute ulang) dari kecepatan saat ini, batas kecepatan jalan, lampu lalu lintas, dan kemacetan sebagai pengganti jadwal peta"
+"Bus max speed limit": "Batas kecepatan maks bus"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Kecepatan maksimum yang dapat dicapai bus dalam prediksi jadwal langsung (tergantung model bus dan negara); bawaan 80 km/jam"

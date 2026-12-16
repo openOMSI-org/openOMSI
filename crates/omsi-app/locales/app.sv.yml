@@ -4261,3 +4261,7 @@
 "Clock +1 second": "Klocka +1 sekund"
 "-1 s": "-1 s"
 "+1 s": "+1 s"
+"Live timetable prediction": "Realtidsprognos för tidtabell"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "Förutsäger förväntade ankomsttider för alla hållplatser var 5:e s (och vid omruttning) utifrån aktuell hastighet, hastighetsgränser, trafikljus och köer i stället för kartans tidtabell"
+"Bus max speed limit": "Bussens maxhastighet"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "Högsta hastighet bussen kan nå i realtidsprognosen (beror på bussmodell och land); standard 80 km/h"

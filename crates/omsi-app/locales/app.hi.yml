@@ -3663,3 +3663,7 @@
 "Clock +1 second": "घड़ी +1 सेकंड"
 "-1 s": "-1 सेकंड"
 "+1 s": "+1 सेकंड"
+"Live timetable prediction": "लाइव समय-सारणी पूर्वानुमान"
+"Predicts expected arrival times for all stops every 5 s (and on reroute) from live speed, route speed limits, traffic lights and congestion instead of the map's timetable": "मानचित्र की समय-सारणी के बजाय वर्तमान गति, मार्ग गति सीमा, ट्रैफ़िक लाइट और जाम के आधार पर हर 5 सेकंड में (और मार्ग बदलने पर) सभी स्टॉप के लिए अपेक्षित आगमन समय का अनुमान लगाता है"
+"Bus max speed limit": "बस की अधिकतम गति सीमा"
+"Maximum speed the bus can reach in live timetable predictions (depends on bus model and country); default 80 km/h": "लाइव समय-सारणी पूर्वानुमान में बस जितनी अधिकतम गति तक पहुँच सकती है (बस मॉडल और देश पर निर्भर); डिफ़ॉल्ट 80 किमी/घंटा"
