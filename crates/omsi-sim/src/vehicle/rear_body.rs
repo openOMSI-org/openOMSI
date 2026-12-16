@@ -27,7 +27,7 @@ impl VehicleInstance {
     /// The front and the rear section through one step, the joint holding them together:
     /// the rear's inputs from the scripts (its brakes, its share of the drive, its springs,
     /// the joint's damping), then [`crate::rigid::joint::step_train`]. Returns the rear body,
-    /// the force OMSI 2's coupling hands the front next step and what the joint pushed the
+    /// what OMSI 2's coupling hands the front next step and what the joint pushed the
     /// front with across (as the follower's `joint_side` was).
     #[allow(clippy::too_many_arguments)]
     pub(super) fn step_with_rear_body(
@@ -39,7 +39,11 @@ impl VehicleInstance {
         brakes: &[f32],
         steer: f32,
         probe: &dyn Fn(f64, f64, f64) -> crate::rigid::GroundProbe,
-    ) -> (crate::rigid::RigidBody, Vec3, Vec3) {
+    ) -> (
+        crate::rigid::RigidBody,
+        crate::rigid::joint::CouplingHandover,
+        Vec3,
+    ) {
         let part = &self.trailers[0];
         let rear_brake: Vec<f32> = part
             .v_brakes
@@ -81,7 +85,7 @@ impl VehicleInstance {
                 .filter(|damping| damping.is_finite())
                 .map_or(0.0, |damping| damping.max(0.0)),
         };
-        let mut coupling_force = part.coupling_force;
+        let mut handover = part.coupling;
         let on_front = crate::rigid::joint::step_train(
             front,
             &mut rear,
@@ -96,9 +100,9 @@ impl VehicleInstance {
             },
             probe,
             self.contact.as_deref(),
-            &mut coupling_force,
+            &mut handover,
         );
-        (rear, coupling_force, Vec3::new(on_front.x, on_front.y, 0.0))
+        (rear, handover, Vec3::new(on_front.x, on_front.y, 0.0))
     }
 
     /// The rear section, a body of its own, meets the same obstacles with its own box (the
