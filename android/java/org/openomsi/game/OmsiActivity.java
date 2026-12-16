@@ -30,6 +30,7 @@ import java.io.InputStream;
 import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.Arrays;
 
 /**
  * openOMSI's activity: the game itself is native code (libopenomsi_game.so, run by
@@ -168,8 +169,25 @@ public class OmsiActivity extends NativeActivity {
         return checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
     }
 
+    /** The app's own folder in Android/media, "" when the storage is not there. */
+    @SuppressWarnings("deprecation")
+    public String mediaFolder() {
+        File[] dirs = getExternalMediaDirs();
+        return dirs.length == 0 || dirs[0] == null ? "" : dirs[0].getPath();
+    }
+
+    /** Not in the Google Play build (scripts/build-android.sh takes the permission out). */
+    private boolean mayAskForStorage() {
+        try {
+            String[] asked = getPackageManager().getPackageInfo(getPackageName(), PackageManager.GET_PERMISSIONS).requestedPermissions;
+            return asked != null && Arrays.asList(asked).contains(Manifest.permission.MANAGE_EXTERNAL_STORAGE);
+        } catch (PackageManager.NameNotFoundException e) {
+            return false;
+        }
+    }
+
     private void askForStorage() {
-        if (askedStorage || hasStorage()) {
+        if (askedStorage || !mayAskForStorage() || hasStorage()) {
             return;
         }
         askedStorage = true;

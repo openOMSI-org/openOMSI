@@ -76,11 +76,13 @@ fn android_main(app: AndroidApp) {
     rescue_update();
     // the content folder (mods, archives, screenshots): on the shared storage when the
     // app may write there, else in the app's own folder on it
-    let shared = PathBuf::from(SHARED);
+    // (Google Play refuses a game access to all files: its build keeps to the app's own folder
+    // in Android/media, which a cable and the file managers reach without a permission)
+    let shared = if omsi_platform::updater::STORE_BUILD { media_folder().unwrap_or_default() } else { PathBuf::from(SHARED) };
     let content = if std::fs::create_dir_all(&shared).is_ok() && is_writable(&shared) {
         shared
     } else {
-        log::warn!("{SHARED} cannot be written (no access to the storage yet): the content folder is the app's own");
+        log::warn!("{} cannot be written (no access to the storage yet): the content folder is the app's own", shared.display());
         app.external_data_path().unwrap_or_else(|| PathBuf::from(std::env::var_os("HOME").unwrap_or_default()))
     };
     unsafe { std::env::set_var("OMSI_CONTENT", &content) };
@@ -766,6 +768,15 @@ fn with_activity<R>(f: impl FnOnce(&mut jni::JNIEnv, &jni::objects::JObject) -> 
     }
     std::mem::forget(activity);
     r.ok()
+}
+
+#[rustfmt::skip]
+fn media_folder() -> Option<PathBuf> {
+    let dir = with_activity(|env, activity| {
+        let s: jni::objects::JString = env.call_method(activity, "mediaFolder", "()Ljava/lang/String;", &[])?.l()?.into();
+        Ok(String::from(env.get_string(&s)?))
+    })?;
+    (!dir.is_empty()).then(|| PathBuf::from(dir))
 }
 
 /// Hand the downloaded APK to the system's package installer (`OmsiActivity.installApk`):
