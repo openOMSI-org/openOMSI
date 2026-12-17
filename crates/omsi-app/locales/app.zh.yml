@@ -4668,8 +4668,6 @@
 "Fullscreen resolution": "全屏分辨率"
 "Draws the 3D view at this size and scales it to the screen without changing the display resolution; applies at once": "以该尺寸绘制 3D 视图并缩放到屏幕上，而不更改显示器分辨率；立即生效"
 "At once": "立即生效"
-"AI driver recklessness": "AI 驾驶员鲁莽程度"
-"Off preserves ordinary AI driving; higher values make some drivers speed, run late lights, omit indicators, weave gently within their lane, or fail to yield to a bus leaving a stop. Takes effect the next time traffic is loaded": "关闭时 AI 会保持正常驾驶行为；数值越高，部分驾驶员越可能超速、在黄灯末段或红灯时通行、不打转向灯、在车道内轻微蛇行，或不礼让驶离站点的公交车。下次加载交通时生效"
 "AI horn patience": "AI 鸣笛耐心"
 "How long AI drivers wait before honking at a vehicle that just stands in front of them, and between later honks; 100% is the original timing": "AI 驾驶员在对前方静止车辆鸣笛前的等待时间，以及后续鸣笛的间隔；100% 为原始时间"
 "No starred map": "没有已加星标的地图"
