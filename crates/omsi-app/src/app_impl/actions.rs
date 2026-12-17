@@ -291,7 +291,8 @@ impl App {
             "view_set_map" => {
                 // OMSI's map view (F4) is a camera flown over the map; the city map of the
                 // navigator stays on Shift+M. Use the outside view mode so WASD does not
-                // fly the camera, matching OMSI 2's F4 behaviour.
+                // fly the camera, matching OMSI 2's F4 behaviour. Store the map camera
+                // position so it survives the outside-camera rebuild in camera_look.
                 if self.view != "outside" {
                     if let (Some(cam), Some(p)) = (self.camera.as_mut(), self.player.as_ref()) {
                         let h = (p.vehicle.heading as f32).to_radians();
@@ -303,6 +304,7 @@ impl App {
                             );
                         cam.yaw = p.vehicle.heading as f32;
                         cam.pitch = -45.0;
+                        self.cam.map_camera = Some(cam.clone());
                     }
                 }
                 self.view = "outside".into();

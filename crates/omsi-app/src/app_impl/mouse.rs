@@ -99,6 +99,24 @@ impl App {
             self.sync_look_hold();
             return;
         }
+        // Right-click in F4 map view: recentre the map camera on the ground under
+        // the cursor, as in OMSI 2's map camera (F4).
+        if pressed && self.view == "outside" && !self.input.buttons_held.0 {
+            if let Some(w) = self.world.as_ref() {
+                if let Some((o, d, _)) = self.cursor_ray_now() {
+                    if let Some(hit) = crate::placing::ground_hit(w, o, glam::DVec3::from(d), 500.0)
+                    {
+                        if let Some(cam) = self.camera.as_mut() {
+                            cam.position = hit + glam::DVec3::new(0.0, 0.0, 30.0);
+                            cam.pitch = -45.0;
+                            self.cam.map_camera = Some(cam.clone());
+                        }
+                    }
+                }
+            }
+            self.sync_look_hold();
+            return;
+        }
         // The wheel and the pedals keep their own point, `mouse_grab.at`, while the view turns.
         // Where the cursor is held while the mouse steers (the steering cross shows the point)
         // it is not put back where the look began - that was the cursor's jump as the button
@@ -403,6 +421,7 @@ impl App {
             if self.view == "outside" {
                 let k = (1.0 + (y0 - y) / 500.0).max(0.05);
                 self.cam.orbit = (v0 * k).clamp(ORBIT_MIN, ORBIT_MAX);
+                self.cam.map_camera = None;
             } else if self.settings.precision_zoom {
                 // precision zoom from the press anchor (drag down zooms in):
                 // the FOV-multiplier curve instead of the linear way, same

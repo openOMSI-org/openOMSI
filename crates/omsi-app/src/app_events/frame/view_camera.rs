@@ -258,6 +258,15 @@ impl App {
                 }
                 let mut cam = p.camera_look(&self.view, &base, head_look, self.cam.orbit);
                 finish(&mut cam);
+                // The F4 map camera survives the outside-camera rebuild: use the stored
+                // map camera instead of the freshly built orbit camera.
+                if self.view == "outside" {
+                    if let Some(map_cam) = &self.cam.map_camera {
+                        cam.position = map_cam.position;
+                        cam.yaw = map_cam.yaw;
+                        cam.pitch = map_cam.pitch;
+                    }
+                }
                 // Smooth cockpit camera switch (arrow keys): the camera left comes closer to the one
                 // taken in the bus's own frame each frame, as in Omsi.exe (`cam_approach`); the bus's
                 // motion and the head go on top afterwards, so nothing of the last frame's picture is
