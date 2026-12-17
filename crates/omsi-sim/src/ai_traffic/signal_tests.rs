@@ -425,3 +425,63 @@ fn a_car_turning_on_red_waits_for_the_traffic_that_has_green() {
         "it turned at {turned:.1} s, the car with green was through at {passed:.1} s"
     );
 }
+
+/// Greptile on #4943: turning on red, a car waits for the player's bus that has green as it
+/// waits for a car (`on_red_clear`, `ON_RED_GAP`). The right of way checked after the light
+/// follows the lanes' priority and who came first, not the red: the light has to keep
+/// holding the car while the bus is coming, and it turns only once the bus is through.
+#[test]
+fn a_car_turning_on_red_waits_for_the_players_bus_that_has_green() {
+    let (_f, mut t, id, turn) = on_red("us", 145.0, 0.0);
+    let (_, ins) = crossroads(Build::default());
+    let south = ins[2][1];
+    let through = t.net.lanes[south]
+        .next
+        .iter()
+        .copied()
+        .find(|&n| t.net.lanes[n].turn == 0)
+        .unwrap();
+    let out = t.net.lanes[through].next[0];
+    // the player's bus southbound, straight on, at 10 m/s from 110 m along its lane
+    let path = [south, through, out];
+    let (half_len, v) = (6.0_f32, 10.0_f32);
+    let bus_at = |t: &TrafficSim, d: f32| -> PlayerBox {
+        let mut d = d;
+        for &l in &path {
+            let len = t.net.lanes[l].length();
+            if d <= len || l == out {
+                let (p, h) = t.net.lanes[l].at(d.min(len));
+                return (p, h as f64, half_len, 1.25, v);
+            }
+            d -= len;
+        }
+        unreachable!()
+    };
+    // (by once its middle is on the exit: the two lanes meet at the end of the turn, and
+    // the car may follow it from there, as it follows a car)
+    let clear = t.net.lanes[south].length() + t.net.lanes[through].length();
+    let (mut d, mut turned, mut passed) = (110.0_f32, None, None);
+    for k in 0..(30.0 / super::fixed_step::SIM_DT) as usize {
+        let at = k as f32 * super::fixed_step::SIM_DT;
+        let player = bus_at(&t, d);
+        t.tick(super::fixed_step::SIM_DT, Some(player));
+        d += v * super::fixed_step::SIM_DT;
+        if passed.is_none() && d > clear {
+            passed = Some(at);
+        }
+        let c = t.cars.iter().find(|c| c.id == id).unwrap();
+        if c.state.lane == turn && turned.is_none() {
+            turned = Some(at);
+        }
+        assert!(
+            passed.is_some() || c.light_hold,
+            "let go of its red at {at:.1} s with the player's bus {:.1} m from the crossing",
+            clear - d
+        );
+    }
+    let (turned, passed) = (turned.expect("it turned"), passed.expect("the bus came by"));
+    assert!(
+        turned > passed,
+        "it turned at {turned:.1} s, the player's bus was through at {passed:.1} s"
+    );
+}

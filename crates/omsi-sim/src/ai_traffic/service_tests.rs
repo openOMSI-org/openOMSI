@@ -739,6 +739,55 @@ fn a_car_lets_a_bus_out_of_its_bay_only_where_the_law_says_so() {
     }
 }
 
+/// Greptile on #4943: the car that let a bus out of its bay keeps behind it until the bus is
+/// back in the lane - not only until its doors are shut. The bus leaves the bay in
+/// `Phase::Running` over as much as 30 m, and a car let go when it left `Phase::Closing`
+/// drove up beside it (the ordinary lead leaves out a bus that far to the side). Neither waits
+/// for the other for ever: both are on their way again.
+#[test]
+fn a_car_keeps_behind_a_bus_until_it_is_back_in_its_lane() {
+    const BAY: f32 = 4.0;
+    let f = Fixture::new();
+    let mut t = road(&f);
+    t.laws = laws::TrafficLaws::of_country("de").unwrap();
+    let bus = add_bus(&mut t, &f, 1, 200.0, 8.0, 0.0);
+    t.cars[0].bus.as_mut().unwrap().stops[0].bay = BAY;
+    let (mut coming, mut merged, mut pulled_out) = (None, None, false);
+    let mut moved_on = None;
+    run(&mut t, &[bus], 90.0, |t, at| {
+        let phase = car(t, bus).bus.as_ref().unwrap().phase;
+        if phase == bus_service::Phase::Closing && coming.is_none() {
+            let s = car(t, bus).state.s - 6.0 - 20.0;
+            coming = Some(add_car(t, &f, 9, s, 7.0));
+        }
+        let Some(id) = coming else {
+            return;
+        };
+        let (b, o) = (car(t, bus), car(t, id));
+        let out_of_lane = b.state.lateral.abs() > bus_service::ALIGNED;
+        if phase == bus_service::Phase::Running && out_of_lane {
+            pulled_out = true;
+            assert!(
+                o.state.s + o.state.front < b.state.s - b.state.rear,
+                "{at:.1} s: the car came up beside the bus still {:.2} m out in its bay",
+                b.state.lateral
+            );
+        }
+        if pulled_out && !out_of_lane && merged.is_none() {
+            merged = Some(at);
+        }
+        if merged.is_some() && moved_on.is_none() && o.state.speed > 3.0 {
+            moved_on = Some(at);
+        }
+    });
+    assert!(
+        pulled_out,
+        "the bus pulled out of its bay with the car behind it"
+    );
+    assert!(merged.is_some(), "the bus got back into its lane");
+    assert!(moved_on.is_some(), "the car drove on after it");
+}
+
 /// Something comes to stand in the berth after the bus was handed it (a car stopping there,
 /// a queue at the lights beyond): the bus waits behind it, and after a long wait serves the
 /// stop where it stands - nobody waits ahead of it - rather than miss it.

@@ -797,7 +797,10 @@ impl TrafficSim {
     /// OMSI's traffic does not). Only a car that can still stop comfortably:
     /// one too close drives on, and the bus waits for the gap after it
     /// (`pull_out_blocked`). Without this, a bus in a bay on a busy road stood indicating
-    /// until the traffic happened to leave it a gap. `lead` with the bus put in, if nearer.
+    /// until the traffic happened to leave it a gap. The car keeps behind it until it is back
+    /// in the lane (`BusService::pulling_out`), not only until its doors are shut: the bus
+    /// leaves the bay over as much as 30 m, and a car let go at once came up beside it.
+    /// `lead` with the bus put in, if nearer.
     pub(super) fn let_ai_bus_out(&self, i: usize, lead: LeadOf, by_lane: &ByLane) -> LeadOf {
         if !self.laws.let_bus_out {
             return lead;
@@ -807,16 +810,16 @@ impl TrafficSim {
         let mut best = lead;
         for &(j, s, _, foreign) in by_lane.get(&st.lane).map(Vec::as_slice).unwrap_or(&[]) {
             let o = &self.cars[j];
-            let leaving = o
-                .bus
-                .as_ref()
-                .is_some_and(|b| b.phase == Phase::Closing && b.phase_t < LET_BUS_OUT_FOR);
-            if j == i
-                || foreign
-                || !leaving
-                || o.state.signal == 0
-                || o.state.lateral.abs() <= bus_service::ALIGNED
-            {
+            let leaving = o.bus.as_ref().is_some_and(|b| {
+                b.phase_t < LET_BUS_OUT_FOR
+                    && match b.phase {
+                        Phase::Closing => o.state.signal != 0,
+                        Phase::Running => b.pulling_out,
+                        _ => false,
+                    }
+            });
+            // (back in the lane: an ordinary lead from here on)
+            if j == i || foreign || !leaving || o.state.lateral.abs() <= bus_service::ALIGNED {
                 continue;
             }
             let gap = s - o.state.rear - (st.s + st.front);
@@ -826,7 +829,7 @@ impl TrafficSim {
             if best.is_none_or(|x| gap < x.0.gap) {
                 let l = Lead {
                     gap,
-                    speed: 0.0,
+                    speed: o.state.speed.max(0.0),
                     acc: 0.0,
                 };
                 best = Some((l, Some(j)));
