@@ -77,6 +77,10 @@ openOMSI estimate or fallback, **U** unknown.
 | `achse_antrieb` | driven axle (0/1) | D | 0 |
 | `achse_inertia_inv` | inverse rotational inertia of the wheel | B (LoadFromFile default) | 0.002 (B) |
 
+Static wheel loads balance the vehicle's weight and centre of gravity. When three or more
+axles make the load split indeterminate, the axle spring rates determine how that weight is
+shared; an axle that would otherwise need to pull on the body is left unloaded.
+
 ### Script variables
 
 | Variable | As used | Source |
