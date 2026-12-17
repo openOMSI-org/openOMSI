@@ -20,6 +20,14 @@ impl VehicleInstance {
             crate::rigid::RigidBody::from_definition(&part.ty.def, &part.ty.hub_heights(0));
         body.realistic = front.realistic;
         body.place(part.position, part.heading);
+        // on the joint from the start, at the follower's angles: placed where the follower
+        // stood, its joint point lay some centimetres from the front's, and the realistic
+        // model's joint drew it there over the first frames
+        let joint_point = |body: &crate::rigid::RigidBody, point: Vec3| {
+            body.position + body.orientation.mul_vec3(point - body.cog).as_dvec3()
+        };
+        body.position +=
+            joint_point(front, part.coupling_back) - joint_point(&body, part.coupling_front);
         body.velocity = front.velocity;
         part.body = Some(body);
     }
