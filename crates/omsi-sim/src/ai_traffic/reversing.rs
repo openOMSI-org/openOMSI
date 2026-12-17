@@ -38,7 +38,7 @@ fn reverse_speed_for(remaining: f32, clear: f32, brake: f32) -> (f32, f32) {
 }
 
 pub(super) fn maybe_begin_reverse(car: &mut AiCar, start_reverse: bool) {
-    if start_reverse && car.why.0 == "lead" {
+    if start_reverse && (car.why.0 == "lead" || car.why.0 == "player") {
         car.recovery.begin(car.state.odometer);
         car.state.reverse_target = Some(REVERSE_SPEED);
     }
@@ -102,8 +102,8 @@ impl TrafficSim {
             && state.speed < 0.05
             && car.stopped + ts.dt >= STUCK_WAIT
             && blocked_by_stopped_lead
-            && stop_at.is_none()
-            && why.0.is_empty()
+            && (stop_at.is_none() || why.0 == "keep_back")
+            && (why.0.is_empty() || why.0 == "keep_back")
             && !car.light_hold
             && !car.yielding
             && car.reserved.is_empty()
@@ -180,6 +180,13 @@ impl TrafficSim {
                 candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.2
             }) || others.iter().any(|o| {
                 candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.3
+            }) || self.occluders.as_ref().is_some_and(|world| {
+                let mut chunk = candidate;
+                chunk.z0 = z0;
+                chunk.z1 = z1;
+                world.obstacles_near(&chunk).iter().any(|o| {
+                    candidate.z0 <= o.z1 && o.z0 <= candidate.z1 && candidate.separation(o) < 0.2
+                })
             }) {
                 return clear;
             }
