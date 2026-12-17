@@ -1379,3 +1379,65 @@ fn metar_sun_sync_survives_saving_settings() {
         json!(false)
     );
 }
+
+/// A small map of its own for `trip_path_in`: tiles (0, 0) and (3, 4), trip `T` from stop
+/// 101 to 102, the station link between them over splines 7 and 8 of tile (3, 4), and `ttr`
+/// as the trip's track `T.ttr`.
+fn write_trip_map(map: &Path, ttr: &str) {
+    let tt = map.join("TTData");
+    std::fs::create_dir_all(&tt).unwrap();
+    std::fs::write(
+        map.join("global.cfg"),
+        "[map]\n0\n0\ntile_0_0.map\n\n[map]\n3\n4\ntile_3_4.map\n",
+    )
+    .unwrap();
+    std::fs::write(
+        tt.join("T.ttp"),
+        "[trip]\n\nEnd\nL1\n\n[station_typ2]\n101\n\n[station_typ2]\n102\n",
+    )
+    .unwrap();
+    std::fs::write(
+        tt.join("StnLinks.cfg"),
+        "[StnLink]\n80.0\n101\n102\n0\n0\n0\n0\n0\n0\n\n\
+         [StnLink_entry]\n7\n0\n1\n40.0\n0\n0\n0\n\n\
+         [StnLink_entry]\n8\n0\n1\n40.0\n0\n0\n0\n",
+    )
+    .unwrap();
+    std::fs::write(tt.join("T.ttr"), ttr).unwrap();
+}
+
+/// A track file without any entry is no route: the trip goes by its station links, as the
+/// game drives it.
+#[test]
+fn an_empty_track_falls_back_to_the_station_links() {
+    let map = std::env::temp_dir().join(format!("openomsi-empty-ttr-{}", std::process::id()));
+    write_trip_map(&map, "");
+    let path = trip_path_in(&map, "", "T").unwrap();
+    std::fs::remove_dir_all(&map).unwrap();
+    assert_eq!(path.stops, vec![101, 102]);
+    let piece = |spline| RoadPiece {
+        tile_x: 3,
+        tile_y: 4,
+        spline,
+        path: 0,
+    };
+    assert_eq!(path.route, vec![piece(7), piece(8)]);
+}
+
+/// A track with entries is the trip's route, not its station links.
+#[test]
+fn a_track_with_entries_is_the_route() {
+    let map = std::env::temp_dir().join(format!("openomsi-full-ttr-{}", std::process::id()));
+    write_trip_map(&map, "[track_entry]\n42\n1\n0\n0\n55.0\n0\n");
+    let path = trip_path_in(&map, "", "T").unwrap();
+    std::fs::remove_dir_all(&map).unwrap();
+    assert_eq!(
+        path.route,
+        vec![RoadPiece {
+            tile_x: 0,
+            tile_y: 0,
+            spline: 42,
+            path: 1,
+        }]
+    );
+}
