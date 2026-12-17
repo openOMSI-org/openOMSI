@@ -95,10 +95,15 @@ impl App {
             self.set_mouse_drive(false);
             self.service_msg = Some(("Mouse steering off".into(), 3.0));
         }
-        // Right-click in F4 map view (before the right button's zoom, which would take the
-        // click when `alt_view` is off): recentre the map camera on the ground under
-        // the cursor, as in OMSI 2's map camera (F4).
-        if pressed && self.view == "outside" && !self.input.buttons_held.0 {
+        // Right-click in the F4 map view (before the right button's zoom, which would take
+        // the click when `alt_view` is off): recentre the map camera on the ground under
+        // the cursor, as in OMSI 2's map camera (F4). Only there: the F3 outside view,
+        // which has no map camera, keeps its zoom.
+        if pressed
+            && self.view == "outside"
+            && self.cam.map_camera.is_some()
+            && !self.input.buttons_held.0
+        {
             if let Some(w) = self.world.as_ref() {
                 if let Some((o, d, _)) = self.cursor_ray_now() {
                     if let Some(hit) = crate::placing::ground_hit(w, o, glam::DVec3::from(d), 500.0)

@@ -275,7 +275,12 @@ impl App {
                 let Some(p) = self.player.as_mut() else {
                     return;
                 };
-                if self.view == "outside" && self.settings.camera_collision {
+                // (not the F4 map camera: the orbit clipping rebuilds the camera round the
+                // bus, and the map camera stands where it was put)
+                if self.view == "outside"
+                    && self.settings.camera_collision
+                    && self.cam.map_camera.is_none()
+                {
                     if let Some(w) = self.world.as_ref() {
                         cam = p.camera_clipped(cam, w, self.cam.orbit, dt);
                     }
