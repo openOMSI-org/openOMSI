@@ -136,7 +136,12 @@ fn a_docking_bus_stops_short_of_a_kerb_but_pulls_into_a_bay() {
     let stop = Stop::from_tuple(stops[0]);
     // The pole behind the pavement, the kerb at the lane's edge: the bus's 2.5 m body
     // stays on the lane instead of climbing the kerb (#3728).
-    let kerb_at = |edge: f64| move |_x: f64, y: f64| Some(if y.abs() > edge { 0.12 } else { 0.0 });
+    let kerb_at = |edge: f64| {
+        move |_x: f64, y: f64, _top: f64| crate::rigid::GroundProbe {
+            below: Some(if y.abs() > edge { 0.12 } else { 0.0 }),
+            above: None,
+        }
+    };
     let room = 1.5 - 1.25 - 0.2;
     let bay = fit_stop(&stop, &[0], &net, ty, &kerb_at(1.5)).unwrap();
     assert!(

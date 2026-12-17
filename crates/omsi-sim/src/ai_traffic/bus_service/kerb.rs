@@ -3,94 +3,110 @@
 //! where the map has one, but onto the pavement where the box stands behind it (#3728).
 //! Nothing in the map tells the two apart, so the bus feels for the kerb: the ground from
 //! its lane out to where its flank would stand. Where it steps up, the bus stops short of
-//! it (no further in than its lane, `route::flank_and_room`); where it stays at road level, it
-//! pulls in all the way. Held in its lane everywhere, it stopped on the road in front of
+//! it (no further in than its lane, `route::flank_and_room`); where it stays at road level,
+//! it pulls in all the way. Held in its lane everywhere, it stopped on the road in front of
 //! every bay (#4911).
+//!
+//! The ground is what the wheels stand on (`VehicleInstance::contact`): the faces of the
+//! roads and surface objects as they are. The heights the body follows
+//! (`VehicleInstance::ground`) are blended over more than half a metre, and a kerb's step
+//! melts into a slope there.
 
 use super::*;
+use crate::rigid::Ground;
 use crate::timetable_run::{KERB_CLEARANCE, flank_and_room};
 use glam::{DVec2, DVec3};
 
 /// The ground rising this much (m) from one sample to the next is a kerb: a road's own
-/// crossfall rises less than a centimetre over a sample, a kerb 10 to 15 cm.
+/// crossfall rises well under a centimetre over a sample, a kerb 10 to 15 cm.
 const KERB_STEP: f64 = 0.06;
 /// The ground is sampled this often across the road (m).
-const SAMPLE: f64 = 0.25;
+const SAMPLE: f64 = 0.1;
+/// A face this far over the last one sampled is still looked for (m): a kerb, not a bridge.
+const PROBE_UP: f64 = 0.5;
 /// The bay is fitted to the kerb once the bus is this near its stop (m): before it starts
 /// to move across, on tiles that are loaded.
 pub(super) const KERB_LOOK: f32 = 60.0;
 
+/// The face under (x, y) at or below `top`; None where nothing is known there (the tile is
+/// not loaded).
+fn face(ground: &dyn Ground, p: DVec2, top: f64) -> Option<f64> {
+    ground.probe(p.x, p.y, top).below
+}
+
 /// How far the bus moves across at a stop whose bay (Omsi.exe's) is `bay`, its flank `flank`
 /// off its origin and `room` left in its lane, at a place of its lane `at` heading `heading`
 /// (deg): the bay where the ground stays at road level out to the flank, short of the first
-/// kerb otherwise (but never less than the lane allows). None where the ground there is not
-/// known (its tile not loaded).
+/// kerb otherwise (but never less than the lane allows). None where any of that ground is
+/// not known (a tile not loaded yet): it is asked again later, not taken as a kerb.
 pub(crate) fn kerb_bay(
     bay: f32,
     flank: f32,
     room: f32,
     at: DVec3,
     heading: f32,
-    ground: &dyn Fn(f64, f64) -> Option<f64>,
+    ground: &dyn Ground,
 ) -> Option<f32> {
     if bay.abs() <= room {
         return Some(bay);
     }
     let h = (heading as f64).to_radians();
     let side = DVec2::new(h.cos(), -h.sin()) * bay.signum() as f64;
-    let point = |x: f64| at.truncate() + side * x;
-    let mut last = ground(at.x, at.y)?;
+    let mut last = face(ground, at.truncate(), at.z + PROBE_UP)?;
     let reach = (bay.abs() + flank) as f64;
     let mut x = 0.0;
     while x < reach {
         x = (x + SAMPLE).min(reach);
-        let p = point(x);
-        match ground(p.x, p.y) {
-            Some(z) if z - last <= KERB_STEP => last = z,
-            _ => {
-                // the kerb lies between the last two samples: the flank stops short of the
-                // nearer one
-                let edge = (x - SAMPLE) as f32;
-                let fit = (edge - flank - KERB_CLEARANCE).clamp(room, bay.abs());
-                return Some(fit * bay.signum());
-            }
+        let z = face(ground, at.truncate() + side * x, last + PROBE_UP)?;
+        if z - last > KERB_STEP {
+            // the kerb lies between the last two samples: the flank stops short of the
+            // nearer one
+            let edge = (x - SAMPLE) as f32;
+            let fit = (edge - flank - KERB_CLEARANCE).clamp(room, bay.abs());
+            return Some(fit * bay.signum());
         }
+        last = z;
     }
     Some(bay)
 }
 
-/// The places along its lane where the bus feels for the kerb at a stop whose point is `s`:
-/// its front, its middle and near its rear as it will stand there.
-fn kerb_samples(s: f32, length: f32) -> [f32; 3] {
-    [s - 1.0, s - length * 0.5, s - (length - 1.0).max(0.0)]
+/// The places along its lane where the bus feels for the kerb at a stop whose point (where
+/// its origin comes to rest, `route::shift_stops`) is `s`: near its front, its middle and
+/// near its rear as it will stand there.
+fn kerb_samples(s: f32, ty: &crate::VehicleType) -> [f32; 3] {
+    let (length, along) = ty
+        .def
+        .bounding_box
+        .map(|b| (b[1], b[4]))
+        .unwrap_or((12.0, 0.0));
+    let (mid, half) = (s + along, (length * 0.5 - 0.5).max(0.0));
+    [mid + half, mid, mid - half]
 }
 
-/// `stop`'s bay fitted to the kerb (see `kerb_bay`), for a bus of type `ty` on `route`;
-/// None where the ground is not known.
+/// `stop`'s bay fitted to the kerb (see `kerb_bay`), for a bus of type `ty` on `route`: the
+/// narrowest of the three places its body stands over. None until all of that ground is
+/// known.
 pub(crate) fn fit_stop(
     stop: &Stop,
     route: &[usize],
     net: &Network,
     ty: &crate::VehicleType,
-    ground: &dyn Fn(f64, f64) -> Option<f64>,
+    ground: &dyn Ground,
 ) -> Option<f32> {
     let lane = net.lanes.get(*route.get(stop.ri)?)?;
     let (flank, room) = flank_and_room(stop.bay, ty, lane.width);
     if stop.bay.abs() <= room {
         return Some(stop.bay);
     }
-    let length = ty.def.bounding_box.map(|b| b[1]).unwrap_or(12.0);
-    let mut fit: Option<f32> = None;
-    for s in kerb_samples(stop.s, length) {
+    let mut fit = stop.bay;
+    for s in kerb_samples(stop.s, ty) {
         let (at, heading) = lane.at(s.clamp(0.0, lane.length()));
-        if let Some(b) = kerb_bay(stop.bay, flank, room, at, heading, ground) {
-            fit = Some(match fit {
-                Some(f) if f.abs() < b.abs() => f,
-                _ => b,
-            });
+        let b = kerb_bay(stop.bay, flank, room, at, heading, ground)?;
+        if b.abs() < fit.abs() {
+            fit = b;
         }
     }
-    fit
+    Some(fit)
 }
 
 impl BusService {
@@ -104,7 +120,7 @@ impl BusService {
         if self.kerb_fitted == Some((stop.id, stop.ri)) {
             return;
         }
-        let Some(ground) = vehicle.ground.as_deref() else {
+        let Some(ground) = vehicle.contact.as_deref() else {
             return;
         };
         if st.route_distance(ctx.net, stop.ri, stop.s) > KERB_LOOK {
@@ -122,11 +138,17 @@ impl BusService {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::rigid::GroundProbe;
+    use crate::world_data::GroundTiles;
+    use omsi_geometry::TileSurface;
 
     /// A straight lane heading along +y (heading 0: its right is +x), the road at 0 out to
     /// `kerb` m to the right, the pavement 0.12 m up beyond it.
-    fn road(kerb: f64) -> impl Fn(f64, f64) -> Option<f64> {
-        move |x: f64, _y: f64| Some(if x > kerb { 0.12 } else { 0.0 })
+    fn road(kerb: f64) -> impl Fn(f64, f64, f64) -> GroundProbe + Send + Sync {
+        move |x: f64, _y: f64, _top: f64| GroundProbe {
+            below: Some(if x > kerb { 0.12 } else { 0.0 }),
+            above: None,
+        }
     }
 
     #[test]
@@ -142,7 +164,10 @@ mod tests {
         let bay = kerb_bay(3.0, 1.25, 0.05, DVec3::ZERO, 0.0, &road(1.5)).unwrap();
         assert_eq!(bay, 0.05);
         // on the left the same
-        let left = |x: f64, _y: f64| Some(if x < -1.5 { 0.12 } else { 0.0 });
+        let left = |x: f64, _y: f64, _top: f64| GroundProbe {
+            below: Some(if x < -1.5 { 0.12 } else { 0.0 }),
+            above: None,
+        };
         let bay = kerb_bay(-3.0, 1.25, 0.05, DVec3::ZERO, 0.0, &left).unwrap();
         assert_eq!(bay, -0.05);
     }
@@ -161,19 +186,63 @@ mod tests {
     fn the_road_s_crossfall_is_no_kerb() {
         // 2.5 % falling towards the kerb, or rising on a banked bend
         for grade in [-0.025, 0.025] {
-            let g = move |x: f64, _y: f64| Some(x * grade);
+            let g = move |x: f64, _y: f64, _top: f64| GroundProbe {
+                below: Some(x * grade),
+                above: None,
+            };
             assert_eq!(kerb_bay(3.0, 1.25, 0.05, DVec3::ZERO, 0.0, &g), Some(3.0));
         }
     }
 
     #[test]
-    fn unknown_ground_is_asked_again_later() {
-        let none = |_x: f64, _y: f64| None;
+    fn ground_not_all_known_is_asked_again_later() {
+        let none = |_x: f64, _y: f64, _top: f64| GroundProbe::default();
         assert_eq!(kerb_bay(3.0, 1.25, 0.05, DVec3::ZERO, 0.0, &none), None);
+        // the scan running into a tile not loaded yet: not a kerb
+        let half = |x: f64, _y: f64, _top: f64| GroundProbe {
+            below: (x < 2.0).then_some(0.0),
+            above: None,
+        };
+        assert_eq!(kerb_bay(3.0, 1.25, 0.05, DVec3::ZERO, 0.0, &half), None);
         // a bay within the lane needs no ground
         assert_eq!(
             kerb_bay(0.04, 1.25, 0.05, DVec3::ZERO, 0.0, &none),
             Some(0.04)
         );
+    }
+
+    /// A tile with a road from x = 100 to `kerb` and a pavement 0.12 m up beyond it to x =
+    /// 110, along y from 100 to 140, their faces as a map's splines give them to the wheels.
+    fn kerb_tile(kerb: f32) -> GroundTiles {
+        let quad = |x0: f32, x1: f32, z: f32| {
+            format!(
+                "4;\n{x0};{z};100;,\n{x1};{z};100;,\n{x0};{z};140;,\n{x1};{z};140;;\n2;\n3;0,2,1;,\n3;1,2,3;;\n"
+            )
+        };
+        let mut surface = TileSurface::new(128);
+        for mesh in [quad(100.0, kerb, 0.0), quad(kerb, 110.0, 0.12)] {
+            let x = format!("xof 0303txt 0032\nMesh {{\n{mesh}}}\n");
+            let mesh =
+                omsi_geometry::mesh_from_o3d(&omsi_o3d::xfile::parse_x(x.as_bytes()).unwrap());
+            surface.add_drive_mesh(&mesh, &glam::Mat4::IDENTITY, DVec3::ZERO, 0, 0);
+        }
+        surface.finish();
+        let mut tiles = GroundTiles::default();
+        tiles.surfaces.insert((0, 0), std::sync::Arc::new(surface));
+        tiles
+    }
+
+    /// The faces the wheels stand on keep the kerb's step (the heights the body follows
+    /// smooth it to under 6 cm a sample, and the bus climbed it).
+    #[test]
+    fn the_kerb_of_a_map_s_faces_is_found() {
+        let at = DVec3::new(101.5, 120.0, 0.0);
+        let probe = |tiles: GroundTiles| move |x, y, top| tiles.drive_probe(x, y, top);
+        // the kerb at the lane's edge (the lane 3 m wide round x = 101.5)
+        let bay = kerb_bay(3.05, 1.25, 0.05, at, 0.0, &probe(kerb_tile(103.0))).unwrap();
+        assert!((bay - 0.05).abs() < 1e-5, "docked {bay:.2} m across");
+        // a bay at road level out to x = 106
+        let bay = kerb_bay(3.05, 1.25, 0.05, at, 0.0, &probe(kerb_tile(106.0))).unwrap();
+        assert!((bay - 3.05).abs() < 1e-5, "docked {bay:.2} m across");
     }
 }

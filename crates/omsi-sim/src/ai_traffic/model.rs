@@ -1008,7 +1008,7 @@ impl TrafficSim {
             state.speed = 0.0;
             // (short of a kerb, as it would have pulled in: `bus_service::kerb`)
             let bay = vehicle
-                .ground
+                .contact
                 .as_deref()
                 .and_then(|g| {
                     super::bus_service::kerb::fit_stop(st, &state.route, &self.net, &ty, g)
