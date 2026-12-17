@@ -610,6 +610,7 @@ comparing the two.
 | `OMSI_OLD_WORLD_GRID` | flag | Maps with world coordinates take the one tile size of 371.9 m (comparison). |
 | `OMSI_ROAD_CUT` | flag | Take the ground away under every road surface (Omsi.exe does not). |
 | `OMSI_TERRAIN_ALIGN` | flag | Align the terrain to the splines again at load (A/B; Omsi.exe does not). |
+| `OMSI_TUNNEL_URL` | URL; default: built-in | Base URL of the service that opens a backup tunnel when the quick tunnel does not answer. |
 | `OMSI_TYRE_SUSPENSION` | flag | The old suspension with wheel mass, tyre and bump stops (A/B). |
 
 ## Apple and launcher variables
