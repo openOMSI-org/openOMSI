@@ -14,16 +14,20 @@ const DT: f32 = super::fixed_step::SIM_DT;
 fn reckless_weave_keeps_its_target_until_the_lateral_ramp_finishes() {
     let target = 0.25;
     let next = -0.18;
-    for lateral in [0.0, 0.08, 0.16, 0.24] {
+    // (unfinished: more than 0.01 m from the ramp's target)
+    for lateral in [0.0, 0.08, 0.16, 0.23] {
         assert_eq!(
             super::lateral::stable_weave_target(lateral, target, next),
             target
         );
     }
-    assert_eq!(
-        super::lateral::stable_weave_target(target, target, next),
-        next
-    );
+    // (finished: at the target, or within 0.01 m of it)
+    for lateral in [target, 0.245] {
+        assert_eq!(
+            super::lateral::stable_weave_target(lateral, target, next),
+            next
+        );
+    }
 }
 
 /// A vehicle type with no model and no scripts, in a folder of its own.
