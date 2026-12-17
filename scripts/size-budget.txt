@@ -46,6 +46,7 @@ file 1540 crates/omsi-scene/src/road_snow.rs
 file 2075 crates/omsi-scene/src/tests.rs
 file 1534 crates/omsi-scene/src/window_wipers.rs
 file 1625 crates/omsi-sim/src/ai_traffic/junctions.rs
+file 1530 crates/omsi-sim/src/ai_traffic/junction_tests.rs
 file 1514 crates/omsi-sim/src/ai_traffic/planning.rs
 file 1951 crates/omsi-sim/src/ai_traffic/tick.rs
 file 1926 crates/omsi-sim/src/rigid/tests.rs
