@@ -470,6 +470,37 @@ fn tight_front() -> VehicleType {
     front
 }
 
+/// Where the follower's inner rear wheel runs 10 s into a full-lock bend: a post there stands
+/// where only the rear section passes.
+fn post_where_the_follower_cuts_in(rear: VehicleType) -> DVec3 {
+    let mut bus = VehicleInstance::new(
+        Arc::new(tight_front()),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.rear_section_body = false;
+    bus.attach_trailer(Arc::new(rear));
+    bus.enable_rigid_body();
+    for frame_index in 0..(10 * 60) {
+        let steering = if frame_index > 60 { 1.0 } else { 0.0 };
+        frame(
+            &mut bus,
+            0.85,
+            steering,
+            if frame_index > 60 { 3000.0 } else { 0.0 },
+            0.0,
+        );
+    }
+    let part = &bus.trailers[0];
+    let heading = part.heading.to_radians();
+    part.position
+        + DVec3::new(heading.cos(), -heading.sin(), 0.0) * 1.0
+        + DVec3::new(heading.sin(), heading.cos(), 0.0) * 0.4
+}
+
 /// The rear section, a body of its own, runs into what stands in its way: a post inside a
 /// tight bend that the front section clears and the rear section's inner side cuts across
 /// stops it. The follower ran through it (openOMSI #3160), while OMSI 2's rear section is a
@@ -537,35 +568,7 @@ fn the_rear_section_runs_into_a_post_it_cuts_across_in_a_bend() {
         }
         (rear_depth, front_depth)
     };
-    // where the follower's inner rear wheel runs 10 s in: the post goes there
-    let post = {
-        let mut bus = VehicleInstance::new(
-            Arc::new(tight_front()),
-            VehicleHost::new(Default::default()),
-        );
-        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
-            below: Some(0.0),
-            above: None,
-        }));
-        bus.rear_section_body = false;
-        bus.attach_trailer(Arc::new(rear_section(true)));
-        bus.enable_rigid_body();
-        for frame_index in 0..(10 * 60) {
-            let steering = if frame_index > 60 { 1.0 } else { 0.0 };
-            frame(
-                &mut bus,
-                0.85,
-                steering,
-                if frame_index > 60 { 3000.0 } else { 0.0 },
-                0.0,
-            );
-        }
-        let part = &bus.trailers[0];
-        let heading = part.heading.to_radians();
-        part.position
-            + DVec3::new(heading.cos(), -heading.sin(), 0.0) * 1.0
-            + DVec3::new(heading.sin(), heading.cos(), 0.0) * 0.4
-    };
+    let post = post_where_the_follower_cuts_in(rear_section(true));
     let (follower_rear, follower_front) = drive(false, Some(post), true);
     assert!(
         follower_front < 1e-6 && follower_rear > 0.2,
@@ -999,4 +1002,119 @@ fn a_standing_articulated_bus_rocked_about_its_length_settles_again() {
         late_bank < 0.1,
         "15–20 s after the push the front still banks up to {late_bank}°"
     );
+}
+
+/// How far apart (m) the front's joint point and the rear section's are now (0 before the
+/// rear section is a body).
+fn joint_gap(bus: &VehicleInstance) -> f64 {
+    let front = bus.rigid.as_ref().unwrap();
+    let part = &bus.trailers[0];
+    let Some(rear) = part.body.as_ref() else {
+        return 0.0;
+    };
+    let at = |body: &crate::rigid::RigidBody, point: glam::Vec3| {
+        body.position + body.orientation.mul_vec3(point - body.cog).as_dvec3()
+    };
+    (at(front, part.coupling_back) - at(rear, part.coupling_front)).length()
+}
+
+/// Pressed against a post it cuts across in a bend, the rear section stays on the joint as it
+/// is drawn, every frame, in both models: pushed out of the post it turns about the joint, and
+/// OMSI 2's model sets it at the coupling after both sections met what stands in their way, as
+/// Omsi.exe sets its coupled part there after its contacts. Set there before them, the push
+/// left it up to 0.53 m off the joint (the realistic model's ball joint up to 0.06 m).
+#[test]
+fn the_rear_section_stays_on_the_joint_against_a_post() {
+    for run in pressed_against_a_post(rear_section(true)) {
+        assert!(
+            run.widest_gap <= 0.001,
+            "realistic {}: the rear section stood up to {} m off the joint",
+            run.realistic,
+            run.widest_gap
+        );
+    }
+}
+
+/// At the stop of its angle across (8° here, the bend asks for some 12°) and pressed against a post there, the rear
+/// section stays on the joint and within the stop, in both models: the push turns it about
+/// the joint no further than the stop lets it.
+#[test]
+fn the_rear_section_stays_on_the_joint_and_within_its_stop_against_a_post() {
+    let mut rear = rear_section(true);
+    rear.def.coupling_front_character = Some([8.0, -20.0, 20.0, 1.0]);
+    for run in pressed_against_a_post(rear) {
+        assert!(
+            run.widest_gap <= 0.001,
+            "realistic {}: the rear section stood up to {} m off the joint",
+            run.realistic,
+            run.widest_gap
+        );
+        assert!(
+            run.steepest_angle > 7.5 && run.steepest_angle < 8.5,
+            "realistic {}: the angle across reached {}°, its stop is 8°",
+            run.realistic,
+            run.steepest_angle
+        );
+    }
+}
+
+/// One run of [`pressed_against_a_post`]: the model, the widest gap at the joint (m) and the
+/// largest angle across (degrees) of any frame.
+struct AgainstAPost {
+    realistic: bool,
+    widest_gap: f64,
+    steepest_angle: f64,
+}
+
+/// The bus in a full-lock bend past a post where the follower `rear` cuts in, 14 s, in OMSI 2's
+/// model and in the realistic one.
+fn pressed_against_a_post(rear: VehicleType) -> [AgainstAPost; 2] {
+    let post = post_where_the_follower_cuts_in(rear.clone());
+    let run = |realistic: bool| {
+        let mut bus = VehicleInstance::new(
+            Arc::new(tight_front()),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.attach_trailer(Arc::new(rear.clone()));
+        bus.enable_rigid_body();
+        bus.rigid.as_mut().unwrap().realistic = realistic;
+        let (mut widest, mut steepest) = (0.0f64, 0.0f64);
+        for frame_index in 0..(14 * 60) {
+            bus.dynamic_boxes = vec![crate::collision::Obb {
+                center: post.truncate(),
+                half: glam::DVec2::splat(0.1),
+                heading: 0.0,
+                z0: 0.0,
+                z1: 3.0,
+                velocity: glam::DVec2::ZERO,
+                mass: 0.0,
+                pole: None,
+                id: -1,
+            }];
+            let steering = if frame_index > 60 { 1.0 } else { 0.0 };
+            frame(
+                &mut bus,
+                0.85,
+                steering,
+                if frame_index > 60 { 3000.0 } else { 0.0 },
+                0.0,
+            );
+            widest = widest.max(joint_gap(&bus));
+            let across = (bus.trailers[0].heading - bus.heading + 540.0).rem_euclid(360.0) - 180.0;
+            steepest = steepest.max(across.abs());
+        }
+        (widest, steepest)
+    };
+    [false, true].map(|realistic| {
+        let (widest_gap, steepest_angle) = run(realistic);
+        AgainstAPost {
+            realistic,
+            widest_gap,
+            steepest_angle,
+        }
+    })
 }
