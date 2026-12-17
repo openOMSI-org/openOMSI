@@ -2352,6 +2352,11 @@ pub fn trip_path(map: &str, date: &str, trip: &str) -> Result<TripPath> {
         .parent()
         .map(|p| p.to_path_buf())
         .context("map folder")?;
+    trip_path_in(&map_dir, date, trip)
+}
+
+/// [`trip_path`] of the map in `map_dir` (tests hand it a map of their own).
+fn trip_path_in(map_dir: &Path, date: &str, trip: &str) -> Result<TripPath> {
     let date = if date.trim().is_empty() {
         DEFAULT_DATE
     } else {
@@ -2359,9 +2364,9 @@ pub fn trip_path(map: &str, date: &str, trip: &str) -> Result<TripPath> {
     };
     let code = omsi_map::date_code(date)
         .with_context(|| i18n::trf("'{date}' is not a date (YYYY-MM-DD)", &[("date", &date)]))?;
-    let chrono = omsi_map::active_chrono_dirs(&map_dir, code);
+    let chrono = omsi_map::active_chrono_dirs(map_dir, code);
     let off = omsi_map::chrono_deactivated_lines(&chrono);
-    let data = omsi_timetable::TimetableData::load_with_chrono(&map_dir, &chrono, &off);
+    let data = omsi_timetable::TimetableData::load_with_chrono(map_dir, &chrono, &off);
     let mut out = TripPath::default();
     let Some(t) = data.trips.iter().find(|x| x.is_named(trip.trim())) else {
         return Ok(out);
