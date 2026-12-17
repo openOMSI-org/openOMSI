@@ -381,7 +381,9 @@ pub(crate) fn set_human_clothing_conditions(
     let season = world.global.season_kind(clock.day_of_year);
     let winter = omsi_map::global::Season::folder(season)
         .is_some_and(|folder| folder.eq_ignore_ascii_case("winter"));
-    h.set_clothing_conditions(omsi_sim::human::ClothingConditions::new(temp, rain, winter));
+    let conditions =
+        omsi_sim::human::ClothingConditions::after(h.clothing_conditions, temp, rain, winter);
+    h.set_clothing_conditions(conditions);
 }
 
 /// What follows the people's step `started` then (here, or on the sim thread with

@@ -101,6 +101,8 @@ impl PeopleSim {
             types,
             people: Vec::new(),
             clothing_conditions: ClothingConditions::default(),
+            clothing_wanted: None,
+            clothing_dirty: false,
             rng: 0x1234_5678_9ABC_DEF1,
             next_id: 1,
             time: 0.0,

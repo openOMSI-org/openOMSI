@@ -65,13 +65,40 @@ impl BodyOps {
     }
 }
 
+/// How long (s) new weather has to last before people change their clothing for it.
+pub const CLOTHING_SETTLE: f64 = 20.0;
+/// How many people change their clothing at one call at most.
+pub const CLOTHING_CHANGES_PER_CALL: usize = 12;
+
 impl PeopleSim {
     /// Change weather clothing on existing people and queue the corresponding view updates.
+    /// New conditions count once they have lasted `CLOTHING_SETTLE` seconds; then at most
+    /// `CLOTHING_CHANGES_PER_CALL` people change at a call (each a retire and a spawn for the
+    /// view), the rest on the calls after, so a large crowd is not rebuilt in one frame.
     pub fn set_clothing_conditions(&mut self, conditions: ClothingConditions) {
-        if self.clothing_conditions == conditions {
+        if conditions == self.clothing_conditions {
+            self.clothing_wanted = None;
+        } else {
+            let since = match self.clothing_wanted {
+                Some((wanted, since)) if wanted == conditions => since,
+                _ => {
+                    self.clothing_wanted = Some((conditions, self.time));
+                    self.time
+                }
+            };
+            // (the first conditions of a session are taken at once: nobody has changed yet)
+            let first =
+                self.clothing_conditions == ClothingConditions::default() && self.people.is_empty();
+            if first || self.time - since >= CLOTHING_SETTLE {
+                self.clothing_conditions = conditions;
+                self.clothing_wanted = None;
+                self.clothing_dirty = true;
+            }
+        }
+        if !self.clothing_dirty {
             return;
         }
-        self.clothing_conditions = conditions;
+        let conditions = self.clothing_conditions;
         let mut changed = Vec::new();
         for person in &mut self.people {
             if person.remote || person.puppet.is_some() {
@@ -82,6 +109,10 @@ impl PeopleSim {
                 .weather_variant(conditions)
                 .unwrap_or(person.base_variant);
             if variant != person.variant {
+                if changed.len() == CLOTHING_CHANGES_PER_CALL {
+                    // (more to change: the next call goes on)
+                    break;
+                }
                 let old = person.variant;
                 person.variant = variant;
                 changed.push((
@@ -94,6 +125,7 @@ impl PeopleSim {
                 ));
             }
         }
+        self.clothing_dirty = changed.len() == CLOTHING_CHANGES_PER_CALL;
         for (id, tkey, old, ty, variant, position) in changed {
             self.bodies.ops.push(BodyOp::Retire {
                 id,
@@ -117,5 +149,34 @@ impl PeopleSim {
             tkey,
             variant: p.variant,
         });
+    }
+}
+
+#[cfg(test)]
+mod clothing_settle_tests {
+    use super::*;
+
+    /// New weather counts once it has lasted `CLOTHING_SETTLE`; rain that stops before
+    /// that changes nothing.
+    #[test]
+    fn new_conditions_wait_for_the_settle_time() {
+        let mut p = PeopleSim::new(std::path::Path::new("/nonexistent"), 200);
+        let cold = ClothingConditions::new(0.0, false, false);
+        let cold_rain = ClothingConditions::new(0.0, true, false);
+        // (the session's first conditions are taken at once)
+        p.set_clothing_conditions(cold);
+        assert_eq!(p.clothing_conditions, cold);
+        p.set_clothing_conditions(cold_rain);
+        p.time += CLOTHING_SETTLE / 2.0;
+        p.set_clothing_conditions(cold_rain);
+        assert_eq!(p.clothing_conditions, cold, "not yet");
+        // (the rain stops: what was asked for is forgotten)
+        p.set_clothing_conditions(cold);
+        p.time += CLOTHING_SETTLE;
+        p.set_clothing_conditions(cold_rain);
+        assert_eq!(p.clothing_conditions, cold, "the wait starts again");
+        p.time += CLOTHING_SETTLE;
+        p.set_clothing_conditions(cold_rain);
+        assert_eq!(p.clothing_conditions, cold_rain);
     }
 }

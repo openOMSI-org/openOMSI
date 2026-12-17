@@ -19,6 +19,9 @@ enum Warmth {
     Cold,
 }
 
+/// How far (C) the temperature has to pass a warmth band's edge before the clothing changes.
+pub const WARMTH_MARGIN: f32 = 1.5;
+
 /// Weather and season conditions that decide which tagged human clothing variant to use.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct ClothingConditions {
@@ -42,6 +45,26 @@ impl ClothingConditions {
             raining,
             winter,
         }
+    }
+
+    /// As `new`, but the temperature has to pass a band's edge by `WARMTH_MARGIN` before
+    /// the warmth leaves `previous`'s: a temperature hovering round 5 or 15 C does not dress
+    /// the crowd back and forth.
+    pub fn after(previous: Self, temp_c: f32, raining: bool, winter: bool) -> Self {
+        let mut next = Self::new(temp_c, raining, winter);
+        let (cold, warm) = (5.0, 15.0);
+        let held = temp_c.is_finite()
+            && match (previous.warmth, next.warmth) {
+                (Warmth::Cold, Warmth::Warm | Warmth::Mild) => temp_c <= cold + WARMTH_MARGIN,
+                (Warmth::Warm, Warmth::Cold) => temp_c > cold - WARMTH_MARGIN,
+                (Warmth::Warm, Warmth::Mild) => temp_c <= warm + WARMTH_MARGIN,
+                (Warmth::Mild, Warmth::Warm | Warmth::Cold) => temp_c > warm - WARMTH_MARGIN,
+                _ => false,
+            };
+        if held {
+            next.warmth = previous.warmth;
+        }
+        next
     }
 
     fn preferred_tags(self) -> &'static [&'static str] {
@@ -210,5 +233,29 @@ mod tests {
             variant(&variants, ClothingConditions::new(20.0, false, true)),
             Some(3)
         );
+    }
+
+    /// A temperature hovering round a band's edge keeps the clothing it had.
+    #[test]
+    fn the_warmth_changes_only_past_the_margin() {
+        let cold = ClothingConditions::new(4.0, false, false);
+        let warm = ClothingConditions::new(10.0, false, false);
+        let mild = ClothingConditions::new(20.0, false, false);
+        for t in [5.5, 6.4] {
+            assert_eq!(
+                ClothingConditions::after(cold, t, false, false),
+                cold,
+                "{t} C"
+            );
+        }
+        assert_eq!(ClothingConditions::after(cold, 6.6, false, false), warm);
+        assert_eq!(ClothingConditions::after(warm, 4.0, false, false), warm);
+        assert_eq!(ClothingConditions::after(warm, 3.4, false, false), cold);
+        assert_eq!(ClothingConditions::after(warm, 16.0, false, false), warm);
+        assert_eq!(ClothingConditions::after(warm, 16.6, false, false), mild);
+        assert_eq!(ClothingConditions::after(mild, 14.0, false, false), mild);
+        assert_eq!(ClothingConditions::after(mild, 13.4, false, false), warm);
+        // (rain is not held here: the people's settle time takes care of it)
+        assert!(ClothingConditions::after(warm, 10.0, true, false) != warm);
     }
 }
