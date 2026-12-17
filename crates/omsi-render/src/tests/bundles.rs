@@ -300,3 +300,80 @@ fn kept_bundles_draw_what_a_fresh_recording_draws() {
     picture(&mut kept, &mut w, &camera, &lighting);
     assert_eq!(kept.history.bundle_stats.get().1, 0, "and back");
 }
+
+/// A mirror texture resized in place (the dynamic tiers) keeps its id: the slot gets
+/// the new size under a new generation, its cached mirror bundles are dropped, a
+/// material sampling it rebinds to the new texture, and both passes draw on without
+/// a validation error - the old (frozen) texture would fail the second render here.
+#[test]
+#[ignore = "requires a graphics adapter; run with --ignored on a GPU host"]
+fn a_resized_render_texture_redraws_at_the_new_size() {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
+    let mut r = renderer(&instance);
+    let camera = Camera {
+        position: DVec3::ZERO,
+        yaw: 0.0,
+        pitch: 0.0,
+        roll: 0.0,
+        fov_deg: 90.0,
+        near: 0.1,
+        far: 200.0,
+    };
+    let lighting = Lighting {
+        shadows: false,
+        fog_density: 0.0,
+        ..Default::default()
+    };
+    let mut w = wall(&r);
+    // a surface sampling the mirror picture, as a glass does
+    let glass = r.add_material(
+        &mut w.scene,
+        Some(w.mirror),
+        AlphaMode::Opaque,
+        [1.0; 4],
+        true,
+    );
+    r.add_instance(
+        &mut w.scene,
+        w.mesh,
+        DVec3::new(0.0, 21.0, 0.3),
+        Mat4::IDENTITY,
+        vec![glass],
+    );
+    r.render_to_texture(&mut w.scene, w.mirror, &camera, &lighting, 1.0);
+    let generation = w.scene.textures[w.mirror].generation;
+    assert_eq!(r.render_texture_size(&w.scene, w.mirror), Some((64, 64)));
+    // an id that is not a slot refuses, and the same size is a no-op
+    assert!(!r.resize_render_texture(&mut w.scene, usize::MAX, 128));
+    assert!(r.resize_render_texture(&mut w.scene, w.mirror, 64));
+    assert_eq!(
+        w.scene.textures[w.mirror].generation, generation,
+        "a same-size resize must not churn the slot"
+    );
+    let scope = r.device.push_error_scope(wgpu::ErrorFilter::Validation);
+    assert!(r.resize_render_texture(&mut w.scene, w.mirror, 128));
+    assert_eq!(r.render_texture_size(&w.scene, w.mirror), Some((128, 128)));
+    assert_ne!(
+        w.scene.textures[w.mirror].generation, generation,
+        "the resized slot is a new texture to every bind group made from it"
+    );
+    assert!(
+        r.history
+            .mirror_bundles
+            .borrow()
+            .iter()
+            .all(|(id, _)| *id != w.mirror),
+        "bundles recorded against the old texture must be dropped"
+    );
+    // the mirror pass into the resized texture and the main pass sampling it
+    r.render_to_texture(&mut w.scene, w.mirror, &camera, &lighting, 1.0);
+    picture(&mut r, &mut w, &camera, &lighting);
+    r.device
+        .poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: None,
+        })
+        .unwrap();
+    let error = pollster::block_on(scope.pop());
+    assert!(error.is_none(), "validation error after resize: {error:?}");
+}

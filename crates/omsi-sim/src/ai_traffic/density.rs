@@ -118,9 +118,11 @@ impl TrafficSim {
     }
 
     /// The street traffic density now, 1 = the map's normal level, times the options' share
-    /// of random traffic.
+    /// of random traffic and the player's time-of-day schedule.
     pub fn street_density(&self) -> f32 {
-        self.street_density_map() * self.unsched_factor
+        let player_factor =
+            omsi_map::global::curve_at(&self.player_density_curve, self.hour()).clamp(0.0, 3.0);
+        self.street_density_map() * self.unsched_factor * player_factor
     }
 
     pub fn street_density_map(&self) -> f32 {
@@ -284,4 +286,31 @@ pub fn road_scale(near_density: &[f32]) -> f32 {
     }
     let mean = near_density.iter().sum::<f32>() / near_density.len() as f32;
     road * mean.clamp(0.0, 2.0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::scenario_tests::{Fixture, traffic};
+
+    #[test]
+    fn player_schedule_scales_the_maps_traffic_curve_over_time() {
+        let f = Fixture::new();
+        let mut sim = traffic(&f, crate::traffic::Network::default());
+        sim.density_curve = vec![(0.0, 0.8), (24.0, 0.8)];
+        sim.player_density_curve = vec![
+            (0.0, 0.5),
+            (6.0, 2.0),
+            (9.0, 1.0),
+            (15.0, 1.0),
+            (18.0, 0.5),
+            (24.0, 0.5),
+        ];
+
+        sim.day_time = 3.0 * 3600.0;
+        assert!((sim.street_density() - 1.0).abs() < 0.001);
+        sim.day_time = 12.0 * 3600.0;
+        assert!((sim.street_density() - 0.8).abs() < 0.001);
+        sim.day_time = 21.0 * 3600.0;
+        assert!((sim.street_density() - 0.4).abs() < 0.001);
+    }
 }

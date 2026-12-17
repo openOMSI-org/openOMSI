@@ -44,7 +44,14 @@ each new download replaces the oldest cached photo. Offline loads shuffle the
 usable cache slots. First launches and empty or unreadable caches can fall back
 to three bundled photos, then to the solid backdrop. Local PNG, JPEG and WebP in
 `LoadingBackgrounds` take precedence. The local decoder accepts up to 64 files,
-12 MiB per input and 2048 pixels per side. Remote WebPs also have a 1 MB download cap.
+12 MiB per input and 2048 pixels per side.
+
+A map can bring its own pictures (#4813): `loading.png` and any
+`loading_<name>.png` (or `.jpg`, `.jpeg`, `.webp`) in the folder of its
+`global.cfg`. Once the game knows which map is loading, they replace every other
+photo for the rest of that load, shown in random order without an author line.
+The same limits apply. A map without them keeps the photos above. `picture.jpg`,
+the map's preview in the launcher, is not used. Remote WebPs also have a 1 MB download cap.
 
 Background decoding and HTTP requests run off-thread with a bounded queue and
 short request timeouts. Closing an operation drops its decoded photos, canvas,

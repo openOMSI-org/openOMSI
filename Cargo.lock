@@ -3859,6 +3859,7 @@ dependencies = [
  "omsi-cfg",
  "omsi-launcher-core",
  "omsi-net",
+ "omsi-photos",
  "omsi-platform",
  "omsi-serverlist",
  "omsi-steam",
@@ -3925,16 +3926,12 @@ dependencies = [
  "fastrand",
  "image",
  "log",
+ "omsi-photos",
  "omsi-render",
  "omsi-ui",
- "rustls",
  "serde",
  "serde_json",
- "sha2",
  "softbuffer",
- "tempfile",
- "ureq",
- "webpki-roots 1.0.10",
  "wgpu",
  "winit",
 ]
@@ -4080,6 +4077,22 @@ dependencies = [
  "glam",
  "omsi-render",
  "rayon",
+]
+
+[[package]]
+name = "omsi-photos"
+version = "0.1.0"
+dependencies = [
+ "fastrand",
+ "image",
+ "log",
+ "rustls",
+ "serde",
+ "serde_json",
+ "sha2",
+ "tempfile",
+ "ureq",
+ "webpki-roots 1.0.10",
 ]
 
 [[package]]
@@ -4282,6 +4295,7 @@ dependencies = [
  "omsi-geometry",
  "omsi-map",
  "omsi-model",
+ "omsi-net",
  "omsi-o3d",
  "omsi-scenery",
  "omsi-script",

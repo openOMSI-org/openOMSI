@@ -420,7 +420,8 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Throttle pedal strength (`pedal_throttle`) | 50–200 % | Normal |
 | Brake pedal strength (`pedal_brake`) | 50–200 % | Normal |
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
-| Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows glance | on |
+| Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
+| The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
 | Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |
@@ -565,12 +566,17 @@ the people stay the content's own.
 | Setting | What it does | Default |
 | --- | --- | --- |
 | Random traffic (`ai_unsched_factor`) | 25–200 % | 100 % |
+| Player traffic schedule (`ai_traffic_00`, `ai_traffic_06`, `ai_traffic_09`, `ai_traffic_15`, `ai_traffic_18`) | Five 0–300 % scale points at 00:00, 06:00, 09:00, 15:00 and 18:00; interpolated between times | 100 % each |
 | AI reaction time (`ai_reaction`) | 25–200 % | 100 % |
 | AI horn patience (`ai_honk_factor`) | 25–400 % | 100 % |
 | Timetable vehicles (`ai_max_scheduled`) | All, or at most 10, 25, 50 | All |
 | Parked cars (`ai_max_parked`) | None, Every space, at most 35, 100, 250 | Every space |
 | People at once (`ai_max_humans`) | 50 to 1000 | 200 |
 | Timetable buses ahead of time wait only at timed stops (`ai_wait_timed_stops_only`) | off: an early bus waits at every stop, as in OMSI | off |
+
+The time-of-day settings multiply the map's own traffic schedule, so leaving them at 100 %
+preserves each map's existing behavior. The final point at 18:00 transitions to the 00:00 value
+at midnight. The schedule applies to random road traffic, not timetable buses.
 
 With this setting on, an early timetable bus waits only at its first and last stop, railway
 stations and stops with a time of their own.
