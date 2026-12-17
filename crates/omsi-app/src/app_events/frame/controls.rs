@@ -45,6 +45,10 @@ impl App {
         // ("as the bus": the player's wheel turns as far as the cab's, at every angle, #4154)
         let as_bus = self.settings.wheel_lock == crate::settings::WHEEL_LOCK_BUS;
         let bus = self.player.as_ref().filter(|_| as_bus).map(|p| &p.vehicle);
+        if bus.is_none() {
+            // (no bus, or not "as the bus": the next bus may come at the same address)
+            self.input.cab_wheel_lock = None;
+        }
         let lock = if as_bus {
             bus.and_then(|v| {
                 let key = (
@@ -63,7 +67,6 @@ impl App {
             })
             .unwrap_or(0.0)
         } else {
-            self.input.cab_wheel_lock = None;
             self.settings.wheel_lock
         };
         // (the curve undoes the rigid body's `atan` steering; simple physics turns the axle
