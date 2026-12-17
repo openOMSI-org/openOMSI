@@ -498,3 +498,69 @@ fn age_folders(dir: &Path) {
     let f = std::fs::File::open(dir);
     f.unwrap().set_modified(then).unwrap();
 }
+
+/// A mod that patches an installed pack and adds buses to it (#4931): the bus it replaces is
+/// read from the mod, and so are the files the mod gives that bus, while a bus of the pack the
+/// mod leaves alone keeps the installation's files (another version of the pack, as a map
+/// bundles one, must not lend single files to it).
+#[test]
+fn a_mod_that_adds_buses_to_a_pack_still_replaces_its_files() {
+    let dir = std::env::temp_dir().join(format!("omsi-pack-patch-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    let (content, omsi) = (dir.join("content"), dir.join("omsi"));
+    let w = |root: &Path, rel: &str| {
+        let f = root.join(rel);
+        std::fs::create_dir_all(f.parent().unwrap()).unwrap();
+        std::fs::write(f, b"x").unwrap();
+    };
+    for rel in [
+        "Vehicles/Pack/A.bus",
+        "Vehicles/Pack/B.bus",
+        "Vehicles/Pack/model/a.cfg",
+        "Vehicles/Pack/model/b.cfg",
+        "Vehicles/Pack/sound/a.cfg",
+    ] {
+        w(&omsi, rel);
+    }
+    for rel in [
+        "Vehicles/Pack/A.bus",
+        "Vehicles/Pack/Extra.bus",
+        "Vehicles/Pack/model/a.cfg",
+        "Vehicles/Pack/model/b.cfg",
+    ] {
+        w(&content, rel);
+    }
+    add_content_root(content.clone());
+    add_content_root(omsi.clone());
+
+    // the bus the mod replaces comes from the mod, as `--bus` gives it from the installation
+    let bus = resolve_path(&omsi, "Vehicles/Pack/A.bus");
+    assert_eq!(bus, content.join("Vehicles/Pack/A.bus"));
+    let bus_dir = bus.parent().unwrap();
+    // its files: the mod's where it has them, the installation's where it does not
+    assert_eq!(
+        resolve_path(bus_dir, "model/a.cfg"),
+        content.join("Vehicles/Pack/model/a.cfg")
+    );
+    assert_eq!(
+        resolve_path(bus_dir, "sound/a.cfg"),
+        omsi.join("Vehicles/Pack/sound/a.cfg")
+    );
+    // the mod's own bus is found
+    assert_eq!(
+        resolve_path(&omsi, "Vehicles/Pack/Extra.bus"),
+        content.join("Vehicles/Pack/Extra.bus")
+    );
+    // a bus the mod does not give keeps the installation's files
+    let other = resolve_path(&omsi, "Vehicles/Pack/B.bus");
+    assert_eq!(other, omsi.join("Vehicles/Pack/B.bus"));
+    assert_eq!(
+        resolve_path(other.parent().unwrap(), "model/b.cfg"),
+        omsi.join("Vehicles/Pack/model/b.cfg")
+    );
+
+    remove_content_root(&content);
+    remove_content_root(&omsi);
+    std::fs::remove_dir_all(&dir).ok();
+    content_changed();
+}
