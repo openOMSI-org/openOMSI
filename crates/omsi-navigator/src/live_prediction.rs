@@ -1,4 +1,4 @@
-﻿//! Whole-route live timetable prediction (updated every 5 seconds, or immediately on
+//! Whole-route live timetable prediction (updated every 5 seconds, or immediately on
 //! navigation path changes), independent of the map's authored `.ttp`/`.ttl` stop times.
 
 use super::*;
@@ -80,6 +80,8 @@ impl LivePredictionState {
         self.cached_stop_anchors.clear();
         self.cached_stop_ids.clear();
         self.anchors_path_version = u64::MAX;
+        self.route_lights.clear();
+        self.route_lights_key = (u64::MAX, u64::MAX, u64::MAX);
         self.stopped_s = 0.0;
         self.at_red_light = false;
         self.red_light_wait_s = None;

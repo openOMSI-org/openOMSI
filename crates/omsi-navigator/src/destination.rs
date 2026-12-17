@@ -66,10 +66,14 @@ impl Navigator {
             return;
         }
         let version = self.route.version + 1;
-        let path_version = self.route.path_version.wrapping_add(1);
+        let dest_path_version = self.route.path_version;
         self.route = self.duty_route.take().unwrap_or_default();
         self.route.version = version;
-        self.route.path_version = path_version;
+        self.route.path_version = self
+            .route
+            .path_version
+            .max(dest_path_version)
+            .wrapping_add(1);
         self.route.on_route = false;
         self.route.joined = false;
         self.route.off_for = 0.0;

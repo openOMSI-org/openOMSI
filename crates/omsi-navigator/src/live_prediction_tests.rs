@@ -760,3 +760,90 @@ fn advancing_past_stop_slices_cached_anchors_without_rescan() {
         (StopAnchor::OnRoute(k1, s1), StopAnchor::OnRoute(k2, s2)) if k1 == k2 && (s1 - s2).abs() < 1e-4
     ));
 }
+
+#[test]
+fn cancel_destination_after_duty_change_does_not_reuse_old_route_lights() {
+    let mut l0 = straight_lane(0.0, 500.0, 50.0);
+    l0.traffic_light = Some((0, 0));
+    let l1 = straight_lane(0.0, 500.0, 50.0);
+    let net = std::sync::Arc::new(Network {
+        lanes: vec![l0, l1],
+        ..Default::default()
+    });
+    // Red for 0..30s, green for 30..60s; at t=5s, waiting adds 25s.
+    let mut c0 = TrafficLightController::new(vec![vec![(0, 30.0), (6, 30.0)]], 60.0);
+    c0.time = 5.0;
+    let lights = vec![c0];
+    let stops = vec![stop(10, 450.0, 0.0)];
+
+    let mut nav = Navigator::new(false, 0.85, "bottom-left");
+    nav.global = Some(net.clone());
+    nav.set_live_prediction(true);
+    nav.set_route("duty_a", vec![0], true, 1);
+
+    // First destination + cancel caches duty A's lights.
+    nav.set_destination(DVec2::new(800.0, 100.0), Some("Dest 1".into()));
+    nav.cancel_destination();
+    nav.live_prediction.update(
+        &net,
+        &nav.route.key,
+        nav.route.path_version,
+        &nav.route.lanes,
+        nav.route.progress,
+        nav.route.s,
+        Some((&net, lights.as_slice())),
+        1,
+        nav.global_version,
+        &nav.route_jam,
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        0.1,
+    );
+    assert_eq!(nav.live_prediction.route_lights, vec![Some((0, 0))]);
+    let duty_a_arrival = nav.predicted_stop_times().unwrap()[0].1;
+    let path_v1 = nav.route.path_version;
+
+    // Select another destination, change duty to a route with the same lane count, and cancel.
+    nav.set_destination(DVec2::new(900.0, 200.0), Some("Dest 2".into()));
+    nav.set_route("duty_b", vec![1], true, 1);
+    nav.cancel_destination();
+
+    assert!(nav.live_prediction.route_lights.is_empty());
+    assert_eq!(
+        nav.live_prediction.route_lights_key,
+        (u64::MAX, u64::MAX, u64::MAX)
+    );
+    assert!(
+        nav.route.path_version > path_v1,
+        "restored duty path_version {} should exceed previous {}",
+        nav.route.path_version,
+        path_v1
+    );
+
+    // Recompute on the same unchanged traffic network: duty B must not reuse duty A's light.
+    nav.live_prediction.update(
+        &net,
+        &nav.route.key,
+        nav.route.path_version,
+        &nav.route.lanes,
+        nav.route.progress,
+        nav.route.s,
+        Some((&net, lights.as_slice())),
+        1,
+        nav.global_version,
+        &nav.route_jam,
+        &stops,
+        DVec3::ZERO,
+        0.0,
+        1000.0,
+        0.1,
+    );
+    assert_eq!(nav.live_prediction.route_lights, vec![None]);
+    let duty_b_arrival = nav.predicted_stop_times().unwrap()[0].1;
+    assert!(
+        duty_b_arrival < duty_a_arrival - 20.0,
+        "duty B ({duty_b_arrival}) should not include duty A's red-light wait ({duty_a_arrival})"
+    );
+}
