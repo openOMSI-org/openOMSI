@@ -2,6 +2,10 @@
 
 use crate::{BlockId, NameId, Op, SysVar, compile::Program};
 
+#[path = "str_to_float.rs"]
+mod str_to_float;
+use str_to_float::str_to_float;
+
 /// The 8-slot float stack, the register file (ten cells, `l0`…`l9` / `s0`…`s9`, like the
 /// original's `TCache`) and the 8-slot string stack.
 #[derive(Debug, Clone)]
@@ -641,24 +645,6 @@ fn exec_cold(s: &mut Stacks, op: &Op, p: &Program, state: &mut State, host: &mut
 fn debug_nan() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| omsi_cfg::flags::OMSI_DEBUG_NAN.live_os().is_some())
-}
-
-/// `$StrToFloat`: a number, or -1 when the text is none. Scripts test for that: the chura
-/// matrix takes `"*GOTO[12345]"` apart with `6 $cutBegin 1 $cutEnd $StrToFloat 0 >=` and
-/// asks whether a line number ends in a letter with `1 $SetLengthR $StrToFloat -1 =`.
-/// Reading "NORDSPITZE" as 0 sent every destination through the GOTO branch, which
-/// swallowed the text.
-fn str_to_float(s: &str) -> f32 {
-    let t = s.trim();
-    if t.is_empty()
-        || !t.bytes().any(|b| b.is_ascii_digit())
-        || !t
-            .bytes()
-            .all(|b| b.is_ascii_digit() || matches!(b, b'.' | b'-' | b'+' | b'e' | b'E'))
-    {
-        return -1.0;
-    }
-    t.parse::<f32>().unwrap_or(-1.0)
 }
 
 #[inline]
