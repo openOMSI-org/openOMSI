@@ -128,16 +128,10 @@ pub fn step_train(
     );
     rear.accel_body = accel_sum / substeps.max(1) as f32;
     rear.keep_upright();
+    // OMSI 2: the rear section is set at the coupling after both sections met what stands in
+    // their way (`couple_after_contacts`)
     if !rear.realistic {
-        let at_stop;
-        (handover.force, at_stop) = joint.couple_as_omsi(front, rear, dt, handover.force);
         handover.twist = roll_moment_sum / substeps.max(1) as f32;
-        // at the stop of the angle across both sections slide for the frame: they turn on
-        // their moments rather than following their wheels
-        if at_stop {
-            front.holding = false;
-            rear.holding = false;
-        }
     }
     if !(rear.position.is_finite()
         && rear.orientation.is_finite()
@@ -149,6 +143,30 @@ pub fn step_train(
         rear.omega = Vec3::ZERO;
     }
     if dt > 0.0 { on_front / dt } else { Vec3::ZERO }
+}
+
+/// OMSI 2's model, after both sections met what stands in their way: the rear section set at
+/// the coupling and its speed there made the front's ([`Joint::couple_as_omsi`]), as Omsi.exe
+/// sets its coupled part after its contacts. Set before them, a post that pushed the rear
+/// section out left it off the joint as it was drawn. At the stop of the angle across both
+/// sections slide for the frame: they turn on their moments rather than following their
+/// wheels.
+pub fn couple_after_contacts(
+    front: &mut RigidBody,
+    rear: &mut RigidBody,
+    joint: &Joint,
+    dt: f32,
+    handover: &mut CouplingHandover,
+) {
+    if rear.realistic {
+        return;
+    }
+    let at_stop;
+    (handover.force, at_stop) = joint.couple_as_omsi(front, rear, dt, handover.force);
+    if at_stop {
+        front.holding = false;
+        rear.holding = false;
+    }
 }
 
 impl Joint {

@@ -815,6 +815,7 @@ impl VehicleInstance {
             }
             self.touching = touching;
         }
+        self.couple_rear_body(&mut rb, dt);
         if let Some(hit) = worst {
             if omsi_cfg::flags::OMSI_DEBUG_PHYSICS.is_set() {
                 log::info!(

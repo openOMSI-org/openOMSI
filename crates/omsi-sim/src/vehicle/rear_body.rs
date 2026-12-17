@@ -81,18 +81,7 @@ impl VehicleInstance {
         }
         let riders_at = part.ty.def.cog.map_or(rear.cog, Vec3::from);
         rear.set_load(&[(part.load_kg, riders_at)]);
-        let joint = crate::rigid::joint::Joint {
-            front_point: part.coupling_back,
-            rear_point: part.coupling_front,
-            character: part.ty.def.coupling_front_character,
-            // read once a frame, as the scripts set it in theirs
-            yaw_damping: part
-                .v_damping
-                .and_then(|id| self.state.vars.get(id as usize))
-                .copied()
-                .filter(|damping| damping.is_finite())
-                .map_or(0.0, |damping| damping.max(0.0)),
-        };
+        let joint = self.rear_joint();
         let mut handover = part.coupling;
         let on_front = crate::rigid::joint::step_train(
             front,
@@ -113,6 +102,36 @@ impl VehicleInstance {
         (rear, handover, Vec3::new(on_front.x, on_front.y, 0.0))
     }
 
+    /// The joint between the front and the rear section body: its two points, its limits and
+    /// the damping the scripts set (read once a frame, as they set it in theirs).
+    fn rear_joint(&self) -> crate::rigid::joint::Joint {
+        let part = &self.trailers[0];
+        crate::rigid::joint::Joint {
+            front_point: part.coupling_back,
+            rear_point: part.coupling_front,
+            character: part.ty.def.coupling_front_character,
+            yaw_damping: part
+                .v_damping
+                .and_then(|id| self.state.vars.get(id as usize))
+                .copied()
+                .filter(|damping| damping.is_finite())
+                .map_or(0.0, |damping| damping.max(0.0)),
+        }
+    }
+
+    /// OMSI 2's model: the rear section body set at the coupling once both sections met what
+    /// stands in their way (`rigid::joint::couple_after_contacts`).
+    pub(super) fn couple_rear_body(&mut self, front: &mut crate::rigid::RigidBody, dt: f32) {
+        if self.trailers.first().is_none_or(|part| part.body.is_none()) {
+            return;
+        }
+        let joint = self.rear_joint();
+        let part = &mut self.trailers[0];
+        if let Some(rear) = part.body.as_mut() {
+            crate::rigid::joint::couple_after_contacts(front, rear, &joint, dt, &mut part.coupling);
+        }
+    }
+
     /// The rear section, a body of its own, meets the same obstacles with its own box (the
     /// front's box is not among them: the sections do not run into each other at the joint).
     /// (Its hits are answered on its body; the crash reports stay the front's for now.)
@@ -129,12 +148,31 @@ impl VehicleInstance {
             }
             obstacles.extend(self.dynamic_boxes.iter().copied());
             let knocked = self.knocked.clone();
+            let pushed_from = rear.position;
+            let joint_at = rear.position
+                + rear
+                    .orientation
+                    .mul_vec3(part.coupling_front - rear.cog)
+                    .as_dvec3();
             rear.collide(
                 bounding_box,
                 &obstacles,
                 &|index| obstacles[index].id >= 0 && knocked.contains(&obstacles[index].id),
                 dt,
             );
+            // pushed out, it keeps that as a turn about the joint: OMSI 2's model sets it at
+            // the coupling after this (`couple_rear_body`), which would take the push back,
+            // as Omsi.exe's contacts turn its coupled part and its coupling keeps the turn; and
+            // the realistic model's joint would pull it back across the push
+            if rear.position != pushed_from {
+                let (from, to) = (
+                    (pushed_from - joint_at).truncate(),
+                    (rear.position - joint_at).truncate(),
+                );
+                let turn = from.perp_dot(to).atan2(from.dot(to)) as f32;
+                rear.orientation =
+                    (glam::Quat::from_rotation_z(turn) * rear.orientation).normalize();
+            }
         }
     }
 }
