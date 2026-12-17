@@ -95,11 +95,8 @@ impl App {
             self.set_mouse_drive(false);
             self.service_msg = Some(("Mouse steering off".into(), 3.0));
         }
-        if pressed && self.right_zooms() && self.start_both_drag() {
-            self.sync_look_hold();
-            return;
-        }
-        // Right-click in F4 map view: recentre the map camera on the ground under
+        // Right-click in F4 map view (before the right button's zoom, which would take the
+        // click when `alt_view` is off): recentre the map camera on the ground under
         // the cursor, as in OMSI 2's map camera (F4).
         if pressed && self.view == "outside" && !self.input.buttons_held.0 {
             if let Some(w) = self.world.as_ref() {
@@ -114,6 +111,10 @@ impl App {
                     }
                 }
             }
+            self.sync_look_hold();
+            return;
+        }
+        if pressed && self.right_zooms() && self.start_both_drag() {
             self.sync_look_hold();
             return;
         }
