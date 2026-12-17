@@ -8,6 +8,7 @@
 mod addons;
 mod folders;
 pub mod i18n;
+mod photos;
 mod plugin_catalog;
 mod steam;
 mod timetable;
@@ -1374,6 +1375,7 @@ fn answer(cmd: &str, args: &Value, p: &dyn Platform) -> Answer {
 /// Run a command that answers bytes (the bus preview's pictures).
 pub fn call_bytes(cmd: &str, args: &Value, p: &dyn Platform) -> Result<Vec<u8>, String> {
     match cmd {
+        "backdrop_photo" => photos::backdrop_photo(),
         "content_picture" => {
             content_picture(&arg::<String>(args, "path")?).ok_or_else(|| "not found".to_string())
         }

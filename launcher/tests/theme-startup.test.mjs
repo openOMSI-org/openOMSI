@@ -47,6 +47,7 @@ async function launcher(settings, storage = new Map(), systemLight = false) {
   return {
     data: data.namespace, state: store.namespace.S, patches, storage,
     theme: () => context.document.documentElement.dataset.theme,
+    skin: () => context.document.documentElement.dataset.skin,
     persisted: () => ({ ...persisted }),
   };
 }
@@ -115,4 +116,36 @@ test('an explicit launcher theme change persists across restart', async () => {
   await after.data.boot();
   assert.equal(after.theme(), 'light');
   assert.deepEqual(after.patches, []);
+});
+
+test('openOMSI V2 is a look over dark: the game stores dark and the look survives restart', async () => {
+  const storage = new Map([['theme', 'dark'], ['skin', 'v2']]);
+  for (let restart = 0; restart < 2; restart++) {
+    const app = await launcher({ ui_theme: 'dark' }, storage);
+    await app.data.boot();
+    assert.equal(app.theme(), 'dark');
+    assert.equal(app.skin(), 'v2');
+    await app.data.reloadSettings();
+    assert.equal(app.skin(), 'v2');
+    assert.deepEqual(app.patches, [], 'V2 must not write a theme of its own to the game');
+  }
+});
+
+test('openOMSI V2 gives way when the game switched to light', async () => {
+  const storage = new Map([['theme', 'dark'], ['skin', 'v2']]);
+  const app = await launcher({ ui_theme: 'light' }, storage);
+  await app.data.boot();
+  assert.equal(app.theme(), 'light');
+  assert.equal(app.skin(), 'default');
+  assert.equal(storage.get('skin'), 'default');
+  assert.deepEqual(app.patches, []);
+});
+
+test('the default look has no skin, and an unknown skin is ignored', async () => {
+  for (const skin of [undefined, 'neon']) {
+    const storage = new Map(skin ? [['theme', 'dark'], ['skin', skin]] : [['theme', 'dark']]);
+    const app = await launcher({ ui_theme: 'dark' }, storage);
+    await app.data.boot();
+    assert.equal(app.skin(), 'default');
+  }
 });
