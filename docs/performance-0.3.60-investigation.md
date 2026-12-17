@@ -1,6 +1,6 @@
 # Wet-weather and streaming investigation
 
-This change investigates reports around 0.3.59–0.3.60 and removes three sources of
+This change investigates reports around 0.3.59–0.3.60 and removes two sources of
 unnecessary work. It does not claim that every report below has the same cause, or
 that the reported frame rates have been recovered.
 
@@ -22,14 +22,18 @@ budget; it does not address every rainy frame, FSR 1 or Vanilla.
 
 ### Low precipitation quality
 
-Low rain quality already reduces drop counts and disables tyre spray, but still
-prepared and rendered the precipitation roof depth map. It now skips that extra
-scene traversal and depth pass, for rain and snow. Medium and high keep the map.
+Low rain quality reduces the precipitation particles (fewer rain drops per layer,
+fewer enhanced snowflakes, one ring of far veil panels instead of two) and throws no
+tyre spray; medium sprays from the player's vehicle only, high from traffic and
+remote players too.
 
-This is an explicit quality tradeoff: the existing player-vehicle bounding-box
-shelter test remains, while low quality no longer has precise shelter/splashes
-from the scene's roof map. Buildings and other vehicles may show precipitation
-inside them at low quality. No weather simulation, road wetness or grip changes.
+It does **not** skip the precipitation roof depth map. An earlier revision of this
+branch did, and was reverted: the renderer prepares and draws the roof pass whenever
+it rains or snows, at low, medium and high alike (`precipitation_roof_needed` in
+`crates/omsi-render/src/passes/shadow_plan.rs` takes no quality). Precipitation
+therefore stays out of buildings and other vehicles at every quality, and low
+quality saves no scene traversal or depth pass here. No weather simulation, road
+wetness or grip changes.
 
 ### Wet-road bookkeeping
 
@@ -57,8 +61,8 @@ but does not establish the cause of every slow tile in #4791.
 
 ## Validation and remaining checks
 
-Automated coverage checks low/medium/high roof-pass policy for rain and snow,
-shared deformation under concurrent requests, unchanged source meshes, flat
+Automated coverage checks that the roof pass is needed for rain, snow and both,
+whatever the quality, and not without precipitation; shared deformation under concurrent requests, unchanged source meshes, flat
 fields, elevated bridge geometry and wet-only roof bookkeeping. Existing renderer
 and scene suites are run alongside format, architecture and size guards.
 

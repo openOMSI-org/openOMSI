@@ -5,7 +5,6 @@ use std::net::TcpListener;
 use std::sync::Arc;
 
 /// The served list of the parent module: (list, where each file is read from).
-type Ready = Mutex<Option<Arc<(Manifest, Vec<PathBuf>)>>>;
 
 fn temp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("openomsi-upload-{name}-{}", std::process::id()));
@@ -164,10 +163,7 @@ fn an_upload_that_broke_off_goes_on_where_it_stopped() {
     let store_dir = temp("resume-up-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
-    let ready: Arc<Ready> = Arc::new(Mutex::new(Some(Arc::new((
-        Manifest::default(),
-        Vec::new(),
-    )))));
+    let ready = crate::mods::listing::Listing::fixed((Manifest::default(), Vec::new()));
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let host = listener.local_addr().unwrap();
     {
@@ -289,10 +285,7 @@ fn a_file_the_bus_has_twice_never_ends_the_upload() {
     let store_dir = temp("twice-store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
-    let ready: Arc<Ready> = Arc::new(Mutex::new(Some(Arc::new((
-        Manifest::default(),
-        Vec::new(),
-    )))));
+    let ready = crate::mods::listing::Listing::fixed((Manifest::default(), Vec::new()));
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let host = listener.local_addr().unwrap();
     {
@@ -411,10 +404,7 @@ fn two_versions_of_a_bus_are_kept_side_by_side_by_their_content() {
     let store_dir = temp("store");
     super::super::vehicles::open_for_test(&store_dir);
     accept(true);
-    let ready: Arc<Ready> = Arc::new(Mutex::new(Some(Arc::new((
-        Manifest::default(),
-        Vec::new(),
-    )))));
+    let ready = crate::mods::listing::Listing::fixed((Manifest::default(), Vec::new()));
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let host = listener.local_addr().unwrap();
     {
@@ -541,7 +531,7 @@ fn two_versions_of_a_bus_are_kept_side_by_side_by_their_content() {
             && super::super::vehicles::manifest(&fp2).is_some()
     );
     // (not on the list every joining game fetches: they ask for it by its fingerprint)
-    assert!(ready.lock().unwrap().as_ref().unwrap().0.entries.is_empty());
+    assert!(ready.current().unwrap().1.0.entries.is_empty());
     // a list with a program in it is refused whole
     let mut bad = m1.clone();
     bad.entries

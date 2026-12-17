@@ -8,8 +8,6 @@ use crate::mods::guard::tests::{FREE_MESH, PROTECTED};
 use std::net::TcpListener;
 use std::sync::Arc;
 
-type Ready = Mutex<Option<Arc<(Manifest, Vec<PathBuf>)>>>;
-
 fn temp(name: &str) -> PathBuf {
     let d = std::env::temp_dir().join(format!("openomsi-keptback-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
@@ -21,10 +19,7 @@ fn temp(name: &str) -> PathBuf {
 fn server() -> (SocketAddr, u64) {
     let key = Arc::new(omsi_net::hostkey::HostKey::generate().unwrap());
     let session = key.session();
-    let ready: Arc<Ready> = Arc::new(Mutex::new(Some(Arc::new((
-        Manifest::default(),
-        Vec::new(),
-    )))));
+    let ready = crate::mods::listing::Listing::fixed((Manifest::default(), Vec::new()));
     let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let host = listener.local_addr().unwrap();
     std::thread::spawn(move || {
@@ -316,4 +311,130 @@ fn a_host_that_does_not_share_its_bus_lists_none_of_it() {
         Some("Vehicles/A/a.bus")
     );
     assert_eq!(hosted_bus(None, true), None);
+}
+
+/// What a request of the kept buses was answered.
+fn answer(ask: impl FnOnce(&mut Vec<u8>) -> std::io::Result<()>) -> String {
+    let mut out = Vec::new();
+    ask(&mut out).unwrap();
+    String::from_utf8_lossy(&out)
+        .lines()
+        .next()
+        .unwrap_or("")
+        .to_string()
+}
+
+/// Greptile on #4942: an upgraded server's store holds a protected bus an older version kept.
+/// While the check at the start reads every kept bus, nothing of the store goes out - neither
+/// its list nor its files - and once the check is done the protected bus is gone and the free
+/// one is served. No window in which a protected file can be fetched.
+#[test]
+fn nothing_kept_is_served_while_the_start_checks_it() {
+    let _turn = super::super::vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let store_dir = temp("vetting-store");
+    super::super::vehicles::open_for_test(&store_dir);
+    let dir = temp("vetting-files");
+    let pay = write(
+        &dir,
+        &[
+            ("Vehicles/Old/o.bus", b"[model]\nmodel\\model.cfg\nold\n"),
+            ("Vehicles/Old/model/body.o3d", PROTECTED),
+        ],
+    );
+    let free = write(
+        &dir,
+        &[
+            ("Vehicles/Kept/k.bus", b"[model]\nmodel\\model.cfg\nkept\n"),
+            ("Vehicles/Kept/model/body.o3d", FREE_MESH),
+        ],
+    );
+    let (mp, mf) = (
+        manifest_of("Vehicles/Old/o.bus", &pay),
+        manifest_of("Vehicles/Kept/k.bus", &free),
+    );
+    // as an older server kept them: straight into the store, no check
+    for (files, m) in [(&pay, &mp), (&free, &mf)] {
+        for e in &m.entries {
+            let (_, p) = files.iter().find(|(rel, _)| *rel == e.path).unwrap();
+            super::super::vehicles::put(e, &std::fs::read(p).unwrap()).unwrap();
+        }
+        let file = store_dir
+            .join("vehicles")
+            .join(format!("{}.json", m.fingerprint()));
+        std::fs::write(&file, serde_json::to_vec(m).unwrap()).unwrap();
+    }
+    super::super::vehicles::open_unvetted_for_test(&store_dir);
+    let (fp, mesh) = (
+        Fingerprint::parse(&mp.fingerprint()).unwrap(),
+        Sha256::parse(&mp.entries[1].sha256).unwrap(),
+    );
+    let busy = format!("ERR {}", says::BUSY);
+    // the first requests come before the check can have finished: none is answered
+    assert_eq!(answer(|o| send_manifest(o, &fp)), busy);
+    assert_eq!(answer(|o| send_blob(o, &mesh)), busy);
+    assert_eq!(answer(|o| send_piece(o, &mesh, 0, false)), busy);
+    assert_eq!(answer(|o| send_piece(o, &mesh, 0, true)), busy);
+    // (they started it: in the background, once)
+    let t = Instant::now();
+    while !super::super::vehicles::vetted() && t.elapsed() < Duration::from_secs(10) {
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    assert!(super::super::vehicles::vetted(), "the check finished");
+    let none = format!("ERR {}", says::NO_SUCH_BUS);
+    assert_eq!(answer(|o| send_manifest(o, &fp)), none);
+    assert_eq!(
+        answer(|o| send_blob(o, &mesh)),
+        format!("ERR {}", says::NO_SUCH_FILE)
+    );
+    let kept = Fingerprint::parse(&mf.fingerprint()).unwrap();
+    assert!(answer(|o| send_manifest(o, &kept)).starts_with("OK "));
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&store_dir);
+}
+
+/// Greptile on #4942: a hosting game kept its own bus for the joining players; the player turns
+/// `share_my_bus` off. The bus leaves the store - its list and its files, also the copy kept in
+/// memory of the files served last - and nobody can ask for it by its fingerprint any more.
+#[test]
+fn the_hosts_own_bus_is_withdrawn_when_it_stops_sharing() {
+    let _turn = super::super::vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let store_dir = temp("withdraw-store");
+    super::super::vehicles::open_for_test(&store_dir);
+    let dir = temp("withdraw-files");
+    let own = write(
+        &dir,
+        &[
+            ("Vehicles/Mine/m.bus", b"[model]\nmodel\\model.cfg\nmine\n"),
+            ("Vehicles/Mine/model/body.o3d", FREE_MESH),
+        ],
+    );
+    let fp = keep_files("Vehicles/Mine/m.bus", own.clone()).unwrap();
+    let m = manifest_of("Vehicles/Mine/m.bus", &own);
+    let (fp_req, mesh) = (
+        Fingerprint::parse(&fp).unwrap(),
+        Sha256::parse(&m.entries[1].sha256).unwrap(),
+    );
+    let host = Uploads::default();
+    host.kept_own_as(&fp);
+    assert!(answer(|o| send_manifest(o, &fp_req)).starts_with("OK "));
+    // (served once: held among the files served last)
+    assert!(answer(|o| send_piece(o, &mesh, 0, false)).starts_with("OK "));
+
+    host.withdraw_own();
+    assert_eq!(
+        answer(|o| send_manifest(o, &fp_req)),
+        format!("ERR {}", says::NO_SUCH_BUS)
+    );
+    let gone = format!("ERR {}", says::NO_SUCH_FILE);
+    assert_eq!(answer(|o| send_blob(o, &mesh)), gone);
+    assert_eq!(answer(|o| send_piece(o, &mesh, 0, false)), gone);
+    assert_eq!(answer(|o| send_piece(o, &mesh, 0, true)), gone);
+    // (withdrawn once: a second time finds nothing to take out)
+    host.withdraw_own();
+    let _ = std::fs::remove_dir_all(&dir);
+    let _ = std::fs::remove_dir_all(&store_dir);
 }

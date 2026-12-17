@@ -17,8 +17,16 @@ pub(in crate::mods) struct Uploads {
     /// Files of a bus that came whole in pieces (`PUTPIECE`), by the bus: its pieces come
     /// over several connections, its DONE on another.
     came: Mutex<HashMap<String, usize>>,
-    /// The bus (and paint) a hosting game has kept for the others, and whether one is being kept.
-    kept_own: Mutex<(String, bool)>,
+    /// The bus (and paint) a hosting game has kept for the others, whether one is being kept,
+    /// and the fingerprint it was kept by (taken out again when the player stops sharing it).
+    kept_own: Mutex<KeptOwn>,
+}
+
+#[derive(Default)]
+pub(in crate::mods) struct KeptOwn {
+    key: String,
+    busy: bool,
+    fp: Option<String>,
 }
 
 static UPLOADS: std::sync::LazyLock<Uploads> = std::sync::LazyLock::new(Uploads::default);
@@ -400,6 +408,13 @@ impl Incoming {
     }
 }
 
+/// Nothing kept is served before the store's old buses are checked (`vehicles::vetted`):
+/// asked meanwhile, the asker is told `ERR busy` and asks again in a moment. Asked before the
+/// store is read and again before the answer goes.
+fn unvetted(out: &mut impl Write) -> Option<std::io::Result<()>> {
+    (!crate::mods::vehicles::vetted()).then(|| writeln!(out, "ERR {}", says::BUSY))
+}
+
 /// How long a `MANIFEST` asked for a bus not kept yet waits for it to come.
 pub(in crate::mods) const MANIFEST_WAIT: Duration =
     Duration::from_secs(if cfg!(test) { 2 } else { 90 });
@@ -415,6 +430,9 @@ pub(in crate::mods) fn send_manifest(
     fp: &Fingerprint,
 ) -> std::io::Result<()> {
     let fp = fp.as_str();
+    if let Some(busy) = unvetted(out) {
+        return busy;
+    }
     if !crate::mods::vehicles::wait_for(fp, MANIFEST_WAIT) {
         return writeln!(out, "ERR {}", says::NO_SUCH_BUS);
     }
@@ -427,6 +445,9 @@ pub(in crate::mods) fn send_manifest(
     let Some(m) = crate::mods::vehicles::manifest(fp) else {
         return writeln!(out, "ERR {}", says::NO_SUCH_BUS);
     };
+    if let Some(busy) = unvetted(out) {
+        return busy;
+    }
     // (the "withheld" list beside it only when a bus is kept without some file - rare; a
     // game before them reads the list alone, asks for those too and draws a box, as before)
     #[derive(serde::Serialize)]
@@ -478,12 +499,18 @@ pub(in crate::mods) fn send_piece(
     zstd: bool,
 ) -> std::io::Result<()> {
     let sha = sha.as_str();
+    if let Some(busy) = unvetted(out) {
+        return busy;
+    }
     let mut pack_later = false;
     if zstd {
         match crate::mods::vehicles::packed(sha, i) {
             // (a piece that does not get smaller is kept as a mark only: it goes as it is)
             Some((_, '-', _)) => {}
             Some((raw, codec, wire)) => {
+                if let Some(busy) = unvetted(out) {
+                    return busy;
+                }
                 return crate::mods::pieces::send_packed(out, raw, codec, &wire);
             }
             None => pack_later = true,
@@ -492,6 +519,9 @@ pub(in crate::mods) fn send_piece(
     let Some(data) = crate::mods::vehicles::served(sha) else {
         return writeln!(out, "ERR {}", says::NO_SUCH_FILE);
     };
+    if let Some(busy) = unvetted(out) {
+        return busy;
+    }
     let size = data.len() as u64;
     if i >= crate::mods::pieces::count(size) {
         return writeln!(out, "ERR no such piece");
@@ -516,7 +546,11 @@ pub(in crate::mods) fn send_piece(
 
 pub(in crate::mods) fn send_blob(out: &mut impl Write, sha: &Sha256) -> std::io::Result<()> {
     let sha = sha.as_str();
+    if let Some(busy) = unvetted(out) {
+        return busy;
+    }
     match crate::mods::vehicles::blob(sha) {
+        Some(_) if !crate::mods::vehicles::vetted() => writeln!(out, "ERR {}", says::BUSY),
         Some(data) => {
             writeln!(out, "OK {}", data.len())?;
             out.write_all(&data)
@@ -553,14 +587,9 @@ impl Uploads {
             self.accept(false);
         }
         // what was kept before that is protected payware or kept back by its author goes
-        // (`guard`; in the background: the meshes of every kept bus are read)
-        if crate::mods::vehicles::is_open() {
-            let _ = std::thread::Builder::new()
-                .name("lan-store-purge".into())
-                .spawn(|| {
-                    crate::mods::vehicles::purge_kept_back();
-                });
-        }
+        // (`guard`; in the background: the meshes of every kept bus are read). Nothing kept is
+        // served until it has gone (`vehicles::vetted`): no window in which it is.
+        crate::mods::vehicles::vet_in_background();
         self.serving.store(self.accepting(), Ordering::Relaxed);
     }
 
@@ -601,10 +630,11 @@ impl Uploads {
         let key = format!("{bus}|{paint}");
         {
             let mut k = self.kept_own.lock().unwrap_or_else(|e| e.into_inner());
-            if k.0 == key || k.1 {
+            if k.key == key || k.busy {
                 return;
             }
-            *k = (key.clone(), true);
+            k.key = key;
+            k.busy = true;
         }
         let (root, bus, paint) = (root.to_path_buf(), bus.to_string(), paint.to_string());
         let spawned = std::thread::Builder::new()
@@ -617,16 +647,44 @@ impl Uploads {
                     },
                     None => Err("its files make no valid list".to_string()),
                 };
+                let mut k = self.kept_own.lock().unwrap_or_else(|e| e.into_inner());
                 match r {
-                    Ok(fp) => log::info!("uploads: our bus {bus} is kept for the others as {fp}"),
+                    Ok(fp) => {
+                        log::info!("uploads: our bus {bus} is kept for the others as {fp}");
+                        k.fp = Some(fp);
+                    }
                     Err(e) => {
                         log::warn!("uploads: our bus {bus} could not be kept for the others: {e}")
                     }
                 }
-                self.kept_own.lock().unwrap_or_else(|e| e.into_inner()).1 = false;
+                k.busy = false;
+                // (the player stopped sharing while it was kept: it goes again at once)
+                if !sharing() {
+                    Self::withdraw(&mut k);
+                }
             });
         if spawned.is_err() {
-            *self.kept_own.lock().unwrap_or_else(|e| e.into_inner()) = (String::new(), false);
+            *self.kept_own.lock().unwrap_or_else(|e| e.into_inner()) = KeptOwn::default();
+        }
+    }
+
+    /// The player stopped sharing their bus (`set_sharing`): the one this hosting game kept
+    /// for the others is taken out of the store - the joining players can ask for it by its
+    /// fingerprint no more - and kept again only once they share it again.
+    pub(in crate::mods) fn withdraw_own(&self) {
+        Self::withdraw(&mut self.kept_own.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+
+    /// As if this hosting game had kept its own bus as `fp` (`keep_own`).
+    #[cfg(test)]
+    pub(in crate::mods) fn kept_own_as(&self, fp: &str) {
+        self.kept_own.lock().unwrap_or_else(|e| e.into_inner()).fp = Some(fp.to_string());
+    }
+
+    fn withdraw(k: &mut KeptOwn) {
+        k.key.clear();
+        if let Some(fp) = k.fp.take() {
+            crate::mods::vehicles::forget_bus(&fp);
         }
     }
 }

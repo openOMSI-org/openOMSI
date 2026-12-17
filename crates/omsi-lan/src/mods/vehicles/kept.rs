@@ -234,6 +234,9 @@ impl Buses {
             }
         }
         log::info!("vehicles: {} buses players sent are kept", found.len());
+        // (marked before the store is seen: a request that finds it open finds it unchecked)
+        self.unvetted.store(true, Ordering::SeqCst);
+        self.vetting.store(false, Ordering::SeqCst);
         *self.lock() = Some(Vehicles {
             store,
             dir: vdir,

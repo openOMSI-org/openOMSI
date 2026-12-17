@@ -44,6 +44,7 @@ pub(crate) mod guard;
 pub mod hofs;
 mod host_bus;
 pub mod identity;
+mod listing;
 mod paced;
 mod pieces;
 pub mod placeholder;
@@ -288,12 +289,12 @@ pub struct ModSource {
 }
 
 /// The files the host's session uses that are not stock content, with where each is read
-/// from (a folder or a mounted archive).
-fn collect(args: &ModSource) -> (Manifest, Vec<PathBuf>) {
+/// from (a folder or a mounted archive); the host's bus among them only `sharing` it.
+fn collect(args: &ModSource, sharing: bool) -> (Manifest, Vec<PathBuf>) {
     let t0 = Instant::now();
     let (list, _) = session_files(
         &args.map,
-        upload::hosted_bus(args.bus.as_deref(), upload::sharing()),
+        upload::hosted_bus(args.bus.as_deref(), sharing),
         args.weather.as_deref(),
         Some(&args.root),
     );
@@ -717,7 +718,7 @@ fn read_line_within(
 fn handle(
     stream: TcpStream,
     key: &omsi_net::hostkey::HostKey,
-    ready: &Mutex<Option<Arc<(Manifest, Vec<PathBuf>)>>>,
+    listing: &Arc<listing::Listing>,
     stopped: &std::sync::atomic::AtomicBool,
     fleet_cache: &server_fleet::Cache,
     root: &Path,
@@ -742,20 +743,10 @@ fn handle(
         out.write_all(b"ERR not this session\n")?;
         return Ok(());
     }
-    // the list may still be being made (hashing a big map takes a while)
-    let t0 = Instant::now();
-    let data = loop {
-        if stopped.load(std::sync::atomic::Ordering::Acquire) {
-            return Ok(());
-        }
-        if let Some(d) = ready.lock().unwrap_or_else(|e| e.into_inner()).clone() {
-            break d;
-        }
-        if t0.elapsed() > Duration::from_secs(600) {
-            out.write_all(b"ERR the host has no list\n")?;
-            return Ok(());
-        }
-        std::thread::sleep(Duration::from_millis(100));
+    // the list may still be being made (hashing a big map takes a while); `share_my_bus`
+    // turned off later withdraws the host's bus from it (`listing`)
+    let Some((mut slot, mut data)) = listing.wait_or_say(stopped, &mut out)? else {
+        return Ok(());
     };
     let keys = channel::Handshake::new()?;
     writeln!(
@@ -769,7 +760,7 @@ fn handle(
     let mut input = SecureReader::new(input, receive);
     // (the players' buses on this connection: `upload::requests`)
     let mut buses = upload::BusRequests::default();
-    let mut active = data.clone();
+    let (mut active, mut now) = (data.clone(), None);
     loop {
         if stopped.load(std::sync::atomic::Ordering::Acquire) {
             return Ok(());
@@ -783,6 +774,10 @@ fn handle(
         let req: Vec<&str> = line.split_whitespace().collect();
         match req.as_slice() {
             ["LIST"] => {
+                let Some(now_listed) = listing.wait_or_say(stopped, &mut out)? else {
+                    return Ok(());
+                };
+                (slot, data) = now_listed;
                 active = data.clone();
                 let body = serde_json::to_vec(&active.0).unwrap_or_default();
                 writeln!(out, "OK {}", body.len())?;
@@ -849,6 +844,10 @@ fn handle(
                 // a plain file goes as it is read (never all of it in memory); one in a
                 // mounted archive is read whole (archives hold small files)
                 let src = &sources[k];
+                if !listing.serves(slot, src, stopped, &mut now) {
+                    writeln!(out, "ERR no such file")?;
+                    continue;
+                }
                 // Re-check before every GET: files may have been replaced by a
                 // symlink since the fleet manifest was built. Never serve files
                 // that resolve outside the declared content roots.
@@ -1771,14 +1770,14 @@ mod tests {
             });
             sources.push(p);
         }
-        let ready = Arc::new(Mutex::new(Some(Arc::new((
+        let ready = listing::Listing::fixed((
             Manifest {
                 map: "maps/M/global.cfg".into(),
                 bus: String::new(),
                 entries,
             },
             sources,
-        )))));
+        ));
         let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
         let addr = listener.local_addr().unwrap();
         std::thread::spawn(move || {

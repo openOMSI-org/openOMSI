@@ -25,8 +25,29 @@ pub fn keep_for_days(days: u64) {
 
 /// A server starts: the buses it kept that `guard` keeps back now (a protected payware bus,
 /// one its author marked, kept before the rule) are removed, list and files.
+#[cfg(test)]
 pub(in crate::mods) fn purge_kept_back() -> Collected {
     buses().purge_kept_back()
+}
+
+/// May what the store keeps be served? Not until the buses it was opened with are checked
+/// (`purge_kept_back`): an upgraded server's store may hold a protected bus an older version
+/// kept, and the check reads every bus before it removes any. Asked while it is not, the check
+/// is started (once, in the background). A request asks before it reads the store and again
+/// before it answers: a store opened in between is unchecked, and is seen to be.
+pub(in crate::mods) fn vetted() -> bool {
+    buses().vetted()
+}
+
+/// The check of the buses the store was opened with, in the background (`vetted`).
+pub(in crate::mods) fn vet_in_background() {
+    buses().vet_in_background();
+}
+
+/// The bus `fp` taken out of the store, its list and the files no other kept bus uses: our own
+/// bus once the player stops sharing it (`upload::set_sharing`). Nothing of it is served after.
+pub(in crate::mods) fn forget_bus(fp: &str) -> Collected {
+    buses().forget_bus(fp)
 }
 
 /// The files of a bus that was refused, which no kept bus uses, removed.
@@ -77,7 +98,41 @@ pub(in crate::mods) struct Collected {
 }
 
 impl Buses {
+    pub(super) fn vetted(&'static self) -> bool {
+        if !self.unvetted.load(Ordering::SeqCst) {
+            return true;
+        }
+        self.vet_in_background();
+        false
+    }
+
+    pub(super) fn vet_in_background(&'static self) {
+        if !self.unvetted.load(Ordering::SeqCst) || self.vetting.swap(true, Ordering::SeqCst) {
+            return;
+        }
+        let spawned = std::thread::Builder::new()
+            .name("lan-store-purge".into())
+            .spawn(move || {
+                self.purge_kept_back();
+            });
+        if spawned.is_err() {
+            // (no thread: checked here, the asker waits - never served unchecked)
+            self.purge_kept_back();
+        }
+    }
+
     pub(super) fn purge_kept_back(&self) -> Collected {
+        let out = self.remove_kept_back();
+        // (cleared only once what it keeps back is gone: a check that failed half-way leaves
+        // the store unserved - a later request starts it again)
+        if self.is_open() {
+            self.unvetted.store(false, Ordering::SeqCst);
+        }
+        self.vetting.store(false, Ordering::SeqCst);
+        out
+    }
+
+    fn remove_kept_back(&self) -> Collected {
         // (judged outside the lock: their meshes are read from the store)
         let (store, lists) = match self.lock().as_ref() {
             Some(v) => (v.store.clone(), v.manifests.clone()),
@@ -100,21 +155,10 @@ impl Buses {
         };
         let mut gone = Vec::new();
         for (fp, why) in &refused {
-            let Some(k) = v.manifests.iter().position(|(f, _)| f == fp) else {
-                continue;
-            };
-            log::info!("vehicles: removed, not passed on any more: {why}");
-            let (_, m) = v.manifests.remove(k);
-            let _ = std::fs::remove_file(v.dir.join(format!("{fp}.json")));
-            if v.withheld_of.remove(fp).is_some() {
-                let _ = std::fs::remove_file(v.dir.join(format!("{fp}.withheld.json")));
+            if let Some(m) = Self::remove_list(v, fp) {
+                log::info!("vehicles: removed, not passed on any more: {why}");
+                gone.push(m);
             }
-            if v.mounted.remove(fp) {
-                if let Some(base) = mounts() {
-                    omsi_cfg::vfs::unmount_sealed(&base.join(fp));
-                }
-            }
-            gone.push(m);
         }
         let mut out = self.remove_unused_files(v, &gone);
         out.buses = gone.len();
@@ -122,6 +166,43 @@ impl Buses {
         log::info!(
             "vehicles: {} kept buses are protected or kept back by their authors and were removed - {} files, {:.1} MB",
             out.buses,
+            out.files,
+            out.bytes as f64 / 1e6
+        );
+        out
+    }
+
+    /// The list of the kept bus `fp` taken out (its file, what it is kept without, its
+    /// mount): the list, if it was kept.
+    fn remove_list(v: &mut Vehicles, fp: &str) -> Option<VehicleManifest> {
+        let k = v.manifests.iter().position(|(f, _)| f == fp)?;
+        let (_, m) = v.manifests.remove(k);
+        let _ = std::fs::remove_file(v.dir.join(format!("{fp}.json")));
+        if v.withheld_of.remove(fp).is_some() {
+            let _ = std::fs::remove_file(v.dir.join(format!("{fp}.withheld.json")));
+        }
+        if v.mounted.remove(fp) {
+            if let Some(base) = mounts() {
+                omsi_cfg::vfs::unmount_sealed(&base.join(fp));
+            }
+        }
+        Some(m)
+    }
+
+    pub(super) fn forget_bus(&self, fp: &str) -> Collected {
+        let mut g = self.lock();
+        let Some(v) = g.as_mut() else {
+            return Collected::default();
+        };
+        let Some(m) = Self::remove_list(v, fp) else {
+            return Collected::default();
+        };
+        let mut out = self.remove_unused_files(v, std::slice::from_ref(&m));
+        out.buses = 1;
+        write_cache_pins(v);
+        log::info!(
+            "vehicles: {} is not shared any more: its list and {} files ({:.1} MB) removed",
+            m.bus,
             out.files,
             out.bytes as f64 / 1e6
         );
@@ -165,6 +246,13 @@ impl Buses {
                     out.bytes += e.size;
                 }
             }
+        }
+        // (nor from the files served last: a removed file is served from nowhere)
+        if !done.is_empty() {
+            self.served_last
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .retain(|(sha, _, _)| !done.contains(sha) || v.sizes.contains_key(sha));
         }
         out
     }

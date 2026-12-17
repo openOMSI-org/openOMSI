@@ -46,12 +46,18 @@ static SHARING: AtomicBool = AtomicBool::new(true);
 
 /// The player's setting: our bus goes to the servers we join (and, hosting, to the players who
 /// join us). Off, nothing of it is listed or sent: the others see a stand-in, or their own copy.
+/// Turned off while hosting, what was listed of it is withdrawn: the host's list is made again
+/// without it (`mods::listing`) and the bus it kept for the others leaves its store
+/// (`Uploads::withdraw_own`).
 pub fn set_sharing(on: bool) {
-    SHARING.store(on, Ordering::Relaxed);
+    SHARING.store(on, Ordering::SeqCst);
+    if !on {
+        uploads().withdraw_own();
+    }
 }
 
 pub fn sharing() -> bool {
-    SHARING.load(Ordering::Relaxed)
+    SHARING.load(Ordering::SeqCst)
 }
 
 /// The host's own bus as it goes to joining players (`sharing`: the player's setting): not at
