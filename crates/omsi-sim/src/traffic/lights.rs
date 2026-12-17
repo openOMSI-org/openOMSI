@@ -35,6 +35,12 @@ pub const WAITING_AT_LINE: f32 = 3.0;
 /// there, and inside the wire's 0.05 s step so a client can be sent the same phase.
 const HOLD_MARGIN: f64 = 1e-5;
 
+fn decision_distance(at: f32, time: f64, cycle: f64) -> (f64, bool) {
+    let raw = (f64::from(at) - time).rem_euclid(cycle);
+    let wrapped = raw > cycle - 1e-6;
+    (if wrapped { 0.0 } else { raw }, wrapped)
+}
+
 /// The `TrafficLightPhase` of an object no crossing light drives: a signal without a
 /// `[varparent]`, one whose crossing has no program, any other scripted object. Omsi.exe
 /// binds every placed object's `TrafficLightPhase` and `TrafficLightApproach` to a light
@@ -329,6 +335,34 @@ impl TrafficLightController {
         })
     }
 
+    /// Do not round a conditional program's clock forward on the wire.
+    pub(crate) fn mirror_snapshot_time(&self) -> f64 {
+        if self.stops.is_empty() || self.held {
+            self.time
+        } else {
+            // LightState uses 50 ms steps. The encoder rounds unheld clocks to nearest.
+            (self.time / 0.05).floor() * 0.05
+        }
+    }
+
+    /// Predict only the linear part of the host's clock. A client cannot decide
+    /// whether a requested stop or jump is taken, even when it knows the program.
+    pub(crate) fn advance_mirror_clock(&mut self, elapsed: f64) {
+        if self.held || !elapsed.is_finite() || elapsed <= 0.0 {
+            return;
+        }
+        let cycle = self.cycle_len();
+        let mut step = elapsed;
+        for point in &self.stops {
+            let (distance, _) = decision_distance(point.time, self.time, cycle);
+            step = step.min((distance - HOLD_MARGIN).max(0.0));
+            if step == 0.0 {
+                return;
+            }
+        }
+        self.time = (self.time + step).rem_euclid(cycle);
+    }
+
     /// Run the cycle clock on by `dt` seconds of game time, honouring the stop and jump
     /// points with this frame's requests (`request`, set by the caller before).
     pub fn advance(&mut self, dt: f32) {
@@ -352,9 +386,7 @@ impl TrafficLightController {
                 if self.rewound == Some(k) {
                     continue;
                 }
-                let raw = (p.time as f64 - self.time).rem_euclid(cycle);
-                let wrapped = raw > cycle - 1e-6;
-                let d = if wrapped { 0.0 } else { raw };
+                let (d, wrapped) = decision_distance(p.time, self.time, cycle);
                 if d < 1e-6 && self.passed.contains(&k) {
                     continue;
                 }

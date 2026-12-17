@@ -3599,6 +3599,11 @@ impl LanSession {
             .unwrap_or(1)
             .min(MAX_PEERS + 1);
         let first = !self.connected;
+        // (back after a time out, or under another number: the host's streams of our sounds
+        // start anew, and ours to it with a new epoch, #2858)
+        if first || self.my_id != id {
+            self.sounds = sounds::Sync::default();
+        }
         if self.host != Some(from) {
             self.host = Some(from);
             if self.candidates.len() > 1 {

@@ -62,7 +62,9 @@ export function BusStage() {
   </div>`;
 }
 
-export function StartBar({ step, go }) {
+/** The start bar of Drive: the duty in short, Continue and Start. `actionsOnly` leaves out the
+ * summary (the Home page shows its own over the photo). */
+export function StartBar({ step, go, actionsOnly }) {
   const s = useStore();
   const c = s.choice;
   const m = curMap();
@@ -122,6 +124,15 @@ export function StartBar({ step, go }) {
   // (whole in the tooltip: a narrow bar cuts the lines off)
   const title = `${v ? withoutMaker(v.name, v.manufacturer) : t('No bus is installed.')}${service ? ` | ${service}` : ''}`;
   const sub = [when, joined ? c.lan_server?.weather || t("the map's (the server's)") : weatherName(c.weather, s.weather), where, place].filter(Boolean).join(' | ');
+  const actions = html`<div class="bar-actions">
+      ${running > 0 && html`<a class="small" onClick=${() => set({ page: 'games' })}>${t('{n} game(s) running', { n: running })}</a>`}
+      <${Continue} go=${launch} busy=${busy} primary=${resumeFirst} />
+      ${!actionsOnly && next < STEPS.length && html`<${Button} big onClick=${() => go(STEPS[next][0])}>${t('Next:')} ${t(STEPS[next][1])}<${Icon} name="right" /></${Button}>`}
+      <${Button} kind=${resumeFirst ? '' : 'primary'} big icon="play" disabled=${!ready || busy} onClick=${() => launch()}>
+        ${busy ? t('Starting…') : another ? t('Start another game') : joined ? t('Join and drive') : c.lan_mode === 'host' ? t('Host and drive') : c.free ? t('Start driving') : t('Start the duty')}
+      </${Button}>
+    </div>`;
+  if (actionsOnly) return html`${actions}${dialog}`;
   return html`<div class="drive-bar">
     ${trip && !depotRun(trip)
       ? html`<div class="sign"><span class="no">${trip.line}</span><span class="to">${trip.terminus}</span></div>`
@@ -132,14 +143,7 @@ export function StartBar({ step, go }) {
       ${refusal && html`<span class="ellipsis" style="color:var(--warn)" title=${refusal}>${refusal}</span>`}
       ${v?.missing_packs?.length > 0 && html`<span class="ellipsis" style="color:var(--warn)" title=${v.missing_packs.join(', ')}>${t('Parts of this bus come from packs that are not installed: {packs}', { packs: v.missing_packs.join(', ') })}</span>`}
     </div>
-    <div class="bar-actions">
-      ${running > 0 && html`<a class="small" onClick=${() => set({ page: 'games' })}>${t('{n} game(s) running', { n: running })}</a>`}
-      <${Continue} go=${launch} busy=${busy} primary=${resumeFirst} />
-      ${next < STEPS.length && html`<${Button} big onClick=${() => go(STEPS[next][0])}>${t('Next:')} ${t(STEPS[next][1])}<${Icon} name="right" /></${Button}>`}
-      <${Button} kind=${resumeFirst ? '' : 'primary'} big icon="play" disabled=${!ready || busy} onClick=${() => launch()}>
-        ${busy ? t('Starting…') : another ? t('Start another game') : joined ? t('Join and drive') : c.lan_mode === 'host' ? t('Host and drive') : c.free ? t('Start driving') : t('Start the duty')}
-      </${Button}>
-    </div>
+    ${actions}
   </div>${dialog}`;
 }
 

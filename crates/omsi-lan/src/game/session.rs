@@ -173,35 +173,65 @@ pub fn start(args: &LanConfig, host: &dyn LanHost) -> Option<LanSession> {
                 .map(|t| omsi_net::ws::ws_url(t).is_none())
                 .unwrap_or(false)
         {
-            if let Some(url) = omsi_net::SessionCode::decode(args.lan_join.as_deref().unwrap_or(""))
-                .ok()
-                .and_then(|c| omsi_net::bridge::lookup_tunnel(c.session))
+            if let Ok(code) = omsi_net::SessionCode::decode(args.lan_join.as_deref().unwrap_or(""))
             {
-                log::info!(
-                    "LAN: no answer at the code's addresses; through the host's tunnel {url}"
-                );
-                if let Some(ws) = omsi_net::ws::ws_url(&url) {
-                    match ws_join_target(&ws).and_then(|local| {
+                log::info!("LAN: no answer at the code's addresses; looking for the host's tunnel");
+                // (the newest signed post; a dead one is passed over while the host replaces
+                // it, and the connection finds a later replacement by itself)
+                const LOOKING: &str = "Looking for the host on the internet. If its session has ended, ask for a new code.";
+                session.warnings.push(LOOKING.into());
+                write_status(&session, &Default::default(), None);
+                let mut last_udp_tick = Instant::now();
+                let joined = crate::join::through_tunnel(
+                    || omsi_net::bridge::lookup_tunnel(code.session),
+                    |url| {
+                        let ws = omsi_net::ws::ws_url(url).ok_or("not a tunnel address")?;
+                        let local = crate::gateway::ws_join_target_with(
+                            &ws,
+                            Some(crate::gateway::tunnel_refresh(code.session)),
+                        )?;
                         LanSession::join(
                             &local,
                             &player_name(args),
                             world_info(args),
                             Duration::from_secs(3),
                         )
-                    }) {
-                        Ok(mut s2) => {
-                            let t1 = Instant::now();
-                            while t1.elapsed() < WELCOME_WAIT * 2
-                                && !s2.connected
-                                && s2.rejected.is_none()
-                            {
-                                s2.tick(0.02, &planned);
-                                std::thread::sleep(Duration::from_millis(20));
+                    },
+                    |wait| {
+                        // (the UDP session goes on meanwhile: when the host answers there, or
+                        // turns the player away, the tunnel is not waited for any longer)
+                        let until = Instant::now() + wait;
+                        loop {
+                            // A zero wait must still receive any queued UDP answer. Count
+                            // time spent in the relay lookup or tunnel handshake as well.
+                            let now = Instant::now();
+                            session.tick(now.duration_since(last_udp_tick).as_secs_f32(), &planned);
+                            last_udp_tick = now;
+                            if session.welcome.is_some() || session.rejected.is_some() {
+                                return false;
                             }
-                            session = s2;
+                            let remaining = until.saturating_duration_since(Instant::now());
+                            if remaining.is_zero() {
+                                return true;
+                            }
+                            std::thread::sleep(remaining.min(Duration::from_millis(20)));
                         }
-                        Err(e) => log::warn!("LAN: the tunnel {url} did not answer: {e}"),
+                    },
+                );
+                session.warnings.retain(|w| w != LOOKING);
+                match joined {
+                    Ok(mut s2) => {
+                        let t1 = Instant::now();
+                        while t1.elapsed() < WELCOME_WAIT * 2
+                            && !s2.connected
+                            && s2.rejected.is_none()
+                        {
+                            s2.tick(0.02, &planned);
+                            std::thread::sleep(Duration::from_millis(20));
+                        }
+                        session = s2;
                     }
+                    Err(e) => log::warn!("LAN: not through a tunnel: {e}"),
                 }
             }
         }
@@ -314,7 +344,7 @@ pub fn share_mods(args: &mut LanConfig, lan: &mut LanSession) -> Option<crate::m
                 // (joined by code or address, straight over UDP: the host's tunnel when it
                 // answers, else its own web port, whose WebSockets carry the mods' TCP too)
                 match crate::gateway::mods_tunnel(host, session) {
-                    Some(tcp_url) => match omsi_net::ws::tcp_forward(&tcp_url) {
+                    Some((tcp_url, route)) => match omsi_net::ws::tcp_forward_route(route) {
                         Ok(local) => {
                             log::info!(
                                 "LAN mods: the host's TCP port is out of reach; through {tcp_url}"
