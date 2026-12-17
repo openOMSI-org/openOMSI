@@ -2386,6 +2386,7 @@ pub fn trip_path(map: &str, date: &str, trip: &str) -> Result<TripPath> {
         t.display_name.trim()
     };
     if let Some(track) = data.tracks.iter().find(|x| {
+        !x.entries.is_empty() &&        // a .ttr file without any entry is ignored.
         x.path
             .file_stem()
             .map(|s| s.to_string_lossy().eq_ignore_ascii_case(track_name))
