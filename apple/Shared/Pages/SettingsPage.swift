@@ -253,7 +253,7 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "H-pattern shifter: return to neutral when the gear is released", key: "momentary_gears")
             if !phone {
-                SettingToggle(label: "Arrow keys switch the cameras with a wheel too (no glance)", key: "arrows_switch_cams", fallback: true)
+                SettingToggle(label: "Arrow keys switch the cameras with a wheel too (no glance)", key: "arrows_switch_cams", fallback: false)
                 SettingToggle(label: "Keep driving in the background", key: "ctrl_background")
             }
             SectionTitle("Gamepad").padding(.top, 8)

@@ -19,7 +19,8 @@ permissions:
 jobs:
   files:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    # (drive-check alone takes about 16 minutes with its five Drive layouts)
+    timeout-minutes: 25
     env:
       LOCALES: crates/omsi-app/locales
       MAX_BYTES: 1000000
