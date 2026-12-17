@@ -265,6 +265,8 @@ pub struct PeopleSim {
     pub clothing_wanted: Option<(ClothingConditions, f64)>,
     /// People may still wear what the conditions before asked for: changed a few at a time.
     pub clothing_dirty: bool,
+    /// Whether real conditions have been given yet (the first are taken as they are).
+    pub clothing_known: bool,
     pub rng: u64,
     pub next_id: u32,
     /// Seconds since the start.

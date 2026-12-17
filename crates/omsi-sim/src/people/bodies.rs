@@ -76,7 +76,14 @@ impl PeopleSim {
     /// `CLOTHING_CHANGES_PER_CALL` people change at a call (each a retire and a spawn for the
     /// view), the rest on the calls after, so a large crowd is not rebuilt in one frame.
     pub fn set_clothing_conditions(&mut self, conditions: ClothingConditions) {
-        if conditions == self.clothing_conditions {
+        let first = !self.clothing_known;
+        self.clothing_known = true;
+        if first {
+            // (the first conditions of a session are taken at once)
+            self.clothing_conditions = conditions;
+            self.clothing_wanted = None;
+            self.clothing_dirty = true;
+        } else if conditions == self.clothing_conditions {
             self.clothing_wanted = None;
         } else {
             let since = match self.clothing_wanted {
@@ -86,10 +93,7 @@ impl PeopleSim {
                     self.time
                 }
             };
-            // (the first conditions of a session are taken at once: nobody has changed yet)
-            let first =
-                self.clothing_conditions == ClothingConditions::default() && self.people.is_empty();
-            if first || self.time - since >= CLOTHING_SETTLE {
+            if self.time - since >= CLOTHING_SETTLE {
                 self.clothing_conditions = conditions;
                 self.clothing_wanted = None;
                 self.clothing_dirty = true;
@@ -178,5 +182,18 @@ mod clothing_settle_tests {
         p.time += CLOTHING_SETTLE;
         p.set_clothing_conditions(cold_rain);
         assert_eq!(p.clothing_conditions, cold_rain);
+    }
+
+    /// The first reading is taken as it is, even at the default's band edge: a steady 14 C
+    /// from the start is warm, not held at the default mild.
+    #[test]
+    fn the_first_reading_is_taken_as_it_is() {
+        let mut p = PeopleSim::new(std::path::Path::new("/nonexistent"), 200);
+        assert!(!p.clothing_known);
+        let warm = ClothingConditions::new(14.0, false, false);
+        assert!(warm != ClothingConditions::default());
+        p.set_clothing_conditions(warm);
+        assert!(p.clothing_known);
+        assert_eq!(p.clothing_conditions, warm);
     }
 }
