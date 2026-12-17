@@ -38,12 +38,12 @@ fn sim(f: &Fixture, mut net: Network, lights: usize) -> TrafficSim {
 }
 
 /// Light `c` shows `state` from now on (6 green, 0 red).
-pub(super) fn show(t: &mut TrafficSim, c: usize, state: i32) {
+fn show(t: &mut TrafficSim, c: usize, state: i32) {
     t.lights[c].lights[0] = vec![(state, 1000.0)];
 }
 
 /// A car on `lane` at `s` driving at `v` (not slowed down for being placed), with id `id`.
-pub(super) fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, id: u64, v: f32) -> u64 {
+fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, id: u64, v: f32) -> u64 {
     let vehicle = VehicleInstance::new(
         f.ty.clone(),
         crate::VehicleHost::new(crate::SimClock::default()),
@@ -84,7 +84,7 @@ fn set_priority(t: &mut TrafficSim, id: u64, on: bool) {
     }
 }
 
-pub(super) fn get(t: &TrafficSim, id: u64) -> &AiCar {
+fn get(t: &TrafficSim, id: u64) -> &AiCar {
     t.cars
         .iter()
         .find(|c| c.id == id)
@@ -99,7 +99,7 @@ fn step(t: &mut TrafficSim) {
     t.tick(super::fixed_step::SIM_DT, None);
 }
 
-pub(super) fn ticks(t: &mut TrafficSim, secs: f32) {
+fn ticks(t: &mut TrafficSim, secs: f32) {
     for _ in 0..(secs / super::fixed_step::SIM_DT).round() as usize {
         step(t);
     }

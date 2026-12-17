@@ -1,8 +1,66 @@
-﻿use super::emergency_tests::{car, get, show, ticks};
-use super::scenario_tests::{Fixture, crossroads, street};
+//! Junction scenes run headless: lights (yellow and red, the lights of one crossing
+//! object), the room on a junction's exit, priority signs against early claims,
+//! roundabouts, the waits-for graph.
+
+#[allow(unused_imports)]
+use super::scenario_tests::{Fixture, add_car, crossroads, street};
 use super::*;
 use crate::ai_traffic::setup::RandomTypes;
 use crate::traffic::{LaneBuilder, LaneKey, TrafficLightController};
+
+/// Traffic on `net` with `lights` light programs of one light each (all green at first).
+fn with_lights(f: &Fixture, mut net: Network, lights: usize) -> TrafficSim {
+    net.build_grid();
+    net.compute_reach();
+    let random = RandomTypes {
+        types: Vec::new(),
+        groups: Vec::new(),
+        group_curves: false,
+        group_uvg: Vec::new(),
+        uvg_defaults: Vec::new(),
+    };
+    let ctls = (0..lights)
+        .map(|_| TrafficLightController::new(vec![vec![(6, 1000.0)]], 0.0))
+        .collect();
+    TrafficSim::assemble(
+        &f.dir,
+        net,
+        random,
+        ctls,
+        HashMap::new(),
+        (Vec::new(), Vec::new()),
+        Vec::new(),
+        (1.0, 0),
+        0,
+    )
+}
+
+/// Light `c` shows `state` from now on (6 green, 9 yellow, 0 red).
+fn show(t: &mut TrafficSim, c: usize, state: i32) {
+    t.lights[c].lights[0] = vec![(state, 1000.0)];
+}
+
+/// A car put on `lane` at `s` driving at `v` (not slowed down for being placed).
+fn car(t: &mut TrafficSim, f: &Fixture, lane: usize, s: f32, seed: u64, v: f32) -> u64 {
+    let id = add_car(t, f, lane, s, seed, Some(v));
+    let c = t.cars.iter_mut().find(|c| c.id == id).unwrap();
+    c.fresh = 0.0;
+    c.state.speed = v;
+    id
+}
+
+fn get(t: &TrafficSim, id: u64) -> &AiCar {
+    t.cars
+        .iter()
+        .find(|c| c.id == id)
+        .expect("the car is still there")
+}
+
+fn ticks(t: &mut TrafficSim, secs: f32) {
+    for _ in 0..(secs / super::fixed_step::SIM_DT).round() as usize {
+        t.tick(super::fixed_step::SIM_DT, None);
+    }
+}
 
 /// Lanes 0 (150 m north to the line), 1 (the crossing object's path, 20 m, light 0), 2
 /// (300 m on). With `second`: lane 1 leads into lane 3 of the same object (10 m, light 1,
@@ -231,61 +289,6 @@ fn which_aspects_hold_a_car() {
     }
 }
 
-/// With recklessness off the light program's verdict holds every driver: at yellow
-/// and at a red that has just come on alike, whatever their seed. Turned up, the
-/// same seeds part: some run the yellow, and none is held by it for sure.
-#[test]
-fn with_recklessness_off_light_stop_holds_at_yellow_and_a_late_red() {
-    let f = Fixture::new();
-    let mut t = with_lights(&f, signalled(false, false), 1);
-    let id = car(&mut t, &f, 0, 144.0, 0x40, 6.0);
-    let i = t.cars.iter().position(|c| c.id == id).unwrap();
-    // (the way's distances run from the car: lane 1's line is 6 m ahead of it)
-    let gap = 6.0 - get(&t, id).state.front;
-    assert!(
-        (0.0..=12.0).contains(&gap),
-        "the car must stand in the reckless zone, gap {gap}"
-    );
-    let way = vec![(0, 0.0), (1, 6.0), (2, 26.0)];
-
-    show(&mut t, 0, 9);
-    t.recklessness = 0.0;
-    for seed in 0x40..0x60 {
-        t.cars[i].seed = seed;
-        assert_eq!(
-            t.light_stop(i, &way),
-            Some(6.0),
-            "seed {seed:#x} ran the yellow with recklessness off"
-        );
-    }
-
-    // a red half a second old (the clock 23.5 s into green 20, yellow 3, red 17)
-    t.lights[0].lights[0] = vec![(6, 20.0), (9, 3.0), (0, 17.0)];
-    t.lights[0].cycle = 40.0;
-    t.lights[0].time = 23.5;
-    for seed in 0x40..0x60 {
-        t.cars[i].seed = seed;
-        assert_eq!(
-            t.light_stop(i, &way),
-            Some(6.0),
-            "seed {seed:#x} ran the late red with recklessness off"
-        );
-    }
-
-    show(&mut t, 0, 9);
-    t.recklessness = 1.0;
-    let ran = (0x40..0x140u64)
-        .filter(|&seed| {
-            t.cars[i].seed = seed;
-            t.light_stop(i, &way).is_none()
-        })
-        .count();
-    assert!(
-        ran > 0 && ran < 256,
-        "expected some seeds to run the yellow and some to hold, ran {ran}"
-    );
-}
-
 /// Every driver that can stop stops at yellow: Omsi.exe holds an AI vehicle for yellow as
 /// for red (0x716970), with no random few going on.
 #[test]
@@ -422,33 +425,6 @@ fn object(mut lane: crate::traffic::Lane, id: i64, path: u16) -> crate::traffic:
         path,
     });
     lane
-}
-
-fn with_lights(f: &Fixture, mut net: Network, target: usize) -> TrafficSim {
-    net.build_grid();
-    net.compute_reach();
-    let random = RandomTypes {
-        types: Vec::new(),
-        groups: Vec::new(),
-        group_curves: false,
-        group_uvg: Vec::new(),
-        uvg_defaults: Vec::new(),
-    };
-    let mut ctl: Vec<TrafficLightController> = Vec::new();
-    for _ in 0..target {
-        ctl.push(TrafficLightController::new(vec![vec![(6, 1000.0)]], 0.0));
-    }
-    TrafficSim::assemble(
-        &f.dir,
-        net,
-        random,
-        ctl,
-        HashMap::new(),
-        (Vec::new(), Vec::new()),
-        Vec::new(),
-        (1.0, 0),
-        0,
-    )
 }
 
 /// Holds car `id` where it is (a queue that does not move on).
@@ -666,7 +642,7 @@ fn an_early_claim_from_the_side_road_does_not_take_the_priority() {
     }
     assert!(
         hardest > -1.5,
-        "the main road's car braked at {hardest:.1} m/sÂ˛ for the early claim"
+        "the main road's car braked at {hardest:.1} m/s² for the early claim"
     );
     assert!(!side_first, "the side road's car went first");
 }
@@ -1058,7 +1034,7 @@ fn the_ring_does_not_give_way_to_an_entry_that_can_still_stop() {
     }
     assert!(
         hardest > -1.5,
-        "the ring car braked at {hardest:.1} m/sÂ˛ for the entry's claim"
+        "the ring car braked at {hardest:.1} m/s² for the entry's claim"
     );
     assert!(
         !entry_first,

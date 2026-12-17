@@ -37,7 +37,6 @@ pub mod storage;
 pub use graphics_profile_transfer::{export_graphics_profile, import_graphics_profile};
 pub use graphics_profiles::*;
 mod situations;
-mod traffic_settings;
 mod whole_file;
 pub use situations::{
     SavedSituation, delete_situation, last_situation, rename_situation, saved_situations,
@@ -3699,7 +3698,13 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
     v["mirror_shadows"] = json!(false);
     v["mirror_particles"] = json!(false);
     v["mirror_hud"] = json!(0);
-    traffic_settings::defaults(&mut v);
+    // an early timetable bus waits only at the stops the timetable times (off: at every
+    // stop, as in OMSI; #1773)
+    v["ai_wait_timed_stops_only"] = json!(false);
+    // nor at those: an early bus waits only at its layover and its last stop (#4557)
+    v["ai_never_wait_early"] = json!(false);
+    v["ai_queue_styles"] = json!(false); // drivers' own patience at a full stop (#4680)
+    v["ai_double_parking"] = json!(0.0); // cars stopping with their hazards on (#2372)
     v["ibis_auto_stop"] = json!(false);
     v["pax_bad_driving"] = json!(true);
     v["pax_late_tolerance_min"] = json!(5.0);
@@ -4659,7 +4664,6 @@ pub fn settings_from_text_on(text: Option<&str>, phone: bool) -> Value {
             "pax_late_tolerance_min" => v[&k] = json!(finite_in(val, 5.0, 120.0)),
             "pax_stamp_reject_percent" => v[&k] = json!(finite_in(val, 0.0, 10.0)),
             "ai_double_parking" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
-            "ai_recklessness" => v[&k] = json!(finite_in(val, 0.0, 100.0)),
             "head_tracking_source" => v[&k] = json!(head_tracking_source(val)),
             "tobii_edges" => v[&k] = json!(b(val)),
             "head_tracking_smoothing" | "head_tracking_dead_zone" => {
