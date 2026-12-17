@@ -249,7 +249,6 @@ files, or show a debug view.
 | `OMSI_DEBUG_LIGHTS` | `all`, `near` or controller names | Log every light change of those traffic light programs. |
 | `OMSI_DEBUG_LIGHT_GRID` | flag | Log lights left out of a full light-grid cell. |
 | `OMSI_DEBUG_MESHES` | text; unset: off | Log per material slot which part of its texture a mesh shows (display texts). |
-| `OMSI_DEBUG_MIRRORS` | flag | Log each mirror's eye, angles and field of view. |
 | `OMSI_DEBUG_MISSING` | flag | Log where missing textures were looked for. |
 | `OMSI_DEBUG_NAN` | flag | Warn at every write of a NaN or infinity into a script variable. |
 | `OMSI_DEBUG_NAV` | flag | Log navigation details (e.g. stops whose tiles are not loaded). |
