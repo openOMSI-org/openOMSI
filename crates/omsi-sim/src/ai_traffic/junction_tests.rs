@@ -286,6 +286,98 @@ fn with_recklessness_off_light_stop_holds_at_yellow_and_a_late_red() {
     );
 }
 
+/// With recklessness on, a late red (just come on) may be run by some drivers, but an
+/// established red (stood longer than LATE_RED_SECONDS) holds every driver regardless of
+/// seed. Gates the red-run exception on actual transition timing, not just the red aspect.
+#[test]
+fn recklessness_runs_late_red_but_not_an_established_red() {
+    let f = Fixture::new();
+    let mut t = with_lights(&f, signalled(false, false), 1);
+    let id = car(&mut t, &f, 0, 144.0, 0x40, 6.0);
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    let gap = 6.0 - get(&t, id).state.front;
+    assert!(
+        (0.0..=12.0).contains(&gap),
+        "the car must stand in the reckless zone, gap {gap}"
+    );
+    let way = vec![(0, 0.0), (1, 6.0), (2, 26.0)];
+
+    show(&mut t, 0, 9);
+    t.recklessness = 1.0;
+
+    // a late red half a second old: some seeds run it
+    t.lights[0].lights[0] = vec![(6, 20.0), (9, 3.0), (0, 17.0)];
+    t.lights[0].cycle = 40.0;
+    t.lights[0].time = 23.5;
+    let ran_late = (0x40..0x140u64)
+        .filter(|&seed| {
+            t.cars[i].seed = seed;
+            t.light_stop(i, &way).is_none()
+        })
+        .count();
+    assert!(
+        ran_late > 0,
+        "some seeds should run a late red with recklessness on, ran {ran_late}"
+    );
+
+    // an established red five seconds old: no seed runs it
+    t.lights[0].time = 28.5;
+    let ran_established = (0x40..0x140u64)
+        .filter(|&seed| {
+            t.cars[i].seed = seed;
+            t.light_stop(i, &way).is_none()
+        })
+        .count();
+    assert_eq!(
+        ran_established,
+        0,
+        "no seed should run an established red with recklessness on, ran {ran_established}"
+    );
+}
+
+/// With recklessness off, every driver holds at both a late red and an established red,
+/// whatever their seed. Disabling recklessness fully suppresses red-running.
+#[test]
+fn recklessness_off_holds_at_late_and_established_red() {
+    let f = Fixture::new();
+    let mut t = with_lights(&f, signalled(false, false), 1);
+    let id = car(&mut t, &f, 0, 144.0, 0x40, 6.0);
+    let i = t.cars.iter().position(|c| c.id == id).unwrap();
+    let gap = 6.0 - get(&t, id).state.front;
+    assert!(
+        (0.0..=12.0).contains(&gap),
+        "the car must stand in the reckless zone, gap {gap}"
+    );
+    let way = vec![(0, 0.0), (1, 6.0), (2, 26.0)];
+
+    show(&mut t, 0, 9);
+    t.recklessness = 0.0;
+
+    // a late red half a second old: no seed runs it
+    t.lights[0].lights[0] = vec![(6, 20.0), (9, 3.0), (0, 17.0)];
+    t.lights[0].cycle = 40.0;
+    t.lights[0].time = 23.5;
+    for seed in 0x40..0x60 {
+        t.cars[i].seed = seed;
+        assert_eq!(
+            t.light_stop(i, &way),
+            Some(6.0),
+            "seed {seed:#x} ran the late red with recklessness off"
+        );
+    }
+
+    // an established red five seconds old: no seed runs it
+    t.lights[0].time = 28.5;
+    for seed in 0x40..0x60 {
+        t.cars[i].seed = seed;
+        assert_eq!(
+            t.light_stop(i, &way),
+            Some(6.0),
+            "seed {seed:#x} ran the established red with recklessness off"
+        );
+    }
+}
+
 /// Every driver that can stop stops at yellow: Omsi.exe holds an AI vehicle for yellow as
 /// for red (0x716970), with no random few going on.
 #[test]
