@@ -188,6 +188,7 @@ impl TrafficSim {
             first_yield: None,
             first_passer: None,
             density_curve,
+            player_density_curve: Vec::new(),
             unsched_factor,
             max_scheduled,
             early_waits: Default::default(),

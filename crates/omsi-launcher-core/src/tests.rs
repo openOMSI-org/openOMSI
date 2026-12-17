@@ -171,6 +171,40 @@ fn the_games_options_survive_a_save() {
 }
 
 #[test]
+fn player_traffic_schedule_settings_round_trip_and_are_bounded() {
+    let mut settings = settings_from_text(None);
+    for (key, value) in [
+        ("ai_traffic_00", 75),
+        ("ai_traffic_06", 150),
+        ("ai_traffic_09", 200),
+        ("ai_traffic_15", 125),
+        ("ai_traffic_18", 50),
+    ] {
+        settings[key] = json!(value);
+    }
+
+    let saved = settings_to_text(&settings, None);
+    let loaded = settings_from_text(Some(&saved));
+    for (key, value) in [
+        ("ai_traffic_00", 75),
+        ("ai_traffic_06", 150),
+        ("ai_traffic_09", 200),
+        ("ai_traffic_15", 125),
+        ("ai_traffic_18", 50),
+    ] {
+        assert_eq!(loaded[key], json!(value));
+    }
+    assert_eq!(
+        settings_from_text(Some("ai_traffic_06=900\n"))["ai_traffic_06"],
+        json!(300)
+    );
+    assert_eq!(
+        settings_from_text(Some("ai_traffic_06=invalid\n"))["ai_traffic_06"],
+        json!(100)
+    );
+}
+
+#[test]
 fn launcher_settings_bridge_unifies_ui_theme_with_legacy_nav_light() {
     assert_eq!(settings_from_text(None)["ui_theme"], json!("dark"));
     assert_eq!(

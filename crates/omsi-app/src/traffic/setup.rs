@@ -199,6 +199,7 @@ impl Traffic {
             (unsched_factor, max_scheduled),
             target,
         );
+        sim.player_density_curve = crate::settings::Settings::traffic_density_curve();
         // (#1773: off, an early timetable bus waits at every stop, as in OMSI)
         let settings = crate::settings::Settings::load();
         // (#4557: nor at those, the layover and the last stop apart)
