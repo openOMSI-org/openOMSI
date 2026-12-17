@@ -97,7 +97,14 @@ impl TrafficSim {
         let Some((_, mine)) = self.cars[i].sign_halted else {
             return false;
         };
-        let object = |l: usize| self.net.lanes[l].key.map(|k| (k.tile, k.id));
+        // (an object's paths, as `junction_ahead` takes them: a street of the same id on the
+        // tile is another thing)
+        let object = |l: usize| {
+            let lane = &self.net.lanes[l];
+            lane.key
+                .filter(|_| lane.source == 2)
+                .map(|k| (k.tile, k.id))
+        };
         let here = object(jn.lanes[0].0);
         let rolling = self.cars[i].state.speed > FIRST_TO_STOP_ROLLING;
         if !self.laws.all_way_stop || rolling || jn.inside || here.is_none() {
