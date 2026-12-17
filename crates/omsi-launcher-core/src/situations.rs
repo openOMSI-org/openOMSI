@@ -33,27 +33,44 @@ pub struct SavedSituation {
 /// installation and the quicksave made on that map, the newest first.
 pub fn saved_situations(map: &str) -> Vec<SavedSituation> {
     let bases = situation_bases();
-    let original = root().ok().map(|r| resolved(&r));
-    let last = last_situation(map).map(|file| {
-        let editable =
-            content_dir().is_some_and(|content| editable_in(&file, &content, original.as_deref()));
-        (file, editable)
-    });
-    saved_situations_in(map, last, &bases)
+    let last = last_situation(map).map(|file| (file, true));
+    let mut out = saved_situations_in(map, last, &bases);
+    // (every file is judged where it really lies, so a linked `Saves` or `Situations`
+    // folder, or a content folder in or around the installation, never opens an original
+    // save to a change)
+    let editable: Vec<PathBuf> = content_dir()
+        .into_iter()
+        .chain(std::iter::once(data_dir().join("content")))
+        .collect();
+    let original = root().ok();
+    for s in &mut out {
+        s.editable &= editable_file(&s.file, &editable, original.as_deref());
+    }
+    out
 }
 
-/// The folder as the file system names it (links and another spelling resolved), or as
-/// given when it cannot be read.
-fn resolved(path: &Path) -> PathBuf {
-    std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
+/// The folder or file as the file system names it (links and another spelling resolved).
+fn resolved(path: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(path).ok()
 }
 
-/// Whether `file` in the content folder `content` may be changed: it lies in it (as the file
-/// system resolves both), and the content folder is not the original OMSI 2 installation
-/// under another name - there the original saves stay read-only.
-fn editable_in(file: &Path, content: &Path, original: Option<&Path>) -> bool {
-    let content = resolved(content);
-    original != Some(content.as_path()) && resolved(file).starts_with(&content)
+/// Whether the saved situation `file` may be renamed, deleted or saved over: where the file
+/// system puts it, it lies in one of the `editable` folders (the content folders) and not
+/// in the `original` OMSI 2 installation, unless that content folder itself is inside the
+/// installation. A file whose place cannot be resolved stays read-only (fail closed), as
+/// does one a link in a content folder leads into the installation.
+fn editable_file(file: &Path, editable: &[PathBuf], original: Option<&Path>) -> bool {
+    let Some(file) = resolved(file) else {
+        return false;
+    };
+    let original = original.and_then(resolved);
+    editable.iter().filter_map(|b| resolved(b)).any(|base| {
+        original.as_deref() != Some(base.as_path())
+            && file.starts_with(&base)
+            && original
+                .as_deref()
+                .is_none_or(|o| !file.starts_with(o) || base.starts_with(o))
+    })
 }
 
 fn saved_situations_in(
@@ -114,7 +131,7 @@ fn situation_bases() -> Vec<(PathBuf, bool)> {
 fn merge_bases(candidates: impl IntoIterator<Item = (PathBuf, bool)>) -> Vec<(PathBuf, bool)> {
     let mut bases: Vec<(PathBuf, PathBuf, bool)> = Vec::new();
     for (base, editable) in candidates {
-        let key = resolved(&base);
+        let key = resolved(&base).unwrap_or_else(|| base.clone());
         if let Some((_, _, existing_editable)) = bases.iter_mut().find(|(_, k, _)| *k == key) {
             *existing_editable &= editable;
         } else {
@@ -499,3 +516,7 @@ mod save_slot_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[cfg(test)]
+#[path = "situations/editable_tests.rs"]
+mod editable_tests;
