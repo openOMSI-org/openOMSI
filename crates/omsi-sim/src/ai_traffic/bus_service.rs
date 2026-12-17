@@ -171,6 +171,9 @@ pub struct BusService {
     moving_up: bool,
     /// The doors closing to pull up onto the berth from behind (`Phase::Closing`).
     pulling_up: bool,
+    /// Left its stop out of the bay and not back in its lane yet (`Phase::Running`): the cars
+    /// behind it go on letting it out until it is (`TrafficSim::let_ai_bus_out`).
+    pub pulling_out: bool,
     /// Pulled up from behind: the doors open again as soon as it stands at the berth.
     reboard: bool,
     /// Seconds it has been at rest on its way to the front stop (`DOCK_SPEED`).
@@ -443,6 +446,7 @@ impl BusService {
             put_out: false,
             moving_up: false,
             pulling_up: false,
+            pulling_out: false,
             reboard: false,
             rest_t: 0.0,
             missed: Vec::new(),
@@ -555,6 +559,7 @@ impl BusService {
     fn set_phase(&mut self, p: Phase) {
         self.phase = p;
         self.phase_t = 0.0;
+        self.pulling_out = false;
     }
 
     /// A stop it serves whoever wants it or not: the trip's first (a layover) and last, the
@@ -747,6 +752,7 @@ impl BusService {
         st.signal_time = 2.5;
         // out of the bay, and back in the lane before the next junction
         let lat = st.lateral;
+        self.pulling_out = lat.abs() > ALIGNED;
         if lat.abs() > 0.05 && !ctx.passing {
             let junction = ctx
                 .way
@@ -942,7 +948,11 @@ impl BusService {
                 }
                 here
             }
-            Phase::Running => self.approach(st, vehicle, ctx, berths),
+            Phase::Running => {
+                // (back in its lane: pulled out)
+                self.pulling_out &= st.lateral.abs() > ALIGNED;
+                self.approach(st, vehicle, ctx, berths)
+            }
         }
     }
 

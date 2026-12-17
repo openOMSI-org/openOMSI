@@ -107,7 +107,9 @@ impl TrafficSim {
 
     /// Nothing comes across car `i`'s way through the junction that begins at `way[k]`
     /// within `ON_RED_GAP`, and no one is on foot on it: a car a red light holds short of
-    /// the meeting place is not coming.
+    /// the meeting place is not coming. The player's bus and the LAN players' count as the
+    /// cars do: the right of way checked after the light follows the lanes' priority and
+    /// who came first, not the red or this gap.
     fn on_red_clear(
         &self,
         i: usize,
@@ -151,6 +153,27 @@ impl TrafficSim {
                         continue; // held at red short of it
                     }
                     if theirs <= 0.0 || theirs < ON_RED_GAP * o.state.speed.max(0.5) {
+                        return false;
+                    }
+                }
+                // the player's bus and the LAN players' (`way_users`): the same gap; one
+                // standing (at its own red, at a stop) is not coming unless it stands in it
+                for u in &self.way_users {
+                    let Some(&(_, dm)) = u.lanes.iter().find(|&&(l, _)| l == c.other) else {
+                        continue;
+                    };
+                    let dj = dm + c.other_at;
+                    if dj + c.other_after < -u.half_len - 0.3 {
+                        continue; // through
+                    }
+                    let theirs = dj - c.other_before - u.half_len;
+                    if theirs <= 0.0 {
+                        return false;
+                    }
+                    if u.speed < 0.5 && u.still > 2.0 {
+                        continue;
+                    }
+                    if theirs < ON_RED_GAP * u.speed.max(0.5) {
                         return false;
                     }
                 }
