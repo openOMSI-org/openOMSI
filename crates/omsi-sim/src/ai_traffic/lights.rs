@@ -519,19 +519,20 @@ impl TrafficSim {
             .filter(|(_, c)| ctls.binary_search(c).is_ok())
             .filter_map(|(obj, c)| {
                 let ctl = self.lights.get(*c)?;
-                Some((*obj, ctl.time, ctl.held))
+                Some((*obj, ctl.mirror_snapshot_time(), ctl.held))
             })
             .collect()
     }
 
     /// Where the host's light program of crossing `object` stands (client).
-    pub fn set_light_state(&mut self, object: i64, time: f64, held: bool) {
+    pub fn set_light_state(&mut self, object: i64, time: f64, held: bool, late: f64) {
         if let Some(ctl) = self
             .controller_of_object
             .get(&object)
             .and_then(|c| self.lights.get_mut(*c))
         {
             set_mirror_light_clock(ctl, time, held);
+            ctl.advance_mirror_clock(late);
         }
     }
 }
@@ -540,9 +541,7 @@ pub fn mirror_light_tick(ctl: &mut TrafficLightController, dt: f32, day_time: f6
     ctl.request.fill(false);
     ctl.select_time_program(day_time);
     ctl.start(day_time);
-    if !ctl.held {
-        ctl.time = (ctl.time + dt.max(0.0) as f64).rem_euclid(ctl.cycle_len());
-    }
+    ctl.advance_mirror_clock(f64::from(dt));
 }
 
 pub fn set_mirror_light_clock(ctl: &mut TrafficLightController, time: f64, held: bool) {

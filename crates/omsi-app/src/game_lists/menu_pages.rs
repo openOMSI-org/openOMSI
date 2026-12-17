@@ -573,6 +573,8 @@ pub(super) fn world_pages(app: &App) -> Vec<Page> {
                 ("Clock -1 hour", "-1 h", -3600),
                 ("Clock -10 minutes", "-10 min", -600),
                 ("Clock -1 minute", "-1 min", -60),
+                ("Clock -1 second", "-1 s", -1),
+                ("Clock +1 second", "+1 s", 1),
                 ("Clock +1 minute", "+1 min", 60),
                 ("Clock +10 minutes", "+10 min", 600),
                 ("Clock +1 hour", "+1 h", 3600),
