@@ -29,6 +29,7 @@ impl ScheduleSim {
         };
         let mut steps: Vec<Step> = Vec::new();
         if let Some(track) = self.data.tracks.iter().find(|t| {
+            !t.entries.is_empty() &&    // a .ttr file without any entry is ignored.
             t.path
                 .file_stem()
                 .map(|s| s.to_string_lossy().eq_ignore_ascii_case(track_name))
