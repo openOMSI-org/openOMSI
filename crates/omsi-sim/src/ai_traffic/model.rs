@@ -1006,10 +1006,18 @@ impl TrafficSim {
             .filter(|st| st.ri == 0 && (st.s - s).abs() < 1.5);
         if let Some(st) = at_stop {
             state.speed = 0.0;
-            if st.bay.abs() > 0.01 {
-                state.lateral = st.bay;
-                state.lateral_target = st.bay;
-                state.lateral_ramp = (st.bay, st.bay, 0.0, 1.0);
+            // (short of a kerb, as it would have pulled in: `bus_service::kerb`)
+            let bay = vehicle
+                .ground
+                .as_deref()
+                .and_then(|g| {
+                    super::bus_service::kerb::fit_stop(st, &state.route, &self.net, &ty, g)
+                })
+                .unwrap_or(st.bay);
+            if bay.abs() > 0.01 {
+                state.lateral = bay;
+                state.lateral_target = bay;
+                state.lateral_ramp = (bay, bay, 0.0, 1.0);
             }
         }
         let body = place_body(&self.net, &state, &mut vehicle, motion_kind(kind));
