@@ -17,9 +17,11 @@ impl TicketInspection {
             .is_some_and(|(name, departure)| name == &trip.name && *departure == trip.departure)
     }
 
-    fn begin(&mut self, trip: &DutyTrip, draw: u64) {
+    /// A new trip, the duty due at its stop of index `at` (later than the first on a duty
+    /// resumed from a save).
+    fn begin(&mut self, trip: &DutyTrip, at: usize, draw: u64) {
         self.duty = Some((trip.name.clone(), trip.departure));
-        self.stop = choose_inspection_stop(trip, draw);
+        self.stop = choose_inspection_stop(trip, at, draw);
         self.inspector = None;
         self.completed = false;
     }
@@ -40,12 +42,17 @@ impl TicketInspection {
     }
 }
 
-fn choose_inspection_stop(trip: &DutyTrip, draw: u64) -> Option<(i64, String)> {
+/// The stop the inspectors board at: one where the bus stops, between the first and the
+/// last, and not before stop `at`, the one the duty is due at (a duty resumed from a save
+/// is partway through).
+fn choose_inspection_stop(trip: &DutyTrip, at: usize, draw: u64) -> Option<(i64, String)> {
     let candidates: Vec<_> = trip
         .stops
         .iter()
         .enumerate()
-        .filter(|(index, (_, _, stops))| *index > 0 && *index + 1 < trip.stops.len() && *stops)
+        .filter(|(index, (_, _, stops))| {
+            *index >= at && *index > 0 && *index + 1 < trip.stops.len() && *stops
+        })
         .map(|(_, (id, name, _))| (*id, name.clone()))
         .collect();
     (!candidates.is_empty()).then(|| candidates[(draw % candidates.len() as u64) as usize].clone())
@@ -68,6 +75,12 @@ impl PeopleSim {
         world: &dyn World,
         remove: &mut Vec<usize>,
     ) {
+        // (no inspectors where nobody rides: passengers off, or a client's mirror)
+        if self.avatar_only || self.mirror {
+            self.abandon_inspector(remove);
+            self.ticket_inspection.reset();
+            return;
+        }
         // (the trip is looked at where it is; copied nowhere, and only a new one is drawn for)
         let same = match self.duty.as_ref() {
             Some((trip, _, done)) if trip.public && !*done => self.ticket_inspection.matches(trip),
@@ -80,8 +93,8 @@ impl PeopleSim {
         if !same {
             self.abandon_inspector(remove);
             let draw = self.rand();
-            if let Some((trip, _, _)) = self.duty.as_ref() {
-                self.ticket_inspection.begin(trip, draw);
+            if let Some((trip, at, _)) = self.duty.as_ref() {
+                self.ticket_inspection.begin(trip, *at, draw);
             }
         }
         let Some((stop, _)) = self.ticket_inspection.pending() else {
@@ -245,10 +258,31 @@ mod tests {
     #[test]
     fn inspection_stop_is_a_random_stop_after_the_service_starts() {
         let trip = trip();
-        assert_eq!(choose_inspection_stop(&trip, 0), Some((3, "Middle".into())));
         assert_eq!(
-            choose_inspection_stop(&trip, 1),
+            choose_inspection_stop(&trip, 0, 0),
+            Some((3, "Middle".into()))
+        );
+        assert_eq!(
+            choose_inspection_stop(&trip, 0, 1),
             Some((4, "Middle 2".into()))
+        );
+    }
+
+    /// A duty resumed from a save partway through its trip: only stops still ahead.
+    #[test]
+    fn a_resumed_duty_draws_only_from_the_stops_ahead() {
+        let trip = trip();
+        for draw in 0..4 {
+            assert_eq!(
+                choose_inspection_stop(&trip, 3, draw),
+                Some((4, "Middle 2".into())),
+                "draw {draw}"
+            );
+        }
+        assert_eq!(
+            choose_inspection_stop(&trip, 4, 0),
+            None,
+            "at the last stop"
         );
     }
 
@@ -256,14 +290,14 @@ mod tests {
     fn a_trip_without_a_later_stopping_point_has_no_inspection_stop() {
         let mut trip = trip();
         trip.stops.truncate(3);
-        assert_eq!(choose_inspection_stop(&trip, 0), None);
+        assert_eq!(choose_inspection_stop(&trip, 0, 0), None);
     }
 
     #[test]
     fn a_completed_inspection_does_not_repeat_during_the_same_trip() {
         let trip = trip();
         let mut inspection = TicketInspection::default();
-        inspection.begin(&trip, 0);
+        inspection.begin(&trip, 0, 0);
         assert!(inspection.matches(&trip));
         assert!(inspection.pending().is_some());
 
@@ -331,5 +365,23 @@ mod tests {
         assert_eq!(inspector.pos, current_position);
         assert_eq!(inspector.seat, None);
         assert_eq!(people.seats[&BusId::Player], [false]);
+    }
+
+    /// With passengers off (only the player's avatar walks) no inspector is made, and an
+    /// inspection that was drawn is dropped.
+    #[test]
+    fn no_inspector_with_passengers_off() {
+        let world = crate::world_data::WorldData::default();
+        let buses = vec![player_bus("inspection-off")];
+        let bus_ix = [(BusId::Player, 0)].into_iter().collect();
+        let mut people = PeopleSim::new(std::path::Path::new("/nonexistent"), 200);
+        people.avatar_only = true;
+        people.duty = Some((std::sync::Arc::new(trip()), 0, false));
+        people.ticket_inspection.stop = Some((3, "Middle".into()));
+        let mut remove = Vec::new();
+        people.check_ticket_inspection(&buses, &bus_ix, &world, &mut remove);
+        assert!(people.people.is_empty());
+        assert!(people.ticket_inspection.stop.is_none());
+        assert!(people.ticket_inspection.inspector.is_none());
     }
 }
