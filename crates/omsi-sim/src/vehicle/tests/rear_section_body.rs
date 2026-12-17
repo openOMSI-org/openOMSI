@@ -957,3 +957,46 @@ fn a_rear_section_heavier_on_one_side_leans_the_front_to_that_side() {
         heavy_right - balanced
     );
 }
+
+/// OMSI 2's model: a braked articulated bus that stands and is rocked about its length settles
+/// again, also with a rear section light to roll (`[momentofintertia]`'s third value,
+/// 10 t·m²). The rear section's roll is the front's and the moment that would roll it goes to
+/// the front; the coupling never sets its roll rate. One the coupling's impulse set (the
+/// larger, the lighter it is to roll) was read by its dampers, and their moment pushed the
+/// front on in its own sense: the bus rocked up until a wheel lifted.
+#[test]
+fn a_standing_articulated_bus_rocked_about_its_length_settles_again() {
+    let mut rear = rear_section(true);
+    rear.def.moment_of_inertia[2] = 10.0;
+    let mut bus = VehicleInstance::new(
+        Arc::new(front_section(true)),
+        VehicleHost::new(Default::default()),
+    );
+    bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+        below: Some(0.0),
+        above: None,
+    }));
+    bus.attach_trailer(Arc::new(rear));
+    bus.enable_rigid_body();
+    bus.rigid.as_mut().unwrap().realistic = false;
+    let braked = |bus: &mut VehicleInstance| {
+        bus.set_var("Brakeforce", 20000.0);
+        frame(bus, 0.85, 0.0, 0.0, 20000.0);
+    };
+    for _ in 0..(3 * 60) {
+        braked(&mut bus);
+    }
+    bus.rigid.as_mut().unwrap().omega.y = 0.3;
+    let mut late_bank = 0.0f32;
+    for frame_index in 0..(20 * 60) {
+        braked(&mut bus);
+        if frame_index >= 15 * 60 {
+            let (_, _, bank) = bus.rigid.as_ref().unwrap().heading_pitch_bank();
+            late_bank = late_bank.max(bank.abs());
+        }
+    }
+    assert!(
+        late_bank < 0.1,
+        "15–20 s after the push the front still banks up to {late_bank}°"
+    );
+}

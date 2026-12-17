@@ -317,15 +317,21 @@ impl Joint {
         let (_, coupling) = arm(front, self.front_point);
         let rear_arm = rear.orientation.mul_vec3(self.rear_point - rear.cog);
         rear.position = coupling - rear_arm.as_dvec3();
-        // the speeds at the coupling made one, on the rear section alone
+        // the speeds at the coupling made one, on the rear section alone; its roll rate is
+        // left as it was: Omsi.exe's coupling never sets it, and the rear section never turns
+        // it in its own step (its roll acceleration is nothing). One set here was read by its
+        // dampers in every step after, and their moment, handed to the front, rolled it on
+        // in its own sense: a bus standing still rocked until a wheel lifted
         let (front_arm, _) = arm(front, self.front_point);
         let mut impulse = Vec3::ZERO;
+        let roll_rate = rear.omega.y;
         for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
             let gap = (point_velocity(front, front_arm) - point_velocity(rear, rear_arm)).dot(axis);
             let along = gap / rear.inv_mass_at(rear_arm, axis);
             rear.apply_impulse(rear_arm, axis * along);
             impulse += axis * along;
         }
+        rear.omega.y = roll_rate;
         if dt <= 0.0 {
             return (last_force, at_stop);
         }
