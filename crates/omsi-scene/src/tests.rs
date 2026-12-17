@@ -1750,6 +1750,24 @@ fn a_light_enh_2_left_a_number_short_is_not_drawn() {
     );
 }
 
+/// St-Servan's Eclatec lamp posts declare their lamp with a brightness factor of 0, 7.9 m
+/// above an arm the map stacks into masts: Omsi.exe multiplies the brightness by it and
+/// leaves the lamp dark, where taken for 1 it floated in the sky over the masts (#3716).
+#[test]
+fn a_light_enh_2_with_a_factor_of_0_stays_dark() {
+    let lamp = |factor: &str| {
+        format!(
+            "[mesh]\nEclatec_Lexik.o3d\n[light_enh_2]\n0\n-1.6\n7.9\n0\n0\n0\n0\n0\n1\n1\n2\n255\n255\n255\n0.2\n150\n240\nNightlightA\n{factor}\n0.5\n0\n1\n0.5\n\n"
+        )
+    };
+    let coronas = |factor: &str| {
+        let model = Model::parse(&omsi_cfg::CfgFile::from_str("lamp.sco", &lamp(factor)));
+        model_lights_faded(&model, &|_| Mat4::IDENTITY, DVec3::ZERO, &|_| 1.0, &[]).len()
+    };
+    assert_eq!(coronas("0"), 0);
+    assert!(coronas("1") > 0);
+}
+
 /// A bridge deck high over the ground under it (London Bridge over the Thames) is
 /// draped by its `[crossing_heightdeformation]` as one lying on the ground is: Omsi.exe
 /// does it in the object's own frame, wherever the map puts the object (#961).
