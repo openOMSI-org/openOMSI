@@ -33,8 +33,10 @@ pub fn blades(ty: &VehicleType) -> Arc<Vec<Blade>> {
 
 fn find_blades(ty: &VehicleType) -> Vec<Blade> {
     let mut blades = Vec::new();
-    // The same ends in vehicle space, parallel to `blades` (their `ends` are mesh-local).
+    // The same ends in vehicle space, parallel to `blades` (their `ends` are mesh-local),
+    // and the model mesh each kept blade came from.
     let mut placed: Vec<[Vec3; 2]> = Vec::new();
+    let mut kept_defs: Vec<usize> = Vec::new();
     for (mesh, vm) in ty.meshes.iter().enumerate() {
         let Some(def) = ty.model.meshes.get(vm.def_index) else {
             continue;
@@ -78,17 +80,23 @@ fn find_blades(ty: &VehicleType) -> Vec<Blade> {
         // duplicate paid for itself at every step for nothing. Coincidence is judged on the
         // ends placed in vehicle space by each mesh's pivot: the same `.o3d` reused for the
         // left and right wipers has identical mesh-local ends but different pivots, and
-        // those are two blades, not one.
+        // those are two blades, not one. Copies a script switches or moves independently
+        // are separate blades too: consumers skip a hidden mesh's blade, so only copies
+        // with the same `[visible]` conditions and animations are one blade.
         let here = ends.map(|e| vm.pivot.transform_point3(e));
-        let duplicate = placed.iter().any(|b| {
-            (b[0].distance_squared(here[0]) < 0.02 * 0.02
-                && b[1].distance_squared(here[1]) < 0.02 * 0.02)
-                || (b[0].distance_squared(here[1]) < 0.02 * 0.02
-                    && b[1].distance_squared(here[0]) < 0.02 * 0.02)
+        let duplicate = placed.iter().zip(&kept_defs).any(|(b, &kept_def)| {
+            let kept = &ty.model.meshes[kept_def];
+            kept.visible_any == def.visible_any
+                && kept.animations == def.animations
+                && ((b[0].distance_squared(here[0]) < 0.02 * 0.02
+                    && b[1].distance_squared(here[1]) < 0.02 * 0.02)
+                    || (b[0].distance_squared(here[1]) < 0.02 * 0.02
+                        && b[1].distance_squared(here[0]) < 0.02 * 0.02))
         });
         if !duplicate {
             blades.push(Blade { mesh, ends });
             placed.push(here);
+            kept_defs.push(vm.def_index);
         }
     }
     blades
