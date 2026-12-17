@@ -159,63 +159,52 @@ impl Joint {
     pub fn solve(&self, front: &mut RigidBody, rear: &mut RigidBody, substep: f32) -> Vec3 {
         let mut on_front = Vec3::ZERO;
         let bus_joint = self.character.is_none_or(|character| character[3] != 0.0);
-        for _ in 0..PASSES {
-            // the two points together, along each world axis in turn
-            for axis in [Vec3::X, Vec3::Y, Vec3::Z] {
-                let (front_arm, front_at) = arm(front, self.front_point);
-                let (rear_arm, rear_at) = arm(rear, self.rear_point);
-                let gap = (rear_at - front_at).as_vec3().dot(axis);
-                let closing =
-                    (point_velocity(rear, rear_arm) - point_velocity(front, front_arm)).dot(axis);
-                let give = front.inv_mass_at(front_arm, axis) + rear.inv_mass_at(rear_arm, axis);
-                let impulse = -(closing + CLOSE * gap / substep) / give;
-                rear.apply_impulse(rear_arm, axis * impulse);
-                front.apply_impulse(front_arm, -axis * impulse);
-                on_front -= axis * impulse;
-            }
-            if !bus_joint {
-                continue;
-            }
-            // the roll the front's: the rear section's right side level in the front's frame
-            let rear_right = rear.orientation.mul_vec3(Vec3::X);
-            let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
-            let front_up = front.orientation.mul_vec3(Vec3::Z);
-            let roll = -rear_right.dot(front_up).clamp(-1.0, 1.0).asin();
-            hold_angle(front, rear, rear_forward, roll, substep, |impulse| impulse);
-            let Some([alpha_max, beta_min, beta_max, _]) = self.character else {
-                continue;
-            };
-            // the sections' angle across (alpha), stopped at its maximum
-            let front_forward = front.orientation.mul_vec3(Vec3::Y);
-            let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
+        // The impulses change only the bodies' velocities: where the joint's points are,
+        // how the bodies stand and how easily they give are the same in every pass.
+        let (front_arm, front_at) = arm(front, self.front_point);
+        let (rear_arm, rear_at) = arm(rear, self.rear_point);
+        let apart = (rear_at - front_at).as_vec3();
+        let (front_turn, rear_turn) = (front.orientation.inverse(), rear.orientation.inverse());
+        let (front_arm_body, rear_arm_body) =
+            (front_turn.mul_vec3(front_arm), rear_turn.mul_vec3(rear_arm));
+        let axes = [Vec3::X, Vec3::Y, Vec3::Z].map(|axis| {
+            let give = front.inv_mass_at(front_arm, axis) + rear.inv_mass_at(rear_arm, axis);
+            (axis, apart.dot(axis), give)
+        });
+        let rear_right = rear.orientation.mul_vec3(Vec3::X);
+        let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
+        let front_up = front.orientation.mul_vec3(Vec3::Z);
+        let front_forward = front.orientation.mul_vec3(Vec3::Y);
+        // the roll the front's: the rear section's right side level in the front's frame
+        let roll = -rear_right.dot(front_up).clamp(-1.0, 1.0).asin();
+        let roll_hold = AngleHold::new(front, rear, rear_forward, roll, |impulse| impulse);
+        // the sections' angle across (alpha), stopped at its maximum, and up and down
+        // (beta: the front's pitch less the rear section's) within the joint's window, the
+        // maximum tested first as OMSI 2 does
+        let (mut alpha_stop, mut beta_stop) = (None, None);
+        if let Some([alpha_max, beta_min, beta_max, _]) = self.character {
             let across = front_forward
                 .cross(rear_forward)
                 .dot(front_up)
                 .atan2(front_forward.dot(rear_forward));
             let alpha_max = alpha_max.abs().to_radians();
             if across > alpha_max {
-                hold_angle(
+                alpha_stop = Some(AngleHold::new(
                     front,
                     rear,
                     front_up,
                     across - alpha_max,
-                    substep,
                     |impulse| impulse.min(0.0),
-                );
+                ));
             } else if across < -alpha_max {
-                hold_angle(
+                alpha_stop = Some(AngleHold::new(
                     front,
                     rear,
                     front_up,
                     across + alpha_max,
-                    substep,
                     |impulse| impulse.max(0.0),
-                );
+                ));
             }
-            // and up and down (beta: the front's pitch less the rear section's), within the
-            // joint's window, the maximum tested first as OMSI 2 does
-            let rear_right = rear.orientation.mul_vec3(Vec3::X);
-            let rear_forward = rear.orientation.mul_vec3(Vec3::Y);
             let rear_up_against_front = front_forward
                 .cross(rear_forward)
                 .dot(rear_right)
@@ -223,23 +212,42 @@ impl Joint {
             let beta = -rear_up_against_front;
             let (beta_min, beta_max) = (beta_min.to_radians(), beta_max.to_radians());
             if beta > beta_max {
-                hold_angle(
+                beta_stop = Some(AngleHold::new(
                     front,
                     rear,
                     rear_right,
                     rear_up_against_front + beta_max,
-                    substep,
                     |impulse| impulse.max(0.0),
-                );
+                ));
             } else if beta < beta_min {
-                hold_angle(
+                beta_stop = Some(AngleHold::new(
                     front,
                     rear,
                     rear_right,
                     rear_up_against_front + beta_min,
-                    substep,
                     |impulse| impulse.min(0.0),
-                );
+                ));
+            }
+        }
+        for _ in 0..PASSES {
+            // the two points together, along each world axis in turn
+            for (axis, gap, give) in axes {
+                let closing =
+                    (point_velocity(rear, rear_arm) - point_velocity(front, front_arm)).dot(axis);
+                let impulse = -(closing + CLOSE * gap / substep) / give;
+                rear.apply_impulse_turned(rear_turn, rear_arm_body, axis * impulse);
+                front.apply_impulse_turned(front_turn, front_arm_body, -axis * impulse);
+                on_front -= axis * impulse;
+            }
+            if !bus_joint {
+                continue;
+            }
+            roll_hold.apply((front, front_turn), (rear, rear_turn), substep);
+            if self.character.is_none() {
+                continue;
+            }
+            for stop in [&alpha_stop, &beta_stop].into_iter().flatten() {
+                stop.apply((front, front_turn), (rear, rear_turn), substep);
             }
         }
         on_front
@@ -333,21 +341,45 @@ impl Joint {
     }
 }
 
-/// Bring the rear body's angle against the front about `axis` (world) towards 0 from `angle`
-/// (rad): an angular impulse on both, `limit` keeping only the part a one-sided stop may give.
-fn hold_angle(
-    front: &mut RigidBody,
-    rear: &mut RigidBody,
+/// Bringing the rear body's angle against the front about `axis` (world) towards 0 from
+/// `angle` (rad), an angular impulse on both in each pass, `limit` keeping only the part a
+/// one-sided stop may give. What stays the same over a substep's passes is worked out once:
+/// the axis, the angle and how easily the two bodies turn about it.
+struct AngleHold {
     axis: Vec3,
     angle: f32,
-    substep: f32,
-    limit: impl Fn(f32) -> f32,
-) {
-    let turning = (omega_world(rear) - omega_world(front)).dot(axis);
-    let give = inv_inertia_along(front, axis) + inv_inertia_along(rear, axis);
-    let impulse = limit(-(turning + CLOSE * angle / substep) / give);
-    angular_impulse(rear, axis * impulse);
-    angular_impulse(front, -axis * impulse);
+    give: f32,
+    limit: fn(f32) -> f32,
+}
+
+impl AngleHold {
+    fn new(
+        front: &RigidBody,
+        rear: &RigidBody,
+        axis: Vec3,
+        angle: f32,
+        limit: fn(f32) -> f32,
+    ) -> Self {
+        let give = inv_inertia_along(front, axis) + inv_inertia_along(rear, axis);
+        AngleHold {
+            axis,
+            angle,
+            give,
+            limit,
+        }
+    }
+
+    fn apply(
+        &self,
+        (front, front_turn): (&mut RigidBody, Quat),
+        (rear, rear_turn): (&mut RigidBody, Quat),
+        substep: f32,
+    ) {
+        let turning = (omega_world(rear) - omega_world(front)).dot(self.axis);
+        let impulse = (self.limit)(-(turning + CLOSE * self.angle / substep) / self.give);
+        rear.omega += rear_turn.mul_vec3(self.axis * impulse) / rear.inertia;
+        front.omega += front_turn.mul_vec3(-self.axis * impulse) / front.inertia;
+    }
 }
 
 /// The world offset of a point (given from the model origin in the body frame) from the

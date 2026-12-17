@@ -278,6 +278,13 @@ impl RigidBody {
         1.0 / self.mass + w.cross(rb).dot(nb)
     }
 
+    /// [`Self::apply_impulse`] with the inverse of the body's orientation and the offset in
+    /// its own frame already worked out (the same arithmetic).
+    pub(super) fn apply_impulse_turned(&mut self, inverse: Quat, offset_body: Vec3, impulse: Vec3) {
+        self.velocity += impulse / self.mass;
+        self.omega += offset_body.cross(inverse.mul_vec3(impulse)) / self.inertia;
+    }
+
     /// Apply the world impulse `p` at world offset `r` from the centre of gravity.
     pub(super) fn apply_impulse(&mut self, r: Vec3, p: Vec3) {
         let inv = self.orientation.inverse();
