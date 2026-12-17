@@ -132,23 +132,49 @@ fn a_big_mesh_wholly_far_off_is_a_backdrop_a_small_one_is_not() {
 }
 
 #[test]
-fn a_mirror_keeps_the_glass_that_uses_most_of_the_picture() {
-    let glass = |uv_area: f32, x: f32| MirrorGlass {
+fn a_mirror_takes_the_glass_its_bus_variant_shows() {
+    let glass = |uv_area: f32, x: f32, variant: f32| MirrorGlass {
         centre: glam::Vec3::new(x, 0.0, 0.0),
         du: glam::Vec3::X,
         dv: glam::Vec3::Z,
         uv_area,
+        uv_w: uv_area,
+        uv_h: 1.0,
+        verts: Vec::new(),
+        tris: Vec::new(),
+        mesh: format!("m{x}.o3d"),
+        slot: 0,
+        part: 0,
+        visible: vec![vec![omsi_model::VisibleCond {
+            variable: "variant".to_string(),
+            lo: variant,
+            hi: 0.0,
+            range: false,
+            not: false,
+        }]],
     };
-    let big = larger_glass(None, glass(0.4, 1.0)).unwrap();
-    // a smaller mesh for the same mirror, loaded later, does not take its place
+    // two meshes show the mirror under mutually exclusive variants (the Solaris monitors)
+    let cands = vec![glass(0.9, 1.0, 1.0), glass(0.4, 2.0, 2.0)];
+    let at = |v: f32| pick_mirror_glass(&cands, move |name| (name == "variant").then_some(v));
+    // the variant the bus has, though it uses less of the picture
+    assert_eq!(at(2.0).unwrap().centre.x, 2.0);
+    assert_eq!(at(1.0).unwrap().centre.x, 1.0);
+    // a third variant neither mesh has: no glass on this bus at all - the mirror's
+    // picture belongs to a variant it does not draw (the Solaris lower-left mirror
+    // under `vis_mirror_type` 0, whose only candidate sits on the type-1 mesh)
+    assert!(at(3.0).is_none());
+    // among shown meshes the larger picture still wins (a bit of housing shares the material)
+    let mut small = glass(0.1, 3.0, 2.0);
+    small.mesh = "small.o3d".to_string();
+    let cands2 = vec![cands[1].clone(), small];
+    let picked = pick_mirror_glass(&cands2, |n| (n == "variant").then_some(2.0));
+    assert_eq!(picked.unwrap().centre.x, 2.0);
+    let mut twin = cands[1].clone();
+    twin.part = 1;
+    let both = vec![cands[1].clone(), twin];
     assert_eq!(
-        larger_glass(Some(big), glass(0.001, 2.0)).unwrap().centre.x,
-        1.0
-    );
-    // a larger one does
-    assert_eq!(
-        larger_glass(Some(big), glass(0.9, 3.0)).unwrap().centre.x,
-        3.0
+        shown_mirror_glasses(&both, |n| (n == "variant").then_some(2.0)).len(),
+        2
     );
 }
 
@@ -1748,6 +1774,24 @@ fn a_light_enh_2_left_a_number_short_is_not_drawn() {
         !coronas.is_empty() && coronas.iter().all(|c| c.size < 10.0),
         "{coronas:?}"
     );
+}
+
+/// St-Servan's Eclatec lamp posts declare their lamp with a brightness factor of 0, 7.9 m
+/// above an arm the map stacks into masts: Omsi.exe multiplies the brightness by it and
+/// leaves the lamp dark, where taken for 1 it floated in the sky over the masts (#3716).
+#[test]
+fn a_light_enh_2_with_a_factor_of_0_stays_dark() {
+    let lamp = |factor: &str| {
+        format!(
+            "[mesh]\nEclatec_Lexik.o3d\n[light_enh_2]\n0\n-1.6\n7.9\n0\n0\n0\n0\n0\n1\n1\n2\n255\n255\n255\n0.2\n150\n240\nNightlightA\n{factor}\n0.5\n0\n1\n0.5\n\n"
+        )
+    };
+    let coronas = |factor: &str| {
+        let model = Model::parse(&omsi_cfg::CfgFile::from_str("lamp.sco", &lamp(factor)));
+        model_lights_faded(&model, &|_| Mat4::IDENTITY, DVec3::ZERO, &|_| 1.0, &[]).len()
+    };
+    assert_eq!(coronas("0"), 0);
+    assert!(coronas("1") > 0);
 }
 
 /// A bridge deck high over the ground under it (London Bridge over the Thames) is

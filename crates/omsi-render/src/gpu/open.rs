@@ -1223,6 +1223,7 @@ impl Renderer {
                     .build()
                     .ok()
             },
+            cull_restrict: None,
             pending_meshes: Default::default(),
             pending_skin: Default::default(),
             skin_pipelines: std::cell::OnceCell::new(),
