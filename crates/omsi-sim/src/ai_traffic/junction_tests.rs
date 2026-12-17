@@ -303,7 +303,8 @@ fn recklessness_runs_late_red_but_not_an_established_red() {
     t.lights[0].lights[0] = vec![(6, 20.0), (9, 3.0), (0, 17.0)];
     t.lights[0].cycle = 40.0;
     t.lights[0].time = 23.5;
-    let ran_late = (0x40..0x60u64)
+    // (2.5 % of drivers at full recklessness: 2000 of them, about 50 run it)
+    let ran_late = (0..2000u64)
         .filter(|&s| {
             t.cars[i].seed = s;
             t.light_stop(i, &way).is_none()
@@ -311,7 +312,7 @@ fn recklessness_runs_late_red_but_not_an_established_red() {
         .count();
     assert!(ran_late > 0, "some seeds run late red, ran {ran_late}");
     t.lights[0].time = 28.5;
-    let ran_est = (0x40..0x60u64)
+    let ran_est = (0..2000u64)
         .filter(|&s| {
             t.cars[i].seed = s;
             t.light_stop(i, &way).is_none()
