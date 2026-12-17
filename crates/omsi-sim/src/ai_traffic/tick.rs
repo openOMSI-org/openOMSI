@@ -698,7 +698,7 @@ impl TrafficSim {
             make_way,
         } = self.steer_sideways(i, ts, &scene);
         let (way, light, yield_at) = self.right_of_way(i, ts, lead, reservations);
-        self.speed_this_tick(i, &way, ts);
+        self.speed_this_tick(i, &way, ts, lead);
         let (stop_at, why) = self.stop_points(
             i,
             ts,

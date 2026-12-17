@@ -103,30 +103,55 @@ impl TrafficSim {
     }
 
     /// The speed car `i` keeps to this tick: an emergency vehicle's drive and the cars
-    /// letting it by (`emergency_speed`), then the habits of this module.
+    /// letting it by (`emergency_speed`), then the habits of this module. `lead`: what it
+    /// follows (`TrafficSim::keep_back`'s), the player's bus too.
     pub(super) fn speed_this_tick(
         &mut self,
         i: usize,
         way: &[(usize, f32)],
         ts: &super::tick::TickScene,
+        lead: LeadOf,
     ) {
         self.emergency_speed(i, way);
         if self.cars[i].is_rail() || self.net.lanes[self.cars[i].state.lane].kind == LaneKind::Air {
             return;
         }
-        if let Some(squeeze) = self.squeeze_speed(i, ts) {
+        if let Some(squeeze) = self.squeeze_speed(i, way, ts) {
             let st = &mut self.cars[i].state;
             st.speed_cap = Some(st.speed_cap.map_or(squeeze, |c| c.min(squeeze)));
         }
-        self.keep_back_from_heavy(i);
-        self.warn_of_jam(i, ts.dt);
+        let body = self.lead_body(lead, ts);
+        self.keep_back_from_heavy(i, body);
+        self.warn_of_jam(i, ts.dt, body);
+    }
+
+    /// The length (m) and speed (m/s) of what car `i` follows: an AI car's, or the player's
+    /// bus's own - `AiCar::lead_info` names AI cars only, and a car behind the player's bus
+    /// kept its ordinary gap and never warned of it standing. None without a lead, or one
+    /// that is no vehicle.
+    fn lead_body(&self, lead: LeadOf, ts: &super::tick::TickScene) -> Option<(f32, f32)> {
+        match lead?.1? {
+            usize::MAX => ts
+                .player
+                .map(|(_, _, half_len, _, speed)| (half_len * 2.0, speed)),
+            j => self
+                .cars
+                .get(j)
+                .map(|c| (c.state.front + c.state.rear, c.state.speed)),
+        }
     }
 
     /// The speed car `i` may have now so as to pass what is close beside its way ahead at
     /// `squeeze_cap`: a vehicle standing, a parked car, the player's bus standing, or one of
     /// them coming the other way (on a narrow road the two slow down to meet, each judged
-    /// from where they will meet). None with nothing such.
-    fn squeeze_speed(&self, i: usize, ts: &super::tick::TickScene) -> Option<f32> {
+    /// from where they will meet). None with nothing such. `way`: its lanes ahead with their
+    /// distance from its origin (`way_lanes`), for the parked cars beyond its own lane.
+    fn squeeze_speed(
+        &self,
+        i: usize,
+        way: &[(usize, f32)],
+        ts: &super::tick::TickScene,
+    ) -> Option<f32> {
         let car = &self.cars[i];
         let st = &car.state;
         let h = car.vehicle.heading.to_radians();
@@ -181,14 +206,21 @@ impl TrafficSim {
                 beside(c.truncate(), its_fwd, half_len, half_w, speed);
             }
         }
-        // parked cars beside its own lane (lateral place from the lane's middle)
-        for &(s, lat) in self.parked.get(&st.lane).map(Vec::as_slice).unwrap_or(&[]) {
+        // parked cars beside its lane and the lanes after it within the look (lateral place
+        // from the lane's middle; where along its way: from its origin, the lanes' lengths
+        // added up): one just past a lane's end is seen in time on a road of short pieces.
+        // While it changes lanes its way runs on the new lane, the lateral place on the old.
+        let own = [(st.lane, -st.s)];
+        let way = if st.change.is_none() && way.first().is_some_and(|w| w.0 == st.lane) {
+            way
+        } else {
+            &own
+        };
+        let look = st.front + 2.3 + SQUEEZE_LOOK;
+        for (_, _, lat, d) in self.parked_on_way(way, -st.rear - 2.3, look) {
             let room = (lat - st.lateral).abs() - 0.9 - hw;
-            let ahead = s - 2.3 - st.s - st.front;
-            if !(0.0..SQUEEZE_ROOM).contains(&room)
-                || s + 2.3 < st.s - st.rear
-                || ahead > SQUEEZE_LOOK
-            {
+            let ahead = d - 2.3 - st.front;
+            if !(0.0..SQUEEZE_ROOM).contains(&room) {
                 continue;
             }
             let v = squeeze_cap(room);
@@ -198,28 +230,24 @@ impl TrafficSim {
         best
     }
 
-    /// Behind a bus or a lorry, car `i` keeps `HEAVY_HEADWAY` times its own time gap.
-    fn keep_back_from_heavy(&mut self, i: usize) {
-        let heavy = self.cars[i].lead_info.is_some_and(|(id, _)| {
-            self.car_by_id(id)
-                .is_some_and(|c| c.state.front + c.state.rear >= HEAVY_LEN)
-        });
+    /// Behind a bus or a lorry (the player's bus too), car `i` keeps `HEAVY_HEADWAY` times
+    /// its own time gap. `lead`: what it follows, its length and speed (`lead_body`).
+    fn keep_back_from_heavy(&mut self, i: usize, lead: Option<(f32, f32)>) {
+        let heavy = lead.is_some_and(|(len, _)| len >= HEAVY_LEN);
         let car = &mut self.cars[i];
         let own = *car.headway_own.get_or_insert(car.state.headway);
         car.state.headway = if heavy { own * HEAVY_HEADWAY } else { own };
     }
 
-    /// Car `i` flashes its hazards coming fast up to standing traffic (`JAM_WARN_SPEED`).
-    fn warn_of_jam(&mut self, i: usize, dt: f32) {
+    /// Car `i` flashes its hazards coming fast up to standing traffic (`JAM_WARN_SPEED`), the
+    /// player's bus standing too. `lead`: what it follows, its length and speed (`lead_body`).
+    fn warn_of_jam(&mut self, i: usize, dt: f32, lead: Option<(f32, f32)>) {
         let car = &self.cars[i];
         let st = &car.state;
         let comes_up = car.jam_warn <= 0.0
             && st.speed >= JAM_WARN_SPEED
             && st.acc < JAM_BRAKING
-            && car.lead_info.is_some_and(|(id, _)| {
-                self.car_by_id(id)
-                    .is_some_and(|c| c.state.speed < JAM_CRAWL)
-            });
+            && lead.is_some_and(|(_, speed)| speed.abs() < JAM_CRAWL);
         let (rolling, parked) = (st.speed > 2.0, car.double_park.is_some());
         let car = &mut self.cars[i];
         if comes_up || (car.jam_warn > 0.0 && rolling) {

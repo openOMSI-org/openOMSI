@@ -565,3 +565,104 @@ fn a_queue_sets_off_one_car_after_the_other_at_green() {
         );
     }
 }
+
+/// Greptile on #4944: a car parked just past the end of the car's lane is seen in time. On a
+/// road of short lane pieces it was looked for only on the lane the car was on: it entered
+/// the next piece 10 m short of the parked car and brushed past it at its own speed. It now
+/// slows as it does with the parked car on its own lane, the lanes' lengths added up.
+#[test]
+fn a_car_slows_in_time_for_a_parked_car_beyond_its_lane() {
+    let f = Fixture::new();
+    // (lateral place 2.0 m from the lane's middle leaves 0.2 m: as close as it gets)
+    let lat = 2.0f32;
+    let cap = manners::squeeze_cap(lat - 1.8);
+    let beside = |pieces: bool| {
+        let mut t = if pieces {
+            // two pieces joined at 120 m: the parked car 10 m into the second
+            traffic(
+                &f,
+                vec![
+                    street(DVec3::ZERO, 0.0, 120.0),
+                    street(DVec3::new(0.0, 120.0, 0.0), 0.0, 280.0),
+                ],
+            )
+        } else {
+            traffic(&f, vec![street(DVec3::ZERO, 0.0, 400.0)])
+        };
+        let (lane, s) = if pieces { (1, 10.0) } else { (0, 130.0) };
+        t.parked.entry(lane).or_default().push((s, lat));
+        let me = add_car(&mut t, &f, 0, 20.0, 0x5a1, Some(13.0));
+        let mut v = f32::MAX;
+        for _ in 0..(20.0 / DT) as usize {
+            t.tick(DT, None);
+            let Some(c) = get(&t, me) else {
+                break;
+            };
+            let along = if c.state.lane == 1 {
+                120.0 + c.state.s
+            } else {
+                c.state.s
+            };
+            if (along - 130.0).abs() < 2.0 {
+                v = v.min(c.state.speed);
+            }
+        }
+        v
+    };
+    let (one_lane, two_pieces) = (beside(false), beside(true));
+    assert!(
+        one_lane < cap + 1.0,
+        "one lane: {one_lane:.1} m/s (cap {cap:.1})"
+    );
+    assert!(
+        two_pieces < cap + 1.0,
+        "two pieces: {two_pieces:.1} m/s beside it (cap {cap:.1}, {one_lane:.1} on one lane)"
+    );
+}
+
+/// The player's bus at `y` m on the road (north), `v` m/s, of half length `half_len`.
+fn player_at(y: f64, v: f32, half_len: f32) -> PlayerBox {
+    (DVec3::new(0.0, y, 0.0), 0.0, half_len, 1.25, v)
+}
+
+/// Greptile on #4944: behind the player's bus a car keeps the longer gap it keeps behind an
+/// AI bus (`HEAVY_HEADWAY`): it was judged by `lead_info`, which names AI cars only.
+#[test]
+fn a_car_keeps_further_back_behind_the_players_bus() {
+    let f = Fixture::new();
+    let gap = |half_len: f32| {
+        let mut t = traffic(&f, vec![street(DVec3::ZERO, 0.0, 1500.0)]);
+        let me = add_car(&mut t, &f, 0, 20.0, 0x6c2, Some(10.0));
+        let mut y = 80.0;
+        for _ in 0..(60.0 / DT) as usize {
+            t.tick(DT, Some(player_at(y, 10.0, half_len)));
+            y += 10.0 * DT as f64;
+        }
+        let m = get(&t, me).unwrap();
+        assert!((m.state.speed - 10.0).abs() < 0.3, "steady");
+        (y as f32 - half_len) - (m.state.s + m.state.front)
+    };
+    // (a car's length, and a bus's)
+    let (car, bus) = (gap(2.3), gap(6.0));
+    assert!(
+        bus > car + 2.5,
+        "{bus:.1} m behind the player's bus, {car:.1} m behind a car-sized one"
+    );
+}
+
+/// Greptile on #4944: coming fast up to the player's bus standing on the road, a car puts its
+/// hazards on as it does for an AI car standing there.
+#[test]
+fn a_car_coming_fast_up_to_the_players_standing_bus_puts_its_hazards_on() {
+    let f = Fixture::new();
+    let mut road = street(DVec3::ZERO, 0.0, 1500.0);
+    road.speed_limit_kmh = 80.0;
+    let mut t = traffic(&f, vec![road]);
+    let me = add_car(&mut t, &f, 0, 20.0, 0x7c3, Some(80.0 / 3.6));
+    let mut on = false;
+    for _ in 0..(60.0 / DT) as usize {
+        t.tick(DT, Some(player_at(700.0, 0.0, 6.0)));
+        on |= get(&t, me).unwrap().state.blinker == 3;
+    }
+    assert!(on, "the hazards came on");
+}
