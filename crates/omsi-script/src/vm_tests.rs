@@ -132,17 +132,13 @@ fn an_init_block_may_take_more_than_a_frame() {
 }
 
 #[test]
-fn init_blocks_share_one_budget_even_when_one_would_run_forever() {
-    let mut source = doubling_chain("init");
-    source.push_str("{init}\n1 (S.L.b)\n{end}\n");
-    let p = prog(&source);
-    assert_eq!(p.init.len(), 2);
+fn an_init_block_that_would_run_for_ever_is_cut_short() {
+    let p = prog(&doubling_chain("init"));
     let mut vm = Vm::new();
     let mut st = State::new(&p);
     let t0 = std::time::Instant::now();
     vm.run_init(&p, &mut st, &mut NullHost);
     assert!(st.get(p.var("a").unwrap()) > 1000.0);
-    assert_eq!(st.get(p.var("b").unwrap()), 0.0);
     assert!(
         t0.elapsed() < std::time::Duration::from_secs(10),
         "{:?}",
@@ -150,7 +146,8 @@ fn init_blocks_share_one_budget_even_when_one_would_run_forever() {
     );
 }
 
-/// Distinct frames across files share one budget, even if every frame is expensive.
+/// A script set with a `{frame}` in each of 50 files, each of which would run for ever,
+/// runs the first only (as Omsi.exe) and takes no more than one budget.
 #[test]
 fn many_frame_blocks_share_one_budget() {
     let dir = std::env::temp_dir().join(format!("omsi_script_frames_{}", std::process::id()));
@@ -160,7 +157,7 @@ fn many_frame_blocks_share_one_budget() {
     let mut scripts = Vec::new();
     for k in 0..50 {
         let f = dir.join(format!("f{k}.osc"));
-        std::fs::write(&f, format!("{{frame}}\n{k} (M.L.m0)\n{{end}}\n")).unwrap();
+        std::fs::write(&f, "{frame}\n(M.L.m0)\n{end}\n").unwrap();
         scripts.push(f);
     }
     // Put the shared macro chain in the last file.
@@ -174,7 +171,7 @@ fn many_frame_blocks_share_one_budget() {
         ..Default::default()
     });
     assert!(p.errors.is_empty(), "{:?}", p.errors);
-    assert_eq!(p.frame.len(), 50);
+    assert_eq!(p.frame.len(), 1);
     let mut vm = Vm::new();
     let mut st = State::new(&p);
     vm.run_frame(&p, &mut st, &mut NullHost);

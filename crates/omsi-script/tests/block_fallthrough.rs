@@ -115,13 +115,13 @@ fn the_words_before_a_files_first_header_run_after_a_block_without_its_end() {
 
 #[test]
 fn block_words_are_case_insensitive() {
-    // `{End}` ends the frame (no run-on into `{trigger:t}`), `{Frame}` and `{Macro:m}` start
-    // blocks and `{IF}`/`{Else}`/`{EndIf}` branch, as up to 0.3.58
+    // `{End}` ends the frame (no run-on into `{trigger:t}`), `{Macro:m}` starts a macro,
+    // `{IF}`/`{Else}`/`{EndIf}` branch and `{END}` ends a block, as up to 0.3.58
     let p = compile_files(&[
-        "{frame}\n(L.L.a) 1 + (S.L.a)\n(M.L.m)\n{End}\n{trigger:t}\n(L.L.b) 1 + (S.L.b)\n{end}\n{Frame}\n0 {IF} 5 (S.L.c) {Else} (L.L.c) 1 + (S.L.c) {EndIf}\n{END}\n{Macro:m}\n(L.L.f) 1 + (S.L.f)\n{End}\n",
+        "{frame}\n(L.L.a) 1 + (S.L.a)\n(M.L.m)\n0 {IF} 5 (S.L.c) {Else} (L.L.c) 1 + (S.L.c) {EndIf}\n{End}\n{trigger:t}\n(L.L.b) 1 + (S.L.b)\n{END}\n{Macro:m}\n(L.L.f) 1 + (S.L.f)\n{End}\n",
     ]);
     assert!(p.errors.is_empty(), "{:?}", p.errors);
-    assert_eq!(p.frame.len(), 2);
+    assert_eq!(p.frame.len(), 1);
     assert!(p.macro_block("m").is_some());
     let mut vm = Vm::new();
     let mut st = State::new(&p);
@@ -129,39 +129,20 @@ fn block_words_are_case_insensitive() {
     assert_eq!(count(&p, &st), [1.0, 0.0, 1.0, 1.0]);
 }
 
-/// Distinct entry blocks across script files run in order. Identical bodies do not.
+/// Omsi.exe sub_5d1db8 keeps the first `{init}` / `{frame}` of the whole set (the words of
+/// all files in `[script]` order): a second one in a later file, as the SKM6126's hidden AI
+/// script adds, never runs, so its timers run once a frame (issue #1101).
 #[test]
-fn distinct_init_frame_and_ai_entries_run_once_in_order() {
+fn only_the_sets_first_init_and_frame_run() {
     let p = program(&[
-        "{init}\n1 (S.L.f)\n{end}\n{frame}\n(M.L.tick)\n{end}\n{frame_ai}\n1 (S.L.b)\n{end}\n",
-        "{init}\n(L.L.f) 10 + (S.L.f)\n{end}\n{frame}\n(M.L.tick)\n{end}\n{frame}\n(L.L.a) 10 * (S.L.a)\n{end}\n{frame_ai}\n(L.L.b) 2 + (S.L.b)\n{end}\n",
+        "{init}\n(L.L.f) 1 + (S.L.f)\n{end}\n{frame}\n(M.L.tick)\n{end}\n",
+        "{init}\n(L.L.f) 10 + (S.L.f)\n{end}\n{frame}\n(M.L.tick) (L.L.b) 1 + (S.L.b)\n{end}\n{frame}\n(M.L.tick) (L.L.c) 1 + (S.L.c)\n{end}\n",
         "{macro:tick}\n(L.L.a) 1 + (S.L.a)\n{end}\n",
     ]);
-    assert_eq!((p.init.len(), p.frame.len(), p.frame_ai.len()), (2, 2, 2));
+    assert_eq!((p.init.len(), p.frame.len()), (1, 1));
     let mut vm = Vm::new();
     let mut st = State::new(&p);
     vm.run_init(&p, &mut st, &mut NullHost);
     vm.run_frame(&p, &mut st, &mut NullHost);
-    vm.run_frame_ai(&p, &mut st, &mut NullHost);
-    assert_eq!(count(&p, &st), [10.0, 3.0, 0.0, 11.0]);
-}
-
-#[test]
-fn conditional_early_end_does_not_lose_an_independent_entry_or_run_it_twice() {
-    for kind in ["init", "frame", "frame_ai"] {
-        let first = format!("{{{kind}}}\n(L.L.a) 1 + (S.L.a)\n(L.L.c) {{if}} {{end}} {{endif}}\n");
-        let second = format!("{{{kind}}}\n(L.L.b) 1 + (S.L.b)\n{{end}}\n");
-        let p = program(&[&first, &second]);
-        for condition in [0.0, 1.0] {
-            let mut vm = Vm::new();
-            let mut st = State::new(&p);
-            st.vars[p.var("c").unwrap() as usize] = condition;
-            match kind {
-                "init" => vm.run_init(&p, &mut st, &mut NullHost),
-                "frame" => vm.run_frame(&p, &mut st, &mut NullHost),
-                _ => vm.run_frame_ai(&p, &mut st, &mut NullHost),
-            }
-            assert_eq!(count(&p, &st), [1.0, 1.0, condition, 0.0], "{kind}");
-        }
-    }
+    assert_eq!(count(&p, &st), [1.0, 0.0, 0.0, 1.0]);
 }

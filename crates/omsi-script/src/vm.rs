@@ -218,14 +218,14 @@ impl Default for Vm {
 
 const MAX_DEPTH: u32 = 64;
 
-/// Instructions one vehicle's frame (all its `{frame}` or `{frame_ai}` blocks), or
+/// Instructions one vehicle's frame (its `{frame}` or `{frame_ai}` block), or
 /// one trigger, may take, macros included. The language has no loops, but
 /// a macro that calls itself a few times over, 64 deep, would run for ever - a script that
 /// came from another machine (a host's mods, another player's bus) would stop this game. The
 /// stock scripts take thousands a frame; a run cut short leaves its variables as they are.
 const MAX_OPS: u64 = 2_000_000;
 
-/// Instructions all `{init}` blocks together may take: they run once at setup, so a long
+/// Instructions one `{init}` block may take: it runs once, as the vehicle is set up, so a long
 /// one only delays that. GPM's Citaro C2 looks up its depot file from its `{init}` (its AFR4
 /// printer's `ReadHof`) in 4.4 million; cut at `MAX_OPS`, its destination sign, IBIS and
 /// climate were never set up. Triggers run while driving and keep `MAX_OPS`.
@@ -252,18 +252,19 @@ impl Vm {
         (r as f32) / ((1u64 << 24) as f32)
     }
 
-    /// Run all distinct init blocks with one shared setup budget and fresh stacks.
+    /// Run the `{init}` block (a set has one: its first, see `Program::init`).
     pub fn run_init(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
-        self.budget = MAX_INIT_OPS;
-        self.run_entries(p, &p.init, state, host);
+        for &b in &p.init {
+            self.run_top(p, b, state, host);
+        }
     }
 
-    /// Run the `{frame}` blocks on one budget (`MAX_OPS`): a vehicle's frame.
+    /// Run the `{frame}` block on one budget (`MAX_OPS`): a vehicle's frame.
     pub fn run_frame(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
         self.run_frame_blocks(p, &p.frame, state, host);
     }
 
-    /// Run the `{frame_ai}` blocks (falls back to nothing when absent), on one budget too.
+    /// Run the `{frame_ai}` block (falls back to nothing when absent), on one budget too.
     pub fn run_frame_ai(&mut self, p: &Program, state: &mut State, host: &mut dyn Host) {
         self.run_frame_blocks(p, &p.frame_ai, state, host);
     }
@@ -278,34 +279,9 @@ impl Vm {
         host: &mut dyn Host,
     ) {
         self.budget = MAX_OPS;
-        self.run_entries(p, blocks, state, host);
-    }
-
-    fn run_entries(
-        &mut self,
-        p: &Program,
-        blocks: &[BlockId],
-        state: &mut State,
-        host: &mut dyn Host,
-    ) {
-        // The common single-entry case does not need fall-through bookkeeping.
-        if let [b] = blocks {
-            self.stacks.clear();
-            self.run_block(p, *b, state, host);
-            return;
-        }
-        // Compiler entries are in source order, and fall-through visits consecutive
-        // block IDs at this depth. No per-frame allocation or bytecode scan is needed.
-        let mut last = None;
         for &b in blocks {
-            if self.budget == 0 {
-                break;
-            }
-            if last.is_some_and(|id| b <= id) {
-                continue;
-            }
             self.stacks.clear();
-            last = Some(self.run_block_to_end(p, b, state, host));
+            self.run_block(p, b, state, host);
         }
     }
 
@@ -338,6 +314,16 @@ impl Vm {
         }
     }
 
+    /// Run a block the engine calls (not a macro) on empty stacks. The stock bus stop
+    /// display builds its text with `$+` onto whatever lies below on the string stack and
+    /// leaves the result there: kept from frame to frame, every frame's text was appended to
+    /// the last one's.
+    fn run_top(&mut self, p: &Program, block: BlockId, state: &mut State, host: &mut dyn Host) {
+        self.stacks.clear();
+        self.budget = MAX_INIT_OPS;
+        self.run_block(p, block, state, host);
+    }
+
     pub fn run_block(
         &mut self,
         p: &Program,
@@ -345,22 +331,12 @@ impl Vm {
         state: &mut State,
         host: &mut dyn Host,
     ) {
-        self.run_block_to_end(p, block, state, host);
-    }
-
-    fn run_block_to_end(
-        &mut self,
-        p: &Program,
-        block: BlockId,
-        state: &mut State,
-        host: &mut dyn Host,
-    ) -> BlockId {
         if self.depth >= MAX_DEPTH {
             log::warn!(
                 "script macro recursion too deep in {}",
                 p.blocks[block as usize].name
             );
-            return block;
+            return;
         }
         self.depth += 1;
         let mut block = block;
@@ -421,7 +397,6 @@ impl Vm {
             }
         }
         self.depth -= 1;
-        block
     }
 }
 
