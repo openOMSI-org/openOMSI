@@ -178,6 +178,7 @@ impl Renderer {
             projection,
             second_eye,
             main_view,
+            cull_candidates,
         } = a;
         // render origin: the camera position rounded to 100 m, kept while the camera stays near it
         if (camera.position - scene.render_origin).abs().max_element() > 200.0 {
@@ -449,6 +450,7 @@ impl Renderer {
             projection,
             second_eye,
             main_view,
+            cull_candidates,
             ro,
             full_w,
             temporal_frame,

@@ -608,7 +608,7 @@ fn white_front_lamps(
             li += 1;
             let lit = match fades.get(k) {
                 Some(f) => *f,
-                None => value_of(&l.variable) * if l.factor > 0.0 { l.factor } else { 1.0 },
+                None => value_of(&l.variable) * l.factor,
             };
             let dir = Vec3::from(l.dir).normalize_or_zero();
             let (hi, lo) = (
@@ -1073,6 +1073,7 @@ mod spot_tests {
             dir: [0.0, 1.0, 0.0],
             color: [255.0, 255.0, 240.0],
             variable: variable.into(),
+            factor: 1.0,
             ..Default::default()
         };
         let mesh = |light_enh_2: Vec<omsi_model::LightEnh2>| omsi_model::Model {

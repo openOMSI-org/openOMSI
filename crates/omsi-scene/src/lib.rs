@@ -55,6 +55,7 @@ pub mod window_wipers;
 mod batching;
 mod cut_terrain;
 mod lightmaps;
+mod mirror_glass;
 mod open;
 mod parked_share;
 mod place;
@@ -96,6 +97,7 @@ mod vehicles;
 pub use batching::*;
 use lanes::*;
 use lightmaps::*;
+pub use mirror_glass::*;
 pub use open::*;
 #[cfg(test)]
 use place::field_height;

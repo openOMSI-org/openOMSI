@@ -197,6 +197,7 @@ impl World {
             mirror_textures: Mutex::new(Vec::new()),
             mirror_aspect: Mutex::new(Vec::new()),
             mirror_glass: Mutex::new(Vec::new()),
+            mirror_tier_below: Mutex::new(Vec::new()),
             ticket_pack,
             object_types: Mutex::new(HashMap::new()),
             spline_types: Mutex::new(HashMap::new()),

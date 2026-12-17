@@ -421,7 +421,8 @@ Column *Game controllers*. **Set up a wheel or pedals** opens Controls → Game 
 | Throttle pedal strength (`pedal_throttle`) | 50–200 % | Normal |
 | Brake pedal strength (`pedal_brake`) | 50–200 % | Normal |
 | H-pattern shifter: return to neutral (`momentary_gears`) | for a shifter with no neutral button | off |
-| Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows glance | on |
+| Arrow keys switch the cameras with a wheel too (`arrows_switch_cams`) | off: with a wheel the arrows turn the view | off |
+| The arrows’ view stays (`arrow_look_stays`) | when camera switching is off: keep the view instead of returning to the road | on |
 | Keep driving in the background (`ctrl_background`) | controllers work while the window is not in front | off |
 | Gamepad type (`pad_type`) | Automatic, Xbox, PlayStation 4, PlayStation 5 | Automatic |
 | Default gamepad buttons (`pad_buttons`) | indicators, doors, views, gears, menu, pause | on |

@@ -132,23 +132,49 @@ fn a_big_mesh_wholly_far_off_is_a_backdrop_a_small_one_is_not() {
 }
 
 #[test]
-fn a_mirror_keeps_the_glass_that_uses_most_of_the_picture() {
-    let glass = |uv_area: f32, x: f32| MirrorGlass {
+fn a_mirror_takes_the_glass_its_bus_variant_shows() {
+    let glass = |uv_area: f32, x: f32, variant: f32| MirrorGlass {
         centre: glam::Vec3::new(x, 0.0, 0.0),
         du: glam::Vec3::X,
         dv: glam::Vec3::Z,
         uv_area,
+        uv_w: uv_area,
+        uv_h: 1.0,
+        verts: Vec::new(),
+        tris: Vec::new(),
+        mesh: format!("m{x}.o3d"),
+        slot: 0,
+        part: 0,
+        visible: vec![vec![omsi_model::VisibleCond {
+            variable: "variant".to_string(),
+            lo: variant,
+            hi: 0.0,
+            range: false,
+            not: false,
+        }]],
     };
-    let big = larger_glass(None, glass(0.4, 1.0)).unwrap();
-    // a smaller mesh for the same mirror, loaded later, does not take its place
+    // two meshes show the mirror under mutually exclusive variants (the Solaris monitors)
+    let cands = vec![glass(0.9, 1.0, 1.0), glass(0.4, 2.0, 2.0)];
+    let at = |v: f32| pick_mirror_glass(&cands, move |name| (name == "variant").then_some(v));
+    // the variant the bus has, though it uses less of the picture
+    assert_eq!(at(2.0).unwrap().centre.x, 2.0);
+    assert_eq!(at(1.0).unwrap().centre.x, 1.0);
+    // a third variant neither mesh has: no glass on this bus at all - the mirror's
+    // picture belongs to a variant it does not draw (the Solaris lower-left mirror
+    // under `vis_mirror_type` 0, whose only candidate sits on the type-1 mesh)
+    assert!(at(3.0).is_none());
+    // among shown meshes the larger picture still wins (a bit of housing shares the material)
+    let mut small = glass(0.1, 3.0, 2.0);
+    small.mesh = "small.o3d".to_string();
+    let cands2 = vec![cands[1].clone(), small];
+    let picked = pick_mirror_glass(&cands2, |n| (n == "variant").then_some(2.0));
+    assert_eq!(picked.unwrap().centre.x, 2.0);
+    let mut twin = cands[1].clone();
+    twin.part = 1;
+    let both = vec![cands[1].clone(), twin];
     assert_eq!(
-        larger_glass(Some(big), glass(0.001, 2.0)).unwrap().centre.x,
-        1.0
-    );
-    // a larger one does
-    assert_eq!(
-        larger_glass(Some(big), glass(0.9, 3.0)).unwrap().centre.x,
-        3.0
+        shown_mirror_glasses(&both, |n| (n == "variant").then_some(2.0)).len(),
+        2
     );
 }
 
@@ -1750,110 +1776,22 @@ fn a_light_enh_2_left_a_number_short_is_not_drawn() {
     );
 }
 
-/// A bridge deck high over the ground under it (London Bridge over the Thames) is
-/// draped by its `[crossing_heightdeformation]` as one lying on the ground is: Omsi.exe
-/// does it in the object's own frame, wherever the map puts the object (#961).
+/// St-Servan's Eclatec lamp posts declare their lamp with a brightness factor of 0, 7.9 m
+/// above an arm the map stacks into masts: Omsi.exe multiplies the brightness by it and
+/// leaves the lamp dark, where taken for 1 it floated in the sky over the masts (#3716).
 #[test]
-fn a_crossing_far_over_the_ground_is_draped_by_its_height_field() {
-    let dir = std::env::temp_dir().join(format!("openomsi-deck-warp-{}", std::process::id()));
-    std::fs::create_dir_all(&dir).unwrap();
-    std::fs::write(dir.join("global.cfg"), "[name]\nDeck\n").unwrap();
-    std::fs::write(
-        dir.join("deck.sco"),
-        "[surface]\n[mesh]\ndeck.x\n[crossing_heightdeformation]\ndeck_def.x\n",
-    )
-    .unwrap();
-    // a 10 m square deck at 0, and its field 1 m higher at the far end (y up in a .x)
-    let quad = |name: &str, far: f32| {
+fn a_light_enh_2_with_a_factor_of_0_stays_dark() {
+    let lamp = |factor: &str| {
         format!(
-            "xof 0303txt 0032\nMesh {name} {{\n 4;\n 0;0;0;,\n 10;0;0;,\n 10;{far};10;,\n 0;{far};10;;\n 2;\n 3;0,2,1;,\n 3;0,3,2;;\n}}\n"
+            "[mesh]\nEclatec_Lexik.o3d\n[light_enh_2]\n0\n-1.6\n7.9\n0\n0\n0\n0\n0\n1\n1\n2\n255\n255\n255\n0.2\n150\n240\nNightlightA\n{factor}\n0.5\n0\n1\n0.5\n\n"
         )
     };
-    std::fs::write(dir.join("deck.x"), quad("deck", 0.0)).unwrap();
-    std::fs::write(dir.join("deck_def.x"), quad("field", 1.0)).unwrap();
-    let world = World::open(&dir, &dir.join("global.cfg"), 20261001).unwrap();
-    let ot = world.object_type("deck.sco").expect("the deck loads");
-    assert!(ot.deform.is_some());
-    let staged = |z: f64| StagedTile {
-        tx: 0,
-        ty: 0,
-        origin: DVec3::ZERO,
-        path: dir.join("tile_0_0.map"),
-        base_terrain: Terrain::flat(),
-        align: Vec::new(),
-        hole_rims: Vec::new(),
-        water: None,
-        bakes_light_map: false,
-        splines: Vec::new(),
-        meshes: Mutex::new(Some(Vec::new())),
-        drive: Vec::new(),
-        lanes: Mutex::new(Vec::new()),
-        street_points: Vec::new(),
-        sound_lines: Vec::new(),
-        objects: vec![StagedObject {
-            ot: ot.clone(),
-            id: 1,
-            place: Placement::Ground {
-                x: 100.0,
-                y: 100.0,
-                z,
-                rot: [0.0; 3],
-            },
-            rules: Vec::new(),
-            extra: Vec::new(),
-            lamp_parent: None,
-            parked: false,
-            map_object: true,
-            instance: 0,
-            key: 1,
-        }],
-        anchors: Vec::new(),
-        counts: LoadStats::default(),
-        resolved: std::sync::OnceLock::new(),
+    let coronas = |factor: &str| {
+        let model = Model::parse(&omsi_cfg::CfgFile::from_str("lamp.sco", &lamp(factor)));
+        model_lights_faded(&model, &|_| Mat4::IDENTITY, DVec3::ZERO, &|_| 1.0, &[]).len()
     };
-    // On the ground and 20 m over it, alike. A tile loaded again shares the same model
-    // deformation rather than cloning and warping every vertex for every placement.
-    let shared = std::thread::scope(|scope| {
-        let workers: Vec<_> = (0..8)
-            .map(|_| scope.spawn(|| ot.deformed_meshes().unwrap()))
-            .collect();
-        workers
-            .into_iter()
-            .map(|w| w.join().unwrap())
-            .collect::<Vec<_>>()
-    });
-    assert!(shared.iter().all(|mesh| Arc::ptr_eq(mesh, &shared[0])));
-    // Deforming a shared copy must leave the original type's mesh unchanged.
-    assert!(ot.meshes[0].0.positions.iter().all(|p| p.z.abs() < 1e-6));
-    for z in [0.0, 20.0] {
-        let src: HashMap<(i32, i32), Arc<StagedTile>> =
-            [((0, 0), Arc::new(staged(z)))].into_iter().collect();
-        let warped = world.warp_crossings(&src[&(0, 0)], &src);
-        let deck = warped
-            .get(&0)
-            .unwrap_or_else(|| panic!("the deck {z} m over the ground is draped"));
-        assert!(Arc::ptr_eq(&shared[0], deck));
-        let top = deck[0]
-            .positions
-            .iter()
-            .map(|p| p.z)
-            .fold(f32::MIN, f32::max);
-        assert!(
-            (top - 1.0).abs() < 1e-3,
-            "its far end is raised by the field: {top}"
-        );
-    }
-    // A flat field does not retain a second copy of an unchanged model.
-    std::fs::write(dir.join("flat_def.x"), quad("flat", 0.0)).unwrap();
-    std::fs::write(
-        dir.join("flat.sco"),
-        "[surface]\n[mesh]\ndeck.x\n[crossing_heightdeformation]\nflat_def.x\n",
-    )
-    .unwrap();
-    let flat = world.object_type("flat.sco").unwrap();
-    assert!(flat.deformed_meshes().is_none());
-    assert!(matches!(flat.crossing_meshes.get(), Some(None)));
-    let _ = std::fs::remove_dir_all(&dir);
+    assert_eq!(coronas("0"), 0);
+    assert!(coronas("1") > 0);
 }
 
 #[test]

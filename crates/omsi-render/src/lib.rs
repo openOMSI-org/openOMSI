@@ -285,6 +285,10 @@ pub struct Renderer {
     /// Reuse a small set of encoding workers instead of creating OS threads for each
     /// main/mirror picture. Keep these separate from simulation's worker queue.
     encoding_pool: Option<rayon::ThreadPool>,
+    /// Instances any of the current mirror batch's cameras could see (see
+    /// `Renderer::render_to_textures`): the per-mirror cull then tests only these
+    /// instead of the whole scene, once per mirror.
+    cull_restrict: Option<Vec<usize>>,
     _device_poller: Option<DevicePoller>,
     /// Vertex data of changed meshes (skinned people, the driver) waiting for the next
     /// picture: (mesh, bytes). Written with one staging buffer and a copy each at the start

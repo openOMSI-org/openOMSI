@@ -1415,19 +1415,40 @@ fn the_milezero_volume_is_read_within_its_range() {
     );
 }
 
-/// The arrows' view staying where it was turned (#3007) is off at first and kept through the
-/// game's and the launcher's files.
+/// Arrow keys turn the view and retain it by default; explicit choices survive both
+/// the game's and the launcher's settings files.
 #[test]
-fn the_arrows_view_staying_is_off_at_first_and_kept() {
-    assert!(!super::Settings::default().arrow_look_stays);
-    let s = super::Settings::from_text("arrow_look_stays=1\n");
-    assert!(s.arrow_look_stays);
-    assert!(super::Settings::from_text(&s.to_text()).arrow_look_stays);
-    let mut launcher = omsi_launcher_lib::settings_from_text(None);
-    assert_eq!(launcher["arrow_look_stays"], false);
-    launcher["arrow_look_stays"] = serde_json::json!(true);
-    let text = omsi_launcher_lib::settings_to_text(&launcher, None);
-    assert!(super::Settings::from_text(&text).arrow_look_stays);
+fn the_arrows_view_staying_is_on_at_first_and_kept() {
+    let defaults = super::Settings::default();
+    assert!(!defaults.arrows_switch_cams);
+    assert!(defaults.arrow_look_stays);
+    let missing = super::Settings::from_text("");
+    assert!(!missing.arrows_switch_cams);
+    assert!(missing.arrow_look_stays);
+    let launcher = omsi_launcher_lib::settings_from_text(None);
+    assert_eq!(launcher["arrows_switch_cams"], false);
+    assert_eq!(launcher["arrow_look_stays"], true);
+    let text = omsi_launcher_lib::settings_to_text(&serde_json::json!({}), None);
+    let saved = super::Settings::from_text(&text);
+    assert!(!saved.arrows_switch_cams);
+    assert!(saved.arrow_look_stays);
+    for (switch, stays) in [(false, false), (false, true), (true, false), (true, true)] {
+        let text = format!(
+            "arrows_switch_cams={}\narrow_look_stays={}\n",
+            switch as u8, stays as u8
+        );
+        let s = super::Settings::from_text(&text);
+        let saved = super::Settings::from_text(&s.to_text());
+        assert_eq!(saved.arrows_switch_cams, switch);
+        assert_eq!(saved.arrow_look_stays, stays);
+        let launcher = omsi_launcher_lib::settings_from_text(Some(&text));
+        assert_eq!(launcher["arrows_switch_cams"], switch);
+        assert_eq!(launcher["arrow_look_stays"], stays);
+        let text = omsi_launcher_lib::settings_to_text(&launcher, None);
+        let saved = super::Settings::from_text(&text);
+        assert_eq!(saved.arrows_switch_cams, switch);
+        assert_eq!(saved.arrow_look_stays, stays);
+    }
 }
 
 /// The mirror panels following the indicators (#3292) are off at first and kept through the
