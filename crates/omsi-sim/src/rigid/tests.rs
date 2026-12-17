@@ -244,6 +244,51 @@ fn an_axle_that_would_pull_down_is_unloaded() {
     assert!(pitch_moment.abs() < 1.0, "{pitch_moment}");
 }
 
+/// Loads stay finite, never negative, and carry the whole weight for extreme spring
+/// ratios, axles almost on one spot, and a centre of gravity outside the axles (there the
+/// nearest axle carries it all, as documented on `wheel_rest_loads`).
+#[test]
+fn rest_loads_hold_for_extreme_axle_layouts() {
+    let layouts: [(&str, [(f32, f32); 3]); 5] = [
+        ("stiff ratio", [(-2.0, 1.0), (1.0, 100_000.0), (3.0, 1.0)]),
+        (
+            "soft ratio",
+            [(-2.0, 100_000.0), (1.0, 1.0), (3.0, 100_000.0)],
+        ),
+        (
+            "almost one spot",
+            [(1.0, 150.0), (1.0001, 450.0), (1.0002, 150.0)],
+        ),
+        ("cog behind", [(1.0, 150.0), (2.5, 450.0), (4.0, 150.0)]),
+        ("cog ahead", [(-4.0, 150.0), (-2.5, 450.0), (-1.0, 150.0)]),
+    ];
+    for (name, axles) in layouts {
+        let mut def = bus();
+        def.cog = None;
+        let template = def.axles[1].clone();
+        def.axles = axles
+            .iter()
+            .map(|&(long, spring)| {
+                let mut a = template.clone();
+                a.long = long;
+                a.spring = spring;
+                a
+            })
+            .collect();
+        let loads = wheel_rest_loads(&def);
+        let total: f32 = loads.iter().map(|l| 2.0 * l).sum();
+        let weight = def.mass_kg() * 9.81;
+        assert!(
+            loads.iter().all(|l| l.is_finite() && *l >= 0.0),
+            "{name}: {loads:?}"
+        );
+        assert!(
+            (total - weight).abs() < weight * 1e-4,
+            "{name}: {total} of {weight}"
+        );
+    }
+}
+
 /// A brake stronger than the road takes locks the wheels (the ABS scripts see the
 /// wheel stand while the bus still moves); a brake the road takes keeps them turning.
 #[test]

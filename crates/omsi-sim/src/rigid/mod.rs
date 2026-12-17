@@ -471,7 +471,10 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
             .collect();
     }
 
-    let stiffness: Vec<f32> = def
+    // (in f64: with springs of very different rates or axles close together the sums below
+    // are large and nearly cancel, and f32 lost a part of the weight)
+    let weight = weight as f64;
+    let stiffness: Vec<f64> = def
         .axles
         .iter()
         .map(|axle| {
@@ -480,18 +483,22 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
             } else {
                 150.0
             };
-            2.0 * spring * 1000.0
+            2.0 * spring as f64 * 1000.0
         })
         .collect();
-    let positions: Vec<f32> = def.axles.iter().map(|axle| axle.long - cog_y).collect();
-    let mut loads = vec![0.0; def.axles.len()];
+    let positions: Vec<f64> = def
+        .axles
+        .iter()
+        .map(|axle| (axle.long - cog_y) as f64)
+        .collect();
+    let mut loads = vec![0.0f64; def.axles.len()];
     let mut active: Vec<usize> = (0..def.axles.len()).collect();
 
     while !active.is_empty() {
-        let total_stiffness: f32 = active.iter().map(|&i| stiffness[i]).sum();
-        let weighted_position: f32 = active.iter().map(|&i| stiffness[i] * positions[i]).sum();
+        let total_stiffness: f64 = active.iter().map(|&i| stiffness[i]).sum();
+        let weighted_position: f64 = active.iter().map(|&i| stiffness[i] * positions[i]).sum();
         let mean_position = weighted_position / total_stiffness;
-        let spread: f32 = active
+        let spread: f64 = active
             .iter()
             .map(|&i| stiffness[i] * (positions[i] - mean_position).powi(2))
             .sum();
@@ -503,7 +510,7 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
             break;
         }
 
-        let weighted_position_squared: f32 = active
+        let weighted_position_squared: f64 = active
             .iter()
             .map(|&i| stiffness[i] * positions[i].powi(2))
             .sum();
@@ -512,12 +519,12 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
         let determinant = total_stiffness * spread;
         let sag = weight * weighted_position_squared / determinant;
         let pitch = -weight * weighted_position / determinant;
-        let axle_loads: Vec<f32> = active
+        let axle_loads: Vec<f64> = active
             .iter()
             .map(|&i| stiffness[i] * (sag + pitch * positions[i]))
             .collect();
 
-        let mut most_negative: Option<(usize, f32)> = None;
+        let mut most_negative: Option<(usize, f64)> = None;
         for (position, &load) in axle_loads.iter().enumerate() {
             if load < 0.0 && most_negative.map_or(true, |(_, lowest)| load < lowest) {
                 most_negative = Some((position, load));
@@ -534,7 +541,7 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
         break;
     }
 
-    loads
+    loads.into_iter().map(|l| l as f32).collect()
 }
 
 /// A wheel on the ground in one substep, before its tyre forces are settled.
