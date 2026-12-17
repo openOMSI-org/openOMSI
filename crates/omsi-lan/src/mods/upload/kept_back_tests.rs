@@ -257,3 +257,63 @@ fn a_protected_bus_kept_before_goes_at_the_start() {
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&store_dir);
 }
+
+/// A protected bus is not offered again, but a bus the player switches to afterwards is:
+/// one refusal does not stop every later upload of the session.
+#[test]
+fn after_a_kept_back_bus_another_bus_is_still_offered() {
+    let _turn = super::super::vehicles::TEST_LOCK
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let store_dir = temp("after-kept-store");
+    super::super::vehicles::open_for_test(&store_dir);
+    accept(true);
+    let (host, session) = server();
+    let sender: &'static Sender = Box::leak(Box::default());
+    sender.remember_host(host, session);
+    sender.finish(
+        "Vehicles/Pay/p.bus",
+        Err(Failure::KeptBack("a protected model".into())),
+        false,
+    );
+    assert!(sender.kept_back("Vehicles/Pay/p.bus"));
+    assert!(!sender.kept_back("Vehicles/Free/f.bus"));
+    let listed = |bus: &'static str| {
+        let flag = Arc::new(AtomicBool::new(false));
+        let l = flag.clone();
+        sender.begin(&store_dir, bus, "", move || {
+            l.store(true, Ordering::Relaxed);
+            Vec::new()
+        });
+        let t = Instant::now();
+        while !flag.load(Ordering::Relaxed) && t.elapsed() < Duration::from_secs(2) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        while sender.waiting_since().is_some() && t.elapsed() < Duration::from_secs(5) {
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        flag.load(Ordering::Relaxed)
+    };
+    assert!(
+        !listed("Vehicles/Pay/p.bus"),
+        "the protected bus is not offered again"
+    );
+    assert!(
+        listed("Vehicles/Free/f.bus"),
+        "a bus the player switches to is"
+    );
+    accept(false);
+    let _ = std::fs::remove_dir_all(&store_dir);
+}
+
+/// A host that keeps its bus to itself (`share_my_bus` off) lists none of it for the joining
+/// players (`collect`); sharing, it goes as before.
+#[test]
+fn a_host_that_does_not_share_its_bus_lists_none_of_it() {
+    assert_eq!(hosted_bus(Some("Vehicles/A/a.bus"), false), None);
+    assert_eq!(
+        hosted_bus(Some("Vehicles/A/a.bus"), true),
+        Some("Vehicles/A/a.bus")
+    );
+    assert_eq!(hosted_bus(None, true), None);
+}

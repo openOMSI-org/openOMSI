@@ -49,8 +49,14 @@ fn a_file_belongs_to_its_vehicle_map_or_folder() {
     assert_eq!(group_of("maps/Grundorf/global.cfg"), "maps/grundorf");
     assert_eq!(
         group_of("Sceneryobjects/Houses/model/house.o3d"),
-        "sceneryobjects/houses/model"
+        "sceneryobjects/houses"
     );
+    assert_eq!(
+        group_of("Sceneryobjects/Houses/texture/house.dds"),
+        "sceneryobjects/houses"
+    );
+    assert_eq!(group_of("Splines/Rails/texture/r.dds"), "splines/rails");
+    assert_eq!(group_of("Sceneryobjects/loose.sco"), "sceneryobjects");
     assert_eq!(group_of("Fonts/a.oft"), "fonts");
 }
 
@@ -203,4 +209,44 @@ fn a_bus_that_came_is_judged_by_its_meshes() {
         came_kept(&m(&[("Vehicles/X/a.o3d", FREE_MESH)]), &packs, read),
         Some(Kept::Pack("Vehicles/X/a.o3d".into()))
     );
+}
+
+/// A protected mesh in an object pack's `model` folder keeps the pack's textures and `.sco`
+/// back too, and an author's marker in its `model` folder keeps the whole pack back; a free
+/// pack beside it goes.
+#[test]
+fn a_protected_object_keeps_its_textures_and_sco_back() {
+    let dir = temp("object-pack");
+    let files = write(
+        &dir,
+        &[
+            ("Sceneryobjects/Pay/house.sco", b"[mesh]\nhouse.o3d\n"),
+            ("Sceneryobjects/Pay/model/house.o3d", PROTECTED),
+            ("Sceneryobjects/Pay/texture/house.dds", b"texture"),
+            ("Sceneryobjects/Marked/shed.sco", b"[mesh]\nshed.o3d\n"),
+            ("Sceneryobjects/Marked/model/shed.o3d", FREE_MESH),
+            ("Sceneryobjects/Marked/texture/shed.dds", b"texture"),
+            ("Sceneryobjects/Free/tree.sco", b"[mesh]\ntree.o3d\n"),
+            ("Sceneryobjects/Free/model/tree.o3d", FREE_MESH),
+        ],
+    );
+    std::fs::write(dir.join("Sceneryobjects/Marked/model/noshare"), b"").unwrap();
+    let kept = judge(&files, &Packs::default());
+    for f in [
+        "Sceneryobjects/Pay/house.sco",
+        "Sceneryobjects/Pay/texture/house.dds",
+    ] {
+        assert!(kept.contains_key(&group_of(f)), "{f} stays here");
+    }
+    for f in [
+        "Sceneryobjects/Marked/shed.sco",
+        "Sceneryobjects/Marked/texture/shed.dds",
+    ] {
+        assert!(
+            matches!(kept.get(&group_of(f)), Some(Kept::NoShare(_))),
+            "{f} stays here"
+        );
+    }
+    assert!(!kept.contains_key("sceneryobjects/free"));
+    let _ = std::fs::remove_dir_all(&dir);
 }

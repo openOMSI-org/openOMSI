@@ -293,7 +293,7 @@ fn collect(args: &ModSource) -> (Manifest, Vec<PathBuf>) {
     let t0 = Instant::now();
     let (list, _) = session_files(
         &args.map,
-        args.bus.as_deref(),
+        upload::hosted_bus(args.bus.as_deref(), upload::sharing()),
         args.weather.as_deref(),
         Some(&args.root),
     );

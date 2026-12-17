@@ -31,6 +31,9 @@ pub(in crate::mods) struct Sender {
     at_start: Mutex<Option<Instant>>,
     /// The host takes no uploads (a player's game hosting, or `accept_uploads = 0`).
     refused: AtomicBool,
+    /// The bus (its `.bus` path) that is not sent because it is protected or its author keeps
+    /// it back: that bus is not offered again, another one the player switches to is.
+    kept_bus: Mutex<Option<String>>,
     /// The host whose mods this game fetched (its mods connection, the session).
     host: Mutex<Option<(SocketAddr, u64)>>,
     sending: Mutex<Option<Sending>>,
@@ -49,6 +52,13 @@ pub fn set_sharing(on: bool) {
 
 pub fn sharing() -> bool {
     SHARING.load(Ordering::Relaxed)
+}
+
+/// The host's own bus as it goes to joining players (`sharing`: the player's setting): not at
+/// all when the player keeps it to themselves, which covers hosting too; they see a stand-in
+/// or their own copy.
+pub(in crate::mods) fn hosted_bus(bus: Option<&str>, sharing: bool) -> Option<&str> {
+    bus.filter(|_| sharing)
 }
 
 /// Our bus's files once listed: sent, unless the bus is protected payware or its author keeps
@@ -154,6 +164,7 @@ impl Sender {
         }
         if bus.is_empty()
             || self.refused.load(Ordering::Relaxed)
+            || self.kept_back(bus)
             || self
                 .sending
                 .lock()
@@ -183,6 +194,19 @@ impl Sender {
         }
     }
 
+    fn keep_back(&self, bus: &str) {
+        *self.kept_bus.lock().unwrap_or_else(|e| e.into_inner()) = Some(bus.to_string());
+    }
+
+    /// Whether this bus was found protected or kept back by its author (not offered again).
+    pub(in crate::mods) fn kept_back(&self, bus: &str) -> bool {
+        self.kept_bus
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_deref()
+            .is_some_and(|k| k.eq_ignore_ascii_case(bus))
+    }
+
     /// What became of sending our bus, for the player (`quiet`: a look again after a while,
     /// which says nothing when the server had everything).
     pub(super) fn finish(&self, bus: &str, r: Result<usize, Failure>, quiet: bool) {
@@ -205,15 +229,15 @@ impl Sender {
                 1,
                 false,
             ),
-            // (said once, not offered again this session)
+            // (said once; this bus is not offered again, another one the player takes is)
             Err(Failure::KeptBack(why)) => {
                 log::info!("uploads: {bus} is not sent: {why}");
-                self.refused.store(true, Ordering::Relaxed);
+                self.keep_back(bus);
                 show(kept_back_line(&why), 0, 0, false);
             }
             Err(e) if e.host_says(says::KEPT_BACK) => {
                 log::info!("uploads: {bus}: the server found a protected model in it");
-                self.refused.store(true, Ordering::Relaxed);
+                self.keep_back(bus);
                 show(
                     kept_back_line("the server found a protected (payware) model in it"),
                     0,
@@ -253,7 +277,9 @@ impl Sender {
         let mut guard = self.sending.lock().unwrap_or_else(|e| e.into_inner());
         match guard.as_mut() {
             Some(s) if s.busy => true,
-            Some(s) if !s.key.is_empty() => {
+            Some(s)
+                if !s.key.is_empty() && !self.kept_back(s.key.split('|').next().unwrap_or("")) =>
+            {
                 s.last = None;
                 s.since = Instant::now().checked_sub(SETTLE * 2).unwrap_or(s.since);
                 true
@@ -306,7 +332,11 @@ impl Sender {
             last: None,
             busy: false,
         });
-        if self.refused.load(Ordering::Relaxed) || s.busy || self.waiting_since().is_some() {
+        if self.refused.load(Ordering::Relaxed)
+            || self.kept_back(bus)
+            || s.busy
+            || self.waiting_since().is_some()
+        {
             return;
         }
         if s.key != key {

@@ -2,7 +2,7 @@
 //! for or that its author keeps to themselves. Everything else - freeware in plain folders,
 //! as it always was - is shared with no list, no signing and no setup.
 //!
-//! A vehicle or map (its whole folder, `group_of`) is kept back when:
+//! A vehicle, map, object pack or spline pack (its whole folder, `group_of`) is kept back when:
 //! - one of its meshes is a protected OMSI 2 mesh (`omsi_o3d::is_protected`: version 7 with
 //!   the protection flags, the form payware ships in) - one such file marks the whole folder;
 //! - its author put a marker file in its folder (`NOSHARE`);
@@ -51,8 +51,10 @@ impl std::fmt::Display for Kept {
 }
 
 /// The folder a file belongs to as a whole (lower case, `/`): a map or vehicle is its folder
-/// under `maps`, `vehicles` or `trains`; anything else (an object, a spline, a person) the
-/// folder the file is in.
+/// under `maps`, `vehicles` or `trains`, and an object or spline its pack's folder under
+/// `sceneryobjects` or `splines` (its `.sco`/`.sli`, `model` and `texture` together: one
+/// protected mesh in `model` keeps the textures back too); anything else (a person, a
+/// font) the folder the file is in.
 pub(crate) fn group_of(rel: &str) -> String {
     let parts: Vec<String> = rel
         .split(['/', '\\'])
@@ -60,7 +62,11 @@ pub(crate) fn group_of(rel: &str) -> String {
         .map(|p| p.to_lowercase())
         .collect();
     let top = parts.first().map(String::as_str).unwrap_or("");
-    let n = if matches!(top, "maps" | "vehicles" | "trains") && parts.len() > 2 {
+    let n = if matches!(
+        top,
+        "maps" | "vehicles" | "trains" | "sceneryobjects" | "splines"
+    ) && parts.len() > 2
+    {
         2
     } else {
         parts.len().saturating_sub(1).max(1)
@@ -200,12 +206,19 @@ pub(crate) fn kept<'a>(
             out.insert(g, Kept::Protected(f.rel.to_string()));
             continue;
         }
-        if !looked.contains_key(&g) {
-            let marked = folder_on_disk(f.rel, f.source).is_some_and(|d| has_marker(&d));
-            looked.insert(g.clone(), marked);
-            if marked {
-                out.insert(g.clone(), Kept::NoShare(g));
-            }
+        // (the marker counts in the group's folder and in the file's own: an author who
+        // marked `model/` of an object pack keeps the whole pack back)
+        let dirs = [
+            folder_on_disk(f.rel, f.source),
+            f.source.parent().map(Path::to_path_buf),
+        ];
+        let marked = dirs.into_iter().flatten().any(|d| {
+            *looked
+                .entry(d.to_string_lossy().into_owned())
+                .or_insert_with(|| has_marker(&d))
+        });
+        if marked {
+            out.insert(g.clone(), Kept::NoShare(g));
         }
     }
     out
