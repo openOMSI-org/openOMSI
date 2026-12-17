@@ -567,6 +567,7 @@ flags! {
     OMSI_TROLLEY_FILE: Text, Setup, Use, "-", "The overhead wire description (trolley.txt) to use instead of the map's own.";
     OMSI_TROLLEY_HANDS: Text, Test, Use, "-", "Offscreen: scripted hands on the poles' ropes, \"from-to:raise|pull:poles\" separated by \";\" (seconds; poles 0, 1 or 01): the player aims at the wire behind the bus.";
     OMSI_TROLLEY_UP: Bool, Test, Use, "off", "Start with the trolleybus's poles put on the wire by themselves (tests and demos).";
+    OMSI_TUNNEL_URL: Text, Setup, Use, "built-in", "Base URL of the service that opens a backup tunnel when the quick tunnel does not answer.";
     OMSI_TYRE_SUSPENSION: Bool, Switch, Once, "off", "The old suspension with wheel mass, tyre and bump stops (A/B).";
     OMSI_UI_PREVIEW: Text, Test, Use, "target/ui-preview.png", "Plugin UI preview test: the picture's path.";
     OMSI_UPDATE_KEY: Text, Test, Use, "-", "With OMSI_UPDATE_URL: one more Ed25519 public key (hex) the signed manifests of those releases may be signed with (scripts/guard-e2e.sh).";
