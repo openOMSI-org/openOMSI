@@ -105,7 +105,10 @@ impl PeopleSim {
         let conditions = self.clothing_conditions;
         let mut changed = Vec::new();
         for person in &mut self.people {
-            if person.remote || person.puppet.is_some() {
+            // (a LAN host's people are dressed here as they appear, from this side's weather,
+            // which the host sets: they change with it like the people of this side; an
+            // avatar wears what its player chose)
+            if person.puppet.is_some() {
                 continue;
             }
             let variant = person
@@ -197,11 +200,12 @@ mod clothing_settle_tests {
         assert_eq!(p.clothing_conditions, warm);
     }
 
-    /// On a LAN client the host's pedestrians (`remote`) and the players' avatars
-    /// (`puppet`) wear what their owner sends: a local weather change re-dresses only the
-    /// people this side owns, and queues no view change for the others.
+    /// On a LAN client the host's pedestrians (`remote`) were dressed here when they
+    /// appeared, from the weather the host sets, so they change with it like this side's own
+    /// people; the players' avatars (`puppet`) keep what their player chose, and no view
+    /// change is queued for them.
     #[test]
-    fn network_owned_people_keep_what_their_owner_sent() {
+    fn the_hosts_people_change_with_the_weather_and_avatars_do_not() {
         use crate::people::avatar::{Puppet, PuppetMode};
         let dir = std::env::temp_dir().join(format!("omsi-clothing-lan-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -264,7 +268,11 @@ mod clothing_settle_tests {
         p.time += CLOTHING_SETTLE;
         p.set_clothing_conditions(cold);
         let variants: Vec<usize> = p.people.iter().map(|q| q.variant).collect();
-        assert_eq!(variants, [2, 1, 1], "only the local person changes");
+        assert_eq!(
+            variants,
+            [2, 2, 1],
+            "the local and the host's person change"
+        );
         let touched: Vec<u32> = p
             .bodies
             .ops
@@ -276,8 +284,8 @@ mod clothing_settle_tests {
             .collect();
         assert_eq!(
             touched,
-            [1, 1],
-            "one retire and one spawn, for the local person"
+            [1, 1, 2, 2],
+            "a retire and a spawn each, none for the avatar"
         );
     }
 }
