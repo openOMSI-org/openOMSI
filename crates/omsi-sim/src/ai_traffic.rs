@@ -96,6 +96,9 @@ use viewer::*;
 /// each and a minute of stutter after loading Spandau.
 pub const AI_SCHEMES: usize = 4;
 
+/// The street population's neighbourhood radius at the default target (m).
+pub const BASE_SPAWN_RADIUS: f64 = 400.0;
+
 fn spread_schemes(n: usize, h: u64) -> Vec<usize> {
     let gcd = |mut a: usize, mut b: usize| {
         while b != 0 {
