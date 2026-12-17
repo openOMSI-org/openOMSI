@@ -196,4 +196,88 @@ mod clothing_settle_tests {
         assert!(p.clothing_known);
         assert_eq!(p.clothing_conditions, warm);
     }
+
+    /// On a LAN client the host's pedestrians (`remote`) and the players' avatars
+    /// (`puppet`) wear what their owner sends: a local weather change re-dresses only the
+    /// people this side owns, and queues no view change for the others.
+    #[test]
+    fn network_owned_people_keep_what_their_owner_sent() {
+        use crate::people::avatar::{Puppet, PuppetMode};
+        let dir = std::env::temp_dir().join(format!("omsi-clothing-lan-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("person.hum"), "[model]\nmodel.cfg\n").unwrap();
+        std::fs::write(dir.join("model.cfg"), "").unwrap();
+        let mut ty = crate::human::HumanType::load(&dir.join("person.hum")).unwrap();
+        std::fs::remove_dir_all(&dir).ok();
+        let scheme = |name: &str| crate::vehicle::PaintScheme {
+            name: name.into(),
+            dir: std::path::PathBuf::new(),
+            textures: Vec::new(),
+            set_vars: Vec::new(),
+        };
+        ty.variants = vec![scheme("everyday"), scheme("openomsi-weather:cold")];
+        let ty = Arc::new(ty);
+        let person = |id: u32, remote: bool, puppet: Option<Puppet>| Person {
+            id,
+            ty: ty.clone(),
+            variant: 1,
+            base_variant: 1,
+            position: DVec3::ZERO,
+            heading: 0.0,
+            lheading: 0.0,
+            place: Place::Ground,
+            vel: DVec2::ZERO,
+            pace: 1.1,
+            activity: Activity::Stand,
+            anim: OmsiAnim::default(),
+            state: State::Idle,
+            t_state: 0.0,
+            interior: 0.0,
+            tilt: Mat4::IDENTITY,
+            age: 40.0,
+            stuck: 0.0,
+            ghost: 0.0,
+            stuck_total: 0.0,
+            car_wait: 0.0,
+            detour: 0.0,
+            detour_side: 0.0,
+            why: "",
+            puppet,
+            remote,
+        };
+        let mut p = PeopleSim::new(std::path::Path::new("/nonexistent"), 200);
+        p.set_clothing_conditions(ClothingConditions::new(20.0, false, false));
+        p.people = vec![
+            person(1, false, None),
+            person(2, true, None),
+            person(
+                3,
+                false,
+                Some(Puppet {
+                    mode: PuppetMode::Avatar,
+                }),
+            ),
+        ];
+        p.bodies.ops.clear();
+        let cold = ClothingConditions::new(0.0, false, false);
+        p.set_clothing_conditions(cold);
+        p.time += CLOTHING_SETTLE;
+        p.set_clothing_conditions(cold);
+        let variants: Vec<usize> = p.people.iter().map(|q| q.variant).collect();
+        assert_eq!(variants, [2, 1, 1], "only the local person changes");
+        let touched: Vec<u32> = p
+            .bodies
+            .ops
+            .iter()
+            .filter_map(|op| match op {
+                BodyOp::Retire { id, .. } | BodyOp::Spawn { id, .. } => Some(*id),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(
+            touched,
+            [1, 1],
+            "one retire and one spawn, for the local person"
+        );
+    }
 }
