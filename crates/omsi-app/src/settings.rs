@@ -929,8 +929,7 @@ impl Settings {
                 "version" => version = v.parse().unwrap_or(0),
                 "msaa" => s.msaa = v.parse().unwrap_or(s.msaa),
                 "anisotropy" | "af" => s.anisotropy = v.parse().unwrap_or(s.anisotropy),
-                "ssao" | "ambient_occlusion" => s.ssao = b(v),
-                "ssao_cheap" => s.ssao_cheap = b(v),
+                "ssao" | "ambient_occlusion" => s.ssao = b(v), "ssao_cheap" => s.ssao_cheap = b(v),
                 "shadows" => s.shadows = b(v),
                 "shadow_size" => s.shadow_size = v.parse().unwrap_or(s.shadow_size),
                 "shadow_blobs" | "lamp_shadows" => { let on = b(v); if k == "lamp_shadows" { s.lamp_shadows = on } else { s.shadow_blobs = on } }
@@ -1028,8 +1027,7 @@ impl Settings {
                 "tooltips" | "mouseover" => s.tooltips = b(v),
                 "name_tags" | "nametags" => s.name_tags = b(v),
                 "driver" => s.driver = b(v),
-                "show_fps" | "fps" => s.show_fps = b(v),
-                "bench_log" => s.bench_log = b(v),
+                "show_fps" | "fps" => s.show_fps = b(v), "bench_log" => s.bench_log = b(v),
                 "perf_overlay" => s.perf_overlay = omsi_launcher_lib::perf_overlay_mode(v).into(),
                 "clouds" => s.clouds = b(v),
                 "cloud_quality" => s.cloud_quality = cloud_quality(v).into(),
@@ -1165,8 +1163,7 @@ impl Settings {
                 "discord_app_id" => s.discord_app_id = v.trim().to_string(),
                 k if crate::discord::Show::KEYS.contains(&k) => s.discord_show.set(k, b(v)),
                 "voice_enabled" | "voice_mode" | "voice_mic_gain" | "voice_threshold_db" | "voice_input_device" | "voice_volume" | "voice_volume_nearby" | "voice_volume_radio" | "voice_range" | "voice_talker_list" | "voice_all_off" => s.read_voice(&k, v),
-                "share_my_bus" => s.share_my_bus = b(v),
-                "remote_cockpit" => s.remote_cockpit = b(v),
+                "share_my_bus" => s.share_my_bus = b(v), "remote_cockpit" => s.remote_cockpit = b(v),
                 "remote_cockpit_port" => s.remote_cockpit_port = v.parse::<u16>().ok().filter(|p| *p > 0).unwrap_or(s.remote_cockpit_port),
                 "head_tracking_port" => s.head_tracking_port = v.parse::<u16>().ok().filter(|p| *p > 0).unwrap_or(s.head_tracking_port),
                 "pedal_throttle" => s.pedal_throttle = v.parse::<f32>().ok().filter(|x| x.is_finite()).map(|x| x.clamp(0.25, 4.0)).unwrap_or(s.pedal_throttle),
@@ -1369,22 +1366,19 @@ impl Settings {
         text.push_str(&format!("arrows_switch_cams={}\narrow_look_stays={}\n", self.arrows_switch_cams as u8, self.arrow_look_stays as u8));
         text.push_str(&format!("voice_enabled={}\nvoice_mode={}\nvoice_mic_gain={}\nvoice_threshold_db={}\nvoice_input_device={}\n", self.voice_enabled as u8, self.voice_mode, self.voice_mic_gain, self.voice_threshold_db, self.voice_input_device));
         text.push_str(&format!("voice_volume={}\nvoice_volume_nearby={}\nvoice_volume_radio={}\nvoice_range={}\nvoice_talker_list={}\nvoice_all_off={}\n", self.voice_volume, self.voice_volume_nearby, self.voice_volume_radio, self.voice_range, self.voice_talker_list as u8, self.voice_all_off as u8));
-        text.push_str(&format!("share_my_bus={}\n", self.share_my_bus as u8));
-        text.push_str(&format!("remote_cockpit={}\nremote_cockpit_port={}\n", self.remote_cockpit as u8, self.remote_cockpit_port));
+        text.push_str(&format!("share_my_bus={}\nremote_cockpit={}\nremote_cockpit_port={}\n", self.share_my_bus as u8, self.remote_cockpit as u8, self.remote_cockpit_port));
         text.push_str(&format!("windy_trees={}\nstars_twinkle={}\n", self.windy_trees as u8, self.stars_twinkle as u8));
         text.push_str(&format!("rain_lights={}\n", self.rain_lights as u8));
         text.push_str(&format!("window_frost={}\n", self.window_frost as u8));
         text.push_str(&format!("texture_vram_saver={}\n", self.texture_vram_saver as u8));
-        text.push_str(&format!("detailed_trees={}\n", self.detailed_trees as u8));
-        text.push_str(&format!("sun_glow={}\n", self.sun_glow as u8));
+        text.push_str(&format!("detailed_trees={}\nsun_glow={}\n", self.detailed_trees as u8, self.sun_glow as u8));
         text.push_str(&format!("road_snow={}\n", self.road_snow as u8));
         text.push_str(&format!("procedural_dirt={}\n", self.procedural_dirt as u8));
         text.push_str(&format!("realistic_damage={}\n", self.realistic_damage as u8));
         text.push_str(&format!("mirror_hud_every_frame={}\nmirror_hud_blinkers={}\n", self.mirror_hud_every_frame as u8, self.mirror_hud_blinkers as u8));
         text.push_str(&format!("mirror_quality={}\n", self.mirror_quality));
         text.push_str(&format!("mirror_shadows={}\nmirror_particles={}\n", self.mirror_shadows as u8, self.mirror_particles as u8));
-        text.push_str(&format!("perf_overlay={}\n", self.perf_overlay));
-        text.push_str(&format!("bench_log={}\n", self.bench_log as u8));
+        text.push_str(&format!("perf_overlay={}\nbench_log={}\n", self.perf_overlay, self.bench_log as u8));
         text.push_str(&format!("standing_chance={}\n", (self.standing_chance * 100.0).round() as i32));
         text.push_str(&format!("ambient={}\nvol_ambient={}\n", self.ambient as u8, self.vol_ambient));
         text.push_str(&format!("radio_speaker={}\nradio_hiss={}\nradio_dropouts={}\n", self.radio_fx.speaker, self.radio_fx.hiss, self.radio_fx.dropouts));
