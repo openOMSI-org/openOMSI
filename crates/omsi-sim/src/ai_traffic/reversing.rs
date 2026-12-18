@@ -219,8 +219,15 @@ impl TrafficSim {
                 out.push(level(Obb::vehicle(c.truncate(), h, l, l, w), c.z, 4.5));
             }
         }
-        for (&l, spots) in &self.parked {
-            let Some(lane) = self.net.lanes.get(l) else {
+        // (only the lanes passing near: the network's grid holds every cell a lane crosses,
+        // so the parked spaces and walkers of the rest of the map are not looked at; a
+        // parked car stands a few metres off its lane, hence the margin)
+        let lanes: hashbrown::HashSet<usize> =
+            crate::traffic::way::lanes_near(&self.net, at, radius as f64 + 10.0)
+                .into_iter()
+                .collect();
+        for &l in &lanes {
+            let (Some(lane), Some(spots)) = (self.net.lanes.get(l), self.parked.get(&l)) else {
                 continue;
             };
             for &(s, lat) in spots {
@@ -236,7 +243,7 @@ impl TrafficSim {
                 }
             }
         }
-        for &(l, s) in &self.walkers {
+        for &(l, s) in self.walkers.iter().filter(|w| lanes.contains(&w.0)) {
             if let Some(lane) = self.net.lanes.get(l) {
                 let q = lane.at(s).0;
                 if near(q.truncate()) {
@@ -451,6 +458,49 @@ mod tests {
         assert_eq!(
             clear_blocked, 0.0,
             "clearance should be 0 with obstacle in reverse path"
+        );
+    }
+
+    /// The obstacles are looked for only on the lanes passing near the car: a parked car
+    /// and a walker behind it count, the ones on a lane 2 km away are not even looked at.
+    #[test]
+    fn only_the_lanes_near_the_car_are_scanned_for_obstacles() {
+        use super::super::body_tests::{Fixture, add_car, traffic};
+        use super::super::foot_grid::Feet;
+        use hashbrown::HashMap;
+
+        let f = Fixture::new();
+        let lane = |at: DVec3| LaneBuilder::arc(at, 0.0, 300.0, 0.0, 0.0, LaneKind::Street, 3.0);
+        let net = Network {
+            lanes: vec![lane(DVec3::ZERO), lane(DVec3::new(0.0, 2000.0, 0.0))],
+            ..Default::default()
+        };
+        let mut sim = traffic(&f, net);
+        let car_id = add_car(&mut sim, &f, 0, 100.0, 42, Some(0.0));
+        let car = sim
+            .cars
+            .iter()
+            .position(|c| c.id == car_id)
+            .expect("car placed");
+        let ts = TickScene {
+            dt: 0.02,
+            debug: false,
+            player: None,
+            player_standing: 0.0,
+            others: vec![],
+            feet: Feet::new(vec![]),
+            by_lane: HashMap::new(),
+            coming: HashMap::new(),
+            walkers: HashMap::new(),
+        };
+        sim.parked.insert(0, vec![(92.0, 0.0)]);
+        sim.parked.insert(1, vec![(92.0, 0.0), (150.0, 0.0)]);
+        sim.walkers = vec![(0, 95.0), (1, 95.0)];
+        let found = sim.reverse_obstacles(car, &ts, 30.0);
+        assert_eq!(
+            found.len(),
+            2,
+            "the parked car and the walker behind: {found:?}"
         );
     }
 }
