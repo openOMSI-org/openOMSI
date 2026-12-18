@@ -1736,7 +1736,7 @@ impl TrafficSim {
             .filter_map(|(c, f)| {
                 let f = f.as_mut()?;
                 if let Some(wires) = trolley_wires.filter(|_| c.vehicle.supports_ai_trolley()) {
-                    c.vehicle.attach_wires(Some(wires.clone()));
+                    super::trolley_route::follow(c, wires, net);
                 }
                 Some((
                     &mut c.state,

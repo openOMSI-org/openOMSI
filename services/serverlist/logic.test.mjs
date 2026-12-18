@@ -1,7 +1,7 @@
 // node --test services/serverlist
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanText, tunnelAddress, listingAddress, checkRegistration, checkIcon, statusProves, sourceKey, Limiter, ListingStore } from "./logic.js";
+import { cleanText, tunnelAddress, listingAddress, checkRegistration, checkIcon, statusProves, sourceKey, Limiter, ListingStore, givenUp, expired, MAX_TRIES } from "./logic.js";
 
 test("texts: folded, cut, and refused when they carry hidden characters, addresses or blocked words", () => {
   assert.equal(cleanText("  Berlin   24/7  ", 48), "Berlin 24/7");
@@ -115,4 +115,17 @@ test("listings outlive the object's memory: a woken object reads them back from 
   assert.equal(after.get("a1").beat, 2);
   assert.equal(after.get("b2"), undefined);
   assert.deepEqual([...after].map(([id]) => id), ["a1"]);
+});
+
+test("a server that cannot be reached is told to wait, and its listing lasts until it asks again", () => {
+  const min = 60 * 1000;
+  const l = { verified: false, tries: MAX_TRIES - 1, beat: 0 };
+  assert.equal(givenUp(l), false);
+  assert.equal(expired(l, 4 * min), true);
+  l.tries = MAX_TRIES;
+  assert.equal(givenUp(l), true);
+  assert.equal(expired(l, 11 * min), false);
+  assert.equal(expired(l, 16 * min), true);
+  assert.equal(givenUp({ ...l, verified: true }), false);
+  assert.equal(givenUp({ verified: false, beat: 0 }), false, "a listing stored before `tries`");
 });

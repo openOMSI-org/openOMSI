@@ -253,7 +253,7 @@ struct SettingsPage: View {
             }
             SettingToggle(label: "H-pattern shifter: return to neutral when the gear is released", key: "momentary_gears")
             if !phone {
-                SettingToggle(label: "Arrow keys switch the cameras with a wheel too (no glance)", key: "arrows_switch_cams", fallback: true)
+                SettingToggle(label: "Arrow keys switch the cameras with a wheel too (no glance)", key: "arrows_switch_cams", fallback: false)
                 SettingToggle(label: "Keep driving in the background", key: "ctrl_background")
             }
             SectionTitle("Gamepad").padding(.top, 8)
@@ -411,6 +411,13 @@ struct SettingsPage: View {
             SettingToggle(label: "Trip summary", key: "trip_summary", fallback: true)
             SectionTitle("Traffic").padding(.top, 8)
             SettingSelect(label: "Random traffic", key: "ai_unsched_factor", options: [("25", "25%"), ("50", "50%"), ("75", "75%"), ("100", "100%"), ("150", "150%"), ("200", "200%")], fallback: "100")
+            SectionTitle("Traffic by time of day").padding(.top, 8)
+            note("Multiplies the map traffic curve, with linear transitions between these times. 100% keeps the map unchanged.")
+            SettingSlider(label: "Traffic at 00:00", key: "ai_traffic_00", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 06:00", key: "ai_traffic_06", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 09:00", key: "ai_traffic_09", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 15:00", key: "ai_traffic_15", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
+            SettingSlider(label: "Traffic at 18:00", key: "ai_traffic_18", range: 0 ... 300, step: 5, fallback: 100) { "\(Int($0))%" }
             SettingSelect(label: "Timetable vehicles", key: "ai_max_scheduled", options: [("0", "All"), ("10", "At most 10"), ("25", "At most 25"), ("50", "At most 50")])
             SettingSelect(label: "Parked cars", key: "ai_max_parked", options: [("-1", "None"), ("0", "Every space"), ("35", "At most 35"), ("100", "At most 100"), ("250", "At most 250")], fallback: "0")
             SettingSelect(label: "People at once", key: "ai_max_humans", options: [("50", "50"), ("100", "100"), ("200", "200"), ("400", "400"), ("720", "720"), ("1000", "1000")], fallback: "200")
