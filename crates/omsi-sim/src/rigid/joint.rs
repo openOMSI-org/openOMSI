@@ -83,6 +83,14 @@ pub fn step_train(
     let mut substeps = 0u32;
     let mut on_front = Vec3::ZERO;
     let mut roll_moment_sum = 0.0f32;
+    // OMSI 2: the force and the roll moment the coupling handed over at the end of the frame
+    // before, in the front's own step with its own forces, as Omsi.exe's front takes them
+    // into its force sum: its stand sees the rear section's push
+    front.partner_push = (!rear.realistic).then(|| super::PartnerPush {
+        force: handover.force,
+        at: joint.front_point - front.cog,
+        twist: handover.twist,
+    });
     front.step_with_partner(
         dt,
         front_drive_torque,
@@ -105,14 +113,10 @@ pub fn step_train(
             if rear.realistic {
                 on_front += joint.solve(front, rear, substep);
             } else {
-                // OMSI 2: the front takes the coupling's force of the frame before at the
-                // coupling point, and the rear section's roll moment about its own long axis
-                // (see `Joint::couple_as_omsi`)
-                let (arm_on_front, _) = arm(front, joint.front_point);
-                front.apply_impulse(arm_on_front, handover.force * substep);
+                // OMSI 2: the front took the coupling's force of the frame before at the
+                // coupling point, and the rear section's roll moment about its own long axis,
+                // in its own step (`RigidBody::partner_push`, see `Joint::couple_as_omsi`)
                 on_front += handover.force * substep;
-                let front_forward = front.orientation.mul_vec3(Vec3::Y);
-                angular_impulse(front, front_forward * handover.twist * substep);
             }
             joint.damp(front, rear, substep);
             // the joint's pull or push is force on the rear section too
@@ -126,6 +130,7 @@ pub fn step_train(
             rear.move_by(pending, substep);
         },
     );
+    front.partner_push = None;
     rear.accel_body = accel_sum / substeps.max(1) as f32;
     rear.keep_upright();
     // OMSI 2: the rear section is set at the coupling after both sections met what stands in

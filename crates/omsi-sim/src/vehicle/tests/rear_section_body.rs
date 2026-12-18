@@ -1118,3 +1118,64 @@ fn pressed_against_a_post(rear: VehicleType) -> [AgainstAPost; 2] {
         }
     })
 }
+
+/// OMSI 2's model: a pusher whose brakes release slowly against its drive, standing on a 3 %
+/// cross slope, drives off as the follower did, once the brakes no longer bear the push, and
+/// its rear section does not turn while it stands. The front took the rear section's push
+/// only after its own step, so its stand held it until its brakes were all but gone, and the
+/// rear section, pushing against a front held still, turned about the joint.
+#[test]
+fn a_pusher_whose_brakes_release_against_its_drive_drives_off_without_turning() {
+    let run = |body: bool| -> (Option<usize>, f64) {
+        let mut bus = VehicleInstance::new(
+            Arc::new(front_section(true)),
+            VehicleHost::new(Default::default()),
+        );
+        // across the bus (x) the road falls 3 %
+        bus.contact = Some(Arc::new(|x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(-0.03 * x),
+            above: None,
+        }));
+        bus.rear_section_body = body;
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        bus.rigid.as_mut().unwrap().realistic = false;
+        let held = |bus: &mut VehicleInstance, brake: f32, drive: f32| {
+            bus.set_var("Brakeforce", brake);
+            frame(bus, 0.85, 0.0, drive, brake);
+        };
+        for _ in 0..(3 * 60) {
+            held(&mut bus, 20_000.0, 0.0);
+        }
+        let start = bus.trailers[0].heading - bus.heading;
+        let (mut moved, mut turned) = (None, 0.0f64);
+        // the brakes release over 4 s against 6000 N·m at the rear section's axle
+        for frame_index in 0..(6 * 60) {
+            let brake = (20_000.0 * (1.0 - frame_index as f32 / 240.0)).max(0.0);
+            held(&mut bus, brake, 6000.0);
+            let speed = bus.rigid.as_ref().unwrap().velocity.length();
+            if moved.is_none() && speed > 0.1 {
+                moved = Some(frame_index);
+            }
+            if moved.is_none() {
+                let across = (bus.trailers[0].heading - bus.heading - start + 540.0)
+                    .rem_euclid(360.0)
+                    - 180.0;
+                turned = turned.max(across.abs());
+            }
+        }
+        (moved, turned)
+    };
+    let (follower_off, _) = run(false);
+    let (off, turned) = run(true);
+    let follower_off = follower_off.expect("the follower must drive off");
+    let off = off.expect("the rear section body must drive off");
+    assert!(
+        off <= follower_off + 6,
+        "the rear section body drove off in frame {off}, the follower in frame {follower_off}"
+    );
+    assert!(
+        turned < 0.1,
+        "the rear section turned {turned}° about the joint while the bus stood"
+    );
+}

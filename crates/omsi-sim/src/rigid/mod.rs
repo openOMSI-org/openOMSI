@@ -546,6 +546,17 @@ pub fn wheel_rest_loads(def: &Vehicle) -> Vec<f32> {
     loads.into_iter().map(|l| l as f32).collect()
 }
 
+/// What OMSI 2's coupling hands a front body for its next step (see `RigidBody::partner_push`).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct PartnerPush {
+    /// The force at the joint (N, world).
+    pub force: Vec3,
+    /// The joint from the centre of gravity (m, body frame).
+    pub at: Vec3,
+    /// The roll moment about the body's length (N·m).
+    pub twist: f32,
+}
+
 /// A wheel on the ground in one substep, before its tyre forces are settled.
 struct Contact {
     /// Contact point relative to the centre of gravity, tyre forward and right (world).
@@ -767,6 +778,11 @@ pub struct RigidBody {
     /// The parts coupled behind (see [`CoupledPart`]); `drive_torque` is shared by their
     /// driven wheels and the body's own.
     pub coupled: Vec<CoupledPart>,
+    /// OMSI 2's model: the force (N, world) and the roll moment (N·m, about the body's length)
+    /// a rear section body hands the front at the joint (body frame offset from the centre of
+    /// gravity), taken in every slice of the step with the body's own forces, so that its stand
+    /// sees them (`rigid::joint::CouplingHandover`).
+    pub(crate) partner_push: Option<PartnerPush>,
     /// Obstacles (by id) the body was put down inside: left alone until it is out of them
     /// (a bus spawned in a shelter's or a depot hall's box was held there for good - every
     /// move towards the nearest side pushed it back in). `None` until the first collision
