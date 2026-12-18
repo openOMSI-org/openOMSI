@@ -1182,6 +1182,56 @@ fn a_pusher_whose_brakes_release_against_its_drive_drives_off_without_turning() 
     );
 }
 
+/// OMSI 2's model: a pusher whose spring brakes release as a stock bus's do, while its drive
+/// builds up, breaks away when the follower does, which stands and starts as one body. The
+/// front tested its stand on its own in the first substep of each frame, and in any after the
+/// rear section had not stood with it, against the coupling's force of the frame before; and
+/// the train's push counted that force, the train's own, on top of the rear section's: the
+/// front held a pusher until its own brakes gave, here 4 frames after the follower broke away
+/// (a stock pusher in the game 0.55 s, and at walking pace 0.25 s late).
+#[test]
+fn a_pusher_breaks_away_when_its_releasing_brakes_no_longer_bear_its_rising_drive() {
+    let break_away = |body: bool| -> usize {
+        let mut bus = VehicleInstance::new(
+            Arc::new(front_section(true)),
+            VehicleHost::new(Default::default()),
+        );
+        bus.contact = Some(Arc::new(|_x, _y, _top| crate::rigid::GroundProbe {
+            below: Some(0.0),
+            above: None,
+        }));
+        bus.rear_section_body = body;
+        bus.attach_trailer(Arc::new(rear_section(true)));
+        bus.enable_rigid_body();
+        bus.rigid.as_mut().unwrap().realistic = false;
+        let step = |bus: &mut VehicleInstance, brake: f32, drive: f32| {
+            bus.set_var("Brakeforce", brake);
+            frame(bus, 0.85, 0.0, drive, brake);
+        };
+        for _ in 0..(3 * 60) {
+            step(&mut bus, 25_000.0, 0.0);
+        }
+        // the brakes release with a time constant of 0.9 s; the drive at the rear section's
+        // axle builds up from 0.5 s to 16 000 N·m over 0.6 s
+        for frame_index in 0..(6 * 60) {
+            let t = frame_index as f32 / 60.0;
+            let brake = 25_000.0 * (-t / 0.9).exp();
+            let drive = 16_000.0 * ((t - 0.5) / 0.6).clamp(0.0, 1.0);
+            step(&mut bus, brake, drive);
+            if bus.rigid.as_ref().unwrap().velocity.length() > 0.05 {
+                return frame_index;
+            }
+        }
+        panic!("the bus did not break away (body: {body})");
+    };
+    let follower = break_away(false);
+    let body = break_away(true);
+    assert!(
+        body.abs_diff(follower) <= 2,
+        "the rear section body broke away in frame {body}, the follower in frame {follower}"
+    );
+}
+
 /// OMSI 2's model: a bus braked harder at its front than at its rear section comes to rest on
 /// snow without a kick forward, as the follower does. The front stood a frame before the rear
 /// section, the coupling's speed match against the standing front handed it a push of some

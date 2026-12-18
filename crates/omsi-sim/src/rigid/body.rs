@@ -165,7 +165,7 @@ impl RigidBody {
             coupled: Vec::new(),
             partner_push: None,
             lead_stands: None,
-            stood_with_lead: None,
+            stand_share: None,
             spawned_inside: None,
             wheel_walls: true,
             aero: realism::Aero::of(def.bounding_box.map(|b| [b[0], b[1], b[2]]), mass),
