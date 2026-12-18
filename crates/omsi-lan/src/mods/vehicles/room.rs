@@ -39,6 +39,93 @@ pub(in crate::mods) fn vetted() -> bool {
     buses().vetted()
 }
 
+/// A test's hold on the check of the game's own store (`vetted`), at a known point: once it
+/// has taken the store's lists, before it reads any bus. The test sees a check arrive there,
+/// lets it go, and waits for it to finish - no sleeping, no guessing how long it takes.
+#[cfg(test)]
+pub(in crate::mods) mod vet_gate {
+    use std::sync::{Condvar, Mutex, MutexGuard};
+    use std::time::Duration;
+
+    struct State {
+        held: bool,
+        arrived: usize,
+        finished: usize,
+    }
+
+    static STATE: Mutex<State> = Mutex::new(State {
+        held: false,
+        arrived: 0,
+        finished: 0,
+    });
+    static MOVED: Condvar = Condvar::new();
+    /// (a check that never comes is a failed test, not a hung one)
+    const DEADLINE: Duration = Duration::from_secs(60);
+
+    fn state() -> MutexGuard<'static, State> {
+        STATE.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn wait_for(what: &str, done: impl Fn(&State) -> bool) {
+        let g = state();
+        let (_g, timeout) = MOVED
+            .wait_timeout_while(g, DEADLINE, |s| !done(s))
+            .unwrap_or_else(|e| e.into_inner());
+        assert!(!timeout.timed_out(), "{what}");
+    }
+
+    /// Checks stop at the gate until the hold is dropped.
+    pub(in crate::mods) struct Held {
+        arrived: usize,
+        finished: usize,
+    }
+
+    pub(in crate::mods) fn hold() -> Held {
+        let mut s = state();
+        s.held = true;
+        Held {
+            arrived: s.arrived,
+            finished: s.finished,
+        }
+    }
+
+    impl Held {
+        /// Waits until a check stands at the gate.
+        pub(in crate::mods) fn arrived(&self) {
+            let n = self.arrived;
+            wait_for("a check came to the gate", |s| s.arrived > n);
+        }
+
+        /// Lets the check go and waits until it finished.
+        pub(in crate::mods) fn release_and_wait(self) {
+            let n = self.finished;
+            drop(self);
+            wait_for("the check finished", |s| s.finished > n);
+        }
+    }
+
+    impl Drop for Held {
+        fn drop(&mut self) {
+            state().held = false;
+            MOVED.notify_all();
+        }
+    }
+
+    pub(super) fn pass() {
+        let mut s = state();
+        s.arrived += 1;
+        MOVED.notify_all();
+        while s.held {
+            s = MOVED.wait(s).unwrap_or_else(|e| e.into_inner());
+        }
+    }
+
+    pub(super) fn finished() {
+        state().finished += 1;
+        MOVED.notify_all();
+    }
+}
+
 /// The check of the buses the store was opened with, in the background (`vetted`).
 pub(in crate::mods) fn vet_in_background() {
     buses().vet_in_background();
@@ -129,6 +216,10 @@ impl Buses {
             self.unvetted.store(false, Ordering::SeqCst);
         }
         self.vetting.store(false, Ordering::SeqCst);
+        #[cfg(test)]
+        if std::ptr::eq(self, buses()) {
+            vet_gate::finished();
+        }
         out
     }
 
@@ -138,6 +229,11 @@ impl Buses {
             Some(v) => (v.store.clone(), v.manifests.clone()),
             None => return Collected::default(),
         };
+        // (a test holds the game's own store's check here, half-way: `vet_gate`)
+        #[cfg(test)]
+        if std::ptr::eq(self, buses()) {
+            vet_gate::pass();
+        }
         let packs = crate::mods::guard::Packs::installed();
         let refused: Vec<(String, String)> = lists
             .iter()

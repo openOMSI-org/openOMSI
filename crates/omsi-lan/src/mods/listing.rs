@@ -9,6 +9,9 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// One list of the host's files and where each is read from (`collect`).
 pub(super) type Listed = Arc<(Manifest, Vec<PathBuf>)>;
 
+/// The files of one list, to look a file up in: one per list, shared by every connection.
+pub(super) type Index = Arc<HashSet<PathBuf>>;
+
 type Make = dyn Fn(bool) -> (Manifest, Vec<PathBuf>) + Send + Sync;
 type Choice = dyn Fn() -> bool + Send + Sync;
 
@@ -22,6 +25,10 @@ pub(super) struct Listing {
     sharing: Box<Choice>,
     lists: Mutex<[Option<Listed>; 2]>,
     making: [AtomicBool; 2],
+    /// Each list's files to look up (`serves`), gathered once, when a connection whose list was
+    /// the other one first needs it - not once per connection: a map of 400 000 files and 160
+    /// players would hold 160 copies.
+    indexes: Mutex<[Option<Index>; 2]>,
 }
 
 /// How long a request waits for a list being made (a big map takes a while to hash).
@@ -46,6 +53,7 @@ impl Listing {
             sharing: Box::new(sharing),
             lists: Mutex::default(),
             making: Default::default(),
+            indexes: Mutex::default(),
         })
     }
 
@@ -58,6 +66,7 @@ impl Listing {
             sharing: Box::new(|| false),
             lists: Mutex::new([Some(Arc::new(list)), None]),
             making: Default::default(),
+            indexes: Mutex::default(),
         })
     }
 
@@ -124,15 +133,24 @@ impl Listing {
         }
     }
 
+    /// The files of the list made for `slot` to look up, shared: gathered by the first to ask.
+    fn index(&self, slot: usize, list: &Listed) -> Index {
+        // (gathered under the lock: two connections asking at once gather it once)
+        let mut indexes = self.indexes.lock().unwrap_or_else(|e| e.into_inner());
+        indexes[slot]
+            .get_or_insert_with(|| Arc::new(list.1.iter().cloned().collect()))
+            .clone()
+    }
+
     /// May `src`, a file of a list made for `slot`, be served now? Yes while the player's
     /// choice is still that one; otherwise only when the list it wants now has it too (that
-    /// list's files gathered once per connection in `now`).
+    /// list's files looked up in its `index`, which the connection keeps in `now`).
     pub(super) fn serves(
         self: &Arc<Self>,
         slot: usize,
         src: &Path,
         stopped: &AtomicBool,
-        now: &mut Option<(usize, HashSet<PathBuf>)>,
+        now: &mut Option<(usize, Index)>,
     ) -> bool {
         let k = self.slot();
         if k == slot {
@@ -142,7 +160,7 @@ impl Listing {
             let Ok((k, list)) = self.wait(stopped) else {
                 return false;
             };
-            *now = Some((k, list.1.iter().cloned().collect()));
+            *now = Some((k, self.index(k, &list)));
         }
         // (the choice may have turned back to `slot` while that list was waited for)
         now.as_ref()
@@ -224,6 +242,47 @@ mod tests {
         sharing.store(true, Ordering::SeqCst);
         assert_eq!(listing.wait(&stopped).unwrap().1.0.entries.len(), 3);
         assert!(listing.serves(slot, bus_file, &stopped, &mut now));
+    }
+
+    /// Greptile on #4942: after a sharing change every connection looks its files up in the
+    /// same index of the list wanted now - one per list, not one copy per connection.
+    #[test]
+    fn connections_share_one_index_of_a_list() {
+        let sharing = Arc::new(AtomicBool::new(true));
+        let choice = sharing.clone();
+        let made = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+        let count = made.clone();
+        let listing = Listing::with_choice(
+            true,
+            move |with_bus| {
+                count.fetch_add(1, Ordering::SeqCst);
+                if with_bus {
+                    list(&["maps/M/tile.map", "Vehicles/B/b.bus"])
+                } else {
+                    list(&["maps/M/tile.map"])
+                }
+            },
+            move || choice.load(Ordering::SeqCst),
+        );
+        let stopped = AtomicBool::new(false);
+        let (slot, _) = listing.wait(&stopped).unwrap();
+        sharing.store(false, Ordering::SeqCst);
+        let map = Path::new("maps/M/tile.map");
+        let connections: Vec<_> = (0..8)
+            .map(|_| {
+                let mut now = None;
+                assert!(listing.serves(slot, map, &stopped, &mut now));
+                assert!(!listing.serves(slot, Path::new("Vehicles/B/b.bus"), &stopped, &mut now));
+                now.expect("an index looked up").1
+            })
+            .collect();
+        assert!(
+            connections.iter().all(|i| Arc::ptr_eq(i, &connections[0])),
+            "every connection holds the same index"
+        );
+        // (the one the listing keeps, and one handle per connection - no copy)
+        assert_eq!(Arc::strong_count(&connections[0]), connections.len() + 1);
+        assert_eq!(made.load(Ordering::SeqCst), 2, "each list made once");
     }
 
     /// A host without a bus of its own (a dedicated server) has one list, whatever the setting.

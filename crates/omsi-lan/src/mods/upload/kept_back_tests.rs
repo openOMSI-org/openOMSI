@@ -365,22 +365,23 @@ fn nothing_kept_is_served_while_the_start_checks_it() {
             .join(format!("{}.json", m.fingerprint()));
         std::fs::write(&file, serde_json::to_vec(m).unwrap()).unwrap();
     }
+    // (the check held half-way until every request below was answered: whatever the
+    // threads' timing, these requests come while it runs)
+    let gate = super::super::vehicles::vet_gate::hold();
     super::super::vehicles::open_unvetted_for_test(&store_dir);
     let (fp, mesh) = (
         Fingerprint::parse(&mp.fingerprint()).unwrap(),
         Sha256::parse(&mp.entries[1].sha256).unwrap(),
     );
     let busy = format!("ERR {}", says::BUSY);
-    // the first requests come before the check can have finished: none is answered
+    // the first request starts the check (in the background, once); none is answered
+    assert_eq!(answer(|o| send_manifest(o, &fp)), busy);
+    gate.arrived();
     assert_eq!(answer(|o| send_manifest(o, &fp)), busy);
     assert_eq!(answer(|o| send_blob(o, &mesh)), busy);
     assert_eq!(answer(|o| send_piece(o, &mesh, 0, false)), busy);
     assert_eq!(answer(|o| send_piece(o, &mesh, 0, true)), busy);
-    // (they started it: in the background, once)
-    let t = Instant::now();
-    while !super::super::vehicles::vetted() && t.elapsed() < Duration::from_secs(10) {
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    gate.release_and_wait();
     assert!(super::super::vehicles::vetted(), "the check finished");
     let none = format!("ERR {}", says::NO_SUCH_BUS);
     assert_eq!(answer(|o| send_manifest(o, &fp)), none);
